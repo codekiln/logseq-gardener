@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.58](https://github.com/codekiln/logseq-gardener/compare/v0.0.57...v0.0.58) - 2026-12-02
+
+### Added
+
+- *(lsp)* copy a reference to the block at the cursor (#692)
+- *(lsp)* show a referenced block's text after each block reference (#687)
+
 ## [0.0.57](https://github.com/codekiln/logseq-gardener/compare/v0.0.56...v0.0.57) - 2026-12-02
 
 ### Added
