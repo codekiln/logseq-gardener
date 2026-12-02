@@ -1,28 +1,33 @@
 //! `workspace/executeCommand`: `lsg.writeBlockId` writes the `id::` line of a block that a
 //! completion item referenced with a new id, when the block is in another file than the one
-//! being completed.
+//! being completed. `lsg.openJournal` shows the journal of today, tomorrow, yesterday or a
+//! date in the editor.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-use logseq_gardener_sdk::index::{BlockIdWrite, LineIndex, id_line_edit};
-use lsp_types::request::ApplyWorkspaceEdit;
+use logseq_gardener_sdk::index::{BlockIdWrite, LineIndex, RelativeDay, id_line_edit};
+use logseq_gardener_sdk::journals::parse_journal_reference;
+use lsp_types::request::{ApplyWorkspaceEdit, ShowDocument};
 use lsp_types::{
     ApplyWorkspaceEditParams, Command, DocumentChangeOperation, DocumentChanges,
     ExecuteCommandOptions, ExecuteCommandParams, MessageType, OneOf,
-    OptionalVersionedTextDocumentIdentifier, Range, TextDocumentEdit, TextEdit, Uri, WorkspaceEdit,
+    OptionalVersionedTextDocumentIdentifier, Range, ShowDocumentParams, TextDocumentEdit, TextEdit,
+    Uri, WorkspaceEdit,
 };
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{Value, json};
 
+use crate::clock;
 use crate::dispatch::{Answer, failed, invalid};
 use crate::server::Server;
 
 pub(crate) const WRITE_BLOCK_ID: &str = "lsg.writeBlockId";
+pub(crate) const OPEN_JOURNAL: &str = "lsg.openJournal";
 
 pub(crate) fn options() -> ExecuteCommandOptions {
     ExecuteCommandOptions {
-        commands: vec![WRITE_BLOCK_ID.to_owned()],
+        commands: vec![WRITE_BLOCK_ID.to_owned(), OPEN_JOURNAL.to_owned()],
         ..ExecuteCommandOptions::default()
     }
 }
@@ -57,14 +62,61 @@ pub(crate) fn execute_command(
     server: &mut Server,
     params: ExecuteCommandParams,
 ) -> Answer<Option<Value>> {
-    if params.command != WRITE_BLOCK_ID {
-        return Err(invalid(format!(
-            "lsg lsp has no command {}",
-            params.command
-        )));
+    match params.command.as_str() {
+        WRITE_BLOCK_ID => write_block_id(server, params.arguments),
+        OPEN_JOURNAL => open_journal(server, params.arguments),
+        command => Err(invalid(format!("lsg lsp has no command {command}"))),
     }
-    let argument: WriteBlockId = params
-        .arguments
+}
+
+/// Show a day's journal in the editor and answer with its file. The argument is `today`,
+/// `tomorrow`, `yesterday` or a date in a format Logseq reads; without one it is `today`.
+fn open_journal(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>> {
+    let today = clock::today();
+    let date = match arguments.first() {
+        None | Some(Value::Null) => today,
+        Some(Value::String(day)) => RelativeDay::parse(day)
+            .map(|day| day.date(today))
+            .or_else(|| parse_journal_reference(day, server.index.journal_formats()))
+            .ok_or_else(|| {
+                invalid(format!(
+                    "{OPEN_JOURNAL} takes today, tomorrow, yesterday or a date, and got {day}"
+                ))
+            })?,
+        Some(other) => {
+            return Err(invalid(format!(
+                "{OPEN_JOURNAL} takes one string argument, and got {other}"
+            )));
+        }
+    };
+    let journal = server.index.journal_destination(date);
+    let uri = server.paths.uri(&journal.path);
+    let shows = server
+        .client
+        .window
+        .as_ref()
+        .and_then(|window| window.show_document.as_ref())
+        .is_some_and(|show| show.support);
+    if shows {
+        let uri: Uri = uri
+            .parse()
+            .map_err(|_| failed(format!("{uri} is not a URI")))?;
+        server.request::<ShowDocument>(ShowDocumentParams {
+            uri,
+            external: None,
+            take_focus: Some(true),
+            selection: None,
+        });
+    }
+    Ok(Some(json!({
+        "uri": uri,
+        "title": server.index.journal_title(date),
+        "exists": journal.exists,
+    })))
+}
+
+fn write_block_id(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>> {
+    let argument: WriteBlockId = arguments
         .into_iter()
         .next()
         .and_then(|value| serde_json::from_value(value).ok())

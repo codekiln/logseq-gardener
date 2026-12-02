@@ -405,6 +405,14 @@ fn a_target_leads_to_a_file_and_a_range() {
         [start("journals/2026_01_03.md", false)]
     );
     assert_eq!(page("/"), []);
+    // A date's journal, with a file and without one.
+    let journal = |day| index.journal_destination(JournalDate::new(2026, 1, day).unwrap());
+    assert_eq!(journal(2), start("journals/2026_01_02.md", true));
+    assert_eq!(journal(3), start("journals/2026_01_03.md", false));
+    assert_eq!(
+        index.journal_title(JournalDate::new(2026, 1, 3).unwrap()),
+        "Jan 3rd, 2026"
+    );
     assert_eq!(
         index.new_page_path("Fruit/Quince"),
         Some("pages/Fruit___Quince.md".into())

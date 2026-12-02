@@ -63,7 +63,8 @@ use crate::page_names::{
 use crate::page_titles::page_title;
 
 pub use completion::{
-    Candidate, CandidateKind, CompletionContext, CompletionKind, Completions, completion_context,
+    Candidate, CandidateKind, CompletionContext, CompletionKind, Completions, RelativeDay,
+    completion_context,
 };
 pub use definition::Destination;
 pub use hover::{BlockSummary, PageSummary, SUMMARY_LINES, Summary};
