@@ -11,6 +11,7 @@ use lsp_types::{
 };
 
 use crate::dispatch::Answer;
+use crate::features::commands;
 use crate::server::Server;
 
 /// The most items one answer holds. A longer list is marked incomplete, so the client asks
@@ -41,7 +42,10 @@ pub(crate) fn completion(server: &mut Server, params: CompletionParams) -> Answe
     let Some(context) = completion_context(text, offset) else {
         return Ok(CompletionList::default());
     };
-    let found = server.index.completions(&context, LIMIT);
+    let here = server.paths.relative_uri(uri);
+    let found = server
+        .index
+        .completions_in(here.as_deref(), &context, LIMIT);
     let position = |offset| server.encoding.position(text, &lines, offset);
     let range = Range::new(
         position(context.replace.start),
@@ -51,7 +55,23 @@ pub(crate) fn completion(server: &mut Server, params: CompletionParams) -> Answe
         .candidates
         .into_iter()
         .enumerate()
-        .map(|(rank, candidate)| item(candidate, rank, range))
+        .map(|(rank, mut candidate)| {
+            let write = candidate.write_id.take();
+            let mut item = item(candidate, rank, range);
+            // A new block id: written with the item in this buffer, by a command elsewhere.
+            if let Some(write) = write {
+                if here.as_deref() == Some(write.path.as_path()) {
+                    let at = position(write.insert_at);
+                    item.additional_text_edits = Some(vec![TextEdit {
+                        range: Range::new(at, at),
+                        new_text: write.text,
+                    }]);
+                } else {
+                    item.command = Some(commands::write_block_id_command(&write));
+                }
+            }
+            item
+        })
         .collect();
     Ok(CompletionList {
         is_incomplete: found.partial,

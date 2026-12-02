@@ -19,8 +19,9 @@
 
 use std::cmp::Ordering;
 use std::collections::BTreeSet;
+use std::path::Path;
 
-use super::{GardenIndex, SourceRange};
+use super::{BlockIdWrite, GardenIndex, SourceRange, id_line_edit, new_block_id};
 use crate::ast::Inline;
 use crate::cards::is_hidden_property;
 use crate::inline_references::tag_page_name;
@@ -70,7 +71,7 @@ pub enum CandidateKind {
     Namespace,
     /// An alias, as its page writes it.
     Alias,
-    /// A block that writes an `id::`.
+    /// A block that writes an `id::`, or one that writes none and gets a new id.
     Block,
     PropertyKey,
     PropertyValue,
@@ -91,6 +92,9 @@ pub struct Candidate {
     pub page: Option<String>,
     /// How many lines write a property key or value.
     pub uses: Option<usize>,
+    /// For a block that writes no id: the new id the candidate inserts and the line that
+    /// writes it on the block.
+    pub write_id: Option<BlockIdWrite>,
 }
 
 /// The ranked candidates for one context.
@@ -102,6 +106,10 @@ pub struct Completions {
     /// text spells a date.
     pub partial: bool,
 }
+
+/// How many characters the typed text needs before blocks without an id are offered. With
+/// fewer, nearly every block matches.
+pub const NEW_ID_TYPED_CHARS: usize = 3;
 
 /// The longest block text a candidate's label shows, in characters.
 const BLOCK_LABEL_CHARS: usize = 120;
@@ -255,7 +263,7 @@ fn valid_key(key: &str) -> bool {
 }
 
 /// Whether text in the form `key:: value` is a property line.
-fn is_property_line(line: &str) -> bool {
+pub(super) fn is_property_line(line: &str) -> bool {
     let line = line.trim_start();
     let line = line.strip_prefix("- ").unwrap_or(line);
     line.split_once("::").is_some_and(|(key, rest)| {
@@ -322,11 +330,30 @@ fn bare_tag(name: &str) -> bool {
 impl GardenIndex {
     /// The candidates for a context, best first, and at most `limit` of them.
     pub fn completions(&self, context: &CompletionContext, limit: usize) -> Completions {
+        self.completions_in(None, context, limit)
+    }
+
+    /// The candidates for a context typed in the document at `path`. The block that holds
+    /// the cursor is not offered as a block that gets a new id, as Logseq leaves the current
+    /// block out of its block search.
+    pub fn completions_in(
+        &self,
+        path: Option<&Path>,
+        context: &CompletionContext,
+        limit: usize,
+    ) -> Completions {
         let (mut candidates, pages) = match &context.kind {
             CompletionKind::PageLink | CompletionKind::Tag | CompletionKind::PropertyPage => {
                 (self.page_candidates(context, limit), true)
             }
-            CompletionKind::BlockReference => (self.block_candidates(&context.typed), false),
+            CompletionKind::BlockReference => (
+                self.block_candidates(
+                    &context.typed,
+                    limit + 1,
+                    path.map(|path| (path, context.replace.start)),
+                ),
+                false,
+            ),
             CompletionKind::PropertyKey => (self.key_candidates(&context.typed), false),
             CompletionKind::PropertyValue { key } => (self.value_candidates(key, context), false),
         };
@@ -487,54 +514,142 @@ impl GardenIndex {
                     filter: name.filter.clone().unwrap_or_else(|| name.name.clone()),
                     page: name.page.clone(),
                     uses: None,
+                    write_id: None,
                 }
             })
             .collect()
     }
 
-    /// Every block that writes an id and whose text holds each typed word.
-    fn block_candidates(&self, typed: &str) -> Vec<Candidate> {
+    /// Every block that writes an id and whose text holds each typed word, and, once the
+    /// typed text holds [`NEW_ID_TYPED_CHARS`] characters, every block that writes none.
+    /// Only the best `keep` become candidates: a common word matches tens of thousands of
+    /// blocks, so the text, page and new id are made for those alone.
+    fn block_candidates(
+        &self,
+        typed: &str,
+        keep: usize,
+        cursor: Option<(&Path, usize)>,
+    ) -> Vec<Candidate> {
+        /// A matched block: its score, its document and bullet, and the id it writes.
+        struct Found<'a> {
+            score: f64,
+            document: &'a super::IndexedDocument,
+            start: usize,
+            id: Option<&'a str>,
+        }
         let query = normalize(typed);
-        let mut found = Vec::new();
+        let words: Vec<&str> = query.split(' ').filter(|word| !word.is_empty()).collect();
+        let matches = |searched: &str| words.iter().all(|word| searched.contains(word));
+        let score = |searched: &str| {
+            if query.is_empty() {
+                0.0
+            } else {
+                fuzzy_score(&query, searched)
+            }
+        };
+        let mut found: Vec<Found<'_>> = Vec::new();
         for id in self.block_ids.keys() {
             let Some(location) = self.block(id) else {
                 continue;
             };
-            let text = block_text(location.document.source(), location.site.block_start);
-            let searched = normalize(&text);
-            if !query.split(' ').all(|word| searched.contains(word)) {
-                continue;
+            let start = location.site.block_start;
+            let searched = normalize(&block_text(location.document.source(), start));
+            if matches(&searched) {
+                found.push(Found {
+                    score: score(&searched),
+                    document: location.document,
+                    start,
+                    id: Some(id),
+                });
             }
-            let score = if query.is_empty() {
-                0.0
-            } else {
-                fuzzy_score(&query, &searched)
-            };
-            let page = match &location.document.title {
-                Some(title) => title.clone(),
-                None => location.document.path().to_string_lossy().into_owned(),
-            };
-            found.push((score, page, text, id));
         }
-        found.sort_by(|a, b| {
-            higher(a.0, b.0).then_with(|| (&a.1, &a.2, a.3).cmp(&(&b.1, &b.2, b.3)))
-        });
+        if query.chars().filter(|c| !c.is_whitespace()).count() >= NEW_ID_TYPED_CHARS {
+            for document in self.documents() {
+                let mut skipped: BTreeSet<usize> = document
+                    .block_ids
+                    .iter()
+                    .map(|site| site.block_start)
+                    .collect();
+                // The block that holds the cursor: the last bullet that starts at or before it.
+                if let Some((_, offset)) = cursor.filter(|(path, _)| *path == document.path()) {
+                    let at = document
+                        .bullets
+                        .partition_point(|bullet| bullet.start <= offset);
+                    if let Some(current) = at.checked_sub(1) {
+                        skipped.insert(document.bullets[current].start);
+                    }
+                }
+                for bullet in &document.bullets {
+                    if bullet.searched.is_empty()
+                        || !matches(&bullet.searched)
+                        || skipped.contains(&bullet.start)
+                    {
+                        continue;
+                    }
+                    found.push(Found {
+                        score: score(&bullet.searched),
+                        document,
+                        start: bullet.start,
+                        id: None,
+                    });
+                }
+            }
+        }
+        let page_of = |document: &super::IndexedDocument| -> String {
+            match &document.title {
+                Some(title) => title.clone(),
+                None => document.path().to_string_lossy().into_owned(),
+            }
+        };
+        // Best score first; then a block that writes an id; then by page and source order.
+        let order = |a: &Found<'_>, b: &Found<'_>| {
+            higher(a.score, b.score)
+                .then_with(|| a.id.is_none().cmp(&b.id.is_none()))
+                .then_with(|| a.document.title.cmp(&b.document.title))
+                .then_with(|| a.document.path().cmp(b.document.path()))
+                .then_with(|| a.start.cmp(&b.start))
+                .then_with(|| a.id.cmp(&b.id))
+        };
+        if found.len() > keep && keep > 0 {
+            found.select_nth_unstable_by(keep - 1, order);
+            found.truncate(keep);
+        }
+        found.sort_by(order);
         found
             .into_iter()
-            .map(|(_, page, text, id)| {
+            .filter_map(|block| {
+                let text = block_text(block.document.source(), block.start);
+                let (id, write_id) = match block.id {
+                    Some(id) => (id.to_owned(), None),
+                    None => {
+                        let id = new_block_id();
+                        let (insert_at, line) =
+                            id_line_edit(block.document.source(), block.start, &text, &id).ok()?;
+                        let write = BlockIdWrite {
+                            path: block.document.path().to_path_buf(),
+                            block_start: block.start,
+                            first_line: text.clone(),
+                            id: id.clone(),
+                            insert_at,
+                            text: line,
+                        };
+                        (id, Some(write))
+                    }
+                };
                 let label = match text.char_indices().nth(BLOCK_LABEL_CHARS) {
                     Some((end, _)) => format!("{}…", &text[..end]),
                     None if text.is_empty() => id.clone(),
                     None => text.clone(),
                 };
-                Candidate {
+                Some(Candidate {
                     kind: CandidateKind::Block,
                     label,
                     insert: format!("{id}))"),
                     filter: text,
-                    page: Some(page),
+                    page: Some(page_of(block.document)),
                     uses: None,
-                }
+                    write_id,
+                })
             })
             .collect()
     }
@@ -598,13 +713,14 @@ fn counted<'a>(
             filter: text.to_owned(),
             page: None,
             uses: Some(count),
+            write_id: None,
         })
         .collect()
 }
 
 /// The first line of the block that starts at `block_start`, without its indentation and
 /// bullet.
-fn block_text(source: &str, block_start: usize) -> String {
+pub(super) fn block_text(source: &str, block_start: usize) -> String {
     let line = source
         .get(block_start..)
         .and_then(|rest| rest.lines().next())
@@ -920,6 +1036,42 @@ mod tests {
         assert_eq!(pear.page.as_deref(), Some("Fruit/Pear"));
         assert_eq!(pear.filter, "A pear ripens after picking.");
         assert!(complete(&index, "- ((plum|").candidates.is_empty());
+    }
+
+    #[test]
+    fn offers_a_block_without_an_id_with_a_new_one() {
+        let (_garden, index) = garden(&[]);
+        let found = complete(&index, "- ((jam|");
+        assert_eq!(labels(&found), ["Jam"]);
+        let jam = &found.candidates[0];
+        let write = jam
+            .write_id
+            .as_ref()
+            .expect("a block without an id gets a new one");
+        assert_eq!(jam.insert, format!("{}))", write.id));
+        assert_eq!(jam.page.as_deref(), Some("Recipes"));
+        assert_eq!(write.path, PathBuf::from("pages/Recipes.md"));
+        assert_eq!(write.first_line, "Jam");
+        let source = index
+            .document("pages/Recipes.md".as_ref())
+            .unwrap()
+            .source();
+        let mut written = source.to_owned();
+        written.insert_str(write.insert_at, &write.text);
+        assert!(
+            written.ends_with(&format!("- Jam\n  type:: preserve\n  id:: {}\n", write.id)),
+            "{written}"
+        );
+        // A block that writes an id keeps it.
+        let pear = complete(&index, "- ((pear ripens|");
+        assert_eq!(pear.candidates[0].write_id, None);
+    }
+
+    #[test]
+    fn blocks_without_an_id_wait_for_three_characters() {
+        let (_garden, index) = garden(&[]);
+        assert!(complete(&index, "- ((ja|").candidates.is_empty());
+        assert_eq!(labels(&complete(&index, "- ((j a m|")), ["Jam"]);
     }
 
     #[test]

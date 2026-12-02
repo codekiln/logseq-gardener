@@ -10,15 +10,16 @@ use lsp_types::notification::{
     Notification,
 };
 use lsp_types::request::{
-    Completion, DocumentSymbolRequest, FoldingRangeRequest, GotoDefinition, HoverRequest,
-    PrepareRenameRequest, References, Rename, Request, WorkspaceSymbolRequest,
+    Completion, DocumentSymbolRequest, ExecuteCommand, FoldingRangeRequest, GotoDefinition,
+    HoverRequest, PrepareRenameRequest, References, Rename, Request, WorkspaceSymbolRequest,
 };
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use crate::features::{
-    completion, definition, folding, hover, references, rename, status, symbols, sync, watch,
+    commands, completion, definition, folding, hover, references, rename, status, symbols, sync,
+    watch,
 };
 use crate::server::Server;
 
@@ -29,6 +30,7 @@ pub(crate) type Answer<T> = Result<T, ResponseError>;
 pub(crate) fn request(server: &mut Server, method: &str, params: Value) -> Option<Answer<Value>> {
     Some(match method {
         Completion::METHOD => run(server, params, completion::completion),
+        ExecuteCommand::METHOD => run(server, params, commands::execute_command),
         GotoDefinition::METHOD => run(server, params, definition::definition),
         References::METHOD => run(server, params, references::references),
         HoverRequest::METHOD => run(server, params, hover::hover),

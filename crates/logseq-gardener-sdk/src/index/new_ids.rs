@@ -1,0 +1,266 @@
+//! New block ids, and the edit that writes one on a block, as Logseq writes them.
+//!
+//! Logseq gives a block an id when someone references it: [`new_block_id`] makes one in the
+//! form of Logseq's `new-block-id`, and [`id_line_edit`] says where the `id::` line goes, at
+//! the end of the property lines after the block's first line, or before the text of a block
+//! that opens with a code block, a quote or a table, as Logseq's `insert-property` puts it.
+//!
+//! ```
+//! use logseq_gardener_sdk::index::id_line_edit;
+//!
+//! let text = "- Cake\n  type:: recipe\n\t- Step\n";
+//! let (at, line) = id_line_edit(text, 0, "Cake", "abc").unwrap();
+//! let mut written = text.to_owned();
+//! written.insert_str(at, &line);
+//! assert_eq!(written, "- Cake\n  type:: recipe\n  id:: abc\n\t- Step\n");
+//! ```
+
+use std::collections::hash_map::RandomState;
+use std::fmt;
+use std::hash::{BuildHasher, Hasher};
+use std::path::PathBuf;
+use std::sync::OnceLock;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use super::completion::{block_text, is_property_line};
+
+/// A new block id: a lower-case hyphenated UUID whose first eight hex digits are the Unix
+/// time in seconds and whose other digits are random, with the version 4 and variant bits
+/// set, as datascript's `squuid` makes for Logseq.
+pub fn new_block_id() -> String {
+    let seconds = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |elapsed| elapsed.as_secs());
+    new_block_id_at(seconds)
+}
+
+pub(super) fn new_block_id_at(seconds: u64) -> String {
+    static STATE: OnceLock<RandomState> = OnceLock::new();
+    static COUNT: AtomicU64 = AtomicU64::new(0);
+    let state = STATE.get_or_init(RandomState::new);
+    let count = COUNT.fetch_add(1, Ordering::Relaxed);
+    let random = |salt: u64| {
+        let mut hasher = state.build_hasher();
+        hasher.write_u64(count);
+        hasher.write_u64(salt);
+        hasher.write_u64(seconds);
+        hasher.finish()
+    };
+    let (high, low) = (random(1), random(2));
+    let time = seconds as u32;
+    let version = (high >> 48) as u16 & 0x0fff | 0x4000;
+    let variant = (high >> 32) as u16 & 0x3fff | 0x8000;
+    format!(
+        "{time:08x}-{:04x}-{version:04x}-{variant:04x}-{:012x}",
+        high as u16,
+        low & 0xffff_ffff_ffff
+    )
+}
+
+/// A new id for a block that writes none, and where it goes. A completion candidate carries
+/// one; [`id_line_edit`] checks the block again before the edit is applied.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BlockIdWrite {
+    /// The block's file, relative to the garden root.
+    pub path: PathBuf,
+    /// The start of the bullet's line.
+    pub block_start: usize,
+    /// The block's first line without its dash, as the candidate showed it.
+    pub first_line: String,
+    pub id: String,
+    /// Where the id line goes in the text the candidate came from.
+    pub insert_at: usize,
+    /// The text to insert there: the id line and a line break.
+    pub text: String,
+}
+
+/// Why an id cannot be written on a block.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum IdRefusal {
+    /// No bullet starts at the offset.
+    NoBullet,
+    /// The bullet's first line is not the one offered.
+    Changed { now: String },
+    /// The block already writes an id.
+    HasId,
+}
+
+impl fmt::Display for IdRefusal {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::NoBullet => write!(f, "the block is no longer there"),
+            Self::Changed { now } => write!(f, "the block's first line is now \"{now}\""),
+            Self::HasId => write!(f, "the block already has an id"),
+        }
+    }
+}
+
+/// Where the `id::` line for the bullet at `block_start` goes in `text`, and the text to
+/// insert there, after checking that the bullet's first line is `first_line` and that it
+/// writes no id.
+pub fn id_line_edit(
+    text: &str,
+    block_start: usize,
+    first_line: &str,
+    id: &str,
+) -> Result<(usize, String), IdRefusal> {
+    let rest = text.get(block_start..).ok_or(IdRefusal::NoBullet)?;
+    let indent = &rest[..rest.len() - rest.trim_start_matches([' ', '\t']).len()];
+    let after = &rest[indent.len()..];
+    if !(after.starts_with("- ") || after == "-" || after.starts_with("-\n")) {
+        return Err(IdRefusal::NoBullet);
+    }
+    let now = block_text(text, block_start);
+    if now != first_line {
+        return Err(IdRefusal::Changed { now });
+    }
+    if written_id(&now) {
+        return Err(IdRefusal::HasId);
+    }
+    // A block that opens with a code block, a quote, a table or an Org block has no title
+    // line in Logseq, which writes a new property before the block's text.
+    if ["```", ">", "|", "#+"]
+        .iter()
+        .any(|opening| now.starts_with(opening))
+    {
+        let at = block_start + indent.len() + "- ".len();
+        return Ok((at, format!("id:: {id}\n{indent}  ")));
+    }
+    // The first line, then each property line that follows it.
+    let mut at = match rest.find('\n') {
+        Some(end) => block_start + end + 1,
+        None => text.len(),
+    };
+    let mut ends_without_break = !text[..at].ends_with('\n');
+    while at < text.len() {
+        let line_end = text[at..].find('\n').map_or(text.len(), |end| at + end + 1);
+        let line = text[at..line_end].trim_end_matches(['\n', '\r']);
+        let content = line.trim_start();
+        if content.starts_with('-') || !is_property_line(content) {
+            break;
+        }
+        if written_id(content) {
+            return Err(IdRefusal::HasId);
+        }
+        ends_without_break = !text[..line_end].ends_with('\n');
+        at = line_end;
+    }
+    let line = format!("{indent}  id:: {id}");
+    Ok(if ends_without_break {
+        (at, format!("\n{line}"))
+    } else {
+        (at, format!("{line}\n"))
+    })
+}
+
+/// Whether a property line writes the block's id.
+fn written_id(line: &str) -> bool {
+    is_property_line(line)
+        && line.split_once("::").is_some_and(|(key, _)| {
+            matches!(
+                key.trim().to_ascii_lowercase().as_str(),
+                "id" | "custom-id" | "custom_id"
+            )
+        })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn written(text: &str, block_start: usize, first: &str) -> String {
+        let (at, line) = id_line_edit(text, block_start, first, "ID").unwrap();
+        let mut text = text.to_owned();
+        text.insert_str(at, &line);
+        text
+    }
+
+    #[test]
+    fn a_new_id_starts_with_the_time_and_has_the_uuid_form() {
+        let id = new_block_id_at(1_764_673_200);
+        assert!(id.starts_with("692ec6b0-"), "{id}");
+        let parts: Vec<_> = id.split('-').map(str::len).collect();
+        assert_eq!(parts, [8, 4, 4, 4, 12]);
+        assert!(
+            id.chars()
+                .all(|c| c == '-' || c.is_ascii_hexdigit() && !c.is_ascii_uppercase())
+        );
+        assert_eq!(&id[14..15], "4");
+        assert!(matches!(&id[19..20], "8" | "9" | "a" | "b"), "{id}");
+        assert_ne!(new_block_id(), new_block_id());
+    }
+
+    #[test]
+    fn the_id_follows_the_block_properties() {
+        assert_eq!(
+            written(
+                "- Cake\n  type:: recipe\n  serves:: 8\n\t- Step\n",
+                0,
+                "Cake"
+            ),
+            "- Cake\n  type:: recipe\n  serves:: 8\n  id:: ID\n\t- Step\n"
+        );
+    }
+
+    #[test]
+    fn a_nested_block_gets_its_indentation_and_two_spaces() {
+        let text = "- Top\n\t\t- Store apart\n\t\t  more text\n";
+        let start = text.find("\t\t- Store").unwrap();
+        assert_eq!(
+            written(text, start, "Store apart"),
+            "- Top\n\t\t- Store apart\n\t\t  id:: ID\n\t\t  more text\n"
+        );
+    }
+
+    #[test]
+    fn the_id_goes_before_a_block_that_opens_without_a_title_line() {
+        assert_eq!(
+            written("- ```rust\n  let x = 1;\n  ```\n", 0, "```rust"),
+            "- id:: ID\n  ```rust\n  let x = 1;\n  ```\n"
+        );
+        let text = "- Top\n\t- > A quote\n\t  second line\n";
+        let start = text.find("\t- >").unwrap();
+        assert_eq!(
+            written(text, start, "> A quote"),
+            "- Top\n\t- id:: ID\n\t  > A quote\n\t  second line\n"
+        );
+        assert_eq!(
+            written("- | a | b |\n  | 1 | 2 |", 0, "| a | b |"),
+            "- id:: ID\n  | a | b |\n  | 1 | 2 |"
+        );
+    }
+
+    #[test]
+    fn the_last_line_without_a_line_break() {
+        assert_eq!(written("- Only", 0, "Only"), "- Only\n  id:: ID");
+        assert_eq!(
+            written("- Only\n  a:: b", 0, "Only"),
+            "- Only\n  a:: b\n  id:: ID"
+        );
+    }
+
+    #[test]
+    fn refuses_a_changed_block_one_with_an_id_and_no_bullet() {
+        let text = "- Cake\n  id:: x\n- Pie\n";
+        assert_eq!(id_line_edit(text, 0, "Cake", "ID"), Err(IdRefusal::HasId));
+        assert_eq!(
+            id_line_edit("- id:: x\n  ```\n  code\n  ```\n", 0, "id:: x", "ID"),
+            Err(IdRefusal::HasId)
+        );
+        assert_eq!(
+            id_line_edit(text, 0, "Tart", "ID"),
+            Err(IdRefusal::Changed {
+                now: "Cake".to_owned()
+            })
+        );
+        assert_eq!(
+            id_line_edit(text, 2, "Cake", "ID"),
+            Err(IdRefusal::NoBullet)
+        );
+        assert_eq!(
+            id_line_edit(text, 999, "Cake", "ID"),
+            Err(IdRefusal::NoBullet)
+        );
+    }
+}
