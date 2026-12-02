@@ -140,6 +140,44 @@ fn line_text(document: &IndexedDocument, line: usize) -> &str {
     &document.source()[start..end]
 }
 
+fn indent_of(document: &IndexedDocument, line: usize) -> usize {
+    let text = line_text(document, line);
+    text.len() - text.trim_start().len()
+}
+
+/// The lines of the block that starts at `block_start`, without indentation, its dash, the
+/// properties Logseq hides and trailing blank lines. `position` is the block's place in
+/// `outline`.
+fn block_lines(
+    document: &IndexedDocument,
+    outline: &Outline,
+    position: Option<usize>,
+    block_start: usize,
+) -> Vec<String> {
+    let line_of = |offset: usize| document.lines.position(offset).line;
+    let first = line_of(block_start);
+    // A block ends where the next bullet of the outline starts.
+    let end = position
+        .and_then(|position| outline.blocks.get(position + 1)?.start)
+        .map_or_else(
+            || match position {
+                Some(_) => document.lines.line_count(),
+                None => first + 1,
+            },
+            line_of,
+        );
+    let hidden = hidden_lines(document);
+    let indent = indent_of(document, first);
+    let mut text: Vec<String> = (first..end.max(first + 1))
+        .filter(|line| !hidden.contains(line))
+        .map(|line| without_bullet(line_text(document, line), indent, line == first).to_owned())
+        .collect();
+    while text.last().is_some_and(|line| line.trim().is_empty()) {
+        text.pop();
+    }
+    text
+}
+
 impl GardenIndex {
     /// A summary of the page a name leads to.
     pub fn page_summary(&self, name: &str) -> Summary {
@@ -217,42 +255,20 @@ impl GardenIndex {
             .blocks
             .iter()
             .position(|block| block.start == Some(site.block_start));
-        let line_of = |offset: usize| document.lines.position(offset).line;
-        let first = line_of(site.block_start);
-        let indent_of = |line: usize| {
-            let text = line_text(document, line);
-            text.len() - text.trim_start().len()
-        };
-        // A block ends where the next bullet of the outline starts.
-        let end = position
-            .and_then(|position| outline.blocks.get(position + 1)?.start)
-            .map_or_else(
-                || match position {
-                    Some(_) => document.lines.line_count(),
-                    None => first + 1,
-                },
-                line_of,
-            );
-        let hidden = hidden_lines(document);
-        let indent = indent_of(first);
-        let mut text: Vec<String> = (first..end.max(first + 1))
-            .filter(|line| !hidden.contains(line))
-            .map(|line| without_bullet(line_text(document, line), indent, line == first).to_owned())
-            .collect();
-        while text.last().is_some_and(|line| line.trim().is_empty()) {
-            text.pop();
-        }
+        let mut text = block_lines(document, &outline, position, site.block_start);
         if text.len() > SUMMARY_LINES {
             text.truncate(SUMMARY_LINES);
             text.push("…".to_owned());
         }
+        let line_of = |offset: usize| document.lines.position(offset).line;
         let mut parents: Vec<String> = position
             .into_iter()
             .flat_map(|position| outline.ancestors(position))
             .filter_map(|parent| outline.blocks[parent].start)
             .map(|start| {
                 let line = line_of(start);
-                without_bullet(line_text(document, line), indent_of(line), true).to_owned()
+                without_bullet(line_text(document, line), indent_of(document, line), true)
+                    .to_owned()
             })
             .collect();
         parents.reverse();
@@ -263,6 +279,18 @@ impl GardenIndex {
             text,
             references: self.occurrences_of_block(&site.id).len(),
         })
+    }
+
+    /// The lines of the block Logseq gives an id, as [`BlockSummary::text`] holds them
+    /// before it is shortened. `None` when no block writes the id.
+    pub(super) fn block_text(&self, id: &str) -> Option<Vec<String>> {
+        let BlockLocation { document, site } = self.block(id)?;
+        let outline = Outline::from_blocks(&document.document.parsed.blocks);
+        let position = outline
+            .blocks
+            .iter()
+            .position(|block| block.start == Some(site.block_start));
+        Some(block_lines(document, &outline, position, site.block_start))
     }
 
     /// The range of the occurrence at an offset of a document and a summary of the page or

@@ -35,6 +35,7 @@
 
 mod completion;
 mod definition;
+mod hints;
 mod hover;
 mod lines;
 mod new_ids;
@@ -67,6 +68,7 @@ pub use completion::{
     completion_context,
 };
 pub use definition::Destination;
+pub use hints::{BlockHint, HINT_CHARACTERS};
 pub use hover::{BlockSummary, PageSummary, SUMMARY_LINES, Summary};
 pub use lines::{LineIndex, LinePosition};
 pub use new_ids::{BlockIdWrite, IdRefusal, id_line_edit, new_block_id};

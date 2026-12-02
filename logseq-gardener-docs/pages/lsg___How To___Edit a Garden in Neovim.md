@@ -152,6 +152,21 @@ see-also:: [[lsg/Ref/Command Line]], [[lsg/Ref/Language Server/Performance]], [[
 			- `:LsgJournal` opens today's journal, `:LsgJournal tomorrow` and `:LsgJournal yesterday` the days next to it, and `:LsgJournal 2026-01-04` the journal of a date in any format Logseq accepts.
 			- A journal that has no file opens as a new buffer at the path Logseq would create, such as `journals/2026_01_04.md`. The file appears when you save the buffer.
 			- The command needs the server, so open a page of the garden before you run it.
+		- ### 12. Read a block reference in place
+			- Logseq shows a block reference as the text of the block. The server gives Neovim an inlay hint after each `((uuid))` and each `{{embed ((uuid))}}`: the first line of the referenced block, which Neovim draws as virtual text after the reference. LazyVim turns inlay hints on by itself. In other configurations, add this:
+				- ```lua
+				  vim.api.nvim_create_autocmd("LspAttach", {
+				    callback = function(args)
+				      local client = vim.lsp.get_client_by_id(args.data.client_id)
+				      if client and client.name == "logseq_gardener" then
+				        vim.lsp.inlay_hint.enable(true, { bufnr = args.buf })
+				      end
+				    end,
+				  })
+				  ```
+			- After `((66f1a2b0-0000-4000-8000-000000000001))`, Neovim then shows `An apple is red or green.`, the first line of the block with that id. The file stays as written.
+			- A hint shows a heading without its `#` marks and stops after 60 characters with `…`. A reference to an id that no block writes gets a diagnostic and no hint.
+			- `<leader>uh` in LazyVim, or `:lua vim.lsp.inlay_hint.enable(not vim.lsp.inlay_hint.is_enabled())`, turns the hints off and on.
 	- ## What the server reads
 		- The server reads `:file/name-format`, `:journal/page-title-format`, `:journal/file-name-format` and `:hidden` from `logseq/config.edn`, then every Markdown file beneath `pages/` and `journals/`. It skips names that start with a dot, `node_modules` and the paths `:hidden` lists. On the encode garden, about 9,300 pages and 525 journals, reading takes a little over a second, and Neovim shows the progress. [[lsg/Ref/Language Server/Performance]] records how long the server takes to load that garden and to answer each request.
 		- The text in an open buffer takes the place of its file until you close the buffer, so the server sees edits you have not saved.
