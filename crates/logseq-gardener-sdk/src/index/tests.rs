@@ -658,3 +658,77 @@ fn a_block_summary_names_its_parents_and_shortens_a_long_block() {
         other => panic!("{other:?}"),
     }
 }
+
+fn hints(index: &GardenIndex, file: &str) -> Vec<(String, String)> {
+    let document = index.document(path(file)).unwrap();
+    let whole = SourceRange::new(0, document.source().len());
+    index
+        .block_hints(path(file), whole)
+        .into_iter()
+        .map(|hint| {
+            let before = &document.source()[..hint.offset];
+            (before[before.len() - 4..].to_owned(), hint.text)
+        })
+        .collect()
+}
+
+#[test]
+fn block_hints_show_the_first_line_of_each_referenced_block() {
+    let garden = sample();
+    let index = garden.load();
+    // The reference ends with `))` and the embed with `}}`; the journal's block is the one
+    // Logseq gives the shared id.
+    assert_eq!(
+        hints(&index, "pages/Notes.md"),
+        [
+            ("01))".to_owned(), "Red and round".to_owned()),
+            ("))}}".to_owned(), "Ate an [[fruit/apple]]".to_owned()),
+        ]
+    );
+    assert!(hints(&index, "pages/Fruit.md").is_empty());
+    assert!(
+        index
+            .block_hints(path("pages/None.md"), SourceRange::new(0, 10))
+            .is_empty()
+    );
+
+    // Only the references that end inside the range.
+    let notes = path("pages/Notes.md");
+    let reference = format!("(({FIRST}))");
+    let source = index.document(notes).unwrap().source();
+    let end = source.find(&reference).unwrap() + reference.len();
+    let first: Vec<_> = index.block_hints(notes, SourceRange::new(0, end));
+    assert_eq!(first.len(), 1);
+    assert_eq!((first[0].offset, first[0].id.as_str()), (end, FIRST));
+    assert!(
+        index
+            .block_hints(notes, SourceRange::new(0, end - 1))
+            .is_empty()
+    );
+}
+
+#[test]
+fn a_block_hint_skips_a_missing_block_and_shortens_a_long_line() {
+    let long = "word ".repeat(30);
+    let garden = Garden::new(&[
+        (
+            "pages/Blocks.md",
+            &format!(
+                "- ## Plan for é\n  id:: {FIRST}\n- {long}\n  id:: {SHARED}\n-\n  id:: 66f1a2b0-0000-4000-8000-000000000003\n"
+            ),
+        ),
+        (
+            "pages/Refs.md",
+            &format!(
+                "- (({FIRST})) and (({SHARED})) and (({FIRST}))\n- ((66f1a2b0-0000-4000-8000-00000000dead)) ((66f1a2b0-0000-4000-8000-000000000003))\n"
+            ),
+        ),
+    ]);
+    let index = garden.load();
+    let found = hints(&index, "pages/Refs.md");
+    let texts: Vec<&str> = found.iter().map(|(_, text)| text.as_str()).collect();
+    let shortened = format!("{}…", &long[..HINT_CHARACTERS]);
+    // A heading shows without its marks; a missing block and a block without text show
+    // nothing.
+    assert_eq!(texts, ["Plan for é", &shortened, "Plan for é"]);
+}

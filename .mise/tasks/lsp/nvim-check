@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Run the Neovim configuration from the docs page in headless Neovim and check that lsg lsp attaches to a fixture page, that a block folds with its children, that completion writes a new block id in another file, that go to definition opens the linked file, that :LsgJournal opens a day's journal and that a rename rewrites links and file names"
+#MISE description="Run the Neovim configuration from the docs page in headless Neovim and check that lsg lsp attaches to a fixture page, that a block folds with its children, that an inlay hint shows a referenced block's text, that completion writes a new block id in another file, that go to definition opens the linked file, that :LsgJournal opens a day's journal and that a rename rewrites links and file names"
 #USAGE flag "-h --help" help="Show task help"
 set -euo pipefail
 
@@ -52,7 +52,11 @@ if folds is None:
 journal = next((block for block in blocks() if "lsg.openJournal" in "\n".join(block)), None)
 if journal is None:
     sys.exit(f"error: {page} has no lua code block with the journal command")
-open(target, "w", encoding="utf-8").write("\n".join(code + folds + journal) + "\n")
+# The page's inlay hint setting: the lua code block that turns inlay hints on.
+hints = next((block for block in blocks() if "vim.lsp.inlay_hint.enable" in "\n".join(block)), None)
+if hints is None:
+    sys.exit(f"error: {page} has no lua code block that turns inlay hints on")
+open(target, "w", encoding="utf-8").write("\n".join(code + folds + journal + hints) + "\n")
 PY
 
 cat >"$work/check.lua" <<'LUA'
@@ -116,6 +120,25 @@ if vim.fn.foldclosed(4) ~= 3 or vim.fn.foldclosedend(3) ~= 8 or vim.fn.foldclose
 end
 vim.cmd("normal! zR")
 io.stdout:write("the fold at - Apple cake closes lines 3 to 8\n")
+
+-- The inlay hint setting shows the referenced block's first line after the embed on line 7.
+if not vim.lsp.inlay_hint.is_enabled({ bufnr = recipes }) then
+  fail("the inlay hint setting did not turn inlay hints on in pages/Recipes.md")
+end
+local function shown()
+  return vim.lsp.inlay_hint.get({ bufnr = recipes })
+end
+local hinted = vim.wait(20000, function()
+  return #shown() > 0
+end, 50)
+if not hinted then
+  fail("the server gave pages/Recipes.md no inlay hints")
+end
+local hint = shown()[1].inlay_hint
+if #shown() ~= 1 or hint.position.line ~= 6 or hint.label ~= "Store apart from [[Fruit/Pear]]." then
+  fail("unexpected inlay hints in pages/Recipes.md: " .. vim.inspect(shown()))
+end
+io.stdout:write(("line %d shows the inlay hint %s\n"):format(hint.position.line + 1, hint.label))
 
 -- Go to definition from a link in pages/Recipes.md opens the file the link leads to.
 local function follow(link, expected)
