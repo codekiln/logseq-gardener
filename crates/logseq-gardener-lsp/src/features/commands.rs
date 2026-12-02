@@ -1,10 +1,11 @@
 //! `workspace/executeCommand`: `lsg.writeBlockId` writes the `id::` line of a block that a
 //! completion item referenced with a new id, when the block is in another file than the one
 //! being completed. `lsg.openJournal` shows the journal of today, tomorrow, yesterday or a
-//! date in the editor.
+//! date in the editor. `lsg.blockReference` answers with the reference to the block at a
+//! position, and writes the block's `id::` line when it has none.
 
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use logseq_gardener_sdk::index::{BlockIdWrite, LineIndex, RelativeDay, id_line_edit};
 use logseq_gardener_sdk::journals::parse_journal_reference;
@@ -12,8 +13,8 @@ use lsp_types::request::{ApplyWorkspaceEdit, ShowDocument};
 use lsp_types::{
     ApplyWorkspaceEditParams, Command, DocumentChangeOperation, DocumentChanges,
     ExecuteCommandOptions, ExecuteCommandParams, MessageType, OneOf,
-    OptionalVersionedTextDocumentIdentifier, Range, ShowDocumentParams, TextDocumentEdit, TextEdit,
-    Uri, WorkspaceEdit,
+    OptionalVersionedTextDocumentIdentifier, Range, ShowDocumentParams, TextDocumentEdit,
+    TextDocumentPositionParams, TextEdit, Uri, WorkspaceEdit,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -24,10 +25,15 @@ use crate::server::Server;
 
 pub(crate) const WRITE_BLOCK_ID: &str = "lsg.writeBlockId";
 pub(crate) const OPEN_JOURNAL: &str = "lsg.openJournal";
+pub(crate) const BLOCK_REFERENCE: &str = "lsg.blockReference";
 
 pub(crate) fn options() -> ExecuteCommandOptions {
     ExecuteCommandOptions {
-        commands: vec![WRITE_BLOCK_ID.to_owned(), OPEN_JOURNAL.to_owned()],
+        commands: vec![
+            WRITE_BLOCK_ID.to_owned(),
+            OPEN_JOURNAL.to_owned(),
+            BLOCK_REFERENCE.to_owned(),
+        ],
         ..ExecuteCommandOptions::default()
     }
 }
@@ -65,6 +71,7 @@ pub(crate) fn execute_command(
     match params.command.as_str() {
         WRITE_BLOCK_ID => write_block_id(server, params.arguments),
         OPEN_JOURNAL => open_journal(server, params.arguments),
+        BLOCK_REFERENCE => block_reference(server, params.arguments),
         command => Err(invalid(format!("lsg lsp has no command {command}"))),
     }
 }
@@ -115,6 +122,57 @@ fn open_journal(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Val
     })))
 }
 
+/// Answer with the reference to the block that holds a position, as Logseq's "Copy block
+/// ref" gives it, and write the block's `id::` line when it has none. The argument is a
+/// text document and a position.
+fn block_reference(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>> {
+    let at: TextDocumentPositionParams = arguments
+        .into_iter()
+        .next()
+        .and_then(|value| serde_json::from_value(value).ok())
+        .ok_or_else(|| {
+            invalid(format!(
+                "{BLOCK_REFERENCE} takes one argument with textDocument and position"
+            ))
+        })?;
+    let uri = at.text_document.uri.as_str();
+    let (Some(path), Some(document)) = (server.paths.relative_uri(uri), server.document(uri))
+    else {
+        return Err(failed(format!("{uri} is not a page of the garden")));
+    };
+    let offset = server.encoding.document_offset(document, at.position);
+    let found = match server.index.block_reference_at(&path, offset) {
+        Ok(found) => found,
+        Err(refusal) => {
+            let message = format!("lsg lsp has no block reference to copy: {refusal}.");
+            server.show(MessageType::WARNING, &message);
+            return Err(failed(message));
+        }
+    };
+    if let Some(write) = &found.write {
+        let text = document.source().to_owned();
+        let (uri, version) = match open_buffer(server, &path) {
+            Some((uri, version)) => (uri, Some(version)),
+            None => (server.paths.uri(&path), None),
+        };
+        send_id_line(server, &uri, version, &text, write.insert_at, &write.text)?;
+    }
+    Ok(Some(json!({
+        "id": found.id,
+        "reference": found.reference(),
+        "embed": found.embed(),
+        "wroteId": found.write.is_some(),
+    })))
+}
+
+/// The URI and version of the buffer the client has open for a file of the garden.
+fn open_buffer(server: &Server, path: &Path) -> Option<(String, i32)> {
+    server.versions.iter().find_map(|(open_uri, version)| {
+        (server.paths.relative_uri(open_uri).as_deref() == Some(path))
+            .then(|| (open_uri.clone(), *version))
+    })
+}
+
 fn write_block_id(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>> {
     let argument: WriteBlockId = arguments
         .into_iter()
@@ -123,10 +181,7 @@ fn write_block_id(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<V
         .ok_or_else(|| invalid(format!("{WRITE_BLOCK_ID} takes one object argument")))?;
     let uri = server.paths.uri(&argument.path);
     // The open buffer's text and version, or the indexed file.
-    let open = server.versions.iter().find_map(|(open_uri, version)| {
-        (server.paths.relative_uri(open_uri).as_deref() == Some(argument.path.as_path()))
-            .then(|| (open_uri.clone(), *version))
-    });
+    let open = open_buffer(server, &argument.path);
     let (uri, version, text) = match &open {
         Some((open_uri, version)) => match server.buffers.get(open_uri) {
             Some(text) => (open_uri.clone(), Some(*version), text.clone()),
@@ -152,11 +207,25 @@ fn write_block_id(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<V
         Ok(edit) => edit,
         Err(refusal) => return Err(refuse(server, &argument, refusal.to_string())),
     };
-    let lines = LineIndex::new(&text);
-    let position = server.encoding.position(&text, &lines, at);
+    send_id_line(server, &uri, version, &text, at, &line)?;
+    Ok(None)
+}
+
+/// Ask the client to insert an `id::` line at an offset of a document's text. The edit
+/// carries the buffer's version when the client has the document open.
+fn send_id_line(
+    server: &mut Server,
+    uri: &str,
+    version: Option<i32>,
+    text: &str,
+    at: usize,
+    line: &str,
+) -> Answer<()> {
+    let lines = LineIndex::new(text);
+    let position = server.encoding.position(text, &lines, at);
     let edit = TextEdit {
         range: Range::new(position, position),
-        new_text: line,
+        new_text: line.to_owned(),
     };
     let uri: Uri = uri
         .parse()
@@ -188,7 +257,7 @@ fn write_block_id(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<V
         label: Some("Write the block id".to_owned()),
         edit: workspace_edit,
     });
-    Ok(None)
+    Ok(())
 }
 
 fn refuse(server: &Server, argument: &WriteBlockId, reason: String) -> lsp_server::ResponseError {

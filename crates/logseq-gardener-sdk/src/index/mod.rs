@@ -71,7 +71,9 @@ pub use definition::Destination;
 pub use hints::{BlockHint, HINT_CHARACTERS};
 pub use hover::{BlockSummary, PageSummary, SUMMARY_LINES, Summary};
 pub use lines::{LineIndex, LinePosition};
-pub use new_ids::{BlockIdWrite, IdRefusal, id_line_edit, new_block_id};
+pub use new_ids::{
+    BlockIdWrite, BlockReference, IdRefusal, ReferenceRefusal, id_line_edit, new_block_id,
+};
 pub use occurrences::{BlockIdSite, Occurrence, OccurrenceKind, PropertyLine, SourceRange, Target};
 pub use outline::{BlockTree, PageMatch, TreeBlock, block_tree};
 pub use problems::{Problem, ProblemKind, RelatedLocation, Severity};
