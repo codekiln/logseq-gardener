@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Run the Neovim configuration from the docs page in headless Neovim and check that lsg lsp attaches to a fixture page, that a block folds with its children, that completion writes a new block id in another file, that go to definition opens the linked file and that a rename rewrites links and file names"
+#MISE description="Run the Neovim configuration from the docs page in headless Neovim and check that lsg lsp attaches to a fixture page, that a block folds with its children, that completion writes a new block id in another file, that go to definition opens the linked file, that :LsgJournal opens a day's journal and that a rename rewrites links and file names"
 #USAGE flag "-h --help" help="Show task help"
 set -euo pipefail
 
@@ -48,7 +48,11 @@ def blocks():
 folds = next((block for block in blocks() if "vim.lsp.foldexpr" in "\n".join(block)), None)
 if folds is None:
     sys.exit(f"error: {page} has no lua code block with the fold settings")
-open(target, "w", encoding="utf-8").write("\n".join(code + folds) + "\n")
+# The page's journal command: the lua code block that runs lsg.openJournal.
+journal = next((block for block in blocks() if "lsg.openJournal" in "\n".join(block)), None)
+if journal is None:
+    sys.exit(f"error: {page} has no lua code block with the journal command")
+open(target, "w", encoding="utf-8").write("\n".join(code + folds + journal) + "\n")
 PY
 
 cat >"$work/check.lua" <<'LUA'
@@ -144,6 +148,31 @@ follow("[[Malus]]", "pages/Fruit___Apple.md")
 follow("[[Fruit/Quince]]", "pages/Fruit___Quince.md")
 if vim.uv.fs_stat(garden .. "/pages/Fruit___Quince.md") then
   fail("go to definition created pages/Fruit___Quince.md")
+end
+
+-- :LsgJournal opens a journal with a file, one without a file, and today's.
+local function journal(argument, expected)
+  vim.api.nvim_set_current_buf(recipes)
+  vim.cmd("LsgJournal " .. argument)
+  local target = garden .. "/" .. expected
+  local function current()
+    local name = vim.api.nvim_buf_get_name(0)
+    return vim.uv.fs_realpath(name) or name
+  end
+  local opened = vim.wait(20000, function()
+    return current() == target
+  end, 50)
+  if not opened then
+    fail((":LsgJournal %s opened %s, expected %s"):format(argument, current(), target))
+  end
+  io.stdout:write((":LsgJournal %s opened %s\n"):format(argument, expected))
+end
+journal("2026-01-02", "journals/2026_01_02.md")
+journal("2026-01-04", "journals/2026_01_04.md")
+journal("", "journals/" .. os.date("%Y_%m_%d") .. ".md")
+journal("tomorrow", "journals/" .. os.date("%Y_%m_%d", os.time() + 86400) .. ".md")
+if vim.uv.fs_stat(garden .. "/journals/2026_01_04.md") then
+  fail(":LsgJournal created journals/2026_01_04.md")
 end
 
 -- Complete `((cool` in pages/Recipes.md and pick a block that writes no id. As a completion

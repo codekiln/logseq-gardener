@@ -45,10 +45,9 @@ pub(crate) fn completion(server: &mut Server, params: CompletionParams) -> Answe
         return Ok(CompletionList::default());
     };
     let here = server.paths.relative_uri(uri);
-    let found =
-        server
-            .index
-            .completions_in(here.as_deref(), Some(clock::today()), &context, LIMIT);
+    let found = server
+        .index
+        .completions_in(here.as_deref(), Some(clock::today()), &context, LIMIT);
     let position = |offset| server.encoding.position(text, &lines, offset);
     let range = Range::new(
         position(context.replace.start),

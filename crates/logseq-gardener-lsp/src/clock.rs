@@ -43,9 +43,10 @@ fn local() -> Option<JournalDate> {
 
 #[cfg(windows)]
 fn local() -> Option<JournalDate> {
-    /// Windows' `SYSTEMTIME`.
+    /// Windows' `SYSTEMTIME`. The call fills every field; the date needs three of them.
     #[repr(C)]
     #[derive(Default)]
+    #[allow(dead_code)]
     struct LocalTime {
         year: u16,
         month: u16,

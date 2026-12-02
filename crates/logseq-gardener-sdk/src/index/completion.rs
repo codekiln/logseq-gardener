@@ -111,7 +111,11 @@ impl RelativeDay {
     pub fn typed(typed: &str) -> Option<Self> {
         let typed = typed.to_ascii_lowercase();
         (typed.len() >= RELATIVE_DAY_TYPED_CHARS)
-            .then(|| Self::ALL.into_iter().find(|day| day.word().starts_with(&typed)))
+            .then(|| {
+                Self::ALL
+                    .into_iter()
+                    .find(|day| day.word().starts_with(&typed))
+            })
             .flatten()
     }
 
@@ -1143,7 +1147,10 @@ mod tests {
             RelativeDay::Yesterday.date(first),
             JournalDate::new(2024, 2, 29).unwrap()
         );
-        assert_eq!(RelativeDay::parse(" Tomorrow "), Some(RelativeDay::Tomorrow));
+        assert_eq!(
+            RelativeDay::parse(" Tomorrow "),
+            Some(RelativeDay::Tomorrow)
+        );
         assert_eq!(RelativeDay::parse("tom"), None);
     }
 
