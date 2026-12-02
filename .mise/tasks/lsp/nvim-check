@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Run the Neovim configuration from the docs page in headless Neovim and check that lsg lsp attaches to a fixture page, that a block folds with its children, that an inlay hint shows a referenced block's text, that completion writes a new block id in another file, that go to definition opens the linked file, that :LsgJournal opens a day's journal and that a rename rewrites links and file names"
+#MISE description="Run the Neovim configuration from the docs page in headless Neovim and check that lsg lsp attaches to a fixture page, that a block folds with its children, that an inlay hint shows a referenced block's text, that completion writes a new block id in another file, that go to definition opens the linked file, that :LsgJournal opens a day's journal, that :LsgCopyBlockRef copies a block reference and writes its id, and that a rename rewrites links and file names"
 #USAGE flag "-h --help" help="Show task help"
 set -euo pipefail
 
@@ -56,7 +56,11 @@ if journal is None:
 hints = next((block for block in blocks() if "vim.lsp.inlay_hint.enable" in "\n".join(block)), None)
 if hints is None:
     sys.exit(f"error: {page} has no lua code block that turns inlay hints on")
-open(target, "w", encoding="utf-8").write("\n".join(code + folds + journal + hints) + "\n")
+# The page's copy command: the lua code block that runs lsg.blockReference.
+copy = next((block for block in blocks() if "lsg.blockReference" in "\n".join(block)), None)
+if copy is None:
+    sys.exit(f"error: {page} has no lua code block with the copy command")
+open(target, "w", encoding="utf-8").write("\n".join(code + folds + journal + hints + copy) + "\n")
 PY
 
 cat >"$work/check.lua" <<'LUA'
@@ -244,6 +248,45 @@ if line ~= "- See ((" .. id .. "))" then
 end
 vim.cmd("silent wall")
 io.stdout:write("completion wrote id:: " .. id .. " in pages/Fruit___Apple.md\n")
+
+-- :LsgCopyBlockRef on a block without an id copies ((id)) and writes the id after the
+-- block's properties. On the same block again it copies the same id, and with ! the embed.
+local function copy(command)
+  vim.api.nvim_set_current_buf(recipes)
+  vim.api.nvim_win_set_cursor(0, { 1, 0 })
+  if vim.fn.search("\\V- Pear tart", "cw") == 0 then
+    fail("pages/Recipes.md has no - Pear tart")
+  end
+  vim.fn.setreg('"', "")
+  vim.cmd(command)
+  local copied = vim.wait(20000, function()
+    return vim.fn.getreg('"') ~= ""
+  end, 50)
+  if not copied then
+    fail(command .. " copied nothing")
+  end
+  return vim.fn.getreg('"')
+end
+local copied = copy("LsgCopyBlockRef")
+local tart = copied:match("^%(%((%x+%-%x+%-%x+%-%x+%-%x+)%)%)$")
+if not tart then
+  fail(":LsgCopyBlockRef copied " .. copied)
+end
+local has_id = vim.wait(20000, function()
+  local text = table.concat(vim.api.nvim_buf_get_lines(recipes, 0, -1, false), "\n")
+  return text:find("- Pear tart\n  type:: recipe\n  id:: " .. tart .. "\n", 1, true) ~= nil
+end, 50)
+if not has_id then
+  fail(":LsgCopyBlockRef wrote no id:: " .. tart .. " under - Pear tart in pages/Recipes.md")
+end
+if copy("LsgCopyBlockRef") ~= copied then
+  fail("a second :LsgCopyBlockRef copied " .. vim.fn.getreg('"') .. ", expected " .. copied)
+end
+if copy("LsgCopyBlockRef!") ~= "{{embed " .. copied .. "}}" then
+  fail(":LsgCopyBlockRef! copied " .. vim.fn.getreg('"'))
+end
+vim.cmd("silent wall")
+io.stdout:write(":LsgCopyBlockRef copied " .. copied .. " and wrote its id under - Pear tart\n")
 
 -- Rename the page of pages/Fruit.md from ordinary text in it. The namespace children, their
 -- links and their files follow, and :wall writes the links in the other files.
