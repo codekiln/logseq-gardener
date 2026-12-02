@@ -732,3 +732,97 @@ fn a_block_hint_skips_a_missing_block_and_shortens_a_long_line() {
     // nothing.
     assert_eq!(texts, ["Plan for é", &shortened, "Plan for é"]);
 }
+
+#[test]
+fn a_block_reference_gives_the_id_a_block_writes() {
+    let garden = sample();
+    let index = garden.load();
+    let apple = path("pages/Fruit___Apple.md");
+    // Anywhere in the block: its first line, its id line and the end of its last line.
+    for needle in ["Red and round", "round\n", &format!("id:: {FIRST}")] {
+        let found = index
+            .block_reference_at(apple, offset_of(&index, "pages/Fruit___Apple.md", needle))
+            .unwrap();
+        assert_eq!(found.id, FIRST);
+        assert_eq!(found.write, None);
+        assert_eq!(found.reference(), format!("(({FIRST}))"));
+        assert_eq!(found.embed(), format!("{{{{embed (({FIRST}))}}}}"));
+    }
+}
+
+#[test]
+fn a_block_reference_gives_a_block_without_an_id_a_new_one() {
+    let garden = Garden::new(&[(
+        "pages/Cake.md",
+        "type:: recipe\n\n- Cake\n  serves:: 8\n\t- Step one\n\t  more text\n\t- ```rust\n\t  let x = 1;\n\t  ```\n",
+    )]);
+    let index = garden.load();
+    let cake = path("pages/Cake.md");
+    let source = index.document(cake).unwrap().source().to_owned();
+    let written = |needle: &str| {
+        let found = index
+            .block_reference_at(cake, source.find(needle).unwrap())
+            .unwrap();
+        let write = found.write.clone().unwrap();
+        assert_eq!(write.id, found.id);
+        assert_eq!(write.path, cake);
+        let mut text = source.clone();
+        text.insert_str(write.insert_at, &write.text);
+        text.replace(&found.id, "ID")
+    };
+    // After the block's properties, and before its children.
+    assert_eq!(
+        written("Cake"),
+        source.replace("  serves:: 8\n", "  serves:: 8\n  id:: ID\n")
+    );
+    // From a later line of a nested block, with that block's indentation.
+    assert_eq!(
+        written("more text"),
+        source.replace("\t- Step one\n", "\t- Step one\n\t  id:: ID\n")
+    );
+    // Before the text of a block that opens with a code block.
+    assert_eq!(
+        written("let x"),
+        source.replace("\t- ```rust\n", "\t- id:: ID\n\t  ```rust\n")
+    );
+    // Two requests give two ids.
+    let ids: Vec<String> = (0..2)
+        .map(|_| index.block_reference_at(cake, source.len()).unwrap().id)
+        .collect();
+    assert_ne!(ids[0], ids[1]);
+}
+
+#[test]
+fn a_block_reference_is_refused_outside_a_block_and_for_an_id_logseq_moves() {
+    let garden = sample();
+    garden.write("pages/Odd.md", "- Odd\n  id:: not a uuid\n");
+    let index = garden.load();
+    let apple = path("pages/Fruit___Apple.md");
+    // The page properties come before the first bullet.
+    assert_eq!(
+        index.block_reference_at(apple, 0),
+        Err(ReferenceRefusal::NoBlock)
+    );
+    assert_eq!(
+        index.block_reference_at(path("pages/None.md"), 0),
+        Err(ReferenceRefusal::NoBlock)
+    );
+    // The journal's block is the one Logseq gives the shared id.
+    assert_eq!(
+        index.block_reference_at(apple, offset_of(&index, "pages/Fruit___Apple.md", "Shared")),
+        Err(ReferenceRefusal::IdOfAnotherBlock {
+            id: SHARED.to_owned()
+        })
+    );
+    assert_eq!(
+        index
+            .block_reference_at(path("journals/2026_01_02.md"), 3)
+            .unwrap()
+            .id,
+        SHARED
+    );
+    assert_eq!(
+        index.block_reference_at(path("pages/Odd.md"), 2),
+        Err(ReferenceRefusal::UnreadableId)
+    );
+}

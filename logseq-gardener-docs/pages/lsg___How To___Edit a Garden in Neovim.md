@@ -4,7 +4,7 @@ see-also:: [[lsg/Ref/Command Line]], [[lsg/Ref/Language Server/Performance]], [[
 - # How To Edit a Garden in Neovim
 	- ## Overview
 		- `lsg lsp` is a language server for Logseq Markdown gardens. Neovim starts it when you open a page or journal, and the server reads the whole garden so it can tell the editor where each page link, tag, block reference and property leads.
-		- With the server attached you can complete page links, tags, block references and properties as you type, jump from a link to its page or block, list every place that links to a page or a block, and read a page or block in a hover window. You can rename a page or tag and have every link, namespace child and file name follow, and rename a property key on every line that writes it. You can fold a block with its children, open a page with the blocks Logseq shows collapsed already folded, list a page's blocks and find any page by part of its name. You can link and open the journal of today, tomorrow or yesterday by that word. The server reports broken block references and repeated block ids as diagnostics, and keeps its index of the garden current while you edit.
+		- With the server attached you can complete page links, tags, block references and properties as you type, jump from a link to its page or block, list every place that links to a page or a block, and read a page or block in a hover window. You can rename a page or tag and have every link, namespace child and file name follow, and rename a property key on every line that writes it. You can fold a block with its children, open a page with the blocks Logseq shows collapsed already folded, list a page's blocks and find any page by part of its name. You can link and open the journal of today, tomorrow or yesterday by that word, and copy a reference to the block under the cursor. The server reports broken block references and repeated block ids as diagnostics, and keeps its index of the garden current while you edit.
 	- ## Prerequisites
 		- Neovim 0.11 or later.
 		- `lsg` on your `PATH`, installed as [[lsg/How To/Install with mise]] shows.
@@ -167,6 +167,33 @@ see-also:: [[lsg/Ref/Command Line]], [[lsg/Ref/Language Server/Performance]], [[
 			- After `((66f1a2b0-0000-4000-8000-000000000001))`, Neovim then shows `An apple is red or green.`, the first line of the block with that id. The file stays as written.
 			- A hint shows a heading without its `#` marks and stops after 60 characters with `…`. A reference to an id that no block writes gets a diagnostic and no hint.
 			- `<leader>uh` in LazyVim, or `:lua vim.lsp.inlay_hint.enable(not vim.lsp.inlay_hint.is_enabled())`, turns the hints off and on.
+		- ### 13. Copy a reference to a block
+			- Logseq's "Copy block ref" gives a block an id and copies `((id))`. The server's `lsg.blockReference` command does the same for the block under the cursor. Add this to your configuration to run it as `:LsgCopyBlockRef`:
+				- ```lua
+				  vim.api.nvim_create_user_command("LsgCopyBlockRef", function(opts)
+				    local bufnr = vim.api.nvim_get_current_buf()
+				    local client = vim.lsp.get_clients({ name = "logseq_gardener", bufnr = bufnr })[1]
+				    if not client then
+				      vim.notify("lsg lsp is not attached to this buffer.", vim.log.levels.WARN)
+				      return
+				    end
+				    client:request("workspace/executeCommand", {
+				      command = "lsg.blockReference",
+				      arguments = { vim.lsp.util.make_position_params(0, client.offset_encoding) },
+				    }, function(err, result)
+				      if err or not result then
+				        return
+				      end
+				      local text = opts.bang and result.embed or result.reference
+				      vim.fn.setreg('"', text)
+				      pcall(vim.fn.setreg, "+", text)
+				      vim.notify("Copied " .. text)
+				    end, bufnr)
+				  end, { bang = true, desc = "Copy a reference to the cursor's block, or an embed with !" })
+				  ```
+			- Put the cursor anywhere in a block and run `:LsgCopyBlockRef`. The reference, such as `((66f1a2b0-0000-4000-8000-000000000001))`, goes to the unnamed register and to the system clipboard, so `p` pastes it. `:LsgCopyBlockRef!` copies `{{embed ((id))}}`.
+			- A block without an `id::` gets one where Logseq writes it: under the block's first line, after any properties it already has. Neovim changes the buffer and leaves it unsaved, so write it with `:w`.
+			- The server copies nothing and says why when the cursor is in the page properties above the first block, or when another block writes the same id and Logseq keeps the id on that block.
 	- ## What the server reads
 		- The server reads `:file/name-format`, `:journal/page-title-format`, `:journal/file-name-format` and `:hidden` from `logseq/config.edn`, then every Markdown file beneath `pages/` and `journals/`. It skips names that start with a dot, `node_modules` and the paths `:hidden` lists. On the encode garden, about 9,300 pages and 525 journals, reading takes a little over a second, and Neovim shows the progress. [[lsg/Ref/Language Server/Performance]] records how long the server takes to load that garden and to answer each request.
 		- The text in an open buffer takes the place of its file until you close the buffer, so the server sees edits you have not saved.

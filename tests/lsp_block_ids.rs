@@ -51,7 +51,7 @@ fn the_server_advertises_the_block_id_command() {
     let client = Client::start(&garden, Options::default());
     assert_eq!(
         client.initialize_result["capabilities"]["executeCommandProvider"]["commands"],
-        json!(["lsg.writeBlockId", "lsg.openJournal"])
+        json!(["lsg.writeBlockId", "lsg.openJournal", "lsg.blockReference"])
     );
     assert_eq!(client.shutdown().code(), Some(0));
 }

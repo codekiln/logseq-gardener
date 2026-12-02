@@ -4,6 +4,8 @@
 //! form of Logseq's `new-block-id`, and [`id_line_edit`] says where the `id::` line goes, at
 //! the end of the property lines after the block's first line, or before the text of a block
 //! that opens with a code block, a quote or a table, as Logseq's `insert-property` puts it.
+//! [`GardenIndex::block_reference_at`] gives the reference to the block that holds an offset,
+//! as Logseq's `copy-block-ref!` does: the id the block writes, or a new one to write.
 //!
 //! ```
 //! use logseq_gardener_sdk::index::id_line_edit;
@@ -18,11 +20,12 @@
 use std::collections::hash_map::RandomState;
 use std::fmt;
 use std::hash::{BuildHasher, Hasher};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use super::GardenIndex;
 use super::completion::{block_text, is_property_line};
 
 /// A new block id: a lower-case hyphenated UUID whose first eight hex digits are the Unix
@@ -152,6 +155,106 @@ pub fn id_line_edit(
     } else {
         (at, format!("{line}\n"))
     })
+}
+
+/// A reference to one block: its id, and the edit that writes the id when the block has none.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BlockReference {
+    /// The id the block writes, in lower case, or a new id.
+    pub id: String,
+    /// The `id::` line to write, for a block that writes no id.
+    pub write: Option<BlockIdWrite>,
+}
+
+impl BlockReference {
+    /// The reference as a page writes it: `((id))`.
+    pub fn reference(&self) -> String {
+        format!("(({}))", self.id)
+    }
+
+    /// The embed of the block as a page writes it: `{{embed ((id))}}`.
+    pub fn embed(&self) -> String {
+        format!("{{{{embed (({}))}}}}", self.id)
+    }
+}
+
+/// Why an offset of a document gives no block reference.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ReferenceRefusal {
+    /// The index holds no document at the path, or the offset is before its first bullet.
+    NoBlock,
+    /// The block writes an id that Logseq gives to another block, which reads it first.
+    IdOfAnotherBlock { id: String },
+    /// The block writes an `id::` line whose value is not a UUID.
+    UnreadableId,
+}
+
+impl fmt::Display for ReferenceRefusal {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::NoBlock => write!(f, "the cursor is in no block"),
+            Self::IdOfAnotherBlock { id } => write!(
+                f,
+                "another block also writes the id {id}, and Logseq keeps the id on that block"
+            ),
+            Self::UnreadableId => write!(f, "the block's id:: line holds no UUID"),
+        }
+    }
+}
+
+impl GardenIndex {
+    /// The reference to the block that holds `offset` in the document at `path`: the last
+    /// bullet that starts at or before the offset. A block that writes an id gives that id.
+    /// A block that writes none gives a new id and the line that writes it, placed by
+    /// [`id_line_edit`].
+    pub fn block_reference_at(
+        &self,
+        path: &Path,
+        offset: usize,
+    ) -> Result<BlockReference, ReferenceRefusal> {
+        let document = self.documents.get(path).ok_or(ReferenceRefusal::NoBlock)?;
+        let bullet = document
+            .bullets
+            .partition_point(|bullet| bullet.start <= offset)
+            .checked_sub(1)
+            .map(|at| &document.bullets[at])
+            .ok_or(ReferenceRefusal::NoBlock)?;
+        if let Some(site) = document
+            .block_ids
+            .iter()
+            .find(|site| site.block_start == bullet.start)
+        {
+            let kept_here = self.block(&site.id).is_some_and(|kept| {
+                kept.document.path() == path && kept.site.block_start == bullet.start
+            });
+            return if kept_here {
+                Ok(BlockReference {
+                    id: site.id.clone(),
+                    write: None,
+                })
+            } else {
+                Err(ReferenceRefusal::IdOfAnotherBlock {
+                    id: site.id.clone(),
+                })
+            };
+        }
+        let source = document.source();
+        let first_line = block_text(source, bullet.start);
+        let id = new_block_id();
+        let (insert_at, text) = id_line_edit(source, bullet.start, &first_line, &id)
+            .map_err(|_| ReferenceRefusal::UnreadableId)?;
+        Ok(BlockReference {
+            id: id.clone(),
+            write: Some(BlockIdWrite {
+                path: path.to_path_buf(),
+                block_start: bullet.start,
+                first_line,
+                id,
+                insert_at,
+                text,
+            }),
+        })
+    }
 }
 
 /// Whether a property line writes the block's id.
