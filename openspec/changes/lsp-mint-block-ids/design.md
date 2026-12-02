@@ -36,7 +36,11 @@ At one or two characters, nearly every bullet matches and the 100-item list says
 
 ### The command checks the block again
 
-Between the menu and the command, the person or another program may edit the file. `GardenIndex::write_block_id` reads the current text, the open buffer's or the file's, and checks the bullet, its first line and the absence of an id before it returns the edit. A changed block gives a refusal that the server shows.
+Between the menu and the command, the person or another program may edit the file. The server passes the current text, the open buffer's or the file's, to `index::id_line_edit`, which checks the bullet, its first line and the absence of an id before it returns the edit. A changed block gives a refusal that the server shows.
+
+### The block being typed is left out
+
+The text typed after `((` is part of the current block's first line, so that block always matches. Logseq leaves the current block out of its block search, and `GardenIndex::completions_in` takes the document's path and leaves out the bullet that holds the cursor.
 
 ### Ids from the clock and a random hasher
 

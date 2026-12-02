@@ -1,0 +1,149 @@
+//! `workspace/executeCommand`: `lsg.writeBlockId` writes the `id::` line of a block that a
+//! completion item referenced with a new id, when the block is in another file than the one
+//! being completed.
+
+use std::collections::HashMap;
+use std::path::PathBuf;
+
+use logseq_gardener_sdk::index::{BlockIdWrite, LineIndex, id_line_edit};
+use lsp_types::request::ApplyWorkspaceEdit;
+use lsp_types::{
+    ApplyWorkspaceEditParams, Command, DocumentChangeOperation, DocumentChanges,
+    ExecuteCommandOptions, ExecuteCommandParams, MessageType, OneOf,
+    OptionalVersionedTextDocumentIdentifier, Range, TextDocumentEdit, TextEdit, Uri, WorkspaceEdit,
+};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+use crate::dispatch::{Answer, failed, invalid};
+use crate::server::Server;
+
+pub(crate) const WRITE_BLOCK_ID: &str = "lsg.writeBlockId";
+
+pub(crate) fn options() -> ExecuteCommandOptions {
+    ExecuteCommandOptions {
+        commands: vec![WRITE_BLOCK_ID.to_owned()],
+        ..ExecuteCommandOptions::default()
+    }
+}
+
+/// The argument of `lsg.writeBlockId`.
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct WriteBlockId {
+    /// The block's file, relative to the garden root.
+    path: PathBuf,
+    block_start: usize,
+    first_line: String,
+    id: String,
+}
+
+/// The command a completion item carries to write a new id in another file.
+pub(crate) fn write_block_id_command(write: &BlockIdWrite) -> Command {
+    let argument = WriteBlockId {
+        path: write.path.clone(),
+        block_start: write.block_start,
+        first_line: write.first_line.clone(),
+        id: write.id.clone(),
+    };
+    Command {
+        title: "Write the block id".to_owned(),
+        command: WRITE_BLOCK_ID.to_owned(),
+        arguments: serde_json::to_value(argument).ok().map(|value| vec![value]),
+    }
+}
+
+pub(crate) fn execute_command(
+    server: &mut Server,
+    params: ExecuteCommandParams,
+) -> Answer<Option<Value>> {
+    if params.command != WRITE_BLOCK_ID {
+        return Err(invalid(format!(
+            "lsg lsp has no command {}",
+            params.command
+        )));
+    }
+    let argument: WriteBlockId = params
+        .arguments
+        .into_iter()
+        .next()
+        .and_then(|value| serde_json::from_value(value).ok())
+        .ok_or_else(|| invalid(format!("{WRITE_BLOCK_ID} takes one object argument")))?;
+    let uri = server.paths.uri(&argument.path);
+    // The open buffer's text and version, or the indexed file.
+    let open = server.versions.iter().find_map(|(open_uri, version)| {
+        (server.paths.relative_uri(open_uri).as_deref() == Some(argument.path.as_path()))
+            .then(|| (open_uri.clone(), *version))
+    });
+    let (uri, version, text) = match &open {
+        Some((open_uri, version)) => match server.buffers.get(open_uri) {
+            Some(text) => (open_uri.clone(), Some(*version), text.clone()),
+            None => return Err(failed("the block's buffer has no text")),
+        },
+        None => match server.index.document(&argument.path) {
+            Some(document) => (uri, None, document.source().to_owned()),
+            None => {
+                return Err(refuse(
+                    server,
+                    &argument,
+                    "the file is not in the garden".to_owned(),
+                ));
+            }
+        },
+    };
+    let (at, line) = match id_line_edit(
+        &text,
+        argument.block_start,
+        &argument.first_line,
+        &argument.id,
+    ) {
+        Ok(edit) => edit,
+        Err(refusal) => return Err(refuse(server, &argument, refusal.to_string())),
+    };
+    let lines = LineIndex::new(&text);
+    let position = server.encoding.position(&text, &lines, at);
+    let edit = TextEdit {
+        range: Range::new(position, position),
+        new_text: line,
+    };
+    let uri: Uri = uri
+        .parse()
+        .map_err(|_| failed(format!("{uri} is not a URI")))?;
+    let supports_versions = server
+        .client
+        .workspace
+        .as_ref()
+        .and_then(|workspace| workspace.workspace_edit.as_ref())
+        .and_then(|edit| edit.document_changes)
+        == Some(true);
+    let workspace_edit = if supports_versions || version.is_some() {
+        WorkspaceEdit {
+            document_changes: Some(DocumentChanges::Operations(vec![
+                DocumentChangeOperation::Edit(TextDocumentEdit {
+                    text_document: OptionalVersionedTextDocumentIdentifier { uri, version },
+                    edits: vec![OneOf::Left(edit)],
+                }),
+            ])),
+            ..WorkspaceEdit::default()
+        }
+    } else {
+        WorkspaceEdit {
+            changes: Some(HashMap::from([(uri, vec![edit])])),
+            ..WorkspaceEdit::default()
+        }
+    };
+    server.request::<ApplyWorkspaceEdit>(ApplyWorkspaceEditParams {
+        label: Some("Write the block id".to_owned()),
+        edit: workspace_edit,
+    });
+    Ok(None)
+}
+
+fn refuse(server: &Server, argument: &WriteBlockId, reason: String) -> lsp_server::ResponseError {
+    let message = format!(
+        "lsg lsp wrote no id in {}: {reason}. The reference names an id no block writes yet.",
+        argument.path.display()
+    );
+    server.show(MessageType::WARNING, &message);
+    failed(message)
+}

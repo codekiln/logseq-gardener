@@ -67,6 +67,21 @@ impl Server {
         let _ = self.connection.sender.send(notification.into());
     }
 
+    /// Send a request to the client. The main loop ignores the client's answer.
+    pub(crate) fn request<R: lsp_types::request::Request>(&mut self, params: R::Params) {
+        let id = self.request_id();
+        let request = Request::new(id, R::METHOD.to_owned(), params);
+        let _ = self.connection.sender.send(request.into());
+    }
+
+    /// Show a message to the person.
+    pub(crate) fn show(&self, typ: MessageType, message: &str) {
+        self.notify::<ShowMessage>(ShowMessageParams {
+            typ,
+            message: message.to_owned(),
+        });
+    }
+
     fn request_id(&mut self) -> RequestId {
         self.next_request += 1;
         RequestId::from(format!("lsg-{}", self.next_request))

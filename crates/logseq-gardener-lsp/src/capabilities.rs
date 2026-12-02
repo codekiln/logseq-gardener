@@ -6,7 +6,7 @@ use lsp_types::{
     WorkDoneProgressOptions,
 };
 
-use crate::features::completion;
+use crate::features::{commands, completion};
 use crate::positions::Encoding;
 
 /// The capabilities in the `initialize` response. A feature adds its provider here.
@@ -30,6 +30,7 @@ pub(crate) fn server_capabilities(encoding: Encoding) -> ServerCapabilities {
         document_symbol_provider: Some(OneOf::Left(true)),
         workspace_symbol_provider: Some(OneOf::Left(true)),
         completion_provider: Some(completion::options()),
+        execute_command_provider: Some(commands::options()),
         rename_provider: Some(OneOf::Right(RenameOptions {
             prepare_provider: Some(true),
             work_done_progress_options: WorkDoneProgressOptions::default(),

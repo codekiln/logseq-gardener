@@ -2,7 +2,7 @@
 
 ### Requirement: Block candidates
 
-For a block reference, the index SHALL offer each block id that a block writes, with the text of the block Logseq gives the id and the title of its page. When the typed text holds at least three characters, it SHALL also offer each block that writes no id, with its first line and the title of its page. A block SHALL match when its text holds every word of the typed text, without regard to letter case. A candidate SHALL insert the id followed by `))`.
+For a block reference, the index SHALL offer each block id that a block writes, with the text of the block Logseq gives the id and the title of its page. When the typed text holds at least three characters, it SHALL also offer each block that writes no id, with its first line and the title of its page, leaving out the block that holds the cursor. A block SHALL match when its text holds every word of the typed text, without regard to letter case. A candidate SHALL insert the id followed by `))`.
 
 #### Scenario: A block by its text
 
@@ -13,6 +13,11 @@ For a block reference, the index SHALL offer each block id that a block writes, 
 
 - **WHEN** the typed text after `((` is `cool cellar` and the block `Keeps for months in a cool cellar.` writes no id
 - **THEN** a candidate offers that block with a new id, inserts the new id and `))`, and carries the edit that writes the id on the block
+
+#### Scenario: The block being typed
+
+- **WHEN** the typed text after `((` is `apart pear` in the block `- See ((apart pear`
+- **THEN** no candidate is the block `See ((apart pear`
 
 #### Scenario: Short typed text
 

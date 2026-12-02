@@ -37,6 +37,7 @@ mod completion;
 mod definition;
 mod hover;
 mod lines;
+mod new_ids;
 mod occurrences;
 mod outline;
 mod problems;
@@ -67,6 +68,7 @@ pub use completion::{
 pub use definition::Destination;
 pub use hover::{BlockSummary, PageSummary, SUMMARY_LINES, Summary};
 pub use lines::{LineIndex, LinePosition};
+pub use new_ids::{BlockIdWrite, IdRefusal, id_line_edit, new_block_id};
 pub use occurrences::{BlockIdSite, Occurrence, OccurrenceKind, PropertyLine, SourceRange, Target};
 pub use outline::{BlockTree, PageMatch, TreeBlock, block_tree};
 pub use problems::{Problem, ProblemKind, RelatedLocation, Severity};
@@ -104,6 +106,8 @@ pub struct IndexedDocument {
     pub properties: Vec<PropertyLine>,
     /// Every block that writes a valid id, in source order.
     pub block_ids: Vec<BlockIdSite>,
+    /// Every bullet, in source order.
+    pub bullets: Vec<Bullet>,
     /// Whether the page holds no text, which changes how an alias of its title resolves.
     empty: bool,
 }
@@ -131,6 +135,15 @@ impl IndexedDocument {
             .find(|occurrence| occurrence.range.contains(offset))
             .or_else(|| before.clone().find(|o| o.range.end == offset))
     }
+}
+
+/// One bullet of a document, for matching blocks by their text.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Bullet {
+    /// The start of the bullet's line, as in [`BlockIdSite::block_start`].
+    pub start: usize,
+    /// The first line without its dash, normalized for search.
+    pub searched: String,
 }
 
 /// What a page name leads to.
@@ -501,6 +514,15 @@ impl GardenIndex {
         };
         let parsed = parse_document(&source);
         let found = occurrences::extract(&source, &parsed.blocks);
+        let bullets = crate::outline::Outline::from_blocks(&parsed.blocks)
+            .blocks
+            .iter()
+            .filter_map(|block| block.start)
+            .map(|start| Bullet {
+                start,
+                searched: crate::search::normalize(&completion::block_text(&source, start)),
+            })
+            .collect();
         let document = GardenDocument {
             relative_path: path.to_path_buf(),
             kind,
@@ -531,6 +553,7 @@ impl GardenIndex {
             occurrences: found.occurrences,
             properties: found.properties,
             block_ids: found.block_ids,
+            bullets,
             document,
         };
         self.count(&indexed, true);
