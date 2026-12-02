@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Run the Neovim configuration from the docs page in headless Neovim and check that lsg lsp attaches to a fixture page, that a block folds with its children, that an inlay hint shows a referenced block's text, that completion writes a new block id in another file, that go to definition opens the linked file, that :LsgJournal opens a day's journal, that :LsgCopyBlockRef copies a block reference and writes its id, and that a rename rewrites links and file names"
+#MISE description="Run the Neovim configuration from the docs page in headless Neovim and check that lsg lsp attaches to a fixture page, that a block folds with its children, that an inlay hint shows a referenced block's text, that completion writes a new block id in another file, that go to definition opens the linked file, that :LsgJournal opens a day's journal, that :LsgCopyBlockRef copies a block reference and writes its id, that a code action creates the file of a linked page, and that a rename rewrites links and file names"
 #USAGE flag "-h --help" help="Show task help"
 set -euo pipefail
 
@@ -288,6 +288,46 @@ end
 vim.cmd("silent wall")
 io.stdout:write(":LsgCopyBlockRef copied " .. copied .. " and wrote its id under - Pear tart\n")
 
+-- The code action on a link to a page without a file opens a buffer for the file with one
+-- empty bullet, and :wall writes it. vim.lsp.buf.code_action is what `gra` runs, and `apply`
+-- takes the only action offered.
+if not client.server_capabilities.codeActionProvider then
+  fail("the server offers no code actions")
+end
+vim.api.nvim_set_current_buf(recipes)
+vim.api.nvim_win_set_cursor(0, { 1, 0 })
+if vim.fn.search("\\V[[Fruit/Quince]]", "cw") == 0 then
+  fail("pages/Recipes.md has no [[Fruit/Quince]]")
+end
+vim.cmd("normal! 3l")
+local quince = garden .. "/pages/Fruit___Quince.md"
+vim.lsp.buf.code_action({ apply = true })
+local created = vim.wait(20000, function()
+  local buf = vim.fn.bufnr(quince)
+  return buf ~= -1 and table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), "\n") == "-"
+end, 50)
+if not created then
+  fail("the code action on [[Fruit/Quince]] gave pages/Fruit___Quince.md no buffer with a bullet")
+end
+if vim.api.nvim_get_current_buf() ~= recipes then
+  fail("the code action left pages/Recipes.md")
+end
+vim.cmd("silent wall")
+if not vim.uv.fs_stat(quince) or table.concat(vim.fn.readfile(quince), "\n") ~= "-" then
+  fail(":wall after the code action did not write pages/Fruit___Quince.md with a bullet")
+end
+-- With the file written, the server offers nothing on the same link.
+local offered = vim.wait(20000, function()
+  local params = vim.lsp.util.make_range_params(0, client.offset_encoding)
+  params.context = { diagnostics = {} }
+  local answer = client:request_sync("textDocument/codeAction", params, 20000, recipes)
+  return answer and answer.result and #answer.result == 0
+end, 50)
+if not offered then
+  fail("the server still offers to create pages/Fruit___Quince.md")
+end
+io.stdout:write("the code action on [[Fruit/Quince]] created pages/Fruit___Quince.md\n")
+
 -- Rename the page of pages/Fruit.md from ordinary text in it. The namespace children, their
 -- links and their files follow, and :wall writes the links in the other files.
 if not client.server_capabilities.renameProvider then
@@ -331,14 +371,14 @@ local function expect_text(file, text)
     fail(("%s does not hold %s after the rename:\n%s"):format(file, text, content))
   end
 end
-rename("pages/Fruit.md", "Orchard", "Orchard.md Orchard___Apple.md Orchard___Pear.md Recipes.md multi word.md")
+rename("pages/Fruit.md", "Orchard", "Orchard.md Orchard___Apple.md Orchard___Pear.md Orchard___Quince.md Recipes.md multi word.md")
 expect_text("pages/Recipes.md", "see [[Orchard/Apple]] and [the pear page]([[Orchard/Pear]])")
 expect_text("pages/Recipes.md", "\t- Peel four [[Malus]] from the cellar.")
 expect_text("pages/Orchard___Pear.md", "tags:: [[Orchard]]")
 expect_text("journals/2026_01_02.md", "- TODO buy more [[Orchard/apple]]")
 -- A rename that changes only letter case, which a file system that ignores case treats as
 -- one file name.
-rename("pages/Orchard.md", "orchard", "Recipes.md multi word.md orchard.md orchard___Apple.md orchard___Pear.md")
+rename("pages/Orchard.md", "orchard", "Recipes.md multi word.md orchard.md orchard___Apple.md orchard___Pear.md orchard___Quince.md")
 expect_text("pages/Recipes.md", "{{embed [[orchard/Pear]]}}")
 vim.cmd("qall!")
 LUA

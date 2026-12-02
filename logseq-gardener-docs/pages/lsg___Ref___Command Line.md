@@ -61,7 +61,7 @@ see-also:: [[lsg/How To/Look Up a Page File]], [[lsg/How To/Edit a Garden in Neo
 		- The server asks for incremental text synchronization. The text of an open buffer takes the place of its file until the buffer closes.
 		- For changes made outside the editor, the server registers `workspace/didChangeWatchedFiles` for `pages/**/*.md`, `journals/**/*.md` and `logseq/config.edn` when the editor supports dynamic registration, and watches those folders itself otherwise: through the operating system's file events on Linux and Windows, and by comparing modification times every two seconds on macOS. A change to `logseq/config.edn` reads the whole garden again.
 		- Positions use `utf-8` when the editor lists it in `general.positionEncodings`, and `utf-16` otherwise.
-		- The server advertises no formatting and writes no file. A rename answers with an edit that the editor applies.
+		- The server advertises no formatting and writes no file. A rename and a code action answer with an edit that the editor applies.
 		- [[lsg/Ref/Language Server/Performance]] records the time to load the encode garden and the response time of each request, and `mise run lsp:perf <garden>` measures them again.
 		- ### Navigation
 			- | Request | Answer |
@@ -79,6 +79,10 @@ see-also:: [[lsg/How To/Look Up a Page File]], [[lsg/How To/Edit a Garden in Neo
 			  | `textDocument/foldingRange` | One range per block that spans more than one line, from the bullet's line to the block's last line that is not blank, children included, with the block's first line as `collapsedText`. One range for page properties before the first bullet that span more than one line. A block that writes `collapsed:: true` has the kind `region`; other ranges have no kind |
 			  | `textDocument/documentSymbol` | The block outline as nested `DocumentSymbol`s. The name is the block's first line without its dash, a heading without its `#` marks, or `(empty block)`. The kind is `Namespace` for a heading and `String` otherwise. The range covers the block and its children; the selection range is the first line |
 			  | `workspace/symbol` | At most 100 pages and journals that have a file, matched by title or alias in the order of page name completion, or in title order for an empty query. The kind is `File` for a page and `Event` for a journal; `containerName` holds the alias that matched; the location is the start of the file |
+		- ### Code actions
+			- The server answers `textDocument/codeAction` and advertises the kind `refactor`. For each page without a file that the requested range names, it answers with one action titled `Create the page <name>`, or `Create the journal <title>` for a name that spells a date. A page link, tag, page embed or page name in a property value names a page when it touches the range, also at the range's ends. A page that several of them name gets one action.
+			- The action's `edit` holds two `documentChanges`: a `create` of the file Logseq would create, with `ignoreIfExists`, and a text edit with a null version that inserts `-`, one empty bullet, at the start of that file. Logseq reads no page from an empty file.
+			- The server answers with no action when the editor does not list `create` in `workspace.workspaceEdit.resourceOperations`, when the request's `only` list leaves out `refactor`, and for a page whose path already holds a file with text or a document of the index.
 		- ### Completion
 			- The server answers `textDocument/completion` and advertises the trigger characters `[`, `#`, `(` and `:`. It reads the text of the cursor's line to decide what is being typed:
 			- | Text before the cursor | Items | Text an item inserts |
