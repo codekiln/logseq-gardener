@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.57](https://github.com/codekiln/logseq-gardener/compare/v0.0.56...v0.0.57) - 2026-12-02
+
+### Added
+
+- *(lsp)* complete today, tomorrow and yesterday to a journal and open a day's journal (#682)
+
 ## [0.0.56](https://github.com/codekiln/logseq-gardener/compare/v0.0.55...v0.0.56) - 2026-12-02
 
 ### Added
