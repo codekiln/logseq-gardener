@@ -2,7 +2,8 @@
 //!
 //! The SDK reads what is being typed and ranks the candidates. This module turns each
 //! candidate into an item whose text edit replaces the typed text and a closing `]]` or `))`
-//! after the cursor.
+//! after the cursor. The server tells the SDK the local date, so `[[today`, `[[tomorrow` and
+//! `[[yesterday` offer that day's journal.
 
 use logseq_gardener_sdk::index::{Candidate, CandidateKind, LineIndex, completion_context};
 use lsp_types::{
@@ -10,6 +11,7 @@ use lsp_types::{
     CompletionOptions, CompletionParams, CompletionTextEdit, Range, TextEdit,
 };
 
+use crate::clock;
 use crate::dispatch::Answer;
 use crate::features::commands;
 use crate::server::Server;
@@ -45,7 +47,7 @@ pub(crate) fn completion(server: &mut Server, params: CompletionParams) -> Answe
     let here = server.paths.relative_uri(uri);
     let found = server
         .index
-        .completions_in(here.as_deref(), &context, LIMIT);
+        .completions_in(here.as_deref(), Some(clock::today()), &context, LIMIT);
     let position = |offset| server.encoding.position(text, &lines, offset);
     let range = Range::new(
         position(context.replace.start),
@@ -81,6 +83,7 @@ pub(crate) fn completion(server: &mut Server, params: CompletionParams) -> Answe
 
 fn item(candidate: Candidate, rank: usize, range: Range) -> CompletionItem {
     let detail = match (candidate.kind, &candidate.page, candidate.uses) {
+        _ if candidate.day.is_some() => candidate.day.map(|day| day.word().to_owned()),
         (CandidateKind::Alias, Some(page), _) => Some(format!("alias of {page}")),
         (_, Some(page), _) => Some(page.clone()),
         (CandidateKind::Journal, ..) => Some("journal".to_owned()),

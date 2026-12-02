@@ -10,6 +10,7 @@
 //! [`positions`].
 
 mod capabilities;
+mod clock;
 mod dispatch;
 mod features;
 mod positions;

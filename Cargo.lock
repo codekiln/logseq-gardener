@@ -245,6 +245,7 @@ name = "logseq-gardener-lsp"
 version = "0.0.56"
 dependencies = [
  "crossbeam-channel",
+ "libc",
  "logseq-gardener-sdk",
  "lsp-server",
  "lsp-types",

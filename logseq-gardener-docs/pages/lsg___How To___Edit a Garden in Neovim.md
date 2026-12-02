@@ -4,7 +4,7 @@ see-also:: [[lsg/Ref/Command Line]], [[lsg/Ref/Language Server/Performance]], [[
 - # How To Edit a Garden in Neovim
 	- ## Overview
 		- `lsg lsp` is a language server for Logseq Markdown gardens. Neovim starts it when you open a page or journal, and the server reads the whole garden so it can tell the editor where each page link, tag, block reference and property leads.
-		- With the server attached you can complete page links, tags, block references and properties as you type, jump from a link to its page or block, list every place that links to a page or a block, and read a page or block in a hover window. You can rename a page or tag and have every link, namespace child and file name follow, and rename a property key on every line that writes it. You can fold a block with its children, open a page with the blocks Logseq shows collapsed already folded, list a page's blocks and find any page by part of its name. The server reports broken block references and repeated block ids as diagnostics, and keeps its index of the garden current while you edit.
+		- With the server attached you can complete page links, tags, block references and properties as you type, jump from a link to its page or block, list every place that links to a page or a block, and read a page or block in a hover window. You can rename a page or tag and have every link, namespace child and file name follow, and rename a property key on every line that writes it. You can fold a block with its children, open a page with the blocks Logseq shows collapsed already folded, list a page's blocks and find any page by part of its name. You can link and open the journal of today, tomorrow or yesterday by that word. The server reports broken block references and repeated block ids as diagnostics, and keeps its index of the garden current while you edit.
 	- ## Prerequisites
 		- Neovim 0.11 or later.
 		- `lsg` on your `PATH`, installed as [[lsg/How To/Install with mise]] shows.
@@ -79,7 +79,7 @@ see-also:: [[lsg/Ref/Command Line]], [[lsg/Ref/Language Server/Performance]], [[
 			- Completion works with Neovim's built-in completion and with a completion plugin such as `blink.cmp`. Type one of these and pick an item from the menu:
 			- | You type | The menu offers |
 			  | --- | --- |
-			  | `[[` | Page titles, aliases, namespace pages and journal titles. After `[[Fruit/` the pages one level beneath `Fruit` come first. `[[2026-01-04` offers that day's journal title in your garden's format. |
+			  | `[[` | Page titles, aliases, namespace pages and journal titles. After `[[Fruit/` the pages one level beneath `Fruit` come first. `[[2026-01-04` offers that day's journal title in your garden's format, and `[[today`, `[[tomorrow` and `[[yesterday` offer the journal of that day. |
 			  | `#` | The same names. A name with a space is written as `#[[multi word]]`. |
 			  | `((` | Blocks, matched by words from their first line. The item inserts the block's id. After three typed characters the menu also offers blocks without an `id::`. |
 			  | The first letters of a key on a property line | Property keys used in the garden. |
@@ -88,6 +88,7 @@ see-also:: [[lsg/Ref/Command Line]], [[lsg/Ref/Language Server/Performance]], [[
 			- When a pairing plugin such as `mini.pairs` has already written `]]` or `))` after the cursor, the chosen item replaces that pair, so the line ends with one pair.
 			- Picking a block without an `id::` gives it one, as Logseq does when you copy a block reference: the item inserts a new id, and the server writes `id:: <new id>` under the block's first line, after any properties it already has. On a block that opens with a code block, a quote or a table, the id goes on the bullet's line and the text moves down a line, as Logseq writes it. When the block is in another file, Neovim changes that file's buffer and leaves it unsaved; run `:wall` to write it. If the block changed after the menu opened, the server writes nothing and says why, and the reference names an id that no block has yet.
 			- The block you are typing in is left out of the `((` menu.
+			- `[[today` works as Logseq's `/today` command does: the menu's first item is today's journal title, marked `today`, and choosing it writes the title, such as `[[Dec 2nd, 2026]]`. The first three letters are enough, so `[[tom` offers tomorrow's journal and `[[yes` yesterday's. The day is the date on your computer's clock.
 		- ### 7. Rename a page or a tag
 			- Put the cursor on a page link, a tag or a page name in a property such as `tags::`, or anywhere in the ordinary text of the page you want to rename. Then press `grn`, or `<leader>cr` in LazyVim, or run `:lua vim.lsp.buf.rename()`. Neovim shows the page's current title; type the new one and press Enter.
 			- The rename rewrites every `[[link]]`, `#tag`, `{{embed}}` and property value that names the page, renames its namespace children, so `Fruit/Apple` follows `Fruit`, and renames each page file as Logseq would name it. A link written with one of the page's aliases stays as written, because it still leads to the page. The cursor on an alias renames the page the alias belongs to.
@@ -132,6 +133,25 @@ see-also:: [[lsg/Ref/Command Line]], [[lsg/Ref/Language Server/Performance]], [[
 			- `gO`, or `<leader>ss` in LazyVim, lists the page's blocks as a tree. A heading block shows without its `#` marks.
 			- `:lua vim.lsp.buf.workspace_symbol()`, or `<leader>sS` in LazyVim, finds pages and journals by part of their title or of an alias. An alias match shows the alias next to the page, and choosing a page opens its file.
 			- Folding a block in Neovim leaves its `collapsed::` property as it is, so Logseq keeps showing the block as the file says.
+		- ### 11. Open a day's journal
+			- The server's `lsg.openJournal` command opens the journal of today, tomorrow, yesterday or a date. Add this to your configuration to run it as `:LsgJournal`:
+				- ```lua
+				  vim.api.nvim_create_user_command("LsgJournal", function(opts)
+				    local client = vim.lsp.get_clients({ name = "logseq_gardener" })[1]
+				    if not client then
+				      vim.notify("lsg lsp is not running. Open a page of the garden first.", vim.log.levels.WARN)
+				      return
+				    end
+				    client:exec_cmd({
+				      title = "Open a journal",
+				      command = "lsg.openJournal",
+				      arguments = { opts.args ~= "" and opts.args or "today" },
+				    })
+				  end, { nargs = "?", desc = "Open the journal of today, tomorrow, yesterday or a date" })
+				  ```
+			- `:LsgJournal` opens today's journal, `:LsgJournal tomorrow` and `:LsgJournal yesterday` the days next to it, and `:LsgJournal 2026-01-04` the journal of a date in any format Logseq accepts.
+			- A journal that has no file opens as a new buffer at the path Logseq would create, such as `journals/2026_01_04.md`. The file appears when you save the buffer.
+			- The command needs the server, so open a page of the garden before you run it.
 	- ## What the server reads
 		- The server reads `:file/name-format`, `:journal/page-title-format`, `:journal/file-name-format` and `:hidden` from `logseq/config.edn`, then every Markdown file beneath `pages/` and `journals/`. It skips names that start with a dot, `node_modules` and the paths `:hidden` lists. On the encode garden, about 9,300 pages and 525 journals, reading takes a little over a second, and Neovim shows the progress. [[lsg/Ref/Language Server/Performance]] records how long the server takes to load that garden and to answer each request.
 		- The text in an open buffer takes the place of its file until you close the buffer, so the server sees edits you have not saved.

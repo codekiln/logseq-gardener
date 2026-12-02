@@ -200,6 +200,8 @@ pub struct Options {
     pub progress: bool,
     /// Support related information on a diagnostic.
     pub related_information: bool,
+    /// Support `window/showDocument`.
+    pub show_document: bool,
 }
 
 impl Default for Options {
@@ -209,6 +211,7 @@ impl Default for Options {
             client_watches: true,
             progress: true,
             related_information: true,
+            show_document: true,
         }
     }
 }
@@ -336,7 +339,10 @@ impl Client {
                 "workspaceFolders": [{"uri": uri, "name": "garden"}],
                 "capabilities": {
                     "general": {"positionEncodings": encodings},
-                    "window": {"workDoneProgress": options.progress},
+                    "window": {
+                        "workDoneProgress": options.progress,
+                        "showDocument": {"support": options.show_document},
+                    },
                     "textDocument": {
                         "publishDiagnostics": {
                             "relatedInformation": options.related_information,

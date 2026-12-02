@@ -25,7 +25,7 @@ use super::{BlockIdWrite, GardenIndex, SourceRange, id_line_edit, new_block_id};
 use crate::ast::Inline;
 use crate::cards::is_hidden_property;
 use crate::inline_references::tag_page_name;
-use crate::journals::parse_journal_reference;
+use crate::journals::{JournalDate, parse_journal_reference};
 use crate::page_names::{has_outer_space, is_linkable_property, lookup_key, page_alias_spellings};
 use crate::property_names::valid_property_name;
 use crate::search::{fuzzy_score, normalize};
@@ -77,6 +77,59 @@ pub enum CandidateKind {
     PropertyValue,
 }
 
+/// A day named by its distance from today, as Logseq's `/today`, `/tomorrow` and
+/// `/yesterday` commands name it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum RelativeDay {
+    Yesterday,
+    Today,
+    Tomorrow,
+}
+
+impl RelativeDay {
+    pub const ALL: [Self; 3] = [Self::Yesterday, Self::Today, Self::Tomorrow];
+
+    /// The word that names the day, in lower case.
+    pub fn word(self) -> &'static str {
+        match self {
+            Self::Yesterday => "yesterday",
+            Self::Today => "today",
+            Self::Tomorrow => "tomorrow",
+        }
+    }
+
+    /// The day a word names, without regard to letter case or outer white space.
+    pub fn parse(word: &str) -> Option<Self> {
+        let word = word.trim();
+        Self::ALL
+            .into_iter()
+            .find(|day| day.word().eq_ignore_ascii_case(word))
+    }
+
+    /// The day whose word starts with `typed`, once `typed` holds
+    /// [`RELATIVE_DAY_TYPED_CHARS`] characters. Three characters tell the words apart.
+    pub fn typed(typed: &str) -> Option<Self> {
+        let typed = typed.to_ascii_lowercase();
+        (typed.len() >= RELATIVE_DAY_TYPED_CHARS)
+            .then(|| {
+                Self::ALL
+                    .into_iter()
+                    .find(|day| day.word().starts_with(&typed))
+            })
+            .flatten()
+    }
+
+    /// The day's date when today is `today`.
+    pub fn date(self, today: JournalDate) -> JournalDate {
+        let days = match self {
+            Self::Yesterday => -1,
+            Self::Today => 0,
+            Self::Tomorrow => 1,
+        };
+        JournalDate::from_unix_days(today.unix_days() + days)
+    }
+}
+
 /// One thing the garden offers at a cursor.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Candidate {
@@ -86,8 +139,12 @@ pub struct Candidate {
     /// The text that takes the place of [`CompletionContext::replace`].
     pub insert: String,
     /// The text the typed text matches. It differs from the label for a journal offered
-    /// because the typed text spells its date in another format.
+    /// because the typed text spells its date in another format or starts the word for its
+    /// day.
     pub filter: String,
+    /// The day a journal was offered for, when the typed text starts `today`, `tomorrow` or
+    /// `yesterday`.
+    pub day: Option<RelativeDay>,
     /// The title of the page an alias belongs to or a block is on.
     pub page: Option<String>,
     /// How many lines write a property key or value.
@@ -110,6 +167,10 @@ pub struct Completions {
 /// How many characters the typed text needs before blocks without an id are offered. With
 /// fewer, nearly every block matches.
 pub const NEW_ID_TYPED_CHARS: usize = 3;
+
+/// How many characters of `today`, `tomorrow` or `yesterday` the typed text needs before
+/// that day's journal is offered.
+pub const RELATIVE_DAY_TYPED_CHARS: usize = 3;
 
 /// The longest block text a candidate's label shows, in characters.
 const BLOCK_LABEL_CHARS: usize = 120;
@@ -294,6 +355,7 @@ struct Name {
     lower: String,
     page: Option<String>,
     filter: Option<String>,
+    day: Option<RelativeDay>,
 }
 
 /// Compare two scores, the higher first.
@@ -330,21 +392,23 @@ fn bare_tag(name: &str) -> bool {
 impl GardenIndex {
     /// The candidates for a context, best first, and at most `limit` of them.
     pub fn completions(&self, context: &CompletionContext, limit: usize) -> Completions {
-        self.completions_in(None, context, limit)
+        self.completions_in(None, None, context, limit)
     }
 
-    /// The candidates for a context typed in the document at `path`. The block that holds
-    /// the cursor is not offered as a block that gets a new id, as Logseq leaves the current
-    /// block out of its block search.
+    /// The candidates for a context typed in the document at `path` on the day `today`. The
+    /// block that holds the cursor is not offered as a block that gets a new id, as Logseq
+    /// leaves the current block out of its block search. With a `today`, a page name that
+    /// starts `today`, `tomorrow` or `yesterday` offers that day's journal.
     pub fn completions_in(
         &self,
         path: Option<&Path>,
+        today: Option<JournalDate>,
         context: &CompletionContext,
         limit: usize,
     ) -> Completions {
         let (mut candidates, pages) = match &context.kind {
             CompletionKind::PageLink | CompletionKind::Tag | CompletionKind::PropertyPage => {
-                (self.page_candidates(context, limit), true)
+                (self.page_candidates(context, today, limit), true)
             }
             CompletionKind::BlockReference => (
                 self.block_candidates(
@@ -384,6 +448,7 @@ impl GardenIndex {
                     lower,
                     page: None,
                     filter: None,
+                    day: None,
                 });
             }
         }
@@ -403,6 +468,7 @@ impl GardenIndex {
                             lower,
                             page: Some(title.clone()),
                             filter: None,
+                            day: None,
                         });
                     }
                 }
@@ -424,6 +490,7 @@ impl GardenIndex {
                     lower,
                     page: None,
                     filter: None,
+                    day: None,
                 });
             }
         }
@@ -432,26 +499,41 @@ impl GardenIndex {
 
     /// Page names for a link, a tag or a `tags::` value. Only the best `limit` become
     /// candidates, because a garden holds thousands of names.
-    fn page_candidates(&self, context: &CompletionContext, limit: usize) -> Vec<Candidate> {
+    fn page_candidates(
+        &self,
+        context: &CompletionContext,
+        today: Option<JournalDate>,
+        limit: usize,
+    ) -> Vec<Candidate> {
         let typed = context.typed.as_str();
         let query = typed.to_lowercase();
         let mut names = self.page_names();
 
-        // The journal whose date the typed text spells, in the garden's title format.
-        let dated = (!has_outer_space(typed))
-            .then(|| parse_journal_reference(typed, &self.journal_formats))
-            .flatten()
-            .map(|date| self.journal_formats.title.format(date));
+        // The journal whose date the typed text spells or whose day it names, in the
+        // garden's title format.
+        let day = today.and_then(|today| Some((RelativeDay::typed(typed)?, today)));
+        let dated = match day {
+            Some((day, today)) => Some(day.date(today)),
+            None => (!has_outer_space(typed))
+                .then(|| parse_journal_reference(typed, &self.journal_formats))
+                .flatten(),
+        }
+        .map(|date| self.journal_title(date));
+        let day = day.map(|(day, _)| day);
         if let Some(title) = &dated {
             let lower = title.to_lowercase();
             match names.iter_mut().find(|name| name.lower == lower) {
-                Some(name) => name.filter = Some(typed.to_owned()),
+                Some(name) => {
+                    name.filter = Some(typed.to_owned());
+                    name.day = day;
+                }
                 None => names.push(Name {
                     kind: CandidateKind::Journal,
                     name: title.clone(),
                     lower,
                     page: None,
                     filter: Some(typed.to_owned()),
+                    day,
                 }),
             }
         }
@@ -512,6 +594,7 @@ impl GardenIndex {
                     label: name.name.clone(),
                     insert,
                     filter: name.filter.clone().unwrap_or_else(|| name.name.clone()),
+                    day: name.day,
                     page: name.page.clone(),
                     uses: None,
                     write_id: None,
@@ -646,6 +729,7 @@ impl GardenIndex {
                     label,
                     insert: format!("{id}))"),
                     filter: text,
+                    day: None,
                     page: Some(page_of(block.document)),
                     uses: None,
                     write_id,
@@ -711,6 +795,7 @@ fn counted<'a>(
             label: text.to_owned(),
             insert: insert(text),
             filter: text.to_owned(),
+            day: None,
             page: None,
             uses: Some(count),
             write_id: None,
@@ -1004,6 +1089,69 @@ mod tests {
             assert_eq!(journal.insert, format!("{title}]]"));
             assert_eq!(journal.filter, typed);
         }
+    }
+
+    fn complete_on(index: &GardenIndex, today: JournalDate, text: &str) -> Completions {
+        index.completions_in(None, Some(today), &at(text).unwrap(), 100)
+    }
+
+    #[test]
+    fn offers_the_journal_of_a_day_named_by_its_word() {
+        let (_garden, index) = garden(&[("pages/Today.md", "- A page named for the word\n")]);
+        let today = JournalDate::new(2026, 1, 3).unwrap();
+        // Yesterday's journal has a file; today's and tomorrow's have none.
+        for (typed, title, day) in [
+            ("yesterday", "Jan 2nd, 2026", RelativeDay::Yesterday),
+            ("Today", "Jan 3rd, 2026", RelativeDay::Today),
+            ("tom", "Jan 4th, 2026", RelativeDay::Tomorrow),
+        ] {
+            let found = complete_on(&index, today, &format!("- [[{typed}|"));
+            let journal = &found.candidates[0];
+            assert_eq!(journal.label, title);
+            assert_eq!(journal.kind, CandidateKind::Journal);
+            assert_eq!(journal.insert, format!("{title}]]"));
+            assert_eq!(journal.filter, typed);
+            assert_eq!(journal.day, Some(day));
+        }
+        // The page named `Today` follows the journal.
+        let found = complete_on(&index, today, "- [[today|");
+        assert_eq!(labels(&found)[..2], ["Jan 3rd, 2026", "Today"]);
+        assert_eq!(found.candidates[1].day, None);
+        // A tag writes the title in brackets, because it holds spaces.
+        let found = complete_on(&index, today, "- #today|");
+        assert_eq!(found.candidates[0].insert, "[[Jan 3rd, 2026]]");
+    }
+
+    #[test]
+    fn a_day_word_needs_three_characters_and_a_date() {
+        let (_garden, index) = garden(&[]);
+        let today = JournalDate::new(2026, 1, 3).unwrap();
+        let found = complete_on(&index, today, "- [[to|");
+        assert!(found.candidates.iter().all(|found| found.day.is_none()));
+        let found = complete_on(&index, today, "- [[todays|");
+        assert!(found.candidates.iter().all(|found| found.day.is_none()));
+        // Without a date for today, the word is an ordinary page name.
+        let found = complete(&index, "- [[today|");
+        assert!(found.candidates.iter().all(|found| found.day.is_none()));
+    }
+
+    #[test]
+    fn a_day_crosses_a_month_and_a_year() {
+        let last = JournalDate::new(2026, 12, 31).unwrap();
+        assert_eq!(
+            RelativeDay::Tomorrow.date(last),
+            JournalDate::new(2027, 1, 1).unwrap()
+        );
+        let first = JournalDate::new(2024, 3, 1).unwrap();
+        assert_eq!(
+            RelativeDay::Yesterday.date(first),
+            JournalDate::new(2024, 2, 29).unwrap()
+        );
+        assert_eq!(
+            RelativeDay::parse(" Tomorrow "),
+            Some(RelativeDay::Tomorrow)
+        );
+        assert_eq!(RelativeDay::parse("tom"), None);
     }
 
     #[test]

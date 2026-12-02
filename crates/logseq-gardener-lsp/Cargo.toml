@@ -25,5 +25,9 @@ notify = { version = "8", default-features = false, features = ["macos_kqueue"] 
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 
+[target.'cfg(unix)'.dependencies]
+# Read the local date, which names today's journal; the standard library gives only UTC.
+libc = "0.2"
+
 [package.metadata.dist]
 dist = false

@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 
 use super::{GardenIndex, Occurrence, PageId, SourceRange, Target};
 use crate::file_names::{journal_file_path, page_file_path};
+use crate::journals::JournalDate;
 
 /// A place in a file of the garden.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -28,6 +29,20 @@ impl GardenIndex {
             PageId::Journal(date) => Some(journal_file_path(date, &self.journal_formats)),
             _ => page_file_path(name, self.settings.filename_format),
         }
+    }
+
+    /// The title of a date's journal, in the garden's `:journal/page-title-format`.
+    pub fn journal_title(&self, date: JournalDate) -> String {
+        self.journal_formats.title.format(date)
+    }
+
+    /// Where the journal of a date is: the start of its file, or of the file Logseq would
+    /// create for it. When several files answer to the journal's title, the first by path.
+    pub fn journal_destination(&self, date: JournalDate) -> Destination {
+        self.destinations(&Target::Page(self.journal_title(date)))
+            .into_iter()
+            .next()
+            .unwrap_or_else(|| self.page_start(&journal_file_path(date, &self.journal_formats)))
     }
 
     fn page_start(&self, path: &Path) -> Destination {
