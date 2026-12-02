@@ -192,6 +192,7 @@ fn better(a: (u8, f64), b: (u8, f64)) -> bool {
 mod tests {
     use std::fs;
     use std::path::PathBuf;
+    use std::sync::atomic::{AtomicUsize, Ordering as AtomicOrdering};
 
     use super::*;
 
@@ -246,6 +247,8 @@ mod tests {
         assert_eq!(names(&tree.blocks), ["First"]);
     }
 
+    static NEXT: AtomicUsize = AtomicUsize::new(0);
+
     struct Garden(PathBuf);
 
     impl Drop for Garden {
@@ -255,7 +258,12 @@ mod tests {
     }
 
     fn garden() -> (Garden, GardenIndex) {
-        let root = std::env::temp_dir().join(format!("lsg-outline-{}", std::process::id()));
+        // One folder per test, because tests run in parallel and each removes its folder.
+        let root = std::env::temp_dir().join(format!(
+            "lsg-outline-{}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, AtomicOrdering::Relaxed)
+        ));
         for (path, text) in [
             (
                 "logseq/config.edn",
