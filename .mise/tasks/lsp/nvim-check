@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Run the Neovim configuration from the docs page in headless Neovim and check that lsg lsp attaches to a fixture page, that go to definition opens the linked file and that a rename rewrites links and file names"
+#MISE description="Run the Neovim configuration from the docs page in headless Neovim and check that lsg lsp attaches to a fixture page, that a block folds with its children, that go to definition opens the linked file and that a rename rewrites links and file names"
 #USAGE flag "-h --help" help="Show task help"
 set -euo pipefail
 
@@ -30,7 +30,25 @@ indent = len(lines[end]) - len(lines[end].lstrip())
 code = [line[indent:] for line in lines[start + 1 : end]]
 if "vim.lsp.enable" not in "\n".join(code):
     sys.exit(f"error: the first lua code block of {page} does not enable a server")
-open(target, "w", encoding="utf-8").write("\n".join(code) + "\n")
+
+
+def blocks():
+    at = 0
+    while True:
+        start = next((i for i in range(at, len(lines)) if lines[i].strip() in ("- ```lua", "```lua")), None)
+        if start is None:
+            return
+        end = next(i for i in range(start + 1, len(lines)) if lines[i].strip() == "```")
+        indent = len(lines[end]) - len(lines[end].lstrip())
+        yield [line[indent:] for line in lines[start + 1 : end]]
+        at = end + 1
+
+
+# The page's fold settings: the lua code block that folds with the server.
+folds = next((block for block in blocks() if "vim.lsp.foldexpr" in "\n".join(block)), None)
+if folds is None:
+    sys.exit(f"error: {page} has no lua code block with the fold settings")
+open(target, "w", encoding="utf-8").write("\n".join(code + folds) + "\n")
 PY
 
 cat >"$work/check.lua" <<'LUA'
@@ -69,8 +87,33 @@ io.stdout:write(
   )
 )
 
--- Go to definition from a link in pages/Recipes.md opens the file the link leads to.
+-- The fold settings fold a block with its children: closing the fold at "- Apple cake"
+-- (line 3) hides lines 4 to 8 and leaves "- Pear tart" (line 9) open.
 local recipes = vim.api.nvim_get_current_buf()
+if vim.wo.foldexpr ~= "v:lua.vim.lsp.foldexpr()" then
+  fail("the fold settings did not set foldexpr: " .. vim.wo.foldexpr)
+end
+local folded = vim.wait(20000, function()
+  return vim.fn.foldlevel(4) > 0
+end, 50)
+if not folded then
+  fail("the server gave pages/Recipes.md no folds")
+end
+vim.api.nvim_win_set_cursor(0, { 3, 0 })
+vim.cmd("normal! zc")
+if vim.fn.foldclosed(4) ~= 3 or vim.fn.foldclosedend(3) ~= 8 or vim.fn.foldclosed(9) ~= -1 then
+  fail(
+    ("closing the fold at line 3 closed lines %d to %d, and line 9 is in %d"):format(
+      vim.fn.foldclosed(3),
+      vim.fn.foldclosedend(3),
+      vim.fn.foldclosed(9)
+    )
+  )
+end
+vim.cmd("normal! zR")
+io.stdout:write("the fold at - Apple cake closes lines 3 to 8\n")
+
+-- Go to definition from a link in pages/Recipes.md opens the file the link leads to.
 local function follow(link, expected)
   vim.api.nvim_set_current_buf(recipes)
   vim.api.nvim_win_set_cursor(0, { 1, 0 })

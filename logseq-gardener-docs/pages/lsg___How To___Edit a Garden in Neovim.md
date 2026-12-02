@@ -4,7 +4,7 @@ see-also:: [[lsg/Ref/Command Line]], [[lsg/Ref/Language Server/Performance]], [[
 - # How To Edit a Garden in Neovim
 	- ## Overview
 		- `lsg lsp` is a language server for Logseq Markdown gardens. Neovim starts it when you open a page or journal, and the server reads the whole garden so it can tell the editor where each page link, tag, block reference and property leads.
-		- With the server attached you can complete page links, tags, block references and properties as you type, jump from a link to its page or block, list every place that links to a page or a block, and read a page or block in a hover window. You can rename a page or tag and have every link, namespace child and file name follow, and rename a property key on every line that writes it. The server reports broken block references and repeated block ids as diagnostics, and keeps its index of the garden current while you edit.
+		- With the server attached you can complete page links, tags, block references and properties as you type, jump from a link to its page or block, list every place that links to a page or a block, and read a page or block in a hover window. You can rename a page or tag and have every link, namespace child and file name follow, and rename a property key on every line that writes it. You can fold a block with its children, open a page with the blocks Logseq shows collapsed already folded, list a page's blocks and find any page by part of its name. The server reports broken block references and repeated block ids as diagnostics, and keeps its index of the garden current while you edit.
 	- ## Prerequisites
 		- Neovim 0.11 or later.
 		- `lsg` on your `PATH`, installed as [[lsg/How To/Install with mise]] shows.
@@ -109,6 +109,28 @@ see-also:: [[lsg/Ref/Command Line]], [[lsg/Ref/Language Server/Performance]], [[
 			- `:lua vim.diagnostic.setqflist()` lists the problems the server has reported, and `]d` and `[d` move between the ones in the current buffer. If your configuration turns diagnostics off, `:lua vim.diagnostic.enable(true)` shows them.
 			- The marks follow your edits, saved or not. Giving a block the missing id in another buffer clears the error on the reference, and changing one of two equal ids clears both errors.
 			- A link or tag to a page without a file gets no mark, because linking a page is how Logseq creates it.
+		- ### 10. Fold the outline, list blocks and find pages
+			- The server gives Neovim one fold per block that spans more than one line, from the bullet to the block's last child. Add this to your configuration to fold with it in a garden. It also closes, when a page opens, the blocks that write `collapsed:: true`, as Logseq shows them:
+				- ```lua
+				  vim.api.nvim_create_autocmd("LspAttach", {
+				    callback = function(args)
+				      local client = vim.lsp.get_client_by_id(args.data.client_id)
+				      local win = vim.fn.bufwinid(args.buf)
+				      if not client or client.name ~= "logseq_gardener" or win == -1 then
+				        return
+				      end
+				      vim.wo[win].foldmethod = "expr"
+				      vim.wo[win].foldexpr = "v:lua.vim.lsp.foldexpr()"
+				      vim.wo[win].foldtext = "v:lua.vim.lsp.foldtext()"
+				      vim.wo[win].foldlevel = 99
+				      vim.lsp.foldclose("region", win)
+				    end,
+				  })
+				  ```
+			- `zc` closes the block under the cursor, `zo` opens it, `za` toggles it and `zM` and `zR` close and open every block. A closed fold shows the block's first line.
+			- `gO`, or `<leader>ss` in LazyVim, lists the page's blocks as a tree. A heading block shows without its `#` marks.
+			- `:lua vim.lsp.buf.workspace_symbol()`, or `<leader>sS` in LazyVim, finds pages and journals by part of their title or of an alias. An alias match shows the alias next to the page, and choosing a page opens its file.
+			- Folding a block in Neovim leaves its `collapsed::` property as it is, so Logseq keeps showing the block as the file says.
 	- ## What the server reads
 		- The server reads `:file/name-format`, `:journal/page-title-format`, `:journal/file-name-format` and `:hidden` from `logseq/config.edn`, then every Markdown file beneath `pages/` and `journals/`. It skips names that start with a dot, `node_modules` and the paths `:hidden` lists. On the encode garden, about 9,300 pages and 525 journals, reading takes a little over a second, and Neovim shows the progress. [[lsg/Ref/Language Server/Performance]] records how long the server takes to load that garden and to answer each request.
 		- The text in an open buffer takes the place of its file until you close the buffer, so the server sees edits you have not saved.

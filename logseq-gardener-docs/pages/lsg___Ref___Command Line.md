@@ -72,6 +72,12 @@ see-also:: [[lsg/How To/Look Up a Page File]], [[lsg/How To/Edit a Garden in Neo
 			- A name resolves as Logseq resolves it: by title, then by alias, then by the journal date it spells in any format Logseq accepts, ignoring letter case. A name that several pages answer to gives one definition location for each page.
 			- A page that has no file gets the location `pages/<file name>.md`, where the file name follows Logseq's rules for the garden's `:file/name-format`: `Fruit/Quince` gives `Fruit___Quince` under `:triple-lowbar` and `Fruit%2FQuince` under the legacy format. A journal that has no file gets `journals/<date>.md` with the date in `:journal/file-name-format`. The server creates neither file.
 			- References count a page's aliases as the page. With `includeDeclaration`, the list starts with the start of the page's file and each name in its own `alias::` property, or with the `id::` value of the block. A page without a file has no declaration. On a property key, references list every line that writes the key.
+		- ### Outline
+			- | Request | Answer |
+			  | --- | --- |
+			  | `textDocument/foldingRange` | One range per block that spans more than one line, from the bullet's line to the block's last line that is not blank, children included, with the block's first line as `collapsedText`. One range for page properties before the first bullet that span more than one line. A block that writes `collapsed:: true` has the kind `region`; other ranges have no kind |
+			  | `textDocument/documentSymbol` | The block outline as nested `DocumentSymbol`s. The name is the block's first line without its dash, a heading without its `#` marks, or `(empty block)`. The kind is `Namespace` for a heading and `String` otherwise. The range covers the block and its children; the selection range is the first line |
+			  | `workspace/symbol` | At most 100 pages and journals that have a file, matched by title or alias in the order of page name completion, or in title order for an empty query. The kind is `File` for a page and `Event` for a journal; `containerName` holds the alias that matched; the location is the start of the file |
 		- ### Completion
 			- The server answers `textDocument/completion` and advertises the trigger characters `[`, `#`, `(` and `:`. It reads the text of the cursor's line to decide what is being typed:
 			- | Text before the cursor | Items | Text an item inserts |
