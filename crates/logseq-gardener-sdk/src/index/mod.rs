@@ -38,6 +38,7 @@ mod definition;
 mod hover;
 mod lines;
 mod occurrences;
+mod outline;
 mod problems;
 mod references;
 mod rename;
@@ -67,6 +68,7 @@ pub use definition::Destination;
 pub use hover::{BlockSummary, PageSummary, SUMMARY_LINES, Summary};
 pub use lines::{LineIndex, LinePosition};
 pub use occurrences::{BlockIdSite, Occurrence, OccurrenceKind, PropertyLine, SourceRange, Target};
+pub use outline::{BlockTree, PageMatch, TreeBlock, block_tree};
 pub use problems::{Problem, ProblemKind, RelatedLocation, Severity};
 pub use references::{NamedBy, PageReference, Reference, Subject};
 pub use rename::{
