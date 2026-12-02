@@ -289,14 +289,14 @@ struct Name {
 }
 
 /// Compare two scores, the higher first.
-fn higher(a: f64, b: f64) -> Ordering {
+pub(super) fn higher(a: f64, b: f64) -> Ordering {
     b.partial_cmp(&a).unwrap_or(Ordering::Equal)
 }
 
 /// How well a lower-case name matches the typed text: 0 for the same text, 1 for a name
 /// that starts with it and 2 for another fuzzy match, with the fuzzy score. `None` when the
 /// name does not match. Every name matches empty text equally.
-fn matched(query: &str, name: &str) -> Option<(u8, f64)> {
+pub(super) fn matched(query: &str, name: &str) -> Option<(u8, f64)> {
     if query.is_empty() {
         return Some((2, 1.0));
     }
