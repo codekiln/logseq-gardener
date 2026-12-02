@@ -202,6 +202,8 @@ pub struct Options {
     pub related_information: bool,
     /// Support `window/showDocument`.
     pub show_document: bool,
+    /// Create files from a workspace edit.
+    pub creates_files: bool,
 }
 
 impl Default for Options {
@@ -212,6 +214,7 @@ impl Default for Options {
             progress: true,
             related_information: true,
             show_document: true,
+            creates_files: true,
         }
     }
 }
@@ -331,6 +334,11 @@ impl Client {
         } else {
             json!(["utf-16"])
         };
+        let operations = if options.creates_files {
+            json!(["create", "rename", "delete"])
+        } else {
+            json!(["rename", "delete"])
+        };
         self.request_raw(
             "initialize",
             json!({
@@ -355,7 +363,7 @@ impl Client {
                         },
                         "workspaceEdit": {
                             "documentChanges": true,
-                            "resourceOperations": ["create", "rename", "delete"],
+                            "resourceOperations": operations,
                         },
                     },
                 },
@@ -543,7 +551,12 @@ impl Client {
                 Some("create") => {
                     let path = uri_to_path(change["uri"].as_str().unwrap());
                     fs::create_dir_all(path.parent().unwrap()).unwrap();
-                    fs::write(path, "").unwrap();
+                    let keep = change["options"]["ignoreIfExists"] == true
+                        && change["options"]["overwrite"] != true
+                        && path.exists();
+                    if !keep {
+                        fs::write(path, "").unwrap();
+                    }
                 }
                 Some("rename") => {
                     let to = uri_to_path(change["newUri"].as_str().unwrap());

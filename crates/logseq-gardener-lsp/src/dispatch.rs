@@ -10,17 +10,17 @@ use lsp_types::notification::{
     Notification,
 };
 use lsp_types::request::{
-    Completion, DocumentSymbolRequest, ExecuteCommand, FoldingRangeRequest, GotoDefinition,
-    HoverRequest, InlayHintRequest, PrepareRenameRequest, References, Rename, Request,
-    WorkspaceSymbolRequest,
+    CodeActionRequest, Completion, DocumentSymbolRequest, ExecuteCommand, FoldingRangeRequest,
+    GotoDefinition, HoverRequest, InlayHintRequest, PrepareRenameRequest, References, Rename,
+    Request, WorkspaceSymbolRequest,
 };
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use crate::features::{
-    commands, completion, definition, folding, hover, inlay_hints, references, rename, status,
-    symbols, sync, watch,
+    code_actions, commands, completion, definition, folding, hover, inlay_hints, references,
+    rename, status, symbols, sync, watch,
 };
 use crate::server::Server;
 
@@ -30,6 +30,7 @@ pub(crate) type Answer<T> = Result<T, ResponseError>;
 /// Answer a request, or `None` when no handler takes the method.
 pub(crate) fn request(server: &mut Server, method: &str, params: Value) -> Option<Answer<Value>> {
     Some(match method {
+        CodeActionRequest::METHOD => run(server, params, code_actions::code_action),
         Completion::METHOD => run(server, params, completion::completion),
         ExecuteCommand::METHOD => run(server, params, commands::execute_command),
         GotoDefinition::METHOD => run(server, params, definition::definition),

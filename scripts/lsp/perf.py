@@ -87,7 +87,7 @@ class Server:
                         "didChangeWatchedFiles": {"dynamicRegistration": True},
                         "workspaceEdit": {
                             "documentChanges": True,
-                            "resourceOperations": ["rename"],
+                            "resourceOperations": ["create", "rename"],
                         },
                     },
                 },

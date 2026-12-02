@@ -826,3 +826,69 @@ fn a_block_reference_is_refused_outside_a_block_and_for_an_id_logseq_moves() {
         Err(ReferenceRefusal::UnreadableId)
     );
 }
+
+#[test]
+fn a_range_lists_the_pages_without_a_file_it_names() {
+    let garden = Garden::new(&[
+        (
+            "pages/Notes.md",
+            "tags:: [[Fruit]], sweet\n\n- [[Fruit/Quince]] and #[[Not Yet]] and [[fruit/quince]]\n- {{embed [[Plum]]}} on [[2026-01-04]], see [[Fruit]] and [[Kept]] and [[/]]\n",
+        ),
+        ("pages/Fruit.md", "- A fruit\n"),
+        // A file whose `title::` gives it another name sits where `Kept` would go.
+        ("pages/Kept.md", "title:: Other\n\n- text\n"),
+    ]);
+    let index = garden.load();
+    let notes = path("pages/Notes.md");
+    let source = index.document(notes).unwrap().source().to_owned();
+    let page = |name: &str, file: &str, journal| NewPage {
+        name: name.into(),
+        path: file.into(),
+        journal,
+    };
+    assert_eq!(
+        index.new_pages(notes, SourceRange::new(0, source.len())),
+        [
+            page("sweet", "pages/sweet.md", false),
+            page("Fruit/Quince", "pages/Fruit___Quince.md", false),
+            page("Not Yet", "pages/Not Yet.md", false),
+            page("Plum", "pages/Plum.md", false),
+            page("Jan 4th, 2026", "journals/2026_01_04.md", true),
+        ]
+    );
+    // A cursor inside a link, at its last bracket and next to no link.
+    let at = |needle: &str, inside: usize| {
+        let offset = source.find(needle).unwrap() + inside;
+        index.new_pages(notes, SourceRange::new(offset, offset))
+    };
+    assert_eq!(
+        at("[[Fruit/Quince]]", 4),
+        [page("Fruit/Quince", "pages/Fruit___Quince.md", false)]
+    );
+    assert_eq!(
+        at("#[[Not Yet]]", "#[[Not Yet]]".len()),
+        [page("Not Yet", "pages/Not Yet.md", false)]
+    );
+    assert_eq!(at("[[Fruit]] and", 3), []);
+    assert_eq!(at(" and #", 1), []);
+    assert_eq!(
+        index.new_pages(path("pages/None.md"), SourceRange::new(0, 9)),
+        []
+    );
+
+    // An empty buffer is no page's file, and a buffer with one empty bullet is.
+    let mut index = index;
+    assert!(index.set_buffer(path("pages/Plum.md"), String::new()));
+    assert_eq!(at_all(&index, notes).len(), 5);
+    assert!(index.set_buffer(path("pages/Plum.md"), NEW_PAGE_TEXT.into()));
+    assert_eq!(
+        index.page_id("plum"),
+        PageId::Document("pages/Plum.md".into())
+    );
+    assert_eq!(at_all(&index, notes).len(), 4);
+}
+
+fn at_all(index: &GardenIndex, file: &Path) -> Vec<NewPage> {
+    let length = index.document(file).unwrap().source().len();
+    index.new_pages(file, SourceRange::new(0, length))
+}

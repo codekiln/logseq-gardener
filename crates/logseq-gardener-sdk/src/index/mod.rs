@@ -39,6 +39,7 @@ mod hints;
 mod hover;
 mod lines;
 mod new_ids;
+mod new_pages;
 mod occurrences;
 mod outline;
 mod problems;
@@ -74,6 +75,7 @@ pub use lines::{LineIndex, LinePosition};
 pub use new_ids::{
     BlockIdWrite, BlockReference, IdRefusal, ReferenceRefusal, id_line_edit, new_block_id,
 };
+pub use new_pages::{NEW_PAGE_TEXT, NewPage};
 pub use occurrences::{BlockIdSite, Occurrence, OccurrenceKind, PropertyLine, SourceRange, Target};
 pub use outline::{BlockTree, PageMatch, TreeBlock, block_tree};
 pub use problems::{Problem, ProblemKind, RelatedLocation, Severity};
