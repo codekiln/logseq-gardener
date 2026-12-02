@@ -57,6 +57,8 @@ The first eight hex digits are the Unix seconds. The rest come from `std::collec
 
 At the end of the property lines after the block's first line, or after the first line when there are none. `insert-property` in Logseq's `src/main/frontend/util/property.cljs` does this for file graphs.
 
+A block whose text opens with something other than a paragraph or heading has no title line: `block-with-title?` in `src/main/frontend/format/mldoc.cljs` is true only for `Paragraph`, `Heading`, `Raw_Html` and `Hiccup`. For such a block `insert-property` puts the new property before every line of the block. `id_line_edit` does the same when the first line starts with a code fence, `>`, `|` or `#+`, which keeps the id out of a code block.
+
 ## Open Questions
 
 None.

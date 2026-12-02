@@ -49,6 +49,20 @@ The edit that writes a new id SHALL insert one line, `id:: <id>`, indented with 
 - **WHEN** a new id is written on the block `\t\t- Store apart` followed by `\t\t\tmore text`
 - **THEN** the line `\t\t  id:: <id>` follows `\t\t- Store apart`, before `\t\t\tmore text`
 
+### Requirement: A new id on a block without a title line
+
+When the block's first line opens a fenced code block, a quote (`>`), a table (`|`) or an Org block (`#+`), the edit SHALL insert `id:: <id>` after the bullet's dash and move the first line to a new line with the block's indentation and two spaces, as Logseq does for a block without a title line.
+
+#### Scenario: A block that opens with a quote
+
+- **WHEN** a new id is written on `- > A quote\n  second line\n`
+- **THEN** the text becomes `- id:: <id>\n  > A quote\n  second line\n`
+
+#### Scenario: A block that opens with a fenced code block
+
+- **WHEN** a new id is written on a block whose bullet line holds the opening code fence and whose next lines hold the code and the closing fence
+- **THEN** `id:: <id>` is on the bullet's line, the opening fence starts the next line, and the lines between the fences are unchanged
+
 ### Requirement: Check a block before writing its id
 
 Before it writes a new id, the index SHALL check that a bullet still starts at the block's offset, that its first line is the one the candidate offered, and that it writes no id. It SHALL refuse the write otherwise, naming the file.

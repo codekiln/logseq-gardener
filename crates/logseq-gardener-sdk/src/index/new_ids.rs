@@ -2,8 +2,8 @@
 //!
 //! Logseq gives a block an id when someone references it: [`new_block_id`] makes one in the
 //! form of Logseq's `new-block-id`, and [`id_line_edit`] says where the `id::` line goes, at
-//! the end of the property lines after the block's first line, as Logseq's
-//! `insert-property` puts it.
+//! the end of the property lines after the block's first line, or before the text of a block
+//! that opens with a code block, a quote or a table, as Logseq's `insert-property` puts it.
 //!
 //! ```
 //! use logseq_gardener_sdk::index::id_line_edit;
@@ -115,6 +115,18 @@ pub fn id_line_edit(
     if now != first_line {
         return Err(IdRefusal::Changed { now });
     }
+    if written_id(&now) {
+        return Err(IdRefusal::HasId);
+    }
+    // A block that opens with a code block, a quote, a table or an Org block has no title
+    // line in Logseq, which writes a new property before the block's text.
+    if ["```", ">", "|", "#+"]
+        .iter()
+        .any(|opening| now.starts_with(opening))
+    {
+        let at = block_start + indent.len() + "- ".len();
+        return Ok((at, format!("id:: {id}\n{indent}  ")));
+    }
     // The first line, then each property line that follows it.
     let mut at = match rest.find('\n') {
         Some(end) => block_start + end + 1,
@@ -128,10 +140,7 @@ pub fn id_line_edit(
         if content.starts_with('-') || !is_property_line(content) {
             break;
         }
-        let key = content
-            .split_once("::")
-            .map(|(key, _)| key.trim().to_ascii_lowercase());
-        if matches!(key.as_deref(), Some("id" | "custom-id" | "custom_id")) {
+        if written_id(content) {
             return Err(IdRefusal::HasId);
         }
         ends_without_break = !text[..line_end].ends_with('\n');
@@ -143,6 +152,17 @@ pub fn id_line_edit(
     } else {
         (at, format!("{line}\n"))
     })
+}
+
+/// Whether a property line writes the block's id.
+fn written_id(line: &str) -> bool {
+    is_property_line(line)
+        && line.split_once("::").is_some_and(|(key, _)| {
+            matches!(
+                key.trim().to_ascii_lowercase().as_str(),
+                "id" | "custom-id" | "custom_id"
+            )
+        })
 }
 
 #[cfg(test)]
@@ -194,6 +214,24 @@ mod tests {
     }
 
     #[test]
+    fn the_id_goes_before_a_block_that_opens_without_a_title_line() {
+        assert_eq!(
+            written("- ```rust\n  let x = 1;\n  ```\n", 0, "```rust"),
+            "- id:: ID\n  ```rust\n  let x = 1;\n  ```\n"
+        );
+        let text = "- Top\n\t- > A quote\n\t  second line\n";
+        let start = text.find("\t- >").unwrap();
+        assert_eq!(
+            written(text, start, "> A quote"),
+            "- Top\n\t- id:: ID\n\t  > A quote\n\t  second line\n"
+        );
+        assert_eq!(
+            written("- | a | b |\n  | 1 | 2 |", 0, "| a | b |"),
+            "- id:: ID\n  | a | b |\n  | 1 | 2 |"
+        );
+    }
+
+    #[test]
     fn the_last_line_without_a_line_break() {
         assert_eq!(written("- Only", 0, "Only"), "- Only\n  id:: ID");
         assert_eq!(
@@ -206,6 +244,10 @@ mod tests {
     fn refuses_a_changed_block_one_with_an_id_and_no_bullet() {
         let text = "- Cake\n  id:: x\n- Pie\n";
         assert_eq!(id_line_edit(text, 0, "Cake", "ID"), Err(IdRefusal::HasId));
+        assert_eq!(
+            id_line_edit("- id:: x\n  ```\n  code\n  ```\n", 0, "id:: x", "ID"),
+            Err(IdRefusal::HasId)
+        );
         assert_eq!(
             id_line_edit(text, 0, "Tart", "ID"),
             Err(IdRefusal::Changed {

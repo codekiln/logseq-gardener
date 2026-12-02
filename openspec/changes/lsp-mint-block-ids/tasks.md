@@ -6,6 +6,7 @@
 - [x] 1.4 Offer blocks without an id in `block_candidates` after three typed characters, with `write_id` set
 - [x] 1.5 Add `id_line_edit`, which checks the bullet, its first line and the absence of an id in the current text
 - [x] 1.6 Unit tests for placement with and without properties, a nested tab-indented block, the threshold and a refused write
+- [x] 1.7 Write the id before the text of a block that opens with a code block, a quote, a table or an Org block, with a unit test
 
 ## 2. Server
 
