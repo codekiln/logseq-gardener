@@ -19,7 +19,7 @@
 
 use std::cmp::Ordering;
 use std::collections::BTreeSet;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use super::{BlockIdWrite, GardenIndex, SourceRange, id_line_edit, new_block_id};
 use crate::ast::Inline;
@@ -522,41 +522,46 @@ impl GardenIndex {
 
     /// Every block that writes an id and whose text holds each typed word, and, once the
     /// typed text holds [`NEW_ID_TYPED_CHARS`] characters, every block that writes none.
-    /// Only the best `keep` get a new id.
+    /// Only the best `keep` become candidates: a common word matches tens of thousands of
+    /// blocks, so the text, page and new id are made for those alone.
     fn block_candidates(
         &self,
         typed: &str,
         keep: usize,
         cursor: Option<(&Path, usize)>,
     ) -> Vec<Candidate> {
-        /// Where a matched block's id comes from.
-        enum Source<'a> {
-            Written(&'a str),
-            New(&'a super::IndexedDocument, usize),
+        /// A matched block: its score, its document and bullet, and the id it writes.
+        struct Found<'a> {
+            score: f64,
+            document: &'a super::IndexedDocument,
+            start: usize,
+            id: Option<&'a str>,
         }
         let query = normalize(typed);
         let words: Vec<&str> = query.split(' ').filter(|word| !word.is_empty()).collect();
         let matches = |searched: &str| words.iter().all(|word| searched.contains(word));
-        let page_of = |document: &super::IndexedDocument| match &document.title {
-            Some(title) => title.clone(),
-            None => document.path().to_string_lossy().into_owned(),
+        let score = |searched: &str| {
+            if query.is_empty() {
+                0.0
+            } else {
+                fuzzy_score(&query, searched)
+            }
         };
-        let mut found: Vec<(f64, String, String, Source<'_>)> = Vec::new();
+        let mut found: Vec<Found<'_>> = Vec::new();
         for id in self.block_ids.keys() {
             let Some(location) = self.block(id) else {
                 continue;
             };
-            let text = block_text(location.document.source(), location.site.block_start);
-            let searched = normalize(&text);
-            if !matches(&searched) {
-                continue;
+            let start = location.site.block_start;
+            let searched = normalize(&block_text(location.document.source(), start));
+            if matches(&searched) {
+                found.push(Found {
+                    score: score(&searched),
+                    document: location.document,
+                    start,
+                    id: Some(id),
+                });
             }
-            let score = if query.is_empty() {
-                0.0
-            } else {
-                fuzzy_score(&query, &searched)
-            };
-            found.push((score, page_of(location.document), text, Source::Written(id)));
         }
         if query.chars().filter(|c| !c.is_whitespace()).count() >= NEW_ID_TYPED_CHARS {
             for document in self.documents() {
@@ -581,41 +586,48 @@ impl GardenIndex {
                     {
                         continue;
                     }
-                    let score = fuzzy_score(&query, &bullet.searched);
-                    let text = block_text(document.source(), bullet.start);
-                    found.push((
-                        score,
-                        page_of(document),
-                        text,
-                        Source::New(document, bullet.start),
-                    ));
+                    found.push(Found {
+                        score: score(&bullet.searched),
+                        document,
+                        start: bullet.start,
+                        id: None,
+                    });
                 }
             }
         }
-        let order = |source: &Source<'_>| match source {
-            Source::Written(id) => (0, PathBuf::new(), 0, (*id).to_owned()),
-            Source::New(document, start) => {
-                (1, document.path().to_path_buf(), *start, String::new())
+        let page_of = |document: &super::IndexedDocument| -> String {
+            match &document.title {
+                Some(title) => title.clone(),
+                None => document.path().to_string_lossy().into_owned(),
             }
         };
-        found.sort_by(|a, b| {
-            higher(a.0, b.0)
-                .then_with(|| (&a.1, &a.2).cmp(&(&b.1, &b.2)))
-                .then_with(|| order(&a.3).cmp(&order(&b.3)))
-        });
+        // Best score first; then a block that writes an id; then by page and source order.
+        let order = |a: &Found<'_>, b: &Found<'_>| {
+            higher(a.score, b.score)
+                .then_with(|| a.id.is_none().cmp(&b.id.is_none()))
+                .then_with(|| a.document.title.cmp(&b.document.title))
+                .then_with(|| a.document.path().cmp(b.document.path()))
+                .then_with(|| a.start.cmp(&b.start))
+                .then_with(|| a.id.cmp(&b.id))
+        };
+        if found.len() > keep && keep > 0 {
+            found.select_nth_unstable_by(keep - 1, order);
+            found.truncate(keep);
+        }
+        found.sort_by(order);
         found
             .into_iter()
-            .take(keep)
-            .filter_map(|(_, page, text, source)| {
-                let (id, write_id) = match source {
-                    Source::Written(id) => (id.to_owned(), None),
-                    Source::New(document, block_start) => {
+            .filter_map(|block| {
+                let text = block_text(block.document.source(), block.start);
+                let (id, write_id) = match block.id {
+                    Some(id) => (id.to_owned(), None),
+                    None => {
                         let id = new_block_id();
                         let (insert_at, line) =
-                            id_line_edit(document.source(), block_start, &text, &id).ok()?;
+                            id_line_edit(block.document.source(), block.start, &text, &id).ok()?;
                         let write = BlockIdWrite {
-                            path: document.path().to_path_buf(),
-                            block_start,
+                            path: block.document.path().to_path_buf(),
+                            block_start: block.start,
                             first_line: text.clone(),
                             id: id.clone(),
                             insert_at,
@@ -634,7 +646,7 @@ impl GardenIndex {
                     label,
                     insert: format!("{id}))"),
                     filter: text,
-                    page: Some(page),
+                    page: Some(page_of(block.document)),
                     uses: None,
                     write_id,
                 })
