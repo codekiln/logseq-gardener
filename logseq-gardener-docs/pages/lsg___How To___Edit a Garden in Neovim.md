@@ -81,12 +81,13 @@ see-also:: [[lsg/Ref/Command Line]], [[lsg/Ref/Language Server/Performance]], [[
 			  | --- | --- |
 			  | `[[` | Page titles, aliases, namespace pages and journal titles. After `[[Fruit/` the pages one level beneath `Fruit` come first. `[[2026-01-04` offers that day's journal title in your garden's format. |
 			  | `#` | The same names. A name with a space is written as `#[[multi word]]`. |
-			  | `((` | Blocks that have an `id::`. Type words from the block's text; the item inserts the block's id. |
+			  | `((` | Blocks, matched by words from their first line. The item inserts the block's id. After three typed characters the menu also offers blocks without an `id::`. |
 			  | The first letters of a key on a property line | Property keys used in the garden. |
 			  | `key::` | Values already written for that key. `tags::` and `alias::` offer page names. |
 			- An alias shows the page it belongs to and inserts the alias as its page writes it.
 			- When a pairing plugin such as `mini.pairs` has already written `]]` or `))` after the cursor, the chosen item replaces that pair, so the line ends with one pair.
-			- A block without an `id::` is left out of the `((` menu. Give the block an id in Logseq, or write an `id::` line beneath it, to reference it.
+			- Picking a block without an `id::` gives it one, as Logseq does when you copy a block reference: the item inserts a new id, and the server writes `id:: <new id>` under the block's first line, after any properties it already has. When the block is in another file, Neovim changes that file's buffer and leaves it unsaved; run `:wall` to write it. If the block changed after the menu opened, the server writes nothing and says why, and the reference names an id that no block has yet.
+			- The block you are typing in is left out of the `((` menu.
 		- ### 7. Rename a page or a tag
 			- Put the cursor on a page link, a tag or a page name in a property such as `tags::`, or anywhere in the ordinary text of the page you want to rename. Then press `grn`, or `<leader>cr` in LazyVim, or run `:lua vim.lsp.buf.rename()`. Neovim shows the page's current title; type the new one and press Enter.
 			- The rename rewrites every `[[link]]`, `#tag`, `{{embed}}` and property value that names the page, renames its namespace children, so `Fruit/Apple` follows `Fruit`, and renames each page file as Logseq would name it. A link written with one of the page's aliases stays as written, because it still leads to the page. The cursor on an alias renames the page the alias belongs to.

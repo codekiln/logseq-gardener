@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Run the Neovim configuration from the docs page in headless Neovim and check that lsg lsp attaches to a fixture page, that a block folds with its children, that go to definition opens the linked file and that a rename rewrites links and file names"
+#MISE description="Run the Neovim configuration from the docs page in headless Neovim and check that lsg lsp attaches to a fixture page, that a block folds with its children, that completion writes a new block id in another file, that go to definition opens the linked file and that a rename rewrites links and file names"
 #USAGE flag "-h --help" help="Show task help"
 set -euo pipefail
 
@@ -145,6 +145,53 @@ follow("[[Fruit/Quince]]", "pages/Fruit___Quince.md")
 if vim.uv.fs_stat(garden .. "/pages/Fruit___Quince.md") then
   fail("go to definition created pages/Fruit___Quince.md")
 end
+
+-- Complete `((cool` in pages/Recipes.md and pick a block that writes no id. As a completion
+-- plugin does, apply the item's text edit and run its command; Neovim applies the server's
+-- workspace/applyEdit to pages/Fruit___Apple.md.
+vim.api.nvim_set_current_buf(recipes)
+local last = vim.api.nvim_buf_line_count(recipes)
+vim.api.nvim_buf_set_lines(recipes, last, last, false, { "- See ((cool" })
+-- The position after `cool`, where the cursor is in insert mode; a normal-mode cursor cannot
+-- sit past the last character.
+local params = {
+  textDocument = vim.lsp.util.make_text_document_params(recipes),
+  position = { line = last, character = #"- See ((cool" },
+}
+local answer = client:request_sync("textDocument/completion", params, 20000, recipes)
+if not answer or answer.err or not answer.result then
+  fail("completion after ((cool gave no result: " .. vim.inspect(answer))
+end
+local picked
+for _, item in ipairs(answer.result.items or answer.result) do
+  if item.label == "Keeps for months in a cool cellar." then
+    picked = item
+  end
+end
+if not picked or not picked.command then
+  fail("completion after ((cool offered no block with a command: " .. vim.inspect(answer.result))
+end
+vim.lsp.util.apply_text_edits({ picked.textEdit }, recipes, client.offset_encoding)
+local id = picked.textEdit.newText:gsub("%)%)$", "")
+client:exec_cmd(picked.command, { bufnr = recipes })
+local apple = garden .. "/pages/Fruit___Apple.md"
+local written = vim.wait(20000, function()
+  local buf = vim.fn.bufnr(apple)
+  if buf == -1 then
+    return false
+  end
+  local text = table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), "\n")
+  return text:find("- Keeps for months in a cool cellar.\n  id:: " .. id, 1, true) ~= nil
+end, 50)
+if not written then
+  fail("lsg.writeBlockId wrote no id:: " .. id .. " under the block in pages/Fruit___Apple.md")
+end
+local line = vim.api.nvim_buf_get_lines(recipes, last, last + 1, false)[1]
+if line ~= "- See ((" .. id .. "))" then
+  fail("the reference in pages/Recipes.md reads " .. line)
+end
+vim.cmd("silent wall")
+io.stdout:write("completion wrote id:: " .. id .. " in pages/Fruit___Apple.md\n")
 
 -- Rename the page of pages/Fruit.md from ordinary text in it. The namespace children, their
 -- links and their files follow, and :wall writes the links in the other files.

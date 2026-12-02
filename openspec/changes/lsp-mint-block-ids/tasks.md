@@ -19,6 +19,6 @@
 
 ## 4. Neovim and documentation
 
-- [ ] 4.1 Extend `mise run lsp:nvim-check` to pick a block without an id in another file and check both files
-- [ ] 4.2 Update `lsg/How To/Edit a Garden in Neovim`, `lsg lsp help` and the command-line reference
-- [ ] 4.3 Record `((` completion response time on the encode garden in the PR
+- [x] 4.1 Extend `mise run lsp:nvim-check` to pick a block without an id in another file and check both files
+- [x] 4.2 Update `lsg/How To/Edit a Garden in Neovim`, `lsg lsp help` and the command-line reference
+- [x] 4.3 Record `((` completion response time on the encode garden in the PR
