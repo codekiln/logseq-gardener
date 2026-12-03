@@ -448,7 +448,10 @@ mod tests {
         let found = query_block_at(source, start).unwrap();
         assert_eq!(found.range, SourceRange::new(start, end));
         assert_eq!(found.text.trim(), "{:query [[x]]}");
-        assert_eq!(query_block_at(source, source.find("\t- #").unwrap()), Some(found));
+        assert_eq!(
+            query_block_at(source, source.find("\t- #").unwrap()),
+            Some(found)
+        );
         assert!(query_block_at(source, end).is_some());
         assert_eq!(query_block_at(source, end + 1), None);
         assert_eq!(query_block_at(source, 1), None);
@@ -456,12 +459,18 @@ mod tests {
 
     #[test]
     fn a_query_block_needs_its_end_line_and_its_own_line() {
-        assert_eq!(query_block_at("- #+BEGIN_QUERY\n  {:query [[x]]}\n", 5), None);
+        assert_eq!(
+            query_block_at("- #+BEGIN_QUERY\n  {:query [[x]]}\n", 5),
+            None
+        );
         assert_eq!(
             query_block_at("- see #+BEGIN_QUERY {:query [[x]]} #+END_QUERY", 8),
             None
         );
         let lower = "- #+begin_query\n  {:query [[x]]}\n  #+end_query\n";
-        assert_eq!(query_block_at(lower, 5).unwrap().text.trim(), "{:query [[x]]}");
+        assert_eq!(
+            query_block_at(lower, 5).unwrap().text.trim(),
+            "{:query [[x]]}"
+        );
     }
 }

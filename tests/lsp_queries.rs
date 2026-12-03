@@ -228,9 +228,17 @@ fn references_on_a_query_block_list_what_its_query_matches() {
         places(&mut client, &garden, "- #+BEGIN_QUERY\n\t  {:title", 0),
         simple
     );
-    assert_eq!(places(&mut client, &garden, "{:title \"Pears\"", 12), simple);
     assert_eq!(
-        places(&mut client, &garden, "#+END_QUERY\n\t- #+BEGIN_QUERY\n\t  {:query [[", 4),
+        places(&mut client, &garden, "{:title \"Pears\"", 12),
+        simple
+    );
+    assert_eq!(
+        places(
+            &mut client,
+            &garden,
+            "#+END_QUERY\n\t- #+BEGIN_QUERY\n\t  {:query [[",
+            4
+        ),
         simple
     );
     assert_eq!(
