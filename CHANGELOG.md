@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.68](https://github.com/codekiln/logseq-gardener/compare/v0.0.67...v0.0.68) - 2026-12-03
+
+### Added
+
+- *(lsp)* move every block of a range to its next task state (#745)
+
 ## [0.0.67](https://github.com/codekiln/logseq-gardener/compare/v0.0.66...v0.0.67) - 2026-12-03
 
 ### Added
