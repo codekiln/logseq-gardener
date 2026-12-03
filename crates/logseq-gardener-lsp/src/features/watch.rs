@@ -202,6 +202,7 @@ fn changed(server: &mut Server, paths: BTreeSet<PathBuf>) {
             // or a file that is no page. An event for `pages/` or `journals/` itself says
             // only that an entry was added or removed, and that entry has its own event.
             let result = server.index.refresh_folder(path);
+            server.queries.changed_all();
             let beneath = server.index.documents().map(IndexedDocument::path);
             documents.extend(
                 beneath
@@ -215,6 +216,9 @@ fn changed(server: &mut Server, paths: BTreeSet<PathBuf>) {
         if let Err(error) = result {
             server.log(&format!("cannot read {error}"));
         }
+    }
+    for path in &documents {
+        server.queries.changed(path);
     }
     diagnostics::refresh(server, &documents);
     inlay_hints::refresh(server, None);
