@@ -215,26 +215,39 @@ see-also:: [[lsg/Ref/Command Line]], [[lsg/Ref/Language Server/Performance]], [[
 			- When the page already has a file, the menu offers `Add to the page Pear tart` in place of `Turn into the page Pear tart`. Choosing it adds the nested blocks to the end of `pages/Pear tart.md`, after its last block, and changes the page you are on in the same way. A first line that spells an alias of a page adds to that page, and one that spells the date of a journal with a file adds to that journal, under the title `Add to the journal Jan 4th, 2026`.
 			- The menu offers either action only for a block that has nested blocks and whose first line is plain text or one page link. It offers nothing when the first line holds a tag, a second link or other markup, when the name is an alias of two pages, and when the block names the page it is on.
 		- ### 16. Move a block to its next task state
-			- Logseq's "Toggle TODO" shortcut, `mod+enter`, moves a block from no marker to `TODO`, then `DOING`, then `DONE`, then back to no marker. The server's `lsg.cycleTask` command does the same for the block under the cursor. Add this to your configuration to run it as `:LsgTask`:
+			- Logseq's "Toggle TODO" shortcut, `mod+enter`, moves a block from no marker to `TODO`, then `DOING`, then `DONE`, then back to no marker. The server's `lsg.cycleTask` command does the same for the block under the cursor, and for every block of a range of lines. Add this to your configuration to run it as `:LsgTask`:
 				- ```lua
-				  vim.api.nvim_create_user_command("LsgTask", function()
+				  vim.api.nvim_create_user_command("LsgTask", function(opts)
 				    local bufnr = vim.api.nvim_get_current_buf()
 				    local client = vim.lsp.get_clients({ name = "logseq_gardener", bufnr = bufnr })[1]
 				    if not client then
 				      vim.notify("lsg lsp is not attached to this buffer.", vim.log.levels.WARN)
 				      return
 				    end
+				    local argument = vim.lsp.util.make_position_params(0, client.offset_encoding)
+				    if opts.range > 0 then
+				      -- From the start of the first line to the start of the line after the last one.
+				      argument = {
+				        textDocument = argument.textDocument,
+				        range = {
+				          start = { line = opts.line1 - 1, character = 0 },
+				          ["end"] = { line = opts.line2, character = 0 },
+				        },
+				      }
+				    end
 				    client:request("workspace/executeCommand", {
 				      command = "lsg.cycleTask",
-				      arguments = { vim.lsp.util.make_position_params(0, client.offset_encoding) },
+				      arguments = { argument },
 				    }, function() end, bufnr)
-				  end, { desc = "Move the cursor's block to its next task state" })
+				  end, { range = true, desc = "Move the cursor's block, or each block of a range, to its next task state" })
 				  ```
 			- Put the cursor anywhere in a block's own lines and run `:LsgTask`. `- Pear tart` becomes `- TODO Pear tart`, and each further run writes `DOING`, then `DONE`, then takes the marker away. In a heading block the marker goes after the `#` marks, as in `- ## TODO Plans`. Neovim leaves the buffer unsaved, and `u` takes the change back.
 			- The command is quickest from a key, such as `vim.keymap.set("n", "<localleader>t", "<cmd>LsgTask<cr>")`.
+			- To move several blocks at once, select their lines with `V` and run `:'<,'>LsgTask`, or give the selection a key with `vim.keymap.set("x", "<localleader>t", ":LsgTask<cr>")`. Each block that has a line in the selection moves from its own marker, so `TODO` becomes `DOING` while `DOING` becomes `DONE`, as Logseq does for selected blocks. A block nested under a selected block changes only when one of its own lines is selected. One `u` takes the whole change back.
 			- A block without a marker gets `LATER`, and `LATER` moves on to `NOW` and `DONE`, unless `logseq/config.edn` sets `:preferred-workflow :todo`. Logseq makes the same choice. A marker outside the two cycles, such as `WAITING` or `CANCELED`, is replaced by the first marker of the cycle.
 			- Logseq writes a `CLOCK:` line when a task starts and when it ends, unless `logseq/config.edn` sets `:feature/enable-timetracking? false`. The server writes no clock lines. In a garden that tracks time it changes nothing and says why for the steps `TODO` to `DOING`, `LATER` to `NOW`, and `DOING` or `NOW` to `DONE`.
 			- The server also changes nothing and says why when the cursor is in the page properties above the first block, and when the block's first line is empty, a property, or the start of a code block, a quote or a table.
+			- In a range, the server leaves those blocks as they are and changes the others. It says how many blocks it left because Logseq writes a `CLOCK:` line with their step.
 	- ## What the server reads
 		- The server reads `:file/name-format`, `:journal/page-title-format`, `:journal/file-name-format`, `:preferred-workflow`, `:feature/enable-timetracking?` and `:hidden` from `logseq/config.edn`, then every Markdown file beneath `pages/` and `journals/`. It skips names that start with a dot, `node_modules` and the paths `:hidden` lists. On the encode garden, about 9,300 pages and 525 journals, reading takes a little over a second, and Neovim shows the progress. [[lsg/Ref/Language Server/Performance]] records how long the server takes to load that garden and to answer each request.
 		- The text in an open buffer takes the place of its file until you close the buffer, so the server sees edits you have not saved.

@@ -193,15 +193,16 @@ struct CycleTask {
 /// place of the position, move every block that has a line of its own in the range, in one
 /// edit, and answer with one step for each block that changed.
 fn cycle_task(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>> {
-    let argument: Option<CycleTask> = arguments
+    let takes = || {
+        invalid(format!(
+            "{CYCLE_TASK} takes one argument with textDocument and position or range"
+        ))
+    };
+    let argument: CycleTask = arguments
         .into_iter()
         .next()
-        .and_then(|value| serde_json::from_value(value).ok());
-    let Some(argument) = argument.filter(|at| at.position.is_some() || at.range.is_some()) else {
-        return Err(invalid(format!(
-            "{CYCLE_TASK} takes one argument with textDocument and position or range"
-        )));
-    };
+        .and_then(|value| serde_json::from_value(value).ok())
+        .ok_or_else(takes)?;
     let uri = argument.text_document.uri.as_str();
     let (Some(path), Some(document)) = (server.paths.relative_uri(uri), server.document(uri))
     else {
@@ -210,7 +211,8 @@ fn cycle_task(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value
     let offset = |position| server.encoding.document_offset(document, position);
     let planned = match (argument.range, argument.position) {
         (Some(range), _) => {
-            let range = SourceRange::new(offset(range.start), offset(range.end));
+            let (start, end) = (offset(range.start), offset(range.end));
+            let range = SourceRange::new(start.min(end), start.max(end));
             server.index.next_task_states(&path, range).map(|planned| {
                 let title = planned.title();
                 let answer = json!({
@@ -225,7 +227,7 @@ fn cycle_task(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value
             .index
             .next_task_state(&path, offset(position))
             .map(|step| (step.title(), vec![step.clone()], 0, step_answer(&step))),
-        (None, None) => unreachable!("the argument holds a position or a range"),
+        (None, None) => return Err(takes()),
     };
     let (title, steps, clocked, answer) = match planned {
         Ok(planned) => planned,
