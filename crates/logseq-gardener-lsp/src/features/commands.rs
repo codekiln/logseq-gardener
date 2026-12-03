@@ -214,27 +214,30 @@ fn cycle_task(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value
         return Err(failed(format!("{uri} is not a page of the garden")));
     };
     let offset = |position| server.encoding.document_offset(document, position);
+    let now = clock::now();
     let planned = match (argument.range, argument.position) {
         (Some(range), _) => {
             let (start, end) = (offset(range.start), offset(range.end));
             let range = SourceRange::new(start.min(end), start.max(end));
-            server.index.next_task_states(&path, range).map(|planned| {
-                let title = planned.title();
-                let answer = json!({
-                    "steps": planned.steps.iter().map(step_answer).collect::<Vec<_>>(),
-                    "clocked": planned.clocked,
-                    "title": title,
-                });
-                (title, planned.steps, planned.clocked, answer)
-            })
+            server
+                .index
+                .next_task_states(&path, range, now)
+                .map(|planned| {
+                    let title = planned.title();
+                    let answer = json!({
+                        "steps": planned.steps.iter().map(step_answer).collect::<Vec<_>>(),
+                        "title": title,
+                    });
+                    (title, planned.steps, answer)
+                })
         }
         (None, Some(position)) => server
             .index
-            .next_task_state(&path, offset(position))
-            .map(|step| (step.title(), vec![step.clone()], 0, step_answer(&step))),
+            .next_task_state(&path, offset(position), now)
+            .map(|step| (step.title(), vec![step.clone()], step_answer(&step))),
         (None, None) => return Err(takes()),
     };
-    let (title, steps, clocked, answer) = match planned {
+    let (title, steps, answer) = match planned {
         Ok(planned) => planned,
         Err(refusal) => {
             let message = format!("lsg lsp changed no task marker: {refusal}.");
@@ -242,21 +245,8 @@ fn cycle_task(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value
             return Err(failed(message));
         }
     };
-    let replacements: Vec<&Replacement> = steps.iter().map(|step| &step.edit).collect();
+    let replacements: Vec<&Replacement> = steps.iter().flat_map(|step| &step.edits).collect();
     send_replacements(server, &path, &replacements, &title)?;
-    if clocked > 0 {
-        let blocks = if clocked == 1 {
-            "1 block"
-        } else {
-            &format!("{clocked} blocks")
-        };
-        server.show(
-            MessageType::WARNING,
-            &format!(
-                "lsg lsp left {blocks} of the range without a new task marker: Logseq writes a CLOCK line with the step unless logseq/config.edn sets :feature/enable-timetracking? false."
-            ),
-        );
-    }
     Ok(Some(answer))
 }
 

@@ -1,28 +1,43 @@
-//! Today's date where the server runs.
+//! Today's date and the time of day where the server runs.
 //!
 //! Logseq names a journal by the local date, so `[[today` and `lsg.openJournal` need the
-//! local calendar day. The standard library gives only the time in UTC; [`today`] asks the
-//! operating system for the local date and falls back to the UTC date when it gives none.
+//! local calendar day, and a `CLOCK:` line writes the local time. The standard library gives
+//! only the time in UTC; [`now`] asks the operating system for the local time and falls back
+//! to UTC when it gives none.
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use logseq_gardener_sdk::index::ClockTime;
 use logseq_gardener_sdk::journals::JournalDate;
 
 /// The local date.
 pub(crate) fn today() -> JournalDate {
-    local().unwrap_or_else(utc)
+    local().map_or_else(|| utc().0, |(date, ..)| date)
 }
 
-/// The date in UTC.
-fn utc() -> JournalDate {
+/// The local date and time of day.
+pub(crate) fn now() -> ClockTime {
+    let (date, hour, minute, second) = local().unwrap_or_else(utc);
+    ClockTime::new(date, hour, minute, second)
+        .unwrap_or_else(|| ClockTime::new(date, 0, 0, 0).expect("midnight is a time of day"))
+}
+
+/// The date and time of day in UTC.
+fn utc() -> (JournalDate, u8, u8, u8) {
     let seconds = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |since| since.as_secs());
-    JournalDate::from_unix_days((seconds / 86_400) as i64)
+    let day = seconds % 86_400;
+    (
+        JournalDate::from_unix_days((seconds / 86_400) as i64),
+        (day / 3_600) as u8,
+        (day % 3_600 / 60) as u8,
+        (day % 60) as u8,
+    )
 }
 
 #[cfg(unix)]
-fn local() -> Option<JournalDate> {
+fn local() -> Option<(JournalDate, u8, u8, u8)> {
     let seconds = SystemTime::now().duration_since(UNIX_EPOCH).ok()?.as_secs();
     let seconds = libc::time_t::try_from(seconds).ok()?;
     let mut parts = std::mem::MaybeUninit::<libc::tm>::uninit();
@@ -34,16 +49,22 @@ fn local() -> Option<JournalDate> {
         }
         parts.assume_init()
     };
-    JournalDate::new(
-        parts.tm_year + 1900,
-        u8::try_from(parts.tm_mon + 1).ok()?,
-        u8::try_from(parts.tm_mday).ok()?,
-    )
+    Some((
+        JournalDate::new(
+            parts.tm_year + 1900,
+            u8::try_from(parts.tm_mon + 1).ok()?,
+            u8::try_from(parts.tm_mday).ok()?,
+        )?,
+        u8::try_from(parts.tm_hour).ok()?,
+        u8::try_from(parts.tm_min).ok()?,
+        // A leap second reads as 60.
+        u8::try_from(parts.tm_sec.min(59)).ok()?,
+    ))
 }
 
 #[cfg(windows)]
-fn local() -> Option<JournalDate> {
-    /// Windows' `SYSTEMTIME`. The call fills every field; the date needs three of them.
+fn local() -> Option<(JournalDate, u8, u8, u8)> {
+    /// Windows' `SYSTEMTIME`. The call fills every field; the date and time need six.
     #[repr(C)]
     #[derive(Default)]
     #[allow(dead_code)]
@@ -65,15 +86,20 @@ fn local() -> Option<JournalDate> {
     // SAFETY: `GetLocalTime` writes one `SYSTEMTIME` to the pointer, which is valid for the
     // call.
     unsafe { GetLocalTime(&mut time) };
-    JournalDate::new(
-        i32::from(time.year),
-        u8::try_from(time.month).ok()?,
-        u8::try_from(time.day).ok()?,
-    )
+    Some((
+        JournalDate::new(
+            i32::from(time.year),
+            u8::try_from(time.month).ok()?,
+            u8::try_from(time.day).ok()?,
+        )?,
+        u8::try_from(time.hour).ok()?,
+        u8::try_from(time.minute).ok()?,
+        u8::try_from(time.second).ok()?,
+    ))
 }
 
 #[cfg(not(any(unix, windows)))]
-fn local() -> Option<JournalDate> {
+fn local() -> Option<(JournalDate, u8, u8, u8)> {
     None
 }
 
@@ -83,8 +109,8 @@ mod tests {
 
     #[test]
     fn the_local_date_is_within_a_day_of_the_utc_date() {
-        let local = local().expect("the operating system gives a local date");
+        let (local, ..) = local().expect("the operating system gives a local date");
         // Time zones run from UTC-12 to UTC+14.
-        assert!((local.unix_days() - utc().unix_days()).abs() <= 1);
+        assert!((local.unix_days() - utc().0.unix_days()).abs() <= 1);
     }
 }

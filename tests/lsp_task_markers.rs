@@ -239,7 +239,6 @@ fn every_block_of_a_range_moves_from_its_own_marker_in_one_edit() {
                 {"from": "DONE", "to": null, "title": "Remove the DONE marker"},
                 {"from": null, "to": "TODO", "title": "Mark as TODO"},
             ],
-            "clocked": 0,
             "title": "Move 4 blocks to their next task state",
         })
     );
@@ -307,24 +306,44 @@ fn a_range_in_a_closed_file_takes_the_block_of_a_property_line() {
     assert_eq!(client.shutdown().code(), Some(0));
 }
 
+/// Whether `stamp` reads as a time in a `CLOCK:` line, such as `2026-12-03 Thu 15:20:11`,
+/// or `2026-12-03 Thu 15:20` without `seconds`. The server writes its own clock's time.
+fn is_stamp(stamp: &str, seconds: bool) -> bool {
+    let shape = if seconds {
+        "dddd-dd-dd www dd:dd:dd"
+    } else {
+        "dddd-dd-dd www dd:dd"
+    };
+    stamp.len() == shape.len()
+        && stamp.chars().zip(shape.chars()).all(|(c, s)| match s {
+            'd' => c.is_ascii_digit(),
+            'w' => c.is_ascii_alphabetic(),
+            _ => c == s,
+        })
+}
+
+/// The time an open `CLOCK: [<time>]` line starts at.
+fn open_clock(line: &str) -> &str {
+    line.trim_start()
+        .strip_prefix("CLOCK: [")
+        .and_then(|rest| rest.strip_suffix(']'))
+        .unwrap_or_else(|| panic!("{line} is no open clock line"))
+}
+
 #[test]
-fn a_range_in_a_garden_that_tracks_time_leaves_the_steps_that_write_a_clock_line() {
+fn a_range_in_a_garden_that_tracks_time_writes_the_clock_lines() {
     let garden = garden_with(":preferred-workflow :todo");
+    let text = garden.read(RECIPES).replace(
+        "- Ideas\n",
+        "- TODO Sow\n- DOING Reap\n  :LOGBOOK:\n  CLOCK: [2026-12-03 Thu 09:00:00]\n  :END:\n- Ideas\n",
+    );
+    garden.write(RECIPES, &text);
     let mut client = Client::start(&garden, Options::default());
     let uri = garden.uri(RECIPES);
-    let text = garden.read(RECIPES);
-    client.open(&uri, &text);
-    let edited = client.replace(
-        &uri,
-        2,
-        &text,
-        "- Ideas",
-        "- TODO Sow\n- DONE Reap\n- Ideas",
-    );
     let answer = cycle_range(
         &mut client,
         &uri,
-        &edited,
+        &text,
         "- TODO Sow",
         "\t- [[Fruit/Quince]]",
     )
@@ -333,37 +352,47 @@ fn a_range_in_a_garden_that_tracks_time_leaves_the_steps_that_write_a_clock_line
         answer,
         json!({
             "steps": [
-                {"from": "DONE", "to": null, "title": "Remove the DONE marker"},
+                {"from": "TODO", "to": "DOING", "title": "Mark as DOING"},
+                {"from": "DOING", "to": "DONE", "title": "Mark as DONE"},
                 {"from": null, "to": "TODO", "title": "Mark as TODO"},
             ],
-            "clocked": 1,
-            "title": "Move 2 blocks to their next task state",
+            "title": "Move 3 blocks to their next task state",
         })
     );
-    let shown = client.wait_for_notification("window/showMessage");
-    let message = shown["message"].as_str().unwrap();
-    assert!(
-        message.contains("left 1 block of the range")
-            && message.contains(":feature/enable-timetracking? false"),
-        "{shown}"
-    );
-    assert_eq!(edits_asked(&client), 1);
-
-    // A range whose only block needs a clock line changes nothing.
-    let refused = cycle_range(&mut client, &uri, &edited, "- TODO Sow", "- DONE Reap");
-    let error = refused.expect_err("Logseq writes a clock line from TODO to DOING");
-    assert!(
-        error["message"]
-            .as_str()
+    let params = edit_asked(&client, 0);
+    assert_eq!(
+        params["edit"]["documentChanges"][0]["edits"]
+            .as_array()
             .unwrap()
-            .contains("CLOCK line from TODO to DOING"),
-        "{error}"
+            .len(),
+        5
     );
+    client.apply_edit(&params["edit"]);
+    let written = garden.read(RECIPES);
+    let lines: Vec<&str> = written
+        .lines()
+        .skip_while(|line| *line != "- DOING Sow")
+        .collect();
+    assert_eq!(lines[1..2], ["  :LOGBOOK:"], "{written}");
+    assert!(is_stamp(open_clock(lines[2]), true), "{written}");
+    assert_eq!(
+        lines[3..6],
+        ["  :END:", "- DONE Reap", "  :LOGBOOK:"],
+        "{written}"
+    );
+    let closed = lines[6]
+        .strip_prefix("  CLOCK: [2026-12-03 Thu 09:00:00]--[")
+        .unwrap();
+    let (end, span) = closed.split_once("] =>  ").unwrap();
+    assert!(is_stamp(end, true), "{written}");
+    assert_eq!(span.len(), "00:00:00".len(), "{written}");
+    assert_eq!(lines[7..9], ["  :END:", "- TODO Ideas"], "{written}");
+
     // The page properties and the blank line after them hold no block.
     let refused = cycle_range(
         &mut client,
         &uri,
-        &edited,
+        &text,
         "type:: [[Category]]",
         "- Apple cake",
     );
@@ -408,30 +437,67 @@ fn a_garden_without_a_workflow_starts_with_later() {
 }
 
 #[test]
-fn a_garden_that_tracks_time_refuses_the_steps_that_write_a_clock_line() {
+fn a_garden_that_tracks_time_clocks_a_task_in_and_out() {
     // The fixture's settings leave time tracking on, as Logseq does without the key.
     let garden = garden_with(":preferred-workflow :todo");
     let mut client = Client::start(&garden, Options::default());
     let uri = garden.uri(RECIPES);
-    let text = garden.read(RECIPES);
-    client.open(&uri, &text);
-    let answer = cycle(&mut client, &uri, &text, "Pear tart", 2).unwrap();
-    assert_eq!(answer["to"], "TODO");
-    let todo = client.replace(&uri, 2, &text, "- Pear tart", "- TODO Pear tart");
-    let refused = cycle(&mut client, &uri, &todo, "Pear tart", 2);
-    let error = refused.expect_err("Logseq writes a clock line from TODO to DOING");
-    let message = error["message"].as_str().unwrap();
-    assert!(
-        message.contains("CLOCK line from TODO to DOING")
-            && message.contains(":feature/enable-timetracking? false"),
-        "{error}"
+    let titles = [
+        "Mark as TODO",
+        "Mark as DOING",
+        "Mark as DONE",
+        "Remove the DONE marker",
+    ];
+    for (step, title) in titles.into_iter().enumerate() {
+        let text = garden.read(RECIPES);
+        let answer = cycle(&mut client, &uri, &text, "Pear tart", 2).unwrap();
+        assert_eq!(answer["title"], title);
+        client.apply_edit(&edit_asked(&client, step)["edit"]);
+        client.files_changed(&[(&uri, 2)]);
+    }
+    // The logbook goes after the block's properties, and the task that ended closes its
+    // line.
+    let written = garden.read(RECIPES);
+    let lines: Vec<&str> = written
+        .lines()
+        .skip_while(|line| *line != "- Pear tart")
+        .collect();
+    assert_eq!(lines[1..3], ["  type:: recipe", "  :LOGBOOK:"], "{written}");
+    let (start, rest) = lines[3]
+        .strip_prefix("  CLOCK: [")
+        .and_then(|line| line.split_once("]--["))
+        .unwrap();
+    let (end, span) = rest.split_once("] =>  ").unwrap();
+    assert!(is_stamp(start, true) && is_stamp(end, true), "{written}");
+    // The steps ran within a minute.
+    assert!(span.starts_with("00:00:"), "{written}");
+    assert_eq!(
+        lines[4..6],
+        ["  :END:", "\t- {{embed [[Fruit/Pear]]}}"],
+        "{written}"
     );
-    let shown = client.wait_for_notification("window/showMessage");
-    assert_eq!(shown["message"], error["message"]);
-    let done = client.replace(&uri, 3, &todo, "- TODO Pear tart", "- DONE Pear tart");
-    let answer = cycle(&mut client, &uri, &done, "Pear tart", 2).unwrap();
-    assert_eq!(answer["title"], "Remove the DONE marker");
-    assert_eq!(edits_asked(&client), 2);
+    assert_eq!(edits_asked(&client), 4);
+    assert_eq!(client.shutdown().code(), Some(0));
+}
+
+#[test]
+fn a_garden_without_seconds_writes_minutes() {
+    let garden =
+        garden_with(":preferred-workflow :todo\n :logbook/settings {:with-second-support? false}");
+    let text = garden
+        .read(RECIPES)
+        .replace("- Pear tart", "- TODO Pear tart");
+    garden.write(RECIPES, &text);
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(RECIPES);
+    cycle(&mut client, &uri, &text, "Pear tart", 2).unwrap();
+    client.apply_edit(&edit_asked(&client, 0)["edit"]);
+    let written = garden.read(RECIPES);
+    let clock = written
+        .lines()
+        .find(|line| line.contains("CLOCK: ["))
+        .unwrap();
+    assert!(is_stamp(open_clock(clock), false), "{written}");
     assert_eq!(client.shutdown().code(), Some(0));
 }
 
