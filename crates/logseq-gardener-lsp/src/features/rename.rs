@@ -11,9 +11,10 @@ use logseq_gardener_sdk::index::{
     CONFIG_PATH, LineIndex, RenamePlan, RenameRefusal, RenameTarget, Subject,
 };
 use lsp_types::{
-    DocumentChangeOperation, DocumentChanges, OneOf, OptionalVersionedTextDocumentIdentifier,
-    PrepareRenameResponse, Range, RenameFile, RenameParams, ResourceOp, ResourceOperationKind,
-    TextDocumentEdit, TextDocumentPositionParams, TextEdit, Uri, WorkspaceEdit,
+    DeleteFile, DeleteFileOptions, DocumentChangeOperation, DocumentChanges, OneOf,
+    OptionalVersionedTextDocumentIdentifier, PrepareRenameResponse, Range, RenameFile,
+    RenameParams, ResourceOp, ResourceOperationKind, TextDocumentEdit, TextDocumentPositionParams,
+    TextEdit, Uri, WorkspaceEdit,
 };
 
 use crate::dispatch::{Answer, failed};
@@ -94,11 +95,12 @@ pub(crate) fn rename(server: &mut Server, params: RenameParams) -> Answer<Option
 
 /// The workspace edit that carries out a plan: for each file its text edits, then its file
 /// renames, so a client that applies the changes in order edits a file under the name the
-/// server knows it by and then renames it. An edit to an open buffer carries the version
-/// the plan was computed for.
+/// server knows it by and then renames it. A file the plan deletes gets one delete
+/// operation. An edit to an open buffer carries the version the plan was computed for.
 ///
 /// A plan that renames a file needs a client that advertises the `rename` resource
-/// operation; the answer is an error that says so otherwise. A client that advertises
+/// operation, and a plan that deletes a file needs the `delete` resource operation; the
+/// answer is an error that says so otherwise. A client that advertises
 /// neither `documentChanges` nor a resource operation gets the text edits as `changes`.
 // `WorkspaceEdit::changes` is keyed by `Uri`, whose cache of parsed parts takes no part in
 // its hash or equality.
@@ -120,6 +122,12 @@ pub(crate) fn workspace_edit(server: &Server, plan: &RenamePlan) -> Answer<Works
             "cannot rename: the rename gives a file a new name, and the editor does not advertise workspace.workspaceEdit.resourceOperations with \"rename\"",
         ));
     }
+    let deletes = operations.is_some_and(|kinds| kinds.contains(&ResourceOperationKind::Delete));
+    if plan.deleted_file_count() > 0 && !deletes {
+        return Err(failed(
+            "cannot rename: the rename merges two pages and deletes a file, and the editor does not advertise workspace.workspaceEdit.resourceOperations with \"delete\"",
+        ));
+    }
     // Each open document by its path, with the URI the client opened it under.
     let open: HashMap<PathBuf, (&str, i32)> = server
         .versions
@@ -139,6 +147,19 @@ pub(crate) fn workspace_edit(server: &Server, plan: &RenamePlan) -> Answer<Works
             Some((uri, version)) => (parse(uri)?, Some(*version)),
             None => (parse(&server.paths.uri(&document.path))?, None),
         };
+        if document.delete {
+            changed.push(DocumentChangeOperation::Op(ResourceOp::Delete(
+                DeleteFile {
+                    uri,
+                    options: Some(DeleteFileOptions {
+                        recursive: None,
+                        ignore_if_not_exists: Some(true),
+                        annotation_id: None,
+                    }),
+                },
+            )));
+            continue;
+        }
         let lines = LineIndex::new(&document.source);
         let at = |offset| server.encoding.position(&document.source, &lines, offset);
         let edits: Vec<TextEdit> = document

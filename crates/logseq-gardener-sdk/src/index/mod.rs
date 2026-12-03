@@ -88,7 +88,8 @@ pub use outline::{BlockTree, PageMatch, TreeBlock, block_tree};
 pub use problems::{Problem, ProblemKind, RelatedLocation, Severity};
 pub use references::{NamedBy, PageReference, Reference, Subject};
 pub use rename::{
-    DocumentChange, FileMove, PageRename, RenamePlan, RenameRefusal, RenameTarget, Replacement,
+    DocumentChange, FileMove, PageMerge, PageRename, RenamePlan, RenameRefusal, RenameTarget,
+    Replacement,
 };
 
 /// The folders whose Markdown files the index holds.
