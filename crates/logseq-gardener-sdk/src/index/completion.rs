@@ -1,7 +1,8 @@
 //! Completion: what is being typed at a cursor, and what the garden offers for it.
 //!
 //! [`completion_context`] reads the text around an offset and reports a page link, a tag, a
-//! block reference, a property key or a property value, with the text typed so far and the
+//! block reference, a property key, a property value or the destination of a link to a file
+//! in `assets/`, with the text typed so far and the
 //! range a chosen candidate replaces. It reads the line as text, because a half-typed
 //! `[[Fru` is not a link the parser knows yet. [`GardenIndex::completions`] lists and ranks
 //! the candidates for a context.
@@ -21,7 +22,7 @@ use std::cmp::Ordering;
 use std::collections::BTreeSet;
 use std::path::Path;
 
-use super::{BlockIdWrite, GardenIndex, SourceRange, id_line_edit, new_block_id};
+use super::{ASSETS_DIRECTORY, BlockIdWrite, GardenIndex, SourceRange, id_line_edit, new_block_id};
 use crate::ast::Inline;
 use crate::cards::is_hidden_property;
 use crate::inline_references::tag_page_name;
@@ -45,6 +46,8 @@ pub enum CompletionKind {
     PropertyValue { key: String },
     /// One page name in the value of `tags::`, `alias::` or `aliases::`.
     PropertyPage,
+    /// The path of a file beneath `assets/`, after `](../assets/` in a link or an image.
+    AssetFile,
 }
 
 /// What is being typed at a cursor, and the source a chosen candidate replaces.
@@ -53,8 +56,8 @@ pub struct CompletionContext {
     pub kind: CompletionKind,
     /// The text between the start of the name, key or value and the cursor.
     pub typed: String,
-    /// The typed text, the rest of the name after the cursor, and a closing `]]` or `))`
-    /// that follows it.
+    /// The typed text, the rest of the name after the cursor, and a closing `]]`, `))` or
+    /// `)` that follows it.
     pub replace: SourceRange,
     /// Whether the cursor directly follows `key::`, so a value needs a space before it.
     pub needs_space: bool,
@@ -75,6 +78,8 @@ pub enum CandidateKind {
     Block,
     PropertyKey,
     PropertyValue,
+    /// A file beneath `assets/`, by its path from that folder.
+    AssetFile,
 }
 
 /// A day named by its distance from today, as Logseq's `/today`, `/tomorrow` and
@@ -134,7 +139,7 @@ impl RelativeDay {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Candidate {
     pub kind: CandidateKind,
-    /// The page name, alias, block text, property key or property value.
+    /// The page name, alias, block text, property key, property value or asset file path.
     pub label: String,
     /// The text that takes the place of [`CompletionContext::replace`].
     pub insert: String,
@@ -177,8 +182,9 @@ const BLOCK_LABEL_CHARS: usize = 120;
 
 /// What is being typed at `offset` in `text`, or `None` in prose.
 ///
-/// An open `[[` or `((` on the line wins over a tag and a property, and the later of the two
-/// wins when both are open.
+/// The destination of a link to a file in `assets/` wins over the rest. An open `[[` or `((`
+/// on the line wins over a tag and a property, and the later of the two wins when both are
+/// open.
 pub fn completion_context(text: &str, offset: usize) -> Option<CompletionContext> {
     let mut offset = offset.min(text.len());
     while !text.is_char_boundary(offset) {
@@ -193,7 +199,8 @@ pub fn completion_context(text: &str, offset: usize) -> Option<CompletionContext
         before: &text[line_start..offset],
         after: text[offset..line_end].trim_end_matches('\r'),
     };
-    line.bracket()
+    line.asset()
+        .or_else(|| line.bracket())
         .or_else(|| line.tag())
         .or_else(|| line.property(&text[..line_start]))
 }
@@ -213,6 +220,26 @@ impl Line<'_> {
             replace: SourceRange::new(self.offset - typed.len(), self.offset + tail),
             needs_space: false,
         }
+    }
+
+    /// The destination of a link or an image, open after `](`, that Logseq reads as a file
+    /// in `assets/`: it holds no `://` and starts with any run of `.` and `/` followed by
+    /// `assets/`. White space or a `)` ends a destination.
+    fn asset(&self) -> Option<CompletionContext> {
+        let ends = |c: char| c.is_whitespace() || c == ')';
+        let at = self.before.rfind("](")?;
+        let destination = &self.before[at + 2..];
+        if destination.contains(ends) || destination.contains("://") {
+            return None;
+        }
+        let typed = destination
+            .trim_start_matches(['.', '/'])
+            .strip_prefix(ASSETS_DIRECTORY)?
+            .strip_prefix('/')?;
+        // The rest of the path and the `)` that closes the link.
+        let rest = self.after.find(ends).unwrap_or(self.after.len());
+        let tail = rest + usize::from(self.after[rest..].starts_with(')'));
+        Some(self.context(CompletionKind::AssetFile, typed, tail))
     }
 
     /// An open `[[` or `((`.
@@ -419,6 +446,10 @@ impl GardenIndex {
                 false,
             ),
             CompletionKind::PropertyKey => (self.key_candidates(&context.typed), false),
+            CompletionKind::AssetFile => (
+                self.asset_candidates(&context.typed, limit.saturating_add(1)),
+                false,
+            ),
             CompletionKind::PropertyValue { key } => (self.value_candidates(key, context), false),
         };
         let partial = pages || candidates.len() > limit;

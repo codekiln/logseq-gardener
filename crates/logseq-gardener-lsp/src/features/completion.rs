@@ -1,8 +1,9 @@
-//! `textDocument/completion`: page names, blocks and properties for the text at the cursor.
+//! `textDocument/completion`: page names, blocks, properties and asset files for the text at
+//! the cursor.
 //!
 //! The SDK reads what is being typed and ranks the candidates. This module turns each
-//! candidate into an item whose text edit replaces the typed text and a closing `]]` or `))`
-//! after the cursor. The server tells the SDK the local date, so `[[today`, `[[tomorrow` and
+//! candidate into an item whose text edit replaces the typed text and a closing `]]`, `))` or
+//! `)` after the cursor. The server tells the SDK the local date, so `[[today`, `[[tomorrow` and
 //! `[[yesterday` offer that day's journal.
 
 use logseq_gardener_sdk::index::{Candidate, CandidateKind, LineIndex, completion_context};
@@ -20,8 +21,9 @@ use crate::server::Server;
 /// again as the typed text grows.
 pub(crate) const LIMIT: usize = 100;
 
-/// The characters that open a link, a tag, a block reference and a property value.
-const TRIGGERS: [&str; 4] = ["[", "#", "(", ":"];
+/// The characters that open a link, a tag, a block reference and a property value, and the
+/// `/` that ends `../assets/` in a link to an asset file.
+const TRIGGERS: [&str; 5] = ["[", "#", "(", ":", "/"];
 
 pub(crate) fn options() -> CompletionOptions {
     CompletionOptions {
@@ -88,6 +90,7 @@ fn item(candidate: Candidate, rank: usize, range: Range) -> CompletionItem {
         (_, Some(page), _) => Some(page.clone()),
         (CandidateKind::Journal, ..) => Some("journal".to_owned()),
         (CandidateKind::Namespace, ..) => Some("namespace".to_owned()),
+        (CandidateKind::AssetFile, ..) => Some("asset file".to_owned()),
         (_, _, Some(1)) => Some("1 use".to_owned()),
         (_, _, Some(uses)) => Some(format!("{uses} uses")),
         _ => None,
@@ -95,7 +98,7 @@ fn item(candidate: Candidate, rank: usize, range: Range) -> CompletionItem {
     CompletionItem {
         label: candidate.label,
         kind: Some(match candidate.kind {
-            CandidateKind::Page => CompletionItemKind::FILE,
+            CandidateKind::Page | CandidateKind::AssetFile => CompletionItemKind::FILE,
             CandidateKind::Journal => CompletionItemKind::EVENT,
             CandidateKind::Namespace => CompletionItemKind::FOLDER,
             CandidateKind::Alias => CompletionItemKind::REFERENCE,

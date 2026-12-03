@@ -4,7 +4,7 @@ see-also:: [[lsg/Ref/Command Line]], [[lsg/Ref/Language Server/Performance]], [[
 - # How To Edit a Garden in Neovim
 	- ## Overview
 		- `lsg lsp` is a language server for Logseq Markdown gardens. Neovim starts it when you open a page or journal, and the server reads the whole garden so it can tell the editor where each page link, tag, block reference and property leads.
-		- With the server attached you can complete page links, tags, block references and properties as you type, jump from a link to its page or block, list every place that links to a page or a block, and read a page or block in a hover window. You can rename a page or tag and have every link, namespace child and file name follow, and rename a property key on every line that writes it. You can fold a block with its children, open a page with the blocks Logseq shows collapsed already folded, list a page's blocks and find any page by part of its name. You can link and open the journal of today, tomorrow or yesterday by that word, copy a reference to the block under the cursor, create the file of a page from a link to it and turn a block into a page. The server reports broken block references and repeated block ids as diagnostics, and keeps its index of the garden current while you edit.
+		- With the server attached you can complete page links, tags, block references, properties and the names of asset files as you type, jump from a link to its page or block, list every place that links to a page or a block, and read a page or block in a hover window. You can rename a page or tag and have every link, namespace child and file name follow, and rename a property key on every line that writes it. You can fold a block with its children, open a page with the blocks Logseq shows collapsed already folded, list a page's blocks and find any page by part of its name. You can link and open the journal of today, tomorrow or yesterday by that word, copy a reference to the block under the cursor, create the file of a page from a link to it and turn a block into a page. The server reports broken block references and repeated block ids as diagnostics, and keeps its index of the garden current while you edit.
 	- ## Prerequisites
 		- Neovim 0.11 or later.
 		- `lsg` on your `PATH`, installed as [[lsg/How To/Install with mise]] shows.
@@ -75,7 +75,7 @@ see-also:: [[lsg/Ref/Command Line]], [[lsg/Ref/Language Server/Performance]], [[
 			- Go to definition opens the page's file, and puts the cursor on the block for a block reference. A link to a page or journal that has no file opens a new buffer at the path Logseq would create, such as `pages/Fruit___Quince.md` or `journals/2026_01_04.md`. The file appears when you save the buffer.
 			- References from a link list every place that names the same page by its title or by one of its aliases. With the cursor in ordinary text, references list the places that link to the page you are in. On a block reference or an `id::` value they list the references and embeds of that block.
 			- Hover on a page link shows the page's title, its aliases, how many places name it and its first lines. Hover on a block reference shows the block's text below its page and parent blocks.
-		- ### 6. Complete links, tags, block references and properties
+		- ### 6. Complete links, tags, block references, properties and asset files
 			- Completion works with Neovim's built-in completion and with a completion plugin such as `blink.cmp`. Type one of these and pick an item from the menu:
 			- | You type | The menu offers |
 			  | --- | --- |
@@ -84,10 +84,12 @@ see-also:: [[lsg/Ref/Command Line]], [[lsg/Ref/Language Server/Performance]], [[
 			  | `((` | Blocks, matched by words from their first line. The item inserts the block's id. After three typed characters the menu also offers blocks without an `id::`. |
 			  | The first letters of a key on a property line | Property keys used in the garden. |
 			  | `key::` | Values already written for that key. `tags::` and `alias::` offer page names. |
+			  | `](../assets/` in a link or an image | The files in your garden's `assets/` folder and its subfolders. The item inserts the file's name and the closing `)`. |
 			- An alias shows the page it belongs to and inserts the alias as its page writes it.
 			- When a pairing plugin such as `mini.pairs` has already written `]]` or `))` after the cursor, the chosen item replaces that pair, so the line ends with one pair.
 			- Picking a block without an `id::` gives it one, as Logseq does when you copy a block reference: the item inserts a new id, and the server writes `id:: <new id>` under the block's first line, after any properties it already has. On a block that opens with a code block, a quote or a table, the id goes on the bullet's line and the text moves down a line, as Logseq writes it. When the block is in another file, Neovim changes that file's buffer and leaves it unsaved; run `:wall` to write it. If the block changed after the menu opened, the server writes nothing and says why, and the reference names an id that no block has yet.
 			- The block you are typing in is left out of the `((` menu.
+			- To link a file from `assets/`, type `![photo](../assets/` and a few letters of its name. A space in the name is written as `%20`, which Logseq reads as a space. The menu leaves out hidden files and the `.dvc` files that DVC writes.
 			- `[[today` works as Logseq's `/today` command does: the menu's first item is today's journal title, marked `today`, and choosing it writes the title, such as `[[Dec 2nd, 2026]]`. The first three letters are enough, so `[[tom` offers tomorrow's journal and `[[yes` yesterday's. The day is the date on your computer's clock.
 		- ### 7. Rename a page or a tag
 			- Put the cursor on a page link, a tag or a page name in a property such as `tags::`, or anywhere in the ordinary text of the page you want to rename. Then press `grn`, or `<leader>cr` in LazyVim, or run `:lua vim.lsp.buf.rename()`. Neovim shows the page's current title; type the new one and press Enter.

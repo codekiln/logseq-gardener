@@ -145,7 +145,7 @@ pub fn asset_file(destination: &str) -> Option<PathBuf> {
 
 /// `text` with each `%XX` as the byte it spells, or `None` when an escape is malformed or
 /// the result is not UTF-8.
-fn percent_decode(text: &str) -> Option<String> {
+pub(super) fn percent_decode(text: &str) -> Option<String> {
     if !text.contains('%') {
         return None;
     }

@@ -90,7 +90,7 @@ fn the_server_advertises_completion_and_its_trigger_characters() {
     let client = Client::start(&garden, Options::default());
     assert_eq!(
         client.initialize_result["capabilities"]["completionProvider"]["triggerCharacters"],
-        json!(["[", "#", "(", ":"])
+        json!(["[", "#", "(", ":", "/"])
     );
     assert_eq!(client.shutdown().code(), Some(0));
 }
@@ -352,6 +352,67 @@ fn a_file_that_is_not_open_completes_from_its_text_on_disk() {
     let answer = client.request("textDocument/completion", params);
     assert_eq!(labels(&answer), ["Recipes"]);
     assert_eq!(client.shutdown().code(), Some(0));
+}
+
+#[test]
+fn a_link_to_an_asset_offers_the_files_beneath_assets() {
+    let garden = Garden::copy();
+    for file in [
+        "assets/photo.png",
+        "assets/Papers/paper one.pdf",
+        "assets/Papers/paper one.pdf.dvc",
+        "assets/.gitignore",
+    ] {
+        garden.write(file, "file");
+    }
+    let mut buffer = Buffer::open(&garden, Options::default());
+
+    // Right after the folder: every file, without the hidden one and the one DVC writes.
+    let (answer, _) = buffer.complete("- ![photo](../assets/|");
+    assert_eq!(labels(&answer), ["Papers/paper one.pdf", "photo.png"]);
+    assert_eq!(answer["isIncomplete"], false);
+    let photo = item(&answer, "photo.png");
+    assert_eq!(photo["kind"], 17);
+    assert_eq!(photo["detail"], "asset file");
+    assert_eq!(photo["filterText"], "photo.png");
+    assert_eq!(
+        item(&answer, "Papers/paper one.pdf")["filterText"],
+        "Papers/paper%20one.pdf"
+    );
+
+    // The chosen file closes the link, and replaces a `)` that already follows.
+    assert_eq!(
+        buffer.accept("- ![photo](../assets/pho|", "photo.png"),
+        "- ![photo](../assets/photo.png)"
+    );
+    assert_eq!(
+        buffer.accept(
+            "- See [paper](assets/pap|er.pdf) today",
+            "Papers/paper one.pdf"
+        ),
+        "- See [paper](assets/Papers/paper%20one.pdf) today"
+    );
+    // A page property holds a link too.
+    assert_eq!(
+        buffer.accept("cover:: ![c](/assets/ph|)", "photo.png"),
+        "cover:: ![c](/assets/photo.png)"
+    );
+
+    // A file written after the server started is offered on the next request.
+    garden.write("assets/chart.svg", "file");
+    let (answer, _) = buffer.complete("- ![chart](../assets/ch|");
+    assert_eq!(labels(&answer), ["chart.svg"]);
+
+    // Another destination offers nothing.
+    for typed in [
+        "- [site](https://example.com/assets/|",
+        "- [note](../pages/|",
+        "- [done](../assets/photo.png) |",
+    ] {
+        let (answer, _) = buffer.complete(typed);
+        assert_eq!(labels(&answer), Vec::<&str>::new(), "{typed}");
+    }
+    assert_eq!(buffer.client.shutdown().code(), Some(0));
 }
 
 #[test]
