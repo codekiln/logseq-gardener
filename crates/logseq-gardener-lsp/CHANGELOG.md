@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.64](https://github.com/codekiln/logseq-gardener/compare/v0.0.63...v0.0.64) - 2026-12-03
+
+### Added
+
+- *(lsp)* merge two pages when a rename targets the title of another page (#724)
+
 ## [0.0.63](https://github.com/codekiln/logseq-gardener/compare/v0.0.62...v0.0.63) - 2026-12-03
 
 ### Added
