@@ -175,6 +175,7 @@ see-also:: [[lsg/Ref/Command Line]], [[lsg/Ref/Language Server/Performance]], [[
 			- After `((66f1a2b0-0000-4000-8000-000000000001))`, Neovim then shows `An apple is red or green.`, the first line of the block with that id. The file stays as written.
 			- A hint shows a heading without its `#` marks and stops after 60 characters with `…`. A reference to an id that no block writes gets a diagnostic and no hint.
 			- A hint follows the referenced block. When the block changes in another buffer, or in its file through Logseq or git, the server asks Neovim to fetch the hints again, and the hint in a visible window shows the new text.
+			- Logseq shows how long a task ran beside a `TODO`, `LATER` or `DONE` block whose logbook holds finished `CLOCK:` lines. The server gives Neovim the same total as an inlay hint at the end of the block's first line, such as `1h20m`. A running task, a garden that sets `:feature/enable-timetracking? false`, and a logbook whose lines add up to no time get no hint.
 			- `<leader>uh` in LazyVim, or `:lua vim.lsp.inlay_hint.enable(not vim.lsp.inlay_hint.is_enabled())`, turns the hints off and on.
 		- ### 13. Copy a reference to a block
 			- Logseq's "Copy block ref" gives a block an id and copies `((id))`. The server's `lsg.blockReference` command does the same for the block under the cursor. Add this to your configuration to run it as `:LsgCopyBlockRef`:
