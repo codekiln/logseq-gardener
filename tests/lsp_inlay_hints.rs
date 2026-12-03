@@ -143,3 +143,111 @@ fn hints_read_unsaved_edits_of_both_pages() {
     assert_eq!(labels, ["An apple is gold.", "An apple is gold."]);
     assert_eq!(client.shutdown().code(), Some(0));
 }
+
+const APPLE: &str = "pages/Fruit___Apple.md";
+const REFRESH: &str = "workspace/inlayHint/refresh";
+
+/// How many times the server has asked the client to fetch inlay hints again. The server
+/// answers in order, so the answer to a request for hints arrives after everything the
+/// server sent for the messages before it.
+fn refreshes(client: &mut Client, uri: &str) -> usize {
+    hints(client, uri);
+    let sent = client.server_requests.iter();
+    sent.filter(|request| request["method"] == REFRESH).count()
+}
+
+fn labels(client: &mut Client, uri: &str) -> Vec<String> {
+    let found = hints(client, uri);
+    found.into_iter().map(|hint| hint.2).collect()
+}
+
+#[test]
+fn a_change_to_a_referenced_block_in_another_buffer_asks_for_the_hints_again() {
+    let garden = Garden::copy();
+    let mut client = Client::start(&garden, Options::default());
+    let pear = garden.uri(PEAR);
+    let apple = garden.uri(APPLE);
+    client.open(&pear, &garden.read(PEAR));
+    let text = garden.read(APPLE);
+    client.open(&apple, &text);
+    assert_eq!(refreshes(&mut client, &pear), 0);
+
+    let text = client.replace(&apple, 2, &text, "red or green", "gold");
+    assert_eq!(refreshes(&mut client, &pear), 1);
+    assert_eq!(client.wait_for_server_request(REFRESH), Value::Null);
+    assert_eq!(labels(&mut client, &pear), ["An apple is gold."]);
+
+    // A block that no open document references.
+    client.replace(&apple, 3, &text, "for months", "for weeks");
+    assert_eq!(refreshes(&mut client, &pear), 1);
+
+    // Closing the buffer without saving brings the file's text back.
+    client.close(&apple);
+    assert_eq!(refreshes(&mut client, &pear), 2);
+    assert_eq!(labels(&mut client, &pear), ["An apple is red or green."]);
+    assert_eq!(client.shutdown().code(), Some(0));
+}
+
+#[test]
+fn an_edit_of_the_page_that_shows_the_hint_asks_for_nothing() {
+    let garden = Garden::copy();
+    let mut client = Client::start(&garden, Options::default());
+    let pear = garden.uri(PEAR);
+    let text = garden.read(PEAR);
+    client.open(&pear, &text);
+    let embed = "- {{embed ((66f1a2b0-0000-4000-8000-000000000002))}}\n- Compare with";
+    client.replace(&pear, 2, &text, "- Compare with", embed);
+    assert_eq!(
+        labels(&mut client, &pear),
+        [
+            "Store apart from [[Fruit/Pear]].",
+            "An apple is red or green."
+        ]
+    );
+    assert_eq!(refreshes(&mut client, &pear), 0);
+    assert_eq!(client.shutdown().code(), Some(0));
+}
+
+#[test]
+fn a_change_to_a_referenced_block_on_disk_asks_for_the_hints_again() {
+    let garden = Garden::copy();
+    let mut client = Client::start(&garden, Options::default());
+    let pear = garden.uri(PEAR);
+    let apple = garden.uri(APPLE);
+    client.open(&pear, &garden.read(PEAR));
+    assert_eq!(refreshes(&mut client, &pear), 0);
+
+    garden.write(APPLE, &garden.read(APPLE).replace("red or green", "gold"));
+    client.files_changed(&[(&apple, 2)]);
+    assert_eq!(refreshes(&mut client, &pear), 1);
+    assert_eq!(labels(&mut client, &pear), ["An apple is gold."]);
+
+    // The same text again changes no hint.
+    client.files_changed(&[(&apple, 2)]);
+    assert_eq!(refreshes(&mut client, &pear), 1);
+
+    garden.remove(APPLE);
+    client.files_changed(&[(&apple, 3)]);
+    assert_eq!(refreshes(&mut client, &pear), 2);
+    assert!(labels(&mut client, &pear).is_empty());
+    assert_eq!(client.shutdown().code(), Some(0));
+}
+
+#[test]
+fn a_client_that_cannot_fetch_hints_again_gets_no_request() {
+    let garden = Garden::copy();
+    let options = Options {
+        refreshes_hints: false,
+        ..Options::default()
+    };
+    let mut client = Client::start(&garden, options);
+    let pear = garden.uri(PEAR);
+    let apple = garden.uri(APPLE);
+    client.open(&pear, &garden.read(PEAR));
+    let text = garden.read(APPLE);
+    client.open(&apple, &text);
+    client.replace(&apple, 2, &text, "red or green", "gold");
+    assert_eq!(labels(&mut client, &pear), ["An apple is gold."]);
+    assert_eq!(refreshes(&mut client, &pear), 0);
+    assert_eq!(client.shutdown().code(), Some(0));
+}

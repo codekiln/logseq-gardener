@@ -204,6 +204,8 @@ pub struct Options {
     pub show_document: bool,
     /// Create files from a workspace edit.
     pub creates_files: bool,
+    /// Fetch inlay hints again on `workspace/inlayHint/refresh`.
+    pub refreshes_hints: bool,
 }
 
 impl Default for Options {
@@ -215,6 +217,7 @@ impl Default for Options {
             related_information: true,
             show_document: true,
             creates_files: true,
+            refreshes_hints: true,
         }
     }
 }
@@ -361,6 +364,7 @@ impl Client {
                             "dynamicRegistration": options.client_watches,
                             "relativePatternSupport": true,
                         },
+                        "inlayHint": {"refreshSupport": options.refreshes_hints},
                         "workspaceEdit": {
                             "documentChanges": true,
                             "resourceOperations": operations,
