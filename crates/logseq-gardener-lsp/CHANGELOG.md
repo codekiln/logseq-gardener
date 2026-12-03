@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.74](https://github.com/codekiln/logseq-gardener/compare/v0.0.73...v0.0.74) - 2026-12-03
+
+### Added
+
+- *(lsp)* complete the date after SCHEDULED: < and DEADLINE: < (#779)
+
 ## [0.0.73](https://github.com/codekiln/logseq-gardener/compare/v0.0.72...v0.0.73) - 2026-12-03
 
 ### Added
