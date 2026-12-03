@@ -3,19 +3,21 @@
 //! being completed. `lsg.openJournal` shows the journal of today, tomorrow, yesterday or a
 //! date in the editor. `lsg.blockReference` answers with the reference to the block at a
 //! position, and writes the block's `id::` line when it has none. `lsg.cycleTask` moves the
-//! block at a position to its next task state.
+//! block at a position, or every block of a range, to its next task state.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use logseq_gardener_sdk::index::{BlockIdWrite, LineIndex, RelativeDay, id_line_edit};
+use logseq_gardener_sdk::index::{
+    BlockIdWrite, LineIndex, RelativeDay, SourceRange, TaskStep, id_line_edit,
+};
 use logseq_gardener_sdk::journals::parse_journal_reference;
 use lsp_types::request::{ApplyWorkspaceEdit, ShowDocument};
 use lsp_types::{
     ApplyWorkspaceEditParams, Command, DocumentChangeOperation, DocumentChanges,
     ExecuteCommandOptions, ExecuteCommandParams, MessageType, OneOf,
-    OptionalVersionedTextDocumentIdentifier, Range, ShowDocumentParams, TextDocumentEdit,
-    TextDocumentPositionParams, TextEdit, Uri, WorkspaceEdit,
+    OptionalVersionedTextDocumentIdentifier, Position, Range, ShowDocumentParams, TextDocumentEdit,
+    TextDocumentIdentifier, TextDocumentPositionParams, TextEdit, Uri, WorkspaceEdit,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -177,45 +179,99 @@ fn block_reference(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<
     })))
 }
 
+/// The argument of `lsg.cycleTask`: a text document with a position or a range.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CycleTask {
+    text_document: TextDocumentIdentifier,
+    position: Option<Position>,
+    range: Option<Range>,
+}
+
 /// Move the block that holds a position to its next task state, as Logseq's "Toggle TODO"
-/// does, and answer with the marker the block had and the one it has now. The argument is a
-/// text document and a position.
+/// does, and answer with the marker the block had and the one it has now. With a range in
+/// place of the position, move every block that has a line of its own in the range, in one
+/// edit, and answer with one step for each block that changed.
 fn cycle_task(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>> {
-    let at: TextDocumentPositionParams = arguments
+    let takes = || {
+        invalid(format!(
+            "{CYCLE_TASK} takes one argument with textDocument and position or range"
+        ))
+    };
+    let argument: CycleTask = arguments
         .into_iter()
         .next()
         .and_then(|value| serde_json::from_value(value).ok())
-        .ok_or_else(|| {
-            invalid(format!(
-                "{CYCLE_TASK} takes one argument with textDocument and position"
-            ))
-        })?;
-    let uri = at.text_document.uri.as_str();
+        .ok_or_else(takes)?;
+    let uri = argument.text_document.uri.as_str();
     let (Some(path), Some(document)) = (server.paths.relative_uri(uri), server.document(uri))
     else {
         return Err(failed(format!("{uri} is not a page of the garden")));
     };
-    let offset = server.encoding.document_offset(document, at.position);
-    let step = match server.index.next_task_state(&path, offset) {
-        Ok(step) => step,
+    let offset = |position| server.encoding.document_offset(document, position);
+    let planned = match (argument.range, argument.position) {
+        (Some(range), _) => {
+            let (start, end) = (offset(range.start), offset(range.end));
+            let range = SourceRange::new(start.min(end), start.max(end));
+            server.index.next_task_states(&path, range).map(|planned| {
+                let title = planned.title();
+                let answer = json!({
+                    "steps": planned.steps.iter().map(step_answer).collect::<Vec<_>>(),
+                    "clocked": planned.clocked,
+                    "title": title,
+                });
+                (title, planned.steps, planned.clocked, answer)
+            })
+        }
+        (None, Some(position)) => server
+            .index
+            .next_task_state(&path, offset(position))
+            .map(|step| (step.title(), vec![step.clone()], 0, step_answer(&step))),
+        (None, None) => return Err(takes()),
+    };
+    let (title, steps, clocked, answer) = match planned {
+        Ok(planned) => planned,
         Err(refusal) => {
             let message = format!("lsg lsp changed no task marker: {refusal}.");
             server.show(MessageType::WARNING, &message);
             return Err(failed(message));
         }
     };
-    let range = server.encoding.range(document, step.edit.range);
+    let edits = steps
+        .iter()
+        .map(|step| TextEdit {
+            range: server.encoding.range(document, step.edit.range),
+            new_text: step.edit.text.clone(),
+        })
+        .collect();
     let (uri, version) = match open_buffer(server, &path) {
         Some((uri, version)) => (uri, Some(version)),
         None => (server.paths.uri(&path), None),
     };
-    let title = step.title();
-    send_edit(server, &uri, version, range, &step.edit.text, &title)?;
-    Ok(Some(json!({
+    send_edits(server, &uri, version, edits, &title)?;
+    if clocked > 0 {
+        let blocks = if clocked == 1 {
+            "1 block"
+        } else {
+            &format!("{clocked} blocks")
+        };
+        server.show(
+            MessageType::WARNING,
+            &format!(
+                "lsg lsp left {blocks} of the range without a new task marker: Logseq writes a CLOCK line with the step unless logseq/config.edn sets :feature/enable-timetracking? false."
+            ),
+        );
+    }
+    Ok(Some(answer))
+}
+
+/// One step as `lsg.cycleTask` answers it.
+fn step_answer(step: &TaskStep) -> Value {
+    json!({
         "from": step.from,
         "to": step.to,
-        "title": title,
-    })))
+        "title": step.title(),
+    })
 }
 
 /// The URI and version of the buffer the client has open for a file of the garden.
@@ -300,6 +356,18 @@ fn send_edit(
         range,
         new_text: new_text.to_owned(),
     };
+    send_edits(server, uri, version, vec![edit], label)
+}
+
+/// Ask the client to apply edits to one document in one step. The edits carry the buffer's
+/// version when the client has the document open.
+fn send_edits(
+    server: &mut Server,
+    uri: &str,
+    version: Option<i32>,
+    edits: Vec<TextEdit>,
+    label: &str,
+) -> Answer<()> {
     let uri: Uri = uri
         .parse()
         .map_err(|_| failed(format!("{uri} is not a URI")))?;
@@ -315,14 +383,14 @@ fn send_edit(
             document_changes: Some(DocumentChanges::Operations(vec![
                 DocumentChangeOperation::Edit(TextDocumentEdit {
                     text_document: OptionalVersionedTextDocumentIdentifier { uri, version },
-                    edits: vec![OneOf::Left(edit)],
+                    edits: edits.into_iter().map(OneOf::Left).collect(),
                 }),
             ])),
             ..WorkspaceEdit::default()
         }
     } else {
         WorkspaceEdit {
-            changes: Some(HashMap::from([(uri, vec![edit])])),
+            changes: Some(HashMap::from([(uri, edits)])),
             ..WorkspaceEdit::default()
         }
     };

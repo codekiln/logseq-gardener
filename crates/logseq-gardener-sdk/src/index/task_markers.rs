@@ -2,7 +2,8 @@
 //!
 //! [`GardenIndex::next_task_state`] reads the task marker of the block at an offset and
 //! plans the edit that writes the next one: `TODO`, `DOING`, `DONE` and then no marker, or
-//! `LATER`, `NOW`, `DONE` and then no marker.
+//! `LATER`, `NOW`, `DONE` and then no marker. [`GardenIndex::next_task_states`] plans one
+//! such edit for every block of a range, as Logseq does for a selection of blocks.
 
 use std::fmt;
 use std::path::Path;
@@ -48,6 +49,27 @@ impl TaskStep {
     }
 }
 
+/// The edits that move the blocks of a range to their next task states.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TaskSteps {
+    /// One step for each block that changes, in the order of the document.
+    pub steps: Vec<TaskStep>,
+    /// How many blocks stay as they are because Logseq writes a `CLOCK:` line with their
+    /// step while the garden tracks time.
+    pub clocked: usize,
+}
+
+impl TaskSteps {
+    /// What the edits do, as an editor names them: the title of the one step, or `Move 3
+    /// blocks to their next task state`.
+    pub fn title(&self) -> String {
+        match self.steps.as_slice() {
+            [step] => step.title(),
+            steps => format!("Move {} blocks to their next task state", steps.len()),
+        }
+    }
+}
+
 /// Why a position has no next task state.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TaskRefusal {
@@ -63,6 +85,8 @@ pub enum TaskRefusal {
         from: &'static str,
         to: &'static str,
     },
+    /// No block of the range holds text to mark.
+    NoBlockWithText,
 }
 
 impl fmt::Display for TaskRefusal {
@@ -71,6 +95,7 @@ impl fmt::Display for TaskRefusal {
             Self::NoDocument => write!(f, "the file is not in the garden"),
             Self::NoBlock => write!(f, "the cursor is in no block"),
             Self::NoText => write!(f, "the block's first line holds no text to mark"),
+            Self::NoBlockWithText => write!(f, "no block in the range holds text to mark"),
             Self::Clock { from, to } => write!(
                 f,
                 "Logseq writes a CLOCK line from {from} to {to} unless logseq/config.edn sets :feature/enable-timetracking? false"
@@ -102,6 +127,29 @@ fn block_at(blocks: &[TreeBlock], offset: usize) -> Option<&TreeBlock> {
     block_at(&block.children, offset).or(Some(block))
 }
 
+/// The blocks that have a line of their own between `first` and `last`, in the order of the
+/// document. A block's own lines end before its first child.
+fn blocks_between<'a>(
+    blocks: &'a [TreeBlock],
+    first: usize,
+    last: usize,
+    found: &mut Vec<&'a TreeBlock>,
+) {
+    for block in blocks {
+        if block.range.end < first || last < block.range.start {
+            continue;
+        }
+        let own_end = block
+            .children
+            .first()
+            .map_or(block.range.end, |child| child.range.start.saturating_sub(1));
+        if first <= own_end {
+            found.push(block);
+        }
+        blocks_between(&block.children, first, last, found);
+    }
+}
+
 /// The marker a first line's text starts with: one of [`MARKERS`] before white space or
 /// the end of the line, as Logseq's parser reads a task.
 fn marker_of(text: &str) -> Option<&'static str> {
@@ -126,6 +174,56 @@ impl GardenIndex {
         let source = document.source();
         let tree = block_tree(source);
         let block = block_at(&tree.blocks, offset).ok_or(TaskRefusal::NoBlock)?;
+        self.task_step(source, block)
+    }
+
+    /// The edits that move every block of `range` to its next task state, each from the
+    /// marker it has, as Logseq's `cycle-todos!` does for a selection of blocks. The range
+    /// takes the blocks that have a line of their own between its first and its last line;
+    /// a range that ends at the start of a line ends on the line before.
+    ///
+    /// A block whose first line holds no text to mark stays as it is. So does a block whose
+    /// step Logseq writes a `CLOCK:` line with while the garden tracks time, and
+    /// [`TaskSteps::clocked`] counts those. A range in which no block changes is refused.
+    pub fn next_task_states(
+        &self,
+        path: &Path,
+        range: SourceRange,
+    ) -> Result<TaskSteps, TaskRefusal> {
+        let document = self.documents.get(path).ok_or(TaskRefusal::NoDocument)?;
+        let source = document.source();
+        let tree = block_tree(source);
+        let start = range.start.min(source.len());
+        let end = range.end.clamp(start, source.len());
+        let first = source[..start].rfind('\n').map_or(0, |n| n + 1);
+        let last = if end > start && source[..end].ends_with('\n') {
+            end - 1
+        } else {
+            end
+        };
+        let mut blocks = Vec::new();
+        blocks_between(&tree.blocks, first, last, &mut blocks);
+        let mut steps = Vec::new();
+        let mut clocked = Vec::new();
+        for block in blocks {
+            match self.task_step(source, block) {
+                Ok(step) => steps.push(step),
+                Err(refusal @ TaskRefusal::Clock { .. }) => clocked.push(refusal),
+                Err(_) => {}
+            }
+        }
+        match (steps.is_empty(), clocked.first()) {
+            (true, Some(refusal)) => Err(*refusal),
+            (true, None) => Err(TaskRefusal::NoBlockWithText),
+            (false, _) => Ok(TaskSteps {
+                steps,
+                clocked: clocked.len(),
+            }),
+        }
+    }
+
+    /// The edit that moves `block` of `source` to its next task state.
+    fn task_step(&self, source: &str, block: &TreeBlock) -> Result<TaskStep, TaskRefusal> {
         let line_end = source[block.range.start..]
             .find('\n')
             .map_or(source.len(), |n| block.range.start + n);
@@ -195,6 +293,30 @@ mod tests {
         assert_eq!(next(Some("NOW"), todo), Some("DONE"));
         assert_eq!(next(Some("WAITING"), todo), Some("TODO"));
         assert_eq!(next(Some("CANCELED"), TaskWorkflow::Now), Some("LATER"));
+    }
+
+    #[test]
+    fn a_range_takes_the_blocks_with_a_line_of_their_own() {
+        let text = "- a\n  p:: 1\n\t- b\n\t\t- c\n\t- d\n\n- e\n";
+        let tree = block_tree(text);
+        let between = |first: &str, last: &str| {
+            let mut found = Vec::new();
+            let first = text.find(first).unwrap();
+            let last = text.find(last).unwrap();
+            blocks_between(&tree.blocks, first, last, &mut found);
+            found
+                .iter()
+                .map(|block| block.first_line.as_str())
+                .collect::<Vec<_>>()
+                .join(" ")
+        };
+        assert_eq!(between("- a", "- e"), "a b c d e");
+        // The property line is a line of `a`, and the lines of `c` and `d` are not.
+        assert_eq!(between("  p::", "  p::"), "a");
+        assert_eq!(between("\t\t- c", "\t- d"), "c d");
+        assert_eq!(between("\t- b", "\t- b"), "b");
+        // The blank line before `e` is a line of no block.
+        assert_eq!(between("\n- e", "\n- e"), "");
     }
 
     #[test]

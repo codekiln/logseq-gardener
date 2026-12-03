@@ -92,7 +92,7 @@ pub use rename::{
     DocumentChange, FileMove, PageMerge, PageRename, RenamePlan, RenameRefusal, RenameTarget,
     Replacement,
 };
-pub use task_markers::{TaskRefusal, TaskStep};
+pub use task_markers::{TaskRefusal, TaskStep, TaskSteps};
 
 /// The folders whose Markdown files the index holds.
 pub const NOTE_DIRECTORIES: [&str; 2] = ["pages", "journals"];

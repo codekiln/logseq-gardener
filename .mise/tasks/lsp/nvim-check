@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Run the Neovim configuration from the docs page in headless Neovim and check that lsg lsp attaches to a fixture page, that a link to a missing asset file shows a warning until the file appears, that completion after ](../assets/ offers that file, that a block folds with its children, that an inlay hint shows a referenced block's text and follows a change to that block in another buffer, that completion writes a new block id in another file, that go to definition opens the linked file, that :LsgJournal opens a day's journal, that :LsgCopyBlockRef copies a block reference and writes its id, that :LsgTask moves a block to its next task state, that a code action creates the file of a linked page, that a code action turns a block into a page, that a rename rewrites links and file names, and that a rename to the title of another page merges the two pages and shows the page that received the blocks"
+#MISE description="Run the Neovim configuration from the docs page in headless Neovim and check that lsg lsp attaches to a fixture page, that a link to a missing asset file shows a warning until the file appears, that completion after ](../assets/ offers that file, that a block folds with its children, that an inlay hint shows a referenced block's text and follows a change to that block in another buffer, that completion writes a new block id in another file, that go to definition opens the linked file, that :LsgJournal opens a day's journal, that :LsgCopyBlockRef copies a block reference and writes its id, that :LsgTask moves a block to its next task state and with a range every block of the range, that a code action creates the file of a linked page, that a code action turns a block into a page, that a rename rewrites links and file names, and that a rename to the title of another page merges the two pages and shows the page that received the blocks"
 #USAGE flag "-h --help" help="Show task help"
 set -euo pipefail
 
@@ -404,8 +404,33 @@ if vim.api.nvim_get_current_line() ~= "- LATER Ideas" then
   fail("a second :LsgTask in a garden that tracks time wrote " .. vim.api.nvim_get_current_line())
 end
 vim.api.nvim_buf_set_lines(recipes, ideas - 1, ideas, false, { "- Ideas" })
-vim.cmd("silent wall")
 io.stdout:write(":LsgTask wrote - LATER Ideas, and a second run in a garden that tracks time left it\n")
+
+-- With a range, :LsgTask moves every block that has a line in the range, each from its own
+-- marker: the block without a marker gets LATER, DONE loses its marker, and the step from
+-- LATER to NOW, which writes a clock line in Logseq, changes nothing.
+local three = { "- Ideas", "\t- DONE [[Fruit/Quince]] jam has no page yet.", "\t- LATER A reference to a block that is gone: ((66f1a2b0-0000-4000-8000-00000000dead))" }
+local before = vim.api.nvim_buf_get_lines(recipes, ideas - 1, ideas + 2, false)
+vim.api.nvim_buf_set_lines(recipes, ideas - 1, ideas + 2, false, three)
+vim.cmd(("%d,%dLsgTask"):format(ideas, ideas + 2))
+local function range_lines()
+  return vim.api.nvim_buf_get_lines(recipes, ideas - 1, ideas + 3, false)
+end
+local moved = vim.wait(20000, function()
+  return range_lines()[1] == "- LATER Ideas"
+end, 50)
+local after = range_lines()
+if
+  not moved
+  or after[2] ~= "\t- [[Fruit/Quince]] jam has no page yet."
+  or after[3] ~= three[3]
+  or after[4] ~= "\t- `[[Inside Code]]` stays text."
+then
+  fail((":%d,%dLsgTask left the lines\n%s"):format(ideas, ideas + 2, table.concat(after, "\n")))
+end
+vim.api.nvim_buf_set_lines(recipes, ideas - 1, ideas + 2, false, before)
+vim.cmd("silent wall")
+io.stdout:write((":%d,%dLsgTask wrote LATER on - Ideas and took DONE from the block under it\n"):format(ideas, ideas + 2))
 
 -- The code action on a link to a page without a file opens a buffer for the file with one
 -- empty bullet, and :wall writes it. vim.lsp.buf.code_action is what `gra` runs, and `apply`
