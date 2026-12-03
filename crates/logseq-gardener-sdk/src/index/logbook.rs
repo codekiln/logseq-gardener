@@ -4,9 +4,16 @@
 //! a block's logbook when the task starts, and turns that line into
 //! `CLOCK: [2026-12-03 Thu 15:20:11]--[2026-12-03 Thu 15:25:00] =>  00:04:49` when the task
 //! is done. [`logbook_edit`] plans that edit for one block.
+//!
+//! Logseq also shows, beside a `TODO`, `LATER` or `DONE` block, the time its finished
+//! `CLOCK:` lines add up to. [`GardenIndex::clock_summaries`] gives that total for each
+//! such block of a document.
+
+use std::path::Path;
 
 use super::completion::is_property_line;
-use super::{Replacement, SourceRange, TreeBlock};
+use super::task_markers::{marker_of, title_of};
+use super::{GardenIndex, Replacement, SourceRange, TreeBlock, block_tree};
 use crate::journals::JournalDate;
 
 /// A local date and time, to the second.
@@ -227,9 +234,147 @@ pub(super) fn logbook_edit(
     }
 }
 
+/// How many `CLOCK:` lines a summary's tooltip lists.
+pub const SUMMARY_CLOCK_LINES: usize = 10;
+
+/// The time a block's logbook records, as Logseq shows it after the block.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ClockSummary {
+    /// The offset at the end of the block's first line.
+    pub offset: usize,
+    /// The total of the finished `CLOCK:` lines: `45s` under a minute, otherwise days,
+    /// hours and minutes such as `1h20m` or `2d3m`.
+    pub text: String,
+    /// The finished `CLOCK:` lines, newest first, at most [`SUMMARY_CLOCK_LINES`].
+    pub lines: Vec<String>,
+}
+
+/// The seconds a finished `CLOCK:` line records after `=>`: `01:25:09`, or `01:25` when
+/// the garden writes no seconds. An open line, or a duration that is not two or three
+/// numbers, records none.
+fn clock_seconds(line: &str) -> Option<u64> {
+    let (_, span) = line.strip_prefix("CLOCK:")?.rsplit_once("=>")?;
+    let parts: Vec<u64> = span
+        .trim()
+        .split(':')
+        .map(|part| {
+            (!part.is_empty() && part.bytes().all(|b| b.is_ascii_digit()))
+                .then(|| part.parse().ok())
+                .flatten()
+        })
+        .collect::<Option<_>>()?;
+    match parts.as_slice() {
+        [hours, minutes] => Some(hours * 3_600 + minutes * 60),
+        [hours, minutes, seconds] => Some(hours * 3_600 + minutes * 60 + seconds),
+        _ => None,
+    }
+}
+
+/// A total of seconds as a summary shows it, or `None` for no time.
+fn summary_text(seconds: u64) -> Option<String> {
+    if seconds == 0 {
+        return None;
+    }
+    if seconds < 60 {
+        return Some(format!("{seconds}s"));
+    }
+    let minutes = seconds / 60;
+    let mut text = String::new();
+    for (amount, unit) in [
+        (minutes / 1_440, "d"),
+        (minutes % 1_440 / 60, "h"),
+        (minutes % 60, "m"),
+    ] {
+        if amount > 0 {
+            text.push_str(&format!("{amount}{unit}"));
+        }
+    }
+    Some(text)
+}
+
+/// The summary of `block`, when its marker is `TODO`, `LATER` or `DONE` and its
+/// `:LOGBOOK:` drawer holds finished `CLOCK:` lines that add up to some time.
+fn clock_summary(source: &str, block: &TreeBlock) -> Option<ClockSummary> {
+    let (_, title) = title_of(source, block).ok()?;
+    if !matches!(marker_of(title), Some("TODO" | "LATER" | "DONE")) {
+        return None;
+    }
+    let lines = own_lines(source, block);
+    let first = lines.first()?;
+    let opening = lines
+        .iter()
+        .skip(1)
+        .position(|line| line.text.trim() == ":LOGBOOK:")?
+        + 1;
+    let mut total = 0;
+    let mut clocks = Vec::new();
+    for line in &lines[opening + 1..] {
+        let text = line.text.trim();
+        if text.eq_ignore_ascii_case(":END:") {
+            break;
+        }
+        if let Some(seconds) = clock_seconds(text) {
+            total += seconds;
+            clocks.push(text.to_owned());
+        }
+    }
+    clocks.reverse();
+    clocks.truncate(SUMMARY_CLOCK_LINES);
+    Some(ClockSummary {
+        offset: first.end,
+        text: summary_text(total)?,
+        lines: clocks,
+    })
+}
+
+/// Add the summary of each block of `blocks` and its children whose first line ends inside
+/// `range`, in the order of the document.
+fn summaries_of(
+    source: &str,
+    blocks: &[TreeBlock],
+    range: SourceRange,
+    found: &mut Vec<ClockSummary>,
+) {
+    for block in blocks {
+        if block.range.end < range.start || range.end < block.range.start {
+            continue;
+        }
+        if let Some(summary) = clock_summary(source, block)
+            && range.start <= summary.offset
+            && summary.offset <= range.end
+        {
+            found.push(summary);
+        }
+        summaries_of(source, &block.children, range, found);
+    }
+}
+
+impl GardenIndex {
+    /// The time each `TODO`, `LATER` or `DONE` block of a document records in its logbook,
+    /// for the blocks whose first line ends inside `range`, in source order, as Logseq 0.10.15
+    /// shows it after the block. The total adds the durations of the finished `CLOCK:`
+    /// lines; a block whose lines add up to no time gets none. A garden that sets
+    /// `:feature/enable-timetracking? false` gets none.
+    pub fn clock_summaries(&self, path: &Path, range: SourceRange) -> Vec<ClockSummary> {
+        let Some(document) = self.documents.get(path) else {
+            return Vec::new();
+        };
+        if !self.settings.timetracking {
+            return Vec::new();
+        }
+        let source = document.source();
+        if !source.contains(":LOGBOOK:") {
+            return Vec::new();
+        }
+        let tree = block_tree(source);
+        let mut found = Vec::new();
+        summaries_of(source, &tree.blocks, range, &mut found);
+        found
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::super::block_tree;
     use super::*;
 
     fn at(hour: u8, minute: u8, second: u8) -> ClockTime {
@@ -311,5 +456,98 @@ mod tests {
         assert_eq!(applied("- DONE Sow\n", Clock::Out, at(2, 0, 0), true), None);
         let later = "- DONE Sow\n  :LOGBOOK:\n  CLOCK: [2026-12-04 Fri 10:00:00]\n  :END:\n";
         assert_eq!(applied(later, Clock::Out, at(2, 0, 0), true), None);
+    }
+
+    fn summaries(source: &str) -> Vec<(String, String, Vec<String>)> {
+        let tree = block_tree(source);
+        let mut found = Vec::new();
+        summaries_of(
+            source,
+            &tree.blocks,
+            SourceRange::new(0, source.len()),
+            &mut found,
+        );
+        found
+            .into_iter()
+            .map(|summary| {
+                let line_start = source[..summary.offset].rfind('\n').map_or(0, |n| n + 1);
+                (
+                    source[line_start..summary.offset].to_owned(),
+                    summary.text,
+                    summary.lines,
+                )
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_summary_adds_the_finished_clock_lines() {
+        let source = "- DONE Sow\n  id:: 1\n  :LOGBOOK:\n  CLOCK: [2026-12-02 Wed 10:00:00]--[2026-12-02 Wed 10:30:00] =>  00:30:00\n  CLOCK: [2026-12-03 Thu 08:00]--[2026-12-03 Thu 08:50] =>  00:50\n  :END:\n\t- LATER Water\n\t  :LOGBOOK:\n\t  CLOCK: [2026-12-03 Thu 08:00:00]--[2026-12-03 Thu 08:00:45] =>  00:00:45\n\t  CLOCK: [2026-12-03 Thu 09:00:00]\n\t  :END:\n";
+        assert_eq!(
+            summaries(source),
+            [
+                (
+                    "- DONE Sow".to_owned(),
+                    "1h20m".to_owned(),
+                    vec![
+                        "CLOCK: [2026-12-03 Thu 08:00]--[2026-12-03 Thu 08:50] =>  00:50"
+                            .to_owned(),
+                        "CLOCK: [2026-12-02 Wed 10:00:00]--[2026-12-02 Wed 10:30:00] =>  00:30:00"
+                            .to_owned(),
+                    ]
+                ),
+                (
+                    "\t- LATER Water".to_owned(),
+                    "45s".to_owned(),
+                    vec![
+                        "CLOCK: [2026-12-03 Thu 08:00:00]--[2026-12-03 Thu 08:00:45] =>  00:00:45"
+                            .to_owned()
+                    ]
+                ),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_summary_needs_a_marker_and_some_time() {
+        let logbook = "  :LOGBOOK:\n  CLOCK: [2026-12-02 Wed 10:00:00]--[2026-12-02 Wed 10:30:00] =>  00:30:00\n  :END:\n";
+        for first in [
+            "- DOING Sow\n",
+            "- NOW Sow\n",
+            "- Sow\n",
+            "- CANCELED Sow\n",
+        ] {
+            assert!(
+                summaries(&format!("{first}{logbook}")).is_empty(),
+                "{first}"
+            );
+        }
+        assert_eq!(summaries(&format!("- TODO Sow\n{logbook}"))[0].1, "30m");
+        assert_eq!(summaries(&format!("- ## DONE Sow\n{logbook}"))[0].1, "30m");
+        // Only an open line, a zero duration, and no logbook.
+        assert!(
+            summaries("- DONE Sow\n  :LOGBOOK:\n  CLOCK: [2026-12-02 Wed 10:00:00]\n  :END:\n")
+                .is_empty()
+        );
+        assert!(summaries("- DONE Sow\n  :LOGBOOK:\n  CLOCK: [2026-12-02 Wed 10:00:00]--[2026-12-02 Wed 10:00:00] =>  00:00:00\n  :END:\n").is_empty());
+        assert!(summaries("- DONE Sow\n").is_empty());
+        // A line after `:END:` is not in the logbook.
+        assert!(summaries("- DONE Sow\n  :LOGBOOK:\n  :END:\n  CLOCK: [2026-12-02 Wed 10:00:00]--[2026-12-02 Wed 10:30:00] =>  00:30:00\n").is_empty());
+    }
+
+    #[test]
+    fn a_summary_writes_days_hours_minutes_or_seconds() {
+        assert_eq!(summary_text(0), None);
+        assert_eq!(summary_text(59).as_deref(), Some("59s"));
+        assert_eq!(summary_text(60).as_deref(), Some("1m"));
+        assert_eq!(summary_text(3_659).as_deref(), Some("1h"));
+        assert_eq!(summary_text(90_180).as_deref(), Some("1d1h3m"));
+        assert_eq!(
+            clock_seconds("CLOCK: [a]--[b] =>  101:02:03"),
+            Some(363_723)
+        );
+        assert_eq!(clock_seconds("CLOCK: [a]--[b] =>  01:x"), None);
+        assert_eq!(clock_seconds("CLOCK: [a]"), None);
+        assert_eq!(clock_seconds("CLOCK: [a]--[b] =>  1"), None);
     }
 }

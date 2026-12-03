@@ -1,5 +1,7 @@
 //! `textDocument/inlayHint`: the first line of the referenced block after each `((uuid))` and
-//! each `{{embed ((uuid))}}`, as Logseq shows a block reference by the block's text.
+//! each `{{embed ((uuid))}}`, as Logseq shows a block reference by the block's text, and the
+//! time a task's logbook records at the end of its first line, as Logseq shows its clock
+//! summary.
 //!
 //! A client asks for a document's hints when that document changes. A hint also changes when
 //! the block it shows changes in another document, so after every change to the index
@@ -11,7 +13,7 @@ use std::path::Path;
 
 use logseq_gardener_sdk::index::SourceRange;
 use lsp_types::request::InlayHintRefreshRequest;
-use lsp_types::{InlayHint, InlayHintLabel, InlayHintParams};
+use lsp_types::{InlayHint, InlayHintLabel, InlayHintParams, InlayHintTooltip};
 
 use crate::dispatch::Answer;
 use crate::server::Server;
@@ -29,23 +31,46 @@ pub(crate) fn inlay_hint(server: &mut Server, params: InlayHintParams) -> Answer
             .document_offset(document, params.range.start),
         server.encoding.document_offset(document, params.range.end),
     );
-    Ok(server
+    let position = |offset| {
+        server
+            .encoding
+            .position(document.source(), &document.lines, offset)
+    };
+    let mut hints: Vec<(usize, InlayHint)> = server
         .index
         .block_hints(&path, range)
         .into_iter()
-        .map(|hint| InlayHint {
-            position: server
-                .encoding
-                .position(document.source(), &document.lines, hint.offset),
-            label: InlayHintLabel::String(hint.text),
-            kind: None,
-            text_edits: None,
-            tooltip: None,
-            padding_left: Some(true),
-            padding_right: None,
-            data: None,
-        })
-        .collect())
+        .map(|hint| (hint.offset, hint_at(position(hint.offset), hint.text, None)))
+        .collect();
+    hints.extend(
+        server
+            .index
+            .clock_summaries(&path, range)
+            .into_iter()
+            .map(|summary| {
+                let tooltip = summary.lines.join("\n");
+                (
+                    summary.offset,
+                    hint_at(position(summary.offset), summary.text, Some(tooltip)),
+                )
+            }),
+    );
+    hints.sort_by_key(|(offset, _)| *offset);
+    Ok(hints.into_iter().map(|(_, hint)| hint).collect())
+}
+
+/// A hint with `label` at `position`, set apart from the text before it.
+fn hint_at(position: lsp_types::Position, label: String, tooltip: Option<String>) -> InlayHint {
+    InlayHint {
+        position,
+        label: InlayHintLabel::String(label),
+        kind: None,
+        text_edits: None,
+        tooltip: tooltip.map(InlayHintTooltip::String),
+        padding_left: Some(true),
+        padding_right: None,
+        data: None,
+    }
 }
 
 /// Ask the client to fetch inlay hints again when the last change to the index changed the

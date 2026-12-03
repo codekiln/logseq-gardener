@@ -251,3 +251,79 @@ fn a_client_that_cannot_fetch_hints_again_gets_no_request() {
     assert_eq!(refreshes(&mut client, &pear), 0);
     assert_eq!(client.shutdown().code(), Some(0));
 }
+
+const CHORES: &str = "pages/Chores.md";
+
+/// A page with a finished task, a task that runs, and a block reference.
+const CHORES_TEXT: &str = "- DONE Prune the pear tree ((66f1a2b0-0000-4000-8000-000000000001))
+  :LOGBOOK:
+  CLOCK: [2026-12-02 Wed 10:00:00]--[2026-12-02 Wed 10:30:00] =>  00:30:00
+  CLOCK: [2026-12-03 Thu 08:00:00]--[2026-12-03 Thu 08:50:00] =>  00:50:00
+  :END:
+- DOING Rake leaves
+  :LOGBOOK:
+  CLOCK: [2026-12-03 Thu 09:00:00]--[2026-12-03 Thu 09:10:00] =>  00:10:00
+  CLOCK: [2026-12-03 Thu 10:00:00]
+  :END:
+";
+
+#[test]
+fn a_task_shows_the_time_its_logbook_records() {
+    let garden = Garden::copy();
+    garden.write(CHORES, CHORES_TEXT);
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(CHORES);
+    let first = "- DONE Prune the pear tree ((66f1a2b0-0000-4000-8000-000000000001))";
+    // The block reference's hint and the clock summary share the end of the first line; the
+    // running task gets no summary.
+    assert_eq!(
+        hints(&mut client, &uri),
+        [
+            (
+                0,
+                first.len() as u64,
+                "An apple is red or green.".to_owned()
+            ),
+            (0, first.len() as u64, "1h20m".to_owned()),
+        ]
+    );
+    let answer = client.request(
+        "textDocument/inlayHint",
+        json!({
+            "textDocument": {"uri": uri},
+            "range": {
+                "start": {"line": 0, "character": 0},
+                "end": {"line": 1, "character": 0},
+            },
+        }),
+    );
+    assert_eq!(
+        answer[1]["tooltip"],
+        "CLOCK: [2026-12-03 Thu 08:00:00]--[2026-12-03 Thu 08:50:00] =>  00:50:00\nCLOCK: [2026-12-02 Wed 10:00:00]--[2026-12-02 Wed 10:30:00] =>  00:30:00"
+    );
+
+    // The summary follows an unsaved edit: the running task is done.
+    client.open(&uri, CHORES_TEXT);
+    client.replace(&uri, 2, CHORES_TEXT, "- DOING Rake", "- DONE Rake");
+    let labels = labels(&mut client, &uri);
+    assert_eq!(labels, ["An apple is red or green.", "1h20m", "10m"]);
+    assert_eq!(client.shutdown().code(), Some(0));
+}
+
+#[test]
+fn a_garden_that_tracks_no_time_shows_no_summary() {
+    let garden = Garden::copy();
+    garden.write(CHORES, CHORES_TEXT);
+    let config = garden.read("logseq/config.edn");
+    let config = config.trim_end().strip_suffix('}').unwrap();
+    garden.write(
+        "logseq/config.edn",
+        &format!("{config}\n :feature/enable-timetracking? false}}\n"),
+    );
+    let mut client = Client::start(&garden, Options::default());
+    assert_eq!(
+        labels(&mut client, &garden.uri(CHORES)),
+        ["An apple is red or green."]
+    );
+    assert_eq!(client.shutdown().code(), Some(0));
+}
