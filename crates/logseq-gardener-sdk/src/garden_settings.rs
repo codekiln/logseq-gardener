@@ -196,7 +196,10 @@ impl GardenSettings {
                     continue;
                 }
                 ":preferred-workflow" => {
-                    if let Form::Atom(name) | Form::Str(name) = value {
+                    if let Form::Atom(name) | Form::Str(name) = value
+                        && name != "nil"
+                        && name != "false"
+                    {
                         settings.task_workflow = if name.contains("now") || name.contains("NOW") {
                             TaskWorkflow::Now
                         } else {
@@ -760,6 +763,27 @@ pub fn resolve_sidebar<T: Clone + Ord>(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_task_settings_follow_logseq() {
+        let tasks = |text: &str| {
+            let settings = GardenSettings::parse(text).0;
+            (settings.task_workflow, settings.timetracking)
+        };
+        assert_eq!(tasks("{}"), (TaskWorkflow::Now, true));
+        assert_eq!(
+            tasks("{:preferred-workflow :todo :feature/enable-timetracking? false}"),
+            (TaskWorkflow::Todo, false)
+        );
+        assert_eq!(
+            tasks("{:preferred-workflow :now :feature/enable-timetracking? true}"),
+            (TaskWorkflow::Now, true)
+        );
+        assert_eq!(tasks(r#"{:preferred-workflow "NOW"}"#).0, TaskWorkflow::Now);
+        assert_eq!(tasks("{:preferred-workflow nil}").0, TaskWorkflow::Now);
+        assert_eq!(tasks("{:preferred-workflow :kanban}").0, TaskWorkflow::Todo);
+        assert!(tasks("{:feature/enable-timetracking? nil}").1);
+    }
+
     use super::*;
 
     #[test]
