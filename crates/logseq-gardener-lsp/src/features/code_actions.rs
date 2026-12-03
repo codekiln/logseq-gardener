@@ -1,12 +1,15 @@
 //! `textDocument/codeAction`: for each page without a file that the requested range names,
 //! an action that creates the file Logseq would create, holding one empty bullet, and for a
 //! block with nested blocks, an action that turns the block into a page or adds its nested
-//! blocks to the end of a page that has a file.
+//! blocks to the end of a page that has a file, and for a planning date whose weekday names
+//! another day, a quick fix that writes the date's weekday.
 
 use std::fs;
 use std::path::Path;
 
-use logseq_gardener_sdk::index::{BlockPage, IndexedDocument, NEW_PAGE_TEXT, NewPage, SourceRange};
+use logseq_gardener_sdk::index::{
+    BlockPage, IndexedDocument, NEW_PAGE_TEXT, NewPage, Problem, ProblemKind, SourceRange,
+};
 use lsp_types::{
     CodeAction, CodeActionKind, CodeActionOptions, CodeActionOrCommand, CodeActionParams,
     CodeActionProviderCapability, CreateFile, CreateFileOptions, DocumentChangeOperation,
@@ -20,6 +23,7 @@ use crate::server::Server;
 pub(crate) fn options() -> CodeActionProviderCapability {
     CodeActionProviderCapability::Options(CodeActionOptions {
         code_action_kinds: Some(vec![
+            CodeActionKind::QUICKFIX,
             CodeActionKind::REFACTOR,
             CodeActionKind::REFACTOR_EXTRACT,
         ]),
@@ -156,14 +160,48 @@ fn turn_into_page(
     }))
 }
 
+/// The quick fix that replaces a planning date's weekday with the date's own.
+fn write_weekday(
+    server: &Server,
+    uri: &Uri,
+    document: &IndexedDocument,
+    problem: &Problem,
+) -> Option<CodeActionOrCommand> {
+    let ProblemKind::WrongWeekday { right, .. } = &problem.kind else {
+        return None;
+    };
+    let edit = TextDocumentEdit {
+        text_document: OptionalVersionedTextDocumentIdentifier {
+            uri: uri.clone(),
+            version: None,
+        },
+        edits: vec![OneOf::Left(TextEdit {
+            range: server.encoding.range(document, problem.range),
+            new_text: right.clone(),
+        })],
+    };
+    Some(CodeActionOrCommand::CodeAction(CodeAction {
+        title: format!("Write the weekday {right}"),
+        kind: Some(CodeActionKind::QUICKFIX),
+        edit: Some(WorkspaceEdit {
+            document_changes: Some(DocumentChanges::Edits(vec![edit])),
+            ..WorkspaceEdit::default()
+        }),
+        is_preferred: Some(true),
+        ..CodeAction::default()
+    }))
+}
+
 pub(crate) fn code_action(
     server: &mut Server,
     params: CodeActionParams,
 ) -> Answer<Vec<CodeActionOrCommand>> {
     let only = params.context.only.as_deref();
-    let creates = wanted(only, &CodeActionKind::REFACTOR);
-    let extracts = wanted(only, &CodeActionKind::REFACTOR_EXTRACT);
-    if !creates_files(server) || !(creates || extracts) {
+    let fixes = wanted(only, &CodeActionKind::QUICKFIX);
+    let files = creates_files(server);
+    let creates = files && wanted(only, &CodeActionKind::REFACTOR);
+    let extracts = files && wanted(only, &CodeActionKind::REFACTOR_EXTRACT);
+    if !(fixes || creates || extracts) {
         return Ok(Vec::new());
     }
     let uri = params.text_document.uri.as_str();
@@ -178,6 +216,20 @@ pub(crate) fn code_action(
         server.encoding.document_offset(document, params.range.end),
     );
     let mut actions: Vec<CodeActionOrCommand> = Vec::new();
+    if fixes {
+        actions.extend(
+            server
+                .index
+                .problems(&path)
+                .iter()
+                .filter(|problem| {
+                    problem.range.start <= range.end && range.start <= problem.range.end
+                })
+                .filter_map(|problem| {
+                    write_weekday(server, &params.text_document.uri, document, problem)
+                }),
+        );
+    }
     if creates {
         actions.extend(
             server

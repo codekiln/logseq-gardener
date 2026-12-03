@@ -1,5 +1,6 @@
 //! End-to-end tests of the code actions in `lsg lsp`: one creates the file of a page, one
-//! turns a block into a page, and one adds a block's nested blocks to a page with a file.
+//! turns a block into a page, one adds a block's nested blocks to a page with a file, and
+//! one writes the right weekday of a planning date.
 
 #[path = "lsp/client.rs"]
 mod client;
@@ -58,7 +59,7 @@ fn the_server_advertises_code_actions() {
     let client = Client::start(&garden, Options::default());
     assert_eq!(
         client.initialize_result["capabilities"]["codeActionProvider"],
-        json!({"codeActionKinds": ["refactor", "refactor.extract"]})
+        json!({"codeActionKinds": ["quickfix", "refactor", "refactor.extract"]})
     );
     assert_eq!(client.shutdown().code(), Some(0));
 }
@@ -501,5 +502,43 @@ fn adding_to_a_page_follows_unsaved_edits_of_both_documents() {
     // The block of a page that names its own page offers nothing.
     let fruit = client.replace(&fruit_uri, 3, &fruit, "- 🍐 unsaved", "- Fruit\n\t- nested");
     assert!(actions_at(&mut client, &fruit_uri, &fruit, "Fruit\n\t- nested", 1).is_empty());
+    assert_eq!(client.shutdown().code(), Some(0));
+}
+
+#[test]
+fn a_planning_date_with_another_weekday_offers_the_right_one() {
+    const CHORES: &str = "pages/Chores.md";
+    let garden = Garden::copy();
+    let text = "- TODO Sow\n  SCHEDULED: <2026-12-04 Mon 10:00 .+1w>\n";
+    garden.write(CHORES, text);
+    let options = Options {
+        creates_files: false,
+        ..Options::default()
+    };
+    let mut client = Client::start(&garden, options);
+    let uri = garden.uri(CHORES);
+    let found = actions_at(&mut client, &uri, text, "Mon", 1);
+    assert_eq!(titles(&found), ["Write the weekday Fri"]);
+    assert_eq!(found[0]["kind"], "quickfix");
+    assert_eq!(found[0]["isPreferred"], true);
+    let at = position_of(text, "Mon", 0, client.utf8);
+    for only in ["refactor", "refactor.extract"] {
+        assert!(
+            actions(
+                &mut client,
+                &uri,
+                json!({"start": at, "end": at}),
+                Some(&[only])
+            )
+            .is_empty(),
+            "{only}"
+        );
+    }
+    assert!(actions_at(&mut client, &uri, text, "Sow", 1).is_empty());
+    client.apply_edit(&found[0]["edit"]);
+    assert_eq!(
+        garden.read(CHORES),
+        "- TODO Sow\n  SCHEDULED: <2026-12-04 Fri 10:00 .+1w>\n"
+    );
     assert_eq!(client.shutdown().code(), Some(0));
 }

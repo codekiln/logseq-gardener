@@ -3,6 +3,7 @@
 //! Logseq writes a planning date as `yyyy-MM-dd EEE`, such as `2026-12-04 Fri`, and adds a
 //! time and a repeater after it when they are set: `<2026-12-04 Fri 10:00 .+1d>`.
 
+use super::SourceRange;
 use super::completion::{Candidate, CandidateKind, RelativeDay};
 use crate::journals::{DateFormat, JournalDate};
 
@@ -82,6 +83,81 @@ pub(super) fn date_candidates(
         }
     }
     candidates
+}
+
+/// A planning date whose weekday names another day than its date.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct WrongWeekday {
+    /// The date, `yyyy-MM-dd`.
+    pub date: String,
+    /// The weekday as written.
+    pub written: String,
+    /// The date's weekday, as Logseq writes it.
+    pub right: String,
+    /// The written weekday's place in the text.
+    pub range: SourceRange,
+}
+
+/// The planning dates in `text` whose weekday names another day than the date, in source
+/// order. A planning date is the `<…>` after `SCHEDULED: ` or `DEADLINE: ` at the start of
+/// a line that is not a bullet, outside a fenced code block. A weekday that differs from
+/// the right one only in case names the right day.
+pub(super) fn wrong_weekdays(text: &str) -> Vec<WrongWeekday> {
+    let iso = DateFormat::parse("yyyy-MM-dd").expect("a supported pattern");
+    let mut found = Vec::new();
+    let mut fenced = false;
+    let mut start = 0;
+    for line in text.split_inclusive('\n') {
+        let line_start = start;
+        start += line.len();
+        let body = line.trim_start();
+        // A fence opens on a bullet's first line as well as on a line of its own.
+        let fence = body.strip_prefix("- ").unwrap_or(body).trim_start();
+        if fence.starts_with("```") {
+            fenced = !fenced;
+            continue;
+        }
+        if fenced {
+            continue;
+        }
+        let Some(after) = PLANNING_OPENERS
+            .iter()
+            .find_map(|opener| body.strip_prefix(opener))
+        else {
+            continue;
+        };
+        let Some(end) = after.find('>') else {
+            continue;
+        };
+        let inside = &after[..end];
+        let mut words = inside.split_whitespace();
+        let (Some(date_text), Some(weekday)) = (words.next(), words.next()) else {
+            continue;
+        };
+        if !weekday.chars().all(char::is_alphabetic) {
+            continue;
+        }
+        let Some(date) = iso.read(date_text) else {
+            continue;
+        };
+        let right = written(date)
+            .rsplit(' ')
+            .next()
+            .unwrap_or_default()
+            .to_owned();
+        if weekday.eq_ignore_ascii_case(&right) {
+            continue;
+        }
+        // `weekday` is a slice of `line`, so its address gives its offset in the line.
+        let at = line_start + (weekday.as_ptr() as usize - line.as_ptr() as usize);
+        found.push(WrongWeekday {
+            date: date_text.to_owned(),
+            written: weekday.to_owned(),
+            right,
+            range: SourceRange::new(at, at + weekday.len()),
+        });
+    }
+    found
 }
 
 #[cfg(test)]
@@ -211,5 +287,33 @@ mod tests {
             labels(&date_candidates("2027-01-01", None, true)),
             ["2027-01-01 Fri"]
         );
+    }
+
+    #[test]
+    fn finds_a_weekday_that_names_another_day() {
+        let text = "- TODO Sow\n  SCHEDULED: <2026-12-04 Mon>\n  DEADLINE: <2026-12-05 Sat 10:00 .+1d>\n- DONE Reap\n\tDEADLINE: <2026-12-06 tue 09:00>\n";
+        let found = wrong_weekdays(text);
+        assert_eq!(found.len(), 2);
+        assert_eq!(found[0].date, "2026-12-04");
+        assert_eq!(found[0].written, "Mon");
+        assert_eq!(found[0].right, "Fri");
+        assert_eq!(found[0].range.text(text), "Mon");
+        assert_eq!(found[1].written, "tue");
+        assert_eq!(found[1].right, "Sun");
+        assert_eq!(found[1].range.text(text), "tue");
+    }
+
+    #[test]
+    fn leaves_right_and_unread_weekdays_alone() {
+        let text = "- SCHEDULED: <2026-12-04 Mon>\n  SCHEDULED: <2026-12-04 fri>\n  SCHEDULED: <2026-12-04>\n  SCHEDULED: <2026-13-04 Mon>\n  SCHEDULED: <2026-12-04 Mon\n  ```\n  SCHEDULED: <2026-12-04 Mon>\n  ```\n  Note SCHEDULED: <2026-12-04 Mon>\n";
+        assert_eq!(wrong_weekdays(text), []);
+    }
+
+    #[test]
+    fn a_fence_on_a_bullet_line_opens_a_code_block() {
+        let text = "- ```\n  SCHEDULED: <2026-12-04 Mon>\n  ```\n- TODO Sow\n  SCHEDULED: <2026-12-04 Mon>\n";
+        let found = wrong_weekdays(text);
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].range.start, text.rfind("Mon").unwrap());
     }
 }
