@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.69](https://github.com/codekiln/logseq-gardener/compare/v0.0.68...v0.0.69) - 2026-12-03
+
+### Added
+
+- *(lsp)* set a block's priority (#750)
+
 ## [0.0.68](https://github.com/codekiln/logseq-gardener/compare/v0.0.67...v0.0.68) - 2026-12-03
 
 ### Added
