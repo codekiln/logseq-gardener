@@ -512,7 +512,7 @@ fn moved_blocks(document: &IndexedDocument, replacements: &[Replacement]) -> Str
 /// The replacement that adds `blocks` to the end of a document, after a line break when the
 /// document's last line has none and after an empty line when the document holds only
 /// properties. The document keeps the line break at its end, or keeps none.
-fn append(document: &IndexedDocument, blocks: &str) -> Replacement {
+pub(super) fn append(document: &IndexedDocument, blocks: &str) -> Replacement {
     let source = document.source();
     let mut text = String::new();
     if !source.is_empty() && !source.ends_with('\n') {

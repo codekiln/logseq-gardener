@@ -448,6 +448,43 @@ if not vim.uv.fs_stat(tart) or table.concat(vim.fn.readfile(tart), "\n") ~= nest
 end
 io.stdout:write("the code action on - Pear tart moved its nested blocks to pages/Pear tart.md\n")
 
+-- The code action on a block named after a page that has a file adds the nested blocks to
+-- the end of that page's buffer, and :wall writes both files.
+vim.cmd("edit " .. vim.fn.fnameescape("pages/Fruit.md"))
+local attached = vim.wait(20000, function()
+  return #vim.lsp.get_clients({ name = "logseq_gardener", bufnr = 0 }) > 0
+end, 50)
+if not attached then
+  fail("no logseq_gardener client attached to pages/Fruit.md")
+end
+vim.api.nvim_win_set_cursor(0, { 1, 0 })
+if vim.fn.search("\\V\\t- [[Fruit/Pear]]", "cw") == 0 then
+  fail("pages/Fruit.md has no block - [[Fruit/Pear]]")
+end
+vim.cmd("normal! 5l")
+local pear = garden .. "/pages/Fruit___Pear.md"
+local moved = "- also called [[Pyrus]]"
+vim.lsp.buf.code_action({ apply = true })
+local added = vim.wait(20000, function()
+  local buf = vim.fn.bufnr(pear)
+  return buf ~= -1 and vim.api.nvim_buf_get_lines(buf, -2, -1, false)[1] == moved
+end, 50)
+if not added then
+  fail("the code action on - [[Fruit/Pear]] did not add its nested block to the end of pages/Fruit___Pear.md")
+end
+if vim.api.nvim_get_current_line() ~= "\t- [[Fruit/Pear]]" then
+  fail("the code action left the line " .. vim.api.nvim_get_current_line())
+end
+if vim.fn.getline(vim.fn.line(".") + 1):sub(1, 10) ~= "- #recipes" then
+  fail("the code action left the line " .. vim.fn.getline(vim.fn.line(".") + 1) .. " under - [[Fruit/Pear]]")
+end
+vim.cmd("silent wall")
+local written = vim.fn.readfile(pear)
+if written[#written] ~= moved then
+  fail(":wall after the code action did not write the nested block to pages/Fruit___Pear.md")
+end
+io.stdout:write("the code action on - [[Fruit/Pear]] added its nested block to pages/Fruit___Pear.md\n")
+
 -- Rename the page of pages/Fruit.md from ordinary text in it. The namespace children, their
 -- links and their files follow, and :wall writes the links in the other files.
 if not client.server_capabilities.renameProvider then

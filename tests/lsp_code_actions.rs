@@ -1,5 +1,5 @@
-//! End-to-end tests of the code actions in `lsg lsp`: one creates the file of a page, and
-//! one turns a block into a page.
+//! End-to-end tests of the code actions in `lsg lsp`: one creates the file of a page, one
+//! turns a block into a page, and one adds a block's nested blocks to a page with a file.
 
 #[path = "lsp/client.rs"]
 mod client;
@@ -10,6 +10,8 @@ use serde_json::{Value, json};
 const RECIPES: &str = "pages/Recipes.md";
 const QUINCE: &str = "pages/Fruit___Quince.md";
 const TART: &str = "pages/Pear tart.md";
+const FRUIT: &str = "pages/Fruit.md";
+const PEAR: &str = "pages/Fruit___Pear.md";
 
 /// The actions for a range of a document.
 fn actions(client: &mut Client, uri: &str, range: Value, only: Option<&[&str]>) -> Vec<Value> {
@@ -398,5 +400,106 @@ fn an_editor_that_creates_no_files_turns_no_block_into_a_page() {
     let uri = garden.uri(RECIPES);
     let text = garden.read(RECIPES);
     assert!(actions_at(&mut client, &uri, &text, "Pear tart", 2).is_empty());
+    assert_eq!(client.shutdown().code(), Some(0));
+}
+
+#[test]
+fn a_block_named_after_a_page_with_a_file_offers_to_add_to_that_page() {
+    let garden = Garden::copy();
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    let text = garden.read(FRUIT);
+    let pear = garden.read(PEAR);
+    let found = actions_at(&mut client, &uri, &text, "[[Fruit/Pear]]\n\t\t- also", 4);
+    assert_eq!(titles(&found), ["Add to the page Fruit/Pear"]);
+    let action = &found[0];
+    assert_eq!(action["kind"], "refactor.extract");
+    let end = position_of(&pear, "00000001)).\n", 12, true);
+    assert_eq!(
+        action["edit"]["documentChanges"],
+        json!([
+            {
+                "textDocument": {"uri": garden.uri(PEAR), "version": null},
+                "edits": [{
+                    "range": {"start": end, "end": end},
+                    "newText": "- also called [[Pyrus]]\n",
+                }],
+            },
+            {
+                "textDocument": {"uri": uri, "version": null},
+                "edits": [{
+                    "range": {
+                        "start": position_of(&text, "\n\t\t- also called [[Pyrus]]", 0, true),
+                        "end": position_of(&text, "\n- #recipes", 0, true),
+                    },
+                    "newText": "",
+                }],
+            },
+        ])
+    );
+    for only in ["refactor", "refactor.extract"] {
+        let at = position_of(&text, "[[Fruit/Pear]]\n\t\t- also", 4, true);
+        let range = json!({"start": at, "end": at});
+        let found = actions(&mut client, &uri, range, Some(&[only]));
+        assert_eq!(titles(&found), ["Add to the page Fruit/Pear"], "{only}");
+    }
+
+    client.apply_edit(&action["edit"]);
+    assert_eq!(
+        garden.read(PEAR),
+        format!("{pear}- also called [[Pyrus]]\n")
+    );
+    let after = garden.read(FRUIT);
+    assert!(after.contains("\t- [[Fruit/Pear]]\n- #recipes"), "{after}");
+    client.files_changed(&[(&garden.uri(PEAR), 2), (&uri, 2)]);
+    assert!(actions_at(&mut client, &uri, &after, "[[Fruit/Pear]]\n- #recipes", 4).is_empty());
+    assert_eq!(client.shutdown().code(), Some(0));
+}
+
+#[test]
+fn adding_to_a_page_follows_unsaved_edits_of_both_documents() {
+    let garden = Garden::copy();
+    let options = Options {
+        utf8: false,
+        ..Options::default()
+    };
+    let mut client = Client::start(&garden, options);
+    let uri = garden.uri(RECIPES);
+    let text = garden.read(RECIPES);
+    client.open(&uri, &text);
+    let text = client.replace(
+        &uri,
+        2,
+        &text,
+        "- Ideas",
+        "- TODO fruit\n  collapsed:: true\n\t- 🍎 Café\n- Ideas",
+    );
+    let fruit_uri = garden.uri(FRUIT);
+    let fruit = garden.read(FRUIT);
+    client.open(&fruit_uri, &fruit);
+    let fruit = client.replace(
+        &fruit_uri,
+        2,
+        &fruit,
+        "on [[Recipes]].\n",
+        "on [[Recipes]].\n- 🍐 unsaved",
+    );
+    let found = actions_at(&mut client, &uri, &text, "fruit\n  collapsed", 1);
+    assert_eq!(titles(&found), ["Add to the page Fruit"]);
+    let changes = &found[0]["edit"]["documentChanges"];
+    assert_eq!(changes.as_array().unwrap().len(), 2);
+    assert_eq!(changes[0]["textDocument"]["uri"], fruit_uri);
+    let end = position_of(&fruit, "- 🍐 unsaved", 11, false);
+    assert_eq!(
+        changes[0]["edits"],
+        json!([{"range": {"start": end, "end": end}, "newText": "\n- 🍎 Café"}])
+    );
+    let edits = changes[1]["edits"].as_array().unwrap();
+    assert_eq!(edits.len(), 3);
+    assert_eq!(edits[0]["newText"], "[[fruit]]");
+
+    // The block of a page that names its own page offers nothing.
+    let fruit = client.replace(&fruit_uri, 3, &fruit, "- 🍐 unsaved", "- Fruit\n\t- nested");
+    assert!(actions_at(&mut client, &fruit_uri, &fruit, "Fruit\n\t- nested", 1).is_empty());
     assert_eq!(client.shutdown().code(), Some(0));
 }

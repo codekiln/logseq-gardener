@@ -1,9 +1,12 @@
-//! Turning a block into a page: the nested blocks go to a new page named after the block,
-//! and the block becomes a link to that page.
+//! Turning a block into a page: the nested blocks go to the page named after the block, a
+//! new page or the end of one that has a file, and the block becomes a link to that page.
 
 use std::path::{Path, PathBuf};
 
-use super::{GardenIndex, PageId, Replacement, SourceRange, TreeBlock, block_tree};
+use super::rename::append;
+use super::{
+    GardenIndex, IndexedDocument, PageId, Replacement, SourceRange, TreeBlock, block_tree,
+};
 
 /// The words Logseq reads as a task marker at the start of a block.
 const MARKERS: [&str; 10] = [
@@ -27,15 +30,19 @@ const MARKUP: [&str; 14] = [
 /// The change that turns one block into a page.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BlockPage {
-    /// The new page's name: the block's first line, or the journal's title in the garden's
-    /// `:journal/page-title-format` for a first line that spells a date.
+    /// The page's name. For a page without a file it is the block's first line, or the
+    /// journal's title in the garden's `:journal/page-title-format` for a first line that
+    /// spells a date. For a page with a file it is that page's title.
     pub name: String,
-    /// The file Logseq would create for the page, relative to the garden root.
+    /// The page's file, or the file Logseq would create for it, relative to the garden root.
     pub path: PathBuf,
     /// Whether the page is a journal.
     pub journal: bool,
-    /// The text of the new file: the nested blocks, with the first of them at the top level.
+    /// The nested blocks, with the first of them at the top level: the text of the new file.
     pub text: String,
+    /// The edit that adds the nested blocks to the end of the page's file, for a page that
+    /// has a file. `None` for a page without one.
+    pub append: Option<Replacement>,
     /// The edits to the block's document, in source order. They write the first line as a
     /// link to the page, remove the block's `collapsed::` line and remove the nested blocks.
     pub edits: Vec<Replacement>,
@@ -47,10 +54,14 @@ impl GardenIndex {
     /// its ends. The page's name is the block's first line after its heading marks, task
     /// marker and priority, or the name inside a first line that is one page link.
     ///
+    /// A name that one other page or journal with a file answers to, by its title or an
+    /// alias, adds the nested blocks to the end of that file, as the plugin moves them after
+    /// the page's last block.
+    ///
     /// `None` for a block without nested blocks, for a first line with other markup or no
-    /// text, for a name that a file already answers to or that makes no file name, when the
-    /// index holds a document at the file Logseq would create, and when a nested line is
-    /// indented less than the first nested block.
+    /// text, for a name that several files answer to, that leads to the block's own page or
+    /// that makes no file name, when the index holds a document at the file Logseq would
+    /// create, and when a nested line is indented less than the first nested block.
     pub fn block_page(&self, path: &Path, range: SourceRange) -> Option<BlockPage> {
         let document = self.documents.get(path)?;
         let source = document.source();
@@ -78,17 +89,29 @@ impl GardenIndex {
         {
             return None;
         }
-        let (title, journal) = match self.page_id(name) {
-            PageId::Journal(date) => (self.journal_title(date), true),
-            PageId::Name(_) => (name.to_owned(), false),
-            PageId::Document(_) | PageId::Ambiguous(_) => return None,
-        };
-        let new_path = self.new_page_path(name)?;
-        if self.documents.contains_key(&new_path) {
-            return None;
-        }
-
         let text = at_top_level(&source[nested..block.range.end])?;
+        let (title, journal, new_path, append) = match self.page_id(name) {
+            PageId::Document(page) if page != path => {
+                let page_document = self.documents.get(&page)?;
+                (
+                    page_document.title.clone().unwrap_or_else(|| name.into()),
+                    page_document.journal.is_some(),
+                    page,
+                    Some(at_end(page_document, &text)),
+                )
+            }
+            PageId::Document(_) | PageId::Ambiguous(_) => return None,
+            page => {
+                let new_path = self.new_page_path(name)?;
+                if self.documents.contains_key(&new_path) {
+                    return None;
+                }
+                match page {
+                    PageId::Journal(date) => (self.journal_title(date), true, new_path, None),
+                    _ => (name.to_owned(), false, new_path, None),
+                }
+            }
+        };
         let mut edits = Vec::new();
         if link {
             edits.push(Replacement {
@@ -113,8 +136,28 @@ impl GardenIndex {
             path: new_path,
             journal,
             text,
+            append,
             edits,
         })
+    }
+}
+
+/// The replacement that adds `blocks` to the end of a page's document. It takes the place
+/// of an empty bullet that ends the document, as the plugin removes an empty last block.
+fn at_end(document: &IndexedDocument, blocks: &str) -> Replacement {
+    let source = document.source();
+    let written = source.trim_end();
+    let last_line = written.rfind('\n').map_or(0, |n| n + 1);
+    if &written[last_line..] != "-" {
+        return append(document, blocks);
+    }
+    let mut text = blocks.to_owned();
+    if source.ends_with('\n') {
+        text.push('\n');
+    }
+    Replacement {
+        range: SourceRange::new(last_line, source.len()),
+        text,
     }
 }
 

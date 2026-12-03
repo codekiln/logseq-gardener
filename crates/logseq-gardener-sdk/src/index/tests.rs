@@ -949,11 +949,13 @@ fn a_block_with_nested_blocks_turns_into_a_page() {
     assert!(day.journal);
     assert!(applied(&day).ends_with("- [[2026-01-04]]\n"));
 
-    // No nested blocks, a page with a file and a first line with other markup.
+    // No nested blocks and a first line with other markup.
     assert_eq!(at("No nested blocks", 0), None);
     assert_eq!(at("with a knife", 0), None);
-    assert_eq!(at("[[Fruit]]", 3), None);
     assert_eq!(at("Read #later", 0), None);
+    // A page without a file gets no edit to a page's file.
+    assert_eq!(cake.append, None);
+    assert!(at("[[Fruit]]", 3).unwrap().append.is_some());
     // A selection that reaches into the nested blocks, and a document the index lacks.
     let start = source.find("Apple cake").unwrap();
     let end = source.find("Peel").unwrap();
@@ -967,10 +969,92 @@ fn a_block_with_nested_blocks_turns_into_a_page() {
     let mut index = index;
     assert!(index.set_buffer(path("pages/Apple cake.md"), "- text".into()));
     let offset = source.find("Apple cake").unwrap();
+    let cake = index
+        .block_page(notes, SourceRange::new(offset, offset))
+        .unwrap();
+    assert_eq!(cake.path, PathBuf::from("pages/Apple cake.md"));
+    assert_eq!(cake.append.unwrap().range, SourceRange::new(6, 6));
+}
+
+#[test]
+fn nested_blocks_go_to_the_end_of_a_page_that_has_a_file() {
+    let notes_text = "- Fruit\n  collapsed:: true\n\t- Grows on trees\n\t\t- and bushes\n- TODO agrume\n\t- Sour\n- [[2026-01-04]]\n\t- A walk\n- Empty\n\t- First block\n- Bare\n\t- After the properties\n- No line break\n\t- At the end\n- Notes\n\t- The block's own page\n- Twin\n\t- Two pages answer\n";
+    let garden = Garden::new(&[
+        ("pages/Notes.md", notes_text),
+        ("pages/Fruit.md", "type:: [[Category]]\n\n- A fruit\n"),
+        ("pages/Citrus.md", "alias:: Agrume\n\n- Lemon\n"),
+        ("journals/2026_01_04.md", "- Rain\n"),
+        ("pages/Empty.md", "- Kept\n-\n"),
+        ("pages/Bare.md", "type:: [[Category]]\n"),
+        ("pages/No line break.md", "- Last"),
+        ("pages/One.md", "alias:: Twin\n\n- one\n"),
+        ("pages/Two.md", "alias:: Twin\n\n- two\n"),
+    ]);
+    let index = garden.load();
+    let notes = path("pages/Notes.md");
+    let source = index.document(notes).unwrap().source().to_owned();
+    let at = |needle: &str| {
+        let offset = source.find(needle).unwrap();
+        index.block_page(notes, SourceRange::new(offset, offset))
+    };
+    let page_after = |page: &BlockPage| {
+        let mut text = index.document(&page.path).unwrap().source().to_owned();
+        let append = page.append.as_ref().unwrap();
+        text.replace_range(append.range.start..append.range.end, &append.text);
+        text
+    };
+    let notes_after = |page: &BlockPage| {
+        let mut text = source.clone();
+        for edit in page.edits.iter().rev() {
+            text.replace_range(edit.range.start..edit.range.end, &edit.text);
+        }
+        text
+    };
+
+    // A title: the nested blocks go after the page's last block, and the block is a link.
+    let fruit = at("Fruit").unwrap();
+    assert_eq!(fruit.name, "Fruit");
+    assert_eq!(fruit.path, PathBuf::from("pages/Fruit.md"));
+    assert!(!fruit.journal);
+    assert_eq!(fruit.text, "- Grows on trees\n\t- and bushes");
     assert_eq!(
-        index.block_page(notes, SourceRange::new(offset, offset)),
-        None
+        page_after(&fruit),
+        "type:: [[Category]]\n\n- A fruit\n- Grows on trees\n\t- and bushes\n"
     );
+    assert!(notes_after(&fruit).starts_with("- [[Fruit]]\n- TODO agrume\n"));
+
+    // An alias in another letter case: the action names the page's title, and the link
+    // keeps the name as written.
+    let citrus = at("agrume").unwrap();
+    assert_eq!(citrus.name, "Citrus");
+    assert_eq!(citrus.path, PathBuf::from("pages/Citrus.md"));
+    assert_eq!(page_after(&citrus), "alias:: Agrume\n\n- Lemon\n- Sour\n");
+    assert!(notes_after(&citrus).contains("- TODO [[agrume]]\n- [[2026-01-04]]"));
+
+    // A link to a journal that has a file.
+    let day = at("[[2026-01-04]]").unwrap();
+    assert_eq!(day.name, "Jan 4th, 2026");
+    assert_eq!(day.path, PathBuf::from("journals/2026_01_04.md"));
+    assert!(day.journal);
+    assert_eq!(page_after(&day), "- Rain\n- A walk\n");
+    assert_eq!(day.edits.len(), 1);
+
+    // An empty bullet at the end of the page gives its place to the nested blocks.
+    assert_eq!(page_after(&at("Empty").unwrap()), "- Kept\n- First block\n");
+    // A page that holds only properties gets an empty line before the blocks.
+    assert_eq!(
+        page_after(&at("Bare").unwrap()),
+        "type:: [[Category]]\n\n- After the properties\n"
+    );
+    // A page without a line break at its end stays without one.
+    assert_eq!(
+        page_after(&at("No line break").unwrap()),
+        "- Last\n- At the end"
+    );
+
+    // The block's own page, and a name that two pages answer to.
+    assert_eq!(at("Notes"), None);
+    assert_eq!(at("Twin"), None);
 }
 
 #[test]
