@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Run the Neovim configuration from the docs page in headless Neovim and check that lsg lsp attaches to a fixture page, that a link to a missing asset file shows a warning until the file appears, that a block folds with its children, that an inlay hint shows a referenced block's text and follows a change to that block in another buffer, that completion writes a new block id in another file, that go to definition opens the linked file, that :LsgJournal opens a day's journal, that :LsgCopyBlockRef copies a block reference and writes its id, that a code action creates the file of a linked page, that a code action turns a block into a page, and that a rename rewrites links and file names"
+#MISE description="Run the Neovim configuration from the docs page in headless Neovim and check that lsg lsp attaches to a fixture page, that a link to a missing asset file shows a warning until the file appears, that completion after ](../assets/ offers that file, that a block folds with its children, that an inlay hint shows a referenced block's text and follows a change to that block in another buffer, that completion writes a new block id in another file, that go to definition opens the linked file, that :LsgJournal opens a day's journal, that :LsgCopyBlockRef copies a block reference and writes its id, that a code action creates the file of a linked page, that a code action turns a block into a page, and that a rename rewrites links and file names"
 #USAGE flag "-h --help" help="Show task help"
 set -euo pipefail
 
@@ -131,9 +131,32 @@ end, 50)
 if not cleared then
   fail("the missing-asset warning stayed after assets/photo.png appeared")
 end
+io.stdout:write(("line %d showed the warning %s until the file appeared\n"):format(last + 1, warning.message))
+
+-- Completion after `](../assets/` offers the file that was just written. As a completion
+-- plugin does, apply the item's text edit.
+local typed = "- ![photo](../assets/pho"
+vim.api.nvim_buf_set_lines(opened, last, last + 1, false, { typed })
+local asked = {
+  textDocument = vim.lsp.util.make_text_document_params(opened),
+  position = { line = last, character = #typed },
+}
+local files = client:request_sync("textDocument/completion", asked, 20000, opened)
+if not files or files.err or not files.result then
+  fail("completion after ](../assets/pho gave no result: " .. vim.inspect(files))
+end
+local file = (files.result.items or files.result)[1]
+if not file or file.label ~= "photo.png" then
+  fail("completion after ](../assets/pho offered " .. vim.inspect(files.result))
+end
+vim.lsp.util.apply_text_edits({ file.textEdit }, opened, client.offset_encoding)
+local linked = vim.api.nvim_buf_get_lines(opened, last, last + 1, false)[1]
+if linked ~= "- ![photo](../assets/photo.png)" then
+  fail("the completed link reads " .. linked)
+end
 vim.api.nvim_buf_set_lines(opened, last, last + 1, false, {})
 vim.bo[opened].modified = false
-io.stdout:write(("line %d showed the warning %s until the file appeared\n"):format(last + 1, warning.message))
+io.stdout:write("completion after ](../assets/pho wrote " .. linked .. "\n")
 
 -- The fold settings fold a block with its children: closing the fold at "- Apple cake"
 -- (line 3) hides lines 4 to 8 and leaves "- Pear tart" (line 9) open.
