@@ -3,13 +3,15 @@
 //! being completed. `lsg.openJournal` shows the journal of today, tomorrow, yesterday or a
 //! date in the editor. `lsg.blockReference` answers with the reference to the block at a
 //! position, and writes the block's `id::` line when it has none. `lsg.cycleTask` moves the
-//! block at a position, or every block of a range, to its next task state.
+//! block at a position, or every block of a range, to its next task state. `lsg.setPriority`
+//! writes a priority into the block at a position, or into every block of a range.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use logseq_gardener_sdk::index::{
-    BlockIdWrite, LineIndex, RelativeDay, SourceRange, TaskStep, id_line_edit,
+    BlockIdWrite, LineIndex, Priority, PriorityStep, RelativeDay, Replacement, SourceRange,
+    TaskStep, id_line_edit,
 };
 use logseq_gardener_sdk::journals::parse_journal_reference;
 use lsp_types::request::{ApplyWorkspaceEdit, ShowDocument};
@@ -30,6 +32,7 @@ pub(crate) const WRITE_BLOCK_ID: &str = "lsg.writeBlockId";
 pub(crate) const OPEN_JOURNAL: &str = "lsg.openJournal";
 pub(crate) const BLOCK_REFERENCE: &str = "lsg.blockReference";
 pub(crate) const CYCLE_TASK: &str = "lsg.cycleTask";
+pub(crate) const SET_PRIORITY: &str = "lsg.setPriority";
 
 pub(crate) fn options() -> ExecuteCommandOptions {
     ExecuteCommandOptions {
@@ -38,6 +41,7 @@ pub(crate) fn options() -> ExecuteCommandOptions {
             OPEN_JOURNAL.to_owned(),
             BLOCK_REFERENCE.to_owned(),
             CYCLE_TASK.to_owned(),
+            SET_PRIORITY.to_owned(),
         ],
         ..ExecuteCommandOptions::default()
     }
@@ -78,6 +82,7 @@ pub(crate) fn execute_command(
         OPEN_JOURNAL => open_journal(server, params.arguments),
         BLOCK_REFERENCE => block_reference(server, params.arguments),
         CYCLE_TASK => cycle_task(server, params.arguments),
+        SET_PRIORITY => set_priority(server, params.arguments),
         command => Err(invalid(format!("lsg lsp has no command {command}"))),
     }
 }
@@ -237,18 +242,8 @@ fn cycle_task(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value
             return Err(failed(message));
         }
     };
-    let edits = steps
-        .iter()
-        .map(|step| TextEdit {
-            range: server.encoding.range(document, step.edit.range),
-            new_text: step.edit.text.clone(),
-        })
-        .collect();
-    let (uri, version) = match open_buffer(server, &path) {
-        Some((uri, version)) => (uri, Some(version)),
-        None => (server.paths.uri(&path), None),
-    };
-    send_edits(server, &uri, version, edits, &title)?;
+    let replacements: Vec<&Replacement> = steps.iter().map(|step| &step.edit).collect();
+    send_replacements(server, &path, &replacements, &title)?;
     if clocked > 0 {
         let blocks = if clocked == 1 {
             "1 block"
@@ -263,6 +258,109 @@ fn cycle_task(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value
         );
     }
     Ok(Some(answer))
+}
+
+/// Ask the client to apply replacements to a document of the garden in one step, with the
+/// buffer's version when the client has the document open.
+fn send_replacements(
+    server: &mut Server,
+    path: &Path,
+    replacements: &[&Replacement],
+    label: &str,
+) -> Answer<()> {
+    let uri = server.paths.uri(path);
+    let Some(document) = server.index.document(path) else {
+        return Err(failed(format!("{uri} is not a page of the garden")));
+    };
+    let edits = replacements
+        .iter()
+        .map(|replacement| TextEdit {
+            range: server.encoding.range(document, replacement.range),
+            new_text: replacement.text.clone(),
+        })
+        .collect();
+    let (uri, version) = match open_buffer(server, path) {
+        Some((uri, version)) => (uri, Some(version)),
+        None => (uri, None),
+    };
+    send_edits(server, &uri, version, edits, label)
+}
+
+/// The argument of `lsg.setPriority`: a text document with a position or a range, and the
+/// priority.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SetPriority {
+    text_document: TextDocumentIdentifier,
+    position: Option<Position>,
+    range: Option<Range>,
+    priority: String,
+}
+
+/// Write a priority into the block that holds a position, as Logseq's `/A`, `/B` and `/C`
+/// commands do, and answer with the priority the block had and the one it has now. With a
+/// range in place of the position, write it into every block that has a line of its own in
+/// the range, in one edit, and answer with one step for each block that changed.
+fn set_priority(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>> {
+    let takes = || {
+        invalid(format!(
+            "{SET_PRIORITY} takes one argument with textDocument, position or range, and priority A, B or C"
+        ))
+    };
+    let argument: SetPriority = arguments
+        .into_iter()
+        .next()
+        .and_then(|value| serde_json::from_value(value).ok())
+        .ok_or_else(takes)?;
+    let priority = Priority::from_letter(&argument.priority).ok_or_else(takes)?;
+    let uri = argument.text_document.uri.as_str();
+    let (Some(path), Some(document)) = (server.paths.relative_uri(uri), server.document(uri))
+    else {
+        return Err(failed(format!("{uri} is not a page of the garden")));
+    };
+    let offset = |position| server.encoding.document_offset(document, position);
+    let planned = match (argument.range, argument.position) {
+        (Some(range), _) => {
+            let (start, end) = (offset(range.start), offset(range.end));
+            let range = SourceRange::new(start.min(end), start.max(end));
+            server
+                .index
+                .set_priorities(&path, range, priority)
+                .map(|planned| {
+                    let title = planned.title();
+                    let answer = json!({
+                        "steps": planned.steps.iter().map(priority_answer).collect::<Vec<_>>(),
+                        "title": title,
+                    });
+                    (title, planned.steps, answer)
+                })
+        }
+        (None, Some(position)) => server
+            .index
+            .set_priority(&path, offset(position), priority)
+            .map(|step| (step.title(), vec![step.clone()], priority_answer(&step))),
+        (None, None) => return Err(takes()),
+    };
+    let (title, steps, answer) = match planned {
+        Ok(planned) => planned,
+        Err(refusal) => {
+            let message = format!("lsg lsp set no priority: {refusal}.");
+            server.show(MessageType::WARNING, &message);
+            return Err(failed(message));
+        }
+    };
+    let replacements: Vec<&Replacement> = steps.iter().map(|step| &step.edit).collect();
+    send_replacements(server, &path, &replacements, &title)?;
+    Ok(Some(answer))
+}
+
+/// One step as `lsg.setPriority` answers it.
+fn priority_answer(step: &PriorityStep) -> Value {
+    json!({
+        "from": step.from.map(Priority::letter),
+        "to": step.to.letter(),
+        "title": step.title(),
+    })
 }
 
 /// One step as `lsg.cycleTask` answers it.

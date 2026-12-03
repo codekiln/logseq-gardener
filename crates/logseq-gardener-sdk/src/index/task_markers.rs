@@ -120,7 +120,7 @@ fn next(marker: Option<&str>, workflow: TaskWorkflow) -> Option<&'static str> {
 }
 
 /// The deepest block whose range holds `offset`, also at the range's end.
-fn block_at(blocks: &[TreeBlock], offset: usize) -> Option<&TreeBlock> {
+pub(super) fn block_at(blocks: &[TreeBlock], offset: usize) -> Option<&TreeBlock> {
     let block = blocks
         .iter()
         .find(|block| block.range.start <= offset && offset <= block.range.end)?;
@@ -150,9 +150,61 @@ fn blocks_between<'a>(
     }
 }
 
+/// The blocks that have a line of their own between the first and the last line of
+/// `range`, in the order of the document. A range that ends at the start of a line ends on
+/// the line before.
+pub(super) fn blocks_in_range<'a>(
+    source: &str,
+    blocks: &'a [TreeBlock],
+    range: SourceRange,
+) -> Vec<&'a TreeBlock> {
+    let start = range.start.min(source.len());
+    let end = range.end.clamp(start, source.len());
+    let first = source[..start].rfind('\n').map_or(0, |n| n + 1);
+    let last = if end > start && source[..end].ends_with('\n') {
+        end - 1
+    } else {
+        end
+    };
+    let mut found = Vec::new();
+    blocks_between(blocks, first, last, &mut found);
+    found
+}
+
+/// The offset and the text of `block`'s first line after the bullet and a heading's `#`
+/// marks. A first line that is empty, a property, or the start of a code block, a quote, a
+/// table or an Org block holds no text to mark.
+pub(super) fn title_of<'a>(
+    source: &'a str,
+    block: &TreeBlock,
+) -> Result<(usize, &'a str), TaskRefusal> {
+    let line_end = source[block.range.start..]
+        .find('\n')
+        .map_or(source.len(), |n| block.range.start + n);
+    let line = source[block.range.start..line_end].trim_end_matches('\r');
+    let mut rest = line
+        .trim_start()
+        .strip_prefix('-')
+        .ok_or(TaskRefusal::NoBlock)?
+        .trim_start();
+    if rest.is_empty()
+        || is_property_line(rest)
+        || ["```", ">", "|", "#+"]
+            .iter()
+            .any(|opening| rest.starts_with(opening))
+    {
+        return Err(TaskRefusal::NoText);
+    }
+    let marks = rest.len() - rest.trim_start_matches('#').len();
+    if (1..=6).contains(&marks) && rest[marks..].starts_with([' ', '\t']) {
+        rest = rest[marks..].trim_start();
+    }
+    Ok((block.range.start + line.len() - rest.len(), rest))
+}
+
 /// The marker a first line's text starts with: one of [`MARKERS`] before white space or
 /// the end of the line, as Logseq's parser reads a task.
-fn marker_of(text: &str) -> Option<&'static str> {
+pub(super) fn marker_of(text: &str) -> Option<&'static str> {
     MARKERS.iter().copied().find(|marker| {
         text.strip_prefix(marker)
             .is_some_and(|rest| rest.is_empty() || rest.starts_with([' ', '\t']))
@@ -193,16 +245,7 @@ impl GardenIndex {
         let document = self.documents.get(path).ok_or(TaskRefusal::NoDocument)?;
         let source = document.source();
         let tree = block_tree(source);
-        let start = range.start.min(source.len());
-        let end = range.end.clamp(start, source.len());
-        let first = source[..start].rfind('\n').map_or(0, |n| n + 1);
-        let last = if end > start && source[..end].ends_with('\n') {
-            end - 1
-        } else {
-            end
-        };
-        let mut blocks = Vec::new();
-        blocks_between(&tree.blocks, first, last, &mut blocks);
+        let blocks = blocks_in_range(source, &tree.blocks, range);
         let mut steps = Vec::new();
         let mut clocked = Vec::new();
         for block in blocks {
@@ -224,28 +267,7 @@ impl GardenIndex {
 
     /// The edit that moves `block` of `source` to its next task state.
     fn task_step(&self, source: &str, block: &TreeBlock) -> Result<TaskStep, TaskRefusal> {
-        let line_end = source[block.range.start..]
-            .find('\n')
-            .map_or(source.len(), |n| block.range.start + n);
-        let line = source[block.range.start..line_end].trim_end_matches('\r');
-        let mut rest = line
-            .trim_start()
-            .strip_prefix('-')
-            .ok_or(TaskRefusal::NoBlock)?
-            .trim_start();
-        if rest.is_empty()
-            || is_property_line(rest)
-            || ["```", ">", "|", "#+"]
-                .iter()
-                .any(|opening| rest.starts_with(opening))
-        {
-            return Err(TaskRefusal::NoText);
-        }
-        let marks = rest.len() - rest.trim_start_matches('#').len();
-        if (1..=6).contains(&marks) && rest[marks..].starts_with([' ', '\t']) {
-            rest = rest[marks..].trim_start();
-        }
-        let start = block.range.start + line.len() - rest.len();
+        let (start, rest) = title_of(source, block)?;
         let from = marker_of(rest);
         let to = next(from, self.settings.task_workflow);
         if self.settings.timetracking

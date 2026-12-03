@@ -44,6 +44,7 @@ mod new_ids;
 mod new_pages;
 mod occurrences;
 mod outline;
+mod priorities;
 mod problems;
 mod references;
 mod rename;
@@ -86,6 +87,7 @@ pub use occurrences::{
     asset_file,
 };
 pub use outline::{BlockTree, PageMatch, TreeBlock, block_tree};
+pub use priorities::{Priority, PriorityRefusal, PriorityStep, PrioritySteps};
 pub use problems::{Problem, ProblemKind, RelatedLocation, Severity};
 pub use references::{NamedBy, PageReference, Reference, Subject};
 pub use rename::{
