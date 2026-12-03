@@ -81,6 +81,9 @@ pub struct GardenSettings {
     /// `:feature/enable-timetracking?`: Logseq writes `CLOCK:` lines as a task starts and
     /// ends. On unless the key is `false`.
     pub timetracking: bool,
+    /// `:logbook/settings {:with-second-support? …}`: a `CLOCK:` line writes the seconds of
+    /// each time. On unless the key is `false` or `nil`.
+    pub clock_seconds: bool,
 }
 
 /// The markers a garden's tasks start with. Logseq reads a `:preferred-workflow` whose
@@ -112,6 +115,7 @@ impl Default for GardenSettings {
             filename_format: FilenameFormat::Legacy,
             task_workflow: TaskWorkflow::Now,
             timetracking: true,
+            clock_seconds: true,
         }
     }
 }
@@ -210,6 +214,19 @@ impl GardenSettings {
                 }
                 ":feature/enable-timetracking?" => {
                     settings.timetracking = !matches!(value, Form::Atom(ref v) if v == "false");
+                    continue;
+                }
+                ":logbook/settings" => {
+                    if let Form::Map(entries) = value {
+                        for (key, value) in entries {
+                            if matches!(key, Form::Atom(ref k) if k == ":with-second-support?") {
+                                settings.clock_seconds = !matches!(
+                                    value,
+                                    Form::Atom(ref v) if v == "false" || v == "nil"
+                                );
+                            }
+                        }
+                    }
                     continue;
                 }
                 ":feature/enable-journals?" => &mut settings.features.journals,
@@ -782,6 +799,15 @@ mod tests {
         assert_eq!(tasks("{:preferred-workflow nil}").0, TaskWorkflow::Now);
         assert_eq!(tasks("{:preferred-workflow :kanban}").0, TaskWorkflow::Todo);
         assert!(tasks("{:feature/enable-timetracking? nil}").1);
+        let seconds = |text: &str| GardenSettings::parse(text).0.clock_seconds;
+        assert!(seconds("{}"));
+        assert!(seconds(
+            "{:logbook/settings {:enabled-in-timestamped-blocks false}}"
+        ));
+        assert!(!seconds(
+            "{:logbook/settings {:with-second-support? false}}"
+        ));
+        assert!(seconds("{:logbook/settings {:with-second-support? true}}"));
     }
 
     use super::*;

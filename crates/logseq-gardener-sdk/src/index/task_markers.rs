@@ -3,12 +3,14 @@
 //! [`GardenIndex::next_task_state`] reads the task marker of the block at an offset and
 //! plans the edit that writes the next one: `TODO`, `DOING`, `DONE` and then no marker, or
 //! `LATER`, `NOW`, `DONE` and then no marker. [`GardenIndex::next_task_states`] plans one
-//! such edit for every block of a range, as Logseq does for a selection of blocks.
+//! such edit for every block of a range, as Logseq does for a selection of blocks. While the
+//! garden tracks time, a task that starts or ends also gets its `CLOCK:` line.
 
 use std::fmt;
 use std::path::Path;
 
 use super::completion::is_property_line;
+use super::logbook::{Clock, ClockTime, logbook_edit};
 use super::{GardenIndex, Replacement, SourceRange, TreeBlock, block_tree};
 use crate::garden_settings::TaskWorkflow;
 
@@ -33,8 +35,9 @@ pub struct TaskStep {
     pub from: Option<&'static str>,
     /// The marker the edit writes, or `None` when it removes `DONE`.
     pub to: Option<&'static str>,
-    /// The edit to the block's first line.
-    pub edit: Replacement,
+    /// The edit to the block's first line, then the edit to its logbook when the step
+    /// writes a `CLOCK:` line, in the order of the document.
+    pub edits: Vec<Replacement>,
 }
 
 impl TaskStep {
@@ -54,9 +57,6 @@ impl TaskStep {
 pub struct TaskSteps {
     /// One step for each block that changes, in the order of the document.
     pub steps: Vec<TaskStep>,
-    /// How many blocks stay as they are because Logseq writes a `CLOCK:` line with their
-    /// step while the garden tracks time.
-    pub clocked: usize,
 }
 
 impl TaskSteps {
@@ -80,11 +80,6 @@ pub enum TaskRefusal {
     /// The block's first line holds no text to mark: it is empty, a property, or the start
     /// of a code block, a quote, a table or an Org block.
     NoText,
-    /// Logseq writes a `CLOCK:` line with this step while the garden tracks time.
-    Clock {
-        from: &'static str,
-        to: &'static str,
-    },
     /// No block of the range holds text to mark.
     NoBlockWithText,
 }
@@ -96,10 +91,6 @@ impl fmt::Display for TaskRefusal {
             Self::NoBlock => write!(f, "the cursor is in no block"),
             Self::NoText => write!(f, "the block's first line holds no text to mark"),
             Self::NoBlockWithText => write!(f, "no block in the range holds text to mark"),
-            Self::Clock { from, to } => write!(
-                f,
-                "Logseq writes a CLOCK line from {from} to {to} unless logseq/config.edn sets :feature/enable-timetracking? false"
-            ),
         }
     }
 }
@@ -219,14 +210,21 @@ impl GardenIndex {
     /// to a name without `now`. The marker goes after a heading block's `#` marks.
     ///
     /// While the garden tracks time, which it does unless `config.edn` sets
-    /// `:feature/enable-timetracking? false`, Logseq writes a `CLOCK:` line when a task
-    /// starts or ends. Those steps are refused with [`TaskRefusal::Clock`].
-    pub fn next_task_state(&self, path: &Path, offset: usize) -> Result<TaskStep, TaskRefusal> {
+    /// `:feature/enable-timetracking? false`, the step from `TODO` to `DOING` or `LATER` to
+    /// `NOW` also writes `CLOCK: [<now>]` into the block's `:LOGBOOK:` drawer, and the step
+    /// from `DOING` or `NOW` to `DONE` closes that line with `--[<now>] =>  <duration>`, as
+    /// Logseq does.
+    pub fn next_task_state(
+        &self,
+        path: &Path,
+        offset: usize,
+        now: ClockTime,
+    ) -> Result<TaskStep, TaskRefusal> {
         let document = self.documents.get(path).ok_or(TaskRefusal::NoDocument)?;
         let source = document.source();
         let tree = block_tree(source);
         let block = block_at(&tree.blocks, offset).ok_or(TaskRefusal::NoBlock)?;
-        self.task_step(source, block)
+        self.task_step(source, block, now)
     }
 
     /// The edits that move every block of `range` to its next task state, each from the
@@ -234,51 +232,43 @@ impl GardenIndex {
     /// takes the blocks that have a line of their own between its first and its last line;
     /// a range that ends at the start of a line ends on the line before.
     ///
-    /// A block whose first line holds no text to mark stays as it is. So does a block whose
-    /// step Logseq writes a `CLOCK:` line with while the garden tracks time, and
-    /// [`TaskSteps::clocked`] counts those. A range in which no block changes is refused.
+    /// A block whose first line holds no text to mark stays as it is. A range in which no
+    /// block changes is refused.
     pub fn next_task_states(
         &self,
         path: &Path,
         range: SourceRange,
+        now: ClockTime,
     ) -> Result<TaskSteps, TaskRefusal> {
         let document = self.documents.get(path).ok_or(TaskRefusal::NoDocument)?;
         let source = document.source();
         let tree = block_tree(source);
-        let blocks = blocks_in_range(source, &tree.blocks, range);
-        let mut steps = Vec::new();
-        let mut clocked = Vec::new();
-        for block in blocks {
-            match self.task_step(source, block) {
-                Ok(step) => steps.push(step),
-                Err(refusal @ TaskRefusal::Clock { .. }) => clocked.push(refusal),
-                Err(_) => {}
-            }
+        let steps: Vec<TaskStep> = blocks_in_range(source, &tree.blocks, range)
+            .into_iter()
+            .filter_map(|block| self.task_step(source, block, now).ok())
+            .collect();
+        if steps.is_empty() {
+            return Err(TaskRefusal::NoBlockWithText);
         }
-        match (steps.is_empty(), clocked.first()) {
-            (true, Some(refusal)) => Err(*refusal),
-            (true, None) => Err(TaskRefusal::NoBlockWithText),
-            (false, _) => Ok(TaskSteps {
-                steps,
-                clocked: clocked.len(),
-            }),
-        }
+        Ok(TaskSteps { steps })
     }
 
     /// The edit that moves `block` of `source` to its next task state.
-    fn task_step(&self, source: &str, block: &TreeBlock) -> Result<TaskStep, TaskRefusal> {
+    fn task_step(
+        &self,
+        source: &str,
+        block: &TreeBlock,
+        now: ClockTime,
+    ) -> Result<TaskStep, TaskRefusal> {
         let (start, rest) = title_of(source, block)?;
         let from = marker_of(rest);
         let to = next(from, self.settings.task_workflow);
-        if self.settings.timetracking
-            && let (Some(from), Some(to)) = (from, to)
-            && matches!(
-                (from, to),
-                ("TODO", "DOING") | ("LATER", "NOW") | ("DOING" | "NOW", "DONE")
-            )
-        {
-            return Err(TaskRefusal::Clock { from, to });
-        }
+        let clock = match (from, to) {
+            _ if !self.settings.timetracking => None,
+            (Some("TODO"), Some("DOING")) | (Some("LATER"), Some("NOW")) => Some(Clock::In),
+            (Some("DOING" | "NOW"), Some("DONE")) => Some(Clock::Out),
+            _ => None,
+        };
         // The marker and the one white space after it, as Logseq's pattern takes them.
         let after = &rest[from.map_or(0, str::len)..];
         let space = usize::from(from.is_some() && after.starts_with([' ', '\t']));
@@ -288,14 +278,14 @@ impl GardenIndex {
             Some(to) => to.to_owned(),
             None => String::new(),
         };
-        Ok(TaskStep {
-            from,
-            to,
-            edit: Replacement {
-                range: SourceRange::new(start, end),
-                text,
-            },
-        })
+        let mut edits = vec![Replacement {
+            range: SourceRange::new(start, end),
+            text,
+        }];
+        edits.extend(clock.and_then(|clock| {
+            logbook_edit(source, block, clock, now, self.settings.clock_seconds)
+        }));
+        Ok(TaskStep { from, to, edits })
     }
 }
 

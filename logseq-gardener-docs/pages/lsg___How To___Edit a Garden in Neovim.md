@@ -246,9 +246,16 @@ see-also:: [[lsg/Ref/Command Line]], [[lsg/Ref/Language Server/Performance]], [[
 			- The command is quickest from a key, such as `vim.keymap.set("n", "<localleader>t", "<cmd>LsgTask<cr>")`.
 			- To move several blocks at once, select their lines with `V` and run `:'<,'>LsgTask`, or give the selection a key with `vim.keymap.set("x", "<localleader>t", ":LsgTask<cr>")`. Each block that has a line in the selection moves from its own marker, so `TODO` becomes `DOING` while `DOING` becomes `DONE`, as Logseq does for selected blocks. A block nested under a selected block changes only when one of its own lines is selected. One `u` takes the whole change back.
 			- A block without a marker gets `LATER`, and `LATER` moves on to `NOW` and `DONE`, unless `logseq/config.edn` sets `:preferred-workflow :todo`. Logseq makes the same choice. A marker outside the two cycles, such as `WAITING` or `CANCELED`, is replaced by the first marker of the cycle.
-			- Logseq writes a `CLOCK:` line when a task starts and when it ends, unless `logseq/config.edn` sets `:feature/enable-timetracking? false`. The server writes no clock lines. In a garden that tracks time it changes nothing and says why for the steps `TODO` to `DOING`, `LATER` to `NOW`, and `DOING` or `NOW` to `DONE`.
+			- A garden tracks time unless `logseq/config.edn` sets `:feature/enable-timetracking? false`. There the server writes the logbook as Logseq does. The step from `TODO` to `DOING`, or `LATER` to `NOW`, adds an open clock line to the block's `:LOGBOOK:` drawer, and creates the drawer after the block's properties when the block has none:
+				- ```
+				  - DOING Sow the beans
+				    :LOGBOOK:
+				    CLOCK: [2026-12-03 Thu 15:20:11]
+				    :END:
+				  ```
+			- The step to `DONE` closes that line with the time it ended and how long it ran, `CLOCK: [2026-12-03 Thu 15:20:11]--[2026-12-03 Thu 15:45:00] =>  00:24:49`. The time comes from your computer's clock. When `:logbook/settings` sets `:with-second-support? false`, the times leave out the seconds.
 			- The server also changes nothing and says why when the cursor is in the page properties above the first block, and when the block's first line is empty, a property, or the start of a code block, a quote or a table.
-			- In a range, the server leaves those blocks as they are and changes the others. It says how many blocks it left because Logseq writes a `CLOCK:` line with their step.
+			- In a range, the server leaves those blocks as they are and changes the others.
 		- ### 17. Set a block's priority
 			- Logseq's `/A`, `/B` and `/C` commands write the priority `[#A]`, `[#B]` or `[#C]` into a block. The server's `lsg.setPriority` command does the same for the block under the cursor, and for every block of a range of lines. Add this to your configuration to run it as `:LsgPriority`:
 				- ```lua
@@ -286,7 +293,7 @@ see-also:: [[lsg/Ref/Command Line]], [[lsg/Ref/Language Server/Performance]], [[
 			- The server changes nothing and says why when the block has the priority already, when the cursor is in the page properties above the first block, and when the block's first line is empty, a property, or the start of a code block, a quote or a table. In a range, it leaves those blocks as they are and changes the others.
 			- To take a priority away, delete it, for example with `daW` on `[#A]`.
 	- ## What the server reads
-		- The server reads `:file/name-format`, `:journal/page-title-format`, `:journal/file-name-format`, `:preferred-workflow`, `:feature/enable-timetracking?` and `:hidden` from `logseq/config.edn`, then every Markdown file beneath `pages/` and `journals/`. It skips names that start with a dot, `node_modules` and the paths `:hidden` lists. On the encode garden, about 9,300 pages and 525 journals, reading takes a little over a second, and Neovim shows the progress. [[lsg/Ref/Language Server/Performance]] records how long the server takes to load that garden and to answer each request.
+		- The server reads `:file/name-format`, `:journal/page-title-format`, `:journal/file-name-format`, `:preferred-workflow`, `:feature/enable-timetracking?`, `:logbook/settings` and `:hidden` from `logseq/config.edn`, then every Markdown file beneath `pages/` and `journals/`. It skips names that start with a dot, `node_modules` and the paths `:hidden` lists. On the encode garden, about 9,300 pages and 525 journals, reading takes a little over a second, and Neovim shows the progress. [[lsg/Ref/Language Server/Performance]] records how long the server takes to load that garden and to answer each request.
 		- The text in an open buffer takes the place of its file until you close the buffer, so the server sees edits you have not saved.
 		- When the Logseq app, git or another program changes a file, the server reads it again. A change to `logseq/config.edn` reads the whole garden again.
 		- The server writes no file and offers no formatting: Neovim applies each edit the server sends. A rename changes only the names it replaces, so the tab indentation of your outline stays as you wrote it.

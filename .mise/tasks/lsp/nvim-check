@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Run the Neovim configuration from the docs page in headless Neovim and check that lsg lsp attaches to a fixture page, that a link to a missing asset file shows a warning until the file appears, that completion after ](../assets/ offers that file, that a block folds with its children, that an inlay hint shows a referenced block's text and follows a change to that block in another buffer, that completion writes a new block id in another file, that go to definition opens the linked file, that :LsgJournal opens a day's journal, that :LsgCopyBlockRef copies a block reference and writes its id, that :LsgTask moves a block to its next task state and with a range every block of the range, that :LsgPriority sets a block's priority and with a range every block's, that a code action creates the file of a linked page, that a code action turns a block into a page, that a rename rewrites links and file names, and that a rename to the title of another page merges the two pages and shows the page that received the blocks"
+#MISE description="Run the Neovim configuration from the docs page in headless Neovim and check that lsg lsp attaches to a fixture page, that a link to a missing asset file shows a warning until the file appears, that completion after ](../assets/ offers that file, that a block folds with its children, that an inlay hint shows a referenced block's text and follows a change to that block in another buffer, that completion writes a new block id in another file, that go to definition opens the linked file, that :LsgJournal opens a day's journal, that :LsgCopyBlockRef copies a block reference and writes its id, that :LsgTask moves a block to its next task state, writing a CLOCK line as a task starts and ends, and with a range every block of the range, that :LsgPriority sets a block's priority and with a range every block's, that a code action creates the file of a linked page, that a code action turns a block into a page, that a rename rewrites links and file names, and that a rename to the title of another page merges the two pages and shows the page that received the blocks"
 #USAGE flag "-h --help" help="Show task help"
 set -euo pipefail
 
@@ -388,7 +388,8 @@ io.stdout:write(":LsgCopyBlockRef copied " .. copied .. " and wrote its id under
 
 -- :LsgTask writes the first marker of the garden's workflow on a block without one, which
 -- is LATER in the fixture garden. The fixture garden tracks time, as Logseq does without the
--- key, so the step from LATER to NOW changes nothing.
+-- key, so the step from LATER to NOW writes a logbook with an open CLOCK line, and the step
+-- to DONE closes it.
 vim.api.nvim_set_current_buf(recipes)
 vim.api.nvim_win_set_cursor(0, { 1, 0 })
 if vim.fn.search("\\V- Ideas", "cw") == 0 then
@@ -402,23 +403,43 @@ end, 50)
 if not marked then
   fail(":LsgTask left the line " .. vim.api.nvim_get_current_line())
 end
-vim.cmd("LsgTask")
-vim.wait(500)
-if vim.api.nvim_get_current_line() ~= "- LATER Ideas" then
-  fail("a second :LsgTask in a garden that tracks time wrote " .. vim.api.nvim_get_current_line())
+local function lines_from(first, count)
+  return vim.api.nvim_buf_get_lines(recipes, first - 1, first - 1 + count, false)
 end
-vim.api.nvim_buf_set_lines(recipes, ideas - 1, ideas, false, { "- Ideas" })
-io.stdout:write(":LsgTask wrote - LATER Ideas, and a second run in a garden that tracks time left it\n")
+local stamp = "%d%d%d%d%-%d%d%-%d%d %a%a%a %d%d:%d%d:%d%d"
+vim.cmd("LsgTask")
+local clocked = vim.wait(20000, function()
+  return vim.api.nvim_get_current_line() == "- NOW Ideas"
+end, 50)
+local logbook = lines_from(ideas, 4)
+if
+  not clocked
+  or logbook[2] ~= "  :LOGBOOK:"
+  or not logbook[3]:match("^  CLOCK: %[" .. stamp .. "%]$")
+  or logbook[4] ~= "  :END:"
+then
+  fail("a second :LsgTask in a garden that tracks time left\n" .. table.concat(logbook, "\n"))
+end
+vim.cmd("LsgTask")
+local done = vim.wait(20000, function()
+  return vim.api.nvim_get_current_line() == "- DONE Ideas"
+end, 50)
+local closed = lines_from(ideas, 4)[3]
+if not done or not closed:match("^  CLOCK: %[" .. stamp .. "%]%-%-%[" .. stamp .. "%] =>  %d%d:%d%d:%d%d$") then
+  fail("a third :LsgTask left\n" .. table.concat(lines_from(ideas, 4), "\n"))
+end
+vim.api.nvim_buf_set_lines(recipes, ideas - 1, ideas + 3, false, { "- Ideas" })
+io.stdout:write(":LsgTask wrote - LATER Ideas, then NOW with an open CLOCK line, then DONE with the line " .. vim.trim(closed) .. "\n")
 
 -- With a range, :LsgTask moves every block that has a line in the range, each from its own
--- marker: the block without a marker gets LATER, DONE loses its marker, and the step from
--- LATER to NOW, which writes a clock line in Logseq, changes nothing.
+-- marker: the block without a marker gets LATER, DONE loses its marker, and LATER becomes
+-- NOW with a logbook.
 local three = { "- Ideas", "\t- DONE [[Fruit/Quince]] jam has no page yet.", "\t- LATER A reference to a block that is gone: ((66f1a2b0-0000-4000-8000-00000000dead))" }
 local before = vim.api.nvim_buf_get_lines(recipes, ideas - 1, ideas + 2, false)
 vim.api.nvim_buf_set_lines(recipes, ideas - 1, ideas + 2, false, three)
 vim.cmd(("%d,%dLsgTask"):format(ideas, ideas + 2))
 local function range_lines()
-  return vim.api.nvim_buf_get_lines(recipes, ideas - 1, ideas + 3, false)
+  return lines_from(ideas, 7)
 end
 local moved = vim.wait(20000, function()
   return range_lines()[1] == "- LATER Ideas"
@@ -427,14 +448,17 @@ local after = range_lines()
 if
   not moved
   or after[2] ~= "\t- [[Fruit/Quince]] jam has no page yet."
-  or after[3] ~= three[3]
-  or after[4] ~= "\t- `[[Inside Code]]` stays text."
+  or after[3] ~= (three[3]:gsub("LATER", "NOW"))
+  or after[4] ~= "\t  :LOGBOOK:"
+  or not after[5]:match("^\t  CLOCK: %[" .. stamp .. "%]$")
+  or after[6] ~= "\t  :END:"
+  or after[7] ~= "\t- `[[Inside Code]]` stays text."
 then
   fail((":%d,%dLsgTask left the lines\n%s"):format(ideas, ideas + 2, table.concat(after, "\n")))
 end
-vim.api.nvim_buf_set_lines(recipes, ideas - 1, ideas + 2, false, before)
+vim.api.nvim_buf_set_lines(recipes, ideas - 1, ideas + 5, false, before)
 vim.cmd("silent wall")
-io.stdout:write((":%d,%dLsgTask wrote LATER on - Ideas and took DONE from the block under it\n"):format(ideas, ideas + 2))
+io.stdout:write((":%d,%dLsgTask wrote LATER on - Ideas, took DONE from the block under it and wrote NOW with a logbook on the next\n"):format(ideas, ideas + 2))
 
 -- :LsgPriority writes the priority after the task marker, and with a range into every block
 -- of the range.
