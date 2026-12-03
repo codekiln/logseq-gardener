@@ -1,4 +1,5 @@
-//! End-to-end tests of find references on a `{{query …}}` in `lsg lsp`.
+//! End-to-end tests of find references on a `{{query …}}` and a `#+BEGIN_QUERY` block in
+//! `lsg lsp`.
 
 #[path = "lsp/client.rs"]
 mod client;
@@ -14,6 +15,32 @@ const TEXT: &str = "\
 	- {{query (page-property type [[Category]])}}
 	- {{query (and [[Fruit/Pear]]}}
 	- {{query }}
+- Advanced
+	- #+BEGIN_QUERY
+	  {:title \"Pears\" :query [[Fruit/Pear]]}
+	  #+END_QUERY
+	- #+BEGIN_QUERY
+	  {:query [[Fruit/Pear]] :remove-block-children? false}
+	  #+END_QUERY
+	- #+BEGIN_QUERY
+	  {:query \"(task TODO)\"}
+	  #+END_QUERY
+	- #+BEGIN_QUERY
+	  {:query [:find (pull ?b [*]) :where [?b :block/marker \"TODO\"]]}
+	  #+END_QUERY
+	- #+BEGIN_QUERY
+	  {:query (and [[Fruit/Pear]]}
+	  #+END_QUERY
+	- #+BEGIN_QUERY
+	  {:title [:h2 \"Categories\"]
+	   :query [:find (pull ?p [*])
+	           :where
+	           [?p :block/name]
+	           [?p :block/properties ?props]
+	           [(get ?props :type) ?type]
+	           [(contains? ?type \"Category\")]]
+	   :view (fn [rows] [:ul (for [r rows] [:li (:block/original-name r)])])}
+	  #+END_QUERY
 ";
 
 fn relative(garden: &Garden, location: &Value) -> String {
@@ -188,5 +215,75 @@ fn a_query_reads_the_buffers_changed_since_the_last_query() {
         !files(&found).contains(&"journals/2026_01_02.md".to_owned()),
         "{found:?}"
     );
+    assert_eq!(client.shutdown().code(), Some(0));
+}
+
+#[test]
+fn references_on_a_query_block_list_what_its_query_matches() {
+    let garden = garden();
+    let mut client = Client::start(&garden, Options::default());
+    let simple = places(&mut client, &garden, "{{query [[Fruit/Pear]]}}", 3);
+    // On the bullet, inside the map and on the last line, as on the macro.
+    assert_eq!(
+        places(&mut client, &garden, "- #+BEGIN_QUERY\n\t  {:title", 0),
+        simple
+    );
+    assert_eq!(places(&mut client, &garden, "{:title \"Pears\"", 12), simple);
+    assert_eq!(
+        places(&mut client, &garden, "#+END_QUERY\n\t- #+BEGIN_QUERY\n\t  {:query [[", 4),
+        simple
+    );
+    assert_eq!(
+        places(&mut client, &garden, "{:query \"(task TODO)\"}", 10),
+        [(
+            "journals/2026_01_02.md".to_owned(),
+            "- TODO buy more [[fruit/apple]]".to_owned()
+        )]
+    );
+    assert_eq!(client.shutdown().code(), Some(0));
+}
+
+#[test]
+fn a_query_block_can_keep_the_matches_whose_parent_matches() {
+    let garden = garden();
+    let mut client = Client::start(&garden, Options::default());
+    let simple = places(&mut client, &garden, "{{query [[Fruit/Pear]]}}", 3);
+    let kept = places(&mut client, &garden, ":remove-block-children? false", 3);
+    let child = (
+        "pages/Fruit.md".to_owned(),
+        "\t\t- also called [[Pyrus]]".to_owned(),
+    );
+    assert!(!simple.contains(&child), "{simple:?}");
+    assert!(kept.contains(&child), "{kept:?}");
+    assert!(simple.iter().all(|place| kept.contains(place)), "{kept:?}");
+    assert_eq!(client.shutdown().code(), Some(0));
+}
+
+#[test]
+fn a_datalog_query_block_lists_the_start_of_each_page_it_matches() {
+    let garden = garden();
+    let mut client = Client::start(&garden, Options::default());
+    // The `:view` is left out: the rows are the places, in page-name order.
+    assert_eq!(
+        places(&mut client, &garden, "[:h2 \"Categories\"]", 3),
+        [
+            ("pages/Fruit.md".to_owned(), String::new()),
+            ("pages/Recipes.md".to_owned(), String::new()),
+        ]
+    );
+    assert_eq!(client.shutdown().code(), Some(0));
+}
+
+#[test]
+fn a_datalog_query_outside_the_subset_or_a_map_that_does_not_read_answers_with_an_error() {
+    let garden = garden();
+    let mut client = Client::start(&garden, Options::default());
+    for (needle, says) in [
+        ("[:find (pull ?b", "(:block/marker)"),
+        ("{:query (and [[Fruit", "lsg lsp could not run the query"),
+    ] {
+        let error = request(&mut client, &garden, needle, 3).unwrap_err();
+        assert!(error["message"].as_str().unwrap().contains(says), "{error}");
+    }
     assert_eq!(client.shutdown().code(), Some(0));
 }

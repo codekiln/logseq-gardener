@@ -1,17 +1,24 @@
-//! What a `{{query …}}` macro matches: the blocks or pages of the garden, found with the
-//! simple query evaluator the publisher uses.
+//! What a `{{query …}}` macro or a `#+BEGIN_QUERY` block matches: the blocks or pages of
+//! the garden, found with the simple query evaluator and the Datalog subset the publisher
+//! uses.
 //!
 //! Reading every document's references takes about a second on a garden of ten thousand
 //! pages, so a [`QueryIndex`] keeps them between queries. The caller marks each document
 //! that changed, and the next query reads only those again.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::fmt;
 use std::path::{Path, PathBuf};
 
 use super::{GardenIndex, PageId, Reference, SourceRange};
 use crate::garden::GardenDocument;
 use crate::journals::JournalDate;
-use crate::query::{EvaluateOptions, QueryError, QueryGraph, QueryResults, parse_simple, seed};
+use crate::query::{
+    AdvancedBody, AdvancedQuery, EvaluateOptions, QueryError, QueryGraph, QueryResults,
+    SimpleQuery, leading_properties, parse_advanced, parse_simple, seed,
+};
+use crate::query_advanced::run_advanced;
+use crate::query_page::PageRecord;
 use crate::references::{Contribution, PageEntry, ReferenceIndex};
 
 /// A `{{query …}}` macro in a document.
@@ -21,6 +28,39 @@ pub struct QueryMacro {
     pub range: SourceRange,
     /// The query between the macro's name and its closing braces, trimmed.
     pub text: String,
+}
+
+/// A `#+BEGIN_QUERY` block in a document.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct QueryBlock {
+    /// From `#+BEGIN_QUERY` to the end of `#+END_QUERY`.
+    pub range: SourceRange,
+    /// The text between the two lines: the query's EDN map.
+    pub text: String,
+}
+
+/// Why a query under the cursor has no matches to list.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum QueryFailure {
+    /// The query or its map does not read, or uses a form the evaluator lacks.
+    Read(QueryError),
+    /// A Datalog `:query` that failed: a form outside the subset, a limit or a thrown error.
+    Datalog(String),
+}
+
+impl fmt::Display for QueryFailure {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            QueryFailure::Read(error) => error.fmt(f),
+            QueryFailure::Datalog(message) => f.write_str(message),
+        }
+    }
+}
+
+impl From<QueryError> for QueryFailure {
+    fn from(error: QueryError) -> Self {
+        QueryFailure::Read(error)
+    }
 }
 
 /// What a query matches, in Logseq's order.
@@ -83,6 +123,40 @@ pub fn query_macro_at(source: &str, offset: usize) -> Option<QueryMacro> {
             continue;
         }
         from = start + 2;
+    }
+    None
+}
+
+const BEGIN_QUERY: &str = "#+BEGIN_QUERY";
+const END_QUERY: &str = "#+END_QUERY";
+
+/// The `#+BEGIN_QUERY` block that holds `offset`, from the start of its first line to the
+/// end of `#+END_QUERY`. The first line holds only the bullet before `#+BEGIN_QUERY`, as
+/// Logseq reads it. A block without `#+END_QUERY` is no query.
+pub fn query_block_at(source: &str, offset: usize) -> Option<QueryBlock> {
+    let offset = offset.min(source.len());
+    let upper = source.to_ascii_uppercase();
+    let mut from = 0;
+    while let Some(start) = upper[from..].find(BEGIN_QUERY).map(|at| from + at) {
+        let line_start = source[..start].rfind('\n').map_or(0, |at| at + 1);
+        if line_start > offset {
+            return None;
+        }
+        let before = source[line_start..start].trim();
+        if !(before.is_empty() || before == "-") {
+            from = start + BEGIN_QUERY.len();
+            continue;
+        }
+        let body = start + BEGIN_QUERY.len();
+        let end_at = upper[body..].find(END_QUERY).map(|at| body + at)?;
+        let end = end_at + END_QUERY.len();
+        if offset <= end {
+            return Some(QueryBlock {
+                range: SourceRange::new(start, end),
+                text: source[body..end_at].to_owned(),
+            });
+        }
+        from = end;
     }
     None
 }
@@ -174,37 +248,100 @@ impl GardenIndex {
         queries.names = self.query_names();
     }
 
-    /// What the `{{query …}}` macro at `offset` matches, with `today` as the date of
-    /// relative dates such as `-7d`. `None` when no query macro holds the offset. The
-    /// query's own block and any match whose parent block also matches are left out, as
-    /// Logseq lists them.
+    /// What the `{{query …}}` macro or `#+BEGIN_QUERY` block at `offset` matches, with
+    /// `today` as the date of relative dates such as `-7d`. `None` when no query holds the
+    /// offset. The query's own block is left out, and so is any match whose parent block
+    /// also matches, unless a `#+BEGIN_QUERY` map sets `:remove-block-children? false`.
     pub fn query_matches(
         &self,
         queries: &mut QueryIndex,
         path: &Path,
         offset: usize,
         today: JournalDate,
-    ) -> Option<Result<QueryMatches, QueryError>> {
+    ) -> Option<Result<QueryMatches, QueryFailure>> {
         let document = self.documents.get(path)?;
-        let found = query_macro_at(document.source(), offset)?;
-        Some(self.evaluate_query(queries, path, &found, today))
+        let formats = self.journal_formats();
+        if let Some(found) = query_macro_at(document.source(), offset) {
+            return Some(
+                parse_simple(&found.text, today, formats)
+                    .map_err(QueryFailure::from)
+                    .map(|query| {
+                        self.evaluate_query(queries, path, found.range.start, &query, false, today)
+                    }),
+            );
+        }
+        let found = query_block_at(document.source(), offset)?;
+        Some(
+            parse_advanced(&found.text, today, formats)
+                .map_err(QueryFailure::from)
+                .and_then(|map| match &map.query {
+                    AdvancedBody::Simple(query) => Ok(self.evaluate_query(
+                        queries,
+                        path,
+                        found.range.start,
+                        query,
+                        !map.remove_block_children,
+                        today,
+                    )),
+                    AdvancedBody::Datalog(_) => self.datalog_matches(&map),
+                    AdvancedBody::Missing => Ok(QueryMatches::Blocks(Vec::new())),
+                }),
+        )
     }
 
+    /// The pages a Datalog `:query` matches, after its `:result-transform`, in the order
+    /// the transform leaves them. The rows stand in for a `:view`, which an editor cannot
+    /// show.
+    fn datalog_matches(&self, map: &AdvancedQuery) -> Result<QueryMatches, QueryFailure> {
+        let map = AdvancedQuery {
+            view: None,
+            ..map.clone()
+        };
+        let documents: Vec<_> = self
+            .documents
+            .values()
+            .filter_map(|document| Some((document, document.title.clone()?)))
+            .collect();
+        let pages: Vec<PageRecord> = documents
+            .iter()
+            .map(|(document, title)| PageRecord {
+                key: document.path().to_string_lossy().into_owned(),
+                original_name: title.clone(),
+                properties: leading_properties(&document.document),
+            })
+            .collect();
+        let result =
+            run_advanced(&map, &pages).map_err(|failure| QueryFailure::Datalog(failure.message))?;
+        Ok(QueryMatches::Pages(
+            result
+                .rows
+                .into_iter()
+                .map(|row| Reference {
+                    path: documents[row].0.path().to_path_buf(),
+                    range: SourceRange::new(0, 0),
+                })
+                .collect(),
+        ))
+    }
+
+    /// What `query` matches. `start` is where the query starts in the document at `path`,
+    /// to find the query's own block.
     fn evaluate_query(
         &self,
         queries: &mut QueryIndex,
         path: &Path,
-        found: &QueryMacro,
+        start: usize,
+        query: &SimpleQuery,
+        keep_children: bool,
         today: JournalDate,
-    ) -> Result<QueryMatches, QueryError> {
+    ) -> QueryMatches {
         let formats = self.journal_formats();
-        let query = parse_simple(&found.text, today, formats)?;
         if query.clause.is_none() {
-            return Ok(if query.returns_pages() {
+            return if query.returns_pages() {
                 QueryMatches::Pages(Vec::new())
             } else {
                 QueryMatches::Blocks(Vec::new())
-            });
+            };
         }
         self.refresh_queries(queries);
         let index = queries.index.as_ref().expect("refreshed above");
@@ -227,18 +364,18 @@ impl GardenIndex {
                 index
                     .block(*id)
                     .anchor
-                    .is_some_and(|anchor| anchor <= found.range.start)
+                    .is_some_and(|anchor| anchor <= start)
             })
             .max_by_key(|id| index.block(*id).anchor);
         let results = graph.evaluate(
-            &query,
+            query,
             &EvaluateOptions {
                 own_block,
-                keep_children: false,
-                seed: seed(&format!("{}#{}", path.display(), found.range.start)),
+                keep_children,
+                seed: seed(&format!("{}#{}", path.display(), start)),
             },
         );
-        Ok(match results {
+        match results {
             QueryResults::Blocks(blocks) => QueryMatches::Blocks(
                 blocks
                     .into_iter()
@@ -270,7 +407,7 @@ impl GardenIndex {
                     })
                     .collect(),
             ),
-        })
+        }
     }
 }
 
@@ -301,5 +438,30 @@ mod tests {
             "[[x]]"
         );
         assert_eq!(query_macro_at("- {{queryx [[x]]}}", 5), None);
+    }
+
+    #[test]
+    fn a_query_block_holds_the_cursor_from_its_bullet_to_the_end_of_its_last_line() {
+        let source = "- a\n\t- #+BEGIN_QUERY\n\t  {:query [[x]]}\n\t  #+END_QUERY\n- b\n";
+        let start = source.find("#+BEGIN").unwrap();
+        let end = source.find("\n- b").unwrap();
+        let found = query_block_at(source, start).unwrap();
+        assert_eq!(found.range, SourceRange::new(start, end));
+        assert_eq!(found.text.trim(), "{:query [[x]]}");
+        assert_eq!(query_block_at(source, source.find("\t- #").unwrap()), Some(found));
+        assert!(query_block_at(source, end).is_some());
+        assert_eq!(query_block_at(source, end + 1), None);
+        assert_eq!(query_block_at(source, 1), None);
+    }
+
+    #[test]
+    fn a_query_block_needs_its_end_line_and_its_own_line() {
+        assert_eq!(query_block_at("- #+BEGIN_QUERY\n  {:query [[x]]}\n", 5), None);
+        assert_eq!(
+            query_block_at("- see #+BEGIN_QUERY {:query [[x]]} #+END_QUERY", 8),
+            None
+        );
+        let lower = "- #+begin_query\n  {:query [[x]]}\n  #+end_query\n";
+        assert_eq!(query_block_at(lower, 5).unwrap().text.trim(), "{:query [[x]]}");
     }
 }

@@ -1,6 +1,6 @@
 //! `textDocument/references`: every place that names the page or block under the cursor,
-//! the blocks or pages a `{{query …}}` under the cursor matches, or the current page when
-//! the cursor is in plain text.
+//! the blocks or pages a `{{query …}}` or `#+BEGIN_QUERY` block under the cursor matches,
+//! or the current page when the cursor is in plain text.
 
 use logseq_gardener_sdk::index::QueryMatches;
 use lsp_types::{Location, MessageType, ReferenceParams};
