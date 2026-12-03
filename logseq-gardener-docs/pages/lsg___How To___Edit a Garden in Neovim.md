@@ -107,9 +107,10 @@ see-also:: [[lsg/Ref/Command Line]], [[lsg/Ref/Language Server/Performance]], [[
 			- The server marks three problems in a page:
 				- a `((uuid))` or `{{embed ((uuid))}}` whose id no block in the garden has, as an error;
 				- an `id::` value that more than one block writes, as an error on each of those blocks. Logseq keeps the id on one block and gives the others a new id, so references to them stop working;
-				- a `{{embed [[page]]}}` whose page has no file, as a warning.
+				- a `{{embed [[page]]}}` whose page has no file, as a warning;
+				- a link or an image to a file in `assets/` that does not exist, such as `![photo](../assets/photo.png)`, as a warning.
 			- `:lua vim.diagnostic.setqflist()` lists the problems the server has reported, and `]d` and `[d` move between the ones in the current buffer. If your configuration turns diagnostics off, `:lua vim.diagnostic.enable(true)` shows them.
-			- The marks follow your edits, saved or not. Giving a block the missing id in another buffer clears the error on the reference, and changing one of two equal ids clears both errors.
+			- The marks follow your edits, saved or not. Giving a block the missing id in another buffer clears the error on the reference, and changing one of two equal ids clears both errors. The warning on a link to an asset goes away when the file appears in `assets/`.
 			- A link or tag to a page without a file gets no mark, because linking a page is how Logseq creates it.
 		- ### 10. Fold the outline, list blocks and find pages
 			- The server gives Neovim one fold per block that spans more than one line, from the bullet to the block's last child. Add this to your configuration to fold with it in a garden. It also closes, when a page opens, the blocks that write `collapsed:: true`, as Logseq shows them:

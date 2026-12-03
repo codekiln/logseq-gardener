@@ -694,7 +694,10 @@ mod tests {
             [
                 ("![c](../assets/cover.png)", "assets/cover.png"),
                 ("![photo](../assets/photo.png)", "assets/photo.png"),
-                ("[paper](assets/Papers/paper.pdf)", "assets/Papers/paper.pdf"),
+                (
+                    "[paper](assets/Papers/paper.pdf)",
+                    "assets/Papers/paper.pdf"
+                ),
                 ("[a b](../assets/a%20b.png)", "assets/a b.png"),
                 ("![s](/assets/s.png)", "assets/s.png"),
                 ("![d](./assets/d.png)", "assets/d.png"),
@@ -716,10 +719,18 @@ mod tests {
 
     #[test]
     fn a_destination_names_a_file_in_assets_as_logseq_reads_it() {
-        let file = |destination| asset_file(destination).map(|path| path.to_string_lossy().replace('\\', "/"));
+        let file = |destination| {
+            asset_file(destination).map(|path| path.to_string_lossy().replace('\\', "/"))
+        };
         assert_eq!(file("../assets/a.png").as_deref(), Some("assets/a.png"));
-        assert_eq!(file("../../assets/b/c.png").as_deref(), Some("assets/b/c.png"));
-        assert_eq!(file("assets/%E2%9C%93.png").as_deref(), Some("assets/✓.png"));
+        assert_eq!(
+            file("../../assets/b/c.png").as_deref(),
+            Some("assets/b/c.png")
+        );
+        assert_eq!(
+            file("assets/%E2%9C%93.png").as_deref(),
+            Some("assets/✓.png")
+        );
         // An escape that spells no UTF-8 stays as written.
         assert_eq!(file("assets/100%.png").as_deref(), Some("assets/100%.png"));
         assert_eq!(file("assets://a.png"), None);

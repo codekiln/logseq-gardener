@@ -293,7 +293,10 @@ fn a_link_to_a_missing_asset_file_shows_a_warning_until_the_file_appears() {
     // Another program writes one of the files. The page's text stays as it is.
     garden.write("assets/Papers/päper.pdf", "pdf");
     client.files_changed(&[(&garden.uri("assets/Papers/päper.pdf"), 1)]);
-    assert_eq!(diagnostics(&mut client, &photos), [photo.clone()]);
+    assert_eq!(
+        diagnostics(&mut client, &photos),
+        std::slice::from_ref(&photo)
+    );
 
     // A changed asset file changes no diagnostic, so the server sends nothing.
     garden.write("assets/kept.png", "another png");
