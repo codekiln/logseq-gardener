@@ -4,23 +4,10 @@
 use std::path::{Path, PathBuf};
 
 use super::rename::append;
+use super::task_markers::MARKERS;
 use super::{
     GardenIndex, IndexedDocument, PageId, Replacement, SourceRange, TreeBlock, block_tree,
 };
-
-/// The words Logseq reads as a task marker at the start of a block.
-const MARKERS: [&str; 10] = [
-    "TODO",
-    "DOING",
-    "DONE",
-    "LATER",
-    "NOW",
-    "WAITING",
-    "WAIT",
-    "CANCELED",
-    "CANCELLED",
-    "IN-PROGRESS",
-];
 
 /// Text that makes a block's first line something other than a plain page name.
 const MARKUP: [&str; 14] = [

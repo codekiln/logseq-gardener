@@ -76,6 +76,23 @@ pub struct GardenSettings {
     /// `:file/name-format`: how a page's file name spells its title. Logseq reads
     /// `:triple-lowbar` as the triple-lowbar format and anything else, or no key, as legacy.
     pub filename_format: FilenameFormat,
+    /// `:preferred-workflow`: the marker a block without one gets from "Toggle TODO".
+    pub task_workflow: TaskWorkflow,
+    /// `:feature/enable-timetracking?`: Logseq writes `CLOCK:` lines as a task starts and
+    /// ends. On unless the key is `false`.
+    pub timetracking: bool,
+}
+
+/// The markers a garden's tasks start with. Logseq reads a `:preferred-workflow` whose
+/// name holds `now` or `NOW` as [`TaskWorkflow::Now`], any other name as
+/// [`TaskWorkflow::Todo`], and no key as [`TaskWorkflow::Now`].
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum TaskWorkflow {
+    /// `LATER`, `NOW`, `DONE`.
+    #[default]
+    Now,
+    /// `TODO`, `DOING`, `DONE`.
+    Todo,
 }
 
 impl Default for GardenSettings {
@@ -93,6 +110,8 @@ impl Default for GardenSettings {
             all_pages_public: false,
             hidden_properties: Vec::new(),
             filename_format: FilenameFormat::Legacy,
+            task_workflow: TaskWorkflow::Now,
+            timetracking: true,
         }
     }
 }
@@ -174,6 +193,20 @@ impl GardenSettings {
                         Form::Atom(ref v) if v == ":triple-lowbar" => FilenameFormat::TripleLowbar,
                         _ => FilenameFormat::Legacy,
                     };
+                    continue;
+                }
+                ":preferred-workflow" => {
+                    if let Form::Atom(name) | Form::Str(name) = value {
+                        settings.task_workflow = if name.contains("now") || name.contains("NOW") {
+                            TaskWorkflow::Now
+                        } else {
+                            TaskWorkflow::Todo
+                        };
+                    }
+                    continue;
+                }
+                ":feature/enable-timetracking?" => {
+                    settings.timetracking = !matches!(value, Form::Atom(ref v) if v == "false");
                     continue;
                 }
                 ":feature/enable-journals?" => &mut settings.features.journals,

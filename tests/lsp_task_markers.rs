@@ -1,0 +1,297 @@
+//! End-to-end tests of `lsg.cycleTask`: the block at a position moves to its next task
+//! state, as Logseq's "Toggle TODO" writes it.
+
+#[path = "lsp/client.rs"]
+mod client;
+
+use client::{Client, Garden, Options};
+use serde_json::{Value, json};
+
+const RECIPES: &str = "pages/Recipes.md";
+const CONFIG: &str = "logseq/config.edn";
+
+/// A copy of the fixture garden whose settings end with `settings`.
+fn garden_with(settings: &str) -> Garden {
+    let garden = Garden::copy();
+    let config = garden.read(CONFIG);
+    let config = config.trim_end().strip_suffix('}').unwrap();
+    garden.write(CONFIG, &format!("{config}\n {settings}}}\n"));
+    garden
+}
+
+/// A garden that starts tasks with `TODO` and writes no clock lines.
+fn todo_garden() -> Garden {
+    garden_with(":preferred-workflow :todo\n :feature/enable-timetracking? false")
+}
+
+/// Run `lsg.cycleTask` at `inside` characters into the first `needle` of `text`.
+fn cycle(
+    client: &mut Client,
+    uri: &str,
+    text: &str,
+    needle: &str,
+    inside: usize,
+) -> Result<Value, Value> {
+    client.request_raw(
+        "workspace/executeCommand",
+        json!({
+            "command": "lsg.cycleTask",
+            "arguments": [{
+                "textDocument": {"uri": uri},
+                "position": client::position_of(text, needle, inside, client.utf8),
+            }],
+        }),
+    )
+}
+
+fn edits_asked(client: &Client) -> usize {
+    client
+        .server_requests
+        .iter()
+        .filter(|request| request["method"] == "workspace/applyEdit")
+        .count()
+}
+
+/// The params of the `workspace/applyEdit` request the server sent after `earlier` others.
+fn edit_asked(client: &Client, earlier: usize) -> Value {
+    client
+        .server_requests
+        .iter()
+        .filter(|request| request["method"] == "workspace/applyEdit")
+        .nth(earlier)
+        .unwrap_or_else(|| panic!("the server asked for no edit after {earlier} others"))["params"]
+        .clone()
+}
+
+#[test]
+fn the_server_advertises_the_command() {
+    let garden = Garden::copy();
+    let client = Client::start(&garden, Options::default());
+    let commands = &client.initialize_result["capabilities"]["executeCommandProvider"]["commands"];
+    assert!(
+        commands
+            .as_array()
+            .unwrap()
+            .contains(&json!("lsg.cycleTask")),
+        "{commands}"
+    );
+    assert_eq!(client.shutdown().code(), Some(0));
+}
+
+#[test]
+fn a_block_in_a_closed_file_goes_through_the_cycle() {
+    let garden = todo_garden();
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(RECIPES);
+    let steps = [
+        (
+            Value::Null,
+            json!("TODO"),
+            "Mark as TODO",
+            "- TODO Pear tart\n",
+        ),
+        (
+            json!("TODO"),
+            json!("DOING"),
+            "Mark as DOING",
+            "- DOING Pear tart\n",
+        ),
+        (
+            json!("DOING"),
+            json!("DONE"),
+            "Mark as DONE",
+            "- DONE Pear tart\n",
+        ),
+        (
+            json!("DONE"),
+            Value::Null,
+            "Remove the DONE marker",
+            "- Pear tart\n",
+        ),
+    ];
+    for (step, (from, to, title, line)) in steps.into_iter().enumerate() {
+        let text = garden.read(RECIPES);
+        // From the block's property line, which is one of its own lines.
+        let answer = cycle(&mut client, &uri, &text, "type:: recipe\n\t- {{embed", 3).unwrap();
+        assert_eq!(answer, json!({"from": from, "to": to, "title": title}));
+        let params = edit_asked(&client, step);
+        assert_eq!(params["label"], title);
+        assert!(params["edit"]["documentChanges"][0]["textDocument"]["version"].is_null());
+        client.apply_edit(&params["edit"]);
+        client.files_changed(&[(&uri, 2)]);
+        let written = garden.read(RECIPES);
+        assert!(written.contains(line), "{written}");
+        assert!(written.contains("Pear tart\n  type:: recipe\n\t- {{embed"));
+    }
+    assert_eq!(garden.read(RECIPES), Garden::copy().read(RECIPES));
+    assert_eq!(client.shutdown().code(), Some(0));
+}
+
+#[test]
+fn a_heading_block_in_an_open_buffer_gets_its_marker_after_the_marks() {
+    let garden = todo_garden();
+    let mut client = Client::start(
+        &garden,
+        Options {
+            utf8: false,
+            ..Options::default()
+        },
+    );
+    let uri = garden.uri(RECIPES);
+    let text = garden.read(RECIPES);
+    client.open(&uri, &text);
+    let edited = client.replace(&uri, 4, &text, "- Ideas", "\t- ## 🍎 Café plans\n- Ideas");
+    let answer = cycle(&mut client, &uri, &edited, "Café plans", 2).unwrap();
+    assert_eq!(answer["to"], "TODO");
+    let params = client.wait_for_server_request("workspace/applyEdit");
+    let change = &params["edit"]["documentChanges"][0];
+    assert_eq!(change["textDocument"]["uri"], uri);
+    assert_eq!(change["textDocument"]["version"], 4);
+    let line = edited
+        .lines()
+        .position(|line| line.contains("Café plans"))
+        .unwrap();
+    assert_eq!(
+        change["edits"],
+        json!([{
+            "range": {
+                "start": {"line": line, "character": 6},
+                "end": {"line": line, "character": 6},
+            },
+            "newText": "TODO ",
+        }])
+    );
+
+    // A marker outside the cycle starts the workflow again, and a marker that ends the line
+    // is replaced without a space after it.
+    let waiting = client.replace(&uri, 5, &edited, "## 🍎 Café plans", "WAITING");
+    let answer = cycle(&mut client, &uri, &waiting, "WAITING", 0).unwrap();
+    assert_eq!(
+        answer,
+        json!({"from": "WAITING", "to": "TODO", "title": "Mark as TODO"})
+    );
+    let params = edit_asked(&client, 1);
+    assert_eq!(
+        params["edit"]["documentChanges"][0]["edits"],
+        json!([{
+            "range": {
+                "start": {"line": line, "character": 3},
+                "end": {"line": line, "character": 10},
+            },
+            "newText": "TODO",
+        }])
+    );
+    assert_eq!(client.shutdown().code(), Some(0));
+}
+
+#[test]
+fn a_garden_without_a_workflow_starts_with_later() {
+    let garden = garden_with(":feature/enable-timetracking? false");
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(RECIPES);
+    let text = garden.read(RECIPES);
+    client.open(&uri, &text);
+    let answer = cycle(&mut client, &uri, &text, "Pear tart", 2).unwrap();
+    assert_eq!(
+        answer,
+        json!({"from": null, "to": "LATER", "title": "Mark as LATER"})
+    );
+    let later = client.replace(&uri, 2, &text, "- Pear tart", "- LATER Pear tart");
+    let answer = cycle(&mut client, &uri, &later, "Pear tart", 2).unwrap();
+    assert_eq!(
+        answer,
+        json!({"from": "LATER", "to": "NOW", "title": "Mark as NOW"})
+    );
+    let now = client.replace(&uri, 3, &later, "- LATER Pear tart", "- NOW Pear tart");
+    let answer = cycle(&mut client, &uri, &now, "Pear tart", 2).unwrap();
+    assert_eq!(
+        answer,
+        json!({"from": "NOW", "to": "DONE", "title": "Mark as DONE"})
+    );
+    assert_eq!(edits_asked(&client), 3);
+    assert_eq!(client.shutdown().code(), Some(0));
+}
+
+#[test]
+fn a_garden_that_tracks_time_refuses_the_steps_that_write_a_clock_line() {
+    // The fixture's settings leave time tracking on, as Logseq does without the key.
+    let garden = garden_with(":preferred-workflow :todo");
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(RECIPES);
+    let text = garden.read(RECIPES);
+    client.open(&uri, &text);
+    let answer = cycle(&mut client, &uri, &text, "Pear tart", 2).unwrap();
+    assert_eq!(answer["to"], "TODO");
+    let todo = client.replace(&uri, 2, &text, "- Pear tart", "- TODO Pear tart");
+    let refused = cycle(&mut client, &uri, &todo, "Pear tart", 2);
+    let error = refused.expect_err("Logseq writes a clock line from TODO to DOING");
+    let message = error["message"].as_str().unwrap();
+    assert!(
+        message.contains("CLOCK line from TODO to DOING")
+            && message.contains(":feature/enable-timetracking? false"),
+        "{error}"
+    );
+    let shown = client.wait_for_notification("window/showMessage");
+    assert_eq!(shown["message"], error["message"]);
+    let done = client.replace(&uri, 3, &todo, "- TODO Pear tart", "- DONE Pear tart");
+    let answer = cycle(&mut client, &uri, &done, "Pear tart", 2).unwrap();
+    assert_eq!(answer["title"], "Remove the DONE marker");
+    assert_eq!(edits_asked(&client), 2);
+    assert_eq!(client.shutdown().code(), Some(0));
+}
+
+#[test]
+fn a_position_without_text_to_mark_is_refused_with_a_message() {
+    let garden = todo_garden();
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(RECIPES);
+    let text = garden.read(RECIPES);
+    // The page properties come before the first block.
+    let refused = cycle(&mut client, &uri, &text, "type:: [[Category]]", 2);
+    let error = refused.expect_err("the page properties are in no block");
+    assert!(
+        error["message"].as_str().unwrap().contains("in no block"),
+        "{error}"
+    );
+    let shown = client.wait_for_notification("window/showMessage");
+    assert_eq!(shown["message"], error["message"]);
+
+    client.open(&uri, &text);
+    let edited = client.replace(
+        &uri,
+        2,
+        &text,
+        "- Ideas",
+        "-\n- ```rust\n  fn main() {}\n  ```\n- > A quote\n- Ideas",
+    );
+    for needle in ["-\n- ```", "```rust", "fn main", "> A quote"] {
+        let refused = cycle(&mut client, &uri, &edited, needle, 0);
+        let error = refused.expect_err(needle);
+        assert!(
+            error["message"]
+                .as_str()
+                .unwrap()
+                .contains("no text to mark"),
+            "{error}"
+        );
+    }
+    assert_eq!(edits_asked(&client), 0);
+
+    let outside = client.request_raw(
+        "workspace/executeCommand",
+        json!({
+            "command": "lsg.cycleTask",
+            "arguments": [{
+                "textDocument": {"uri": "file:///nowhere/pages/None.md"},
+                "position": {"line": 0, "character": 0},
+            }],
+        }),
+    );
+    assert!(outside.is_err());
+    let none = client.request_raw(
+        "workspace/executeCommand",
+        json!({"command": "lsg.cycleTask", "arguments": []}),
+    );
+    assert!(none.is_err());
+    assert_eq!(client.shutdown().code(), Some(0));
+}

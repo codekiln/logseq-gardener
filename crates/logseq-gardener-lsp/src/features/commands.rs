@@ -2,7 +2,8 @@
 //! completion item referenced with a new id, when the block is in another file than the one
 //! being completed. `lsg.openJournal` shows the journal of today, tomorrow, yesterday or a
 //! date in the editor. `lsg.blockReference` answers with the reference to the block at a
-//! position, and writes the block's `id::` line when it has none.
+//! position, and writes the block's `id::` line when it has none. `lsg.cycleTask` moves the
+//! block at a position to its next task state.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -26,6 +27,7 @@ use crate::server::Server;
 pub(crate) const WRITE_BLOCK_ID: &str = "lsg.writeBlockId";
 pub(crate) const OPEN_JOURNAL: &str = "lsg.openJournal";
 pub(crate) const BLOCK_REFERENCE: &str = "lsg.blockReference";
+pub(crate) const CYCLE_TASK: &str = "lsg.cycleTask";
 
 pub(crate) fn options() -> ExecuteCommandOptions {
     ExecuteCommandOptions {
@@ -33,6 +35,7 @@ pub(crate) fn options() -> ExecuteCommandOptions {
             WRITE_BLOCK_ID.to_owned(),
             OPEN_JOURNAL.to_owned(),
             BLOCK_REFERENCE.to_owned(),
+            CYCLE_TASK.to_owned(),
         ],
         ..ExecuteCommandOptions::default()
     }
@@ -72,6 +75,7 @@ pub(crate) fn execute_command(
         WRITE_BLOCK_ID => write_block_id(server, params.arguments),
         OPEN_JOURNAL => open_journal(server, params.arguments),
         BLOCK_REFERENCE => block_reference(server, params.arguments),
+        CYCLE_TASK => cycle_task(server, params.arguments),
         command => Err(invalid(format!("lsg lsp has no command {command}"))),
     }
 }
@@ -173,6 +177,47 @@ fn block_reference(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<
     })))
 }
 
+/// Move the block that holds a position to its next task state, as Logseq's "Toggle TODO"
+/// does, and answer with the marker the block had and the one it has now. The argument is a
+/// text document and a position.
+fn cycle_task(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>> {
+    let at: TextDocumentPositionParams = arguments
+        .into_iter()
+        .next()
+        .and_then(|value| serde_json::from_value(value).ok())
+        .ok_or_else(|| {
+            invalid(format!(
+                "{CYCLE_TASK} takes one argument with textDocument and position"
+            ))
+        })?;
+    let uri = at.text_document.uri.as_str();
+    let (Some(path), Some(document)) = (server.paths.relative_uri(uri), server.document(uri))
+    else {
+        return Err(failed(format!("{uri} is not a page of the garden")));
+    };
+    let offset = server.encoding.document_offset(document, at.position);
+    let step = match server.index.next_task_state(&path, offset) {
+        Ok(step) => step,
+        Err(refusal) => {
+            let message = format!("lsg lsp changed no task marker: {refusal}.");
+            server.show(MessageType::WARNING, &message);
+            return Err(failed(message));
+        }
+    };
+    let range = server.encoding.range(document, step.edit.range);
+    let (uri, version) = match open_buffer(server, &path) {
+        Some((uri, version)) => (uri, Some(version)),
+        None => (server.paths.uri(&path), None),
+    };
+    let title = step.title();
+    send_edit(server, &uri, version, range, &step.edit.text, &title)?;
+    Ok(Some(json!({
+        "from": step.from,
+        "to": step.to,
+        "title": title,
+    })))
+}
+
 /// The URI and version of the buffer the client has open for a file of the garden.
 fn open_buffer(server: &Server, path: &Path) -> Option<(String, i32)> {
     server.versions.iter().find_map(|(open_uri, version)| {
@@ -231,9 +276,29 @@ fn send_id_line(
 ) -> Answer<()> {
     let lines = LineIndex::new(text);
     let position = server.encoding.position(text, &lines, at);
+    send_edit(
+        server,
+        uri,
+        version,
+        Range::new(position, position),
+        line,
+        "Write the block id",
+    )
+}
+
+/// Ask the client to replace a range of a document. The edit carries the buffer's version
+/// when the client has the document open.
+fn send_edit(
+    server: &mut Server,
+    uri: &str,
+    version: Option<i32>,
+    range: Range,
+    new_text: &str,
+    label: &str,
+) -> Answer<()> {
     let edit = TextEdit {
-        range: Range::new(position, position),
-        new_text: line.to_owned(),
+        range,
+        new_text: new_text.to_owned(),
     };
     let uri: Uri = uri
         .parse()
@@ -262,7 +327,7 @@ fn send_id_line(
         }
     };
     server.request::<ApplyWorkspaceEdit>(ApplyWorkspaceEditParams {
-        label: Some("Write the block id".to_owned()),
+        label: Some(label.to_owned()),
         edit: workspace_edit,
     });
     Ok(())

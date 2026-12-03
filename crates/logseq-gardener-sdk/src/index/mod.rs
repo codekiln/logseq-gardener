@@ -47,6 +47,7 @@ mod outline;
 mod problems;
 mod references;
 mod rename;
+mod task_markers;
 
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
@@ -91,6 +92,7 @@ pub use rename::{
     DocumentChange, FileMove, PageMerge, PageRename, RenamePlan, RenameRefusal, RenameTarget,
     Replacement,
 };
+pub use task_markers::{TaskRefusal, TaskStep};
 
 /// The folders whose Markdown files the index holds.
 pub const NOTE_DIRECTORIES: [&str; 2] = ["pages", "journals"];
