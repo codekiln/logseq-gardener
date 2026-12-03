@@ -16,6 +16,7 @@ use lsp_types::{
 
 use crate::capabilities::server_capabilities;
 use crate::dispatch;
+use crate::features::rename::Merge;
 use crate::features::watch::{self, Watching};
 use crate::positions::{Encoding, Paths, uri_to_path};
 use crate::progress::Progress;
@@ -46,6 +47,9 @@ pub(crate) struct Server {
     /// The inlay hints of each open document after the last change to the index, by path
     /// relative to the garden root.
     pub(crate) hints: BTreeMap<PathBuf, Vec<BlockHint>>,
+    /// The merge the last rename answered with, until the editor has deleted the renamed
+    /// page's file.
+    pub(crate) merge: Option<Merge>,
     pub(crate) watching: Watching,
     pub(crate) load_milliseconds: f64,
     next_request: i32,
@@ -242,6 +246,7 @@ pub fn serve(connection: Connection) -> Exit {
         versions: HashMap::new(),
         published: BTreeMap::new(),
         hints: BTreeMap::new(),
+        merge: None,
         watching: Watching::Nobody,
         load_milliseconds: milliseconds(started),
         next_request: 0,
