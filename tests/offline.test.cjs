@@ -7,6 +7,13 @@ const script = readFileSync(path.join(__dirname, '../crates/logseq-gardener-sdk/
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 80));
 
+// Wait until `ready` returns a true value, for a step the script takes on a timer of its own.
+// A busy machine can run that timer later than one tick.
+async function until(ready, limit = 5000) {
+  const deadline = Date.now() + limit;
+  while (!ready() && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 10));
+}
+
 function element(state, name) {
   const listeners = {};
   return {
@@ -80,6 +87,7 @@ test('Save registers lsg-sw.js once with the folder scope, shows Remove, closes 
   await tick();
   await save.listeners.click();
   await tick();
+  await until(() => status()?.textContent);
   assert.deepEqual(state.calls.filter((call) => call.startsWith('register')),
     ['register https://example.org/gitpa/lsg-sw.js https://example.org/gitpa/']);
   assert.equal(state.save, true);
@@ -98,6 +106,7 @@ test('a registered garden shows Remove, and Remove deletes the exact cache and u
   assert.equal(state.remove, false);
   await remove.listeners.click();
   await tick();
+  await until(() => status()?.textContent);
   assert.ok(state.calls.includes('unregister'));
   assert.deepEqual(state.deleted, ['lsg-offline:/gitpa/']);
   assert.equal(state.save, false);
@@ -117,6 +126,7 @@ test('a refused registration says so and keeps Save', async () => {
   await tick();
   await save.listeners.click();
   await tick();
+  await until(() => status()?.textContent);
   assert.equal(state.save, false);
   assert.equal(status().textContent, 'This browser could not turn on offline reading.');
 });
@@ -142,7 +152,7 @@ test('a page answered from a stored copy shows the day the copy was saved', asyn
   const href = 'https://example.org/gitpa/Notes/';
   for (const options of [{ online: false }, { timing: [{ name: 'lsg-offline' }] }]) {
     const { state, status } = page({ href, controller: {}, copies: { [href]: copy }, ...options });
-    await tick();
+    await until(() => status()?.textContent);
     assert.ok(state.calls.includes(`match ${href} lsg-offline:/gitpa/`), state.calls.join());
     const day = new Date(saved).toLocaleDateString(undefined, { day: 'numeric', month: 'long' });
     assert.equal(status().textContent, `Saved copy from ${day}`);
