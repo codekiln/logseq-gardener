@@ -1,5 +1,6 @@
 //! The problems in one document: references Logseq cannot follow, block ids it will
-//! change and links to asset files that do not exist.
+//! change, links to asset files that do not exist and planning dates whose weekday names
+//! another day.
 //!
 //! [`GardenIndex::problems`] reads what the index already holds and asks the file system
 //! once for each asset link of the document, so an editor can ask again after every change.
@@ -7,6 +8,7 @@
 use std::fmt;
 use std::path::{Path, PathBuf};
 
+use super::planning_dates::wrong_weekdays;
 use super::{GardenIndex, OccurrenceKind, PageId, SourceRange, Target, slashes};
 use crate::outline::uuid;
 
@@ -32,6 +34,16 @@ pub enum ProblemKind {
     /// A link or image to a file in `assets/` that does not exist. Holds the file's path
     /// relative to the garden root, with `/` between its parts.
     MissingAsset(String),
+    /// A `SCHEDULED:` or `DEADLINE:` date whose weekday names another day. Logseq reads the
+    /// date and ignores the weekday, so the agenda shows the date's day.
+    WrongWeekday {
+        /// The date, `yyyy-MM-dd`.
+        date: String,
+        /// The weekday as written.
+        written: String,
+        /// The date's weekday, as Logseq writes it.
+        right: String,
+    },
 }
 
 impl ProblemKind {
@@ -42,13 +54,16 @@ impl ProblemKind {
             Self::DuplicateBlockId(_) => "duplicate-block-id",
             Self::MissingEmbeddedPage(_) => "missing-embedded-page",
             Self::MissingAsset(_) => "missing-asset",
+            Self::WrongWeekday { .. } => "wrong-weekday",
         }
     }
 
     pub fn severity(&self) -> Severity {
         match self {
             Self::MissingBlock(_) | Self::DuplicateBlockId(_) => Severity::Error,
-            Self::MissingEmbeddedPage(_) | Self::MissingAsset(_) => Severity::Warning,
+            Self::MissingEmbeddedPage(_) | Self::MissingAsset(_) | Self::WrongWeekday { .. } => {
+                Severity::Warning
+            }
         }
     }
 }
@@ -63,6 +78,11 @@ impl fmt::Display for ProblemKind {
                 write!(f, "The embedded page {name} has no file")
             }
             Self::MissingAsset(path) => write!(f, "The asset file {path} does not exist"),
+            Self::WrongWeekday {
+                date,
+                written,
+                right,
+            } => write!(f, "{date} is a {right}, and the text says {written}"),
         }
     }
 }
@@ -79,8 +99,8 @@ pub struct RelatedLocation {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Problem {
     pub kind: ProblemKind,
-    /// The source the problem marks: the whole reference, embed, link or image, or the value
-    /// of an `id::`.
+    /// The source the problem marks: the whole reference, embed, link or image, the value
+    /// of an `id::`, or a planning date's weekday.
     pub range: SourceRange,
     /// For a duplicated id, the value of every other `id::` that writes it, in the order
     /// Logseq reads them. Empty for the other kinds.
@@ -101,8 +121,8 @@ impl Problem {
 impl GardenIndex {
     /// The problems in the document at `path`, in source order: block references and block
     /// embeds whose block is missing, `id::` values that other blocks also write, page
-    /// embeds whose page has no file, and links and images whose file in `assets/` does not
-    /// exist. A page link or tag to a page without a file is how Logseq creates a page, so
+    /// embeds whose page has no file, links and images whose file in `assets/` does not
+    /// exist, and planning dates whose weekday names another day. A page link or tag to a page without a file is how Logseq creates a page, so
     /// it is no problem. A path without a document gives nothing.
     pub fn problems(&self, path: &Path) -> Vec<Problem> {
         let Some(document) = self.document(path) else {
@@ -138,6 +158,17 @@ impl GardenIndex {
                     related: Vec::new(),
                 });
             }
+        }
+        for wrong in wrong_weekdays(document.source()) {
+            problems.push(Problem {
+                kind: ProblemKind::WrongWeekday {
+                    date: wrong.date,
+                    written: wrong.written,
+                    right: wrong.right,
+                },
+                range: wrong.range,
+                related: Vec::new(),
+            });
         }
         for site in &document.block_ids {
             if self
@@ -372,6 +403,27 @@ mod tests {
         fs::create_dir_all(folder.0.join("assets/Papers")).unwrap();
         fs::write(folder.0.join("assets/Papers/paper one.pdf"), "pdf").unwrap();
         assert_eq!(summary(&index, "pages/Notes.md"), []);
+    }
+
+    #[test]
+    fn a_planning_date_whose_weekday_names_another_day_is_a_warning() {
+        let (_folder, index) = garden(&[(
+            "pages/Notes.md",
+            "- TODO Sow\n  SCHEDULED: <2026-12-04 Mon 10:00>\n- TODO Reap\n  DEADLINE: <2026-12-05 Sat>\n",
+        )]);
+        assert_eq!(
+            summary(&index, "pages/Notes.md"),
+            [(
+                "wrong-weekday".to_owned(),
+                Severity::Warning,
+                "Mon".to_owned(),
+                vec![]
+            )]
+        );
+        assert_eq!(
+            index.problems("pages/Notes.md".as_ref())[0].message(),
+            "2026-12-04 is a Fri, and the text says Mon"
+        );
     }
 
     #[test]

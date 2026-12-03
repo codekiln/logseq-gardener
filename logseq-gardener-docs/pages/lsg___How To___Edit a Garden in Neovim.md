@@ -113,11 +113,12 @@ see-also:: [[lsg/Ref/Command Line]], [[lsg/Ref/Language Server/Performance]], [[
 			- The server refuses to rename a key that Logseq uses itself, such as `id`, `title`, `alias`, `tags` or `collapsed`, and refuses such a key as the new name. It also refuses a new key with a space, a colon, a quote or a bracket, which Logseq would not read as a key.
 			- A query such as `{{query (property type book)}}`, a `query-properties::` value and a setting in `logseq/config.edn` that names the key keep the old name. Change those by hand. The page named like the key, and the links to it, stay as they are. To rename that page too, rename it from a link to it.
 		- ### 9. Read the diagnostics
-			- The server marks three problems in a page:
+			- The server marks these problems in a page:
 				- a `((uuid))` or `{{embed ((uuid))}}` whose id no block in the garden has, as an error;
 				- an `id::` value that more than one block writes, as an error on each of those blocks. Logseq keeps the id on one block and gives the others a new id, so references to them stop working;
 				- a `{{embed [[page]]}}` whose page has no file, as a warning;
-				- a link or an image to a file in `assets/` that does not exist, such as `![photo](../assets/photo.png)`, as a warning.
+				- a link or an image to a file in `assets/` that does not exist, such as `![photo](../assets/photo.png)`, as a warning;
+				- a `SCHEDULED:` or `DEADLINE:` date whose weekday names another day, such as `Mon` in `<2026-12-04 Mon>`, as a warning. Logseq reads the date and ignores the weekday, so its agenda shows Friday. To fix it, put the cursor on the weekday, press `gra`, or `<leader>ca` in LazyVim, and choose `Write the weekday Fri`.
 			- `:lua vim.diagnostic.setqflist()` lists the problems the server has reported, and `]d` and `[d` move between the ones in the current buffer. If your configuration turns diagnostics off, `:lua vim.diagnostic.enable(true)` shows them.
 			- The marks follow your edits, saved or not. Giving a block the missing id in another buffer clears the error on the reference, and changing one of two equal ids clears both errors. The warning on a link to an asset goes away when the file appears in `assets/`.
 			- A link or tag to a page without a file gets no mark, because linking a page is how Logseq creates it.

@@ -1,6 +1,6 @@
 //! End-to-end tests of the diagnostics `lsg lsp` publishes: broken block references,
-//! block ids that more than one block writes, embeds of pages without a file, and links to
-//! asset files that do not exist.
+//! block ids that more than one block writes, embeds of pages without a file, links to
+//! asset files that do not exist, and planning dates whose weekday names another day.
 
 #[path = "lsp/client.rs"]
 mod client;
@@ -261,6 +261,29 @@ fn missing_asset(client: &Client, text: &str, link: &str, file: &str) -> Value {
         "source": "lsg",
         "message": format!("The asset file {file} does not exist"),
     })
+}
+
+#[test]
+fn a_planning_date_with_another_weekday_shows_a_warning_until_the_edit_fixes_it() {
+    let garden = Garden::copy();
+    garden.write(
+        "pages/Chores.md",
+        "- TODO Sow\n  SCHEDULED: <2026-12-04 Mon>\n- TODO Reap\n  DEADLINE: <2026-12-05 Sat>\n",
+    );
+    let mut client = Client::start(&garden, Options::default());
+    let (chores, text) = open(&mut client, &garden, "pages/Chores.md");
+    assert_eq!(
+        diagnostics(&mut client, &chores),
+        [json!({
+            "range": range_of(&client, &text, "Mon"),
+            "severity": 2,
+            "code": "wrong-weekday",
+            "source": "lsg",
+            "message": "2026-12-04 is a Fri, and the text says Mon",
+        })]
+    );
+    client.replace(&chores, 2, &text, "Mon", "Fri");
+    assert_eq!(diagnostics(&mut client, &chores), [] as [Value; 0]);
 }
 
 #[test]
