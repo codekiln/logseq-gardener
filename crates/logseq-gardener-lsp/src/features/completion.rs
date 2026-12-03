@@ -3,8 +3,8 @@
 //!
 //! The SDK reads what is being typed and ranks the candidates. This module turns each
 //! candidate into an item whose text edit replaces the typed text and a closing `]]`, `))` or
-//! `)` after the cursor. The server tells the SDK the local date, so `[[today`, `[[tomorrow` and
-//! `[[yesterday` offer that day's journal.
+//! `)` after the cursor. The server tells the SDK the local date, so `[[today`, `[[tomorrow`
+//! and `[[yesterday` offer that day's journal.
 
 use logseq_gardener_sdk::index::{Candidate, CandidateKind, LineIndex, completion_context};
 use lsp_types::{

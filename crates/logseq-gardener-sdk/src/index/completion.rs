@@ -2,9 +2,8 @@
 //!
 //! [`completion_context`] reads the text around an offset and reports a page link, a tag, a
 //! block reference, a property key, a property value or the destination of a link to a file
-//! in `assets/`, with the text typed so far and the
-//! range a chosen candidate replaces. It reads the line as text, because a half-typed
-//! `[[Fru` is not a link the parser knows yet. [`GardenIndex::completions`] lists and ranks
+//! in `assets/`, with the text typed so far and the range a chosen candidate replaces. It
+//! reads the line as text, because a half-typed `[[Fru` is not a link the parser knows yet. [`GardenIndex::completions`] lists and ranks
 //! the candidates for a context.
 //!
 //! ```
