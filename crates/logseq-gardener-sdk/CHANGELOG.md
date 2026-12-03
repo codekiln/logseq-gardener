@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.66](https://github.com/codekiln/logseq-gardener/compare/v0.0.65...v0.0.66) - 2026-12-03
+
+### Added
+
+- *(lsp)* add a block's nested blocks to a page that has a file (#735)
+
+### Changed
+
+- prepare v0.0.65 (#733)
+
 ## [0.0.65](https://github.com/codekiln/logseq-gardener/compare/v0.0.64...v0.0.65) - 2026-12-03
 
 ### Changed
