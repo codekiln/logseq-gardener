@@ -16,4 +16,4 @@
 - [x] 4.1 Describe the action in the step "Turn a block into a page" of `lsg/How To/Edit a Garden in Neovim`
 - [x] 4.2 Extend `mise run lsp:nvim-check` to apply the code action on `- [[Fruit/Pear]]` in `pages/Fruit.md`
 - [x] 4.3 Describe the action in `lsg/Ref/Command Line` and in `lsg lsp help`
-- [ ] 4.4 Record the request's response time on the encode garden in `design.md` and in the PR
+- [x] 4.4 Record the request's response time on the encode garden in `design.md` and in the PR
