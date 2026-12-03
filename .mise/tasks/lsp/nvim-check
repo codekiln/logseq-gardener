@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Run the Neovim configuration from the docs page in headless Neovim and check that lsg lsp attaches to a fixture page, that a block folds with its children, that an inlay hint shows a referenced block's text, that completion writes a new block id in another file, that go to definition opens the linked file, that :LsgJournal opens a day's journal, that :LsgCopyBlockRef copies a block reference and writes its id, that a code action creates the file of a linked page, and that a rename rewrites links and file names"
+#MISE description="Run the Neovim configuration from the docs page in headless Neovim and check that lsg lsp attaches to a fixture page, that a block folds with its children, that an inlay hint shows a referenced block's text, that completion writes a new block id in another file, that go to definition opens the linked file, that :LsgJournal opens a day's journal, that :LsgCopyBlockRef copies a block reference and writes its id, that a code action creates the file of a linked page, that a code action turns a block into a page, and that a rename rewrites links and file names"
 #USAGE flag "-h --help" help="Show task help"
 set -euo pipefail
 
@@ -328,6 +328,36 @@ if not offered then
 end
 io.stdout:write("the code action on [[Fruit/Quince]] created pages/Fruit___Quince.md\n")
 
+-- The code action on a block with nested blocks turns the block into a page: the nested
+-- blocks go to a buffer for the new page's file, and the block becomes a link to the page.
+vim.api.nvim_win_set_cursor(0, { 1, 0 })
+if vim.fn.search("\\V- Pear tart", "cw") == 0 then
+  fail("pages/Recipes.md has no - Pear tart")
+end
+vim.cmd("normal! 4l")
+local tart = garden .. "/pages/Pear tart.md"
+local nested = "- {{embed [[Fruit/Pear]]}}\n- First made on [[Jan 2nd, 2026]], again on [[2026-01-03]]."
+vim.lsp.buf.code_action({ apply = true })
+local turned = vim.wait(20000, function()
+  local buf = vim.fn.bufnr(tart)
+  return buf ~= -1 and table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), "\n") == nested
+end, 50)
+if not turned then
+  fail("the code action on - Pear tart gave pages/Pear tart.md no buffer with the nested blocks")
+end
+if vim.api.nvim_get_current_line() ~= "- [[Pear tart]]" then
+  fail("the code action left the line " .. vim.api.nvim_get_current_line())
+end
+local below = vim.api.nvim_buf_get_lines(recipes, vim.fn.line(".") , -1, false)
+if vim.fn.index(below, "- Ideas") == -1 or vim.fn.index(below, "\t- {{embed [[Fruit/Pear]]}}") ~= -1 then
+  fail("the code action left the nested blocks under - [[Pear tart]]:\n" .. table.concat(below, "\n"))
+end
+vim.cmd("silent wall")
+if not vim.uv.fs_stat(tart) or table.concat(vim.fn.readfile(tart), "\n") ~= nested then
+  fail(":wall after the code action did not write pages/Pear tart.md with the nested blocks")
+end
+io.stdout:write("the code action on - Pear tart moved its nested blocks to pages/Pear tart.md\n")
+
 -- Rename the page of pages/Fruit.md from ordinary text in it. The namespace children, their
 -- links and their files follow, and :wall writes the links in the other files.
 if not client.server_capabilities.renameProvider then
@@ -371,15 +401,15 @@ local function expect_text(file, text)
     fail(("%s does not hold %s after the rename:\n%s"):format(file, text, content))
   end
 end
-rename("pages/Fruit.md", "Orchard", "Orchard.md Orchard___Apple.md Orchard___Pear.md Orchard___Quince.md Recipes.md multi word.md")
+rename("pages/Fruit.md", "Orchard", "Orchard.md Orchard___Apple.md Orchard___Pear.md Orchard___Quince.md Pear tart.md Recipes.md multi word.md")
 expect_text("pages/Recipes.md", "see [[Orchard/Apple]] and [the pear page]([[Orchard/Pear]])")
 expect_text("pages/Recipes.md", "\t- Peel four [[Malus]] from the cellar.")
 expect_text("pages/Orchard___Pear.md", "tags:: [[Orchard]]")
 expect_text("journals/2026_01_02.md", "- TODO buy more [[Orchard/apple]]")
 -- A rename that changes only letter case, which a file system that ignores case treats as
 -- one file name.
-rename("pages/Orchard.md", "orchard", "Recipes.md multi word.md orchard.md orchard___Apple.md orchard___Pear.md orchard___Quince.md")
-expect_text("pages/Recipes.md", "{{embed [[orchard/Pear]]}}")
+rename("pages/Orchard.md", "orchard", "Pear tart.md Recipes.md multi word.md orchard.md orchard___Apple.md orchard___Pear.md orchard___Quince.md")
+expect_text("pages/Pear tart.md", "{{embed [[orchard/Pear]]}}")
 vim.cmd("qall!")
 LUA
 

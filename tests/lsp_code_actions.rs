@@ -1,4 +1,5 @@
-//! End-to-end tests of the code action in `lsg lsp` that creates the file of a page.
+//! End-to-end tests of the code actions in `lsg lsp`: one creates the file of a page, and
+//! one turns a block into a page.
 
 #[path = "lsp/client.rs"]
 mod client;
@@ -8,6 +9,7 @@ use serde_json::{Value, json};
 
 const RECIPES: &str = "pages/Recipes.md";
 const QUINCE: &str = "pages/Fruit___Quince.md";
+const TART: &str = "pages/Pear tart.md";
 
 /// The actions for a range of a document.
 fn actions(client: &mut Client, uri: &str, range: Value, only: Option<&[&str]>) -> Vec<Value> {
@@ -54,7 +56,7 @@ fn the_server_advertises_code_actions() {
     let client = Client::start(&garden, Options::default());
     assert_eq!(
         client.initialize_result["capabilities"]["codeActionProvider"],
-        json!({"codeActionKinds": ["refactor"]})
+        json!({"codeActionKinds": ["refactor", "refactor.extract"]})
     );
     assert_eq!(client.shutdown().code(), Some(0));
 }
@@ -212,5 +214,189 @@ fn a_file_the_server_has_not_read_keeps_its_text() {
     // Another program writes the file, and the editor has not reported the change.
     garden.write(QUINCE, "- Quince keeps its text.\n");
     assert!(actions_at(&mut client, &uri, &text, "[[Fruit/Quince]]", 4).is_empty());
+    assert_eq!(client.shutdown().code(), Some(0));
+}
+
+#[test]
+fn a_block_with_nested_blocks_offers_to_turn_into_a_page() {
+    let garden = Garden::copy();
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(RECIPES);
+    let text = garden.read(RECIPES);
+    let found = actions_at(&mut client, &uri, &text, "Pear tart", 2);
+    assert_eq!(titles(&found), ["Turn into the page Pear tart"]);
+    let action = &found[0];
+    assert_eq!(action["kind"], "refactor.extract");
+    let nested =
+        "- {{embed [[Fruit/Pear]]}}\n- First made on [[Jan 2nd, 2026]], again on [[2026-01-03]].";
+    assert_eq!(
+        action["edit"]["documentChanges"],
+        json!([
+            {
+                "kind": "create",
+                "uri": garden.uri(TART),
+                "options": {"overwrite": false, "ignoreIfExists": true},
+            },
+            {
+                "textDocument": {"uri": garden.uri(TART), "version": null},
+                "edits": [{
+                    "range": {
+                        "start": {"line": 0, "character": 0},
+                        "end": {"line": 0, "character": 0},
+                    },
+                    "newText": nested,
+                }],
+            },
+            {
+                "textDocument": {"uri": uri, "version": null},
+                "edits": [
+                    {
+                        "range": {
+                            "start": position_of(&text, "Pear tart", 0, true),
+                            "end": position_of(&text, "Pear tart", 9, true),
+                        },
+                        "newText": "[[Pear tart]]",
+                    },
+                    {
+                        "range": {
+                            "start": position_of(&text, "\n\t- {{embed [[Fruit/Pear]]}}", 0, true),
+                            "end": position_of(&text, "\n- Ideas", 0, true),
+                        },
+                        "newText": "",
+                    },
+                ],
+            },
+        ])
+    );
+    // The cursor on the block's property line finds the same block.
+    let found = actions_at(&mut client, &uri, &text, "type:: recipe\n\t- {{embed", 3);
+    assert_eq!(titles(&found), ["Turn into the page Pear tart"]);
+
+    // A first line with tags, a block without nested blocks and a nested line offer nothing.
+    assert!(actions_at(&mut client, &uri, &text, "Apple cake", 2).is_empty());
+    assert!(actions_at(&mut client, &uri, &text, "A reference to a block", 2).is_empty());
+    assert!(actions_at(&mut client, &uri, &text, "First made on", 2).is_empty());
+
+    client.apply_edit(&action["edit"]);
+    assert_eq!(garden.read(TART), nested);
+    let after = garden.read(RECIPES);
+    assert!(
+        after.contains("- [[Pear tart]]\n  type:: recipe\n- Ideas\n"),
+        "{after}"
+    );
+    client.files_changed(&[(&garden.uri(TART), 1), (&uri, 2)]);
+    assert!(actions_at(&mut client, &uri, &after, "Pear tart", 2).is_empty());
+    assert_eq!(client.shutdown().code(), Some(0));
+}
+
+#[test]
+fn a_collapsed_block_in_an_unsaved_edit_turns_into_a_page() {
+    let garden = Garden::copy();
+    let options = Options {
+        utf8: false,
+        ..Options::default()
+    };
+    let mut client = Client::start(&garden, options);
+    let uri = garden.uri(RECIPES);
+    let text = garden.read(RECIPES);
+    client.open(&uri, &text);
+    let text = client.replace(
+        &uri,
+        2,
+        &text,
+        "- Ideas",
+        "- TODO 🍎 Café plans\n  collapsed:: true\n\t- [[Fruit/Quince]]\n\t\t- jam\n- Ideas",
+    );
+    let found = actions_at(&mut client, &uri, &text, "Café plans", 1);
+    assert_eq!(titles(&found), ["Turn into the page 🍎 Café plans"]);
+    let changes = &found[0]["edit"]["documentChanges"];
+    assert_eq!(changes[0]["uri"], garden.uri("pages/🍎 Café plans.md"));
+    assert_eq!(
+        changes[1]["edits"][0]["newText"],
+        "- [[Fruit/Quince]]\n\t- jam"
+    );
+    let edits = changes[2]["edits"].as_array().unwrap();
+    assert_eq!(edits.len(), 3);
+    assert_eq!(edits[0]["newText"], "[[🍎 Café plans]]");
+    assert_eq!(
+        edits[0]["range"],
+        json!({
+            "start": position_of(&text, "🍎 Café plans", 0, false),
+            "end": position_of(&text, "\n  collapsed:: true", 0, false),
+        })
+    );
+    assert_eq!(
+        edits[1]["range"],
+        json!({
+            "start": position_of(&text, "\n  collapsed:: true", 0, false),
+            "end": position_of(&text, "\n\t- [[Fruit/Quince]]\n\t\t- jam", 0, false),
+        })
+    );
+    assert_eq!(
+        edits[2]["range"],
+        json!({
+            "start": position_of(&text, "\n\t- [[Fruit/Quince]]\n\t\t- jam", 0, false),
+            "end": position_of(&text, "\n- Ideas", 0, false),
+        })
+    );
+
+    // A block that is one link to a page without a file keeps its line, and the menu also
+    // offers to create that page's file.
+    let found = actions_at(&mut client, &uri, &text, "[[Fruit/Quince]]\n\t\t- jam", 4);
+    assert_eq!(
+        titles(&found),
+        [
+            "Create the page Fruit/Quince",
+            "Turn into the page Fruit/Quince"
+        ]
+    );
+    assert_eq!(
+        found[1]["edit"]["documentChanges"][2]["edits"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+    assert_eq!(client.shutdown().code(), Some(0));
+}
+
+#[test]
+fn turning_into_a_page_follows_the_only_list_and_the_files_on_disk() {
+    let garden = Garden::copy();
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(RECIPES);
+    let text = garden.read(RECIPES);
+    let at = position_of(&text, "Pear tart", 2, true);
+    let range = json!({"start": at, "end": at});
+    for only in ["refactor", "refactor.extract"] {
+        let found = actions(&mut client, &uri, range.clone(), Some(&[only]));
+        assert_eq!(titles(&found), ["Turn into the page Pear tart"], "{only}");
+    }
+    for only in ["quickfix", "refactor.inline", "refactor.extract.function"] {
+        assert!(
+            actions(&mut client, &uri, range.clone(), Some(&[only])).is_empty(),
+            "{only}"
+        );
+    }
+    // A selection that reaches into the nested blocks picks no block.
+    let reaching = json!({"start": at, "end": position_of(&text, "First made on", 0, true)});
+    assert!(actions(&mut client, &uri, reaching, None).is_empty());
+    // Another program writes the page's file, and the editor has not reported the change.
+    garden.write(TART, "- Pear tart keeps its text.\n");
+    assert!(actions(&mut client, &uri, range, None).is_empty());
+    assert_eq!(client.shutdown().code(), Some(0));
+}
+
+#[test]
+fn an_editor_that_creates_no_files_turns_no_block_into_a_page() {
+    let garden = Garden::copy();
+    let options = Options {
+        creates_files: false,
+        ..Options::default()
+    };
+    let mut client = Client::start(&garden, options);
+    let uri = garden.uri(RECIPES);
+    let text = garden.read(RECIPES);
+    assert!(actions_at(&mut client, &uri, &text, "Pear tart", 2).is_empty());
     assert_eq!(client.shutdown().code(), Some(0));
 }

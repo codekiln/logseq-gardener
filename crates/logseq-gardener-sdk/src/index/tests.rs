@@ -892,3 +892,100 @@ fn at_all(index: &GardenIndex, file: &Path) -> Vec<NewPage> {
     let length = index.document(file).unwrap().source().len();
     index.new_pages(file, SourceRange::new(0, length))
 }
+
+#[test]
+fn a_block_with_nested_blocks_turns_into_a_page() {
+    let notes_text = "- Apple cake\n  collapsed:: true\n  type:: recipe\n\t- Peel the apples\n\t  id:: 66f1a2b0-0000-4000-8000-000000000009\n\t\t- with a knife\n\n\t- Bake\n- ## TODO [#A] Pear tart  \n\t- [[Quince Jam]]\n\t\t- Stir\n\t- No nested blocks\n- [[Fruit]]\n\t- A page with a file\n- Read #later\n\t- A tag in the name\n- 2026-01-04\n\t- A date\n";
+    let garden = Garden::new(&[
+        ("pages/Notes.md", notes_text),
+        ("pages/Fruit.md", "- A fruit\n"),
+    ]);
+    let index = garden.load();
+    let notes = path("pages/Notes.md");
+    let source = index.document(notes).unwrap().source().to_owned();
+    let at = |needle: &str, inside: usize| {
+        let offset = source.find(needle).unwrap() + inside;
+        index.block_page(notes, SourceRange::new(offset, offset))
+    };
+    let applied = |page: &BlockPage| {
+        let mut text = source.clone();
+        for edit in page.edits.iter().rev() {
+            text.replace_range(edit.range.start..edit.range.end, &edit.text);
+        }
+        text
+    };
+
+    // The cursor anywhere in the block's own lines, also on a property line.
+    let cake = at("Apple cake", 3).unwrap();
+    assert_eq!(at("type:: recipe", 2).as_ref(), Some(&cake));
+    assert_eq!(cake.name, "Apple cake");
+    assert_eq!(cake.path, PathBuf::from("pages/Apple cake.md"));
+    assert!(!cake.journal);
+    assert_eq!(
+        cake.text,
+        "- Peel the apples\n  id:: 66f1a2b0-0000-4000-8000-000000000009\n\t- with a knife\n\n- Bake"
+    );
+    assert!(
+        applied(&cake).starts_with("- [[Apple cake]]\n  type:: recipe\n- ## TODO [#A] Pear tart")
+    );
+
+    // Heading marks, a task marker and a priority stay in front of the link.
+    let tart = at("Pear tart", 0).unwrap();
+    assert_eq!(tart.name, "Pear tart");
+    assert_eq!(tart.text, "- [[Quince Jam]]\n\t- Stir\n- No nested blocks");
+    assert!(applied(&tart).contains("- ## TODO [#A] [[Pear tart]]  \n- [[Fruit]]"));
+
+    // A first line that is one link keeps its text.
+    let jam = at("[[Quince Jam]]", 4).unwrap();
+    assert_eq!(jam.name, "Quince Jam");
+    assert_eq!(jam.text, "- Stir");
+    assert_eq!(jam.edits.len(), 1);
+    assert!(applied(&jam).contains("\t- [[Quince Jam]]\n\t- No nested blocks"));
+
+    // A date names a journal.
+    let day = at("2026-01-04", 0).unwrap();
+    assert_eq!(day.name, "Jan 4th, 2026");
+    assert_eq!(day.path, PathBuf::from("journals/2026_01_04.md"));
+    assert!(day.journal);
+    assert!(applied(&day).ends_with("- [[2026-01-04]]\n"));
+
+    // No nested blocks, a page with a file and a first line with other markup.
+    assert_eq!(at("No nested blocks", 0), None);
+    assert_eq!(at("with a knife", 0), None);
+    assert_eq!(at("[[Fruit]]", 3), None);
+    assert_eq!(at("Read #later", 0), None);
+    // A selection that reaches into the nested blocks, and a document the index lacks.
+    let start = source.find("Apple cake").unwrap();
+    let end = source.find("Peel").unwrap();
+    assert_eq!(index.block_page(notes, SourceRange::new(start, end)), None);
+    assert_eq!(
+        index.block_page(path("pages/None.md"), SourceRange::new(0, 0)),
+        None
+    );
+
+    // A buffer at the file Logseq would create is that page's file.
+    let mut index = index;
+    assert!(index.set_buffer(path("pages/Apple cake.md"), "- text".into()));
+    let offset = source.find("Apple cake").unwrap();
+    assert_eq!(
+        index.block_page(notes, SourceRange::new(offset, offset)),
+        None
+    );
+}
+
+#[test]
+fn a_nested_line_indented_less_than_the_first_keeps_the_block() {
+    let garden = Garden::new(&[(
+        "pages/Notes.md",
+        "- Odd\n    - deeper first\n  - then shallower\n- Spaces\n  - one\n    - two\n",
+    )]);
+    let index = garden.load();
+    let notes = path("pages/Notes.md");
+    let source = index.document(notes).unwrap().source().to_owned();
+    let at = |needle: &str| {
+        let offset = source.find(needle).unwrap();
+        index.block_page(notes, SourceRange::new(offset, offset))
+    };
+    assert_eq!(at("Odd"), None);
+    assert_eq!(at("Spaces").unwrap().text, "- one\n  - two");
+}
