@@ -4,7 +4,7 @@ see-also:: [[lsg/Ref/Command Line]], [[lsg/Ref/Language Server/Performance]], [[
 - # How To Edit a Garden in Neovim
 	- ## Overview
 		- `lsg lsp` is a language server for Logseq Markdown gardens. Neovim starts it when you open a page or journal, and the server reads the whole garden so it can tell the editor where each page link, tag, block reference and property leads.
-		- With the server attached you can complete page links, tags, block references, properties and the names of asset files as you type, jump from a link to its page or block, list every place that links to a page or a block, and read a page or block in a hover window. You can rename a page or tag and have every link, namespace child and file name follow, merge two pages by renaming one to the other's title, and rename a property key on every line that writes it. You can fold a block with its children, open a page with the blocks Logseq shows collapsed already folded, list a page's blocks and find any page by part of its name. You can link and open the journal of today, tomorrow or yesterday by that word, copy a reference to the block under the cursor, create the file of a page from a link to it and turn a block into a page. The server reports broken block references and repeated block ids as diagnostics, and keeps its index of the garden current while you edit.
+		- With the server attached you can complete page links, tags, block references, properties and the names of asset files as you type, jump from a link to its page or block, list every place that links to a page or a block, and read a page or block in a hover window. You can rename a page or tag and have every link, namespace child and file name follow, merge two pages by renaming one to the other's title, and rename a property key on every line that writes it. You can fold a block with its children, open a page with the blocks Logseq shows collapsed already folded, list a page's blocks and find any page by part of its name. You can link and open the journal of today, tomorrow or yesterday by that word, copy a reference to the block under the cursor, create the file of a page from a link to it, turn a block into a page and move a block to its next task state. The server reports broken block references and repeated block ids as diagnostics, and keeps its index of the garden current while you edit.
 	- ## Prerequisites
 		- Neovim 0.11 or later.
 		- `lsg` on your `PATH`, installed as [[lsg/How To/Install with mise]] shows.
@@ -214,8 +214,29 @@ see-also:: [[lsg/Ref/Command Line]], [[lsg/Ref/Language Server/Performance]], [[
 			- Neovim leaves both buffers unsaved, so run `:wall` to write them. `u` in the page you are on brings the nested blocks back.
 			- When the page already has a file, the menu offers `Add to the page Pear tart` in place of `Turn into the page Pear tart`. Choosing it adds the nested blocks to the end of `pages/Pear tart.md`, after its last block, and changes the page you are on in the same way. A first line that spells an alias of a page adds to that page, and one that spells the date of a journal with a file adds to that journal, under the title `Add to the journal Jan 4th, 2026`.
 			- The menu offers either action only for a block that has nested blocks and whose first line is plain text or one page link. It offers nothing when the first line holds a tag, a second link or other markup, when the name is an alias of two pages, and when the block names the page it is on.
+		- ### 16. Move a block to its next task state
+			- Logseq's "Toggle TODO" shortcut, `mod+enter`, moves a block from no marker to `TODO`, then `DOING`, then `DONE`, then back to no marker. The server's `lsg.cycleTask` command does the same for the block under the cursor. Add this to your configuration to run it as `:LsgTask`:
+				- ```lua
+				  vim.api.nvim_create_user_command("LsgTask", function()
+				    local bufnr = vim.api.nvim_get_current_buf()
+				    local client = vim.lsp.get_clients({ name = "logseq_gardener", bufnr = bufnr })[1]
+				    if not client then
+				      vim.notify("lsg lsp is not attached to this buffer.", vim.log.levels.WARN)
+				      return
+				    end
+				    client:request("workspace/executeCommand", {
+				      command = "lsg.cycleTask",
+				      arguments = { vim.lsp.util.make_position_params(0, client.offset_encoding) },
+				    }, function() end, bufnr)
+				  end, { desc = "Move the cursor's block to its next task state" })
+				  ```
+			- Put the cursor anywhere in a block's own lines and run `:LsgTask`. `- Pear tart` becomes `- TODO Pear tart`, and each further run writes `DOING`, then `DONE`, then takes the marker away. In a heading block the marker goes after the `#` marks, as in `- ## TODO Plans`. Neovim leaves the buffer unsaved, and `u` takes the change back.
+			- The command is quickest from a key, such as `vim.keymap.set("n", "<localleader>t", "<cmd>LsgTask<cr>")`.
+			- A block without a marker gets `LATER`, and `LATER` moves on to `NOW` and `DONE`, unless `logseq/config.edn` sets `:preferred-workflow :todo`. Logseq makes the same choice. A marker outside the two cycles, such as `WAITING` or `CANCELED`, is replaced by the first marker of the cycle.
+			- Logseq writes a `CLOCK:` line when a task starts and when it ends, unless `logseq/config.edn` sets `:feature/enable-timetracking? false`. The server writes no clock lines. In a garden that tracks time it changes nothing and says why for the steps `TODO` to `DOING`, `LATER` to `NOW`, and `DOING` or `NOW` to `DONE`.
+			- The server also changes nothing and says why when the cursor is in the page properties above the first block, and when the block's first line is empty, a property, or the start of a code block, a quote or a table.
 	- ## What the server reads
-		- The server reads `:file/name-format`, `:journal/page-title-format`, `:journal/file-name-format` and `:hidden` from `logseq/config.edn`, then every Markdown file beneath `pages/` and `journals/`. It skips names that start with a dot, `node_modules` and the paths `:hidden` lists. On the encode garden, about 9,300 pages and 525 journals, reading takes a little over a second, and Neovim shows the progress. [[lsg/Ref/Language Server/Performance]] records how long the server takes to load that garden and to answer each request.
+		- The server reads `:file/name-format`, `:journal/page-title-format`, `:journal/file-name-format`, `:preferred-workflow`, `:feature/enable-timetracking?` and `:hidden` from `logseq/config.edn`, then every Markdown file beneath `pages/` and `journals/`. It skips names that start with a dot, `node_modules` and the paths `:hidden` lists. On the encode garden, about 9,300 pages and 525 journals, reading takes a little over a second, and Neovim shows the progress. [[lsg/Ref/Language Server/Performance]] records how long the server takes to load that garden and to answer each request.
 		- The text in an open buffer takes the place of its file until you close the buffer, so the server sees edits you have not saved.
 		- When the Logseq app, git or another program changes a file, the server reads it again. A change to `logseq/config.edn` reads the whole garden again.
 		- The server writes no file and offers no formatting: Neovim applies each edit the server sends. A rename changes only the names it replaces, so the tab indentation of your outline stays as you wrote it.
