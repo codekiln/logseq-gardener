@@ -4,7 +4,8 @@
 //! when its file changes on disk. After every change to the index, [`refresh`] computes
 //! again the problems of each open document and of each document with a published problem,
 //! and sends the lists that changed. A fix in one file therefore clears the diagnostics it
-//! caused in another. The server reads no other document for this, so the work after an
+//! caused in another, and a file that appears in `assets/` clears the warning on each link to
+//! it. The server reads no other document for this, so the work after an
 //! edit grows with the number of open and reported documents and stays the same as the
 //! garden grows.
 

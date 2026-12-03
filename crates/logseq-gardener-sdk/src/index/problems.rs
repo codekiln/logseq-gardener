@@ -1,13 +1,13 @@
-//! The problems in one document: references Logseq cannot follow and block ids it will
-//! change.
+//! The problems in one document: references Logseq cannot follow, block ids it will
+//! change and links to asset files that do not exist.
 //!
-//! [`GardenIndex::problems`] reads only what the index already holds, so an editor can ask
-//! again after every change.
+//! [`GardenIndex::problems`] reads what the index already holds and asks the file system
+//! once for each asset link of the document, so an editor can ask again after every change.
 
 use std::fmt;
 use std::path::{Path, PathBuf};
 
-use super::{GardenIndex, OccurrenceKind, PageId, SourceRange, Target};
+use super::{GardenIndex, OccurrenceKind, PageId, SourceRange, Target, slashes};
 use crate::outline::uuid;
 
 /// How serious a [`Problem`] is.
@@ -29,6 +29,9 @@ pub enum ProblemKind {
     DuplicateBlockId(String),
     /// A `{{embed [[page]]}}` whose page has no file. Holds the name as written.
     MissingEmbeddedPage(String),
+    /// A link or image to a file in `assets/` that does not exist. Holds the file's path
+    /// relative to the garden root, with `/` between its parts.
+    MissingAsset(String),
 }
 
 impl ProblemKind {
@@ -38,13 +41,14 @@ impl ProblemKind {
             Self::MissingBlock(_) => "missing-block",
             Self::DuplicateBlockId(_) => "duplicate-block-id",
             Self::MissingEmbeddedPage(_) => "missing-embedded-page",
+            Self::MissingAsset(_) => "missing-asset",
         }
     }
 
     pub fn severity(&self) -> Severity {
         match self {
             Self::MissingBlock(_) | Self::DuplicateBlockId(_) => Severity::Error,
-            Self::MissingEmbeddedPage(_) => Severity::Warning,
+            Self::MissingEmbeddedPage(_) | Self::MissingAsset(_) => Severity::Warning,
         }
     }
 }
@@ -58,6 +62,7 @@ impl fmt::Display for ProblemKind {
             Self::MissingEmbeddedPage(name) => {
                 write!(f, "The embedded page {name} has no file")
             }
+            Self::MissingAsset(path) => write!(f, "The asset file {path} does not exist"),
         }
     }
 }
@@ -74,7 +79,8 @@ pub struct RelatedLocation {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Problem {
     pub kind: ProblemKind,
-    /// The source the problem marks: the whole reference or embed, or the value of an `id::`.
+    /// The source the problem marks: the whole reference, embed, link or image, or the value
+    /// of an `id::`.
     pub range: SourceRange,
     /// For a duplicated id, the value of every other `id::` that writes it, in the order
     /// Logseq reads them. Empty for the other kinds.
@@ -94,9 +100,10 @@ impl Problem {
 
 impl GardenIndex {
     /// The problems in the document at `path`, in source order: block references and block
-    /// embeds whose block is missing, `id::` values that other blocks also write, and page
-    /// embeds whose page has no file. A page link or tag to a page without a file is how
-    /// Logseq creates a page, so it is no problem. A path without a document gives nothing.
+    /// embeds whose block is missing, `id::` values that other blocks also write, page
+    /// embeds whose page has no file, and links and images whose file in `assets/` does not
+    /// exist. A page link or tag to a page without a file is how Logseq creates a page, so
+    /// it is no problem. A path without a document gives nothing.
     pub fn problems(&self, path: &Path) -> Vec<Problem> {
         let Some(document) = self.document(path) else {
             return Vec::new();
@@ -122,6 +129,15 @@ impl GardenIndex {
                 range: occurrence.range,
                 related: Vec::new(),
             });
+        }
+        for link in &document.asset_links {
+            if !self.root.join(&link.path).exists() {
+                problems.push(Problem {
+                    kind: ProblemKind::MissingAsset(slashes(&link.path)),
+                    range: link.range,
+                    related: Vec::new(),
+                });
+            }
         }
         for site in &document.block_ids {
             if self
@@ -310,6 +326,52 @@ mod tests {
             "tags:: Quince, [[Medlar]]\n\n- [[Fruit/Quince]] #quince #[[two words]] [label]([[Sloe]])\n- [[Jan 5th, 2026]] ((not an id)) {{embed ((also no id))}}\n",
         )]);
         assert_eq!(index.problems("pages/Notes.md".as_ref()), []);
+    }
+
+    #[test]
+    fn a_link_to_a_missing_asset_file_is_a_warning_until_the_file_exists() {
+        let (folder, index) = garden(&[
+            (
+                "pages/Notes.md",
+                "- ![photo](../assets/photo.png) [paper](../assets/Papers/paper%20one.pdf)\n- ![kept](../assets/kept.png) [site](https://example.com/assets/gone.png)\n",
+            ),
+            ("assets/kept.png", "png"),
+        ]);
+        assert_eq!(
+            summary(&index, "pages/Notes.md"),
+            [
+                (
+                    "missing-asset".to_owned(),
+                    Severity::Warning,
+                    "![photo](../assets/photo.png)".to_owned(),
+                    vec![]
+                ),
+                (
+                    "missing-asset".to_owned(),
+                    Severity::Warning,
+                    "[paper](../assets/Papers/paper%20one.pdf)".to_owned(),
+                    vec![]
+                ),
+            ]
+        );
+        let messages: Vec<String> = index
+            .problems("pages/Notes.md".as_ref())
+            .iter()
+            .map(Problem::message)
+            .collect();
+        assert_eq!(
+            messages,
+            [
+                "The asset file assets/photo.png does not exist",
+                "The asset file assets/Papers/paper one.pdf does not exist"
+            ]
+        );
+
+        // The index reads no asset file, so the same index sees a file that appears.
+        fs::write(folder.0.join("assets/photo.png"), "png").unwrap();
+        fs::create_dir_all(folder.0.join("assets/Papers")).unwrap();
+        fs::write(folder.0.join("assets/Papers/paper one.pdf"), "pdf").unwrap();
+        assert_eq!(summary(&index, "pages/Notes.md"), []);
     }
 
     #[test]

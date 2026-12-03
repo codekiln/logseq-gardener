@@ -78,7 +78,10 @@ pub use new_ids::{
     BlockIdWrite, BlockReference, IdRefusal, ReferenceRefusal, id_line_edit, new_block_id,
 };
 pub use new_pages::{NEW_PAGE_TEXT, NewPage};
-pub use occurrences::{BlockIdSite, Occurrence, OccurrenceKind, PropertyLine, SourceRange, Target};
+pub use occurrences::{
+    AssetLink, BlockIdSite, Occurrence, OccurrenceKind, PropertyLine, SourceRange, Target,
+    asset_file,
+};
 pub use outline::{BlockTree, PageMatch, TreeBlock, block_tree};
 pub use problems::{Problem, ProblemKind, RelatedLocation, Severity};
 pub use references::{NamedBy, PageReference, Reference, Subject};
@@ -88,6 +91,9 @@ pub use rename::{
 
 /// The folders whose Markdown files the index holds.
 pub const NOTE_DIRECTORIES: [&str; 2] = ["pages", "journals"];
+
+/// The folder that holds the garden's asset files, relative to its root.
+pub const ASSETS_DIRECTORY: &str = "assets";
 
 /// The garden's settings file, relative to its root.
 pub const CONFIG_PATH: &str = "logseq/config.edn";
@@ -115,6 +121,8 @@ pub struct IndexedDocument {
     pub properties: Vec<PropertyLine>,
     /// Every block that writes a valid id, in source order.
     pub block_ids: Vec<BlockIdSite>,
+    /// Every link and image to a file in the garden's `assets/` folder, in source order.
+    pub asset_links: Vec<AssetLink>,
     /// Every bullet, in source order.
     pub bullets: Vec<Bullet>,
     /// Whether the page holds no text, which changes how an alias of its title resolves.
@@ -562,6 +570,7 @@ impl GardenIndex {
             occurrences: found.occurrences,
             properties: found.properties,
             block_ids: found.block_ids,
+            asset_links: found.asset_links,
             bullets,
             document,
         };

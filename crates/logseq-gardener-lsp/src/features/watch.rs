@@ -12,7 +12,9 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use crossbeam_channel::{Receiver, unbounded};
-use logseq_gardener_sdk::index::{CONFIG_PATH, IndexedDocument, NOTE_DIRECTORIES};
+use logseq_gardener_sdk::index::{
+    ASSETS_DIRECTORY, CONFIG_PATH, IndexedDocument, NOTE_DIRECTORIES,
+};
 use lsp_server::{Request, RequestId};
 use lsp_types::request::{RegisterCapability, Request as _};
 use lsp_types::{
@@ -75,7 +77,7 @@ pub(crate) fn start(
         let watchers = NOTE_DIRECTORIES
             .iter()
             .map(|folder| format!("{folder}/**/*.md"))
-            .chain([CONFIG_PATH.to_owned()])
+            .chain([CONFIG_PATH.to_owned(), format!("{ASSETS_DIRECTORY}/**")])
             .map(|pattern| FileSystemWatcher {
                 glob_pattern: match root_uri.parse::<Uri>() {
                     Ok(base) if relative => GlobPattern::Relative(RelativePattern {
@@ -117,7 +119,8 @@ pub(crate) fn start(
     }
 }
 
-/// Watch `pages/` and `journals/` and their subfolders, and `logseq/` for `config.edn`.
+/// Watch `pages/`, `journals/` and `assets/` and their subfolders, and `logseq/` for
+/// `config.edn`.
 fn watch(root: &Path) -> notify::Result<Watching> {
     let (sender, events) = unbounded();
     let mut watcher = GardenWatcher::new(
@@ -126,7 +129,7 @@ fn watch(root: &Path) -> notify::Result<Watching> {
         },
         notify::Config::default().with_poll_interval(POLL_INTERVAL),
     )?;
-    for folder in NOTE_DIRECTORIES {
+    for folder in NOTE_DIRECTORIES.into_iter().chain([ASSETS_DIRECTORY]) {
         let path = root.join(folder);
         if path.is_dir() {
             watcher.watch(&path, RecursiveMode::Recursive)?;
@@ -167,7 +170,8 @@ pub(crate) fn server_event(server: &mut Server, first: notify::Result<notify::Ev
 }
 
 /// Bring the index, the published diagnostics and the client's inlay hints up to date with
-/// absolute paths that were created, changed or deleted.
+/// absolute paths that were created, changed or deleted. A path beneath `assets/` changes
+/// only the diagnostics of the documents that link to it.
 fn changed(server: &mut Server, paths: BTreeSet<PathBuf>) {
     let paths: BTreeSet<PathBuf> = paths
         .iter()
@@ -183,6 +187,11 @@ fn changed(server: &mut Server, paths: BTreeSet<PathBuf>) {
     // The documents whose text may have changed.
     let mut documents = Vec::new();
     for path in &paths {
+        if path.starts_with(ASSETS_DIRECTORY) {
+            // The index reads no asset file. The diagnostics below ask again which linked
+            // files exist.
+            continue;
+        }
         let result = if server.index.holds(path) {
             documents.push(path.clone());
             server.index.refresh_file(path)

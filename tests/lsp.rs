@@ -72,7 +72,12 @@ fn a_session_initializes_reports_progress_and_exits_cleanly() {
         .collect();
     assert_eq!(
         patterns,
-        ["pages/**/*.md", "journals/**/*.md", "logseq/config.edn"]
+        [
+            "pages/**/*.md",
+            "journals/**/*.md",
+            "logseq/config.edn",
+            "assets/**"
+        ]
     );
 
     assert_eq!(

@@ -1,6 +1,9 @@
-//! What one document writes: its links, tags, block references, embeds, properties and
-//! block ids, each with the source range it occupies.
+//! What one document writes: its links, tags, block references, embeds, properties,
+//! block ids and links to asset files, each with the source range it occupies.
 
+use std::path::PathBuf;
+
+use super::ASSETS_DIRECTORY;
 use crate::ast::{Block, Inline, ListItem, Url};
 use crate::block_ids::id_property;
 use crate::inline_references::tag_page_name;
@@ -102,15 +105,75 @@ pub struct BlockIdSite {
     pub block_start: usize,
 }
 
+/// A link or an image whose destination is a file in the garden's `assets/` folder.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AssetLink {
+    /// The whole link or image, such as `![photo](../assets/photo.png)`.
+    pub range: SourceRange,
+    /// The file's path relative to the garden root, such as `assets/photo.png`.
+    pub path: PathBuf,
+}
+
+/// The path, relative to the garden root, of the asset file a link destination names.
+///
+/// Logseq reads a destination as a file of the garden's `assets/` folder when it holds no
+/// `://` and starts with any run of `.` and `/` followed by `assets`, so `../assets/a.png`,
+/// `assets/a.png` and `/assets/a.png` all name `assets/a.png`. Percent escapes are decoded
+/// when they spell UTF-8. A destination that names no file, or that climbs out of the
+/// folder with `..`, gives `None`.
+pub fn asset_file(destination: &str) -> Option<PathBuf> {
+    if destination.contains("://") {
+        return None;
+    }
+    let rest = destination
+        .trim_start_matches(['.', '/'])
+        .strip_prefix(ASSETS_DIRECTORY)?
+        .strip_prefix('/')?;
+    let decoded = percent_decode(rest);
+    let rest = decoded.as_deref().unwrap_or(rest);
+    let mut path = PathBuf::from(ASSETS_DIRECTORY);
+    for segment in rest.split('/') {
+        match segment {
+            "" | "." => {}
+            ".." => return None,
+            name if name.chars().any(char::is_control) => return None,
+            name => path.push(name),
+        }
+    }
+    (path.components().count() > 1).then_some(path)
+}
+
+/// `text` with each `%XX` as the byte it spells, or `None` when an escape is malformed or
+/// the result is not UTF-8.
+fn percent_decode(text: &str) -> Option<String> {
+    if !text.contains('%') {
+        return None;
+    }
+    let mut decoded = Vec::with_capacity(text.len());
+    let mut bytes = text.bytes();
+    while let Some(byte) = bytes.next() {
+        if byte == b'%' {
+            let high = char::from(bytes.next()?).to_digit(16)?;
+            let low = char::from(bytes.next()?).to_digit(16)?;
+            decoded.push(u8::try_from(high * 16 + low).ok()?);
+        } else {
+            decoded.push(byte);
+        }
+    }
+    String::from_utf8(decoded).ok()
+}
+
 /// Everything [`extract`] reads from one document.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct Extracted {
     pub occurrences: Vec<Occurrence>,
     pub properties: Vec<PropertyLine>,
     pub block_ids: Vec<BlockIdSite>,
+    pub asset_links: Vec<AssetLink>,
 }
 
-/// Read what a parsed document writes. Occurrences come back sorted by position.
+/// Read what a parsed document writes. Occurrences and asset links come back sorted by
+/// position.
 pub(crate) fn extract(source: &str, blocks: &[Block]) -> Extracted {
     let mut reader = Reader {
         source,
@@ -121,6 +184,10 @@ pub(crate) fn extract(source: &str, blocks: &[Block]) -> Extracted {
         .found
         .occurrences
         .sort_by_key(|occurrence| (occurrence.range.start, occurrence.range.end));
+    reader
+        .found
+        .asset_links
+        .sort_by_key(|link| (link.range.start, link.range.end));
     reader.found
 }
 
@@ -258,7 +325,25 @@ impl Reader<'_> {
                         );
                     }
                 }
-                Inline::Link { label, .. } => self.inlines(label, base, depth + 1),
+                Inline::Link {
+                    url, label, span, ..
+                } => {
+                    let destination = match url {
+                        Url::File { v } | Url::Search { v } => Some(v.as_str()),
+                        Url::Complex {
+                            protocol: None,
+                            link,
+                        } => link.as_deref(),
+                        _ => None,
+                    };
+                    if let (Some(span), Some(path)) = (span, destination.and_then(asset_file)) {
+                        self.found.asset_links.push(AssetLink {
+                            range: SourceRange::new(base + span.0, base + span.1),
+                            path,
+                        });
+                    }
+                    self.inlines(label, base, depth + 1);
+                }
                 Inline::Emphasis { children, .. }
                 | Inline::Subscript { children, .. }
                 | Inline::Superscript { children, .. } => self.inlines(children, base, depth + 1),
@@ -583,6 +668,75 @@ mod tests {
         );
         let quoted = summary("tags:: \"a, b\"\n");
         assert_eq!(quoted.len(), 1, "{quoted:?}");
+    }
+
+    /// Each asset link of `source` as its text and the file it names.
+    fn assets(source: &str) -> Vec<(String, String)> {
+        read(source)
+            .asset_links
+            .iter()
+            .map(|link| {
+                (
+                    link.range.text(source).to_owned(),
+                    link.path.to_string_lossy().replace('\\', "/"),
+                )
+            })
+            .collect()
+    }
+
+    #[test]
+    fn reads_links_and_images_to_files_in_assets() {
+        let found = assets(
+            "cover:: ![c](../assets/cover.png)\n\n- ![photo](../assets/photo.png) and [paper](assets/Papers/paper.pdf)\n\t- [a b](../assets/a%20b.png) ![s](/assets/s.png) ![d](./assets/d.png)\n\t- > quoted ![q](../assets/q.png)\n",
+        );
+        assert_eq!(
+            found,
+            [
+                ("![c](../assets/cover.png)", "assets/cover.png"),
+                ("![photo](../assets/photo.png)", "assets/photo.png"),
+                (
+                    "[paper](assets/Papers/paper.pdf)",
+                    "assets/Papers/paper.pdf"
+                ),
+                ("[a b](../assets/a%20b.png)", "assets/a b.png"),
+                ("![s](/assets/s.png)", "assets/s.png"),
+                ("![d](./assets/d.png)", "assets/d.png"),
+                ("![q](../assets/q.png)", "assets/q.png"),
+            ]
+            .map(|(text, path)| (text.to_owned(), path.to_owned()))
+        );
+    }
+
+    #[test]
+    fn leaves_out_links_that_name_no_asset_file() {
+        assert_eq!(
+            assets(
+                "- [site](https://example.com/assets/a.png) [page]([[assets/a]]) [note](../pages/Note.md)\n- [up](../assets/../logseq/config.edn) [folder](../assets/) `![code](../assets/code.png)`\n- ```\n  ![fenced](../assets/fenced.png)\n  ```\n"
+            ),
+            Vec::<(String, String)>::new()
+        );
+    }
+
+    #[test]
+    fn a_destination_names_a_file_in_assets_as_logseq_reads_it() {
+        let file = |destination| {
+            asset_file(destination).map(|path| path.to_string_lossy().replace('\\', "/"))
+        };
+        assert_eq!(file("../assets/a.png").as_deref(), Some("assets/a.png"));
+        assert_eq!(
+            file("../../assets/b/c.png").as_deref(),
+            Some("assets/b/c.png")
+        );
+        assert_eq!(
+            file("assets/%E2%9C%93.png").as_deref(),
+            Some("assets/✓.png")
+        );
+        // An escape that spells no UTF-8 stays as written.
+        assert_eq!(file("assets/100%.png").as_deref(), Some("assets/100%.png"));
+        assert_eq!(file("assets://a.png"), None);
+        assert_eq!(file("assetsfolder/a.png"), None);
+        assert_eq!(file("../pages/assets/a.png"), None);
+        assert_eq!(file("../assets"), None);
     }
 
     #[test]
