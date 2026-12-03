@@ -535,6 +535,25 @@ fn is_mention(text: &str, start: usize, end: usize) -> bool {
         && !after.is_some_and(char::is_alphanumeric)
 }
 
+/// Insert a block into a list kept in document order.
+fn insert_block(blocks: &mut Vec<BlockId>, id: BlockId) {
+    let at = blocks.partition_point(|other| *other < id);
+    if blocks.get(at) != Some(&id) {
+        blocks.insert(at, id);
+    }
+}
+
+/// Take a document's blocks out of a page's list, and the page out of the map when its list
+/// empties.
+fn remove_blocks<K: Ord>(map: &mut BTreeMap<K, Vec<BlockId>>, page: &K, document: usize) {
+    if let Some(blocks) = map.get_mut(page) {
+        blocks.retain(|id| id.document != document);
+        if blocks.is_empty() {
+            map.remove(page);
+        }
+    }
+}
+
 /// Linked references, filters, tagged pages and unlinked mentions over a set of documents.
 pub struct ReferenceIndex<K> {
     titles: BTreeMap<K, String>,
@@ -618,24 +637,28 @@ impl<K: Ord + Clone> ReferenceIndex<K> {
     }
 
     /// Replace one document's contribution, or add it when the page is new to the index.
+    /// Only the entries of that document change, so the time does not grow with the garden.
     pub fn replace(&mut self, contribution: Contribution<K>) {
         let expanded = self.expand(&contribution);
         let mentions = self.find_mentions(&contribution);
-        match self.positions.get(&contribution.page) {
+        let document = match self.positions.get(&contribution.page) {
             Some(&position) => {
+                self.remove_entries(position);
                 self.expanded[position] = expanded;
                 self.mentions[position] = mentions;
                 self.contributions[position] = contribution;
+                position
             }
             None => {
-                self.positions
-                    .insert(contribution.page.clone(), self.contributions.len());
+                let position = self.contributions.len();
+                self.positions.insert(contribution.page.clone(), position);
                 self.expanded.push(expanded);
                 self.mentions.push(mentions);
                 self.contributions.push(contribution);
+                position
             }
-        }
-        self.aggregate();
+        };
+        self.add_entries(document);
     }
 
     /// Bullets already name their namespace parents, from the names their author wrote.
@@ -718,6 +741,74 @@ impl<K: Ord + Clone> ReferenceIndex<K> {
                     .unwrap_or_default()
             });
             pages.dedup();
+        }
+    }
+
+    /// Add one document's blocks and page to the answers in the order [`Self::aggregate`]
+    /// gives them: blocks in document order, and tagged pages in lower-cased title order with
+    /// ties in document order.
+    fn add_entries(&mut self, document: usize) {
+        let contribution = &self.contributions[document];
+        for (block, refs) in self.expanded[document].iter().enumerate() {
+            for page in refs.iter().filter(|page| *page != &contribution.page) {
+                insert_block(
+                    self.linked.entry(page.clone()).or_default(),
+                    BlockId { document, block },
+                );
+            }
+        }
+        for (block, page) in &self.mentions[document] {
+            insert_block(
+                self.unlinked.entry(page.clone()).or_default(),
+                BlockId {
+                    document,
+                    block: *block,
+                },
+            );
+        }
+        let titles = &self.titles;
+        let positions = &self.positions;
+        let key = |page: &K| {
+            (
+                titles
+                    .get(page)
+                    .map(|title| title.to_lowercase())
+                    .unwrap_or_default(),
+                positions.get(page).copied(),
+            )
+        };
+        let own = key(&contribution.page);
+        for tag in contribution
+            .tags
+            .iter()
+            .filter(|tag| *tag != &contribution.page)
+        {
+            let pages = self.tagged.entry(tag.clone()).or_default();
+            if !pages.contains(&contribution.page) {
+                let at = pages.partition_point(|page| key(page) < own);
+                pages.insert(at, contribution.page.clone());
+            }
+        }
+    }
+
+    /// Take one document's blocks and page out of the answers.
+    fn remove_entries(&mut self, document: usize) {
+        let contribution = &self.contributions[document];
+        let mut pages: BTreeSet<&K> = self.expanded[document].iter().flatten().collect();
+        pages.remove(&contribution.page);
+        for page in pages {
+            remove_blocks(&mut self.linked, page, document);
+        }
+        for (_, page) in &self.mentions[document] {
+            remove_blocks(&mut self.unlinked, page, document);
+        }
+        for tag in &contribution.tags {
+            if let Some(pages) = self.tagged.get_mut(tag) {
+                pages.retain(|page| page != &contribution.page);
+                if pages.is_empty() {
+                    self.tagged.remove(tag);
+                }
+            }
         }
     }
 
@@ -1397,6 +1488,46 @@ mod tests {
             assert_eq!(changed.linked(&page), rebuilt.linked(&page), "{page}");
             assert_eq!(changed.unlinked(&page), rebuilt.unlinked(&page), "{page}");
             assert_eq!(changed.tagged_with(&page), rebuilt.tagged_with(&page));
+        }
+    }
+
+    #[test]
+    fn replacing_a_middle_contribution_again_and_again_equals_a_full_rebuild() {
+        let start = [
+            ("a", "- [[mise/Config]] and tmux\n- [[AWS]]\n"),
+            (
+                "b",
+                "tags:: Term\n\n- [[AWS]] with tmux\n  - [[Diataxis/How To]]\n",
+            ),
+            ("c", "tags:: Term, AWS\n\n- [[tmux]]\n"),
+            ("d", "tags:: Term\n\n- mise and aws\n"),
+        ];
+        let edits = [
+            ("b", "- [[tmux]] and mise\n- [[AWS]]\n- [[AWS]] again\n"),
+            ("d", "tags:: AWS\n\n- [[mise]]\n- term\n"),
+            ("b", "tags:: Term, AWS\n\n- diataxis\n"),
+            ("a", "- nothing\n"),
+        ];
+        let mut sources = start.to_vec();
+        let mut changed = index(&start);
+        for (page, source) in edits {
+            changed.replace(contribution(page, source));
+            sources
+                .iter_mut()
+                .find(|(name, _)| *name == page)
+                .unwrap()
+                .1 = source;
+            let rebuilt = index(&sources);
+            for page in PAGES.iter().chain(&["a", "b", "c", "d"]) {
+                let page = (*page).to_owned();
+                assert_eq!(changed.linked(&page), rebuilt.linked(&page), "{page}");
+                assert_eq!(changed.unlinked(&page), rebuilt.unlinked(&page), "{page}");
+                assert_eq!(
+                    changed.tagged_with(&page),
+                    rebuilt.tagged_with(&page),
+                    "{page}"
+                );
+            }
         }
     }
 }
