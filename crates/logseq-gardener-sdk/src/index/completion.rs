@@ -1,8 +1,9 @@
 //! Completion: what is being typed at a cursor, and what the garden offers for it.
 //!
 //! [`completion_context`] reads the text around an offset and reports a page link, a tag, a
-//! block reference, a property key, a property value or the destination of a link to a file
-//! in `assets/`, with the text typed so far and the range a chosen candidate replaces. It
+//! block reference, a property key, a property value, the destination of a link to a file
+//! in `assets/` or the date after `SCHEDULED: <` and `DEADLINE: <`, with the text typed so
+//! far and the range a chosen candidate replaces. It
 //! reads the line as text, because a half-typed `[[Fru` is not a link the parser knows yet. [`GardenIndex::completions`] lists and ranks
 //! the candidates for a context.
 //!
@@ -21,6 +22,7 @@ use std::cmp::Ordering;
 use std::collections::BTreeSet;
 use std::path::Path;
 
+use super::planning_dates::{PLANNING_OPENERS, date_candidates};
 use super::{ASSETS_DIRECTORY, BlockIdWrite, GardenIndex, SourceRange, id_line_edit, new_block_id};
 use crate::ast::Inline;
 use crate::cards::is_hidden_property;
@@ -47,6 +49,10 @@ pub enum CompletionKind {
     PropertyPage,
     /// The path of a file beneath `assets/`, after `](../assets/` in a link or an image.
     AssetFile,
+    /// The date after `SCHEDULED: <` or `DEADLINE: <` on a line of its own. With `close`,
+    /// a chosen date also writes the `>` that ends it; without, a time or a repeater
+    /// follows the date and stays.
+    PlanningDate { close: bool },
 }
 
 /// What is being typed at a cursor, and the source a chosen candidate replaces.
@@ -79,6 +85,8 @@ pub enum CandidateKind {
     PropertyValue,
     /// A file beneath `assets/`, by its path from that folder.
     AssetFile,
+    /// A date after `SCHEDULED: <` or `DEADLINE: <`, written `yyyy-MM-dd EEE`.
+    Date,
 }
 
 /// A day named by its distance from today, as Logseq's `/today`, `/tomorrow` and
@@ -163,8 +171,8 @@ pub struct Candidate {
 pub struct Completions {
     pub candidates: Vec<Candidate>,
     /// Whether more typing can bring candidates this list does not hold: the list was cut
-    /// at the limit, or it holds page names, where a date candidate appears once the typed
-    /// text spells a date.
+    /// at the limit, or it holds page names or planning dates, where a date candidate
+    /// appears once the typed text spells a date.
     pub partial: bool,
 }
 
@@ -198,7 +206,8 @@ pub fn completion_context(text: &str, offset: usize) -> Option<CompletionContext
         before: &text[line_start..offset],
         after: text[offset..line_end].trim_end_matches('\r'),
     };
-    line.asset()
+    line.planning()
+        .or_else(|| line.asset())
         .or_else(|| line.bracket())
         .or_else(|| line.tag())
         .or_else(|| line.property(&text[..line_start]))
@@ -219,6 +228,41 @@ impl Line<'_> {
             replace: SourceRange::new(self.offset - typed.len(), self.offset + tail),
             needs_space: false,
         }
+    }
+
+    /// The date after `SCHEDULED: <` or `DEADLINE: <` at the start of a line that is not a
+    /// bullet. The typed text holds no white space. The replaced range ends with the `>`
+    /// after the cursor, or with the date and its weekday when a time or a repeater follows
+    /// them.
+    fn planning(&self) -> Option<CompletionContext> {
+        let body = self.before.trim_start();
+        let typed = PLANNING_OPENERS
+            .iter()
+            .find_map(|opener| body.strip_prefix(opener))?;
+        if typed.contains(|c: char| c.is_whitespace() || c == '<' || c == '>') {
+            return None;
+        }
+        let date_end = |text: &str| text.find(char::is_whitespace).unwrap_or(text.len());
+        let Some(end) = self
+            .after
+            .find('>')
+            .filter(|end| !self.after[..*end].contains('<'))
+        else {
+            let tail = date_end(self.after);
+            return Some(self.context(CompletionKind::PlanningDate { close: true }, typed, tail));
+        };
+        let inside = &self.after[..end];
+        // The rest of the date, then a weekday name.
+        let mut tail = date_end(inside);
+        let rest = &inside[tail..];
+        let word = rest.trim_start();
+        let weekday = date_end(word);
+        if !word.is_empty() && word[..weekday].chars().all(char::is_alphabetic) {
+            tail += rest.len() - word.len() + weekday;
+        }
+        let close = inside[tail..].trim().is_empty();
+        let tail = if close { end + 1 } else { tail };
+        Some(self.context(CompletionKind::PlanningDate { close }, typed, tail))
     }
 
     /// The destination of a link or an image, open after `](`, that Logseq reads as a file
@@ -450,6 +494,9 @@ impl GardenIndex {
                 false,
             ),
             CompletionKind::PropertyValue { key } => (self.value_candidates(key, context), false),
+            CompletionKind::PlanningDate { close } => {
+                (date_candidates(&context.typed, today, *close), true)
+            }
         };
         let partial = pages || candidates.len() > limit;
         candidates.truncate(limit);
