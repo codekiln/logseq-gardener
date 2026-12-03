@@ -76,6 +76,30 @@ pub(crate) fn execute_command(
     }
 }
 
+/// Ask the editor to show a file of the garden and give it the focus. An editor that does
+/// not announce `window.showDocument.support` gets no request.
+pub(crate) fn show_document(server: &mut Server, path: &Path) -> Answer<()> {
+    let shows = server
+        .client
+        .window
+        .as_ref()
+        .and_then(|window| window.show_document.as_ref())
+        .is_some_and(|show| show.support);
+    if shows {
+        let uri = server.paths.uri(path);
+        let uri: Uri = uri
+            .parse()
+            .map_err(|_| failed(format!("{uri} is not a URI")))?;
+        server.request::<ShowDocument>(ShowDocumentParams {
+            uri,
+            external: None,
+            take_focus: Some(true),
+            selection: None,
+        });
+    }
+    Ok(())
+}
+
 /// Show a day's journal in the editor and answer with its file. The argument is `today`,
 /// `tomorrow`, `yesterday` or a date in a format Logseq reads; without one it is `today`.
 fn open_journal(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>> {
@@ -98,23 +122,7 @@ fn open_journal(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Val
     };
     let journal = server.index.journal_destination(date);
     let uri = server.paths.uri(&journal.path);
-    let shows = server
-        .client
-        .window
-        .as_ref()
-        .and_then(|window| window.show_document.as_ref())
-        .is_some_and(|show| show.support);
-    if shows {
-        let uri: Uri = uri
-            .parse()
-            .map_err(|_| failed(format!("{uri} is not a URI")))?;
-        server.request::<ShowDocument>(ShowDocumentParams {
-            uri,
-            external: None,
-            take_focus: Some(true),
-            selection: None,
-        });
-    }
+    show_document(server, &journal.path)?;
     Ok(Some(json!({
         "uri": uri,
         "title": server.index.journal_title(date),

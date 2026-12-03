@@ -5,7 +5,8 @@
 //! client applies, so a rename of another kind of name reuses it.
 
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
 use logseq_gardener_sdk::index::{
     CONFIG_PATH, LineIndex, RenamePlan, RenameRefusal, RenameTarget, Subject,
@@ -18,7 +19,44 @@ use lsp_types::{
 };
 
 use crate::dispatch::{Answer, failed};
+use crate::features::commands;
 use crate::server::Server;
+
+/// How long after the answer to a rename the server still shows the page that received the
+/// blocks of a merge.
+const SHOW_MERGED_WITHIN: Duration = Duration::from_secs(60);
+
+/// A merge that a rename asked for from the renamed page's own document. The editor shows
+/// another document once it has deleted that page's file, so the server then shows the page
+/// that received the blocks, as Logseq does after `merge-pages!`.
+#[derive(Debug)]
+pub(crate) struct Merge {
+    /// The file the edit deletes, relative to the garden root.
+    from: PathBuf,
+    /// The file that receives the blocks, relative to the garden root.
+    into: PathBuf,
+    answered: Instant,
+}
+
+/// Show the page that received the blocks of the last merge when `path` is the renamed
+/// page's file and that file is gone. The editor says so by closing the document or by
+/// reporting the deleted file.
+pub(crate) fn show_merged(server: &mut Server, path: &Path) {
+    if server.merge.as_ref().is_none_or(|merge| merge.from != path)
+        || server.paths.root().join(path).exists()
+    {
+        return;
+    }
+    let Some(merge) = server.merge.take() else {
+        return;
+    };
+    if merge.answered.elapsed() > SHOW_MERGED_WITHIN {
+        return;
+    }
+    if let Err(error) = commands::show_document(server, &merge.into) {
+        server.log(&error.message);
+    }
+}
 
 fn refused(refusal: RenameRefusal) -> lsp_server::ResponseError {
     failed(format!("cannot rename: {refusal}"))
@@ -61,9 +99,11 @@ pub(crate) fn prepare_rename(
 }
 
 pub(crate) fn rename(server: &mut Server, params: RenameParams) -> Answer<Option<WorkspaceEdit>> {
-    let Some((_, target)) = target(server, &params.text_document_position)? else {
+    let Some((path, target)) = target(server, &params.text_document_position)? else {
         return Ok(None);
     };
+    // A merge that an earlier rename answered with is over.
+    server.merge = None;
     let plan = match &target.subject {
         Subject::Page(page) => {
             // An open `logseq/config.edn` counts as the buffer's text.
@@ -90,7 +130,19 @@ pub(crate) fn rename(server: &mut Server, params: RenameParams) -> Answer<Option
             .rename_property(key, &params.new_name)
             .map_err(refused)?,
     };
-    workspace_edit(server, &plan).map(Some)
+    let edit = workspace_edit(server, &plan)?;
+    // The person is looking at the page whose file the edit deletes.
+    let merge = plan
+        .merges
+        .iter()
+        .find(|merge| merge.path == path)
+        .map(|merge| Merge {
+            from: merge.path.clone(),
+            into: merge.into_path.clone(),
+            answered: Instant::now(),
+        });
+    server.merge = merge;
+    Ok(Some(edit))
 }
 
 /// The workspace edit that carries out a plan: for each file its text edits, then its file

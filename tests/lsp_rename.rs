@@ -471,6 +471,111 @@ fn a_rename_to_the_title_of_another_page_merges_the_two() {
     }
 }
 
+/// The `window/showDocument` requests the server has sent, after it answered one more
+/// request, so each request an earlier message caused has arrived.
+fn shown(client: &mut Client) -> Vec<Value> {
+    client.request("lsg/status", Value::Null);
+    client
+        .server_requests
+        .iter()
+        .filter(|request| request["method"] == "window/showDocument")
+        .map(|request| request["params"].clone())
+        .collect()
+}
+
+#[test]
+fn a_merge_from_the_renamed_page_shows_the_page_that_received_the_blocks() {
+    const CAKE: &str = "pages/Fruitcake.md";
+    let garden = before();
+    let mut client = Client::start(&garden, Options::default());
+    client.open(&garden.uri(FRUIT), &garden.read(FRUIT));
+    let edit = rename(&mut client, &garden, FRUIT, "grows on trees", "fruitcake").unwrap();
+    assert!(shown(&mut client).is_empty());
+    // The editor deletes the file and then closes its document, as Neovim does.
+    client.apply_edit(&edit);
+    client.close(&garden.uri(FRUIT));
+    assert_eq!(
+        shown(&mut client),
+        [json!({"uri": garden.uri(CAKE), "takeFocus": true})]
+    );
+    // The report of the deleted file shows nothing more.
+    client.files_changed(&[(&garden.uri(FRUIT), 3)]);
+    assert_eq!(shown(&mut client).len(), 1);
+    assert!(client.shutdown().success());
+}
+
+#[test]
+fn a_merge_shows_the_page_once_the_file_is_gone() {
+    const CAKE: &str = "pages/Fruitcake.md";
+    let garden = before();
+    let mut client = Client::start(&garden, Options::default());
+    client.open(&garden.uri(FRUIT), &garden.read(FRUIT));
+    let edit = rename(&mut client, &garden, FRUIT, "grows on trees", "Fruitcake").unwrap();
+    // An editor that closes the document while the file still exists.
+    client.close(&garden.uri(FRUIT));
+    assert!(shown(&mut client).is_empty());
+    client.apply_edit(&edit);
+    client.files_changed(&[(&garden.uri(FRUIT), 3)]);
+    assert_eq!(
+        shown(&mut client),
+        [json!({"uri": garden.uri(CAKE), "takeFocus": true})]
+    );
+    assert!(client.shutdown().success());
+}
+
+#[test]
+fn a_rename_shows_no_page_unless_it_merges_the_page_it_was_asked_from() {
+    // A merge asked for from a link in another page.
+    let garden = before();
+    let mut client = Client::start(&garden, Options::default());
+    client.open(&garden.uri(FRUIT), &garden.read(FRUIT));
+    let edit = rename(
+        &mut client,
+        &garden,
+        RECIPES,
+        "[[Fruit]] dishes",
+        "fruitcake",
+    )
+    .unwrap();
+    client.apply_edit(&edit);
+    client.close(&garden.uri(FRUIT));
+    client.files_changed(&[(&garden.uri(FRUIT), 3)]);
+    assert!(shown(&mut client).is_empty());
+    assert!(client.shutdown().success());
+
+    // A rename that gives the page's file a new name.
+    let garden = before();
+    let mut client = Client::start(&garden, Options::default());
+    client.open(&garden.uri(FRUIT), &garden.read(FRUIT));
+    let edit = rename(
+        &mut client,
+        &garden,
+        FRUIT,
+        "grows on trees",
+        "Produce Aisle",
+    )
+    .unwrap();
+    client.apply_edit(&edit);
+    client.close(&garden.uri(FRUIT));
+    client.files_changed(&[(&garden.uri(FRUIT), 3)]);
+    assert!(shown(&mut client).is_empty());
+    assert!(client.shutdown().success());
+
+    // An editor that shows no documents.
+    let garden = before();
+    let options = Options {
+        show_document: false,
+        ..Options::default()
+    };
+    let mut client = Client::start(&garden, options);
+    client.open(&garden.uri(FRUIT), &garden.read(FRUIT));
+    let edit = rename(&mut client, &garden, FRUIT, "grows on trees", "fruitcake").unwrap();
+    client.apply_edit(&edit);
+    client.close(&garden.uri(FRUIT));
+    assert!(shown(&mut client).is_empty());
+    assert!(client.shutdown().success());
+}
+
 #[test]
 fn a_merge_needs_a_client_that_deletes_files() {
     let garden = before();
@@ -512,6 +617,7 @@ fn help_describes_rename() {
         "Links written with an alias stay",
         "belongs to another page",
         "merges the two pages",
+        "shows the page that received the blocks",
         "rename resource operation",
         "delete resource operation",
     ] {

@@ -5,7 +5,7 @@ use lsp_types::{
     DidChangeTextDocumentParams, DidCloseTextDocumentParams, DidOpenTextDocumentParams,
 };
 
-use crate::features::{diagnostics, inlay_hints};
+use crate::features::{diagnostics, inlay_hints, rename};
 use crate::server::Server;
 
 pub(crate) fn did_open(server: &mut Server, params: DidOpenTextDocumentParams) {
@@ -56,6 +56,7 @@ pub(crate) fn did_close(server: &mut Server, params: DidCloseTextDocumentParams)
     }
     diagnostics::closed(server, uri, &path);
     inlay_hints::refresh(server, None);
+    rename::show_merged(server, &path);
 }
 
 /// Give the index the buffer's current text when the document is one the garden holds,
