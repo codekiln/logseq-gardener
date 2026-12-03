@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.62](https://github.com/codekiln/logseq-gardener/compare/v0.0.61...v0.0.62) - 2026-12-03
+
+### Added
+
+- *(lsp)* warn about a link to an asset file that does not exist (#714)
+
+### Changed
+
+- prepare v0.0.61 (#711)
+
 ## [0.0.61](https://github.com/codekiln/logseq-gardener/compare/v0.0.60...v0.0.61) - 2026-12-03
 
 ### Changed
