@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.75](https://github.com/codekiln/logseq-gardener/compare/v0.0.74...v0.0.75) - 2026-12-03
+
+### Added
+
+- *(lsp)* warn when a planning date's weekday names another day (#784)
+
 ## [0.0.74](https://github.com/codekiln/logseq-gardener/compare/v0.0.73...v0.0.74) - 2026-12-03
 
 ### Added
