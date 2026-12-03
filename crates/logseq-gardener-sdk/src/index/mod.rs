@@ -46,6 +46,7 @@ mod occurrences;
 mod outline;
 mod priorities;
 mod problems;
+mod queries;
 mod references;
 mod rename;
 mod task_markers;
@@ -89,6 +90,7 @@ pub use occurrences::{
 pub use outline::{BlockTree, PageMatch, TreeBlock, block_tree};
 pub use priorities::{Priority, PriorityRefusal, PriorityStep, PrioritySteps};
 pub use problems::{Problem, ProblemKind, RelatedLocation, Severity};
+pub use queries::{QueryIndex, QueryMacro, QueryMatches, query_macro_at};
 pub use references::{NamedBy, PageReference, Reference, Subject};
 pub use rename::{
     DocumentChange, FileMove, PageMerge, PageRename, RenamePlan, RenameRefusal, RenameTarget,

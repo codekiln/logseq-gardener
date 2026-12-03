@@ -1,9 +1,12 @@
 //! `textDocument/references`: every place that names the page or block under the cursor,
-//! or the current page when the cursor is in plain text.
+//! the blocks or pages a `{{query …}}` under the cursor matches, or the current page when
+//! the cursor is in plain text.
 
-use lsp_types::{Location, ReferenceParams};
+use logseq_gardener_sdk::index::QueryMatches;
+use lsp_types::{Location, MessageType, ReferenceParams};
 
-use crate::dispatch::Answer;
+use crate::clock;
+use crate::dispatch::{Answer, failed};
 use crate::features::definition::location;
 use crate::server::Server;
 
@@ -19,6 +22,26 @@ pub(crate) fn references(
         return Ok(None);
     };
     let offset = server.encoding.document_offset(document, at.position);
+    if let Some(found) =
+        server
+            .index
+            .query_matches(&mut server.queries, &path, offset, clock::today())
+    {
+        let places = match found {
+            Ok(QueryMatches::Blocks(places) | QueryMatches::Pages(places)) => places,
+            Err(error) => {
+                let message = format!("lsg lsp could not run the query: {error}");
+                server.show(MessageType::WARNING, &message);
+                return Err(failed(message));
+            }
+        };
+        return Ok(Some(
+            places
+                .into_iter()
+                .filter_map(|place| location(server, &place.path, place.range))
+                .collect(),
+        ));
+    }
     let Some(subject) = server.index.subject_at(&path, offset) else {
         return Ok(None);
     };

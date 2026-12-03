@@ -5,7 +5,9 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use crossbeam_channel::{Receiver, never, select};
-use logseq_gardener_sdk::index::{BlockHint, CONFIG_PATH, GardenIndex, IndexedDocument};
+use logseq_gardener_sdk::index::{
+    BlockHint, CONFIG_PATH, GardenIndex, IndexedDocument, QueryIndex,
+};
 use lsp_server::{Connection, ErrorCode, Message, Notification, Request, RequestId, Response};
 use lsp_types::notification::{LogMessage, Notification as _, ShowMessage};
 use lsp_types::request::{Request as _, Shutdown};
@@ -35,6 +37,8 @@ pub(crate) struct Server {
     connection: Connection,
     pub(crate) client: ClientCapabilities,
     pub(crate) index: GardenIndex,
+    /// The references `{{query …}}` reads, kept between requests.
+    pub(crate) queries: QueryIndex,
     pub(crate) paths: Paths,
     pub(crate) encoding: Encoding,
     /// The text of each open document, by URI, including documents the garden does not hold.
@@ -104,6 +108,7 @@ impl Server {
             .index
             .reload(&mut |done, total| progress.report(done, total));
         progress.end(format!("{} pages and journals", self.index.len()));
+        self.queries.changed_all();
         match result {
             Ok(()) => self.load_milliseconds = milliseconds(started),
             Err(error) => self.log(&format!("cannot read the garden: {error}")),
@@ -240,6 +245,7 @@ pub fn serve(connection: Connection) -> Exit {
         connection,
         client: params.capabilities,
         index,
+        queries: QueryIndex::default(),
         paths,
         encoding,
         buffers: HashMap::new(),

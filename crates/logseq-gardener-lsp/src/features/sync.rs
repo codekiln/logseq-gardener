@@ -51,6 +51,7 @@ pub(crate) fn did_close(server: &mut Server, params: DidCloseTextDocumentParams)
     let Some(path) = server.paths.relative_uri(uri) else {
         return;
     };
+    server.queries.changed(&path);
     if let Err(error) = server.index.close_buffer(&path) {
         server.log(&format!("cannot read {error}"));
     }
@@ -65,6 +66,7 @@ pub(crate) fn did_close(server: &mut Server, params: DidCloseTextDocumentParams)
 fn index_buffer(server: &mut Server, uri: &str) {
     if let (Some(path), Some(text)) = (server.paths.relative_uri(uri), server.buffers.get(uri)) {
         server.index.set_buffer(&path, text.clone());
+        server.queries.changed(&path);
         diagnostics::refresh(server, std::slice::from_ref(&path));
         inlay_hints::refresh(server, Some(&path));
     }
