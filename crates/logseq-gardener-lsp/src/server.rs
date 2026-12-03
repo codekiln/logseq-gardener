@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use crossbeam_channel::{Receiver, never, select};
-use logseq_gardener_sdk::index::{CONFIG_PATH, GardenIndex, IndexedDocument};
+use logseq_gardener_sdk::index::{BlockHint, CONFIG_PATH, GardenIndex, IndexedDocument};
 use lsp_server::{Connection, ErrorCode, Message, Notification, Request, RequestId, Response};
 use lsp_types::notification::{LogMessage, Notification as _, ShowMessage};
 use lsp_types::request::{Request as _, Shutdown};
@@ -43,6 +43,9 @@ pub(crate) struct Server {
     /// The diagnostics last published for each open document and for each document with a
     /// published problem, by path relative to the garden root.
     pub(crate) published: BTreeMap<PathBuf, Vec<Diagnostic>>,
+    /// The inlay hints of each open document after the last change to the index, by path
+    /// relative to the garden root.
+    pub(crate) hints: BTreeMap<PathBuf, Vec<BlockHint>>,
     pub(crate) watching: Watching,
     pub(crate) load_milliseconds: f64,
     next_request: i32,
@@ -238,6 +241,7 @@ pub fn serve(connection: Connection) -> Exit {
         buffers: HashMap::new(),
         versions: HashMap::new(),
         published: BTreeMap::new(),
+        hints: BTreeMap::new(),
         watching: Watching::Nobody,
         load_milliseconds: milliseconds(started),
         next_request: 0,

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Run the Neovim configuration from the docs page in headless Neovim and check that lsg lsp attaches to a fixture page, that a block folds with its children, that an inlay hint shows a referenced block's text, that completion writes a new block id in another file, that go to definition opens the linked file, that :LsgJournal opens a day's journal, that :LsgCopyBlockRef copies a block reference and writes its id, that a code action creates the file of a linked page, that a code action turns a block into a page, and that a rename rewrites links and file names"
+#MISE description="Run the Neovim configuration from the docs page in headless Neovim and check that lsg lsp attaches to a fixture page, that a block folds with its children, that an inlay hint shows a referenced block's text and follows a change to that block in another buffer, that completion writes a new block id in another file, that go to definition opens the linked file, that :LsgJournal opens a day's journal, that :LsgCopyBlockRef copies a block reference and writes its id, that a code action creates the file of a linked page, that a code action turns a block into a page, and that a rename rewrites links and file names"
 #USAGE flag "-h --help" help="Show task help"
 set -euo pipefail
 
@@ -143,6 +143,37 @@ if #shown() ~= 1 or hint.position.line ~= 6 or hint.label ~= "Store apart from [
   fail("unexpected inlay hints in pages/Recipes.md: " .. vim.inspect(shown()))
 end
 io.stdout:write(("line %d shows the inlay hint %s\n"):format(hint.position.line + 1, hint.label))
+
+-- The hint follows the referenced block: after a change to the block in a buffer of
+-- pages/Fruit___Apple.md, the server asks Neovim to fetch the hints of pages/Recipes.md again.
+local cellar = vim.fn.bufadd(garden .. "/pages/Fruit___Apple.md")
+vim.fn.bufload(cellar)
+local loaded = vim.wait(20000, function()
+  return #vim.lsp.get_clients({ name = "logseq_gardener", bufnr = cellar }) > 0
+end, 50)
+if not loaded then
+  fail("no logseq_gardener client attached to pages/Fruit___Apple.md")
+end
+local function follows(line, label)
+  local lines = vim.api.nvim_buf_get_lines(cellar, 0, -1, false)
+  local at = vim.fn.index(lines, "\t- Store apart from [[Fruit/Pear]].")
+  if at == -1 then
+    at = vim.fn.index(lines, "\t- Store in the dark.")
+  end
+  if at == -1 then
+    fail("pages/Fruit___Apple.md has no block about storing")
+  end
+  vim.api.nvim_buf_set_lines(cellar, at, at + 1, false, { line })
+  local fetched = vim.wait(20000, function()
+    return #shown() == 1 and shown()[1].inlay_hint.label == label
+  end, 50)
+  if not fetched then
+    fail(("after the referenced block became %s, pages/Recipes.md shows %s"):format(label, vim.inspect(shown())))
+  end
+end
+follows("\t- Store in the dark.", "Store in the dark.")
+io.stdout:write("a change to the referenced block in another buffer changed the inlay hint to Store in the dark.\n")
+follows("\t- Store apart from [[Fruit/Pear]].", "Store apart from [[Fruit/Pear]].")
 
 -- Go to definition from a link in pages/Recipes.md opens the file the link leads to.
 local function follow(link, expected)

@@ -29,7 +29,7 @@ type GardenWatcher = notify::PollWatcher;
 #[cfg(not(target_os = "macos"))]
 type GardenWatcher = notify::RecommendedWatcher;
 
-use crate::features::diagnostics;
+use crate::features::{diagnostics, inlay_hints};
 use crate::positions::{Paths, path_to_uri, uri_to_path};
 use crate::server::Server;
 
@@ -166,8 +166,8 @@ pub(crate) fn server_event(server: &mut Server, first: notify::Result<notify::Ev
     changed(server, paths);
 }
 
-/// Bring the index and the published diagnostics up to date with absolute paths that were
-/// created, changed or deleted.
+/// Bring the index, the published diagnostics and the client's inlay hints up to date with
+/// absolute paths that were created, changed or deleted.
 fn changed(server: &mut Server, paths: BTreeSet<PathBuf>) {
     let paths: BTreeSet<PathBuf> = paths
         .iter()
@@ -177,6 +177,7 @@ fn changed(server: &mut Server, paths: BTreeSet<PathBuf>) {
         // New settings can change every title, so everything is read again.
         server.load("Reading the garden again");
         diagnostics::refresh(server, &[]);
+        inlay_hints::refresh(server, None);
         return;
     }
     // The documents whose text may have changed.
@@ -207,4 +208,5 @@ fn changed(server: &mut Server, paths: BTreeSet<PathBuf>) {
         }
     }
     diagnostics::refresh(server, &documents);
+    inlay_hints::refresh(server, None);
 }

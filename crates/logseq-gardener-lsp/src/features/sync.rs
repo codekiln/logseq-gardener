@@ -5,7 +5,7 @@ use lsp_types::{
     DidChangeTextDocumentParams, DidCloseTextDocumentParams, DidOpenTextDocumentParams,
 };
 
-use crate::features::diagnostics;
+use crate::features::{diagnostics, inlay_hints};
 use crate::server::Server;
 
 pub(crate) fn did_open(server: &mut Server, params: DidOpenTextDocumentParams) {
@@ -55,13 +55,16 @@ pub(crate) fn did_close(server: &mut Server, params: DidCloseTextDocumentParams)
         server.log(&format!("cannot read {error}"));
     }
     diagnostics::closed(server, uri, &path);
+    inlay_hints::refresh(server, None);
 }
 
-/// Give the index the buffer's current text when the document is one the garden holds, and
-/// publish the diagnostics the text changed.
+/// Give the index the buffer's current text when the document is one the garden holds,
+/// publish the diagnostics the text changed, and ask for the inlay hints it changed in other
+/// open documents.
 fn index_buffer(server: &mut Server, uri: &str) {
     if let (Some(path), Some(text)) = (server.paths.relative_uri(uri), server.buffers.get(uri)) {
         server.index.set_buffer(&path, text.clone());
-        diagnostics::refresh(server, &[path]);
+        diagnostics::refresh(server, std::slice::from_ref(&path));
+        inlay_hints::refresh(server, Some(&path));
     }
 }
