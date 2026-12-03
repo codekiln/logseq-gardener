@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Run the Neovim configuration from the docs page in headless Neovim and check that lsg lsp attaches to a fixture page, that a link to a missing asset file shows a warning until the file appears, that completion after ](../assets/ offers that file, that a block folds with its children, that an inlay hint shows a referenced block's text and follows a change to that block in another buffer, that completion writes a new block id in another file, that go to definition opens the linked file, that :LsgJournal opens a day's journal, that :LsgCopyBlockRef copies a block reference and writes its id, that :LsgTask moves a block to its next task state and with a range every block of the range, that a code action creates the file of a linked page, that a code action turns a block into a page, that a rename rewrites links and file names, and that a rename to the title of another page merges the two pages and shows the page that received the blocks"
+#MISE description="Run the Neovim configuration from the docs page in headless Neovim and check that lsg lsp attaches to a fixture page, that a link to a missing asset file shows a warning until the file appears, that completion after ](../assets/ offers that file, that a block folds with its children, that an inlay hint shows a referenced block's text and follows a change to that block in another buffer, that completion writes a new block id in another file, that go to definition opens the linked file, that :LsgJournal opens a day's journal, that :LsgCopyBlockRef copies a block reference and writes its id, that :LsgTask moves a block to its next task state and with a range every block of the range, that :LsgPriority sets a block's priority and with a range every block's, that a code action creates the file of a linked page, that a code action turns a block into a page, that a rename rewrites links and file names, and that a rename to the title of another page merges the two pages and shows the page that received the blocks"
 #USAGE flag "-h --help" help="Show task help"
 set -euo pipefail
 
@@ -65,7 +65,11 @@ if copy is None:
 task = next((block for block in blocks() if "lsg.cycleTask" in "\n".join(block)), None)
 if task is None:
     sys.exit(f"error: {page} has no lua code block with the task command")
-open(target, "w", encoding="utf-8").write("\n".join(code + folds + journal + hints + copy + task) + "\n")
+# The page's priority command: the lua code block that runs lsg.setPriority.
+priority = next((block for block in blocks() if "lsg.setPriority" in "\n".join(block)), None)
+if priority is None:
+    sys.exit(f"error: {page} has no lua code block with the priority command")
+open(target, "w", encoding="utf-8").write("\n".join(code + folds + journal + hints + copy + task + priority) + "\n")
 PY
 
 cat >"$work/check.lua" <<'LUA'
@@ -431,6 +435,34 @@ end
 vim.api.nvim_buf_set_lines(recipes, ideas - 1, ideas + 2, false, before)
 vim.cmd("silent wall")
 io.stdout:write((":%d,%dLsgTask wrote LATER on - Ideas and took DONE from the block under it\n"):format(ideas, ideas + 2))
+
+-- :LsgPriority writes the priority after the task marker, and with a range into every block
+-- of the range.
+vim.api.nvim_win_set_cursor(0, { ideas, 0 })
+vim.api.nvim_buf_set_lines(recipes, ideas - 1, ideas, false, { "- TODO Ideas" })
+vim.cmd("LsgPriority B")
+local prioritized = vim.wait(20000, function()
+  return vim.api.nvim_get_current_line() == "- TODO [#B] Ideas"
+end, 50)
+if not prioritized then
+  fail(":LsgPriority B left the line " .. vim.api.nvim_get_current_line())
+end
+vim.cmd(("%d,%dLsgPriority a"):format(ideas, ideas + 2))
+local all = vim.wait(20000, function()
+  return range_lines()[1] == "- TODO [#A] Ideas"
+end, 50)
+after = range_lines()
+if
+  not all
+  or after[2] ~= "\t- [#A] [[Fruit/Quince]] jam has no page yet."
+  or after[3] ~= "\t- [#A] A reference to a block that is gone: ((66f1a2b0-0000-4000-8000-00000000dead))"
+  or after[4] ~= "\t- `[[Inside Code]]` stays text."
+then
+  fail((":%d,%dLsgPriority a left the lines\n%s"):format(ideas, ideas + 2, table.concat(after, "\n")))
+end
+vim.api.nvim_buf_set_lines(recipes, ideas - 1, ideas + 2, false, before)
+vim.cmd("silent wall")
+io.stdout:write((":LsgPriority B wrote - TODO [#B] Ideas, and :%d,%dLsgPriority a wrote [#A] on each block\n"):format(ideas, ideas + 2))
 
 -- The code action on a link to a page without a file opens a buffer for the file with one
 -- empty bullet, and :wall writes it. vim.lsp.buf.code_action is what `gra` runs, and `apply`

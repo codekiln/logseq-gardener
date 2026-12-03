@@ -248,6 +248,42 @@ see-also:: [[lsg/Ref/Command Line]], [[lsg/Ref/Language Server/Performance]], [[
 			- Logseq writes a `CLOCK:` line when a task starts and when it ends, unless `logseq/config.edn` sets `:feature/enable-timetracking? false`. The server writes no clock lines. In a garden that tracks time it changes nothing and says why for the steps `TODO` to `DOING`, `LATER` to `NOW`, and `DOING` or `NOW` to `DONE`.
 			- The server also changes nothing and says why when the cursor is in the page properties above the first block, and when the block's first line is empty, a property, or the start of a code block, a quote or a table.
 			- In a range, the server leaves those blocks as they are and changes the others. It says how many blocks it left because Logseq writes a `CLOCK:` line with their step.
+		- ### 17. Set a block's priority
+			- Logseq's `/A`, `/B` and `/C` commands write the priority `[#A]`, `[#B]` or `[#C]` into a block. The server's `lsg.setPriority` command does the same for the block under the cursor, and for every block of a range of lines. Add this to your configuration to run it as `:LsgPriority`:
+				- ```lua
+				  vim.api.nvim_create_user_command("LsgPriority", function(opts)
+				    local bufnr = vim.api.nvim_get_current_buf()
+				    local client = vim.lsp.get_clients({ name = "logseq_gardener", bufnr = bufnr })[1]
+				    if not client then
+				      vim.notify("lsg lsp is not attached to this buffer.", vim.log.levels.WARN)
+				      return
+				    end
+				    local argument = vim.lsp.util.make_position_params(0, client.offset_encoding)
+				    argument.priority = opts.args:upper()
+				    if opts.range > 0 then
+				      -- From the start of the first line to the start of the line after the last one.
+				      argument.range = {
+				        start = { line = opts.line1 - 1, character = 0 },
+				        ["end"] = { line = opts.line2, character = 0 },
+				      }
+				      argument.position = nil
+				    end
+				    client:request("workspace/executeCommand", {
+				      command = "lsg.setPriority",
+				      arguments = { argument },
+				    }, function() end, bufnr)
+				  end, {
+				    nargs = 1,
+				    range = true,
+				    complete = function() return { "A", "B", "C" } end,
+				    desc = "Set the priority of the cursor's block, or of each block of a range",
+				  })
+				  ```
+			- Put the cursor anywhere in a block's own lines and run `:LsgPriority A`. `- TODO Pear tart` becomes `- TODO [#A] Pear tart`: the priority goes after the task marker, and after the `#` marks of a heading block. `:LsgPriority C` then writes `[#C]` in place of `[#A]`. Neovim leaves the buffer unsaved, and `u` takes the change back.
+			- A key for each letter is one line, such as `vim.keymap.set("n", "<localleader>pa", "<cmd>LsgPriority A<cr>")`.
+			- To set the priority of several blocks at once, select their lines with `V` and run `:'<,'>LsgPriority B`. Each block that has a line in the selection gets the priority, and one `u` takes the whole change back.
+			- The server changes nothing and says why when the block has the priority already, when the cursor is in the page properties above the first block, and when the block's first line is empty, a property, or the start of a code block, a quote or a table. In a range, it leaves those blocks as they are and changes the others.
+			- To take a priority away, delete it, for example with `daW` on `[#A]`.
 	- ## What the server reads
 		- The server reads `:file/name-format`, `:journal/page-title-format`, `:journal/file-name-format`, `:preferred-workflow`, `:feature/enable-timetracking?` and `:hidden` from `logseq/config.edn`, then every Markdown file beneath `pages/` and `journals/`. It skips names that start with a dot, `node_modules` and the paths `:hidden` lists. On the encode garden, about 9,300 pages and 525 journals, reading takes a little over a second, and Neovim shows the progress. [[lsg/Ref/Language Server/Performance]] records how long the server takes to load that garden and to answer each request.
 		- The text in an open buffer takes the place of its file until you close the buffer, so the server sees edits you have not saved.

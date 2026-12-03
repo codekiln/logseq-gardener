@@ -55,7 +55,8 @@ fn the_server_advertises_the_block_id_command() {
             "lsg.writeBlockId",
             "lsg.openJournal",
             "lsg.blockReference",
-            "lsg.cycleTask"
+            "lsg.cycleTask",
+            "lsg.setPriority"
         ])
     );
     assert_eq!(client.shutdown().code(), Some(0));
