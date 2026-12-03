@@ -90,7 +90,7 @@ fn the_server_advertises_completion_and_its_trigger_characters() {
     let client = Client::start(&garden, Options::default());
     assert_eq!(
         client.initialize_result["capabilities"]["completionProvider"]["triggerCharacters"],
-        json!(["[", "#", "(", ":", "/"])
+        json!(["[", "#", "(", ":", "/", "<"])
     );
     assert_eq!(client.shutdown().code(), Some(0));
 }
@@ -467,4 +467,37 @@ fn a_long_list_is_cut_and_marked_incomplete() {
     assert_eq!(answer["isIncomplete"], false);
     item(&answer, "key149");
     assert_eq!(buffer.client.shutdown().code(), Some(0));
+}
+
+#[test]
+fn a_planning_line_offers_dates_from_today() {
+    let garden = Garden::copy();
+    let mut buffer = Buffer::open(&garden, Options::default());
+    let (answer, _) = buffer.complete("- TODO Sow the beans\n  SCHEDULED: <|");
+    let items = answer["items"].as_array().unwrap();
+    assert_eq!(items.len(), 14);
+    assert_eq!(answer["isIncomplete"], true);
+    assert_eq!(items[0]["detail"], "today");
+    assert_eq!(items[1]["detail"], "tomorrow");
+    assert_eq!(items[0]["kind"], 23);
+    let first = items[0]["label"].as_str().unwrap();
+    assert_eq!(first.len(), "2026-12-04 Fri".len());
+    assert_eq!(items[0]["textEdit"]["newText"], format!("{first}>"));
+
+    // A typed date gets its weekday, and the `>` after the cursor is replaced.
+    assert_eq!(
+        buffer.accept("- TODO Sow\n\tDEADLINE: <2026-12-25|>", "2026-12-25 Fri"),
+        "- TODO Sow\n\tDEADLINE: <2026-12-25 Fri>"
+    );
+    // A time and a repeater after the date stay.
+    assert_eq!(
+        buffer.accept(
+            "- TODO Sow\n  SCHEDULED: <2026-12-24| Mon 10:00 .+1w>",
+            "2026-12-24 Thu"
+        ),
+        "- TODO Sow\n  SCHEDULED: <2026-12-24 Thu 10:00 .+1w>"
+    );
+    // A bullet that starts with the keyword is the block's text, not a planning line.
+    let (answer, _) = buffer.complete("- SCHEDULED: <|");
+    assert!(labels(&answer).is_empty());
 }

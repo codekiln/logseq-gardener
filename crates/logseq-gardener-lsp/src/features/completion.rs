@@ -1,10 +1,10 @@
-//! `textDocument/completion`: page names, blocks, properties and asset files for the text at
-//! the cursor.
+//! `textDocument/completion`: page names, blocks, properties, asset files and planning dates
+//! for the text at the cursor.
 //!
 //! The SDK reads what is being typed and ranks the candidates. This module turns each
 //! candidate into an item whose text edit replaces the typed text and a closing `]]`, `))` or
 //! `)` after the cursor. The server tells the SDK the local date, so `[[today`, `[[tomorrow`
-//! and `[[yesterday` offer that day's journal.
+//! and `[[yesterday` offer that day's journal, and `SCHEDULED: <` offers the days from today.
 
 use logseq_gardener_sdk::index::{Candidate, CandidateKind, LineIndex, completion_context};
 use lsp_types::{
@@ -21,9 +21,10 @@ use crate::server::Server;
 /// again as the typed text grows.
 pub(crate) const LIMIT: usize = 100;
 
-/// The characters that open a link, a tag, a block reference and a property value, and the
-/// `/` that ends `../assets/` in a link to an asset file.
-const TRIGGERS: [&str; 5] = ["[", "#", "(", ":", "/"];
+/// The characters that open a link, a tag, a block reference and a property value, the `/`
+/// that ends `../assets/` in a link to an asset file, and the `<` that opens the date after
+/// `SCHEDULED:` and `DEADLINE:`.
+const TRIGGERS: [&str; 6] = ["[", "#", "(", ":", "/", "<"];
 
 pub(crate) fn options() -> CompletionOptions {
     CompletionOptions {
@@ -99,7 +100,7 @@ fn item(candidate: Candidate, rank: usize, range: Range) -> CompletionItem {
         label: candidate.label,
         kind: Some(match candidate.kind {
             CandidateKind::Page | CandidateKind::AssetFile => CompletionItemKind::FILE,
-            CandidateKind::Journal => CompletionItemKind::EVENT,
+            CandidateKind::Journal | CandidateKind::Date => CompletionItemKind::EVENT,
             CandidateKind::Namespace => CompletionItemKind::FOLDER,
             CandidateKind::Alias => CompletionItemKind::REFERENCE,
             CandidateKind::Block => CompletionItemKind::TEXT,
