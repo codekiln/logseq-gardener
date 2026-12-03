@@ -325,7 +325,7 @@ fn refuses_names_that_cannot_be_given() {
         name: name.into(),
         path: "pages/B.md".into(),
     };
-    assert_eq!(refusal("b"), taken("b"));
+    // An alias of another page is taken; its title would merge the two pages.
     assert_eq!(refusal("bee"), taken("bee"));
     assert_eq!(
         refusal("2026-03-04"),
@@ -342,20 +342,12 @@ fn refuses_names_that_cannot_be_given() {
     // The page's own alias and a name that only references carry are free.
     assert!(index.rename_page(&a, "Ay").is_ok());
     assert!(index.rename_page(&a, "Ghost").is_ok());
-    // `A/x` would become `X/x`... while `A` itself would take the title of X.
-    assert_eq!(
-        refusal("X"),
-        RenameRefusal::NameTaken {
-            name: "X".into(),
-            path: "pages/X.md".into()
-        }
-    );
-    // A name that only references carry merges into an existing page.
+    // A name that only references carry cannot take an alias of a page.
     assert_eq!(
         index
-            .rename_page(&PageId::Name("ghost".into()), "B")
+            .rename_page(&PageId::Name("ghost".into()), "Bee")
             .unwrap_err(),
-        taken("B")
+        taken("Bee")
     );
     assert!(matches!(
         index.rename_page(&page("pages/dup1.md"), "Other"),
@@ -574,4 +566,172 @@ fn refuses_property_keys_that_cannot_be_renamed() {
     ));
     let plan = index.rename_property("note", "remark").unwrap();
     assert_eq!(plan.replacement_count(), 1);
+}
+
+/// Each file's text after the plan, by the path it ends at, without the deleted files.
+fn kept(plan: &RenamePlan) -> BTreeMap<String, String> {
+    plan.documents
+        .iter()
+        .filter(|document| !document.delete)
+        .map(|document| (slashes(document.new_path()), document.text()))
+        .collect()
+}
+
+fn deleted(plan: &RenamePlan) -> Vec<String> {
+    plan.documents
+        .iter()
+        .filter(|document| document.delete)
+        .map(|document| slashes(&document.path))
+        .collect()
+}
+
+#[test]
+fn a_rename_to_the_title_of_another_page_merges_the_two() {
+    let garden = Garden::new(&[
+        (
+            "pages/Fruit.md",
+            "title:: Fruit\nalias:: Produce\ntags:: [[Food]], fruit\n\n- Grows on trees. See [[Fruit]].\n\t- [[Fruit/Apple]]\n",
+        ),
+        ("pages/Crop.md", "- A crop is grown, like [[fruit]].\n"),
+        ("pages/Fruit___Apple.md", "- An apple, a #Fruit.\n"),
+        (
+            "pages/Notes.md",
+            "- [[Fruit]], [[Fruit/Apple]] and [[Produce]]\n",
+        ),
+        ("pages/[[Fruit]] salad.md", "- Mixed.\n"),
+    ]);
+    let index = garden.load();
+    let plan = index
+        .rename_page(&page("pages/Fruit.md"), " crop ")
+        .unwrap();
+    assert_eq!(
+        kept(&plan),
+        files(&[
+            (
+                "pages/Crop.md",
+                "- A crop is grown, like [[Crop]].\n- alias:: Produce\n  tags:: [[Food]], Crop\n- Grows on trees. See [[Crop]].\n\t- [[Fruit/Apple]]\n",
+            ),
+            ("pages/Fruit___Apple.md", "- An apple, a #Crop.\n"),
+            (
+                "pages/Notes.md",
+                "- [[Crop]], [[Fruit/Apple]] and [[Produce]]\n",
+            ),
+            ("pages/[[Crop]] salad.md", "- Mixed.\n"),
+        ])
+    );
+    assert_eq!(deleted(&plan), ["pages/Fruit.md"]);
+    assert_eq!(
+        plan.merges,
+        [PageMerge {
+            path: "pages/Fruit.md".into(),
+            from: "Fruit".into(),
+            into_path: "pages/Crop.md".into(),
+            into: "Crop".into(),
+        }]
+    );
+    assert_eq!(
+        plan.pages,
+        [PageRename {
+            path: "pages/[[Fruit]] salad.md".into(),
+            from: "[[Fruit]] salad".into(),
+            to: "[[Crop]] salad".into(),
+        }]
+    );
+    assert_eq!(plan.deleted_file_count(), 1);
+    assert_eq!(plan.renamed_file_count(), 1);
+}
+
+#[test]
+fn a_merge_adds_the_blocks_after_the_last_line_of_the_other_page() {
+    let merged = |from: &str, into: &str| {
+        let garden = Garden::new(&[("pages/Old.md", from), ("pages/New.md", into)]);
+        let index = garden.load();
+        let plan = index.rename_page(&page("pages/Old.md"), "New").unwrap();
+        assert_eq!(deleted(&plan), ["pages/Old.md"]);
+        kept(&plan).remove("pages/New.md")
+    };
+    let text = |text: &str| Some(text.to_owned());
+    // The other page keeps the line break at its end, or keeps none.
+    assert_eq!(merged("- a\n", "- b\n"), text("- b\n- a\n"));
+    assert_eq!(merged("- a\n", "- b\n\t- c"), text("- b\n\t- c\n- a"));
+    assert_eq!(
+        merged("\n\n- a\n\t- deep\n\n", "- b"),
+        text("- b\n- a\n\t- deep")
+    );
+    // An empty line separates the other page's properties from the first block.
+    assert_eq!(merged("- a\n", "alias:: En\n"), text("alias:: En\n\n- a\n"));
+    assert_eq!(merged("- a\n", "alias:: En"), text("alias:: En\n\n- a"));
+    assert_eq!(
+        merged("- a\n", "alias:: En\n\n"),
+        text("alias:: En\n\n- a\n")
+    );
+    // Properties without blocks arrive as one block, and `title::` goes.
+    assert_eq!(
+        merged("Title:: Old\ntype:: note\n", "- b\n"),
+        text("- b\n- type:: note\n")
+    );
+    // A page with nothing to move changes no text of the other page.
+    assert_eq!(merged("title:: Old\n", "- b\n"), None);
+}
+
+#[test]
+fn a_name_without_a_file_merges_by_its_references() {
+    let garden = Garden::new(&[
+        (
+            "pages/Notes.md",
+            "- [[ghost]] and #Ghost and [[ghost/child]]\n",
+        ),
+        ("pages/Spirit.md", "- A spirit.\n"),
+    ]);
+    let index = garden.load();
+    let plan = index
+        .rename_page(&PageId::Name("ghost".into()), "spirit")
+        .unwrap();
+    assert_eq!(
+        outcome(&plan),
+        files(&[(
+            "pages/Notes.md",
+            "- [[Spirit]] and #Spirit and [[ghost/child]]\n"
+        )])
+    );
+    assert!(plan.merges.is_empty());
+    assert_eq!(plan.deleted_file_count(), 0);
+}
+
+#[test]
+fn a_journal_takes_no_part_in_a_merge() {
+    let garden = Garden::new(&[
+        ("journals/2026_01_02.md", "- Bought fruit.\n"),
+        ("pages/Market.md", "- A market.\n"),
+        ("pages/front.md", "---\ntitle: Front\n---\n\n- text\n"),
+    ]);
+    let index = garden.load();
+    assert_eq!(
+        index
+            .rename_page(&page("journals/2026_01_02.md"), "Market")
+            .unwrap_err(),
+        RenameRefusal::NameTaken {
+            name: "Market".into(),
+            path: "pages/Market.md".into()
+        }
+    );
+    assert!(matches!(
+        index.rename_page(&page("pages/Market.md"), "2026-01-02"),
+        Err(RenameRefusal::JournalDate { .. })
+    ));
+    // A page whose title is in front matter cannot be taken apart.
+    if index
+        .document("pages/front.md".as_ref())
+        .and_then(|document| document.title.as_deref())
+        == Some("Front")
+    {
+        assert_eq!(
+            index
+                .rename_page(&page("pages/front.md"), "Market")
+                .unwrap_err(),
+            RenameRefusal::TitleNotEditable {
+                path: "pages/front.md".into()
+            }
+        );
+    }
 }

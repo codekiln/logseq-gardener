@@ -1,7 +1,7 @@
 //! Renaming a page or a property key across the garden: which text to replace and which
 //! files to rename.
 //!
-//! [`GardenIndex::rename_page`] follows Logseq's `rename!` in
+//! [`GardenIndex::rename_page`] follows Logseq's `rename!` and `merge-pages!` in
 //! `src/main/frontend/handler/page.cljs`. [`GardenIndex::rename_property`] renames a key on
 //! every `key::` line, matching keys as Logseq stores them. Each returns a [`RenamePlan`]
 //! and changes nothing; the caller applies the plan, as an editor does with a workspace
@@ -43,7 +43,7 @@ pub struct FileMove {
     pub to: PathBuf,
 }
 
-/// What a rename does to one file: replace text, then rename the file.
+/// What a rename does to one file: replace text, then rename the file, or delete the file.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DocumentChange<'a> {
     /// The file's current path, relative to the garden root.
@@ -58,6 +58,9 @@ pub struct DocumentChange<'a> {
     /// and from there to the new name, because many file systems and editors treat the old
     /// and the new name as one file.
     pub moves: Vec<FileMove>,
+    /// Whether to delete the file, as a merge deletes the file of the page whose blocks go
+    /// to another page. A file to delete has no replacements and no renames.
+    pub delete: bool,
 }
 
 impl DocumentChange<'_> {
@@ -89,12 +92,25 @@ pub struct PageRename {
     pub to: String,
 }
 
+/// A page with a file whose blocks a rename adds to the end of another page.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PageMerge {
+    /// The file the rename deletes, relative to the garden root.
+    pub path: PathBuf,
+    pub from: String,
+    /// The file that gets the blocks, relative to the garden root.
+    pub into_path: PathBuf,
+    pub into: String,
+}
+
 /// Everything a rename changes. An empty plan changes nothing.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct RenamePlan<'a> {
     /// The pages with a file that get a new title: the renamed page, its namespace
     /// children and the pages whose title links to it.
     pub pages: Vec<PageRename>,
+    /// The merge, when the new name is the title of another page.
+    pub merges: Vec<PageMerge>,
     /// The files to change, by path, with `logseq/config.edn` among them when it names a
     /// renamed page as the home page.
     pub documents: Vec<DocumentChange<'a>>,
@@ -118,6 +134,14 @@ impl RenamePlan<'_> {
         self.documents
             .iter()
             .filter(|document| !document.moves.is_empty())
+            .count()
+    }
+
+    /// How many files the plan deletes.
+    pub fn deleted_file_count(&self) -> usize {
+        self.documents
+            .iter()
+            .filter(|document| document.delete)
             .count()
     }
 }
@@ -216,7 +240,7 @@ impl fmt::Display for RenameRefusal {
             Self::LineBreak => f.write_str("the new name holds a line break"),
             Self::NameTaken { name, path } => write!(
                 f,
-                "the name {name} already belongs to the page in {}; merging two pages is not available",
+                "the name {name} already belongs to the page in {}",
                 slashes(path)
             ),
             Self::JournalDate { name } => {
@@ -243,8 +267,10 @@ impl std::error::Error for RenameRefusal {}
 struct Names<'a> {
     /// The lookup key of the page to rename.
     old: &'a str,
-    /// The new name as typed, trimmed.
+    /// The new name as typed, trimmed, or the title of the page a merge adds to.
     new: &'a str,
+    /// Whether namespace children follow. In a merge they keep their names.
+    children: bool,
 }
 
 impl Names<'_> {
@@ -253,6 +279,9 @@ impl Names<'_> {
     fn direct(&self, name: &str) -> Option<String> {
         if reference_key(name) == self.old {
             return Some(self.new.to_owned());
+        }
+        if !self.children {
+            return None;
         }
         name.match_indices('/').find_map(|(slash, _)| {
             let parent = &name[..slash];
@@ -357,6 +386,150 @@ fn has_leading_properties(document: &IndexedDocument) -> bool {
         Some(Block::Properties { span: Some(span), .. })
             if document.properties.iter().any(|line| line.value_range.end <= span.1)
     )
+}
+
+/// The replacements that give each written name of `keys` in a document its new name.
+fn reference_replacements(
+    document: &IndexedDocument,
+    keys: &BTreeSet<&str>,
+    names: &Names,
+) -> Vec<Replacement> {
+    let source = document.source();
+    let mut replacements = Vec::new();
+    for occurrence in &document.occurrences {
+        let Target::Page(written) = &occurrence.target else {
+            continue;
+        };
+        if !keys.contains(reference_key(written).as_str()) {
+            continue;
+        }
+        let Some(to) = names.renamed(written) else {
+            continue;
+        };
+        let bare_tag = occurrence.kind == OccurrenceKind::Tag
+            && !occurrence.range.text(source).starts_with("#[[");
+        let replacement = if bare_tag {
+            let text = if can_be_bare_tag(&to) {
+                format!("#{to}")
+            } else {
+                format!("#[[{to}]]")
+            };
+            Replacement {
+                range: occurrence.range,
+                text,
+            }
+        } else if occurrence.kind == OccurrenceKind::PropertyValue && to.contains([',', '，']) {
+            // A bare name with a comma would read as two names.
+            Replacement {
+                range: occurrence.name_range,
+                text: format!("[[{to}]]"),
+            }
+        } else {
+            Replacement {
+                range: occurrence.name_range,
+                text: to,
+            }
+        };
+        replacements.push(replacement);
+    }
+    replacements
+}
+
+/// Put replacements in source order and drop one that overlaps an earlier one or changes
+/// nothing.
+fn settle(source: &str, replacements: &mut Vec<Replacement>) {
+    replacements.sort_by_key(|replacement| (replacement.range.start, replacement.range.end));
+    let mut end = 0;
+    replacements.retain(|replacement| {
+        let keep =
+            replacement.range.start >= end && replacement.range.text(source) != replacement.text;
+        if keep {
+            end = replacement.range.end;
+        }
+        keep
+    });
+}
+
+/// Where a document's leading `key:: value` lines end, or 0 when it has none.
+fn leading_properties_end(document: &IndexedDocument) -> usize {
+    match document.document.parsed.blocks.first() {
+        Some(Block::Properties {
+            span: Some(span), ..
+        }) if has_leading_properties(document) && document.source().is_char_boundary(span.1) => {
+            span.1
+        }
+        _ => 0,
+    }
+}
+
+/// The text a merge adds to the end of the other page: the document's leading properties
+/// other than `title::` as the properties of one block, then its blocks. `replacements` are
+/// the settled replacements of the document.
+fn moved_blocks(document: &IndexedDocument, replacements: &[Replacement]) -> String {
+    let source = document.source();
+    let split = leading_properties_end(document);
+    let replaced = |from: usize, to: usize| {
+        let mut text = String::new();
+        let mut at = from;
+        for replacement in replacements
+            .iter()
+            .filter(|replacement| replacement.range.start >= from && replacement.range.end <= to)
+        {
+            text.push_str(&source[at..replacement.range.start]);
+            text.push_str(&replacement.text);
+            at = replacement.range.end;
+        }
+        text.push_str(&source[at..to]);
+        text
+    };
+    let head = replaced(0, split);
+    let mut lines = head.lines().map(str::trim).filter(|line| {
+        !line.is_empty()
+            && !line
+                .split_once("::")
+                .is_some_and(|(key, _)| key.trim().eq_ignore_ascii_case("title"))
+    });
+    let mut text = String::new();
+    if let Some(first) = lines.next() {
+        text.push_str("- ");
+        text.push_str(first);
+        for line in lines {
+            text.push_str("\n  ");
+            text.push_str(line);
+        }
+    }
+    let body = replaced(split, source.len());
+    let body = body.trim_end().trim_start_matches(['\n', '\r']);
+    if !body.is_empty() {
+        if !text.is_empty() {
+            text.push('\n');
+        }
+        text.push_str(body);
+    }
+    text
+}
+
+/// The replacement that adds `blocks` to the end of a document, after a line break when the
+/// document's last line has none and after an empty line when the document holds only
+/// properties. The document keeps the line break at its end, or keeps none.
+fn append(document: &IndexedDocument, blocks: &str) -> Replacement {
+    let source = document.source();
+    let mut text = String::new();
+    if !source.is_empty() && !source.ends_with('\n') {
+        text.push('\n');
+    }
+    let properties = leading_properties_end(document);
+    if properties > 0 && properties >= source.trim_end().len() && !source.ends_with("\n\n") {
+        text.push('\n');
+    }
+    text.push_str(blocks);
+    if source.ends_with('\n') {
+        text.push('\n');
+    }
+    Replacement {
+        range: SourceRange::new(source.len(), source.len()),
+        text,
+    }
 }
 
 impl GardenIndex {
@@ -471,6 +644,34 @@ impl GardenIndex {
         }
     }
 
+    /// The page a rename to `name` merges into: the one other page whose title is `name` in
+    /// any letter case. `own` is the file of the page to rename, when it has one. A journal
+    /// takes no part in a merge.
+    fn merge_target(&self, name: &str, own: Option<&Path>) -> Option<&PathBuf> {
+        if parse_journal_reference(name, &self.journal_formats).is_some() {
+            return None;
+        }
+        let journal = |path: &Path| {
+            self.documents
+                .get(path)
+                .is_some_and(|document| document.journal.is_some())
+        };
+        if own.is_some_and(journal) {
+            return None;
+        }
+        let mut others = self
+            .names
+            .candidates(name)
+            .iter()
+            .filter(|path| Some(path.as_path()) != own);
+        let path = others.next()?;
+        if others.next().is_some() || journal(path) {
+            return None;
+        }
+        let title = self.documents.get(path)?.title.as_deref()?;
+        (lookup_key(title) == lookup_key(name)).then_some(path)
+    }
+
     /// Plan the rename of a page to `new_name`, reading `logseq/config.edn` from disk.
     pub fn rename_page(
         &self,
@@ -492,6 +693,14 @@ impl GardenIndex {
     /// its file name. A page keeps an existing `title::` property with the new title, and
     /// gets one when its file name cannot carry the title. `config` is the text of
     /// `logseq/config.edn`; its `:default-home` page follows the rename.
+    ///
+    /// A new name that is the title of another page, in any letter case, merges the two as
+    /// Logseq's `merge-pages!` does. The references get the other page's title as that page
+    /// writes it. The renamed page's blocks go to the end of the other page's file, after its
+    /// leading properties other than `title::` as the properties of one block, and its file
+    /// is deleted. Its namespace children keep their names. A name with no file merges by
+    /// its references alone. A journal takes no part in a merge, and a name that reaches
+    /// another page through an alias is refused.
     ///
     /// A new name equal to the page's title gives an empty plan.
     pub fn rename_page_with_config(
@@ -535,7 +744,20 @@ impl GardenIndex {
                 });
             }
         };
-        let names = Names { old: &old, new };
+        let own = match page {
+            PageId::Document(path) => Some(path),
+            _ => None,
+        };
+        let into = self.merge_target(new, own.map(PathBuf::as_path));
+        let new = into
+            .and_then(|path| self.documents.get(path))
+            .and_then(|document| document.title.as_deref())
+            .unwrap_or(new);
+        let names = Names {
+            old: &old,
+            new,
+            children: into.is_none(),
+        };
 
         // The pages with a file that get a new title.
         let mut pages = Vec::new();
@@ -547,6 +769,9 @@ impl GardenIndex {
                 continue;
             }
             if let Some(to) = names.renamed(title).filter(|to| to != title) {
+                if into.is_some() && Some(path) == own {
+                    continue;
+                }
                 self.check_new_name(&to, Some(path))?;
                 pages.push(PageRename {
                     path: path.clone(),
@@ -566,14 +791,37 @@ impl GardenIndex {
             let Some(to) = names.renamed(key) else {
                 continue;
             };
-            // A name that only references carry merges into a page that has the new name.
-            if self.names.candidates(key).is_empty() {
+            // A name that only references carry may take the title of the page a merge adds
+            // to, and no other name a page answers to.
+            if self.names.candidates(key).is_empty() && !(into.is_some() && to == new) {
                 self.check_new_name(&to, None)?;
             }
             keys.insert(key.as_str());
             writers.extend(paths);
         }
         writers.extend(pages.iter().map(|page| &page.path));
+
+        // The blocks a merge adds to the other page.
+        let mut merges = Vec::new();
+        let mut moved = None;
+        if let (Some(into), Some(own)) = (into, own)
+            && let Some(document) = self.documents.get(own)
+        {
+            if title_line(document).is_none() && title_property(&document.document).is_some() {
+                return Err(RenameRefusal::TitleNotEditable { path: own.clone() });
+            }
+            let mut replacements = reference_replacements(document, &keys, &names);
+            settle(document.source(), &mut replacements);
+            moved = Some(moved_blocks(document, &replacements));
+            merges.push(PageMerge {
+                path: own.clone(),
+                from: document.title.clone().unwrap_or_default(),
+                into_path: into.clone(),
+                into: new.to_owned(),
+            });
+            writers.insert(own);
+            writers.insert(into);
+        }
 
         let format = self.settings.filename_format;
         let mut targets = BTreeSet::new();
@@ -584,44 +832,21 @@ impl GardenIndex {
                 continue;
             };
             let source = document.source();
-            let mut replacements = Vec::new();
-            for occurrence in &document.occurrences {
-                let Target::Page(written) = &occurrence.target else {
-                    continue;
-                };
-                if !keys.contains(reference_key(written).as_str()) {
-                    continue;
-                }
-                let Some(to) = names.renamed(written) else {
-                    continue;
-                };
-                let bare_tag = occurrence.kind == OccurrenceKind::Tag
-                    && !occurrence.range.text(source).starts_with("#[[");
-                let replacement = if bare_tag {
-                    let text = if can_be_bare_tag(&to) {
-                        format!("#{to}")
-                    } else {
-                        format!("#[[{to}]]")
-                    };
-                    Replacement {
-                        range: occurrence.range,
-                        text,
-                    }
-                } else if occurrence.kind == OccurrenceKind::PropertyValue
-                    && to.contains([',', '，'])
-                {
-                    // A bare name with a comma would read as two names.
-                    Replacement {
-                        range: occurrence.name_range,
-                        text: format!("[[{to}]]"),
-                    }
-                } else {
-                    Replacement {
-                        range: occurrence.name_range,
-                        text: to,
-                    }
-                };
-                replacements.push(replacement);
+            if moved.is_some() && Some(path) == own {
+                documents.push(DocumentChange {
+                    path: path.clone(),
+                    source: Cow::Borrowed(source),
+                    replacements: Vec::new(),
+                    moves: Vec::new(),
+                    delete: true,
+                });
+                continue;
+            }
+            let mut replacements = reference_replacements(document, &keys, &names);
+            if Some(path) == into
+                && let Some(blocks) = moved.as_deref().filter(|blocks| !blocks.is_empty())
+            {
+                replacements.push(append(document, blocks));
             }
 
             let mut moves = Vec::new();
@@ -686,23 +911,14 @@ impl GardenIndex {
                 }
             }
 
-            replacements
-                .sort_by_key(|replacement| (replacement.range.start, replacement.range.end));
-            let mut end = 0;
-            replacements.retain(|replacement| {
-                let keep = replacement.range.start >= end
-                    && replacement.range.text(source) != replacement.text;
-                if keep {
-                    end = replacement.range.end;
-                }
-                keep
-            });
+            settle(source, &mut replacements);
             if !replacements.is_empty() || !moves.is_empty() {
                 documents.push(DocumentChange {
                     path: path.clone(),
                     source: Cow::Borrowed(source),
                     replacements,
                     moves,
+                    delete: false,
                 });
             }
         }
@@ -722,11 +938,16 @@ impl GardenIndex {
                     }],
                     source: Cow::Owned(text),
                     moves: Vec::new(),
+                    delete: false,
                 });
             }
         }
         documents.sort_by(|a, b| a.path.cmp(&b.path));
-        Ok(RenamePlan { pages, documents })
+        Ok(RenamePlan {
+            pages,
+            merges,
+            documents,
+        })
     }
 
     /// Plan the rename of a property key to `new_key` on every `key::` line of the garden.
@@ -804,11 +1025,13 @@ impl GardenIndex {
                     source: Cow::Borrowed(source),
                     replacements,
                     moves: Vec::new(),
+                    delete: false,
                 });
             }
         }
         Ok(RenamePlan {
             pages: Vec::new(),
+            merges: Vec::new(),
             documents,
         })
     }

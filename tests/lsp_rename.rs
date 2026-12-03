@@ -225,17 +225,6 @@ fn a_refused_rename_is_an_error_and_changes_nothing() {
         assert_eq!(error["code"], json!(-32803), "{error}");
         error["message"].as_str().unwrap().to_owned()
     };
-    let taken = message(rename(
-        &mut client,
-        &garden,
-        RECIPES,
-        "[[Fruit]] dishes",
-        "fruitcake",
-    ));
-    assert!(
-        taken.contains("already belongs to the page in pages/Fruitcake.md"),
-        "{taken}"
-    );
     // By an alias of another page, and for a namespace child.
     let alias = message(rename(
         &mut client,
@@ -244,7 +233,10 @@ fn a_refused_rename_is_an_error_and_changes_nothing() {
         "[[Fruitcake]]",
         "malus",
     ));
-    assert!(alias.contains("pages/Fruit___Apple.md"), "{alias}");
+    assert!(
+        alias.contains("already belongs to the page in pages/Fruit___Apple.md"),
+        "{alias}"
+    );
     garden.write("pages/Veg___Apple.md", "- taken\n");
     client.files_changed(&[(&garden.uri("pages/Veg___Apple.md"), 1)]);
     let child = message(rename(
@@ -412,6 +404,101 @@ fn a_file_rename_needs_a_client_that_renames_files() {
 }
 
 #[test]
+fn a_rename_to_the_title_of_another_page_merges_the_two() {
+    const CAKE: &str = "pages/Fruitcake.md";
+    for utf8 in [true, false] {
+        let garden = before();
+        let options = Options {
+            utf8,
+            ..Options::default()
+        };
+        let mut client = Client::start(&garden, options);
+        // The page that gets the blocks is open in the editor.
+        client.open(&garden.uri(CAKE), &garden.read(CAKE));
+        let edit = rename(
+            &mut client,
+            &garden,
+            RECIPES,
+            "[[Fruit]] dishes",
+            "fruitcake",
+        )
+        .unwrap();
+        let changes = edit["documentChanges"].as_array().unwrap();
+        let operations: Vec<&Value> = changes
+            .iter()
+            .filter(|change| change.get("kind").is_some())
+            .collect();
+        assert_eq!(operations.len(), 1, "{edit}");
+        assert_eq!(operations[0]["kind"], "delete");
+        assert_eq!(relative(&garden, &operations[0]["uri"]), FRUIT);
+        assert_eq!(operations[0]["options"], json!({"ignoreIfNotExists": true}));
+        let cake = changes
+            .iter()
+            .find(|change| change["textDocument"]["uri"] == json!(garden.uri(CAKE)))
+            .unwrap_or_else(|| panic!("{edit}"));
+        assert_eq!(cake["textDocument"]["version"], json!(1));
+
+        client.apply_edit(&edit);
+        assert!(!garden.path(FRUIT).exists());
+        assert_eq!(
+            garden.read(CAKE),
+            "- A cake, and no child of Fruit.\n- alias:: Produce, [[Obst]]\n  tags:: [[Food]]\n- Fruit grows on trees and bushes.\n\t- Kinds\n\t\t- [[Fruit/Apple]]\n\t\t- [[fruit/pear]] has no page yet.\n"
+        );
+        // The references get the title as its page writes it, and namespace children keep
+        // their names.
+        let recipes = garden.read(RECIPES);
+        assert!(
+            recipes.starts_with("type:: [[Fruitcake]] dishes\n\n- Cake #Fruitcake, #[[Fruitcake]] and #Fruit/Apple\n\t- {{embed [[Fruitcake]]}} and"),
+            "{recipes}"
+        );
+        let apple = garden.read(APPLE);
+        assert!(apple.starts_with("tags:: Fruitcake, sweet\n"), "{apple}");
+        assert!(
+            apple.contains("see [[Fruitcake]] and [the parent]([[Fruitcake]])."),
+            "{apple}"
+        );
+        assert!(garden.path("pages/Fruit___Apple___Cox.md").exists());
+        assert_eq!(
+            garden.read("journals/2026_01_02.md"),
+            "- Bought [[Fruitcake]] at the market.\n\t- TODO more #fruit/Apple/Cox\n"
+        );
+        assert!(
+            garden
+                .read("logseq/config.edn")
+                .contains(":page \"Fruitcake\"")
+        );
+        assert!(client.shutdown().success());
+    }
+}
+
+#[test]
+fn a_merge_needs_a_client_that_deletes_files() {
+    let garden = before();
+    let mut client = start_with(&garden, json!({"resourceOperations": ["create", "rename"]}));
+    let error = rename(
+        &mut client,
+        &garden,
+        RECIPES,
+        "[[Fruit]] dishes",
+        "Fruitcake",
+    )
+    .unwrap_err();
+    let message = error["message"].as_str().unwrap();
+    assert!(message.contains("merges two pages"), "{message}");
+    assert!(message.contains("\"delete\""), "{message}");
+    // A name with no file merges by its references, without a file to delete.
+    let edit = rename(&mut client, &garden, FRUIT, "[[Food]]", "fruitcake").unwrap();
+    assert_eq!(
+        edit["documentChanges"][0]["edits"][0]["newText"],
+        json!("Fruitcake"),
+        "{edit}"
+    );
+    assert_eq!(edit["documentChanges"].as_array().unwrap().len(), 1);
+    garden.assert_same_as(&fixture("before"));
+    assert!(client.shutdown().success());
+}
+
+#[test]
 fn help_describes_rename() {
     let output = std::process::Command::new(env!("CARGO_BIN_EXE_lsg"))
         .args(["lsp", "help"])
@@ -424,7 +511,9 @@ fn help_describes_rename() {
         "renames its namespace children",
         "Links written with an alias stay",
         "belongs to another page",
+        "merges the two pages",
         "rename resource operation",
+        "delete resource operation",
     ] {
         assert!(help.contains(phrase), "{phrase} is missing from {help}");
     }
