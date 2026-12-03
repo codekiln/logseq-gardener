@@ -33,6 +33,7 @@
 //! std::fs::remove_dir_all(root).unwrap();
 //! ```
 
+mod block_pages;
 mod completion;
 mod definition;
 mod hints;
@@ -64,6 +65,7 @@ use crate::page_names::{
 };
 use crate::page_titles::page_title;
 
+pub use block_pages::BlockPage;
 pub use completion::{
     Candidate, CandidateKind, CompletionContext, CompletionKind, Completions, RelativeDay,
     completion_context,
