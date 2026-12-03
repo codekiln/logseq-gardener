@@ -1,6 +1,7 @@
 //! `textDocument/codeAction`: for each page without a file that the requested range names,
 //! an action that creates the file Logseq would create, holding one empty bullet, and for a
-//! block with nested blocks, an action that turns the block into a page.
+//! block with nested blocks, an action that turns the block into a page or adds its nested
+//! blocks to the end of a page that has a file.
 
 use std::fs;
 use std::path::Path;
@@ -100,7 +101,8 @@ fn create_page(server: &Server, page: &NewPage) -> Option<CodeActionOrCommand> {
 }
 
 /// The action that turns a block into a page: it creates the page's file with the nested
-/// blocks and then edits the block's document.
+/// blocks, or adds them to the end of a page that has a file, and then edits the block's
+/// document.
 fn turn_into_page(
     server: &Server,
     document_uri: &Uri,
@@ -108,7 +110,19 @@ fn turn_into_page(
     page: &BlockPage,
 ) -> Option<CodeActionOrCommand> {
     let uri: Uri = server.paths.uri(&page.path).parse().ok()?;
-    let mut changes = Vec::from(new_file(uri, &page.text));
+    let mut changes = match &page.append {
+        Some(append) => {
+            let page_document = server.index.document(&page.path)?;
+            vec![DocumentChangeOperation::Edit(TextDocumentEdit {
+                text_document: OptionalVersionedTextDocumentIdentifier { uri, version: None },
+                edits: vec![OneOf::Left(TextEdit {
+                    range: server.encoding.range(page_document, append.range),
+                    new_text: append.text.clone(),
+                })],
+            })]
+        }
+        None => Vec::from(new_file(uri, &page.text)),
+    };
     changes.push(DocumentChangeOperation::Edit(TextDocumentEdit {
         text_document: OptionalVersionedTextDocumentIdentifier {
             uri: document_uri.clone(),
@@ -126,8 +140,13 @@ fn turn_into_page(
             .collect(),
     }));
     let what = if page.journal { "journal" } else { "page" };
+    let does = if page.append.is_some() {
+        "Add to"
+    } else {
+        "Turn into"
+    };
     Some(CodeActionOrCommand::CodeAction(CodeAction {
-        title: format!("Turn into the {what} {}", page.name),
+        title: format!("{does} the {what} {}", page.name),
         kind: Some(CodeActionKind::REFACTOR_EXTRACT),
         edit: Some(WorkspaceEdit {
             document_changes: Some(DocumentChanges::Operations(changes)),
@@ -174,7 +193,7 @@ pub(crate) fn code_action(
             server
                 .index
                 .block_page(&path, range)
-                .filter(|page| !taken(server, &page.path))
+                .filter(|page| page.append.is_some() || !taken(server, &page.path))
                 .and_then(|page| {
                     turn_into_page(server, &params.text_document.uri, document, &page)
                 }),
