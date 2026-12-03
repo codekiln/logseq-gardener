@@ -1,5 +1,6 @@
 //! End-to-end tests of the diagnostics `lsg lsp` publishes: broken block references,
-//! block ids that more than one block writes, and embeds of pages without a file.
+//! block ids that more than one block writes, embeds of pages without a file, and links to
+//! asset files that do not exist.
 
 #[path = "lsp/client.rs"]
 mod client;
@@ -249,6 +250,90 @@ fn files_changed_outside_the_editor_update_the_diagnostics() {
     assert_eq!(diagnostics(&mut client, &fruit), [] as [Value; 0]);
     client.files_changed(&[(&fruit, 3)]);
     assert_eq!(published(&mut client, &fruit), [] as [Value; 0]);
+}
+
+/// The warning for a link or image, written as `link` in `text`, to the missing `file`.
+fn missing_asset(client: &Client, text: &str, link: &str, file: &str) -> Value {
+    json!({
+        "range": range_of(client, text, link),
+        "severity": 2,
+        "code": "missing-asset",
+        "source": "lsg",
+        "message": format!("The asset file {file} does not exist"),
+    })
+}
+
+#[test]
+fn a_link_to_a_missing_asset_file_shows_a_warning_until_the_file_appears() {
+    let garden = Garden::copy();
+    garden.write("assets/kept.png", "png");
+    garden.write(
+        "pages/Photos.md",
+        "- ![photo](../assets/photo.png) and ![kept](../assets/kept.png)\n- [paper](../assets/Papers/p%C3%A4per.pdf) [site](https://example.com/assets/gone.png)\n",
+    );
+    let mut client = Client::start(&garden, Options::default());
+    let (photos, text) = open(&mut client, &garden, "pages/Photos.md");
+    let photo = missing_asset(
+        &client,
+        &text,
+        "![photo](../assets/photo.png)",
+        "assets/photo.png",
+    );
+    let paper = missing_asset(
+        &client,
+        &text,
+        "[paper](../assets/Papers/p%C3%A4per.pdf)",
+        "assets/Papers/päper.pdf",
+    );
+    assert_eq!(
+        diagnostics(&mut client, &photos),
+        [photo.clone(), paper.clone()]
+    );
+
+    // Another program writes one of the files. The page's text stays as it is.
+    garden.write("assets/Papers/päper.pdf", "pdf");
+    client.files_changed(&[(&garden.uri("assets/Papers/päper.pdf"), 1)]);
+    assert_eq!(diagnostics(&mut client, &photos), [photo.clone()]);
+
+    // A changed asset file changes no diagnostic, so the server sends nothing.
+    garden.write("assets/kept.png", "another png");
+    client.files_changed(&[(&garden.uri("assets/kept.png"), 2)]);
+    assert_eq!(published(&mut client, &photos), [] as [Value; 0]);
+
+    // A deleted file brings a warning on the link to it.
+    garden.remove("assets/kept.png");
+    client.files_changed(&[(&garden.uri("assets/kept.png"), 3)]);
+    let kept = missing_asset(
+        &client,
+        &text,
+        "![kept](../assets/kept.png)",
+        "assets/kept.png",
+    );
+    assert_eq!(diagnostics(&mut client, &photos), [photo, kept]);
+
+    // An edit that takes a link out takes its warning out.
+    client.replace(&photos, 2, &text, "![photo](../assets/photo.png) and ", "");
+    assert_eq!(diagnostics(&mut client, &photos).len(), 1);
+}
+
+#[test]
+fn the_server_notices_an_asset_file_for_a_client_that_watches_no_files() {
+    let garden = Garden::copy();
+    garden.write("assets/kept.png", "png");
+    garden.write("pages/Photos.md", "- ![photo](../assets/photo.png)\n");
+    let options = Options {
+        client_watches: false,
+        ..Options::default()
+    };
+    let mut client = Client::start(&garden, options);
+    let (photos, _) = open(&mut client, &garden, "pages/Photos.md");
+    assert_eq!(diagnostics(&mut client, &photos).len(), 1);
+
+    garden.write("assets/photo.png", "png");
+    let cleared = client.wait_until("the warning goes away", |client| {
+        published(client, &photos).pop()
+    });
+    assert_eq!(cleared, json!([]));
 }
 
 #[test]
