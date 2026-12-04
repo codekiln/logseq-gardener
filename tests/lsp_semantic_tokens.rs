@@ -231,3 +231,72 @@ fn semantic_tokens_dim_each_property_line_the_garden_hides() {
     assert_eq!(found, expected);
     assert_eq!(client.shutdown().code(), Some(0));
 }
+
+const TOKENS_REFRESH: &str = "workspace/semanticTokens/refresh";
+
+/// How many times the server has asked the client to fetch semantic tokens again. The
+/// server answers in order, so the answer to a token request arrives after everything the
+/// server sent for the messages before it.
+fn token_refreshes(client: &mut Client, garden: &Garden, file: &str) -> usize {
+    tokens(client, garden, file);
+    let sent = client.server_requests.iter();
+    sent.filter(|request| request["method"] == TOKENS_REFRESH)
+        .count()
+}
+
+fn notes_garden() -> Garden {
+    let garden = Garden::empty();
+    garden.write("logseq/config.edn", "{}\n");
+    garden.write("pages/Notes.md", "- Pick [[Pear]]\n  secret:: 42\n");
+    garden
+}
+
+#[test]
+fn a_change_to_the_hidden_properties_asks_for_the_tokens_again() {
+    let garden = notes_garden();
+    let mut client = Client::start(&garden, Options::default());
+    let notes = garden.uri("pages/Notes.md");
+    client.open(&notes, &garden.read("pages/Notes.md"));
+    let config = garden.uri("logseq/config.edn");
+    assert_eq!(token_refreshes(&mut client, &garden, "pages/Notes.md"), 0);
+
+    garden.write(
+        "logseq/config.edn",
+        "{:block-hidden-properties #{:secret}}\n",
+    );
+    client.files_changed(&[(&config, 2)]);
+    assert_eq!(token_refreshes(&mut client, &garden, "pages/Notes.md"), 1);
+    assert_eq!(client.wait_for_server_request(TOKENS_REFRESH), Value::Null);
+    let found = tokens(&mut client, &garden, "pages/Notes.md");
+    assert_eq!(found[1], ("secret:: 42".to_owned(), "comment".to_owned()));
+
+    // Another setting leaves the tokens as they were.
+    garden.write(
+        "logseq/config.edn",
+        "{:block-hidden-properties #{:secret} :preferred-format :markdown}\n",
+    );
+    client.files_changed(&[(&config, 2)]);
+    assert_eq!(token_refreshes(&mut client, &garden, "pages/Notes.md"), 1);
+    assert_eq!(client.shutdown().code(), Some(0));
+}
+
+#[test]
+fn a_client_that_cannot_fetch_tokens_again_gets_no_request() {
+    let garden = notes_garden();
+    let options = Options {
+        refreshes_tokens: false,
+        ..Options::default()
+    };
+    let mut client = Client::start(&garden, options);
+    let notes = garden.uri("pages/Notes.md");
+    client.open(&notes, &garden.read("pages/Notes.md"));
+    garden.write(
+        "logseq/config.edn",
+        "{:block-hidden-properties #{:secret}}\n",
+    );
+    client.files_changed(&[(&garden.uri("logseq/config.edn"), 2)]);
+    let found = tokens(&mut client, &garden, "pages/Notes.md");
+    assert_eq!(found[1], ("secret:: 42".to_owned(), "comment".to_owned()));
+    assert_eq!(token_refreshes(&mut client, &garden, "pages/Notes.md"), 0);
+    assert_eq!(client.shutdown().code(), Some(0));
+}
