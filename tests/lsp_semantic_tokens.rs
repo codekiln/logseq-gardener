@@ -205,3 +205,29 @@ fn semantic_tokens_dim_each_property_line_logseq_hides() {
     assert_eq!(found, expected);
     assert_eq!(client.shutdown().code(), Some(0));
 }
+
+#[test]
+fn semantic_tokens_dim_each_property_line_the_garden_hides() {
+    let garden = Garden::empty();
+    garden.write(
+        "logseq/config.edn",
+        "{:block-hidden-properties #{:secret}}\n",
+    );
+    garden.write(
+        "pages/Notes.md",
+        "- Pick [[Pear]]\n  secret:: 42\n  colour:: [[red]]\n",
+    );
+    let mut client = Client::start(&garden, Options::default());
+    let found = tokens(&mut client, &garden, "pages/Notes.md");
+    let expected: Vec<(String, String)> = [
+        ("[[Pear]]", "class"),
+        ("secret:: 42", "comment"),
+        ("colour", "property"),
+        ("[[red]]", "class"),
+    ]
+    .iter()
+    .map(|(text, kind)| ((*text).to_owned(), (*kind).to_owned()))
+    .collect();
+    assert_eq!(found, expected);
+    assert_eq!(client.shutdown().code(), Some(0));
+}

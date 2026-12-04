@@ -1323,6 +1323,37 @@ fn syntax_tokens_mark_each_property_line_logseq_hides_as_one_token() {
 }
 
 #[test]
+fn syntax_tokens_hiding_also_mark_the_lines_of_the_given_keys() {
+    let notes = "- Pick\n  Secret:: [[Pear]]\n  colour:: [[red]]\n";
+    let garden = Garden::new(&[("pages/Notes.md", notes)]);
+    let index = garden.load();
+    let document = index.document(Path::new("pages/Notes.md")).unwrap();
+    let text = |tokens: Vec<SyntaxToken>| -> Vec<(&str, TokenKind)> {
+        tokens
+            .iter()
+            .map(|token| (token.range.text(notes), token.kind))
+            .collect()
+    };
+    assert_eq!(
+        text(document.syntax_tokens_hiding(&["secret".to_owned()])),
+        [
+            ("Secret:: [[Pear]]", TokenKind::HiddenProperty),
+            ("colour", TokenKind::PropertyKey),
+            ("[[red]]", TokenKind::Page),
+        ]
+    );
+    assert_eq!(
+        text(document.syntax_tokens()),
+        [
+            ("Secret", TokenKind::PropertyKey),
+            ("[[Pear]]", TokenKind::Page),
+            ("colour", TokenKind::PropertyKey),
+            ("[[red]]", TokenKind::Page),
+        ]
+    );
+}
+
+#[test]
 fn syntax_tokens_mark_the_task_marker_and_priority_of_each_first_line() {
     let notes = "- TODO [#A] Pick [[Pear]]\n  - ## DONE Pick\n- [#C] Wash\n- TODOS later\n- Pick TODO now\n- LATER\n- key:: value\n";
     let garden = Garden::new(&[("pages/Notes.md", notes)]);
