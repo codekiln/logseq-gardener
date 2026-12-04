@@ -1,6 +1,6 @@
 [package]
 name = "logseq-gardener-sdk"
-version = "0.0.81"
+version = "0.0.82"
 edition = "2024"
 rust-version = "1.97"
 description = "Rust API for Logseq Gardener"

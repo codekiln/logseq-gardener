@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.82](https://github.com/codekiln/logseq-gardener/compare/v0.0.81...v0.0.82) - 2026-12-04
+
+### Added
+
+- *(lsp)* colour Logseq links, tags, block references and properties with semantic tokens (#820)
+
 ## [0.0.81](https://github.com/codekiln/logseq-gardener/compare/v0.0.80...v0.0.81) - 2026-12-04
 
 ### Added
