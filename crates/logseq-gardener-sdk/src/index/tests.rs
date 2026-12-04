@@ -1284,7 +1284,33 @@ fn syntax_tokens_mark_the_logseq_syntax_of_a_document_in_source_order() {
             ("{{embed [[Pear]]}}", TokenKind::Page),
             ("id", TokenKind::PropertyKey),
             (FIRST, TokenKind::Block),
+            ("TODO", TokenKind::TaskMarker),
             ("<2026-01-02 Fri>", TokenKind::PlanningDate),
+        ]
+    );
+}
+
+#[test]
+fn syntax_tokens_mark_the_task_marker_and_priority_of_each_first_line() {
+    let notes = "- TODO [#A] Pick [[Pear]]\n  - ## DONE Pick\n- [#C] Wash\n- TODOS later\n- Pick TODO now\n- LATER\n- key:: value\n";
+    let garden = Garden::new(&[("pages/Notes.md", notes)]);
+    let index = garden.load();
+    let document = index.document(Path::new("pages/Notes.md")).unwrap();
+    let found: Vec<(&str, TokenKind)> = document
+        .syntax_tokens()
+        .iter()
+        .map(|token| (token.range.text(notes), token.kind))
+        .collect();
+    assert_eq!(
+        found,
+        [
+            ("TODO", TokenKind::TaskMarker),
+            ("[#A]", TokenKind::Priority),
+            ("[[Pear]]", TokenKind::Page),
+            ("DONE", TokenKind::TaskMarker),
+            ("[#C]", TokenKind::Priority),
+            ("LATER", TokenKind::TaskMarker),
+            ("key", TokenKind::PropertyKey),
         ]
     );
 }

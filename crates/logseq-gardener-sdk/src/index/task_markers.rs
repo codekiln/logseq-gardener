@@ -169,10 +169,15 @@ pub(super) fn title_of<'a>(
     source: &'a str,
     block: &TreeBlock,
 ) -> Result<(usize, &'a str), TaskRefusal> {
-    let line_end = source[block.range.start..]
+    title_at(source, block.range.start)
+}
+
+/// [`title_of`] for the block whose bullet's line starts at `start`.
+pub(super) fn title_at(source: &str, start: usize) -> Result<(usize, &str), TaskRefusal> {
+    let line_end = source[start..]
         .find('\n')
-        .map_or(source.len(), |n| block.range.start + n);
-    let line = source[block.range.start..line_end].trim_end_matches('\r');
+        .map_or(source.len(), |n| start + n);
+    let line = source[start..line_end].trim_end_matches('\r');
     let mut rest = line
         .trim_start()
         .strip_prefix('-')
@@ -190,7 +195,7 @@ pub(super) fn title_of<'a>(
     if (1..=6).contains(&marks) && rest[marks..].starts_with([' ', '\t']) {
         rest = rest[marks..].trim_start();
     }
-    Ok((block.range.start + line.len() - rest.len(), rest))
+    Ok((start + line.len() - rest.len(), rest))
 }
 
 /// The marker a first line's text starts with: one of [`MARKERS`] before white space or
