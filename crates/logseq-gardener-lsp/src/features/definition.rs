@@ -1,5 +1,5 @@
 //! `textDocument/definition`: the file and range a link, tag, block reference, embed or
-//! page name in a property value leads to.
+//! page name in a property value leads to, and the journal of a planning date's day.
 
 use std::path::Path;
 
@@ -32,13 +32,20 @@ pub(crate) fn definition(
         return Ok(None);
     };
     let offset = server.encoding.document_offset(document, at.position);
-    Ok(server
-        .index
-        .definition_at(&path, offset)
-        .map(|(_, destinations)| {
+    if let Some((_, destinations)) = server.index.definition_at(&path, offset) {
+        return Ok(Some(
             destinations
                 .iter()
                 .filter_map(|destination| location(server, &destination.path, destination.range))
+                .collect(),
+        ));
+    }
+    Ok(server
+        .index
+        .planning_date_definition(&path, offset)
+        .map(|(_, destination)| {
+            location(server, &destination.path, destination.range)
+                .into_iter()
                 .collect()
         }))
 }

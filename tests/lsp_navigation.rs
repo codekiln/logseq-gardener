@@ -239,6 +239,43 @@ fn definition_names_the_file_logseq_would_create() {
 }
 
 #[test]
+fn definition_on_a_planning_date_opens_that_days_journal() {
+    let garden = Garden::empty();
+    garden.write("logseq/config.edn", "{}\n");
+    garden.write("journals/2026_12_04.md", "- A Friday.\n");
+    garden.write(
+        "pages/Garden.md",
+        "- TODO Sow the beans\n  SCHEDULED: <2026-12-04 Fri 10:00 .+1w>\n- TODO Reap\n  DEADLINE: <2026-12-09 Wed>\n- Note SCHEDULED: <2026-12-04 Fri>\n",
+    );
+    let mut client = Client::start(&garden, Options::default());
+    let file = "pages/Garden.md";
+
+    // A journal with a file, and one Logseq would create.
+    let answer = definition(&mut client, &garden, file, "<2026-12-04 Fri 10:00");
+    assert_eq!(
+        one(&garden, &answer),
+        (
+            "journals/2026_12_04.md".into(),
+            serde_json::from_str(START).unwrap()
+        )
+    );
+    let answer = definition(&mut client, &garden, file, "<2026-12-09");
+    assert_eq!(one(&garden, &answer).0, "journals/2026_12_09.md");
+    assert!(!garden.root.join("journals/2026_12_09.md").exists());
+
+    // The keyword and a date that is not a planning line lead nowhere.
+    assert_eq!(
+        definition(&mut client, &garden, file, "SCHEDULED: <2026-12-04 Fri 10"),
+        Value::Null
+    );
+    assert_eq!(
+        definition(&mut client, &garden, file, "<2026-12-04 Fri>"),
+        Value::Null
+    );
+    assert_eq!(client.shutdown().code(), Some(0));
+}
+
+#[test]
 fn references_list_every_place_that_names_a_page_or_one_of_its_aliases() {
     let garden = Garden::copy();
     let mut client = Client::start(&garden, Options::default());
