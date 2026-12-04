@@ -26,9 +26,10 @@ CHANGES_MACHINE = re.compile(r'\b(?:mise\s+(?:use|install|trust)|cargo\s+install
 
 
 def old_documents():
-    """Markdown files in the graph folder that are not pages yet: outside its pages/ and Logseq's own folder."""
+    """Markdown files in the graph folder that are not pages yet: outside its pages/, its journals/ and Logseq's
+    own folder."""
     return sorted(path for path in DOCS.rglob('*.md')
-                  if path.relative_to(DOCS).parts[0] not in ('pages', 'logseq')
+                  if path.relative_to(DOCS).parts[0] not in ('pages', 'journals', 'logseq')
                   and not any(part.startswith('.') for part in path.parts))
 
 
