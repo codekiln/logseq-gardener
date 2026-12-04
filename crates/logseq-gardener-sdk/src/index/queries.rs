@@ -199,7 +199,13 @@ impl GardenIndex {
 
     fn contribution(&self, document: &super::IndexedDocument) -> Contribution<PageId> {
         let resolve = |name: &str| self.query_page(name);
-        Contribution::from_document(page_of(document.path()), &document.document, &resolve, None)
+        Contribution::from_document_with_keys(
+            page_of(document.path()),
+            &document.document,
+            &resolve,
+            None,
+            &self.settings.comma_separated_properties,
+        )
     }
 
     fn query_names(&self) -> BTreeMap<PathBuf, (Option<String>, Vec<String>)> {
