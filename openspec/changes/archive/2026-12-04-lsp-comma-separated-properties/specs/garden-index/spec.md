@@ -11,7 +11,7 @@
 
 ### Requirement: Page names in the values of the garden's comma-separated keys
 
-The index SHALL read the value of a property whose key, in lower case, is in `comma_separated_properties` as it reads a `tags::` value: each bare name of the plain text, split on ASCII or full-width commas, SHALL be a page occurrence, and a value in double quotes SHALL give none. Completion in such a value SHALL complete one page name of the list, as in `tags::`. The value of any other key SHALL give no bare page name.
+The index SHALL read the value of a property whose key, in lower case, is in `comma_separated_properties` as it reads a `tags::` value: each bare name of the plain text, split on ASCII or full-width commas, SHALL be a page occurrence, and a value in double quotes SHALL give none. Completion in such a value SHALL complete one page name of the list, as in `tags::`. The value of a key outside that list and outside `alias`, `aliases` and `tags` SHALL give no bare page name.
 
 #### Scenario: A key the garden lists
 
