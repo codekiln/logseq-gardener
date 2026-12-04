@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.80](https://github.com/codekiln/logseq-gardener/compare/v0.0.79...v0.0.80) - 2026-12-04
+
+### Fixed
+
+- *(offline)* leave no cache after Remove while a page is being saved (#810)
+
 ## [0.0.79](https://github.com/codekiln/logseq-gardener/compare/v0.0.78...v0.0.79) - 2026-12-04
 
 ### Added
