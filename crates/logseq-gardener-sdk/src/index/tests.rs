@@ -639,6 +639,40 @@ fn references_to_a_journal_include_its_planning_dates() {
 }
 
 #[test]
+fn the_subject_at_a_planning_date_is_the_journal_of_its_day() {
+    let tasks = "- TODO Call\n  SCHEDULED: <2026-12-04 Fri 10:00 .+1d>\n- TODO Later\n  DEADLINE: <2026-12-05 Sat>\n- Not planned <2026-12-04 Fri>\n";
+    let garden = Garden::new(&[
+        ("journals/2026_12_04.md", "- A Friday.\n"),
+        ("pages/Tasks.md", tasks),
+    ]);
+    let index = garden.load();
+    let path = Path::new("pages/Tasks.md");
+    let at = |needle: &str| tasks.find(needle).unwrap();
+
+    // A journal with a file, from `<` through just after `>`.
+    let start = at("<2026-12-04 Fri 10:00");
+    let end = start + "<2026-12-04 Fri 10:00 .+1d>".len();
+    for offset in [start, start + 5, end] {
+        assert_eq!(
+            index.subject_at(path, offset),
+            Some(Subject::Page(document("journals/2026_12_04.md")))
+        );
+    }
+    // A journal without a file.
+    assert_eq!(
+        index.subject_at(path, at("<2026-12-05") + 3),
+        Some(Subject::Page(index.page_id("Dec 5th, 2026")))
+    );
+    // The keyword and a date in a block's text name the document's own page.
+    for offset in [at("SCHEDULED"), at("<2026-12-04 Fri>") + 3] {
+        assert_eq!(
+            index.subject_at(path, offset),
+            Some(Subject::Page(document("pages/Tasks.md")))
+        );
+    }
+}
+
+#[test]
 fn summaries_show_a_page_and_a_block() {
     let garden = sample();
     let index = garden.load();

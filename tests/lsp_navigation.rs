@@ -318,6 +318,39 @@ fn references_on_a_journal_list_the_tasks_planned_for_that_day() {
 }
 
 #[test]
+fn references_on_a_planning_date_list_the_references_of_its_day() {
+    let garden = Garden::empty();
+    garden.write("logseq/config.edn", "{}\n");
+    garden.write("journals/2026_12_04.md", "- A Friday.\n");
+    garden.write("pages/Notes.md", "- See [[Dec 4th, 2026]]\n");
+    let tasks = "- TODO Sow the beans\n  SCHEDULED: <2026-12-04 Fri 10:00 .+1w>\n- TODO Reap\n  DEADLINE: <2026-12-09 Wed>\n- Due [[Dec 9th, 2026]]\n";
+    garden.write("pages/Garden.md", tasks);
+    let mut client = Client::start(&garden, Options::default());
+    let file = "pages/Garden.md";
+
+    // A day with a journal: its links and its planning dates, the one under the cursor too.
+    assert_eq!(
+        references(&mut client, &garden, file, "<2026-12-04", true),
+        [
+            place("journals/2026_12_04.md", ""),
+            place(file, "<2026-12-04 Fri 10:00 .+1w>"),
+            place("pages/Notes.md", "[[Dec 4th, 2026]]"),
+        ]
+    );
+    // A day without a journal.
+    assert_eq!(
+        references(&mut client, &garden, file, "<2026-12-09", false),
+        [
+            place(file, "<2026-12-09 Wed>"),
+            place(file, "[[Dec 9th, 2026]]"),
+        ]
+    );
+    // The keyword names the page the task is on, which nothing links to.
+    assert!(references(&mut client, &garden, file, "DEADLINE", false).is_empty());
+    assert_eq!(client.shutdown().code(), Some(0));
+}
+
+#[test]
 fn references_list_every_place_that_names_a_page_or_one_of_its_aliases() {
     let garden = Garden::copy();
     let mut client = Client::start(&garden, Options::default());
