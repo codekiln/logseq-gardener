@@ -20,6 +20,7 @@
 //! Logseq.
 
 use logseq_gardener_sdk::index::TokenKind;
+use lsp_types::request::SemanticTokensRefresh;
 use lsp_types::{
     SemanticToken, SemanticTokenModifier, SemanticTokenType, SemanticTokens,
     SemanticTokensFullOptions, SemanticTokensLegend, SemanticTokensOptions, SemanticTokensParams,
@@ -108,4 +109,24 @@ pub(crate) fn semantic_tokens_full(
         result_id: None,
         data,
     })))
+}
+
+/// Ask the client to fetch semantic tokens again after the settings were read again, when
+/// the garden's hidden properties differ from `before` and a document is open. The hidden
+/// properties are the only setting [`semantic_tokens_full`] reads; a setting that later
+/// changes the tokens belongs in this comparison too.
+pub(crate) fn refresh(server: &mut Server, before: &[String]) {
+    if server.index.settings().hidden_properties == before || server.buffers.is_empty() {
+        return;
+    }
+    let supported = server
+        .client
+        .workspace
+        .as_ref()
+        .and_then(|workspace| workspace.semantic_tokens.as_ref())
+        .and_then(|tokens| tokens.refresh_support)
+        == Some(true);
+    if supported {
+        server.request::<SemanticTokensRefresh>(());
+    }
 }

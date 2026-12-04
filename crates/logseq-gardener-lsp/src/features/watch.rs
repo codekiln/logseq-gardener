@@ -31,7 +31,7 @@ type GardenWatcher = notify::PollWatcher;
 #[cfg(not(target_os = "macos"))]
 type GardenWatcher = notify::RecommendedWatcher;
 
-use crate::features::{diagnostics, inlay_hints, rename};
+use crate::features::{diagnostics, inlay_hints, rename, tokens};
 use crate::positions::{Paths, path_to_uri, uri_to_path};
 use crate::server::Server;
 
@@ -179,9 +179,11 @@ fn changed(server: &mut Server, paths: BTreeSet<PathBuf>) {
         .collect();
     if paths.contains(Path::new(CONFIG_PATH)) {
         // New settings can change every title, so everything is read again.
+        let hidden = server.index.settings().hidden_properties.clone();
         server.load("Reading the garden again");
         diagnostics::refresh(server, &[]);
         inlay_hints::refresh(server, None);
+        tokens::refresh(server, &hidden);
         return;
     }
     // The documents whose text may have changed.

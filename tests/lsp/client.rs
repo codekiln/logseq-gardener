@@ -206,6 +206,8 @@ pub struct Options {
     pub creates_files: bool,
     /// Fetch inlay hints again on `workspace/inlayHint/refresh`.
     pub refreshes_hints: bool,
+    /// Fetch semantic tokens again on `workspace/semanticTokens/refresh`.
+    pub refreshes_tokens: bool,
 }
 
 impl Default for Options {
@@ -218,6 +220,7 @@ impl Default for Options {
             show_document: true,
             creates_files: true,
             refreshes_hints: true,
+            refreshes_tokens: true,
         }
     }
 }
@@ -365,6 +368,7 @@ impl Client {
                             "relativePatternSupport": true,
                         },
                         "inlayHint": {"refreshSupport": options.refreshes_hints},
+                        "semanticTokens": {"refreshSupport": options.refreshes_tokens},
                         "workspaceEdit": {
                             "documentChanges": true,
                             "resourceOperations": operations,
