@@ -82,7 +82,7 @@ pub(crate) fn semantic_tokens_full(
     };
     let mut data = Vec::new();
     let (mut line, mut character) = (0, 0);
-    for token in document.syntax_tokens() {
+    for token in document.syntax_tokens_hiding(&server.index.settings().hidden_properties) {
         let range = server.encoding.range(document, token.range);
         // A token may not span lines unless the client says it can show one; none of
         // Logseq's links does in practice.

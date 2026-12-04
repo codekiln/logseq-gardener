@@ -99,6 +99,14 @@ impl IndexedDocument {
     /// task, every token is `finished` and [`TokenKind::Text`] tokens cover the text between
     /// them, from the marker to the end of the line.
     pub fn syntax_tokens(&self) -> Vec<SyntaxToken> {
+        self.syntax_tokens_hiding(&[])
+    }
+
+    /// The tokens of [`IndexedDocument::syntax_tokens`], where a property line whose key is
+    /// one of `hidden` is also one [`TokenKind::HiddenProperty`] token. `hidden` holds keys
+    /// in lower case, such as a garden's `:block-hidden-properties` from
+    /// [`crate::garden_settings::GardenSettings::hidden_properties`].
+    pub fn syntax_tokens_hiding(&self, hidden: &[String]) -> Vec<SyntaxToken> {
         let mut found: Vec<SyntaxToken> = self
             .occurrences
             .iter()
@@ -139,10 +147,10 @@ impl IndexedDocument {
                 finished_lines.push(line);
             }
         }
-        let hidden: Vec<SourceRange> = self
+        let hidden_lines: Vec<SourceRange> = self
             .properties
             .iter()
-            .filter(|line| HIDDEN.contains(&line.key.as_str()))
+            .filter(|line| HIDDEN.contains(&line.key.as_str()) || hidden.contains(&line.key))
             .map(|line| {
                 SourceRange::new(
                     line.key_range.start,
@@ -150,13 +158,13 @@ impl IndexedDocument {
                 )
             })
             .collect();
-        if !hidden.is_empty() {
+        if !hidden_lines.is_empty() {
             found.retain(|token| {
-                !hidden
+                !hidden_lines
                     .iter()
                     .any(|line| line.start <= token.range.start && token.range.end <= line.end)
             });
-            found.extend(hidden.into_iter().map(|range| SyntaxToken {
+            found.extend(hidden_lines.into_iter().map(|range| SyntaxToken {
                 range,
                 kind: TokenKind::HiddenProperty,
                 finished: false,
