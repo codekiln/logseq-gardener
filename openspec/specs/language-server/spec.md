@@ -1422,3 +1422,12 @@ The semantic token legend SHALL add the type `string` after `comment`, and the s
 
 - **WHEN** `pages/Notes.md` writes `- Eat ^^ripe [[Pear]] now^^ and ==soon==` and `- DONE ^^Pick^^`, and a client asks for its tokens
 - **THEN** `^^ripe `, ` now^^` and `==soon==` are `string` tokens without modifiers, `[[Pear]]` is `class`, and `^^Pick^^` is `string` with the `deprecated` modifier
+
+### Requirement: Macros in the semantic tokens
+
+The semantic token legend SHALL add the type `function` after `string`, and the server SHALL send each `Macro` syntax token as `function`.
+
+#### Scenario: A query and a page embed
+
+- **WHEN** `pages/Notes.md` writes `- {{query (task TODO)}}`, `- {{embed [[Pear]]}}` and ``- `{{video x}}` ``, and a client asks for its tokens
+- **THEN** `{{query`, `{{embed` and each `}}` are `function` tokens, `[[Pear]]` is `class`, and the inline code has no token
