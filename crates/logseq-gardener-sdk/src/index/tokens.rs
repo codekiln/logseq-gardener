@@ -5,7 +5,8 @@
 //! `{{query (task TODO)}}` is marked at its opening braces and name and at its closing braces.
 //! A property line Logseq hides, such as `id:: …` or `collapsed:: true`, is one token from
 //! its key to the end of its value. A block such as `#+BEGIN_QUERY` … `#+END_QUERY` is
-//! marked at `#+BEGIN_QUERY` and at `#+END_QUERY`.
+//! marked at `#+BEGIN_QUERY` and at `#+END_QUERY`. Each line of a drawer such as
+//! `:LOGBOOK:` … `:END:` is one token, which Logseq shows folded and dimmed.
 
 use super::priorities::priority_of;
 use super::task_markers::{marker_of, title_at};
@@ -41,6 +42,8 @@ pub enum TokenKind {
     HiddenProperty,
     /// `#+BEGIN_NAME` or `#+END_NAME` of a block such as `#+BEGIN_QUERY` … `#+END_QUERY`.
     BlockDelimiter,
+    /// One line of a drawer such as `:LOGBOOK:` … `:END:`, without the white space around it.
+    Drawer,
 }
 
 /// One place of Logseq syntax in a document.
@@ -97,7 +100,8 @@ impl IndexedDocument {
     /// marker, priority, macro delimiter and block delimiter of the document, in source
     /// order. A token that starts inside the one before it is left out, so no two tokens
     /// overlap. A property line whose key Logseq hides is one [`TokenKind::HiddenProperty`]
-    /// token in place of the tokens inside it. [`TokenKind::Highlight`] tokens cover each
+    /// token in place of the tokens inside it, and each line of a drawer is one
+    /// [`TokenKind::Drawer`] token in the same way. [`TokenKind::Highlight`] tokens cover each
     /// highlight between the tokens inside it. On the first line of a finished
     /// task, every token is `finished` and [`TokenKind::Text`] tokens cover the text between
     /// them, from the marker to the end of the line.
@@ -166,15 +170,29 @@ impl IndexedDocument {
                 )
             })
             .collect();
-        if !hidden_lines.is_empty() {
+        let drawer_lines = self
+            .drawers
+            .iter()
+            .flat_map(|drawer| lines_of(self.source(), *drawer))
+            .collect::<Vec<_>>();
+        let whole_lines: Vec<(SourceRange, TokenKind)> = hidden_lines
+            .into_iter()
+            .map(|range| (range, TokenKind::HiddenProperty))
+            .chain(
+                drawer_lines
+                    .into_iter()
+                    .map(|range| (range, TokenKind::Drawer)),
+            )
+            .collect();
+        if !whole_lines.is_empty() {
             found.retain(|token| {
-                !hidden_lines
+                !whole_lines
                     .iter()
-                    .any(|line| line.start <= token.range.start && token.range.end <= line.end)
+                    .any(|(line, _)| line.start <= token.range.start && token.range.end <= line.end)
             });
-            found.extend(hidden_lines.into_iter().map(|range| SyntaxToken {
+            found.extend(whole_lines.into_iter().map(|(range, kind)| SyntaxToken {
                 range,
-                kind: TokenKind::HiddenProperty,
+                kind,
                 finished: false,
             }));
         }
@@ -208,6 +226,23 @@ impl IndexedDocument {
         }
         found
     }
+}
+
+/// Each line of `range` that holds more than white space, from its first character that is
+/// not white space to its last.
+fn lines_of(source: &str, range: SourceRange) -> Vec<SourceRange> {
+    let mut lines = Vec::new();
+    let mut at = range.start;
+    for line in range.text(source).split_inclusive('\n') {
+        let trimmed = line.trim_start();
+        let text = trimmed.trim_end();
+        if !text.is_empty() {
+            let start = at + line.len() - trimmed.len();
+            lines.push(SourceRange::new(start, start + text.len()));
+        }
+        at += line.len();
+    }
+    lines
 }
 
 /// The part of `range` from the first `open` to the last `close`, which is the link inside an

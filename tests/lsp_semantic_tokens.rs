@@ -231,6 +231,31 @@ fn semantic_tokens_dim_each_property_line_logseq_hides() {
 }
 
 #[test]
+fn semantic_tokens_dim_each_line_of_a_drawer() {
+    let garden = Garden::empty();
+    garden.write("logseq/config.edn", "{}\n");
+    garden.write(
+        "pages/Notes.md",
+        "- TODO Pick [[Pear]]\n  :LOGBOOK:\n  CLOCK: [2026-12-03 Thu 15:20:11]\n  :END:\n- Wash [[Pear]]\n",
+    );
+    let mut client = Client::start(&garden, Options::default());
+    let found = tokens(&mut client, &garden, "pages/Notes.md");
+    let expected: Vec<(String, String)> = [
+        ("TODO", "keyword"),
+        ("[[Pear]]", "class"),
+        (":LOGBOOK:", "comment"),
+        ("CLOCK: [2026-12-03 Thu 15:20:11]", "comment"),
+        (":END:", "comment"),
+        ("[[Pear]]", "class"),
+    ]
+    .iter()
+    .map(|(text, kind)| ((*text).to_owned(), (*kind).to_owned()))
+    .collect();
+    assert_eq!(found, expected);
+    assert_eq!(client.shutdown().code(), Some(0));
+}
+
+#[test]
 fn semantic_tokens_dim_each_property_line_the_garden_hides() {
     let garden = Garden::empty();
     garden.write(

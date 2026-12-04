@@ -150,6 +150,9 @@ pub struct IndexedDocument {
     /// `#+BEGIN_NAME` and `#+END_NAME` of every block such as `#+BEGIN_QUERY` …
     /// `#+END_QUERY`, in source order.
     pub block_delimiters: Vec<SourceRange>,
+    /// Every drawer, such as `:LOGBOOK:` … `:END:`, from its opening line through `:END:`,
+    /// in source order.
+    pub drawers: Vec<SourceRange>,
     /// Every bullet, in source order.
     pub bullets: Vec<Bullet>,
     /// Every `SCHEDULED: <…>` and `DEADLINE: <…>` date with a `yyyy-MM-dd` date, from `<`
@@ -605,6 +608,7 @@ impl GardenIndex {
             highlights: found.highlights,
             macros: found.macros,
             block_delimiters: found.block_delimiters,
+            drawers: found.drawers,
             bullets,
             document,
         };
