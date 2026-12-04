@@ -93,10 +93,7 @@ fn semantic_tokens_mark_links_tags_block_references_properties_dates_and_tasks()
     );
     assert_eq!(
         tokens(&mut client, &garden, "pages/Pear.md"),
-        owned(&[
-            ("id", "property"),
-            ("66f1a2b0-0000-4000-8000-000000000001", "macro"),
-        ])
+        owned(&[("id:: 66f1a2b0-0000-4000-8000-000000000001", "comment")])
     );
     // A document the index does not hold has no tokens.
     let answer = client.request(
@@ -180,6 +177,30 @@ fn semantic_tokens_mark_the_name_and_braces_of_each_macro() {
     ]
     .iter()
     .map(|(text, kind)| ((*text).to_owned(), (*kind).to_owned()))
+    .collect();
+    assert_eq!(found, expected);
+    assert_eq!(client.shutdown().code(), Some(0));
+}
+
+#[test]
+fn semantic_tokens_dim_each_property_line_logseq_hides() {
+    let garden = Garden::empty();
+    garden.write("logseq/config.edn", "{}\n");
+    garden.write(
+        "pages/Notes.md",
+        "- Pick [[Pear]]\n  collapsed:: true\n  colour:: [[red]]\n  heading:: 2\n",
+    );
+    let mut client = Client::start(&garden, Options::default());
+    let found = tokens_with_modifiers(&mut client, &garden, "pages/Notes.md");
+    let expected: Vec<(String, String, u64)> = [
+        ("[[Pear]]", "class", 0),
+        ("collapsed:: true", "comment", 0),
+        ("colour", "property", 0),
+        ("[[red]]", "class", 0),
+        ("heading:: 2", "comment", 0),
+    ]
+    .iter()
+    .map(|(text, kind, bits)| ((*text).to_owned(), (*kind).to_owned(), *bits))
     .collect();
     assert_eq!(found, expected);
     assert_eq!(client.shutdown().code(), Some(0));

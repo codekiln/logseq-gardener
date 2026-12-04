@@ -3,6 +3,8 @@
 //! The first line of a finished task is marked whole, so an editor can strike it through as
 //! Logseq does, and so is each highlight, `^^text^^` or `==text==`. A macro such as
 //! `{{query (task TODO)}}` is marked at its opening braces and name and at its closing braces.
+//! A property line Logseq hides, such as `id:: …` or `collapsed:: true`, is one token from
+//! its key to the end of its value.
 
 use super::priorities::priority_of;
 use super::task_markers::{marker_of, title_at};
@@ -33,6 +35,9 @@ pub enum TokenKind {
     Highlight,
     /// The opening braces and name of a macro, such as `{{query`, or its closing braces.
     Macro,
+    /// A property line whose key Logseq hides from the reader, such as `id:: …` or
+    /// `collapsed:: true`, from the key to the end of the value.
+    HiddenProperty,
 }
 
 /// One place of Logseq syntax in a document.
@@ -49,10 +54,47 @@ pub struct SyntaxToken {
 /// `.canceled` and `.cancelled` a line through the text.
 const FINISHED: [&str; 3] = ["DONE", "CANCELED", "CANCELLED"];
 
+/// The property keys Logseq 0.10.15 hides from the reader, from `hidden-built-in-properties`
+/// in the graph parser's `property.cljs`. The block view leaves out a line with one of them.
+const HIDDEN: [&str; 30] = [
+    "id",
+    "custom-id",
+    "background-color",
+    "background_color",
+    "heading",
+    "collapsed",
+    "created-at",
+    "updated-at",
+    "last-modified-at",
+    "created_at",
+    "last_modified_at",
+    "query-table",
+    "query-properties",
+    "query-sort-by",
+    "query-sort-desc",
+    "ls-type",
+    "hl-type",
+    "hl-page",
+    "hl-stamp",
+    "hl-color",
+    "logseq.macro-name",
+    "logseq.macro-arguments",
+    "logseq.order-list-type",
+    "logseq.tldraw.page",
+    "logseq.tldraw.shape",
+    "todo",
+    "doing",
+    "now",
+    "later",
+    "done",
+];
+
 impl IndexedDocument {
     /// Every link, tag, embed, block reference, block id, property key, planning date, task
-    /// marker, priority and macro delimiter of the document, in source order. A token that starts inside the
-    /// one before it is left out, so no two tokens overlap. [`TokenKind::Highlight`] tokens
+    /// marker, priority and macro delimiter of the document, in source order. A token that
+    /// starts inside the one before it is left out, so no two tokens overlap. A property line
+    /// whose key Logseq hides is one [`TokenKind::HiddenProperty`] token in place of the
+    /// tokens inside it. [`TokenKind::Highlight`] tokens
     /// cover each highlight between the tokens inside it. On the first line of a finished
     /// task, every token is `finished` and [`TokenKind::Text`] tokens cover the text between
     /// them, from the marker to the end of the line.
@@ -96,6 +138,29 @@ impl IndexedDocument {
             if let Some(line) = task_tokens(self.source(), bullet.start, &mut found) {
                 finished_lines.push(line);
             }
+        }
+        let hidden: Vec<SourceRange> = self
+            .properties
+            .iter()
+            .filter(|line| HIDDEN.contains(&line.key.as_str()))
+            .map(|line| {
+                SourceRange::new(
+                    line.key_range.start,
+                    line.value_range.end.max(line.key_range.end + 2),
+                )
+            })
+            .collect();
+        if !hidden.is_empty() {
+            found.retain(|token| {
+                !hidden
+                    .iter()
+                    .any(|line| line.start <= token.range.start && token.range.end <= line.end)
+            });
+            found.extend(hidden.into_iter().map(|range| SyntaxToken {
+                range,
+                kind: TokenKind::HiddenProperty,
+                finished: false,
+            }));
         }
         found.sort();
         let mut end = 0;

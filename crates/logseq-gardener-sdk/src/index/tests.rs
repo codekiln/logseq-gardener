@@ -1267,6 +1267,7 @@ fn syntax_tokens_mark_the_logseq_syntax_of_a_document_in_source_order() {
         .map(|token| (token.range.text(&notes), token.kind))
         .collect();
     let reference = format!("(({FIRST}))");
+    let id_line = format!("id:: {FIRST}");
     assert_eq!(
         found,
         [
@@ -1285,10 +1286,38 @@ fn syntax_tokens_mark_the_logseq_syntax_of_a_document_in_source_order() {
             ("{{embed", TokenKind::Macro),
             ("[[Pear]]", TokenKind::Page),
             ("}}", TokenKind::Macro),
-            ("id", TokenKind::PropertyKey),
-            (FIRST, TokenKind::Block),
+            (id_line.as_str(), TokenKind::HiddenProperty),
             ("TODO", TokenKind::TaskMarker),
             ("<2026-01-02 Fri>", TokenKind::PlanningDate),
+        ]
+    );
+}
+
+#[test]
+fn syntax_tokens_mark_each_property_line_logseq_hides_as_one_token() {
+    let notes = "collapsed:: true\n\n- Pick [[Pear]]\n  collapsed:: true\n  Heading:: 2\n  background-color:: [[red]]\n  colour:: [[red]]\n  created-at::\n- DONE Wash\n  done:: 1700000000\n";
+    let garden = Garden::new(&[("pages/Notes.md", notes)]);
+    let index = garden.load();
+    let document = index.document(Path::new("pages/Notes.md")).unwrap();
+    let found: Vec<(&str, TokenKind)> = document
+        .syntax_tokens()
+        .iter()
+        .map(|token| (token.range.text(notes), token.kind))
+        .collect();
+    assert_eq!(
+        found,
+        [
+            ("collapsed:: true", TokenKind::HiddenProperty),
+            ("[[Pear]]", TokenKind::Page),
+            ("collapsed:: true", TokenKind::HiddenProperty),
+            ("Heading:: 2", TokenKind::HiddenProperty),
+            ("background-color:: [[red]]", TokenKind::HiddenProperty),
+            ("colour", TokenKind::PropertyKey),
+            ("[[red]]", TokenKind::Page),
+            ("created-at::", TokenKind::HiddenProperty),
+            ("DONE", TokenKind::TaskMarker),
+            (" Wash", TokenKind::Text),
+            ("done:: 1700000000", TokenKind::HiddenProperty),
         ]
     );
 }
