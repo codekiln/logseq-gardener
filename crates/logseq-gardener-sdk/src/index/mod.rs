@@ -87,7 +87,7 @@ pub use hints::{BlockHint, HINT_CHARACTERS};
 pub use hover::{BlockSummary, PageSummary, SUMMARY_LINES, Summary};
 pub use lines::{LineIndex, LinePosition};
 pub use logbook::{ClockSummary, ClockTime, SUMMARY_CLOCK_LINES};
-pub use namespace_macros::{NamespacePage, NamespaceTree, namespace_macro_at};
+pub use namespace_macros::{NamespaceMacro, NamespacePage, NamespaceTree, namespace_macro_at};
 pub use new_ids::{
     BlockIdWrite, BlockReference, IdRefusal, ReferenceRefusal, id_line_edit, new_block_id,
 };
