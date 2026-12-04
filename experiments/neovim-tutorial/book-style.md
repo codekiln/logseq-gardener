@@ -1,0 +1,280 @@
+# How LazyVim for Ambitious Developers teaches, and what our tutorials take from it
+
+The model for the `lsg lsp` tutorial series is [LazyVim for Ambitious Developers](https://lazyvim-ambitious-devs.phillips.codes/) by Dusty Phillips (2024). The book is free to read online. Phillips teaches one key at a time, in the first person, from their own daily use of LazyVim. Phillips says what to press, describes what the screen does, shows a screenshot of it, and gives a way to remember the key. When a key is awkward or a feature can confuse, Phillips says so and gives the way out.
+
+**Scope:** the book is a guide, not a tutorial. Our tutorials keep the Diataxis tutorial form and take the book's voice and attitude only: first person, personal, candid, the teacher's own habits, light humour about the tools. Keep anything that helps the learner remember a key, such as its mnemonic or, when it has none, where the key comes from. Leave out other explanations, history and asides; they belong in explanation pages.
+
+The analysis below rests on the book's own text and images. Chapters read: the [landing page](https://lazyvim-ambitious-devs.phillips.codes/) and table of contents, [chapter 1](https://lazyvim-ambitious-devs.phillips.codes/course/chapter-1/) (installation), [chapter 2](https://lazyvim-ambitious-devs.phillips.codes/course/chapter-2/) (modes), [chapter 3](https://lazyvim-ambitious-devs.phillips.codes/course/chapter-3/) (moving around), [chapter 4](https://lazyvim-ambitious-devs.phillips.codes/course/chapter-4/) (opening files), [chapter 5](https://lazyvim-ambitious-devs.phillips.codes/course/chapter-5/) (configuration), [chapter 6](https://lazyvim-ambitious-devs.phillips.codes/course/chapter-6/) (editing), [chapter 7](https://lazyvim-ambitious-devs.phillips.codes/course/chapter-7/) (text objects), [chapter 9](https://lazyvim-ambitious-devs.phillips.codes/course/chapter-9/) (buffers and layouts), [chapter 10](https://lazyvim-ambitious-devs.phillips.codes/course/chapter-10/) (language servers), [chapter 11](https://lazyvim-ambitious-devs.phillips.codes/course/chapter-11/) (go to definition, references and hover, the keys our first lesson teaches), [chapter 15](https://lazyvim-ambitious-devs.phillips.codes/course/chapter-15/) (source control) and [chapter 20](https://lazyvim-ambitious-devs.phillips.codes/course/chapter-20/) (where to go next). codekiln's notes on the book appear in a separate section, as a record of what codekiln found useful.
+
+## How the book proceeds
+
+**The order follows a working day in the editor.** The table of contents runs from installation, modes, moving around and opening files, through configuration, editing, text objects, registers, buffers and windows, to language servers, code navigation, search and replace, source control, AI, debugging and testing. It ends with a long plugin-configuration chapter and "Where To Go Next". Each chapter uses only what earlier chapters taught.
+
+**Setup comes once, at the start, and the book says it is the hard part.** Chapter 1 handles terminal, font, Neovim and LazyVim installation, then marks the end of it: "Ok, you have completed the most difficult section of this book and you're finally ready to start LazyVim!" ([ch. 1](https://lazyvim-ambitious-devs.phillips.codes/course/chapter-1/)). Later chapters assume a working editor.
+
+**An idea comes before its keys.** Chapter 2 explains modes before mode keys: "This is the crux of what modal editing means: The behaviour of a given key depends on the current mode." ([ch. 2](https://lazyvim-ambitious-devs.phillips.codes/course/chapter-2/)). Chapter 6 gives a grammar before the verbs: "Verbs come first, so the structure is always `<verb><count><motion>`." ([ch. 6](https://lazyvim-ambitious-devs.phillips.codes/course/chapter-6/)). Chapter 9 settles vocabulary before any window key: "I'll stick with the Vim definitions of these words so that you can switch between this book and most Vim documentation" ([ch. 9](https://lazyvim-ambitious-devs.phillips.codes/course/chapter-9/)). Each model is short, and the book says where it stops working: section 6.1.1 is titled "A Note on Insert Mode" and opens "Like all models, this one is not perfect."
+
+**New material is framed as an extension of what the reader knows.** "Armed with the navigation keybindings you've already learned and the ability to enter and leave Insert mode at will" ([ch. 6](https://lazyvim-ambitious-devs.phillips.codes/course/chapter-6/)). "The verbs are the same verbs you have already learned" ([ch. 7](https://lazyvim-ambitious-devs.phillips.codes/course/chapter-7/)). "you can do this easily using `Control-o`, as we discussed in Chapter 3" ([ch. 11](https://lazyvim-ambitious-devs.phillips.codes/course/chapter-11/)).
+
+**Keys come before configuration.** The reader moves around a file and opens files before editing any configuration. Chapter 5 then asks for a new config file and tells the reader to make it with the file tools from chapter 4: "The easiest way to create this file is to open one of the existing config files" ([ch. 5](https://lazyvim-ambitious-devs.phillips.codes/course/chapter-5/)). Each configuration change is the author's own, made to fix something the author met in an earlier chapter, such as giving mini.files an "open in root" key.
+
+**Early steps are one key each; later steps are larger.** Chapter 3 moves through Seek, scrolling, counts, Find, words and line targets in short sections. By chapter 15 the sections are independent and assume more: lazygit gets a short prose section, an install command and a key, and "Lazygit takes a bit of study to get used to." ([ch. 15](https://lazyvim-ambitious-devs.phillips.codes/course/chapter-15/)).
+
+**The book defers detail and says where it will come.** "We'll cover registers in detail in Chapter 8. For now, it is enough to know that `Control-r` followed by the plus key ... will paste text from the Clipboard" ([ch. 2](https://lazyvim-ambitious-devs.phillips.codes/course/chapter-2/)). When a step needs something from a later chapter, it gives a short bulleted recipe and a pointer: "We'll go into this in more detail in the next chapter, but for now, these steps should be sufficient" ([ch. 4](https://lazyvim-ambitious-devs.phillips.codes/course/chapter-4/)).
+
+**Confusion is predicted and answered on the spot.** Phillips names the surprise before it happens and gives the recovery:
+
+- "if you see a message to "Show More" use `G` (i.e. `Shift+g`) to skip to the end" ([ch. 1](https://lazyvim-ambitious-devs.phillips.codes/course/chapter-1/))
+- "If you miscounted or misguessed and jump too far, don't worry!" ([ch. 3](https://lazyvim-ambitious-devs.phillips.codes/course/chapter-3/))
+- "You will inevitably forget the `return` statement at the beginning of a plugins file at some point." ([ch. 5](https://lazyvim-ambitious-devs.phillips.codes/course/chapter-5/))
+- "If I press `u` the entire paragraph will be lost. That's ok, though, because I can redo using `Control-r`." ([ch. 6](https://lazyvim-ambitious-devs.phillips.codes/course/chapter-6/))
+- On language servers, "sometimes it just needs to be given a good kick with `:lsp restart`", and on health checks, "Don't expect to see green check marks across the board; you'll make yourself crazy." ([ch. 10](https://lazyvim-ambitious-devs.phillips.codes/course/chapter-10/))
+
+For a failure Phillips hit, the book tells the story and the workaround: a Cypress folder with its own `tsconfig.json` narrows the file picker, so Phillips presses `<Space>fF` instead ([ch. 4](https://lazyvim-ambitious-devs.phillips.codes/course/chapter-4/)).
+
+**Checking that a tool works is its own step.** Chapter 10 has a section called "Validating Things Installed Cleanly". It uses `<Space>cl`, which "presents a picker of installed LSPs and useful information about whether they are working", then `:LazyHealth`, then `:checkhealth` only if needed ([ch. 10](https://lazyvim-ambitious-devs.phillips.codes/course/chapter-10/)).
+
+**Chapters end with a prose summary and the next topic.** "In this chapter, we learned how to navigate code files using go to definition and references ... In the next chapter, we'll learn all about searching text both in the current file and globally across a project." ([ch. 11](https://lazyvim-ambitious-devs.phillips.codes/course/chapter-11/)). The book has no formal exercises. It sometimes asks the reader to practise inline: "Open a largish file in Neovim ... and experiment with moving the cursor" ([ch. 3](https://lazyvim-ambitious-devs.phillips.codes/course/chapter-3/)). The last chapter asks the reader to reread the book and to keep a cheat sheet: "I recommend handwriting it; it'll stick in your memory longer." ([ch. 20](https://lazyvim-ambitious-devs.phillips.codes/course/chapter-20/)).
+
+## Rhetoric
+
+**Phillips writes as "I", talks to "you", and uses "we" for the book's path.** "I" carries the author's habits and opinions: "`Control-o` is the non-modal control-based keybinding that I use most often. I should honestly bind it to something more accessible, I use it so much." ([ch. 3](https://lazyvim-ambitious-devs.phillips.codes/course/chapter-3/)). "We" marks what the book covers: "In the next chapter, we'll discuss Vim's core feature" ([ch. 1](https://lazyvim-ambitious-devs.phillips.codes/course/chapter-1/)).
+
+**An instruction is a plain imperative, followed by what the reader sees.** "To invoke `flash`, press the `s` key in Normal mode. ... The first thing to notice when you press `s` is that the text fades to a uniform colour and there's a little lightning symbol in the status bar indicating that Flash mode is active" ([ch. 3](https://lazyvim-ambitious-devs.phillips.codes/course/chapter-3/)). The description names colours, positions and status-bar symbols, so the reader can check their own screen against it. Chapter 15 does the same for git signs: "The left-hand column holds symbols for files that have been staged." ([ch. 15](https://lazyvim-ambitious-devs.phillips.codes/course/chapter-15/)).
+
+**Every key gets a mnemonic, or an admission that there is none.** Mnemonic letters are bold: "**d**own and **u**p", "e**X**tra". When a key has no good reason behind it, Phillips says so: "I have no idea why these keybindings were chosen. There is no mnemonic." ([ch. 3](https://lazyvim-ambitious-devs.phillips.codes/course/chapter-3/)). "Sorry, but I have no mnemonic to remember `q`. I have a feeling it was just the last available key on the keyboard!" ([ch. 6](https://lazyvim-ambitious-devs.phillips.codes/course/chapter-6/)). "Yeah, `K` is a pretty stupid mnemonic to remember, but `H` and `?` were already taken." ([ch. 11](https://lazyvim-ambitious-devs.phillips.codes/course/chapter-11/)).
+
+**Phillips states their opinions and their own setup, and lets the reader choose.** "I want to be upfront and honest here: I don't personally use the Snacks Explorer." ([ch. 4](https://lazyvim-ambitious-devs.phillips.codes/course/chapter-4/)). "I don't recommend you make this change; `h` and `l` will work better for most anybody who isn't me." ([ch. 5](https://lazyvim-ambitious-devs.phillips.codes/course/chapter-5/)). "Personally, I have disabled the Bufferline plugin altogether" ([ch. 9](https://lazyvim-ambitious-devs.phillips.codes/course/chapter-9/)). The chapter 15 summary leaves the choice open: "Whatever works for you, LazyVim provides the integrations you need."
+
+**Phillips names what is awkward and warns where people slip.** "This completion menu is disturbingly unintuitive to navigate. You're probably going to want to bookmark this section" ([ch. 2](https://lazyvim-ambitious-devs.phillips.codes/course/chapter-2/)). "Have I built enough suspense? Pay attention, because you will forget this." ([ch. 7](https://lazyvim-ambitious-devs.phillips.codes/course/chapter-7/)). On buffers that look like tabs: "The two buffers at the left _are not tabs_. Have I emphasized that too many times?" ([ch. 9](https://lazyvim-ambitious-devs.phillips.codes/course/chapter-9/)).
+
+**Humour is light and aimed at the tools.** "You now know as much as I do about `ed`, and trust me, you don't want to know more." ([ch. 1](https://lazyvim-ambitious-devs.phillips.codes/course/chapter-1/)). "Deleting marks is probably up there with "how do I quit Vim" for most common queries!" ([ch. 11](https://lazyvim-ambitious-devs.phillips.codes/course/chapter-11/)). "Add some nested ssh sessions if you really want to make a mess." ([ch. 15](https://lazyvim-ambitious-devs.phillips.codes/course/chapter-15/)).
+
+**Reasons are short and come from the author's experience.** Phillips explains modal editing through their own repetitive strain injury ([ch. 1](https://lazyvim-ambitious-devs.phillips.codes/course/chapter-1/)) and the arrow-key rule through hand health ([ch. 3](https://lazyvim-ambitious-devs.phillips.codes/course/chapter-3/)). The next instruction follows the reason closely. Theory stays thin: chapter 10 says what a language server gives the reader and moves on to installing one.
+
+**Examples come from the author's real work.** Phillips fixes a typo in the heading of the section the reader is reading: "I want to fix the typo in the heading of this section, changing `Test` to `Text`." ([ch. 3](https://lazyvim-ambitious-devs.phillips.codes/course/chapter-3/)). The text-object examples come from "editing Python code and Svelte components" ([ch. 7](https://lazyvim-ambitious-devs.phillips.codes/course/chapter-7/)).
+
+**Reassurance is brief.** "If that sounds confusing, don't worry." "Your brain and muscle memory will adapt more quickly than you expect" ([ch. 2](https://lazyvim-ambitious-devs.phillips.codes/course/chapter-2/)).
+
+**The book names its own modes** ("Space mode", "Go To mode", "Seek mode", "Unimpaired mode"). Our tutorials use the names LazyVim and Neovim show on screen; see codekiln's note on "Space Mode" below.
+
+## Visuals
+
+**Screenshots show the state the reader should reach.** Each screenshot follows the sentence that tells the reader to press a key, and comes before the next instruction. A short sentence points to it ("On my setup this looks as follows:", "Consider this screenshot:", "Have a look at this screenshot"), and a numbered caption sits below it: "Figure 11. Flash Mode Active", "Figure 28. Operator Pending Menu", "Figure 51. Mark in Sign Column". The text after the image tells the reader what to look at in it: "The first two lines, which are slightly shaded, are providing context, rather than being part of the buffer." ([ch. 11](https://lazyvim-ambitious-devs.phillips.codes/course/chapter-11/)).
+
+**Screenshots cover popups and changes that are hard to describe.** Which-key menus after pressing a prefix key (`z`, `[`, `<Space>w`, `<Space>gh`), mode indicators, picker layouts, highlight labels, git signs in the gutter, a diagnostic overlay, and error messages such as "Figure 84. Diffget Error" ([ch. 15](https://lazyvim-ambitious-devs.phillips.codes/course/chapter-15/)). The same code shown before and after an action gets a pair of screenshots: "Figure 42. Code With No Folds" and "Figure 43. Collapsed Folds" ([ch. 9](https://lazyvim-ambitious-devs.phillips.codes/course/chapter-9/)). A plain cursor move gets no screenshot.
+
+**Editing commands are shown in text.** Chapter 6 has no figures or listings at all; each effect is a bullet pairing a command with its result, such as "`dh` to delete the character to the left of the cursor", or a sentence such as "if you type `5ifoo<Escape>`, Neovim will insert `foofoofoofoofoo` for you." ([ch. 6](https://lazyvim-ambitious-devs.phillips.codes/course/chapter-6/)). Chapter 7 adds sample text with the cursor marked by `|`, as in "Listing 19. A Plain Text Paragraph": "There are a hand|ful of" ([ch. 7](https://lazyvim-ambitious-devs.phillips.codes/course/chapter-7/)).
+
+**Text diagrams show motion.** Listing 10 marks where `w` and `W` stop on one line of code ([ch. 3](https://lazyvim-ambitious-devs.phillips.codes/course/chapter-3/)):
+
+```
+myObj.methodName('foo', 'bar', 'baz')
+-----ww---------w-w--w--ww--w--ww--w---->
+------------------------W------W-------->
+```
+
+The book has no drawn diagrams; every image is a screenshot.
+
+**Code listings carry a caption and come before their explanation.** "Listing 14. Mini.files Custom Keymaps" follows the instruction to create the file, and the next section walks through the entry's parts ([ch. 5](https://lazyvim-ambitious-devs.phillips.codes/course/chapter-5/)).
+
+**Tables are rare.** Chapter 9 has "Table 1. Closing Buffer Commands", a reference list of related commands ([ch. 9](https://lazyvim-ambitious-devs.phillips.codes/course/chapter-9/)).
+
+**Screenshots are taken in one dark theme, with light versions on the server.** File names follow `images/book/chapter-3/seek-active-dark.png`, and `seek-active-light.png` also exists.
+
+**Keys are written in backticks, with words for modifiers:** `Control-d`, `Shift+4`, `<Space>fc`, `<Enter>`, `:help scrolling`. A shifted key is spelled out the first time: "`G` (i.e. `Shift+g`)".
+
+**The book uses no NOTE or TIP boxes.** Warnings and asides sit in the sentence or in parentheses.
+
+## What codekiln's notes single out
+
+codekiln's notes are in logseq-encode-garden. The book page is [LV4AD](https://github.com/codekiln/logseq-encode-garden/blob/main/pages/LV4AD.md), with the alias `Person/Dusty Phillips/Book/24/LazyVim for Ambitious Developers`, and it links one page per chapter: [Ch 01](https://github.com/codekiln/logseq-encode-garden/blob/main/pages/LV4AD___Ch___01%20Intro%20and%20Install.md), [Ch 02](https://github.com/codekiln/logseq-encode-garden/blob/main/pages/LV4AD___Ch___02%20Modal%20Editing.md), [Ch 03](https://github.com/codekiln/logseq-encode-garden/blob/main/pages/LV4AD___Ch___03%20Getting%20Around.md), [Ch 04](https://github.com/codekiln/logseq-encode-garden/blob/main/pages/LV4AD___Ch___04%20Opening%20Files.md), [Ch 05](https://github.com/codekiln/logseq-encode-garden/blob/main/pages/LV4AD___Ch___05%20Plugin%20Basics.md), [Ch 06](https://github.com/codekiln/logseq-encode-garden/blob/main/pages/LV4AD___Ch___06%20Basic%20Editing.md) and [Ch 07](https://github.com/codekiln/logseq-encode-garden/blob/main/pages/LV4AD___Ch___07%20Objects%20and%20Operator-pending%20Mode.md). The author pages are [Person/Dusty Phillips](https://github.com/codekiln/logseq-encode-garden/blob/main/pages/Person___Dusty%20Phillips.md) and [Person/Dusty Phillips/GitHub/dotfiles](https://github.com/codekiln/logseq-encode-garden/blob/main/pages/Person___Dusty%20Phillips___GitHub___dotfiles.md). An older copy of the chapter 1 highlights sits in Logseq's recycle folder at `logseq/.recycle/pages_Person___Dusty Phillips___Book___24___LazyVim for Ambitious Developers.md`.
+
+- **Editing configuration inside LazyVim.** "I really appreciate how Dusty Phillips assumes we are going to edit these files in LazyVim when giving these instructions" (Ch 05 notes).
+- **Candour about pain points.** On LazyVim keeping plugins from conflicting: "I'm heartened to hear this pain-point acknowledged" (Ch 01 notes).
+- **Reasons from experience and history.** "I never thought about modal editing as a way to prevent RSI before" and "Wow, I didn't know the ed -> sed history. Cool." (Ch 01 notes).
+- **Mnemonics.** codekiln turned them into flashcards, one card per key family. codekiln's journal for [2026-09-11](https://github.com/codekiln/logseq-encode-garden/blob/main/journals/2026_09_11.md) says codekiln wants keyboard shortcuts modelled in Logseq to help build a memory palace.
+- **Screenshots.** Reading away from the computer: "It's a bit difficult for me to imagine the interface here, reading this away from my computer" (Ch 04 notes). Where a screenshot was missing from codekiln's copy, codekiln could not tell whether their editor matched: "I'm unsure whether my LazyVim is actually allowing me to do the fuzzy search."
+- **Invented mode names confused codekiln.** "I still get distracted by the term Space Mode, thinking it has to do with outer space" (Ch 05 notes).
+
+### How codekiln organised the notes, and what that means for our keys
+
+codekiln keeps one page per chapter, one child page per section, and under each section one flashcard page per group of related keys. For example, [LV4AD/Ch/03 Getting Around/08 Jump History](https://github.com/codekiln/logseq-encode-garden/blob/main/pages/LV4AD___Ch___03%20Getting%20Around___08%20Jump%20History.md) embeds [Jump List Back and Forward](https://github.com/codekiln/logseq-encode-garden/blob/main/pages/LV4AD___Ch___03%20Getting%20Around___08%20Jump%20History___Jump%20List%20Back%20and%20Forward.md), which reads:
+
+> What Keyshort jumps back to where you came from in the jump list, and what jumps forward again?
+>
+> `<C-o>` — **o**lder position ("go to the place I jumped from")
+> `<C-i>` — opposite of `<C-o>`; steps forward through jump history
+
+Each card asks what key does a task, and answers with the key, its mnemonic and a one-line reminder of what it does. Keys that belong together share a card: `Ctrl-o` with `Ctrl-i`, `zt` with `zb` and `zz`, lowercase root keys with uppercase cwd keys. The chapter page quotes the book's paragraph and embeds the card right under it, so the card stays tied to the passage that taught it.
+
+For our tutorials, this structure suggests:
+
+- **Teach keys in pairs or small families when they belong together.** Introduce `Ctrl-o` and `Ctrl-i` in the same step, as the draft lesson already does.
+- **Make each key's first appearance answer a task question.** The step should let the learner say "to read a page without leaving, press `K`". A sentence that starts from the task ("To read a page without leaving this one, press `K`") gives the card its question directly.
+- **Keep the mnemonic and the one-line effect next to the key.** These are the parts codekiln copied onto every card.
+- **Give a lesson's keys their own pages that the lesson embeds.** In the docs garden, a page such as `lsg/Keyshort/LazyVim/Follow a Link` could hold the key, its mnemonic and what it does, and the tutorial step could embed it. The "What You've Learned" section could then embed the same pages, giving the learner a review list that links back to the steps. This is a proposal; the docs garden has no such pages yet.
+
+## Style guide for our tutorials
+
+These rules apply inside the page shape from [Logseq/Entity/Diataxis/Tutorial](https://github.com/codekiln/logseq-encode-garden/blob/main/pages/Logseq___Entity___Diataxis___Tutorial.md). Each example rewrites a passage of [lsg/Tutorial/Neovim/Follow Links Between Pages](../../logseq-gardener-docs/pages/lsg___Tutorial___Neovim___Follow%20Links%20Between%20Pages.md).
+
+### Say what to press, then what the screen does
+
+Give the key, then describe the screen in terms the learner can match: where a window opens, what colour or text appears, what the status line shows. Put the screenshot right after that description.
+
+Before:
+
+> Now type `:LspInfo` and press Enter. You're looking for `logseq_gardener` among the active clients, with your practice copy's `logseq-gardener-docs` folder as its root directory. If you see it, you're set. Press `q` to close the report.
+
+After:
+
+> Now press `<Space>cl`. A window opens with a report on the language servers attached to this file. Find the line that says `logseq_gardener`. Just below it, the root directory should be your practice copy's `logseq-gardener-docs` folder.
+>
+> ![LSP report with the logseq_gardener client and its root directory](../assets/tutorial-neovim-lspinfo.png)
+>
+> If you see that, the server is reading your garden. Press `q` to close the report.
+
+### Give each key a way to remember it, or say it has none
+
+A mnemonic goes right after the key's first use, with the letter in bold. When the key has no sensible reason, say so in one sentence; the learner stops looking for one.
+
+Before:
+
+> Find the heading `Get started`. Put your cursor anywhere inside `[[lsg/How To/Install with mise]]` and press `K`.
+
+After:
+
+> Find the heading `Get started`. Put your cursor anywhere inside `[[lsg/How To/Install with mise]]` and press `K` (that's `Shift+k`). There's no good mnemonic for `K`; it's the key Vim has always used to look up the word under the cursor, and in a garden the word under the cursor is a page.
+
+Before:
+
+> Keep your cursor on that same link and press `gd`.
+
+After:
+
+> Keep your cursor on that same link and press `gd`, for **g**o to **d**efinition. In code it jumps to where a function is defined. In a garden, a page link is defined by its page.
+
+### Share your own habit and the reason for it
+
+Speak as the teacher in the room. Say which key you use most and why, briefly. Keep the reason to what you do and what it saves you.
+
+Before:
+
+> This is the habit I most want you to take away: follow links as deep as you like, and trust `Ctrl-o` to bring you home.
+
+After:
+
+> `Ctrl-o` is the key I press most in a garden. I follow any link that looks interesting, because I know `Ctrl-o` takes me back to where I was reading, one jump at a time.
+
+### Name the likely problem, what it looks like, and the fix
+
+When a step can fail, describe what the learner will see when it fails and what to do. Put it in the step where it happens.
+
+Before:
+
+> Take a look at the folder `logseq/` here, with `config.edn` inside it. That file is how the language server knows it's in a Logseq garden. If you ever open a page and nothing in this lesson works, check that you started Neovim inside a folder like this one.
+
+After:
+
+> Take a look at the folder `logseq/` here, with `config.edn` inside it. That file tells the language server it's in a Logseq garden. If `K` later says there's no information under the cursor, or `gd` does nothing, quit Neovim, `cd` into the folder that holds `logseq/`, and open the page again.
+
+### Point out the detail on screen that the learner would miss
+
+Use "Look at" or "Notice" for a detail the learner needs later. Pair a detail that is hard to describe with a screenshot.
+
+Before:
+
+> Back in `lsg.md`, look under `Get started` for the line `{{embed ((23ecf0c0-bef8-45bf-8fa8-26a273de5901))}}`. Right after it, in a dimmer colour, Neovim shows the first line of the block it embeds. The file holds only the id; the server fills in the text so you can read it in place.
+
+After:
+
+> Back in `lsg.md`, look under `Get started` for the line `{{embed ((23ecf0c0-bef8-45bf-8fa8-26a273de5901))}}`. Right after the closing braces, in grey, you'll see the first line of the block it embeds.
+>
+> ![An embed line in lsg.md with the embedded block's text shown in grey after it](../assets/tutorial-neovim-embed-hint.png)
+>
+> That grey text is drawn by the server; the file holds only the id. Try moving your cursor onto it: the cursor skips past it, because it isn't part of the file.
+
+### Use a key from an earlier lesson by name, with a link
+
+When a lesson relies on a key taught before, name the key and link the lesson that taught it. One clause is enough.
+
+Before (a sentence a later lesson might write):
+
+> Go back to where you were.
+
+After:
+
+> Press `Ctrl-o` to go back, as you did in [[lsg/Tutorial/Neovim/Follow Links Between Pages]].
+
+### Give a short recipe for anything the lesson doesn't teach yet
+
+When a step needs something taught later, give the minimum commands and a link to where it is explained. Keep the explanation for that later page.
+
+Before:
+
+> Neovim with `lsg lsp` set up, as [[lsg/How To/Edit a Garden in Neovim]] shows. I'll give you LazyVim's keys; the how-to has the plain Neovim ones if you need them.
+
+After: this passage already follows the rule. Keep it.
+
+### End with a short prose summary and the next lesson's topic
+
+Close the lesson the way a teacher closes a session: what you can now do, something to practise, and what next time covers. Name the next lesson's subject so "the next lesson" means something.
+
+Before:
+
+> Keep your practice copy; we'll use it in the next lesson. When you're finished with it, remove it from your clone with `git worktree remove ../lsg-practice`.
+
+After:
+
+> Keep your practice copy. In the next lesson, we'll use it to find every page that links to the one you're reading. When you're finished with the series, remove the copy with `git worktree remove ../lsg-practice`.
+
+### Write keys the same way every time
+
+- Keys in backticks: `K`, `gd`, `Ctrl-o`, `<Space>cl`, `:LspInfo`.
+- Spell out a shifted letter the first time: `K` (that's `Shift+k`).
+- Use the names Neovim and LazyVim show on screen for windows and menus. Leave modes and features unnamed when the screen gives them no name.
+
+### Keep humour to the tools
+
+A light remark about an odd key or a strange file name is welcome. Aim it at the software, and keep it occasional.
+
+Before:
+
+> Look at the file name for a second: the garden writes each `/` of a page title as `___`. You'll see that pattern everywhere.
+
+After:
+
+> Look at the file name for a second: the garden writes each `/` of a page title as `___`. It looks odd, but file names can't hold `/`, and you'll be reading `___` everywhere from now on.
+
+## Visuals for the draft lesson
+
+Store each image in `logseq-gardener-docs/assets/` with a `tutorial-neovim-` prefix and link it as `![alt](../assets/name.png)`. Place each image right after the sentence that describes it, before the next instruction. Logseq Markdown has no figure captions, so the alt text and the sentence before the image do the captioning.
+
+| Step | Image | What it shows |
+| --- | --- | --- |
+| 1. Make a practice copy | Text listing in a code block, no image | The practice folder with `logseq/config.edn`, `pages/` and `assets/`, so the learner knows what "a folder like this one" looks like. Produce it with `ls` or `tree -L 2` output pasted as text. |
+| 2. Open the home page and check the server | `tutorial-neovim-lspinfo.png` | The LSP report with the `logseq_gardener` client line and the root directory line visible. Crop to those lines. |
+| 3. Read a page in a hover window | `tutorial-neovim-hover.png` | `lsg.md` with the cursor on `[[lsg/How To/Install with mise]]` and the hover window open, showing the title, the count of linking places and the first lines. |
+| 4. Follow a link | `tutorial-neovim-gd-landing.png` | The install page after `gd`, with the file name `lsg___How To___Install with mise.md` visible in the window's title or status line, and the `see-also::` line visible at the top. |
+| 5. Find your way back | `tutorial-neovim-jump-path.svg` | A diagram of the path taken: `lsg.md` → Install with mise → Install a Release Archive, with `gd` arrows forward, `Ctrl-o` arrows back and `Ctrl-i` arrows forward again. A text listing in the style of the book's Listing 10 works too. |
+| 6. Follow an embedded block | `tutorial-neovim-embed-hint.png` | The `{{embed ((…))}}` line with the grey inline text after it. |
+| 6. Follow an embedded block | `tutorial-neovim-embed-landing.png` | The install page after `gd` on the id, with the cursor on the block that carries `id:: 23ecf0c0-…`. |
+
+### How to produce them
+
+**Screenshots of nvim in tmux.** Open the practice copy in a tmux pane of fixed size (for example `tmux resize-pane -x 100 -y 30`) using LazyVim's default colour scheme, so every image has the same width and colours. Drive the keys with `tmux send-keys`, then capture the pane:
+
+```sh
+tmux capture-pane -e -p -t <pane> > step3.ansi
+```
+
+`-e` keeps the colours. Convert the ANSI capture to PNG or SVG with [charmbracelet/freeze](https://github.com/charmbracelet/freeze) (`freeze step3.ansi -o tutorial-neovim-hover.png`). A floating window such as the hover or the LSP report appears in the capture because tmux sees the whole screen Neovim draws.
+
+**Scripted screenshots for repeatability.** [charmbracelet/vhs](https://github.com/charmbracelet/vhs) runs a tape file that types the keys and saves a `Screenshot` at each step. A tape per lesson lets us regenerate every image after a release changes what the hover or report shows. Neither freeze nor vhs is installed on this machine yet; both install through mise.
+
+**Window screenshots as a fallback.** On macOS, `screencapture -l <window-id>` captures the Ghostty window directly. The result depends on the window size and font, so it is harder to keep consistent across a series.
+
+**Diagrams as SVG.** Hand-write the jump-path diagram as a small SVG with text labels for page names and keys, and colours defined with `currentColor` so it reads on the published site's light and dark backgrounds. For a motion along one line, a fenced text listing like the book's Listing 10 needs no tooling.
+
+**Light and dark variants.** The book keeps `-dark` and `-light` versions of each screenshot. Start with dark captures only. Add light versions if the published site gains a theme switch that can choose between them.
