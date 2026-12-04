@@ -32,7 +32,7 @@ see-also:: [[lsg/How To/Read a Published Garden Offline]], [[lsg/Ref/Publish Opt
 		- Save registers `lsg-sw.js` with the folder that holds it as its scope, such as `/gitpa/`. The worker then handles only requests to that folder of the same site, and passes every other request to the network.
 		- The worker keeps each response with status 200 that a page of the garden requests, in one cache named `lsg-offline:` followed by the scope, such as `lsg-offline:/gitpa/`. It skips audio, video, search index files and any response above 256 KB.
 		- A page request goes to the network first. A response of 200 is shown and replaces the copy. A response of 404 or 410 is shown and deletes the copy. When the network fails, or gives no answer within 4 seconds, the copy is shown, with a line above the page that names the day it was saved. With no copy, the browser shows its own offline page.
-		- Remove offline copies deletes the cache and unregisters the worker.
+		- Remove offline copies deletes the cache and unregisters the worker. The worker stops saving pages, and deletes the cache again once a copy it was still saving is done.
 	- ## Limits
 		- | Limit | Value |
 		  | --- | --- |

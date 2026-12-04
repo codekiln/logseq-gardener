@@ -5,8 +5,10 @@ const BUILD = '__BUILD__', PAGES = __PAGES__, BYTES = __BYTES__, ITEM = __ITEM__
 const SCOPE = new URL(registration.scope), NAME = 'lsg-offline:' + SCOPE.pathname, RECORD = SCOPE.href + '?lsg-offline-record';
 // The record maps each stored address to [size, saved time, last use]; `build` is the worker
 // version that last checked the stored pages.
-let record = null, queue = Promise.resolve(), dirty = false;
-const serial = task => (queue = queue.then(task, task));
+// `off` is set when the reader chooses Remove: queued work then does nothing until the next
+// navigation, which reaches this worker only once the reader has chosen Save again.
+let record = null, queue = Promise.resolve(), dirty = false, off = false;
+const serial = task => { const run = () => (off ? undefined : task()); return (queue = queue.then(run, run)); };
 const open = () => caches.open(NAME);
 const load = async () => {
 if (record) return record;
@@ -81,14 +83,14 @@ return new Response(copy.body, { status: 200, statusText: copy.statusText, heade
 // A new version asks the network about every stored page, two at a time and after the reader's
 // own request, and deletes those it no longer serves. Any other answer keeps the copy.
 const check = async () => {
-const pages = await serial(async () => {
+const pages = (await serial(async () => {
 await load();
 if (record.build === BUILD) return [];
 record.build = BUILD;
 dirty = true;
 await save();
 return Object.keys(record.pages);
-});
+})) || [];
 const next = async () => {
 for (let url; (url = pages.shift());) {
 try {
@@ -103,6 +105,15 @@ const kept = (request, url) => request.method === 'GET' && url.origin === SCOPE.
 && url.href !== RECORD && !request.headers.has('range') && !/^(audio|video|track)$/.test(request.destination)
 && !/\/lsg-search-[^/]*\.json$/.test(url.pathname);
 const media = response => /^(audio|video)\//.test(response.headers.get('content-type') || '');
+// Remove offline copies sends the cache's name. Once a copy still being saved is done, the record
+// is forgotten and the cache deleted again, because that save may have opened it after the page
+// deleted it.
+const clear = () => { record = null; dirty = false; return caches.delete(NAME); };
+addEventListener('message', event => {
+if (event.data !== NAME) return;
+off = true;
+event.waitUntil(queue.then(clear, clear));
+});
 addEventListener('install', () => skipWaiting());
 addEventListener('activate', event => event.waitUntil((async () => {
 await registration.navigationPreload?.enable();
@@ -112,6 +123,7 @@ addEventListener('fetch', event => {
 const request = event.request, url = new URL(request.url);
 if (!kept(request, url)) return;
 const key = url.href.split('#')[0], navigate = request.mode === 'navigate';
+if (navigate) off = false;
 const network = (async () => (navigate && await event.preloadResponse) || fetch(request))();
 const saved = response => {
 if (response.status === 200 && response.type === 'basic' && !media(response)) event.waitUntil(store(key, response.clone()));

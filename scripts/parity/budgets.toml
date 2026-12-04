@@ -288,7 +288,8 @@ garden_growth_kb = 0
 # plugin has no table or a table lacks a row. parity:budgets checks script_styles_gzip_kb (module
 # and stylesheets together) and page_growth_gzip_kb (the largest fixture page with the plugin's
 # entry, against the build without the key) on the fixture garden. parity:build-bench checks
-# build_ms_per_page on the pinned encode garden with the plugin turned on alone. parity:perf
+# build_ms_per_page on the pinned encode garden with the plugin turned on alone, against a copy of
+# the garden without the key: the median over paired rounds. parity:perf
 # --first-party marks phone_heap_growth_mb: the heap after playing across 20 navigations, against
 # the same visit without the plugin.
 [plugins.ableton-set]

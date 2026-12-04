@@ -52,7 +52,8 @@ jobs:
       - uses: jdx/mise-action@e6a8b3978addb5a52f2b4cd9d91eafa7f0ab959d # v4
         with:
           version: 2026.9.5
-      # Five builds per variant; the fastest counts, which keeps runner noise below the budgets.
+      # Five builds per variant: the fastest counts for the no-op plugins, and the median of five
+      # paired rounds for first-party plugins and keys, which keeps runner noise below the budgets.
       - run: mise run parity:build-bench --garden target/encode-garden --runs 5
 
   # Offline reading (offline-reading): the worker, the menu items and the stored copies in

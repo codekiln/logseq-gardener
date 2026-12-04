@@ -37,7 +37,9 @@ say('This browser could not turn on offline reading.');
 });
 remove.addEventListener('click', async () => {
 done();
-try { await (await mine())?.unregister(); } catch {}
+// The cache's name tells the worker to stop saving and to delete the cache again once a copy it
+// is still saving is done. Without a registration, `it.unregister` throws and the catch ends it.
+try { const it = await mine(); it?.active?.postMessage(name); await it.unregister(); } catch {}
 await caches.delete(name);
 show(false);
 say('Offline copies removed.');

@@ -52,9 +52,10 @@ PAGES = {
 CONFIG = '{:publishing/all-pages-public? true %s :lsg/install {:name "Offline Garden" :short-name "Offline" :icon "assets/app-icon.png"}}\n'
 DAY_MS = 24 * 60 * 60 * 1000
 
-# What the test server does: refuse every connection, delay page navigations, answer HEAD with a
-# status, and the HEAD requests it received.
-SERVER = {'down': False, 'slow': 0, 'head': None, 'heads': []}
+# What the test server does: refuse every connection, delay page navigations, delay the paths that
+# end with a key of `delay` by its seconds, answer HEAD with a status, and the HEAD requests it
+# received.
+SERVER = {'down': False, 'slow': 0, 'delay': {}, 'head': None, 'heads': []}
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
@@ -72,6 +73,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return
         if SERVER['slow'] and self.path.endswith('/'):
             time.sleep(SERVER['slow'])
+        for suffix, seconds in SERVER['delay'].items():
+            if self.path.endswith(suffix):
+                time.sleep(seconds)
         super().do_GET()
 
     def do_HEAD(self):
@@ -349,14 +353,30 @@ def check_reading(browser, garden, served, base, root_base, results):
     results['not_found_deletes_copy'] = True
 
     visit(page, f'{a}Off/One/')
-    # Remove from the keyboard: the cache and the registration are gone and Save is back.
-    menu_item(page, '[data-lsg-offline-remove]')
-    expect(page.locator('[data-lsg-offline-status]')).to_have_text('Offline copies removed.')
-    page.wait_for_function("navigator.serviceWorker.getRegistrations().then((r) => r.length === 0)")
+    # Remove from the keyboard: the cache and the registration are gone and Save is back. A file
+    # the page asked for just before arrives two seconds later, after Remove, and is not saved.
+    SERVER['delay'] = {'/lsg-search.css': 2}
+    try:
+        page.evaluate("(url) => { fetch(url); }", f'{a}lsg-search.css')
+        menu_item(page, '[data-lsg-offline-remove]')
+        expect(page.locator('[data-lsg-offline-status]')).to_have_text('Offline copies removed.')
+        page.wait_for_function("navigator.serviceWorker.getRegistrations().then((r) => r.length === 0)")
+        page.wait_for_timeout(2500)
+    finally:
+        SERVER['delay'] = {}
     assert page.evaluate('caches.keys()') == []
     page.locator('[data-lsg-more]').click()
     expect(page.locator('[data-lsg-offline-save]')).to_be_visible()
     results['remove_deletes_cache_and_worker'] = True
+    # A page opened after Remove is not kept.
+    visit(page, f'{a}Off/Three/')
+    page.wait_for_timeout(1000)
+    assert page.evaluate('caches.keys()') == []
+    # Save again in the same tab: pages are kept again.
+    save(page)
+    visit(page, f'{a}Off/Two/')
+    settle(page, name, lambda s: has(s, f'{a}Off/Two/'))
+    results['save_after_remove_stores_again'] = True
     assert not errors, errors
     context.close()
 
