@@ -1,12 +1,13 @@
 //! What a `{{namespace …}}` macro lists: the tree of pages under a namespace, as Logseq
 //! 0.10.15 draws it in place of the macro.
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use super::queries::named_macro_at;
-use super::{GardenIndex, PageId, Reference, SourceRange};
-use crate::namespaces::RowFilter;
-use crate::page_names::lookup_key;
+use super::{GardenIndex, PageId, Reference, SourceRange, Target};
+use crate::namespaces::{Row, RowFilter};
+use crate::page_names::{has_outer_space, lookup_key, reference_key, remove_boundary_slashes};
 
 /// A `{{namespace …}}` macro in a document.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -26,8 +27,8 @@ pub struct NamespacePage {
     pub label: String,
     /// How many levels below the namespace the page is: 0 for a child of the namespace.
     pub depth: usize,
-    /// The page's file relative to the garden root, or `None` for a namespace parent that
-    /// has no file.
+    /// The page's file relative to the garden root, or `None` for a page that has no file:
+    /// a namespace parent, or a name only links write.
     pub path: Option<PathBuf>,
 }
 
@@ -59,15 +60,17 @@ impl NamespaceTree {
         text
     }
 
-    /// The start of each page's file, in tree order. A page without a file has no place.
+    /// The start of each page's file, in tree order and once per file. A page without a
+    /// file has no place, and a name that is an alias leads to its page's file.
     pub fn places(&self) -> Vec<Reference> {
+        let mut seen = BTreeSet::new();
         self.pages
             .iter()
-            .filter_map(|page| {
-                Some(Reference {
-                    path: page.path.clone()?,
-                    range: SourceRange::new(0, 0),
-                })
+            .filter_map(|page| page.path.clone())
+            .filter(|path| seen.insert(path.clone()))
+            .map(|path| Reference {
+                path,
+                range: SourceRange::new(0, 0),
             })
             .collect()
     }
@@ -97,9 +100,9 @@ pub fn namespace_macro_at(source: &str, offset: usize) -> Option<NamespaceMacro>
 }
 
 impl GardenIndex {
-    /// The pages under the namespace `name`, ignoring letter case. A namespace parent that
-    /// no page has as its title is listed without a file, as Logseq lists the page it
-    /// creates for it.
+    /// The pages under the namespace `name`, ignoring letter case. Logseq creates a page for
+    /// each namespace parent of a title and for each name a link, tag or property value
+    /// writes, with its namespace parents, so those are listed too, without a file.
     pub fn namespace_tree(&self, name: &str) -> NamespaceTree {
         let title = match self.page_id(name) {
             PageId::Document(path) => self.documents.get(&path).and_then(|d| d.title.clone()),
@@ -108,12 +111,14 @@ impl GardenIndex {
         let depth_of = |name: &str| name.split('/').count();
         let base = depth_of(name);
         let mut rows = self.namespaces.descendants_of(name, RowFilter::All);
+        rows.extend(self.linked_names_under(name, &rows));
         rows.sort_by_cached_key(|row| row.name.split('/').map(lookup_key).collect::<Vec<_>>());
         let pages = rows
             .into_iter()
             .map(|row| {
-                let path = match row.stored.then(|| self.page_id(&row.name)) {
-                    Some(PageId::Document(path)) => Some(path),
+                // A link's name can be the alias of a page, which then holds its file.
+                let path = match self.page_id(&row.name) {
+                    PageId::Document(path) => Some(path),
                     _ => None,
                 };
                 NamespacePage {
@@ -128,6 +133,61 @@ impl GardenIndex {
             name: title.unwrap_or_else(|| name.to_owned()),
             pages,
         }
+    }
+
+    /// The names under the namespace `name` that only links write, and their namespace
+    /// parents, each in the spelling of its first link. Names already in `rows` stay out.
+    fn linked_names_under(&self, name: &str, rows: &[Row]) -> Vec<Row> {
+        let prefix = format!("{}/", lookup_key(name));
+        let listed: BTreeSet<String> = rows.iter().map(|row| lookup_key(&row.name)).collect();
+        let mut found: BTreeMap<String, Row> = BTreeMap::new();
+        let links = self
+            .page_links
+            .range(prefix.clone()..)
+            .take_while(|(key, _)| key.starts_with(&prefix));
+        for (key, writers) in links {
+            if listed.contains(key) || found.contains_key(key) {
+                continue;
+            }
+            let Some(spelling) = self.link_spelling(key, writers) else {
+                continue;
+            };
+            let ends = spelling.match_indices('/').map(|(end, _)| end);
+            for end in ends.chain([spelling.len()]) {
+                let part = &spelling[..end];
+                let part_key = lookup_key(part);
+                if part_key.starts_with(&prefix) && !listed.contains(&part_key) {
+                    found.entry(part_key).or_insert_with(|| Row {
+                        name: part.to_owned(),
+                        stored: false,
+                    });
+                }
+            }
+        }
+        found.into_values().collect()
+    }
+
+    /// How the first document that writes the page name `key` spells it, without the
+    /// slashes Logseq drops from its ends. `None` for a name with a space at either end,
+    /// which Logseq keeps apart from every page title.
+    fn link_spelling<'a>(
+        &self,
+        key: &str,
+        writers: impl IntoIterator<Item = &'a PathBuf>,
+    ) -> Option<String> {
+        writers.into_iter().find_map(|path| {
+            self.documents
+                .get(path)?
+                .occurrences
+                .iter()
+                .find_map(|occurrence| match &occurrence.target {
+                    Target::Page(written) if reference_key(written) == key => {
+                        let name = remove_boundary_slashes(written);
+                        (!has_outer_space(name)).then(|| name.to_owned())
+                    }
+                    _ => None,
+                })
+        })
     }
 
     /// The `{{namespace …}}` macro at an offset of a document and the pages it lists.
