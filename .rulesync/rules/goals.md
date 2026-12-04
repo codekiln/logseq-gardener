@@ -8,7 +8,7 @@ description: "Who lsg is for and what codekiln expects from work on lsg"
 
 ## Start from codekiln's taste, and design defaults that serve others
 
-codekiln is the first user of `lsg`. The design of `lsg` starts from codekiln's taste and daily work: Logseq Markdown gardens kept in ghq repositories, edited in LazyVim inside tmux. When a design depends on codekiln's setup, read codekiln's dotfiles (`ghq list --full-path --exact github.com/codekiln/dotfiles`).
+codekiln is the first user of `lsg`. Refer to codekiln as they. The design of `lsg` starts from codekiln's taste and daily work: Logseq Markdown gardens kept in ghq repositories, edited in LazyVim inside tmux. When a design depends on codekiln's setup, read codekiln's dotfiles (`ghq list --full-path --exact github.com/codekiln/dotfiles`).
 
 When you design a feature, find the part of codekiln's preference that serves anyone with a similar setup, and make that part the default. The model is David Heinemeier Hansson's [Omarchy](https://omarchy.org/), which ships one person's carefully chosen setup as defaults that others can take whole, in the spirit of omakase, the chef's-choice menu. Keep what is personal to codekiln, such as machine paths, private repositories and personal names, out of `lsg`'s defaults.
 
