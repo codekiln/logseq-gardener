@@ -1,7 +1,7 @@
 //! The Logseq syntax in one document, for an editor to colour: each place that names a page,
 //! a block or a property key, each planning date, and each block's task marker and priority.
 //! The first line of a finished task is marked whole, so an editor can strike it through as
-//! Logseq does.
+//! Logseq does, and so is each highlight, `^^text^^` or `==text==`.
 
 use super::priorities::priority_of;
 use super::task_markers::{marker_of, title_at};
@@ -28,6 +28,8 @@ pub enum TokenKind {
     Priority,
     /// The text between the other tokens of a finished task's first line.
     Text,
+    /// The text of a highlight, `^^text^^` or `==text==`, between the other tokens inside it.
+    Highlight,
 }
 
 /// One place of Logseq syntax in a document.
@@ -46,10 +48,11 @@ const FINISHED: [&str; 3] = ["DONE", "CANCELED", "CANCELLED"];
 
 impl IndexedDocument {
     /// Every link, tag, embed, block reference, block id, property key, planning date, task
-    /// marker and priority of the document, in source order. A token that starts inside the one before it is
-    /// left out, so no two tokens overlap. On the first line of a finished task, every token
-    /// is `finished` and [`TokenKind::Text`] tokens cover the text between them, from the
-    /// marker to the end of the line.
+    /// marker and priority of the document, in source order. A token that starts inside the
+    /// one before it is left out, so no two tokens overlap. [`TokenKind::Highlight`] tokens
+    /// cover each highlight between the tokens inside it. On the first line of a finished
+    /// task, every token is `finished` and [`TokenKind::Text`] tokens cover the text between
+    /// them, from the marker to the end of the line.
     pub fn syntax_tokens(&self) -> Vec<SyntaxToken> {
         let mut found: Vec<SyntaxToken> = self
             .occurrences
@@ -89,6 +92,22 @@ impl IndexedDocument {
             }
             keep
         });
+        if !self.highlights.is_empty() {
+            let mut highlights: Vec<SourceRange> = Vec::new();
+            for range in &self.highlights {
+                match highlights.last_mut() {
+                    Some(last) if range.start < last.end => last.end = last.end.max(range.end),
+                    _ => highlights.push(*range),
+                }
+            }
+            let pieces = gaps(&found, &highlights);
+            found.extend(pieces.into_iter().map(|range| SyntaxToken {
+                range,
+                kind: TokenKind::Highlight,
+                finished: false,
+            }));
+            found.sort();
+        }
         if !finished_lines.is_empty() {
             mark_finished(&mut found, &finished_lines);
         }
@@ -96,27 +115,44 @@ impl IndexedDocument {
     }
 }
 
+/// The parts of each of `spans` that no token of `found` covers. `found` and `spans` are in
+/// source order and neither has two ranges that overlap.
+fn gaps(found: &[SyntaxToken], spans: &[SourceRange]) -> Vec<SourceRange> {
+    let mut pieces = Vec::new();
+    let mut index = 0;
+    for span in spans {
+        while index < found.len() && found[index].range.end <= span.start {
+            index += 1;
+        }
+        let mut gap = span.start;
+        let mut each = index;
+        while each < found.len() && found[each].range.start < span.end {
+            let token = found[each].range;
+            if token.start > gap {
+                pieces.push(SourceRange::new(gap, token.start));
+            }
+            gap = gap.max(token.end);
+            each += 1;
+        }
+        if gap < span.end {
+            pieces.push(SourceRange::new(gap, span.end));
+        }
+    }
+    pieces
+}
+
 /// Marks the tokens on each finished line and adds [`TokenKind::Text`] tokens for the text
 /// between them. `lines` and `found` are in source order and no two tokens overlap.
 fn mark_finished(found: &mut Vec<SyntaxToken>, lines: &[SourceRange]) {
-    let mut text = Vec::new();
+    let text = gaps(found, lines);
     let mut index = 0;
     for line in lines {
         while index < found.len() && found[index].range.start < line.start {
             index += 1;
         }
-        let mut gap = line.start;
         while index < found.len() && found[index].range.start < line.end {
-            let token = &mut found[index];
-            token.finished = true;
-            if token.range.start > gap {
-                text.push(SourceRange::new(gap, token.range.start));
-            }
-            gap = gap.max(token.range.end);
+            found[index].finished = true;
             index += 1;
-        }
-        if gap < line.end {
-            text.push(SourceRange::new(gap, line.end));
         }
     }
     found.extend(text.into_iter().map(|range| SyntaxToken {

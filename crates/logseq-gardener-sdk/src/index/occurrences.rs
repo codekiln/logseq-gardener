@@ -170,6 +170,7 @@ pub(crate) struct Extracted {
     pub properties: Vec<PropertyLine>,
     pub block_ids: Vec<BlockIdSite>,
     pub asset_links: Vec<AssetLink>,
+    pub highlights: Vec<SourceRange>,
 }
 
 /// Read what a parsed document writes. Occurrences and asset links come back sorted by
@@ -188,6 +189,7 @@ pub(crate) fn extract(source: &str, blocks: &[Block]) -> Extracted {
         .found
         .asset_links
         .sort_by_key(|link| (link.range.start, link.range.end));
+    reader.found.highlights.sort();
     reader.found
 }
 
@@ -344,11 +346,33 @@ impl Reader<'_> {
                     }
                     self.inlines(label, base, depth + 1);
                 }
-                Inline::Emphasis { children, .. }
-                | Inline::Subscript { children, .. }
-                | Inline::Superscript { children, .. } => self.inlines(children, base, depth + 1),
+                Inline::Emphasis {
+                    emph,
+                    children,
+                    span,
+                } => {
+                    if let (Some(span), "Highlight") = (span, emph.as_str()) {
+                        self.highlight(base + span.0, base + span.1);
+                    }
+                    self.inlines(children, base, depth + 1);
+                }
+                Inline::Subscript { children, .. } | Inline::Superscript { children, .. } => {
+                    self.inlines(children, base, depth + 1)
+                }
                 _ => {}
             }
+        }
+    }
+
+    /// Record the highlight `^^text^^` or `==text==` at `start..end`, when the source there
+    /// opens and closes with the same delimiter.
+    fn highlight(&mut self, start: usize, end: usize) {
+        let text = SourceRange::new(start, end).text(self.source);
+        let marked = ["^^", "=="]
+            .iter()
+            .any(|mark| text.len() > 4 && text.starts_with(mark) && text.ends_with(mark));
+        if marked {
+            self.found.highlights.push(SourceRange::new(start, end));
         }
     }
 

@@ -1317,6 +1317,33 @@ fn syntax_tokens_mark_the_task_marker_and_priority_of_each_first_line() {
 }
 
 #[test]
+fn syntax_tokens_cover_each_highlight_between_the_tokens_inside_it() {
+    let notes = "- ^^ripe [[Pear]] now^^ ==soon== ^^ no^^ `==code==`\n- DONE ^^Pick^^ it\n- ^^outer ==inner== more^^\n";
+    let garden = Garden::new(&[("pages/Notes.md", notes)]);
+    let index = garden.load();
+    let document = index.document(Path::new("pages/Notes.md")).unwrap();
+    let found: Vec<(&str, TokenKind, bool)> = document
+        .syntax_tokens()
+        .iter()
+        .map(|token| (token.range.text(notes), token.kind, token.finished))
+        .collect();
+    assert_eq!(
+        found,
+        [
+            ("^^ripe ", TokenKind::Highlight, false),
+            ("[[Pear]]", TokenKind::Page, false),
+            (" now^^", TokenKind::Highlight, false),
+            ("==soon==", TokenKind::Highlight, false),
+            ("DONE", TokenKind::TaskMarker, true),
+            (" ", TokenKind::Text, true),
+            ("^^Pick^^", TokenKind::Highlight, true),
+            (" it", TokenKind::Text, true),
+            ("^^outer ==inner== more^^", TokenKind::Highlight, false),
+        ]
+    );
+}
+
+#[test]
 fn syntax_tokens_cover_the_first_line_of_a_finished_task() {
     let notes = "- DONE [#A] Pick [[Pear]] and #fruit  \n  SCHEDULED: <2026-01-02 Fri>\n- CANCELED Wash\n- CANCELLED [[Pear]]\n- TODO Eat [[Pear]]\n- ## DONE Pick\n";
     let garden = Garden::new(&[("pages/Notes.md", notes)]);

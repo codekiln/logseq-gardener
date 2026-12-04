@@ -134,3 +134,29 @@ fn semantic_tokens_mark_the_first_line_of_a_finished_task_deprecated() {
     assert_eq!(found, expected);
     assert_eq!(client.shutdown().code(), Some(0));
 }
+
+#[test]
+fn semantic_tokens_mark_highlights_around_the_links_inside_them() {
+    let garden = Garden::empty();
+    garden.write("logseq/config.edn", "{}\n");
+    garden.write(
+        "pages/Notes.md",
+        "- Eat ^^ripe [[Pear]] now^^ and ==soon==\n- DONE ^^Pick^^\n- `^^code^^` and ^^ spaced^^\n",
+    );
+    let mut client = Client::start(&garden, Options::default());
+    let found = tokens_with_modifiers(&mut client, &garden, "pages/Notes.md");
+    let expected: Vec<(String, String, u64)> = [
+        ("^^ripe ", "string", 0),
+        ("[[Pear]]", "class", 0),
+        (" now^^", "string", 0),
+        ("==soon==", "string", 0),
+        ("DONE", "keyword", 1),
+        (" ", "comment", 1),
+        ("^^Pick^^", "string", 1),
+    ]
+    .iter()
+    .map(|(text, kind, bits)| ((*text).to_owned(), (*kind).to_owned(), *bits))
+    .collect();
+    assert_eq!(found, expected);
+    assert_eq!(client.shutdown().code(), Some(0));
+}
