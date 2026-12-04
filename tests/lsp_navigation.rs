@@ -276,6 +276,48 @@ fn definition_on_a_planning_date_opens_that_days_journal() {
 }
 
 #[test]
+fn references_on_a_journal_list_the_tasks_planned_for_that_day() {
+    let garden = Garden::empty();
+    garden.write("logseq/config.edn", "{}\n");
+    garden.write("journals/2026_12_04.md", "- A Friday.\n");
+    let tasks = "- TODO Sow the beans\n  SCHEDULED: <2026-12-04 Fri 10:00 .+1w>\n- TODO Reap\n  DEADLINE: <2026-12-09 Wed>\n- Due [[Dec 9th, 2026]]\n";
+    garden.write("pages/Garden.md", tasks);
+    let mut client = Client::start(&garden, Options::default());
+    let journal = "journals/2026_12_04.md";
+
+    // From the plain text of a journal.
+    assert_eq!(
+        references(&mut client, &garden, journal, "A Friday", false),
+        [place("pages/Garden.md", "<2026-12-04 Fri 10:00 .+1w>")]
+    );
+    assert_eq!(
+        references(&mut client, &garden, journal, "A Friday", true),
+        [
+            place(journal, ""),
+            place("pages/Garden.md", "<2026-12-04 Fri 10:00 .+1w>")
+        ]
+    );
+    // From a link to a journal that has no file.
+    assert_eq!(
+        references(&mut client, &garden, "pages/Garden.md", "[[Dec 9th", false),
+        [
+            place("pages/Garden.md", "<2026-12-09 Wed>"),
+            place("pages/Garden.md", "[[Dec 9th, 2026]]"),
+        ]
+    );
+
+    // A task scheduled in an open buffer counts before it is saved.
+    let uri = garden.uri("pages/Garden.md");
+    client.open(&uri, tasks);
+    client.replace(&uri, 2, tasks, "<2026-12-09 Wed>", "<2026-12-04 Fri>");
+    let mut params = client.at(&garden.uri(journal), &garden.read(journal), "A Friday", 3);
+    params["context"] = json!({"includeDeclaration": false});
+    let found = client.request("textDocument/references", params);
+    assert_eq!(found.as_array().unwrap().len(), 2, "{found}");
+    assert_eq!(client.shutdown().code(), Some(0));
+}
+
+#[test]
 fn references_list_every_place_that_names_a_page_or_one_of_its_aliases() {
     let garden = Garden::copy();
     let mut client = Client::start(&garden, Options::default());

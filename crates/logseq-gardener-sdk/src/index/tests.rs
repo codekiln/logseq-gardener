@@ -596,6 +596,49 @@ fn references_follow_the_subject_at_an_offset() {
 }
 
 #[test]
+fn references_to_a_journal_include_its_planning_dates() {
+    let garden = Garden::new(&[
+        ("journals/2026_12_04.md", "- [[Dec 5th, 2026]]\n"),
+        (
+            "pages/Tasks.md",
+            "- TODO Call\n  SCHEDULED: <2026-12-04 Fri 10:00 .+1d>\n- DONE Pay\n  DEADLINE: <2026-12-04 Fri>\n- TODO Later\n  SCHEDULED: <2026-12-05 Sat>\n- ```\n  SCHEDULED: <2026-12-04 Fri>\n  ```\n- Not planned <2026-12-04 Fri>\n",
+        ),
+    ]);
+    let index = garden.load();
+
+    // A journal with a file: the planning dates of its day, in path and then source order.
+    let day = Subject::Page(document("journals/2026_12_04.md"));
+    assert_eq!(
+        places(&index, &index.references(&day, false)),
+        [
+            (
+                "pages/Tasks.md".to_owned(),
+                "<2026-12-04 Fri 10:00 .+1d>".to_owned()
+            ),
+            ("pages/Tasks.md".to_owned(), "<2026-12-04 Fri>".to_owned()),
+        ]
+    );
+    assert_eq!(index.references(&day, true).len(), 3);
+
+    // A journal without a file: its links and its planning dates.
+    let next = Subject::Page(index.page_id("Dec 5th, 2026"));
+    assert_eq!(
+        places(&index, &index.references(&next, false)),
+        [
+            (
+                "journals/2026_12_04.md".to_owned(),
+                "[[Dec 5th, 2026]]".to_owned()
+            ),
+            ("pages/Tasks.md".to_owned(), "<2026-12-05 Sat>".to_owned()),
+        ]
+    );
+
+    // A page that is no journal has none.
+    let tasks = Subject::Page(document("pages/Tasks.md"));
+    assert!(index.references(&tasks, false).is_empty());
+}
+
+#[test]
 fn summaries_show_a_page_and_a_block() {
     let garden = sample();
     let index = garden.load();

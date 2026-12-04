@@ -146,6 +146,19 @@ pub(super) fn planning_dates(text: &str) -> Vec<PlanningDate<'_>> {
     found
 }
 
+/// Each planning date in `text` whose text starts with a `yyyy-MM-dd` date, as
+/// [`planning_dates`] finds them, with that date. The range runs from `<` through `>`.
+pub(super) fn dated_planning_dates(text: &str) -> Vec<(SourceRange, JournalDate)> {
+    let iso = DateFormat::parse("yyyy-MM-dd").expect("a supported pattern");
+    planning_dates(text)
+        .into_iter()
+        .filter_map(|planning| {
+            let date = iso.read(planning.inside.split_whitespace().next()?)?;
+            Some((planning.range, date))
+        })
+        .collect()
+}
+
 /// The date of the planning date at `offset` of `text`, with the planning date's range. The
 /// offset may be anywhere from `<` through `>`, or just after `>`. `None` when no planning
 /// date is there, or when its text does not start with a `yyyy-MM-dd` date.

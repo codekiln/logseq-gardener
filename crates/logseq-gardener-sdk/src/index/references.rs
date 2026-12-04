@@ -139,7 +139,9 @@ impl GardenIndex {
         })
     }
 
-    /// Every range that names a subject, in path and then source order.
+    /// Every range that names a subject, in path and then source order. For a journal, that
+    /// includes each `SCHEDULED: <…>` and `DEADLINE: <…>` date of the journal's day, from `<`
+    /// through `>`.
     ///
     /// With `include_declaration`, the list starts with where the subject gets its name: the
     /// start of a page's file and the names in its `alias::` property, or the `id::` value of
@@ -165,6 +167,20 @@ impl GardenIndex {
                     } else {
                         found.push(place);
                     }
+                }
+                let day = match page {
+                    PageId::Journal(date) => Some(*date),
+                    PageId::Document(path) => self.documents.get(path).and_then(|d| d.journal),
+                    _ => None,
+                };
+                if let Some(day) = day {
+                    for document in self.documents.values() {
+                        for (range, _) in document.planning_dates.iter().filter(|(_, d)| *d == day)
+                        {
+                            found.push(at(document, *range));
+                        }
+                    }
+                    found.sort();
                 }
             }
             Subject::Block(id) => {
