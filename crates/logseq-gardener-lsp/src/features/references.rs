@@ -1,6 +1,6 @@
 //! `textDocument/references`: every place that names the page or block under the cursor,
 //! the blocks or pages a `{{query …}}` or `#+BEGIN_QUERY` block under the cursor matches,
-//! or the current page when the cursor is in plain text.
+//! the files of the pages a `{{namespace …}}` macro lists, or the current page when the cursor is in plain text.
 
 use logseq_gardener_sdk::index::QueryMatches;
 use lsp_types::{Location, MessageType, ReferenceParams};
@@ -22,6 +22,14 @@ pub(crate) fn references(
         return Ok(None);
     };
     let offset = server.encoding.document_offset(document, at.position);
+    if let Some((_, tree)) = server.index.namespace_at(&path, offset) {
+        return Ok(Some(
+            tree.places()
+                .into_iter()
+                .filter_map(|place| location(server, &place.path, place.range))
+                .collect(),
+        ));
+    }
     if let Some(found) =
         server
             .index

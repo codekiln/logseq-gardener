@@ -1,4 +1,5 @@
-//! `textDocument/hover`: a Markdown summary of the page or block a link names.
+//! `textDocument/hover`: a Markdown summary of the page or block a link names, or the tree
+//! of pages a `{{namespace …}}` macro lists.
 
 use lsp_types::{Hover, HoverContents, HoverParams, MarkupContent, MarkupKind};
 
@@ -14,6 +15,15 @@ pub(crate) fn hover(server: &mut Server, params: HoverParams) -> Answer<Option<H
         return Ok(None);
     };
     let offset = server.encoding.document_offset(document, at.position);
+    if let Some((range, tree)) = server.index.namespace_at(&path, offset) {
+        return Ok(Some(Hover {
+            contents: HoverContents::Markup(MarkupContent {
+                kind: MarkupKind::Markdown,
+                value: tree.markdown(),
+            }),
+            range: Some(server.encoding.range(document, range)),
+        }));
+    }
     Ok(server
         .index
         .summary_at(&path, offset)
