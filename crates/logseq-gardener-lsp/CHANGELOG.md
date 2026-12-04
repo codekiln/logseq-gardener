@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.81](https://github.com/codekiln/logseq-gardener/compare/v0.0.80...v0.0.81) - 2026-12-04
+
+### Added
+
+- *(lsp)* highlight the places in a page that name the link under the cursor (#815)
+
 ## [0.0.80](https://github.com/codekiln/logseq-gardener/compare/v0.0.79...v0.0.80) - 2026-12-04
 
 ### Changed
