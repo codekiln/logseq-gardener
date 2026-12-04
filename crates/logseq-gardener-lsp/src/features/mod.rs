@@ -14,4 +14,5 @@ pub(crate) mod rename;
 pub(crate) mod status;
 pub(crate) mod symbols;
 pub(crate) mod sync;
+pub(crate) mod tokens;
 pub(crate) mod watch;

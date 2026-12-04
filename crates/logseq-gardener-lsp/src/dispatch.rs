@@ -12,7 +12,7 @@ use lsp_types::notification::{
 use lsp_types::request::{
     CodeActionRequest, Completion, DocumentHighlightRequest, DocumentSymbolRequest, ExecuteCommand,
     FoldingRangeRequest, GotoDefinition, HoverRequest, InlayHintRequest, PrepareRenameRequest,
-    References, Rename, Request, WorkspaceSymbolRequest,
+    References, Rename, Request, SemanticTokensFullRequest, WorkspaceSymbolRequest,
 };
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -20,7 +20,7 @@ use serde_json::Value;
 
 use crate::features::{
     code_actions, commands, completion, definition, folding, highlights, hover, inlay_hints,
-    references, rename, status, symbols, sync, watch,
+    references, rename, status, symbols, sync, tokens, watch,
 };
 use crate::server::Server;
 
@@ -38,6 +38,7 @@ pub(crate) fn request(server: &mut Server, method: &str, params: Value) -> Optio
         HoverRequest::METHOD => run(server, params, hover::hover),
         DocumentHighlightRequest::METHOD => run(server, params, highlights::document_highlight),
         InlayHintRequest::METHOD => run(server, params, inlay_hints::inlay_hint),
+        SemanticTokensFullRequest::METHOD => run(server, params, tokens::semantic_tokens_full),
         FoldingRangeRequest::METHOD => run(server, params, folding::folding_range),
         DocumentSymbolRequest::METHOD => run(server, params, symbols::document_symbol),
         WorkspaceSymbolRequest::METHOD => run(server, params, symbols::workspace_symbol),
