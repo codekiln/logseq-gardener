@@ -142,6 +142,8 @@ pub struct IndexedDocument {
     pub block_ids: Vec<BlockIdSite>,
     /// Every link and image to a file in the garden's `assets/` folder, in source order.
     pub asset_links: Vec<AssetLink>,
+    /// Every highlight, `^^text^^` or `==text==`, delimiters included, in source order.
+    pub highlights: Vec<SourceRange>,
     /// Every bullet, in source order.
     pub bullets: Vec<Bullet>,
     /// Every `SCHEDULED: <…>` and `DEADLINE: <…>` date with a `yyyy-MM-dd` date, from `<`
@@ -594,6 +596,7 @@ impl GardenIndex {
             properties: found.properties,
             block_ids: found.block_ids,
             asset_links: found.asset_links,
+            highlights: found.highlights,
             bullets,
             document,
         };
