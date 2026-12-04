@@ -1187,3 +1187,68 @@ fn a_nested_line_indented_less_than_the_first_keeps_the_block() {
     assert_eq!(at("Odd"), None);
     assert_eq!(at("Spaces").unwrap().text, "- one\n  - two");
 }
+
+#[test]
+fn highlights_name_the_subject_at_the_cursor_within_one_document() {
+    let notes = format!(
+        "alias:: [[Notebook]]\ntype:: food\n\n- [[Fruit/Apple]] and [[malus]] and #[[fruit/apple]]\n- (({FIRST})) and {{{{embed (({FIRST}))}}}} and [[Notebook]]\n  type:: meal\n- TODO Eat\n  SCHEDULED: <2026-01-02 Fri>\n- See [[Jan 2nd, 2026]] and plain text\n"
+    );
+    let garden = Garden::new(&[
+        (
+            "pages/Fruit___Apple.md",
+            &format!("alias:: Malus\n\n- Red\n  id:: {FIRST}\n"),
+        ),
+        ("pages/Notes.md", &notes),
+        ("journals/2026_01_02.md", "- A Friday\n"),
+    ]);
+    let index = garden.load();
+    let path = Path::new("pages/Notes.md");
+    let at = |needle: &str| notes.find(needle).unwrap() + 2;
+    let texts = |offset: usize| -> Vec<(&str, bool)> {
+        index
+            .highlights(path, offset)
+            .iter()
+            .map(|highlight| (highlight.range.text(&notes), highlight.declaration))
+            .collect()
+    };
+
+    // A page by its title, its alias and a tag.
+    assert_eq!(
+        texts(at("[[malus]]")),
+        [
+            ("[[Fruit/Apple]]", false),
+            ("[[malus]]", false),
+            ("#[[fruit/apple]]", false)
+        ]
+    );
+    // The page's own alias is its declaration.
+    assert_eq!(
+        texts(at("[[Notebook]]")),
+        [("[[Notebook]]", true), ("[[Notebook]]", false)]
+    );
+    // A block in another document: its references and embeds.
+    let reference = format!("(({FIRST}))");
+    let embed = format!("{{{{embed {reference}}}}}");
+    assert_eq!(
+        texts(at(&reference)),
+        [(reference.as_str(), false), (embed.as_str(), false)]
+    );
+    // A property key.
+    assert_eq!(texts(at("type::")), [("type", false), ("type", false)]);
+    // A journal and the planning dates of its day.
+    let journal = [("<2026-01-02 Fri>", false), ("[[Jan 2nd, 2026]]", false)];
+    assert_eq!(texts(at("[[Jan 2nd")), journal);
+    assert_eq!(texts(at("<2026-01-02")), journal);
+    // Plain text and the keyword of a planning date.
+    assert!(texts(at("plain text")).is_empty());
+    assert!(texts(at("SCHEDULED")).is_empty());
+    assert!(index.highlights(Path::new("pages/None.md"), 0).is_empty());
+
+    // In the block's own document, its `id::` value is the declaration.
+    let apple = Path::new("pages/Fruit___Apple.md");
+    let source = index.document(apple).unwrap().source().to_owned();
+    let found = index.highlights(apple, source.find(FIRST).unwrap());
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].range.text(&source), FIRST);
+    assert!(found[0].declaration);
+}

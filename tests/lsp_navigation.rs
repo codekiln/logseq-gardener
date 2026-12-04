@@ -1,4 +1,5 @@
-//! End-to-end tests of go to definition, find references and hover in `lsg lsp`.
+//! End-to-end tests of go to definition, find references, document highlights and hover in
+//! `lsg lsp`.
 
 #[path = "lsp/client.rs"]
 mod client;
@@ -548,6 +549,76 @@ fn hover_on_a_planning_date_shows_that_days_journal() {
     );
     // The keyword is ordinary text.
     assert_eq!(hover(&mut client, &garden, file, "DEADLINE"), Value::Null);
+    assert_eq!(client.shutdown().code(), Some(0));
+}
+
+#[test]
+fn document_highlights_mark_the_places_in_the_page_that_name_the_same_thing() {
+    let garden = Garden::empty();
+    garden.write("logseq/config.edn", "{}\n");
+    garden.write("journals/2026_12_04.md", "- A Friday.\n");
+    garden.write("pages/Pear.md", "alias:: Pyrus\n\n- A fruit\n");
+    let notes = "alias:: Jottings\n\n- [[Pear]] and #pyrus and [[Jottings]]\n- TODO Pick\n  SCHEDULED: <2026-12-04 Fri>\n- See [[Dec 4th, 2026]] and plain text\n";
+    garden.write("pages/Notes.md", notes);
+    let mut client = Client::start(&garden, Options::default());
+    assert_eq!(
+        client.initialize_result["capabilities"]["documentHighlightProvider"],
+        true
+    );
+    let file = "pages/Notes.md";
+    let marked = |client: &mut Client, needle: &str| -> Vec<(String, u64)> {
+        let found = ask(
+            client,
+            &garden,
+            "textDocument/documentHighlight",
+            file,
+            needle,
+        );
+        let Value::Array(found) = found else {
+            return Vec::new();
+        };
+        found
+            .iter()
+            .map(|highlight| {
+                let range = &highlight["range"];
+                let line = notes
+                    .lines()
+                    .nth(range["start"]["line"].as_u64().unwrap() as usize);
+                let start = range["start"]["character"].as_u64().unwrap() as usize;
+                let end = range["end"]["character"].as_u64().unwrap() as usize;
+                (
+                    line.unwrap()[start..end].to_owned(),
+                    highlight["kind"].as_u64().unwrap(),
+                )
+            })
+            .collect()
+    };
+    let read = |text: &str| (text.to_owned(), 2);
+    // A page by its title and its alias.
+    assert_eq!(
+        marked(&mut client, "[[Pear]]"),
+        [read("[[Pear]]"), read("#pyrus")]
+    );
+    // The page's own alias gives it the name, so it is a write.
+    assert_eq!(
+        marked(&mut client, "[[Jottings]]"),
+        [("Jottings".to_owned(), 3), read("[[Jottings]]")]
+    );
+    // A journal and the planning dates of its day, from either one.
+    let day = [read("<2026-12-04 Fri>"), read("[[Dec 4th, 2026]]")];
+    assert_eq!(marked(&mut client, "[[Dec 4th"), day);
+    assert_eq!(marked(&mut client, "<2026-12-04"), day);
+    // Plain text has none.
+    assert_eq!(
+        ask(
+            &mut client,
+            &garden,
+            "textDocument/documentHighlight",
+            file,
+            "plain text"
+        ),
+        Value::Null
+    );
     assert_eq!(client.shutdown().code(), Some(0));
 }
 
