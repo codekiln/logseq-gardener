@@ -349,3 +349,56 @@ fn a_client_that_cannot_fetch_tokens_again_gets_no_request() {
     assert_eq!(token_refreshes(&mut client, &garden, "pages/Notes.md"), 0);
     assert_eq!(client.shutdown().code(), Some(0));
 }
+
+#[test]
+fn names_in_the_value_of_a_comma_separated_key_are_pages() {
+    let garden = Garden::empty();
+    garden.write(
+        "logseq/config.edn",
+        "{:property/separated-by-commas #{:authors}}\n",
+    );
+    garden.write("pages/Notes.md", "- Book\n  authors:: Ann Lee, Bo Chen\n");
+    garden.write("pages/Ann Lee.md", "- A writer\n");
+    let mut client = Client::start(&garden, Options::default());
+    let found = tokens(&mut client, &garden, "pages/Notes.md");
+    let expected: Vec<(String, String)> = [
+        ("authors", "property"),
+        ("Ann Lee", "class"),
+        ("Bo Chen", "class"),
+    ]
+    .iter()
+    .map(|(text, kind)| ((*text).to_owned(), (*kind).to_owned()))
+    .collect();
+    assert_eq!(found, expected);
+    let notes = garden.uri("pages/Notes.md");
+    let params = client.at(&notes, &garden.read("pages/Notes.md"), "Ann Lee", 2);
+    let answer = client.request("textDocument/definition", params);
+    let locations = answer.as_array().unwrap_or_else(|| panic!("{answer}"));
+    assert_eq!(locations.len(), 1, "{answer}");
+    assert_eq!(locations[0]["uri"], json!(garden.uri("pages/Ann Lee.md")));
+    assert_eq!(client.shutdown().code(), Some(0));
+}
+
+#[test]
+fn a_change_to_the_comma_separated_keys_asks_for_the_tokens_again() {
+    let garden = Garden::empty();
+    garden.write("logseq/config.edn", "{}\n");
+    garden.write("pages/Notes.md", "- Book\n  authors:: Ann Lee\n");
+    let mut client = Client::start(&garden, Options::default());
+    let notes = garden.uri("pages/Notes.md");
+    client.open(&notes, &garden.read("pages/Notes.md"));
+    assert_eq!(
+        tokens(&mut client, &garden, "pages/Notes.md"),
+        [("authors".to_owned(), "property".to_owned())]
+    );
+
+    garden.write(
+        "logseq/config.edn",
+        "{:property/separated-by-commas #{:authors}}\n",
+    );
+    client.files_changed(&[(&garden.uri("logseq/config.edn"), 2)]);
+    assert_eq!(token_refreshes(&mut client, &garden, "pages/Notes.md"), 1);
+    let found = tokens(&mut client, &garden, "pages/Notes.md");
+    assert_eq!(found[1], ("Ann Lee".to_owned(), "class".to_owned()));
+    assert_eq!(client.shutdown().code(), Some(0));
+}

@@ -6,7 +6,7 @@
 //! `)` after the cursor. The server tells the SDK the local date, so `[[today`, `[[tomorrow`
 //! and `[[yesterday` offer that day's journal, and `SCHEDULED: <` offers the days from today.
 
-use logseq_gardener_sdk::index::{Candidate, CandidateKind, LineIndex, completion_context};
+use logseq_gardener_sdk::index::{Candidate, CandidateKind, LineIndex, completion_context_with};
 use lsp_types::{
     CompletionItem, CompletionItemKind, CompletionItemLabelDetails, CompletionList,
     CompletionOptions, CompletionParams, CompletionTextEdit, Range, TextEdit,
@@ -44,7 +44,8 @@ pub(crate) fn completion(server: &mut Server, params: CompletionParams) -> Answe
     };
     let lines = LineIndex::new(text);
     let offset = server.encoding.offset(text, &lines, at.position);
-    let Some(context) = completion_context(text, offset) else {
+    let comma_separated = &server.index.settings().comma_separated_properties;
+    let Some(context) = completion_context_with(text, offset, comma_separated) else {
         return Ok(CompletionList::default());
     };
     let here = server.paths.relative_uri(uri);

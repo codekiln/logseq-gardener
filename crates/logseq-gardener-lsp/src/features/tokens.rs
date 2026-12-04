@@ -118,12 +118,21 @@ pub(crate) fn semantic_tokens_full(
     })))
 }
 
+/// The settings that change the semantic tokens: the garden's hidden properties, which
+/// [`semantic_tokens_full`] reads, and its comma-separated keys, which change the page names
+/// the index finds in property values.
+pub(crate) fn token_settings(server: &Server) -> (Vec<String>, Vec<String>) {
+    let settings = server.index.settings();
+    (
+        settings.hidden_properties.clone(),
+        settings.comma_separated_properties.clone(),
+    )
+}
+
 /// Ask the client to fetch semantic tokens again after the settings were read again, when
-/// the garden's hidden properties differ from `before` and a document is open. The hidden
-/// properties are the only setting [`semantic_tokens_full`] reads; a setting that later
-/// changes the tokens belongs in this comparison too.
-pub(crate) fn refresh(server: &mut Server, before: &[String]) {
-    if server.index.settings().hidden_properties == before || server.buffers.is_empty() {
+/// the [`token_settings`] differ from `before` and a document is open.
+pub(crate) fn refresh(server: &mut Server, before: &(Vec<String>, Vec<String>)) {
+    if token_settings(server) == *before || server.buffers.is_empty() {
         return;
     }
     let supported = server

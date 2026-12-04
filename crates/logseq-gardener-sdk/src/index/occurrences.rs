@@ -177,10 +177,12 @@ pub(crate) struct Extracted {
 }
 
 /// Read what a parsed document writes. Occurrences and asset links come back sorted by
-/// position.
-pub(crate) fn extract(source: &str, blocks: &[Block]) -> Extracted {
+/// position. `comma_separated` holds the lower-case keys of the garden's
+/// `:property/separated-by-commas`, whose values are read as `tags::` values are.
+pub(crate) fn extract(source: &str, blocks: &[Block], comma_separated: &[String]) -> Extracted {
     let mut reader = Reader {
         source,
+        comma_separated,
         found: Extracted::default(),
     };
     reader.blocks(blocks, 0);
@@ -201,6 +203,7 @@ pub(crate) fn extract(source: &str, blocks: &[Block]) -> Extracted {
 
 struct Reader<'a> {
     source: &'a str,
+    comma_separated: &'a [String],
     found: Extracted,
 }
 
@@ -593,7 +596,11 @@ impl Reader<'_> {
         // Logseq reads the plain text of these values as page names separated by commas, and
         // reads a value in double quotes as text.
         let quoted = value.len() >= 2 && value.starts_with('"') && value.ends_with('"');
-        if !is_linkable_property(&line.key) || quoted {
+        let listed = |key: &str| {
+            let key = key.trim().to_lowercase();
+            self.comma_separated.contains(&key)
+        };
+        if !(is_linkable_property(&line.key) || listed(&line.key)) || quoted {
             return;
         }
         for node in &nodes {
@@ -655,7 +662,7 @@ mod tests {
     const ID: &str = "66f1a2b0-0000-4000-8000-000000000001";
 
     fn read(source: &str) -> Extracted {
-        extract(source, &parse_document(source).blocks)
+        extract(source, &parse_document(source).blocks, &[])
     }
 
     /// Each occurrence as its kind, whole text, name text and target.
@@ -788,6 +795,38 @@ mod tests {
         );
         let quoted = summary("tags:: \"a, b\"\n");
         assert_eq!(quoted.len(), 1, "{quoted:?}");
+    }
+
+    #[test]
+    fn reads_page_names_in_the_values_of_the_garden_comma_separated_keys() {
+        let source =
+            "- Book\n  Authors:: Ann Lee, [[Bo Chen]]\n  editor:: Cy Day\n  type:: \"a, b\"\n";
+        let found = extract(
+            source,
+            &parse_document(source).blocks,
+            &["authors".to_owned(), "type".to_owned()],
+        );
+        let names: Vec<(OccurrenceKind, &str)> = found
+            .occurrences
+            .iter()
+            .filter(|occurrence| occurrence.kind != OccurrenceKind::PropertyKey)
+            .map(|occurrence| (occurrence.kind, occurrence.range.text(source)))
+            .collect();
+        assert_eq!(
+            names,
+            [
+                (OccurrenceKind::PropertyValue, "Ann Lee"),
+                (OccurrenceKind::PageLink, "[[Bo Chen]]"),
+            ]
+        );
+        // With no keys listed, only the link is a page name.
+        let plain = summary(source);
+        assert!(
+            !plain
+                .iter()
+                .any(|(kind, ..)| *kind == OccurrenceKind::PropertyValue),
+            "{plain:?}"
+        );
     }
 
     /// Each asset link of `source` as its text and the file it names.
