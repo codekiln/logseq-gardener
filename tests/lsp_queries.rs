@@ -295,3 +295,40 @@ fn a_datalog_query_outside_the_subset_or_a_map_that_does_not_read_answers_with_a
     }
     assert_eq!(client.shutdown().code(), Some(0));
 }
+
+/// The files of the blocks `{{query [[Ann Lee]]}}` on `pages/Shelf.md` matches.
+fn ann_lee_matches(client: &mut Client, garden: &Garden) -> Vec<String> {
+    let shelf = "pages/Shelf.md";
+    let mut params = client.at(&garden.uri(shelf), &garden.read(shelf), "{{query", 3);
+    params["context"] = json!({"includeDeclaration": false});
+    let answer = client.request("textDocument/references", params);
+    answer
+        .as_array()
+        .unwrap_or_else(|| panic!("{answer}"))
+        .iter()
+        .map(|location| relative(garden, location))
+        .collect()
+}
+
+#[test]
+fn a_query_matches_names_under_the_garden_comma_separated_keys() {
+    let garden = Garden::empty();
+    garden.write("logseq/config.edn", "{}\n");
+    garden.write("pages/Notes.md", "- Book\n  authors:: Ann Lee, Bo Chen\n");
+    garden.write("pages/Ann Lee.md", "- A writer\n");
+    garden.write("pages/Shelf.md", "- {{query [[Ann Lee]]}}\n");
+    let mut client = Client::start(&garden, Options::default());
+    // A query for a page also matches the blocks of that page.
+    assert_eq!(ann_lee_matches(&mut client, &garden), ["pages/Ann Lee.md"]);
+
+    garden.write(
+        "logseq/config.edn",
+        "{:property/separated-by-commas #{:authors}}\n",
+    );
+    client.files_changed(&[(&garden.uri("logseq/config.edn"), 2)]);
+    assert_eq!(
+        ann_lee_matches(&mut client, &garden),
+        ["pages/Ann Lee.md", "pages/Notes.md"]
+    );
+    assert_eq!(client.shutdown().code(), Some(0));
+}

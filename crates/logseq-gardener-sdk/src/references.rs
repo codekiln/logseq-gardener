@@ -163,6 +163,20 @@ impl<K: Ord + Clone> Contribution<K> {
         resolve: &dyn Fn(&str) -> Option<K>,
         properties: Option<&BTreeSet<K>>,
     ) -> Self {
+        Self::from_document_with_keys(page, document, resolve, properties, &[])
+    }
+
+    /// Collect a document's referring blocks as [`Contribution::from_document`] does, and
+    /// also read the value of each key in `comma_separated`, the lower-case keys of the
+    /// garden's `:property/separated-by-commas`, as a list of page names, as Logseq reads
+    /// a `tags::` value.
+    pub fn from_document_with_keys(
+        page: K,
+        document: &GardenDocument,
+        resolve: &dyn Fn(&str) -> Option<K>,
+        properties: Option<&BTreeSet<K>>,
+        comma_separated: &[String],
+    ) -> Self {
         let blocks = &document.parsed.blocks;
         let bullets: Vec<_> = blocks
             .iter()
@@ -263,8 +277,10 @@ impl<K: Ord + Clone> Contribution<K> {
                     // already holds each value's references, read as Logseq reads a property
                     // value: a nested reference `[[Notes on [[Mldoc]]]]` names its outer page
                     // only. Logseq also reads `alias::`, `aliases::` and `tags::` as lists of
-                    // page names, bare comma-separated names included.
-                    let values = if is_linkable_property(&prop.0) {
+                    // page names, bare comma-separated names included, and so the keys of
+                    // the garden's `:property/separated-by-commas`.
+                    let listed = comma_separated.contains(&prop.0.trim().to_lowercase());
+                    let values = if is_linkable_property(&prop.0) || listed {
                         linkable_property_names(&prop.1)
                     } else {
                         Vec::new()
@@ -1331,6 +1347,25 @@ mod tests {
             quoted.unresolved_tags(),
             &BTreeSet::from(["\"Term\"".to_owned()])
         );
+    }
+
+    #[test]
+    fn the_garden_comma_separated_keys_name_pages_as_tags_does() {
+        let source = "- Book\n  Authors:: tmux, Term\n  editor:: AWS\n  type:: \"mise\"\n";
+        let keys = ["authors".to_owned(), "editor".to_owned(), "type".to_owned()];
+        let page = Contribution::from_document_with_keys(
+            "notes".to_owned(),
+            &document(source),
+            &resolve,
+            None,
+            &keys,
+        );
+        assert_eq!(
+            page.blocks[0].refs,
+            BTreeSet::from(["AWS".to_owned(), "Term".to_owned(), "tmux".to_owned()])
+        );
+        // Without the keys, a bare name in those values names no page.
+        assert!(contribution("notes", source).blocks[0].refs.is_empty());
     }
 
     #[test]
