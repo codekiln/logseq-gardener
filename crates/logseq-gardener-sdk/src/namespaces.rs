@@ -213,6 +213,12 @@ impl NamespaceIndex {
             .collect()
     }
 
+    /// Every name under the namespace `page`, a page title or namespace prefix, in any
+    /// letter case. Each takes the spelling of its page, or of its first prefix use.
+    pub fn descendants_of(&self, page: &str, filter: RowFilter) -> Vec<Row> {
+        self.descendants(&lookup_key(page), filter)
+    }
+
     /// The hierarchy Logseq shows on `page`, a page title or namespace prefix.
     pub fn hierarchy(&self, page: &str, filter: RowFilter) -> Option<Hierarchy> {
         let key = lookup_key(page);

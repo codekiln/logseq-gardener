@@ -94,9 +94,14 @@ fn macro_end(line: &str, start: usize) -> Option<usize> {
     None
 }
 
-/// The `{{query …}}` macro on the line of `offset` whose braces hold `offset`, with a
-/// cursor just after the closing braces counting.
-pub fn query_macro_at(source: &str, offset: usize) -> Option<QueryMacro> {
+/// The macro named `name`, in any letter case, on the line of `offset` whose braces hold
+/// `offset`, with a cursor just after the closing braces counting: its range from the first
+/// `{` to the last `}` and the text between its name and its closing braces, trimmed.
+pub(super) fn named_macro_at(
+    source: &str,
+    offset: usize,
+    name: &str,
+) -> Option<(SourceRange, String)> {
     let offset = offset.min(source.len());
     let line_start = source[..offset].rfind('\n').map_or(0, |at| at + 1);
     let line_end = source[offset..]
@@ -110,14 +115,14 @@ pub fn query_macro_at(source: &str, offset: usize) -> Option<QueryMacro> {
         let name_end = rest
             .find(|c: char| c.is_whitespace() || c == '}')
             .unwrap_or(rest.len());
-        if rest[..name_end].eq_ignore_ascii_case("query")
+        if rest[..name_end].eq_ignore_ascii_case(name)
             && let Some(end) = macro_end(line, start)
         {
             if line_start + start <= offset && offset <= line_start + end {
-                return Some(QueryMacro {
-                    range: SourceRange::new(line_start + start, line_start + end),
-                    text: line[start + 2 + name_end..end - 2].trim().to_owned(),
-                });
+                return Some((
+                    SourceRange::new(line_start + start, line_start + end),
+                    line[start + 2 + name_end..end - 2].trim().to_owned(),
+                ));
             }
             from = end;
             continue;
@@ -125,6 +130,12 @@ pub fn query_macro_at(source: &str, offset: usize) -> Option<QueryMacro> {
         from = start + 2;
     }
     None
+}
+
+/// The `{{query …}}` macro on the line of `offset` whose braces hold `offset`, with a
+/// cursor just after the closing braces counting.
+pub fn query_macro_at(source: &str, offset: usize) -> Option<QueryMacro> {
+    named_macro_at(source, offset, "query").map(|(range, text)| QueryMacro { range, text })
 }
 
 const BEGIN_QUERY: &str = "#+BEGIN_QUERY";
