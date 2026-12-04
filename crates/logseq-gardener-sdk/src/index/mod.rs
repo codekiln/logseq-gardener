@@ -144,6 +144,9 @@ pub struct IndexedDocument {
     pub asset_links: Vec<AssetLink>,
     /// Every highlight, `^^text^^` or `==text==`, delimiters included, in source order.
     pub highlights: Vec<SourceRange>,
+    /// The opening braces and name of every macro, such as `{{query`, and its closing
+    /// braces, in source order.
+    pub macros: Vec<SourceRange>,
     /// Every bullet, in source order.
     pub bullets: Vec<Bullet>,
     /// Every `SCHEDULED: <…>` and `DEADLINE: <…>` date with a `yyyy-MM-dd` date, from `<`
@@ -597,6 +600,7 @@ impl GardenIndex {
             block_ids: found.block_ids,
             asset_links: found.asset_links,
             highlights: found.highlights,
+            macros: found.macros,
             bullets,
             document,
         };

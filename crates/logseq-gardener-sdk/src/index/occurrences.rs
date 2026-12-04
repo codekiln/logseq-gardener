@@ -171,6 +171,7 @@ pub(crate) struct Extracted {
     pub block_ids: Vec<BlockIdSite>,
     pub asset_links: Vec<AssetLink>,
     pub highlights: Vec<SourceRange>,
+    pub macros: Vec<SourceRange>,
 }
 
 /// Read what a parsed document writes. Occurrences and asset links come back sorted by
@@ -190,6 +191,7 @@ pub(crate) fn extract(source: &str, blocks: &[Block]) -> Extracted {
         .asset_links
         .sort_by_key(|link| (link.range.start, link.range.end));
     reader.found.highlights.sort();
+    reader.found.macros.sort();
     reader.found
 }
 
@@ -300,7 +302,11 @@ impl Reader<'_> {
                     name,
                     args,
                     span: Some(span),
-                } if name.eq_ignore_ascii_case("embed") => {
+                } => {
+                    self.macro_delimiters(name, base + span.0, base + span.1);
+                    if !name.eq_ignore_ascii_case("embed") {
+                        continue;
+                    }
                     let argument = args.first().map_or("", |argument| argument.trim());
                     let inner = |open: &str, close: &str| {
                         argument
@@ -362,6 +368,32 @@ impl Reader<'_> {
                 _ => {}
             }
         }
+    }
+
+    /// Record the opening braces and name of the macro `{{name arguments}}` at `start..end`,
+    /// and its closing braces, when the source there holds them. A macro may also be written
+    /// with three braces on each side.
+    fn macro_delimiters(&mut self, name: &str, start: usize, end: usize) {
+        let text = SourceRange::new(start, end).text(self.source);
+        let Some(braces) = ["{{{", "{{"]
+            .into_iter()
+            .find(|open| text.starts_with(open) && text.ends_with(&"}".repeat(open.len())))
+        else {
+            return;
+        };
+        let head = braces.len() + name.len();
+        if name.is_empty()
+            || text.len() < head + braces.len()
+            || text.get(braces.len()..head) != Some(name)
+        {
+            return;
+        }
+        self.found
+            .macros
+            .push(SourceRange::new(start, start + head));
+        self.found
+            .macros
+            .push(SourceRange::new(end - braces.len(), end));
     }
 
     /// Record the highlight `^^text^^` or `==text==` at `start..end`, when the source there

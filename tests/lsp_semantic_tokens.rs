@@ -160,3 +160,27 @@ fn semantic_tokens_mark_highlights_around_the_links_inside_them() {
     assert_eq!(found, expected);
     assert_eq!(client.shutdown().code(), Some(0));
 }
+
+#[test]
+fn semantic_tokens_mark_the_name_and_braces_of_each_macro() {
+    let garden = Garden::empty();
+    garden.write("logseq/config.edn", "{}\n");
+    garden.write(
+        "pages/Notes.md",
+        "- {{query (task TODO)}}\n- {{embed [[Pear]]}}\n- `{{video x}}`\n",
+    );
+    let mut client = Client::start(&garden, Options::default());
+    let found = tokens(&mut client, &garden, "pages/Notes.md");
+    let expected: Vec<(String, String)> = [
+        ("{{query", "function"),
+        ("}}", "function"),
+        ("{{embed", "function"),
+        ("[[Pear]]", "class"),
+        ("}}", "function"),
+    ]
+    .iter()
+    .map(|(text, kind)| ((*text).to_owned(), (*kind).to_owned()))
+    .collect();
+    assert_eq!(found, expected);
+    assert_eq!(client.shutdown().code(), Some(0));
+}

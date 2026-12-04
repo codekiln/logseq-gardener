@@ -1,18 +1,21 @@
 //! `textDocument/semanticTokens/full`: the Logseq syntax of the open document, so the
 //! editor colours links, tags, block references, property keys, planning dates, task
-//! markers, priorities and highlights. The first line of a `DONE`, `CANCELED` or
+//! markers, priorities, highlights and macros. The first line of a `DONE`, `CANCELED` or
 //! `CANCELLED` block carries the `deprecated` modifier, which Neovim links to
 //! `DiagnosticDeprecated` and draws struck through, as Logseq draws a finished task.
 //!
 //! The legend uses standard token types, which an editor's colour scheme already colours:
 //! Neovim links `@lsp.type.class` to `@type`, `decorator` to `@attribute`, `macro` to
 //! `@constant.macro`, `property` to `@property`, `number` to `@number`, `keyword` to
-//! `@keyword`, `enumMember` to `@constant`, `comment` to `@comment` and `string` to `@string`.
+//! `@keyword`, `enumMember` to `@constant`, `comment` to `@comment`, `string` to `@string`
+//! and `function` to `@function`.
 //! The plain text of a finished task's first line is a `comment`, which colour schemes dim,
 //! as Logseq shows that line at 0.6 opacity. A highlight, `^^text^^` or `==text==`, is a
 //! `string`: no standard type means highlighted text, and in a Markdown buffer only this
 //! server sends `string`, so a configuration can link `@lsp.type.string.markdown` to a
-//! group with a background to draw it as Logseq does.
+//! group with a background to draw it as Logseq does. A macro's `{{name` and `}}` are a
+//! `function`, since a macro calls what Logseq renders in its place and the `macro` type
+//! already marks block references.
 
 use logseq_gardener_sdk::index::TokenKind;
 use lsp_types::{
@@ -25,7 +28,7 @@ use crate::dispatch::Answer;
 use crate::server::Server;
 
 /// The token types, in the order of the legend.
-const TYPES: [(TokenKind, SemanticTokenType); 9] = [
+const TYPES: [(TokenKind, SemanticTokenType); 10] = [
     (TokenKind::Page, SemanticTokenType::CLASS),
     (TokenKind::Tag, SemanticTokenType::DECORATOR),
     (TokenKind::Block, SemanticTokenType::MACRO),
@@ -35,6 +38,7 @@ const TYPES: [(TokenKind, SemanticTokenType); 9] = [
     (TokenKind::Priority, SemanticTokenType::ENUM_MEMBER),
     (TokenKind::Text, SemanticTokenType::COMMENT),
     (TokenKind::Highlight, SemanticTokenType::STRING),
+    (TokenKind::Macro, SemanticTokenType::FUNCTION),
 ];
 
 /// The bit of the one token modifier, `deprecated`, in a token's modifier set.

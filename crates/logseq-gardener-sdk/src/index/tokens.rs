@@ -1,7 +1,8 @@
 //! The Logseq syntax in one document, for an editor to colour: each place that names a page,
 //! a block or a property key, each planning date, and each block's task marker and priority.
 //! The first line of a finished task is marked whole, so an editor can strike it through as
-//! Logseq does, and so is each highlight, `^^text^^` or `==text==`.
+//! Logseq does, and so is each highlight, `^^text^^` or `==text==`. A macro such as
+//! `{{query (task TODO)}}` is marked at its opening braces and name and at its closing braces.
 
 use super::priorities::priority_of;
 use super::task_markers::{marker_of, title_at};
@@ -30,6 +31,8 @@ pub enum TokenKind {
     Text,
     /// The text of a highlight, `^^text^^` or `==text==`, between the other tokens inside it.
     Highlight,
+    /// The opening braces and name of a macro, such as `{{query`, or its closing braces.
+    Macro,
 }
 
 /// One place of Logseq syntax in a document.
@@ -48,7 +51,7 @@ const FINISHED: [&str; 3] = ["DONE", "CANCELED", "CANCELLED"];
 
 impl IndexedDocument {
     /// Every link, tag, embed, block reference, block id, property key, planning date, task
-    /// marker and priority of the document, in source order. A token that starts inside the
+    /// marker, priority and macro delimiter of the document, in source order. A token that starts inside the
     /// one before it is left out, so no two tokens overlap. [`TokenKind::Highlight`] tokens
     /// cover each highlight between the tokens inside it. On the first line of a finished
     /// task, every token is `finished` and [`TokenKind::Text`] tokens cover the text between
@@ -58,7 +61,13 @@ impl IndexedDocument {
             .occurrences
             .iter()
             .map(|occurrence| SyntaxToken {
-                range: occurrence.range,
+                range: match occurrence.kind {
+                    OccurrenceKind::PageEmbed => inner(self.source(), occurrence.range, "[[", "]]"),
+                    OccurrenceKind::BlockEmbed => {
+                        inner(self.source(), occurrence.range, "((", "))")
+                    }
+                    _ => occurrence.range,
+                },
                 kind: match occurrence.kind {
                     OccurrenceKind::PageLink
                     | OccurrenceKind::PageEmbed
@@ -74,6 +83,11 @@ impl IndexedDocument {
             .chain(self.planning_dates.iter().map(|(range, _)| SyntaxToken {
                 range: *range,
                 kind: TokenKind::PlanningDate,
+                finished: false,
+            }))
+            .chain(self.macros.iter().map(|range| SyntaxToken {
+                range: *range,
+                kind: TokenKind::Macro,
                 finished: false,
             }))
             .collect();
@@ -112,6 +126,18 @@ impl IndexedDocument {
             mark_finished(&mut found, &finished_lines);
         }
         found
+    }
+}
+
+/// The part of `range` from the first `open` to the last `close`, which is the link inside an
+/// embed such as `{{embed [[Page]]}}`, so the macro's braces and name get tokens of their own.
+fn inner(source: &str, range: SourceRange, open: &str, close: &str) -> SourceRange {
+    let text = range.text(source);
+    match (text.find(open), text.rfind(close)) {
+        (Some(start), Some(end)) if start < end => {
+            SourceRange::new(range.start + start, range.start + end + close.len())
+        }
+        _ => range,
     }
 }
 
