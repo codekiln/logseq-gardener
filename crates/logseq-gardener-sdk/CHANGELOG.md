@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.94](https://github.com/codekiln/logseq-gardener/compare/v0.0.93...v0.0.94) - 2026-12-04
+
+### Added
+
+- *(lsp)* count names under :property/separated-by-commas keys in query matches (#885)
+
 ## [0.0.93](https://github.com/codekiln/logseq-gardener/compare/v0.0.92...v0.0.93) - 2026-12-04
 
 ### Added
