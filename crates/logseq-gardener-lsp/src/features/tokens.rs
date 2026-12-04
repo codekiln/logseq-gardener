@@ -1,24 +1,28 @@
 //! `textDocument/semanticTokens/full`: the Logseq syntax of the open document, so the
 //! editor colours links, tags, block references, property keys, planning dates, task
-//! markers and priorities.
+//! markers and priorities. The first line of a `DONE`, `CANCELED` or `CANCELLED` block
+//! carries the `deprecated` modifier, which Neovim links to `DiagnosticDeprecated` and draws
+//! struck through, as Logseq draws a finished task.
 //!
 //! The legend uses standard token types, which an editor's colour scheme already colours:
 //! Neovim links `@lsp.type.class` to `@type`, `decorator` to `@attribute`, `macro` to
 //! `@constant.macro`, `property` to `@property`, `number` to `@number`, `keyword` to
-//! `@keyword` and `enumMember` to `@constant`.
+//! `@keyword`, `enumMember` to `@constant` and `comment` to `@comment`. The plain text of a
+//! finished task's first line is a `comment`, which colour schemes dim, as Logseq shows that
+//! line at 0.6 opacity.
 
 use logseq_gardener_sdk::index::TokenKind;
 use lsp_types::{
-    SemanticToken, SemanticTokenType, SemanticTokens, SemanticTokensFullOptions,
-    SemanticTokensLegend, SemanticTokensOptions, SemanticTokensParams, SemanticTokensResult,
-    SemanticTokensServerCapabilities, WorkDoneProgressOptions,
+    SemanticToken, SemanticTokenModifier, SemanticTokenType, SemanticTokens,
+    SemanticTokensFullOptions, SemanticTokensLegend, SemanticTokensOptions, SemanticTokensParams,
+    SemanticTokensResult, SemanticTokensServerCapabilities, WorkDoneProgressOptions,
 };
 
 use crate::dispatch::Answer;
 use crate::server::Server;
 
 /// The token types, in the order of the legend.
-const TYPES: [(TokenKind, SemanticTokenType); 7] = [
+const TYPES: [(TokenKind, SemanticTokenType); 8] = [
     (TokenKind::Page, SemanticTokenType::CLASS),
     (TokenKind::Tag, SemanticTokenType::DECORATOR),
     (TokenKind::Block, SemanticTokenType::MACRO),
@@ -26,14 +30,18 @@ const TYPES: [(TokenKind, SemanticTokenType); 7] = [
     (TokenKind::PlanningDate, SemanticTokenType::NUMBER),
     (TokenKind::TaskMarker, SemanticTokenType::KEYWORD),
     (TokenKind::Priority, SemanticTokenType::ENUM_MEMBER),
+    (TokenKind::Text, SemanticTokenType::COMMENT),
 ];
+
+/// The bit of the one token modifier, `deprecated`, in a token's modifier set.
+const FINISHED: u32 = 1;
 
 pub(crate) fn options() -> SemanticTokensServerCapabilities {
     SemanticTokensServerCapabilities::SemanticTokensOptions(SemanticTokensOptions {
         work_done_progress_options: WorkDoneProgressOptions::default(),
         legend: SemanticTokensLegend {
             token_types: TYPES.iter().map(|(_, name)| name.clone()).collect(),
-            token_modifiers: Vec::new(),
+            token_modifiers: vec![SemanticTokenModifier::DEPRECATED],
         },
         range: None,
         full: Some(SemanticTokensFullOptions::Bool(true)),
@@ -77,7 +85,7 @@ pub(crate) fn semantic_tokens_full(
             delta_start,
             length: range.end.character - range.start.character,
             token_type: type_index(token.kind),
-            token_modifiers_bitset: 0,
+            token_modifiers_bitset: if token.finished { FINISHED } else { 0 },
         });
         (line, character) = (range.start.line, range.start.character);
     }

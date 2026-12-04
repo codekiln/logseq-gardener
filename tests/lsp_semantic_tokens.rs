@@ -8,6 +8,19 @@ use serde_json::{Value, json};
 
 /// Each token of a `textDocument/semanticTokens/full` answer as its text and type name.
 fn tokens(client: &mut Client, garden: &Garden, file: &str) -> Vec<(String, String)> {
+    tokens_with_modifiers(client, garden, file)
+        .into_iter()
+        .map(|(text, kind, _)| (text, kind))
+        .collect()
+}
+
+/// Each token of a `textDocument/semanticTokens/full` answer as its text, type name and
+/// modifier bits.
+fn tokens_with_modifiers(
+    client: &mut Client,
+    garden: &Garden,
+    file: &str,
+) -> Vec<(String, String, u64)> {
     let legend: Vec<String> =
         client.initialize_result["capabilities"]["semanticTokensProvider"]["legend"]["tokenTypes"]
             .as_array()
@@ -40,6 +53,7 @@ fn tokens(client: &mut Client, garden: &Garden, file: &str) -> Vec<(String, Stri
             (
                 lines[line][start..start + length].to_owned(),
                 legend[token[3] as usize].clone(),
+                token[4],
             )
         })
         .collect()
@@ -90,5 +104,33 @@ fn semantic_tokens_mark_links_tags_block_references_properties_dates_and_tasks()
         json!({ "textDocument": { "uri": garden.uri("pages/Missing.md") } }),
     );
     assert_eq!(answer, Value::Null);
+    assert_eq!(client.shutdown().code(), Some(0));
+}
+
+#[test]
+fn semantic_tokens_mark_the_first_line_of_a_finished_task_deprecated() {
+    let garden = Garden::empty();
+    garden.write("logseq/config.edn", "{}\n");
+    garden.write(
+        "pages/Notes.md",
+        "- DONE Pick [[Pear]]\n  SCHEDULED: <2026-12-04 Fri>\n- CANCELED Wash\n- TODO Eat\n",
+    );
+    let mut client = Client::start(&garden, Options::default());
+    let legend = &client.initialize_result["capabilities"]["semanticTokensProvider"]["legend"];
+    assert_eq!(legend["tokenModifiers"], json!(["deprecated"]), "{legend}");
+    let found = tokens_with_modifiers(&mut client, &garden, "pages/Notes.md");
+    let expected: Vec<(String, String, u64)> = [
+        ("DONE", "keyword", 1),
+        (" Pick ", "comment", 1),
+        ("[[Pear]]", "class", 1),
+        ("<2026-12-04 Fri>", "number", 0),
+        ("CANCELED", "keyword", 1),
+        (" Wash", "comment", 1),
+        ("TODO", "keyword", 0),
+    ]
+    .iter()
+    .map(|(text, kind, bits)| ((*text).to_owned(), (*kind).to_owned(), *bits))
+    .collect();
+    assert_eq!(found, expected);
     assert_eq!(client.shutdown().code(), Some(0));
 }
