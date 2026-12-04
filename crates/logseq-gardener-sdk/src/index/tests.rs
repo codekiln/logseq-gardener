@@ -1267,7 +1267,6 @@ fn syntax_tokens_mark_the_logseq_syntax_of_a_document_in_source_order() {
         .map(|token| (token.range.text(&notes), token.kind))
         .collect();
     let reference = format!("(({FIRST}))");
-    let embed = format!("{{{{embed {reference}}}}}");
     assert_eq!(
         found,
         [
@@ -1280,8 +1279,12 @@ fn syntax_tokens_mark_the_logseq_syntax_of_a_document_in_source_order() {
             ("#red", TokenKind::Tag),
             ("[label]([[Pear]])", TokenKind::Page),
             (reference.as_str(), TokenKind::Block),
-            (embed.as_str(), TokenKind::Block),
-            ("{{embed [[Pear]]}}", TokenKind::Page),
+            ("{{embed", TokenKind::Macro),
+            (reference.as_str(), TokenKind::Block),
+            ("}}", TokenKind::Macro),
+            ("{{embed", TokenKind::Macro),
+            ("[[Pear]]", TokenKind::Page),
+            ("}}", TokenKind::Macro),
             ("id", TokenKind::PropertyKey),
             (FIRST, TokenKind::Block),
             ("TODO", TokenKind::TaskMarker),
@@ -1339,6 +1342,43 @@ fn syntax_tokens_cover_each_highlight_between_the_tokens_inside_it() {
             ("^^Pick^^", TokenKind::Highlight, true),
             (" it", TokenKind::Text, true),
             ("^^outer ==inner== more^^", TokenKind::Highlight, false),
+        ]
+    );
+}
+
+#[test]
+fn syntax_tokens_mark_the_name_and_braces_of_each_macro() {
+    let notes = "- {{query (task TODO)}} and {{embed [[Pear]]}}\n- {{{Renderer :todo}}} `{{video x}}`\n- DONE {{cloze ripe}}\n- {{embed ((66f1a2b0-0000-4000-8000-000000000001))}}\n";
+    let garden = Garden::new(&[("pages/Notes.md", notes)]);
+    let index = garden.load();
+    let document = index.document(Path::new("pages/Notes.md")).unwrap();
+    let found: Vec<(&str, TokenKind, bool)> = document
+        .syntax_tokens()
+        .iter()
+        .map(|token| (token.range.text(notes), token.kind, token.finished))
+        .collect();
+    assert_eq!(
+        found,
+        [
+            ("{{query", TokenKind::Macro, false),
+            ("}}", TokenKind::Macro, false),
+            ("{{embed", TokenKind::Macro, false),
+            ("[[Pear]]", TokenKind::Page, false),
+            ("}}", TokenKind::Macro, false),
+            ("{{{Renderer", TokenKind::Macro, false),
+            ("}}}", TokenKind::Macro, false),
+            ("DONE", TokenKind::TaskMarker, true),
+            (" ", TokenKind::Text, true),
+            ("{{cloze", TokenKind::Macro, true),
+            (" ripe", TokenKind::Text, true),
+            ("}}", TokenKind::Macro, true),
+            ("{{embed", TokenKind::Macro, false),
+            (
+                "((66f1a2b0-0000-4000-8000-000000000001))",
+                TokenKind::Block,
+                false
+            ),
+            ("}}", TokenKind::Macro, false),
         ]
     );
 }
