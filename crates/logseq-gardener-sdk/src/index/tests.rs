@@ -673,6 +673,43 @@ fn the_subject_at_a_planning_date_is_the_journal_of_its_day() {
 }
 
 #[test]
+fn the_summary_at_a_planning_date_is_the_journal_of_its_day() {
+    let tasks = "- TODO Call\n  SCHEDULED: <2026-12-04 Fri 10:00 .+1d>\n- TODO Later\n  DEADLINE: <2026-12-05 Sat>\n- Not planned <2026-12-04 Fri>\n";
+    let garden = Garden::new(&[
+        ("journals/2026_12_04.md", "- A Friday.\n"),
+        ("pages/Notes.md", "- See [[Dec 4th, 2026]]\n"),
+        ("pages/Tasks.md", tasks),
+    ]);
+    let index = garden.load();
+    let path = Path::new("pages/Tasks.md");
+    let at = |needle: &str| tasks.find(needle).unwrap();
+
+    // A journal with a file, from `<` through just after `>`.
+    let date = "<2026-12-04 Fri 10:00 .+1d>";
+    let start = at(date);
+    for offset in [start, start + 5, start + date.len()] {
+        let (range, summary) = index.summary_at(path, offset).unwrap();
+        assert_eq!(range.text(tasks), date);
+        assert_eq!(summary, index.page_summary("Dec 4th, 2026"));
+        assert_eq!(
+            summary.markdown(),
+            "**Dec 4th, 2026**\n\n2 references\n\n---\n\n- A Friday."
+        );
+    }
+    // A journal without a file.
+    let (range, summary) = index.summary_at(path, at("<2026-12-05") + 3).unwrap();
+    assert_eq!(range.text(tasks), "<2026-12-05 Sat>");
+    assert_eq!(
+        summary.markdown(),
+        "**Dec 5th, 2026**\n\nThis page has no file. Go to definition opens `journals/2026_12_05.md`.\n\n1 reference"
+    );
+    // The keyword and a date in a block's text have no summary.
+    for offset in [at("SCHEDULED"), at("<2026-12-04 Fri>") + 3] {
+        assert_eq!(index.summary_at(path, offset), None);
+    }
+}
+
+#[test]
 fn summaries_show_a_page_and_a_block() {
     let garden = sample();
     let index = garden.load();

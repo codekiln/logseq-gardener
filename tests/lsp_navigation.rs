@@ -517,6 +517,41 @@ fn hover_shows_a_block_and_a_page_as_markdown() {
 }
 
 #[test]
+fn hover_on_a_planning_date_shows_that_days_journal() {
+    let garden = Garden::empty();
+    garden.write("logseq/config.edn", "{}\n");
+    garden.write("journals/2026_12_04.md", "- A Friday.\n");
+    garden.write("pages/Notes.md", "- See [[Dec 4th, 2026]]\n");
+    let tasks = "- TODO Sow the beans\n  SCHEDULED: <2026-12-04 Fri 10:00 .+1w>\n- TODO Reap\n  DEADLINE: <2026-12-09 Wed>\n";
+    garden.write("pages/Garden.md", tasks);
+    let mut client = Client::start(&garden, Options::default());
+    let file = "pages/Garden.md";
+
+    // A day with a journal: the summary a link to it shows, over the whole date.
+    let date = "<2026-12-04 Fri 10:00 .+1w>";
+    let shown = hover(&mut client, &garden, file, date);
+    assert_eq!(
+        shown["contents"]["value"],
+        "**Dec 4th, 2026**\n\n2 references\n\n---\n\n- A Friday."
+    );
+    assert_eq!(
+        shown["range"],
+        json!({
+            "start": client::position_of(tasks, date, 0, true),
+            "end": client::position_of(tasks, date, date.len(), true),
+        })
+    );
+    // A day without a journal.
+    assert_eq!(
+        hover(&mut client, &garden, file, "<2026-12-09")["contents"]["value"],
+        "**Dec 9th, 2026**\n\nThis page has no file. Go to definition opens `journals/2026_12_09.md`.\n\n1 reference"
+    );
+    // The keyword is ordinary text.
+    assert_eq!(hover(&mut client, &garden, file, "DEADLINE"), Value::Null);
+    assert_eq!(client.shutdown().code(), Some(0));
+}
+
+#[test]
 fn help_describes_definition_references_and_hover() {
     let output = std::process::Command::new(env!("CARGO_BIN_EXE_lsg"))
         .args(["lsp", "help", "section", "behavior"])
