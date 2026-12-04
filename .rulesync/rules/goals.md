@@ -25,9 +25,10 @@ codekiln uses `lsg`'s defaults and avoids customizing the tools codekiln uses, f
 
 Design, build and document `lsg` from the point of view of the person who will learn `lsg`. The model is [LazyVim for Ambitious Developers](https://lazyvim-ambitious-devs.phillips.codes/) by Dusty Phillips, written by someone who worked hard to learn a tool and then explained the tool carefully to the next person. codekiln's notes on the book are at [LV4AD](https://github.com/codekiln/logseq-encode-garden/blob/main/pages/LV4AD.md).
 
-- When you design a feature, ask how a tutorial would teach the feature in a few steps and what would help a learner remember the feature. Prefer names, keys and commands that have a mnemonic.
-- When a feature is hard to teach or hard to remember, treat that as a design problem in `lsg`. File an issue proposing a change to the feature instead of writing documentation that works around the problem.
+- When you design a feature, ask how a tutorial could help someone learn the feature in a few steps, and what would help a learner remember the feature. Prefer names, keys and commands that have a mnemonic.
+- When a feature is hard to learn or hard to remember, treat that as a design problem in `lsg`. File an issue proposing a change to the feature instead of writing documentation that works around the problem.
 - In a tutorial, give each key or command a mnemonic. When a key has no mnemonic, say so and give whatever helps the learner recall the key, such as where the key comes from.
+- Say that a tutorial or other document helps a person learn. Keep the verb "teach" for a person working with another person, and leave it off documents and AI agents.
 - A tutorial keeps the shape of a Diátaxis tutorial and uses the book's voice: first person, personal, candid about what is awkward, and drawn from the author's own use.
 
 ## Log finished work in the docs journal
@@ -35,5 +36,5 @@ Design, build and document `lsg` from the point of view of the person who will l
 In a pull request that addresses an issue, add an entry to the journal of the day you do the work in `logseq-gardener-docs/journals/`, named like `2026_12_04.md`. Write a sentence or two, one person telling another what changed, with a link to the issue or pull request for the details. For example:
 
 ```markdown
-- Today we sketched a tutorial series that teaches `lsg` in LazyVim, with an AI agent guiding the learner from a tmux pane. See [Issue #839 · Teach lsg in LazyVim with a tutorial series on the docs site](https://github.com/codekiln/logseq-gardener/issues/839).
+- Today we sketched a tutorial series that helps people learn `lsg` in LazyVim, with an AI agent guiding the learner from a tmux pane. See [Issue #839 · Help people learn lsg in LazyVim with a tutorial series on the docs site](https://github.com/codekiln/logseq-gardener/issues/839).
 ```
