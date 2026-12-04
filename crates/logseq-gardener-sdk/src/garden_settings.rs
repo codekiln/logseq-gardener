@@ -73,6 +73,9 @@ pub struct GardenSettings {
     /// `:block-hidden-properties`, lower-cased: properties no published block shows. A name
     /// written only in their values makes no reference-only page.
     pub hidden_properties: Vec<String>,
+    /// `:property/separated-by-commas`, lower-cased: keys whose values Logseq reads as page
+    /// names separated by commas, as it reads `alias::`, `aliases::` and `tags::`.
+    pub comma_separated_properties: Vec<String>,
     /// `:file/name-format`: how a page's file name spells its title. Logseq reads
     /// `:triple-lowbar` as the triple-lowbar format and anything else, or no key, as legacy.
     pub filename_format: FilenameFormat,
@@ -112,6 +115,7 @@ impl Default for GardenSettings {
             graph_shortcut: true,
             all_pages_public: false,
             hidden_properties: Vec::new(),
+            comma_separated_properties: Vec::new(),
             filename_format: FilenameFormat::Legacy,
             task_workflow: TaskWorkflow::Now,
             timetracking: true,
@@ -209,6 +213,15 @@ impl GardenSettings {
                         } else {
                             TaskWorkflow::Todo
                         };
+                    }
+                    continue;
+                }
+                ":property/separated-by-commas" => {
+                    match garden_config::property_keys(value) {
+                        Some(keys) => settings.comma_separated_properties = keys,
+                        None => diagnostics.push(format!(
+                            "Property setting {key} is not a collection of keywords; using none"
+                        )),
                     }
                     continue;
                 }
@@ -1205,6 +1218,22 @@ mod tests {
                 assert!(error.contains(keys), "{error}");
             }
         }
+    }
+
+    #[test]
+    fn comma_separated_properties_read_keywords_in_lower_case() {
+        let (settings, diagnostics) =
+            GardenSettings::parse("{:property/separated-by-commas #{:Authors :type}}");
+        let mut keys = settings.comma_separated_properties;
+        keys.sort();
+        assert_eq!(keys, ["authors", "type"]);
+        assert!(diagnostics.is_empty());
+        let (default, _) = GardenSettings::parse("{}");
+        assert!(default.comma_separated_properties.is_empty());
+        let (invalid, diagnostics) =
+            GardenSettings::parse(r#"{:property/separated-by-commas ["authors"]}"#);
+        assert!(invalid.comma_separated_properties.is_empty());
+        assert_eq!(diagnostics.len(), 1);
     }
 
     #[test]

@@ -179,11 +179,11 @@ fn changed(server: &mut Server, paths: BTreeSet<PathBuf>) {
         .collect();
     if paths.contains(Path::new(CONFIG_PATH)) {
         // New settings can change every title, so everything is read again.
-        let hidden = server.index.settings().hidden_properties.clone();
+        let before = tokens::token_settings(server);
         server.load("Reading the garden again");
         diagnostics::refresh(server, &[]);
         inlay_hints::refresh(server, None);
-        tokens::refresh(server, &hidden);
+        tokens::refresh(server, &before);
         return;
     }
     // The documents whose text may have changed.

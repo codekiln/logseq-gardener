@@ -29,6 +29,21 @@ impl Default for ReferenceConfig {
     }
 }
 
+/// The property keys a collection of keywords such as `#{:Secret :next}` names, without
+/// their colons and in lower case, or `None` when the form holds anything else.
+pub(crate) fn property_keys(form: Form) -> Option<Vec<String>> {
+    let Form::Collection { items, .. } = form else {
+        return None;
+    };
+    items
+        .into_iter()
+        .map(|item| match item {
+            Form::Atom(v) if v.starts_with(':') && v.len() > 1 => Some(v[1..].to_lowercase()),
+            _ => None,
+        })
+        .collect()
+}
+
 #[derive(Debug)]
 pub(crate) enum Form {
     Atom(String),
@@ -268,29 +283,11 @@ pub(crate) fn parse(text: &str) -> (ReferenceConfig, Vec<String>) {
             continue;
         }
         if key == ":block-hidden-properties" {
-            if let Form::Collection { items: values, .. } = value {
-                let mut keys = Vec::new();
-                let mut valid = true;
-                for item in values {
-                    match item {
-                        Form::Atom(v) if v.starts_with(':') && v.len() > 1 => {
-                            keys.push(v[1..].to_lowercase())
-                        }
-                        _ => valid = false,
-                    }
-                }
-                if valid {
-                    result.hidden_properties = keys;
-                } else {
-                    diagnostics.push(
-                        "Hidden properties must be a collection of keywords; using the default"
-                            .into(),
-                    );
-                }
-            } else {
-                diagnostics.push(
+            match property_keys(value) {
+                Some(keys) => result.hidden_properties = keys,
+                None => diagnostics.push(
                     "Hidden properties must be a collection of keywords; using the default".into(),
-                );
+                ),
             }
             continue;
         }

@@ -77,7 +77,7 @@ pub use asset_files::asset_destination;
 pub use block_pages::BlockPage;
 pub use completion::{
     Candidate, CandidateKind, CompletionContext, CompletionKind, Completions, RelativeDay,
-    completion_context,
+    completion_context, completion_context_with,
 };
 pub use definition::Destination;
 pub use highlights::Highlight;
@@ -563,7 +563,11 @@ impl GardenIndex {
             DocumentKind::Page
         };
         let parsed = parse_document(&source);
-        let found = occurrences::extract(&source, &parsed.blocks);
+        let found = occurrences::extract(
+            &source,
+            &parsed.blocks,
+            &self.settings.comma_separated_properties,
+        );
         let bullets = crate::outline::Outline::from_blocks(&parsed.blocks)
             .blocks
             .iter()

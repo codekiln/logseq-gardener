@@ -45,7 +45,8 @@ pub enum CompletionKind {
     PropertyKey,
     /// The value of the property with this key, in lower case.
     PropertyValue { key: String },
-    /// One page name in the value of `tags::`, `alias::` or `aliases::`.
+    /// One page name in the value of `tags::`, `alias::`, `aliases::` or a key of the garden's
+    /// `:property/separated-by-commas`.
     PropertyPage,
     /// The path of a file beneath `assets/`, after `](../assets/` in a link or an image.
     AssetFile,
@@ -193,6 +194,17 @@ const BLOCK_LABEL_CHARS: usize = 120;
 /// on the line wins over a tag and a property, and the later of the two wins when both are
 /// open.
 pub fn completion_context(text: &str, offset: usize) -> Option<CompletionContext> {
+    completion_context_with(text, offset, &[])
+}
+
+/// What is being typed at `offset` in `text`, as [`completion_context`] reads it, where the
+/// value of a key in `comma_separated`, the lower-case keys of the garden's
+/// `:property/separated-by-commas`, is a list of page names as a `tags::` value is.
+pub fn completion_context_with(
+    text: &str,
+    offset: usize,
+    comma_separated: &[String],
+) -> Option<CompletionContext> {
     let mut offset = offset.min(text.len());
     while !text.is_char_boundary(offset) {
         offset -= 1;
@@ -203,6 +215,7 @@ pub fn completion_context(text: &str, offset: usize) -> Option<CompletionContext
         .map_or(text.len(), |at| offset + at);
     let line = Line {
         offset,
+        comma_separated,
         before: &text[line_start..offset],
         after: text[offset..line_end].trim_end_matches('\r'),
     };
@@ -216,6 +229,7 @@ pub fn completion_context(text: &str, offset: usize) -> Option<CompletionContext
 /// The cursor's line, split at the cursor.
 struct Line<'a> {
     offset: usize,
+    comma_separated: &'a [String],
     before: &'a str,
     after: &'a str,
 }
@@ -363,7 +377,11 @@ impl Line<'_> {
 
     /// The value after `key::`, where `rest` is the text between the `::` and the cursor.
     fn value(&self, key: &str, rest: &str) -> CompletionContext {
-        if !is_linkable_property(key) {
+        let listed = || {
+            let key = key.trim().to_lowercase();
+            self.comma_separated.contains(&key)
+        };
+        if !(is_linkable_property(key) || listed()) {
             let typed = rest.trim_start();
             let mut context = self.context(
                 CompletionKind::PropertyValue {
@@ -1081,6 +1099,22 @@ mod tests {
         );
         assert_eq!(read("tags:: [[Fru|]], b"), entry(PageLink, "Fru", "Fru]]"));
         assert_eq!(read("tags:: a, #sw|"), entry(Tag, "sw", "sw"));
+    }
+
+    #[test]
+    fn reads_a_page_name_in_the_value_of_a_garden_comma_separated_key() {
+        let text = "- Book\n  Authors:: Ann Lee, Fru";
+        let keys = ["authors".to_owned()];
+        let context = completion_context_with(text, text.len(), &keys).unwrap();
+        assert_eq!(context.kind, CompletionKind::PropertyPage);
+        assert_eq!(context.typed, "Fru");
+        let unlisted = completion_context(text, text.len()).unwrap();
+        assert_eq!(
+            unlisted.kind,
+            CompletionKind::PropertyValue {
+                key: "authors".into()
+            }
+        );
     }
 
     #[test]
