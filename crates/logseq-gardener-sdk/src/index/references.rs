@@ -2,7 +2,6 @@
 
 use std::path::{Path, PathBuf};
 
-use super::planning_dates::planning_date_at;
 use super::{
     GardenIndex, IndexedDocument, Occurrence, OccurrenceKind, PageId, SourceRange, Target,
 };
@@ -51,7 +50,7 @@ pub struct Reference {
 }
 
 /// Whether an occurrence sits in the value of the document's leading `alias::` property.
-fn in_own_alias(document: &IndexedDocument, occurrence: &Occurrence) -> bool {
+pub(super) fn in_own_alias(document: &IndexedDocument, occurrence: &Occurrence) -> bool {
     let Some(Block::Properties {
         span: Some(span), ..
     }) = document.document.parsed.blocks.first()
@@ -130,18 +129,11 @@ impl GardenIndex {
     /// date there, and the document's own page anywhere else. `None` when the index holds no
     /// document at the path.
     pub fn subject_at(&self, path: &Path, offset: usize) -> Option<Subject> {
-        let document = self.documents.get(path)?;
-        Some(match document.occurrence_at(offset) {
-            Some(occurrence) => match &occurrence.target {
-                Target::Page(name) => Subject::Page(self.page_id(name)),
-                Target::Block(id) => Subject::Block(id.clone()),
-                Target::Property(key) => Subject::Property(key.clone()),
-            },
-            None => match planning_date_at(document.source(), offset) {
-                Some((_, date)) => Subject::Page(self.page_id(&self.journal_title(date))),
-                None => Subject::Page(PageId::Document(path.to_path_buf())),
-            },
-        })
+        self.documents.get(path)?;
+        Some(
+            self.named_subject_at(path, offset)
+                .unwrap_or_else(|| Subject::Page(PageId::Document(path.to_path_buf()))),
+        )
     }
 
     /// Every range that names a subject, in path and then source order. For a journal, that

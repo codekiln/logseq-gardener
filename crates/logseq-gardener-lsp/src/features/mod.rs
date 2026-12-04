@@ -6,6 +6,7 @@ pub(crate) mod completion;
 pub(crate) mod definition;
 pub(crate) mod diagnostics;
 pub(crate) mod folding;
+pub(crate) mod highlights;
 pub(crate) mod hover;
 pub(crate) mod inlay_hints;
 pub(crate) mod references;

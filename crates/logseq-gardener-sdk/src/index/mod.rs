@@ -37,6 +37,7 @@ mod asset_files;
 mod block_pages;
 mod completion;
 mod definition;
+mod highlights;
 mod hints;
 mod hover;
 mod lines;
@@ -78,6 +79,7 @@ pub use completion::{
     completion_context,
 };
 pub use definition::Destination;
+pub use highlights::Highlight;
 pub use hints::{BlockHint, HINT_CHARACTERS};
 pub use hover::{BlockSummary, PageSummary, SUMMARY_LINES, Summary};
 pub use lines::{LineIndex, LinePosition};
