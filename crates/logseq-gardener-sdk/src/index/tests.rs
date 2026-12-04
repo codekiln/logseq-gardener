@@ -1252,3 +1252,39 @@ fn highlights_name_the_subject_at_the_cursor_within_one_document() {
     assert_eq!(found[0].range.text(&source), FIRST);
     assert!(found[0].declaration);
 }
+
+#[test]
+fn syntax_tokens_mark_the_logseq_syntax_of_a_document_in_source_order() {
+    let notes = format!(
+        "alias:: Notebook\ntags:: [[Fruit]], food\n\n- [[Fruit/Apple]] and #red and [label]([[Pear]])\n- (({FIRST})) and {{{{embed (({FIRST}))}}}} and {{{{embed [[Pear]]}}}}\n  id:: {FIRST}\n- TODO Eat\n  SCHEDULED: <2026-01-02 Fri>\n- Plain `[[code]]` text\n"
+    );
+    let garden = Garden::new(&[("pages/Notes.md", &notes)]);
+    let index = garden.load();
+    let document = index.document(Path::new("pages/Notes.md")).unwrap();
+    let found: Vec<(&str, TokenKind)> = document
+        .syntax_tokens()
+        .iter()
+        .map(|token| (token.range.text(&notes), token.kind))
+        .collect();
+    let reference = format!("(({FIRST}))");
+    let embed = format!("{{{{embed {reference}}}}}");
+    assert_eq!(
+        found,
+        [
+            ("alias", TokenKind::PropertyKey),
+            ("Notebook", TokenKind::Page),
+            ("tags", TokenKind::PropertyKey),
+            ("[[Fruit]]", TokenKind::Page),
+            ("food", TokenKind::Page),
+            ("[[Fruit/Apple]]", TokenKind::Page),
+            ("#red", TokenKind::Tag),
+            ("[label]([[Pear]])", TokenKind::Page),
+            (reference.as_str(), TokenKind::Block),
+            (embed.as_str(), TokenKind::Block),
+            ("{{embed [[Pear]]}}", TokenKind::Page),
+            ("id", TokenKind::PropertyKey),
+            (FIRST, TokenKind::Block),
+            ("<2026-01-02 Fri>", TokenKind::PlanningDate),
+        ]
+    );
+}

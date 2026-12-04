@@ -53,6 +53,7 @@ mod queries;
 mod references;
 mod rename;
 mod task_markers;
+mod tokens;
 
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
@@ -105,6 +106,7 @@ pub use rename::{
     Replacement,
 };
 pub use task_markers::{TaskRefusal, TaskStep, TaskSteps};
+pub use tokens::{SyntaxToken, TokenKind};
 
 /// The folders whose Markdown files the index holds.
 pub const NOTE_DIRECTORIES: [&str; 2] = ["pages", "journals"];
