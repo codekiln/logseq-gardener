@@ -1,33 +1,33 @@
 ---
 root: false
 targets: ["*"]
-description: "Who lsg is for and what codekiln expects from work on it"
+description: "Who lsg is for and what codekiln expects from work on lsg"
 ---
 
 # Goals for work on lsg
 
-## Start from codekiln's taste, and make it work for others
+## Start from codekiln's taste, and design defaults that serve others
 
-codekiln is the first user of `lsg`, and its choices start from their taste and daily work: Logseq Markdown gardens kept in ghq repositories, edited in LazyVim inside tmux. When a choice depends on codekiln's setup, read their dotfiles (`ghq list --full-path --exact github.com/codekiln/dotfiles`).
+codekiln is the first user of `lsg`. The design of `lsg` starts from codekiln's taste and daily work: Logseq Markdown gardens kept in ghq repositories, edited in LazyVim inside tmux. When a design depends on codekiln's setup, read codekiln's dotfiles (`ghq list --full-path --exact github.com/codekiln/dotfiles`).
 
-From there, find the part of each choice that serves anyone with a similar setup, and make that the default. The model is David Heinemeier Hansson's [Omarchy](https://omarchy.org/), which ships one person's carefully chosen setup as defaults that others can take whole, in the spirit of omakase, the chef's-choice menu. Keep what is personal to codekiln, such as machine paths, private repositories and personal names, out of `lsg`'s defaults.
+When you design a feature, find the part of codekiln's preference that serves anyone with a similar setup, and make that part the default. The model is David Heinemeier Hansson's [Omarchy](https://omarchy.org/), which ships one person's carefully chosen setup as defaults that others can take whole, in the spirit of omakase, the chef's-choice menu. Keep what is personal to codekiln, such as machine paths, private repositories and personal names, out of `lsg`'s defaults.
 
 ## Make the defaults good enough to use unchanged
 
-codekiln uses `lsg`'s defaults and avoids customizing their tools, following [My/Principle/Simplify/Prefer Standards and Defaults](https://github.com/codekiln/logseq-encode-garden/blob/main/pages/My___Principle___Simplify___Prefer%20Standards%20and%20Defaults.md).
+codekiln uses `lsg`'s defaults and avoids customizing the tools codekiln uses, following [My/Principle/Simplify/Prefer Standards and Defaults](https://github.com/codekiln/logseq-encode-garden/blob/main/pages/My___Principle___Simplify___Prefer%20Standards%20and%20Defaults.md).
 
-- A feature should work well with no configuration. When a feature only works well for codekiln because of code in their dotfiles, change `lsg`'s defaults so the dotfiles code can go.
+- A feature should work well with no configuration. When a feature only works well for codekiln because of code in codekiln's dotfiles, change `lsg`'s defaults so the dotfiles code can go.
 - Installing `lsg` in Neovim should take a few lines.
-- Choose the better design over keeping an existing key, command or name. As of December 2026 codekiln has not started using `lsg` day to day and has learned none of its keys, so nothing needs to stay for their sake.
-- In Neovim, follow LazyVim's conventions. Standard LSP features use LazyVim's keys. A key `lsg` adds must clash with nothing in LazyVim or its extras, must make sense next to LazyVim's keys, and must have a which-key name.
+- Choose the better design over keeping an existing key, command or name. As of December 2026 codekiln has not started using `lsg` day to day and has learned none of `lsg`'s keys, so no key or name needs to stay for codekiln's sake.
+- In Neovim, follow LazyVim's conventions. Standard LSP features use LazyVim's keys. A key `lsg` adds must clash with nothing in LazyVim or LazyVim's extras, must make sense next to LazyVim's keys, and must have a which-key name.
 
 ## Design what a person can learn and remember
 
-Design, build and document `lsg` from the point of view of the person who will learn it. The model is [LazyVim for Ambitious Developers](https://lazyvim-ambitious-devs.phillips.codes/) by Dusty Phillips, written by someone who worked hard to learn a tool and then explained it carefully to the next person. codekiln's notes on the book are at [LV4AD](https://github.com/codekiln/logseq-encode-garden/blob/main/pages/LV4AD.md).
+Design, build and document `lsg` from the point of view of the person who will learn `lsg`. The model is [LazyVim for Ambitious Developers](https://lazyvim-ambitious-devs.phillips.codes/) by Dusty Phillips, written by someone who worked hard to learn a tool and then explained the tool carefully to the next person. codekiln's notes on the book are at [LV4AD](https://github.com/codekiln/logseq-encode-garden/blob/main/pages/LV4AD.md).
 
 - When you design a feature, ask how a tutorial would teach it in a few steps and what would help a learner remember it. Prefer names, keys and commands that have a mnemonic.
 - When a feature is hard to teach or hard to remember, treat that as a design problem in `lsg`. File an issue proposing a change to the feature instead of writing documentation that works around it.
-- In a tutorial, give each key or command its mnemonic. When it has none, say so and give whatever helps the learner recall it, such as where the key comes from.
+- In a tutorial, give each key or command a mnemonic. When a key has no mnemonic, say so and give whatever helps the learner recall the key, such as where the key comes from.
 - A tutorial keeps the shape of a Diátaxis tutorial and uses the book's voice: first person, personal, candid about what is awkward, and drawn from the author's own use.
 
 ## Log finished work in the docs journal
