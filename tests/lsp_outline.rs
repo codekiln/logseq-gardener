@@ -81,6 +81,33 @@ fn collapsed_blocks_are_regions_and_one_line_blocks_do_not_fold() {
 }
 
 #[test]
+fn each_drawer_folds_as_a_region() {
+    let garden = Garden::copy();
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri("pages/Notes.md");
+    client.open(
+        &uri,
+        "- TODO Pick [[Pear]]\n  :LOGBOOK:\n  CLOCK: [2026-12-03 Thu 15:20:11]\n  :END:\n- Wash\n\t- Rinse\n\t  :notes:\n\t  see [[Pear]]\n\t  :END:\n",
+    );
+    let ranges = folds(&mut client, &uri);
+    let spans: Vec<_> = ranges
+        .iter()
+        .map(|(start, end, kind, text)| (*start, *end, kind.as_str(), text.as_str()))
+        .collect();
+    assert_eq!(
+        spans,
+        [
+            (0, 3, None, Some("TODO Pick [[Pear]]")),
+            (1, 3, Some("region"), Some(":LOGBOOK:")),
+            (4, 8, None, Some("Wash")),
+            (5, 8, None, Some("Rinse")),
+            (6, 8, Some("region"), Some(":notes:")),
+        ]
+    );
+    assert_eq!(client.shutdown().code(), Some(0));
+}
+
+#[test]
 fn folding_reads_an_unsaved_edit() {
     let garden = Garden::copy();
     let mut client = Client::start(&garden, Options::default());
