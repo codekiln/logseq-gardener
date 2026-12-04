@@ -1468,3 +1468,12 @@ When a change to `logseq/config.edn` makes the server read the garden again and 
 
 - **WHEN** the client's `initialize` does not announce `workspace.semanticTokens.refreshSupport` and the hidden properties change
 - **THEN** the server sends no `workspace/semanticTokens/refresh`
+
+### Requirement: Block delimiters in the semantic tokens
+
+The server SHALL send each `BlockDelimiter` syntax token as `keyword`, the type of a task marker, and the legend SHALL keep its types.
+
+#### Scenario: A query and a code block
+
+- **WHEN** `pages/Notes.md` writes a `#+BEGIN_QUERY` block whose map names `[[Pear]]` and a `#+BEGIN_SRC python` block, and a client asks for its tokens
+- **THEN** `#+BEGIN_QUERY`, `#+END_QUERY`, `#+BEGIN_SRC` and `#+END_SRC` are `keyword` tokens and `[[Pear]]` is `class`
