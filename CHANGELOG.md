@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.79](https://github.com/codekiln/logseq-gardener/compare/v0.0.78...v0.0.79) - 2026-12-04
+
+### Added
+
+- *(lsp)* hover on a planning date shows that day's journal (#805)
+
 ## [0.0.78](https://github.com/codekiln/logseq-gardener/compare/v0.0.77...v0.0.78) - 2026-12-04
 
 ### Added
