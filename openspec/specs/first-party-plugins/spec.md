@@ -119,7 +119,7 @@ Each first-party plugin with a module SHALL use `on-demand` activation and add a
 
 #### Scenario: Slow build step
 
-- **WHEN** a plugin's build step adds more than 0.05 ms per published page on the pinned encode garden
+- **WHEN** a copy of the pinned encode garden with the plugin turned on builds more than 0.05 ms per published page slower than a copy without the key, as the median over paired rounds
 - **THEN** `parity:build-bench` in CI fails and names the plugin
 
 ### Requirement: First paint independent of garden size
