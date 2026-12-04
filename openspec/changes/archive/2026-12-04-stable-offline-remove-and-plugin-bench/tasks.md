@@ -14,4 +14,4 @@
 
 - [x] 3.1 Update `lsg/Ref/Offline Options` and `lsg/Ref/Parity Tasks`
 - [x] 3.2 Run `mise run offline:browser-test` several times, `mise run parity:budgets`, `mise run docs:check` and `openspec validate stable-offline-remove-and-plugin-bench --strict`
-- [ ] 3.3 Record the `parity:build-bench` result from CI on the pull request
+- [x] 3.3 Record the `parity:build-bench` result from CI on the pull request: [PR #810's `build-plugins` job](https://github.com/codekiln/logseq-gardener/actions/runs/47269411843/job/144828052965) measured `ableton-set` at -0.0094 ms per page, `podcast-episode` at +0.0012 and `sequence-header` at -0.0202, against a budget of 0.05
