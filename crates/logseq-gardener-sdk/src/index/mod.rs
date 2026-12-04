@@ -140,6 +140,9 @@ pub struct IndexedDocument {
     pub asset_links: Vec<AssetLink>,
     /// Every bullet, in source order.
     pub bullets: Vec<Bullet>,
+    /// Every `SCHEDULED: <…>` and `DEADLINE: <…>` date with a `yyyy-MM-dd` date, from `<`
+    /// through `>`, in source order.
+    pub planning_dates: Vec<(SourceRange, JournalDate)>,
     /// Whether the page holds no text, which changes how an alias of its title resolves.
     empty: bool,
 }
@@ -578,6 +581,7 @@ impl GardenIndex {
             .unwrap_or_default();
         let indexed = IndexedDocument {
             lines: LineIndex::new(&document.source),
+            planning_dates: planning_dates::dated_planning_dates(&document.source),
             empty: is_empty_page(&document),
             title,
             journal,
