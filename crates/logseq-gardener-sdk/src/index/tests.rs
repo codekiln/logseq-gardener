@@ -1444,6 +1444,37 @@ fn syntax_tokens_mark_the_name_and_braces_of_each_macro() {
 }
 
 #[test]
+fn syntax_tokens_mark_the_opening_and_closing_lines_of_each_block() {
+    let notes = "- a\n\t- #+BEGIN_QUERY\n\t  {:query [[Pear]]}\n\t  #+END_QUERY\n\t-\n\t  query-table:: false\n\t  #+BEGIN_QUERY\n\t  {:query [[Pear]]}\n\t  #+END_QUERY\n- #+begin_src python\n  x = 1\n  #+end_src\n- #+BEGIN_NOTE\n  #+BEGIN_QUOTE\n  q\n  #+END_QUOTE\n  #+END_NOTE\n- > md quote\n- #+BEGIN_EXAMPLE\n  e\n  #+END_EXAMPLE after\n- #+BEGIN_TIP\n  never closed\n";
+    let garden = Garden::new(&[("pages/Notes.md", notes)]);
+    let index = garden.load();
+    let document = index.document(Path::new("pages/Notes.md")).unwrap();
+    let found: Vec<(&str, TokenKind)> = document
+        .syntax_tokens()
+        .iter()
+        .filter(|token| token.kind == TokenKind::BlockDelimiter)
+        .map(|token| (token.range.text(notes), token.kind))
+        .collect();
+    assert_eq!(
+        found,
+        [
+            ("#+BEGIN_QUERY", TokenKind::BlockDelimiter),
+            ("#+END_QUERY", TokenKind::BlockDelimiter),
+            ("#+BEGIN_QUERY", TokenKind::BlockDelimiter),
+            ("#+END_QUERY", TokenKind::BlockDelimiter),
+            ("#+begin_src", TokenKind::BlockDelimiter),
+            ("#+end_src", TokenKind::BlockDelimiter),
+            ("#+BEGIN_NOTE", TokenKind::BlockDelimiter),
+            ("#+BEGIN_QUOTE", TokenKind::BlockDelimiter),
+            ("#+END_QUOTE", TokenKind::BlockDelimiter),
+            ("#+END_NOTE", TokenKind::BlockDelimiter),
+            ("#+BEGIN_EXAMPLE", TokenKind::BlockDelimiter),
+            ("#+END_EXAMPLE", TokenKind::BlockDelimiter),
+        ]
+    );
+}
+
+#[test]
 fn syntax_tokens_cover_the_first_line_of_a_finished_task() {
     let notes = "- DONE [#A] Pick [[Pear]] and #fruit  \n  SCHEDULED: <2026-01-02 Fri>\n- CANCELED Wash\n- CANCELLED [[Pear]]\n- TODO Eat [[Pear]]\n- ## DONE Pick\n";
     let garden = Garden::new(&[("pages/Notes.md", notes)]);
