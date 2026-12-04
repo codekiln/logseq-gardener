@@ -461,6 +461,15 @@ impl PageMedia {
     pub fn timestamp_at(&self, offset: usize) -> Option<(Timestamp, Option<usize>)> {
         self.timestamp_at.get(&offset).copied()
     }
+    /// Every timestamp with the offset where its macro starts and the video it seeks, in
+    /// source order.
+    pub fn timestamps_by_offset(
+        &self,
+    ) -> impl Iterator<Item = (usize, Timestamp, Option<&VideoEmbed>)> {
+        self.timestamp_at
+            .iter()
+            .map(|(offset, (time, video))| (*offset, *time, video.map(|index| &self.videos[index])))
+    }
     /// Every timestamp in outline order with the video it seeks.
     pub fn timestamps(&self) -> impl Iterator<Item = (Timestamp, Option<&VideoEmbed>)> {
         self.timestamp_at

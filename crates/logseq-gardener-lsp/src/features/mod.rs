@@ -9,6 +9,7 @@ pub(crate) mod folding;
 pub(crate) mod highlights;
 pub(crate) mod hover;
 pub(crate) mod inlay_hints;
+pub(crate) mod links;
 pub(crate) mod references;
 pub(crate) mod rename;
 pub(crate) mod status;
