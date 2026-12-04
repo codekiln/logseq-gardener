@@ -1308,9 +1308,45 @@ fn syntax_tokens_mark_the_task_marker_and_priority_of_each_first_line() {
             ("[#A]", TokenKind::Priority),
             ("[[Pear]]", TokenKind::Page),
             ("DONE", TokenKind::TaskMarker),
+            (" Pick", TokenKind::Text),
             ("[#C]", TokenKind::Priority),
             ("LATER", TokenKind::TaskMarker),
             ("key", TokenKind::PropertyKey),
+        ]
+    );
+}
+
+#[test]
+fn syntax_tokens_cover_the_first_line_of_a_finished_task() {
+    let notes = "- DONE [#A] Pick [[Pear]] and #fruit  \n  SCHEDULED: <2026-01-02 Fri>\n- CANCELED Wash\n- CANCELLED [[Pear]]\n- TODO Eat [[Pear]]\n- ## DONE Pick\n";
+    let garden = Garden::new(&[("pages/Notes.md", notes)]);
+    let index = garden.load();
+    let document = index.document(Path::new("pages/Notes.md")).unwrap();
+    let found: Vec<(&str, TokenKind, bool)> = document
+        .syntax_tokens()
+        .iter()
+        .map(|token| (token.range.text(notes), token.kind, token.finished))
+        .collect();
+    assert_eq!(
+        found,
+        [
+            ("DONE", TokenKind::TaskMarker, true),
+            (" ", TokenKind::Text, true),
+            ("[#A]", TokenKind::Priority, true),
+            (" Pick ", TokenKind::Text, true),
+            ("[[Pear]]", TokenKind::Page, true),
+            (" and ", TokenKind::Text, true),
+            ("#fruit", TokenKind::Tag, true),
+            ("<2026-01-02 Fri>", TokenKind::PlanningDate, false),
+            ("CANCELED", TokenKind::TaskMarker, true),
+            (" Wash", TokenKind::Text, true),
+            ("CANCELLED", TokenKind::TaskMarker, true),
+            (" ", TokenKind::Text, true),
+            ("[[Pear]]", TokenKind::Page, true),
+            ("TODO", TokenKind::TaskMarker, false),
+            ("[[Pear]]", TokenKind::Page, false),
+            ("DONE", TokenKind::TaskMarker, true),
+            (" Pick", TokenKind::Text, true),
         ]
     );
 }
