@@ -54,6 +54,7 @@ mod references;
 mod rename;
 mod task_markers;
 mod tokens;
+mod video_links;
 
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
@@ -107,6 +108,7 @@ pub use rename::{
 };
 pub use task_markers::{TaskRefusal, TaskStep, TaskSteps};
 pub use tokens::{SyntaxToken, TokenKind};
+pub use video_links::TimestampLink;
 
 /// The folders whose Markdown files the index holds.
 pub const NOTE_DIRECTORIES: [&str; 2] = ["pages", "journals"];

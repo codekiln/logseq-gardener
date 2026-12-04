@@ -1,0 +1,78 @@
+//! End-to-end tests of document links in `lsg lsp`: each `{{youtube-timestamp …}}` links to
+//! its YouTube video at that time, for Neovim's `gx`.
+
+#[path = "lsp/client.rs"]
+mod client;
+
+use client::{Client, Garden, Options};
+use serde_json::{Value, json};
+
+fn links(client: &mut Client, uri: &str) -> Vec<(Value, String, String)> {
+    let answer = client.request(
+        "textDocument/documentLink",
+        json!({"textDocument": {"uri": uri}}),
+    );
+    answer
+        .as_array()
+        .unwrap_or_else(|| panic!("{answer}"))
+        .iter()
+        .map(|link| {
+            (
+                link["range"].clone(),
+                link["target"].as_str().unwrap().to_owned(),
+                link["tooltip"].as_str().unwrap().to_owned(),
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn the_server_advertises_document_links() {
+    let garden = Garden::copy();
+    let client = Client::start(&garden, Options::default());
+    let capabilities = &client.initialize_result["capabilities"];
+    assert_eq!(
+        capabilities["documentLinkProvider"],
+        json!({"resolveProvider": false})
+    );
+    assert_eq!(client.shutdown().code(), Some(0));
+}
+
+#[test]
+fn a_youtube_timestamp_links_to_its_video_at_that_time() {
+    let garden = Garden::copy();
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri("pages/Talk.md");
+    let text = "- {{youtube-timestamp 3}} before any video\n- {{video https://www.youtube.com/watch?v=MAicJ6KKccU}}\n\t- {{youtube-timestamp 99}} hello [[Pear]]\n\t- {{youtube-timestamp 1:02:03}}\n";
+    client.open(&uri, text);
+    let found = links(&mut client, &uri);
+    let start = client.at(&uri, text, "{{youtube-timestamp 99}}", 0)["position"].clone();
+    let end = client.at(&uri, text, " hello", 0)["position"].clone();
+    assert_eq!(
+        found,
+        [
+            (
+                json!({"start": start, "end": end}),
+                "https://www.youtube.com/watch?v=MAicJ6KKccU&t=99s".to_owned(),
+                "Play the video from 01:39".to_owned(),
+            ),
+            (
+                found[1].0.clone(),
+                "https://www.youtube.com/watch?v=MAicJ6KKccU&t=3723s".to_owned(),
+                "Play the video from 01:02:03".to_owned(),
+            ),
+        ]
+    );
+    assert_eq!(client.shutdown().code(), Some(0));
+}
+
+#[test]
+fn a_page_without_youtube_timestamps_has_no_links() {
+    let garden = Garden::copy();
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri("pages/Recipes.md");
+    let text = garden.read("pages/Recipes.md");
+    client.open(&uri, &text);
+    assert!(links(&mut client, &uri).is_empty());
+    assert_eq!(client.shutdown().code(), Some(0));
+}

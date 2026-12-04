@@ -1538,3 +1538,78 @@ fn syntax_tokens_cover_the_first_line_of_a_finished_task() {
         ]
     );
 }
+
+fn timestamp_links(text: &str) -> Vec<(String, String, String)> {
+    let garden = Garden::new(&[("pages/Talk.md", text)]);
+    let index = garden.load();
+    let document = index.document(Path::new("pages/Talk.md")).unwrap();
+    document
+        .timestamp_links()
+        .into_iter()
+        .map(|link| {
+            (
+                link.range.text(document.source()).to_owned(),
+                link.target,
+                link.time,
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn a_youtube_timestamp_links_to_the_video_before_it_at_its_time() {
+    let video = "{{video https://www.youtube.com/watch?v=MAicJ6KKccU}}";
+    assert_eq!(
+        timestamp_links(&format!(
+            "- {video}\n\t- {{{{youtube-timestamp 99}}}} text\n\t- at {{{{youtube-timestamp 1:02:03}}}}\n"
+        )),
+        vec![
+            (
+                "{{youtube-timestamp 99}}".to_owned(),
+                "https://www.youtube.com/watch?v=MAicJ6KKccU&t=99s".to_owned(),
+                "01:39".to_owned(),
+            ),
+            (
+                "{{youtube-timestamp 1:02:03}}".to_owned(),
+                "https://www.youtube.com/watch?v=MAicJ6KKccU&t=3723s".to_owned(),
+                "01:02:03".to_owned(),
+            ),
+        ]
+    );
+}
+
+#[test]
+fn a_youtube_timestamp_plays_the_last_youtube_video_before_it() {
+    let found = timestamp_links(
+        "- {{youtube MAicJ6KKccU}}\n- {{video https://youtu.be/6cqVzgVQJfE}}\n\t- {{youtube-timestamp 5}}\n",
+    );
+    assert_eq!(found.len(), 1);
+    assert_eq!(
+        found[0].1,
+        "https://www.youtube.com/watch?v=6cqVzgVQJfE&t=5s"
+    );
+}
+
+#[test]
+fn a_youtube_timestamp_without_a_youtube_video_before_it_has_no_link() {
+    assert!(
+        timestamp_links(
+            "- {{youtube-timestamp 5}}\n- {{video https://www.youtube.com/watch?v=MAicJ6KKccU}}\n"
+        )
+        .is_empty()
+    );
+    assert!(
+        timestamp_links("- {{video https://vimeo.com/76979871}}\n\t- {{youtube-timestamp 5}}\n")
+            .is_empty()
+    );
+}
+
+#[test]
+fn a_youtube_timestamp_logseq_cannot_read_has_no_link() {
+    assert!(
+        timestamp_links(
+            "- {{video https://www.youtube.com/watch?v=MAicJ6KKccU}}\n\t- {{youtube-timestamp soon}}\n\t- {{youtube-timestamp 1:75}}\n"
+        )
+        .is_empty()
+    );
+}
