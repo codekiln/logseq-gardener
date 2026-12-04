@@ -6,9 +6,11 @@ description: "Who lsg is for and what codekiln expects from work on it"
 
 # Goals for work on lsg
 
-## Build for codekiln first
+## Start from codekiln's taste, and make it work for others
 
-`lsg` is codekiln's personal software, developed in public. codekiln is its first user, and if it helps others too, that's welcome. Design for how codekiln works every day: Logseq Markdown gardens kept in ghq repositories, edited in LazyVim inside tmux. When a choice depends on codekiln's setup, read their dotfiles (`ghq list --full-path --exact github.com/codekiln/dotfiles`).
+codekiln is the first user of `lsg`, and its choices start from their taste and daily work: Logseq Markdown gardens kept in ghq repositories, edited in LazyVim inside tmux. When a choice depends on codekiln's setup, read their dotfiles (`ghq list --full-path --exact github.com/codekiln/dotfiles`).
+
+From there, find the part of each choice that serves anyone with a similar setup, and make that the default. The model is David Heinemeier Hansson's [Omarchy](https://omarchy.org/), which ships one person's carefully chosen setup as defaults that others can take whole, in the spirit of omakase, the chef's-choice menu. Keep what is personal to codekiln, such as machine paths, private repositories and personal names, out of `lsg`'s defaults.
 
 ## Make the defaults good enough to use unchanged
 
