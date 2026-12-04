@@ -46,14 +46,14 @@ fn tokens(client: &mut Client, garden: &Garden, file: &str) -> Vec<(String, Stri
 }
 
 #[test]
-fn semantic_tokens_mark_links_tags_block_references_properties_and_dates() {
+fn semantic_tokens_mark_links_tags_block_references_properties_dates_and_tasks() {
     let garden = Garden::empty();
     garden.write("logseq/config.edn", "{}\n");
     garden.write(
         "pages/Pear.md",
         "- A fruit\n  id:: 66f1a2b0-0000-4000-8000-000000000001\n",
     );
-    let notes = "type:: note\n\n- [[Pear]] and #fruit and ((66f1a2b0-0000-4000-8000-000000000001))\n- TODO Pick\n  SCHEDULED: <2026-12-04 Fri>\n- Plain text\n";
+    let notes = "type:: note\n\n- [[Pear]] and #fruit and ((66f1a2b0-0000-4000-8000-000000000001))\n- TODO Pick\n  SCHEDULED: <2026-12-04 Fri>\n- Plain text\n- DOING [#B] Pick\n";
     garden.write("pages/Notes.md", notes);
     let mut client = Client::start(&garden, Options::default());
     let provider = &client.initialize_result["capabilities"]["semanticTokensProvider"];
@@ -71,7 +71,10 @@ fn semantic_tokens_mark_links_tags_block_references_properties_and_dates() {
             ("[[Pear]]", "class"),
             ("#fruit", "decorator"),
             ("((66f1a2b0-0000-4000-8000-000000000001))", "macro"),
+            ("TODO", "keyword"),
             ("<2026-12-04 Fri>", "number"),
+            ("DOING", "keyword"),
+            ("[#B]", "enumMember"),
         ])
     );
     assert_eq!(

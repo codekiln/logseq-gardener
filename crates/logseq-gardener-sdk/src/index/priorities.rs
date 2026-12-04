@@ -121,7 +121,7 @@ impl fmt::Display for PriorityRefusal {
 }
 
 /// The priority at the start of `text`: `[#A]`, `[#B]` or `[#C]`.
-fn priority_of(text: &str) -> Option<Priority> {
+pub(super) fn priority_of(text: &str) -> Option<Priority> {
     let letter = text.strip_prefix("[#")?.get(..2)?.strip_suffix(']')?;
     Priority::from_letter(letter)
 }
