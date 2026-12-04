@@ -25,8 +25,8 @@ codekiln uses `lsg`'s defaults and avoids customizing the tools codekiln uses, f
 
 Design, build and document `lsg` from the point of view of the person who will learn `lsg`. The model is [LazyVim for Ambitious Developers](https://lazyvim-ambitious-devs.phillips.codes/) by Dusty Phillips, written by someone who worked hard to learn a tool and then explained the tool carefully to the next person. codekiln's notes on the book are at [LV4AD](https://github.com/codekiln/logseq-encode-garden/blob/main/pages/LV4AD.md).
 
-- When you design a feature, ask how a tutorial would teach it in a few steps and what would help a learner remember it. Prefer names, keys and commands that have a mnemonic.
-- When a feature is hard to teach or hard to remember, treat that as a design problem in `lsg`. File an issue proposing a change to the feature instead of writing documentation that works around it.
+- When you design a feature, ask how a tutorial would teach the feature in a few steps and what would help a learner remember the feature. Prefer names, keys and commands that have a mnemonic.
+- When a feature is hard to teach or hard to remember, treat that as a design problem in `lsg`. File an issue proposing a change to the feature instead of writing documentation that works around the problem.
 - In a tutorial, give each key or command a mnemonic. When a key has no mnemonic, say so and give whatever helps the learner recall the key, such as where the key comes from.
 - A tutorial keeps the shape of a Diátaxis tutorial and uses the book's voice: first person, personal, candid about what is awkward, and drawn from the author's own use.
 
