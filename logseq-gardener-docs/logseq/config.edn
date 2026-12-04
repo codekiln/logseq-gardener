@@ -2,7 +2,7 @@
  :publishing/all-pages-public? true
  :publishing/page-properties? true
  :publishing/page-properties-collapsed? false
- :feature/enable-journals? false
+ :feature/enable-journals? true
  :default-home {:page "lsg"}
  :favorites ["lsg"
              "lsg/How To/Install with mise"

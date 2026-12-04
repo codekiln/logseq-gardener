@@ -53,6 +53,8 @@ Rewrite or remove:
 - metaphors that make the reader decode an image before the point;
 - vague claims such as "easy," "powerful," or "comprehensive" without evidence;
 - implementation details that do not affect the reader's current decision;
+- counts, sizes, timings and other numbers in prose, unless the reader needs the number to act. A number such as "eight files change" is out of date after the next edit elsewhere. Describe what the reader will see, such as "each page that links to it changes", and keep exact expected values in tests;
+- ordinal framing such as "two things" or "the third option", which asks the reader to keep a count in mind;
 - dramatic framing, exaggerated certainty, and filler agreement; and
 - language associated with exclusion, violence, slavery, or stereotypes when a neutral term says the same thing.
 
