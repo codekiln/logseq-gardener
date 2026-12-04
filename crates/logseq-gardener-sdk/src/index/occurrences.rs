@@ -173,6 +173,7 @@ pub(crate) struct Extracted {
     pub highlights: Vec<SourceRange>,
     pub macros: Vec<SourceRange>,
     pub block_delimiters: Vec<SourceRange>,
+    pub drawers: Vec<SourceRange>,
 }
 
 /// Read what a parsed document writes. Occurrences and asset links come back sorted by
@@ -194,6 +195,7 @@ pub(crate) fn extract(source: &str, blocks: &[Block]) -> Extracted {
     reader.found.highlights.sort();
     reader.found.macros.sort();
     reader.found.block_delimiters.sort();
+    reader.found.drawers.sort();
     reader.found
 }
 
@@ -239,6 +241,9 @@ impl Reader<'_> {
                 | Block::CommentBlock {
                     span: Some(span), ..
                 } => self.block_delimiters(span.0, span.1),
+                Block::Drawer {
+                    span: Some(span), ..
+                } => self.found.drawers.push(SourceRange::new(span.0, span.1)),
                 Block::List { items, .. } => self.list(items, depth + 1),
                 Block::Table { header, rows, .. } => {
                     for cell in header.iter().flatten().chain(rows.iter().flatten()) {

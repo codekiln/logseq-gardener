@@ -1475,6 +1475,36 @@ fn syntax_tokens_mark_the_opening_and_closing_lines_of_each_block() {
 }
 
 #[test]
+fn syntax_tokens_mark_each_line_of_a_drawer_as_one_token() {
+    let notes = "- DONE Pick [[Pear]]\n  :LOGBOOK:\n  CLOCK: [2026-12-03 Thu 15:20:11]--[2026-12-03 Thu 15:25:00] =>  00:04:49\n  :END:\n- Wash\n\t- Note\n\t  :notes:\n\t  see [[Pear]]\n\n\t  :END:\n- :LOGBOOK:\n  never closed\n";
+    let garden = Garden::new(&[("pages/Notes.md", notes)]);
+    let index = garden.load();
+    let document = index.document(Path::new("pages/Notes.md")).unwrap();
+    let found: Vec<(&str, TokenKind)> = document
+        .syntax_tokens()
+        .iter()
+        .map(|token| (token.range.text(notes), token.kind))
+        .collect();
+    assert_eq!(
+        found,
+        [
+            ("DONE", TokenKind::TaskMarker),
+            (" Pick ", TokenKind::Text),
+            ("[[Pear]]", TokenKind::Page),
+            (":LOGBOOK:", TokenKind::Drawer),
+            (
+                "CLOCK: [2026-12-03 Thu 15:20:11]--[2026-12-03 Thu 15:25:00] =>  00:04:49",
+                TokenKind::Drawer
+            ),
+            (":END:", TokenKind::Drawer),
+            (":notes:", TokenKind::Drawer),
+            ("see [[Pear]]", TokenKind::Drawer),
+            (":END:", TokenKind::Drawer),
+        ]
+    );
+}
+
+#[test]
 fn syntax_tokens_cover_the_first_line_of_a_finished_task() {
     let notes = "- DONE [#A] Pick [[Pear]] and #fruit  \n  SCHEDULED: <2026-01-02 Fri>\n- CANCELED Wash\n- CANCELLED [[Pear]]\n- TODO Eat [[Pear]]\n- ## DONE Pick\n";
     let garden = Garden::new(&[("pages/Notes.md", notes)]);

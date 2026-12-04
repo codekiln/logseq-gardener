@@ -20,6 +20,8 @@
 //! Logseq. The `#+BEGIN_QUERY` and `#+END_QUERY` lines of a block, and those of every other
 //! `#+BEGIN_…` block, are a `keyword` like a task marker, so the colour scheme shows where
 //! each block opens and closes. Logseq draws the block in place of those lines.
+//! Each line of a drawer such as `:LOGBOOK:` … `:END:` is a `comment`, as Logseq shows a
+//! drawer folded and at half opacity.
 
 use logseq_gardener_sdk::index::TokenKind;
 use lsp_types::request::SemanticTokensRefresh;
@@ -62,10 +64,11 @@ pub(crate) fn options() -> SemanticTokensServerCapabilities {
 }
 
 fn type_index(kind: TokenKind) -> u32 {
-    // A hidden property line shares the `comment` type with a finished task's text, and a
-    // block's `#+BEGIN_NAME` and `#+END_NAME` share `keyword` with a task marker.
+    // A hidden property line and a drawer's line share the `comment` type with a finished
+    // task's text, and a block's `#+BEGIN_NAME` and `#+END_NAME` share `keyword` with a
+    // task marker.
     let kind = match kind {
-        TokenKind::HiddenProperty => TokenKind::Text,
+        TokenKind::HiddenProperty | TokenKind::Drawer => TokenKind::Text,
         TokenKind::BlockDelimiter => TokenKind::TaskMarker,
         other => other,
     };
