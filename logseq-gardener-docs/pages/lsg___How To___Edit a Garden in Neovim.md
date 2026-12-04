@@ -128,7 +128,7 @@ see-also:: [[lsg/Ref/Command Line]], [[lsg/Ref/Language Server/Performance]], [[
 			- The marks follow your edits, saved or not. Giving a block the missing id in another buffer clears the error on the reference, and changing one of two equal ids clears both errors. The warning on a link to an asset goes away when the file appears in `assets/`.
 			- A link or tag to a page without a file gets no mark, because linking a page is how Logseq creates it.
 		- ### 10. Fold the outline, list blocks and find pages
-			- The server gives Neovim one fold per block that spans more than one line, from the bullet to the block's last child. Add this to your configuration to fold with it in a garden. It also closes, when a page opens, the blocks that write `collapsed:: true`, as Logseq shows them:
+			- The server gives Neovim one fold per block that spans more than one line, from the bullet to the block's last child. Add this to your configuration to fold with it in a garden. It also gives a fold to each drawer, such as a task's `:LOGBOOK:` … `:END:`. When a page opens, this configuration closes the blocks that write `collapsed:: true` and every drawer, as Logseq shows them:
 				- ```lua
 				  vim.api.nvim_create_autocmd("LspAttach", {
 				    callback = function(args)
@@ -145,7 +145,7 @@ see-also:: [[lsg/Ref/Command Line]], [[lsg/Ref/Language Server/Performance]], [[
 				    end,
 				  })
 				  ```
-			- `zc` closes the block under the cursor, `zo` opens it, `za` toggles it and `zM` and `zR` close and open every block. A closed fold shows the block's first line.
+			- `zc` closes the block under the cursor, `zo` opens it, `za` toggles it and `zM` and `zR` close and open every block. A closed fold shows the block's first line, or a drawer's `:LOGBOOK:` line.
 			- `gO`, or `<leader>ss` in LazyVim, lists the page's blocks as a tree. A heading block shows without its `#` marks.
 			- `:lua vim.lsp.buf.workspace_symbol()`, or `<leader>sS` in LazyVim, finds pages and journals by part of their title or of an alias. An alias match shows the alias next to the page, and choosing a page opens its file.
 			- Folding a block in Neovim leaves its `collapsed::` property as it is, so Logseq keeps showing the block as the file says.

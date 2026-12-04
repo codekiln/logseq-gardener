@@ -3,6 +3,8 @@
 //!
 //! A block that writes `collapsed:: true` gets the kind `region`, so a client can close the
 //! blocks Logseq shows collapsed, for example with Neovim's `vim.lsp.foldclose("region")`.
+//! Each drawer such as `:LOGBOOK:` … `:END:` is a `region` of its own, as Logseq shows every
+//! drawer folded under its `:NAME:` line.
 
 use logseq_gardener_sdk::index::{LineIndex, SourceRange, TreeBlock, block_tree};
 use lsp_types::{FoldingRange, FoldingRangeKind, FoldingRangeParams};
@@ -44,6 +46,29 @@ pub(crate) fn folding_range(
         );
         stack.extend(block.children.iter().rev());
     }
+    // The index holds the drawers of the text it last read, which is the open buffer's text
+    // once the server has applied the client's changes.
+    let uri = params.text_document.uri.as_str();
+    if let Some(document) = server
+        .document(uri)
+        .filter(|document| document.source() == text)
+    {
+        for drawer in &document.drawers {
+            let drawer = SourceRange::new(
+                drawer.start,
+                drawer.start + drawer.text(text).trim_end().len(),
+            );
+            let first_line = drawer.text(text).lines().next().unwrap_or_default().trim();
+            push(
+                &mut ranges,
+                &lines,
+                drawer,
+                Some(FoldingRangeKind::Region),
+                Some(first_line.to_owned()),
+            );
+        }
+    }
+    ranges.sort_by_key(|range| range.start_line);
     Ok(ranges)
 }
 
