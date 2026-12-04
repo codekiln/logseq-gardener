@@ -2,6 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
+use super::planning_dates::planning_date_at;
 use super::{GardenIndex, Occurrence, PageId, SourceRange, Target};
 use crate::file_names::{journal_file_path, page_file_path};
 use crate::journals::JournalDate;
@@ -102,5 +103,19 @@ impl GardenIndex {
     ) -> Option<(&Occurrence, Vec<Destination>)> {
         let (_, occurrence) = self.occurrence_at(path, offset)?;
         Some((occurrence, self.destinations(&occurrence.target)))
+    }
+
+    /// The planning date at an offset of a document and the journal of its date, as
+    /// [`Self::journal_destination`] gives it. The range runs from `<` through `>`. `None`
+    /// when the offset is in no planning date, or the planning date holds no `yyyy-MM-dd`
+    /// date.
+    pub fn planning_date_definition(
+        &self,
+        path: &Path,
+        offset: usize,
+    ) -> Option<(SourceRange, Destination)> {
+        let document = self.documents.get(path)?;
+        let (range, date) = planning_date_at(document.source(), offset)?;
+        Some((range, self.journal_destination(date)))
     }
 }

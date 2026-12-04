@@ -98,18 +98,24 @@ pub(super) struct WrongWeekday {
     pub range: SourceRange,
 }
 
-/// The planning dates in `text` whose weekday names another day than the date, in source
-/// order. A planning date is the `<…>` after `SCHEDULED: ` or `DEADLINE: ` at the start of
-/// a line that is not a bullet, outside a fenced code block. A weekday that differs from
-/// the right one only in case names the right day.
-pub(super) fn wrong_weekdays(text: &str) -> Vec<WrongWeekday> {
-    let iso = DateFormat::parse("yyyy-MM-dd").expect("a supported pattern");
+/// A planning date as written: the `<…>` after `SCHEDULED: ` or `DEADLINE: `.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct PlanningDate<'a> {
+    /// The text between `<` and `>`.
+    pub inside: &'a str,
+    /// The place of `inside` in the text.
+    pub inside_start: usize,
+    /// The place of the date in the text, from `<` through `>`.
+    pub range: SourceRange,
+}
+
+/// The planning dates in `text`, in source order. A planning date is the `<…>` after
+/// `SCHEDULED: ` or `DEADLINE: ` at the start of a line that is not a bullet, outside a
+/// fenced code block.
+pub(super) fn planning_dates(text: &str) -> Vec<PlanningDate<'_>> {
     let mut found = Vec::new();
     let mut fenced = false;
-    let mut start = 0;
-    for line in text.split_inclusive('\n') {
-        let line_start = start;
-        start += line.len();
+    for line in text.split('\n') {
         let body = line.trim_start();
         // A fence opens on a bullet's first line as well as on a line of its own.
         let fence = body.strip_prefix("- ").unwrap_or(body).trim_start();
@@ -129,8 +135,37 @@ pub(super) fn wrong_weekdays(text: &str) -> Vec<WrongWeekday> {
         let Some(end) = after.find('>') else {
             continue;
         };
-        let inside = &after[..end];
-        let mut words = inside.split_whitespace();
+        // `after` is a slice of `text`, so its address gives its offset.
+        let inside_start = after.as_ptr() as usize - text.as_ptr() as usize;
+        found.push(PlanningDate {
+            inside: &after[..end],
+            inside_start,
+            range: SourceRange::new(inside_start - 1, inside_start + end + 1),
+        });
+    }
+    found
+}
+
+/// The date of the planning date at `offset` of `text`, with the planning date's range. The
+/// offset may be anywhere from `<` through `>`, or just after `>`. `None` when no planning
+/// date is there, or when its text does not start with a `yyyy-MM-dd` date.
+pub(super) fn planning_date_at(text: &str, offset: usize) -> Option<(SourceRange, JournalDate)> {
+    let iso = DateFormat::parse("yyyy-MM-dd").expect("a supported pattern");
+    let planning = planning_dates(text)
+        .into_iter()
+        .find(|planning| planning.range.start <= offset && offset <= planning.range.end)?;
+    let date = iso.read(planning.inside.split_whitespace().next()?)?;
+    Some((planning.range, date))
+}
+
+/// The planning dates in `text` whose weekday names another day than the date, in source
+/// order, as [`planning_dates`] finds them. A weekday that differs from the right one only
+/// in case names the right day.
+pub(super) fn wrong_weekdays(text: &str) -> Vec<WrongWeekday> {
+    let iso = DateFormat::parse("yyyy-MM-dd").expect("a supported pattern");
+    let mut found = Vec::new();
+    for planning in planning_dates(text) {
+        let mut words = planning.inside.split_whitespace();
         let (Some(date_text), Some(weekday)) = (words.next(), words.next()) else {
             continue;
         };
@@ -148,8 +183,9 @@ pub(super) fn wrong_weekdays(text: &str) -> Vec<WrongWeekday> {
         if weekday.eq_ignore_ascii_case(&right) {
             continue;
         }
-        // `weekday` is a slice of `line`, so its address gives its offset in the line.
-        let at = line_start + (weekday.as_ptr() as usize - line.as_ptr() as usize);
+        // `weekday` is a slice of `planning.inside`, so its address gives its offset.
+        let at =
+            planning.inside_start + (weekday.as_ptr() as usize - planning.inside.as_ptr() as usize);
         found.push(WrongWeekday {
             date: date_text.to_owned(),
             written: weekday.to_owned(),
@@ -315,5 +351,21 @@ mod tests {
         let found = wrong_weekdays(text);
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].range.start, text.rfind("Mon").unwrap());
+    }
+
+    #[test]
+    fn reads_the_date_at_an_offset() {
+        let text = "- TODO Sow\n  SCHEDULED: <2026-12-04 Fri 10:00 .+1w>\n  DEADLINE: <soon>\n";
+        let open = text.find('<').unwrap();
+        let close = text.find('>').unwrap();
+        let friday = JournalDate::new(2026, 12, 4).unwrap();
+        for offset in [open, open + 5, close, close + 1] {
+            let (range, date) = planning_date_at(text, offset).unwrap();
+            assert_eq!(range.text(text), "<2026-12-04 Fri 10:00 .+1w>");
+            assert_eq!(date, friday);
+        }
+        assert_eq!(planning_date_at(text, open - 1), None);
+        assert_eq!(planning_date_at(text, text.find("soon").unwrap()), None);
+        assert_eq!(planning_date_at(text, 3), None);
     }
 }
