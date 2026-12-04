@@ -59,7 +59,7 @@ fn hover_on_a_namespace_macro_shows_the_tree_of_pages() {
     assert_eq!(answer["contents"]["kind"], "markdown");
     assert_eq!(
         answer["contents"]["value"],
-        "Namespace **Fruit**\n\n- Apple\n  - Red Delicious\n- Pear"
+        "Namespace **Fruit**\n\n- Apple\n  - Red Delicious\n- Pear\n- Quince"
     );
     let start = client.at(&garden.uri(PAGE), TEXT, "{{namespace Fruit}}", 0)["position"].clone();
     let end = client.at(&garden.uri(PAGE), TEXT, "{{namespace Fruit}}", 19)["position"].clone();
@@ -114,5 +114,38 @@ fn references_on_a_namespace_macro_list_the_files_of_its_pages() {
         ]
     );
     assert!(references(&mut client, &garden, "{{namespace Nuts}}").is_empty());
+    assert_eq!(client.shutdown().code(), Some(0));
+}
+
+#[test]
+fn a_page_only_links_name_is_listed_with_its_parents() {
+    let garden = garden();
+    garden.write(
+        "pages/Orchard.md",
+        "- Planted #[[fruit/stone/Plum]] and [[Nuts/Walnut/]].\n- tags:: [[Fruit/Fig]]\n- [[Fruit/Perry]]\n",
+    );
+    garden.write(
+        "pages/Fruit___Pear.md",
+        "alias:: Pyrus, Fruit/Perry\n\n- A pear.\n",
+    );
+    let mut client = Client::start(&garden, Options::default());
+    client.open(&garden.uri(PAGE), TEXT);
+    assert_eq!(
+        hover(&mut client, &garden, "{{namespace Fruit}}")["contents"]["value"],
+        "Namespace **Fruit**\n\n- Apple\n  - Red Delicious\n- Fig\n- Pear\n- Perry\n- Quince\n- stone\n  - Plum"
+    );
+    assert_eq!(
+        hover(&mut client, &garden, "{{namespace Nuts}}")["contents"]["value"],
+        "Namespace **Nuts**\n\n- Walnut"
+    );
+    // Pages without a file have no place to open.
+    assert_eq!(
+        references(&mut client, &garden, "{{namespace Fruit}}"),
+        [
+            "pages/Fruit___Apple.md",
+            "pages/Fruit___Apple___Red Delicious.md",
+            "pages/Fruit___Pear.md",
+        ]
+    );
     assert_eq!(client.shutdown().code(), Some(0));
 }
