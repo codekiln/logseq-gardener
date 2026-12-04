@@ -183,6 +183,30 @@ fn semantic_tokens_mark_the_name_and_braces_of_each_macro() {
 }
 
 #[test]
+fn semantic_tokens_mark_the_opening_and_closing_lines_of_each_block() {
+    let garden = Garden::empty();
+    garden.write("logseq/config.edn", "{}\n");
+    garden.write(
+        "pages/Notes.md",
+        "- #+BEGIN_QUERY\n  {:query [[Pear]]}\n  #+END_QUERY\n- #+BEGIN_SRC python\n  x = 1\n  #+END_SRC\n",
+    );
+    let mut client = Client::start(&garden, Options::default());
+    let found = tokens(&mut client, &garden, "pages/Notes.md");
+    let expected: Vec<(String, String)> = [
+        ("#+BEGIN_QUERY", "keyword"),
+        ("[[Pear]]", "class"),
+        ("#+END_QUERY", "keyword"),
+        ("#+BEGIN_SRC", "keyword"),
+        ("#+END_SRC", "keyword"),
+    ]
+    .iter()
+    .map(|(text, kind)| ((*text).to_owned(), (*kind).to_owned()))
+    .collect();
+    assert_eq!(found, expected);
+    assert_eq!(client.shutdown().code(), Some(0));
+}
+
+#[test]
 fn semantic_tokens_dim_each_property_line_logseq_hides() {
     let garden = Garden::empty();
     garden.write("logseq/config.edn", "{}\n");

@@ -4,7 +4,8 @@
 //! Logseq does, and so is each highlight, `^^text^^` or `==text==`. A macro such as
 //! `{{query (task TODO)}}` is marked at its opening braces and name and at its closing braces.
 //! A property line Logseq hides, such as `id:: …` or `collapsed:: true`, is one token from
-//! its key to the end of its value.
+//! its key to the end of its value. A block such as `#+BEGIN_QUERY` … `#+END_QUERY` is
+//! marked at `#+BEGIN_QUERY` and at `#+END_QUERY`.
 
 use super::priorities::priority_of;
 use super::task_markers::{marker_of, title_at};
@@ -38,6 +39,8 @@ pub enum TokenKind {
     /// A property line whose key Logseq hides from the reader, such as `id:: …` or
     /// `collapsed:: true`, from the key to the end of the value.
     HiddenProperty,
+    /// `#+BEGIN_NAME` or `#+END_NAME` of a block such as `#+BEGIN_QUERY` … `#+END_QUERY`.
+    BlockDelimiter,
 }
 
 /// One place of Logseq syntax in a document.
@@ -91,11 +94,11 @@ const HIDDEN: [&str; 30] = [
 
 impl IndexedDocument {
     /// Every link, tag, embed, block reference, block id, property key, planning date, task
-    /// marker, priority and macro delimiter of the document, in source order. A token that
-    /// starts inside the one before it is left out, so no two tokens overlap. A property line
-    /// whose key Logseq hides is one [`TokenKind::HiddenProperty`] token in place of the
-    /// tokens inside it. [`TokenKind::Highlight`] tokens
-    /// cover each highlight between the tokens inside it. On the first line of a finished
+    /// marker, priority, macro delimiter and block delimiter of the document, in source
+    /// order. A token that starts inside the one before it is left out, so no two tokens
+    /// overlap. A property line whose key Logseq hides is one [`TokenKind::HiddenProperty`]
+    /// token in place of the tokens inside it. [`TokenKind::Highlight`] tokens cover each
+    /// highlight between the tokens inside it. On the first line of a finished
     /// task, every token is `finished` and [`TokenKind::Text`] tokens cover the text between
     /// them, from the marker to the end of the line.
     pub fn syntax_tokens(&self) -> Vec<SyntaxToken> {
@@ -138,6 +141,11 @@ impl IndexedDocument {
             .chain(self.macros.iter().map(|range| SyntaxToken {
                 range: *range,
                 kind: TokenKind::Macro,
+                finished: false,
+            }))
+            .chain(self.block_delimiters.iter().map(|range| SyntaxToken {
+                range: *range,
+                kind: TokenKind::BlockDelimiter,
                 finished: false,
             }))
             .collect();

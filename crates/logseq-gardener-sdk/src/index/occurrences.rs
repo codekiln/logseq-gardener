@@ -172,6 +172,7 @@ pub(crate) struct Extracted {
     pub asset_links: Vec<AssetLink>,
     pub highlights: Vec<SourceRange>,
     pub macros: Vec<SourceRange>,
+    pub block_delimiters: Vec<SourceRange>,
 }
 
 /// Read what a parsed document writes. Occurrences and asset links come back sorted by
@@ -192,6 +193,7 @@ pub(crate) fn extract(source: &str, blocks: &[Block]) -> Extracted {
         .sort_by_key(|link| (link.range.start, link.range.end));
     reader.found.highlights.sort();
     reader.found.macros.sort();
+    reader.found.block_delimiters.sort();
     reader.found
 }
 
@@ -219,9 +221,24 @@ impl Reader<'_> {
                 Block::Properties {
                     span: Some(span), ..
                 } => self.properties(span.0, span.1, owner.unwrap_or(span.0)),
-                Block::Quote { children, .. } | Block::Custom { children, .. } => {
+                Block::Quote { children, span } | Block::Custom { children, span, .. } => {
+                    if let Some(span) = span {
+                        self.block_delimiters(span.0, span.1);
+                    }
                     self.blocks(children, depth + 1);
                 }
+                Block::Src {
+                    span: Some(span), ..
+                }
+                | Block::Example {
+                    span: Some(span), ..
+                }
+                | Block::Export {
+                    span: Some(span), ..
+                }
+                | Block::CommentBlock {
+                    span: Some(span), ..
+                } => self.block_delimiters(span.0, span.1),
                 Block::List { items, .. } => self.list(items, depth + 1),
                 Block::Table { header, rows, .. } => {
                     for cell in header.iter().flatten().chain(rows.iter().flatten()) {
@@ -394,6 +411,35 @@ impl Reader<'_> {
         self.found
             .macros
             .push(SourceRange::new(end - braces.len(), end));
+    }
+
+    /// Record `#+BEGIN_NAME` and `#+END_NAME` of the block at `start..end`, when the source
+    /// there opens with `#+BEGIN_`, in any case. A Markdown quote, `> text`, records nothing.
+    /// The options after the name, such as the language of `#+BEGIN_SRC python`, and the
+    /// text after the closing name stay outside the tokens.
+    fn block_delimiters(&mut self, start: usize, end: usize) {
+        let text = SourceRange::new(start, end).text(self.source);
+        // After property lines, the parser starts the block at the line's indent.
+        let opening = text.len() - text.trim_start_matches([' ', '\t']).len();
+        let Some(open) = delimiter(&text[opening..], "#+begin_") else {
+            return;
+        };
+        let at = start + opening;
+        self.found
+            .block_delimiters
+            .push(SourceRange::new(at, at + open));
+        let body = text.trim_end_matches(['\n', '\r']);
+        let last = body.rfind('\n').map_or(0, |at| at + 1);
+        let line = &body[last..];
+        let indent = line.len() - line.trim_start().len();
+        if last > 0
+            && let Some(close) = delimiter(&line[indent..], "#+end_")
+        {
+            let at = start + last + indent;
+            self.found
+                .block_delimiters
+                .push(SourceRange::new(at, at + close));
+        }
     }
 
     /// Record the highlight `^^text^^` or `==text==` at `start..end`, when the source there
@@ -581,6 +627,19 @@ impl Reader<'_> {
             }
         }
     }
+}
+
+/// The length of `prefix` and the name after it at the start of `text`, where `prefix` is
+/// matched in any case and the name runs to the first white space.
+fn delimiter(text: &str, prefix: &str) -> Option<usize> {
+    let head = text.get(..prefix.len())?;
+    if !head.eq_ignore_ascii_case(prefix) {
+        return None;
+    }
+    let name = text[prefix.len()..]
+        .find(char::is_whitespace)
+        .unwrap_or(text.len() - prefix.len());
+    (name > 0).then_some(prefix.len() + name)
 }
 
 #[cfg(test)]
