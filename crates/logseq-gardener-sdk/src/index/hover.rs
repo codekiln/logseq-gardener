@@ -3,6 +3,7 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
+use super::planning_dates::planning_date_at;
 use super::{
     BlockLocation, GardenIndex, IndexedDocument, PageId, SourceRange, Subject, Target, slashes,
 };
@@ -294,9 +295,15 @@ impl GardenIndex {
     }
 
     /// The range of the occurrence at an offset of a document and a summary of the page or
-    /// block it names. `None` in plain text and on a property key.
+    /// block it names. In a planning date outside any occurrence, the range from `<` through
+    /// `>` and a summary of the journal of its day. `None` in plain text and on a property
+    /// key.
     pub fn summary_at(&self, path: &Path, offset: usize) -> Option<(SourceRange, Summary)> {
-        let (_, occurrence) = self.occurrence_at(path, offset)?;
+        let document = self.documents.get(path)?;
+        let Some(occurrence) = document.occurrence_at(offset) else {
+            let (range, date) = planning_date_at(document.source(), offset)?;
+            return Some((range, self.page_summary(&self.journal_title(date))));
+        };
         let summary = match &occurrence.target {
             Target::Page(name) => self.page_summary(name),
             Target::Block(id) => self.block_summary(id),
