@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.89](https://github.com/codekiln/logseq-gardener/compare/v0.0.88...v0.0.89) - 2026-12-04
+
+### Added
+
+- *(lsp)* colour open pages again when :block-hidden-properties changes (#860)
+
 ## [0.0.88](https://github.com/codekiln/logseq-gardener/compare/v0.0.87...v0.0.88) - 2026-12-04
 
 ### Added
