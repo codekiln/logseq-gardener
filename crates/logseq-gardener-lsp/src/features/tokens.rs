@@ -15,7 +15,9 @@
 //! server sends `string`, so a configuration can link `@lsp.type.string.markdown` to a
 //! group with a background to draw it as Logseq does. A macro's `{{name` and `}}` are a
 //! `function`, since a macro calls what Logseq renders in its place and the `macro` type
-//! already marks block references.
+//! already marks block references. A property line Logseq hides from the reader, such as
+//! `id:: …` or `collapsed:: true`, is one `comment` too, so it recedes as it vanishes in
+//! Logseq.
 
 use logseq_gardener_sdk::index::TokenKind;
 use lsp_types::{
@@ -57,6 +59,11 @@ pub(crate) fn options() -> SemanticTokensServerCapabilities {
 }
 
 fn type_index(kind: TokenKind) -> u32 {
+    // A hidden property line shares the `comment` type with a finished task's text.
+    let kind = match kind {
+        TokenKind::HiddenProperty => TokenKind::Text,
+        other => other,
+    };
     TYPES
         .iter()
         .position(|(each, _)| *each == kind)
