@@ -2,6 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
+use super::planning_dates::planning_date_at;
 use super::{
     GardenIndex, IndexedDocument, Occurrence, OccurrenceKind, PageId, SourceRange, Target,
 };
@@ -125,8 +126,9 @@ impl GardenIndex {
     }
 
     /// What find references is about at an offset of a document: the page, block or
-    /// property key that the occurrence there names, and the document's own page anywhere
-    /// else. `None` when the index holds no document at the path.
+    /// property key that the occurrence there names, the journal of the day of a planning
+    /// date there, and the document's own page anywhere else. `None` when the index holds no
+    /// document at the path.
     pub fn subject_at(&self, path: &Path, offset: usize) -> Option<Subject> {
         let document = self.documents.get(path)?;
         Some(match document.occurrence_at(offset) {
@@ -135,7 +137,10 @@ impl GardenIndex {
                 Target::Block(id) => Subject::Block(id.clone()),
                 Target::Property(key) => Subject::Property(key.clone()),
             },
-            None => Subject::Page(PageId::Document(path.to_path_buf())),
+            None => match planning_date_at(document.source(), offset) {
+                Some((_, date)) => Subject::Page(self.page_id(&self.journal_title(date))),
+                None => Subject::Page(PageId::Document(path.to_path_buf())),
+            },
         })
     }
 
