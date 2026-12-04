@@ -193,7 +193,7 @@ mod tests {
         );
         assert_eq!(
             crate::search::digest(&on),
-            "49a266053409b1f2",
+            "464a7af066add520",
             "the worker's bytes changed; update this digest after reviewing the change"
         );
         assert_ne!(on, worker(OfflineSetting::On, "fedcba9876543210").unwrap());

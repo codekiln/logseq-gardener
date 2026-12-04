@@ -6,7 +6,8 @@ and the Node process fixture without and with blocks. Each variant is compared w
 same binary without plugins: added time per published page, the lsg process's peak memory, and
 identical output. It also builds a copy of the garden with each first-party plugin turned on alone
 in its logseq/config.edn, and checks the added time per page against [plugins.<id>]
-build_ms_per_page.
+build_ms_per_page: the median over paired rounds of the plugin copy's build time less that of a
+copy without the key.
 """
 import argparse
 import hashlib
@@ -98,9 +99,8 @@ def garden_with_install(garden, folder):
     return folder
 
 
-def key_failure(results, variant, budget_ms):
-    """A failure message when the key of `variant` adds more than `budget_ms` to the whole build,
-    else None.
+def added_ms(results, variant):
+    """The milliseconds the config key of `variant` adds to the whole build.
 
     The comparison is with a copy of the garden that has no key, because a hard-linked copy builds
     a little slower than the original folder. The builds run in interleaved rounds, and the added
@@ -109,6 +109,13 @@ def key_failure(results, variant, budget_ms):
     plain, keyed = results['copy without key']['seconds'], results[variant]['seconds']
     added = statistics.median(k - p for p, k in zip(plain, keyed)) * 1000
     results[variant]['added_ms'] = added
+    return added
+
+
+def key_failure(results, variant, budget_ms):
+    """A failure message when the key of `variant` adds more than `budget_ms` to the whole build,
+    else None. See [`added_ms`]."""
+    added = added_ms(results, variant)
     if added > budget_ms:
         return f'{variant}: the key adds {added:.0f} ms to the build, over {budget_ms} (build_ms)'
     return None
@@ -174,7 +181,7 @@ def main():
         name = f'first-party {plugin}'
         copy = garden_with_plugin(garden, temp / f'garden-{plugin}', plugin)
         variants[name] = lambda out, copy=copy: lsg_build(out, graph=copy)
-        baseline_of[name] = 'lsg without plugins'
+        baseline_of[name] = 'copy without key'
         budget_of[name] = budgets['plugins'][plugin]['build_ms_per_page']
     plain_copy = garden_with_config(garden, temp / 'garden-copy', '')
     install_copy = garden_with_install(garden, temp / 'garden-install')
@@ -208,9 +215,14 @@ def main():
         line = f'{name}: {result["best_seconds"]:.2f} s, peak {result["peak_mb"]:.0f} MB'
         if name in baseline_of:
             base = results[baseline_of[name]]
-            added = (result['best_seconds'] - base['best_seconds']) * 1000 / pages
+            if name.startswith('first-party'):
+                added = added_ms(results, name) / pages
+                how = f'median of {args.runs} paired rounds'
+            else:
+                added = (result['best_seconds'] - base['best_seconds']) * 1000 / pages
+                how = f'fastest of {args.runs}'
             result['added_ms_per_page'] = added
-            line += f', {added:+.4f} ms per page (budget {budget_of[name]})'
+            line += f', {added:+.4f} ms per page (budget {budget_of[name]}, {how})'
             if added > budget_of[name]:
                 failures.append(f'{name}: adds {added:.4f} ms per page, over {budget_of[name]}')
             if not name.startswith('first-party') and result['digest'] != base['digest']:
