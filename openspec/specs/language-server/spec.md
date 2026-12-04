@@ -1388,7 +1388,7 @@ The server SHALL advertise `documentHighlightProvider` and answer `textDocument/
 
 ### Requirement: Semantic tokens
 
-The server SHALL advertise `semanticTokensProvider` with `full` support and a legend whose token types are `class`, `decorator`, `macro`, `property` and `number`, and SHALL answer `textDocument/semanticTokens/full` with one token for each syntax token the index lists for the document: `class` for a page, `decorator` for a tag, `macro` for a block, `property` for a property key and `number` for a planning date. A token that would span lines SHALL be left out. For a document the index does not hold the answer SHALL be null.
+The server SHALL advertise `semanticTokensProvider` with `full` support and SHALL answer `textDocument/semanticTokens/full` with one token per syntax token: `class` for a page, `decorator` for a tag, `macro` for a block, `property` for a property key, `number` for a planning date, `keyword` for a task marker and `enumMember` for a priority. The legend SHALL list those types in that order. It SHALL leave out a token that spans lines, and SHALL answer null for a file the index does not hold.
 
 #### Scenario: Links, a tag, a block reference, a property and a date
 
@@ -1399,3 +1399,8 @@ The server SHALL advertise `semanticTokensProvider` with `full` support and a le
 
 - **WHEN** a client asks for the tokens of a file the index does not hold
 - **THEN** the answer is null
+
+#### Scenario: A task marker and a priority
+
+- **WHEN** the page writes `- DOING [#B] Pick`, and a client asks for its tokens
+- **THEN** the answer marks `DOING` as `keyword` and `[#B]` as `enumMember`
