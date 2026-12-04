@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.84](https://github.com/codekiln/logseq-gardener/compare/v0.0.83...v0.0.84) - 2026-12-04
+
+### Added
+
+- *(lsp)* strike through the first line of a finished task (#830)
+
 ## [0.0.83](https://github.com/codekiln/logseq-gardener/compare/v0.0.82...v0.0.83) - 2026-12-04
 
 ### Added
