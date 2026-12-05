@@ -56,7 +56,9 @@ fn the_server_advertises_the_block_id_command() {
             "lsg.openJournal",
             "lsg.blockReference",
             "lsg.cycleTask",
-            "lsg.setPriority"
+            "lsg.setPriority",
+            "lsg.openPage",
+            "lsg.pageNames"
         ])
     );
     assert_eq!(client.shutdown().code(), Some(0));
