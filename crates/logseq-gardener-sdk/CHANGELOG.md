@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.102](https://github.com/codekiln/logseq-gardener/compare/v0.0.101...v0.0.102) - 2026-12-05
+
+### Added
+
+- *(lsp)* complete Logseq's / commands that change the block, such as /TODO, /A and /h2 (#926)
+
 ## [0.0.101](https://github.com/codekiln/logseq-gardener/compare/v0.0.100...v0.0.101) - 2026-12-05
 
 ### Added
