@@ -44,7 +44,7 @@ The documented Neovim command puts `-` in the buffer of a new page after the ser
 
 ### The namespace of the current page
 
-`lsg.pageNames` also takes an optional document URI and answers with the namespace of that document's page title, with its final `/`, such as `LazyVim/Log/26/12/` for `LazyVim/Log/26/12/05-Sat`, or an empty string for a page outside any namespace. The server reads the title, which can differ from the file name when a page has `title::` or a `%` escape. The second key types `:LsgPage`, a space and that namespace and leaves the command line open.
+`lsg.pageNames` also takes an optional document URI and answers with the namespace of that document's page title, with its final `/`, such as `LazyVim/Log/26/12/` for `LazyVim/Log/26/12/05-Sat`, or an empty string for a page outside any namespace. The server reads the title, which can differ from the file name when a page has `title::` or a `%` escape. `<localleader>O` types `:LsgPage `, then that namespace, and leaves the command line open for the rest of the name.
 
 ### Suggested keys
 
