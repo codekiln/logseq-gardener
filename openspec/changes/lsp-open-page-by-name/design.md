@@ -75,7 +75,7 @@ Yes. codekiln's dated log pages make a sibling the most common new page, and the
 
 From the Neovim command, after the server answers that the file does not exist. The server writes no file and sends no edit.
 
-### 3 - Wait for #957, or ship without the URL-safe warning?
+### 3 - Wait for the URL-safe check to reach `main`, or go ahead without the warning?
 
 Go ahead without the warning. [PR #960 · warn about page names that are not URL-safe](https://github.com/codekiln/logseq-gardener/pull/960) is still open, and a later change can add the warning as new fields in the answer of `lsg.openPage`, leaving the fields this change defines as they are.
 
