@@ -62,7 +62,7 @@ The warning needs #957's setting and its suggested name, which are not on `main`
 
 ## Risks / Trade-offs
 
-- [Completion on every key press sends a request to the server] → The request ranks names in memory, as `[[` completion does. On 2026-12-05, on a release build with codekiln's Neovim configuration, `lsg.pageNames` on the encode garden, 10,775 pages and journals, took a median of 30 ms and at most 65 ms over 21 requests each for `""`, `LazyVim/` and `LazyVim/Log/26/12/`, measured around `request_sync` in Neovim. [lsg/Ref/Language Server/Performance](https://github.com/codekiln/logseq-gardener/blob/main/logseq-gardener-docs/pages/lsg___Ref___Language%20Server___Performance.md) records 21.3 ms at the median for `[[` completion on the same garden, measured in the server.
+- [Completion on every key press sends a request to the server] → The server ranks the names in memory, as it does for `[[` completion, and answers fast enough to run on every key press. On the encode garden, with codekiln's Neovim configuration, `lsg.pageNames` answered in 30 ms at the median and 65 ms at the slowest, close to the 21 ms that [lsg/Ref/Language Server/Performance](https://github.com/codekiln/logseq-gardener/blob/main/logseq-gardener-docs/pages/lsg___Ref___Language%20Server___Performance.md) records for `[[` completion.
 - [A name typed with spaces loses fuzzy matches after the first space, since only names with the same beginning are offered] → Matches that start differently could not replace the typed text correctly. Namespace levels, the common case, keep working.
 
 ## Resolved Questions
