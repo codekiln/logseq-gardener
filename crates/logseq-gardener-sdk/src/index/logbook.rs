@@ -118,6 +118,23 @@ pub(super) enum Clock {
     Out,
 }
 
+/// What Logseq records in the logbook when a block's task marker changes from `from` to
+/// `to`, as [`with-marker-time` in `editor.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L256-L284)
+/// does: a block without a marker that gets `DOING` or `NOW`, `TODO` to `DOING` and `LATER`
+/// to `NOW` start the clock; `DOING` to `TODO`, `NOW` to `LATER`, and `DOING` or `NOW` to
+/// `DONE` stop it.
+pub(super) fn marker_clock(from: Option<&str>, to: Option<&str>) -> Option<Clock> {
+    match (from, to) {
+        (None, Some("DOING" | "NOW"))
+        | (Some("TODO"), Some("DOING"))
+        | (Some("LATER"), Some("NOW")) => Some(Clock::In),
+        (Some("DOING"), Some("TODO"))
+        | (Some("NOW"), Some("LATER"))
+        | (Some("DOING" | "NOW"), Some("DONE")) => Some(Clock::Out),
+        _ => None,
+    }
+}
+
 /// One line of a document: where it starts, where its text ends, and the text.
 struct Line<'a> {
     start: usize,

@@ -126,9 +126,12 @@ pub(crate) fn completion(server: &mut Server, params: CompletionParams) -> Answe
 fn item(candidate: Candidate, rank: usize, range: Range, snippets: Option<&str>) -> CompletionItem {
     let detail = match (candidate.kind, &candidate.page, candidate.uses) {
         // The first line written, such as `#+BEGIN_QUERY`, or the text a `/` command writes,
-        // such as `<ins></ins>`, `TODO` or `SCHEDULED: <2026-12-04 Fri>`.
+        // such as `<ins></ins>`, `TODO` or `SCHEDULED: <2026-12-04 Fri>`. When only white
+        // space comes before the cursor, as when `/DOING` writes a logbook after the line,
+        // the edit to the block says what the command does.
         (CandidateKind::BlockCommand | CandidateKind::SlashCommand, ..) => {
-            let written = if candidate.insert.is_empty() {
+            let cursor = candidate.cursor.unwrap_or(candidate.insert.len());
+            let written = if candidate.insert[..cursor].trim().is_empty() {
                 candidate
                     .block_edits
                     .iter()

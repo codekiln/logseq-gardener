@@ -10,7 +10,7 @@ use std::fmt;
 use std::path::Path;
 
 use super::completion::is_property_line;
-use super::logbook::{Clock, ClockTime, logbook_edit};
+use super::logbook::{ClockTime, logbook_edit, marker_clock};
 use super::{GardenIndex, Replacement, SourceRange, TreeBlock, block_tree};
 use crate::garden_settings::TaskWorkflow;
 
@@ -287,11 +287,10 @@ impl GardenIndex {
         let (start, rest) = title_of(source, block)?;
         let from = marker_of(rest);
         let to = next(from, self.settings.task_workflow);
-        let clock = match (from, to) {
-            _ if !self.settings.timetracking => None,
-            (Some("TODO"), Some("DOING")) | (Some("LATER"), Some("NOW")) => Some(Clock::In),
-            (Some("DOING" | "NOW"), Some("DONE")) => Some(Clock::Out),
-            _ => None,
+        let clock = if self.settings.timetracking {
+            marker_clock(from, to)
+        } else {
+            None
         };
         let mut edits = vec![marker_edit(start, rest, to)];
         edits.extend(clock.and_then(|clock| {
