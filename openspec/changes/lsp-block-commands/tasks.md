@@ -6,5 +6,5 @@
 
 ## 2. Docs and checks
 
-- [ ] 2.1 Mention block commands in `lsg/How To/Edit a Garden in Neovim` and the `lsg lsp` help text
-- [ ] 2.2 Check `<que` in headless Neovim with codekiln's configuration, and measure the request on the encode garden
+- [x] 2.1 Mention block commands in `lsg/How To/Edit a Garden in Neovim` and the `lsg lsp` help text
+- [x] 2.2 Check `<que` in headless Neovim with codekiln's configuration, and measure the request on the encode garden

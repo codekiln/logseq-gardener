@@ -38,7 +38,14 @@ The replaced range starts at the `<`, and a client matches `filterText` against 
 
 ## What Neovim showed
 
-To be filled in after the check in headless Neovim.
+In headless Neovim 0.12 with codekiln's LazyVim configuration and `blink.cmp`, a release build of this branch, on an unsaved page of the encode garden:
+
+- After `- Notes` and `\t- <que`, the menu listed `Query` and `Quote` from `lsg lsp` ahead of `blink.cmp`'s own snippets. Accepting `Query` gave the lines `\t- #+BEGIN_QUERY`, `\t  ` and `\t  #+END_QUERY`, with the cursor at the end of the empty line in insert mode.
+- After `- Block` and `  <sr`, accepting `Src` gave `  ```, an empty line of two spaces and `  ```, with the cursor after the opening backticks.
+- The v0.0.99 release offered only `blink.cmp`'s snippets, and the line became `\t- <> ` after the same keys.
+- No file was written.
+
+On the encode garden, 50 completion requests after `\t- <que` took 0.06 ms at the median and 0.11 ms at the 95th percentile.
 
 ## Risks / Trade-offs
 
