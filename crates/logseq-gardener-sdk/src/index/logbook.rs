@@ -39,6 +39,21 @@ impl ClockTime {
         })
     }
 
+    /// The date.
+    pub fn date(self) -> JournalDate {
+        self.date
+    }
+
+    /// The hour, from 0 to 23.
+    pub fn hour(self) -> u8 {
+        self.hour
+    }
+
+    /// The minute, from 0 to 59.
+    pub fn minute(self) -> u8 {
+        self.minute
+    }
+
     /// The time as a `CLOCK:` line writes it: `2026-12-03 Thu 15:20:11`, or
     /// `2026-12-03 Thu 15:20` without seconds.
     fn stamp(self, seconds: bool) -> String {

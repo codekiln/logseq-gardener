@@ -2,8 +2,8 @@
 //!
 //! [`completion_context`] reads the text around an offset and reports a page link, a tag, a
 //! block reference, a property key, a property value, the destination of a link to a file
-//! in `assets/`, the date after `SCHEDULED: <` and `DEADLINE: <` or a block command after
-//! `<`, with the text typed so far and the range a chosen candidate replaces. It
+//! in `assets/`, the date after `SCHEDULED: <` and `DEADLINE: <`, a block command after `<`
+//! or a `/` command, with the text typed so far and the range a chosen candidate replaces. It
 //! reads the line as text, because a half-typed `[[Fru` is not a link the parser knows yet. [`GardenIndex::completions`] lists and ranks
 //! the candidates for a context.
 //!
@@ -23,6 +23,7 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 use super::block_commands::block_command_candidates;
+use super::logbook::ClockTime;
 use super::planning_dates::{PLANNING_OPENERS, date_candidates};
 use super::{ASSETS_DIRECTORY, BlockIdWrite, GardenIndex, SourceRange, id_line_edit, new_block_id};
 use crate::ast::Inline;
@@ -58,6 +59,9 @@ pub enum CompletionKind {
     /// A block command such as `query` after a `<` that starts the text of a line. `indent`
     /// is what each line after the first of the written block starts with.
     BlockCommand { indent: String },
+    /// A `/` command such as `/today`, after a `/` that starts the text of a line or follows
+    /// white space.
+    SlashCommand,
 }
 
 /// What is being typed at a cursor, and the source a chosen candidate replaces.
@@ -94,6 +98,8 @@ pub enum CandidateKind {
     Date,
     /// A block command, which writes an empty block such as `#+BEGIN_QUERY` … `#+END_QUERY`.
     BlockCommand,
+    /// A `/` command, which writes text such as `{{query }}` or a link to today's journal.
+    SlashCommand,
 }
 
 /// A day named by its distance from today, as Logseq's `/today`, `/tomorrow` and
@@ -231,6 +237,7 @@ pub fn completion_context_with(
         .or_else(|| line.block_command())
         .or_else(|| line.asset())
         .or_else(|| line.bracket())
+        .or_else(|| line.slash_command())
         .or_else(|| line.tag())
         .or_else(|| line.property(&text[..line_start]))
 }
@@ -317,6 +324,33 @@ impl Line<'_> {
         };
         Some(CompletionContext {
             kind: CompletionKind::BlockCommand { indent },
+            typed: typed.to_owned(),
+            replace: SourceRange::new(self.offset - typed.len() - 1, self.offset + tail),
+            needs_space: false,
+        })
+    }
+
+    /// A `/` that starts the text of a line or follows white space, followed by letters. The
+    /// replaced range starts with the `/` and holds the rest of the word after the cursor.
+    fn slash_command(&self) -> Option<CompletionContext> {
+        let at = self.before.rfind('/')?;
+        let typed = &self.before[at + 1..];
+        if !typed.chars().all(|c| c.is_ascii_alphabetic()) {
+            return None;
+        }
+        if !self.before[..at]
+            .chars()
+            .next_back()
+            .is_none_or(char::is_whitespace)
+        {
+            return None;
+        }
+        let tail = self
+            .after
+            .find(|c: char| !c.is_ascii_alphabetic())
+            .unwrap_or(self.after.len());
+        Some(CompletionContext {
+            kind: CompletionKind::SlashCommand,
             typed: typed.to_owned(),
             replace: SourceRange::new(self.offset - typed.len() - 1, self.offset + tail),
             needs_space: false,
@@ -527,17 +561,19 @@ impl GardenIndex {
         self.completions_in(None, None, context, limit)
     }
 
-    /// The candidates for a context typed in the document at `path` on the day `today`. The
-    /// block that holds the cursor is not offered as a block that gets a new id, as Logseq
-    /// leaves the current block out of its block search. With a `today`, a page name that
-    /// starts `today`, `tomorrow` or `yesterday` offers that day's journal.
+    /// The candidates for a context typed in the document at `path` at the local time `now`.
+    /// The block that holds the cursor is not offered as a block that gets a new id, as
+    /// Logseq leaves the current block out of its block search. With a `now`, a page name
+    /// that starts `today`, `tomorrow` or `yesterday` offers that day's journal, and the `/`
+    /// commands include the days and the time.
     pub fn completions_in(
         &self,
         path: Option<&Path>,
-        today: Option<JournalDate>,
+        now: Option<ClockTime>,
         context: &CompletionContext,
         limit: usize,
     ) -> Completions {
+        let today = now.map(ClockTime::date);
         let (mut candidates, pages) = match &context.kind {
             CompletionKind::PageLink | CompletionKind::Tag | CompletionKind::PropertyPage => {
                 (self.page_candidates(context, today, limit), true)
@@ -561,6 +597,9 @@ impl GardenIndex {
             }
             CompletionKind::BlockCommand { indent } => {
                 (block_command_candidates(&context.typed, indent), false)
+            }
+            CompletionKind::SlashCommand => {
+                (self.slash_command_candidates(&context.typed, now), false)
             }
         };
         let partial = pages || candidates.len() > limit;
@@ -1119,6 +1158,31 @@ mod tests {
     }
 
     #[test]
+    fn reads_slash_commands_after_white_space() {
+        use CompletionKind::*;
+        assert_eq!(read("- /tod|"), entry(SlashCommand, "tod", "/tod"));
+        assert_eq!(read("/|"), entry(SlashCommand, "", "/"));
+        assert_eq!(
+            read("- see /un|der more"),
+            entry(SlashCommand, "un", "/under")
+        );
+        assert_eq!(read("\t- a\t/q|"), entry(SlashCommand, "q", "/q"));
+        // Inside a word, a path, an address, a link and an asset path.
+        assert_eq!(at("- and/or|"), None);
+        assert_eq!(at("- see /usr/bin|"), None);
+        assert_eq!(at("- https://example.com/a|"), None);
+        assert_eq!(at("- /q1|"), None);
+        assert!(matches!(
+            at("- [[Fruit /Pe|").map(|c| c.kind),
+            Some(PageLink)
+        ));
+        assert!(matches!(
+            at("- ![a](../assets/|").map(|c| c.kind),
+            Some(AssetFile)
+        ));
+    }
+
+    #[test]
     fn reads_tags() {
         use CompletionKind::*;
         assert_eq!(read("- Cake #swe|"), entry(Tag, "swe", "swe"));
@@ -1276,7 +1340,8 @@ mod tests {
     }
 
     fn complete_on(index: &GardenIndex, today: JournalDate, text: &str) -> Completions {
-        index.completions_in(None, Some(today), &at(text).unwrap(), 100)
+        let now = ClockTime::new(today, 12, 0, 0);
+        index.completions_in(None, now, &at(text).unwrap(), 100)
     }
 
     #[test]

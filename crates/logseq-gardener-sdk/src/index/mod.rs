@@ -54,6 +54,7 @@ mod problems;
 mod queries;
 mod references;
 mod rename;
+mod slash_commands;
 mod task_markers;
 mod tokens;
 mod video_links;
