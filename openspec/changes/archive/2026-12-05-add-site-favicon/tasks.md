@@ -18,4 +18,4 @@
 
 ## 4. Verify
 
-- [ ] 4.1 Run `mise run ci` and `mise run openspec:validate`, then open the pull request with a cleanup sub-issue under Issue #965
+- [x] 4.1 Run `mise run ci` and `mise run openspec:validate`, then open the pull request with a cleanup sub-issue under Issue #965
