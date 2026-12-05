@@ -22,9 +22,12 @@ None.
 ## Impact
 
 - `crates/logseq-gardener-sdk/src/garden_settings.rs`: the `:lsg/url-safe-page-names` key.
-- `crates/logseq-gardener-sdk/src/page_urls.rs` or a new module: what makes a name URL-safe, and the suggested name.
+- `crates/logseq-gardener-sdk/src/url_safe_names.rs`, a new module: whether a page name is URL-safe, what makes it unsafe, and the suggested name.
 - `crates/logseq-gardener-sdk/src/index/problems.rs`: the new problem kind.
 - `crates/logseq-gardener-lsp/src/features/code_actions.rs`: the quick fix, built on `features/rename.rs`.
+- `crates/logseq-gardener-lsp/src/features/diagnostics.rs`: publish the warning for open documents only.
+- `src/help.rs`: `lsg lsp` help lists the key.
+- `logseq-gardener-docs/pages/lsg___How To___Edit a Garden in Neovim.md`: turning the check on and fixing a name.
 - `tests/lsp_url_safe_page_names.rs`: end-to-end tests.
 - No new dependencies.
 
