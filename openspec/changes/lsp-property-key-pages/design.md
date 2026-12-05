@@ -27,7 +27,13 @@ Logseq 0.10.15 draws a property key with [`property-cp`](https://github.com/logs
 
 ## What Neovim showed
 
-To be filled in after the check.
+In headless Neovim 0.12 with codekiln's LazyVim configuration and a release build of this branch, on the encode garden:
+
+- On `see-also` in the first line of `My/AI/Rule/State the Positive`, `K` showed `**see-also**` with `This page has no file. Go to definition opens pages/see-also.md.`, and `gd` opened a new buffer for `pages/see-also.md`. No file was written.
+- On `type` in `type:: Project Milestone`, `K` showed the page `Type` with its alias `Types`, and `gd` opened `pages/Type.md`.
+- The v0.0.98 release answered both requests with nothing.
+
+On the `type::` key, 50 hover requests took 14.81 ms at the median and 15.18 ms at the 95th percentile, most of it counting the references of the page, as hover on a link to it does. Definition took 0.05 ms at the median.
 
 ## Risks / Trade-offs
 
