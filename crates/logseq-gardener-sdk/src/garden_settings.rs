@@ -87,6 +87,9 @@ pub struct GardenSettings {
     /// `:logbook/settings {:with-second-support? …}`: a `CLOCK:` line writes the seconds of
     /// each time. On unless the key is `false` or `nil`.
     pub clock_seconds: bool,
+    /// `:property-pages/enabled?`: each property key links to the page named after it. On
+    /// when the key is missing, `true` or `nil`, as Logseq reads it.
+    pub property_pages: bool,
 }
 
 /// The markers a garden's tasks start with. Logseq reads a `:preferred-workflow` whose
@@ -120,6 +123,7 @@ impl Default for GardenSettings {
             task_workflow: TaskWorkflow::Now,
             timetracking: true,
             clock_seconds: true,
+            property_pages: true,
         }
     }
 }
@@ -223,6 +227,11 @@ impl GardenSettings {
                             "Property setting {key} is not a collection of keywords; using none"
                         )),
                     }
+                    continue;
+                }
+                ":property-pages/enabled?" => {
+                    settings.property_pages =
+                        matches!(value, Form::Atom(ref v) if v == "true" || v == "nil");
                     continue;
                 }
                 ":feature/enable-timetracking?" => {
@@ -824,6 +833,16 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn property_pages_are_on_unless_set_to_another_value() {
+        let on = |text: &str| GardenSettings::parse(text).0.property_pages;
+        assert!(on("{}"));
+        assert!(on("{:property-pages/enabled? true}"));
+        assert!(on("{:property-pages/enabled? nil}"));
+        assert!(!on("{:property-pages/enabled? false}"));
+        assert!(!on("{:property-pages/enabled? :no}"));
+    }
 
     #[test]
     fn reads_the_filename_format() {

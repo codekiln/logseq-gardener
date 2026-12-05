@@ -22,6 +22,15 @@ fn ask(client: &mut Client, garden: &Garden, method: &str, file: &str, needle: &
     client.request(method, params)
 }
 
+/// Set `:property-pages/enabled? false` in the garden's settings and tell the server.
+fn turn_property_pages_off(client: &mut Client, garden: &Garden) {
+    let config = garden
+        .read("logseq/config.edn")
+        .replace('}', " :property-pages/enabled? false}");
+    garden.write("logseq/config.edn", &config);
+    client.files_changed(&[(&garden.uri("logseq/config.edn"), 2)]);
+}
+
 /// Where go to definition leads from the first `needle` of a file.
 fn definition(client: &mut Client, garden: &Garden, file: &str, needle: &str) -> Value {
     ask(client, garden, "textDocument/definition", file, needle)
@@ -137,11 +146,16 @@ fn definition_opens_the_page_each_kind_of_link_names() {
     }
     assert!(!garden.path("pages/Fruit___Quince.md").exists());
 
-    // Plain text and a property key lead nowhere.
+    // Plain text leads nowhere.
     assert_eq!(
         definition(&mut client, &garden, RECIPES, "Peel four"),
         Value::Null
     );
+    // A property key leads to the page named after it, unless property pages are off.
+    let answer = definition(&mut client, &garden, RECIPES, "serves::");
+    assert_eq!(one(&garden, &answer), ("pages/serves.md".to_owned(), start));
+    assert!(!garden.path("pages/serves.md").exists());
+    turn_property_pages_off(&mut client, &garden);
     assert_eq!(
         definition(&mut client, &garden, RECIPES, "serves::"),
         json!([])
@@ -510,6 +524,19 @@ fn hover_shows_a_block_and_a_page_as_markdown() {
         hover(&mut client, &garden, RECIPES, "Peel four"),
         Value::Null
     );
+    let key = hover(&mut client, &garden, RECIPES, "serves::");
+    let value = key["contents"]["value"].as_str().unwrap();
+    assert!(
+        value.starts_with(
+            "**serves**\n\nThis page has no file. Go to definition opens `pages/serves.md`."
+        ),
+        "{value}"
+    );
+    assert_eq!(
+        key["range"],
+        json!({"start": {"line": 4, "character": 2}, "end": {"line": 4, "character": 8}})
+    );
+    turn_property_pages_off(&mut client, &garden);
     assert_eq!(
         hover(&mut client, &garden, RECIPES, "serves::"),
         Value::Null
