@@ -13,7 +13,7 @@ Most page files in codekiln's encode garden have a space or a `%` in the name, a
 
 **Non-Goals:**
 
-- Checking aliases, and symbols a phone keyboard lacks such as `♯`, which Logseq keeps in the file name. The principle rules them out, and they can follow once page names are settled.
+- Warning about an alias, or about a symbol a phone keyboard lacks such as `♯`, which Logseq keeps in the file name. [My/Principle/Referential-Transparency](https://github.com/codekiln/logseq-encode-garden/blob/main/pages/My___Principle___Referential-Transparency.md) forbids both, and a later change can add those warnings once the page names themselves are fixed.
 - Renaming every page in one command. This change fixes the page in front of the person, who reviews each new name.
 
 ## Decisions
