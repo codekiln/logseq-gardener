@@ -428,13 +428,55 @@ fn a_target_leads_to_a_file_and_a_range() {
         "- Ate an [[fruit/apple]]"
     );
     assert_eq!(index.destinations(&Target::Block("no-such-id".into())), []);
-    assert_eq!(index.destinations(&Target::Property("type".into())), []);
+    // A property key leads to the page named after it.
+    assert_eq!(
+        index.destinations(&Target::Property("type".into())),
+        [start("pages/type.md", false)]
+    );
 
     let at = offset_of(&index, "pages/Notes.md", "[[malus]]");
     let (occurrence, found) = index.definition_at(path("pages/Notes.md"), at).unwrap();
     assert_eq!(occurrence.kind, OccurrenceKind::PageLink);
     assert_eq!(found, [start("pages/Fruit___Apple.md", true)]);
     assert!(index.definition_at(path("pages/Notes.md"), 9).is_none());
+}
+
+#[test]
+fn a_property_key_leads_to_its_page_unless_property_pages_are_off() {
+    let notes = "- Plan\n  Due_Date:: soon\n  custom_id:: x\n  fruit:: red\n";
+    let garden = Garden::new(&[("pages/Notes.md", notes), ("pages/Fruit.md", "- f\n")]);
+    let index = garden.load();
+    let file = Path::new("pages/Notes.md");
+    let at = |needle: &str| notes.find(needle).unwrap() + 1;
+    let leads = |offset| {
+        let (occurrence, found) = index.definition_at(file, offset).unwrap();
+        assert_eq!(occurrence.kind, OccurrenceKind::PropertyKey);
+        found
+            .into_iter()
+            .map(|found| (slashes(&found.path), found.exists))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        leads(at("Due_Date")),
+        [("pages/due-date.md".to_owned(), false)]
+    );
+    assert_eq!(leads(at("custom_id")), [("pages/id.md".to_owned(), false)]);
+    assert_eq!(leads(at("fruit::")), [("pages/Fruit.md".to_owned(), true)]);
+    let (range, summary) = index.summary_at(file, at("Due_Date")).unwrap();
+    assert_eq!(range.text(notes), "Due_Date");
+    assert!(
+        summary
+            .markdown()
+            .starts_with("**due-date**\n\nThis page has no file.")
+    );
+
+    let garden = Garden::new(&[
+        ("pages/Notes.md", notes),
+        ("logseq/config.edn", "{:property-pages/enabled? false}\n"),
+    ]);
+    let index = garden.load();
+    assert_eq!(index.definition_at(file, at("Due_Date")).unwrap().1, []);
+    assert_eq!(index.summary_at(file, at("Due_Date")), None);
 }
 
 #[test]
@@ -752,7 +794,8 @@ fn summaries_show_a_page_and_a_block() {
         summary.markdown(),
         "**Fruit/Apple**\n\nRed and round\n\n1 reference"
     );
-    assert!(index.summary_at(notes, 1).is_none());
+    let plain = offset_of(&index, "pages/Notes.md", "- See");
+    assert!(index.summary_at(notes, plain).is_none());
 }
 
 #[test]

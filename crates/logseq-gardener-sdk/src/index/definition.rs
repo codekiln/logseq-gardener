@@ -54,11 +54,27 @@ impl GardenIndex {
         }
     }
 
+    /// The page a property key links to, as Logseq names it: the key in lower case with each
+    /// `_` turned into `-`, and `custom-id` read as `id`. `None` when the garden turns
+    /// property pages off with `:property-pages/enabled?`.
+    pub fn property_page(&self, key: &str) -> Option<String> {
+        if !self.settings.property_pages {
+            return None;
+        }
+        let name = key.to_lowercase().replace('_', "-");
+        Some(if name == "custom-id" {
+            "id".into()
+        } else {
+            name
+        })
+    }
+
     /// Where a target leads. A page name leads to the start of its page's file, an alias to
     /// the page that declares it, a name several files answer to leads to each of them, and
     /// a name no file answers to leads to [`Self::new_page_path`]. A block id leads to the
-    /// first line of the block Logseq gives the id. A property key, and a block id no block
-    /// writes, lead nowhere.
+    /// first line of the block Logseq gives the id. A property key leads where its
+    /// [`Self::property_page`] does. A block id no block writes, and a property key when
+    /// property pages are off, lead nowhere.
     pub fn destinations(&self, target: &Target) -> Vec<Destination> {
         match target {
             Target::Page(name) => match self.page_id(name) {
@@ -90,7 +106,10 @@ impl GardenIndex {
                 })
                 .into_iter()
                 .collect(),
-            Target::Property(_) => Vec::new(),
+            Target::Property(key) => match self.property_page(key) {
+                Some(name) => self.destinations(&Target::Page(name)),
+                None => Vec::new(),
+            },
         }
     }
 
