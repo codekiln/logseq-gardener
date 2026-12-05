@@ -23,7 +23,7 @@
 
 use super::block_commands::ranked;
 use super::completion::{Candidate, CandidateKind, RelativeDay};
-use super::logbook::ClockTime;
+use super::logbook::{ClockTime, logbook_edit, marker_clock};
 use super::planning_dates::written as planning_date;
 use super::priorities::{Priority, PriorityRefusal, priority_step_at};
 use super::task_markers::{marker_edit, marker_of, title_at};
@@ -211,10 +211,13 @@ fn lines_written(
     (insert, cursor, edit)
 }
 
-/// What a command that changes the block writes: text in place of the typed command, and
-/// edits to the block or to its children.
+/// What a command that changes the block writes: text in place of the typed command, the
+/// cursor's offset in that text when it is not at its end, and edits to the block or to its
+/// children.
+#[derive(Default)]
 struct BlockChange {
     insert: String,
+    cursor: Option<usize>,
     edits: Vec<Replacement>,
 }
 
@@ -230,6 +233,8 @@ struct TypedBlock {
     own_end: usize,
     /// Where each child block's line starts and its own lines end in `cut`.
     children: Vec<(usize, usize)>,
+    /// The block in `cut`.
+    block: TreeBlock,
 }
 
 impl TypedBlock {
@@ -249,12 +254,14 @@ impl TypedBlock {
         };
         let (line_start, own_end) = lines(block);
         let children = block.children.iter().map(lines).collect();
+        let block = block.clone();
         Some(Self {
             cut,
             replace,
             line_start,
             own_end,
             children,
+            block,
         })
     }
 }
@@ -262,12 +269,15 @@ impl TypedBlock {
 /// The change to the block that holds the typed command, as Logseq makes it after it removes
 /// the typed command. `None` when a marker or a priority has no text to go before: a first
 /// line that is a property, or that starts a code block, a quote, a table or an Org block.
-/// A planning line needs `today` and a first line with text, and so does a number list.
-/// Numbered children need a block with children.
+/// A planning line needs `now` and a first line with text, and a number list needs a first
+/// line with text. Numbered children need a block with children. With `clock`, the time and
+/// whether the garden writes seconds, a task marker also starts or stops the clock in the
+/// block's logbook, as Logseq does when the garden tracks time.
 fn block_change(
     block: &TypedBlock,
     change: Change,
-    today: Option<JournalDate>,
+    now: Option<ClockTime>,
+    clock: Option<(ClockTime, bool)>,
 ) -> Option<BlockChange> {
     let TypedBlock {
         cut,
@@ -275,6 +285,7 @@ fn block_change(
         line_start,
         own_end,
         children,
+        block,
     } = block;
     let (cut, replace, line_start) = (cut.as_str(), *replace, *line_start);
     let line_end = cut[line_start..]
@@ -288,7 +299,8 @@ fn block_change(
         if content.trim().is_empty() {
             return None;
         }
-        let edit = planning_edit(cut, line_start, line, *own_end, keyword, today?);
+        let today = now?.date();
+        let edit = planning_edit(cut, line_start, line, *own_end, keyword, today);
         return Some(placed(cut, replace, edit));
     }
     if let Change::NumberList = change {
@@ -320,42 +332,80 @@ fn block_change(
             .map(|edit| after_command(replace, edit))
             .collect();
         return Some(BlockChange {
+            cursor: None,
             insert: String::new(),
             edits,
         });
     }
+    // A first line with nothing but the typed command gets the change in its place.
+    let empty = content.trim().is_empty() && replace.start <= line_end;
+    if let Change::Marker(marker) = change {
+        let (from, mut written) = if empty {
+            let insert = format!("{marker} ");
+            (
+                None,
+                BlockChange {
+                    insert,
+                    ..BlockChange::default()
+                },
+            )
+        } else {
+            let (start, rest) = title_at(cut, line_start).ok()?;
+            let from = marker_of(rest);
+            if from == Some(marker) {
+                return Some(BlockChange::default());
+            }
+            let edit = marker_edit(start, rest, Some(marker));
+            (from, placed(cut, replace, edit))
+        };
+        let logbook = clock.and_then(|(now, seconds)| {
+            let clock = marker_clock(from, Some(marker))?;
+            logbook_edit(cut, block, clock, now, seconds)
+        });
+        if let Some(edit) = logbook {
+            let logged = placed(cut, replace, break_first(cut, edit));
+            if !logged.insert.is_empty() {
+                // The cursor stays where the marker's text ends, before the logbook.
+                written.cursor = Some(written.insert.len());
+                written.insert.push_str(&logged.insert);
+            }
+            written.edits.extend(logged.edits);
+        }
+        return Some(written);
+    }
     let edit = match change {
-        // A first line with nothing but the typed command gets the change in its place.
-        _ if content.trim().is_empty() && replace.start <= line_end => {
+        _ if empty => {
             let insert = match change {
                 Change::Heading(level) => format!("{} ", "#".repeat(level)),
-                Change::Marker(marker) => format!("{marker} "),
                 Change::Priority(priority) => format!("[#{priority}] "),
-                Change::Planning(_) | Change::NumberList | Change::NumberChildren => {
-                    unreachable!("a planning line and the number lists were planned above")
+                Change::Marker(_)
+                | Change::Planning(_)
+                | Change::NumberList
+                | Change::NumberChildren => {
+                    unreachable!(
+                        "a marker, a planning line and the number lists were planned above"
+                    )
                 }
             };
             return Some(BlockChange {
+                cursor: None,
                 insert,
                 edits: Vec::new(),
             });
         }
         Change::Heading(level) => heading_edit(content_start, content, level),
-        Change::Marker(marker) => {
-            let (start, rest) = title_at(cut, line_start).ok()?;
-            (marker_of(rest) != Some(marker)).then(|| marker_edit(start, rest, Some(marker)))
-        }
         Change::Priority(priority) => match priority_step_at(cut, line_start, priority) {
             Ok(step) => Some(step.edit),
             Err(PriorityRefusal::Set(_)) => None,
             Err(_) => return None,
         },
-        Change::Planning(_) | Change::NumberList | Change::NumberChildren => {
-            unreachable!("a planning line and the number lists were planned above")
+        Change::Marker(_) | Change::Planning(_) | Change::NumberList | Change::NumberChildren => {
+            unreachable!("a marker, a planning line and the number lists were planned above")
         }
     };
     Some(match edit {
         None => BlockChange {
+            cursor: None,
             insert: String::new(),
             edits: Vec::new(),
         },
@@ -580,6 +630,7 @@ fn placed(cut: &str, replace: SourceRange, edit: Replacement) -> BlockChange {
     let SourceRange { start, end } = edit.range;
     if start < replace.start {
         return BlockChange {
+            cursor: None,
             insert: String::new(),
             edits: vec![Replacement {
                 range: SourceRange::new(start, end.min(replace.start)),
@@ -595,13 +646,34 @@ fn placed(cut: &str, replace: SourceRange, edit: Replacement) -> BlockChange {
             edit.text.trim_end().to_owned()
         };
         return BlockChange {
+            cursor: None,
             insert,
             edits: Vec::new(),
         };
     }
     BlockChange {
+        cursor: None,
         insert: String::new(),
         edits: vec![after_command(replace, edit)],
+    }
+}
+
+/// `edit`, an insertion at the start of a line whose text ends with a line break, written
+/// instead at the end of the line before with the line break first, so that [`placed`] puts
+/// it in place of a typed command at the end of that line. Other edits stay as they are.
+fn break_first(cut: &str, edit: Replacement) -> Replacement {
+    let SourceRange { start, end } = edit.range;
+    let line_before = &cut[..start];
+    match edit.text.strip_suffix('\n') {
+        Some(text)
+            if start == end && line_before.ends_with('\n') && !line_before.ends_with("\r\n") =>
+        {
+            Replacement {
+                range: SourceRange::new(start - 1, start - 1),
+                text: format!("\n{text}"),
+            }
+        }
+        _ => edit,
     }
 }
 
@@ -629,6 +701,9 @@ impl GardenIndex {
         block: Option<(&str, SourceRange)>,
     ) -> Vec<Candidate> {
         let typed_text = block;
+        let clock = now
+            .filter(|_| self.settings.timetracking)
+            .map(|now| (now, self.settings.clock_seconds));
         // Read once for all the commands that change the block.
         let block = block.and_then(|(text, replace)| TypedBlock::new(text, replace));
         let commands: Vec<(&str, Writes, Option<BlockChange>)> =
@@ -639,8 +714,7 @@ impl GardenIndex {
                     Writes::Lines(..) => typed_text.map(|_| (name, writes, None)),
                     Writes::Day(_) | Writes::Time => now.map(|_| (name, writes, None)),
                     Writes::Change(change) => {
-                        let today = now.map(ClockTime::date);
-                        let change = block_change(block.as_ref()?, change, today)?;
+                        let change = block_change(block.as_ref()?, change, now, clock)?;
                         Some((name, writes, Some(change)))
                     }
                 })
@@ -668,7 +742,9 @@ impl GardenIndex {
                         let time = format!("{:02}:{:02}", now.hour(), now.minute());
                         (time, None, Vec::new())
                     }
-                    (Writes::Change(_), _, Some(change)) => (change.insert, None, change.edits),
+                    (Writes::Change(_), _, Some(change)) => {
+                        (change.insert, change.cursor, change.edits)
+                    }
                     _ => unreachable!("the commands without `now` or a block were left out"),
                 };
                 Candidate {
@@ -710,18 +786,28 @@ mod tests {
     /// `text` after the command `name` is chosen with the cursor at `|`, the end of the
     /// typed command, or `None` when the command is not offered there.
     fn chosen(text: &str, name: &str) -> Option<String> {
+        chosen_in(&index(), text, name, false)
+    }
+
+    /// As [`chosen`], in `index`, with a `|` where the cursor goes when `cursor` is set.
+    fn chosen_in(index: &GardenIndex, text: &str, name: &str, cursor: bool) -> Option<String> {
+        let mark = cursor;
         let cursor = text.find('|').unwrap();
         let text = text.replace('|', "");
         let start = text[..cursor].rfind('/').unwrap();
         let replace = SourceRange::new(start, cursor);
         let typed = &text[start + 1..cursor];
-        let candidate = index()
+        let candidate = index
             .slash_command_candidates(typed, now(), Some((&text, replace)))
             .into_iter()
             .find(|candidate| candidate.label == name)?;
+        let mut insert = candidate.insert;
+        if mark {
+            insert.insert(candidate.cursor.unwrap_or(insert.len()), '|');
+        }
         let mut edits = vec![Replacement {
             range: replace,
-            text: candidate.insert,
+            text: insert,
         }];
         edits.extend(candidate.block_edits);
         edits.sort_by_key(|edit| std::cmp::Reverse(edit.range.start));
@@ -843,6 +929,99 @@ mod tests {
         // A first line that holds no text to mark.
         assert_eq!(chosen("- id:: 1\n  /todo|", "TODO"), None);
         assert_eq!(chosen("title:: Pears\n/todo|", "TODO"), None);
+    }
+
+    #[test]
+    fn a_marker_that_starts_a_task_starts_the_clock() {
+        let set = |text: &str, name: &str| chosen_in(&index(), text, name, true).unwrap();
+        let drawer = "  :LOGBOOK:\n  CLOCK: [2026-12-04 Fri 09:05:30]\n  :END:";
+        assert_eq!(
+            set("- buy pears /doing|", "DOING"),
+            format!("- DOING buy pears |\n{drawer}")
+        );
+        assert_eq!(
+            set("- TODO buy pears /doing|\n- next", "DOING"),
+            format!("- DOING buy pears |\n{drawer}\n- next")
+        );
+        assert_eq!(
+            set("- LATER buy pears /now|", "NOW"),
+            format!("- NOW buy pears |\n{drawer}")
+        );
+        assert_eq!(
+            set("- /doing|\n\t- child", "DOING"),
+            format!("- DOING |\n{drawer}\n\t- child")
+        );
+        assert_eq!(
+            set(
+                "- buy pears /doing|\n  id:: 1\n  SCHEDULED: <2026-12-04 Fri>",
+                "DOING"
+            ),
+            format!("- DOING buy pears |\n  id:: 1\n  SCHEDULED: <2026-12-04 Fri>\n{drawer}")
+        );
+        // A logbook that exists gets a new line at its end.
+        assert_eq!(
+            set(
+                "- TODO buy pears /doing|\n  :LOGBOOK:\n  CLOCK: [2026-12-03 Thu 10:00:00]--[2026-12-03 Thu 10:30:00] =>  00:30:00\n  :END:",
+                "DOING"
+            ),
+            "- DOING buy pears |\n  :LOGBOOK:\n  CLOCK: [2026-12-03 Thu 10:00:00]--[2026-12-03 Thu 10:30:00] =>  00:30:00\n  CLOCK: [2026-12-04 Fri 09:05:30]\n  :END:"
+        );
+        // Logseq starts the clock only from no marker, `TODO` or `LATER`.
+        assert_eq!(
+            set("- WAITING buy pears /doing|", "DOING"),
+            "- DOING buy pears |"
+        );
+        assert_eq!(set("- TODO buy pears /now|", "NOW"), "- NOW buy pears |");
+        assert_eq!(set("- buy pears /todo|", "TODO"), "- TODO buy pears |");
+    }
+
+    #[test]
+    fn a_marker_that_ends_a_task_stops_the_clock() {
+        let set = |text: &str, name: &str| chosen_in(&index(), text, name, true).unwrap();
+        let open = "\n  :LOGBOOK:\n  CLOCK: [2026-12-04 Fri 08:00:00]\n  :END:";
+        let closed = "\n  :LOGBOOK:\n  CLOCK: [2026-12-04 Fri 08:00:00]--[2026-12-04 Fri 09:05:30] =>  01:05:30\n  :END:";
+        assert_eq!(
+            set(&format!("- DOING buy pears /done|{open}"), "DONE"),
+            format!("- DONE buy pears |{closed}")
+        );
+        assert_eq!(
+            set(&format!("- NOW buy pears /done|{open}"), "DONE"),
+            format!("- DONE buy pears |{closed}")
+        );
+        assert_eq!(
+            set(&format!("- DOING buy pears /todo|{open}"), "TODO"),
+            format!("- TODO buy pears |{closed}")
+        );
+        assert_eq!(
+            set(&format!("- NOW buy pears /later|{open}"), "LATER"),
+            format!("- LATER buy pears |{closed}")
+        );
+        // Logseq leaves the clock running for `CANCELED` and `WAITING`.
+        assert_eq!(
+            set(&format!("- DOING buy pears /canceled|{open}"), "CANCELED"),
+            format!("- CANCELED buy pears |{open}")
+        );
+        // No open line, nothing to close.
+        assert_eq!(
+            set("- DOING buy pears /done|", "DONE"),
+            "- DONE buy pears |"
+        );
+    }
+
+    #[test]
+    fn a_garden_that_tracks_no_time_writes_no_clock() {
+        let mut index = index();
+        index.settings.timetracking = false;
+        assert_eq!(
+            chosen_in(&index, "- buy pears /doing|", "DOING", true).unwrap(),
+            "- DOING buy pears |"
+        );
+        let mut index = self::index();
+        index.settings.clock_seconds = false;
+        assert_eq!(
+            chosen_in(&index, "- buy pears /doing|", "DOING", true).unwrap(),
+            "- DOING buy pears |\n  :LOGBOOK:\n  CLOCK: [2026-12-04 Fri 09:05]\n  :END:"
+        );
     }
 
     #[test]

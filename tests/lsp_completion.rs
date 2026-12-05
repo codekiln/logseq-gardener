@@ -639,6 +639,48 @@ fn a_slash_command_that_changes_the_block_edits_its_first_line() {
 }
 
 #[test]
+fn a_slash_command_that_starts_or_ends_a_task_writes_the_clock() {
+    let garden = Garden::copy();
+    let mut buffer = Buffer::open(&garden, Options::default());
+    let (answer, _) = buffer.complete("- buy pears /doing|");
+    assert_eq!(item(&answer, "DOING")["detail"], "DOING");
+    let written = buffer.accept("- buy pears /doing|\n- next", "DOING");
+    let (first, rest) = written.split_once('\n').unwrap();
+    assert_eq!(first, "- DOING buy pears ");
+    let clock = rest
+        .strip_prefix("  :LOGBOOK:\n  CLOCK: [")
+        .and_then(|rest| rest.strip_suffix("]\n  :END:\n- next"))
+        .unwrap_or_else(|| panic!("{written}"));
+    assert_eq!(clock.len(), "2026-12-05 Sat 04:30:00".len(), "{clock}");
+    // `/DONE` closes the open line with its duration.
+    let written = buffer.accept(
+        "- DOING buy pears /done|\n  :LOGBOOK:\n  CLOCK: [2026-12-01 Tue 08:00:00]\n  :END:",
+        "DONE",
+    );
+    assert!(
+        written
+            .starts_with("- DONE buy pears \n  :LOGBOOK:\n  CLOCK: [2026-12-01 Tue 08:00:00]--["),
+        "{written}"
+    );
+    assert!(written.contains("] =>  "), "{written}");
+    assert!(written.ends_with("\n  :END:"), "{written}");
+    assert_eq!(buffer.client.shutdown().code(), Some(0));
+
+    // A client that takes snippets keeps the cursor on the block's first line.
+    let options = Options {
+        snippets: true,
+        ..Options::default()
+    };
+    let mut buffer = Buffer::open(&garden, options);
+    let (answer, _) = buffer.complete("- buy pears /doing|");
+    let doing = item(&answer, "DOING");
+    let new_text = doing["textEdit"]["newText"].as_str().unwrap();
+    assert!(new_text.starts_with("$0\n  :LOGBOOK:\n"), "{new_text}");
+    assert_eq!(doing["additionalTextEdits"][0]["newText"], "DOING ");
+    assert_eq!(buffer.client.shutdown().code(), Some(0));
+}
+
+#[test]
 fn scheduled_and_deadline_write_a_planning_line_with_todays_date() {
     let garden = Garden::copy();
     let mut buffer = Buffer::open(&garden, Options::default());
