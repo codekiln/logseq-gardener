@@ -86,15 +86,20 @@ pub(crate) fn completion(server: &mut Server, params: CompletionParams) -> Answe
         .enumerate()
         .map(|(rank, mut candidate)| {
             let write = candidate.write_id.take();
-            let block_edit = candidate.block_edit.clone();
+            let block_edits = candidate.block_edits.clone();
             let snippets = snippets.then_some(line_indent);
             let mut item = item(candidate, rank, range, snippets);
-            // A `/` command that changes the block, such as `/TODO`, edits its first line.
-            if let Some(edit) = block_edit {
-                item.additional_text_edits = Some(vec![TextEdit {
-                    range: Range::new(position(edit.range.start), position(edit.range.end)),
-                    new_text: edit.text,
-                }]);
+            // A `/` command that changes the block, such as `/TODO`, edits its first line, and
+            // `/Number children` edits each child.
+            if !block_edits.is_empty() {
+                let edits = block_edits
+                    .into_iter()
+                    .map(|edit| TextEdit {
+                        range: Range::new(position(edit.range.start), position(edit.range.end)),
+                        new_text: edit.text,
+                    })
+                    .collect();
+                item.additional_text_edits = Some(edits);
             }
             // A new block id: written with the item in this buffer, by a command elsewhere.
             if let Some(write) = write {
@@ -123,9 +128,15 @@ fn item(candidate: Candidate, rank: usize, range: Range, snippets: Option<&str>)
         // The first line written, such as `#+BEGIN_QUERY`, or the text a `/` command writes,
         // such as `<ins></ins>`, `TODO` or `SCHEDULED: <2026-12-04 Fri>`.
         (CandidateKind::BlockCommand | CandidateKind::SlashCommand, ..) => {
-            let written = match &candidate.block_edit {
-                Some(edit) if candidate.insert.is_empty() => edit.text.as_str(),
-                _ => candidate.insert.as_str(),
+            let written = if candidate.insert.is_empty() {
+                candidate
+                    .block_edits
+                    .iter()
+                    .map(|edit| edit.text.as_str())
+                    .find(|text| !text.trim().is_empty())
+                    .unwrap_or("")
+            } else {
+                candidate.insert.as_str()
             };
             written
                 .lines()
