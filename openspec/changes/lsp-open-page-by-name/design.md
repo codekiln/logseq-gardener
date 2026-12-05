@@ -2,7 +2,7 @@
 
 Logseq Desktop makes a page in one step: type its name in search and choose Create ([`cmdk.cljs` in Logseq 0.10.15](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/cmdk.cljs#L500-L515)). Logseq writes no file for the new page until it holds text.
 
-`lsg lsp` already has the parts this command needs. `GardenIndex::destinations` finds the file for a page name: the page's own file, the file of the page that declares the name as an alias, or, for a new name, the file Logseq would create under `:file/name-format`. Completion after `[[` ranks page titles, aliases, namespace parents and journal titles, and after `[[Fruit/` it puts the pages one level beneath `Fruit` first. `lsg.openJournal` shows a journal's file, or the file Logseq would create, with `window/showDocument`, and writes nothing.
+`lsg lsp` can already find a page's file from its name, rank page names, and show a file in the editor. `GardenIndex::destinations` finds the file for a page name: the page's own file, the file of the page that declares the name as an alias, or, for a new name, the file Logseq would create under `:file/name-format`. Completion after `[[` ranks page titles, aliases, namespace parents and journal titles, and after `[[Fruit/` it puts the pages one level beneath `Fruit` first. `lsg.openJournal` shows a journal's file, or the file Logseq would create, with `window/showDocument`, and writes nothing.
 
 What is missing is a way to reach those pieces from a name typed outside a link. codekiln's daily log names pages by date under a namespace, such as `LazyVim/Log/26/12/06-Sun`, so the next page is usually a sibling of the current one.
 
