@@ -666,3 +666,27 @@ fn scheduled_and_deadline_write_a_planning_line_with_todays_date() {
     assert!(!labels(&answer).contains(&"Scheduled"));
     assert_eq!(buffer.client.shutdown().code(), Some(0));
 }
+
+#[test]
+fn number_list_toggles_the_blocks_order_list_property() {
+    let garden = Garden::copy();
+    let mut buffer = Buffer::open(&garden, Options::default());
+    let (answer, _) = buffer.complete("- step one /num|");
+    let number = item(&answer, "Number list");
+    assert_eq!(number["detail"], "logseq.order-list-type:: number");
+    assert_eq!(
+        buffer.accept("- step one /num|\n  id:: 1\n- next", "Number list"),
+        "- step one \n  id:: 1\n  logseq.order-list-type:: number\n- next"
+    );
+    assert_eq!(
+        buffer.accept(
+            "- step one /num|\n  logseq.order-list-type:: number\n- next",
+            "Number list"
+        ),
+        "- step one \n- next"
+    );
+    // An empty block has nothing to number.
+    let (answer, _) = buffer.complete("- /num|");
+    assert!(!labels(&answer).contains(&"Number list"));
+    assert_eq!(buffer.client.shutdown().code(), Some(0));
+}
