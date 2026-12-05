@@ -2,7 +2,7 @@
 
 ### Requirement: Open a page by its name
 
-The `initialize` response SHALL list `lsg.openPage` in `executeCommandProvider.commands`. For `workspace/executeCommand` with that command and a page name, the server SHALL answer with the `uri` of the page's file, the page's `title` and whether the file `exists`. A name that is a page's title or one of its aliases SHALL lead to that page's file, and the title SHALL be the page's title. Any other name SHALL lead to the file Logseq would create for it under the garden's `:file/name-format`, with the trimmed name as the title. When several files answer to the name, the server SHALL answer with the first by path. The server SHALL create no file, and SHALL answer with an error for a name that is empty or not a string.
+The `initialize` response SHALL list `lsg.openPage` in `executeCommandProvider.commands`. For `workspace/executeCommand` with that command and a page name, the server SHALL answer with the `uri` of the page's file, the page's `title` and whether the file `exists`. A name that is a page's title or one of its aliases SHALL lead to that page's file, and the title SHALL be the page's title. Any other name SHALL lead to the file Logseq would create for it under the garden's `:file/name-format`, with the trimmed name as the title. When the name matches several files, the server SHALL answer with the first by path. The server SHALL create no file, and SHALL answer with an error for a name that is empty or not a string.
 
 #### Scenario: A page with a file
 
