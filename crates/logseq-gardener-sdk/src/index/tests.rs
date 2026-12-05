@@ -1543,8 +1543,8 @@ fn timestamp_links(text: &str) -> Vec<(String, String, String)> {
     let garden = Garden::new(&[("pages/Talk.md", text)]);
     let index = garden.load();
     let document = index.document(Path::new("pages/Talk.md")).unwrap();
-    document
-        .timestamp_links()
+    index
+        .timestamp_links(document)
         .into_iter()
         .map(|link| {
             (
@@ -1609,6 +1609,119 @@ fn a_youtube_timestamp_logseq_cannot_read_has_no_link() {
     assert!(
         timestamp_links(
             "- {{video https://www.youtube.com/watch?v=MAicJ6KKccU}}\n\t- {{youtube-timestamp soon}}\n\t- {{youtube-timestamp 1:75}}\n"
+        )
+        .is_empty()
+    );
+}
+
+fn garden_timestamp_links(files: &[(&str, &str)], page: &str) -> Vec<(String, String)> {
+    let garden = Garden::new(files);
+    let index = garden.load();
+    let document = index.document(Path::new(page)).unwrap();
+    index
+        .timestamp_links(document)
+        .into_iter()
+        .map(|link| (link.range.text(document.source()).to_owned(), link.target))
+        .collect()
+}
+
+const TALK: (&str, &str) = (
+    "pages/Talk.md",
+    "- {{video https://www.youtube.com/watch?v=MAicJ6KKccU}}\n",
+);
+
+#[test]
+fn a_youtube_timestamp_plays_the_video_an_embedded_page_shows() {
+    assert_eq!(
+        garden_timestamp_links(
+            &[
+                TALK,
+                (
+                    "pages/Notes.md",
+                    "- {{youtube-timestamp 3}} before\n- {{embed [[Talk]]}}\n\t- {{youtube-timestamp 99}} parsing\n"
+                ),
+            ],
+            "pages/Notes.md",
+        ),
+        vec![(
+            "{{youtube-timestamp 99}}".to_owned(),
+            "https://www.youtube.com/watch?v=MAicJ6KKccU&t=99s".to_owned(),
+        )]
+    );
+}
+
+#[test]
+fn a_youtube_timestamp_plays_the_video_in_an_embedded_block_and_its_children() {
+    let id = "6a0f3d1e-1111-4222-8333-444455556666";
+    let source = format!(
+        "- Intro\n  id:: {id}\n\t- {{{{youtube 6cqVzgVQJfE}}}}\n- {{{{youtube MAicJ6KKccU}}}}\n"
+    );
+    let found = garden_timestamp_links(
+        &[
+            ("pages/Source.md", &source),
+            (
+                "pages/Notes.md",
+                &format!("- {{{{embed (({id}))}}}} {{{{youtube-timestamp 5}}}}\n"),
+            ),
+        ],
+        "pages/Notes.md",
+    );
+    assert_eq!(
+        found,
+        vec![(
+            "{{youtube-timestamp 5}}".to_owned(),
+            "https://www.youtube.com/watch?v=6cqVzgVQJfE&t=5s".to_owned(),
+        )]
+    );
+}
+
+#[test]
+fn a_youtube_timestamp_plays_a_video_through_two_embeds() {
+    let found = garden_timestamp_links(
+        &[
+            TALK,
+            ("pages/Middle.md", "- {{embed [[Talk]]}}\n"),
+            (
+                "pages/Notes.md",
+                "- {{embed [[Middle]]}}\n\t- {{youtube-timestamp 7}}\n",
+            ),
+        ],
+        "pages/Notes.md",
+    );
+    assert_eq!(found.len(), 1);
+    assert_eq!(
+        found[0].1,
+        "https://www.youtube.com/watch?v=MAicJ6KKccU&t=7s"
+    );
+}
+
+#[test]
+fn an_embed_without_a_youtube_video_keeps_the_video_before_it() {
+    let found = garden_timestamp_links(
+        &[
+            ("pages/Fruit.md", "- Apples\n"),
+            (
+                "pages/Notes.md",
+                "- {{youtube 6cqVzgVQJfE}}\n- {{embed [[Fruit]]}}\n- {{embed [[Nowhere]]}}\n\t- {{youtube-timestamp 5}}\n",
+            ),
+        ],
+        "pages/Notes.md",
+    );
+    assert_eq!(
+        found[0].1,
+        "https://www.youtube.com/watch?v=6cqVzgVQJfE&t=5s"
+    );
+}
+
+#[test]
+fn an_embed_of_its_own_page_shows_no_video() {
+    assert!(
+        garden_timestamp_links(
+            &[(
+                "pages/Loop.md",
+                "- {{embed [[Loop]]}}\n\t- {{youtube-timestamp 5}}\n"
+            )],
+            "pages/Loop.md",
         )
         .is_empty()
     );

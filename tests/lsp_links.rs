@@ -1,5 +1,5 @@
 //! End-to-end tests of document links in `lsg lsp`: each `{{youtube-timestamp …}}` links to
-//! its YouTube video at that time, for Neovim's `gx`.
+//! its YouTube video at that time, for Neovim's `gx`, including a video an embed shows.
 
 #[path = "lsp/client.rs"]
 mod client;
@@ -62,6 +62,39 @@ fn a_youtube_timestamp_links_to_its_video_at_that_time() {
                 "Play the video from 01:02:03".to_owned(),
             ),
         ]
+    );
+    assert_eq!(client.shutdown().code(), Some(0));
+}
+
+#[test]
+fn a_youtube_timestamp_links_to_the_video_an_embedded_page_shows() {
+    let garden = Garden::copy();
+    garden.write(
+        "pages/Talk.md",
+        "- {{video https://www.youtube.com/watch?v=MAicJ6KKccU}}\n",
+    );
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri("pages/Notes.md");
+    let text = "- {{embed [[Talk]]}}\n\t- {{youtube-timestamp 99}} the part about parsing\n";
+    client.open(&uri, text);
+    let found = links(&mut client, &uri);
+    let start = client.at(&uri, text, "{{youtube-timestamp 99}}", 0)["position"].clone();
+    let end = client.at(&uri, text, " the part", 0)["position"].clone();
+    assert_eq!(
+        found,
+        [(
+            json!({"start": start, "end": end}),
+            "https://www.youtube.com/watch?v=MAicJ6KKccU&t=99s".to_owned(),
+            "Play the video from 01:39".to_owned(),
+        )]
+    );
+
+    // An unsaved edit to the embedded page changes the video.
+    let talk = garden.uri("pages/Talk.md");
+    client.open(&talk, "- {{youtube 6cqVzgVQJfE}}\n");
+    assert_eq!(
+        links(&mut client, &uri)[0].1,
+        "https://www.youtube.com/watch?v=6cqVzgVQJfE&t=99s"
     );
     assert_eq!(client.shutdown().code(), Some(0));
 }
