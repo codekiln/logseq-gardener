@@ -5,11 +5,14 @@
 //! candidate into an item whose text edit replaces the typed text and a closing `]]`, `))` or
 //! `)` after the cursor. The server tells the SDK the local date, so `[[today`, `[[tomorrow`
 //! and `[[yesterday` offer that day's journal, and `SCHEDULED: <` offers the days from today.
+//! A block command such as `<query` writes its block as a snippet with the cursor inside,
+//! when the client takes snippets.
 
 use logseq_gardener_sdk::index::{Candidate, CandidateKind, LineIndex, completion_context_with};
 use lsp_types::{
     CompletionItem, CompletionItemKind, CompletionItemLabelDetails, CompletionList,
-    CompletionOptions, CompletionParams, CompletionTextEdit, Range, TextEdit,
+    CompletionOptions, CompletionParams, CompletionTextEdit, InsertTextFormat, InsertTextMode,
+    Range, TextEdit,
 };
 
 use crate::clock;
@@ -52,6 +55,21 @@ pub(crate) fn completion(server: &mut Server, params: CompletionParams) -> Answe
     let found = server
         .index
         .completions_in(here.as_deref(), Some(clock::today()), &context, LIMIT);
+    let snippets = server
+        .client
+        .text_document
+        .as_ref()
+        .and_then(|text| text.completion.as_ref())
+        .and_then(|completion| completion.completion_item.as_ref())
+        .and_then(|item| item.snippet_support)
+        .unwrap_or(false);
+    // The indent of the line the item replaces text on, which a client adds to each later
+    // line of a snippet itself.
+    let line_start = text[..context.replace.start]
+        .rfind('\n')
+        .map_or(0, |at| at + 1);
+    let line = &text[line_start..];
+    let line_indent = &line[..line.len() - line.trim_start_matches([' ', '\t']).len()];
     let position = |offset| server.encoding.position(text, &lines, offset);
     let range = Range::new(
         position(context.replace.start),
@@ -63,7 +81,8 @@ pub(crate) fn completion(server: &mut Server, params: CompletionParams) -> Answe
         .enumerate()
         .map(|(rank, mut candidate)| {
             let write = candidate.write_id.take();
-            let mut item = item(candidate, rank, range);
+            let snippets = snippets.then_some(line_indent);
+            let mut item = item(candidate, rank, range, snippets);
             // A new block id: written with the item in this buffer, by a command elsewhere.
             if let Some(write) = write {
                 if here.as_deref() == Some(write.path.as_path()) {
@@ -85,8 +104,11 @@ pub(crate) fn completion(server: &mut Server, params: CompletionParams) -> Answe
     })
 }
 
-fn item(candidate: Candidate, rank: usize, range: Range) -> CompletionItem {
+/// `snippets` holds the indent of the cursor's line when the client takes snippets.
+fn item(candidate: Candidate, rank: usize, range: Range, snippets: Option<&str>) -> CompletionItem {
     let detail = match (candidate.kind, &candidate.page, candidate.uses) {
+        // The block's first line, such as `#+BEGIN_QUERY`.
+        (CandidateKind::BlockCommand, ..) => candidate.insert.lines().next().map(str::to_owned),
         _ if candidate.day.is_some() => candidate.day.map(|day| day.word().to_owned()),
         (CandidateKind::Alias, Some(page), _) => Some(format!("alias of {page}")),
         (_, Some(page), _) => Some(page.clone()),
@@ -97,6 +119,7 @@ fn item(candidate: Candidate, rank: usize, range: Range) -> CompletionItem {
         (_, _, Some(uses)) => Some(format!("{uses} uses")),
         _ => None,
     };
+    let (new_text, format) = inserted(&candidate, snippets);
     CompletionItem {
         label: candidate.label,
         kind: Some(match candidate.kind {
@@ -107,6 +130,7 @@ fn item(candidate: Candidate, rank: usize, range: Range) -> CompletionItem {
             CandidateKind::Block => CompletionItemKind::TEXT,
             CandidateKind::PropertyKey => CompletionItemKind::PROPERTY,
             CandidateKind::PropertyValue => CompletionItemKind::VALUE,
+            CandidateKind::BlockCommand => CompletionItemKind::SNIPPET,
         }),
         label_details: candidate.page.map(|page| CompletionItemLabelDetails {
             detail: None,
@@ -117,10 +141,50 @@ fn item(candidate: Candidate, rank: usize, range: Range) -> CompletionItem {
         // The rank in digits of equal length, so a client that sorts by this text keeps the
         // server's order.
         sort_text: Some(format!("{rank:04}")),
-        text_edit: Some(CompletionTextEdit::Edit(TextEdit {
-            range,
-            new_text: candidate.insert,
-        })),
+        insert_text_format: (format == InsertTextFormat::SNIPPET).then_some(format),
+        // Plain text carries the whole indent of each line, and a snippet only what goes
+        // beyond the line's own, which the client adds.
+        insert_text_mode: candidate.cursor.map(|_| match format {
+            InsertTextFormat::SNIPPET => InsertTextMode::ADJUST_INDENTATION,
+            _ => InsertTextMode::AS_IS,
+        }),
+        text_edit: Some(CompletionTextEdit::Edit(TextEdit { range, new_text })),
         ..CompletionItem::default()
     }
+}
+
+/// The text an item inserts and its format: a snippet that puts the cursor at the
+/// candidate's cursor, when the candidate has one and the client takes snippets. A
+/// snippet's later lines leave out the line's indent, as a client adds it to each line, as
+/// Neovim's `vim.snippet` does.
+fn inserted(candidate: &Candidate, snippets: Option<&str>) -> (String, InsertTextFormat) {
+    match (candidate.cursor, snippets) {
+        (Some(cursor), Some(indent)) => {
+            let (before, after) = candidate.insert.split_at(cursor);
+            let snippet = format!("{}$0{}", escape_snippet(before), escape_snippet(after));
+            let relative = snippet
+                .split('\n')
+                .enumerate()
+                .map(|(at, line)| match line.strip_prefix(indent) {
+                    Some(rest) if at > 0 => rest,
+                    _ => line,
+                })
+                .collect::<Vec<_>>()
+                .join("\n");
+            (relative, InsertTextFormat::SNIPPET)
+        }
+        _ => (candidate.insert.clone(), InsertTextFormat::PLAIN_TEXT),
+    }
+}
+
+/// Text that a snippet inserts as it is written.
+fn escape_snippet(text: &str) -> String {
+    let mut escaped = String::with_capacity(text.len());
+    for c in text.chars() {
+        if matches!(c, '$' | '}' | '\\') {
+            escaped.push('\\');
+        }
+        escaped.push(c);
+    }
+    escaped
 }

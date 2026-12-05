@@ -208,6 +208,8 @@ pub struct Options {
     pub refreshes_hints: bool,
     /// Fetch semantic tokens again on `workspace/semanticTokens/refresh`.
     pub refreshes_tokens: bool,
+    /// Take snippets in completion items.
+    pub snippets: bool,
 }
 
 impl Default for Options {
@@ -221,6 +223,7 @@ impl Default for Options {
             creates_files: true,
             refreshes_hints: true,
             refreshes_tokens: true,
+            snippets: false,
         }
     }
 }
@@ -360,6 +363,9 @@ impl Client {
                     "textDocument": {
                         "publishDiagnostics": {
                             "relatedInformation": options.related_information,
+                        },
+                        "completion": {
+                            "completionItem": {"snippetSupport": options.snippets},
                         },
                     },
                     "workspace": {

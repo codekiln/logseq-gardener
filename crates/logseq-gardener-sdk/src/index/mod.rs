@@ -34,6 +34,7 @@
 //! ```
 
 mod asset_files;
+mod block_commands;
 mod block_pages;
 mod completion;
 mod definition;

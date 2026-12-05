@@ -501,3 +501,53 @@ fn a_planning_line_offers_dates_from_today() {
     let (answer, _) = buffer.complete("- SCHEDULED: <|");
     assert!(labels(&answer).is_empty());
 }
+
+#[test]
+fn an_angle_bracket_where_a_line_starts_offers_logseqs_block_commands() {
+    let garden = Garden::copy();
+    let mut buffer = Buffer::open(&garden, Options::default());
+    let (answer, _) = buffer.complete("- <|");
+    assert_eq!(labels(&answer)[..3], ["Quote", "Src", "Query"]);
+    assert_eq!(answer["isIncomplete"], false);
+
+    let (answer, _) = buffer.complete("- Notes\n\t- <que|");
+    let query = item(&answer, "Query");
+    assert_eq!(query["kind"], 15);
+    assert_eq!(query["detail"], "#+BEGIN_QUERY");
+    assert_eq!(query["filterText"], "<Query");
+    assert_eq!(query["insertTextMode"], 1);
+    assert!(query.get("insertTextFormat").is_none());
+    // Without snippets the block is plain text at the line's indent.
+    assert_eq!(
+        buffer.accept("- Notes\n\t- <que|", "Query"),
+        "- Notes\n\t- #+BEGIN_QUERY\n\t  \n\t  #+END_QUERY"
+    );
+    assert_eq!(buffer.client.shutdown().code(), Some(0));
+
+    // A client that takes snippets gets the cursor inside the block.
+    let options = Options {
+        snippets: true,
+        ..Options::default()
+    };
+    let mut buffer = Buffer::open(&garden, options);
+    let (answer, _) = buffer.complete("- Block\n  <src|");
+    let src = item(&answer, "Src");
+    assert_eq!(src["insertTextFormat"], 2);
+    assert_eq!(src["textEdit"]["newText"], "```$0\n\n```");
+    assert_eq!(src["insertTextMode"], 2);
+    let (answer, _) = buffer.complete("- <note|");
+    assert_eq!(
+        item(&answer, "Note")["textEdit"]["newText"],
+        "#+BEGIN_NOTE\n  $0\n  #+END_NOTE"
+    );
+    // A snippet leaves out the line's own indent, which the client adds to each line.
+    let (answer, _) = buffer.complete("- Notes\n\t- <que|");
+    assert_eq!(
+        item(&answer, "Query")["textEdit"]["newText"],
+        "#+BEGIN_QUERY\n  $0\n  #+END_QUERY"
+    );
+    // A `<` inside a line is text.
+    let (answer, _) = buffer.complete("- 3 <q|");
+    assert!(labels(&answer).is_empty());
+    assert_eq!(buffer.client.shutdown().code(), Some(0));
+}
