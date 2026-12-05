@@ -1,0 +1,11 @@
+# rumdl config for the logseq-gardener-docs Logseq graph.
+
+[global]
+# Logseq writes pages and journals as tab-indented outlines, not CommonMark. rumdl reports that
+# format as errors and its fixes break pages, so it skips them. Other Markdown, such as
+# README.md, is still checked. Patterns resolve against the repository root, not this file.
+exclude = ["logseq-gardener-docs/pages/**", "logseq-gardener-docs/journals/**"]
+# Skip those files when they are named on the command line too, not only in directory scans.
+force-exclude = true
+# Paragraphs stay on one physical line.
+disable = ["MD013"]
