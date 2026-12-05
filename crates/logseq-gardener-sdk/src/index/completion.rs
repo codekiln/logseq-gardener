@@ -25,7 +25,10 @@ use std::path::Path;
 use super::block_commands::block_command_candidates;
 use super::logbook::ClockTime;
 use super::planning_dates::{PLANNING_OPENERS, date_candidates};
-use super::{ASSETS_DIRECTORY, BlockIdWrite, GardenIndex, SourceRange, id_line_edit, new_block_id};
+use super::{
+    ASSETS_DIRECTORY, BlockIdWrite, GardenIndex, Replacement, SourceRange, id_line_edit,
+    new_block_id,
+};
 use crate::ast::Inline;
 use crate::cards::is_hidden_property;
 use crate::inline_references::tag_page_name;
@@ -179,6 +182,10 @@ pub struct Candidate {
     pub write_id: Option<BlockIdWrite>,
     /// Where the cursor goes in [`Candidate::insert`], as a byte offset, when not at its end.
     pub cursor: Option<usize>,
+    /// For a `/` command that changes the block, such as `/TODO`: the edit to the block's
+    /// first line that goes with the candidate. Its range ends at or before the start of
+    /// [`CompletionContext::replace`] or starts at or after its end.
+    pub block_edit: Option<Replacement>,
 }
 
 /// The ranked candidates for one context.
@@ -330,12 +337,15 @@ impl Line<'_> {
         })
     }
 
-    /// A `/` that starts the text of a line or follows white space, followed by letters. The
-    /// replaced range starts with the `/` and holds the rest of the word after the cursor.
+    /// A `/` that starts the text of a line or follows white space, followed by a letter and
+    /// then letters and digits, as in `/h2`. The replaced range starts with the `/` and holds
+    /// the rest of the word after the cursor.
     fn slash_command(&self) -> Option<CompletionContext> {
         let at = self.before.rfind('/')?;
         let typed = &self.before[at + 1..];
-        if !typed.chars().all(|c| c.is_ascii_alphabetic()) {
+        if !typed.chars().all(|c| c.is_ascii_alphanumeric())
+            || typed.starts_with(|c: char| c.is_ascii_digit())
+        {
             return None;
         }
         if !self.before[..at]
@@ -347,7 +357,7 @@ impl Line<'_> {
         }
         let tail = self
             .after
-            .find(|c: char| !c.is_ascii_alphabetic())
+            .find(|c: char| !c.is_ascii_alphanumeric())
             .unwrap_or(self.after.len());
         Some(CompletionContext {
             kind: CompletionKind::SlashCommand,
@@ -558,18 +568,20 @@ fn bare_tag(name: &str) -> bool {
 impl GardenIndex {
     /// The candidates for a context, best first, and at most `limit` of them.
     pub fn completions(&self, context: &CompletionContext, limit: usize) -> Completions {
-        self.completions_in(None, None, context, limit)
+        self.completions_in(None, None, None, context, limit)
     }
 
     /// The candidates for a context typed in the document at `path` at the local time `now`.
     /// The block that holds the cursor is not offered as a block that gets a new id, as
     /// Logseq leaves the current block out of its block search. With a `now`, a page name
     /// that starts `today`, `tomorrow` or `yesterday` offers that day's journal, and the `/`
-    /// commands include the days and the time.
+    /// commands include the days and the time. With `text`, the text the context was read
+    /// from, the `/` commands include those that change the block, such as `/TODO`.
     pub fn completions_in(
         &self,
         path: Option<&Path>,
         now: Option<ClockTime>,
+        text: Option<&str>,
         context: &CompletionContext,
         limit: usize,
     ) -> Completions {
@@ -598,9 +610,14 @@ impl GardenIndex {
             CompletionKind::BlockCommand { indent } => {
                 (block_command_candidates(&context.typed, indent), false)
             }
-            CompletionKind::SlashCommand => {
-                (self.slash_command_candidates(&context.typed, now), false)
-            }
+            CompletionKind::SlashCommand => (
+                self.slash_command_candidates(
+                    &context.typed,
+                    now,
+                    text.map(|text| (text, context.replace)),
+                ),
+                false,
+            ),
         };
         let partial = pages || candidates.len() > limit;
         candidates.truncate(limit);
@@ -780,6 +797,7 @@ impl GardenIndex {
                     uses: None,
                     write_id: None,
                     cursor: None,
+                    block_edit: None,
                 }
             })
             .collect()
@@ -916,6 +934,7 @@ impl GardenIndex {
                     uses: None,
                     write_id,
                     cursor: None,
+                    block_edit: None,
                 })
             })
             .collect()
@@ -983,6 +1002,7 @@ fn counted<'a>(
             uses: Some(count),
             write_id: None,
             cursor: None,
+            block_edit: None,
         })
         .collect()
 }
@@ -1171,7 +1191,9 @@ mod tests {
         assert_eq!(at("- and/or|"), None);
         assert_eq!(at("- see /usr/bin|"), None);
         assert_eq!(at("- https://example.com/a|"), None);
-        assert_eq!(at("- /q1|"), None);
+        assert_eq!(read("- /h2|"), entry(SlashCommand, "h2", "/h2"));
+        assert_eq!(at("- /1|"), None);
+        assert_eq!(at("- /2026/12|"), None);
         assert!(matches!(
             at("- [[Fruit /Pe|").map(|c| c.kind),
             Some(PageLink)
@@ -1341,7 +1363,7 @@ mod tests {
 
     fn complete_on(index: &GardenIndex, today: JournalDate, text: &str) -> Completions {
         let now = ClockTime::new(today, 12, 0, 0);
-        index.completions_in(None, now, &at(text).unwrap(), 100)
+        index.completions_in(None, now, None, &at(text).unwrap(), 100)
     }
 
     #[test]

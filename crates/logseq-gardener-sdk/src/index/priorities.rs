@@ -8,7 +8,7 @@
 use std::fmt;
 use std::path::Path;
 
-use super::task_markers::{TaskRefusal, block_at, blocks_in_range, marker_of, title_of};
+use super::task_markers::{TaskRefusal, block_at, blocks_in_range, marker_of, title_at};
 use super::{GardenIndex, Replacement, SourceRange, TreeBlock, block_tree};
 
 /// The priorities Logseq reads in a block's first line.
@@ -188,7 +188,16 @@ fn priority_step(
     block: &TreeBlock,
     priority: Priority,
 ) -> Result<PriorityStep, PriorityRefusal> {
-    let (mut start, mut rest) = title_of(source, block).map_err(|refusal| match refusal {
+    priority_step_at(source, block.range.start, priority)
+}
+
+/// [`priority_step`] for the block whose bullet's line starts at `line_start`.
+pub(super) fn priority_step_at(
+    source: &str,
+    line_start: usize,
+    priority: Priority,
+) -> Result<PriorityStep, PriorityRefusal> {
+    let (mut start, mut rest) = title_at(source, line_start).map_err(|refusal| match refusal {
         TaskRefusal::NoBlock => PriorityRefusal::NoBlock,
         _ => PriorityRefusal::NoText,
     })?;

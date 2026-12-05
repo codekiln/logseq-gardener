@@ -1,18 +1,21 @@
-//! Logseq's `/` commands that write text where the cursor is, such as `/Today`,
-//! `/Underline` and `/Query`.
+//! Logseq's `/` commands, such as `/Today`, `/Underline`, `/TODO` and `/h2`.
 //!
 //! Logseq 0.10.15 lists its commands after `/` and filters them with its fuzzy search as
 //! letters follow ([`commands-map` in `commands.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/commands.cljs#L218-L310)).
-//! The commands here are the ones that write text and nothing else. Commands that open a
-//! picker or change the whole block, such as the headings, task markers and `Date picker`,
-//! are left out.
+//! Most commands here write text where the `/` was. The headings, task markers and
+//! priorities remove the typed command and change the first line of the block, as
+//! [`->marker`, `->priority` and `->heading`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/commands.cljs#L84-L140)
+//! do. Commands that open a picker, such as `Date picker`, are left out.
 
-use super::GardenIndex;
 use super::block_commands::ranked;
 use super::completion::{Candidate, CandidateKind, RelativeDay};
 use super::logbook::ClockTime;
+use super::priorities::{Priority, PriorityRefusal, priority_step_at};
+use super::task_markers::{marker_edit, marker_of, title_at};
+use super::{GardenIndex, Replacement, SourceRange, TreeBlock, block_tree};
+use crate::garden_settings::TaskWorkflow;
 
-/// What a command writes.
+/// What a command does.
 #[derive(Clone, Copy)]
 enum Writes {
     /// Text, with the cursor at a byte offset in it, as Logseq's `:backward-pos` puts it.
@@ -21,19 +24,67 @@ enum Writes {
     Day(RelativeDay),
     /// The time of day, `HH:MM`.
     Time,
+    /// A change to the first line of the block.
+    Change(Change),
 }
 
-/// Each command's name and what it writes, in Logseq's order.
-const SLASH_COMMANDS: [(&str, Writes); 14] = [
+/// A change to the first line of a block.
+#[derive(Clone, Copy)]
+enum Change {
+    /// A heading of this level, written with as many `#` marks.
+    Heading(usize),
+    /// This task marker.
+    Marker(&'static str),
+    /// This priority.
+    Priority(Priority),
+}
+
+/// The commands before the headings, in Logseq's order.
+const BASIC: [(&str, Writes); 5] = [
     ("Page reference", Writes::Text("[[]]", 2)),
     ("Page embed", Writes::Text("{{embed [[]]}}", 10)),
     ("Block reference", Writes::Text("(())", 2)),
     ("Block embed", Writes::Text("{{embed (())}}", 10)),
     ("Underline", Writes::Text("<ins></ins>", 5)),
+];
+
+/// The headings.
+const HEADINGS: [(&str, Writes); 6] = [
+    ("h1", Writes::Change(Change::Heading(1))),
+    ("h2", Writes::Change(Change::Heading(2))),
+    ("h3", Writes::Change(Change::Heading(3))),
+    ("h4", Writes::Change(Change::Heading(4))),
+    ("h5", Writes::Change(Change::Heading(5))),
+    ("h6", Writes::Change(Change::Heading(6))),
+];
+
+/// The days and the time.
+const TIME: [(&str, Writes); 4] = [
     ("Tomorrow", Writes::Day(RelativeDay::Tomorrow)),
     ("Yesterday", Writes::Day(RelativeDay::Yesterday)),
     ("Today", Writes::Day(RelativeDay::Today)),
     ("Current time", Writes::Time),
+];
+
+/// The task markers of the `now` workflow first, as Logseq lists them for a garden whose
+/// `:preferred-workflow` is `:now`.
+const NOW_MARKERS: [&str; 4] = ["LATER", "NOW", "TODO", "DOING"];
+
+/// The task markers of the `todo` workflow first.
+const TODO_MARKERS: [&str; 4] = ["TODO", "DOING", "LATER", "NOW"];
+
+/// The task markers after those of the workflows.
+const OTHER_MARKERS: [&str; 3] = ["DONE", "WAITING", "CANCELED"];
+
+/// The priorities.
+const PRIORITIES: [(&str, Writes); 3] = [
+    ("A", Writes::Change(Change::Priority(Priority::A))),
+    ("B", Writes::Change(Change::Priority(Priority::B))),
+    ("C", Writes::Change(Change::Priority(Priority::C))),
+];
+
+/// The commands after the priorities.
+const ADVANCED: [(&str, Writes); 5] = [
     ("Query", Writes::Text("{{query }}", 8)),
     ("Query function", Writes::Text("{{function }}", 11)),
     ("Embed HTML", Writes::Text("@@html: @@", 8)),
@@ -41,33 +92,215 @@ const SLASH_COMMANDS: [(&str, Writes); 14] = [
     ("Embed Twitter tweet", Writes::Text("{{tweet }}", 8)),
 ];
 
+/// Every command's name and what it does, in Logseq's order for a garden's workflow.
+fn slash_commands(workflow: TaskWorkflow) -> Vec<(&'static str, Writes)> {
+    let markers = match workflow {
+        TaskWorkflow::Now => NOW_MARKERS,
+        TaskWorkflow::Todo => TODO_MARKERS,
+    };
+    let mut commands = Vec::new();
+    commands.extend(BASIC);
+    commands.extend(HEADINGS);
+    commands.extend(TIME);
+    commands.extend(
+        markers
+            .into_iter()
+            .chain(OTHER_MARKERS)
+            .map(|marker| (marker, Writes::Change(Change::Marker(marker)))),
+    );
+    commands.extend(PRIORITIES);
+    commands.extend(ADVANCED);
+    commands
+}
+
+/// What a command that changes the block writes: text in place of the typed command, and an
+/// edit to the block's first line.
+struct BlockChange {
+    insert: String,
+    edit: Option<Replacement>,
+}
+
+/// The block that holds a typed command, as Logseq sees it once it removes the command.
+struct TypedBlock {
+    /// The text without the typed command.
+    cut: String,
+    /// The typed command's range in the text with it.
+    replace: SourceRange,
+    /// Where the line of the block's bullet starts in `cut`.
+    line_start: usize,
+}
+
+impl TypedBlock {
+    /// The block that holds the typed command, `replace` in `text`, or `None` when the
+    /// command is in no block, such as in the page properties.
+    fn new(text: &str, replace: SourceRange) -> Option<Self> {
+        let cut = format!("{}{}", &text[..replace.start], &text[replace.end..]);
+        let tree = block_tree(&cut);
+        let line_start = block_before(&tree.blocks, replace.start)?.range.start;
+        Some(Self {
+            cut,
+            replace,
+            line_start,
+        })
+    }
+}
+
+/// The change to the block that holds the typed command, as Logseq makes it after it removes
+/// the typed command. `None` when a marker or a priority has no text to go before: a first
+/// line that is a property, or that starts a code block, a quote, a table or an Org block.
+fn block_change(block: &TypedBlock, change: Change) -> Option<BlockChange> {
+    let TypedBlock {
+        cut,
+        replace,
+        line_start,
+    } = block;
+    let (cut, replace, line_start) = (cut.as_str(), *replace, *line_start);
+    let line_end = cut[line_start..]
+        .find('\n')
+        .map_or(cut.len(), |at| line_start + at);
+    let line = cut[line_start..line_end].trim_end_matches('\r');
+    let content = line.trim_start().strip_prefix('-')?;
+    let content = content.trim_start();
+    let content_start = line_start + line.len() - content.len();
+    let edit = match change {
+        // A first line with nothing but the typed command gets the change in its place.
+        _ if content.trim().is_empty() && replace.start <= line_end => {
+            let insert = match change {
+                Change::Heading(level) => format!("{} ", "#".repeat(level)),
+                Change::Marker(marker) => format!("{marker} "),
+                Change::Priority(priority) => format!("[#{priority}] "),
+            };
+            return Some(BlockChange { insert, edit: None });
+        }
+        Change::Heading(level) => heading_edit(content_start, content, level),
+        Change::Marker(marker) => {
+            let (start, rest) = title_at(cut, line_start).ok()?;
+            (marker_of(rest) != Some(marker)).then(|| marker_edit(start, rest, Some(marker)))
+        }
+        Change::Priority(priority) => match priority_step_at(cut, line_start, priority) {
+            Ok(step) => Some(step.edit),
+            Err(PriorityRefusal::Set(_)) => None,
+            Err(_) => return None,
+        },
+    };
+    Some(match edit {
+        None => BlockChange {
+            insert: String::new(),
+            edit: None,
+        },
+        Some(edit) => placed(cut, replace, edit),
+    })
+}
+
+/// The deepest block whose bullet starts at or before `offset`: the block a cursor at the end
+/// of a block's white space is in, where a block's range has ended.
+fn block_before(blocks: &[TreeBlock], offset: usize) -> Option<&TreeBlock> {
+    let block = blocks
+        .iter()
+        .rev()
+        .find(|block| block.range.start <= offset)?;
+    block_before(&block.children, offset).or(Some(block))
+}
+
+/// The edit that makes the block's text, `content` at `start`, a heading of `level`, as
+/// Logseq's `set-markdown-heading` does: in place of the `#` marks and the white space after
+/// them, or before the text.
+fn heading_edit(start: usize, content: &str, level: usize) -> Option<Replacement> {
+    let marks = content.len() - content.trim_start_matches('#').len();
+    let after = &content[marks..];
+    let spaces = after.len() - after.trim_start_matches([' ', '\t']).len();
+    let end = if marks > 0 && spaces > 0 {
+        if marks == level && spaces == 1 {
+            return None;
+        }
+        start + marks + spaces
+    } else {
+        start
+    };
+    Some(Replacement {
+        range: SourceRange::new(start, end),
+        text: format!("{} ", "#".repeat(level)),
+    })
+}
+
+/// An edit planned on `cut`, the text without the typed command, placed back in the text
+/// with it. An edit before the command keeps its offsets and ends at the command at the
+/// latest. An insertion where the command starts, or after only white space, takes the
+/// command's place. An edit after the command moves by the command's length.
+fn placed(cut: &str, replace: SourceRange, edit: Replacement) -> BlockChange {
+    let SourceRange { start, end } = edit.range;
+    let typed = replace.end - replace.start;
+    if start < replace.start {
+        return BlockChange {
+            insert: String::new(),
+            edit: Some(Replacement {
+                range: SourceRange::new(start, end.min(replace.start)),
+                text: edit.text,
+            }),
+        };
+    }
+    let between = &cut[replace.start..start];
+    if start == end && between.trim().is_empty() {
+        let insert = if between.is_empty() {
+            edit.text
+        } else {
+            edit.text.trim_end().to_owned()
+        };
+        return BlockChange { insert, edit: None };
+    }
+    BlockChange {
+        insert: String::new(),
+        edit: Some(Replacement {
+            range: SourceRange::new(start + typed, end + typed),
+            text: edit.text,
+        }),
+    }
+}
+
 impl GardenIndex {
     /// The `/` commands whose names match `typed`, best first, and every command in
     /// Logseq's order when nothing is typed. Without `now`, the commands that write a day
-    /// or the time are left out.
+    /// or the time are left out. Without `block`, the text and the typed command's range in
+    /// it, the commands that change the block are left out, and so are those that cannot
+    /// change the block that holds the command.
     pub(super) fn slash_command_candidates(
         &self,
         typed: &str,
         now: Option<ClockTime>,
+        block: Option<(&str, SourceRange)>,
     ) -> Vec<Candidate> {
-        let commands: Vec<(&str, Writes)> = SLASH_COMMANDS
+        // Read once for all the commands that change the block.
+        let block = block.and_then(|(text, replace)| TypedBlock::new(text, replace));
+        let commands: Vec<(&str, Writes, Option<BlockChange>)> =
+            slash_commands(self.settings.task_workflow)
+                .into_iter()
+                .filter_map(|(name, writes)| match writes {
+                    Writes::Text(..) => Some((name, writes, None)),
+                    Writes::Day(_) | Writes::Time => now.map(|_| (name, writes, None)),
+                    Writes::Change(change) => {
+                        let change = block_change(block.as_ref()?, change)?;
+                        Some((name, writes, Some(change)))
+                    }
+                })
+                .collect();
+        let order = ranked(commands.iter().map(|(name, ..)| *name), typed);
+        let mut commands: Vec<Option<_>> = commands.into_iter().map(Some).collect();
+        order
             .into_iter()
-            .filter(|(_, writes)| now.is_some() || matches!(writes, Writes::Text(..)))
-            .collect();
-        ranked(commands.iter().map(|(name, _)| *name), typed)
-            .into_iter()
-            .map(|at| {
-                let (name, writes) = commands[at];
-                let (insert, cursor) = match (writes, now) {
-                    (Writes::Text(text, cursor), _) => (text.to_owned(), Some(cursor)),
-                    (Writes::Day(day), Some(now)) => (
+            .filter_map(|at| commands[at].take())
+            .map(|(name, writes, change)| {
+                let (insert, cursor, block_edit) = match (writes, now, change) {
+                    (Writes::Text(text, cursor), ..) => (text.to_owned(), Some(cursor), None),
+                    (Writes::Day(day), Some(now), _) => (
                         format!("[[{}]]", self.journal_title(day.date(now.date()))),
                         None,
+                        None,
                     ),
-                    (Writes::Time, Some(now)) => {
-                        (format!("{:02}:{:02}", now.hour(), now.minute()), None)
+                    (Writes::Time, Some(now), _) => {
+                        (format!("{:02}:{:02}", now.hour(), now.minute()), None, None)
                     }
-                    _ => unreachable!("the commands without `now` were left out"),
+                    (Writes::Change(_), _, Some(change)) => (change.insert, None, change.edit),
+                    _ => unreachable!("the commands without `now` or a block were left out"),
                 };
                 Candidate {
                     kind: CandidateKind::SlashCommand,
@@ -81,6 +314,7 @@ impl GardenIndex {
                     uses: None,
                     write_id: None,
                     cursor,
+                    block_edit,
                 }
             })
             .collect()
@@ -100,38 +334,99 @@ mod tests {
         ClockTime::new(JournalDate::new(2026, 12, 4).unwrap(), 9, 5, 30)
     }
 
+    fn index() -> GardenIndex {
+        GardenIndex::empty(std::path::Path::new("garden"))
+    }
+
+    /// `text` after the command `name` is chosen with the cursor at `|`, the end of the
+    /// typed command, or `None` when the command is not offered there.
+    fn chosen(text: &str, name: &str) -> Option<String> {
+        let cursor = text.find('|').unwrap();
+        let text = text.replace('|', "");
+        let start = text[..cursor].rfind('/').unwrap();
+        let replace = SourceRange::new(start, cursor);
+        let typed = &text[start + 1..cursor];
+        let candidate = index()
+            .slash_command_candidates(typed, now(), Some((&text, replace)))
+            .into_iter()
+            .find(|candidate| candidate.label == name)?;
+        let mut edits = vec![Replacement {
+            range: replace,
+            text: candidate.insert,
+        }];
+        edits.extend(candidate.block_edit);
+        edits.sort_by_key(|edit| std::cmp::Reverse(edit.range.start));
+        for pair in edits.windows(2) {
+            assert!(
+                pair[1].range.end <= pair[0].range.start,
+                "overlap in {text:?}"
+            );
+        }
+        let mut written = text.clone();
+        for edit in edits {
+            written.replace_range(edit.range.start..edit.range.end, &edit.text);
+        }
+        Some(written)
+    }
+
     #[test]
     fn offers_every_command_in_logseqs_order_after_a_bare_slash() {
-        let index = GardenIndex::empty(std::path::Path::new("garden"));
-        let all = index.slash_command_candidates("", now());
-        assert_eq!(all.len(), SLASH_COMMANDS.len());
+        let index = index();
+        let text = "- /";
+        let block = Some((text, SourceRange::new(2, 3)));
+        let all = index.slash_command_candidates("", now(), block);
+        assert_eq!(all.len(), slash_commands(TaskWorkflow::Now).len());
         assert_eq!(labels(&all)[..2], ["Page reference", "Page embed"]);
-        // Without the time, the days and the time are left out.
-        let text = index.slash_command_candidates("", None);
-        assert_eq!(text.len(), SLASH_COMMANDS.len() - 4);
+        assert_eq!(labels(&all)[5..7], ["h1", "h2"]);
+        assert_eq!(labels(&all)[15..19], ["LATER", "NOW", "TODO", "DOING"]);
+        assert_eq!(labels(&all)[22..25], ["A", "B", "C"]);
+        // Without the time, the days and the time are left out, and without the text the
+        // commands that change the block.
+        let text = index.slash_command_candidates("", None, None);
+        assert_eq!(text.len(), BASIC.len() + ADVANCED.len());
         assert!(!labels(&text).contains(&"Today"));
+        assert!(!labels(&text).contains(&"TODO"));
+    }
+
+    #[test]
+    fn a_todo_workflow_lists_todo_first() {
+        let names: Vec<&str> = slash_commands(TaskWorkflow::Todo)
+            .into_iter()
+            .map(|(name, _)| name)
+            .collect();
+        let todo = names.iter().position(|name| *name == "TODO").unwrap();
+        assert_eq!(names[todo..todo + 4], ["TODO", "DOING", "LATER", "NOW"]);
     }
 
     #[test]
     fn matches_names_by_fuzzy_search() {
-        let index = GardenIndex::empty(std::path::Path::new("garden"));
+        let index = index();
         let first = |typed: &str| {
-            index.slash_command_candidates(typed, now())[0]
+            let text = format!("- /{typed}");
+            let block = Some((text.as_str(), SourceRange::new(2, text.len())));
+            index.slash_command_candidates(typed, now(), block)[0]
                 .label
                 .clone()
         };
-        assert_eq!(first("tod"), "Today");
+        assert_eq!(first("tod"), "TODO");
+        assert_eq!(first("toda"), "Today");
         assert_eq!(first("under"), "Underline");
         assert_eq!(first("query"), "Query");
         assert_eq!(first("curr"), "Current time");
-        assert!(index.slash_command_candidates("zzz", now()).is_empty());
+        assert_eq!(first("h2"), "h2");
+        assert_eq!(first("done"), "DONE");
+        assert!(
+            index
+                .slash_command_candidates("zzz", now(), None)
+                .is_empty()
+        );
     }
 
     #[test]
     fn writes_text_with_the_cursor_where_logseq_puts_it() {
-        let index = GardenIndex::empty(std::path::Path::new("garden"));
+        let index = index();
         let written = |typed: &str| {
-            let candidate = index.slash_command_candidates(typed, now()).remove(0);
+            let candidate = index.slash_command_candidates(typed, now(), None).remove(0);
             let cursor = candidate.cursor.unwrap_or(candidate.insert.len());
             format!(
                 "{}|{}",
@@ -147,5 +442,53 @@ mod tests {
         assert_eq!(written("current"), "09:05|");
         assert_eq!(written("today"), "[[Dec 4th, 2026]]|");
         assert_eq!(written("tomorrow"), "[[Dec 5th, 2026]]|");
+    }
+
+    #[test]
+    fn a_marker_goes_at_the_start_of_the_block() {
+        let set = |text: &str| chosen(text, "TODO").unwrap();
+        assert_eq!(set("- buy pears /todo|"), "- TODO buy pears ");
+        assert_eq!(set("- /todo|"), "- TODO ");
+        assert_eq!(set("- /todo| buy pears"), "- TODO buy pears");
+        assert_eq!(set("- DONE buy pears /todo|"), "- TODO buy pears ");
+        assert_eq!(set("- ## LATER buy pears /todo|"), "- ## TODO buy pears ");
+        assert_eq!(set("- TODO /todo|"), "- TODO ");
+        assert_eq!(
+            set("- buy pears\n  from the market /todo|"),
+            "- TODO buy pears\n  from the market "
+        );
+        assert_eq!(
+            set("- a\n\t- buy pears /todo|\n- b"),
+            "- a\n\t- TODO buy pears \n- b"
+        );
+        // A first line that holds no text to mark.
+        assert_eq!(chosen("- id:: 1\n  /todo|", "TODO"), None);
+        assert_eq!(chosen("title:: Pears\n/todo|", "TODO"), None);
+    }
+
+    #[test]
+    fn a_priority_goes_after_the_marker() {
+        let set = |text: &str| chosen(text, "A").unwrap();
+        assert_eq!(set("- buy pears /a|"), "- [#A] buy pears ");
+        assert_eq!(set("- TODO buy pears /a|"), "- TODO [#A] buy pears ");
+        assert_eq!(set("- TODO [#C] buy pears /a|"), "- TODO [#A] buy pears ");
+        assert_eq!(set("- TODO /a|"), "- TODO [#A] ");
+        assert_eq!(set("- /a|"), "- [#A] ");
+        assert_eq!(set("- [#A] buy pears /a|"), "- [#A] buy pears ");
+    }
+
+    #[test]
+    fn a_heading_replaces_the_marks_or_goes_before_the_text() {
+        let set = |text: &str, name: &str| chosen(text, name).unwrap();
+        assert_eq!(set("- Pears /h2|", "h2"), "- ## Pears ");
+        assert_eq!(set("- # Pears /h3|", "h3"), "- ### Pears ");
+        assert_eq!(set("- ## TODO Pears /h1|", "h1"), "- # TODO Pears ");
+        assert_eq!(set("- ## Pears /h2|", "h2"), "- ## Pears ");
+        assert_eq!(set("- #pears /h2|", "h2"), "- ## #pears ");
+        assert_eq!(set("- /h2|", "h2"), "- ## ");
+        assert_eq!(set("- /h2| Pears", "h2"), "- ## Pears");
+        // An empty first line above the typed command.
+        assert_eq!(set("- \n  Pears /h2|", "h2"), "- ## \n  Pears ");
+        assert_eq!(chosen("- \n  Pears /todo|", "TODO"), None);
     }
 }

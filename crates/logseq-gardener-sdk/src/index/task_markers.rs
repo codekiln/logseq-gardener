@@ -207,6 +207,25 @@ pub(super) fn marker_of(text: &str) -> Option<&'static str> {
     })
 }
 
+/// The edit that writes `to` in place of the marker that starts `rest`, a first line's text
+/// at `start`, or before the text when it has no marker. `None` removes the marker.
+pub(super) fn marker_edit(start: usize, rest: &str, to: Option<&str>) -> Replacement {
+    let from = marker_of(rest);
+    // The marker and the one white space after it, as Logseq's pattern takes them.
+    let after = &rest[from.map_or(0, str::len)..];
+    let space = usize::from(from.is_some() && after.starts_with([' ', '\t']));
+    let end = start + from.map_or(0, str::len) + space;
+    let text = match to {
+        Some(to) if from.is_none() || space == 1 => format!("{to} "),
+        Some(to) => to.to_owned(),
+        None => String::new(),
+    };
+    Replacement {
+        range: SourceRange::new(start, end),
+        text,
+    }
+}
+
 impl GardenIndex {
     /// The edit that moves the block that holds `offset` to its next task state, as
     /// Logseq's `cycle-todo!` does: no marker to `TODO`, `TODO` to `DOING`, `DOING` to
@@ -274,19 +293,7 @@ impl GardenIndex {
             (Some("DOING" | "NOW"), Some("DONE")) => Some(Clock::Out),
             _ => None,
         };
-        // The marker and the one white space after it, as Logseq's pattern takes them.
-        let after = &rest[from.map_or(0, str::len)..];
-        let space = usize::from(from.is_some() && after.starts_with([' ', '\t']));
-        let end = start + from.map_or(0, str::len) + space;
-        let text = match to {
-            Some(to) if from.is_none() || space == 1 => format!("{to} "),
-            Some(to) => to.to_owned(),
-            None => String::new(),
-        };
-        let mut edits = vec![Replacement {
-            range: SourceRange::new(start, end),
-            text,
-        }];
+        let mut edits = vec![marker_edit(start, rest, to)];
         edits.extend(clock.and_then(|clock| {
             logbook_edit(source, block, clock, now, self.settings.clock_seconds)
         }));
