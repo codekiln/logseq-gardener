@@ -139,7 +139,7 @@ see-also:: [[lsg/Ref/Command Line]], [[lsg/Ref/Language Server/Performance]], [[
 				- ```clojure
 				  :lsg/url-safe-page-names true
 				  ```
-				- The server then puts a warning on a page whose name has a space or a character Logseq writes as a `%` escape in the file name, such as `#`, `?` or `:`. The warning sits on the page's `title::` value, or on its first line when it has none, and shows only in pages you have open. A garden without the line shows no such warning.
+				- The server then puts a warning on a page whose name has a space or a character Logseq writes as a `%` escape in the file name, such as `#`, `?` or `:`. The warning sits on the page's `title::` value, or on its first line when it has none, and shows only in pages you have open. Without the line, the server gives no such warning.
 				- To fix the name, put the cursor anywhere on that line, press `<leader>ca` in LazyVim, or `gra`, and choose the suggested name. `Pear tart` becomes `Pear-tart`, `Q/Can I record here?` becomes `Q/Can-I-record-here`, and `Music/Note/4/G#` becomes `Music/Note/4/G-sharp`. The fix is the same rename as `<leader>cr`: the file gets its new name and every link, tag, embed and property value follows.
 				- When the suggested name is already another page's title, the action reads `Merge page into Pear-tart` and merges the two pages, as a rename to that title does. When it is another page's alias, Neovim marks the action `(disabled)` and shows why when you choose it.
 				- A name whose fix is not obvious, such as `Plan *draft*`, keeps its warning and gets no action. Rename it yourself with `<leader>cr`.
