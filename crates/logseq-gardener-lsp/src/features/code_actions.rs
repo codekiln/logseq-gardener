@@ -289,7 +289,8 @@ pub(crate) fn code_action(
     if fixes {
         let source = document.source();
         for problem in server.index.problems(&path).iter().filter(|problem| {
-            // A page name warning answers from anywhere on its line, such as on `title::`.
+            // The server offers the page name quick fix from anywhere on the warning's line, such
+            // as with the cursor on `title::`.
             let start = match problem.kind {
                 ProblemKind::UrlUnsafePageName { .. } => source[..problem.range.start]
                     .rfind('\n')
