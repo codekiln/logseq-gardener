@@ -175,7 +175,7 @@ see-also:: [[lsg/Ref/Command Line]], [[lsg/Ref/Language Server/Performance]], [[
 			- A journal that has no file opens as a new buffer at the path Logseq would create, such as `journals/2026_01_04.md`. The file appears when you save the buffer.
 			- The command needs the server, so open a page of the garden before you run it.
 		- ### 12. Open or create a page by its name
-			- The server's `lsg.openPage` command opens a page by the name you would type in Logseq's search, and `lsg.pageNames` completes the name as you type it. Add this to your configuration to run them as `:LsgPage`, with a key for each:
+			- The server's `lsg.openPage` command opens a page by the name you would type in Logseq's search, and `lsg.pageNames` completes the name as you type it. Add this to your configuration to get `:LsgPage`, a key that opens a page, and a key that opens a page beside the current one:
 				- ```lua
 				  local function lsg_client()
 				    local client = vim.lsp.get_clients({ name = "logseq_gardener" })[1]
