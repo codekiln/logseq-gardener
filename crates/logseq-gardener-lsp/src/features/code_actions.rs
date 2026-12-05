@@ -197,7 +197,7 @@ fn write_weekday(
 }
 
 /// Whether the editor shows an action that cannot run, with the reason.
-fn shows_disabled(server: &Server) -> bool {
+fn client_shows_disabled_actions(server: &Server) -> bool {
     server
         .client
         .text_document
@@ -240,7 +240,7 @@ fn rename_to_safe_name(
             None,
             None,
         ),
-        Err(error) if shows_disabled(server) => (
+        Err(error) if client_shows_disabled_actions(server) => (
             format!("Rename page to {suggestion}"),
             None,
             Some(CodeActionDisabled {
