@@ -117,8 +117,8 @@ pub(crate) fn rename(server: &mut Server, params: RenameParams) -> Answer<Option
     Ok(Some(edit))
 }
 
-/// Plan the rename of a page to `new_name`. An open `logseq/config.edn` counts as the
-/// buffer's text.
+/// Plan the rename of a page to `new_name`. When `logseq/config.edn` is open in the
+/// editor, the plan reads the buffer's unsaved text instead of the file.
 pub(crate) fn plan_page<'a>(
     server: &'a Server,
     page: &PageId,
