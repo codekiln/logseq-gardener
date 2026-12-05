@@ -36,9 +36,9 @@ The warning goes on the `title::` value when the page has one, since that is the
 
 The suggestion works on each segment between `/`: `#` after a note letter `A` to `G` at the end of a word becomes `-sharp`, as `Music/Note/4/G-sharp` in the principle shows; `?` and `"` are dropped; `:` before a space is dropped, as in `Ref: Foo`; words split at white space are joined with `-`, so `A / B` gives `A/B` and `A - B` gives `A-B`. Any other escaped character, such as `*`, `|` or `:` inside `12:30`, has no obvious spelling, and the suggestion is checked again: when it is still unsafe, the server offers no action, and the person names the page with `<leader>cr`.
 
-### Reuse the rename's plan and edit
+### Rename the page with the code behind `<leader>cr`
 
-The quick fix calls the same planning as `textDocument/rename`, including an open `logseq/config.edn` buffer, and turns the plan into an edit with `workspace_edit`, so refusals, merges and the client's resource operations work as they do for a rename. The action's title says `Merge page into <name>` when the plan merges, since the page's file goes away. The plan is computed only for a warning the request's range touches, so a code action request elsewhere costs nothing new.
+The quick fix runs the same code as `textDocument/rename`, the request behind `<leader>cr`. `rename::plan_page` works out the new file name and every link to rewrite, reading an unsaved `logseq/config.edn` buffer as a rename does, and `rename::workspace_edit` turns that into the edit the editor applies. So the quick fix refuses, merges and moves files the way a rename does. The action's title says `Merge page into <name>` when the rename merges the page into another, since the page's file goes away. The server works out the rename only for a warning the request's range touches, so a code action request elsewhere on the page takes no longer than before.
 
 When the rename is refused, such as for a name that is another page's alias, a client that supports `disabled` gets the action with the rename's error as its reason, so the person learns why. Neovim 0.12 lists `codeAction.disabledSupport`, marks such an action `(disabled)` in the menu, and shows its reason when it is chosen. Other clients get no action, as the protocol asks.
 
