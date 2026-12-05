@@ -5,13 +5,15 @@
 //! position, and writes the block's `id::` line when it has none. `lsg.cycleTask` moves the
 //! block at a position, or every block of a range, to its next task state. `lsg.setPriority`
 //! writes a priority into the block at a position, or into every block of a range.
+//! `lsg.openPage` shows a page by its name, an alias or the file Logseq would create for
+//! it, and `lsg.pageNames` answers with the names that complete a typed page name.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use logseq_gardener_sdk::index::{
-    BlockIdWrite, LineIndex, Priority, PriorityStep, RelativeDay, Replacement, SourceRange,
-    TaskStep, id_line_edit,
+    BlockIdWrite, CompletionContext, CompletionKind, LineIndex, Priority, PriorityStep,
+    RelativeDay, Replacement, SourceRange, Target, TaskStep, id_line_edit,
 };
 use logseq_gardener_sdk::journals::parse_journal_reference;
 use lsp_types::request::{ApplyWorkspaceEdit, ShowDocument};
@@ -26,6 +28,7 @@ use serde_json::{Value, json};
 
 use crate::clock;
 use crate::dispatch::{Answer, failed, invalid};
+use crate::features::completion;
 use crate::server::Server;
 
 pub(crate) const WRITE_BLOCK_ID: &str = "lsg.writeBlockId";
@@ -33,6 +36,8 @@ pub(crate) const OPEN_JOURNAL: &str = "lsg.openJournal";
 pub(crate) const BLOCK_REFERENCE: &str = "lsg.blockReference";
 pub(crate) const CYCLE_TASK: &str = "lsg.cycleTask";
 pub(crate) const SET_PRIORITY: &str = "lsg.setPriority";
+pub(crate) const OPEN_PAGE: &str = "lsg.openPage";
+pub(crate) const PAGE_NAMES: &str = "lsg.pageNames";
 
 pub(crate) fn options() -> ExecuteCommandOptions {
     ExecuteCommandOptions {
@@ -42,6 +47,8 @@ pub(crate) fn options() -> ExecuteCommandOptions {
             BLOCK_REFERENCE.to_owned(),
             CYCLE_TASK.to_owned(),
             SET_PRIORITY.to_owned(),
+            OPEN_PAGE.to_owned(),
+            PAGE_NAMES.to_owned(),
         ],
         ..ExecuteCommandOptions::default()
     }
@@ -83,6 +90,8 @@ pub(crate) fn execute_command(
         BLOCK_REFERENCE => block_reference(server, params.arguments),
         CYCLE_TASK => cycle_task(server, params.arguments),
         SET_PRIORITY => set_priority(server, params.arguments),
+        OPEN_PAGE => open_page(server, params.arguments),
+        PAGE_NAMES => page_names(server, params.arguments),
         command => Err(invalid(format!("lsg lsp has no command {command}"))),
     }
 }
@@ -139,6 +148,88 @@ fn open_journal(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Val
         "title": server.index.journal_title(date),
         "exists": journal.exists,
     })))
+}
+
+/// Show a page in the editor by its name and answer with its file. A title or an alias leads
+/// to the page's file, and any other name to the file Logseq would create for it, which the
+/// server does not write.
+fn open_page(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>> {
+    let name = match arguments.first() {
+        Some(Value::String(name)) if !name.trim().is_empty() => name.trim().to_owned(),
+        other => {
+            return Err(invalid(format!(
+                "{OPEN_PAGE} takes a page name, and got {}",
+                other.map_or_else(|| "nothing".to_owned(), Value::to_string)
+            )));
+        }
+    };
+    let destination = server
+        .index
+        .destinations(&Target::Page(name.clone()))
+        .into_iter()
+        .next()
+        .ok_or_else(|| invalid(format!("{OPEN_PAGE} cannot make a file name from {name}")))?;
+    let title = server
+        .index
+        .document(&destination.path)
+        .and_then(|document| document.title.clone())
+        .unwrap_or_else(|| name.clone());
+    let uri = server.paths.uri(&destination.path);
+    show_document(server, &destination.path)?;
+    Ok(Some(json!({
+        "uri": uri,
+        "title": title,
+        "exists": destination.exists,
+    })))
+}
+
+/// The argument of `lsg.pageNames`.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PageNames {
+    typed: String,
+    text_document: Option<TextDocumentIdentifier>,
+}
+
+/// Answer with the page names that complete a typed name, as completion after `[[` offers
+/// them, and with the namespace of a page's title when the argument names a document.
+fn page_names(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>> {
+    let argument: PageNames = arguments
+        .into_iter()
+        .next()
+        .and_then(|value| serde_json::from_value(value).ok())
+        .ok_or_else(|| invalid(format!("{PAGE_NAMES} takes one argument with typed")))?;
+    let context = CompletionContext {
+        kind: CompletionKind::PageLink,
+        replace: SourceRange::new(0, argument.typed.len()),
+        typed: argument.typed,
+        needs_space: false,
+    };
+    let names: Vec<String> = server
+        .index
+        .completions_in(None, Some(clock::now()), None, &context, completion::LIMIT)
+        .candidates
+        .into_iter()
+        .map(|candidate| candidate.label)
+        .collect();
+    let mut answer = json!({ "names": names });
+    if let Some(document) = argument.text_document {
+        let uri = document.uri.as_str();
+        let title = server
+            .paths
+            .relative_uri(uri)
+            .and_then(|path| server.index.document(&path))
+            .and_then(|document| document.title.clone())
+            .ok_or_else(|| failed(format!("{uri} is not a page of the garden")))?;
+        answer["namespace"] = json!(namespace_of(&title));
+    }
+    Ok(Some(answer))
+}
+
+/// The part of a page title up to and including its last `/`, or an empty string for a
+/// title outside any namespace.
+fn namespace_of(title: &str) -> &str {
+    title.rfind('/').map_or("", |slash| &title[..=slash])
 }
 
 /// Answer with the reference to the block that holds a position, as Logseq's "Copy block
