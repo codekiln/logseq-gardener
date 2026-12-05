@@ -8,8 +8,12 @@
 //! do. `Deadline` and `Scheduled` open a date picker in Logseq, which starts on today and
 //! writes the planning line after the block's first line
 //! ([`add-timestamp` in `text.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/util/text.cljs#L35-L59));
-//! here they write today's date. Other commands that open a picker, such as `Date picker`,
-//! are left out.
+//! here they write today's date. `Number list` toggles the block's
+//! `logseq.order-list-type:: number` property
+//! ([`:editor/toggle-own-number-list`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/events.cljs#L950-L960)),
+//! which Logseq writes after the block's other properties
+//! ([`insert-property` in `property.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/util/property.cljs#L226-L316)).
+//! Other commands that open a picker, such as `Date picker`, are left out.
 
 use super::block_commands::ranked;
 use super::completion::{Candidate, CandidateKind, RelativeDay};
@@ -45,7 +49,12 @@ enum Change {
     Priority(Priority),
     /// A planning line with this keyword, such as `SCHEDULED`, and today's date.
     Planning(&'static str),
+    /// The block's `logseq.order-list-type:: number` property, added or removed.
+    NumberList,
 }
+
+/// The property that numbers a block.
+const ORDER_LIST_TYPE: &str = "logseq.order-list-type";
 
 /// The commands before the headings, in Logseq's order.
 const BASIC: [(&str, Writes); 5] = [
@@ -73,6 +82,9 @@ const TIME: [(&str, Writes); 4] = [
     ("Today", Writes::Day(RelativeDay::Today)),
     ("Current time", Writes::Time),
 ];
+
+/// The list types, after the time.
+const LIST_TYPES: [(&str, Writes); 1] = [("Number list", Writes::Change(Change::NumberList))];
 
 /// The task markers of the `now` workflow first, as Logseq lists them for a garden whose
 /// `:preferred-workflow` is `:now`.
@@ -116,6 +128,7 @@ fn slash_commands(workflow: TaskWorkflow) -> Vec<(&'static str, Writes)> {
     commands.extend(BASIC);
     commands.extend(HEADINGS);
     commands.extend(TIME);
+    commands.extend(LIST_TYPES);
     commands.extend(
         markers
             .into_iter()
@@ -172,7 +185,7 @@ impl TypedBlock {
 /// The change to the block that holds the typed command, as Logseq makes it after it removes
 /// the typed command. `None` when a marker or a priority has no text to go before: a first
 /// line that is a property, or that starts a code block, a quote, a table or an Org block.
-/// A planning line needs `today` and a first line with text.
+/// A planning line needs `today` and a first line with text, and so does a number list.
 fn block_change(
     block: &TypedBlock,
     change: Change,
@@ -199,6 +212,13 @@ fn block_change(
         let edit = planning_edit(cut, line_start, line, *own_end, keyword, today?);
         return Some(placed(cut, replace, edit));
     }
+    if let Change::NumberList = change {
+        if content.trim().is_empty() {
+            return None;
+        }
+        let edit = number_list_edit(cut, line_start, line, *own_end);
+        return Some(placed(cut, replace, edit));
+    }
     let edit = match change {
         // A first line with nothing but the typed command gets the change in its place.
         _ if content.trim().is_empty() && replace.start <= line_end => {
@@ -206,7 +226,9 @@ fn block_change(
                 Change::Heading(level) => format!("{} ", "#".repeat(level)),
                 Change::Marker(marker) => format!("{marker} "),
                 Change::Priority(priority) => format!("[#{priority}] "),
-                Change::Planning(_) => unreachable!("a planning line was planned above"),
+                Change::Planning(_) | Change::NumberList => {
+                    unreachable!("a planning line and a number list were planned above")
+                }
             };
             return Some(BlockChange { insert, edit: None });
         }
@@ -220,7 +242,9 @@ fn block_change(
             Err(PriorityRefusal::Set(_)) => None,
             Err(_) => return None,
         },
-        Change::Planning(_) => unreachable!("a planning line was planned above"),
+        Change::Planning(_) | Change::NumberList => {
+            unreachable!("a planning line and a number list were planned above")
+        }
     };
     Some(match edit {
         None => BlockChange {
@@ -266,6 +290,102 @@ fn planning_edit(
         range: SourceRange::new(line_end, line_end),
         text: format!("\n{indent}  {written}"),
     }
+}
+
+/// The edit that toggles the `logseq.order-list-type:: number` property of a block whose
+/// first line, `line`, starts at `line_start` in `cut`, as Logseq's `Number list` does. The
+/// block's property lines are the first line when it is a property, and the property lines
+/// right after it and after its planning lines. A property line with the key and the value
+/// `number` is removed; one with the key and another value gets `number`. Without the key,
+/// the property goes after the last property line, or after the first line, two spaces past
+/// the bullet.
+fn number_list_edit(cut: &str, line_start: usize, line: &str, own_end: usize) -> Replacement {
+    let line_end = line_start + line.len();
+    let first = line
+        .trim_start()
+        .strip_prefix('-')
+        .unwrap_or(line)
+        .trim_start();
+    let mut last_end = line_end;
+    let mut found = None;
+    if let Some(value) = property_value(first, ORDER_LIST_TYPE) {
+        let at = line_end - first.len();
+        found = Some((at, line_end, value));
+    }
+    let mut start = cut[line_end..]
+        .find('\n')
+        .map_or(own_end, |at| line_end + at + 1);
+    while start < own_end {
+        let end = cut[start..].find('\n').map_or(cut.len(), |at| start + at);
+        let text = cut[start..end].trim_end_matches('\r');
+        let trimmed = text.trim_start_matches([' ', '\t']);
+        if !is_property_line(trimmed) {
+            if trimmed.starts_with("SCHEDULED:") || trimmed.starts_with("DEADLINE:") {
+                start = end + 1;
+                continue;
+            }
+            break;
+        }
+        if found.is_none()
+            && let Some(value) = property_value(trimmed, ORDER_LIST_TYPE)
+        {
+            found = Some((start, start + text.len(), value));
+        }
+        last_end = start + text.len();
+        start = end + 1;
+    }
+    match found {
+        Some((at, end, value)) if value.eq_ignore_ascii_case("number") => {
+            // The first line keeps its bullet and loses only the property.
+            if at < line_end {
+                Replacement {
+                    range: SourceRange::new(at, end),
+                    text: String::new(),
+                }
+            } else {
+                // The line and the line break before it.
+                Replacement {
+                    range: SourceRange::new(at - 1, end),
+                    text: String::new(),
+                }
+            }
+        }
+        Some((at, end, _)) => {
+            let text = &cut[at..end];
+            let colons = text.find("::").map_or(0, |colons| colons + 2);
+            Replacement {
+                range: SourceRange::new(at + colons, end),
+                text: " number".to_owned(),
+            }
+        }
+        None => {
+            let indent = &line[..line.len() - line.trim_start_matches([' ', '\t']).len()];
+            Replacement {
+                range: SourceRange::new(last_end, last_end),
+                text: format!("\n{indent}  {ORDER_LIST_TYPE}:: number"),
+            }
+        }
+    }
+}
+
+/// Whether `text`, a line without its indent, is a property line such as `key:: value`: a key
+/// without white space, then `::`, then white space or the end of the line.
+fn is_property_line(text: &str) -> bool {
+    text.split_once("::").is_some_and(|(key, value)| {
+        !key.is_empty()
+            && !key.contains(char::is_whitespace)
+            && (value.is_empty() || value.starts_with(char::is_whitespace))
+    })
+}
+
+/// The value of the property `key` when `text`, a line without its indent, is that
+/// property's line. Logseq reads property keys in lower case.
+fn property_value<'a>(text: &'a str, key: &str) -> Option<&'a str> {
+    if !is_property_line(text) {
+        return None;
+    }
+    let (found, value) = text.split_once("::")?;
+    found.eq_ignore_ascii_case(key).then(|| value.trim())
 }
 
 /// The deepest block whose bullet starts at or before `offset`: the block a cursor at the end
@@ -455,9 +575,10 @@ mod tests {
         assert_eq!(all.len(), slash_commands(TaskWorkflow::Now).len());
         assert_eq!(labels(&all)[..2], ["Page reference", "Page embed"]);
         assert_eq!(labels(&all)[5..7], ["h1", "h2"]);
-        assert_eq!(labels(&all)[15..19], ["LATER", "NOW", "TODO", "DOING"]);
-        assert_eq!(labels(&all)[22..24], ["Deadline", "Scheduled"]);
-        assert_eq!(labels(&all)[24..27], ["A", "B", "C"]);
+        assert_eq!(labels(&all)[14..16], ["Current time", "Number list"]);
+        assert_eq!(labels(&all)[16..20], ["LATER", "NOW", "TODO", "DOING"]);
+        assert_eq!(labels(&all)[23..25], ["Deadline", "Scheduled"]);
+        assert_eq!(labels(&all)[25..28], ["A", "B", "C"]);
         // Without the time, the days and the time are left out, and without the text the
         // commands that change the block.
         let text = index.slash_command_candidates("", None, None);
@@ -636,5 +757,63 @@ mod tests {
         let block = Some((text, SourceRange::new(12, text.len())));
         let without_time = index().slash_command_candidates("sched", None, block);
         assert!(!labels(&without_time).contains(&"Scheduled"));
+    }
+
+    #[test]
+    fn a_number_list_property_goes_after_the_blocks_properties() {
+        let set = |text: &str| chosen(text, "Number list").unwrap();
+        assert_eq!(
+            set("- step one /num|"),
+            "- step one \n  logseq.order-list-type:: number"
+        );
+        assert_eq!(
+            set("- a\n\t- step one /num|\n\t  more\n\t\t- child"),
+            "- a\n\t- step one \n\t  logseq.order-list-type:: number\n\t  more\n\t\t- child"
+        );
+        assert_eq!(
+            set("- step one /num|\n  id:: 1\n  more"),
+            "- step one \n  id:: 1\n  logseq.order-list-type:: number\n  more"
+        );
+        assert_eq!(
+            set("- step one /num|\n  SCHEDULED: <2026-11-01 Sun>\n  id:: 1"),
+            "- step one \n  SCHEDULED: <2026-11-01 Sun>\n  id:: 1\n  logseq.order-list-type:: number"
+        );
+        assert_eq!(
+            set("- step one\n  more /num|"),
+            "- step one\n  logseq.order-list-type:: number\n  more "
+        );
+    }
+
+    #[test]
+    fn a_number_list_property_the_block_has_is_removed() {
+        let set = |text: &str| chosen(text, "Number list").unwrap();
+        assert_eq!(
+            set("- step one /num|\n  logseq.order-list-type:: number\n- next"),
+            "- step one \n- next"
+        );
+        assert_eq!(
+            set("- step one\n  id:: 1\n  Logseq.Order-List-Type:: Number\n  more /num|"),
+            "- step one\n  id:: 1\n  more "
+        );
+        // Another value becomes `number`.
+        assert_eq!(
+            set("- step one /num|\n  logseq.order-list-type:: bullet"),
+            "- step one \n  logseq.order-list-type:: number"
+        );
+        // A child's property belongs to the child.
+        assert_eq!(
+            set("- step one /num|\n\t- b\n\t  logseq.order-list-type:: number"),
+            "- step one \n  logseq.order-list-type:: number\n\t- b\n\t  logseq.order-list-type:: number"
+        );
+    }
+
+    #[test]
+    fn a_number_list_needs_text() {
+        assert_eq!(chosen("- /num|", "Number list"), None);
+        assert_eq!(chosen("title:: Pears\n/num|", "Number list"), None);
+        assert!(is_property_line("id:: 1"));
+        assert!(is_property_line("empty::"));
+        assert!(!is_property_line("a b:: c"));
+        assert!(!is_property_line("see https://x.org::y"));
     }
 }
