@@ -46,7 +46,7 @@ The documented Neovim command puts `-` in the buffer of a new page after the ser
 
 `lsg.pageNames` also takes an optional document URI and answers with the namespace of that document's page title, with its final `/`, such as `LazyVim/Log/26/12/` for `LazyVim/Log/26/12/05-Sat`, or an empty string for a page outside any namespace. The server reads the title, which can differ from the file name when a page has `title::` or a `%` escape. `<localleader>O` types `:LsgPage `, then that namespace, and leaves the command line open for the rest of the name.
 
-### Suggested keys
+### The how-to suggests `<localleader>o` to open a page and `<localleader>O` to open a sibling
 
 The how-to suggests `<localleader>o` for `:LsgPage`, with the mnemonic "open a page", and `<localleader>O` for the sibling, "open a page beside this one". `<localleader>` is where LazyVim's language extras put language keys, and the how-to already suggests `<localleader>t` for `:LsgTask` and `<localleader>p` keys for priorities. In Vim, `o` and `O` both open a new line, below and above, so the pair reads as the same action in two places. With LazyVim's default local leader, `\`, neither key is used by LazyVim or its extras in a Markdown buffer.
 
