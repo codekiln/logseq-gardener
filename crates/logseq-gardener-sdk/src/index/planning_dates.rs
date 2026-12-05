@@ -14,7 +14,7 @@ pub const PLANNING_DAYS: i64 = 14;
 pub(super) const PLANNING_OPENERS: [&str; 2] = ["SCHEDULED: <", "DEADLINE: <"];
 
 /// The date and weekday of a planning date.
-fn written(date: JournalDate) -> String {
+pub(super) fn written(date: JournalDate) -> String {
     DateFormat::parse("yyyy-MM-dd EEE")
         .expect("a supported pattern")
         .format(date)

@@ -120,8 +120,8 @@ pub(crate) fn completion(server: &mut Server, params: CompletionParams) -> Answe
 /// `snippets` holds the indent of the cursor's line when the client takes snippets.
 fn item(candidate: Candidate, rank: usize, range: Range, snippets: Option<&str>) -> CompletionItem {
     let detail = match (candidate.kind, &candidate.page, candidate.uses) {
-        // The block's first line, such as `#+BEGIN_QUERY`, or the text a `/` command writes,
-        // such as `<ins></ins>` or `TODO`.
+        // The first line written, such as `#+BEGIN_QUERY`, or the text a `/` command writes,
+        // such as `<ins></ins>`, `TODO` or `SCHEDULED: <2026-12-04 Fri>`.
         (CandidateKind::BlockCommand | CandidateKind::SlashCommand, ..) => {
             let written = match &candidate.block_edit {
                 Some(edit) if candidate.insert.is_empty() => edit.text.as_str(),
@@ -129,9 +129,8 @@ fn item(candidate: Candidate, rank: usize, range: Range, snippets: Option<&str>)
             };
             written
                 .lines()
-                .next()
                 .map(str::trim)
-                .filter(|line| !line.is_empty())
+                .find(|line| !line.is_empty())
                 .map(str::to_owned)
         }
         _ if candidate.day.is_some() => candidate.day.map(|day| day.word().to_owned()),
