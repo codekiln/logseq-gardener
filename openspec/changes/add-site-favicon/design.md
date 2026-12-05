@@ -1,3 +1,5 @@
+# Design
+
 ## Context
 
 A published garden's pages carry no `<link rel="icon">`. With `:lsg/install`, a page links its 512-pixel app icon as `apple-touch-icon`, which iOS uses for a Home Screen icon, but desktop browsers do not use it for a tab. Without a link, a browser requests `/favicon.ico` at the root of the host. A GitHub Pages project site lives under a path, such as `https://codekiln.github.io/gitpa/`, so that request goes to the owner's root site and the garden cannot answer it.

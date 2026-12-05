@@ -1,3 +1,5 @@
+# Tasks
+
 ## 1. The key and the file checks
 
 - [x] 1.1 Add `favicon.rs` to the SDK with the output names, the size limit and the checked `Favicons` value; unit-test each format check, the size limit and the path checks
