@@ -306,8 +306,8 @@ if vim.uv.fs_stat(garden .. "/journals/2026_01_04.md") then
   fail(":LsgJournal created journals/2026_01_04.md")
 end
 
--- :LsgPage opens a page with a file, the page of an alias, and a new page and a namespace
--- child of a page without a file as buffers that hold one empty bullet and no file on disk.
+-- :LsgPage opens the file of a page and of an alias. A new page, and a page beneath a parent
+-- with no file, open as buffers that hold one empty bullet, with no file on disk.
 local function open_page(argument, expected, fresh)
   vim.api.nvim_set_current_buf(recipes)
   vim.cmd("LsgPage " .. argument)
