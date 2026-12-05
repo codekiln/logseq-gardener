@@ -1,6 +1,6 @@
 ## Why
 
-In Logseq Desktop, a person makes a page by typing its name in search and choosing Create. In Neovim, `lsg lsp` makes a page only from a link to it, so a person who wants a new page either writes a link somewhere first or works out the file name by hand, such as `pages/Foo___Bar-Baz.md` for `Foo/Bar-Baz`. Both break the person's flow, and the file name depends on the garden's `:file/name-format`, which the server already knows. A command that takes a page name, completes it from the names the garden already has, and opens the page or the file Logseq would create gives Neovim the same single step. [Issue #959 · Create or open a page by its Logseq name from Neovim](https://github.com/codekiln/logseq-gardener/issues/959) asks for it.
+In Logseq Desktop, a person makes a page by typing its name in search and choosing Create. In Neovim, `lsg lsp` makes a page only from a link to it, so a person who wants a new page either writes a link somewhere first or works out the file name by hand, such as `pages/Foo___Bar-Baz.md` for `Foo/Bar-Baz`. Both break the person's flow, and the file name depends on the garden's `:file/name-format`, which the server already knows. With `:LsgPage`, a person in Neovim gets the same single step: type a page name, pick it from the names the garden already has, and land on the page, or on a new buffer at the file Logseq would create. [Issue #959 · Create or open a page by its Logseq name from Neovim](https://github.com/codekiln/logseq-gardener/issues/959) asks for it.
 
 ## What Changes
 
