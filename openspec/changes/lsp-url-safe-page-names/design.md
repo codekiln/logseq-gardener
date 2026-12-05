@@ -1,0 +1,71 @@
+## Context
+
+[My/Principle/Referential-Transparency](https://github.com/codekiln/logseq-encode-garden/blob/main/pages/My___Principle___Referential-Transparency.md) asks that a page's name, its file name and its published URL be the same string, apart from `/` becoming `___` on disk. It lists the characters that break this: those Logseq 0.10.9's `tri-lb-file-name-sanity` writes as `%` escapes, and a space, which the site writes as `%20`. `lsg` already computes Logseq's file name in `page_file_name` in `file_names.rs`, and `lsg lsp` already renames a page with `textDocument/rename`, which moves the file and rewrites every link, tag, embed and property value, merges into a page that has the new title, and refuses a name another page answers to.
+
+Codekiln's encode garden had 6,339 of 10,230 page files with a space or a `%` in the name on 2026-12-05. Many are question pages whose titles end with `?`, such as `1Password/Q/Can I …?`. codekiln's Neovim configuration starts `lsg lsp` with the folder that holds `logseq/config.edn` as its root, so a garden in a folder of a repository, such as `logseq-gardener-docs/`, is the server's root like any other garden.
+
+## Goals / Non-Goals
+
+**Goals:**
+
+- A garden that follows the rule shows a warning on the open page whose name breaks it, and `<leader>ca` renames the page with every link following, with no configuration beyond one key in `logseq/config.edn`.
+- A garden without the key sees nothing new.
+
+**Non-Goals:**
+
+- Checking aliases, and symbols a phone keyboard lacks such as `♯`, which Logseq keeps in the file name. The principle rules them out, and they can follow once page names are settled.
+- Renaming every page in one command. This change fixes the page in front of the person, who reviews each new name.
+
+## Decisions
+
+### Turn the check on with `:lsg/url-safe-page-names true`
+
+The rule is codekiln's, and Logseq itself is happy with spaces, so the check is off by default. The key goes in `logseq/config.edn` beside `:lsg/plugins` and `:lsg/offline`, the other `lsg` settings of a garden, so the garden carries its own rule and every editor that runs `lsg lsp` on it agrees. The name says what the garden promises: its page names are URL-safe. A setting in the editor's configuration was the alternative, but codekiln opens several gardens, only some of which follow the rule.
+
+The key is read with the other settings in `GardenSettings`, so a change to `config.edn` reloads it as it reloads every setting, and the server publishes the open documents' diagnostics again.
+
+### What counts as unsafe
+
+A page name is unsafe when it holds white space, or when `page_file_name(name, TripleLowbar)` holds more `%` than the name does: that is exactly when Logseq writes a `%` escape. The check uses the `:triple-lowbar` format whatever the garden's `:file/name-format` says, because the legacy format escapes every `/`, which no rename can avoid. Journals are skipped: their names come from dates, such as `Dec 5th, 2026`.
+
+### Put the warning on the title, for open documents only
+
+The warning goes on the `title::` value when the page has one, since that is the name, and on the first line otherwise; `<leader>ca` on that line finds it. The server publishes it only for documents the client has open. A garden-wide rename rewrites many files on disk, and the server publishes problems of files that change outside the editor; a page name warning on each of them would bury the warnings the person is acting on.
+
+### Suggest a name mechanically, or not at all
+
+The suggestion works on each segment between `/`: `#` after a note letter `A` to `G` at the end of a word becomes `-sharp`, as `Music/Note/4/G-sharp` in the principle shows; `?` and `"` are dropped; `:` before a space is dropped, as in `Ref: Foo`; words split at white space are joined with `-`, so `A / B` gives `A/B` and `A - B` gives `A-B`. Any other escaped character, such as `*`, `|` or `:` inside `12:30`, has no obvious spelling, and the suggestion is checked again: when it is still unsafe, the server offers no action, and the person names the page with `<leader>cr`.
+
+### Reuse the rename's plan and edit
+
+The quick fix calls the same planning as `textDocument/rename`, including an open `logseq/config.edn` buffer, and turns the plan into an edit with `workspace_edit`, so refusals, merges and the client's resource operations work as they do for a rename. The action's title says `Merge page into <name>` when the plan merges, since the page's file goes away. The plan is computed only for a warning the request's range touches, so a code action request elsewhere costs nothing new.
+
+When the rename is refused, such as for a name that is another page's alias, a client that supports `disabled` gets the action with the rename's error as its reason, so the person learns why. Neovim 0.12 lists `codeAction.disabledSupport`, marks such an action `(disabled)` in the menu, and shows its reason when it is chosen. Other clients get no action, as the protocol asks.
+
+## What Neovim showed
+
+In headless Neovim 0.12.6 with codekiln's LazyVim configuration and a release build of this branch, on 2026-12-05:
+
+- In a scratch garden that sets `:lsg/url-safe-page-names true`, `pages/Pear tart.md` showed `The page name Pear tart is not URL-safe: it has a space` on its first line. The code action menu on that line offered `Rename page to Pear-tart`; applying it renamed the file to `pages/Pear-tart.md` and changed `[[Pear tart]]` in `pages/Recipes.md` to `[[Pear-tart]]`.
+- `pages/Music___Note___4___G%23.md` showed the warning on `Music/Note/4/G#` after `title:: `, with the cursor at the start of the line the menu offered `Rename page to Music/Note/4/G-sharp`, and applying it gave `pages/Music___Note___4___G-sharp.md` with `title:: Music/Note/4/G-sharp`.
+
+On a copy of the encode garden with the key turned on, 20 code action requests on the first line of `My/Principle/Favor Readers Over Writers`, which eight files link, took 9.7 ms at the median and 15.1 ms at most, and each offered `Rename page to My/Principle/Favor-Readers-Over-Writers`. A request on a line without the warning took 0.2 ms.
+
+## Risks / Trade-offs
+
+- [A suggestion may read oddly, such as a long question title turned into a long hyphenated name] → The person sees the name in the action's title before applying it, and can rename by hand instead.
+- [Planning a rename on a large garden takes time on each request on the warning's line] → The plan is computed only when the request touches the warning, as `textDocument/rename` does.
+
+## Resolved Questions
+
+### 1 - Where does the setting live?
+
+In `logseq/config.edn`, under `:lsg/url-safe-page-names`, so the garden carries its rule.
+
+### 2 - What happens when the suggestion is another page's title or alias?
+
+The rename's own behavior: a title merges the pages, and the action says `Merge page into <name>`; an alias is refused, and the action is disabled with the reason, or left out.
+
+## Open Questions
+
+None.

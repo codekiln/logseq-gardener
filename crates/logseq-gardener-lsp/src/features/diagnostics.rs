@@ -12,7 +12,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-use logseq_gardener_sdk::index::{Problem, Severity};
+use logseq_gardener_sdk::index::{Problem, ProblemKind, Severity};
 use lsp_types::notification::PublishDiagnostics;
 use lsp_types::{
     Diagnostic, DiagnosticRelatedInformation, DiagnosticSeverity, Location, NumberOrString,
@@ -121,10 +121,14 @@ fn diagnostics(server: &Server, open: &BTreeMap<PathBuf, String>, path: &Path) -
         .and_then(|text_document| text_document.publish_diagnostics.as_ref())
         .and_then(|publish| publish.related_information)
         == Some(true);
+    let is_open = open.contains_key(path);
     server
         .index
         .problems(path)
         .into_iter()
+        // A page name warning belongs to the page in front of the person, not to each file
+        // a rename rewrites on disk.
+        .filter(|problem| is_open || !matches!(problem.kind, ProblemKind::UrlUnsafePageName { .. }))
         .map(|problem| {
             let mut message = problem.message();
             let related = related(server, open, &problem);

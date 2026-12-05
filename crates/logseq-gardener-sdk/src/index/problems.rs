@@ -1,6 +1,6 @@
 //! The problems in one document: references Logseq cannot follow, block ids it will
-//! change, links to asset files that do not exist and planning dates whose weekday names
-//! another day.
+//! change, links to asset files that do not exist, planning dates whose weekday names
+//! another day and, when the garden asks, page names that are not URL-safe.
 //!
 //! [`GardenIndex::problems`] reads what the index already holds and asks the file system
 //! once for each asset link of the document, so an editor can ask again after every change.
@@ -9,8 +9,11 @@ use std::fmt;
 use std::path::{Path, PathBuf};
 
 use super::planning_dates::wrong_weekdays;
-use super::{GardenIndex, OccurrenceKind, PageId, SourceRange, Target, slashes};
+use super::rename::title_line;
+use super::{GardenIndex, IndexedDocument, OccurrenceKind, PageId, SourceRange, Target, slashes};
+use crate::garden::DocumentKind;
 use crate::outline::uuid;
+use crate::url_safe_names::{describe_parts, unsafe_parts};
 
 /// How serious a [`Problem`] is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -44,6 +47,14 @@ pub enum ProblemKind {
         /// The date's weekday, as Logseq writes it.
         right: String,
     },
+    /// A page name that is not URL-safe, in a garden that sets
+    /// `:lsg/url-safe-page-names true`.
+    UrlUnsafePageName {
+        /// The page's name.
+        name: String,
+        /// What makes the name unsafe, as [`crate::url_safe_names::unsafe_parts`] gives it.
+        parts: Vec<String>,
+    },
 }
 
 impl ProblemKind {
@@ -55,15 +66,17 @@ impl ProblemKind {
             Self::MissingEmbeddedPage(_) => "missing-embedded-page",
             Self::MissingAsset(_) => "missing-asset",
             Self::WrongWeekday { .. } => "wrong-weekday",
+            Self::UrlUnsafePageName { .. } => "url-unsafe-page-name",
         }
     }
 
     pub fn severity(&self) -> Severity {
         match self {
             Self::MissingBlock(_) | Self::DuplicateBlockId(_) => Severity::Error,
-            Self::MissingEmbeddedPage(_) | Self::MissingAsset(_) | Self::WrongWeekday { .. } => {
-                Severity::Warning
-            }
+            Self::MissingEmbeddedPage(_)
+            | Self::MissingAsset(_)
+            | Self::WrongWeekday { .. }
+            | Self::UrlUnsafePageName { .. } => Severity::Warning,
         }
     }
 }
@@ -83,6 +96,11 @@ impl fmt::Display for ProblemKind {
                 written,
                 right,
             } => write!(f, "{date} is a {right}, and the text says {written}"),
+            Self::UrlUnsafePageName { name, parts } => write!(
+                f,
+                "The page name {name} is not URL-safe: it has {}",
+                describe_parts(parts)
+            ),
         }
     }
 }
@@ -124,6 +142,10 @@ impl GardenIndex {
     /// embeds whose page has no file, links and images whose file in `assets/` does not
     /// exist, and planning dates whose weekday names another day. A page link or tag to a page without a file is how Logseq creates a page, so
     /// it is no problem. A path without a document gives nothing.
+    ///
+    /// In a garden that sets `:lsg/url-safe-page-names true`, a page whose name is not
+    /// URL-safe gets a [`ProblemKind::UrlUnsafePageName`] on its `title::` value, or on its
+    /// first line when it has none.
     pub fn problems(&self, path: &Path) -> Vec<Problem> {
         let Some(document) = self.document(path) else {
             return Vec::new();
@@ -195,8 +217,43 @@ impl GardenIndex {
                 related,
             });
         }
+        if let Some(problem) = self.url_unsafe_page_name(document) {
+            problems.push(problem);
+        }
         problems.sort_by_key(|problem| (problem.range.start, problem.range.end));
         problems
+    }
+}
+
+impl GardenIndex {
+    /// The URL-safe name problem of a page, when the garden asks for the check.
+    fn url_unsafe_page_name(&self, document: &IndexedDocument) -> Option<Problem> {
+        if !self.settings().url_safe_page_names || document.document.kind != DocumentKind::Page {
+            return None;
+        }
+        let name = document.title.as_deref()?;
+        let parts = unsafe_parts(name);
+        if parts.is_empty() {
+            return None;
+        }
+        let range = title_line(document).unwrap_or_else(|| {
+            let source = document.source();
+            let end = source.find('\n').unwrap_or(source.len());
+            let end = if source[..end].ends_with('\r') {
+                end - 1
+            } else {
+                end
+            };
+            SourceRange::new(0, end)
+        });
+        Some(Problem {
+            kind: ProblemKind::UrlUnsafePageName {
+                name: name.to_owned(),
+                parts,
+            },
+            range,
+            related: Vec::new(),
+        })
     }
 }
 
@@ -348,6 +405,62 @@ mod tests {
         );
         assert_eq!(summary(&index, "pages/Pear.md"), []);
         assert_eq!(index.problems("pages/Absent.md".as_ref()), []);
+    }
+
+    #[test]
+    fn a_page_name_that_is_not_url_safe_is_a_warning_when_the_garden_asks() {
+        let (folder, mut index) = garden(&[
+            ("pages/Pear tart.md", "- Bake at 180\n"),
+            (
+                "pages/Music___Note___4___G%23.md",
+                "type:: note\ntitle:: Music/Note/4/G#\n\n- Sharp\n",
+            ),
+            ("pages/Pear-tart.md", "- Safe\n"),
+            ("journals/2026_12_05.md", "- Today\n"),
+        ]);
+        let unsafe_names = |index: &GardenIndex| -> Vec<(String, String, String)> {
+            index
+                .documents()
+                .flat_map(|document| {
+                    index
+                        .problems(document.path())
+                        .into_iter()
+                        .map(move |problem| (document, problem))
+                })
+                .filter(|(_, problem)| problem.kind.code() == "url-unsafe-page-name")
+                .map(|(document, problem)| {
+                    (
+                        slashes(document.path()),
+                        problem.range.text(document.source()).to_owned(),
+                        problem.message(),
+                    )
+                })
+                .collect()
+        };
+        assert_eq!(unsafe_names(&index), []);
+        fs::write(
+            folder.0.join(CONFIG_PATH),
+            "{:file/name-format :triple-lowbar :lsg/url-safe-page-names true}\n",
+        )
+        .unwrap();
+        index.reload(&mut |_, _| {}).unwrap();
+        assert_eq!(
+            unsafe_names(&index),
+            [
+                (
+                    "pages/Music___Note___4___G%23.md".to_owned(),
+                    "Music/Note/4/G#".to_owned(),
+                    "The page name Music/Note/4/G# is not URL-safe: it has #".to_owned()
+                ),
+                (
+                    "pages/Pear tart.md".to_owned(),
+                    "- Bake at 180".to_owned(),
+                    "The page name Pear tart is not URL-safe: it has a space".to_owned()
+                ),
+            ]
+        );
+        let warning = &index.problems("pages/Pear tart.md".as_ref())[0];
+        assert_eq!(warning.severity(), Severity::Warning);
     }
 
     #[test]

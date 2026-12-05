@@ -1,23 +1,27 @@
 //! `textDocument/codeAction`: for each page without a file that the requested range names,
 //! an action that creates the file Logseq would create, holding one empty bullet, and for a
 //! block with nested blocks, an action that turns the block into a page or adds its nested
-//! blocks to the end of a page that has a file, and for a planning date whose weekday names
-//! another day, a quick fix that writes the date's weekday.
+//! blocks to the end of a page that has a file, for a planning date whose weekday names
+//! another day, a quick fix that writes the date's weekday, and for a page name that is not
+//! URL-safe, a quick fix that renames the page to a suggested name.
 
 use std::fs;
 use std::path::Path;
 
 use logseq_gardener_sdk::index::{
-    BlockPage, IndexedDocument, NEW_PAGE_TEXT, NewPage, Problem, ProblemKind, SourceRange,
+    BlockPage, IndexedDocument, NEW_PAGE_TEXT, NewPage, PageId, Problem, ProblemKind, SourceRange,
 };
+use logseq_gardener_sdk::url_safe_names::url_safe_name;
 use lsp_types::{
-    CodeAction, CodeActionKind, CodeActionOptions, CodeActionOrCommand, CodeActionParams,
-    CodeActionProviderCapability, CreateFile, CreateFileOptions, DocumentChangeOperation,
-    DocumentChanges, OneOf, OptionalVersionedTextDocumentIdentifier, Position, Range, ResourceOp,
-    ResourceOperationKind, TextDocumentEdit, TextEdit, Uri, WorkspaceEdit,
+    CodeAction, CodeActionDisabled, CodeActionKind, CodeActionOptions, CodeActionOrCommand,
+    CodeActionParams, CodeActionProviderCapability, CreateFile, CreateFileOptions,
+    DocumentChangeOperation, DocumentChanges, OneOf, OptionalVersionedTextDocumentIdentifier,
+    Position, Range, ResourceOp, ResourceOperationKind, TextDocumentEdit, TextEdit, Uri,
+    WorkspaceEdit,
 };
 
 use crate::dispatch::Answer;
+use crate::features::rename::{self, Merge};
 use crate::server::Server;
 
 pub(crate) fn options() -> CodeActionProviderCapability {
@@ -192,6 +196,71 @@ fn write_weekday(
     }))
 }
 
+/// Whether the editor shows an action that cannot run, with the reason.
+fn shows_disabled(server: &Server) -> bool {
+    server
+        .client
+        .text_document
+        .as_ref()
+        .and_then(|text_document| text_document.code_action.as_ref())
+        .and_then(|code_action| code_action.disabled_support)
+        == Some(true)
+}
+
+/// The quick fix that renames a page whose name is not URL-safe to the suggested name, with
+/// the merge to show when the rename merges the page into another. A refused rename gives
+/// the action with the refusal as the reason it is disabled, for an editor that shows one.
+fn rename_to_safe_name(
+    server: &Server,
+    path: &Path,
+    problem: &Problem,
+) -> Option<(CodeActionOrCommand, Option<Merge>)> {
+    let ProblemKind::UrlUnsafePageName { name, .. } = &problem.kind else {
+        return None;
+    };
+    let suggestion = url_safe_name(name)?;
+    let page = PageId::Document(path.to_path_buf());
+    let planned = rename::plan_page(server, &page, &suggestion)
+        .map_err(rename::refused)
+        .and_then(|plan| {
+            let edit = rename::workspace_edit(server, &plan)?;
+            let merges = plan.merges.iter().any(|merge| merge.path == path);
+            Ok((edit, merges, rename::merge_from(&plan, path)))
+        });
+    let (title, edit, disabled, merge) = match planned {
+        Ok((edit, true, merge)) => (
+            format!("Merge page into {suggestion}"),
+            Some(edit),
+            None,
+            merge,
+        ),
+        Ok((edit, false, _)) => (
+            format!("Rename page to {suggestion}"),
+            Some(edit),
+            None,
+            None,
+        ),
+        Err(error) if shows_disabled(server) => (
+            format!("Rename page to {suggestion}"),
+            None,
+            Some(CodeActionDisabled {
+                reason: error.message,
+            }),
+            None,
+        ),
+        Err(_) => return None,
+    };
+    let action = CodeAction {
+        title,
+        kind: Some(CodeActionKind::QUICKFIX),
+        edit,
+        is_preferred: disabled.is_none().then_some(true),
+        disabled,
+        ..CodeAction::default()
+    };
+    Some((CodeActionOrCommand::CodeAction(action), merge))
+}
+
 pub(crate) fn code_action(
     server: &mut Server,
     params: CodeActionParams,
@@ -216,19 +285,28 @@ pub(crate) fn code_action(
         server.encoding.document_offset(document, params.range.end),
     );
     let mut actions: Vec<CodeActionOrCommand> = Vec::new();
+    let mut merge = None;
     if fixes {
-        actions.extend(
-            server
-                .index
-                .problems(&path)
-                .iter()
-                .filter(|problem| {
-                    problem.range.start <= range.end && range.start <= problem.range.end
-                })
-                .filter_map(|problem| {
-                    write_weekday(server, &params.text_document.uri, document, problem)
-                }),
-        );
+        let source = document.source();
+        for problem in server.index.problems(&path).iter().filter(|problem| {
+            // A page name warning answers from anywhere on its line, such as on `title::`.
+            let start = match problem.kind {
+                ProblemKind::UrlUnsafePageName { .. } => source[..problem.range.start]
+                    .rfind('\n')
+                    .map_or(0, |at| at + 1),
+                _ => problem.range.start,
+            };
+            start <= range.end && range.start <= problem.range.end
+        }) {
+            if let Some(action) =
+                write_weekday(server, &params.text_document.uri, document, problem)
+            {
+                actions.push(action);
+            } else if let Some((action, offered)) = rename_to_safe_name(server, &path, problem) {
+                actions.push(action);
+                merge = merge.or(offered);
+            }
+        }
     }
     if creates {
         actions.extend(
@@ -250,6 +328,11 @@ pub(crate) fn code_action(
                     turn_into_page(server, &params.text_document.uri, document, &page)
                 }),
         );
+    }
+    // The page that receives the blocks shows once the editor has applied the merge and the
+    // page's file is gone; a merge the person does not choose leaves the file, and nothing shows.
+    if merge.is_some() {
+        server.merge = merge;
     }
     Ok(actions)
 }

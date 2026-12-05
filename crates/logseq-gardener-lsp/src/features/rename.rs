@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use logseq_gardener_sdk::index::{
-    CONFIG_PATH, LineIndex, RenamePlan, RenameRefusal, RenameTarget, Subject,
+    CONFIG_PATH, LineIndex, PageId, RenamePlan, RenameRefusal, RenameTarget, Subject,
 };
 use lsp_types::{
     DeleteFile, DeleteFileOptions, DocumentChangeOperation, DocumentChanges, OneOf,
@@ -58,7 +58,7 @@ pub(crate) fn show_merged(server: &mut Server, path: &Path) {
     }
 }
 
-fn refused(refusal: RenameRefusal) -> lsp_server::ResponseError {
+pub(crate) fn refused(refusal: RenameRefusal) -> lsp_server::ResponseError {
     failed(format!("cannot rename: {refusal}"))
 }
 
@@ -105,25 +105,7 @@ pub(crate) fn rename(server: &mut Server, params: RenameParams) -> Answer<Option
     // A merge that an earlier rename answered with is over.
     server.merge = None;
     let plan = match &target.subject {
-        Subject::Page(page) => {
-            // An open `logseq/config.edn` counts as the buffer's text.
-            let config = server
-                .buffers
-                .iter()
-                .find(|(uri, _)| {
-                    server.paths.relative_uri(uri).as_deref() == Some(CONFIG_PATH.as_ref())
-                })
-                .map(|(_, text)| text.clone());
-            match config {
-                Some(text) => {
-                    server
-                        .index
-                        .rename_page_with_config(page, &params.new_name, Some(text))
-                }
-                None => server.index.rename_page(page, &params.new_name),
-            }
-            .map_err(refused)?
-        }
+        Subject::Page(page) => plan_page(server, page, &params.new_name).map_err(refused)?,
         Subject::Block(_) => return Err(refused(RenameRefusal::Block)),
         Subject::Property(key) => server
             .index
@@ -131,18 +113,41 @@ pub(crate) fn rename(server: &mut Server, params: RenameParams) -> Answer<Option
             .map_err(refused)?,
     };
     let edit = workspace_edit(server, &plan)?;
-    // The person is looking at the page whose file the edit deletes.
-    let merge = plan
-        .merges
+    server.merge = merge_from(&plan, &path);
+    Ok(Some(edit))
+}
+
+/// Plan the rename of a page to `new_name`. An open `logseq/config.edn` counts as the
+/// buffer's text.
+pub(crate) fn plan_page<'a>(
+    server: &'a Server,
+    page: &PageId,
+    new_name: &str,
+) -> Result<RenamePlan<'a>, RenameRefusal> {
+    let config = server
+        .buffers
+        .iter()
+        .find(|(uri, _)| server.paths.relative_uri(uri).as_deref() == Some(CONFIG_PATH.as_ref()))
+        .map(|(_, text)| text.clone());
+    match config {
+        Some(text) => server
+            .index
+            .rename_page_with_config(page, new_name, Some(text)),
+        None => server.index.rename_page(page, new_name),
+    }
+}
+
+/// The merge to show once the edit of `plan` has deleted the file at `path`, the document
+/// the person is looking at; `None` when the plan does not merge that page.
+pub(crate) fn merge_from(plan: &RenamePlan, path: &Path) -> Option<Merge> {
+    plan.merges
         .iter()
         .find(|merge| merge.path == path)
         .map(|merge| Merge {
             from: merge.path.clone(),
             into: merge.into_path.clone(),
             answered: Instant::now(),
-        });
-    server.merge = merge;
-    Ok(Some(edit))
+        })
 }
 
 /// The workspace edit that carries out a plan: for each file its text edits, then its file

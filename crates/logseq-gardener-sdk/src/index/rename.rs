@@ -364,7 +364,7 @@ fn edn_string(text: &str) -> String {
 }
 
 /// The `title::` line of a document's leading properties, when it has one.
-fn title_line(document: &IndexedDocument) -> Option<SourceRange> {
+pub(crate) fn title_line(document: &IndexedDocument) -> Option<SourceRange> {
     let Some(Block::Properties {
         span: Some(span), ..
     }) = document.document.parsed.blocks.first()
