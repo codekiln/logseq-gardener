@@ -8,7 +8,7 @@ What is missing is a way to reach those pieces from a name typed outside a link.
 
 Some gardens sit in a folder of a repository, such as `logseq-gardener-docs/` in this one. The documented Neovim configuration passes the folder that holds `logseq/config.edn` to the server as its root, so the server reads such a garden like any other.
 
-[Issue #957 · Warn about page names that aren't valid URL paths](https://github.com/codekiln/logseq-gardener/issues/957) adds the garden setting `:lsg/url-safe-page-names` and a function that suggests a URL-safe name. Its change, `lsp-url-safe-page-names`, is in progress in another worktree.
+[Issue #957 · Warn about page names that aren't valid URL paths](https://github.com/codekiln/logseq-gardener/issues/957) adds the garden setting `:lsg/url-safe-page-names` and a function that suggests a URL-safe name. Its change, `lsp-url-safe-page-names`, is open as [PR #960 · warn about page names that are not URL-safe](https://github.com/codekiln/logseq-gardener/pull/960) and not yet on `main`.
 
 ## Goals / Non-Goals
 
@@ -16,11 +16,11 @@ Some gardens sit in a folder of a repository, such as `logseq-gardener-docs/` in
 
 - A person in Neovim presses one key, types a page name with completion, and lands on the page: its file, the file of the page an alias names, or a new buffer at the file Logseq would create, holding one empty bullet, with nothing on disk until they save.
 - Starting a sibling of the current page takes one key, with the current namespace already typed.
-- A garden that sets `:lsg/url-safe-page-names` gets the suggested name before a new page with a name that breaks the rule appears.
 
 **Non-Goals:**
 
 - Shipping the keys in a Neovim plugin. [Issue #841 · Ship lsg's Neovim setup with LazyVim defaults](https://github.com/codekiln/logseq-gardener/issues/841) decides the form and the final key map; this change documents Lua and suggested keys that #841 can take over.
+- Warning about a new page's name in a garden that sets `:lsg/url-safe-page-names`, and offering the suggested name. #959 asks for it, and it needs #957's check on `main`; a sub-issue of #959 tracks it.
 
 ## Decisions
 
@@ -36,7 +36,7 @@ The documented Neovim command puts `-` in the buffer of a new page after the ser
 
 ### Completion from the server, through the command line
 
-`lsg.pageNames` takes the typed text and answers with the names completion after `[[` would offer for it, as plain strings, at most `LIMIT` of them. The SDK gains a public way to ask for page names without a link context, which builds the same `PageLink` context the completion request builds.
+`lsg.pageNames` takes the typed text and answers with the names completion after `[[` would offer for it, as plain strings, at most `LIMIT` of them. The server builds the same `PageLink` context the completion request builds, so both rank names alike.
 
 `:LsgPage` is a user command with one argument and a completion function that calls `lsg.pageNames`. Neovim's command line already completes as the person types with `blink.cmp` in LazyVim, and with `Tab` without it, so the command needs no prompt window of its own. Neovim splits the argument at spaces for completion, but passes the whole argument, spaces included, to the command. The completion function therefore sends the whole argument to the server and returns each name without the part before the last word, keeping only names that start with that part.
 
@@ -44,7 +44,7 @@ The documented Neovim command puts `-` in the buffer of a new page after the ser
 
 ### The namespace of the current page
 
-`lsg.pageNames` also takes an optional document URI and answers with the namespace of that document's page title, with its final `/`, such as `LazyVim/Log/26/12/` for `LazyVim/Log/26/12/05-Sat`, or an empty string for a page outside any namespace. The server reads the title, which can differ from the file name when a page has `title::` or a `%` escape. The second key types `:LsgPage ` followed by that namespace and leaves the command line open.
+`lsg.pageNames` also takes an optional document URI and answers with the namespace of that document's page title, with its final `/`, such as `LazyVim/Log/26/12/` for `LazyVim/Log/26/12/05-Sat`, or an empty string for a page outside any namespace. The server reads the title, which can differ from the file name when a page has `title::` or a `%` escape. The second key types `:LsgPage`, a space and that namespace and leaves the command line open.
 
 ### Suggested keys
 
@@ -52,11 +52,9 @@ The how-to suggests `<localleader>o` for `:LsgPage`, with the mnemonic "open a p
 
 codekiln's dotfiles set the local leader to Space, the same as the leader, so for codekiln `<localleader>o` is `<leader>o`, the prefix of LazyVim's overseer extra. The how-to's existing `<localleader>t` suggestion meets LazyVim's test extra the same way, which #841 already lists as a risk. The final key map, and whether it relies on the local leader, belongs to #841.
 
-### A name that breaks the URL-safe rule
+### Leave the URL-safe warning to a follow-up change
 
-When the garden sets `:lsg/url-safe-page-names` and the name leads to no file and is not URL-safe by #957's check, `lsg.openPage` shows nothing and answers with `exists` false, `unsafe` true and `suggestion`, the URL-safe name or null when #957's function has none. The `:LsgPage` command then asks with `vim.ui.select` whether to open the suggested name or the typed one, and runs `lsg.openPage` again with the chosen name and the option `keepName`, which skips the check. An existing page opens whatever its name, because renaming it is #957's quick fix.
-
-This part waits for `lsp-url-safe-page-names` to reach `main`. The rest of the change does not depend on it.
+The warning needs #957's setting and its suggested name, which are not on `main`. Building on #957's branch would tie this pull request to that one's review. The answer of `lsg.openPage` is an object, so the follow-up can add fields such as `unsafe` and `suggestion`, and a second argument that keeps the typed name, without changing what this change answers.
 
 ### Test on a garden in a subfolder of a repository
 
@@ -64,9 +62,8 @@ This part waits for `lsp-url-safe-page-names` to reach `main`. The rest of the c
 
 ## Risks / Trade-offs
 
-- [Completion on every key press sends a request to the server] → The request ranks names in memory, as `[[` completion does. The check measures it on codekiln's encode garden before the pull request.
+- [Completion on every key press sends a request to the server] → The request ranks names in memory, as `[[` completion does. On 2026-12-05, on a release build with codekiln's Neovim configuration, `lsg.pageNames` on the encode garden, 10,775 pages and journals, took a median of 30 ms and at most 65 ms over 21 requests each for `""`, `LazyVim/` and `LazyVim/Log/26/12/`, measured around `request_sync` in Neovim. [lsg/Ref/Language Server/Performance](https://github.com/codekiln/logseq-gardener/blob/main/logseq-gardener-docs/pages/lsg___Ref___Language%20Server___Performance.md) records 21.3 ms at the median for `[[` completion on the same garden, measured in the server.
 - [A name typed with spaces loses fuzzy matches after the first space, since only names with the same beginning are offered] → Matches that start differently could not replace the typed text correctly. Namespace levels, the common case, keep working.
-- [The URL-safe part depends on another change] → The tasks hold it in its own group, and the pull request leaves it out if #957 has not merged, with a follow-up issue.
 
 ## Resolved Questions
 
@@ -77,6 +74,10 @@ Yes. codekiln's dated log pages make a sibling the most common new page, and the
 ### 2 - Where does the empty bullet come from?
 
 From the Neovim command, after the server answers that the file does not exist. The server writes no file and sends no edit.
+
+### 3 - Wait for #957, or ship without the URL-safe warning?
+
+Ship without it. #957's pull request was still open when this one was ready, and the warning fits into the command's answer later without a change to it.
 
 ## Open Questions
 
