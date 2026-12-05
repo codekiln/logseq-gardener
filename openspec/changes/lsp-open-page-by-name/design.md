@@ -63,7 +63,7 @@ The warning needs `:lsg/url-safe-page-names` and the suggested name from [PR #96
 ## Risks / Trade-offs
 
 - [Completion on every key press sends a request to the server] → The server ranks the names in memory, as it does for `[[` completion, and answers fast enough to run on every key press. On the encode garden, with codekiln's Neovim configuration, `lsg.pageNames` answered in 30 ms at the median and 65 ms at the slowest, close to the 21 ms that [lsg/Ref/Language Server/Performance](https://github.com/codekiln/logseq-gardener/blob/main/logseq-gardener-docs/pages/lsg___Ref___Language%20Server___Performance.md) records for `[[` completion.
-- [A name typed with spaces loses fuzzy matches after the first space, since only names with the same beginning are offered] → Matches that start differently could not replace the typed text correctly. Namespace levels, the common case, keep working.
+- [After a space, completion offers only names that start with the text typed so far] → Neovim replaces only the word under the cursor, so it can insert a name only when the words before it already match. A name without spaces, such as `LazyVim/Log/26/12/`, still gets every match the server ranks.
 
 ## Resolved Questions
 
