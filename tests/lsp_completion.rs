@@ -637,3 +637,32 @@ fn a_slash_command_that_changes_the_block_edits_its_first_line() {
     assert!(!labels(&answer).contains(&"TODO"));
     assert_eq!(buffer.client.shutdown().code(), Some(0));
 }
+
+#[test]
+fn scheduled_and_deadline_write_a_planning_line_with_todays_date() {
+    let garden = Garden::copy();
+    let mut buffer = Buffer::open(&garden, Options::default());
+    let (answer, _) = buffer.complete("- buy pears /sched|");
+    let scheduled = item(&answer, "Scheduled");
+    let detail = scheduled["detail"].as_str().unwrap();
+    assert!(
+        detail.starts_with("SCHEDULED: <") && detail.ends_with('>'),
+        "{detail}"
+    );
+    assert_eq!(
+        buffer.accept("- buy pears /sched|", "Scheduled"),
+        format!("- buy pears \n  {detail}")
+    );
+    // The block's own deadline gets today's date in its place.
+    let written = buffer.accept(
+        "- buy pears /dead|\n  DEADLINE: <2020-01-01 Wed>\n- next",
+        "Deadline",
+    );
+    assert_eq!(written.matches("DEADLINE: <").count(), 1, "{written}");
+    assert!(!written.contains("2020"), "{written}");
+    assert!(written.ends_with(">\n- next"), "{written}");
+    // An empty block has nothing to schedule.
+    let (answer, _) = buffer.complete("- /sched|");
+    assert!(!labels(&answer).contains(&"Scheduled"));
+    assert_eq!(buffer.client.shutdown().code(), Some(0));
+}

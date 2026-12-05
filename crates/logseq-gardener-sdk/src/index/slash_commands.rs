@@ -5,15 +5,21 @@
 //! Most commands here write text where the `/` was. The headings, task markers and
 //! priorities remove the typed command and change the first line of the block, as
 //! [`->marker`, `->priority` and `->heading`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/commands.cljs#L84-L140)
-//! do. Commands that open a picker, such as `Date picker`, are left out.
+//! do. `Deadline` and `Scheduled` open a date picker in Logseq, which starts on today and
+//! writes the planning line after the block's first line
+//! ([`add-timestamp` in `text.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/util/text.cljs#L35-L59));
+//! here they write today's date. Other commands that open a picker, such as `Date picker`,
+//! are left out.
 
 use super::block_commands::ranked;
 use super::completion::{Candidate, CandidateKind, RelativeDay};
 use super::logbook::ClockTime;
+use super::planning_dates::written as planning_date;
 use super::priorities::{Priority, PriorityRefusal, priority_step_at};
 use super::task_markers::{marker_edit, marker_of, title_at};
 use super::{GardenIndex, Replacement, SourceRange, TreeBlock, block_tree};
 use crate::garden_settings::TaskWorkflow;
+use crate::journals::JournalDate;
 
 /// What a command does.
 #[derive(Clone, Copy)]
@@ -37,6 +43,8 @@ enum Change {
     Marker(&'static str),
     /// This priority.
     Priority(Priority),
+    /// A planning line with this keyword, such as `SCHEDULED`, and today's date.
+    Planning(&'static str),
 }
 
 /// The commands before the headings, in Logseq's order.
@@ -76,6 +84,12 @@ const TODO_MARKERS: [&str; 4] = ["TODO", "DOING", "LATER", "NOW"];
 /// The task markers after those of the workflows.
 const OTHER_MARKERS: [&str; 3] = ["DONE", "WAITING", "CANCELED"];
 
+/// The planning lines, after the task markers.
+const PLANNING: [(&str, Writes); 2] = [
+    ("Deadline", Writes::Change(Change::Planning("DEADLINE"))),
+    ("Scheduled", Writes::Change(Change::Planning("SCHEDULED"))),
+];
+
 /// The priorities.
 const PRIORITIES: [(&str, Writes); 3] = [
     ("A", Writes::Change(Change::Priority(Priority::A))),
@@ -108,6 +122,7 @@ fn slash_commands(workflow: TaskWorkflow) -> Vec<(&'static str, Writes)> {
             .chain(OTHER_MARKERS)
             .map(|marker| (marker, Writes::Change(Change::Marker(marker)))),
     );
+    commands.extend(PLANNING);
     commands.extend(PRIORITIES);
     commands.extend(ADVANCED);
     commands
@@ -128,6 +143,8 @@ struct TypedBlock {
     replace: SourceRange,
     /// Where the line of the block's bullet starts in `cut`.
     line_start: usize,
+    /// Where the block's own lines end in `cut`: at its first nested block, or at its end.
+    own_end: usize,
 }
 
 impl TypedBlock {
@@ -136,11 +153,18 @@ impl TypedBlock {
     fn new(text: &str, replace: SourceRange) -> Option<Self> {
         let cut = format!("{}{}", &text[..replace.start], &text[replace.end..]);
         let tree = block_tree(&cut);
-        let line_start = block_before(&tree.blocks, replace.start)?.range.start;
+        let block = block_before(&tree.blocks, replace.start)?;
+        let line_start = block.range.start;
+        let own_end = block
+            .children
+            .first()
+            .map_or(block.range.end, |child| child.range.start)
+            .min(cut.len());
         Some(Self {
             cut,
             replace,
             line_start,
+            own_end,
         })
     }
 }
@@ -148,11 +172,17 @@ impl TypedBlock {
 /// The change to the block that holds the typed command, as Logseq makes it after it removes
 /// the typed command. `None` when a marker or a priority has no text to go before: a first
 /// line that is a property, or that starts a code block, a quote, a table or an Org block.
-fn block_change(block: &TypedBlock, change: Change) -> Option<BlockChange> {
+/// A planning line needs `today` and a first line with text.
+fn block_change(
+    block: &TypedBlock,
+    change: Change,
+    today: Option<JournalDate>,
+) -> Option<BlockChange> {
     let TypedBlock {
         cut,
         replace,
         line_start,
+        own_end,
     } = block;
     let (cut, replace, line_start) = (cut.as_str(), *replace, *line_start);
     let line_end = cut[line_start..]
@@ -162,6 +192,13 @@ fn block_change(block: &TypedBlock, change: Change) -> Option<BlockChange> {
     let content = line.trim_start().strip_prefix('-')?;
     let content = content.trim_start();
     let content_start = line_start + line.len() - content.len();
+    if let Change::Planning(keyword) = change {
+        if content.trim().is_empty() {
+            return None;
+        }
+        let edit = planning_edit(cut, line_start, line, *own_end, keyword, today?);
+        return Some(placed(cut, replace, edit));
+    }
     let edit = match change {
         // A first line with nothing but the typed command gets the change in its place.
         _ if content.trim().is_empty() && replace.start <= line_end => {
@@ -169,6 +206,7 @@ fn block_change(block: &TypedBlock, change: Change) -> Option<BlockChange> {
                 Change::Heading(level) => format!("{} ", "#".repeat(level)),
                 Change::Marker(marker) => format!("{marker} "),
                 Change::Priority(priority) => format!("[#{priority}] "),
+                Change::Planning(_) => unreachable!("a planning line was planned above"),
             };
             return Some(BlockChange { insert, edit: None });
         }
@@ -182,6 +220,7 @@ fn block_change(block: &TypedBlock, change: Change) -> Option<BlockChange> {
             Err(PriorityRefusal::Set(_)) => None,
             Err(_) => return None,
         },
+        Change::Planning(_) => unreachable!("a planning line was planned above"),
     };
     Some(match edit {
         None => BlockChange {
@@ -190,6 +229,43 @@ fn block_change(block: &TypedBlock, change: Change) -> Option<BlockChange> {
         },
         Some(edit) => placed(cut, replace, edit),
     })
+}
+
+/// The edit that writes the planning line `keyword` with `today`'s date in a block whose
+/// first line, `line`, starts at `line_start` in `cut`: in place of the block's own line with
+/// that keyword, or after the first line, two spaces past the bullet.
+fn planning_edit(
+    cut: &str,
+    line_start: usize,
+    line: &str,
+    own_end: usize,
+    keyword: &str,
+    today: JournalDate,
+) -> Replacement {
+    let written = format!("{keyword}: <{}>", planning_date(today));
+    let line_end = line_start + line.len();
+    let opener = format!("{keyword}:");
+    let mut start = cut[line_end..]
+        .find('\n')
+        .map_or(own_end, |at| line_end + at + 1);
+    while start < own_end {
+        let end = cut[start..].find('\n').map_or(cut.len(), |at| start + at);
+        let text = cut[start..end].trim_end_matches('\r');
+        let trimmed = text.trim_start_matches([' ', '\t']);
+        if trimmed.starts_with(&opener) {
+            let at = start + text.len() - trimmed.len();
+            return Replacement {
+                range: SourceRange::new(at, start + text.len()),
+                text: written,
+            };
+        }
+        start = end + 1;
+    }
+    let indent = &line[..line.len() - line.trim_start_matches([' ', '\t']).len()];
+    Replacement {
+        range: SourceRange::new(line_end, line_end),
+        text: format!("\n{indent}  {written}"),
+    }
 }
 
 /// The deepest block whose bullet starts at or before `offset`: the block a cursor at the end
@@ -278,7 +354,8 @@ impl GardenIndex {
                     Writes::Text(..) => Some((name, writes, None)),
                     Writes::Day(_) | Writes::Time => now.map(|_| (name, writes, None)),
                     Writes::Change(change) => {
-                        let change = block_change(block.as_ref()?, change)?;
+                        let today = now.map(ClockTime::date);
+                        let change = block_change(block.as_ref()?, change, today)?;
                         Some((name, writes, Some(change)))
                     }
                 })
@@ -372,14 +449,15 @@ mod tests {
     #[test]
     fn offers_every_command_in_logseqs_order_after_a_bare_slash() {
         let index = index();
-        let text = "- /";
-        let block = Some((text, SourceRange::new(2, 3)));
+        let text = "- pears /";
+        let block = Some((text, SourceRange::new(8, 9)));
         let all = index.slash_command_candidates("", now(), block);
         assert_eq!(all.len(), slash_commands(TaskWorkflow::Now).len());
         assert_eq!(labels(&all)[..2], ["Page reference", "Page embed"]);
         assert_eq!(labels(&all)[5..7], ["h1", "h2"]);
         assert_eq!(labels(&all)[15..19], ["LATER", "NOW", "TODO", "DOING"]);
-        assert_eq!(labels(&all)[22..25], ["A", "B", "C"]);
+        assert_eq!(labels(&all)[22..24], ["Deadline", "Scheduled"]);
+        assert_eq!(labels(&all)[24..27], ["A", "B", "C"]);
         // Without the time, the days and the time are left out, and without the text the
         // commands that change the block.
         let text = index.slash_command_candidates("", None, None);
@@ -490,5 +568,73 @@ mod tests {
         // An empty first line above the typed command.
         assert_eq!(set("- \n  Pears /h2|", "h2"), "- ## \n  Pears ");
         assert_eq!(chosen("- \n  Pears /todo|", "TODO"), None);
+    }
+
+    #[test]
+    fn a_planning_line_goes_after_the_first_line_with_todays_date() {
+        let set = |text: &str, name: &str| chosen(text, name).unwrap();
+        assert_eq!(
+            set("- buy pears /sched|", "Scheduled"),
+            "- buy pears \n  SCHEDULED: <2026-12-04 Fri>"
+        );
+        assert_eq!(
+            set("- buy pears /dead|\n- next", "Deadline"),
+            "- buy pears \n  DEADLINE: <2026-12-04 Fri>\n- next"
+        );
+        assert_eq!(
+            set(
+                "- a\n\t- buy pears\n\t  more /sched|\n\t\t- child",
+                "Scheduled"
+            ),
+            "- a\n\t- buy pears\n\t  SCHEDULED: <2026-12-04 Fri>\n\t  more \n\t\t- child"
+        );
+        assert_eq!(
+            set("- buy /sched| pears", "Scheduled"),
+            "- buy  pears\n  SCHEDULED: <2026-12-04 Fri>"
+        );
+    }
+
+    #[test]
+    fn a_planning_line_the_block_has_gets_todays_date() {
+        let set = |text: &str, name: &str| chosen(text, name).unwrap();
+        assert_eq!(
+            set(
+                "- buy pears /sched|\n  SCHEDULED: <2026-11-01 Sun>\n  id:: 1",
+                "Scheduled"
+            ),
+            "- buy pears \n  SCHEDULED: <2026-12-04 Fri>\n  id:: 1"
+        );
+        assert_eq!(
+            set(
+                "- buy pears\n  SCHEDULED: <2026-11-01 Sun>\n  more /dead|",
+                "Deadline"
+            ),
+            "- buy pears\n  DEADLINE: <2026-12-04 Fri>\n  SCHEDULED: <2026-11-01 Sun>\n  more "
+        );
+        assert_eq!(
+            set(
+                "- buy pears\n  more /sched|\n  SCHEDULED: <2026-11-01 Sun>",
+                "Scheduled"
+            ),
+            "- buy pears\n  more \n  SCHEDULED: <2026-12-04 Fri>"
+        );
+        // A nested block's planning line belongs to that block.
+        assert_eq!(
+            set(
+                "- pears /sched|\n\t- b\n\t  SCHEDULED: <2026-11-01 Sun>",
+                "Scheduled"
+            ),
+            "- pears \n  SCHEDULED: <2026-12-04 Fri>\n\t- b\n\t  SCHEDULED: <2026-11-01 Sun>"
+        );
+    }
+
+    #[test]
+    fn a_planning_line_needs_text_and_the_date() {
+        assert_eq!(chosen("- /sched|", "Scheduled"), None);
+        assert_eq!(chosen("title:: Pears\n/sched|", "Scheduled"), None);
+        let text = "- buy pears /sched";
+        let block = Some((text, SourceRange::new(12, text.len())));
+        let without_time = index().slash_command_candidates("sched", None, block);
+        assert!(!labels(&without_time).contains(&"Scheduled"));
     }
 }
