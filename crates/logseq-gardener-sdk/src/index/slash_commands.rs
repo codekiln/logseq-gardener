@@ -13,6 +13,9 @@
 //! ([`:editor/toggle-own-number-list`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/events.cljs#L950-L960)),
 //! which Logseq writes after the block's other properties
 //! ([`insert-property` in `property.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/util/property.cljs#L226-L316)).
+//! `Number children` sets that property on each child block, or removes it from each child
+//! when any child has the value `number`
+//! ([`toggle-blocks-as-own-order-list!`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L96-L104)).
 //! `Code block` and `Calculator` write a code block on lines of their own, with a line
 //! break first when the `/` does not start a line
 //! ([`handle-step :editor/input`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/commands.cljs#L502-L513)).
@@ -57,6 +60,8 @@ enum Change {
     Planning(&'static str),
     /// The block's `logseq.order-list-type:: number` property, added or removed.
     NumberList,
+    /// The same property on each child block, added or removed.
+    NumberChildren,
 }
 
 /// The property that numbers a block.
@@ -90,7 +95,10 @@ const TIME: [(&str, Writes); 4] = [
 ];
 
 /// The list types, after the time.
-const LIST_TYPES: [(&str, Writes); 1] = [("Number list", Writes::Change(Change::NumberList))];
+const LIST_TYPES: [(&str, Writes); 2] = [
+    ("Number list", Writes::Change(Change::NumberList)),
+    ("Number children", Writes::Change(Change::NumberChildren)),
+];
 
 /// The task markers of the `now` workflow first, as Logseq lists them for a garden whose
 /// `:preferred-workflow` is `:now`.
@@ -203,11 +211,11 @@ fn lines_written(
     (insert, cursor, edit)
 }
 
-/// What a command that changes the block writes: text in place of the typed command, and an
-/// edit to the block's first line.
+/// What a command that changes the block writes: text in place of the typed command, and
+/// edits to the block or to its children.
 struct BlockChange {
     insert: String,
-    edit: Option<Replacement>,
+    edits: Vec<Replacement>,
 }
 
 /// The block that holds a typed command, as Logseq sees it once it removes the command.
@@ -220,6 +228,8 @@ struct TypedBlock {
     line_start: usize,
     /// Where the block's own lines end in `cut`: at its first nested block, or at its end.
     own_end: usize,
+    /// Where each child block's line starts and its own lines end in `cut`.
+    children: Vec<(usize, usize)>,
 }
 
 impl TypedBlock {
@@ -229,17 +239,22 @@ impl TypedBlock {
         let cut = format!("{}{}", &text[..replace.start], &text[replace.end..]);
         let tree = block_tree(&cut);
         let block = block_before(&tree.blocks, replace.start)?;
-        let line_start = block.range.start;
-        let own_end = block
-            .children
-            .first()
-            .map_or(block.range.end, |child| child.range.start)
-            .min(cut.len());
+        let lines = |block: &TreeBlock| {
+            let own_end = block
+                .children
+                .first()
+                .map_or(block.range.end, |child| child.range.start)
+                .min(cut.len());
+            (block.range.start, own_end)
+        };
+        let (line_start, own_end) = lines(block);
+        let children = block.children.iter().map(lines).collect();
         Some(Self {
             cut,
             replace,
             line_start,
             own_end,
+            children,
         })
     }
 }
@@ -248,6 +263,7 @@ impl TypedBlock {
 /// the typed command. `None` when a marker or a priority has no text to go before: a first
 /// line that is a property, or that starts a code block, a quote, a table or an Org block.
 /// A planning line needs `today` and a first line with text, and so does a number list.
+/// Numbered children need a block with children.
 fn block_change(
     block: &TypedBlock,
     change: Change,
@@ -258,6 +274,7 @@ fn block_change(
         replace,
         line_start,
         own_end,
+        children,
     } = block;
     let (cut, replace, line_start) = (cut.as_str(), *replace, *line_start);
     let line_end = cut[line_start..]
@@ -278,8 +295,34 @@ fn block_change(
         if content.trim().is_empty() {
             return None;
         }
-        let edit = number_list_edit(cut, line_start, line, *own_end);
+        let edit = number_list_edit(cut, line_start, *own_end);
         return Some(placed(cut, replace, edit));
+    }
+    if let Change::NumberChildren = change {
+        let children: Vec<OrderListType> = children
+            .iter()
+            .map(|&(start, end)| order_list_type(cut, start, end))
+            .collect();
+        if children.is_empty() {
+            return None;
+        }
+        // As Logseq does: one numbered child removes the property from every child.
+        let numbered = children.iter().any(OrderListType::is_number);
+        let edits = children
+            .iter()
+            .filter_map(|child| {
+                if numbered {
+                    child.removed()
+                } else {
+                    child.numbered()
+                }
+            })
+            .map(|edit| after_command(replace, edit))
+            .collect();
+        return Some(BlockChange {
+            insert: String::new(),
+            edits,
+        });
     }
     let edit = match change {
         // A first line with nothing but the typed command gets the change in its place.
@@ -288,11 +331,14 @@ fn block_change(
                 Change::Heading(level) => format!("{} ", "#".repeat(level)),
                 Change::Marker(marker) => format!("{marker} "),
                 Change::Priority(priority) => format!("[#{priority}] "),
-                Change::Planning(_) | Change::NumberList => {
-                    unreachable!("a planning line and a number list were planned above")
+                Change::Planning(_) | Change::NumberList | Change::NumberChildren => {
+                    unreachable!("a planning line and the number lists were planned above")
                 }
             };
-            return Some(BlockChange { insert, edit: None });
+            return Some(BlockChange {
+                insert,
+                edits: Vec::new(),
+            });
         }
         Change::Heading(level) => heading_edit(content_start, content, level),
         Change::Marker(marker) => {
@@ -304,14 +350,14 @@ fn block_change(
             Err(PriorityRefusal::Set(_)) => None,
             Err(_) => return None,
         },
-        Change::Planning(_) | Change::NumberList => {
-            unreachable!("a planning line and a number list were planned above")
+        Change::Planning(_) | Change::NumberList | Change::NumberChildren => {
+            unreachable!("a planning line and the number lists were planned above")
         }
     };
     Some(match edit {
         None => BlockChange {
             insert: String::new(),
-            edit: None,
+            edits: Vec::new(),
         },
         Some(edit) => placed(cut, replace, edit),
     })
@@ -354,14 +400,29 @@ fn planning_edit(
     }
 }
 
-/// The edit that toggles the `logseq.order-list-type:: number` property of a block whose
-/// first line, `line`, starts at `line_start` in `cut`, as Logseq's `Number list` does. The
+/// A block's `logseq.order-list-type` property, as Logseq's `Number list` reads it. The
 /// block's property lines are the first line when it is a property, and the property lines
-/// right after it and after its planning lines. A property line with the key and the value
-/// `number` is removed; one with the key and another value gets `number`. Without the key,
-/// the property goes after the last property line, or after the first line, two spaces past
-/// the bullet.
-fn number_list_edit(cut: &str, line_start: usize, line: &str, own_end: usize) -> Replacement {
+/// right after it and after its planning lines.
+struct OrderListType<'a> {
+    /// The text the block is in.
+    cut: &'a str,
+    /// The property's range in `cut` and its value, when the block has it.
+    found: Option<(usize, usize, &'a str)>,
+    /// Where the block's first line ends.
+    line_end: usize,
+    /// Where the block's last property line ends, or its first line when it has none.
+    last_end: usize,
+    /// The white space before the block's bullet.
+    indent: &'a str,
+}
+
+/// The `logseq.order-list-type` property of the block whose line starts at `line_start` in
+/// `cut` and whose own lines end at `own_end`.
+fn order_list_type(cut: &str, line_start: usize, own_end: usize) -> OrderListType<'_> {
+    let line_end = cut[line_start..]
+        .find('\n')
+        .map_or(cut.len(), |at| line_start + at);
+    let line = cut[line_start..line_end].trim_end_matches('\r');
     let line_end = line_start + line.len();
     let first = line
         .trim_start()
@@ -396,38 +457,68 @@ fn number_list_edit(cut: &str, line_start: usize, line: &str, own_end: usize) ->
         last_end = start + text.len();
         start = end + 1;
     }
-    match found {
-        Some((at, end, value)) if value.eq_ignore_ascii_case("number") => {
-            // The first line keeps its bullet and loses only the property.
-            if at < line_end {
-                Replacement {
-                    range: SourceRange::new(at, end),
-                    text: String::new(),
-                }
-            } else {
-                // The line and the line break before it.
-                Replacement {
-                    range: SourceRange::new(at - 1, end),
-                    text: String::new(),
-                }
-            }
-        }
-        Some((at, end, _)) => {
-            let text = &cut[at..end];
-            let colons = text.find("::").map_or(0, |colons| colons + 2);
-            Replacement {
-                range: SourceRange::new(at + colons, end),
-                text: " number".to_owned(),
-            }
-        }
-        None => {
-            let indent = &line[..line.len() - line.trim_start_matches([' ', '\t']).len()];
-            Replacement {
-                range: SourceRange::new(last_end, last_end),
-                text: format!("\n{indent}  {ORDER_LIST_TYPE}:: number"),
-            }
-        }
+    OrderListType {
+        cut,
+        found,
+        line_end,
+        last_end,
+        indent: &line[..line.len() - line.trim_start_matches([' ', '\t']).len()],
     }
+}
+
+impl OrderListType<'_> {
+    /// Whether the block has the property with the value `number`.
+    fn is_number(&self) -> bool {
+        self.found
+            .is_some_and(|(_, _, value)| value.eq_ignore_ascii_case("number"))
+    }
+
+    /// The edit that removes the property, or `None` when the block does not have it.
+    fn removed(&self) -> Option<Replacement> {
+        let (at, end, _) = self.found?;
+        // The first line keeps its bullet and loses only the property. A later line goes
+        // with the line break before it.
+        let start = if at < self.line_end { at } else { at - 1 };
+        Some(Replacement {
+            range: SourceRange::new(start, end),
+            text: String::new(),
+        })
+    }
+
+    /// The edit that gives the property the value `number`: in place of another value, or
+    /// on a line after the block's last property line, two spaces past the bullet. `None`
+    /// when the value is `number` already.
+    fn numbered(&self) -> Option<Replacement> {
+        if self.is_number() {
+            return None;
+        }
+        Some(match self.found {
+            Some((at, end, _)) => {
+                let colons = self.cut[at..end].find("::").map_or(0, |colons| colons + 2);
+                Replacement {
+                    range: SourceRange::new(at + colons, end),
+                    text: " number".to_owned(),
+                }
+            }
+            None => Replacement {
+                range: SourceRange::new(self.last_end, self.last_end),
+                text: format!("\n{}  {ORDER_LIST_TYPE}:: number", self.indent),
+            },
+        })
+    }
+}
+
+/// The edit that toggles the `logseq.order-list-type:: number` property of the block whose
+/// line starts at `line_start` in `cut`, as Logseq's `Number list` does: a property with the
+/// value `number` is removed, and another value or a missing property becomes `number`.
+fn number_list_edit(cut: &str, line_start: usize, own_end: usize) -> Replacement {
+    let property = order_list_type(cut, line_start, own_end);
+    if property.is_number() {
+        property.removed()
+    } else {
+        property.numbered()
+    }
+    .expect("a property is either `number` or not")
 }
 
 /// Whether `text`, a line without its indent, is a property line such as `key:: value`: a key
@@ -487,14 +578,13 @@ fn heading_edit(start: usize, content: &str, level: usize) -> Option<Replacement
 /// command's place. An edit after the command moves by the command's length.
 fn placed(cut: &str, replace: SourceRange, edit: Replacement) -> BlockChange {
     let SourceRange { start, end } = edit.range;
-    let typed = replace.end - replace.start;
     if start < replace.start {
         return BlockChange {
             insert: String::new(),
-            edit: Some(Replacement {
+            edits: vec![Replacement {
                 range: SourceRange::new(start, end.min(replace.start)),
                 text: edit.text,
-            }),
+            }],
         };
     }
     let between = &cut[replace.start..start];
@@ -504,14 +594,25 @@ fn placed(cut: &str, replace: SourceRange, edit: Replacement) -> BlockChange {
         } else {
             edit.text.trim_end().to_owned()
         };
-        return BlockChange { insert, edit: None };
+        return BlockChange {
+            insert,
+            edits: Vec::new(),
+        };
     }
     BlockChange {
         insert: String::new(),
-        edit: Some(Replacement {
-            range: SourceRange::new(start + typed, end + typed),
-            text: edit.text,
-        }),
+        edits: vec![after_command(replace, edit)],
+    }
+}
+
+/// An edit planned on the text without the typed command, `replace`, that starts at or after
+/// the command, moved by the command's length.
+fn after_command(replace: SourceRange, edit: Replacement) -> Replacement {
+    let typed = replace.end - replace.start;
+    let SourceRange { start, end } = edit.range;
+    Replacement {
+        range: SourceRange::new(start + typed, end + typed),
+        text: edit.text,
     }
 }
 
@@ -550,23 +651,24 @@ impl GardenIndex {
             .into_iter()
             .filter_map(|at| commands[at].take())
             .map(|(name, writes, change)| {
-                let (insert, cursor, block_edit) = match (writes, now, change) {
-                    (Writes::Text(text, cursor), ..) => (text.to_owned(), Some(cursor), None),
+                let (insert, cursor, block_edits) = match (writes, now, change) {
+                    (Writes::Text(text, cursor), ..) => (text.to_owned(), Some(cursor), Vec::new()),
                     (Writes::Lines(lines, cursor), ..) => {
                         let (text, replace) =
                             typed_text.expect("the commands that write lines need the text");
                         let (insert, cursor, edit) = lines_written(text, replace, lines, cursor);
-                        (insert, Some(cursor), edit)
+                        (insert, Some(cursor), edit.into_iter().collect())
                     }
                     (Writes::Day(day), Some(now), _) => (
                         format!("[[{}]]", self.journal_title(day.date(now.date()))),
                         None,
-                        None,
+                        Vec::new(),
                     ),
                     (Writes::Time, Some(now), _) => {
-                        (format!("{:02}:{:02}", now.hour(), now.minute()), None, None)
+                        let time = format!("{:02}:{:02}", now.hour(), now.minute());
+                        (time, None, Vec::new())
                     }
-                    (Writes::Change(_), _, Some(change)) => (change.insert, None, change.edit),
+                    (Writes::Change(_), _, Some(change)) => (change.insert, None, change.edits),
                     _ => unreachable!("the commands without `now` or a block were left out"),
                 };
                 Candidate {
@@ -581,7 +683,7 @@ impl GardenIndex {
                     uses: None,
                     write_id: None,
                     cursor,
-                    block_edit,
+                    block_edits,
                 }
             })
             .collect()
@@ -621,7 +723,7 @@ mod tests {
             range: replace,
             text: candidate.insert,
         }];
-        edits.extend(candidate.block_edit);
+        edits.extend(candidate.block_edits);
         edits.sort_by_key(|edit| std::cmp::Reverse(edit.range.start));
         for pair in edits.windows(2) {
             assert!(
@@ -639,16 +741,19 @@ mod tests {
     #[test]
     fn offers_every_command_in_logseqs_order_after_a_bare_slash() {
         let index = index();
-        let text = "- pears /";
+        let text = "- pears /\n\t- pips";
         let block = Some((text, SourceRange::new(8, 9)));
         let all = index.slash_command_candidates("", now(), block);
         assert_eq!(all.len(), slash_commands(TaskWorkflow::Now).len());
         assert_eq!(labels(&all)[..2], ["Page reference", "Page embed"]);
         assert_eq!(labels(&all)[5..7], ["h1", "h2"]);
-        assert_eq!(labels(&all)[14..16], ["Current time", "Number list"]);
-        assert_eq!(labels(&all)[16..20], ["LATER", "NOW", "TODO", "DOING"]);
-        assert_eq!(labels(&all)[23..25], ["Deadline", "Scheduled"]);
-        assert_eq!(labels(&all)[25..28], ["A", "B", "C"]);
+        assert_eq!(
+            labels(&all)[14..17],
+            ["Current time", "Number list", "Number children"]
+        );
+        assert_eq!(labels(&all)[17..21], ["LATER", "NOW", "TODO", "DOING"]);
+        assert_eq!(labels(&all)[24..26], ["Deadline", "Scheduled"]);
+        assert_eq!(labels(&all)[26..29], ["A", "B", "C"]);
         // Without the time, the days and the time are left out, and without the text the
         // commands that change the block or write lines.
         let text = index.slash_command_candidates("", None, None);
@@ -892,6 +997,49 @@ mod tests {
         assert!(!is_property_line("see https://x.org::y"));
     }
 
+    #[test]
+    fn number_children_sets_the_property_on_each_child() {
+        let set = |text: &str| chosen(text, "Number children").unwrap();
+        assert_eq!(
+            set("- steps /num|\n\t- one\n\t- two"),
+            "- steps \n\t- one\n\t  logseq.order-list-type:: number\n\t- two\n\t  logseq.order-list-type:: number"
+        );
+        // A grandchild keeps its lines, and a child's property goes after its properties.
+        assert_eq!(
+            set("- steps\n  more /num|\n\t- one\n\t  id:: 1\n\t\t- deep"),
+            "- steps\n  more \n\t- one\n\t  id:: 1\n\t  logseq.order-list-type:: number\n\t\t- deep"
+        );
+        // Another value becomes `number`, and the block itself needs no text.
+        assert_eq!(
+            set("- /num|\n\t- one\n\t  logseq.order-list-type:: bullet\n\t- two"),
+            "- \n\t- one\n\t  logseq.order-list-type:: number\n\t- two\n\t  logseq.order-list-type:: number"
+        );
+    }
+
+    #[test]
+    fn one_numbered_child_removes_the_property_from_each_child() {
+        let set = |text: &str| chosen(text, "Number children").unwrap();
+        assert_eq!(
+            set(
+                "- steps /num|\n\t- one\n\t  logseq.order-list-type:: number\n\t- two\n\t  Logseq.Order-List-Type:: bullet\n\t- three\n- next"
+            ),
+            "- steps \n\t- one\n\t- two\n\t- three\n- next"
+        );
+        assert_eq!(
+            set("- steps /num|\n\t- logseq.order-list-type:: number\n\t- two"),
+            "- steps \n\t- \n\t- two"
+        );
+    }
+
+    #[test]
+    fn number_children_needs_a_child() {
+        assert_eq!(chosen("- steps /num|\n- next", "Number children"), None);
+        assert_eq!(
+            chosen("title:: Steps\n/num|\n- one", "Number children"),
+            None
+        );
+    }
+
     /// `text` after the command `name` is chosen at `|`, with the cursor written as `^`.
     fn chosen_with_cursor(text: &str, name: &str) -> String {
         let cursor = text.find('|').unwrap();
@@ -909,7 +1057,7 @@ mod tests {
         let mut insert = candidate.insert.clone();
         insert.insert(candidate.cursor.unwrap(), '^');
         let mut written = text.clone();
-        if let Some(edit) = candidate.block_edit {
+        for edit in candidate.block_edits {
             assert!(edit.range.start >= replace.end);
             written.replace_range(edit.range.start..edit.range.end, &edit.text);
         }

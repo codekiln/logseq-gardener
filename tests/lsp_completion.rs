@@ -692,6 +692,31 @@ fn number_list_toggles_the_blocks_order_list_property() {
 }
 
 #[test]
+fn number_children_toggles_the_property_on_each_child() {
+    let garden = Garden::copy();
+    let mut buffer = Buffer::open(&garden, Options::default());
+    let (answer, _) = buffer.complete("- steps /num|\n\t- one\n\t- two");
+    let number = item(&answer, "Number children");
+    assert_eq!(number["detail"], "logseq.order-list-type:: number");
+    assert_eq!(number["additionalTextEdits"].as_array().unwrap().len(), 2);
+    assert_eq!(
+        buffer.accept("- steps /num|\n\t- one\n\t- two", "Number children"),
+        "- steps \n\t- one\n\t  logseq.order-list-type:: number\n\t- two\n\t  logseq.order-list-type:: number"
+    );
+    assert_eq!(
+        buffer.accept(
+            "- steps /num|\n\t- one\n\t  logseq.order-list-type:: number\n\t- two",
+            "Number children"
+        ),
+        "- steps \n\t- one\n\t- two"
+    );
+    // A block without children has none to number.
+    let (answer, _) = buffer.complete("- steps /num|\n- next");
+    assert!(!labels(&answer).contains(&"Number children"));
+    assert_eq!(buffer.client.shutdown().code(), Some(0));
+}
+
+#[test]
 fn code_block_and_calculator_write_a_fenced_block_at_the_blocks_indent() {
     let garden = Garden::copy();
     let mut buffer = Buffer::open(&garden, Options::default());

@@ -51,7 +51,7 @@ pub(super) fn block_command_candidates(typed: &str, indent: &str) -> Vec<Candida
                 uses: None,
                 write_id: None,
                 cursor: Some(cursor),
-                block_edit: None,
+                block_edits: Vec::new(),
             }
         })
         .collect()
