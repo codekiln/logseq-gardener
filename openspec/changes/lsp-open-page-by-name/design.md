@@ -8,7 +8,7 @@ What is missing is a way to reach those pieces from a name typed outside a link.
 
 Some gardens sit in a folder of a repository, such as `logseq-gardener-docs/` in this one. The documented Neovim configuration passes the folder that holds `logseq/config.edn` to the server as its root, so the server reads such a garden like any other.
 
-[Issue #957 · Warn about page names that aren't valid URL paths](https://github.com/codekiln/logseq-gardener/issues/957) adds the garden setting `:lsg/url-safe-page-names` and a function that suggests a URL-safe name. Its change, `lsp-url-safe-page-names`, is open as [PR #960 · warn about page names that are not URL-safe](https://github.com/codekiln/logseq-gardener/pull/960) and not yet on `main`.
+[PR #960 · warn about page names that are not URL-safe](https://github.com/codekiln/logseq-gardener/pull/960) holds the code for [Issue #957 · Warn about page names that aren't valid URL paths](https://github.com/codekiln/logseq-gardener/issues/957): a garden setting, `:lsg/url-safe-page-names`, and a function that suggests a URL-safe name. PR #960 is still open, so neither is on `main` yet.
 
 ## Goals / Non-Goals
 
