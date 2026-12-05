@@ -690,3 +690,42 @@ fn number_list_toggles_the_blocks_order_list_property() {
     assert!(!labels(&answer).contains(&"Number list"));
     assert_eq!(buffer.client.shutdown().code(), Some(0));
 }
+
+#[test]
+fn code_block_and_calculator_write_a_fenced_block_at_the_blocks_indent() {
+    let garden = Garden::copy();
+    let mut buffer = Buffer::open(&garden, Options::default());
+    let (answer, _) = buffer.complete("- /calc|");
+    let calculator = item(&answer, "Calculator");
+    assert_eq!(calculator["detail"], "```calc");
+    assert_eq!(calculator["insertTextMode"], 1);
+    // Without snippets the block is plain text at the block's indent.
+    assert_eq!(
+        buffer.accept("- Notes\n\t- sum /calc|", "Calculator"),
+        "- Notes\n\t- sum \n\t  ```calc\n\t  \n\t  ```"
+    );
+    // Text after the command goes on the line after the block.
+    assert_eq!(
+        buffer.accept("- /code| tail\n- next", "Code block"),
+        "- ```\n  ```\n  tail\n- next"
+    );
+    assert_eq!(buffer.client.shutdown().code(), Some(0));
+
+    // A client that takes snippets gets the cursor where Logseq puts it, and adds the
+    // line's own indent to each later line.
+    let options = Options {
+        snippets: true,
+        ..Options::default()
+    };
+    let mut buffer = Buffer::open(&garden, options);
+    let (answer, _) = buffer.complete("- Notes\n\t- /code|");
+    let code = item(&answer, "Code block");
+    assert_eq!(code["insertTextFormat"], 2);
+    assert_eq!(code["textEdit"]["newText"], "```$0\n  ```");
+    let (answer, _) = buffer.complete("- sum /calc|");
+    assert_eq!(
+        item(&answer, "Calculator")["textEdit"]["newText"],
+        "\n  ```calc\n  $0\n  ```"
+    );
+    assert_eq!(buffer.client.shutdown().code(), Some(0));
+}
