@@ -77,7 +77,7 @@ From the Neovim command, after the server answers that the file does not exist. 
 
 ### 3 - Wait for #957, or ship without the URL-safe warning?
 
-Ship without it. #957's pull request was still open when this one was ready, and the warning fits into the command's answer later without a change to it.
+Go ahead without the warning. [PR #960 · warn about page names that are not URL-safe](https://github.com/codekiln/logseq-gardener/pull/960) is still open, and a later change can add the warning as new fields in the answer of `lsg.openPage`, leaving the fields this change defines as they are.
 
 ## Open Questions
 
