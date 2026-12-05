@@ -28,7 +28,7 @@ Some gardens sit in a folder of a repository, such as `logseq-gardener-docs/` in
 
 `lsg.openPage` takes a page name, finds its file with `destinations`, sends `window/showDocument`, and answers with `uri`, `title` and `exists`, the same shape as `lsg.openJournal`. When the name matches several files, it opens the one that sorts first by path, as `lsg.openJournal` does. For a page with a file, `title` is the page's title, so `Malus` gets `Fruit/Apple`. For a new page, `title` is the typed name with the spaces at its ends trimmed. An empty name is an error.
 
-The server writes nothing. The alternative was a workspace edit that creates the file, as the code action `Create the page` does, but Neovim writes an empty file to disk when it applies a `create` operation, and the issue asks for no file until the person saves.
+The server writes nothing. The server could have created the file with a workspace edit, as the code action `Create the page` does. Neovim writes an empty file to disk when it applies that edit, and [Issue #959 · Create or open a page by its Logseq name from Neovim](https://github.com/codekiln/logseq-gardener/issues/959) asks for no file until the person saves.
 
 ### The editor writes the empty bullet
 
