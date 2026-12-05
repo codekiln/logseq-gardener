@@ -54,7 +54,7 @@ pub(crate) fn completion(server: &mut Server, params: CompletionParams) -> Answe
     let here = server.paths.relative_uri(uri);
     let found = server
         .index
-        .completions_in(here.as_deref(), Some(clock::today()), &context, LIMIT);
+        .completions_in(here.as_deref(), Some(clock::now()), &context, LIMIT);
     let snippets = server
         .client
         .text_document
@@ -107,8 +107,10 @@ pub(crate) fn completion(server: &mut Server, params: CompletionParams) -> Answe
 /// `snippets` holds the indent of the cursor's line when the client takes snippets.
 fn item(candidate: Candidate, rank: usize, range: Range, snippets: Option<&str>) -> CompletionItem {
     let detail = match (candidate.kind, &candidate.page, candidate.uses) {
-        // The block's first line, such as `#+BEGIN_QUERY`.
-        (CandidateKind::BlockCommand, ..) => candidate.insert.lines().next().map(str::to_owned),
+        // The block's first line, such as `#+BEGIN_QUERY`, or the text a `/` command writes.
+        (CandidateKind::BlockCommand | CandidateKind::SlashCommand, ..) => {
+            candidate.insert.lines().next().map(str::to_owned)
+        }
         _ if candidate.day.is_some() => candidate.day.map(|day| day.word().to_owned()),
         (CandidateKind::Alias, Some(page), _) => Some(format!("alias of {page}")),
         (_, Some(page), _) => Some(page.clone()),
@@ -130,7 +132,9 @@ fn item(candidate: Candidate, rank: usize, range: Range, snippets: Option<&str>)
             CandidateKind::Block => CompletionItemKind::TEXT,
             CandidateKind::PropertyKey => CompletionItemKind::PROPERTY,
             CandidateKind::PropertyValue => CompletionItemKind::VALUE,
-            CandidateKind::BlockCommand => CompletionItemKind::SNIPPET,
+            CandidateKind::BlockCommand | CandidateKind::SlashCommand => {
+                CompletionItemKind::SNIPPET
+            }
         }),
         label_details: candidate.page.map(|page| CompletionItemLabelDetails {
             detail: None,

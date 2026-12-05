@@ -551,3 +551,51 @@ fn an_angle_bracket_where_a_line_starts_offers_logseqs_block_commands() {
     assert!(labels(&answer).is_empty());
     assert_eq!(buffer.client.shutdown().code(), Some(0));
 }
+
+#[test]
+fn a_slash_after_white_space_offers_logseqs_slash_commands() {
+    let garden = Garden::copy();
+    let mut buffer = Buffer::open(&garden, Options::default());
+    let (answer, _) = buffer.complete("- /|");
+    assert_eq!(labels(&answer)[..2], ["Page reference", "Page embed"]);
+    assert_eq!(answer["isIncomplete"], false);
+
+    let (answer, _) = buffer.complete("- see /under|");
+    let underline = item(&answer, "Underline");
+    assert_eq!(underline["kind"], 15);
+    assert_eq!(underline["detail"], "<ins></ins>");
+    assert_eq!(underline["filterText"], "/Underline");
+    assert_eq!(
+        buffer.accept("- see /under| more", "Underline"),
+        "- see <ins></ins> more"
+    );
+    // Today's journal and the time, from the local clock.
+    let (answer, _) = buffer.complete("- /tod|");
+    let today = item(&answer, "Today")["textEdit"]["newText"]
+        .as_str()
+        .unwrap();
+    assert!(today.starts_with("[[") && today.ends_with("]]"), "{today}");
+    let (answer, _) = buffer.complete("- /curr|");
+    let time = item(&answer, "Current time")["textEdit"]["newText"]
+        .as_str()
+        .unwrap();
+    assert!(time.len() == 5 && time.as_bytes()[2] == b':', "{time}");
+    assert_eq!(buffer.client.shutdown().code(), Some(0));
+
+    // A client that takes snippets gets the cursor where Logseq puts it.
+    let options = Options {
+        snippets: true,
+        ..Options::default()
+    };
+    let mut buffer = Buffer::open(&garden, options);
+    let (answer, _) = buffer.complete("- /query|");
+    let query = item(&answer, "Query");
+    assert_eq!(query["insertTextFormat"], 2);
+    assert_eq!(query["textEdit"]["newText"], "{{query $0\\}\\}");
+    // A `/` inside a word or a link is text.
+    let (answer, _) = buffer.complete("- and/or|");
+    assert!(labels(&answer).is_empty());
+    let (answer, _) = buffer.complete("- [[Fruit/Pe|");
+    assert!(!labels(&answer).contains(&"Page reference"));
+    assert_eq!(buffer.client.shutdown().code(), Some(0));
+}

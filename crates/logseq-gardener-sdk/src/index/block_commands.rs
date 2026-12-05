@@ -34,25 +34,9 @@ const BLOCK_COMMANDS: [(&str, &str, &str); 16] = [
 /// `indent` before every line after the first. With nothing typed, every command in
 /// Logseq's order.
 pub(super) fn block_command_candidates(typed: &str, indent: &str) -> Vec<Candidate> {
-    let query = typed.to_lowercase();
-    let mut scored: Vec<(f64, usize)> = BLOCK_COMMANDS
-        .iter()
-        .enumerate()
-        .map(|(at, (name, ..))| {
-            let score = if query.is_empty() {
-                1.0
-            } else {
-                fuzzy_score(&query, &name.to_lowercase())
-            };
-            (score, at)
-        })
-        .filter(|(score, _)| *score > 0.0)
-        .collect();
-    // A stable sort keeps Logseq's order among equal scores.
-    scored.sort_by(|a, b| b.0.total_cmp(&a.0));
-    scored
+    ranked(BLOCK_COMMANDS.iter().map(|(name, ..)| *name), typed)
         .into_iter()
-        .map(|(_, at)| {
+        .map(|at| {
             let (name, kind, optional) = BLOCK_COMMANDS[at];
             let (insert, cursor) = written(kind, optional, indent);
             Candidate {
@@ -70,6 +54,27 @@ pub(super) fn block_command_candidates(typed: &str, indent: &str) -> Vec<Candida
             }
         })
         .collect()
+}
+
+/// The positions of the `names` that match `typed` as Logseq's fuzzy search matches them,
+/// best first, and every position in order when nothing is typed.
+pub(super) fn ranked<'a>(names: impl Iterator<Item = &'a str>, typed: &str) -> Vec<usize> {
+    let query = typed.to_lowercase();
+    let mut scored: Vec<(f64, usize)> = names
+        .enumerate()
+        .map(|(at, name)| {
+            let score = if query.is_empty() {
+                1.0
+            } else {
+                fuzzy_score(&query, &name.to_lowercase())
+            };
+            (score, at)
+        })
+        .filter(|(score, _)| *score > 0.0)
+        .collect();
+    // A stable sort keeps the given order among equal scores.
+    scored.sort_by(|a, b| b.0.total_cmp(&a.0));
+    scored.into_iter().map(|(_, at)| at).collect()
 }
 
 /// The block a command writes, and the offset in it where the cursor goes: on the empty
