@@ -9,7 +9,7 @@ Most page files in codekiln's encode garden have a space or a `%` in the name, a
 **Goals:**
 
 - A garden that follows the rule shows a warning on the open page whose name breaks it, and `<leader>ca` renames the page with every link following, with no configuration beyond one key in `logseq/config.edn`.
-- A garden without the key sees nothing new.
+- In a garden without the key, `lsg lsp` behaves as before.
 
 **Non-Goals:**
 
