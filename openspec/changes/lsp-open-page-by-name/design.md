@@ -50,7 +50,7 @@ The documented Neovim command puts `-` in the buffer of a new page after the ser
 
 The how-to suggests `<localleader>o` for `:LsgPage`, with the mnemonic "open a page", and `<localleader>O` for the sibling, "open a page beside this one". `<localleader>` is where LazyVim's language extras put language keys, and the how-to already suggests `<localleader>t` for `:LsgTask` and `<localleader>p` keys for priorities. In Vim, `o` and `O` both open a new line, below and above, so the pair reads as the same action in two places. With LazyVim's default local leader, `\`, neither key is used by LazyVim or its extras in a Markdown buffer.
 
-codekiln's dotfiles set the local leader to Space, the same as the leader, so for codekiln `<localleader>o` is `<leader>o`, the prefix of LazyVim's overseer extra. The how-to's existing `<localleader>t` suggestion meets LazyVim's test extra the same way, which #841 already lists as a risk. The final key map, and whether it relies on the local leader, belongs to #841.
+For anyone whose local leader is Space, codekiln included, these keys land on `<leader>o`, the prefix of LazyVim's overseer extra, as `<localleader>t` already lands on LazyVim's test extra. The suggested keys are a stopgap: [Issue #841 · Ship lsg's Neovim setup with LazyVim defaults](https://github.com/codekiln/logseq-gardener/issues/841) will choose keys that clash with nothing in LazyVim or its extras, whatever the local leader is.
 
 ### Leave the URL-safe warning to a follow-up change
 
