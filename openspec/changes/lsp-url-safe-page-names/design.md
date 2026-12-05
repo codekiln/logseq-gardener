@@ -64,7 +64,7 @@ In `logseq/config.edn`, under `:lsg/url-safe-page-names`, so the garden carries 
 
 ### 2 - What happens when the suggestion is another page's title or alias?
 
-The rename's own behavior: a title merges the pages, and the action says `Merge page into <name>`; an alias is refused, and the action is disabled with the reason, or left out.
+The quick fix does what a rename does. When the suggestion is another page's title, it merges the two pages and the action reads `Merge page into <name>`. When the suggestion is another page's alias, the server refuses the rename and sends the action disabled with the reason, or leaves it out for a client that cannot show a disabled action.
 
 ## Open Questions
 
