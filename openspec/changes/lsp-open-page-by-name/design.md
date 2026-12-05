@@ -20,7 +20,7 @@ Some gardens sit in a folder of a repository, such as `logseq-gardener-docs/` in
 **Non-Goals:**
 
 - Shipping the keys in a Neovim plugin. [Issue #841 · Ship lsg's Neovim setup with LazyVim defaults](https://github.com/codekiln/logseq-gardener/issues/841) decides the form and the final key map; this change documents Lua and suggested keys that #841 can take over.
-- Warning about a new page's name in a garden that sets `:lsg/url-safe-page-names`, and offering the suggested name. #959 asks for it, and it needs #957's check on `main`; a sub-issue of #959 tracks it.
+- Warning about a new page's name in a garden that sets `:lsg/url-safe-page-names`, and offering the suggested name. codekiln asked for this warning in [Issue #959 · Create or open a page by its Logseq name from Neovim](https://github.com/codekiln/logseq-gardener/issues/959), but the warning needs the URL-safe check from [PR #960 · warn about page names that are not URL-safe](https://github.com/codekiln/logseq-gardener/pull/960), which is not on `main` yet. [Issue #962 · Offer the URL-safe name when :LsgPage creates a page](https://github.com/codekiln/logseq-gardener/issues/962) tracks the warning.
 
 ## Decisions
 
