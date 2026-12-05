@@ -54,7 +54,7 @@ For anyone whose local leader is Space, codekiln included, these keys land on `<
 
 ### Leave the URL-safe warning to a follow-up change
 
-The warning needs #957's setting and its suggested name, which are not on `main`. Building on #957's branch would tie this pull request to that one's review. The answer of `lsg.openPage` is an object, so the follow-up can add fields such as `unsafe` and `suggestion`, and a second argument that keeps the typed name, without changing what this change answers.
+The warning needs `:lsg/url-safe-page-names` and the suggested name from [PR #960 · warn about page names that are not URL-safe](https://github.com/codekiln/logseq-gardener/pull/960), which is still open. Building on PR #960's branch would hold this change until codekiln approves PR #960. `lsg.openPage` answers with an object, so the later change can add fields such as `unsafe` and `suggestion`, and a second argument that keeps the typed name, and leave `uri`, `title` and `exists` as they are.
 
 ### Test on a garden in a subfolder of a repository
 
