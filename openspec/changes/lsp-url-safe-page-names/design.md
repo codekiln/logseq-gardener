@@ -26,7 +26,7 @@ The key is read with the other settings in `GardenSettings`, so a change to `con
 
 ### What counts as unsafe
 
-A page name is unsafe when it holds white space, or when `page_file_name(name, TripleLowbar)` holds more `%` than the name does: that is exactly when Logseq writes a `%` escape. The check uses the `:triple-lowbar` format whatever the garden's `:file/name-format` says, because the legacy format escapes every `/`, which no rename can avoid. Journals are skipped: their names come from dates, such as `Dec 5th, 2026`.
+A page name is unsafe when it holds white space, or when Logseq would write a `%` escape in its file name. The check finds an escape by counting `%` in `page_file_name(name, TripleLowbar)` and in the name: a file name with more `%` than the name holds an escape. The check always uses the `:triple-lowbar` format, whatever the garden's `:file/name-format` says, because the older legacy format writes every `/` as an escape and no new name could pass. Journals are skipped, because their names come from dates, such as `Dec 5th, 2026`.
 
 ### Put the warning on the title, for open documents only
 
