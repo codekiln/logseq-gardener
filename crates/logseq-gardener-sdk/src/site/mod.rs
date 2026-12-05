@@ -157,6 +157,8 @@ pub enum SiteError {
     PluginKey(crate::garden_settings::PluginKeyError),
     /// The garden's `:lsg/install` key is malformed, or its icon failed a check.
     Install(crate::install::InstallError),
+    /// The garden's `:lsg/favicon` key is malformed, or one of its files failed a check.
+    Favicon(crate::favicon::FaviconError),
     /// The garden's `:lsg/offline` key is not `true` or `false`, or sits in the wrong place.
     Offline(crate::offline::OfflineError),
     /// A build plugin failed, repeated another plugin's id or returned a rejected contribution.
@@ -181,6 +183,7 @@ impl fmt::Display for SiteError {
             Self::InvalidPlugin(error) => error.fmt(f),
             Self::PluginKey(error) => error.fmt(f),
             Self::Install(error) => error.fmt(f),
+            Self::Favicon(error) => error.fmt(f),
             Self::Offline(error) => error.fmt(f),
             Self::BuildPlugin(error) => error.fmt(f),
             Self::PageUrl(error) => error.fmt(f),
@@ -197,6 +200,7 @@ impl Error for SiteError {
             Self::InvalidPlugin(error) => Some(error),
             Self::PluginKey(error) => Some(error),
             Self::Install(error) => Some(error),
+            Self::Favicon(error) => Some(error),
             Self::Offline(error) => Some(error),
             Self::BuildPlugin(error) => Some(error),
             Self::PageUrl(error) => Some(error),
@@ -336,6 +340,7 @@ fn html_page(
         .unwrap_or_default();
     let theme_start = theme_start();
     let fragments = fragments_script();
+    let favicon_head = shell.favicon.as_deref().unwrap_or_default();
     let install_head = shell.install.as_deref().unwrap_or_default();
     let offline_head = if shell.offline {
         crate::offline::PAGE_HEAD
@@ -343,7 +348,7 @@ fn html_page(
         ""
     };
     format!(
-        "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>{title}</title><script data-lsg-theme-script>{theme_start}</script><script defer src=\"{THEME_ROUTE}\"></script>{properties_script}<link rel=\"stylesheet\" href=\"{SITE_STYLES_ROUTE}\">{stylesheet}<script defer src=\"{shell_script}\"></script>{dialogue_script}{media_head}{head}{install_head}{offline_head}</head><body>{frame}<main>{main}</main><script data-lsg-fragments>{fragments}</script></body></html>\n"
+        "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>{title}</title><script data-lsg-theme-script>{theme_start}</script><script defer src=\"{THEME_ROUTE}\"></script>{properties_script}<link rel=\"stylesheet\" href=\"{SITE_STYLES_ROUTE}\">{stylesheet}<script defer src=\"{shell_script}\"></script>{dialogue_script}{media_head}{head}{favicon_head}{install_head}{offline_head}</head><body>{frame}<main>{main}</main><script data-lsg-fragments>{fragments}</script></body></html>\n"
     )
 }
 
@@ -445,6 +450,8 @@ pub fn publish_site_with_options(
         crate::garden_settings::read_first_party(root.as_ref()).map_err(SiteError::PluginKey)?;
     let install =
         crate::garden_settings::read_install(root.as_ref()).map_err(SiteError::Install)?;
+    let favicons =
+        crate::garden_settings::read_favicon(root.as_ref()).map_err(SiteError::Favicon)?;
     let offline =
         crate::garden_settings::read_offline(root.as_ref()).map_err(SiteError::Offline)?;
     let plugin_manifests = crate::plugins::read_plugins(&options.plugins, &first_party)
@@ -573,7 +580,12 @@ pub fn publish_site_with_options(
     let colours = install
         .as_ref()
         .map(|_| crate::install::Colours::from_theme(include_str!("theme.css")));
-    let install_head = colours.as_ref().map(crate::install::head);
+    let touch_icon = !favicons
+        .as_ref()
+        .is_some_and(crate::favicon::Favicons::has_touch_icon);
+    let install_head = colours
+        .as_ref()
+        .map(|colours| crate::install::head(colours, touch_icon));
     let mut shell = shell::Shell {
         flashcards: None,
         graph_shortcut: settings.graph_shortcut,
@@ -585,6 +597,7 @@ pub fn publish_site_with_options(
         properties: reference_config.properties,
         readable,
         install: install_head.clone(),
+        favicon: favicons.as_ref().map(crate::favicon::Favicons::head),
         offline: offline.on(),
     };
     let mut homepage_document = None;
@@ -1558,6 +1571,11 @@ pub fn publish_site_with_options(
             .map(String::as_str)
             .chain(graph_data.iter().map(|(route, _)| *route))
             .chain(install.as_ref().map(|_| crate::install::ICON_ROUTE))
+            .chain(
+                favicons
+                    .iter()
+                    .flat_map(|favicons| favicons.files().iter().map(|file| file.kind().route())),
+            )
             .chain(stylesheet.as_ref().map(|_| "custom.css"))
             .map(|route| route.split('/').next().unwrap_or(route))
             .collect();
@@ -1603,6 +1621,10 @@ pub fn publish_site_with_options(
     if let Some(install) = &install {
         let path = output.join(crate::install::ICON_ROUTE);
         fs::write(&path, install.icon().bytes()).map_err(|error| io_error(&path, error))?;
+    }
+    for file in favicons.iter().flat_map(crate::favicon::Favicons::files) {
+        let path = output.join(file.kind().route());
+        fs::write(&path, file.bytes()).map_err(|error| io_error(&path, error))?;
     }
     if let Some(contents) = stylesheet {
         let path = output.join("custom.css");

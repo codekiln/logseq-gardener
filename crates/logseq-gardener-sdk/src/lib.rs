@@ -113,6 +113,9 @@ pub mod first_party;
 /// Installable gardens: the `:lsg/install` settings, the icon check, the manifest and the page tags.
 pub mod install;
 
+/// Favicons: the checked `:lsg/favicon` files, their output names and the page links.
+pub mod favicon;
+
 /// Offline reading: the `:lsg/offline` setting, the limits, the cache name, the build identifier
 /// and the worker sources.
 pub mod offline;
