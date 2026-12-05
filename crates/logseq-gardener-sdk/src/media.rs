@@ -4,6 +4,7 @@
 //! start time also comes from `?t=` and `1m30s` forms, and timestamps bind to the
 //! nearest YouTube video before them in their page's outline.
 use std::collections::BTreeMap;
+use std::ops::Range;
 
 use crate::ast::{Block, Inline, ListItem};
 
@@ -441,16 +442,38 @@ pub struct PageMedia {
     pub videos: Vec<VideoEmbed>,
     video_at: BTreeMap<usize, usize>,
     timestamp_at: BTreeMap<usize, (Timestamp, Option<usize>)>,
+    /// Each YouTube video and each embed that shows one, by the offset where its macro
+    /// starts.
+    seekable_at: BTreeMap<usize, usize>,
 }
+
+/// Answers the YouTube video an `{{embed …}}` shows last, given the embed's argument such
+/// as `[[Talk]]`.
+pub type EmbeddedVideo<'a> = dyn FnMut(&str) -> Option<VideoEmbed> + 'a;
 
 impl PageMedia {
     /// Walks `blocks` depth first, parents before children, numbering each valid video
     /// and binding each timestamp to the nearest YouTube video before it.
     pub fn of(blocks: &[Block]) -> Self {
+        Self::with_embeds(blocks, &mut |_| None)
+    }
+    /// Walks `blocks` as [`Self::of`] does, and counts each `{{embed …}}` as the YouTube
+    /// video `embeds` answers for it, since Logseq draws an embed's players in the page.
+    /// The video is added to [`Self::videos`] with no macro of its own.
+    pub fn with_embeds(blocks: &[Block], embeds: &mut EmbeddedVideo<'_>) -> Self {
         let mut media = Self::default();
-        let mut last_youtube = None;
-        media.walk_blocks(blocks, &mut last_youtube, 0);
+        let mut walk = Walk {
+            media: &mut media,
+            last: None,
+            embeds,
+        };
+        walk.blocks(blocks, 0);
         media
+    }
+    /// The last YouTube video, written or embedded, whose macro starts in `range`.
+    pub fn last_seekable_in(&self, range: Range<usize>) -> Option<&VideoEmbed> {
+        let (_, index) = self.seekable_at.range(range).next_back()?;
+        Some(&self.videos[*index])
     }
     /// The number and video of the video macro starting at `offset`.
     pub fn video_at(&self, offset: usize) -> Option<(usize, &VideoEmbed)> {
@@ -476,7 +499,18 @@ impl PageMedia {
             .values()
             .map(|(time, video)| (*time, video.map(|index| &self.videos[index])))
     }
-    fn walk_blocks(&mut self, blocks: &[Block], last: &mut Option<usize>, depth: usize) {
+}
+
+/// One walk of a page's blocks in outline order.
+struct Walk<'m, 'e, 'f> {
+    media: &'m mut PageMedia,
+    /// The last YouTube video so far, by its number in [`PageMedia::videos`].
+    last: Option<usize>,
+    embeds: &'e mut EmbeddedVideo<'f>,
+}
+
+impl Walk<'_, '_, '_> {
+    fn blocks(&mut self, blocks: &[Block], depth: usize) {
         if depth > MAX_DEPTH {
             return;
         }
@@ -484,26 +518,26 @@ impl PageMedia {
             match block {
                 Block::Paragraph { inline, .. }
                 | Block::Heading { inline, .. }
-                | Block::Bullet { inline, .. } => self.walk_inlines(inline, last, depth + 1),
+                | Block::Bullet { inline, .. } => self.inlines(inline, depth + 1),
                 Block::Quote { children, .. } | Block::Custom { children, .. } => {
-                    self.walk_blocks(children, last, depth + 1)
+                    self.blocks(children, depth + 1)
                 }
-                Block::List { items, .. } => self.walk_items(items, last, depth + 1),
+                Block::List { items, .. } => self.items(items, depth + 1),
                 _ => {}
             }
         }
     }
-    fn walk_items(&mut self, items: &[ListItem], last: &mut Option<usize>, depth: usize) {
+    fn items(&mut self, items: &[ListItem], depth: usize) {
         if depth > MAX_DEPTH {
             return;
         }
         for item in items {
-            self.walk_inlines(&item.name, last, depth + 1);
-            self.walk_blocks(&item.content, last, depth + 1);
-            self.walk_items(&item.items, last, depth + 1);
+            self.inlines(&item.name, depth + 1);
+            self.blocks(&item.content, depth + 1);
+            self.items(&item.items, depth + 1);
         }
     }
-    fn walk_inlines(&mut self, nodes: &[Inline], last: &mut Option<usize>, depth: usize) {
+    fn inlines(&mut self, nodes: &[Inline], depth: usize) {
         if depth > MAX_DEPTH {
             return;
         }
@@ -513,23 +547,33 @@ impl PageMedia {
                     let Some(offset) = span.map(|s| s.0) else {
                         continue;
                     };
+                    let media = &mut *self.media;
                     if let Some(VideoArgument::Video(embed)) = video(name, args) {
-                        let index = self.videos.len();
+                        let index = media.videos.len();
                         if embed.provider.seekable() {
-                            *last = Some(index);
+                            self.last = Some(index);
+                            media.seekable_at.insert(offset, index);
                         }
-                        self.videos.push(embed);
-                        self.video_at.insert(offset, index);
+                        media.videos.push(embed);
+                        media.video_at.insert(offset, index);
                     } else if is_timestamp_macro(name)
                         && let Some(time) = Timestamp::from_args(args)
                     {
-                        self.timestamp_at.insert(offset, (time, *last));
+                        media.timestamp_at.insert(offset, (time, self.last));
+                    } else if name.eq_ignore_ascii_case("embed")
+                        && let Some(argument) = args.first()
+                        && let Some(embed) = (self.embeds)(argument.trim())
+                    {
+                        let index = media.videos.len();
+                        self.last = Some(index);
+                        media.seekable_at.insert(offset, index);
+                        media.videos.push(embed);
                     }
                 }
                 Inline::Emphasis { children, .. }
                 | Inline::Subscript { children, .. }
                 | Inline::Superscript { children, .. }
-                | Inline::Tag { children, .. } => self.walk_inlines(children, last, depth + 1),
+                | Inline::Tag { children, .. } => self.inlines(children, depth + 1),
                 _ => {}
             }
         }
