@@ -13,6 +13,9 @@
 //! ([`:editor/toggle-own-number-list`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/events.cljs#L950-L960)),
 //! which Logseq writes after the block's other properties
 //! ([`insert-property` in `property.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/util/property.cljs#L226-L316)).
+//! `Code block` and `Calculator` write a code block on lines of their own, with a line
+//! break first when the `/` does not start a line
+//! ([`handle-step :editor/input`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/commands.cljs#L502-L513)).
 //! Other commands that open a picker, such as `Date picker`, are left out.
 
 use super::block_commands::ranked;
@@ -34,6 +37,9 @@ enum Writes {
     Day(RelativeDay),
     /// The time of day, `HH:MM`.
     Time,
+    /// Lines of their own at the block's indent, with the cursor at a line and a byte
+    /// offset in it.
+    Lines(&'static [&'static str], (usize, usize)),
     /// A change to the first line of the block.
     Change(Change),
 }
@@ -110,12 +116,14 @@ const PRIORITIES: [(&str, Writes); 3] = [
 ];
 
 /// The commands after the priorities.
-const ADVANCED: [(&str, Writes); 5] = [
+const ADVANCED: [(&str, Writes); 7] = [
     ("Query", Writes::Text("{{query }}", 8)),
     ("Query function", Writes::Text("{{function }}", 11)),
+    ("Calculator", Writes::Lines(&["```calc", "", "```"], (1, 0))),
     ("Embed HTML", Writes::Text("@@html: @@", 8)),
     ("Embed Video URL", Writes::Text("{{video }}", 8)),
     ("Embed Twitter tweet", Writes::Text("{{tweet }}", 8)),
+    ("Code block", Writes::Lines(&["```", "```"], (0, 3))),
 ];
 
 /// Every command's name and what it does, in Logseq's order for a garden's workflow.
@@ -139,6 +147,60 @@ fn slash_commands(workflow: TaskWorkflow) -> Vec<(&'static str, Writes)> {
     commands.extend(PRIORITIES);
     commands.extend(ADVANCED);
     commands
+}
+
+/// The text a command that writes `lines` puts in place of the typed command, `replace` in
+/// `text`, the cursor's offset in it, and the edit that removes the white space before any
+/// text after the typed command on its line. Each line after the first starts with the
+/// line's indent, and two spaces more when the line holds the bullet. When text comes before
+/// the `/` on its line, the lines start on the next line. Text after the typed command goes
+/// on the line after them.
+fn lines_written(
+    text: &str,
+    replace: SourceRange,
+    lines: &[&str],
+    (cursor_line, cursor_offset): (usize, usize),
+) -> (String, usize, Option<Replacement>) {
+    let line_start = text[..replace.start].rfind('\n').map_or(0, |at| at + 1);
+    let before = &text[line_start..replace.start];
+    let own = before.trim_start_matches([' ', '\t']);
+    let line_indent = &before[..before.len() - own.len()];
+    let indent = if own.starts_with("- ") {
+        format!("{line_indent}  ")
+    } else {
+        line_indent.to_owned()
+    };
+    let mut insert = String::new();
+    if !(own.is_empty() || own == "- ") {
+        insert.push('\n');
+        insert.push_str(&indent);
+    }
+    let mut cursor = 0;
+    for (at, line) in lines.iter().enumerate() {
+        if at > 0 {
+            insert.push('\n');
+            insert.push_str(&indent);
+        }
+        if at == cursor_line {
+            cursor = insert.len() + cursor_offset;
+        }
+        insert.push_str(line);
+    }
+    let line_end = text[replace.end..]
+        .find('\n')
+        .map_or(text.len(), |at| replace.end + at);
+    let rest = text[replace.end..line_end].trim_end_matches('\r');
+    if rest.trim().is_empty() {
+        return (insert, cursor, None);
+    }
+    insert.push('\n');
+    insert.push_str(&indent);
+    let spaces = rest.len() - rest.trim_start_matches([' ', '\t']).len();
+    let edit = (spaces > 0).then(|| Replacement {
+        range: SourceRange::new(replace.end, replace.end + spaces),
+        text: String::new(),
+    });
+    (insert, cursor, edit)
 }
 
 /// What a command that changes the block writes: text in place of the typed command, and an
@@ -457,14 +519,15 @@ impl GardenIndex {
     /// The `/` commands whose names match `typed`, best first, and every command in
     /// Logseq's order when nothing is typed. Without `now`, the commands that write a day
     /// or the time are left out. Without `block`, the text and the typed command's range in
-    /// it, the commands that change the block are left out, and so are those that cannot
-    /// change the block that holds the command.
+    /// it, the commands that change the block or write lines are left out, and so are those
+    /// that cannot change the block that holds the command.
     pub(super) fn slash_command_candidates(
         &self,
         typed: &str,
         now: Option<ClockTime>,
         block: Option<(&str, SourceRange)>,
     ) -> Vec<Candidate> {
+        let typed_text = block;
         // Read once for all the commands that change the block.
         let block = block.and_then(|(text, replace)| TypedBlock::new(text, replace));
         let commands: Vec<(&str, Writes, Option<BlockChange>)> =
@@ -472,6 +535,7 @@ impl GardenIndex {
                 .into_iter()
                 .filter_map(|(name, writes)| match writes {
                     Writes::Text(..) => Some((name, writes, None)),
+                    Writes::Lines(..) => typed_text.map(|_| (name, writes, None)),
                     Writes::Day(_) | Writes::Time => now.map(|_| (name, writes, None)),
                     Writes::Change(change) => {
                         let today = now.map(ClockTime::date);
@@ -488,6 +552,12 @@ impl GardenIndex {
             .map(|(name, writes, change)| {
                 let (insert, cursor, block_edit) = match (writes, now, change) {
                     (Writes::Text(text, cursor), ..) => (text.to_owned(), Some(cursor), None),
+                    (Writes::Lines(lines, cursor), ..) => {
+                        let (text, replace) =
+                            typed_text.expect("the commands that write lines need the text");
+                        let (insert, cursor, edit) = lines_written(text, replace, lines, cursor);
+                        (insert, Some(cursor), edit)
+                    }
                     (Writes::Day(day), Some(now), _) => (
                         format!("[[{}]]", self.journal_title(day.date(now.date()))),
                         None,
@@ -580,9 +650,14 @@ mod tests {
         assert_eq!(labels(&all)[23..25], ["Deadline", "Scheduled"]);
         assert_eq!(labels(&all)[25..28], ["A", "B", "C"]);
         // Without the time, the days and the time are left out, and without the text the
-        // commands that change the block.
+        // commands that change the block or write lines.
         let text = index.slash_command_candidates("", None, None);
-        assert_eq!(text.len(), BASIC.len() + ADVANCED.len());
+        let writes_text = |command: &&(&str, Writes)| matches!(command.1, Writes::Text(..));
+        assert_eq!(
+            text.len(),
+            BASIC.iter().chain(&ADVANCED).filter(writes_text).count()
+        );
+        assert!(!labels(&text).contains(&"Code block"));
         assert!(!labels(&text).contains(&"Today"));
         assert!(!labels(&text).contains(&"TODO"));
     }
@@ -815,5 +890,81 @@ mod tests {
         assert!(is_property_line("empty::"));
         assert!(!is_property_line("a b:: c"));
         assert!(!is_property_line("see https://x.org::y"));
+    }
+
+    /// `text` after the command `name` is chosen at `|`, with the cursor written as `^`.
+    fn chosen_with_cursor(text: &str, name: &str) -> String {
+        let cursor = text.find('|').unwrap();
+        let text = text.replace('|', "");
+        let start = text[..cursor].rfind('/').unwrap();
+        let tail = text[cursor..]
+            .find(|c: char| !c.is_ascii_alphanumeric())
+            .map_or(text.len(), |at| cursor + at);
+        let replace = SourceRange::new(start, tail);
+        let candidate = index()
+            .slash_command_candidates(&text[start + 1..cursor], now(), Some((&text, replace)))
+            .into_iter()
+            .find(|candidate| candidate.label == name)
+            .unwrap();
+        let mut insert = candidate.insert.clone();
+        insert.insert(candidate.cursor.unwrap(), '^');
+        let mut written = text.clone();
+        if let Some(edit) = candidate.block_edit {
+            assert!(edit.range.start >= replace.end);
+            written.replace_range(edit.range.start..edit.range.end, &edit.text);
+        }
+        written.replace_range(replace.start..replace.end, &insert);
+        written
+    }
+
+    #[test]
+    fn a_code_block_opens_where_the_block_text_starts() {
+        assert_eq!(
+            chosen_with_cursor("- /code|", "Code block"),
+            "- ```^\n  ```"
+        );
+        assert_eq!(
+            chosen_with_cursor("- a\n\t- /co|\n- b", "Code block"),
+            "- a\n\t- ```^\n\t  ```\n- b"
+        );
+        // A later line of the block starts at its own indent.
+        assert_eq!(
+            chosen_with_cursor("- a\n  /code|", "Code block"),
+            "- a\n  ```^\n  ```"
+        );
+    }
+
+    #[test]
+    fn a_calculator_after_text_starts_on_the_next_line() {
+        assert_eq!(
+            chosen_with_cursor("\t- sum /calc|", "Calculator"),
+            "\t- sum \n\t  ```calc\n\t  ^\n\t  ```"
+        );
+    }
+
+    #[test]
+    fn text_after_the_command_goes_after_the_block() {
+        assert_eq!(
+            chosen_with_cursor("- /code|  tail\n- b", "Code block"),
+            "- ```^\n  ```\n  tail\n- b"
+        );
+        assert_eq!(
+            chosen_with_cursor("- /calc|x", "Calculator"),
+            "- ```calc\n  ^\n  ```"
+        );
+    }
+
+    #[test]
+    fn the_code_block_commands_follow_logseqs_order() {
+        let names: Vec<&str> = slash_commands(TaskWorkflow::Now)
+            .into_iter()
+            .map(|(name, _)| name)
+            .collect();
+        let query = names
+            .iter()
+            .position(|name| *name == "Query function")
+            .unwrap();
+        assert_eq!(names[query + 1], "Calculator");
+        assert_eq!(names.last(), Some(&"Code block"));
     }
 }
