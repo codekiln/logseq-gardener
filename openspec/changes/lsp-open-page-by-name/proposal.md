@@ -24,7 +24,7 @@ None.
 - `crates/logseq-gardener-lsp/src/features/commands.rs`: the two commands.
 - `tests/lsp_pages.rs`: end-to-end tests.
 - `.mise/tasks/lsp/nvim-check`, `lsg/How To/Edit a Garden in Neovim`, `lsg/Ref/Command Line` and the `lsg lsp` help text.
-- The warning about a name that breaks the garden's URL-safe rule follows in a separate change, once #957's change, `lsp-url-safe-page-names`, is on `main`.
+- [Issue #962 · Offer the URL-safe name when :LsgPage creates a page](https://github.com/codekiln/logseq-gardener/issues/962) tracks the warning about a page name that breaks the garden's URL-safe rule. A developer can add the warning once [PR #960 · warn about page names that are not URL-safe](https://github.com/codekiln/logseq-gardener/pull/960) is on `main`.
 - No new dependencies.
 
 ## Citations
