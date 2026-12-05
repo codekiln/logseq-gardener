@@ -6,7 +6,8 @@
 //! `)` after the cursor. The server tells the SDK the local date, so `[[today`, `[[tomorrow`
 //! and `[[yesterday` offer that day's journal, and `SCHEDULED: <` offers the days from today.
 //! A block command such as `<query` writes its block as a snippet with the cursor inside,
-//! when the client takes snippets.
+//! when the client takes snippets. A `/` command that changes the block, such as `/TODO`,
+//! removes the typed command and edits the block's first line with `additionalTextEdits`.
 
 use logseq_gardener_sdk::index::{Candidate, CandidateKind, LineIndex, completion_context_with};
 use lsp_types::{
@@ -52,9 +53,13 @@ pub(crate) fn completion(server: &mut Server, params: CompletionParams) -> Answe
         return Ok(CompletionList::default());
     };
     let here = server.paths.relative_uri(uri);
-    let found = server
-        .index
-        .completions_in(here.as_deref(), Some(clock::now()), &context, LIMIT);
+    let found = server.index.completions_in(
+        here.as_deref(),
+        Some(clock::now()),
+        Some(text),
+        &context,
+        LIMIT,
+    );
     let snippets = server
         .client
         .text_document
@@ -81,8 +86,16 @@ pub(crate) fn completion(server: &mut Server, params: CompletionParams) -> Answe
         .enumerate()
         .map(|(rank, mut candidate)| {
             let write = candidate.write_id.take();
+            let block_edit = candidate.block_edit.clone();
             let snippets = snippets.then_some(line_indent);
             let mut item = item(candidate, rank, range, snippets);
+            // A `/` command that changes the block, such as `/TODO`, edits its first line.
+            if let Some(edit) = block_edit {
+                item.additional_text_edits = Some(vec![TextEdit {
+                    range: Range::new(position(edit.range.start), position(edit.range.end)),
+                    new_text: edit.text,
+                }]);
+            }
             // A new block id: written with the item in this buffer, by a command elsewhere.
             if let Some(write) = write {
                 if here.as_deref() == Some(write.path.as_path()) {
@@ -107,9 +120,19 @@ pub(crate) fn completion(server: &mut Server, params: CompletionParams) -> Answe
 /// `snippets` holds the indent of the cursor's line when the client takes snippets.
 fn item(candidate: Candidate, rank: usize, range: Range, snippets: Option<&str>) -> CompletionItem {
     let detail = match (candidate.kind, &candidate.page, candidate.uses) {
-        // The block's first line, such as `#+BEGIN_QUERY`, or the text a `/` command writes.
+        // The block's first line, such as `#+BEGIN_QUERY`, or the text a `/` command writes,
+        // such as `<ins></ins>` or `TODO`.
         (CandidateKind::BlockCommand | CandidateKind::SlashCommand, ..) => {
-            candidate.insert.lines().next().map(str::to_owned)
+            let written = match &candidate.block_edit {
+                Some(edit) if candidate.insert.is_empty() => edit.text.as_str(),
+                _ => candidate.insert.as_str(),
+            };
+            written
+                .lines()
+                .next()
+                .map(str::trim)
+                .filter(|line| !line.is_empty())
+                .map(str::to_owned)
         }
         _ if candidate.day.is_some() => candidate.day.map(|day| day.word().to_owned()),
         (CandidateKind::Alias, Some(page), _) => Some(format!("alias of {page}")),

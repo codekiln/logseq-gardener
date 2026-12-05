@@ -53,15 +53,25 @@ impl Buffer {
         (answer, text)
     }
 
-    /// The buffer's text after the client accepts the item labelled `label`.
+    /// The buffer's text after the client accepts the item labelled `label`, with its
+    /// `additionalTextEdits`.
     fn accept(&mut self, typed: &str, label: &str) -> String {
         let (answer, text) = self.complete(typed);
-        let edit = &item(&answer, label)["textEdit"];
+        let item = item(&answer, label);
         let utf8 = self.client.utf8;
-        let start = client::offset_of(&text, &edit["range"]["start"], utf8);
-        let end = client::offset_of(&text, &edit["range"]["end"], utf8);
+        let mut edits: Vec<(usize, usize, &str)> = std::iter::once(&item["textEdit"])
+            .chain(item["additionalTextEdits"].as_array().into_iter().flatten())
+            .map(|edit| {
+                let start = client::offset_of(&text, &edit["range"]["start"], utf8);
+                let end = client::offset_of(&text, &edit["range"]["end"], utf8);
+                (start, end, edit["newText"].as_str().unwrap())
+            })
+            .collect();
+        edits.sort_by_key(|&(start, ..)| std::cmp::Reverse(start));
         let mut text = text;
-        text.replace_range(start..end, edit["newText"].as_str().unwrap());
+        for (start, end, new_text) in edits {
+            text.replace_range(start..end, new_text);
+        }
         text
     }
 }
@@ -570,7 +580,7 @@ fn a_slash_after_white_space_offers_logseqs_slash_commands() {
         "- see <ins></ins> more"
     );
     // Today's journal and the time, from the local clock.
-    let (answer, _) = buffer.complete("- /tod|");
+    let (answer, _) = buffer.complete("- /toda|");
     let today = item(&answer, "Today")["textEdit"]["newText"]
         .as_str()
         .unwrap();
@@ -597,5 +607,33 @@ fn a_slash_after_white_space_offers_logseqs_slash_commands() {
     assert!(labels(&answer).is_empty());
     let (answer, _) = buffer.complete("- [[Fruit/Pe|");
     assert!(!labels(&answer).contains(&"Page reference"));
+    assert_eq!(buffer.client.shutdown().code(), Some(0));
+}
+
+#[test]
+fn a_slash_command_that_changes_the_block_edits_its_first_line() {
+    let garden = Garden::copy();
+    let mut buffer = Buffer::open(&garden, Options::default());
+    let (answer, _) = buffer.complete("- buy pears /todo|");
+    let todo = item(&answer, "TODO");
+    assert_eq!(todo["detail"], "TODO");
+    assert_eq!(todo["textEdit"]["newText"], "");
+    assert_eq!(
+        buffer.accept("- buy pears /todo|", "TODO"),
+        "- TODO buy pears "
+    );
+    assert_eq!(
+        buffer.accept("- TODO buy pears /a|", "A"),
+        "- TODO [#A] buy pears "
+    );
+    assert_eq!(
+        buffer.accept("- Pears\n  more about pears /h2|", "h2"),
+        "- ## Pears\n  more about pears "
+    );
+    // On an empty block the change takes the command's place.
+    assert_eq!(buffer.accept("- /done|", "DONE"), "- DONE ");
+    // A first line that is a property holds no text to mark.
+    let (answer, _) = buffer.complete("- id:: 1\n  /todo|");
+    assert!(!labels(&answer).contains(&"TODO"));
     assert_eq!(buffer.client.shutdown().code(), Some(0));
 }
