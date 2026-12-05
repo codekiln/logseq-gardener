@@ -55,7 +55,7 @@ if folds is None:
 journal = next((block for block in blocks() if "lsg.openJournal" in "\n".join(block)), None)
 if journal is None:
     sys.exit(f"error: {page} has no lua code block with the journal command")
-# The page's page command: the lua code block that runs lsg.openPage.
+# The page's :LsgPage command: the lua code block that runs lsg.openPage.
 pages = next((block for block in blocks() if "lsg.openPage" in "\n".join(block)), None)
 if pages is None:
     sys.exit(f"error: {page} has no lua code block with the page command")
