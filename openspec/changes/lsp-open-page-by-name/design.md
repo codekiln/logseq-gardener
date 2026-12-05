@@ -24,7 +24,7 @@ Some gardens sit in a folder of a repository, such as `logseq-gardener-docs/` in
 
 ## Decisions
 
-### A server command that opens a page by name
+### The server shows the page and writes no file
 
 `lsg.openPage` takes a page name, finds its file with `destinations`, sends `window/showDocument`, and answers with `uri`, `title` and `exists`, the same shape as `lsg.openJournal`. When the name matches several files, it opens the one that sorts first by path, as `lsg.openJournal` does. For a page with a file, `title` is the page's title, so `Malus` gets `Fruit/Apple`. For a new page, `title` is the typed name with the spaces at its ends trimmed. An empty name is an error.
 
@@ -34,7 +34,7 @@ The server writes nothing. The alternative was a workspace edit that creates the
 
 The documented Neovim command puts `-` in the buffer of a new page after the server answers, when the buffer is empty, leaving it modified and unsaved. Logseq saves an empty block as `-`, and the `Create the page` code action writes the same. Doing this in the editor keeps the server free of edits to files that do not exist, which other editors handle differently.
 
-### Completion from the server, through the command line
+### Neovim's command line completes names from the server
 
 `lsg.pageNames` takes the typed text and answers with the names completion after `[[` would offer for it, as plain strings, at most `LIMIT` of them. The server builds the same `PageLink` context the completion request builds, so both rank names alike.
 
@@ -42,7 +42,7 @@ The documented Neovim command puts `-` in the buffer of a new page after the ser
 
 `workspace/symbol` was the alternative source. It finds pages by a fuzzy name but leaves out namespace parents and journal dates, and ranks without the namespace levels that make `Fruit/` useful.
 
-### The namespace of the current page
+### The server tells Neovim the current page's namespace
 
 `lsg.pageNames` also takes an optional document URI and answers with the namespace of that document's page title, with its final `/`, such as `LazyVim/Log/26/12/` for `LazyVim/Log/26/12/05-Sat`, or an empty string for a page outside any namespace. The server reads the title, which can differ from the file name when a page has `title::` or a `%` escape. `<localleader>O` types `:LsgPage `, then that namespace, and leaves the command line open for the rest of the name.
 
