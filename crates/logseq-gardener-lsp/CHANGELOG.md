@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.98](https://github.com/codekiln/logseq-gardener/compare/v0.0.97...v0.0.98) - 2026-12-05
+
+### Added
+
+- *(lsp)* link a YouTube timestamp to a video an embed shows (#907)
+
 ## [0.0.96](https://github.com/codekiln/logseq-gardener/compare/v0.0.95...v0.0.96) - 2026-12-04
 
 ### Added
