@@ -36,7 +36,7 @@ The documented Neovim command puts `-` in the buffer of a new page after the ser
 
 ### Neovim's command line completes names from the server
 
-`lsg.pageNames` takes the typed text and answers with the names completion after `[[` would offer for it, as plain strings, at most `LIMIT` of them. The server builds the same `PageLink` context the completion request builds, so both rank names alike.
+`lsg.pageNames` takes the typed text and answers with the names that completion after `[[` would offer for it, as plain strings, at most 100 of them, the same limit `[[` completion uses. The server builds the same `PageLink` context the completion request builds, so both rank names alike.
 
 `:LsgPage` is a user command with one argument and a completion function that calls `lsg.pageNames`. Neovim's command line already completes as the person types with `blink.cmp` in LazyVim, and with `Tab` without it, so the command needs no prompt window of its own. Neovim splits the argument at spaces for completion, but passes the whole argument, spaces included, to the command. The completion function therefore sends the whole argument to the server and returns each name without the part before the last word, keeping only names that start with that part.
 
