@@ -2,8 +2,8 @@
 //!
 //! [`completion_context`] reads the text around an offset and reports a page link, a tag, a
 //! block reference, a property key, a property value, the destination of a link to a file
-//! in `assets/` or the date after `SCHEDULED: <` and `DEADLINE: <`, with the text typed so
-//! far and the range a chosen candidate replaces. It
+//! in `assets/`, the date after `SCHEDULED: <` and `DEADLINE: <` or a block command after
+//! `<`, with the text typed so far and the range a chosen candidate replaces. It
 //! reads the line as text, because a half-typed `[[Fru` is not a link the parser knows yet. [`GardenIndex::completions`] lists and ranks
 //! the candidates for a context.
 //!
@@ -22,6 +22,7 @@ use std::cmp::Ordering;
 use std::collections::BTreeSet;
 use std::path::Path;
 
+use super::block_commands::block_command_candidates;
 use super::planning_dates::{PLANNING_OPENERS, date_candidates};
 use super::{ASSETS_DIRECTORY, BlockIdWrite, GardenIndex, SourceRange, id_line_edit, new_block_id};
 use crate::ast::Inline;
@@ -54,6 +55,9 @@ pub enum CompletionKind {
     /// a chosen date also writes the `>` that ends it; without, a time or a repeater
     /// follows the date and stays.
     PlanningDate { close: bool },
+    /// A block command such as `query` after a `<` that starts the text of a line. `indent`
+    /// is what each line after the first of the written block starts with.
+    BlockCommand { indent: String },
 }
 
 /// What is being typed at a cursor, and the source a chosen candidate replaces.
@@ -88,6 +92,8 @@ pub enum CandidateKind {
     AssetFile,
     /// A date after `SCHEDULED: <` or `DEADLINE: <`, written `yyyy-MM-dd EEE`.
     Date,
+    /// A block command, which writes an empty block such as `#+BEGIN_QUERY` … `#+END_QUERY`.
+    BlockCommand,
 }
 
 /// A day named by its distance from today, as Logseq's `/today`, `/tomorrow` and
@@ -165,6 +171,8 @@ pub struct Candidate {
     /// For a block that writes no id: the new id the candidate inserts and the line that
     /// writes it on the block.
     pub write_id: Option<BlockIdWrite>,
+    /// Where the cursor goes in [`Candidate::insert`], as a byte offset, when not at its end.
+    pub cursor: Option<usize>,
 }
 
 /// The ranked candidates for one context.
@@ -220,6 +228,7 @@ pub fn completion_context_with(
         after: text[offset..line_end].trim_end_matches('\r'),
     };
     line.planning()
+        .or_else(|| line.block_command())
         .or_else(|| line.asset())
         .or_else(|| line.bracket())
         .or_else(|| line.tag())
@@ -277,6 +286,41 @@ impl Line<'_> {
         let close = inside[tail..].trim().is_empty();
         let tail = if close { end + 1 } else { tail };
         Some(self.context(CompletionKind::PlanningDate { close }, typed, tail))
+    }
+
+    /// A `<` that starts the text of a line, after its indent and any `- `, followed by
+    /// letters. Nothing but the rest of the word may follow the cursor on the line. The
+    /// lines after the first of the block start with the line's indent, and two spaces more
+    /// after a bullet, as Logseq writes the lines of a block.
+    fn block_command(&self) -> Option<CompletionContext> {
+        let indent = &self.before[..self.before.len() - self.before.trim_start().len()];
+        let body = &self.before[indent.len()..];
+        let (bullet, body) = match body.strip_prefix("- ") {
+            Some(rest) => (true, rest),
+            None => (false, body),
+        };
+        let typed = body.strip_prefix('<')?;
+        if !typed.chars().all(|c| c.is_ascii_alphabetic()) {
+            return None;
+        }
+        let tail = self
+            .after
+            .find(|c: char| !c.is_ascii_alphabetic())
+            .unwrap_or(self.after.len());
+        if !self.after[tail..].trim().is_empty() {
+            return None;
+        }
+        let indent = if bullet {
+            format!("{indent}  ")
+        } else {
+            indent.to_owned()
+        };
+        Some(CompletionContext {
+            kind: CompletionKind::BlockCommand { indent },
+            typed: typed.to_owned(),
+            replace: SourceRange::new(self.offset - typed.len() - 1, self.offset + tail),
+            needs_space: false,
+        })
     }
 
     /// The destination of a link or an image, open after `](`, that Logseq reads as a file
@@ -515,6 +559,9 @@ impl GardenIndex {
             CompletionKind::PlanningDate { close } => {
                 (date_candidates(&context.typed, today, *close), true)
             }
+            CompletionKind::BlockCommand { indent } => {
+                (block_command_candidates(&context.typed, indent), false)
+            }
         };
         let partial = pages || candidates.len() > limit;
         candidates.truncate(limit);
@@ -693,6 +740,7 @@ impl GardenIndex {
                     page: name.page.clone(),
                     uses: None,
                     write_id: None,
+                    cursor: None,
                 }
             })
             .collect()
@@ -828,6 +876,7 @@ impl GardenIndex {
                     page: Some(page_of(block.document)),
                     uses: None,
                     write_id,
+                    cursor: None,
                 })
             })
             .collect()
@@ -894,6 +943,7 @@ fn counted<'a>(
             page: None,
             uses: Some(count),
             write_id: None,
+            cursor: None,
         })
         .collect()
 }
@@ -1043,6 +1093,29 @@ mod tests {
         assert_eq!(read("- ((a)) [[x|"), entry(PageLink, "x", "x"));
         assert_eq!(at("- [[Fruit]] and|"), None);
         assert_eq!(at("- ((done)) and|"), None);
+    }
+
+    #[test]
+    fn reads_block_commands_where_a_line_starts() {
+        let command = |indent: &str| CompletionKind::BlockCommand {
+            indent: indent.into(),
+        };
+        assert_eq!(read("- <que|"), entry(command("  "), "que", "<que"));
+        assert_eq!(read("\t- <|"), entry(command("\t  "), "", "<"));
+        assert_eq!(
+            read("- Block\n  <q|uer"),
+            entry(command("  "), "q", "<quer")
+        );
+        assert_eq!(read("<src|"), entry(command(""), "src", "<src"));
+        // Inside a line, before other text, and an HTML tag.
+        assert_eq!(at("- see <q|"), None);
+        assert_eq!(at("- <q| more"), None);
+        assert_eq!(at("- <ins>|"), None);
+        // The date after `SCHEDULED: <` is still a date.
+        assert!(matches!(
+            at("- Sow\n  SCHEDULED: <|").map(|c| c.kind),
+            Some(CompletionKind::PlanningDate { .. })
+        ));
     }
 
     #[test]

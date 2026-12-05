@@ -107,6 +107,7 @@ impl GardenIndex {
                     page: None,
                     uses: None,
                     write_id: None,
+                    cursor: None,
                 }
             })
             .collect()
