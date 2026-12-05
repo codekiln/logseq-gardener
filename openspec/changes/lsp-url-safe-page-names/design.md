@@ -20,7 +20,7 @@ Most page files in codekiln's encode garden have a space or a `%` in the name, a
 
 ### Turn the check on with `:lsg/url-safe-page-names true`
 
-The rule is codekiln's, and Logseq itself is happy with spaces, so the check is off by default. The key goes in `logseq/config.edn` beside `:lsg/plugins` and `:lsg/offline`, the other `lsg` settings of a garden, so the garden carries its own rule and every editor that runs `lsg lsp` on it agrees. The name says what the garden promises: its page names are URL-safe. A setting in the editor's configuration was the alternative, but codekiln opens several gardens, only some of which follow the rule.
+The check is off unless a garden turns it on, because Logseq accepts spaces and most gardens use them. A person turns it on by adding `:lsg/url-safe-page-names true` to the garden's `logseq/config.edn`, beside `:lsg/plugins` and `:lsg/offline`, so every editor that runs `lsg lsp` on that garden gives the same warnings. The key's name states the garden's rule: its page names are URL-safe. codekiln opens several gardens and only some of them follow the rule, so a setting in the editor's configuration would turn the check on in the wrong gardens.
 
 The key is read with the other settings in `GardenSettings`, so a change to `config.edn` reloads it as it reloads every setting, and the server publishes the open documents' diagnostics again.
 
