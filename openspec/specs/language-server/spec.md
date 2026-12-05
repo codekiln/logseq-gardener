@@ -132,7 +132,7 @@ The docs graph SHALL hold the page `lsg/How To/Edit a Garden in Neovim` with a N
 
 ### Requirement: Go to definition
 
-The server SHALL answer `textDocument/definition` from `GardenIndex::definition_at`. On a page link, tag, page embed or page name in a property value it SHALL return the location of the page's file at line 0, character 0, following aliases, namespace names and journal dates in any format Logseq accepts. On a block reference, block embed or `id::` value it SHALL return the location of the block's first line. For a page or journal without a file it SHALL return a location in the file Logseq would create, at line 0, character 0, and SHALL create no file. For a name several pages answer to it SHALL return one location per page. It SHALL return null in ordinary text and an empty list for a block id that no block writes and for a property key.
+The server SHALL answer `textDocument/definition` from `GardenIndex::definition_at`. On a page link, tag, page embed or page name in a property value it SHALL return the location of the page's file at line 0, character 0, following aliases, namespace names and journal dates in any format Logseq accepts. On a block reference, block embed or `id::` value it SHALL return the location of the block's first line. For a page or journal without a file it SHALL return a location in the file Logseq would create, at line 0, character 0, and SHALL create no file. For a name several pages answer to it SHALL return one location per page. On a property key it SHALL return the location of the key's page, named as Logseq names it, unless `:property-pages/enabled?` is neither `true` nor `nil`. It SHALL return null in ordinary text and an empty list for a block id that no block writes and for a property key when property pages are off.
 
 #### Scenario: Each kind of page link
 
@@ -158,6 +158,16 @@ The server SHALL answer `textDocument/definition` from `GardenIndex::definition_
 
 - **WHEN** a client asks for the definition of `((66f1a2b0-0000-4000-8000-000000000004))` or of `{{embed ((66f1a2b0-0000-4000-8000-000000000002))}}`, with `utf-8` or `utf-16` positions
 - **THEN** the answer is the range of the first line of the block that writes the id, from its dash to the end of the line
+
+#### Scenario: A property key
+
+- **WHEN** a client asks for the definition of `serves` in `serves:: 8` of the fixture garden, and of `Due_Date` in a page that writes `Due_Date:: soon`
+- **THEN** the answers are line 0, character 0 of `pages/serves.md` and of `pages/due-date.md`, and neither file exists afterwards
+
+#### Scenario: A property key with property pages off
+
+- **WHEN** `logseq/config.edn` holds `:property-pages/enabled? false` and a client asks for the definition of `serves`
+- **THEN** the answer is an empty list
 
 #### Scenario: Ordinary text
 
@@ -195,7 +205,7 @@ The server SHALL answer `textDocument/references` from `GardenIndex::subject_at`
 
 ### Requirement: Hover
 
-The server SHALL answer `textDocument/hover` from `GardenIndex::summary_at` with Markdown content and the range of the occurrence under the pointer. It SHALL answer null in ordinary text and on a property key.
+The server SHALL answer `textDocument/hover` from `GardenIndex::summary_at` with Markdown content and the range of the occurrence under the pointer. On a property key it SHALL show the summary of the key's page, with the key's range, unless `:property-pages/enabled?` is neither `true` nor `nil`. It SHALL answer null in ordinary text and on a property key when property pages are off.
 
 #### Scenario: A block embed
 
@@ -216,6 +226,16 @@ The server SHALL answer `textDocument/hover` from `GardenIndex::summary_at` with
 
 - **WHEN** a client hovers a block reference whose id no block writes
 - **THEN** the value is `No block has this id.`
+
+#### Scenario: A property key
+
+- **WHEN** a client hovers `serves` in `serves:: 8`
+- **THEN** the value starts with `**serves**`, names `pages/serves.md` as the file go to definition opens, and the range covers `serves`
+
+#### Scenario: A property key with property pages off
+
+- **WHEN** `logseq/config.edn` holds `:property-pages/enabled? false` and a client hovers `serves`
+- **THEN** the answer is null
 
 ### Requirement: Publish diagnostics for open documents
 
