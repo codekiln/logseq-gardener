@@ -1,6 +1,6 @@
 ## Why
 
-codekiln wants a page's name, its file name and its published URL to be the same string, so the address of a page can be typed from its name on a phone. A space becomes `%20` in the URL, and `#`, `?` or `:` become `%` escapes in the file name too. In the encode garden, 6,339 of 10,230 page files on 2026-12-05 had a space or a `%` in the name. Renaming them by hand with `<leader>cr` means working out each new name, and nothing in the editor shows which names break the rule. The rule is codekiln's choice, not Logseq's, so most gardens must see nothing. A pre-commit check in codekiln's dotfiles would catch new names only; the language server can show the problem on the page that is open and offer the new name through the rename it already has.
+codekiln wants a page's name, its file name and its published URL to be the same string, so the address of a page can be typed from its name on a phone. A space becomes `%20` in the URL, and `#`, `?` or `:` become `%` escapes in the file name too. Most page files in codekiln's encode garden have a space or a `%` in the name. Renaming them by hand with `<leader>cr` means working out each new name, and nothing in the editor shows which names break the rule. The rule is codekiln's choice, not Logseq's, so most gardens must see nothing. A pre-commit check in codekiln's dotfiles would catch new names only; the language server can show the problem on the page that is open and offer the new name through the rename it already has.
 
 ## What Changes
 

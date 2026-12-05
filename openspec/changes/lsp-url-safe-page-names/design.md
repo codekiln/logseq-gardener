@@ -2,7 +2,7 @@
 
 codekiln wants each page's name, file name and published URL to be the same string, apart from `/` becoming `___` on disk, as [My/Principle/Referential-Transparency](https://github.com/codekiln/logseq-encode-garden/blob/main/pages/My___Principle___Referential-Transparency.md) describes. A space breaks this, because a URL writes it as `%20`, and so does any character that Logseq 0.10.9's `tri-lb-file-name-sanity` writes as a `%` escape in a file name. `lsg` already computes Logseq's file name for a page in `page_file_name` in `file_names.rs`, and `lsg lsp` already renames a page with `textDocument/rename`: it moves the file, rewrites every link, tag, embed and property value, merges into a page that already has the new title, and refuses a name that is another page's alias.
 
-Codekiln's encode garden had 6,339 of 10,230 page files with a space or a `%` in the name on 2026-12-05. Many are question pages whose titles end with `?`, such as `1Password/Q/Can I …?`. codekiln's Neovim configuration starts `lsg lsp` with the folder that holds `logseq/config.edn` as its root, so a garden in a folder of a repository, such as `logseq-gardener-docs/`, is the server's root like any other garden.
+Most page files in codekiln's encode garden have a space or a `%` in the name, and many of them are question pages whose titles end with `?`, such as `1Password/Q/Can I …?`. codekiln's Neovim configuration starts `lsg lsp` with the folder that holds `logseq/config.edn` as its root, so a garden in a folder of a repository, such as `logseq-gardener-docs/`, is the server's root like any other garden.
 
 ## Goals / Non-Goals
 
