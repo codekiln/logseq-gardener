@@ -97,6 +97,8 @@ pub(super) struct Shell {
     /// The head tags of an installable site; with them, the More menu holds a hidden Install
     /// app item.
     pub install: Option<String>,
+    /// The `rel="icon"` and `apple-touch-icon` links that the garden's `:lsg/favicon` key names.
+    pub favicon: Option<String>,
     /// Whether the site offers offline reading; with it, the More menu holds the two hidden
     /// offline items.
     pub offline: bool,

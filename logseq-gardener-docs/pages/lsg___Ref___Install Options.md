@@ -1,5 +1,5 @@
 tags:: [[Diataxis/Reference]]
-see-also:: [[lsg/How To/Install a Published Garden as an App]], [[lsg/Ref/Publish Options]], [[lsg/Ref/First-Party Plugins]]
+see-also:: [[lsg/How To/Install a Published Garden as an App]], [[lsg/Ref/Publish Options]], [[lsg/Ref/First-Party Plugins]], [[lsg/Ref/Favicon Options]]
 
 - # Install Options Reference
 	- ## Overview
@@ -77,3 +77,4 @@ see-also:: [[lsg/How To/Install a Published Garden as an App]], [[lsg/Ref/Publis
 	- ## Related
 		- [[lsg/Ref/Publish Options]] lists the options of `lsg publish`.
 		- [[lsg/Ref/First-Party Plugins]] describes the other key that a garden's `logseq/config.edn` holds for `lsg`.
+		- [[lsg/Ref/Favicon Options]] describes the key for browser-tab icons, whose `:apple-touch-icon` entry replaces this key's `apple-touch-icon` link.

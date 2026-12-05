@@ -1094,6 +1094,58 @@ fn publish_help_describes_the_install_key_and_names_its_reference_page() {
 }
 
 #[test]
+fn publish_help_describes_the_favicon_key_and_names_its_reference_page() {
+    let help = Command::new(env!("CARGO_BIN_EXE_lsg"))
+        .args(["publish", "help", "section", "favicons"])
+        .output()
+        .unwrap();
+    assert!(help.status.success());
+    let help = String::from_utf8_lossy(&help.stdout);
+    for part in [
+        ":lsg/favicon {:svg \"assets/favicon.svg\"",
+        "favicon.ico, lsg-favicon.png, lsg-favicon.svg and lsg-apple-touch-icon.png",
+        "lsg/Ref/Favicon Options (https://codekiln.github.io/logseq-gardener/lsg/Ref/Favicon%20Options/)",
+    ] {
+        assert!(help.contains(part), "{part} in {help}");
+    }
+}
+
+#[test]
+fn cli_favicon_key_copies_the_icons_and_key_errors_fail_without_output() {
+    let f = Fixture::new();
+    f.write("pages/Notes.md", "- Visible\n");
+    f.write(
+        "assets/favicon.svg",
+        "<svg xmlns=\"http://www.w3.org/2000/svg\"/>",
+    );
+    let config = |favicon: &str| {
+        f.write(
+            "logseq/config.edn",
+            &format!("{{:publishing/all-pages-public? true {favicon}}}"),
+        );
+    };
+    config(r#":lsg/favicon {:svg "assets/favicon.svg"}"#);
+    let output = f.0.join("with-favicon");
+    let result = f.publish(&output, &["--include", "Notes"]);
+    assert!(result.status.success(), "{result:?}");
+    assert!(output.join("lsg-favicon.svg").is_file());
+    let page = fs::read_to_string(output.join("index.html"))
+        .or_else(|_| fs::read_to_string(output.join("pages.html")))
+        .unwrap();
+    assert!(page.contains("<link rel=\"icon\" type=\"image/svg+xml\" href=\"lsg-favicon.svg\">"));
+    config(r#":lsg/favicon {:icon "assets/favicon.svg"}"#);
+    let failed = f.0.join("failed");
+    let result = f.publish(&failed, &["--include", "Notes"]);
+    assert_eq!(result.status.code(), Some(1));
+    assert!(result.stdout.is_empty());
+    let stderr = String::from_utf8_lossy(&result.stderr);
+    for part in ["logseq/config.edn", ":lsg/favicon", ":icon"] {
+        assert!(stderr.contains(part), "{part} in {stderr}");
+    }
+    assert!(!failed.exists());
+}
+
+#[test]
 fn cli_offline_key_writes_the_worker_and_key_errors_fail_without_output() {
     let f = Fixture::new();
     f.write("pages/Notes.md", "- Visible\n");
