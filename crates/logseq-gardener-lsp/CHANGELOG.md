@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.100](https://github.com/codekiln/logseq-gardener/compare/v0.0.99...v0.0.100) - 2026-12-05
+
+### Added
+
+- *(lsp)* complete Logseq's < block commands, such as <query and <src (#917)
+
 ## [0.0.98](https://github.com/codekiln/logseq-gardener/compare/v0.0.97...v0.0.98) - 2026-12-05
 
 ### Added
