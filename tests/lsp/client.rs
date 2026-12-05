@@ -210,6 +210,8 @@ pub struct Options {
     pub refreshes_tokens: bool,
     /// Take snippets in completion items.
     pub snippets: bool,
+    /// Show code actions that cannot run, with `codeAction.disabledSupport`.
+    pub disabled_actions: bool,
 }
 
 impl Default for Options {
@@ -224,6 +226,7 @@ impl Default for Options {
             refreshes_hints: true,
             refreshes_tokens: true,
             snippets: false,
+            disabled_actions: false,
         }
     }
 }
@@ -367,6 +370,7 @@ impl Client {
                         "completion": {
                             "completionItem": {"snippetSupport": options.snippets},
                         },
+                        "codeAction": {"disabledSupport": options.disabled_actions},
                     },
                     "workspace": {
                         "didChangeWatchedFiles": {
