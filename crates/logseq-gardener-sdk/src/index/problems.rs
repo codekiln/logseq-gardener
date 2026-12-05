@@ -1,6 +1,6 @@
 //! The problems in one document: references Logseq cannot follow, block ids it will
 //! change, links to asset files that do not exist, planning dates whose weekday names
-//! another day and, when the garden asks, page names that are not URL-safe.
+//! another day and, when the garden turns the check on, page names that are not URL-safe.
 //!
 //! [`GardenIndex::problems`] reads what the index already holds and asks the file system
 //! once for each asset link of the document, so an editor can ask again after every change.
@@ -226,7 +226,7 @@ impl GardenIndex {
 }
 
 impl GardenIndex {
-    /// The URL-safe name problem of a page, when the garden asks for the check.
+    /// The URL-safe name problem of a page, when the garden turns the check on.
     fn url_unsafe_page_name(&self, document: &IndexedDocument) -> Option<Problem> {
         if !self.settings().url_safe_page_names || document.document.kind != DocumentKind::Page {
             return None;

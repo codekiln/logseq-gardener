@@ -130,7 +130,7 @@ see-also:: [[lsg/Ref/Command Line]], [[lsg/Ref/Language Server/Performance]], [[
 				- a `{{embed [[page]]}}` whose page has no file, as a warning;
 				- a link or an image to a file in `assets/` that does not exist, such as `![photo](../assets/photo.png)`, as a warning;
 				- a `SCHEDULED:` or `DEADLINE:` date whose weekday names another day, such as `Mon` in `<2026-12-04 Mon>`, as a warning. Logseq reads the date and ignores the weekday, so its agenda shows Friday. To fix it, put the cursor on the weekday, press `gra`, or `<leader>ca` in LazyVim, and choose `Write the weekday Fri`.
-				- a page name that a URL would escape, as a warning, when your garden asks for this check. The section Keep page names URL-safe below shows how to turn it on.
+				- a page name with a space or a character Logseq writes as a `%` escape in the file name, as a warning, once you turn the check on as Keep page names URL-safe below describes.
 			- `:lua vim.diagnostic.setqflist()` lists the problems the server has reported, and `]d` and `[d` move between the ones in the current buffer. If your configuration turns diagnostics off, `:lua vim.diagnostic.enable(true)` shows them.
 			- The marks follow your edits, saved or not. Giving a block the missing id in another buffer clears the error on the reference, and changing one of two equal ids clears both errors. The warning on a link to an asset goes away when the file appears in `assets/`.
 			- A link or tag to a page without a file gets no mark, because linking a page is how Logseq creates it.
