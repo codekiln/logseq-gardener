@@ -5,7 +5,8 @@
 //! `lsg.blockReference` answers with the reference to the block at a position, and writes
 //! the block's `id::` line when it has none. `lsg.cycleTask` moves the block at a position,
 //! or every block of a range, to its next task state. `lsg.setPriority` writes a priority
-//! into the block at a position, or into every block of a range.
+//! into the block at a position, or into every block of a range. `lsg.unlinkedReferences`
+//! answers with the blocks of other pages that name a page without linking it.
 
 use std::collections::HashMap;
 use std::fs;
@@ -19,7 +20,7 @@ use logseq_gardener_sdk::journals::{JournalDate, parse_journal_reference};
 use lsp_types::request::{ApplyWorkspaceEdit, ShowDocument};
 use lsp_types::{
     ApplyWorkspaceEditParams, Command, CreateFile, CreateFileOptions, DocumentChangeOperation,
-    DocumentChanges, ExecuteCommandOptions, ExecuteCommandParams, MessageType, OneOf,
+    DocumentChanges, ExecuteCommandOptions, ExecuteCommandParams, Location, MessageType, OneOf,
     OptionalVersionedTextDocumentIdentifier, Position, Range, ResourceOp, ShowDocumentParams,
     TextDocumentEdit, TextDocumentIdentifier, TextDocumentPositionParams, TextEdit, Uri,
     WorkspaceEdit,
@@ -29,6 +30,7 @@ use serde_json::{Value, json};
 
 use crate::clock;
 use crate::dispatch::{Answer, failed, invalid};
+use crate::features::definition::location;
 use crate::server::Server;
 
 pub(crate) const WRITE_BLOCK_ID: &str = "lsg.writeBlockId";
@@ -36,6 +38,7 @@ pub(crate) const OPEN_JOURNAL: &str = "lsg.openJournal";
 pub(crate) const BLOCK_REFERENCE: &str = "lsg.blockReference";
 pub(crate) const CYCLE_TASK: &str = "lsg.cycleTask";
 pub(crate) const SET_PRIORITY: &str = "lsg.setPriority";
+pub(crate) const UNLINKED_REFERENCES: &str = "lsg.unlinkedReferences";
 
 pub(crate) fn options() -> ExecuteCommandOptions {
     ExecuteCommandOptions {
@@ -45,6 +48,7 @@ pub(crate) fn options() -> ExecuteCommandOptions {
             BLOCK_REFERENCE.to_owned(),
             CYCLE_TASK.to_owned(),
             SET_PRIORITY.to_owned(),
+            UNLINKED_REFERENCES.to_owned(),
         ],
         ..ExecuteCommandOptions::default()
     }
@@ -86,8 +90,30 @@ pub(crate) fn execute_command(
         BLOCK_REFERENCE => block_reference(server, params.arguments),
         CYCLE_TASK => cycle_task(server, params.arguments),
         SET_PRIORITY => set_priority(server, params.arguments),
+        UNLINKED_REFERENCES => unlinked_references(server, params.arguments),
         command => Err(invalid(format!("lsg lsp has no command {command}"))),
     }
+}
+
+/// The location of the first mention in each block of another page that names the page at a
+/// URI without a link, as Logseq lists the page's unlinked references. A URI outside the
+/// garden, or of a page with no file, gets an empty list.
+fn unlinked_references(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>> {
+    let Some(Value::String(uri)) = arguments.first() else {
+        return Err(invalid(format!(
+            "{UNLINKED_REFERENCES} takes the URI of a page as its argument"
+        )));
+    };
+    let Some(path) = server.paths.relative_uri(uri) else {
+        return Ok(Some(json!([])));
+    };
+    let locations: Vec<Location> = server
+        .index
+        .unlinked_references(&path)
+        .into_iter()
+        .filter_map(|reference| location(server, &reference.path, reference.range))
+        .collect();
+    Ok(Some(json!(locations)))
 }
 
 /// Ask the editor to show a file of the garden and give it the focus. An editor that does

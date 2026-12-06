@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Run the Neovim configuration from the docs page in headless Neovim and check that lsg lsp attaches to a fixture page, that a link to a missing asset file shows a warning until the file appears, that completion after ](../assets/ offers that file, that a block folds with its children, that an inlay hint shows a referenced block's text and follows a change to that block in another buffer, that completion writes a new block id in another file, that go to definition opens the linked file, that :LsgJournal opens a day's journal and ]j and [j the day after and before, that :LsgCopyBlockRef copies a block reference and writes its id, that :LsgTask moves a block to its next task state, writing a CLOCK line as a task starts and ends, and with a range every block of the range, that :LsgPriority sets a block's priority and with a range every block's, that a code action creates the file of a linked page, that a code action turns a block into a page, that a rename rewrites links and file names, and that a rename to the title of another page merges the two pages and shows the page that received the blocks"
+#MISE description="Run the Neovim configuration from the docs page in headless Neovim and check that lsg lsp attaches to a fixture page, that a link to a missing asset file shows a warning until the file appears, that completion after ](../assets/ offers that file, that a block folds with its children, that an inlay hint shows a referenced block's text and follows a change to that block in another buffer, that completion writes a new block id in another file, that go to definition opens the linked file, that :LsgJournal opens a day's journal and ]j and [j the day after and before, that :LsgCopyBlockRef copies a block reference and writes its id, that :LsgTask moves a block to its next task state, writing a CLOCK line as a task starts and ends, and with a range every block of the range, that :LsgPriority sets a block's priority and with a range every block's, that :LsgUnlinked lists a page's unlinked references in the quickfix list, that a code action creates the file of a linked page, that a code action turns a block into a page, that a rename rewrites links and file names, and that a rename to the title of another page merges the two pages and shows the page that received the blocks"
 #USAGE flag "-h --help" help="Show task help"
 set -euo pipefail
 
@@ -69,7 +69,11 @@ if task is None:
 priority = next((block for block in blocks() if "lsg.setPriority" in "\n".join(block)), None)
 if priority is None:
     sys.exit(f"error: {page} has no lua code block with the priority command")
-open(target, "w", encoding="utf-8").write("\n".join(code + folds + journal + hints + copy + task + priority) + "\n")
+# The page's unlinked references command: the lua code block that runs lsg.unlinkedReferences.
+unlinked = next((block for block in blocks() if "lsg.unlinkedReferences" in "\n".join(block)), None)
+if unlinked is None:
+    sys.exit(f"error: {page} has no lua code block with the unlinked references command")
+open(target, "w", encoding="utf-8").write("\n".join(code + folds + journal + hints + copy + task + priority + unlinked) + "\n")
 PY
 
 cat >"$work/check.lua" <<'LUA'
@@ -317,6 +321,36 @@ step("[j", "journals/2026_01_02.md")
 if vim.uv.fs_stat(garden .. "/journals/2026_01_04.md") then
   fail(":LsgJournal created journals/2026_01_04.md")
 end
+
+-- :LsgUnlinked lists the blocks of other pages that write a page's title without a link. An
+-- unsaved buffer of pages/Kitchen.md writes fruit/pear as plain text and [[Fruit/Pear]].
+vim.cmd("edit " .. vim.fn.fnameescape("pages/Kitchen.md"))
+local kitchen = vim.api.nvim_get_current_buf()
+vim.api.nvim_buf_set_lines(kitchen, 0, -1, false, { "- Bake fruit/pear tarts", "- [[Fruit/Pear]] is a link" })
+vim.cmd("edit " .. vim.fn.fnameescape("pages/Fruit___Pear.md"))
+local attached_pear = vim.wait(20000, function()
+  return #vim.lsp.get_clients({ name = "logseq_gardener", bufnr = 0 }) > 0
+end, 50)
+if not attached_pear then
+  fail("no logseq_gardener client attached to pages/Fruit___Pear.md")
+end
+vim.fn.setqflist({}, "r")
+vim.cmd("LsgUnlinked")
+local listed = vim.wait(20000, function()
+  return #vim.fn.getqflist() > 0
+end, 50)
+if not listed then
+  fail(":LsgUnlinked filled no quickfix list")
+end
+local unlinked_items = vim.fn.getqflist()
+local unlinked_name = vim.api.nvim_buf_get_name(unlinked_items[1].bufnr)
+if #unlinked_items ~= 1 or unlinked_name:sub(-#"/pages/Kitchen.md") ~= "/pages/Kitchen.md"
+  or unlinked_items[1].lnum ~= 1 or unlinked_items[1].col ~= 8 then
+  fail((":LsgUnlinked listed %s"):format(vim.inspect(unlinked_items)))
+end
+io.stdout:write((":LsgUnlinked listed pages/Kitchen.md:%d:%d\n"):format(unlinked_items[1].lnum, unlinked_items[1].col))
+vim.cmd("cclose")
+vim.api.nvim_buf_delete(kitchen, { force = true })
 
 -- Complete `((cool` in pages/Recipes.md and pick a block that writes no id. As a completion
 -- plugin does, apply the item's text edit and run its command; Neovim applies the server's

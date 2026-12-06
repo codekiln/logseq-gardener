@@ -58,6 +58,7 @@ mod slash_commands;
 mod task_markers;
 mod templates;
 mod tokens;
+mod unlinked;
 mod video_links;
 
 use std::cmp::Ordering;

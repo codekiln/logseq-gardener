@@ -314,6 +314,36 @@ see-also:: [[lsg/Ref/Command Line]], [[lsg/Ref/Language Server/Performance]], [[
 			- To set the priority of several blocks at once, select their lines with `V` and run `:'<,'>LsgPriority B`. Each block that has a line in the selection gets the priority, and one `u` takes the whole change back.
 			- The server changes nothing and says why when the block has the priority already, when the cursor is in the page properties above the first block, and when the block's first line is empty, a property, or the start of a code block, a quote or a table. In a range, it leaves those blocks as they are and changes the others.
 			- To take a priority away, delete it, for example with `daW` on `[#A]`.
+		- ### 18. List a page's unlinked references
+			- Below each page, Logseq lists its unlinked references: blocks on other pages that write the page's title or one of its aliases as plain text, without `[[ ]]` or `#`. The server's `lsg.unlinkedReferences` command finds the same blocks for the page in a buffer. Add this to your configuration to put them in the quickfix list as `:LsgUnlinked`:
+				- ```lua
+				  vim.api.nvim_create_user_command("LsgUnlinked", function()
+				    local bufnr = vim.api.nvim_get_current_buf()
+				    local client = vim.lsp.get_clients({ name = "logseq_gardener", bufnr = bufnr })[1]
+				    if not client then
+				      vim.notify("lsg lsp is not attached to this buffer.", vim.log.levels.WARN)
+				      return
+				    end
+				    client:request("workspace/executeCommand", {
+				      command = "lsg.unlinkedReferences",
+				      arguments = { vim.uri_from_bufnr(bufnr) },
+				    }, function(err, result)
+				      if err or not result then
+				        return
+				      end
+				      if #result == 0 then
+				        vim.notify("No unlinked references", vim.log.levels.INFO)
+				        return
+				      end
+				      local items = vim.lsp.util.locations_to_items(result, client.offset_encoding)
+				      vim.fn.setqflist({}, " ", { title = "Unlinked references", items = items })
+				      vim.cmd("copen")
+				    end, bufnr)
+				  end, { desc = "List the page's unlinked references in the quickfix list" })
+				  ```
+			- Open a page, such as `Fruit/Pear`, and run `:LsgUnlinked`. The quickfix list opens with one line for each block that writes `fruit/pear` in any letter case, with the cursor on the name. Press `Enter` on a line to go there, and `]q` and `[q` to step through the list. To turn a mention into a link, put `[[` and `]]` around it.
+			- A name counts only as a whole word: `fruit/pears` does not mention `fruit/pear`. A name inside a `:LOGBOOK:` drawer and the page's own blocks do not count, as in Logseq.
+			- `:LsgUnlinked` is the name to remember: the list holds the mentions that are *unlinked*. A key is one line, such as `vim.keymap.set("n", "<localleader>u", "<cmd>LsgUnlinked<cr>")`.
 	- ## What the server reads
 		- The server reads `:file/name-format`, `:journal/page-title-format`, `:journal/file-name-format`, `:preferred-workflow`, `:feature/enable-timetracking?`, `:logbook/settings`, `:default-templates` and `:hidden` from `logseq/config.edn`, then every Markdown file beneath `pages/` and `journals/`. It skips names that start with a dot, `node_modules` and the paths `:hidden` lists. On the encode garden, about 9,300 pages and 525 journals, reading takes a little over a second, and Neovim shows the progress. [[lsg/Ref/Language Server/Performance]] records how long the server takes to load that garden and to answer each request.
 		- The text in an open buffer takes the place of its file until you close the buffer, so the server sees edits you have not saved.
