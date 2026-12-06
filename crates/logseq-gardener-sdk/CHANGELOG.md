@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.113](https://github.com/codekiln/logseq-gardener/compare/v0.0.112...v0.0.113) - 2026-12-06
+
+### Added
+
+- *(lsp)* list a page's unlinked references with :LsgUnlinked (#992)
+
 ## [0.0.112](https://github.com/codekiln/logseq-gardener/compare/v0.0.111...v0.0.112) - 2026-12-06
 
 ### Added
