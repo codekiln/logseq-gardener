@@ -1790,3 +1790,66 @@ fn an_embed_of_its_own_page_shows_no_video() {
         .is_empty()
     );
 }
+
+fn unlinked(files: &[(&str, &str)], page: &str) -> Vec<(String, String)> {
+    let garden = Garden::new(files);
+    let index = garden.load();
+    index
+        .unlinked_references(Path::new(page))
+        .into_iter()
+        .map(|reference| {
+            let source = index.document(&reference.path).unwrap().source();
+            (
+                slashes(&reference.path),
+                source[reference.range.start..reference.range.end].to_owned(),
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn unlinked_references_name_the_title_or_an_alias_without_a_link() {
+    let found = unlinked(
+        &[
+            (
+                "pages/Fruit___Pear.md",
+                "alias:: Pyrus\n\n- A pear\n- fruit/pear again\n",
+            ),
+            (
+                "pages/Notes.md",
+                "- Bought FRUIT/PEAR today\n- [[Fruit/Pear]] and #[[fruit/pear]] are links\n- See pyrus and Fruit/Pear\n\t- Café pyrus\n- fruit/pears is another word\n",
+            ),
+            ("journals/2026_01_02.md", "- #pyrus\n- xpyrus\n- (pyrus)\n"),
+        ],
+        "pages/Fruit___Pear.md",
+    );
+    assert_eq!(
+        found,
+        [
+            ("journals/2026_01_02.md".to_owned(), "pyrus".to_owned()),
+            ("pages/Notes.md".to_owned(), "FRUIT/PEAR".to_owned()),
+            ("pages/Notes.md".to_owned(), "pyrus".to_owned()),
+            ("pages/Notes.md".to_owned(), "pyrus".to_owned()),
+        ]
+    );
+}
+
+#[test]
+fn unlinked_references_skip_logbooks_and_read_page_properties() {
+    let found = unlinked(
+        &[
+            ("pages/tmux.md", "- A terminal multiplexer\n"),
+            (
+                "pages/Notes.md",
+                "type:: tmux\n\n- DONE set up\n  :LOGBOOK:\n  CLOCK: [2026-01-02 Fri 10:00] tmux\n  :END:\n",
+            ),
+        ],
+        "pages/tmux.md",
+    );
+    assert_eq!(found, [("pages/Notes.md".to_owned(), "tmux".to_owned())]);
+}
+
+#[test]
+fn a_page_without_a_file_has_no_unlinked_references() {
+    assert!(unlinked(&[("pages/Notes.md", "- tmux\n")], "pages/tmux.md").is_empty());
+}

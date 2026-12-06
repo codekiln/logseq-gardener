@@ -543,7 +543,7 @@ fn mention_text(source: &str) -> String {
 
 /// Logseq's boundary rule: the name is not preceded by a letter, digit, `#` or `[[`, and
 /// not followed by a letter or digit.
-fn is_mention(text: &str, start: usize, end: usize) -> bool {
+pub(crate) fn is_mention(text: &str, start: usize, end: usize) -> bool {
     let before = text[..start].chars().next_back();
     let after = text[end..].chars().next();
     !before.is_some_and(|c| c.is_alphanumeric() || c == '#')
