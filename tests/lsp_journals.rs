@@ -222,3 +222,45 @@ fn an_earlier_day_or_a_journal_with_text_gets_no_template() {
     assert_eq!(edits, 1, "only the first request for today sends an edit");
     assert_eq!(client.shutdown().code(), Some(0));
 }
+
+#[test]
+fn next_and_previous_count_from_the_documents_journal() {
+    let garden = Garden::copy();
+    let mut client = Client::start(&garden, Options::default());
+    let file = |journal: Value| journal["uri"].as_str().unwrap().to_owned();
+    let from = |path| json!(garden.uri(path));
+    // A journal with a file, and one that has no file yet.
+    for (word, document, expected) in [
+        ("next", "journals/2026_01_02.md", "journals/2026_01_03.md"),
+        (
+            "Previous",
+            "journals/2026_01_02.md",
+            "journals/2026_01_01.md",
+        ),
+        ("next", "journals/2026_02_28.md", "journals/2026_03_01.md"),
+        (
+            "previous",
+            "journals/2026_03_01.md",
+            "journals/2026_02_28.md",
+        ),
+    ] {
+        let journal = open_journal(&mut client, json!([word, from(document)]));
+        assert_eq!(
+            file(journal),
+            garden.uri(expected),
+            "{word} from {document}"
+        );
+    }
+    // A page, or no document, counts from today.
+    let tomorrow = file(open_journal(&mut client, json!(["tomorrow"])));
+    let yesterday = file(open_journal(&mut client, json!(["yesterday"])));
+    assert_eq!(
+        file(open_journal(&mut client, json!(["next", from(RECIPES)]))),
+        tomorrow
+    );
+    assert_eq!(
+        file(open_journal(&mut client, json!(["previous"]))),
+        yesterday
+    );
+    assert_eq!(client.shutdown().code(), Some(0));
+}

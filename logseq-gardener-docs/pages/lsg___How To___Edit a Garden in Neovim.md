@@ -156,9 +156,9 @@ see-also:: [[lsg/Ref/Command Line]], [[lsg/Ref/Language Server/Performance]], [[
 			- `:lua vim.lsp.buf.workspace_symbol()`, or `<leader>sS` in LazyVim, finds pages and journals by part of their title or of an alias. An alias match shows the alias next to the page, and choosing a page opens its file.
 			- Folding a block in Neovim leaves its `collapsed::` property as it is, so Logseq keeps showing the block as the file says.
 		- ### 11. Open a day's journal
-			- The server's `lsg.openJournal` command opens the journal of today, tomorrow, yesterday or a date. Add this to your configuration to run it as `:LsgJournal`:
+			- The server's `lsg.openJournal` command opens the journal of today, tomorrow, yesterday or a date, or the day after or before the journal you are reading. Add this to your configuration to run it as `:LsgJournal`, with `]j` and `[j` for the next and previous day:
 				- ```lua
-				  vim.api.nvim_create_user_command("LsgJournal", function(opts)
+				  local function open_journal(day)
 				    local client = vim.lsp.get_clients({ name = "logseq_gardener" })[1]
 				    if not client then
 				      vim.notify("lsg lsp is not running. Open a page of the garden first.", vim.log.levels.WARN)
@@ -167,11 +167,17 @@ see-also:: [[lsg/Ref/Command Line]], [[lsg/Ref/Language Server/Performance]], [[
 				    client:exec_cmd({
 				      title = "Open a journal",
 				      command = "lsg.openJournal",
-				      arguments = { opts.args ~= "" and opts.args or "today" },
+				      arguments = { day, vim.uri_from_bufnr(0) },
 				    })
-				  end, { nargs = "?", desc = "Open the journal of today, tomorrow, yesterday or a date" })
+				  end
+				  vim.api.nvim_create_user_command("LsgJournal", function(opts)
+				    open_journal(opts.args ~= "" and opts.args or "today")
+				  end, { nargs = "?", desc = "Open the journal of today, tomorrow, yesterday, next, previous or a date" })
+				  vim.keymap.set("n", "]j", function() open_journal("next") end, { desc = "Next journal" })
+				  vim.keymap.set("n", "[j", function() open_journal("previous") end, { desc = "Previous journal" })
 				  ```
 			- `:LsgJournal` opens today's journal, `:LsgJournal tomorrow` and `:LsgJournal yesterday` the days next to it, and `:LsgJournal 2026-01-04` the journal of a date in any format Logseq accepts.
+			- `]j` opens the journal of the day after the one you are reading, and `[j` the day before, as `g n` and `g p` do in Logseq. The `j` stands for journal, and `]` and `[` are the keys LazyVim uses for next and previous, as in `]d` for the next diagnostic. From a page that is not a journal, `]j` opens tomorrow and `[j` yesterday. A day with no journal still opens, so you can step through a week one day at a time. `:LsgJournal next` and `:LsgJournal previous` do the same.
 			- A journal that has no file opens as a new buffer at the path Logseq would create, such as `journals/2026_01_04.md`. The file appears when you save the buffer.
 			- When your `logseq/config.edn` names a journal template, as `:default-templates {:journals "Daily"}` does, `:LsgJournal` opens a new journal of today or a later day, such as `:LsgJournal tomorrow`, with that template's blocks already written, as Logseq fills an empty journal of today or later when it shows it. The blocks are the ones `/Template` writes, with a link to the journal for `<% current page %>`. An earlier day's journal gets none, and a journal gets them only while it has no blocks; the buffer stays unsaved until you write it.
 			- The command needs the server, so open a page of the garden before you run it.

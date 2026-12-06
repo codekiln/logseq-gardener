@@ -409,6 +409,23 @@ fn a_target_leads_to_a_file_and_a_range() {
     let journal = |day| index.journal_destination(JournalDate::new(2026, 1, day).unwrap());
     assert_eq!(journal(2), start("journals/2026_01_02.md", true));
     assert_eq!(journal(3), start("journals/2026_01_03.md", false));
+    // The date a journal's path names, with a file and without one.
+    for (file, day) in [
+        ("journals/2026_01_02.md", Some(2)),
+        ("journals/2026_01_09.md", Some(9)),
+    ] {
+        assert_eq!(
+            index.journal_date_of(Path::new(file)),
+            day.map(|day| JournalDate::new(2026, 1, day).unwrap())
+        );
+    }
+    for other in [
+        "pages/2026_01_02.md",
+        "journals/notes.md",
+        "journals/2026_01_02.org",
+    ] {
+        assert_eq!(index.journal_date_of(Path::new(other)), None, "{other}");
+    }
     assert_eq!(
         index.journal_title(JournalDate::new(2026, 1, 3).unwrap()),
         "Jan 3rd, 2026"
