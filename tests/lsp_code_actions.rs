@@ -176,6 +176,46 @@ fn a_date_in_an_unsaved_edit_offers_its_journal() {
     assert_eq!(client.shutdown().code(), Some(0));
 }
 
+/// A copy of the fixture garden whose `logseq/config.edn` names the default journal template
+/// `Daily`, and whose `pages/Plans.md` links a later day's journal and an earlier day's.
+fn garden_with_journal_template() -> Garden {
+    let garden = Garden::copy();
+    let config = garden.read("logseq/config.edn");
+    let config = config.replacen('{', "{:default-templates {:journals \"Daily\"}\n ", 1);
+    garden.write("logseq/config.edn", &config);
+    garden.write(
+        "pages/Templates.md",
+        "- Daily\n  template:: Daily\n  template-including-parent:: false\n\t- Notes for <% current page %>\n\t- Tasks\n",
+    );
+    garden.write(
+        "pages/Plans.md",
+        "- Plan [[2999-01-04]] after [[2026-01-04]]\n",
+    );
+    garden
+}
+
+#[test]
+fn a_later_days_journal_gets_the_default_journal_template() {
+    let garden = garden_with_journal_template();
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri("pages/Plans.md");
+    let text = garden.read("pages/Plans.md");
+    let found = actions_at(&mut client, &uri, &text, "[[2999-01-04]]", 4);
+    assert_eq!(titles(&found), ["Create the journal Jan 4th, 2999"]);
+    client.apply_edit(&found[0]["edit"]);
+    assert_eq!(
+        garden.read("journals/2999_01_04.md"),
+        "- Notes for [[Jan 4th, 2999]]\n- Tasks"
+    );
+
+    // An earlier day's journal gets one empty bullet, as in a garden without the setting.
+    let found = actions_at(&mut client, &uri, &text, "[[2026-01-04]]", 4);
+    assert_eq!(titles(&found), ["Create the journal Jan 4th, 2026"]);
+    client.apply_edit(&found[0]["edit"]);
+    assert_eq!(garden.read("journals/2026_01_04.md"), "-");
+    assert_eq!(client.shutdown().code(), Some(0));
+}
+
 #[test]
 fn the_only_list_filters_by_kind() {
     let garden = Garden::copy();

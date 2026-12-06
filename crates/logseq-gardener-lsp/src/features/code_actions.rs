@@ -1,5 +1,6 @@
 //! `textDocument/codeAction`: for each page without a file that the requested range names,
-//! an action that creates the file Logseq would create, holding one empty bullet, and for a
+//! an action that creates the file Logseq would create, holding one empty bullet or, for a
+//! journal of today or a later day, the default journal template's blocks, and for a
 //! block with nested blocks, an action that turns the block into a page or adds its nested
 //! blocks to the end of a page that has a file, and for a planning date whose weekday names
 //! another day, a quick fix that writes the date's weekday.
@@ -17,6 +18,7 @@ use lsp_types::{
     ResourceOperationKind, TextDocumentEdit, TextEdit, Uri, WorkspaceEdit,
 };
 
+use crate::clock;
 use crate::dispatch::Answer;
 use crate::server::Server;
 
@@ -86,16 +88,27 @@ fn new_file(uri: Uri, text: &str) -> [DocumentChangeOperation; 2] {
     ]
 }
 
-/// The action that creates one page's file and writes one empty bullet in it.
+/// The action that creates one page's file and writes one empty bullet in it, or, for a
+/// journal of today or a later day, the blocks of the default journal template, as Logseq
+/// writes them when it shows that journal empty.
 fn create_page(server: &Server, page: &NewPage) -> Option<CodeActionOrCommand> {
     let uri: Uri = server.paths.uri(&page.path).parse().ok()?;
+    let template = page
+        .journal
+        .filter(|date| *date >= clock::today())
+        .and_then(|date| server.index.journal_template(date, Some(clock::now())));
+    let text = template
+        .as_ref()
+        .map_or(NEW_PAGE_TEXT, |template| template.text.as_str());
     let edit = WorkspaceEdit {
-        document_changes: Some(DocumentChanges::Operations(
-            new_file(uri, NEW_PAGE_TEXT).into(),
-        )),
+        document_changes: Some(DocumentChanges::Operations(new_file(uri, text).into())),
         ..WorkspaceEdit::default()
     };
-    let what = if page.journal { "journal" } else { "page" };
+    let what = if page.journal.is_some() {
+        "journal"
+    } else {
+        "page"
+    };
     Some(CodeActionOrCommand::CodeAction(CodeAction {
         title: format!("Create the {what} {}", page.name),
         kind: Some(CodeActionKind::REFACTOR),
