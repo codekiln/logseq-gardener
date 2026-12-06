@@ -1,10 +1,11 @@
 //! `workspace/executeCommand`: `lsg.writeBlockId` writes the `id::` line of a block that a
 //! completion item referenced with a new id, when the block is in another file than the one
 //! being completed. `lsg.openJournal` shows the journal of today, tomorrow, yesterday, a
-//! date, or the day after or before a document's journal in the editor. `lsg.blockReference` answers with the reference to the block at a
-//! position, and writes the block's `id::` line when it has none. `lsg.cycleTask` moves the
-//! block at a position, or every block of a range, to its next task state. `lsg.setPriority`
-//! writes a priority into the block at a position, or into every block of a range.
+//! date, or the day after or before a document's journal in the editor.
+//! `lsg.blockReference` answers with the reference to the block at a position, and writes
+//! the block's `id::` line when it has none. `lsg.cycleTask` moves the block at a position,
+//! or every block of a range, to its next task state. `lsg.setPriority` writes a priority
+//! into the block at a position, or into every block of a range.
 
 use std::collections::HashMap;
 use std::fs;
@@ -135,14 +136,14 @@ fn open_journal(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Val
     let today = clock::today();
     let date = match arguments.first() {
         None | Some(Value::Null) => today,
-        Some(Value::String(day)) if journal_step(day).is_some() => {
+        Some(Value::String(day)) if let Some(step) = journal_step(day) => {
             let from = arguments
                 .get(1)
                 .and_then(Value::as_str)
                 .and_then(|uri| server.paths.relative_uri(uri))
                 .and_then(|path| server.index.journal_date_of(&path))
                 .unwrap_or(today);
-            JournalDate::from_unix_days(from.unix_days() + journal_step(day).unwrap_or(0))
+            JournalDate::from_unix_days(from.unix_days() + step)
         }
         Some(Value::String(day)) => RelativeDay::parse(day)
             .map(|day| day.date(today))
