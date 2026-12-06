@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.110](https://github.com/codekiln/logseq-gardener/compare/v0.0.109...v0.0.110) - 2026-12-06
+
+### Added
+
+- *(lsp)* fill today's new journal with the default journal template (#977)
+
 ## [0.0.109](https://github.com/codekiln/logseq-gardener/compare/v0.0.108...v0.0.109) - 2026-12-06
 
 ### Added
