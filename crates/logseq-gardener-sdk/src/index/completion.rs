@@ -615,6 +615,7 @@ impl GardenIndex {
                     &context.typed,
                     now,
                     text.map(|text| (text, context.replace)),
+                    path.and_then(|path| self.document(path)?.title.as_deref()),
                 ),
                 false,
             ),

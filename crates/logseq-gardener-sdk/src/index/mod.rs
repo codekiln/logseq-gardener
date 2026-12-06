@@ -56,6 +56,7 @@ mod references;
 mod rename;
 mod slash_commands;
 mod task_markers;
+mod templates;
 mod tokens;
 mod video_links;
 

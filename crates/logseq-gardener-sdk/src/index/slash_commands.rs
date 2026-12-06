@@ -19,6 +19,8 @@
 //! `Code block` and `Calculator` write a code block on lines of their own, with a line
 //! break first when the `/` does not start a line
 //! ([`handle-step :editor/input`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/commands.cljs#L502-L513)).
+//! `Template` opens a search of the garden's templates in Logseq; here each template is a
+//! command of its own, such as `Template: Weekly review`, after `Underline`.
 //! Other commands that open a picker, such as `Date picker`, are left out.
 
 use super::block_commands::ranked;
@@ -27,6 +29,7 @@ use super::logbook::{ClockTime, logbook_edit, marker_clock};
 use super::planning_dates::written as planning_date;
 use super::priorities::{Priority, PriorityRefusal, priority_step_at};
 use super::task_markers::{marker_edit, marker_of, title_at};
+use super::templates::Variables;
 use super::{GardenIndex, Replacement, SourceRange, TreeBlock, block_tree};
 use crate::garden_settings::TaskWorkflow;
 use crate::journals::JournalDate;
@@ -45,6 +48,8 @@ enum Writes {
     Lines(&'static [&'static str], (usize, usize)),
     /// A change to the first line of the block.
     Change(Change),
+    /// The blocks of a template.
+    Template,
 }
 
 /// A change to the first line of a block.
@@ -688,17 +693,88 @@ fn after_command(replace: SourceRange, edit: Replacement) -> Replacement {
     }
 }
 
+/// What a template whose blocks are `lines`, from a root at no indent, writes for the block
+/// that holds the typed command, as Logseq inserts it: in place of a block that holds nothing
+/// but the command, as the first children of a block with children, and after the block
+/// otherwise. A nested block is indented with a tab.
+fn template_change(block: &TypedBlock, lines: &[String]) -> BlockChange {
+    let TypedBlock {
+        cut,
+        replace,
+        line_start,
+        own_end,
+        children,
+        block,
+    } = block;
+    let (cut, replace, line_start) = (cut.as_str(), *replace, *line_start);
+    let line_end = cut[line_start..]
+        .find('\n')
+        .map_or(cut.len(), |at| line_start + at);
+    let line = cut[line_start..line_end].trim_end_matches('\r');
+    let own = line.trim_start_matches([' ', '\t']);
+    let indent = &line[..line.len() - own.len()];
+    let content = own.strip_prefix('-').unwrap_or(own);
+    // A block's range ends at its last character that is not white space.
+    let only_line = cut
+        .get(line_end..(*own_end).max(line_end))
+        .is_none_or(|rest| rest.trim().is_empty());
+    if content.trim().is_empty() && children.is_empty() && only_line {
+        // The bullet stays, and the template's first line takes the typed command's place.
+        let mut insert = lines[0]
+            .strip_prefix('-')
+            .unwrap_or(&lines[0])
+            .trim_start()
+            .to_owned();
+        for line in &lines[1..] {
+            insert.push('\n');
+            insert.push_str(indent);
+            insert.push_str(line);
+        }
+        return BlockChange {
+            insert,
+            ..BlockChange::default()
+        };
+    }
+    let edit = if children.is_empty() {
+        // The white space before the typed command stays on the block's line.
+        let end = block.range.end.max(replace.start).min(cut.len());
+        let text: String = lines
+            .iter()
+            .map(|line| format!("\n{indent}{line}"))
+            .collect();
+        Replacement {
+            range: SourceRange::new(end, end),
+            text,
+        }
+    } else {
+        let text: String = lines
+            .iter()
+            .map(|line| format!("{indent}\t{line}\n"))
+            .collect();
+        break_first(
+            cut,
+            Replacement {
+                range: SourceRange::new(*own_end, *own_end),
+                text,
+            },
+        )
+    };
+    placed(cut, replace, edit)
+}
+
 impl GardenIndex {
     /// The `/` commands whose names match `typed`, best first, and every command in
     /// Logseq's order when nothing is typed. Without `now`, the commands that write a day
     /// or the time are left out. Without `block`, the text and the typed command's range in
     /// it, the commands that change the block or write lines are left out, and so are those
-    /// that cannot change the block that holds the command.
+    /// that cannot change the block that holds the command. The garden's templates follow
+    /// `Underline` when there is a block; `page` is the title `<% current page %>` writes.
     pub(super) fn slash_command_candidates(
         &self,
         typed: &str,
         now: Option<ClockTime>,
         block: Option<(&str, SourceRange)>,
+        page: Option<&str>,
     ) -> Vec<Candidate> {
         let typed_text = block;
         let clock = now
@@ -706,7 +782,7 @@ impl GardenIndex {
             .map(|now| (now, self.settings.clock_seconds));
         // Read once for all the commands that change the block.
         let block = block.and_then(|(text, replace)| TypedBlock::new(text, replace));
-        let commands: Vec<(&str, Writes, Option<BlockChange>)> =
+        let mut commands: Vec<(String, Writes, Option<BlockChange>)> =
             slash_commands(self.settings.task_workflow)
                 .into_iter()
                 .filter_map(|(name, writes)| match writes {
@@ -717,9 +793,32 @@ impl GardenIndex {
                         let change = block_change(block.as_ref()?, change, now, clock)?;
                         Some((name, writes, Some(change)))
                     }
+                    Writes::Template => None,
+                })
+                .map(|(name, writes, change)| (name.to_owned(), writes, change))
+                .collect();
+        if let Some(block) = &block {
+            let variables = Variables { now, page };
+            let templates: Vec<_> = self
+                .templates()
+                .into_iter()
+                .filter_map(|template| {
+                    let lines = self.template_lines(&template, &variables)?;
+                    let change = template_change(block, &lines);
+                    Some((
+                        format!("Template: {}", template.name),
+                        Writes::Template,
+                        Some(change),
+                    ))
                 })
                 .collect();
-        let order = ranked(commands.iter().map(|(name, ..)| *name), typed);
+            let at = commands
+                .iter()
+                .position(|(name, ..)| name == "Underline")
+                .map_or(commands.len(), |at| at + 1);
+            commands.splice(at..at, templates);
+        }
+        let order = ranked(commands.iter().map(|(name, ..)| name.as_str()), typed);
         let mut commands: Vec<Option<_>> = commands.into_iter().map(Some).collect();
         order
             .into_iter()
@@ -742,14 +841,14 @@ impl GardenIndex {
                         let time = format!("{:02}:{:02}", now.hour(), now.minute());
                         (time, None, Vec::new())
                     }
-                    (Writes::Change(_), _, Some(change)) => {
+                    (Writes::Change(_) | Writes::Template, _, Some(change)) => {
                         (change.insert, change.cursor, change.edits)
                     }
                     _ => unreachable!("the commands without `now` or a block were left out"),
                 };
                 Candidate {
                     kind: CandidateKind::SlashCommand,
-                    label: name.to_owned(),
+                    label: name.clone(),
                     insert,
                     // The replaced text starts with the `/`, and a client matches the filter
                     // text against it.
@@ -798,7 +897,7 @@ mod tests {
         let replace = SourceRange::new(start, cursor);
         let typed = &text[start + 1..cursor];
         let candidate = index
-            .slash_command_candidates(typed, now(), Some((&text, replace)))
+            .slash_command_candidates(typed, now(), Some((&text, replace)), None)
             .into_iter()
             .find(|candidate| candidate.label == name)?;
         let mut insert = candidate.insert;
@@ -824,12 +923,131 @@ mod tests {
         Some(written)
     }
 
+    /// An index whose page `Templates` holds `text`.
+    fn templates_index(text: &str) -> GardenIndex {
+        let mut index = index();
+        assert!(index.set_buffer("pages/Templates.md".as_ref(), text.to_owned()));
+        index
+    }
+
+    const WEEKLY: &str = "- Weekly review\n  template:: Weekly\n  id:: 6566e0aa-0000-4000-8000-000000000001\n\t- Wins on <% today %>\n\t- Plans\n";
+
+    #[test]
+    fn templates_follow_underline_by_name() {
+        let index = templates_index(&format!(
+            "{WEEKLY}- Meeting\n  template:: meeting\n- template:: Weekly\n"
+        ));
+        let text = "- /";
+        let block = Some((text, SourceRange::new(2, 3)));
+        let all = index.slash_command_candidates("", now(), block, None);
+        let names = labels(&all);
+        let at = names.iter().position(|name| *name == "Underline").unwrap();
+        assert_eq!(
+            names[at + 1..at + 3],
+            ["Template: meeting", "Template: Weekly"]
+        );
+        assert_eq!(
+            names
+                .iter()
+                .filter(|name| name.starts_with("Template"))
+                .count(),
+            2
+        );
+        let without_block = index.slash_command_candidates("", now(), None, None);
+        assert!(
+            !labels(&without_block)
+                .iter()
+                .any(|name| name.starts_with("Template"))
+        );
+        let narrowed = index.slash_command_candidates("weekly", now(), block, None);
+        assert_eq!(narrowed[0].label, "Template: Weekly");
+    }
+
+    #[test]
+    fn a_template_takes_the_place_of_an_empty_block() {
+        let index = templates_index(WEEKLY);
+        assert_eq!(
+            chosen_in(
+                &index,
+                "- pears\n\t- /week|\n- plums",
+                "Template: Weekly",
+                false
+            )
+            .unwrap(),
+            "- pears\n\t- Weekly review\n\t\t- Wins on [[Dec 4th, 2026]]\n\t\t- Plans\n- plums"
+        );
+    }
+
+    #[test]
+    fn a_template_goes_after_a_block_with_text() {
+        let index = templates_index(WEEKLY);
+        assert_eq!(
+            chosen_in(&index, "- pears /week|\n- plums", "Template: Weekly", false).unwrap(),
+            "- pears \n- Weekly review\n\t- Wins on [[Dec 4th, 2026]]\n\t- Plans\n- plums"
+        );
+    }
+
+    #[test]
+    fn a_template_goes_first_among_the_blocks_children() {
+        let index = templates_index(WEEKLY);
+        assert_eq!(
+            chosen_in(
+                &index,
+                "- pears /week|\n\t- pips",
+                "Template: Weekly",
+                false
+            )
+            .unwrap(),
+            "- pears \n\t- Weekly review\n\t\t- Wins on [[Dec 4th, 2026]]\n\t\t- Plans\n\t- pips"
+        );
+    }
+
+    #[test]
+    fn a_template_can_leave_out_its_parent() {
+        let index = templates_index(
+            "- template:: day\n  template-including-parent:: false\n\t- At <% time %> on <% current page %>\n\t\t- <% next friday %><% %>\n",
+        );
+        let text = "- |";
+        let cursor = text.find('|').unwrap();
+        let text = format!("{}/day", &text[..cursor]);
+        let candidate = index
+            .slash_command_candidates(
+                "day",
+                now(),
+                Some((&text, SourceRange::new(2, 6))),
+                Some("Fruit"),
+            )
+            .into_iter()
+            .find(|candidate| candidate.label == "Template: day")
+            .unwrap();
+        assert_eq!(
+            candidate.insert,
+            "At 09:05 on [[Fruit]]\n\t- <% next friday %>"
+        );
+        assert!(candidate.block_edits.is_empty());
+    }
+
+    #[test]
+    fn a_template_whose_first_line_is_its_name_keeps_its_bullet() {
+        let index = templates_index("- template:: plain\n  type:: note\n\t- body\n");
+        assert_eq!(
+            chosen_in(&index, "- /plain|", "Template: plain", false).unwrap(),
+            "- type:: note\n\t- body"
+        );
+    }
+
+    #[test]
+    fn a_template_with_no_child_to_copy_is_left_out() {
+        let index = templates_index("- template:: none\n  template-including-parent:: false\n");
+        assert!(chosen_in(&index, "- /none|", "Template: none", false).is_none());
+    }
+
     #[test]
     fn offers_every_command_in_logseqs_order_after_a_bare_slash() {
         let index = index();
         let text = "- pears /\n\t- pips";
         let block = Some((text, SourceRange::new(8, 9)));
-        let all = index.slash_command_candidates("", now(), block);
+        let all = index.slash_command_candidates("", now(), block, None);
         assert_eq!(all.len(), slash_commands(TaskWorkflow::Now).len());
         assert_eq!(labels(&all)[..2], ["Page reference", "Page embed"]);
         assert_eq!(labels(&all)[5..7], ["h1", "h2"]);
@@ -842,7 +1060,7 @@ mod tests {
         assert_eq!(labels(&all)[26..29], ["A", "B", "C"]);
         // Without the time, the days and the time are left out, and without the text the
         // commands that change the block or write lines.
-        let text = index.slash_command_candidates("", None, None);
+        let text = index.slash_command_candidates("", None, None, None);
         let writes_text = |command: &&(&str, Writes)| matches!(command.1, Writes::Text(..));
         assert_eq!(
             text.len(),
@@ -869,7 +1087,7 @@ mod tests {
         let first = |typed: &str| {
             let text = format!("- /{typed}");
             let block = Some((text.as_str(), SourceRange::new(2, text.len())));
-            index.slash_command_candidates(typed, now(), block)[0]
+            index.slash_command_candidates(typed, now(), block, None)[0]
                 .label
                 .clone()
         };
@@ -882,7 +1100,7 @@ mod tests {
         assert_eq!(first("done"), "DONE");
         assert!(
             index
-                .slash_command_candidates("zzz", now(), None)
+                .slash_command_candidates("zzz", now(), None, None)
                 .is_empty()
         );
     }
@@ -891,7 +1109,9 @@ mod tests {
     fn writes_text_with_the_cursor_where_logseq_puts_it() {
         let index = index();
         let written = |typed: &str| {
-            let candidate = index.slash_command_candidates(typed, now(), None).remove(0);
+            let candidate = index
+                .slash_command_candidates(typed, now(), None, None)
+                .remove(0);
             let cursor = candidate.cursor.unwrap_or(candidate.insert.len());
             format!(
                 "{}|{}",
@@ -1114,7 +1334,7 @@ mod tests {
         assert_eq!(chosen("title:: Pears\n/sched|", "Scheduled"), None);
         let text = "- buy pears /sched";
         let block = Some((text, SourceRange::new(12, text.len())));
-        let without_time = index().slash_command_candidates("sched", None, block);
+        let without_time = index().slash_command_candidates("sched", None, block, None);
         assert!(!labels(&without_time).contains(&"Scheduled"));
     }
 
@@ -1229,7 +1449,12 @@ mod tests {
             .map_or(text.len(), |at| cursor + at);
         let replace = SourceRange::new(start, tail);
         let candidate = index()
-            .slash_command_candidates(&text[start + 1..cursor], now(), Some((&text, replace)))
+            .slash_command_candidates(
+                &text[start + 1..cursor],
+                now(),
+                Some((&text, replace)),
+                None,
+            )
             .into_iter()
             .find(|candidate| candidate.label == name)
             .unwrap();
