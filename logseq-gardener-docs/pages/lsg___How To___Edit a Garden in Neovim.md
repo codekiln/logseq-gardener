@@ -174,7 +174,74 @@ see-also:: [[lsg/Ref/Command Line]], [[lsg/Ref/Language Server/Performance]], [[
 			- `:LsgJournal` opens today's journal, `:LsgJournal tomorrow` and `:LsgJournal yesterday` the days next to it, and `:LsgJournal 2026-01-04` the journal of a date in any format Logseq accepts.
 			- A journal that has no file opens as a new buffer at the path Logseq would create, such as `journals/2026_01_04.md`. The file appears when you save the buffer.
 			- The command needs the server, so open a page of the garden before you run it.
-		- ### 12. Read a block reference in place
+		- ### 12. Open or create a page by its name
+			- The server's `lsg.openPage` command opens a page by the name you would type in Logseq's search, and `lsg.pageNames` completes the name as you type it. Add this to your configuration to get `:LsgPage`, a key that opens a page, and a key that opens a page beside the current one:
+				- ```lua
+				  local function lsg_client()
+				    local client = vim.lsp.get_clients({ name = "logseq_gardener" })[1]
+				    if not client then
+				      vim.notify("lsg lsp is not running. Open a page of the garden first.", vim.log.levels.WARN)
+				    end
+				    return client
+				  end
+				  
+				  local function open_page(client, name)
+				    client:request("workspace/executeCommand", { command = "lsg.openPage", arguments = { name } }, function(err, page)
+				      if err then
+				        vim.notify(err.message, vim.log.levels.WARN)
+				      elseif not page.exists then
+				        -- A new page holds one empty bullet, as Logseq saves an empty block.
+				        local buf = vim.uri_to_bufnr(page.uri)
+				        vim.fn.bufload(buf)
+				        if vim.api.nvim_buf_line_count(buf) == 1 and vim.api.nvim_buf_get_lines(buf, 0, 1, false)[1] == "" then
+				          vim.api.nvim_buf_set_lines(buf, 0, -1, false, { "-" })
+				        end
+				      end
+				    end)
+				  end
+				  
+				  local function page_names(arguments)
+				    local client = vim.lsp.get_clients({ name = "logseq_gardener" })[1]
+				    local answer = client
+				      and client:request_sync("workspace/executeCommand", { command = "lsg.pageNames", arguments = { arguments } }, 2000)
+				    return answer and answer.result or {}
+				  end
+				  
+				  vim.api.nvim_create_user_command("LsgPage", function(opts)
+				    local client = lsg_client()
+				    if client then
+				      open_page(client, opts.args)
+				    end
+				  end, {
+				    nargs = 1,
+				    desc = "Open or create a page by its name",
+				    -- Neovim completes the last word of the name; the server matches the whole name.
+				    complete = function(word, line)
+				      local typed = line:match("^%s*%S+%s+(.*)$") or ""
+				      local before = typed:sub(1, #typed - #word)
+				      local items = {}
+				      for _, name in ipairs(page_names({ typed = typed }).names or {}) do
+				        if name:sub(1, #before):lower() == before:lower() then
+				          table.insert(items, name:sub(#before + 1))
+				        end
+				      end
+				      return items
+				    end,
+				  })
+				  
+				  vim.keymap.set("n", "<localleader>o", ":LsgPage ", { desc = "Open a page" })
+				  vim.keymap.set("n", "<localleader>O", function()
+				    local namespace = page_names({ typed = "", textDocument = vim.lsp.util.make_text_document_params() }).namespace
+				    vim.api.nvim_feedkeys(":LsgPage " .. (namespace or ""), "n", false)
+				  end, { desc = "Open a page beside this one" })
+				  ```
+			- Press `<localleader>o`, for "open a page", type a name such as `Fruit/Plum` and press Enter. The command line completes the name from the garden's pages, aliases and namespaces, as `[[` does: after `Fruit/` the pages one level beneath `Fruit` come first. LazyVim's `blink.cmp` shows the names as you type; in plain Neovim press `Tab`.
+			- A name that is a page's title or one of its aliases opens that page, in any letter case, so `:LsgPage Malus` opens `pages/Fruit___Apple.md` when `Fruit/Apple` has the alias `Malus`. A date opens its journal.
+			- Any other name opens a new buffer at the file Logseq would create under your garden's `:file/name-format`, such as `pages/Fruit___Plum.md`, holding one empty bullet, `-`. The file appears when you save the buffer, so a page you change your mind about leaves nothing behind. For a name beneath a page that has no file, such as `Fruit/Quince/Seed`, the command opens a buffer at `pages/Fruit___Quince___Seed.md` and, as Logseq does, makes no file for `Fruit/Quince`.
+			- Press `<localleader>O`, for "open a page beside this one", to start the name in the current page's namespace. On `LazyVim/Log/26/12/05-Sat` it types `:LsgPage LazyVim/Log/26/12/`, ready for `06-Sun`. Vim's `o` and `O` both open a new line, and these keys both open a page.
+			- `<localleader>` is `\` unless your configuration changes `maplocalleader`. With Space as the local leader, `<localleader>o` lands on `<leader>o`, the prefix of LazyVim's overseer extra; [Issue #841 · Ship lsg's Neovim setup with LazyVim defaults](https://github.com/codekiln/logseq-gardener/issues/841) will choose keys that avoid it.
+			- The command needs the server, so open a page of the garden before you run it. It works the same for a garden in a folder of a repository, such as `docs/garden/`, because the server's root is the folder that holds `logseq/config.edn`.
+		- ### 13. Read a block reference in place
 			- Logseq shows a block reference as the text of the block. The server gives Neovim an inlay hint after each `((uuid))` and each `{{embed ((uuid))}}`: the first line of the referenced block, which Neovim draws as virtual text after the reference. LazyVim turns inlay hints on by itself. In other configurations, add this:
 				- ```lua
 				  vim.api.nvim_create_autocmd("LspAttach", {
@@ -191,7 +258,7 @@ see-also:: [[lsg/Ref/Command Line]], [[lsg/Ref/Language Server/Performance]], [[
 			- A hint follows the referenced block. When the block changes in another buffer, or in its file through Logseq or git, the server asks Neovim to fetch the hints again, and the hint in a visible window shows the new text.
 			- Logseq shows how long a task ran beside a `TODO`, `LATER` or `DONE` block whose logbook holds finished `CLOCK:` lines. The server gives Neovim the same total as an inlay hint at the end of the block's first line, such as `1h20m`. A running task, a garden that sets `:feature/enable-timetracking? false`, and a logbook whose lines add up to no time get no hint.
 			- `<leader>uh` in LazyVim, or `:lua vim.lsp.inlay_hint.enable(not vim.lsp.inlay_hint.is_enabled())`, turns the hints off and on.
-		- ### 13. Copy a reference to a block
+		- ### 14. Copy a reference to a block
 			- Logseq's "Copy block ref" gives a block an id and copies `((id))`. The server's `lsg.blockReference` command does the same for the block under the cursor. Add this to your configuration to run it as `:LsgCopyBlockRef`:
 				- ```lua
 				  vim.api.nvim_create_user_command("LsgCopyBlockRef", function(opts)
@@ -218,19 +285,19 @@ see-also:: [[lsg/Ref/Command Line]], [[lsg/Ref/Language Server/Performance]], [[
 			- Put the cursor anywhere in a block and run `:LsgCopyBlockRef`. The reference, such as `((66f1a2b0-0000-4000-8000-000000000001))`, goes to the unnamed register and to the system clipboard, so `p` pastes it. `:LsgCopyBlockRef!` copies `{{embed ((id))}}`.
 			- A block without an `id::` gets one where Logseq writes it: under the block's first line, after any properties it already has. Neovim changes the buffer and leaves it unsaved, so write it with `:w`.
 			- The server copies nothing and says why when the cursor is in the page properties above the first block, or when another block writes the same id and Logseq keeps the id on that block.
-		- ### 14. Create the file of a linked page
+		- ### 15. Create the file of a linked page
 			- Put the cursor on a link, a tag, an embed or a page name in a property such as `tags::` whose page has no file, and press `gra`, or `<leader>ca` in LazyVim, or run `:lua vim.lsp.buf.code_action()`. The menu offers `Create the page Fruit/Quince`, or `Create the journal Jan 4th, 2026` for a date.
 			- Choosing it opens a buffer for the file Logseq would create, such as `pages/Fruit___Quince.md` or `journals/2026_01_04.md`, with one empty bullet, `-`, as Logseq saves an empty block. Your cursor stays where it was. Neovim leaves the new buffer unsaved, so run `:wall` to write the file.
 			- With a visual selection, the menu offers one action for each page without a file that the selection names.
 			- The menu offers nothing for a page that has a file, and nothing when a file with text is already at the path Logseq would create.
-		- ### 15. Turn a block into a page
+		- ### 16. Turn a block into a page
 			- When the blocks nested under a block have grown into a page of their own, put the cursor on that block's first line or on one of its properties and open the same menu with `gra`, or `<leader>ca` in LazyVim. For the block `- Pear tart` the menu offers `Turn into the page Pear tart`.
 			- Choosing it opens a buffer for `pages/Pear tart.md` that holds the nested blocks, with the first of them at the top level. In the page you are on, the nested blocks are gone and the block reads `- [[Pear tart]]`. A heading, a task marker such as `TODO` and a priority stay in front of the link, the block keeps its properties, and its `collapsed::` line goes because it has nothing left to collapse.
 			- A block that already reads `- [[Pear tart]]` keeps its line, and its nested blocks go to the page the link names.
 			- Neovim leaves both buffers unsaved, so run `:wall` to write them. `u` in the page you are on brings the nested blocks back.
 			- When the page already has a file, the menu offers `Add to the page Pear tart` in place of `Turn into the page Pear tart`. Choosing it adds the nested blocks to the end of `pages/Pear tart.md`, after its last block, and changes the page you are on in the same way. A first line that spells an alias of a page adds to that page, and one that spells the date of a journal with a file adds to that journal, under the title `Add to the journal Jan 4th, 2026`.
 			- The menu offers either action only for a block that has nested blocks and whose first line is plain text or one page link. It offers nothing when the first line holds a tag, a second link or other markup, when the name is an alias of two pages, and when the block names the page it is on.
-		- ### 16. Move a block to its next task state
+		- ### 17. Move a block to its next task state
 			- Logseq's "Toggle TODO" shortcut, `mod+enter`, moves a block from no marker to `TODO`, then `DOING`, then `DONE`, then back to no marker. The server's `lsg.cycleTask` command does the same for the block under the cursor, and for every block of a range of lines. Add this to your configuration to run it as `:LsgTask`:
 				- ```lua
 				  vim.api.nvim_create_user_command("LsgTask", function(opts)
@@ -271,7 +338,7 @@ see-also:: [[lsg/Ref/Command Line]], [[lsg/Ref/Language Server/Performance]], [[
 			- The step to `DONE` closes that line with the time it ended and how long it ran, `CLOCK: [2026-12-03 Thu 15:20:11]--[2026-12-03 Thu 15:45:00] =>  00:24:49`. The time comes from your computer's clock. When `:logbook/settings` sets `:with-second-support? false`, the times leave out the seconds.
 			- The server also changes nothing and says why when the cursor is in the page properties above the first block, and when the block's first line is empty, a property, or the start of a code block, a quote or a table.
 			- In a range, the server leaves those blocks as they are and changes the others.
-		- ### 17. Set a block's priority
+		- ### 18. Set a block's priority
 			- Logseq's `/A`, `/B` and `/C` commands write the priority `[#A]`, `[#B]` or `[#C]` into a block. The server's `lsg.setPriority` command does the same for the block under the cursor, and for every block of a range of lines. Add this to your configuration to run it as `:LsgPriority`:
 				- ```lua
 				  vim.api.nvim_create_user_command("LsgPriority", function(opts)
