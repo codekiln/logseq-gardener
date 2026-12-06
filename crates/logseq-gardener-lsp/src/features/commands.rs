@@ -1,7 +1,7 @@
 //! `workspace/executeCommand`: `lsg.writeBlockId` writes the `id::` line of a block that a
 //! completion item referenced with a new id, when the block is in another file than the one
-//! being completed. `lsg.openJournal` shows the journal of today, tomorrow, yesterday or a
-//! date in the editor. `lsg.blockReference` answers with the reference to the block at a
+//! being completed. `lsg.openJournal` shows the journal of today, tomorrow, yesterday, a
+//! date, or the day after or before a document's journal in the editor. `lsg.blockReference` answers with the reference to the block at a
 //! position, and writes the block's `id::` line when it has none. `lsg.cycleTask` moves the
 //! block at a position, or every block of a range, to its next task state. `lsg.setPriority`
 //! writes a priority into the block at a position, or into every block of a range.
@@ -113,18 +113,44 @@ pub(crate) fn show_document(server: &mut Server, path: &Path) -> Answer<()> {
     Ok(())
 }
 
+/// The step in days that `next` and `previous` name, without regard to letter case or outer
+/// white space.
+fn journal_step(word: &str) -> Option<i64> {
+    let word = word.trim();
+    if word.eq_ignore_ascii_case("next") {
+        Some(1)
+    } else if word.eq_ignore_ascii_case("previous") {
+        Some(-1)
+    } else {
+        None
+    }
+}
+
 /// Show a day's journal in the editor and answer with its file. The argument is `today`,
 /// `tomorrow`, `yesterday` or a date in a format Logseq reads; without one it is `today`.
+/// `next` and `previous` take the URI of a document as a second argument, and name the day
+/// after or before that document's journal, or after or before today when the document is
+/// no journal, as Logseq's `g n` and `g p` do.
 fn open_journal(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>> {
     let today = clock::today();
     let date = match arguments.first() {
         None | Some(Value::Null) => today,
+        Some(Value::String(day)) if journal_step(day).is_some() => {
+            let from = arguments
+                .get(1)
+                .and_then(Value::as_str)
+                .and_then(|uri| server.paths.relative_uri(uri))
+                .and_then(|path| server.index.journal_date_of(&path))
+                .unwrap_or(today);
+            JournalDate::from_unix_days(from.unix_days() + journal_step(day).unwrap_or(0))
+        }
         Some(Value::String(day)) => RelativeDay::parse(day)
             .map(|day| day.date(today))
             .or_else(|| parse_journal_reference(day, server.index.journal_formats()))
             .ok_or_else(|| {
                 invalid(format!(
-                    "{OPEN_JOURNAL} takes today, tomorrow, yesterday or a date, and got {day}"
+                    "{OPEN_JOURNAL} takes today, tomorrow, yesterday, next, previous or a date, \
+                     and got {day}"
                 ))
             })?,
         Some(other) => {

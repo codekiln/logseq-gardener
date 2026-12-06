@@ -46,6 +46,18 @@ impl GardenIndex {
             .unwrap_or_else(|| self.page_start(&journal_file_path(date, &self.journal_formats)))
     }
 
+    /// The date of the journal a path names: a Markdown file in `journals/` whose name is a
+    /// date in `:journal/file-name-format`, whether or not the file exists. `None` for any
+    /// other path.
+    pub fn journal_date_of(&self, path: &Path) -> Option<JournalDate> {
+        if path.parent() != Some(Path::new("journals")) || path.extension()? != "md" {
+            return None;
+        }
+        self.journal_formats
+            .file_name
+            .read(path.file_stem()?.to_str()?)
+    }
+
     fn page_start(&self, path: &Path) -> Destination {
         Destination {
             path: path.to_path_buf(),

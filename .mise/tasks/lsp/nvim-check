@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Run the Neovim configuration from the docs page in headless Neovim and check that lsg lsp attaches to a fixture page, that a link to a missing asset file shows a warning until the file appears, that completion after ](../assets/ offers that file, that a block folds with its children, that an inlay hint shows a referenced block's text and follows a change to that block in another buffer, that completion writes a new block id in another file, that go to definition opens the linked file, that :LsgJournal opens a day's journal, that :LsgCopyBlockRef copies a block reference and writes its id, that :LsgTask moves a block to its next task state, writing a CLOCK line as a task starts and ends, and with a range every block of the range, that :LsgPriority sets a block's priority and with a range every block's, that a code action creates the file of a linked page, that a code action turns a block into a page, that a rename rewrites links and file names, and that a rename to the title of another page merges the two pages and shows the page that received the blocks"
+#MISE description="Run the Neovim configuration from the docs page in headless Neovim and check that lsg lsp attaches to a fixture page, that a link to a missing asset file shows a warning until the file appears, that completion after ](../assets/ offers that file, that a block folds with its children, that an inlay hint shows a referenced block's text and follows a change to that block in another buffer, that completion writes a new block id in another file, that go to definition opens the linked file, that :LsgJournal opens a day's journal and ]j and [j the day after and before, that :LsgCopyBlockRef copies a block reference and writes its id, that :LsgTask moves a block to its next task state, writing a CLOCK line as a task starts and ends, and with a range every block of the range, that :LsgPriority sets a block's priority and with a range every block's, that a code action creates the file of a linked page, that a code action turns a block into a page, that a rename rewrites links and file names, and that a rename to the title of another page merges the two pages and shows the page that received the blocks"
 #USAGE flag "-h --help" help="Show task help"
 set -euo pipefail
 
@@ -296,6 +296,24 @@ journal("2026-01-02", "journals/2026_01_02.md")
 journal("2026-01-04", "journals/2026_01_04.md")
 journal("", "journals/" .. os.date("%Y_%m_%d") .. ".md")
 journal("tomorrow", "journals/" .. os.date("%Y_%m_%d", os.time() + 86400) .. ".md")
+-- ]j and [j open the day after and before the journal on screen, one without a file too.
+local function step(keys, expected)
+  vim.fn.maparg(keys, "n", false, true).callback()
+  local target = garden .. "/" .. expected
+  local opened = vim.wait(20000, function()
+    local name = vim.api.nvim_buf_get_name(0)
+    return (vim.uv.fs_realpath(name) or name) == target
+  end, 50)
+  if not opened then
+    fail(("%s opened %s, expected %s"):format(keys, vim.api.nvim_buf_get_name(0), target))
+  end
+  io.stdout:write(("%s opened %s\n"):format(keys, expected))
+end
+journal("2026-01-04", "journals/2026_01_04.md")
+step("]j", "journals/2026_01_05.md")
+step("[j", "journals/2026_01_04.md")
+step("[j", "journals/2026_01_03.md")
+step("[j", "journals/2026_01_02.md")
 if vim.uv.fs_stat(garden .. "/journals/2026_01_04.md") then
   fail(":LsgJournal created journals/2026_01_04.md")
 end
