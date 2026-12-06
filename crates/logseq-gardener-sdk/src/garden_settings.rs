@@ -91,7 +91,14 @@ pub struct GardenSettings {
     /// `:property-pages/enabled?`: each property key links to the page named after it. On
     /// when the key is missing, `true` or `nil`, as Logseq reads it.
     pub property_pages: bool,
+    /// `:lsg/url-safe-page-names`: the language server warns about a page name that is not
+    /// URL-safe. Off unless the key is `true`.
+    pub url_safe_page_names: bool,
 }
+
+/// The `:lsg/url-safe-page-names` key, which makes the language server warn about a page
+/// name that is not URL-safe.
+pub const URL_SAFE_PAGE_NAMES_KEY: &str = ":lsg/url-safe-page-names";
 
 /// The markers a garden's tasks start with. Logseq reads a `:preferred-workflow` whose
 /// name holds `now` or `NOW` as [`TaskWorkflow::Now`], any other name as
@@ -125,6 +132,7 @@ impl Default for GardenSettings {
             timetracking: true,
             clock_seconds: true,
             property_pages: true,
+            url_safe_page_names: false,
         }
     }
 }
@@ -233,6 +241,16 @@ impl GardenSettings {
                 ":property-pages/enabled?" => {
                     settings.property_pages =
                         matches!(value, Form::Atom(ref v) if v == "true" || v == "nil");
+                    continue;
+                }
+                URL_SAFE_PAGE_NAMES_KEY => {
+                    match value {
+                        Form::Atom(ref v) if v == "true" => settings.url_safe_page_names = true,
+                        Form::Atom(ref v) if v == "false" || v == "nil" => {}
+                        _ => diagnostics.push(format!(
+                            "Language server setting {key} is not a boolean; using false"
+                        )),
+                    }
                     continue;
                 }
                 ":feature/enable-timetracking?" => {
@@ -941,6 +959,20 @@ mod tests {
         assert!(on("{:property-pages/enabled? nil}"));
         assert!(!on("{:property-pages/enabled? false}"));
         assert!(!on("{:property-pages/enabled? :no}"));
+    }
+
+    #[test]
+    fn url_safe_page_names_are_off_unless_the_key_is_true() {
+        let on = |text: &str| GardenSettings::parse(text).0.url_safe_page_names;
+        assert!(!on("{}"));
+        assert!(on("{:lsg/url-safe-page-names true}"));
+        assert!(!on("{:lsg/url-safe-page-names false}"));
+        let (settings, diagnostics) = GardenSettings::parse("{:lsg/url-safe-page-names :yes}");
+        assert!(!settings.url_safe_page_names);
+        assert_eq!(
+            diagnostics,
+            ["Language server setting :lsg/url-safe-page-names is not a boolean; using false"]
+        );
     }
 
     #[test]

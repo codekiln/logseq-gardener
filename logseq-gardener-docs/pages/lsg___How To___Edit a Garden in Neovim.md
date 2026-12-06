@@ -130,9 +130,19 @@ see-also:: [[lsg/Ref/Command Line]], [[lsg/Ref/Language Server/Performance]], [[
 				- a `{{embed [[page]]}}` whose page has no file, as a warning;
 				- a link or an image to a file in `assets/` that does not exist, such as `![photo](../assets/photo.png)`, as a warning;
 				- a `SCHEDULED:` or `DEADLINE:` date whose weekday names another day, such as `Mon` in `<2026-12-04 Mon>`, as a warning. Logseq reads the date and ignores the weekday, so its agenda shows Friday. To fix it, put the cursor on the weekday, press `gra`, or `<leader>ca` in LazyVim, and choose `Write the weekday Fri`.
+				- a page name with a space or a character Logseq writes as a `%` escape in the file name, as a warning, once you turn the check on as Keep page names URL-safe below describes.
 			- `:lua vim.diagnostic.setqflist()` lists the problems the server has reported, and `]d` and `[d` move between the ones in the current buffer. If your configuration turns diagnostics off, `:lua vim.diagnostic.enable(true)` shows them.
 			- The marks follow your edits, saved or not. Giving a block the missing id in another buffer clears the error on the reference, and changing one of two equal ids clears both errors. The warning on a link to an asset goes away when the file appears in `assets/`.
 			- A link or tag to a page without a file gets no mark, because linking a page is how Logseq creates it.
+			- #### Keep page names URL-safe
+				- If you want each page's name, file name and published URL to be the same string, add this line inside the map in your garden's `logseq/config.edn`:
+				- ```clojure
+				  :lsg/url-safe-page-names true
+				  ```
+				- The server then puts a warning on a page whose name has a space or a character Logseq writes as a `%` escape in the file name, such as `#`, `?` or `:`. The warning sits on the page's `title::` value, or on its first line when it has none, and shows only in pages you have open. Without the line, the server gives no such warning.
+				- To fix the name, put the cursor anywhere on that line, press `<leader>ca` in LazyVim, or `gra`, and choose the suggested name. `Pear tart` becomes `Pear-tart`, `Q/Can I record here?` becomes `Q/Can-I-record-here`, and `Music/Note/4/G#` becomes `Music/Note/4/G-sharp`. The fix is the same rename as `<leader>cr`: the file gets its new name and every link, tag, embed and property value follows.
+				- When the suggested name is already another page's title, the action reads `Merge page into Pear-tart` and merges the two pages, as a rename to that title does. When it is another page's alias, Neovim marks the action `(disabled)` and shows why when you choose it.
+				- A name whose fix is not obvious, such as `Plan *draft*`, keeps its warning and gets no action. Rename it yourself with `<leader>cr`.
 		- ### 10. Fold the outline, list blocks and find pages
 			- The server gives Neovim one fold per block that spans more than one line, from the bullet to the block's last child. Add this to your configuration to fold with it in a garden. It also gives a fold to each drawer, such as a task's `:LOGBOOK:` … `:END:`. When a page opens, this configuration closes the blocks that write `collapsed:: true` and every drawer, as Logseq shows them:
 				- ```lua
