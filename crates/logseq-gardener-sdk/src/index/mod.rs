@@ -112,6 +112,7 @@ pub use rename::{
     Replacement,
 };
 pub use task_markers::{TaskRefusal, TaskStep, TaskSteps};
+pub use templates::JournalTemplate;
 pub use tokens::{SyntaxToken, TokenKind};
 pub use video_links::TimestampLink;
 

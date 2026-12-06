@@ -7,19 +7,21 @@
 //! writes a priority into the block at a position, or into every block of a range.
 
 use std::collections::HashMap;
+use std::fs;
 use std::path::{Path, PathBuf};
 
 use logseq_gardener_sdk::index::{
     BlockIdWrite, LineIndex, Priority, PriorityStep, RelativeDay, Replacement, SourceRange,
     TaskStep, id_line_edit,
 };
-use logseq_gardener_sdk::journals::parse_journal_reference;
+use logseq_gardener_sdk::journals::{JournalDate, parse_journal_reference};
 use lsp_types::request::{ApplyWorkspaceEdit, ShowDocument};
 use lsp_types::{
-    ApplyWorkspaceEditParams, Command, DocumentChangeOperation, DocumentChanges,
-    ExecuteCommandOptions, ExecuteCommandParams, MessageType, OneOf,
-    OptionalVersionedTextDocumentIdentifier, Position, Range, ShowDocumentParams, TextDocumentEdit,
-    TextDocumentIdentifier, TextDocumentPositionParams, TextEdit, Uri, WorkspaceEdit,
+    ApplyWorkspaceEditParams, Command, CreateFile, CreateFileOptions, DocumentChangeOperation,
+    DocumentChanges, ExecuteCommandOptions, ExecuteCommandParams, MessageType, OneOf,
+    OptionalVersionedTextDocumentIdentifier, Position, Range, ResourceOp, ShowDocumentParams,
+    TextDocumentEdit, TextDocumentIdentifier, TextDocumentPositionParams, TextEdit, Uri,
+    WorkspaceEdit,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -133,12 +135,81 @@ fn open_journal(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Val
     };
     let journal = server.index.journal_destination(date);
     let uri = server.paths.uri(&journal.path);
+    let template = if date == today {
+        write_journal_template(server, &journal.path, date)?
+    } else {
+        None
+    };
     show_document(server, &journal.path)?;
     Ok(Some(json!({
         "uri": uri,
         "title": server.index.journal_title(date),
         "exists": journal.exists,
+        "template": template,
     })))
+}
+
+/// Ask the client to write the default journal template into today's journal when the
+/// journal holds only white space or has no file, as Logseq does when it creates today's
+/// journal, and answer with the template's name. The client keeps the text in its buffer and
+/// writes the file when the person saves it.
+fn write_journal_template(
+    server: &mut Server,
+    path: &Path,
+    date: JournalDate,
+) -> Answer<Option<String>> {
+    let Some(template) = server.index.journal_template(date, Some(clock::now())) else {
+        return Ok(None);
+    };
+    let open = open_buffer(server, path);
+    let text = match &open {
+        Some((open_uri, _)) => server.buffers.get(open_uri).cloned(),
+        None => fs::read_to_string(server.paths.root().join(path)).ok(),
+    };
+    if text.as_deref().is_some_and(|text| !text.trim().is_empty()) {
+        return Ok(None);
+    }
+    let uri = match &open {
+        Some((open_uri, _)) => open_uri.clone(),
+        None => server.paths.uri(path),
+    };
+    let uri: Uri = uri
+        .parse()
+        .map_err(|_| failed(format!("{uri} is not a URI")))?;
+    let text = text.unwrap_or_default();
+    let lines = LineIndex::new(&text);
+    let end = server.encoding.position(&text, &lines, text.len());
+    let mut operations = Vec::new();
+    if open.is_none() && !server.paths.root().join(path).exists() {
+        operations.push(DocumentChangeOperation::Op(ResourceOp::Create(
+            CreateFile {
+                uri: uri.clone(),
+                options: Some(CreateFileOptions {
+                    overwrite: Some(false),
+                    ignore_if_exists: Some(true),
+                }),
+                annotation_id: None,
+            },
+        )));
+    }
+    operations.push(DocumentChangeOperation::Edit(TextDocumentEdit {
+        text_document: OptionalVersionedTextDocumentIdentifier {
+            uri,
+            version: open.map(|(_, version)| version),
+        },
+        edits: vec![OneOf::Left(TextEdit {
+            range: Range::new(Position::new(0, 0), end),
+            new_text: template.text,
+        })],
+    }));
+    server.request::<ApplyWorkspaceEdit>(ApplyWorkspaceEditParams {
+        label: Some(format!("Write the template {}", template.name)),
+        edit: WorkspaceEdit {
+            document_changes: Some(DocumentChanges::Operations(operations)),
+            ..WorkspaceEdit::default()
+        },
+    });
+    Ok(Some(template.name))
 }
 
 /// Answer with the reference to the block that holds a position, as Logseq's "Copy block

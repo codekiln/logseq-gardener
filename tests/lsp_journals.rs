@@ -56,6 +56,7 @@ fn the_command_shows_a_journal_with_a_file() {
             "uri": garden.uri("journals/2026_01_02.md"),
             "title": "Jan 2nd, 2026",
             "exists": true,
+            "template": null,
         })
     );
     let params = client.wait_for_server_request("window/showDocument");
@@ -145,5 +146,60 @@ fn the_command_refuses_text_that_names_no_day() {
         );
     }
     assert!(shown(&client).is_empty());
+    assert_eq!(client.shutdown().code(), Some(0));
+}
+
+/// A copy of the fixture garden whose `logseq/config.edn` names the template `Daily`, which
+/// `pages/Templates.md` holds.
+fn garden_with_journal_template() -> Garden {
+    let garden = Garden::copy();
+    let config = garden.read("logseq/config.edn");
+    let config = config.replacen('{', "{:default-templates {:journals \"Daily\"}\n ", 1);
+    garden.write("logseq/config.edn", &config);
+    garden.write(
+        "pages/Templates.md",
+        "- Daily\n  template:: Daily\n  template-including-parent:: false\n\t- Notes for <% current page %>\n\t- Tasks\n",
+    );
+    garden
+}
+
+#[test]
+fn todays_new_journal_gets_the_default_journal_template() {
+    let garden = garden_with_journal_template();
+    let mut client = Client::start(&garden, Options::default());
+    let journal = open_journal(&mut client, json!(["today"]));
+    assert_eq!(journal["exists"], false);
+    assert_eq!(journal["template"], "Daily");
+    let params = client.wait_for_server_request("workspace/applyEdit");
+    client.apply_edit(&params["edit"]);
+    let path = client::uri_to_path(journal["uri"].as_str().unwrap());
+    assert_eq!(
+        std::fs::read_to_string(path).unwrap(),
+        format!(
+            "- Notes for [[{}]]\n- Tasks",
+            journal["title"].as_str().unwrap()
+        )
+    );
+    assert_eq!(shown(&client).len(), 1);
+    assert_eq!(client.shutdown().code(), Some(0));
+}
+
+#[test]
+fn only_todays_empty_journal_gets_the_default_journal_template() {
+    let garden = garden_with_journal_template();
+    let mut client = Client::start(&garden, Options::default());
+    let tomorrow = open_journal(&mut client, json!(["tomorrow"]));
+    assert_eq!(tomorrow["template"], Value::Null);
+    let today = open_journal(&mut client, json!(["today"]));
+    let uri = today["uri"].as_str().unwrap().to_owned();
+    client.open(&uri, "- Already started\n");
+    let reopened = open_journal(&mut client, json!(["today"]));
+    assert_eq!(reopened["template"], Value::Null);
+    let edits = client
+        .server_requests
+        .iter()
+        .filter(|request| request["method"] == "workspace/applyEdit")
+        .count();
+    assert_eq!(edits, 1, "only the first request for today sends an edit");
     assert_eq!(client.shutdown().code(), Some(0));
 }
