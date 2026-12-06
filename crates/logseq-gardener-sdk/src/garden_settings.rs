@@ -15,6 +15,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::path::Path;
 
+use crate::favicon::{Favicon, FaviconError, Favicons, Kind};
 use crate::first_party::FirstParty;
 use crate::garden_config::{self, Form};
 use crate::graph::{ForceSettings, GraphSettings};
@@ -634,6 +635,104 @@ pub fn parse_install(text: &str, root: &Path) -> Result<Option<InstallSettings>,
     let icon = icon.ok_or_else(|| fail(format!("needs an :icon, such as {example}")))?;
     let icon = Icon::read(root, &icon)?;
     InstallSettings::new(&name, short_name.as_deref(), icon).map(Some)
+}
+
+/// The `:lsg/favicon` key, which names the published site's browser-tab icons.
+pub const FAVICON_KEY: &str = ":lsg/favicon";
+
+/// The favicon files that a garden's `logseq/config.edn` names under its top-level
+/// `:lsg/favicon` key, or `None` when it has none.
+///
+/// A garden without `config.edn`, and a config that cannot be read or parsed, have no
+/// favicons; [`GardenSettings::read`] reports an unreadable config.
+///
+/// # Errors
+///
+/// Returns an error when the key is not a map, is empty, repeats, appears inside another entry,
+/// holds an entry other than `:svg`, `:png`, `:ico` and `:apple-touch-icon`, repeats an entry,
+/// holds a value that is not a string, or names a file that fails
+/// [`crate::favicon::Favicon::read`].
+pub fn read_favicon(root: impl AsRef<Path>) -> Result<Option<Favicons>, FaviconError> {
+    match garden_config::read_text(root.as_ref()) {
+        Ok(Some(text)) => parse_favicon(&text, root.as_ref()),
+        Ok(None) | Err(_) => Ok(None),
+    }
+}
+
+/// [`read_favicon`] from `config.edn` text; the paths are relative to `root`.
+///
+/// # Errors
+///
+/// As [`read_favicon`].
+pub fn parse_favicon(text: &str, root: &Path) -> Result<Option<Favicons>, FaviconError> {
+    let Ok(pairs) = garden_config::top_level(text) else {
+        return Ok(None);
+    };
+    let fail = |problem: String| FaviconError { problem };
+    let is_key = |form: &Form| matches!(form, Form::Atom(k) if k == FAVICON_KEY);
+    let mut values = Vec::new();
+    for (key, value) in pairs {
+        if is_key(&key) {
+            values.push(value);
+        } else if let Form::Map(inner) = &value
+            && inner.iter().any(|(key, _)| is_key(key))
+        {
+            let owner = match &key {
+                Form::Atom(owner) => owner.clone(),
+                other => describe(other),
+            };
+            return Err(fail(format!(
+                "is a top-level key; it cannot sit inside {owner}"
+            )));
+        }
+    }
+    let value = match values.len() {
+        0 => return Ok(None),
+        1 => values.remove(0),
+        _ => return Err(fail("appears more than once".into())),
+    };
+    let example = r#"{:svg "assets/favicon.svg" :png "assets/favicon-32.png" :ico "assets/favicon.ico" :apple-touch-icon "assets/apple-touch-icon.png"}"#;
+    let accepted = Kind::ALL.map(Kind::key).join(", ");
+    let Form::Map(entries) = value else {
+        return Err(fail(format!(
+            "must be a map, such as {example}, not {}",
+            describe(&value)
+        )));
+    };
+    let mut named: Vec<(Kind, String)> = Vec::new();
+    for (key, value) in entries {
+        let kind = match &key {
+            Form::Atom(key) => Kind::from_key(key),
+            _ => None,
+        };
+        let Some(kind) = kind else {
+            return Err(fail(format!(
+                "has the key {}; the accepted keys are {accepted}",
+                describe(&key)
+            )));
+        };
+        let Form::Str(path) = value else {
+            return Err(fail(format!(
+                "{} must be a string, not {}",
+                kind.key(),
+                describe(&value)
+            )));
+        };
+        if named.iter().any(|(seen, _)| *seen == kind) {
+            return Err(fail(format!("{} appears twice", kind.key())));
+        }
+        named.push((kind, path));
+    }
+    if named.is_empty() {
+        return Err(fail(format!(
+            "needs at least one of {accepted}, such as {example}"
+        )));
+    }
+    let files = named
+        .into_iter()
+        .map(|(kind, path)| Favicon::read(root, kind, &path))
+        .collect::<Result<Vec<_>, _>>()?;
+    Favicons::new(files).map(Some)
 }
 
 /// The `:lsg/offline` key, which offers readers offline copies of the pages they open.
@@ -1306,6 +1405,75 @@ mod tests {
                 format!("logseq/config.edn: :lsg/offline {problem}"),
                 "{text}"
             );
+        }
+    }
+
+    #[test]
+    fn favicon_key_reads_its_files_and_reports_each_problem() {
+        let root = install_garden();
+        std::fs::write(
+            root.join("assets/favicon.svg"),
+            "<svg xmlns=\"http://www.w3.org/2000/svg\"/>",
+        )
+        .unwrap();
+        let favicons = parse_favicon(
+            r#"{:lsg/favicon {:svg "assets/favicon.svg" :apple-touch-icon "assets/app-icon.png"}}"#,
+            &root,
+        )
+        .unwrap()
+        .unwrap();
+        assert_eq!(favicons.files().len(), 2);
+        assert!(favicons.has_touch_icon());
+        for text in [
+            "{}",
+            "{:lsg/install {:name \"N\" :icon \"i.png\"}}",
+            "not edn {",
+        ] {
+            assert_eq!(parse_favicon(text, &root), Ok(None), "{text}");
+        }
+        assert_eq!(read_favicon(&root), Ok(None));
+        let svg = r#":svg "assets/favicon.svg""#;
+        for (text, part) in [
+            (r#"{:lsg/favicon true}"#.to_owned(), "must be a map"),
+            (
+                r#"{:lsg/favicon {}}"#.to_owned(),
+                "needs at least one of :ico, :png, :svg, :apple-touch-icon",
+            ),
+            (
+                r#"{:lsg/favicon {:icon "a.png"}}"#.to_owned(),
+                "has the key :icon; the accepted keys are :ico, :png, :svg, :apple-touch-icon",
+            ),
+            (
+                r#"{:lsg/favicon {"svg" "a.svg"}}"#.to_owned(),
+                "has the key \"svg\"",
+            ),
+            (
+                r#"{:lsg/favicon {:svg :a}}"#.to_owned(),
+                ":svg must be a string",
+            ),
+            (
+                format!("{{:lsg/favicon {{{svg} {svg}}}}}"),
+                ":svg appears twice",
+            ),
+            (
+                format!("{{:lsg/favicon {{{svg}}} :lsg/favicon {{{svg}}}}}"),
+                "appears more than once",
+            ),
+            (
+                format!("{{:default-home {{:lsg/favicon {{{svg}}}}}}}"),
+                "cannot sit inside :default-home",
+            ),
+            (
+                r#"{:lsg/favicon {:ico "assets/favicon.svg"}}"#.to_owned(),
+                ":ico \"assets/favicon.svg\": the file is not an ICO image",
+            ),
+        ] {
+            let error = parse_favicon(&text, &root).unwrap_err().to_string();
+            assert!(
+                error.starts_with("logseq/config.edn: :lsg/favicon "),
+                "{error}"
+            );
+            assert!(error.contains(part), "{text}: {error}");
         }
     }
 }

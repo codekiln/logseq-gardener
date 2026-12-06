@@ -76,41 +76,7 @@ impl Icon {
         let fail = |check: &str| InstallError {
             problem: format!(":icon {path:?}: {check}"),
         };
-        let relative = Path::new(path);
-        let inside = !path.is_empty()
-            && !path.contains('\\')
-            && relative
-                .components()
-                .all(|part| matches!(part, Component::Normal(_) | Component::CurDir));
-        if !inside {
-            return Err(fail(
-                "the path must be inside the garden folder, relative to it, with no .. segment",
-            ));
-        }
-        let full = root.join(relative);
-        // A symlink may point out of the garden folder; the real path must stay inside.
-        let real = fs::canonicalize(&full).map_err(|_| fail("the file does not exist"))?;
-        let real_root =
-            fs::canonicalize(root).map_err(|_| fail("the garden folder is unreadable"))?;
-        if !real.starts_with(&real_root) {
-            return Err(fail(
-                "the file resolves to a place outside the garden folder",
-            ));
-        }
-        let meta = fs::metadata(&real).map_err(|_| fail("the file does not exist"))?;
-        if !meta.is_file() {
-            return Err(fail("the path is not a file"));
-        }
-        if meta.len() > ICON_MAX_BYTES {
-            return Err(fail(&format!(
-                "the file is {} KB; the limit is 256 KB",
-                meta.len().div_ceil(1000)
-            )));
-        }
-        let mut bytes = Vec::new();
-        fs::File::open(&real)
-            .and_then(|file| file.take(ICON_MAX_BYTES + 1).read_to_end(&mut bytes))
-            .map_err(|_| fail("the file cannot be read"))?;
+        let bytes = read_inside(root, path, ICON_MAX_BYTES).map_err(|check| fail(&check))?;
         let (width, height) = png_size(&bytes)
             .ok_or_else(|| fail("the file is not a PNG image; use a square PNG"))?;
         if width != height {
@@ -149,8 +115,51 @@ impl Icon {
     }
 }
 
+/// Read the file at `path`, relative to the garden folder `root`, after checking that the path is
+/// relative with no `..` segment or backslash, that the file resolves inside `root` after
+/// symlinks, that it is a regular file and that it holds at most `limit` bytes.
+///
+/// The error names the check that failed, for the caller to prefix with its key and path.
+pub(crate) fn read_inside(root: &Path, path: &str, limit: u64) -> Result<Vec<u8>, String> {
+    let relative = Path::new(path);
+    let inside = !path.is_empty()
+        && !path.contains('\\')
+        && relative
+            .components()
+            .all(|part| matches!(part, Component::Normal(_) | Component::CurDir));
+    if !inside {
+        return Err(
+            "the path must be inside the garden folder, relative to it, with no .. segment".into(),
+        );
+    }
+    let full = root.join(relative);
+    // A symlink may point out of the garden folder; the real path must stay inside.
+    let real = fs::canonicalize(&full).map_err(|_| "the file does not exist".to_owned())?;
+    let real_root =
+        fs::canonicalize(root).map_err(|_| "the garden folder is unreadable".to_owned())?;
+    if !real.starts_with(&real_root) {
+        return Err("the file resolves to a place outside the garden folder".into());
+    }
+    let meta = fs::metadata(&real).map_err(|_| "the file does not exist".to_owned())?;
+    if !meta.is_file() {
+        return Err("the path is not a file".into());
+    }
+    if meta.len() > limit {
+        return Err(format!(
+            "the file is {} KB; the limit is {} KB",
+            meta.len().div_ceil(1000),
+            limit / 1000
+        ));
+    }
+    let mut bytes = Vec::new();
+    fs::File::open(&real)
+        .and_then(|file| file.take(limit + 1).read_to_end(&mut bytes))
+        .map_err(|_| "the file cannot be read".to_owned())?;
+    Ok(bytes)
+}
+
 /// The width and height in a PNG's header, or `None` when the bytes do not start like a PNG.
-fn png_size(bytes: &[u8]) -> Option<(u32, u32)> {
+pub(crate) fn png_size(bytes: &[u8]) -> Option<(u32, u32)> {
     let header = bytes.get(..24)?;
     if header[..8] != PNG_SIGNATURE || &header[12..16] != b"IHDR" || header[8..12] != [0, 0, 0, 13]
     {
@@ -292,10 +301,18 @@ impl Colours {
 /// The five head elements of an installable page: the manifest link, the `apple-touch-icon`
 /// link, one `theme-color` element for each appearance, and the deferred install script. Every
 /// URL is relative to the site root, which a readable page's `<base>` names.
+///
+/// With `touch_icon` false the `apple-touch-icon` link is left out, because the garden's
+/// `:lsg/favicon` key names its own touch icon; see [`crate::favicon`].
 #[must_use]
-pub fn head(colours: &Colours) -> String {
+pub fn head(colours: &Colours, touch_icon: bool) -> String {
+    let touch = if touch_icon {
+        format!("<link rel=\"apple-touch-icon\" href=\"{ICON_ROUTE}\">")
+    } else {
+        String::new()
+    };
     format!(
-        "<link rel=\"manifest\" href=\"{MANIFEST_ROUTE}\"><link rel=\"apple-touch-icon\" href=\"{ICON_ROUTE}\"><meta name=\"theme-color\" media=\"(prefers-color-scheme: light)\" content=\"{}\"><meta name=\"theme-color\" media=\"(prefers-color-scheme: dark)\" content=\"{}\"><script defer src=\"{SCRIPT_ROUTE}\"></script>",
+        "<link rel=\"manifest\" href=\"{MANIFEST_ROUTE}\">{touch}<meta name=\"theme-color\" media=\"(prefers-color-scheme: light)\" content=\"{}\"><meta name=\"theme-color\" media=\"(prefers-color-scheme: dark)\" content=\"{}\"><script defer src=\"{SCRIPT_ROUTE}\"></script>",
         colours.light, colours.dark
     )
 }
@@ -534,7 +551,7 @@ mod tests {
 
     #[test]
     fn the_head_holds_five_relative_elements() {
-        let head = head(&colours());
+        let head = head(&colours(), true);
         assert_eq!(head.matches("<link").count(), 2);
         assert_eq!(head.matches("<meta").count(), 2);
         assert!(
@@ -546,5 +563,13 @@ mod tests {
         assert!(!head.contains("apple-mobile-web-app"));
         assert!(!head.contains("=\"/") && !head.contains("http"), "{head}");
         assert!(head.len() < 400, "{} bytes", head.len());
+    }
+
+    #[test]
+    fn the_head_leaves_out_the_touch_icon_when_the_favicon_key_names_one() {
+        let head = head(&colours(), false);
+        assert!(!head.contains("apple-touch-icon"), "{head}");
+        assert!(head.contains("href=\"lsg.webmanifest\""));
+        assert_eq!(head.matches("<meta").count(), 2);
     }
 }
