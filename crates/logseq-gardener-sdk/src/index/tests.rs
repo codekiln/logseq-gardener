@@ -1006,11 +1006,15 @@ fn a_range_lists_the_pages_without_a_file_it_names() {
     assert_eq!(
         index.new_pages(notes, SourceRange::new(0, source.len())),
         [
-            page("sweet", "pages/sweet.md", false),
-            page("Fruit/Quince", "pages/Fruit___Quince.md", false),
-            page("Not Yet", "pages/Not Yet.md", false),
-            page("Plum", "pages/Plum.md", false),
-            page("Jan 4th, 2026", "journals/2026_01_04.md", true),
+            page("sweet", "pages/sweet.md", None),
+            page("Fruit/Quince", "pages/Fruit___Quince.md", None),
+            page("Not Yet", "pages/Not Yet.md", None),
+            page("Plum", "pages/Plum.md", None),
+            page(
+                "Jan 4th, 2026",
+                "journals/2026_01_04.md",
+                JournalDate::new(2026, 1, 4)
+            ),
         ]
     );
     // A cursor inside a link, at its last bracket and next to no link.
@@ -1020,11 +1024,11 @@ fn a_range_lists_the_pages_without_a_file_it_names() {
     };
     assert_eq!(
         at("[[Fruit/Quince]]", 4),
-        [page("Fruit/Quince", "pages/Fruit___Quince.md", false)]
+        [page("Fruit/Quince", "pages/Fruit___Quince.md", None)]
     );
     assert_eq!(
         at("#[[Not Yet]]", "#[[Not Yet]]".len()),
-        [page("Not Yet", "pages/Not Yet.md", false)]
+        [page("Not Yet", "pages/Not Yet.md", None)]
     );
     assert_eq!(at("[[Fruit]] and", 3), []);
     assert_eq!(at(" and #", 1), []);

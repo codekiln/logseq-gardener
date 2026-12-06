@@ -135,7 +135,7 @@ fn open_journal(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Val
     };
     let journal = server.index.journal_destination(date);
     let uri = server.paths.uri(&journal.path);
-    let template = if date == today {
+    let template = if date >= today {
         write_journal_template(server, &journal.path, date)?
     } else {
         None
@@ -149,10 +149,10 @@ fn open_journal(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Val
     })))
 }
 
-/// Ask the client to write the default journal template into today's journal when the
-/// journal holds only white space or has no file, as Logseq does when it creates today's
-/// journal, and answer with the template's name. The client keeps the text in its buffer and
-/// writes the file when the person saves it.
+/// Ask the client to write the default journal template into the journal of today or a
+/// later day when the journal holds only white space or has no file, as Logseq does when it
+/// shows such a journal empty, and answer with the template's name. The client keeps the
+/// text in its buffer and writes the file when the person saves it.
 fn write_journal_template(
     server: &mut Server,
     path: &Path,

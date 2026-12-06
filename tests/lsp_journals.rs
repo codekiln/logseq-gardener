@@ -185,11 +185,30 @@ fn todays_new_journal_gets_the_default_journal_template() {
 }
 
 #[test]
-fn only_todays_empty_journal_gets_the_default_journal_template() {
+fn a_later_days_new_journal_gets_the_default_journal_template() {
     let garden = garden_with_journal_template();
     let mut client = Client::start(&garden, Options::default());
     let tomorrow = open_journal(&mut client, json!(["tomorrow"]));
-    assert_eq!(tomorrow["template"], Value::Null);
+    assert_eq!(tomorrow["template"], "Daily");
+    let params = client.wait_for_server_request("workspace/applyEdit");
+    client.apply_edit(&params["edit"]);
+    let path = client::uri_to_path(tomorrow["uri"].as_str().unwrap());
+    assert_eq!(
+        std::fs::read_to_string(path).unwrap(),
+        format!(
+            "- Notes for [[{}]]\n- Tasks",
+            tomorrow["title"].as_str().unwrap()
+        )
+    );
+    assert_eq!(client.shutdown().code(), Some(0));
+}
+
+#[test]
+fn an_earlier_day_or_a_journal_with_text_gets_no_template() {
+    let garden = garden_with_journal_template();
+    let mut client = Client::start(&garden, Options::default());
+    let yesterday = open_journal(&mut client, json!(["yesterday"]));
+    assert_eq!(yesterday["template"], Value::Null);
     let today = open_journal(&mut client, json!(["today"]));
     let uri = today["uri"].as_str().unwrap().to_owned();
     client.open(&uri, "- Already started\n");

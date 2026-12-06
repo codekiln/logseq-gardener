@@ -173,7 +173,7 @@ see-also:: [[lsg/Ref/Command Line]], [[lsg/Ref/Language Server/Performance]], [[
 				  ```
 			- `:LsgJournal` opens today's journal, `:LsgJournal tomorrow` and `:LsgJournal yesterday` the days next to it, and `:LsgJournal 2026-01-04` the journal of a date in any format Logseq accepts.
 			- A journal that has no file opens as a new buffer at the path Logseq would create, such as `journals/2026_01_04.md`. The file appears when you save the buffer.
-			- When your `logseq/config.edn` names a journal template, as `:default-templates {:journals "Daily"}` does, `:LsgJournal` opens today's new journal with that template's blocks already written, as Logseq fills today's journal when it creates it. The blocks are the ones `/Template` writes, with a link to the journal for `<% current page %>`. Only today's journal gets them, and only while it has no blocks; the buffer stays unsaved until you write it.
+			- When your `logseq/config.edn` names a journal template, as `:default-templates {:journals "Daily"}` does, `:LsgJournal` opens a new journal of today or a later day, such as `:LsgJournal tomorrow`, with that template's blocks already written, as Logseq fills an empty journal of today or later when it shows it. The blocks are the ones `/Template` writes, with a link to the journal for `<% current page %>`. An earlier day's journal gets none, and a journal gets them only while it has no blocks; the buffer stays unsaved until you write it.
 			- The command needs the server, so open a page of the garden before you run it.
 		- ### 12. Read a block reference in place
 			- Logseq shows a block reference as the text of the block. The server gives Neovim an inlay hint after each `((uuid))` and each `{{embed ((uuid))}}`: the first line of the referenced block, which Neovim draws as virtual text after the reference. LazyVim turns inlay hints on by itself. In other configurations, add this:
@@ -221,7 +221,7 @@ see-also:: [[lsg/Ref/Command Line]], [[lsg/Ref/Language Server/Performance]], [[
 			- The server copies nothing and says why when the cursor is in the page properties above the first block, or when another block writes the same id and Logseq keeps the id on that block.
 		- ### 14. Create the file of a linked page
 			- Put the cursor on a link, a tag, an embed or a page name in a property such as `tags::` whose page has no file, and press `gra`, or `<leader>ca` in LazyVim, or run `:lua vim.lsp.buf.code_action()`. The menu offers `Create the page Fruit/Quince`, or `Create the journal Jan 4th, 2026` for a date.
-			- Choosing it opens a buffer for the file Logseq would create, such as `pages/Fruit___Quince.md` or `journals/2026_01_04.md`, with one empty bullet, `-`, as Logseq saves an empty block. Your cursor stays where it was. Neovim leaves the new buffer unsaved, so run `:wall` to write the file.
+			- Choosing it opens a buffer for the file Logseq would create, such as `pages/Fruit___Quince.md` or `journals/2026_01_04.md`, with one empty bullet, `-`, as Logseq saves an empty block. A journal of today or a later day gets the blocks of your journal template instead, when `logseq/config.edn` names one, as `:LsgJournal` writes them. Your cursor stays where it was. Neovim leaves the new buffer unsaved, so run `:wall` to write the file.
 			- With a visual selection, the menu offers one action for each page without a file that the selection names.
 			- The menu offers nothing for a page that has a file, and nothing when a file with text is already at the path Logseq would create.
 		- ### 15. Turn a block into a page

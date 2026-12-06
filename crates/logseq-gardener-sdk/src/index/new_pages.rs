@@ -4,6 +4,7 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use super::{GardenIndex, OccurrenceKind, PageId, SourceRange, Target};
+use crate::journals::JournalDate;
 
 /// The text of a new page's file: one empty bullet, as Logseq saves an empty block. Logseq
 /// reads no page from an empty file.
@@ -17,8 +18,8 @@ pub struct NewPage {
     pub name: String,
     /// The file Logseq would create for the page, relative to the garden root.
     pub path: PathBuf,
-    /// Whether the page is a journal.
-    pub journal: bool,
+    /// The journal's date, when the page is a journal.
+    pub journal: Option<JournalDate>,
 }
 
 impl GardenIndex {
@@ -51,8 +52,8 @@ impl GardenIndex {
                 };
                 let page = self.page_id(written);
                 let (name, journal) = match &page {
-                    PageId::Journal(date) => (self.journal_title(*date), true),
-                    PageId::Name(_) => (written.clone(), false),
+                    PageId::Journal(date) => (self.journal_title(*date), Some(*date)),
+                    PageId::Name(_) => (written.clone(), None),
                     PageId::Document(_) | PageId::Ambiguous(_) => return None,
                 };
                 let path = self.new_page_path(written)?;
