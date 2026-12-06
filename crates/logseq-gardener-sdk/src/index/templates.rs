@@ -28,6 +28,16 @@ pub(super) struct Template {
     including_parent: bool,
 }
 
+/// The blocks of the template that `:default-templates {:journals "name"}` names, as Logseq
+/// writes them into a new journal.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct JournalTemplate {
+    /// The template's name.
+    pub name: String,
+    /// The journal's text: one line per line of the template's blocks, from no indent.
+    pub text: String,
+}
+
 /// What a template's dynamic variables read: the time, and the title of the page the
 /// template goes in.
 pub(super) struct Variables<'a> {
@@ -79,6 +89,33 @@ impl GardenIndex {
         }
         templates.sort_by_key(|template| template.name.to_lowercase());
         templates
+    }
+
+    /// The blocks Logseq writes into the journal of `date` when it creates the journal, from
+    /// the template that `:default-templates {:journals "name"}` names, with `<% current page %>`
+    /// naming the journal. `None` when the setting is missing or names no template, as in
+    /// Logseq's [`:journal/insert-template`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/events.cljs#L723-L731),
+    /// which looks the template up by its exact name.
+    pub fn journal_template(
+        &self,
+        date: JournalDate,
+        now: Option<ClockTime>,
+    ) -> Option<JournalTemplate> {
+        let name = self.settings.journal_template.as_deref()?;
+        let template = self
+            .templates()
+            .into_iter()
+            .find(|template| template.name == name)?;
+        let page = self.journal_title(date);
+        let variables = Variables {
+            now,
+            page: Some(&page),
+        };
+        let lines = self.template_lines(&template, &variables)?;
+        Some(JournalTemplate {
+            name: template.name,
+            text: lines.join("\n"),
+        })
     }
 
     /// The lines `template` writes, from its root block at no indent: each block's line
@@ -216,4 +253,41 @@ fn left_out(content: &str) -> bool {
         LEFT_OUT.iter().any(|left| key.eq_ignore_ascii_case(left))
             && (value.is_empty() || value.starts_with(char::is_whitespace))
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const DAILY: &str = "- Daily\n  template:: Daily\n  template-including-parent:: false\n\t- Morning at <% time %> on <% current page %>\n\t- Tasks\n";
+
+    fn index(template: Option<&str>) -> GardenIndex {
+        let mut index = GardenIndex::empty(std::path::Path::new("garden"));
+        index.settings.journal_template = template.map(str::to_owned);
+        assert!(index.set_buffer("pages/Templates.md".as_ref(), DAILY.to_owned()));
+        index
+    }
+
+    #[test]
+    fn the_journal_template_writes_its_blocks_for_the_journal() {
+        let date = JournalDate::from_unix_days(20_793);
+        let now = ClockTime::new(date, 8, 5, 0);
+        let written = index(Some("Daily")).journal_template(date, now).unwrap();
+        assert_eq!(written.name, "Daily");
+        assert_eq!(
+            written.text,
+            format!(
+                "- Morning at 08:05 on [[{}]]\n- Tasks",
+                index(None).journal_title(date)
+            )
+        );
+    }
+
+    #[test]
+    fn no_journal_template_without_a_setting_that_names_one() {
+        let date = JournalDate::from_unix_days(20_793);
+        assert_eq!(index(None).journal_template(date, None), None);
+        assert_eq!(index(Some("daily")).journal_template(date, None), None);
+        assert_eq!(index(Some("Weekly")).journal_template(date, None), None);
+    }
 }

@@ -91,6 +91,9 @@ pub struct GardenSettings {
     /// `:property-pages/enabled?`: each property key links to the page named after it. On
     /// when the key is missing, `true` or `nil`, as Logseq reads it.
     pub property_pages: bool,
+    /// `:default-templates {:journals "name"}`, trimmed: the template Logseq writes into
+    /// today's journal when it creates the journal. `None` when the name is missing or blank.
+    pub journal_template: Option<String>,
 }
 
 /// The markers a garden's tasks start with. Logseq reads a `:preferred-workflow` whose
@@ -125,6 +128,7 @@ impl Default for GardenSettings {
             timetracking: true,
             clock_seconds: true,
             property_pages: true,
+            journal_template: None,
         }
     }
 }
@@ -237,6 +241,21 @@ impl GardenSettings {
                 }
                 ":feature/enable-timetracking?" => {
                     settings.timetracking = !matches!(value, Form::Atom(ref v) if v == "false");
+                    continue;
+                }
+                ":default-templates" => {
+                    if let Form::Map(entries) = value {
+                        for (key, value) in entries {
+                            if matches!(key, Form::Atom(ref k) if k == ":journals") {
+                                settings.journal_template = match value {
+                                    Form::Str(name) if !name.trim().is_empty() => {
+                                        Some(name.trim().to_owned())
+                                    }
+                                    _ => None,
+                                };
+                            }
+                        }
+                    }
                     continue;
                 }
                 ":logbook/settings" => {
@@ -901,6 +920,18 @@ pub fn resolve_sidebar<T: Clone + Ord>(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_journal_template_is_the_trimmed_name_logseq_reads() {
+        let template = |text: &str| GardenSettings::parse(text).0.journal_template;
+        assert_eq!(template("{}"), None);
+        assert_eq!(
+            template(r#"{:default-templates {:journals " Daily "}}"#),
+            Some("Daily".to_owned())
+        );
+        assert_eq!(template(r#"{:default-templates {:journals ""}}"#), None);
+        assert_eq!(template(r#"{:default-templates {:journals nil}}"#), None);
+    }
+
     #[test]
     fn the_task_settings_follow_logseq() {
         let tasks = |text: &str| {
