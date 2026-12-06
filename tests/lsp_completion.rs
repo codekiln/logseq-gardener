@@ -611,6 +611,29 @@ fn a_slash_after_white_space_offers_logseqs_slash_commands() {
 }
 
 #[test]
+fn a_slash_offers_the_gardens_templates() {
+    let garden = Garden::copy();
+    garden.write(
+        "pages/Templates.md",
+        "- Weekly review\n  template:: Weekly\n\t- Notes for <% current page %>\n\t- Plans\n",
+    );
+    let mut buffer = Buffer::open(&garden, Options::default());
+    let (answer, _) = buffer.complete("- /|");
+    let names = labels(&answer);
+    let underline = names.iter().position(|name| *name == "Underline").unwrap();
+    assert_eq!(names[underline + 1], "Template: Weekly");
+    assert_eq!(
+        buffer.accept("- /week|", "Template: Weekly"),
+        "- Weekly review\n\t- Notes for [[Draft]]\n\t- Plans"
+    );
+    assert_eq!(
+        buffer.accept("- pears /week|\n\t- pips", "Template: Weekly"),
+        "- pears \n\t- Weekly review\n\t\t- Notes for [[Draft]]\n\t\t- Plans\n\t- pips"
+    );
+    assert_eq!(buffer.client.shutdown().code(), Some(0));
+}
+
+#[test]
 fn a_slash_command_that_changes_the_block_edits_its_first_line() {
     let garden = Garden::copy();
     let mut buffer = Buffer::open(&garden, Options::default());
