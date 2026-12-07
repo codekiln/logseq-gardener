@@ -8,6 +8,9 @@ permissions:
 
 jobs:
   checks:
+    # A pull request plans the release and builds nothing, and the required CI `ci` job already
+    # runs `mise run ci` on it. A version tag runs the checks here before any archive is built.
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     steps:
       # Full history: lsg reads page dates from git and reports a shallow clone as a diagnostic.

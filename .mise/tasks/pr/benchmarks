@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+#MISE description="Print true when a pull request's changes need the CI benchmark jobs, false otherwise"
+#USAGE flag "-h --help" help="Show task help"
+#USAGE flag "--head-ref <ref>" help="The pull request's head branch; a release-plz branch needs no benchmarks"
+#USAGE arg "[path]..." help="Changed paths; with none, the paths changed between HEAD^1 and HEAD"
+set -euo pipefail
+
+# The build-plugins, publication-speed and offline-browser jobs measure the lsg that a commit
+# builds. A pull request whose every changed path is a plan, a documentation page or agent
+# configuration builds the same lsg as main, so its measurements would repeat main's. Any other
+# path, including a new top-level folder, needs the benchmarks.
+#
+# CI runs this file directly, without mise, so it reads its own arguments.
+
+head_ref=""
+paths=()
+while (($#)); do
+  case "$1" in
+    -h | --help)
+      sed -n 's/^#USAGE //p; s/^#MISE description=//p' "$0"
+      exit 0
+      ;;
+    --head-ref)
+      head_ref="${2:?--head-ref needs a branch name}"
+      shift 2
+      ;;
+    --head-ref=*)
+      head_ref="${1#--head-ref=}"
+      shift
+      ;;
+    *)
+      paths+=("$1")
+      shift
+      ;;
+  esac
+done
+
+# release-plz pull requests change only versions and the changelog.
+if [[ "$head_ref" == release-plz-* ]]; then
+  echo false
+  exit 0
+fi
+
+if ((${#paths[@]} == 0)); then
+  # On a pull_request event, HEAD is the merge commit and HEAD^1 is the base branch.
+  while IFS= read -r path; do
+    paths+=("$path")
+  done < <(git diff --name-only HEAD^1 HEAD)
+fi
+
+no_benchmark='^(openspec/|logseq-gardener-docs/|\.rulesync/|experiments/|licenses/|[^/]+\.md$|LICENSE$|THIRD_PARTY_LICENSES\.txt$|lefthook\.yml$)'
+for path in ${paths[@]+"${paths[@]}"}; do
+  if [[ ! "$path" =~ $no_benchmark ]]; then
+    echo true
+    exit 0
+  fi
+done
+echo false

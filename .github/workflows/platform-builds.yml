@@ -1,0 +1,27 @@
+name: Platform builds
+
+# Pull requests build lsg on Linux only. This workflow builds it on macOS and Windows once a week
+# and on demand, so a build that fails on another release platform shows up before a version tag
+# starts the Release workflow. The Release workflow builds every target in dist-workspace.toml,
+# including Intel macOS, on each tag.
+on:
+  schedule:
+    # Mondays at 06:17 UTC.
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        # The runners dist uses for aarch64-apple-darwin and x86_64-pc-windows-msvc.
+        runner: [macos-15, windows-2022]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      # rustup on the runner installs the toolchain that rust-toolchain.toml names.
+      - run: cargo build --release --locked

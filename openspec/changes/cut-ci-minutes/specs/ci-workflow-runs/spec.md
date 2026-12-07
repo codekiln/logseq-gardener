@@ -1,0 +1,62 @@
+## ADDED Requirements
+
+### Requirement: Build release archives on version tags only
+
+`dist-workspace.toml` SHALL set `pr-run-mode = "plan"`, so the `Release` workflow on a pull request runs dist's `plan` job and builds no archive. The release checks in `release-checks.yml` SHALL run on a version tag and SHALL be skipped on a pull request. A version tag SHALL run the release checks and then build every configured target.
+
+#### Scenario: Pull request
+
+- **WHEN** a pull request is opened or updated
+- **THEN** the `Release` run completes its `plan` job and runs no macOS, Windows or Linux build job and no release checks
+
+#### Scenario: Version tag
+
+- **WHEN** `Prepare release` pushes a `v<version>` tag
+- **THEN** the `Release` run runs `mise run ci` in its release checks, builds every target in `dist-workspace.toml` and publishes the GitHub Release
+
+### Requirement: Run the benchmark jobs for changes that can move them
+
+CI's `build-plugins`, `publication-speed` and `offline-browser` jobs SHALL run only on a pull request for which `mise run pr:benchmarks` prints `true`. The task SHALL print `false` for a release-plz head branch, and for a pull request whose every changed path is under `openspec/`, `logseq-gardener-docs/`, `.rulesync/`, `experiments/` or `licenses/`, or is a Markdown file at the repository root, `LICENSE`, `THIRD_PARTY_LICENSES.txt` or `lefthook.yml`. It SHALL print `true` for any other change. The three jobs SHALL not run on a push to `main`.
+
+#### Scenario: Code change
+
+- **WHEN** a pull request changes `src/main.rs` and an OpenSpec task list
+- **THEN** the three benchmark jobs run
+
+#### Scenario: OpenSpec-only change
+
+- **WHEN** a pull request changes only files under `openspec/`
+- **THEN** the three benchmark jobs are skipped, and `title` and `ci` run
+
+#### Scenario: Release pull request
+
+- **WHEN** release-plz opens a pull request from a `release-plz-` branch
+- **THEN** the three benchmark jobs are skipped
+
+#### Scenario: Merge to main
+
+- **WHEN** a pull request merges into `main`
+- **THEN** CI runs `ci` and none of the three benchmark jobs
+
+### Requirement: Cancel superseded pull request runs
+
+The CI and Docs site workflows SHALL cancel a pull request's running or queued run when a newer push to that pull request starts a run. A run for a push to `main` or a manual run SHALL not cancel or be cancelled by another run.
+
+#### Scenario: Two pushes to one pull request
+
+- **WHEN** a contributor pushes twice to a pull request within a minute
+- **THEN** the CI and Docs site runs for the first push are cancelled and the runs for the second finish
+
+#### Scenario: Two merges to main
+
+- **WHEN** two pull requests merge into `main` a minute apart
+- **THEN** CI and Docs site finish a run for each merge commit
+
+### Requirement: Weekly platform builds
+
+A `Platform builds` workflow SHALL run `cargo build --release --locked` on `macos-15` and on `windows-2022` each Monday and when started by hand.
+
+#### Scenario: Scheduled run
+
+- **WHEN** Monday 06:17 UTC arrives
+- **THEN** the workflow builds `lsg` on both runners and fails when either build fails
