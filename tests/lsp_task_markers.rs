@@ -392,7 +392,9 @@ fn a_range_in_a_garden_that_tracks_time_writes_the_clock_lines() {
         parts.len() == 3
             && parts[0].len() >= 2
             && parts[1..].iter().all(|part| part.len() == 2)
-            && parts.iter().all(|part| part.bytes().all(|b| b.is_ascii_digit())),
+            && parts
+                .iter()
+                .all(|part| part.bytes().all(|b| b.is_ascii_digit())),
         "{written}"
     );
     assert_eq!(lines[7..9], ["  :END:", "- TODO Ideas"], "{written}");
