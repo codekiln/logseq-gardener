@@ -8,6 +8,12 @@ on:
 permissions:
   contents: read
 
+# When a newer push to a pull request starts a run, GitHub cancels the older push's run. Every
+# other run is grouped by its own commit, so every push to main runs to the end.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   title:
     if: github.event_name == 'pull_request'
@@ -34,9 +40,29 @@ jobs:
           version: 2026.12.4
       - run: mise run ci
 
+  # The benchmark jobs below run only when .mise/tasks/pr/needs-benchmarks prints true for the pull
+  # request's changed paths. They skip pushes to main, which would repeat the pull request's
+  # measurements, and release-plz pull requests, which change only versions and the changelog.
+  changes:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    outputs:
+      benchmarks: ${{ steps.paths.outputs.benchmarks }}
+    steps:
+      # The merge commit and its first parent, the base branch.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - id: paths
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: echo "benchmarks=$(.mise/tasks/pr/needs-benchmarks --head-ref "$HEAD_REF")" >> "$GITHUB_OUTPUT"
+
   # Build plugins on the whole encode garden (build-time-contributions): added build time per
   # page, lsg's peak memory and unchanged output, against the [build_plugins] budgets.
   build-plugins:
+    needs: changes
+    if: needs.changes.outputs.benchmarks == 'true'
     runs-on: ubuntu-latest
     env:
       # A fixed commit, so the measurements change only when lsg changes.
@@ -59,6 +85,8 @@ jobs:
   # Offline reading (offline-reading): the worker, the menu items and the stored copies in
   # Chromium, and the browser rows of the [offline] budgets.
   offline-browser:
+    needs: changes
+    if: needs.changes.outputs.benchmarks == 'true'
     # Playwright 1.60 has no Chromium build for ubuntu-latest (Ubuntu 26.04).
     runs-on: ubuntu-24.04
     steps:
@@ -77,6 +105,8 @@ jobs:
   # docs/parity/publication-speed.json. The rows are uploaded so new ones can be recorded;
   # lsg/Ref/Publication Speed (logseq-gardener-docs/pages/lsg___Ref___Publication Speed.md) says when.
   publication-speed:
+    needs: changes
+    if: needs.changes.outputs.benchmarks == 'true'
     runs-on: ubuntu-latest
     env:
       # The commit the recorded encode garden rows used; change both together.

@@ -13,8 +13,13 @@ installers = []
 targets = ["aarch64-apple-darwin", "x86_64-apple-darwin", "x86_64-unknown-linux-gnu", "x86_64-pc-windows-msvc"]
 # Where to host releases
 hosting = "github"
-# Build and retain release artifacts when validating pull requests.
-pr-run-mode = "upload"
+# On a pull request, dist only plans the release. Building every archive on each pull request
+# push used about 80% of the repository's macOS minutes in the first week of December 2026.
+# The Release workflow builds the archives when a version tag is pushed, and the weekly
+# Platform builds workflow builds lsg on macOS and Windows.
+pr-run-mode = "plan"
+# Keep the Rust build cache on tag builds; dist leaves it out in plan mode unless asked.
+cache-builds = true
 # Run the repository's Rust and project checks before any release build can publish.
 plan-jobs = ["./release-checks"]
 # Attach the locked dependency sources from `cargo vendor` to every release.

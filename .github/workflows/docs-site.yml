@@ -12,6 +12,12 @@ on:
 permissions:
   contents: read
 
+# When a newer push to a pull request starts a run, GitHub cancels the older push's run. Every
+# other run is grouped by its own commit, so every push to main runs to the end.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   build:
     runs-on: ubuntu-latest
