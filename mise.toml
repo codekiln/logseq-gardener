@@ -11,7 +11,7 @@ rust = { version = "1.97.0", profile = "default", components = ["rustfmt", "clip
 mr-boxington = "1.29.0"
 usage = "6.8.0"
 python = "3.14.3"
-node = "24.14.0"
+node = "lts"
 # Runs the parity screenshot and performance scripts with their pinned Playwright.
 uv = "0.13.3"
 "npm:@fission-ai/openspec" = "1.6.0"
