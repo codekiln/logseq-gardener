@@ -33,14 +33,14 @@ see-also:: [[lsg/How To/Contribute a Change]], [[lsg/Releases]]
 		  | --- | --- |
 		  | CI `title` | `mise run pr:title` on the pull request title. Required. |
 		  | CI `ci` | `mise run ci`, with the full git history that `lsg` needs to read page dates. Required. |
-		  | CI `changes` | On a pull request, runs `.mise/tasks/pr/benchmarks`, which prints `true` when the benchmark jobs below need to run. It prints `false` for a release-plz pull request, and for a pull request that changes only files under `openspec/`, `logseq-gardener-docs/`, `.rulesync/`, `experiments/` or `licenses/`, root Markdown files, `LICENSE`, `THIRD_PARTY_LICENSES.txt` or `lefthook.yml`. |
+		  | CI `changes` | On a pull request, runs `.mise/tasks/pr/needs-benchmarks`, which prints `true` when the benchmark jobs below need to run. It prints `false` for a release-plz pull request, and for a pull request that changes only files under `openspec/`, `logseq-gardener-docs/`, `.rulesync/`, `experiments/` or `licenses/`, root Markdown files, `LICENSE`, `THIRD_PARTY_LICENSES.txt` or `lefthook.yml`. |
 		  | CI `build-plugins` | On a pull request that `changes` selects: the build plugin benchmark on a pinned commit of the encode garden, against the `[build_plugins]` budgets. |
 		  | CI `offline-browser` | On a pull request that `changes` selects: `mise run offline:browser-test`, offline reading in Chromium, against the browser rows of the `[offline]` budgets. |
 		  | CI `publication-speed` | On a pull request that `changes` selects: cold and warm `lsg publish` builds of a generated Gitpa-sized garden and a pinned encode garden commit, against the recorded publication speed rows. |
 		  | Release | On a pull request: dist's release plan only. On a version tag: `mise run ci`, then every binary archive and the vendor archive, and then the GitHub Release. |
-		  | Platform builds | Each Monday and on demand: `cargo build --release --locked` on macOS and Windows, the release platforms that pull requests do not build. |
+		  | Platform builds | Each Monday and on demand: `cargo build --release --locked` on macOS and Windows, the release platforms that CI skips on pull requests. |
 		- `main` requires the `title` and `ci` checks on a branch that is up to date with `main`.
-		- A newer push to a pull request cancels the CI and Docs site runs of the older push. A push to `main` runs only the CI `ci` job, without the benchmarks.
+		- When someone pushes again to a pull request, GitHub cancels the CI and Docs site runs for the older push. On a push to `main`, CI runs only its `ci` job, without the benchmarks.
 	- ## Tasks outside mise run ci
 		- `mise run docs:links` requests every web link in `README.md`, including its links to the documentation site, and needs network access.
 		- `mise run plugins:browser-test`, `mise run properties:browser-test`, `mise run readable:browser-test` and `mise run search:browser-test` check the published site in a browser. The properties test needs Google Chrome. `mise run offline:browser-test` also runs in its own CI job.

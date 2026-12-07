@@ -5,9 +5,9 @@
 
 ## 2. Benchmark jobs
 
-- [x] 2.1 Add `.mise/tasks/pr/benchmarks`, which prints `true` or `false` from the changed paths and the head branch
-- [x] 2.2 Add `.mise/tasks/pr/benchmarks-test` with the spec's cases and run it from `.mise/tasks/ci`
-- [x] 2.3 Add the `changes` job to `ci.yml` and gate `build-plugins`, `publication-speed` and `offline-browser` on its output
+- [x] 2.1 Add `.mise/tasks/pr/needs-benchmarks`, which prints `true` or `false` from the changed paths and the head branch
+- [x] 2.2 Add `.mise/tasks/pr/needs-benchmarks-test` with the spec's cases and run it from `.mise/tasks/ci`
+- [x] 2.3 Add the `changes` job to `ci.yml`, and run `build-plugins`, `publication-speed` and `offline-browser` only when its output is `true`
 
 ## 3. Runs and schedule
 

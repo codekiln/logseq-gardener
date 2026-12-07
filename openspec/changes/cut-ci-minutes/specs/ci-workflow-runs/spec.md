@@ -2,7 +2,7 @@
 
 ### Requirement: Build release archives on version tags only
 
-`dist-workspace.toml` SHALL set `pr-run-mode = "plan"`, so the `Release` workflow on a pull request runs dist's `plan` job and builds no archive. The release checks in `release-checks.yml` SHALL run on a version tag and SHALL be skipped on a pull request. A version tag SHALL run the release checks and then build every configured target.
+`dist-workspace.toml` SHALL set `pr-run-mode = "plan"`, so the `Release` workflow on a pull request runs dist's `plan` job and builds no archive. The release checks in `release-checks.yml` SHALL run on a version tag and SHALL be skipped on a pull request. On a version tag, the `Release` workflow SHALL run the release checks and then build every target in `dist-workspace.toml`.
 
 #### Scenario: Pull request
 
@@ -16,7 +16,7 @@
 
 ### Requirement: Run the benchmark jobs only for pull requests that change code or benchmark inputs
 
-CI's `build-plugins`, `publication-speed` and `offline-browser` jobs SHALL run only on a pull request for which `mise run pr:benchmarks` prints `true`. The task SHALL print `false` for a release-plz head branch, and for a pull request whose every changed path is under `openspec/`, `logseq-gardener-docs/`, `.rulesync/`, `experiments/` or `licenses/`, or is a Markdown file at the repository root, `LICENSE`, `THIRD_PARTY_LICENSES.txt` or `lefthook.yml`. It SHALL print `true` for any other change. The three jobs SHALL not run on a push to `main`.
+CI's `build-plugins`, `publication-speed` and `offline-browser` jobs SHALL run only on a pull request for which `mise run pr:needs-benchmarks` prints `true`. The task SHALL print `false` for a release-plz head branch, and for a pull request whose every changed path is under `openspec/`, `logseq-gardener-docs/`, `.rulesync/`, `experiments/` or `licenses/`, or is a Markdown file at the repository root, `LICENSE`, `THIRD_PARTY_LICENSES.txt` or `lefthook.yml`. It SHALL print `true` for any other change. The three jobs SHALL not run on a push to `main`.
 
 #### Scenario: Code change
 
@@ -52,7 +52,7 @@ The CI and Docs site workflows SHALL cancel a pull request's running or queued r
 - **WHEN** two pull requests merge into `main` a minute apart
 - **THEN** CI and Docs site finish a run for each merge commit
 
-### Requirement: Weekly platform builds
+### Requirement: Build lsg on macOS and Windows each Monday and on demand
 
 A `Platform builds` workflow SHALL run `cargo build --release --locked` on `macos-15` and on `windows-2022` each Monday and when started by hand.
 

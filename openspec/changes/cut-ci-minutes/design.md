@@ -16,7 +16,7 @@ In the week of December 2 to 7, 2026, building release archives on pull requests
 - `publication-speed` (about 5.5 minutes) and `offline-browser` (about 2) add 3,510 minutes.
 - The Release workflow on a pull request built four archives: Intel macOS (6.1 minutes), Apple silicon macOS (3.3), Windows (4.5) and Linux (2.2), and ran `mise run ci` a second time in `custom-release-checks` (5.6). That is 80% of the macOS minutes.
 - Of the 195 pull requests that week, release-plz opened 59, which change only versions and the changelog, and 61 changed only `openspec/`. 185 of the 275 pull request CI runs were for pull requests that could not change a benchmark result.
-- 59 version tags were released in the week, one after each merge that releases. Their builds are the remaining 633 macOS minutes.
+- release-plz released 59 versions that week, each after one of its release pull requests merged, and the Release workflow's builds of those versions used the remaining 633 macOS minutes.
 - Branch protection on `main` requires the `title` and `ci` checks and requires a pull request's branch to be up to date with `main`. After each merge, someone has to merge `main` into every other open pull request's branch before that pull request can merge, and each of those pushes runs CI again.
 
 ## Goals / Non-Goals
@@ -35,9 +35,9 @@ In the week of December 2 to 7, 2026, building release archives on pull requests
 
 ## Decisions
 
-### Plan the release on a pull request
+### Build release archives on version tags only
 
-On a pull request, dist, the tool that generates `release.yml` and builds the release archives, now only plans the release, and it builds the archives when a version tag is pushed. `pr-run-mode = "plan"` is dist's default setting. The `plan` job still runs on every pull request and fails on a broken dist configuration, and `mise run ci` runs `mise run dist:check`, which also runs `dist plan`. A path filter in `release.yml` would have needed a hand edit of that generated file, and `mise run dist:check` fails on a hand edit. dist skips its Rust build cache in plan mode, so `cache-builds = true` keeps the cache for tag builds.
+On a pull request, dist, the tool that generates `release.yml` and builds the release archives, now only plans the release, and it builds the archives when a version tag is pushed. This repository had set `pr-run-mode = "upload"`, which builds and keeps every archive on each pull request, and this change sets dist's default, `"plan"`. The `plan` job still runs on every pull request and fails on a broken dist configuration, and `mise run ci` runs `mise run dist:check`, which also runs `dist plan`. A path filter in `release.yml` would have needed a hand edit of that generated file, and `mise run dist:check` fails on a hand edit. dist skips its Rust build cache in plan mode, so `cache-builds = true` keeps the cache for tag builds.
 
 ### Skip the release checks on a pull request
 
@@ -45,7 +45,7 @@ On a pull request, `release-checks.yml` no longer repeats the `mise run ci` that
 
 ### Run the benchmarks only when a pull request changes code or benchmark inputs
 
-A new `changes` job runs `.mise/tasks/pr/benchmarks` on each pull request, and the three benchmark jobs run only when the script prints `true`. The script prints `false` for a release-plz branch, and for a pull request that changes only paths that cannot change `lsg` or the benchmark inputs: `openspec/`, `logseq-gardener-docs/`, `.rulesync/`, `experiments/`, `licenses/`, Markdown files at the root, `LICENSE`, `THIRD_PARTY_LICENSES.txt` and `lefthook.yml`. For any other path, a new folder included, the script prints `true`, so a path missing from the list costs minutes and never hides a regression. The `changes` job checks out the merge commit with its first parent, the base branch, so the script can list the changed paths, and it runs the script without installing mise. GitHub reports a job skipped by its `if` as passed, and none of the three benchmark jobs is required.
+A new `changes` job runs `.mise/tasks/pr/needs-benchmarks` on each pull request, and the three benchmark jobs run only when the script prints `true`. The script prints `false` for a release-plz branch, and for a pull request that changes only paths that cannot change `lsg` or the benchmark inputs: `openspec/`, `logseq-gardener-docs/`, `.rulesync/`, `experiments/`, `licenses/`, Markdown files at the root, `LICENSE`, `THIRD_PARTY_LICENSES.txt` and `lefthook.yml`. For any other path, a new folder included, the script prints `true`, so a path missing from the list costs minutes and never hides a regression. The `changes` job checks out the merge commit with its first parent, the base branch, so the script can list the changed paths, and it runs the script without installing mise. GitHub reports a job skipped by its `if` as passed, and none of the three benchmark jobs is required.
 
 A path filter on the workflow's `on:` was the alternative. It would skip the required `ci` and `title` checks too, and a required check that never starts blocks the merge.
 
@@ -64,9 +64,9 @@ When a new push to a pull request starts CI and Docs site runs, GitHub cancels t
 ## Risks / Trade-offs
 
 - [Someone merges a change that breaks only the macOS or Windows build, and the Release workflow fails on the next version tag.] → The weekly `Platform builds` run, or a run started by hand, shows the failure first in most weeks. When a tag's build fails on code, that tag gets no GitHub Release, as [lsg/How To/Run a Release](https://github.com/codekiln/logseq-gardener/blob/main/logseq-gardener-docs/pages/lsg___How%20To___Run%20a%20Release.md) describes, and the fix goes out in the next release.
-- [A path the script treats as documentation does change a benchmark.] → The list holds only planning, documentation and agent configuration folders, and `mise run pr:benchmarks-test`, which `mise run ci` runs, checks the script's answer for code, documentation, workflow and release-plz changes.
+- [A path the script treats as documentation does change a benchmark.] → The list holds plans, documentation, agent configuration, license texts, `lefthook.yml` and `experiments/`. The measurement scripts in `experiments/` are run by hand, and no CI job runs them; the parser checks that `mise run ci` runs read the experiments archived under `openspec/changes/archive/`. `mise run pr:needs-benchmarks-test`, which `mise run ci` runs, checks the script's answer for code, documentation, workflow and release-plz changes.
 - [The estimate assumes the same mix of pull requests.] → The estimate replays the measured week under the new rules. It leaves out the runs a newer push would now cancel, so actual use should come in lower.
 
 ## Migration Plan
 
-Merge the pull request. Nothing else changes: the required checks keep their names, and the next version tag builds as before. To restore the old behaviour, revert the merge.
+Merge the pull request. The required checks keep their names, and the Release workflow builds the next version tag's archives as before. To build archives on every pull request again, revert the merge.
