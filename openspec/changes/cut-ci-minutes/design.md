@@ -12,7 +12,7 @@ In the week of December 2 to 7, 2026, building release archives on pull requests
 | Prepare release | 192 | 0 | 0 |
 | Total | 24,591 | 3,091 | 1,456 |
 
-- `build-plugins` takes about 28 minutes, nearly all of it the five benchmark builds of each variant on the encode garden. It ran 466 times, for 13,160 minutes.
+- `build-plugins` takes about 28 minutes, nearly all of it spent building a pinned commit of codekiln's encode garden five times for each plugin setup it compares. It ran 466 times, for 13,160 minutes.
 - `publication-speed` (about 5.5 minutes) and `offline-browser` (about 2) add 3,510 minutes.
 - The Release workflow on a pull request built four archives: Intel macOS (6.1 minutes), Apple silicon macOS (3.3), Windows (4.5) and Linux (2.2), and ran `mise run ci` a second time in `custom-release-checks` (5.6). That is 80% of the macOS minutes.
 - Of the 195 pull requests that week, release-plz opened 59, which change only versions and the changelog, and 61 changed only `openspec/`. 185 of the 275 pull request CI runs were for pull requests that could not change a benchmark result.
