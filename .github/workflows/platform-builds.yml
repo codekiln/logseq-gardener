@@ -1,6 +1,6 @@
 name: Platform builds
 
-# Pull requests build lsg on Linux only. This workflow builds it on macOS and Windows once a week
+# CI builds lsg on Linux only for a pull request. This workflow builds it on macOS and Windows once a week
 # and on demand, so a build that fails on another release platform shows up before a version tag
 # starts the Release workflow. The Release workflow builds every target in dist-workspace.toml,
 # including Intel macOS, on each tag.
