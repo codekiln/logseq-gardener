@@ -33,7 +33,7 @@ jobs:
 
       - uses: jdx/mise-action@e6a8b3978addb5a52f2b4cd9d91eafa7f0ab959d # v4
         with:
-          version: 2026.9.5
+          version: 2026.12.4
 
       - name: Create a tag after a release pull request merges
         env:
