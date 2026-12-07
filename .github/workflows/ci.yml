@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: jdx/mise-action@e6a8b3978addb5a52f2b4cd9d91eafa7f0ab959d # v4
         with:
-          version: 2026.9.5
+          version: 2026.12.4
       - name: Validate pull request title
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
@@ -31,7 +31,7 @@ jobs:
           fetch-depth: 0
       - uses: jdx/mise-action@e6a8b3978addb5a52f2b4cd9d91eafa7f0ab959d # v4
         with:
-          version: 2026.9.5
+          version: 2026.12.4
       - run: mise run ci
 
   # Build plugins on the whole encode garden (build-time-contributions): added build time per
@@ -51,7 +51,7 @@ jobs:
           fetch-depth: 1
       - uses: jdx/mise-action@e6a8b3978addb5a52f2b4cd9d91eafa7f0ab959d # v4
         with:
-          version: 2026.9.5
+          version: 2026.12.4
       # Five builds per variant: the fastest counts for the no-op plugins, and the median of five
       # paired rounds for first-party plugins and keys, which keeps runner noise below the budgets.
       - run: mise run parity:build-bench --garden target/encode-garden --runs 5
@@ -65,7 +65,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: jdx/mise-action@e6a8b3978addb5a52f2b4cd9d91eafa7f0ab959d # v4
         with:
-          version: 2026.9.5
+          version: 2026.12.4
           # Only the tools the task uses; the npm tools are for other checks.
           install_args: rust mr-boxington usage python node uv
       - run: mise run offline:browser-test
@@ -91,7 +91,7 @@ jobs:
           fetch-depth: 1
       - uses: jdx/mise-action@e6a8b3978addb5a52f2b4cd9d91eafa7f0ab959d # v4
         with:
-          version: 2026.9.5
+          version: 2026.12.4
       - run: mise run parity:publish-bench --corpus all --garden target/encode-garden --check --output target/publication-speed.json
       - uses: actions/upload-artifact@v7
         if: always()
