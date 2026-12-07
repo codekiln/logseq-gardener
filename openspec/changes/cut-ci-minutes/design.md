@@ -51,7 +51,7 @@ A path filter on the workflow's `on:` was the alternative. It would skip the req
 
 ### Skip the benchmarks on `main`
 
-A push to `main` is the merge of a pull request that was up to date with `main`, so its benchmarks would measure the same `lsg` again. A contributor records new publication speed rows from a pull request's `publication-speed` artifact, as [lsg/Ref/Publication Speed](https://github.com/codekiln/logseq-gardener/blob/main/logseq-gardener-docs/pages/lsg___Ref___Publication%20Speed.md) describes.
+A push to `main` is the merge of a pull request that was up to date with `main`, so its benchmarks would measure the same `lsg` again. New publication speed rows never came from `main`: a contributor records them from a pull request's `publication-speed` artifact, as [lsg/Ref/Publication Speed](https://github.com/codekiln/logseq-gardener/blob/main/logseq-gardener-docs/pages/lsg___Ref___Publication%20Speed.md) describes, so skipping the benchmarks on `main` loses no measurement.
 
 ### Cancel a pull request's older run when a newer push arrives
 
