@@ -33,7 +33,7 @@ see-also:: [[lsg/How To/Contribute a Change]], [[lsg/Releases]]
 		  | --- | --- |
 		  | CI `title` | `mise run pr:title` on the pull request title. Required. |
 		  | CI `ci` | `mise run ci`, with the full git history that `lsg` needs to read page dates. Required. |
-		  | CI `changes` | On a pull request, `mise run pr:benchmarks`: whether the change can move the benchmarks below. Changes only under `openspec/`, `logseq-gardener-docs/`, `.rulesync/`, `experiments/` or `licenses/`, or only to root Markdown files, `LICENSE`, `THIRD_PARTY_LICENSES.txt` or `lefthook.yml`, cannot, and neither can a release-plz pull request. |
+		  | CI `changes` | On a pull request, runs `.mise/tasks/pr/benchmarks`, which prints `true` when the benchmark jobs below need to run. It prints `false` for a release-plz pull request, and for a pull request that changes only files under `openspec/`, `logseq-gardener-docs/`, `.rulesync/`, `experiments/` or `licenses/`, root Markdown files, `LICENSE`, `THIRD_PARTY_LICENSES.txt` or `lefthook.yml`. |
 		  | CI `build-plugins` | On a pull request that `changes` selects: the build plugin benchmark on a pinned commit of the encode garden, against the `[build_plugins]` budgets. |
 		  | CI `offline-browser` | On a pull request that `changes` selects: `mise run offline:browser-test`, offline reading in Chromium, against the browser rows of the `[offline]` budgets. |
 		  | CI `publication-speed` | On a pull request that `changes` selects: cold and warm `lsg publish` builds of a generated Gitpa-sized garden and a pinned encode garden commit, against the recorded publication speed rows. |
