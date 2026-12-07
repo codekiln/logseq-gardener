@@ -40,7 +40,7 @@ jobs:
           version: 2026.12.4
       - run: mise run ci
 
-  # The benchmark jobs below run only when .mise/tasks/pr/benchmarks prints true for the pull
+  # The benchmark jobs below run only when .mise/tasks/pr/needs-benchmarks prints true for the pull
   # request's changed paths. They skip pushes to main, which would repeat the pull request's
   # measurements, and release-plz pull requests, which change only versions and the changelog.
   changes:
@@ -56,7 +56,7 @@ jobs:
       - id: paths
         env:
           HEAD_REF: ${{ github.head_ref }}
-        run: echo "benchmarks=$(.mise/tasks/pr/benchmarks --head-ref "$HEAD_REF")" >> "$GITHUB_OUTPUT"
+        run: echo "benchmarks=$(.mise/tasks/pr/needs-benchmarks --head-ref "$HEAD_REF")" >> "$GITHUB_OUTPUT"
 
   # Build plugins on the whole encode garden (build-time-contributions): added build time per
   # page, lsg's peak memory and unchanged output, against the [build_plugins] budgets.

@@ -3,7 +3,7 @@
 #USAGE flag "-h --help" help="Show task help"
 set -euo pipefail
 
-task="$(git rev-parse --show-toplevel)/.mise/tasks/pr/benchmarks"
+task="$(git rev-parse --show-toplevel)/.mise/tasks/pr/needs-benchmarks"
 
 expect() {
   local want="$1"
@@ -29,4 +29,4 @@ expect true new-folder/file.txt
 expect false --head-ref release-plz-2026-12-06T21-34-04Z Cargo.toml Cargo.lock CHANGELOG.md
 expect true --head-ref codekiln/998-ci-minutes Cargo.toml
 
-echo "pr:benchmarks: all cases passed"
+echo "pr:needs-benchmarks: all cases passed"

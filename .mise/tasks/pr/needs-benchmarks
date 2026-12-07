@@ -6,9 +6,10 @@
 set -euo pipefail
 
 # The build-plugins, publication-speed and offline-browser jobs measure the lsg built from a pull
-# request's merge commit. When every path a pull request changes is a plan, a documentation page
-# or agent configuration, that lsg is the same as main's, and the jobs would only repeat main's
-# measurements. Any other path, a new top-level folder included, needs the benchmarks.
+# request's merge commit. When a pull request changes only plans, documentation, agent
+# configuration, license texts, lefthook.yml or the hand-run measurement scripts in experiments/,
+# that lsg is the same as main's, and the jobs would only repeat main's measurements. Any other
+# path, a new top-level folder included, needs the benchmarks.
 #
 # CI runs this file directly, without mise, so it reads its own arguments.
 

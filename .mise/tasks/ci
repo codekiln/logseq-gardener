@@ -6,7 +6,7 @@ mise run format
 mise run lint
 mise run test
 mise run pr:title-test
-mise run pr:benchmarks-test
+mise run pr:needs-benchmarks-test
 mise run build:release
 mise run lsp:nvim-check
 mise run parity:budgets
