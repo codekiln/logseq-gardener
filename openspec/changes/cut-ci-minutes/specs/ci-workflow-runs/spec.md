@@ -14,7 +14,7 @@
 - **WHEN** `Prepare release` pushes a `v<version>` tag
 - **THEN** the `Release` run runs `mise run ci` in its release checks, builds every target in `dist-workspace.toml` and publishes the GitHub Release
 
-### Requirement: Run the benchmark jobs for changes that can move them
+### Requirement: Run the benchmark jobs only for pull requests that change code or benchmark inputs
 
 CI's `build-plugins`, `publication-speed` and `offline-browser` jobs SHALL run only on a pull request for which `mise run pr:benchmarks` prints `true`. The task SHALL print `false` for a release-plz head branch, and for a pull request whose every changed path is under `openspec/`, `logseq-gardener-docs/`, `.rulesync/`, `experiments/` or `licenses/`, or is a Markdown file at the repository root, `LICENSE`, `THIRD_PARTY_LICENSES.txt` or `lefthook.yml`. It SHALL print `true` for any other change. The three jobs SHALL not run on a push to `main`.
 
@@ -38,7 +38,7 @@ CI's `build-plugins`, `publication-speed` and `offline-browser` jobs SHALL run o
 - **WHEN** a pull request merges into `main`
 - **THEN** CI runs `ci` and none of the three benchmark jobs
 
-### Requirement: Cancel superseded pull request runs
+### Requirement: Cancel a pull request's older run when a newer push arrives
 
 The CI and Docs site workflows SHALL cancel a pull request's running or queued run when a newer push to that pull request starts a run. A run for a push to `main` or a manual run SHALL not cancel or be cancelled by another run.
 

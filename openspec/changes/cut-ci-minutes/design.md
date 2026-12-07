@@ -1,6 +1,6 @@
 ## Context
 
-The measurements come from the GitHub jobs API for every run created from December 1 to 7, 2026: 1,454 runs and about 6,800 jobs, each rounded up to whole minutes as GitHub bills them. Runs started on December 2.
+In the week of December 2 to 7, 2026, building release archives on pull requests used 80% of this repository's macOS minutes, and the three benchmark jobs used about two thirds of its Linux minutes, mostly on pull requests that could not change a benchmark result and on pushes to `main` that repeated a pull request's measurements. The table counts every job of the 1,454 runs that week, read from the GitHub jobs API and rounded up to whole minutes the way GitHub bills them.
 
 | Workflow, event | Linux | macOS | Windows |
 | --- | --- | --- | --- |
@@ -15,57 +15,57 @@ The measurements come from the GitHub jobs API for every run created from Decemb
 - `build-plugins` takes about 28 minutes, nearly all of it the five benchmark builds of each variant on the encode garden. It ran 466 times, for 13,160 minutes.
 - `publication-speed` (about 5.5 minutes) and `offline-browser` (about 2) add 3,510 minutes.
 - The Release workflow on a pull request built four archives: Intel macOS (6.1 minutes), Apple silicon macOS (3.3), Windows (4.5) and Linux (2.2), and ran `mise run ci` a second time in `custom-release-checks` (5.6). That is 80% of the macOS minutes.
-- 133 branches opened 195 pull requests. 59 were release-plz pull requests, which change versions and the changelog, and 61 changed only `openspec/`. 185 of the 275 pull request CI runs were for pull requests whose changes cannot change a benchmark result.
+- Of the 195 pull requests that week, release-plz opened 59, which change only versions and the changelog, and 61 changed only `openspec/`. 185 of the 275 pull request CI runs were for pull requests that could not change a benchmark result.
 - 59 version tags were released in the week, one after each merge that releases. Their builds are the remaining 633 macOS minutes.
-- `main` requires the `title` and `ci` checks and requires a branch to be up to date, so a merge sends the open pull requests through CI again.
+- Branch protection on `main` requires the `title` and `ci` checks and requires a pull request's branch to be up to date with `main`. After each merge, someone has to merge `main` into every other open pull request's branch before that pull request can merge, and each of those pushes runs CI again.
 
 ## Goals / Non-Goals
 
 **Goals:**
 
 - Spend macOS and Windows minutes only on version tags and a weekly build.
-- Run each benchmark once for a change that can move it.
+- Run the benchmarks once for each change to code or benchmark inputs, on its pull request.
 - Keep every check that `main` requires, and every check a version tag runs before it publishes.
 
 **Non-Goals:**
 
-- Fewer releases, for example release-plz on a schedule, which would also cut the tag builds.
-- Dropping the Intel macOS target, which costs 6 of a tag's 10 macOS minutes.
-- Caching the Rust build in the CI jobs.
+- Releasing less often, for example by running release-plz on a schedule, which would also cut the tag builds. codekiln decides this separately.
+- Dropping the Intel macOS target, which takes about 6 of each tag's 10 macOS minutes. codekiln decides this separately.
+- Caching the Rust build in the CI jobs, which would shorten every Linux job and belongs in its own change.
 
 ## Decisions
 
 ### Plan the release on a pull request
 
-`pr-run-mode = "plan"` is dist's default: the `plan` job still runs on a pull request and fails on a broken dist configuration, and `mise run dist:check` in `mise run ci` also runs `dist plan`. The archives are built on the tag. The alternative, a separate path filter in `release.yml`, would need a hand edit of a generated file, which `mise run dist:check` refuses. dist leaves its Rust build cache out of plan mode, so `cache-builds = true` keeps it on tag builds.
+On a pull request, dist, the tool that generates `release.yml` and builds the release archives, now only plans the release, and it builds the archives when a version tag is pushed. `pr-run-mode = "plan"` is dist's default setting. The `plan` job still runs on every pull request and fails on a broken dist configuration, and `mise run ci` runs `mise run dist:check`, which also runs `dist plan`. A path filter in `release.yml` would have needed a hand edit of that generated file, and `mise run dist:check` fails on a hand edit. dist skips its Rust build cache in plan mode, so `cache-builds = true` keeps the cache for tag builds.
 
 ### Skip the release checks on a pull request
 
-The called workflow sees the caller's event, so `if: github.event_name != 'pull_request'` in `release-checks.yml` skips the duplicate `mise run ci` there and nowhere else. On a tag, `build-local-artifacts` still waits for it.
+On a pull request, `release-checks.yml` no longer repeats the `mise run ci` that the required CI `ci` job already runs. `release.yml` calls `release-checks.yml` as a reusable workflow, and a called workflow sees the event that started its caller, so `if: github.event_name != 'pull_request'` skips the checks on pull requests only. On a tag, `build-local-artifacts` still waits for the checks to pass.
 
-### Decide the benchmark jobs from the changed paths
+### Run the benchmarks only when a pull request changes code or benchmark inputs
 
-A `changes` job checks out the merge commit with its first parent and runs `.mise/tasks/pr/benchmarks` directly, without installing mise. The task lists the paths that cannot change `lsg` or the benchmark inputs: `openspec/`, `logseq-gardener-docs/`, `.rulesync/`, `experiments/`, `licenses/`, Markdown files at the root, `LICENSE`, `THIRD_PARTY_LICENSES.txt` and `lefthook.yml`. Any other path, a new folder included, runs the benchmarks, so a mistake costs minutes rather than a missed regression. A release-plz head branch skips them. A job-level `if` reports a skipped job as passed, and none of the three is required.
+A new `changes` job runs `.mise/tasks/pr/benchmarks` on each pull request, and the three benchmark jobs run only when the script prints `true`. The script prints `false` for a release-plz branch, and for a pull request that changes only paths that cannot change `lsg` or the benchmark inputs: `openspec/`, `logseq-gardener-docs/`, `.rulesync/`, `experiments/`, `licenses/`, Markdown files at the root, `LICENSE`, `THIRD_PARTY_LICENSES.txt` and `lefthook.yml`. For any other path, a new folder included, the script prints `true`, so a path missing from the list costs minutes and never hides a regression. The `changes` job checks out the merge commit with its first parent, the base branch, so the script can list the changed paths, and it runs the script without installing mise. GitHub reports a job skipped by its `if` as passed, and none of the three benchmark jobs is required.
 
 A path filter on the workflow's `on:` was the alternative. It would skip the required `ci` and `title` checks too, and a required check that never starts blocks the merge.
 
 ### Skip the benchmarks on `main`
 
-A push to `main` is the merge of a pull request that was up to date with `main`, so its benchmarks would measure the same `lsg` again. New publication speed rows come from a pull request's `publication-speed` artifact, as `lsg/Ref/Publication Speed` describes.
+A push to `main` is the merge of a pull request that was up to date with `main`, so its benchmarks would measure the same `lsg` again. A contributor records new publication speed rows from a pull request's `publication-speed` artifact, as [lsg/Ref/Publication Speed](https://github.com/codekiln/logseq-gardener/blob/main/logseq-gardener-docs/pages/lsg___Ref___Publication%20Speed.md) describes.
 
-### Cancel superseded pull request runs
+### Cancel a pull request's older run when a newer push arrives
 
-CI and Docs site share one concurrency group per pull request and cancel the older run. Runs that are not for a pull request get a group of their own commit, so each push to `main` is checked and the Pages deployment keeps its own `pages` group. The Release workflow is generated by dist and is left alone; on a pull request it now runs only `plan`, about a minute.
+When a new push to a pull request starts CI and Docs site runs, GitHub cancels the runs still going for the older push. Each workflow names its concurrency group after the pull request number, or after the commit for any other run, so runs for pushes to `main` never cancel each other and every push to `main` is checked. The Pages deployment keeps its own `pages` group. dist generates the Release workflow, so this change leaves that workflow alone; on a pull request it now runs only the `plan` job, about a minute.
 
 ### Build on macOS and Windows each week
 
-`Platform builds` runs `cargo build --release --locked` on `macos-15` and `windows-2022`, the runners dist picks for those targets, each Monday and on demand. It catches a platform-only build failure within a week rather than at a tag. It builds Apple silicon only; the tag builds Intel macOS.
+`Platform builds` runs `cargo build --release --locked` on `macos-15` and `windows-2022`, the runners dist picks for those targets, each Monday and on demand. It catches a build failure on those platforms within a week rather than at a tag. It builds for Apple silicon only; the Release workflow builds Intel macOS when a version tag is pushed.
 
 ## Risks / Trade-offs
 
-- [A change that breaks only the macOS or Windows build merges, and the tag's Release run fails after the tag exists.] → The weekly build or a manual run shows it first in most weeks. When a tag's build does fail on code, the tag keeps no GitHub Release, as `lsg/How To/Run a Release` describes, and the fix ships in the next release.
-- [A path the task treats as documentation does change a benchmark.] → The list holds only planning, documentation and agent configuration folders, and `mise run pr:benchmarks-test` fixes its cases.
-- [The estimate assumes the same mix of pull requests.] → It is the measured week replayed with the new rules, not counting cancelled runs, which only lower it.
+- [Someone merges a change that breaks only the macOS or Windows build, and the Release workflow fails on the next version tag.] → The weekly `Platform builds` run, or a run started by hand, shows the failure first in most weeks. When a tag's build fails on code, that tag gets no GitHub Release, as [lsg/How To/Run a Release](https://github.com/codekiln/logseq-gardener/blob/main/logseq-gardener-docs/pages/lsg___How%20To___Run%20a%20Release.md) describes, and the fix goes out in the next release.
+- [A path the script treats as documentation does change a benchmark.] → The list holds only planning, documentation and agent configuration folders, and `mise run pr:benchmarks-test`, which `mise run ci` runs, checks the script's answer for code, documentation, workflow and release-plz changes.
+- [The estimate assumes the same mix of pull requests.] → The estimate replays the measured week under the new rules. It leaves out the runs a newer push would now cancel, so actual use should come in lower.
 
 ## Migration Plan
 
