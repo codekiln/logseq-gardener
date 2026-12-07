@@ -385,7 +385,16 @@ fn a_range_in_a_garden_that_tracks_time_writes_the_clock_lines() {
         .unwrap();
     let (end, span) = closed.split_once("] =>  ").unwrap();
     assert!(is_stamp(end, true), "{written}");
-    assert_eq!(span.len(), "00:00:00".len(), "{written}");
+    // The span counts hours past 99 once the fixed start is more than 100
+    // hours ago, so check its shape, H+:MM:SS, rather than its length.
+    let parts: Vec<&str> = span.split(':').collect();
+    assert!(
+        parts.len() == 3
+            && parts[0].len() >= 2
+            && parts[1..].iter().all(|part| part.len() == 2)
+            && parts.iter().all(|part| part.bytes().all(|b| b.is_ascii_digit())),
+        "{written}"
+    );
     assert_eq!(lines[7..9], ["  :END:", "- TODO Ideas"], "{written}");
 
     // The page properties and the blank line after them hold no block.
