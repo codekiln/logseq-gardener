@@ -8,8 +8,8 @@ on:
 permissions:
   contents: read
 
-# A newer push to a pull request cancels the run for the older one. Every other run has a group
-# of its own commit, so each push to main is checked.
+# When a newer push to a pull request starts a run, GitHub cancels the older push's run. Every
+# other run is grouped by its own commit, so every push to main runs to the end.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -40,9 +40,9 @@ jobs:
           version: 2026.12.4
       - run: mise run ci
 
-  # The benchmark jobs below run on a pull request that can change the lsg they measure:
-  # `mise run pr:benchmarks` says which. They skip pushes to main, which repeat the pull request's
-  # measurements, and release-plz pull requests, which change only versions.
+  # The benchmark jobs below run only when .mise/tasks/pr/benchmarks prints true for the pull
+  # request's changed paths. They skip pushes to main, which would repeat the pull request's
+  # measurements, and release-plz pull requests, which change only versions and the changelog.
   changes:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest

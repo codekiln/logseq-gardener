@@ -5,10 +5,10 @@
 #USAGE arg "[path]..." help="Changed paths; with none, the paths changed between HEAD^1 and HEAD"
 set -euo pipefail
 
-# The build-plugins, publication-speed and offline-browser jobs measure the lsg that a commit
-# builds. A pull request whose every changed path is a plan, a documentation page or agent
-# configuration builds the same lsg as main, so its measurements would repeat main's. Any other
-# path, including a new top-level folder, needs the benchmarks.
+# The build-plugins, publication-speed and offline-browser jobs measure the lsg built from a pull
+# request's merge commit. When every path a pull request changes is a plan, a documentation page
+# or agent configuration, that lsg is the same as main's, and the jobs would only repeat main's
+# measurements. Any other path, a new top-level folder included, needs the benchmarks.
 #
 # CI runs this file directly, without mise, so it reads its own arguments.
 

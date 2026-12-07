@@ -8,8 +8,8 @@ permissions:
 
 jobs:
   checks:
-    # A pull request plans the release and builds nothing, and the required CI `ci` job already
-    # runs `mise run ci` on it. A version tag runs the checks here before any archive is built.
+    # These checks run only on a version tag, before dist builds any archive. On a pull request
+    # the Release workflow only plans the release, and the required CI `ci` job runs `mise run ci`.
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     steps:
