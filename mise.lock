@@ -104,7 +104,6 @@ provenance = "github-attestations"
 [[tools.mr-boxington]]
 version = "1.29.0"
 backend = "packslip:github.com/jdx/mr-boxington"
-unsupported_platforms = ["macos-x64"]
 
 [tools.mr-boxington."platforms.linux-arm64"]
 checksum = "sha256:eeee519621082424fae16799949514b6000ba733a2d809c709a3d3ae4a0b18f7"
@@ -250,7 +249,6 @@ provenance = "github-attestations"
 [[tools.release-plz]]
 version = "0.3.169"
 backend = "aqua:release-plz/release-plz"
-unsupported_platforms = ["macos-x64"]
 
 [tools.release-plz."platforms.linux-arm64"]
 checksum = "sha256:6d4ce34d00342a7b10557cf03a893f8d68737063c8f49faaed26ae54daf2a4c6"
