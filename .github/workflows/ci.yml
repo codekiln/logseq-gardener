@@ -129,3 +129,37 @@ jobs:
           name: publication-speed
           path: target/publication-speed.json
           if-no-files-found: ignore
+
+  # Journal replay (language-server): completion, definition and hover for each name the pinned
+  # encode garden's latest journals write, with the misses by kind of name. A report for now: a
+  # miss does not fail the job.
+  lsp-replay:
+    needs: changes
+    if: needs.changes.outputs.benchmarks == 'true'
+    runs-on: ubuntu-latest
+    env:
+      # The same commit as the benchmark jobs; change them together.
+      ENCODE_GARDEN_COMMIT: 5095bdf6e569607d806ef89b8be8e5c5e69853fd
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: codekiln/logseq-encode-garden
+          ref: ${{ env.ENCODE_GARDEN_COMMIT }}
+          path: target/encode-garden
+          fetch-depth: 1
+      - uses: jdx/mise-action@e6a8b3978addb5a52f2b4cd9d91eafa7f0ab959d # v4
+        with:
+          version: 2026.12.4
+          install_args: rust mr-boxington usage python
+      - run: mise run lsp:replay target/encode-garden --json target/lsp-replay.json --markdown target/lsp-replay.md
+        env:
+          MISE_AUTO_INSTALL: "false"
+      - run: cat target/lsp-replay.md >> "$GITHUB_STEP_SUMMARY"
+        if: always()
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: lsp-replay
+          path: target/lsp-replay.json
+          if-no-files-found: ignore
