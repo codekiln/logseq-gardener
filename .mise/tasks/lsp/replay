@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+#MISE description="Replay a garden's latest journals against lsg lsp with a release build: completion, definition and hover for each page link, tag, tags:: value and block reference, with the misses by kind of name. Reads the garden and changes none of its files"
+#USAGE arg "<garden>" help="Garden root, the folder that holds logseq/config.edn"
+#USAGE flag "--journals <count>" help="How many of the latest journals to replay (default: 30)"
+#USAGE flag "--prefix <count>" help="Characters of a page name's last part typed before completion (default: 4)"
+#USAGE flag "--json <path>" help="Also write every name and its results as JSON"
+#USAGE flag "--markdown <path>" help="Also write the report as Markdown"
+#USAGE flag "--check" help="Exit 1 when anything is missed"
+#USAGE flag "-h --help" help="Show task help"
+set -euo pipefail
+
+root=$(git rev-parse --show-toplevel)
+garden=$(cd "${usage_garden:?garden path is required}" && pwd)
+cd "$root"
+
+cargo build --locked --release --bin lsg
+
+args=(--lsg "$root/target/release/lsg")
+if [ -n "${usage_journals:-}" ]; then args+=(--journals "$usage_journals"); fi
+if [ -n "${usage_prefix:-}" ]; then args+=(--prefix "$usage_prefix"); fi
+if [ -n "${usage_json:-}" ]; then args+=(--json "$usage_json"); fi
+if [ -n "${usage_markdown:-}" ]; then args+=(--markdown "$usage_markdown"); fi
+if [ "${usage_check:-false}" = "true" ]; then args+=(--check); fi
+python3 scripts/lsp/replay.py "${args[@]}" "$garden"
