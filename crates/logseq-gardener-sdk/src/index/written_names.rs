@@ -90,6 +90,30 @@ impl GardenIndex {
         found.into_values().collect()
     }
 
+    /// The pages Logseq makes for property keys that no file, alias or link answers to: one
+    /// for each key a property line writes, named as [`Self::property_page`] names it,
+    /// leaving out Logseq's built-in keys, such as `id`, `alias` and `collapsed`, and the keys
+    /// `:property-pages/excludelist` names
+    /// ([`get-page-refs-from-property-names` in Logseq 0.10.15](https://github.com/logseq/logseq/blob/0.10.15/deps/graph-parser/src/logseq/graph_parser/block.cljs#L134-L149)).
+    /// Empty when `:property-pages/enabled?` is false. Sorted by name.
+    pub fn property_key_pages(&self) -> Vec<String> {
+        let excluded = &self.settings.property_pages_excluded;
+        let mut found = BTreeSet::new();
+        for (key, _) in self.property_keys() {
+            if !crate::graph::property_page(key) || excluded.iter().any(|name| name == key) {
+                continue;
+            }
+            let Some(name) = self.property_page(key) else {
+                return Vec::new();
+            };
+            if excluded.contains(&name) || !matches!(self.page_id(&name), PageId::Name(_)) {
+                continue;
+            }
+            found.insert(name);
+        }
+        found.into_iter().collect()
+    }
+
     /// The names of [`Self::written_page_names`] that the given entries of `page_links` write.
     pub(super) fn written_names_in<'a>(
         &self,

@@ -94,6 +94,9 @@ pub enum CandidateKind {
     /// A page that no file holds and that a link, tag or page-valued property value names,
     /// or a namespace parent of such a name, as the first document that writes it spells it.
     Linked,
+    /// A page Logseq makes for a property key, such as `rating` for `rating::`, that no file,
+    /// alias or link answers to.
+    PropertyPage,
     /// A block that writes an `id::`, or one that writes none and gets a new id.
     Block,
     PropertyKey,
@@ -726,6 +729,19 @@ impl GardenIndex {
                 day: None,
             });
         }
+        for name in self.property_key_pages() {
+            let lower = name.to_lowercase();
+            if seen.insert(lower.clone()) {
+                names.push(Name {
+                    kind: CandidateKind::PropertyPage,
+                    name,
+                    lower,
+                    page: None,
+                    filter: None,
+                    day: None,
+                });
+            }
+        }
         names
     }
 
@@ -1340,10 +1356,55 @@ mod tests {
         // Nothing typed: every name, in name order, with `Category` and `sweet`, which only
         // links, tags and property values write.
         let found = complete(&index, "- [[|");
-        assert_eq!(found.candidates.len(), 14, "{:?}", labels(&found));
+        // `colour`, `secret` and `type` are property keys, which Logseq makes pages for.
+        assert_eq!(found.candidates.len(), 17, "{:?}", labels(&found));
+        assert_eq!(
+            candidate(&found, "colour").kind,
+            CandidateKind::PropertyPage
+        );
         assert_eq!(candidate(&found, "sweet").kind, CandidateKind::Linked);
-        assert_eq!(labels(&found)[..3], ["Category", "Fruit", "Fruit/Apple"]);
+        assert_eq!(labels(&found)[..3], ["Category", "colour", "Fruit"]);
         assert!(complete(&index, "- [[zzzz|").candidates.is_empty());
+    }
+
+    #[test]
+    fn offers_the_pages_logseq_makes_for_property_keys() {
+        let pages = |files: &[(&str, &str)]| {
+            let (_garden, index) = garden(files);
+            let found = complete(&index, "- [[|");
+            found
+                .candidates
+                .iter()
+                .filter(|candidate| candidate.kind == CandidateKind::PropertyPage)
+                .map(|candidate| candidate.label.clone())
+                .collect::<Vec<_>>()
+        };
+        let notes = (
+            "pages/Notes.md",
+            "rating:: 5\nicon:: x\n\n- Book\n  Due_Date:: today\n  collapsed:: true\n",
+        );
+        // Built-in keys, such as `icon`, `alias` and `collapsed`, make no page.
+        assert_eq!(
+            pages(&[notes]),
+            ["colour", "due-date", "rating", "secret", "type"]
+        );
+        assert_eq!(
+            pages(&[
+                notes,
+                (
+                    "logseq/config.edn",
+                    "{:property-pages/excludelist [:rating :type]}\n"
+                )
+            ]),
+            ["colour", "due-date", "secret"]
+        );
+        assert!(
+            pages(&[
+                notes,
+                ("logseq/config.edn", "{:property-pages/enabled? false}\n")
+            ])
+            .is_empty()
+        );
     }
 
     #[test]

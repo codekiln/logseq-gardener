@@ -91,6 +91,9 @@ pub struct GardenSettings {
     /// `:property-pages/enabled?`: each property key links to the page named after it. On
     /// when the key is missing, `true` or `nil`, as Logseq reads it.
     pub property_pages: bool,
+    /// `:property-pages/excludelist`, lower-cased: property keys Logseq makes no page for
+    /// even when property pages are on.
+    pub property_pages_excluded: Vec<String>,
     /// `:default-templates {:journals "name"}`, trimmed: the template Logseq writes into
     /// today's journal when it creates the journal. `None` when the name is missing or blank.
     pub journal_template: Option<String>,
@@ -128,6 +131,7 @@ impl Default for GardenSettings {
             timetracking: true,
             clock_seconds: true,
             property_pages: true,
+            property_pages_excluded: Vec::new(),
             journal_template: None,
         }
     }
@@ -228,6 +232,15 @@ impl GardenSettings {
                 ":property/separated-by-commas" => {
                     match garden_config::property_keys(value) {
                         Some(keys) => settings.comma_separated_properties = keys,
+                        None => diagnostics.push(format!(
+                            "Property setting {key} is not a collection of keywords; using none"
+                        )),
+                    }
+                    continue;
+                }
+                ":property-pages/excludelist" => {
+                    match garden_config::property_keys(value) {
+                        Some(keys) => settings.property_pages_excluded = keys,
                         None => diagnostics.push(format!(
                             "Property setting {key} is not a collection of keywords; using none"
                         )),
@@ -1367,6 +1380,22 @@ mod tests {
                 assert!(error.contains(keys), "{error}");
             }
         }
+    }
+
+    #[test]
+    fn property_pages_excludelist_reads_keywords_in_lower_case() {
+        let (settings, diagnostics) =
+            GardenSettings::parse("{:property-pages/excludelist #{:Rating :type}}");
+        let mut keys = settings.property_pages_excluded;
+        keys.sort();
+        assert_eq!(keys, ["rating", "type"]);
+        assert!(diagnostics.is_empty());
+        assert!(
+            GardenSettings::parse("{}")
+                .0
+                .property_pages_excluded
+                .is_empty()
+        );
     }
 
     #[test]
