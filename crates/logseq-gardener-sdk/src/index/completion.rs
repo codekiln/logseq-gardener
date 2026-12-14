@@ -97,6 +97,9 @@ pub enum CandidateKind {
     /// A page Logseq makes for a property key, such as `rating` for `rating::`, that no file,
     /// alias or link answers to.
     PropertyPage,
+    /// A page Logseq creates in every graph, such as `TODO` or `Contents`, that no file
+    /// holds.
+    BuiltIn,
     /// A block that writes an `id::`, or one that writes none and gets a new id.
     Block,
     PropertyKey,
@@ -701,6 +704,21 @@ impl GardenIndex {
                 names.push(Name {
                     kind: CandidateKind::Namespace,
                     name: parent.to_owned(),
+                    lower,
+                    page: None,
+                    filter: None,
+                    day: None,
+                });
+            }
+        }
+        // Logseq creates these pages in every graph and offers them in its `[[` menu, in its
+        // own spelling, before anything links to them.
+        for title in crate::page_names::built_in_page_titles() {
+            let lower = title.to_lowercase();
+            if seen.insert(lower.clone()) {
+                names.push(Name {
+                    kind: CandidateKind::BuiltIn,
+                    name: (*title).to_owned(),
                     lower,
                     page: None,
                     filter: None,
@@ -1356,15 +1374,29 @@ mod tests {
         // Nothing typed: every name, in name order, with `Category` and `sweet`, which only
         // links, tags and property values write.
         let found = complete(&index, "- [[|");
-        // `colour`, `secret` and `type` are property keys, which Logseq makes pages for.
-        assert_eq!(found.candidates.len(), 17, "{:?}", labels(&found));
+        // `colour`, `secret` and `type` are property keys, which Logseq makes pages for, and
+        // Logseq creates its built-in pages, such as `TODO`, in every graph.
+        assert_eq!(found.candidates.len(), 33, "{:?}", labels(&found));
         assert_eq!(
             candidate(&found, "colour").kind,
             CandidateKind::PropertyPage
         );
         assert_eq!(candidate(&found, "sweet").kind, CandidateKind::Linked);
-        assert_eq!(labels(&found)[..3], ["Category", "colour", "Fruit"]);
+        assert_eq!(labels(&found)[..3], ["A", "B", "C"]);
         assert!(complete(&index, "- [[zzzz|").candidates.is_empty());
+    }
+
+    #[test]
+    fn offers_the_pages_logseq_creates_in_every_graph() {
+        let (_garden, index) = garden(&[("pages/todo.md", "- My own todo page\n")]);
+        let found = complete(&index, "- [[wait|");
+        assert_eq!(labels(&found), ["WAIT", "WAITING"]);
+        assert_eq!(candidate(&found, "WAIT").kind, CandidateKind::BuiltIn);
+        assert_eq!(candidate(&found, "WAIT").insert, "WAIT]]");
+        assert_eq!(labels(&complete(&index, "- [[conte|")), ["Contents"]);
+        // A page file with a built-in name keeps its own title.
+        let found = complete(&index, "- [[tod|");
+        assert_eq!(candidate(&found, "todo").kind, CandidateKind::Page);
     }
 
     #[test]

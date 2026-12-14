@@ -144,6 +144,13 @@ const BUILT_IN_PAGE_TITLES: [&str; 16] = [
     "card",
 ];
 
+/// The pages Logseq creates in every graph, in Logseq's spelling: the task markers, the
+/// priorities `A`, `B` and `C`, `Favorites`, `Contents` and `card`
+/// ([`built-in-pages-names` in Logseq 0.10.15](https://github.com/logseq/logseq/blob/0.10.15/deps/db/src/logseq/db/default.cljs#L12-L16)).
+pub fn built_in_page_titles() -> &'static [&'static str] {
+    &BUILT_IN_PAGE_TITLES
+}
+
 /// Logseq's own spelling of a page it creates in every graph, such as `C` for `c` or
 /// `TODO` for `todo`, when `name` names one of them in any case.
 ///
