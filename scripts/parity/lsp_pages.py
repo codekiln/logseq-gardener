@@ -6,8 +6,13 @@ built before with `--export`, and takes Logseq's page list from it. It then star
 on the same garden and, for each page, types `[[` and the page's whole title into an unsaved
 buffer and asks for completion. A page whose title is not among the first ten items, in the
 order the server sorts them, is a miss. The misses are grouped by why Logseq has the page:
-a block id written as a page name, a property key, a task marker or priority, or another
-reason.
+a property key, a task marker or priority, or another reason.
+
+Some pages are expected differences, which the script does not ask for, lists apart and does
+not count as misses: a page named by a block id, which `lsg` leaves out on purpose because a
+UUID helps no one typing a link, and a page for one of Logseq's flashcard properties, such as
+`card-repeats`, which the Logseq app registers as built-in and makes no page for. Only the
+export, which runs Logseq's parser without the app, makes those pages.
 
 The script reads the garden and writes none of its files. The report goes to
 target/parity/<UTC time>/lsp-pages.md and .json.
@@ -42,9 +47,26 @@ PROPERTY_KEY = re.compile(r'^[ \t]*(?:- )?([^\s:`\[\]]+)::(?:[ \t]|$)', re.MULTI
 GROUPS = [
     ('property key', 'A property key, which Logseq makes a page for'),
     ('task marker or priority', 'A task marker or priority, one of the pages Logseq makes'),
-    ('block id', 'A block id written as a page name'),
     ('other', 'Another reason'),
 ]
+CARD_PROPERTIES = {'card-last-interval', 'card-repeats', 'card-ease-factor', 'card-next-schedule',
+                   'card-last-reviewed', 'card-last-score'}
+EXPECTED = [
+    ('block id', 'A block id written as a page name. `lsg` leaves these out on purpose, because a UUID '
+                 'helps no one typing a link.'),
+    ('card property', "A flashcard property, such as `card-repeats`. The Logseq app registers these as "
+                      "built-in and makes no page for them; only the export, which runs Logseq's parser "
+                      "without the app, does."),
+]
+
+
+def expected_group(title):
+    lower = title.lower()
+    if UUID.fullmatch(lower):
+        return 'block id'
+    if lower in CARD_PROPERTIES:
+        return 'card property'
+    return None
 
 
 def property_keys(garden):
@@ -58,8 +80,6 @@ def property_keys(garden):
 
 def group(title, keys):
     lower = title.lower()
-    if UUID.fullmatch(lower):
-        return 'block id'
     if lower in MARKERS:
         return 'task marker or priority'
     if lower in keys:
@@ -88,7 +108,7 @@ def offered(server, uri, titles):
     return found
 
 
-def markdown(summary, misses):
+def markdown(summary, misses, expected):
     lines = ['# lsg lsp and Logseq page comparison', '']
     lines += [f'- {key}: {value}' for key, value in summary.items()]
     lines += ['', '| Why Logseq has the page | Missed |', '| --- | ---: |']
@@ -98,6 +118,10 @@ def markdown(summary, misses):
         if misses[key]:
             lines += ['', f'## {label}', '']
             lines += [f'- `{title}`' for title in sorted(misses[key], key=str.lower)]
+    for key, reason in EXPECTED:
+        if expected.get(key):
+            lines += ['', f'## Expected difference: {key}', '', reason, '']
+            lines += [f'- `{title}`' for title in expected[key]]
     return '\n'.join(lines) + '\n'
 
 
@@ -124,6 +148,11 @@ def main():
                                    garden, export, run_dir / 'logseq-export.log')
     pages = logseq_export.logseq_pages((export / 'index.html').read_text(encoding='utf-8'))
     titles = sorted({page.title or page.name for page in pages if '\n' not in (page.title or page.name)})
+    expected = collections.defaultdict(list)
+    for title in titles:
+        if key := expected_group(title):
+            expected[key].append(title)
+    titles = [title for title in titles if expected_group(title) is None]
 
     print(f'Asking {args.lsg} for {len(titles)} pages', flush=True)
     server = lsp_perf.Server(str(args.lsg.resolve()), lsp_perf.file_uri(str(garden)))
@@ -144,15 +173,16 @@ def main():
         'Garden': f'{garden.name}' + (f' at {commit}' if commit else ''),
         'Logseq': f"{logseq_export.SOURCE['tag']} export" + (f' from {args.export}' if args.export else ''),
         'lsg': subprocess.run([str(args.lsg), 'version'], capture_output=True, text=True).stdout.strip(),
-        "Logseq's pages": len(titles),
+        "Logseq's pages": len(titles) + sum(map(len, expected.values())),
+        'Expected differences': sum(map(len, expected.values())),
         'Offered by completion': len(found),
         'Missed': len(titles) - len(found),
         'Minutes': round((time.monotonic() - started) / 60, 1),
     }
-    report = markdown(summary, misses)
+    report = markdown(summary, misses, expected)
     (run_dir / 'lsp-pages.md').write_text(report, encoding='utf-8')
     (run_dir / 'lsp-pages.json').write_text(
-        json.dumps({'summary': summary, 'misses': misses}, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
+        json.dumps({'summary': summary, 'misses': misses, 'expected': expected}, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
     print(report)
     print(f"Report: {run_dir / 'lsp-pages.md'}")
     return 1 if args.check and len(found) < len(titles) else 0
