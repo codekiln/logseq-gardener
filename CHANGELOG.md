@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.114](https://github.com/codekiln/logseq-gardener/compare/v0.0.113...v0.0.114) - 2026-12-14
+
+### Fixed
+
+- *(lsp)* offer pages that only links, tags and property values name (#1010)
+
 ## [0.0.113](https://github.com/codekiln/logseq-gardener/compare/v0.0.112...v0.0.113) - 2026-12-06
 
 ### Added
