@@ -60,6 +60,8 @@ mod templates;
 mod tokens;
 mod unlinked;
 mod video_links;
+mod written_names;
+pub use written_names::LinkOnlyPage;
 
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
@@ -76,6 +78,7 @@ use crate::journals::{JournalDate, JournalFormats, journal_identity, parse_journ
 use crate::namespaces::{NamespaceEntry, NamespaceIndex};
 use crate::page_names::{
     Link, PageNameIndex, has_outer_space, is_empty_page, page_aliases, reference_key,
+    remove_boundary_slashes,
 };
 use crate::page_titles::page_title;
 
@@ -145,6 +148,9 @@ pub struct IndexedDocument {
     /// Every link, tag, block reference, embed, property key, property value name and block
     /// id, sorted by position.
     pub occurrences: Vec<Occurrence>,
+    /// How the document first spells each page name it writes, by [`reference_key`], without
+    /// the slashes Logseq drops from its ends. A name with a space at either end is left out.
+    pub page_spellings: BTreeMap<String, String>,
     /// Every `key:: value` line, in source order.
     pub properties: Vec<PropertyLine>,
     /// Every block that writes a valid id, in source order.
@@ -297,6 +303,9 @@ pub struct GardenIndex {
     namespaces: NamespaceIndex,
     /// The documents that write each page name, by [`reference_key`].
     page_links: BTreeMap<String, BTreeSet<PathBuf>>,
+    /// [`GardenIndex::link_only_pages`], kept until a document's titles or written names
+    /// change.
+    link_only: written_names::LinkOnlyCache,
     /// The documents that refer to or embed each block id.
     block_links: BTreeMap<String, BTreeSet<PathBuf>>,
     /// The blocks that write each id, in the order Logseq reads them.
@@ -337,6 +346,7 @@ impl GardenIndex {
             names: PageNameIndex::default(),
             namespaces: NamespaceIndex::default(),
             page_links: BTreeMap::new(),
+            link_only: Default::default(),
             block_links: BTreeMap::new(),
             block_ids: BTreeMap::new(),
             property_keys: BTreeMap::new(),
@@ -556,11 +566,16 @@ impl GardenIndex {
             )
         };
         let before = old.as_ref().map(identity);
-        let after = text
+        let written_before = old.map(|document| document.page_spellings);
+        let inserted = text
             .filter(|text| !text.trim().is_empty())
-            .map(|text| identity(self.insert(path, text)));
+            .map(|text| self.insert(path, text))
+            .map(|document| (identity(document), document.page_spellings.clone()));
+        let (after, written_after) = inserted.unzip();
         if before != after {
             self.rebuild_names();
+        } else if written_before != written_after {
+            self.link_only.clear();
         }
     }
 
@@ -607,7 +622,19 @@ impl GardenIndex {
             .as_deref()
             .map(|title| page_aliases(&document, title))
             .unwrap_or_default();
+        let mut page_spellings = BTreeMap::new();
+        for occurrence in &found.occurrences {
+            if let Target::Page(written) = &occurrence.target {
+                let name = remove_boundary_slashes(written);
+                if !has_outer_space(name) {
+                    page_spellings
+                        .entry(reference_key(written))
+                        .or_insert_with(|| name.to_owned());
+                }
+            }
+        }
         let indexed = IndexedDocument {
+            page_spellings,
             lines: LineIndex::new(&document.source),
             planning_dates: planning_dates::dated_planning_dates(&document.source),
             empty: is_empty_page(&document),
@@ -734,6 +761,7 @@ impl GardenIndex {
         }
         self.names = names;
         self.namespaces = NamespaceIndex::build(entries, []);
+        self.link_only.clear();
     }
 
     /// The garden root this index was loaded from.

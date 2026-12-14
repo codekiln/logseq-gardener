@@ -87,7 +87,7 @@ see-also:: [[lsg/Ref/Command Line]], [[lsg/Ref/Language Server/Performance]], [[
 			- Completion works with Neovim's built-in completion and with a completion plugin such as `blink.cmp`. Type one of these and pick an item from the menu:
 			- | You type | The menu offers |
 			  | --- | --- |
-			  | `[[` | Page titles, aliases, namespace pages and journal titles. After `[[Fruit/` the pages one level beneath `Fruit` come first. `[[2026-01-04` offers that day's journal title in your garden's format, and `[[today`, `[[tomorrow` and `[[yesterday` offer the journal of that day. |
+			  | `[[` | Page titles, aliases, namespace pages and journal titles, and pages that only links, tags and property values name, as Logseq offers them; their item says `linked, no file yet`. After `[[Fruit/` the pages one level beneath `Fruit` come first. `[[2026-01-04` offers that day's journal title in your garden's format, and `[[today`, `[[tomorrow` and `[[yesterday` offer the journal of that day. |
 			  | `#` | The same names. A name with a space is written as `#[[multi word]]`. |
 			  | `((` | Blocks, matched by words from their first line. The item inserts the block's id. After three typed characters the menu also offers blocks without an `id::`. |
 			  | The first letters of a key on a property line | Property keys used in the garden. |

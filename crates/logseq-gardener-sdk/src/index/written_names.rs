@@ -1,0 +1,259 @@
+//! The page names a garden writes in links, tags and page-valued property values.
+//!
+//! Logseq makes a page for every name a block links, tags or lists in a page-valued property,
+//! and for each namespace parent of such a name, whether or not a file holds it
+//! ([`page-name->map` in Logseq 0.10.15's graph parser](https://github.com/logseq/logseq/blob/0.10.15/deps/graph-parser/src/logseq/graph_parser/block.cljs#L295-L318)).
+//! [`GardenIndex::written_page_names`] is that set for the language server: completion and the
+//! `{{namespace}}` hover both list pages from it, and the publisher's reference-only pages in
+//! [`crate::reference_only`] name the same pages.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+
+use super::{GardenIndex, PageId, SourceRange, Target};
+use crate::journals::JournalDate;
+use crate::page_names::{lookup_key, reference_key, remove_boundary_slashes};
+
+/// A page that no file holds and that a link, tag or page-valued property value names, or a
+/// namespace parent of such a name.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LinkOnlyPage {
+    /// The first spelling a document writes, or the journal title for a name that spells a
+    /// date.
+    pub name: String,
+    /// The date, for a journal without a file.
+    pub journal: Option<JournalDate>,
+}
+
+/// The last answer of [`GardenIndex::link_only_pages`], which the index clears when a
+/// document's title, aliases or written names change. Two caches always compare equal, as
+/// the cache holds nothing the rest of the index does not.
+#[derive(Debug, Default)]
+pub(super) struct LinkOnlyCache(Mutex<Option<Arc<Vec<LinkOnlyPage>>>>);
+
+impl LinkOnlyCache {
+    pub(super) fn clear(&self) {
+        *self.0.lock().unwrap_or_else(|poison| poison.into_inner()) = None;
+    }
+}
+
+impl PartialEq for LinkOnlyCache {
+    fn eq(&self, _: &Self) -> bool {
+        true
+    }
+}
+
+impl GardenIndex {
+    /// Each page name that a link, tag or page-valued property value writes, and each
+    /// namespace parent of one, by its lookup key, in the spelling of the first document that
+    /// writes it. A name with a space at either end is left out, as Logseq keeps it apart from
+    /// every page.
+    pub fn written_page_names(&self) -> BTreeMap<String, String> {
+        self.written_names_in(self.page_links.iter())
+    }
+
+    /// The written page names that no file answers to: no page title, alias or journal file
+    /// has the name. A name that spells a date takes the garden's journal title for that
+    /// date, as Logseq titles the journal. Sorted by lookup key, one per page.
+    pub fn link_only_pages(&self) -> Arc<Vec<LinkOnlyPage>> {
+        let mut cached = self
+            .link_only
+            .0
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner());
+        cached
+            .get_or_insert_with(|| Arc::new(self.find_link_only_pages()))
+            .clone()
+    }
+
+    fn find_link_only_pages(&self) -> Vec<LinkOnlyPage> {
+        let mut found = BTreeMap::new();
+        for (key, name) in self.written_page_names() {
+            match self.page_id(&name) {
+                PageId::Journal(date) => {
+                    let title = self.journal_title(date);
+                    found.entry(lookup_key(&title)).or_insert(LinkOnlyPage {
+                        name: title,
+                        journal: Some(date),
+                    });
+                }
+                PageId::Name(_) => {
+                    found.entry(key).or_insert(LinkOnlyPage {
+                        name,
+                        journal: None,
+                    });
+                }
+                _ => {}
+            }
+        }
+        found.into_values().collect()
+    }
+
+    /// The names of [`Self::written_page_names`] that the given entries of `page_links` write.
+    pub(super) fn written_names_in<'a>(
+        &self,
+        links: impl Iterator<Item = (&'a String, &'a BTreeSet<PathBuf>)>,
+    ) -> BTreeMap<String, String> {
+        let mut found = BTreeMap::new();
+        for (key, writers) in links {
+            if found.contains_key(key) {
+                continue;
+            }
+            let Some(spelling) = self.link_spelling(key, writers) else {
+                continue;
+            };
+            // An ASCII key lower-cases each part of the spelling to the same bytes, so a part's
+            // key is the start of the whole key.
+            let ascii = spelling.is_ascii() && key.len() == spelling.len();
+            let ends = spelling.match_indices('/').map(|(end, _)| end);
+            for end in ends.chain([spelling.len()]) {
+                let part = &spelling[..end];
+                if part.trim().is_empty() {
+                    continue;
+                }
+                if ascii {
+                    if !found.contains_key(&key[..end]) {
+                        found.insert(key[..end].to_owned(), part.to_owned());
+                    }
+                } else {
+                    // A space before a slash stays in the parent's name, as in Logseq.
+                    found
+                        .entry(reference_key(part))
+                        .or_insert_with(|| part.to_owned());
+                }
+            }
+        }
+        found
+    }
+
+    /// The lookup keys of the written page names, among the name of the link, tag or property
+    /// value at `range` of the document at `path` and its namespace parents, that nothing else
+    /// in the garden writes. A person typing `#fru` has written the name `fru` only where the
+    /// cursor is, and completion leaves such a name out.
+    pub(super) fn written_only_at(&self, path: &Path, range: &SourceRange) -> BTreeSet<String> {
+        let mut only = BTreeSet::new();
+        let Some(document) = self.documents.get(path) else {
+            return only;
+        };
+        let Some((at, name)) =
+            document
+                .occurrences
+                .iter()
+                .enumerate()
+                .find_map(|(at, occurrence)| match &occurrence.target {
+                    Target::Page(name)
+                        if occurrence.range.start <= range.end
+                            && range.start <= occurrence.range.end =>
+                    {
+                        Some((at, name))
+                    }
+                    _ => None,
+                })
+        else {
+            return only;
+        };
+        // The keys the document writes elsewhere than at the cursor.
+        let own: BTreeSet<String> = document
+            .occurrences
+            .iter()
+            .enumerate()
+            .filter(|(other, _)| *other != at)
+            .filter_map(|(_, occurrence)| match &occurrence.target {
+                Target::Page(name) => Some(reference_key(name)),
+                _ => None,
+            })
+            .collect();
+        let name = remove_boundary_slashes(name);
+        let ends = name.match_indices('/').map(|(end, _)| end);
+        for end in ends.chain([name.len()]) {
+            let key = lookup_key(&name[..end]);
+            let child = format!("{key}/");
+            let elsewhere = self
+                .page_links
+                .range(key.clone()..)
+                .take_while(|(written, _)| written.starts_with(&key))
+                .filter(|(written, _)| **written == key || written.starts_with(&child))
+                .any(|(written, writers)| {
+                    writers.iter().any(|writer| writer != path) || own.contains(written)
+                });
+            if !elsewhere {
+                only.insert(key);
+            }
+        }
+        only
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+
+    use super::GardenIndex;
+    use crate::reference_only;
+
+    /// The publisher's reference-only pages of a garden that publishes every file, by key.
+    fn published_keys(index: &GardenIndex) -> Vec<String> {
+        let documents: Vec<_> = index
+            .documents
+            .values()
+            .map(|document| &document.document)
+            .collect();
+        reference_only::find(
+            &documents,
+            &|name| {
+                !matches!(
+                    index.page_id(name),
+                    super::PageId::Name(_) | super::PageId::Journal(_)
+                )
+            },
+            &index.journal_formats,
+            &[],
+        )
+        .into_iter()
+        .map(|name| name.key)
+        .collect()
+    }
+
+    #[test]
+    fn the_language_server_and_the_publisher_agree_on_link_only_pages() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/lsp-garden");
+        let index = GardenIndex::load(root).unwrap();
+        let link_only: Vec<String> = index
+            .link_only_pages()
+            .iter()
+            .map(|page| crate::page_names::reference_key(&page.name))
+            .collect();
+        assert!(
+            link_only.contains(&"fruit/quince".to_owned()),
+            "{link_only:?}"
+        );
+        assert!(link_only.contains(&"sweet".to_owned()), "{link_only:?}");
+        assert_eq!(link_only, published_keys(&index));
+    }
+
+    /// The same agreement on a real garden: `LSG_AGREEMENT_GARDEN=<garden> cargo test --release
+    /// -p logseq-gardener-sdk agree_on_a_real_garden -- --ignored`.
+    #[test]
+    #[ignore = "needs a garden named by LSG_AGREEMENT_GARDEN"]
+    fn the_language_server_and_the_publisher_agree_on_a_real_garden() {
+        let root =
+            std::env::var("LSG_AGREEMENT_GARDEN").expect("LSG_AGREEMENT_GARDEN names a garden");
+        let index = GardenIndex::load(root).unwrap();
+        let link_only: std::collections::BTreeSet<String> = index
+            .link_only_pages()
+            .iter()
+            .map(|page| crate::page_names::reference_key(&page.name))
+            .collect();
+        let published: std::collections::BTreeSet<String> =
+            published_keys(&index).into_iter().collect();
+        let only_server: Vec<_> = link_only.difference(&published).take(20).collect();
+        let only_publisher: Vec<_> = published.difference(&link_only).take(20).collect();
+        assert!(
+            only_server.is_empty() && only_publisher.is_empty(),
+            "{} link-only pages, {} published; only the server: {only_server:?}; only the publisher: {only_publisher:?}",
+            link_only.len(),
+            published.len()
+        );
+    }
+}
