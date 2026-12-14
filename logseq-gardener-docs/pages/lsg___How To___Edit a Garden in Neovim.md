@@ -1,5 +1,5 @@
 tags:: [[Diataxis/How To]]
-see-also:: [[lsg/Ref/Command Line]], [[lsg/Ref/Language Server/Performance]], [[lsg/How To/Look Up a Page File]]
+see-also:: [[lsg/Ref/Command Line]], [[lsg/Ref/Language Server/Performance]], [[lsg/How To/Look Up a Page File]], [[lsg/Ref/Neovim Cheat Sheet]]
 
 - # How To Edit a Garden in Neovim
 	- ## Overview
