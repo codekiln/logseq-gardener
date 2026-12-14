@@ -2049,4 +2049,3 @@ A completion item for a page that only links, tags or page-valued property value
 
 - **WHEN** a buffer holds `- [[Brand New Thing]]` and a second line `- [[Brand`, and a client asks for completion at the end of the second line
 - **THEN** the only item is `Brand New Thing`
-||||||| d161bee
