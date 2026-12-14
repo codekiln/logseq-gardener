@@ -26,4 +26,4 @@ None.
 ## Citations
 
 - [My/Pref/Dev/AI/OpenSpec](https://github.com/codekiln/logseq-encode-garden/blob/main/pages/My___Pref___Dev___AI___OpenSpec.md)
-- [Logseq/Page/Existence](https://github.com/codekiln/logseq-encode-garden/blob/main/pages/Logseq___Page___Existence.md)
+- [Logseq/Concept/Logical-Page](https://github.com/codekiln/logseq-encode-garden/blob/main/pages/Logseq___Concept___Logical-Page.md)
