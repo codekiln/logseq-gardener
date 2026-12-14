@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+#MISE description="Check that lsg lsp completion offers every page Logseq 0.10.15 has in a garden, from Logseq's own export of it"
+#USAGE flag "--garden <path>" required=#true help="Garden to check, the folder that holds logseq/config.edn"
+#USAGE flag "--export <path>" help="A folder holding Logseq's export of the garden, from an earlier run (default: build it, downloading Logseq 0.10.15 once)"
+#USAGE flag "--check" help="Exit 1 when completion leaves out a page"
+#USAGE flag "-h --help" help="Show task help"
+set -euo pipefail
+cargo build --locked --release --bin lsg
+args=(--lsg target/release/lsg --garden "$usage_garden")
+if [ -n "${usage_export:-}" ]; then args+=(--export "$usage_export"); fi
+if [ "${usage_check:-false}" = "true" ]; then args+=(--check); fi
+python3 scripts/parity/lsp_pages.py "${args[@]}"
