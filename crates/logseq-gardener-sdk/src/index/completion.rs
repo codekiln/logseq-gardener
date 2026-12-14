@@ -91,6 +91,9 @@ pub enum CandidateKind {
     Namespace,
     /// An alias, as its page writes it.
     Alias,
+    /// A page that no file holds and that a link, tag or page-valued property value names,
+    /// or a namespace parent of such a name, as the first document that writes it spells it.
+    Linked,
     /// A block that writes an `id::`, or one that writes none and gets a new id.
     Block,
     PropertyKey,
@@ -587,9 +590,15 @@ impl GardenIndex {
     ) -> Completions {
         let today = now.map(ClockTime::date);
         let (mut candidates, pages) = match &context.kind {
-            CompletionKind::PageLink | CompletionKind::Tag | CompletionKind::PropertyPage => {
-                (self.page_candidates(context, today, limit), true)
-            }
+            CompletionKind::PageLink | CompletionKind::Tag | CompletionKind::PropertyPage => (
+                self.page_candidates(
+                    path.map(|path| (path, &context.replace)),
+                    context,
+                    today,
+                    limit,
+                ),
+                true,
+            ),
             CompletionKind::BlockReference => (
                 self.block_candidates(
                     &context.typed,
@@ -628,8 +637,11 @@ impl GardenIndex {
         }
     }
 
-    /// Every title, alias and namespace parent, one per name.
-    fn page_names(&self) -> Vec<Name> {
+    /// Every title, alias and namespace parent, then every page that only links, tags and
+    /// page-valued property values name, one per name.
+    /// `typed_at` is the document and range of the name being typed, whose own spelling is
+    /// left out unless something else writes it.
+    fn page_names(&self, typed_at: Option<(&Path, &SourceRange)>) -> Vec<Name> {
         let mut names = Vec::new();
         let mut seen = BTreeSet::new();
         for document in self.documents() {
@@ -693,6 +705,27 @@ impl GardenIndex {
                 });
             }
         }
+        let typed_only = typed_at
+            .map(|(path, range)| self.written_only_at(path, range))
+            .unwrap_or_default();
+        for page in self.link_only_pages().iter() {
+            let lower = page.name.to_lowercase();
+            if seen.contains(&lower) || typed_only.contains(&lookup_key(&page.name)) {
+                continue;
+            }
+            seen.insert(lower.clone());
+            names.push(Name {
+                kind: match page.journal {
+                    Some(_) => CandidateKind::Journal,
+                    None => CandidateKind::Linked,
+                },
+                name: page.name.clone(),
+                lower,
+                page: None,
+                filter: None,
+                day: None,
+            });
+        }
         names
     }
 
@@ -700,13 +733,14 @@ impl GardenIndex {
     /// candidates, because a garden holds thousands of names.
     fn page_candidates(
         &self,
+        typed_at: Option<(&Path, &SourceRange)>,
         context: &CompletionContext,
         today: Option<JournalDate>,
         limit: usize,
     ) -> Vec<Candidate> {
         let typed = context.typed.as_str();
         let query = typed.to_lowercase();
-        let mut names = self.page_names();
+        let mut names = self.page_names(typed_at);
 
         // The journal whose date the typed text spells or whose day it names, in the
         // garden's title format.
@@ -1303,10 +1337,12 @@ mod tests {
         );
         assert_eq!(candidate(&found, "Tools").kind, CandidateKind::Namespace);
 
-        // Nothing typed: every name, in name order.
+        // Nothing typed: every name, in name order, with `Category` and `sweet`, which only
+        // links, tags and property values write.
         let found = complete(&index, "- [[|");
-        assert_eq!(found.candidates.len(), 12, "{:?}", labels(&found));
-        assert_eq!(labels(&found)[..2], ["Fruit", "Fruit/Apple"]);
+        assert_eq!(found.candidates.len(), 14, "{:?}", labels(&found));
+        assert_eq!(candidate(&found, "sweet").kind, CandidateKind::Linked);
+        assert_eq!(labels(&found)[..3], ["Category", "Fruit", "Fruit/Apple"]);
         assert!(complete(&index, "- [[zzzz|").candidates.is_empty());
     }
 

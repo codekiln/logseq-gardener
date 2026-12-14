@@ -152,6 +152,7 @@ fn item(candidate: Candidate, rank: usize, range: Range, snippets: Option<&str>)
         (_, Some(page), _) => Some(page.clone()),
         (CandidateKind::Journal, ..) => Some("journal".to_owned()),
         (CandidateKind::Namespace, ..) => Some("namespace".to_owned()),
+        (CandidateKind::Linked, ..) => Some("linked, no file yet".to_owned()),
         (CandidateKind::AssetFile, ..) => Some("asset file".to_owned()),
         (_, _, Some(1)) => Some("1 use".to_owned()),
         (_, _, Some(uses)) => Some(format!("{uses} uses")),
@@ -161,7 +162,9 @@ fn item(candidate: Candidate, rank: usize, range: Range, snippets: Option<&str>)
     CompletionItem {
         label: candidate.label,
         kind: Some(match candidate.kind {
-            CandidateKind::Page | CandidateKind::AssetFile => CompletionItemKind::FILE,
+            CandidateKind::Page | CandidateKind::Linked | CandidateKind::AssetFile => {
+                CompletionItemKind::FILE
+            }
             CandidateKind::Journal | CandidateKind::Date => CompletionItemKind::EVENT,
             CandidateKind::Namespace => CompletionItemKind::FOLDER,
             CandidateKind::Alias => CompletionItemKind::REFERENCE,
