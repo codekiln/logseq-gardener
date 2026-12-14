@@ -1,0 +1,78 @@
+tags:: [[Diataxis/Reference]]
+see-also:: [[lsg/How To/Edit a Garden in Neovim]], [[lsg/Tutorial/Neovim/Follow Links Between Pages]]
+
+- # Neovim Cheat Sheet
+	- ## Overview
+		- Keep this page open beside Neovim while you learn to tend a Logseq garden with `lsg lsp`. Each table lists a task, the key or command in LazyVim, and the Logseq action it stands in for.
+		- The keys assume LazyVim with `lsg lsp` set up as [[lsg/How To/Edit a Garden in Neovim]] shows, and `<Space>` as the leader key. Rows marked *setup* need the snippet from the how-to step named in the row; [[lsg/How To/Edit a Garden in Neovim]] has each one.
+		- The cursor's position decides what a key acts on. On a `[[link]]`, `#tag`, `((block reference))`, `{{embed}}`, journal date or page name in a property such as `tags::`, a key acts on the page or block it names. In plain text, it acts on the page you are in.
+	- ## Check the server
+		- | Task | LazyVim | Notes |
+		  | --- | --- | --- |
+		  | See which servers attached | `<Space>cl` | Look for `logseq_gardener` with your garden folder as its root. `q` closes the window. |
+		  | Full health report | `:checkhealth vim.lsp` | |
+		  | Read the server's log | `:lua vim.cmd.edit(vim.lsp.log.get_filename())` | |
+		- When nothing attaches, the file is not under a folder that holds `logseq/config.edn`. Quit, `cd` into the garden and open the page again.
+	- ## Move between pages
+		- | Task | LazyVim | In Logseq |
+		  | --- | --- | --- |
+		  | Read a page or block in a hover window | `K` | Hover a link |
+		  | Open the page or block | `gd` | Click a link |
+		  | Go back | `Ctrl-o` | Back button |
+		  | Go forward | `Ctrl-i` | Forward button |
+		  | List every place that names it | `gr` | Linked references |
+		  | Jump to the next or previous mention in this page | `]]` and `[[` | |
+		  | Find a page or journal by part of its name | `<Space>sS` | Search |
+		  | List this page's blocks as a tree | `<Space>ss` | |
+		  | Open the YouTube video of a `{{youtube-timestamp}}` at its time | `gx` | Click the timestamp |
+		  | List this page's unlinked references *setup, step 18* | `:LsgUnlinked`, then `]q` and `[q` | Unlinked references |
+		- `gd` on a link to a page with no file opens a new buffer at the path Logseq would create. The file appears when you save it.
+		- `gr` on a journal also lists the tasks scheduled or due that day. On a `{{query …}}` it lists the blocks the query matches.
+	- ## Open journals
+		- | Task | LazyVim | In Logseq |
+		  | --- | --- | --- |
+		  | Open today's journal *setup, step 11* | `:LsgJournal` | Journals |
+		  | Open tomorrow, yesterday or a date *setup, step 11* | `:LsgJournal tomorrow`, `:LsgJournal 2026-01-04` | |
+		  | Next or previous day *setup, step 11* | `]j` and `[j` | `g n` and `g p` |
+	- ## Type links and blocks
+		- Type the trigger and pick from the completion menu.
+		- | You type | The menu offers | In Logseq |
+		  | --- | --- | --- |
+		  | `[[` | Pages, aliases and journals. `[[tod`, `[[tom` and `[[yes` give today, tomorrow and yesterday. | `[[` |
+		  | `#` | The same names. A name with a space becomes `#[[multi word]]`. | `#` |
+		  | `((` | Blocks, matched by words from their first line. A block without an `id::` gets one. | `((` |
+		  | `key::` | Values already written for that key. | |
+		  | `](../assets/` | Files in `assets/`. | Upload an asset |
+		  | `SCHEDULED: <` or `DEADLINE: <` on the line under a block | Today and the days after it. | Date picker |
+		  | `<` at the start of a block | `Query`, `Src`, `Quote`, `Note` and the other block commands. | `<` |
+		  | `/` at the start of a block or after a space | `Today`, `TODO`, `DONE`, `A`, `Scheduled`, `Number list`, `Code block`, templates and the other `/` commands. | `/` |
+	- ## Change the garden
+		- | Task | LazyVim | In Logseq |
+		  | --- | --- | --- |
+		  | Rename a page or tag, with its links, namespace children and file | `<Space>cr` | Rename page |
+		  | Merge two pages | `<Space>cr`, then type the other page's title | Rename to an existing title |
+		  | Rename a property key on every line that writes it | `<Space>cr` on the key | |
+		  | Write every changed buffer | `:wall` | Saves on its own |
+		  | Create the file of a linked page | `<Space>ca`, then `Create the page …` | Click a link to a new page |
+		  | Move a block's children to a page of their own | `<Space>ca`, then `Turn into the page …` | |
+		  | Fix a scheduled date's weekday | `<Space>ca` on the weekday | |
+		  | Copy a reference to the block under the cursor *setup, step 13* | `:LsgCopyBlockRef` | Copy block ref |
+		  | Copy an embed of the block under the cursor *setup, step 13* | `:LsgCopyBlockRef!` | Copy block embed |
+		  | Move a block, or each block of a selection, to its next task state *setup, step 16* | `:LsgTask` | `Ctrl-Enter` |
+		  | Set a block's priority *setup, step 17* | `:LsgPriority A` | `/A` |
+		  | Undo the last change in this buffer | `u` | `Ctrl-z` |
+		- A rename writes the renamed files at once and leaves the other changed files unsaved, so run `:wall` after it. A merge deletes a file that `u` cannot bring back; commit the garden before you merge.
+	- ## Fold the outline
+		- | Task | LazyVim | In Logseq |
+		  | --- | --- | --- |
+		  | Close, open or toggle the block under the cursor *setup, step 10* | `zc`, `zo`, `za` | Click the bullet's arrow |
+		  | Close or open every block *setup, step 10* | `zM`, `zR` | `t o` |
+		- Folding in Neovim leaves the `collapsed::` property as it is.
+	- ## Find problems
+		- | Task | LazyVim | Notes |
+		  | --- | --- | --- |
+		  | Next or previous problem in this page | `]d` and `[d` | A broken block reference, a repeated `id::`, a missing asset or a wrong weekday. |
+		  | Show the problem under the cursor | `<Space>cd` | |
+		  | List the problems in every open page | `<Space>xx` | |
+		  | Turn the text after block references on or off | `<Space>uh` | The grey text is an inlay hint, not part of the file. |
+		- A link to a page with no file gets no mark, because linking a page is how Logseq creates it.
