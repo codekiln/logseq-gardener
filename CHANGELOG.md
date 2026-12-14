@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.115](https://github.com/codekiln/logseq-gardener/compare/v0.0.114...v0.0.115) - 2026-12-14
+
+### Added
+
+- *(parity)* check lsp completion against every page in Logseq's export (#1019)
+
 ## [0.0.114](https://github.com/codekiln/logseq-gardener/compare/v0.0.113...v0.0.114) - 2026-12-14
 
 ### Fixed
