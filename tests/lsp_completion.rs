@@ -118,7 +118,10 @@ fn a_page_link_offers_titles_aliases_namespaces_and_journals() {
     }
 
     let (answer, _) = buffer.complete("- See [[Fru|");
-    assert_eq!(labels(&answer), ["Fruit", "Fruit/Pear", "Fruit/Apple"]);
+    assert_eq!(
+        labels(&answer),
+        ["Fruit", "Fruit/Pear", "Fruit/Apple", "Fruit/Quince"]
+    );
     let apple = item(&answer, "Fruit/Apple");
     assert_eq!(apple["textEdit"]["newText"], "Fruit/Apple]]");
     assert_eq!(
@@ -135,7 +138,7 @@ fn a_page_link_offers_titles_aliases_namespaces_and_journals() {
         .iter()
         .map(|item| item["sortText"].as_str().unwrap())
         .collect();
-    assert_eq!(sort, ["0000", "0001", "0002"]);
+    assert_eq!(sort, ["0000", "0001", "0002", "0003"]);
 
     // An alias names its page and inserts the alias.
     let (answer, _) = buffer.complete("- [[Pom|");
@@ -211,11 +214,45 @@ fn a_closing_pair_after_the_cursor_is_replaced() {
 }
 
 #[test]
+fn a_page_that_only_links_and_tags_name_is_offered() {
+    let garden = Garden::copy();
+    let mut buffer = Buffer::open(&garden, Options::default());
+
+    // `Recipes` links `[[Fruit/Quince]]`, which has no file.
+    let (answer, _) = buffer.complete("- [[Quin|");
+    assert_eq!(labels(&answer), ["Fruit/Quince"]);
+    let quince = item(&answer, "Fruit/Quince");
+    assert_eq!(quince["detail"], "linked, no file yet");
+    // File.
+    assert_eq!(quince["kind"], 17);
+    assert_eq!(quince["textEdit"]["newText"], "Fruit/Quince]]");
+
+    // Among the pages one level beneath the typed namespace.
+    let (answer, _) = buffer.complete("- [[Fruit/|");
+    item(&answer, "Fruit/Quince");
+
+    // `sweet` is only a tag and a `tags::` value.
+    let (answer, _) = buffer.complete("- Cake #swe|");
+    assert_eq!(labels(&answer), ["sweet"]);
+    let (answer, _) = buffer.complete("- item\n  tags:: swe|");
+    item(&answer, "sweet");
+
+    // A link the unsaved buffer writes on another line counts at once.
+    let (answer, _) = buffer.complete("- [[Brand New Thing]]\n- [[Brand|");
+    assert_eq!(labels(&answer), ["Brand New Thing"]);
+    assert_eq!(buffer.client.shutdown().code(), Some(0));
+}
+
+#[test]
 fn a_tag_offers_page_names_and_brackets_a_name_with_a_space() {
     let garden = Garden::copy();
     let mut buffer = Buffer::open(&garden, Options::default());
     let (answer, _) = buffer.complete("- Cake #fru|");
-    assert_eq!(labels(&answer), ["Fruit", "Fruit/Pear", "Fruit/Apple"]);
+    // `fru`, the tag being typed, is no page yet.
+    assert_eq!(
+        labels(&answer),
+        ["Fruit", "Fruit/Pear", "Fruit/Apple", "Fruit/Quince"]
+    );
     assert_eq!(item(&answer, "Fruit")["textEdit"]["newText"], "Fruit");
     assert_eq!(
         buffer.accept("- Cake #fru|", "Fruit/Apple"),

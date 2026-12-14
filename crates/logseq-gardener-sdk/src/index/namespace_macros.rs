@@ -1,13 +1,13 @@
 //! What a `{{namespace …}}` macro lists: the tree of pages under a namespace, as Logseq
 //! 0.10.15 draws it in place of the macro.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use super::queries::named_macro_at;
-use super::{GardenIndex, PageId, Reference, SourceRange, Target};
+use super::{GardenIndex, PageId, Reference, SourceRange};
 use crate::namespaces::{Row, RowFilter};
-use crate::page_names::{has_outer_space, lookup_key, reference_key, remove_boundary_slashes};
+use crate::page_names::lookup_key;
 
 /// A `{{namespace …}}` macro in a document.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -140,54 +140,31 @@ impl GardenIndex {
     fn linked_names_under(&self, name: &str, rows: &[Row]) -> Vec<Row> {
         let prefix = format!("{}/", lookup_key(name));
         let listed: BTreeSet<String> = rows.iter().map(|row| lookup_key(&row.name)).collect();
-        let mut found: BTreeMap<String, Row> = BTreeMap::new();
         let links = self
             .page_links
             .range(prefix.clone()..)
             .take_while(|(key, _)| key.starts_with(&prefix));
-        for (key, writers) in links {
-            if listed.contains(key) || found.contains_key(key) {
-                continue;
-            }
-            let Some(spelling) = self.link_spelling(key, writers) else {
-                continue;
-            };
-            let ends = spelling.match_indices('/').map(|(end, _)| end);
-            for end in ends.chain([spelling.len()]) {
-                let part = &spelling[..end];
-                let part_key = lookup_key(part);
-                if part_key.starts_with(&prefix) && !listed.contains(&part_key) {
-                    found.entry(part_key).or_insert_with(|| Row {
-                        name: part.to_owned(),
-                        stored: false,
-                    });
-                }
-            }
-        }
-        found.into_values().collect()
+        self.written_names_in(links)
+            .into_iter()
+            .filter(|(key, _)| key.starts_with(&prefix) && !listed.contains(key))
+            .map(|(_, name)| Row {
+                name,
+                stored: false,
+            })
+            .collect()
     }
 
     /// How the first document that writes the page name `key` spells it, without the
     /// slashes Logseq drops from its ends. `None` for a name with a space at either end,
     /// which Logseq keeps apart from every page title.
-    fn link_spelling<'a>(
+    pub(super) fn link_spelling<'a>(
         &self,
         key: &str,
         writers: impl IntoIterator<Item = &'a PathBuf>,
     ) -> Option<String> {
-        writers.into_iter().find_map(|path| {
-            self.documents
-                .get(path)?
-                .occurrences
-                .iter()
-                .find_map(|occurrence| match &occurrence.target {
-                    Target::Page(written) if reference_key(written) == key => {
-                        let name = remove_boundary_slashes(written);
-                        (!has_outer_space(name)).then(|| name.to_owned())
-                    }
-                    _ => None,
-                })
-        })
+        writers
+            .into_iter()
+            .find_map(|path| self.documents.get(path)?.page_spellings.get(key).cloned())
     }
 
     /// The `{{namespace …}}` macro at an offset of a document and the pages it lists.
