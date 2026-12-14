@@ -42,7 +42,15 @@ see-also:: [[lsg/Ref/Logseq Compatibility/Performance]], [[lsg/Ref/Publication S
 			- The task builds the release binary, starts the server on the garden and prints the time to load it, the response times of completion, definition, hover and references, the time to reindex after an edit, and the time and edit count of renaming the most-linked pages and the most-written property key. It says whether each target is met.
 			- The task reads the garden and writes none of its files. Typed text reaches the server as an unsaved buffer, and the task counts the answer to each rename without applying it.
 			- `--loads`, `--repeats` and `--samples` set how often the task starts the server, repeats a request and how many places it asks at. `--json <file>` also writes the results as JSON.
-		- ### 6. Record the results
+		- ### 6. Replay a garden's journals
+			- Check `lsg lsp` against the names a garden's latest journals write:
+			- ```sh
+			  mise run lsp:replay "$(ghq list --full-path --exact github.com/codekiln/logseq-encode-garden)"
+			  ```
+			- For each page link, tag, `tags::` value and block reference, the task types the start of the name into an unsaved buffer and asks for completion: a page's namespace and the first characters of its last part, and then its whole name, or the first words of a block. It looks for the name among the first ten items. It then asks for definition and hover where the journal writes the name.
+			- It prints a table of misses for each kind of name: a page with a file, an alias, a journal, a namespace parent with no file, a name only tags write, a name only links write, and a block. The worst groups of misses follow, with the names missed most often. Take the group at the top as the next thing to fix.
+			- `--journals` sets how many journals to replay, `--json <file>` and `--markdown <file>` also write the results, and `--check` exits 1 when anything is missed. The task writes no file of the garden.
+		- ### 7. Record the results
 			- Add `--record` to `parity:perf`. A full run rewrites the head and the sections it measures of [[lsg/Ref/Logseq Compatibility/Performance]], the committed results that compatibility pull requests compare against, and keeps the sections that feature flags record. A run with a feature flag replaces only that feature's section, and `--search-site` replaces the search sections and `docs/parity/search-performance.json`.
 			- Add `--record` to `parity:publish-bench` to append its rows to `docs/parity/publication-speed.json`. [[lsg/Ref/Publication Speed]] says when the CI check needs new rows.
 			- Add `--record` to `lsp:perf` to rewrite [[lsg/Ref/Language Server/Performance]].
