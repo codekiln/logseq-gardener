@@ -1,0 +1,3 @@
+- Logseq stores a garden as Markdown files, one per page.
+- A page exists when something links it, even without a file; that is a [[Digital Garden]] idea.
+- Deploy notes: [[Deno Deploy]] hosts a couple of experiments.

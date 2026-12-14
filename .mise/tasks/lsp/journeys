@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+#MISE description="Run user journeys through headless Neovim on a copy of a garden, with names sampled from its journals, not hand-picked. The first journey, 'link a page I already link to', checks for each link-only name a journal links that [[ completion offers the page marked 'linked, no file yet', that accepting writes the link, and that go to definition opens the file Logseq would create. Runs the configuration from lsg/How To/Edit a Garden in Neovim on a copy, so it changes no file of the source garden. Defaults to tests/fixtures/journeys-garden"
+#USAGE arg "[garden]" default="tests/fixtures/journeys-garden" help="Garden root, the folder that holds logseq/config.edn"
+#USAGE flag "--journals <count>" help="How many of the latest journals to sample (default: 30)"
+#USAGE flag "--sample <count>" help="How many names of a kind to try per journey (default: 5)"
+#USAGE flag "--prefix <count>" help="Characters of a page name's last part typed before completion (default: 4)"
+#USAGE flag "--markdown <path>" help="Also write the report as Markdown"
+#USAGE flag "--check" help="Exit 1 when a step fails"
+#USAGE flag "-h --help" help="Show task help"
+set -euo pipefail
+
+root=$(git rev-parse --show-toplevel)
+garden=$(cd "${usage_garden:?garden path is required}" && pwd)
+cd "$root"
+
+cargo build --locked --release --bin lsg
+
+args=(--lsg "$root/target/release/lsg")
+if [ -n "${usage_journals:-}" ]; then args+=(--journals "$usage_journals"); fi
+if [ -n "${usage_sample:-}" ]; then args+=(--sample "$usage_sample"); fi
+if [ -n "${usage_prefix:-}" ]; then args+=(--prefix "$usage_prefix"); fi
+if [ -n "${usage_markdown:-}" ]; then args+=(--markdown "$usage_markdown"); fi
+if [ "${usage_check:-false}" = "true" ]; then args+=(--check); fi
+python3 scripts/lsp/journeys.py "${args[@]}" "$garden"
