@@ -1,0 +1,162 @@
+#!/usr/bin/env python3
+"""Check that `lsg lsp` offers every page Logseq 0.10.15 has in a garden.
+
+The script builds Logseq's own export of the garden with `logseq_export.py`, or reads one
+built before with `--export`, and takes Logseq's page list from it. It then starts `lsg lsp`
+on the same garden and, for each page, types `[[` and the page's whole title into an unsaved
+buffer and asks for completion. A page whose title is not among the first ten items, in the
+order the server sorts them, is a miss. The misses are grouped by why Logseq has the page:
+a block id written as a page name, a property key, a task marker or priority, or another
+reason.
+
+The script reads the garden and writes none of its files. The report goes to
+target/parity/<UTC time>/lsp-pages.md and .json.
+
+Usage: lsp_pages.py --lsg <binary> --garden <garden> [--export <folder>] [--check]
+"""
+import argparse
+import collections
+import importlib.util
+import json
+import re
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import common  # noqa: E402
+import logseq_export  # noqa: E402
+
+# scripts/lsp/perf.py holds the JSON-RPC client; this folder has a perf.py of its own.
+_spec = importlib.util.spec_from_file_location('lsp_perf', HERE.parent / 'lsp' / 'perf.py')
+lsp_perf = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(lsp_perf)
+
+TOP = 10
+UUID = re.compile(r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}')
+MARKERS = {'todo', 'doing', 'done', 'later', 'now', 'wait', 'waiting', 'canceled', 'cancelled',
+           'in-progress', 'a', 'b', 'c'}
+PROPERTY_KEY = re.compile(r'^[ \t]*(?:- )?([^\s:`\[\]]+)::(?:[ \t]|$)', re.MULTILINE)
+GROUPS = [
+    ('property key', 'A property key, which Logseq makes a page for'),
+    ('task marker or priority', 'A task marker or priority, one of the pages Logseq makes'),
+    ('block id', 'A block id written as a page name'),
+    ('other', 'Another reason'),
+]
+
+
+def property_keys(garden):
+    """The property keys the garden's pages and journals write, as Logseq names their pages."""
+    keys = set()
+    for relative in lsp_perf.garden_files(str(garden)):
+        text = (garden / relative).read_text(encoding='utf-8', errors='replace')
+        keys.update(match.group(1).lower().replace('_', '-') for match in PROPERTY_KEY.finditer(text))
+    return keys
+
+
+def group(title, keys):
+    lower = title.lower()
+    if UUID.fullmatch(lower):
+        return 'block id'
+    if lower in MARKERS:
+        return 'task marker or priority'
+    if lower in keys:
+        return 'property key'
+    return 'other'
+
+
+def offered(server, uri, titles):
+    """The titles whose page completion offers among the first items after `[[` and the title."""
+    server.notify('textDocument/didOpen',
+                  {'textDocument': {'uri': uri, 'languageId': 'markdown', 'version': 1, 'text': ''}})
+    found = set()
+    for version, title in enumerate(titles, start=2):
+        text = '- [[' + title
+        server.notify('textDocument/didChange', {'textDocument': {'uri': uri, 'version': version},
+                                                 'contentChanges': [{'text': text}]})
+        answer = server.request('textDocument/completion', {
+            'textDocument': {'uri': uri},
+            'position': {'line': 0, 'character': len(text.encode())},
+        }).get('result') or []
+        items = answer.get('items', []) if isinstance(answer, dict) else answer
+        first = sorted(items, key=lambda item: item.get('sortText') or item['label'])[:TOP]
+        if any(item['label'].lower() == title.lower() for item in first):
+            found.add(title)
+    server.notify('textDocument/didClose', {'textDocument': {'uri': uri}})
+    return found
+
+
+def markdown(summary, misses):
+    lines = ['# lsg lsp and Logseq page comparison', '']
+    lines += [f'- {key}: {value}' for key, value in summary.items()]
+    lines += ['', '| Why Logseq has the page | Missed |', '| --- | ---: |']
+    for key, label in GROUPS:
+        lines.append(f'| {label} | {len(misses[key])} |')
+    for key, label in GROUPS:
+        if misses[key]:
+            lines += ['', f'## {label}', '']
+            lines += [f'- `{title}`' for title in sorted(misses[key], key=str.lower)]
+    return '\n'.join(lines) + '\n'
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument('--lsg', required=True, type=Path, help='the lsg binary to ask')
+    parser.add_argument('--garden', required=True, type=Path, help='garden folder')
+    parser.add_argument('--export', type=Path,
+                        help="a folder holding Logseq's export of the garden, index.html first; built when left out")
+    parser.add_argument('--check', action='store_true', help='exit 1 when a page is missed')
+    args = parser.parse_args()
+    garden = args.garden.resolve()
+    if not (garden / 'logseq' / 'config.edn').is_file():
+        sys.exit(f'{garden} holds no logseq/config.edn')
+    run_dir = common.new_run_dir()
+    started = time.monotonic()
+    status = logseq_export.garden_status(garden)
+
+    export = args.export
+    if export is None:
+        print(f"Building Logseq {logseq_export.SOURCE['tag']}'s export of {garden}", flush=True)
+        export = run_dir / 'logseq'
+        logseq_export.build_logseq(logseq_export.logseq_source(), logseq_export.frontend_folder(None),
+                                   garden, export, run_dir / 'logseq-export.log')
+    pages = logseq_export.logseq_pages((export / 'index.html').read_text(encoding='utf-8'))
+    titles = sorted({page.title or page.name for page in pages if '\n' not in (page.title or page.name)})
+
+    print(f'Asking {args.lsg} for {len(titles)} pages', flush=True)
+    server = lsp_perf.Server(str(args.lsg.resolve()), lsp_perf.file_uri(str(garden)))
+    server.request('lsg/status', None)
+    found = offered(server, lsp_perf.file_uri(str(garden), 'pages/lsg-parity-pages-unsaved.md'), titles)
+    server.stop()
+    if logseq_export.garden_status(garden) != status:
+        sys.exit(f'The garden {garden} changed during the run; see `git status`')
+
+    keys = property_keys(garden)
+    misses = collections.defaultdict(list)
+    for title in titles:
+        if title not in found:
+            misses[group(title, keys)].append(title)
+    commit = subprocess.run(['git', '-C', str(garden), 'rev-parse', '--short', 'HEAD'],
+                            capture_output=True, text=True).stdout.strip()
+    summary = {
+        'Garden': f'{garden.name}' + (f' at {commit}' if commit else ''),
+        'Logseq': f"{logseq_export.SOURCE['tag']} export" + (f' from {args.export}' if args.export else ''),
+        'lsg': subprocess.run([str(args.lsg), 'version'], capture_output=True, text=True).stdout.strip(),
+        "Logseq's pages": len(titles),
+        'Offered by completion': len(found),
+        'Missed': len(titles) - len(found),
+        'Minutes': round((time.monotonic() - started) / 60, 1),
+    }
+    report = markdown(summary, misses)
+    (run_dir / 'lsp-pages.md').write_text(report, encoding='utf-8')
+    (run_dir / 'lsp-pages.json').write_text(
+        json.dumps({'summary': summary, 'misses': misses}, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
+    print(report)
+    print(f"Report: {run_dir / 'lsp-pages.md'}")
+    return 1 if args.check and len(found) < len(titles) else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
