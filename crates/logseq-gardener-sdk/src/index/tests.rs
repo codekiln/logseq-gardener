@@ -781,6 +781,7 @@ fn summaries_show_a_page_and_a_block() {
             aliases: vec!["Malus".into()],
             first_lines: vec!["- Red and round".into(), "- Shared".into()],
             references: 3,
+            hierarchy: Vec::new(),
         })
     );
     let missing = index.page_summary("Fruit/Quince");
@@ -813,6 +814,49 @@ fn summaries_show_a_page_and_a_block() {
     );
     let plain = offset_of(&index, "pages/Notes.md", "- See");
     assert!(index.summary_at(notes, plain).is_none());
+}
+
+#[test]
+fn a_page_summary_lists_the_pages_under_it() {
+    let garden = Garden::new(&[
+        ("pages/Fruit.md", "- All fruit\n"),
+        ("pages/Fruit___Apple.md", "- Red and round\n"),
+        (
+            "journals/2026_01_02.md",
+            "- [[Fruit/Quince]] and [[Fruit/Pear/Asian]]\n",
+        ),
+    ]);
+    let index = garden.load();
+    // Logseq's Hierarchy section lists pages that only links name, and their parents.
+    assert_eq!(
+        index.page_summary("fruit").markdown(),
+        "**Fruit**\n\nNo references\n\n---\n\n- All fruit\n\n---\n\nHierarchy\n\n- Apple\n- Pear\n  - Asian\n- Quince"
+    );
+    // A page without a file shows the pages under it too.
+    assert_eq!(
+        index.page_summary("Fruit/Pear").markdown(),
+        "**Fruit/Pear**\n\nThis page has no file. Go to definition opens `pages/Fruit___Pear.md`.\n\nNo references\n\n---\n\nHierarchy\n\n- Asian"
+    );
+    // A page with nothing under it shows no hierarchy.
+    assert!(
+        !index
+            .page_summary("Fruit/Apple")
+            .markdown()
+            .contains("Hierarchy")
+    );
+}
+
+#[test]
+fn a_page_summary_cuts_a_long_hierarchy() {
+    let links: String = (0..SUMMARY_HIERARCHY_ROWS + 2)
+        .map(|n| format!("- [[Many/Page {n:02}]]\n"))
+        .collect();
+    let garden = Garden::new(&[("journals/2026_01_02.md", &links)]);
+    let index = garden.load();
+    let text = index.page_summary("Many").markdown();
+    assert!(text.contains(&format!("- Page {:02}\n", SUMMARY_HIERARCHY_ROWS - 1)));
+    assert!(!text.contains(&format!("- Page {:02}", SUMMARY_HIERARCHY_ROWS)));
+    assert!(text.ends_with("\n\n2 more pages"));
 }
 
 #[test]

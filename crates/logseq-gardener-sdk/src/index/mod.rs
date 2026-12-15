@@ -91,7 +91,7 @@ pub use completion::{
 pub use definition::Destination;
 pub use highlights::Highlight;
 pub use hints::{BlockHint, HINT_CHARACTERS};
-pub use hover::{BlockSummary, PageSummary, SUMMARY_LINES, Summary};
+pub use hover::{BlockSummary, PageSummary, SUMMARY_HIERARCHY_ROWS, SUMMARY_LINES, Summary};
 pub use lines::{LineIndex, LinePosition};
 pub use logbook::{ClockSummary, ClockTime, SUMMARY_CLOCK_LINES};
 pub use namespace_macros::{NamespaceMacro, NamespacePage, NamespaceTree, namespace_macro_at};

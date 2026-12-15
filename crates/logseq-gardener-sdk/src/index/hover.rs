@@ -3,6 +3,7 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
+use super::namespace_macros::NamespacePage;
 use super::planning_dates::planning_date_at;
 use super::{
     BlockLocation, GardenIndex, IndexedDocument, PageId, SourceRange, Subject, Target, slashes,
@@ -14,6 +15,9 @@ use crate::page_properties::is_hidden_block_property;
 
 /// How many lines of a page or a block a summary shows.
 pub const SUMMARY_LINES: usize = 5;
+
+/// How many pages under a page a summary lists before it says how many more there are.
+pub const SUMMARY_HIERARCHY_ROWS: usize = 20;
 
 /// A page, as a hover shows it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -31,6 +35,9 @@ pub struct PageSummary {
     /// How many places name the page, as [`GardenIndex::references`] lists them without the
     /// declaration.
     pub references: usize,
+    /// The pages under the page's namespace, as Logseq's Hierarchy section lists them,
+    /// including pages that only links name.
+    pub hierarchy: Vec<NamespacePage>,
 }
 
 /// A block, as a hover shows it.
@@ -87,6 +94,10 @@ impl Summary {
                     parts.push("---".to_owned());
                     parts.push(page.first_lines.join("\n"));
                 }
+                if !page.hierarchy.is_empty() {
+                    parts.push("---".to_owned());
+                    parts.push(hierarchy_markdown(&page.hierarchy));
+                }
                 parts.join("\n\n")
             }
             Self::Ambiguous(pages) => {
@@ -110,6 +121,21 @@ impl Summary {
             Self::MissingBlock => "No block has this id.".to_owned(),
         }
     }
+}
+
+/// The pages under a page as a nested list of labels, after a `Hierarchy` heading, cut
+/// after [`SUMMARY_HIERARCHY_ROWS`] rows.
+fn hierarchy_markdown(pages: &[NamespacePage]) -> String {
+    let mut text = "Hierarchy\n".to_owned();
+    for page in pages.iter().take(SUMMARY_HIERARCHY_ROWS) {
+        text.push_str(&format!("\n{}- {}", "  ".repeat(page.depth), page.label));
+    }
+    match pages.len().saturating_sub(SUMMARY_HIERARCHY_ROWS) {
+        0 => {}
+        1 => text.push_str("\n\n1 more page"),
+        more => text.push_str(&format!("\n\n{more} more pages")),
+    }
+    text
 }
 
 /// The lines of a document that write a property Logseq hides, such as `id::`.
@@ -215,6 +241,10 @@ impl GardenIndex {
                 aliases: Vec::new(),
                 first_lines: Vec::new(),
                 references,
+                hierarchy: match page {
+                    PageId::Journal(_) => Vec::new(),
+                    _ => self.namespace_tree(remove_boundary_slashes(name)).pages,
+                },
             });
         };
         let title = document.title.clone().unwrap_or_default();
@@ -238,6 +268,7 @@ impl GardenIndex {
             .collect();
         Summary::Page(PageSummary {
             aliases: page_alias_spellings(&document.document, &title),
+            hierarchy: self.namespace_tree(&title).pages,
             title,
             path: Some(document.path().to_path_buf()),
             exists: true,
