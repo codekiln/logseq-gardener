@@ -9,7 +9,7 @@ see-also:: [[lsg/How To/Publish Selected Namespaces]], [[lsg/Ref/Command Line]],
 		    [--include NAMESPACE]... [--include-all] [--exclude NAMESPACE]... [OPTIONS]
 		  ```
 		- Run `lsg publish help` to read the command's documentation offline.
-		- A garden's own `logseq/config.edn` also holds keys that `lsg publish` reads, with no command-line option: `:lsg/plugins` turns on first-party plugins, [[lsg/Ref/First-Party Plugins]] describes it, `:lsg/install` makes the site installable as an app, which [[lsg/Ref/Install Options]] describes, and `:lsg/offline` lets readers keep pages for offline reading, which [[lsg/Ref/Offline Options]] describes.
+		- A garden's own `logseq/config.edn` also holds keys that `lsg publish` reads, with no command-line option: `:lsg/plugins` turns on first-party plugins, [[lsg/Ref/First-Party Plugins]] describes it, `:lsg/install` makes the site installable as an app, which [[lsg/Ref/Install Options]] describes, `:lsg/offline` lets readers keep pages for offline reading, which [[lsg/Ref/Offline Options]] describes, and `:lsg/hierarchy-rows` chooses which rows the Hierarchy section lists: `:logseq`, the default, lists every namespace page as Logseq does, and `:with-files` lists only pages with a file, as [[lsg/Ref/Logseq Compatibility/Hierarchy]] describes.
 	- ## Options
 		- | Option | Meaning |
 		  | --- | --- |

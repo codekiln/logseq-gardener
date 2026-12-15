@@ -847,6 +847,44 @@ fn a_page_summary_lists_the_pages_under_it() {
 }
 
 #[test]
+fn a_page_summary_follows_the_hierarchy_rows_setting() {
+    // The shape codekiln checked in the Logseq app on 2026-12-15: an episode page and two
+    // pages under it, with nothing else on disk.
+    let files = |config: &str| {
+        Garden::new(&[
+            ("logseq/config.edn", config),
+            ("pages/Show___Episode.md", "- Episode\n"),
+            (
+                "pages/Show___Episode___Asset___Audio___Full___mp3.md",
+                "- Full\n",
+            ),
+            (
+                "pages/Show___Episode___Asset___Audio___Trimmed___mp3.md",
+                "- Trimmed\n",
+            ),
+        ])
+    };
+    let hierarchy = |config: &str| {
+        let garden = files(config);
+        let text = garden.load().page_summary("Show/Episode").markdown();
+        text.split("Hierarchy\n\n")
+            .nth(1)
+            .unwrap_or_default()
+            .to_owned()
+    };
+    // Logseq 0.10.15 lists every level, as its own build of the encode garden shows.
+    assert_eq!(
+        hierarchy("{:file/name-format :triple-lowbar}"),
+        "- Asset\n  - Audio\n    - Full\n      - mp3\n    - Trimmed\n      - mp3"
+    );
+    // Issue #91's rows: only the pages with a file.
+    assert_eq!(
+        hierarchy("{:file/name-format :triple-lowbar :lsg/hierarchy-rows :with-files}"),
+        "- Asset/Audio/Full/mp3\n- Asset/Audio/Trimmed/mp3"
+    );
+}
+
+#[test]
 fn a_page_summary_cuts_a_long_hierarchy() {
     let links: String = (0..SUMMARY_HIERARCHY_ROWS + 2)
         .map(|n| format!("- [[Many/Page {n:02}]]\n"))

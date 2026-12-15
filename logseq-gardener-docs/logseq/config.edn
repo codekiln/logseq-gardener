@@ -12,4 +12,5 @@
              "lsg/Ref/Logseq Compatibility"]
  :hidden []
  :lsg/install {:name "Logseq Gardener" :short-name "lsg" :icon "assets/app-icon.png"}
- :lsg/offline true}
+ :lsg/offline true
+ :lsg/hierarchy-rows :with-files}

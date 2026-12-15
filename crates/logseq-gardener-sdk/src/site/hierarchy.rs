@@ -2,8 +2,10 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use crate::garden_settings::HierarchyRows;
 use crate::namespaces::{NamespaceEntry, NamespaceIndex, Row, RowFilter};
 use crate::page_names::lookup_key;
+use crate::reference_only::ReferenceOnlyPage;
 
 #[cfg(test)]
 use super::digest;
@@ -31,6 +33,7 @@ pub(super) struct Node {
 pub(super) struct Hierarchy {
     nodes: BTreeMap<String, Node>,
     index: NamespaceIndex,
+    filter: RowFilter,
 }
 
 #[cfg(test)]
@@ -42,24 +45,42 @@ fn ancestors(title: &str) -> Vec<String> {
 }
 
 impl Hierarchy {
+    /// With [`HierarchyRows::Logseq`], rows come from the pages with a file, the pages that
+    /// only published blocks name (`reference_only`) and every level of their names, as
+    /// Logseq 0.10.15 lists them. With [`HierarchyRows::WithFiles`], rows come from the pages
+    /// with a file only, and a level with no file shows only inside a row's path.
     pub fn new(
         sources: &BTreeMap<String, String>,
         withheld: &BTreeSet<String>,
         generated: &BTreeMap<String, (String, String)>,
         alias_spellings: &BTreeMap<String, Vec<String>>,
+        reference_only: &BTreeMap<String, ReferenceOnlyPage>,
+        rows: HierarchyRows,
     ) -> Self {
+        // A page that only links name, in Logseq's mode; a journal has no hierarchy.
+        let linked: Vec<(&String, &String)> = match rows {
+            HierarchyRows::Logseq => reference_only
+                .values()
+                .filter(|page| page.journal.is_none())
+                .map(|page| (&page.route, &page.title))
+                .collect(),
+            HierarchyRows::WithFiles => Vec::new(),
+        };
         // Rows and destinations come from the same titles in one pass.
         let index = NamespaceIndex::build(
-            sources.iter().map(|(route, title)| {
-                NamespaceEntry::new(
-                    route.clone(),
-                    title.clone(),
-                    alias_spellings
-                        .get(&lookup_key(title))
-                        .cloned()
-                        .unwrap_or_default(),
-                )
-            }),
+            sources
+                .iter()
+                .chain(linked.iter().copied())
+                .map(|(route, title)| {
+                    NamespaceEntry::new(
+                        route.clone(),
+                        title.clone(),
+                        alias_spellings
+                            .get(&lookup_key(title))
+                            .cloned()
+                            .unwrap_or_default(),
+                    )
+                }),
             withheld.iter().cloned(),
         );
         let mut nodes = sources
@@ -75,6 +96,13 @@ impl Hierarchy {
                 )
             })
             .collect::<BTreeMap<_, _>>();
+        for (route, title) in &linked {
+            nodes.entry(lookup_key(title)).or_insert_with(|| Node {
+                title: (*title).clone(),
+                route: (*route).clone(),
+                generated: false,
+            });
+        }
         for (key, (title, route)) in generated {
             nodes.insert(
                 key.clone(),
@@ -85,7 +113,15 @@ impl Hierarchy {
                 },
             );
         }
-        Self { nodes, index }
+        let filter = match rows {
+            HierarchyRows::Logseq => RowFilter::All,
+            HierarchyRows::WithFiles => RowFilter::StoredOnly,
+        };
+        Self {
+            nodes,
+            index,
+            filter,
+        }
     }
 
     pub fn entries(&self) -> impl Iterator<Item = &Node> {
@@ -118,7 +154,7 @@ impl Hierarchy {
     /// The Hierarchy section for `title` and its fragment files, or nothing when the
     /// page has no hierarchy. `route` names the fragments.
     pub fn bottom_view(&self, title: &str, route: &str, show_brackets: bool) -> Section {
-        let Some(hierarchy) = self.index.hierarchy(title, RowFilter::StoredOnly) else {
+        let Some(hierarchy) = self.index.hierarchy(title, self.filter) else {
             return Section::default();
         };
         let rows = hierarchy
@@ -195,7 +231,14 @@ mod tests {
                 }
             }
         }
-        Hierarchy::new(&sources, &BTreeSet::new(), &generated, &BTreeMap::new())
+        Hierarchy::new(
+            &sources,
+            &BTreeSet::new(),
+            &generated,
+            &BTreeMap::new(),
+            &BTreeMap::new(),
+            HierarchyRows::WithFiles,
+        )
     }
 
     #[test]

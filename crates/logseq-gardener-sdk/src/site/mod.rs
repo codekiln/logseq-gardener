@@ -519,8 +519,14 @@ pub fn publish_site_with_options(
         folders,
         ..
     } = publication;
-    let hierarchy =
-        hierarchy::Hierarchy::new(&routes, &withheld_titles, &generated, &alias_spellings);
+    let hierarchy = hierarchy::Hierarchy::new(
+        &routes,
+        &withheld_titles,
+        &generated,
+        &alias_spellings,
+        &reference_only,
+        settings.hierarchy_rows,
+    );
     let homepage_route = options
         .homepage
         .as_deref()

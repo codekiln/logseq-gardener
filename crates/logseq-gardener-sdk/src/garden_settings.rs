@@ -97,6 +97,20 @@ pub struct GardenSettings {
     /// `:default-templates {:journals "name"}`, trimmed: the template Logseq writes into
     /// today's journal when it creates the journal. `None` when the name is missing or blank.
     pub journal_template: Option<String>,
+    /// `:lsg/hierarchy-rows`: which rows a page's Hierarchy lists.
+    pub hierarchy_rows: HierarchyRows,
+}
+
+/// The rows a page's Hierarchy lists, read from `:lsg/hierarchy-rows`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum HierarchyRows {
+    /// `:logseq`, the default: every page under the namespace, as Logseq 0.10.15 lists them,
+    /// including pages that only links name and the levels of a name that no file holds.
+    #[default]
+    Logseq,
+    /// `:with-files`: only the pages that have a file. A level with no file still shows in
+    /// each row's path, with the dotted underline of a page without a file.
+    WithFiles,
 }
 
 /// The markers a garden's tasks start with. Logseq reads a `:preferred-workflow` whose
@@ -133,6 +147,7 @@ impl Default for GardenSettings {
             property_pages: true,
             property_pages_excluded: Vec::new(),
             journal_template: None,
+            hierarchy_rows: HierarchyRows::Logseq,
         }
     }
 }
@@ -234,6 +249,20 @@ impl GardenSettings {
                         Some(keys) => settings.comma_separated_properties = keys,
                         None => diagnostics.push(format!(
                             "Property setting {key} is not a collection of keywords; using none"
+                        )),
+                    }
+                    continue;
+                }
+                ":lsg/hierarchy-rows" => {
+                    match value {
+                        Form::Atom(ref v) if v == ":logseq" => {
+                            settings.hierarchy_rows = HierarchyRows::Logseq
+                        }
+                        Form::Atom(ref v) if v == ":with-files" => {
+                            settings.hierarchy_rows = HierarchyRows::WithFiles
+                        }
+                        _ => diagnostics.push(format!(
+                            "{key} is neither :logseq nor :with-files; using :logseq"
                         )),
                     }
                     continue;
@@ -933,6 +962,27 @@ pub fn resolve_sidebar<T: Clone + Ord>(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn hierarchy_rows_default_to_logseq() {
+        use super::{GardenSettings, HierarchyRows};
+        let rows = |text: &str| GardenSettings::parse(text);
+        assert_eq!(rows("{}").0.hierarchy_rows, HierarchyRows::Logseq);
+        assert_eq!(
+            rows("{:lsg/hierarchy-rows :with-files}").0.hierarchy_rows,
+            HierarchyRows::WithFiles
+        );
+        assert_eq!(
+            rows("{:lsg/hierarchy-rows :logseq}").0.hierarchy_rows,
+            HierarchyRows::Logseq
+        );
+        let (settings, diagnostics) = rows("{:lsg/hierarchy-rows true}");
+        assert_eq!(settings.hierarchy_rows, HierarchyRows::Logseq);
+        assert_eq!(
+            diagnostics,
+            [":lsg/hierarchy-rows is neither :logseq nor :with-files; using :logseq"]
+        );
+    }
+
     #[test]
     fn the_journal_template_is_the_trimmed_name_logseq_reads() {
         let template = |text: &str| GardenSettings::parse(text).0.journal_template;

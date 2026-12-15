@@ -9,6 +9,7 @@ use super::{
     BlockLocation, GardenIndex, IndexedDocument, PageId, SourceRange, Subject, Target, slashes,
 };
 use crate::ast::Block;
+use crate::garden_settings::HierarchyRows;
 use crate::outline::Outline;
 use crate::page_names::{page_alias_spellings, remove_boundary_slashes};
 use crate::page_properties::is_hidden_block_property;
@@ -243,7 +244,7 @@ impl GardenIndex {
                 references,
                 hierarchy: match page {
                     PageId::Journal(_) => Vec::new(),
-                    _ => self.namespace_tree(remove_boundary_slashes(name)).pages,
+                    _ => self.hierarchy_rows(remove_boundary_slashes(name)),
                 },
             });
         };
@@ -268,13 +269,39 @@ impl GardenIndex {
             .collect();
         Summary::Page(PageSummary {
             aliases: page_alias_spellings(&document.document, &title),
-            hierarchy: self.namespace_tree(&title).pages,
+            hierarchy: self.hierarchy_rows(&title),
             title,
             path: Some(document.path().to_path_buf()),
             exists: true,
             first_lines,
             references,
         })
+    }
+
+    /// The pages under `name` that a page's hover lists. With `:lsg/hierarchy-rows
+    /// :with-files`, only the pages that have a file, each labelled by its path below `name`.
+    fn hierarchy_rows(&self, name: &str) -> Vec<NamespacePage> {
+        let pages = self.namespace_tree(name).pages;
+        match self.settings.hierarchy_rows {
+            HierarchyRows::Logseq => pages,
+            HierarchyRows::WithFiles => {
+                let base = name.split('/').count();
+                pages
+                    .into_iter()
+                    .filter(|page| page.path.is_some())
+                    .map(|page| NamespacePage {
+                        label: page
+                            .name
+                            .split('/')
+                            .skip(base)
+                            .collect::<Vec<_>>()
+                            .join("/"),
+                        depth: 0,
+                        ..page
+                    })
+                    .collect()
+            }
+        }
     }
 
     /// A summary of the block Logseq gives an id.

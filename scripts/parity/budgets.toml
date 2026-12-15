@@ -399,8 +399,10 @@ build_slowdown_pct = 10
 # unlinked_total_mb and linked_total_mb cap those files of the reference-only pages on the whole
 # encode garden, recorded in the change's verification.md; parity:perf --baseline-lsg marks a
 # whole-garden build more than build_slowdown_pct slower than the baseline binary's.
+# page_kb rose from 11 to 12 when the Hierarchy began listing reference-only pages under a page,
+# as Logseq does (hierarchy-rows-setting); the fixture's Logseq page measured 11,811 bytes.
 [reference_only]
-page_kb = 11
+page_kb = 12
 page_gzip_kb = 4
 unlinked_files_per_page = 1
 unlinked_total_mb = 15

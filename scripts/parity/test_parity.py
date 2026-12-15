@@ -648,7 +648,7 @@ class MetricsTest(unittest.TestCase):
                                               'inline_script_kb': 1.5, 'build_slowdown_pct': 10})
         # Reference-only pages (published-reference-only-pages); the design's budgets.
         self.assertEqual(loaded.pop('reference_only'), {
-            'page_kb': 11, 'page_gzip_kb': 4, 'unlinked_files_per_page': 1, 'unlinked_total_mb': 15,
+            'page_kb': 12, 'page_gzip_kb': 4, 'unlinked_files_per_page': 1, 'unlinked_total_mb': 15,
             'linked_total_mb': 10, 'search_engine_baseline_kb': 15.533, 'search_engine_growth_kb': 1.4,
             'build_slowdown_pct': 10})
         self.assertEqual(set(loaded), {'desktop', 'phone', 'shell', 'journals', 'outline', 'inline', 'code', 'search',
