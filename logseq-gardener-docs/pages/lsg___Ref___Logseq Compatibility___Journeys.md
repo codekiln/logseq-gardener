@@ -4,12 +4,12 @@ see-also:: [[lsg/Ref/Logseq Compatibility]], [[lsg/Ref/Parity Tasks]], [[lsg/Ref
 - # Journeys
 	- A journey is a short piece of real work in Neovim, such as linking a page from today's journal and following the link, written as the steps a person takes. `mise run lsp:journeys <garden>` drives headless Neovim through each journey with the setup from the Neovim guide and reports each step as passed or failed. It samples the page names from the garden's latest journals, so the journey uses names the garden's author writes.
 	  id:: a5fc44f0-f6a9-46f5-8bef-540e65dfcae8
-	- The task copies the garden to a temporary folder before it types, so the garden is left unchanged. `--check` fails when a checked step fails; a step marked "reported, not checked" appears in the report only. `--json` and `--markdown` write the report to files.
+	- The task copies the garden to a fresh temporary folder for each journey before it types, so the garden is left unchanged and one journey's edits, such as a rename, don't change the names another journey looks for. `--check` fails when a checked step fails; a step marked "reported, not checked" appears in the report only. `--json` and `--markdown` write the report to files.
 	- ## Status
 		- | Journey | Status | Run by |
 		  | --- | --- | --- |
 		  | Link a page I already link to, then follow the link | Passes, run on the encode garden on 2026-12-14 | `mise run lsp:journeys` |
-		  | Tag a block with `#tag` | Untested | |
+		  | Tag a block with a tag the garden uses, then follow the tag | Passes, run on the encode garden on 2026-12-15 | `mise run lsp:journeys` |
 		  | Reference a block with `((uuid))` | Untested | |
 		  | Write a task in today's journal, then finish it | Passes, run on the encode garden on 2026-12-15 | `mise run lsp:journeys` |
 		  | Rename a page from a link, and see its links follow | Passes, run on the encode garden on 2026-12-15 | `mise run lsp:journeys` |
@@ -54,3 +54,11 @@ see-also:: [[lsg/Ref/Logseq Compatibility]], [[lsg/Ref/Parity Tasks]], [[lsg/Ref
 			- **The files link the new name as often.** The pages and journals must write `[[new name]]` or `[[new name/` at least as often as they wrote the old name before the rename. A tag such as `#name` can become a link, so the count can grow.
 		- The sample takes up to three pages with a file that the latest journals link and that the garden links at most fifty times, leaving out a page on the same namespace path as one it took, since that page moves with the other's rename. Each is renamed to its name and ` Renamed`.
 		- On 2026-12-15 the encode garden passed every step for three pages, linked 2, 7 and 25 times, among them `Novation/Launchpad/Pro/Mk3`.
+	- ## Tag a block with a tag the garden uses, then follow the tag
+		- For each sampled tag, the journey takes these steps:
+			- **Open today's journal** with `:LsgJournal`.
+			- **The menu after # shows the page before a space or the end of its name.** Type `- Note #` and the first four characters of the name, then four more at a time. The page must reach the first ten items before the name's first space, since Logseq's `#` menu closes at a space, or before its end.
+			- **Accepting it writes the tag**: `#name`, or `#[[name]]` for a name that can't stand bare, such as one with a space.
+			- **Go to definition opens the tag's page**: the page's file when it has one, otherwise the file Logseq would create, inside the garden.
+		- The latest journals write few tags, so the sample takes up to three names the whole garden writes after `#` or in a `tags::` value, leaving out journals.
+		- On 2026-12-15 the encode garden passed every step for three tags: a page with a file, a page only links name, `Amazon`, and a page only tags name, `Technical`.
