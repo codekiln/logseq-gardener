@@ -344,6 +344,44 @@ see-also:: [[lsg/Ref/Command Line]], [[lsg/Ref/Language Server/Performance]], [[
 			- Open a page, such as `Fruit/Pear`, and run `:LsgUnlinked`. The quickfix list opens with one line for each block that writes `fruit/pear` in any letter case, with the cursor on the name. Press `Enter` on a line to go there, and `]q` and `[q` to step through the list. To turn a mention into a link, put `[[` and `]]` around it.
 			- A name counts only as a whole word: `fruit/pears` does not mention `fruit/pear`. A name inside a `:LOGBOOK:` drawer and the page's own blocks do not count, as in Logseq.
 			- `:LsgUnlinked` is the name to remember: the list holds the mentions that are *unlinked*. A key is one line, such as `vim.keymap.set("n", "<localleader>u", "<cmd>LsgUnlinked<cr>")`.
+		- ### 19. List the pages under a namespace
+			- On a namespace page, such as `Fruit`, Logseq shows a Hierarchy list of the pages under it, such as `Fruit/Apple` and `Fruit/Pear`. The server puts the count on the page's first line as a code lens, such as `2 pages under Fruit`, and its `lsg.namespacePages` command returns the pages. The pages are the rows of the Hierarchy that a hover on `[[Fruit]]` shows, and `:lsg/hierarchy-rows` in `logseq/config.edn` changes them the same way. Add this to your configuration to pick one of the pages as `:LsgPages`, or by running the code lens:
+				- ```lua
+				  local function lsg_pick_page(client, bufnr)
+				    client:request("workspace/executeCommand", {
+				      command = "lsg.namespacePages",
+				      arguments = { vim.uri_from_bufnr(bufnr) },
+				    }, function(err, pages)
+				      if err or not pages or #pages == 0 then
+				        vim.notify("No pages under this page", vim.log.levels.INFO)
+				        return
+				      end
+				      vim.ui.select(pages, {
+				        prompt = "Pages under this page",
+				        format_item = function(page) return page.exists and page.name or page.name .. " (no file)" end,
+				      }, function(page)
+				        if page then
+				          vim.cmd.edit(vim.fn.fnameescape(vim.uri_to_fname(page.uri)))
+				        end
+				      end)
+				    end, bufnr)
+				  end
+				  vim.lsp.commands["lsg.namespacePages"] = function(_, ctx)
+				    lsg_pick_page(vim.lsp.get_client_by_id(ctx.client_id), ctx.bufnr)
+				  end
+				  vim.api.nvim_create_user_command("LsgPages", function()
+				    local bufnr = vim.api.nvim_get_current_buf()
+				    local client = vim.lsp.get_clients({ name = "logseq_gardener", bufnr = bufnr })[1]
+				    if not client then
+				      vim.notify("lsg lsp is not attached to this buffer.", vim.log.levels.WARN)
+				      return
+				    end
+				    lsg_pick_page(client, bufnr)
+				  end, { desc = "Pick one of the pages under the page in this buffer" })
+				  ```
+			- Open `pages/Fruit.md` and run `:LsgPages`. The list holds each page under `Fruit` at any depth, such as `Fruit/Apple`, `Fruit/Apple/Red Delicious` and `Fruit/Pear`. Pick one to open its file. A page that has no file yet shows `(no file)`, and picking it opens a new buffer at the path the server would give it; save the buffer to create the page.
+			- Neovim draws code lenses only after `vim.lsp.codelens.refresh()` runs. In LazyVim, set `codelens = { enabled = true }` in the `opts` of `nvim-lspconfig` to draw them, or press `<leader>cC` to draw them once. With the cursor on the first line, `<leader>cc` runs the lens, which opens the same list.
+			- A page with no pages under it, and a journal, gets no lens, and `:LsgPages` says there are none.
 	- ## What the server reads
 		- The server reads `:file/name-format`, `:journal/page-title-format`, `:journal/file-name-format`, `:preferred-workflow`, `:feature/enable-timetracking?`, `:logbook/settings`, `:default-templates` and `:hidden` from `logseq/config.edn`, then every Markdown file beneath `pages/` and `journals/`. It skips names that start with a dot, `node_modules` and the paths `:hidden` lists. On the encode garden, about 9,300 pages and 525 journals, reading takes a little over a second, and Neovim shows the progress. [[lsg/Ref/Language Server/Performance]] records how long the server takes to load that garden and to answer each request.
 		- The text in an open buffer takes the place of its file until you close the buffer, so the server sees edits you have not saved.

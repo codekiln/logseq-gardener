@@ -7,6 +7,7 @@
 //! or every block of a range, to its next task state. `lsg.setPriority` writes a priority
 //! into the block at a position, or into every block of a range. `lsg.unlinkedReferences`
 //! answers with the blocks of other pages that name a page without linking it.
+//! `lsg.namespacePages` answers with the pages under a page, as its code lens counts them.
 
 use std::collections::HashMap;
 use std::fs;
@@ -39,6 +40,7 @@ pub(crate) const BLOCK_REFERENCE: &str = "lsg.blockReference";
 pub(crate) const CYCLE_TASK: &str = "lsg.cycleTask";
 pub(crate) const SET_PRIORITY: &str = "lsg.setPriority";
 pub(crate) const UNLINKED_REFERENCES: &str = "lsg.unlinkedReferences";
+pub(crate) const NAMESPACE_PAGES: &str = "lsg.namespacePages";
 
 pub(crate) fn options() -> ExecuteCommandOptions {
     ExecuteCommandOptions {
@@ -49,6 +51,7 @@ pub(crate) fn options() -> ExecuteCommandOptions {
             CYCLE_TASK.to_owned(),
             SET_PRIORITY.to_owned(),
             UNLINKED_REFERENCES.to_owned(),
+            NAMESPACE_PAGES.to_owned(),
         ],
         ..ExecuteCommandOptions::default()
     }
@@ -91,8 +94,41 @@ pub(crate) fn execute_command(
         CYCLE_TASK => cycle_task(server, params.arguments),
         SET_PRIORITY => set_priority(server, params.arguments),
         UNLINKED_REFERENCES => unlinked_references(server, params.arguments),
+        NAMESPACE_PAGES => namespace_pages(server, params.arguments),
         command => Err(invalid(format!("lsg lsp has no command {command}"))),
     }
+}
+
+/// The pages under the page at a URI, each as its `name`, the `uri` of its file or of the
+/// file Logseq would create, the start of that file as `range`, and whether the file
+/// `exists`, so a client can read each as a location. A URI outside the garden, or of a page
+/// with nothing under it, gets an empty list.
+fn namespace_pages(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>> {
+    let Some(Value::String(uri)) = arguments.first() else {
+        return Err(invalid(format!(
+            "{NAMESPACE_PAGES} takes the URI of a page as its argument"
+        )));
+    };
+    let Some(path) = server.paths.relative_uri(uri) else {
+        return Ok(Some(json!([])));
+    };
+    let Some(lens) = server.index.namespace_lens(&path) else {
+        return Ok(Some(json!([])));
+    };
+    let start = Range::new(Position::new(0, 0), Position::new(0, 0));
+    let pages: Vec<Value> = lens
+        .pages
+        .iter()
+        .map(|page| {
+            json!({
+                "name": page.name,
+                "uri": server.paths.uri(&page.path),
+                "range": start,
+                "exists": page.exists,
+            })
+        })
+        .collect();
+    Ok(Some(Value::Array(pages)))
 }
 
 /// The location of the first mention in each block of another page that names the page at a

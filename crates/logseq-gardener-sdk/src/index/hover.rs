@@ -280,7 +280,7 @@ impl GardenIndex {
 
     /// The pages under `name` that a page's hover lists. With `:lsg/hierarchy-rows
     /// :with-files`, only the pages that have a file, each labelled by its path below `name`.
-    fn hierarchy_rows(&self, name: &str) -> Vec<NamespacePage> {
+    pub(super) fn hierarchy_rows(&self, name: &str) -> Vec<NamespacePage> {
         let pages = self.namespace_tree(name).pages;
         match self.settings.hierarchy_rows {
             HierarchyRows::Logseq => pages,

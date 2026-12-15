@@ -1,8 +1,8 @@
 //! What the server tells the client it can do.
 
 use lsp_types::{
-    DocumentLinkOptions, FoldingRangeProviderCapability, HoverProviderCapability, OneOf,
-    RenameOptions, ServerCapabilities, TextDocumentSyncCapability, TextDocumentSyncKind,
+    CodeLensOptions, DocumentLinkOptions, FoldingRangeProviderCapability, HoverProviderCapability,
+    OneOf, RenameOptions, ServerCapabilities, TextDocumentSyncCapability, TextDocumentSyncKind,
     TextDocumentSyncOptions, WorkDoneProgressOptions,
 };
 
@@ -37,6 +37,9 @@ pub(crate) fn server_capabilities(encoding: Encoding) -> ServerCapabilities {
         workspace_symbol_provider: Some(OneOf::Left(true)),
         semantic_tokens_provider: Some(tokens::options()),
         code_action_provider: Some(code_actions::options()),
+        code_lens_provider: Some(CodeLensOptions {
+            resolve_provider: Some(false),
+        }),
         completion_provider: Some(completion::options()),
         execute_command_provider: Some(commands::options()),
         rename_provider: Some(OneOf::Right(RenameOptions {

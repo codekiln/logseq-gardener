@@ -57,7 +57,8 @@ fn the_server_advertises_the_block_id_command() {
             "lsg.blockReference",
             "lsg.cycleTask",
             "lsg.setPriority",
-            "lsg.unlinkedReferences"
+            "lsg.unlinkedReferences",
+            "lsg.namespacePages"
         ])
     );
     assert_eq!(client.shutdown().code(), Some(0));

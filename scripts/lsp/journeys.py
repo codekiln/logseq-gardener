@@ -220,6 +220,11 @@ def sample_namespaces(journals, garden_index, count, seed, with_files=False):
             "first_name": first,
             "first": label,
             "link_only": link_only.rsplit("/", 1)[-1] if link_only else None,
+            "has_file": replay.key(name) in garden_index["titles"],
+            # With :with-files the rows are the pages with a file: titles, and aliases, whose
+            # page is the file that declares them.
+            "rows": sum(row in garden_index["titles"] or row in garden_index["aliases"] for row in rows)
+            if with_files else len(rows),
         })  # fmt: skip
     return chosen
 

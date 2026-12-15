@@ -71,6 +71,35 @@ for _, sample in ipairs(samples) do
       record(sample, "the Hierarchy lists a page that only links name",
         hierarchy ~= nil and lists(hierarchy, sample.link_only), sample.link_only)
     end
+    -- On the namespace's own page, a code lens on the first line counts the pages under it,
+    -- as many as the Hierarchy lists.
+    if sample.has_file then
+      vim.api.nvim_win_set_cursor(0, { line + 1, 5 })
+      local places
+      vim.lsp.buf.definition({
+        on_list = function(list)
+          places = list.items
+        end,
+      })
+      vim.wait(10000, function()
+        return places ~= nil
+      end, 50)
+      local title
+      if places and places[1] then
+        vim.cmd("silent! edit " .. vim.fn.fnameescape(places[1].filename))
+        local page = vim.api.nvim_get_current_buf()
+        local lenses = client:request_sync("textDocument/codeLens", {
+          textDocument = vim.lsp.util.make_text_document_params(page),
+        }, 20000, page)
+        local lens = lenses and lenses.result and lenses.result[1]
+        title = lens and lens.command and lens.command.title
+        vim.cmd("silent! buffer " .. journal)
+      end
+      local noun = sample.rows == 1 and "page" or "pages"
+      local wanted = ("%d %s under %s"):format(sample.rows, noun, sample.name)
+      record(sample, "the page's code lens counts the pages under it", title ~= nil and key(title) == key(wanted),
+        ("lens %s, expected %s"):format(title or "none", wanted))
+    end
     -- Go to the first page under the namespace through the completion menu.
     local typed = "- [[" .. sample.name .. "/"
     vim.api.nvim_buf_set_lines(journal, line, line + 1, false, { typed })
