@@ -354,3 +354,15 @@ see-also:: [[lsg/Ref/Command Line]], [[lsg/Ref/Language Server/Performance]], [[
 		- If Neovim reports that `lsg` is not executable, run `command -v lsg` in the shell you start Neovim from. [[lsg/How To/Install with mise]] shows how to put `lsg` on your `PATH`.
 		- If another Markdown server reports every link to a page without a file as an error, turn that server off for folders that hold `logseq/config.edn`. In Logseq, linking a page is how you create it.
 		- `:lua vim.cmd.edit(vim.lsp.log.get_filename())` opens the log that holds the server's messages.
+		- If a table's top and bottom borders sit left of its rows, the table is in a nested block and render-markdown.nvim is measuring the tabs before it as one column each. [[lsg/Rendering in Neovim]] explains why the fix belongs to the renderer. Until render-markdown.nvim releases a fix, load a fork that carries it:
+		  ```lua
+		  -- ~/.config/nvim/lua/plugins/render-markdown.lua
+		  return {
+		    {
+		      "MeanderingProgrammer/render-markdown.nvim",
+		      url = "https://github.com/codekiln/render-markdown.nvim",
+		      branch = "fix/table-border-tab-indent",
+		    },
+		  }
+		  ```
+		- Run `:Lazy sync` after adding the file. Delete the file once render-markdown.nvim aligns the borders of tab-indented tables.

@@ -20,6 +20,7 @@ tags:: [[Diataxis/Explanation]]
 		- [[lsg/How To/Look Up a Page File]] finds the file that holds a page, by the page's title, alias or journal date.
 		- [[lsg/How To/Edit a Garden in Neovim]] starts the `lsg lsp` language server from Neovim.
 		- [[lsg/Ref/Neovim Cheat Sheet]] lists the LazyVim keys and commands for tending a garden with `lsg lsp`.
+		- [[lsg/Rendering in Neovim]] explains what `lsg` shows in Neovim and what it leaves to the Markdown renderer.
 		- [[lsg/Ref/Publish Options]] lists the options of `lsg publish`.
 		- [[lsg/Ref/Install Options]] describes the key that makes a published garden installable as an app.
 		- [[lsg/Ref/Offline Options]] describes the key that lets readers keep pages for offline reading.
