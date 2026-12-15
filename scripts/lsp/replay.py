@@ -329,23 +329,58 @@ def replay(server, garden, journals, garden_index, journal_regex, top, prefix, w
             results["definition"] = run.ask("textDocument/definition", relative, number, column + 1)
             results["hover"] = run.ask("textDocument/hover", relative, number, column + 1)
             rows.append(
-                {"journal": relative, "line": number, "place": place_kind, "name": name, "kind": kind, "results": results}
+                {"journal": relative, "line": number, "place": place_kind, "name": name, "kind": kind, "typed": short,
+                 "results": results}
             )
     server.notify("textDocument/didClose", {"textDocument": {"uri": run.unsaved}})
     return rows
 
 
-def tally(rows):
+# The places where Logseq offers its `[[` page menu, which `--logseq-menu` reads.
+MENU_PLACES = ("[[", "#[[")
+
+
+def shared_with_logseq(row, capability, top):
+    """Whether a completion miss is one Logseq's own `[[` menu shares: `--logseq-menu` found
+    the name past the first `top` items of Logseq's menu for the same typed text, or not at all."""
+    if capability != "completion" or "logseq_rank" not in row:
+        return False
+    return row["logseq_rank"] is None or row["logseq_rank"] > top
+
+
+def ask_logseq(garden, rows, top):
+    """Read Logseq's `[[` menu for the typed text of each completion miss in a `[[` place and
+    record where the name is in it as the row's `logseq_rank`, None when it is not there."""
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "parity"))
+    import logseq_menu
+
+    missed = [row for row in rows if row["place"] in MENU_PLACES and row["results"].get("completion") is False]
+    queries = sorted({row["typed"] for row in missed})
+    if not queries:
+        return 0
+    print(f"Asking Logseq's [[ menu for {len(queries)} typed names", file=sys.stderr)
+    menus = logseq_menu.read_menus(garden, queries)["menus"]
+    for row in missed:
+        names = [key(item["name"]) for item in menus.get(row["typed"]) or []]
+        row["logseq_rank"] = names.index(key(row["name"])) + 1 if key(row["name"]) in names else None
+    return len(queries)
+
+
+def tally(rows, top=None):
     counts = {kind: {capability: [0, 0] for capability in CAPABILITIES} for kind in KINDS}
     misses = defaultdict(Counter)
+    shared = []
     for row in rows:
         for capability, found in row["results"].items():
             cell = counts[row["kind"]][capability]
             cell[1] += 1
+            if not found and top is not None and shared_with_logseq(row, capability, top):
+                shared.append(row)
+                continue
             if not found:
                 cell[0] += 1
                 misses[(row["kind"], capability)][row["name"]] += 1
-    return counts, misses
+    return counts, misses, shared
 
 
 def ranked_groups(misses):
@@ -358,7 +393,7 @@ def ranked_groups(misses):
     return sorted(groups, key=lambda group: -group["score"])
 
 
-def report(facts, rows, counts, misses):
+def report(facts, rows, counts, misses, shared=()):
     lines = [
         "# lsg lsp journal replay",
         "",
@@ -377,6 +412,10 @@ def report(facts, rows, counts, misses):
         if not any(total for _, total in cells.values()):
             continue
         lines.append(f"| {kind} | " + " | ".join(f"{missed} / {total}" for missed, total in cells.values()) + " |")
+    if facts.get("logseq_menu"):
+        lines += ["", f"Logseq's own `[[` menu was read for the text typed for each completion miss. "
+                  f"{len(shared)} misses are names Logseq also leaves out of its first {facts['top']} items; "
+                  "they are listed below and not counted."]  # fmt: skip
     groups = ranked_groups(misses)
     lines += ["", "## Worst groups of misses", ""]
     if not groups:
@@ -384,6 +423,13 @@ def report(facts, rows, counts, misses):
     for group in groups[:10]:
         names = ", ".join(f"`{name}` ({count})" for name, count in group["names"])
         lines.append(f"- {group['capability']} of {group['kind']}: {group['missed']} missed. {names}")
+    if facts.get("logseq_menu"):
+        lines += ["", "## Completion misses Logseq shares", ""]
+        if not shared:
+            lines.append("None.")
+        for row in sorted(shared, key=lambda row: (row["typed"], key(row["name"]))):
+            where = f"item {row['logseq_rank']}" if row["logseq_rank"] else "not listed"
+            lines.append(f"- `{row['name']}` after `[[{row['typed']}`: Logseq's menu, {where}")
     return "\n".join(lines) + "\n"
 
 
@@ -398,6 +444,10 @@ def main():
     parser.add_argument("--json", help="also write every name and its results as JSON")
     parser.add_argument("--markdown", help="also write the report to this file")
     parser.add_argument("--check", action="store_true", help="exit 1 when anything is missed")
+    parser.add_argument(
+        "--logseq-menu", action="store_true",
+        help="read the Logseq 0.10.15 desktop app's [[ menu for each completion miss and leave out the misses it shares",
+    )  # fmt: skip
     args = parser.parse_args()
 
     garden = os.path.realpath(args.garden)
@@ -423,6 +473,8 @@ def main():
         server, garden, journals, garden_index, journal_pattern(title_format), args.top, args.prefix, args.words
     )
     server.stop()
+    if args.logseq_menu:
+        ask_logseq(garden, rows, args.top)
 
     facts = {
         "garden": os.path.basename(garden),
@@ -434,9 +486,10 @@ def main():
         "prefix": args.prefix,
         "words": args.words,
         "top": args.top,
+        "logseq_menu": args.logseq_menu,
     }
-    counts, misses = tally(rows)
-    text = report(facts, rows, counts, misses)
+    counts, misses, shared = tally(rows, args.top if args.logseq_menu else None)
+    text = report(facts, rows, counts, misses, shared)
     print(text, end="")
 
     if command_output(["git", "status", "--porcelain"], cwd=garden) != state:
