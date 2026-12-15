@@ -184,6 +184,7 @@ pub(crate) fn extract(source: &str, blocks: &[Block], comma_separated: &[String]
         source,
         comma_separated,
         found: Extracted::default(),
+        in_property_value: false,
     };
     reader.blocks(blocks, 0);
     reader
@@ -205,6 +206,8 @@ struct Reader<'a> {
     source: &'a str,
     comma_separated: &'a [String],
     found: Extracted,
+    /// Reading a property value, where a Markdown link to a file names no page.
+    in_property_value: bool,
 }
 
 impl Reader<'_> {
@@ -289,6 +292,29 @@ impl Reader<'_> {
                     v,
                     "]]",
                 ),
+                // Logseq names a page after the first plain text of a Markdown link to a
+                // file (`get-page-reference` in Logseq 0.10.15's `block.cljs`):
+                // `[terminology.md](terminology.md)` refers to the page `terminology.md`. In a
+                // property value it names no page, as Logseq 0.10.15's export of the encode
+                // garden shows for `source-md:: [Report.md](../assets/Report.md)`.
+                Inline::Link {
+                    url: Url::File { .. },
+                    label,
+                    image: false,
+                    span: Some(span),
+                    ..
+                } if !self.in_property_value => {
+                    if let Some(Inline::Plain { text, .. }) = label.first() {
+                        self.named(
+                            OccurrenceKind::PageLink,
+                            base + span.0,
+                            base + span.1,
+                            "[",
+                            text,
+                            "]",
+                        );
+                    }
+                }
                 Inline::Link {
                     url: Url::BlockRef { v },
                     span: Some(span),
@@ -592,7 +618,9 @@ impl Reader<'_> {
         let value = line.value.as_str();
         let base = line.value_range.start;
         let nodes = lsdoc::inline(value, "markdown");
+        self.in_property_value = true;
         self.inlines(&nodes, base, 0);
+        self.in_property_value = false;
         // Logseq reads the plain text of these values as page names separated by commas, and
         // reads a value in double quotes as text.
         let quoted = value.len() >= 2 && value.starts_with('"') && value.ends_with('"');
@@ -660,6 +688,30 @@ mod tests {
     use crate::garden::parse_document;
 
     const ID: &str = "66f1a2b0-0000-4000-8000-000000000001";
+
+    #[test]
+    fn a_markdown_link_to_a_file_names_the_page_its_label_says() {
+        let source = "source-md:: [Report.md](../assets/Report.md)\n\n- see [terminology.md](terminology.md)\n";
+        let pages: Vec<(String, String)> = read(source)
+            .occurrences
+            .into_iter()
+            .filter_map(|occurrence| match occurrence.target {
+                Target::Page(name) => Some((
+                    name,
+                    source[occurrence.range.start..occurrence.range.end].to_owned(),
+                )),
+                _ => None,
+            })
+            .collect();
+        // In a property value the link names no page, as in Logseq's export.
+        assert_eq!(
+            pages,
+            [(
+                "terminology.md".to_owned(),
+                "[terminology.md](terminology.md)".to_owned()
+            )]
+        );
+    }
 
     fn read(source: &str) -> Extracted {
         extract(source, &parse_document(source).blocks, &[])

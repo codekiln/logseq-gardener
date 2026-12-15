@@ -233,7 +233,9 @@ pub(crate) fn for_each_written_name(
 ) {
     let mut with_parents = |name: &str| {
         let mut rest = crate::page_names::remove_boundary_slashes(name);
-        if rest.trim().is_empty() {
+        // Logseq makes no page for a block UUID or an asset path, so none for its folders
+        // either: `[[../assets/a.pdf]]` names neither `../assets` nor `..`.
+        if rest.trim().is_empty() || crate::graph::uuid_or_asset(rest) {
             return;
         }
         visit(rest);

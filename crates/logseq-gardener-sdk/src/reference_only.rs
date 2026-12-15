@@ -341,6 +341,15 @@ mod tests {
     }
 
     #[test]
+    fn an_asset_path_names_no_folder_page() {
+        let documents = [document(
+            "pages/a.md",
+            "- [[../assets/report.pdf]] and [[Kept/Name]]\n",
+        )];
+        assert_eq!(titles(&documents, &["a"]), ["Kept", "Kept/Name"]);
+    }
+
+    #[test]
     fn names_only_hidden_properties_write_make_no_page() {
         let documents = [document(
             "pages/a.md",
