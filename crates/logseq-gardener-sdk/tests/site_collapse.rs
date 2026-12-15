@@ -203,6 +203,8 @@ fn a_block_with_no_text_hides_its_bullet_as_logseq_does() {
     let f = Fixture::new();
     // The page's first and last blocks keep their bullets, as do a block with children
     // and a block with a property Logseq shows. A nested block keeps no such exception.
+    // `kind::` refers to the page `kind`, so its block has an anchor for that page's
+    // Linked References.
     f.write(
         "pages/Notes___Start.md",
         "- first\n- # Frontmatter and body\n\t- id:: 6add3ffb-e52b-4e8f-908a-9958186e4dfb\n\t- text\n\t-\n\t- kind:: note\n-\n\t- child\n- \n- ---\n- last\n",
@@ -216,7 +218,7 @@ fn a_block_with_no_text_hides_its_bullet_as_logseq_does() {
         outline.starts_with(&format!("<li>{BULLET}first</li>")),
         "{html}"
     );
-    assert!(outline.contains(&format!("<ul>{EMPTY}<span id=\"block-6add3ffb-e52b-4e8f-908a-9958186e4dfb\"></span>{BULLET}</li><li>{BULLET}text</li>{EMPTY}{BULLET}</li><li>{BULLET}</li></ul>")), "{html}");
+    assert!(outline.contains(&format!("<ul>{EMPTY}<span id=\"block-6add3ffb-e52b-4e8f-908a-9958186e4dfb\"></span>{BULLET}</li><li>{BULLET}text</li>{EMPTY}{BULLET}</li><li><span id=\"source-block-89\"></span>{BULLET}</li></ul>")), "{html}");
     assert!(outline.contains(&format!("<li>{BULLET}<ul><li>{BULLET}child</li></ul></li>{EMPTY}{BULLET}</li>{EMPTY}{BULLET}<hr></li><li>{BULLET}last</li></ul>")), "{html}");
     let ends = f.html("Notes/Ends");
     assert!(!ends.contains(EMPTY), "{ends}");

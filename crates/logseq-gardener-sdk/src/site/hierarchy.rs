@@ -28,6 +28,9 @@ pub(super) struct Node {
     pub title: String,
     pub route: String,
     pub generated: bool,
+    /// A page that only published blocks name. The publisher writes it as a reference-only
+    /// page, so [`Hierarchy::entries`] leaves it out.
+    reference: bool,
 }
 
 pub(super) struct Hierarchy {
@@ -92,6 +95,7 @@ impl Hierarchy {
                         title: title.clone(),
                         route: route.clone(),
                         generated: false,
+                        reference: false,
                     },
                 )
             })
@@ -101,6 +105,7 @@ impl Hierarchy {
                 title: (*title).clone(),
                 route: (*route).clone(),
                 generated: false,
+                reference: true,
             });
         }
         for (key, (title, route)) in generated {
@@ -110,6 +115,7 @@ impl Hierarchy {
                     title: title.clone(),
                     route: route.clone(),
                     generated: true,
+                    reference: false,
                 },
             );
         }
@@ -124,8 +130,10 @@ impl Hierarchy {
         }
     }
 
+    /// The pages with a file and the generated namespace pages, without the reference-only
+    /// pages that give rows.
     pub fn entries(&self) -> impl Iterator<Item = &Node> {
-        self.nodes.values()
+        self.nodes.values().filter(|node| !node.reference)
     }
 
     fn row(&self, row: &Row, show_brackets: bool) -> String {

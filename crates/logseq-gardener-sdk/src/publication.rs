@@ -322,6 +322,7 @@ pub fn select_with_urls<'a>(
             &answered,
             &journal_formats,
             &settings.hidden_properties,
+            &|key| settings.property_key_page(key),
         )
         .into_iter()
         .map(|name| {

@@ -247,6 +247,7 @@ mod tests {
             },
             &index.journal_formats,
             &[],
+            &|_| None,
         )
         .into_iter()
         .map(|name| name.key)

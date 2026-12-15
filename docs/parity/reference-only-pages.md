@@ -68,6 +68,7 @@ Each gap is a test. Fixture pages are in the encode garden unless named otherwis
 16. **Incremental output.** After adding one block that names a new page, a rebuild changes the referencing page, the new page, its references fragment and the search files, and leaves the other pages unchanged, as [#537 rewrite only the changed pages and search files after an edit](https://github.com/codekiln/logseq-gardener/pull/537) requires for ordinary edits. Removing the last reference removes the page.
 17. **Match Logseq.** `parity:compare` on the encode garden reports no reference-only page from the gaps above as missing from `lsg`. The remaining groups are in [Out of scope](#out-of-scope).
 18. **Hierarchy rows for pages with no file.** Logseq 0.10.15 lists every namespace page under a page in its Hierarchy section, including levels with no file and pages that only links name: [`extract.cljc` L194-L203](https://github.com/logseq/logseq/blob/0.10.15/deps/graph-parser/src/logseq/graph_parser/extract.cljc#L194-L203) and `with-page-refs` in [`block.cljs`](https://github.com/logseq/logseq/blob/0.10.15/deps/graph-parser/src/logseq/graph_parser/block.cljs) make a page for each prefix with `:block/namespace` set to its parent, and [`hierarchy.cljs` L24-L31](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/hierarchy.cljs#L24-L31) lists them all without a file filter. `GitP/A/Session/26/10/22-Thu` shows 6 rows though only `Asset/Audio/Full/mp3` and `Asset/Audio/Trimmed/mp3` have files. `lsg` lists the same rows by default; `:lsg/hierarchy-rows :with-files` keeps issue #91's rows, pages with a file only. The OpenSpec change `hierarchy-rows-setting` records the decision and its evidence.
+19. **Pages for property keys.** Logseq 0.10.15 gives each block a reference to the page of every property key it writes, built-in keys, `:property-pages/excludelist` and `:property-pages/enabled? false` aside ([`block.cljs` L134-L149, L203-L237](https://github.com/logseq/logseq/blob/0.10.15/deps/graph-parser/src/logseq/graph_parser/block.cljs#L134-L149)). `lsg` publishes a reference-only page for each such key with no file, such as `created-by` and `see-also`, and lists the blocks in its Linked References. A key takes the form Logseq stores, so `Due_Date` makes `due-date`.
 
 ## Size and speed
 
@@ -152,7 +153,6 @@ Added in Apply to `tests/fixtures/parity-garden`: a page linking a name with no 
 
 ## Out of scope
 
-- **Pages for property names.** Logseq makes a page for each property key such as `date`, `banner` or `created-by` (`:property-pages/enabled?`); about 106 such names are in Logseq's build and not in `lsg`. That is a separate change.
 - **Logseq's built-in pages.** `TODO`, `DOING`, `A`, `card`, `Favorites` and 9 others exist in every Logseq graph whether or not anything links them.
 - **The `Click here to edit...` bullet.** It is an editing control; `lsg` already leaves out Logseq's in-memory editing controls on All pages.
 - **Embeds of reference-only pages** (`{{embed [[Deno Deploy]]}}`), which keep today's fallback. They were not counted.

@@ -118,8 +118,10 @@ impl<'a> References<'a> {
         property_views: Option<&BTreeMap<String, super::properties::PropertyView>>,
         destinations: BTreeMap<String, String>,
         dates: BTreeMap<String, JournalDate>,
-        show_brackets: bool,
+        settings: &crate::garden_settings::GardenSettings,
     ) -> Self {
+        let show_brackets = settings.show_brackets;
+        let property_key = &|key: &str| settings.property_key_page(key);
         let resolve = |name: &str| resolve(names, name);
         let property_targets: Option<BTreeMap<_, _>> = property_views.map(|views| {
             views
@@ -146,7 +148,7 @@ impl<'a> References<'a> {
         let contributions = selected
             .iter()
             .map(|(_, route, document)| {
-                Contribution::from_document(
+                Contribution::from_document_with_property_keys(
                     route.clone(),
                     document,
                     &resolve,
@@ -154,6 +156,8 @@ impl<'a> References<'a> {
                         .as_ref()
                         .map(|targets| targets.get(route).cloned().unwrap_or_default())
                         .as_ref(),
+                    &[],
+                    property_key,
                 )
             })
             .collect();

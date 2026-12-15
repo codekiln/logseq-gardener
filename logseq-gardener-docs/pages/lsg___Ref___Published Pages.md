@@ -3,7 +3,7 @@ see-also:: [[lsg/Ref/Site Navigation]], [[lsg/Ref/Host Integration API]], [[lsg/
 
 - # Published Pages Reference
 	- ## Overview
-		- Each published page shows, depending on the page and the garden's settings, its page properties, then its outline as Logseq does, then a Previous and Next navigation and the reference sections: Pages tagged with, Linked References, Hierarchy and Unlinked References. Pages that exist only as namespace parents get navigation pages of their own.
+		- Each published page shows, depending on the page and the garden's settings, its page properties, then its outline as Logseq does, then a Previous and Next navigation and the reference sections: Pages tagged with, Linked References, Hierarchy and Unlinked References. Pages that exist only as namespace parents get navigation pages of their own. Each property key a published block writes, such as `status` for `status:: done`, gets a page whose Linked References list the blocks that write it, as Logseq makes one, unless the key is built in or `:property-pages/excludelist` or `:property-pages/enabled? false` leaves it out.
 		- [[lsg/Ref/Site Navigation]] describes the header, the sidebars and the site-wide screens around each page. [[lsg/How To/Customize a Published Site]] describes the `logseq/config.edn` settings this page names. [[lsg/Ref/Host Integration API]] describes the browser functions a host page calls when it replaces page content.
 	- ## Outline
 		- Page and journal outlines look like Logseq's: small bullets, a guide line down each level of children, Logseq's heading sizes, and task checkboxes with their marker, such as TODO or DOING. The checkboxes are read-only. The text of DONE and CANCELED tasks is struck through.

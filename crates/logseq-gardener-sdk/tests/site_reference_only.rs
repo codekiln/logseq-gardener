@@ -342,3 +342,92 @@ fn adding_a_name_rewrites_only_the_files_that_depend_on_it() {
     f.publish("removed");
     assert!(!f.0.join("removed").join(&brand).exists());
 }
+
+#[test]
+fn a_property_key_gets_a_page_that_lists_the_blocks_writing_it() {
+    let f = Fixture::new();
+    f.write(
+        "pages/Deno.md",
+        "status:: active\n\n- Deploy\n  status:: done\n  collapsed:: true\n- Due\n  Due_Date:: soon\n",
+    );
+    f.publish("site");
+    // Logseq's `extract-properties` gives each block a reference to the page of every key it
+    // writes, built-in keys such as `collapsed` aside.
+    let status = f.page("site", "status");
+    assert!(status.contains("<h1>status</h1>"), "{status}");
+    assert!(status.contains("<h2>2 Linked References</h2>"), "{status}");
+    // Logseq stores `Due_Date` as `due-date`.
+    assert!(
+        f.page("site", "due-date")
+            .contains("<h2>1 Linked Reference</h2>")
+    );
+    assert!(
+        !f.0.join("site").join(route("collapsed")).exists(),
+        "a built-in key makes no page"
+    );
+}
+
+#[test]
+fn property_page_settings_leave_keys_out() {
+    for config in [
+        "{:publishing/all-pages-public? true :property-pages/excludelist [:status]}",
+        "{:publishing/all-pages-public? true :property-pages/enabled? false}",
+    ] {
+        let f = Fixture::new();
+        f.write("logseq/config.edn", config);
+        f.write("pages/Deno.md", "- Deploy\n  status:: done\n");
+        f.publish("site");
+        assert!(
+            !f.0.join("site").join(route("status")).exists(),
+            "{config} makes no status page"
+        );
+    }
+}
+
+#[test]
+fn a_reference_only_page_under_a_namespace_is_no_namespace_page() {
+    let f = Fixture::new();
+    f.publish("site");
+    // `Deno/Desktop/Settings/Developer` has no file, so it is a reference-only page that the
+    // Hierarchy lists. The site lists it once, as a reference-only page, with no Namespace
+    // notice.
+    let developer = f.page("site", "Deno/Desktop/Settings/Developer");
+    assert!(!developer.contains("namespace-notice"), "{developer}");
+    let manifest: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(f.0.join("site/lsg-site.json")).unwrap()).unwrap();
+    let kinds: Vec<&str> = manifest["pages"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|page| page["title"] == "Deno/Desktop/Settings/Developer")
+        .map(|page| page["kind"].as_str().unwrap())
+        .collect();
+    assert_eq!(kinds, ["reference"]);
+}
+
+#[test]
+fn a_property_key_with_a_file_lists_the_blocks_writing_it() {
+    let f = Fixture::new();
+    f.write("pages/status.md", "- What a status means\n");
+    f.write("pages/Deno.md", "- Deploy\n  status:: done\n");
+    let report = f.publish_with(
+        "site",
+        &["Deno", "status"],
+        SiteOptions {
+            build_date: JournalDate::new(2026, 10, 25),
+            ..SiteOptions::default()
+        },
+    );
+    let status = f.page("site", "status");
+    assert!(status.contains("<h2>1 Linked Reference</h2>"), "{status}");
+    let manifest: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(f.0.join("site/lsg-site.json")).unwrap()).unwrap();
+    let kinds: Vec<&str> = manifest["pages"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|page| page["title"] == "status")
+        .map(|page| page["kind"].as_str().unwrap())
+        .collect();
+    assert_eq!(kinds, ["page"], "{:?}", report.diagnostics);
+}

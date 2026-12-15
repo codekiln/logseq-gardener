@@ -148,7 +148,17 @@ fn selected_originals_safe_projection_aliases_and_anchor_destinations() {
         .iter()
         .map(|page| page["title"].as_str().unwrap())
         .collect();
-    assert_eq!(titles, ["PrivateTagSentinel", "Public", "Public/Target"]);
+    // The property keys `secret::` and `search-exclude::` name pages, as Logseq makes them.
+    assert_eq!(
+        titles,
+        [
+            "PrivateTagSentinel",
+            "Public",
+            "Public/Target",
+            "search-exclude",
+            "secret"
+        ]
+    );
     assert!(
         corpus["content"]
             .as_array()
