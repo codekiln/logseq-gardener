@@ -93,6 +93,24 @@ def install_driver():
         subprocess.run(['npm', 'ci', '--silent', '--no-audit', '--no-fund'], cwd=DRIVER, check=True)
 
 
+def read_menus(garden, queries, app=None):
+    """What Logseq's `[[` menu offers for each query in `garden`, as menu.mjs prints it:
+    `{"pages": <count>, "menus": {query: [{"name": ..., "new_page": true?}, ...]}}`."""
+    app = app or logseq_app()
+    install_driver()
+    with tempfile.TemporaryDirectory(prefix='lsg-logseq-menu-') as work:
+        work = Path(work)
+        copy = work / 'garden'
+        shutil.copytree(garden, copy, ignore=SKIPPED, symlinks=True)
+        home = work / 'home'
+        home.mkdir()
+        found = subprocess.run(['node', DRIVER / 'menu.mjs', app, home, copy, *queries],
+                               cwd=DRIVER, stdout=subprocess.PIPE, text=True)
+    if found.returncode != 0:
+        sys.exit(f'error: the Logseq driver exited {found.returncode}')
+    return json.loads(found.stdout)
+
+
 def markdown(garden, app, result):
     lines = ['# Logseq `[[` menu', '', f'- Garden: {garden}', f'- Logseq: {app}',
              f"- Pages Logseq knows: {result['pages']}", '']
@@ -119,18 +137,7 @@ def main():
     if not (garden / 'logseq' / 'config.edn').is_file():
         sys.exit(f'error: {garden} holds no logseq/config.edn')
     app = logseq_app(args.app)
-    install_driver()
-    with tempfile.TemporaryDirectory(prefix='lsg-logseq-menu-') as work:
-        work = Path(work)
-        copy = work / 'garden'
-        shutil.copytree(garden, copy, ignore=SKIPPED, symlinks=True)
-        home = work / 'home'
-        home.mkdir()
-        found = subprocess.run(['node', DRIVER / 'menu.mjs', app, home, copy, *args.query],
-                               cwd=DRIVER, stdout=subprocess.PIPE, text=True)
-    if found.returncode != 0:
-        sys.exit(f'error: the Logseq driver exited {found.returncode}')
-    result = json.loads(found.stdout)
+    result = read_menus(garden, args.query, app)
     report = markdown(garden, app, result)
     run = common.new_run_dir()
     (run / 'logseq-menu.md').write_text(report + '\n', encoding='utf-8')

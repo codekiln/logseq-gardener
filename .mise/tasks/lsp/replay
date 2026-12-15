@@ -6,6 +6,7 @@
 #USAGE flag "--json <path>" help="Also write every name and its results as JSON"
 #USAGE flag "--markdown <path>" help="Also write the report as Markdown"
 #USAGE flag "--check" help="Exit 1 when anything is missed"
+#USAGE flag "--logseq-menu" help="Read the Logseq 0.10.15 desktop app's [[ menu for each completion miss, as parity:menu does, and leave out the misses Logseq shares"
 #USAGE flag "-h --help" help="Show task help"
 set -euo pipefail
 
@@ -21,4 +22,5 @@ if [ -n "${usage_prefix:-}" ]; then args+=(--prefix "$usage_prefix"); fi
 if [ -n "${usage_json:-}" ]; then args+=(--json "$usage_json"); fi
 if [ -n "${usage_markdown:-}" ]; then args+=(--markdown "$usage_markdown"); fi
 if [ "${usage_check:-false}" = "true" ]; then args+=(--check); fi
+if [ "${usage_logseq_menu:-false}" = "true" ]; then args+=(--logseq-menu); fi
 python3 scripts/lsp/replay.py "${args[@]}" "$garden"
