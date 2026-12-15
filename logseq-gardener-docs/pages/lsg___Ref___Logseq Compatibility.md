@@ -35,5 +35,6 @@ see-also:: [[lsg/Ref/Logseq Published Site]], [[lsg/How To/Compare a Build with 
 		- [Build speed]([[lsg/Ref/Publication Speed]]): ((31339be0-cd13-4a22-b8f1-a9d73a1128d5))
 	- ## How the builds are compared
 		- [Comparison harness]([[lsg/Ref/Logseq Compatibility/Comparison Harness]]): ((e41c3897-775b-4b25-8307-ca7e1632886b))
+		- [Journeys]([[lsg/Ref/Logseq Compatibility/Journeys]]): ((a5fc44f0-f6a9-46f5-8bef-540e65dfcae8))
 		- [[lsg/How To/Compare a Build with Logseq]] runs the comparison, [[lsg/How To/Measure Performance]] measures both builds, and [[lsg/Ref/Parity Tasks]] lists the tasks and the CI check on the budgets.
 		- The Hierarchy section below lists every page under `lsg/Ref/Logseq Compatibility`.
