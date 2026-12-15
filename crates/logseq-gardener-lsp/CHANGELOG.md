@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.121](https://github.com/codekiln/logseq-gardener/compare/v0.0.120...v0.0.121) - 2026-12-15
+
+### Changed
+
+- prepare v0.0.120 (#1073)
+
 ## [0.0.120](https://github.com/codekiln/logseq-gardener/compare/v0.0.119...v0.0.120) - 2026-12-15
 
 ### Changed
