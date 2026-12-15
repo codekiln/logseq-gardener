@@ -165,6 +165,18 @@ impl GardenIndex {
                         found.push(place);
                     }
                 }
+                // Logseq gives a block a reference to the page of each property key it writes.
+                let keys = self.property_keys_of(page);
+                for key in &keys {
+                    found.extend(
+                        self.occurrences_of_property(key)
+                            .into_iter()
+                            .map(|(document, occurrence)| at(document, occurrence.range)),
+                    );
+                }
+                if !keys.is_empty() {
+                    found.sort();
+                }
                 let day = match page {
                     PageId::Journal(date) => Some(*date),
                     PageId::Document(path) => self.documents.get(path).and_then(|d| d.journal),

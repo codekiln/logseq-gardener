@@ -97,21 +97,35 @@ impl GardenIndex {
     /// ([`get-page-refs-from-property-names` in Logseq 0.10.15](https://github.com/logseq/logseq/blob/0.10.15/deps/graph-parser/src/logseq/graph_parser/block.cljs#L134-L149)).
     /// Empty when `:property-pages/enabled?` is false. Sorted by name.
     pub fn property_key_pages(&self) -> Vec<String> {
-        let excluded = &self.settings.property_pages_excluded;
-        let mut found = BTreeSet::new();
-        for (key, _) in self.property_keys() {
-            if !crate::graph::property_page(key) || excluded.iter().any(|name| name == key) {
-                continue;
-            }
-            let Some(name) = self.property_page(key) else {
-                return Vec::new();
-            };
-            if excluded.contains(&name) || !matches!(self.page_id(&name), PageId::Name(_)) {
-                continue;
-            }
-            found.insert(name);
-        }
+        let found: BTreeSet<String> = self
+            .property_keys()
+            .filter_map(|(key, _)| self.property_key_page(key))
+            .filter(|name| matches!(self.page_id(name), PageId::Name(_)))
+            .collect();
         found.into_iter().collect()
+    }
+
+    /// The page Logseq makes for a property key and gives each block that writes the key a
+    /// reference to: `None` for a built-in key, a key or page in
+    /// `:property-pages/excludelist`, and every key when property pages are off.
+    pub fn property_key_page(&self, key: &str) -> Option<String> {
+        let excluded = &self.settings.property_pages_excluded;
+        if !crate::graph::property_page(key) || excluded.iter().any(|name| name == key) {
+            return None;
+        }
+        let name = self.property_page(key)?;
+        (!excluded.contains(&name)).then_some(name)
+    }
+
+    /// The property keys whose [`Self::property_key_page`] is `page`.
+    pub fn property_keys_of(&self, page: &PageId) -> Vec<String> {
+        self.property_keys()
+            .filter(|(key, _)| {
+                self.property_key_page(key)
+                    .is_some_and(|name| &self.page_id(&name) == page)
+            })
+            .map(|(key, _)| key.to_owned())
+            .collect()
     }
 
     /// The names of [`Self::written_page_names`] that the given entries of `page_links` write.
