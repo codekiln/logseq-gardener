@@ -9,8 +9,10 @@ order the server sorts them, is a miss. The misses are grouped by why Logseq has
 a property key, a task marker or priority, or another reason.
 
 Some pages are expected differences, which the script does not ask for, lists apart and does
-not count as misses: a page named by a block id, which `lsg` leaves out on purpose because a
-UUID helps no one typing a link, and a page for one of Logseq's flashcard properties, such as
+not count as misses: a page named by a block id, which only a block reference `((uuid))` names
+(only `[[…]]` references make pages, as Logseq/Concept/Logical-Page in codekiln's encode garden
+describes; Logseq 0.10's export lists the ids only because of how it stores block references),
+and a page for one of Logseq's flashcard properties, such as
 `card-repeats`, which the Logseq app registers as built-in and makes no page for. Only the
 export, which runs Logseq's parser without the app, makes those pages.
 
@@ -49,11 +51,13 @@ GROUPS = [
     ('task marker or priority', 'A task marker or priority, one of the pages Logseq makes'),
     ('other', 'Another reason'),
 ]
+LOGICAL_PAGE = 'https://github.com/codekiln/logseq-encode-garden/blob/main/pages/Logseq___Concept___Logical-Page.md'
 CARD_PROPERTIES = {'card-last-interval', 'card-repeats', 'card-ease-factor', 'card-next-schedule',
                    'card-last-reviewed', 'card-last-score'}
 EXPECTED = [
-    ('block id', 'A block id written as a page name. `lsg` leaves these out on purpose, because a UUID '
-                 'helps no one typing a link.'),
+    ('block id', 'A block id. Only `[[…]]` references make pages; block refs `((uuid))` don\'t. Logseq 0.10\'s '
+                 'export lists these ids only because of how it stores block references. See '
+                 f'[Logseq/Concept/Logical-Page]({LOGICAL_PAGE}).'),
     ('card property', "A flashcard property, such as `card-repeats`. The Logseq app registers these as "
                       "built-in and makes no page for them; only the export, which runs Logseq's parser "
                       "without the app, does."),
