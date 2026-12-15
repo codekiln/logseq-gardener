@@ -16,6 +16,7 @@ import argparse
 import json
 import os
 import random
+import re
 import shutil
 import subprocess
 import sys
@@ -33,7 +34,11 @@ JOURNEYS = os.path.join(ROOT, "tests", "journeys")
 SCRIPTS = [
     ("link_a_page.lua", "Link a page I already link to, then follow the link"),
     ("namespace_hierarchy.lua", "See the pages under a namespace, then go to one"),
+    ("write_a_task.lua", "Write a task in today's journal, then finish it"),
 ]
+# The task text when the latest journals write no task.
+DEFAULT_TASK = "Write the journey notes"
+TASK_LINE = re.compile(r"^\s*- (?:LATER|NOW|TODO|DOING|DONE|WAITING|CANCELED|CANCELLED) (\S.*?)\s*$")
 # How many pages under a namespace the hover lists before it says how many more there are.
 HOVER_HIERARCHY_ROWS = 20
 # Steps that report how well the server ranks a name without failing `--check`: a person who
@@ -57,12 +62,35 @@ def lua_blocks(path):
 
 
 def init_lua(path):
-    """The guide's configuration and its journal command, as a person would copy them."""
+    """The guide's configuration and its journal and task commands, as a person would copy them."""
     blocks = list(lua_blocks(GUIDE))
     config = next(block for block in blocks if "vim.lsp.enable" in block)
     journal = next(block for block in blocks if "lsg.openJournal" in block)
+    task = next(block for block in blocks if "lsg.cycleTask" in block)
     with open(path, "w", encoding="utf-8") as handle:
-        handle.write(config + "\n" + journal + "\n")
+        handle.write(config + "\n" + journal + "\n" + task + "\n")
+
+
+def sample_tasks(garden, journals, count, seed):
+    """Task texts the latest journals write, without their markers, in a repeatable order, or
+    one stand-in text when they write none, with the garden's workflow and time tracking."""
+    texts = set()
+    for relative in journals:
+        with open(os.path.join(garden, relative), encoding="utf-8") as handle:
+            for line in handle:
+                match = TASK_LINE.match(line)
+                # A slash in the text could open the slash menu before the `/todo` typed after it.
+                if match and "/" not in match.group(1):
+                    texts.add(match.group(1))
+    chosen = random.Random(seed).sample(sorted(texts), min(count, len(texts))) if texts else [DEFAULT_TASK]
+    workflow = replay.config_value(garden, ":preferred-workflow", ":now")
+    tracking = replay.config_value(garden, ":feature/enable-timetracking?", "true")
+    return {
+        "samples": chosen,
+        "first_marker": "TODO" if "todo" in workflow.lower() else "LATER",
+        "time_tracking": tracking != "false",
+        "workflow": workflow,
+    }
 
 
 def sample(garden, journals, garden_index, journal_regex, per_kind, seed, prefix):
@@ -212,6 +240,7 @@ def main():
         garden, journals, garden_index, replay.journal_pattern(title_format), args.per_kind, args.seed, args.prefix
     )
     hierarchy_rows = replay.config_value(garden, ":lsg/hierarchy-rows", ":logseq")
+    tasks = sample_tasks(garden, journals, args.per_kind, args.seed)
     namespaces = sample_namespaces(journals, garden_index, 2 * args.per_kind, args.seed, hierarchy_rows == ":with-files")
 
     journeys = []
@@ -226,8 +255,12 @@ def main():
         namespace_samples = os.path.join(work, "namespaces.json")
         with open(namespace_samples, "w", encoding="utf-8") as handle:
             json.dump(namespaces, handle)
+        task_samples = os.path.join(work, "tasks.json")
+        with open(task_samples, "w", encoding="utf-8") as handle:
+            json.dump(tasks, handle)
         env = dict(os.environ, PATH=os.path.dirname(lsg) + os.pathsep + os.environ["PATH"],
-                   LSG_JOURNEY_SAMPLES=samples, LSG_JOURNEY_NAMESPACES=namespace_samples)  # fmt: skip
+                   LSG_JOURNEY_SAMPLES=samples, LSG_JOURNEY_NAMESPACES=namespace_samples,
+                   LSG_JOURNEY_TASKS=task_samples)  # fmt: skip
         for script, title in SCRIPTS:
             results_path = os.path.join(work, script + ".json")
             env["LSG_JOURNEY_RESULTS"] = results_path
@@ -247,6 +280,8 @@ def main():
         "Names": f"{len(names)}, up to {args.per_kind} of each kind from the latest {len(journals)} journals, seed {args.seed}",
         "Namespaces": f"{len(namespaces)} with pages under them that the same journals link, or whose pages they link",
         "Hierarchy rows": hierarchy_rows,
+        "Tasks": f"{len(tasks['samples'])} from the same journals, workflow {tasks['workflow']}, "
+        f"time tracking {'on' if tasks['time_tracking'] else 'off'}",
     }
     report = markdown(facts, journeys)
     print(report)
