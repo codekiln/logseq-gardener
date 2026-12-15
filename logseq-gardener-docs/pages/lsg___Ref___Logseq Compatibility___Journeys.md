@@ -11,7 +11,7 @@ see-also:: [[lsg/Ref/Logseq Compatibility]], [[lsg/Ref/Parity Tasks]], [[lsg/Ref
 		  | Link a page I already link to, then follow the link | Passes, run on the encode garden on 2026-12-14 | `mise run lsp:journeys` |
 		  | Tag a block with `#tag` | Untested | |
 		  | Reference a block with `((uuid))` | Untested | |
-		  | Mark a block TODO, then DONE | Untested | |
+		  | Write a task in today's journal, then finish it | Passes, run on the encode garden on 2026-12-15 | `mise run lsp:journeys` |
 		  | Rename a page and update its links | Untested | |
 		  | See the pages under a namespace, then go to one | Passes in a page link's hover, run on the encode garden on 2026-12-15; the hierarchy of the page being edited is untested, see [Issue #1034](https://github.com/codekiln/logseq-gardener/issues/1034) | `mise run lsp:journeys` |
 	- ## Link a page I already link to, then follow the link
@@ -31,5 +31,15 @@ see-also:: [[lsg/Ref/Logseq Compatibility]], [[lsg/Ref/Parity Tasks]], [[lsg/Ref
 			- **The Hierarchy lists a page that only links name**, when the hover's rows include one.
 			- **The menu after the namespace offers the first page.** Type `- [[namespace/`. The first page under it must be in the first ten items.
 			- **Go to definition opens that page.**
-		- The sample takes namespaces that the latest journals link, or whose pages they link, and that have pages under them.
+		- The sample takes namespaces that the latest journals link, or whose pages they link, and that have pages under them. When the garden sets `:lsg/hierarchy-rows :with-files`, the hover lists only the pages with a file, each by its path below the namespace, so the journey expects the first of those and no page that only links name, and samples only namespaces with a page with a file under them.
 		- On 2026-12-15 the encode garden passed every step for six namespaces, one of them with a page that only links name.
+	- ## Write a task in today's journal, then finish it
+		- For each sampled task text, the journey takes these steps:
+			- **Open today's journal** with `:LsgJournal`.
+			- **The menu after /todo offers TODO.** Write `- `, the text and ` /todo`, and ask for completion at the end of the line. The menu must hold the item `TODO`.
+			- **Picking it writes TODO at the start of the block.** Applying the item and its additional edits must leave `- TODO` and the text on the line.
+			- **:LsgTask writes DOING.** Run `:LsgTask` on the block, with the command from the Neovim guide. The line must read `- DOING` and the text. When the garden tracks time, the block's logbook must hold an open clock line; when `logseq/config.edn` sets `:feature/enable-timetracking? false`, the block must have no clock line.
+			- **:LsgTask writes DONE.** Run it again. The line must read `- DONE` and the text, with the clock line closed when the garden tracks time.
+			- **:LsgTask on a block without a marker writes the workflow's first marker.** Write `- ` and the text on a new line and run `:LsgTask`. The line must start with `TODO` when the garden sets `:preferred-workflow :todo`, and with `LATER` otherwise.
+		- The sample takes up to three texts of the tasks the latest journals write, without their markers, and leaves out texts with a slash. When the journals write no task, it uses one stand-in text.
+		- On 2026-12-15 the encode garden, which sets `:preferred-workflow :todo` and turns time tracking off, passed every step for three task texts.
