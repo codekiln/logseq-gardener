@@ -13,7 +13,7 @@ see-also:: [[lsg/Ref/Logseq Compatibility]], [[lsg/Ref/Parity Tasks]], [[lsg/Ref
 		  | Reference a block with `((uuid))` | Untested | |
 		  | Write a task in today's journal, then finish it | Passes, run on the encode garden on 2026-12-15 | `mise run lsp:journeys` |
 		  | Rename a page from a link, and see its links follow | Passes, run on the encode garden on 2026-12-15 | `mise run lsp:journeys` |
-		  | See the pages under a namespace, then go to one | Passes in a page link's hover, run on the encode garden on 2026-12-15; the hierarchy of the page being edited is untested, see [Issue #1034](https://github.com/codekiln/logseq-gardener/issues/1034) | `mise run lsp:journeys` |
+		  | See the pages under a namespace, then go to one | Passes in a page link's hover and in the code lens on the namespace's own page, run on the encode garden on 2026-12-15 | `mise run lsp:journeys` |
 	- ## Link a page I already link to, then follow the link
 		- For each sampled name, the journey takes these steps:
 			- **Open today's journal** with `:LsgJournal`. The buffer must be today's journal file.
@@ -29,10 +29,11 @@ see-also:: [[lsg/Ref/Logseq Compatibility]], [[lsg/Ref/Parity Tasks]], [[lsg/Ref
 			- **Hover on the link shows the Hierarchy.** Write `- [[namespace]]` and hover the link, as `K` does. The hover must end with a `Hierarchy` list.
 			- **The Hierarchy lists the first page under it**, in the order Logseq sorts the pages.
 			- **The Hierarchy lists a page that only links name**, when the hover's rows include one.
+			- **The page's code lens counts the pages under it**, when the namespace has a file. Go to the definition of the link, which opens the namespace's own page, and ask for its code lenses. The first must read, for example, `2 pages under Fruit`, with as many pages as the Hierarchy lists.
 			- **The menu after the namespace offers the first page.** Type `- [[namespace/`. The first page under it must be in the first ten items.
 			- **Go to definition opens that page.**
 		- The sample takes namespaces that the latest journals link, or whose pages they link, and that have pages under them. When the garden sets `:lsg/hierarchy-rows :with-files`, the hover lists only the pages with a file, each by its path below the namespace, so the journey expects the first of those and no page that only links name, and samples only namespaces with a page with a file under them.
-		- On 2026-12-15 the encode garden passed every step for six namespaces, one of them with a page that only links name.
+		- On 2026-12-15 the encode garden passed every step for six namespaces, one of them with a page that only links name, and the code lens step for the two of them that have a file.
 	- ## Write a task in today's journal, then finish it
 		- For each sampled task text, the journey takes these steps:
 			- **Open today's journal** with `:LsgJournal`.

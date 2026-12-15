@@ -10,7 +10,7 @@ use lsp_types::notification::{
     Notification,
 };
 use lsp_types::request::{
-    CodeActionRequest, Completion, DocumentHighlightRequest, DocumentLinkRequest,
+    CodeActionRequest, CodeLensRequest, Completion, DocumentHighlightRequest, DocumentLinkRequest,
     DocumentSymbolRequest, ExecuteCommand, FoldingRangeRequest, GotoDefinition, HoverRequest,
     InlayHintRequest, PrepareRenameRequest, References, Rename, Request, SemanticTokensFullRequest,
     WorkspaceSymbolRequest,
@@ -20,8 +20,8 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use crate::features::{
-    code_actions, commands, completion, definition, folding, highlights, hover, inlay_hints, links,
-    references, rename, status, symbols, sync, tokens, watch,
+    code_actions, code_lens, commands, completion, definition, folding, highlights, hover,
+    inlay_hints, links, references, rename, status, symbols, sync, tokens, watch,
 };
 use crate::server::Server;
 
@@ -32,6 +32,7 @@ pub(crate) type Answer<T> = Result<T, ResponseError>;
 pub(crate) fn request(server: &mut Server, method: &str, params: Value) -> Option<Answer<Value>> {
     Some(match method {
         CodeActionRequest::METHOD => run(server, params, code_actions::code_action),
+        CodeLensRequest::METHOD => run(server, params, code_lens::code_lens),
         Completion::METHOD => run(server, params, completion::completion),
         ExecuteCommand::METHOD => run(server, params, commands::execute_command),
         GotoDefinition::METHOD => run(server, params, definition::definition),
