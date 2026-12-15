@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+#MISE description="Run user journeys in headless Neovim with the documented configuration against lsg lsp on a copy of a garden, with names sampled from its latest journals"
+#USAGE arg "<garden>" help="Garden to copy and sample names from, the folder that holds logseq/config.edn"
+#USAGE flag "--per-kind <count>" help="Names to sample of each kind (default: 3)"
+#USAGE flag "--seed <number>" help="Seed for the sample, so a run can be repeated (default: 1)"
+#USAGE flag "--json <path>" help="Also write every step's result as JSON"
+#USAGE flag "--markdown <path>" help="Also write the report to this file"
+#USAGE flag "--check" help="Exit 1 when a checked step fails"
+#USAGE flag "-h --help" help="Show task help"
+set -euo pipefail
+cargo build --locked --release --bin lsg
+args=("$usage_garden" --lsg target/release/lsg)
+[ -n "${usage_per_kind:-}" ] && args+=(--per-kind "$usage_per_kind")
+[ -n "${usage_seed:-}" ] && args+=(--seed "$usage_seed")
+[ -n "${usage_json:-}" ] && args+=(--json "$usage_json")
+[ -n "${usage_markdown:-}" ] && args+=(--markdown "$usage_markdown")
+[ "${usage_check:-false}" = "true" ] && args+=(--check)
+python3 scripts/lsp/journeys.py "${args[@]}"

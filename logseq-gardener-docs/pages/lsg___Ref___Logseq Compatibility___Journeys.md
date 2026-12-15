@@ -1,0 +1,25 @@
+tags:: [[Diataxis/Reference]]
+see-also:: [[lsg/Ref/Logseq Compatibility]], [[lsg/Ref/Parity Tasks]], [[lsg/Ref/Language Server/Performance]]
+
+- # Journeys
+	- A journey is a short piece of real work in Neovim, such as linking a page from today's journal and following the link, written as the steps a person takes. `mise run lsp:journeys <garden>` drives headless Neovim through each journey with the setup from the Neovim guide and reports each step as passed or failed. It samples the page names from the garden's latest journals, so the journey uses names the garden's author writes.
+	  id:: a5fc44f0-f6a9-46f5-8bef-540e65dfcae8
+	- The task copies the garden to a temporary folder before it types, so the garden is left unchanged. `--check` fails when a checked step fails; a step marked "reported, not checked" appears in the report only. `--json` and `--markdown` write the report to files.
+	- ## Status
+		- | Journey | Status | Run by |
+		  | --- | --- | --- |
+		  | Link a page I already link to, then follow the link | Passes, run on the encode garden on 2026-12-14 | `mise run lsp:journeys` |
+		  | Tag a block with `#tag` | Untested | |
+		  | Reference a block with `((uuid))` | Untested | |
+		  | Mark a block TODO, then DONE | Untested | |
+		  | Rename a page and update its links | Untested | |
+		  | See a namespace's children, including link-only pages, at the bottom of a page | Untested; `lsg` does not show it yet, see [Issue #1034](https://github.com/codekiln/logseq-gardener/issues/1034) | |
+	- ## Link a page I already link to, then follow the link
+		- For each sampled name, the journey takes these steps:
+			- **Open today's journal** with `:LsgJournal`. The buffer must be today's journal file.
+			- **The menu shows the page after its first characters.** Type `- [[`, the name's namespace and the first four characters of its last part, such as `- [[GitP/A/Temp` for `GitP/A/Template`. The page must be in the first ten items. This step is reported, not checked, because a short start such as `2026` matches many pages in Logseq too.
+			- **The menu shows the page before the name is typed in full.** Keep typing four characters at a time. The page must reach the first ten items before the whole name is typed.
+			- **Accepting it writes the link.** Accepting the item must leave `- [[name]]` on the line.
+			- **Go to definition opens the page.** The target must be inside the garden, and it must be the page's file when the page has one.
+		- The sample takes up to three names of each kind the replay reports: a page with a file, an alias, a journal, a namespace parent, a tag and a page only linked to. A kind the latest journals never link to gets no names.
+		- On 2026-12-14 the encode garden passed every checked step for twelve names. Two names needed more than their first characters: `Ableton/Live/Keyshort/Move-Focus-to-the-Arrangement-View` after `Ableton/Live/Keyshort/Move`, among its sibling pages, and the journal `2026-09-24 Thu` after `2026`.
