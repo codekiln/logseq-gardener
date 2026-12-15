@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+#MISE description="Print what the Logseq 0.10.15 desktop app's [[ menu offers for each query in a garden, driving the app headless"
+#USAGE flag "--garden <path>" required=#true help="Garden to open in Logseq; the task opens a copy and changes none of its files"
+#USAGE flag "--app <path>" help="A Logseq 0.10.15 executable (default: Logseq.app, else the official Linux release, downloaded once)"
+#USAGE arg "<query>..." var=#true help="Text typed after [[, one menu per query"
+set -euo pipefail
+args=(--garden "$usage_garden")
+if [ -n "${usage_app:-}" ]; then args+=(--app "$usage_app"); fi
+# usage shell-quotes the variadic queries into one string.
+eval "queries=(${usage_query})"
+python3 scripts/parity/logseq_menu.py "${args[@]}" -- "${queries[@]}"
