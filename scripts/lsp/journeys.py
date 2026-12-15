@@ -21,7 +21,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from collections import defaultdict
+from collections import Counter, defaultdict
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import replay  # noqa: E402
@@ -35,7 +35,12 @@ SCRIPTS = [
     ("link_a_page.lua", "Link a page I already link to, then follow the link"),
     ("namespace_hierarchy.lua", "See the pages under a namespace, then go to one"),
     ("write_a_task.lua", "Write a task in today's journal, then finish it"),
+    ("rename_a_page.lua", "Rename a page from a link, and see its links follow"),
 ]
+# A page renamed in the rename journey is linked at most this often in the garden, so one
+# rename rewrites a bounded number of files.
+RENAME_MAX_LINKS = 50
+RENAME_SUFFIX = " Renamed"
 # The task text when the latest journals write no task.
 DEFAULT_TASK = "Write the journey notes"
 TASK_LINE = re.compile(r"^\s*- (?:LATER|NOW|TODO|DOING|DONE|WAITING|CANCELED|CANCELLED) (\S.*?)\s*$")
@@ -127,6 +132,31 @@ def under(name, garden_index):
             depth = len(prefix.split("/")) - 1
             rows.update("/".join(parts[:end]) for end in range(depth + 1, len(parts) + 1))
     return sorted(rows, key=lambda row: row.split("/"))
+
+
+def sample_renames(journals, garden_index, journal_regex, count, seed):
+    """Pages with a file that the latest journals link and that the garden links at most
+    RENAME_MAX_LINKS times, in a repeatable order, each with the name to rename it to."""
+    linked = Counter()
+    for occurrences in garden_index["occurrences"].values():
+        for _, name, *_ in occurrences:
+            linked[replay.key(name)] += 1
+    names = {}
+    for relative in journals:
+        for place_kind, name, *_ in garden_index["occurrences"][relative]:
+            if place_kind == "[[" and replay.classify(name, place_kind, garden_index, journal_regex) == "page with a file":
+                if linked[replay.key(name)] <= RENAME_MAX_LINKS:
+                    names.setdefault(replay.key(name), name)
+    # A page under another sampled page would move with that page's rename, so the sample
+    # leaves out names on the same namespace path as one it took.
+    chosen = []
+    for name in random.Random(seed).sample(sorted(names.values(), key=replay.key), len(names)):
+        if len(chosen) == count:
+            break
+        if not any(replay.key(name + "/").startswith(replay.key(taken + "/"))
+                   or replay.key(taken + "/").startswith(replay.key(name + "/")) for taken in chosen):  # fmt: skip
+            chosen.append(name)
+    return [{"name": name, "new_name": name + RENAME_SUFFIX} for name in chosen]
 
 
 def sample_namespaces(journals, garden_index, count, seed, with_files=False):
@@ -240,6 +270,7 @@ def main():
         garden, journals, garden_index, replay.journal_pattern(title_format), args.per_kind, args.seed, args.prefix
     )
     hierarchy_rows = replay.config_value(garden, ":lsg/hierarchy-rows", ":logseq")
+    renames = sample_renames(journals, garden_index, replay.journal_pattern(title_format), args.per_kind, args.seed)
     tasks = sample_tasks(garden, journals, args.per_kind, args.seed)
     namespaces = sample_namespaces(journals, garden_index, 2 * args.per_kind, args.seed, hierarchy_rows == ":with-files")
 
@@ -255,12 +286,15 @@ def main():
         namespace_samples = os.path.join(work, "namespaces.json")
         with open(namespace_samples, "w", encoding="utf-8") as handle:
             json.dump(namespaces, handle)
+        rename_samples = os.path.join(work, "renames.json")
+        with open(rename_samples, "w", encoding="utf-8") as handle:
+            json.dump(renames, handle)
         task_samples = os.path.join(work, "tasks.json")
         with open(task_samples, "w", encoding="utf-8") as handle:
             json.dump(tasks, handle)
         env = dict(os.environ, PATH=os.path.dirname(lsg) + os.pathsep + os.environ["PATH"],
                    LSG_JOURNEY_SAMPLES=samples, LSG_JOURNEY_NAMESPACES=namespace_samples,
-                   LSG_JOURNEY_TASKS=task_samples)  # fmt: skip
+                   LSG_JOURNEY_TASKS=task_samples, LSG_JOURNEY_RENAMES=rename_samples)  # fmt: skip
         for script, title in SCRIPTS:
             results_path = os.path.join(work, script + ".json")
             env["LSG_JOURNEY_RESULTS"] = results_path
@@ -280,6 +314,8 @@ def main():
         "Names": f"{len(names)}, up to {args.per_kind} of each kind from the latest {len(journals)} journals, seed {args.seed}",
         "Namespaces": f"{len(namespaces)} with pages under them that the same journals link, or whose pages they link",
         "Hierarchy rows": hierarchy_rows,
+        "Renames": f"{len(renames)} pages with a file that the same journals link and the garden links at most "
+        f"{RENAME_MAX_LINKS} times, each to its name and `{RENAME_SUFFIX.strip()}`",
         "Tasks": f"{len(tasks['samples'])} from the same journals, workflow {tasks['workflow']}, "
         f"time tracking {'on' if tasks['time_tracking'] else 'off'}",
     }
