@@ -6,7 +6,7 @@ see-also:: [[lsg/How To/Review Help Examples]], [[lsg/How To/Edit the Documentat
 		- `lsg` help sends a reader to this site by naming a page's title and printing its URL, such as `See lsg/Ref/Static Search Data (https://codekiln.github.io/logseq-gardener/lsg/Ref/Static%20Search%20Data/) for the data contract.` Follow these steps when a help section needs to point at a page. A reader online opens the URL, and a reader offline finds the same title in the `docs` graph of a release archive.
 		- `mise run docs:check` fails when help links a URL that the built site does not have, so a renamed or missing page shows up in CI.
 	- ## Prerequisites
-		- A checkout of [codekiln/logseq-gardener](https://github.com/codekiln/logseq-gardener) with its tools installed by `mise install`.
+		- A checkout of [codekiln/logseq-gardener](https://github.com/codekiln/logseq-gardener) set up by `mise run setup`.
 		- The page you want to link, in `logseq-gardener-docs/pages/`. [[lsg/How To/Edit the Documentation]] shows how to write one.
 	- ## Steps
 		- ### 1. Choose the page

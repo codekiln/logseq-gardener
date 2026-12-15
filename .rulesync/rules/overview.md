@@ -4,6 +4,9 @@ targets: ["*"]
 description: "codekiln/logseq-gardener project instructions"
 ---
 
+First-time setup: `mise run setup`. Run it again in a new worktree or after a pull that
+changes `mise.toml` or `.rulesync/`; it is safe to rerun.
+
 ## OpenSpec
 
 Use OpenSpec for planned changes. Before creating or editing OpenSpec artifacts, load the

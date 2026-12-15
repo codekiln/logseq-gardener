@@ -6,7 +6,7 @@ see-also:: [[lsg/Ref/Parity Tasks]], [[lsg/Ref/Logseq Compatibility/Comparison H
 		- The `parity:` tasks build the whole encode garden with `lsg` and compare the result with Logseq's own build of it, the `gh-pages` branch of `codekiln/logseq-encode-garden`. Use them to find where an `lsg` page differs from Logseq's and to show a change's progress. [[lsg/Ref/Logseq Compatibility/Comparison Harness]] describes what the two builds contain, and [[lsg/Ref/Parity Tasks]] lists every task and what it writes.
 		- `parity:logseq-export` builds Logseq's own export of a garden, the docs graph by default, and compares the text of every page with an `lsg` site of the same garden. It needs no `gh-pages` build; its steps are in the section Compare page text with Logseq's own export.
 	- ## Prerequisites
-		- A checkout of [codekiln/logseq-gardener](https://github.com/codekiln/logseq-gardener) with its tools installed by `mise install`.
+		- A checkout of [codekiln/logseq-gardener](https://github.com/codekiln/logseq-gardener) set up by `mise run setup`.
 		- The encode garden checked out with `ghq`. To publish another garden instead, pass `parity:build --garden <path>`.
 		- Network access to fetch the garden's `gh-pages` branch. The tasks read it with `git archive`, so your garden checkout stays on its branch.
 		- For screenshots, measurements and `parity:logseq-export`, Playwright's Chromium. The tasks install it through `uv` on first use, into Playwright's shared browser cache.

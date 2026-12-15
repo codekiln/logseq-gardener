@@ -5,7 +5,7 @@ see-also:: [[lsg/Ref/Project Checks]], [[lsg/How To/Edit the Documentation]], [[
 	- ## Overview
 		- Take a change to Logseq Gardener from its plan to a merged pull request: plan it in OpenSpec, keep the agent instructions current with RuleSync, pass the project checks, and open a pull request whose title says what kind of change it is.
 	- ## Prerequisites
-		- A checkout of [codekiln/logseq-gardener](https://github.com/codekiln/logseq-gardener) with the pinned tools installed by `mise install`.
+		- A checkout of [codekiln/logseq-gardener](https://github.com/codekiln/logseq-gardener) set up by `mise run setup`.
 		- `mise tasks` lists the project's tasks, and `mise run <task> --help` shows a task's arguments.
 	- ## Steps
 		- ### 1. Plan the change in OpenSpec

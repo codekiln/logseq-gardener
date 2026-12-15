@@ -5,7 +5,7 @@ see-also:: [[lsg/How To/Contribute a Change]], [[Diataxis]]
 	- ## Overview
 		- The `lsg` documentation is a Logseq graph in the `logseq-gardener-docs` folder of the repository, and `lsg` publishes the graph as the documentation site. Edit the pages in Logseq 0.10 desktop or in a text editor, then build the site to check them.
 	- ## Prerequisites
-		- A checkout of [codekiln/logseq-gardener](https://github.com/codekiln/logseq-gardener) with its tools installed by `mise install`.
+		- A checkout of [codekiln/logseq-gardener](https://github.com/codekiln/logseq-gardener) set up by `mise run setup`.
 		- Logseq 0.10 desktop, if you want to edit the pages in Logseq.
 	- ## Steps
 		- ### 1. Open the graph in Logseq
