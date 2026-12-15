@@ -177,6 +177,30 @@ impl<K: Ord + Clone> Contribution<K> {
         properties: Option<&BTreeSet<K>>,
         comma_separated: &[String],
     ) -> Self {
+        Self::from_document_with_property_keys(
+            page,
+            document,
+            resolve,
+            properties,
+            comma_separated,
+            &|_| None,
+        )
+    }
+
+    /// Collect a document's referring blocks as [`Contribution::from_document_with_keys`]
+    /// does, and also give each block a reference to the page `property_key` returns for
+    /// each property key it writes, as Logseq's `extract-properties` adds the property-key
+    /// pages to a block's references: `status:: done` refers to `status`.
+    /// [`crate::garden_settings::GardenSettings::property_key_page`] answers which keys
+    /// make a page.
+    pub fn from_document_with_property_keys(
+        page: K,
+        document: &GardenDocument,
+        resolve: &dyn Fn(&str) -> Option<K>,
+        properties: Option<&BTreeSet<K>>,
+        comma_separated: &[String],
+        property_key: &dyn Fn(&str) -> Option<String>,
+    ) -> Self {
         let blocks = &document.parsed.blocks;
         let bullets: Vec<_> = blocks
             .iter()
@@ -261,12 +285,16 @@ impl<K: Ord + Clone> Contribution<K> {
                 names.extend(marker.iter().chain(priority).cloned());
             }
             let mut property_names = BTreeSet::new();
+            let mut key_refs = BTreeSet::new();
             for block in &blocks[start..end] {
                 let Block::Properties { props, .. } = block else {
                     continue;
                 };
                 for prop in props {
                     property_names.insert(prop.0.trim().to_lowercase());
+                    if let Some(page) = property_key(&prop.0).and_then(|name| resolve(&name)) {
+                        key_refs.insert(page);
+                    }
                     if leading
                         && prop.0.eq_ignore_ascii_case("exclude-from-graph-view")
                         && prop.1.trim().eq_ignore_ascii_case("true")
@@ -376,7 +404,7 @@ impl<K: Ord + Clone> Contribution<K> {
             result.graph.push(graph);
             // Shown property rows replace the written names, and `expand` adds their
             // namespace parents from the page titles, so a hidden row names no parent either.
-            let refs = match properties {
+            let mut refs: BTreeSet<K> = match properties {
                 Some(targets) if is_properties => targets.clone(),
                 _ => names
                     .iter()
@@ -384,6 +412,7 @@ impl<K: Ord + Clone> Contribution<K> {
                     .chain(parent_refs)
                     .collect(),
             };
+            refs.extend(key_refs);
             while parents
                 .last()
                 .is_some_and(|(previous, _)| *previous >= level)

@@ -266,6 +266,17 @@ pub(crate) fn for_each_written_name(
     }
 }
 
+/// Call `visit` with every property key the file writes, as written.
+pub(crate) fn for_each_property_key(document: &GardenDocument, visit: &mut dyn FnMut(&str)) {
+    for block in &document.parsed.blocks {
+        if let Block::Properties { props, .. } = block {
+            for prop in props {
+                visit(&prop.0);
+            }
+        }
+    }
+}
+
 /// Call `visit` with the lower-cased name of every property of the file that Logseq makes a
 /// page of, such as `runtime` for `runtime::`.
 fn for_each_property_name(document: &GardenDocument, visit: &mut dyn FnMut(&str)) {

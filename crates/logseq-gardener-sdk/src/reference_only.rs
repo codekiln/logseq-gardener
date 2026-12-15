@@ -29,6 +29,7 @@
 //!     &|name| name.eq_ignore_ascii_case("deno"),
 //!     &JournalFormats::default(),
 //!     &[],
+//!     &|_| None,
 //! );
 //! // `Deno` has a file and the task marker `TODO` makes no page.
 //! assert_eq!(pages.len(), 1);
@@ -42,7 +43,7 @@ use crate::block_ids::parse_order_of;
 use crate::garden::GardenDocument;
 use crate::journals::{JournalDate, JournalFormats, parse_journal_reference};
 use crate::page_names::{built_in_page_title, lookup_key, reference_key};
-use crate::title_spellings::{for_each_written_name, last_spellings};
+use crate::title_spellings::{for_each_property_key, for_each_written_name, last_spellings};
 
 /// A page that exists only because published blocks name it, before it has a route.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -85,6 +86,7 @@ pub fn find(
     answered: &dyn Fn(&str) -> bool,
     formats: &JournalFormats,
     hidden: &[String],
+    property_key: &dyn Fn(&str) -> Option<String>,
 ) -> Vec<ReferenceOnlyName> {
     // Per key: the first file that writes it, its first spelling there, the date it spells,
     // and whether that file writes it in another spelling too.
@@ -92,7 +94,7 @@ pub fn find(
     let mut checked: HashMap<String, bool> = HashMap::new();
     for index in parse_order_of(published.iter().copied()) {
         let only_hidden = names_only_in_hidden_values(published[index], hidden);
-        for_each_written_name(published[index], false, &mut |name| {
+        let mut visit = |name: &str| {
             if only_hidden.contains(&reference_key(name)) {
                 return;
             }
@@ -119,6 +121,14 @@ pub fn find(
                 None => {
                     found.insert(key, (index, name.to_owned(), journal, false));
                 }
+            }
+        };
+        for_each_written_name(published[index], false, &mut visit);
+        // Logseq makes a page for each property key a block writes, unless the garden's
+        // property-page settings leave the key out.
+        for_each_property_key(published[index], &mut |key| {
+            if let Some(name) = property_key(key) {
+                visit(&name);
             }
         });
     }
@@ -220,6 +230,7 @@ mod tests {
             &|name| known.contains(&reference_key(name)),
             &JournalFormats::default(),
             &[],
+            &|_| None,
         )
         .into_iter()
         .map(|name| name.title)
@@ -312,6 +323,7 @@ mod tests {
             &|name| lookup_key(name) == "mac",
             &JournalFormats::default(),
             &[],
+            &|_| None,
         );
         let titles: Vec<&str> = names.iter().map(|name| name.title.as_str()).collect();
         assert_eq!(
@@ -340,6 +352,7 @@ mod tests {
             &|name| lookup_key(name) == "a",
             &JournalFormats::default(),
             &["entity".to_owned()],
+            &|_| None,
         );
         let titles: Vec<&str> = names.iter().map(|name| name.title.as_str()).collect();
         assert_eq!(titles, ["Shown Type"]);

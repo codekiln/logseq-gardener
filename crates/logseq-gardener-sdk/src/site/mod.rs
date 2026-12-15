@@ -716,7 +716,7 @@ pub fn publish_site_with_options(
             )
             .collect(),
         journal_dates.clone(),
-        settings.show_brackets,
+        &settings,
     )
     .with_one_unlinked_file(reference_only.keys().cloned().collect());
     // The graph's layouts and neighbourhood files are computed while pages render.

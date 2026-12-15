@@ -171,6 +171,20 @@ pub struct Favorite<T> {
 }
 
 impl GardenSettings {
+    /// The page Logseq makes for the property key `key`, in the form Logseq stores it
+    /// ([`crate::property_names::logseq_property_key`]: `Due_Date` makes `due-date`), and gives each block
+    /// that writes the key a reference to: `None` for a built-in key, a key in
+    /// `:property-pages/excludelist`, and every key when `:property-pages/enabled?` is off
+    /// ([`get-page-refs-from-property-names` in Logseq 0.10.15](https://github.com/logseq/logseq/blob/0.10.15/deps/graph-parser/src/logseq/graph_parser/block.cljs#L134-L149)).
+    pub fn property_key_page(&self, key: &str) -> Option<String> {
+        let key = crate::property_names::logseq_property_key(key);
+        (self.property_pages
+            && crate::graph::property_page(&key)
+            && !crate::property_names::is_built_in_property(&key)
+            && !self.property_pages_excluded.contains(&key))
+        .then_some(key)
+    }
+
     /// Read settings from a garden root.
     ///
     /// A garden without `logseq/config.edn` gets the defaults, except that every page may

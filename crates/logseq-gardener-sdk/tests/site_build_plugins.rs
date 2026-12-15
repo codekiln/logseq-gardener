@@ -310,7 +310,7 @@ fn view_holds_published_pages_and_blocks_only() {
         .filter(|page| {
             matches!(
                 page["kind"].as_str(),
-                Some("page" | "journal" | "namespace")
+                Some("page" | "journal" | "namespace" | "reference")
             )
         })
         .map(|page| {
