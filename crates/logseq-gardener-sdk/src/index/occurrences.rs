@@ -502,10 +502,24 @@ impl Reader<'_> {
         let Some(text) = self.source.get(start..end) else {
             return;
         };
-        let Some(at) = text.find(&format!("{open}{name}{close}")) else {
-            return;
+        // The parser unescapes a name, so `[[¯\_(ツ)_/¯]]` names `¯_(ツ)_/¯`, which the source
+        // does not hold as written; the name then sits between the first opening and the last
+        // closing delimiter.
+        let (name_start, name_end) = match text.find(&format!("{open}{name}{close}")) {
+            Some(at) => (
+                start + at + open.len(),
+                start + at + open.len() + name.len(),
+            ),
+            None => {
+                let Some(at) = text.find(open) else {
+                    return;
+                };
+                let Some(stop) = text.rfind(close).filter(|stop| *stop >= at + open.len()) else {
+                    return;
+                };
+                (start + at + open.len(), start + stop)
+            }
         };
-        let name_start = start + at + open.len();
         let target = match kind {
             OccurrenceKind::BlockReference | OccurrenceKind::BlockEmbed => {
                 Target::Block(name.trim().to_ascii_lowercase())
@@ -515,7 +529,7 @@ impl Reader<'_> {
         self.found.occurrences.push(Occurrence {
             kind,
             range: SourceRange::new(start, end),
-            name_range: SourceRange::new(name_start, name_start + name.len()),
+            name_range: SourceRange::new(name_start, name_end),
             target,
         });
     }
@@ -710,6 +724,18 @@ mod tests {
                 "terminology.md".to_owned(),
                 "[terminology.md](terminology.md)".to_owned()
             )]
+        );
+    }
+
+    #[test]
+    fn a_link_with_an_escape_names_the_page_its_parser_reads() {
+        let source = "- see [[¯\\_(ツ)_/¯]]\n";
+        let found = read(source);
+        let occurrence = &found.occurrences[0];
+        assert_eq!(occurrence.target, Target::Page("¯_(ツ)_/¯".to_owned()));
+        assert_eq!(
+            &source[occurrence.name_range.start..occurrence.name_range.end],
+            "¯\\_(ツ)_/¯"
         );
     }
 
