@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.117](https://github.com/codekiln/logseq-gardener/compare/v0.0.116...v0.0.117) - 2026-12-15
+
+### Added
+
+- *(lsp)* offer Logseq's built-in pages in completion (#1036)
+
+## [0.0.116](https://github.com/codekiln/logseq-gardener/compare/v0.0.115...v0.0.116) - 2026-12-14
+
+### Added
+
+- *(lsp)* offer the pages Logseq makes for property keys in completion (#1029)
+
 ## [0.0.114](https://github.com/codekiln/logseq-gardener/compare/v0.0.113...v0.0.114) - 2026-12-14
 
 ### Fixed

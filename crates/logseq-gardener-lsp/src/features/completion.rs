@@ -154,6 +154,7 @@ fn item(candidate: Candidate, rank: usize, range: Range, snippets: Option<&str>)
         (CandidateKind::Namespace, ..) => Some("namespace".to_owned()),
         (CandidateKind::Linked, ..) => Some("linked, no file yet".to_owned()),
         (CandidateKind::PropertyPage, ..) => Some("property, no file yet".to_owned()),
+        (CandidateKind::BuiltIn, ..) => Some("built-in page".to_owned()),
         (CandidateKind::AssetFile, ..) => Some("asset file".to_owned()),
         (_, _, Some(1)) => Some("1 use".to_owned()),
         (_, _, Some(uses)) => Some(format!("{uses} uses")),
@@ -166,6 +167,7 @@ fn item(candidate: Candidate, rank: usize, range: Range, snippets: Option<&str>)
             CandidateKind::Page
             | CandidateKind::Linked
             | CandidateKind::PropertyPage
+            | CandidateKind::BuiltIn
             | CandidateKind::AssetFile => CompletionItemKind::FILE,
             CandidateKind::Journal | CandidateKind::Date => CompletionItemKind::EVENT,
             CandidateKind::Namespace => CompletionItemKind::FOLDER,
