@@ -13,7 +13,7 @@ see-also:: [[lsg/Ref/Logseq Compatibility]], [[lsg/Ref/Parity Tasks]], [[lsg/Ref
 		  | Reference a block with `((uuid))` | Untested | |
 		  | Mark a block TODO, then DONE | Untested | |
 		  | Rename a page and update its links | Untested | |
-		  | See a namespace's children, including link-only pages, at the bottom of a page | Untested; `lsg` does not show it yet, see [Issue #1034](https://github.com/codekiln/logseq-gardener/issues/1034) | |
+		  | See the pages under a namespace, then go to one | Passes in a page link's hover, run on the encode garden on 2026-12-15; the hierarchy of the page being edited is untested, see [Issue #1034](https://github.com/codekiln/logseq-gardener/issues/1034) | `mise run lsp:journeys` |
 	- ## Link a page I already link to, then follow the link
 		- For each sampled name, the journey takes these steps:
 			- **Open today's journal** with `:LsgJournal`. The buffer must be today's journal file.
@@ -23,3 +23,13 @@ see-also:: [[lsg/Ref/Logseq Compatibility]], [[lsg/Ref/Parity Tasks]], [[lsg/Ref
 			- **Go to definition opens the page.** The target must be inside the garden, and it must be the page's file when the page has one.
 		- The sample takes up to three names of each kind the replay reports: a page with a file, an alias, a journal, a namespace parent, a tag and a page only linked to. A kind the latest journals never link to gets no names.
 		- On 2026-12-14 the encode garden passed every checked step for twelve names. Two names needed more than their first characters: `Ableton/Live/Keyshort/Move-Focus-to-the-Arrangement-View` after `Ableton/Live/Keyshort/Move`, among its sibling pages, and the journal `2026-09-24 Thu` after `2026`.
+	- ## See the pages under a namespace, then go to one
+		- For each sampled namespace, the journey takes these steps:
+			- **Open today's journal** with `:LsgJournal`.
+			- **Hover on the link shows the Hierarchy.** Write `- [[namespace]]` and hover the link, as `K` does. The hover must end with a `Hierarchy` list.
+			- **The Hierarchy lists the first page under it**, in the order Logseq sorts the pages.
+			- **The Hierarchy lists a page that only links name**, when the hover's rows include one.
+			- **The menu after the namespace offers the first page.** Type `- [[namespace/`. The first page under it must be in the first ten items.
+			- **Go to definition opens that page.**
+		- The sample takes namespaces that the latest journals link, or whose pages they link, and that have pages under them.
+		- On 2026-12-15 the encode garden passed every step for six namespaces, one of them with a page that only links name.

@@ -11,6 +11,7 @@ first, so the journeys can write to it.
 
 Usage: journeys.py <garden> --lsg <binary> [--per-kind N] [--seed N] [--json PATH] [--markdown PATH] [--check]
 """
+
 import argparse
 import json
 import os
@@ -29,7 +30,12 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 GUIDE = os.path.join(ROOT, "logseq-gardener-docs", "pages", "lsg___How To___Edit a Garden in Neovim.md")
 JOURNEYS = os.path.join(ROOT, "tests", "journeys")
 # Journeys in the order the report lists them: (script, title).
-SCRIPTS = [("link_a_page.lua", "Link a page I already link to, then follow the link")]
+SCRIPTS = [
+    ("link_a_page.lua", "Link a page I already link to, then follow the link"),
+    ("namespace_hierarchy.lua", "See the pages under a namespace, then go to one"),
+]
+# How many pages under a namespace the hover lists before it says how many more there are.
+HOVER_HIERARCHY_ROWS = 20
 # Steps that report how well the server ranks a name without failing `--check`: a person who
 # does not see the page after a few characters types more.
 REPORT_ONLY = {"the menu shows the page after its first characters"}
@@ -80,6 +86,65 @@ def sample(garden, journals, garden_index, journal_regex, per_kind, seed, prefix
                 "has_file": kind in ("page with a file", "alias"),
             })  # fmt: skip
     return chosen
+
+
+def under(name, garden_index):
+    """The names under the namespace `name` in the order the hover lists them: every page
+    title and linked name below it, with their namespace parents, sorted segment by segment."""
+    prefix = replay.key(name) + "/"
+    rows = set()
+    for known in garden_index["titles"] | garden_index["linked"] | garden_index["parents"]:
+        if known.startswith(prefix):
+            parts = known.split("/")
+            depth = len(prefix.split("/")) - 1
+            rows.update("/".join(parts[:end]) for end in range(depth + 1, len(parts) + 1))
+    return sorted(rows, key=lambda row: row.split("/"))
+
+
+def sample_namespaces(journals, garden_index, count, seed):
+    """Namespaces the latest journals link, or whose pages they link, that have pages under them, in a repeatable order,
+    each with the first page under it and, when one is in the hover's rows, a page that only
+    links name."""
+    found = {}
+    for relative in journals:
+        for place_kind, name, *_ in garden_index["occurrences"][relative]:
+            if place_kind != "[[":
+                continue
+            # A link names its namespace parents too: `[[Fruit/Apple]]` leads to `Fruit`.
+            parts = name.split("/")
+            for end in range(len(parts), 0, -1):
+                namespace = "/".join(parts[:end])
+                if replay.key(namespace) not in found:
+                    rows = under(namespace, garden_index)
+                    if rows:
+                        found[replay.key(namespace)] = (namespace, rows)
+    chooser = random.Random(seed)
+    chosen = []
+    for key in chooser.sample(sorted(found), min(count, len(found))):
+        name, rows = found[key]
+        shown = rows[:HOVER_HIERARCHY_ROWS]
+        link_only = next(
+            (row for row in shown if row in garden_index["linked"] and row not in garden_index["titles"]
+             and row not in garden_index["aliases"]), None,
+        )  # fmt: skip
+        first = rows[0]
+        chosen.append({
+            "name": name,
+            "kind": "namespace",
+            "first_name": first,
+            "first": first.rsplit("/", 1)[-1],
+            "link_only": link_only.rsplit("/", 1)[-1] if link_only else None,
+        })  # fmt: skip
+    return chosen
+
+
+def run_script(path):
+    """An Ex command that runs a journey script and quits Neovim with an error status when the
+    script raises, because a Lua error in `-c` leaves headless Neovim waiting."""
+    return (
+        f"lua local ok, err = pcall(dofile, {json.dumps(path)}) "
+        "if not ok then io.stderr:write(tostring(err) .. '\\n') vim.cmd('cquit 1') end"
+    )
 
 
 def copy_garden(garden, target):
@@ -135,6 +200,7 @@ def main():
     names = sample(
         garden, journals, garden_index, replay.journal_pattern(title_format), args.per_kind, args.seed, args.prefix
     )
+    namespaces = sample_namespaces(journals, garden_index, 2 * args.per_kind, args.seed)
 
     journeys = []
     with tempfile.TemporaryDirectory(prefix="lsg-journeys-") as work:
@@ -145,14 +211,17 @@ def main():
         samples = os.path.join(work, "samples.json")
         with open(samples, "w", encoding="utf-8") as handle:
             json.dump(names, handle)
+        namespace_samples = os.path.join(work, "namespaces.json")
+        with open(namespace_samples, "w", encoding="utf-8") as handle:
+            json.dump(namespaces, handle)
         env = dict(os.environ, PATH=os.path.dirname(lsg) + os.pathsep + os.environ["PATH"],
-                   LSG_JOURNEY_SAMPLES=samples)  # fmt: skip
+                   LSG_JOURNEY_SAMPLES=samples, LSG_JOURNEY_NAMESPACES=namespace_samples)  # fmt: skip
         for script, title in SCRIPTS:
             results_path = os.path.join(work, script + ".json")
             env["LSG_JOURNEY_RESULTS"] = results_path
-            print(f"Journey: {title} ({len(names)} names)", file=sys.stderr)
+            print(f"Journey: {title}", file=sys.stderr)
             subprocess.run(
-                ["nvim", "--headless", "-n", "-i", "NONE", "-u", init, journals[-1], "-c", f"luafile {os.path.join(JOURNEYS, script)}"],
+                ["nvim", "--headless", "-n", "-i", "NONE", "-u", init, journals[-1], "-c", run_script(os.path.join(JOURNEYS, script))],
                 cwd=copy, env=env, timeout=900, check=False, stdout=subprocess.DEVNULL,
             )  # fmt: skip
             results = json.load(open(results_path, encoding="utf-8")) if os.path.exists(results_path) else []
@@ -164,6 +233,7 @@ def main():
         "Garden commit": command_output(["git", "rev-parse", "--short", "HEAD"], cwd=garden) or "no commit",
         "lsg": command_output([lsg, "version"]).removeprefix("lsg ") or "unknown",
         "Names": f"{len(names)}, up to {args.per_kind} of each kind from the latest {len(journals)} journals, seed {args.seed}",
+        "Namespaces": f"{len(namespaces)} with pages under them that the same journals link, or whose pages they link",
     }
     report = markdown(facts, journeys)
     print(report)

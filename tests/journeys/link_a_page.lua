@@ -5,7 +5,7 @@
 -- does, check the written link, then go to definition and check where it leads. Reads the
 -- names from $LSG_JOURNEY_SAMPLES and writes one result per step to $LSG_JOURNEY_RESULTS.
 
-local samples = vim.json.decode(table.concat(vim.fn.readfile(vim.env.LSG_JOURNEY_SAMPLES), "\n"))
+local samples = vim.json.decode(table.concat(vim.fn.readfile(vim.env.LSG_JOURNEY_SAMPLES), "\n"), { luanil = { object = true, array = true } })
 local results = {}
 local garden = vim.uv.fs_realpath(vim.fn.getcwd())
 
