@@ -4,8 +4,9 @@ targets: ["*"]
 description: "codekiln/logseq-gardener project instructions"
 ---
 
-First-time setup: `mise run setup`. Run it again in a new worktree or after a pull that
-changes `mise.toml` or `.rulesync/`; it is safe to rerun.
+First-time setup: `mise run setup`, once in a fresh clone. A new worktree of a set-up clone
+needs nothing: the clone's Git hooks are shared, and the post-checkout hook generates the AI
+configuration. The task is safe to rerun.
 
 ## OpenSpec
 

@@ -1,7 +1,7 @@
 ## 1. Setup task
 
 - [x] 1.1 Add `.mise/tasks/setup`
-- [x] 1.2 Run it twice in a fresh worktree
+- [x] 1.2 Run it twice in a checkout
 
 ## 2. Docs
 
