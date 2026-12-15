@@ -19,4 +19,4 @@
 - [x] 4.2 Move the parity doc's Out of scope bullet into its gap list
 - [x] 4.3 Opt the docs site in to `:with-files`
 - [x] 4.4 Commit the screenshots and record the evidence in design.md
-- [ ] 4.5 Comment on #91 with links to the change
+- [x] 4.5 Comment on #91 with links to the change
