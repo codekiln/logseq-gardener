@@ -18,3 +18,9 @@ schema: spec-driven
 #       - Always include a "Non-goals" section
 #     tasks:
 #       - Break tasks into chunks of max 2 hours
+
+rules:
+  specs:
+    - When a requirement decides which pages lsg knows, offers, shows or publishes, follow .rulesync/rules/logseq-parity.md
+    - State what the Logseq 0.10.15 app shows and link the source; when Logseq's export and app disagree, follow the app
+    - Give a scenario, or say why it does not apply, for each page case the rule lists
