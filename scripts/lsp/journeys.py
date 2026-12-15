@@ -101,10 +101,12 @@ def under(name, garden_index):
     return sorted(rows, key=lambda row: row.split("/"))
 
 
-def sample_namespaces(journals, garden_index, count, seed):
+def sample_namespaces(journals, garden_index, count, seed, with_files=False):
     """Namespaces the latest journals link, or whose pages they link, that have pages under them, in a repeatable order,
     each with the first page under it and, when one is in the hover's rows, a page that only
-    links name."""
+    links name. With `with_files`, the garden sets `:lsg/hierarchy-rows :with-files`: the hover
+    lists only the pages with a file, each labelled by its path below the namespace, so the
+    journey expects the first of those and no page that only links name."""
     found = {}
     for relative in journals:
         for place_kind, name, *_ in garden_index["occurrences"][relative]:
@@ -116,23 +118,32 @@ def sample_namespaces(journals, garden_index, count, seed):
                 namespace = "/".join(parts[:end])
                 if replay.key(namespace) not in found:
                     rows = under(namespace, garden_index)
+                    if with_files and not any(row in garden_index["titles"] for row in rows):
+                        continue
                     if rows:
                         found[replay.key(namespace)] = (namespace, rows)
     chooser = random.Random(seed)
     chosen = []
     for key in chooser.sample(sorted(found), min(count, len(found))):
         name, rows = found[key]
-        shown = rows[:HOVER_HIERARCHY_ROWS]
-        link_only = next(
-            (row for row in shown if row in garden_index["linked"] and row not in garden_index["titles"]
-             and row not in garden_index["aliases"]), None,
-        )  # fmt: skip
         first = rows[0]
+        if with_files:
+            # Completion lists every page under the namespace whatever the setting; only the
+            # hover's rows follow it.
+            listed = next(row for row in rows if row in garden_index["titles"])
+            label, link_only = listed[len(replay.key(name)) + 1 :], None
+        else:
+            shown = rows[:HOVER_HIERARCHY_ROWS]
+            link_only = next(
+                (row for row in shown if row in garden_index["linked"] and row not in garden_index["titles"]
+                 and row not in garden_index["aliases"]), None,
+            )  # fmt: skip
+            label = first.rsplit("/", 1)[-1]
         chosen.append({
             "name": name,
             "kind": "namespace",
             "first_name": first,
-            "first": first.rsplit("/", 1)[-1],
+            "first": label,
             "link_only": link_only.rsplit("/", 1)[-1] if link_only else None,
         })  # fmt: skip
     return chosen
@@ -200,7 +211,8 @@ def main():
     names = sample(
         garden, journals, garden_index, replay.journal_pattern(title_format), args.per_kind, args.seed, args.prefix
     )
-    namespaces = sample_namespaces(journals, garden_index, 2 * args.per_kind, args.seed)
+    hierarchy_rows = replay.config_value(garden, ":lsg/hierarchy-rows", ":logseq")
+    namespaces = sample_namespaces(journals, garden_index, 2 * args.per_kind, args.seed, hierarchy_rows == ":with-files")
 
     journeys = []
     with tempfile.TemporaryDirectory(prefix="lsg-journeys-") as work:
@@ -234,6 +246,7 @@ def main():
         "lsg": command_output([lsg, "version"]).removeprefix("lsg ") or "unknown",
         "Names": f"{len(names)}, up to {args.per_kind} of each kind from the latest {len(journals)} journals, seed {args.seed}",
         "Namespaces": f"{len(namespaces)} with pages under them that the same journals link, or whose pages they link",
+        "Hierarchy rows": hierarchy_rows,
     }
     report = markdown(facts, journeys)
     print(report)
