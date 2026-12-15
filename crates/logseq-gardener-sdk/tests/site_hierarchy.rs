@@ -25,6 +25,15 @@ impl Fixture {
     fn write(&self, name: &str, body: &str) {
         fs::write(self.0.join("garden/pages").join(name), body).unwrap();
     }
+    /// Turn on `:lsg/hierarchy-rows :with-files`, issue #91's rows.
+    fn with_files(&self) {
+        fs::create_dir_all(self.0.join("garden/logseq")).unwrap();
+        fs::write(
+            self.0.join("garden/logseq/config.edn"),
+            "{:publishing/all-pages-public? true\n :lsg/hierarchy-rows :with-files}\n",
+        )
+        .unwrap();
+    }
     fn publish(&self, includes: &[&str], excludes: &[&str], homepage: Option<&str>) -> SiteReport {
         publish_site_with_options(
             self.0.join("garden"),
@@ -446,6 +455,7 @@ fn bottom_hierarchy_contains_all_flat_full_paths_and_independent_segment_links()
 #[test]
 fn alias_and_private_gaps_stay_plain_across_all_descendant_levels() {
     let f = Fixture::new();
+    f.with_files();
     f.write("Root.md", "- ROOT\n");
     f.write("Root___Private.md", "public:: false\n- PRIVATE_SENTINEL\n");
     f.write("Owner.md", "alias:: Root/Private/Alias\n- OWNER\n");
@@ -478,6 +488,7 @@ fn alias_and_private_gaps_stay_plain_across_all_descendant_levels() {
 #[test]
 fn stored_rows_skip_generated_prefixes_but_keep_every_segment_route_and_stored_parent() {
     let f = Fixture::new();
+    f.with_files();
     for title in ["Root", "Root/Stored", "Root/Stored/Auto/Deep/Leaf"] {
         f.write(
             &format!("{}.md", title.replace('/', "___")),
@@ -579,4 +590,84 @@ fn long_hierarchies_continue_in_fragment_files() {
     let fragment = fs::read_to_string(f.0.join("site").join(second)).unwrap();
     assert_eq!(fragment.matches("<li>").count(), 20);
     assert!(fragment.contains(">0619</a>"));
+}
+
+/// The shape codekiln checked in the Logseq app on 2026-12-15: an episode page and two pages
+/// under it, `Asset/Audio/Full/mp3` and `Asset/Audio/Trimmed/mp3`, with nothing else on disk.
+fn episode() -> Fixture {
+    let f = Fixture::new();
+    for title in [
+        "Show/Episode",
+        "Show/Episode/Asset/Audio/Full/mp3",
+        "Show/Episode/Asset/Audio/Trimmed/mp3",
+    ] {
+        f.write(&format!("{}.md", title.replace('/', "___")), "- BODY\n");
+    }
+    f
+}
+
+#[test]
+fn the_default_hierarchy_lists_every_level_as_logseq_does() {
+    // Logseq 0.10.15 creates a page for each level of a page file's title
+    // (`split-namespace-pages` in graph_parser/extract.cljc) and its Hierarchy lists every
+    // page under the namespace (frontend/components/hierarchy.cljs). Its own build of the
+    // encode garden shows six rows here; see design.md of the hierarchy-rows-setting change.
+    let f = episode();
+    f.publish(&["Show"], &[], None);
+    let rows = hierarchy_rows(&f.html("Show/Episode"))
+        .iter()
+        .map(|row| row_text(row))
+        .collect::<Vec<_>>();
+    assert_eq!(
+        rows,
+        [
+            "Show/Episode/Asset",
+            "Show/Episode/Asset/Audio",
+            "Show/Episode/Asset/Audio/Full",
+            "Show/Episode/Asset/Audio/Full/mp3",
+            "Show/Episode/Asset/Audio/Trimmed",
+            "Show/Episode/Asset/Audio/Trimmed/mp3",
+        ]
+    );
+}
+
+#[test]
+fn with_files_the_hierarchy_lists_only_pages_with_a_file() {
+    // Issue #91's rows: a level with no file shows only inside the paths, with the dotted
+    // underline of a page without a file.
+    let f = episode();
+    f.with_files();
+    f.publish(&["Show"], &[], None);
+    let page = f.html("Show/Episode");
+    let rows = hierarchy_rows(&page);
+    assert_eq!(
+        rows.iter().map(|row| row_text(row)).collect::<Vec<_>>(),
+        [
+            "Show/Episode/Asset/Audio/Full/mp3",
+            "Show/Episode/Asset/Audio/Trimmed/mp3",
+        ]
+    );
+    assert!(rows[0].contains("class=\"namespace-link\""));
+}
+
+#[test]
+fn the_default_hierarchy_lists_pages_that_only_links_name() {
+    let rows = |with_files: bool| {
+        let f = Fixture::new();
+        if with_files {
+            f.with_files();
+        }
+        f.write("Fruit.md", "- All fruit\n");
+        f.write("Fruit___Apple.md", "- See [[Fruit/Quince/Ripe]]\n");
+        f.publish(&["Fruit"], &[], None);
+        hierarchy_rows(&f.html("Fruit"))
+            .iter()
+            .map(|row| row_text(row))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        rows(false),
+        ["Fruit/Apple", "Fruit/Quince", "Fruit/Quince/Ripe"]
+    );
+    assert_eq!(rows(true), ["Fruit/Apple"]);
 }
