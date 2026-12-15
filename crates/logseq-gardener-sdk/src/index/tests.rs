@@ -860,6 +860,48 @@ fn a_page_summary_cuts_a_long_hierarchy() {
 }
 
 #[test]
+fn a_property_key_refers_to_its_page() {
+    let files = |config: &str| {
+        Garden::new(&[
+            ("logseq/config.edn", config),
+            (
+                "pages/Tasks.md",
+                "status:: open\n\n- Write it\n  Status:: done\n  collapsed:: true\n- See [[status]]\n",
+            ),
+        ])
+    };
+    let texts = |index: &GardenIndex, name: &str| -> Vec<String> {
+        index
+            .references(&Subject::Page(index.page_id(name)), false)
+            .iter()
+            .map(|place| {
+                place
+                    .range
+                    .text(index.document(&place.path).unwrap().source())
+                    .to_owned()
+            })
+            .collect()
+    };
+    let garden = files("{}\n");
+    let index = garden.load();
+    // Logseq's parser gives each block a reference to the page of each key it writes.
+    assert_eq!(texts(&index, "status"), ["status", "Status", "[[status]]"]);
+    assert!(
+        index
+            .page_summary("status")
+            .markdown()
+            .contains("3 references")
+    );
+    // A built-in key makes no page and refers to none.
+    assert!(texts(&index, "collapsed").is_empty());
+
+    let garden = files("{:property-pages/excludelist [:status]}\n");
+    assert_eq!(texts(&garden.load(), "status"), ["[[status]]"]);
+    let garden = files("{:property-pages/enabled? false}\n");
+    assert_eq!(texts(&garden.load(), "status"), ["[[status]]"]);
+}
+
+#[test]
 fn a_block_summary_names_its_parents_and_shortens_a_long_block() {
     let garden = Garden::new(&[(
         "pages/Outline.md",

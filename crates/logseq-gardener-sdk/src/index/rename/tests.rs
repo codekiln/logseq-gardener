@@ -735,3 +735,22 @@ fn a_journal_takes_no_part_in_a_merge() {
         );
     }
 }
+
+#[test]
+fn renaming_a_property_key_page_leaves_the_keys() {
+    let garden = Garden::new(&[(
+        "pages/Tasks.md",
+        "- Write it\n  status:: done\n- See [[status]]\n",
+    )]);
+    let index = garden.load();
+    let plan = index
+        .rename_page(&index.page_id("status"), "state")
+        .unwrap();
+    assert_eq!(
+        outcome(&plan),
+        files(&[(
+            "pages/Tasks.md",
+            "- Write it\n  status:: done\n- See [[state]]\n"
+        )])
+    );
+}
