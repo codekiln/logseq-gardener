@@ -12,7 +12,7 @@ see-also:: [[lsg/Ref/Logseq Compatibility]], [[lsg/Ref/Parity Tasks]], [[lsg/Ref
 		  | Tag a block with `#tag` | Untested | |
 		  | Reference a block with `((uuid))` | Untested | |
 		  | Write a task in today's journal, then finish it | Passes, run on the encode garden on 2026-12-15 | `mise run lsp:journeys` |
-		  | Rename a page and update its links | Untested | |
+		  | Rename a page from a link, and see its links follow | Passes, run on the encode garden on 2026-12-15 | `mise run lsp:journeys` |
 		  | See the pages under a namespace, then go to one | Passes in a page link's hover, run on the encode garden on 2026-12-15; the hierarchy of the page being edited is untested, see [Issue #1034](https://github.com/codekiln/logseq-gardener/issues/1034) | `mise run lsp:journeys` |
 	- ## Link a page I already link to, then follow the link
 		- For each sampled name, the journey takes these steps:
@@ -43,3 +43,14 @@ see-also:: [[lsg/Ref/Logseq Compatibility]], [[lsg/Ref/Parity Tasks]], [[lsg/Ref
 			- **:LsgTask on a block without a marker writes the workflow's first marker.** Write `- ` and the text on a new line and run `:LsgTask`. The line must start with `TODO` when the garden sets `:preferred-workflow :todo`, and with `LATER` otherwise.
 		- The sample takes up to three texts of the tasks the latest journals write, without their markers, and leaves out texts with a slash. When the journals write no task, it uses one stand-in text.
 		- On 2026-12-15 the encode garden, which sets `:preferred-workflow :todo` and turns time tracking off, passed every step for three task texts.
+	- ## Rename a page from a link, and see its links follow
+		- For each sampled page, the journey takes these steps:
+			- **Open today's journal** with `:LsgJournal`, and write `- [[name]]`.
+			- **The link leads to the page's file.** Go to definition must open a file.
+			- **Renaming it at the link removes the old file.** Run `vim.lsp.buf.rename` with the new name at the link, as `<leader>cr` does, then `:wall`. The page's old file must be gone.
+			- **The journal's link holds the new name.**
+			- **The new link leads to a file**, other than the old one.
+			- **No file links the old name.** No page or journal may write `[[name]]` or `[[name/`, in any letter case.
+			- **The files link the new name as often.** The pages and journals must write `[[new name]]` or `[[new name/` at least as often as they wrote the old name before the rename. A tag such as `#name` can become a link, so the count can grow.
+		- The sample takes up to three pages with a file that the latest journals link and that the garden links at most fifty times, leaving out a page on the same namespace path as one it took, since that page moves with the other's rename. Each is renamed to its name and ` Renamed`.
+		- On 2026-12-15 the encode garden passed every step for three pages, linked 2, 7 and 25 times, among them `Novation/Launchpad/Pro/Mk3`.
