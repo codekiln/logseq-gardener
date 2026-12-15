@@ -36,6 +36,7 @@ SCRIPTS = [
     ("namespace_hierarchy.lua", "See the pages under a namespace, then go to one"),
     ("write_a_task.lua", "Write a task in today's journal, then finish it"),
     ("rename_a_page.lua", "Rename a page from a link, and see its links follow"),
+    ("tag_a_block.lua", "Tag a block with a tag the garden uses, then follow the tag"),
 ]
 # A page renamed in the rename journey is linked at most this often in the garden, so one
 # rename rewrites a bounded number of files.
@@ -132,6 +133,22 @@ def under(name, garden_index):
             depth = len(prefix.split("/")) - 1
             rows.update("/".join(parts[:end]) for end in range(depth + 1, len(parts) + 1))
     return sorted(rows, key=lambda row: row.split("/"))
+
+
+def sample_tags(garden_index, journal_regex, count, seed):
+    """Names the garden writes as a tag, after `#` or in a `tags::` value, in any file, in a
+    repeatable order: the latest journals write few tags, so the sample reads the whole garden."""
+    names = {}
+    for occurrences in garden_index["occurrences"].values():
+        for place_kind, name, *_ in occurrences:
+            if place_kind not in ("#", "#[[", "tags::") or not name or name[0].isspace():
+                continue
+            kind = replay.classify(name, place_kind, garden_index, journal_regex)
+            if kind != "journal":
+                names.setdefault(replay.key(name), (name, kind))
+    chosen = random.Random(seed).sample(sorted(names), min(count, len(names)))
+    return [{"name": names[k][0], "kind": names[k][1], "has_file": names[k][1] in ("page with a file", "alias")}
+            for k in chosen]  # fmt: skip
 
 
 def sample_renames(journals, garden_index, journal_regex, count, seed):
@@ -270,14 +287,13 @@ def main():
         garden, journals, garden_index, replay.journal_pattern(title_format), args.per_kind, args.seed, args.prefix
     )
     hierarchy_rows = replay.config_value(garden, ":lsg/hierarchy-rows", ":logseq")
+    tags = sample_tags(garden_index, replay.journal_pattern(title_format), args.per_kind, args.seed)
     renames = sample_renames(journals, garden_index, replay.journal_pattern(title_format), args.per_kind, args.seed)
     tasks = sample_tasks(garden, journals, args.per_kind, args.seed)
     namespaces = sample_namespaces(journals, garden_index, 2 * args.per_kind, args.seed, hierarchy_rows == ":with-files")
 
     journeys = []
     with tempfile.TemporaryDirectory(prefix="lsg-journeys-") as work:
-        copy = os.path.join(work, "garden")
-        copy_garden(garden, copy)
         init = os.path.join(work, "init.lua")
         init_lua(init)
         samples = os.path.join(work, "samples.json")
@@ -286,6 +302,9 @@ def main():
         namespace_samples = os.path.join(work, "namespaces.json")
         with open(namespace_samples, "w", encoding="utf-8") as handle:
             json.dump(namespaces, handle)
+        tag_samples = os.path.join(work, "tags.json")
+        with open(tag_samples, "w", encoding="utf-8") as handle:
+            json.dump(tags, handle)
         rename_samples = os.path.join(work, "renames.json")
         with open(rename_samples, "w", encoding="utf-8") as handle:
             json.dump(renames, handle)
@@ -294,11 +313,16 @@ def main():
             json.dump(tasks, handle)
         env = dict(os.environ, PATH=os.path.dirname(lsg) + os.pathsep + os.environ["PATH"],
                    LSG_JOURNEY_SAMPLES=samples, LSG_JOURNEY_NAMESPACES=namespace_samples,
-                   LSG_JOURNEY_TASKS=task_samples, LSG_JOURNEY_RENAMES=rename_samples)  # fmt: skip
+                   LSG_JOURNEY_TASKS=task_samples, LSG_JOURNEY_RENAMES=rename_samples,
+                   LSG_JOURNEY_TAGS=tag_samples)  # fmt: skip
         for script, title in SCRIPTS:
             results_path = os.path.join(work, script + ".json")
             env["LSG_JOURNEY_RESULTS"] = results_path
             print(f"Journey: {title}", file=sys.stderr)
+            # Each journey types into a fresh copy, so one journey's edits, such as a rename,
+            # do not change the names another journey looks for.
+            copy = os.path.join(work, "garden-" + script.removesuffix(".lua"))
+            copy_garden(garden, copy)
             subprocess.run(
                 ["nvim", "--headless", "-n", "-i", "NONE", "-u", init, journals[-1], "-c", run_script(os.path.join(JOURNEYS, script))],
                 cwd=copy, env=env, timeout=900, check=False, stdout=subprocess.DEVNULL,
@@ -314,6 +338,7 @@ def main():
         "Names": f"{len(names)}, up to {args.per_kind} of each kind from the latest {len(journals)} journals, seed {args.seed}",
         "Namespaces": f"{len(namespaces)} with pages under them that the same journals link, or whose pages they link",
         "Hierarchy rows": hierarchy_rows,
+        "Tags": f"{len(tags)} names the garden writes as a tag, after # or in a tags:: value",
         "Renames": f"{len(renames)} pages with a file that the same journals link and the garden links at most "
         f"{RENAME_MAX_LINKS} times, each to its name and `{RENAME_SUFFIX.strip()}`",
         "Tasks": f"{len(tasks['samples'])} from the same journals, workflow {tasks['workflow']}, "
