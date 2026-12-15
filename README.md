@@ -59,7 +59,7 @@ The [documentation site](https://codekiln.github.io/logseq-gardener/) holds ever
 - [Command Line](https://codekiln.github.io/logseq-gardener/lsg/Ref/Command%20Line/) lists the commands, their JSON output and their exit codes.
 - [Architecture](https://codekiln.github.io/logseq-gardener/lsg/Architecture/) explains how the Rust SDK and the command line divide the work.
 - [Releases](https://codekiln.github.io/logseq-gardener/lsg/Releases/) explains how a merged pull request becomes a release.
-- [Contribute a Change](https://codekiln.github.io/logseq-gardener/lsg/How%20To/Contribute%20a%20Change/) shows how to take a change from plan to pull request, and [CONTRIBUTING.md](CONTRIBUTING.md) shows how to set up a checkout and run the project checks.
+- [Contribute a Change](https://codekiln.github.io/logseq-gardener/lsg/How%20To/Contribute%20a%20Change/) shows how to take a change from plan to pull request, and [CONTRIBUTING.md](CONTRIBUTING.md) shows how to run the project checks. First-time setup: `mise run setup`, once in a fresh clone.
 - [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) records the third-party code the project adapts, with its licenses and notices.
 
 ## License

@@ -5,7 +5,7 @@ see-also:: [[lsg/How To/Contribute a Change]], [[lsg/Ref/Publishing Cleanup Veri
 	- ## Overview
 		- Each OpenSpec implementation pull request gets a cleanup sub-issue under its implementation issue. After the implementation merges, the cleanup child tracks the rest of the change: syncing its requirements into the main specs, archiving the completed change, and a separate follow-up pull request. Follow these steps from the moment you submit an implementation pull request until its cleanup pull request merges.
 	- ## Prerequisites
-		- A checkout of [codekiln/logseq-gardener](https://github.com/codekiln/logseq-gardener) with its tools installed by `mise install`, which include the OpenSpec CLI.
+		- A checkout of [codekiln/logseq-gardener](https://github.com/codekiln/logseq-gardener) set up by `mise run setup`, which include the OpenSpec CLI.
 		- `gh`, signed in to an account that can create sub-issues.
 		- The OpenSpec skills [openspec-verify-change](https://github.com/codekiln/logseq-gardener/blob/main/.rulesync/skills/openspec-verify-change/SKILL.md), [openspec-sync-specs](https://github.com/codekiln/logseq-gardener/blob/main/.rulesync/skills/openspec-sync-specs/SKILL.md) and [openspec-archive-change](https://github.com/codekiln/logseq-gardener/blob/main/.rulesync/skills/openspec-archive-change/SKILL.md).
 	- ## Steps

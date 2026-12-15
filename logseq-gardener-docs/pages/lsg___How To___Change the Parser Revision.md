@@ -5,7 +5,7 @@ see-also:: [[lsg/Parser Adoption]], [[lsg/How To/Update Dependencies]]
 	- ## Overview
 		- The SDK manifest, [crates/logseq-gardener-sdk/Cargo.toml](https://github.com/codekiln/logseq-gardener/blob/main/crates/logseq-gardener-sdk/Cargo.toml), pins lsdoc to one git revision, and [THIRD_PARTY_NOTICES.md](https://github.com/codekiln/logseq-gardener/blob/main/THIRD_PARTY_NOTICES.md) records it. Follow these steps to move the SDK to another lsdoc revision and show that parsing still matches Logseq. [[lsg/Parser Adoption]] explains why the SDK uses lsdoc.
 	- ## Prerequisites
-		- A checkout of [codekiln/logseq-gardener](https://github.com/codekiln/logseq-gardener) with its tools installed by `mise install`.
+		- A checkout of [codekiln/logseq-gardener](https://github.com/codekiln/logseq-gardener) set up by `mise run setup`.
 		- The ghq checkouts that the [parser comparison guide](https://github.com/codekiln/logseq-gardener/blob/main/openspec/changes/archive/2026-11-13-parser-comparison-evidence/experiments/parser-comparison/README.md) lists, at the revisions it names.
 	- ## Steps
 		- ### 1. Rerun the comparisons

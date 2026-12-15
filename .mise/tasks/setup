@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+#MISE description="Set up this checkout for work: tools, Git hooks, AI config and Rust dependencies. Safe to rerun"
+#USAGE flag "-h --help" help="Show task help"
+set -euo pipefail
+# First-time setup of a fresh clone, or of a clone that has drifted, as codekiln's
+# repositories do it. A new worktree of a set-up clone needs nothing: the Git hooks live in
+# the clone's shared .git/hooks, and the post-checkout hook runs `rulesync generate`.
+# https://github.com/codekiln/logseq-encode-garden/blob/main/pages/My___Pref___Dev___Repo___Setup.md
+mise install
+lefthook install
+rulesync generate
+cargo fetch --locked
+echo "Set up. Run \`mise run ci\` to check the checkout."

@@ -4,6 +4,10 @@ targets: ["*"]
 description: "codekiln/logseq-gardener project instructions"
 ---
 
+First-time setup: `mise run setup`, once in a fresh clone. A new worktree of a set-up clone
+needs nothing: the clone's Git hooks are shared, and the post-checkout hook generates the AI
+configuration. The task is safe to rerun.
+
 ## OpenSpec
 
 Use OpenSpec for planned changes. Before creating or editing OpenSpec artifacts, load the
