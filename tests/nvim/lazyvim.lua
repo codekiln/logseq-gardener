@@ -61,7 +61,7 @@ end
 say("<Tab> in insert mode indents - Pear with its child, with tabs")
 vim.cmd("bwipeout!")
 
--- Marksman and markdownlint stay out of the garden. Marksman is a stand-in that answers
+-- Marksman and markdownlint stay out of the Logseq graph. Marksman is a stand-in that answers
 -- `initialize` in this process; markdownlint's condition is read from nvim-lint's settings.
 vim.lsp.config("marksman", {
   cmd = function()
@@ -99,7 +99,7 @@ vim.cmd.edit(vim.fn.fnameescape(page))
 local garden = vim.api.nvim_get_current_buf()
 vim.wait(1000)
 if #vim.lsp.get_clients({ name = "marksman", bufnr = garden }) > 0 then
-  fail("Marksman attached to the garden page in LazyVim")
+  fail("Marksman attached to the Logseq graph's page in LazyVim")
 end
 local outside = vim.fs.dirname(vim.fn.getcwd()) .. "/outside-notes.md"
 vim.fn.writefile({ "# Notes" }, outside)
@@ -108,9 +108,9 @@ local other = vim.api.nvim_get_current_buf()
 if not vim.wait(20000, function()
   return #vim.lsp.get_clients({ name = "marksman", bufnr = other }) > 0
 end, 50) then
-  fail("Marksman did not attach to a Markdown file outside the garden in LazyVim")
+  fail("Marksman did not attach to a Markdown file outside the Logseq graph in LazyVim")
 end
-say("Marksman attaches to a Markdown file outside the garden and not to the garden page")
+say("Marksman attaches to a Markdown file outside the Logseq graph and not to the Logseq graph's page")
 
 local markdownlint = require("lint").linters["markdownlint-cli2"]
 local condition = type(markdownlint) == "table" and markdownlint.condition
@@ -118,18 +118,18 @@ if type(condition) ~= "function" then
   fail("nvim-lint's markdownlint-cli2 has no condition")
 end
 if condition({ filename = page }) ~= false or condition({ filename = outside }) ~= true then
-  fail("markdownlint's condition is not false in the garden and true outside it")
+  fail("markdownlint's condition is not false in the Logseq graph and true outside it")
 end
-say("LazyVim runs markdownlint outside the garden and not in it")
+say("LazyVim runs markdownlint outside the Logseq graph and not in it")
 
--- No default key meets a LazyVim key. The check runs in the Markdown file outside the garden,
+-- No default key meets a LazyVim key. The check runs in the Markdown file outside the Logseq graph,
 -- where the plugin sets no key and the stand-in Marksman gives LazyVim's LSP keys; the outline
 -- keys replace LazyVim's keys on purpose.
 -- LazyVim sets its LSP keys after the client attaches; wait for its Code Action key.
 if not vim.wait(10000, function()
   return vim.fn.maparg("<leader>ca", "n") ~= ""
 end, 50) then
-  fail("LazyVim set no LSP keys in the Markdown file outside the garden, so the key check would test nothing")
+  fail("LazyVim set no LSP keys in the Markdown file outside the Logseq graph, so the key check would test nothing")
 end
 local outline = { ["<Tab>"] = true, ["<S-Tab>"] = true, ["<A-j>"] = true, ["<A-k>"] = true }
 for action, key in pairs(require("lsg").defaults.keys) do

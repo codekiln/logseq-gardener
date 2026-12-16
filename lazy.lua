@@ -17,7 +17,7 @@ return {
       },
     },
   },
-  -- LazyVim's markdownlint linter stays out of a garden buffer. `condition` is LazyVim's setting
+  -- LazyVim's markdownlint linter stays out of a Logseq graph's buffers. `condition` is LazyVim's setting
   -- for turning a linter off by context; nvim-lint alone ignores it.
   {
     "mfussenegger/nvim-lint",

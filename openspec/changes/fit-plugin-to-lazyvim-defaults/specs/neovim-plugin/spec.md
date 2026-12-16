@@ -1,21 +1,21 @@
 ## ADDED Requirements
 
-### Requirement: Keep Marksman and markdownlint out of a garden buffer
+### Requirement: Keep Marksman and markdownlint out of a Logseq graph's buffers
 
-Unless the option `exclude_markdown_tools` is `false`, a `markdown` buffer in a garden SHALL get no Marksman client and no diagnostics from LazyVim's `markdownlint-cli2` linter. `setup` SHALL set the `root_dir` of the server `marksman` with `vim.lsp.config`, to a function that calls `on_dir` only for a buffer outside a garden, with the root found from Marksman's `root_markers`. `lazy.lua` SHALL hold an optional spec for `mfussenegger/nvim-lint` that sets LazyVim's `condition` for the linter `markdownlint-cli2` to false for a file in a garden. A Markdown buffer outside a garden SHALL keep both tools as LazyVim sets them.
+Unless the option `exclude_markdown_tools` is `false`, a `markdown` buffer in a Logseq graph SHALL get no Marksman client and no diagnostics from LazyVim's `markdownlint-cli2` linter. `setup` SHALL set the `root_dir` of the server `marksman` with `vim.lsp.config`, to a function that calls `on_dir` only for a buffer outside a Logseq graph, with the root found from Marksman's `root_markers`. `lazy.lua` SHALL hold an optional spec for `mfussenegger/nvim-lint` that sets LazyVim's `condition` for the linter `markdownlint-cli2` to false for a file in a Logseq graph. A Markdown buffer outside a Logseq graph SHALL keep both tools as LazyVim sets them.
 
-#### Scenario: A garden page in LazyVim
+#### Scenario: A page of a Logseq graph in LazyVim
 
 - **WHEN** LazyVim with the `lang.markdown` extra opens `pages/Recipes.md` in the fixture garden
 - **THEN** a `logseq_gardener` client is attached to the buffer and no `marksman` client is
 - **AND** the buffer has no diagnostic whose source is `markdownlint`
 
-#### Scenario: A garden in a subfolder of a repository
+#### Scenario: A Logseq graph in a subfolder of a repository
 
-- **WHEN** LazyVim opens a page of a garden whose folder sits inside a git repository
+- **WHEN** LazyVim opens a page of a Logseq graph whose folder sits inside a git repository
 - **THEN** no `marksman` process starts for that buffer
 
-#### Scenario: A Markdown file beside a garden
+#### Scenario: A Markdown file beside a Logseq graph
 
 - **WHEN** LazyVim opens a Markdown file in a git repository, with no `logseq/config.edn` at or above the file
 - **THEN** a `marksman` client attaches with the repository's root as its root
@@ -23,24 +23,24 @@ Unless the option `exclude_markdown_tools` is `false`, a `markdown` buffer in a 
 
 #### Scenario: Turn the option off
 
-- **WHEN** `setup` runs with `exclude_markdown_tools = false` and LazyVim opens a garden page
+- **WHEN** `setup` runs with `exclude_markdown_tools = false` and LazyVim opens a page of a Logseq graph
 - **THEN** a `marksman` client attaches to the buffer beside `logseq_gardener`
 
 #### Scenario: A config without Marksman or nvim-lint
 
-- **WHEN** a config with neither nvim-lspconfig nor nvim-lint calls `require("lsg").setup()` and opens a garden page
+- **WHEN** a config with neither nvim-lspconfig nor nvim-lint calls `require("lsg").setup()` and opens a page of a Logseq graph
 - **THEN** Neovim reports no error and the buffer's only client is `logseq_gardener`
 
-### Requirement: Tell another config which garden a buffer is in
+### Requirement: Tell another config which Logseq graph a buffer is in
 
 `require("lsg").garden_root(bufnr)` SHALL return the folder at or above the buffer that holds `logseq/config.edn`, or nil when there is none. It SHALL use the test that decides where `lsg lsp` starts.
 
-#### Scenario: A buffer in a garden
+#### Scenario: A buffer in a Logseq graph
 
 - **WHEN** a config calls `require("lsg").garden_root(bufnr)` for the buffer of `pages/Recipes.md` in the fixture garden
 - **THEN** the call returns the fixture garden's folder
 
-#### Scenario: A buffer outside a garden
+#### Scenario: A buffer outside a Logseq graph
 
 - **WHEN** a config calls `require("lsg").garden_root(bufnr)` for a Markdown file with no `logseq/config.edn` at or above it
 - **THEN** the call returns nil
@@ -48,7 +48,7 @@ Unless the option `exclude_markdown_tools` is `false`, a `markdown` buffer in a 
 #### Scenario: A config with its own Marksman root
 
 - **WHEN** a config sets its own `root_dir` for `marksman`, and that function returns without calling `on_dir` when `garden_root` returns a folder
-- **THEN** no `marksman` client attaches to a garden page
+- **THEN** no `marksman` client attaches to a page of a Logseq graph
 
 ### Requirement: Default keys meet no LazyVim key
 
@@ -56,7 +56,7 @@ With LazyVim's `mapleader`, Space, and LazyVim's `maplocalleader`, `\`, no key i
 
 #### Scenario: The default keys
 
-- **WHEN** LazyVim with the `lang.markdown` extra opens a Markdown file outside a garden
+- **WHEN** LazyVim with the `lang.markdown` extra opens a Markdown file outside a Logseq graph
 - **THEN** `mapcheck` returns nothing for each default key in normal mode, and for the task and priority keys in visual mode
 
 #### Scenario: A new default lands on a LazyVim key
@@ -68,11 +68,11 @@ With LazyVim's `mapleader`, Space, and LazyVim's `maplocalleader`, `\`, no key i
 
 ### Requirement: Health check
 
-`:checkhealth lsg` SHALL report whether `lsg` is on `PATH`, the version `lsg --version` prints beside the plugin's version, read from `version` in the plugin's `Cargo.toml`, whether Neovim is 0.12 or newer, whether the current buffer is in a garden, and whether a `logseq_gardener` client is attached to it. It SHALL warn when `lsg` is older than the plugin. It SHALL warn when `vim.g.maplocalleader` equals `vim.g.mapleader`, saying that the plugin's `<localleader>` keys then share their first key with the `<leader>` menus, and naming the `keys` option. It SHALL warn when a `marksman` client is attached to a garden buffer while `exclude_markdown_tools` is on.
+`:checkhealth lsg` SHALL report whether `lsg` is on `PATH`, the version `lsg --version` prints beside the plugin's version, read from `version` in the plugin's `Cargo.toml`, whether Neovim is 0.12 or newer, whether the current buffer is in a Logseq graph, and whether a `logseq_gardener` client is attached to it. It SHALL warn when `lsg` is older than the plugin. It SHALL warn when `vim.g.maplocalleader` equals `vim.g.mapleader`, saying that the plugin's `<localleader>` keys then share their first key with the `<leader>` menus, and naming the `keys` option. It SHALL warn when a `marksman` client is attached to a garden buffer while `exclude_markdown_tools` is on.
 
 #### Scenario: Matching versions
 
-- **WHEN** `lsg --version` prints the version in the plugin's `Cargo.toml` and `:checkhealth lsg` runs in a garden page
+- **WHEN** `lsg --version` prints the version in the plugin's `Cargo.toml` and `:checkhealth lsg` runs in a page of a Logseq graph
 - **THEN** every item reports OK
 
 #### Scenario: An older lsg
@@ -98,13 +98,13 @@ With LazyVim's `mapleader`, Space, and LazyVim's `maplocalleader`, `\`, no key i
 
 #### Scenario: Another config replaced Marksman's root
 
-- **WHEN** a config sets its own `root_dir` for `marksman` that starts it in a garden, and `:checkhealth lsg` runs in a garden page
+- **WHEN** a config sets its own `root_dir` for `marksman` that starts it in a Logseq graph, and `:checkhealth lsg` runs in a page of a Logseq graph
 - **THEN** the report warns that Marksman is attached to the buffer
 - **AND** its advice gives a `root_dir` function that calls `require("lsg").garden_root`, ready to paste, and names `:lsp stop marksman` to stop Marksman in the running session
 
 ### Requirement: Check the plugin inside LazyVim
 
-`mise run nvim:lazyvim-check` SHALL start LazyVim at a pinned commit in a temporary config folder with the `lang.markdown` extra, blink.cmp, the install spec loading the plugin from the checkout and a second spec that gives nvim-lspconfig an `init`, open a page of a copy of the fixture garden, and fail unless the client attaches, `\jj` opens today's journal, `<Tab>` in insert mode indents a block with its children, the window folds with `vim.lsp.foldexpr()`, and saving the unchanged page leaves its file unchanged. It SHALL also fail unless the garden page has no `marksman` client, a Markdown file beside the garden has a `marksman` client, nvim-lint's `condition` for `markdownlint-cli2` is false for the garden page and true for the file beside it, and no default key meets a LazyVim key. CI SHALL run the task.
+`mise run nvim:lazyvim-check` SHALL start LazyVim at a pinned commit in a temporary config folder with the `lang.markdown` extra, blink.cmp, the install spec loading the plugin from the checkout and a second spec that gives nvim-lspconfig an `init`, open a page of a copy of the fixture garden, and fail unless the client attaches, `\jj` opens today's journal, `<Tab>` in insert mode indents a block with its children, the window folds with `vim.lsp.foldexpr()`, and saving the unchanged page leaves its file unchanged. It SHALL also fail unless the page of a Logseq graph has no `marksman` client, a Markdown file beside the garden has a `marksman` client, nvim-lint's `condition` for `markdownlint-cli2` is false for the page of a Logseq graph and true for the file beside it, and no default key meets a LazyVim key. CI SHALL run the task.
 
 #### Scenario: Run the check
 
@@ -116,7 +116,7 @@ With LazyVim's `mapleader`, Space, and LazyVim's `maplocalleader`, `\`, no key i
 - **WHEN** a change makes the plugin's keys depend on nvim-lspconfig's `init`
 - **THEN** the task fails
 
-#### Scenario: Marksman starts in a garden
+#### Scenario: Marksman starts in a Logseq graph
 
 - **WHEN** a change removes the plugin's `root_dir` for `marksman`
-- **THEN** the task fails and says that Marksman attached to the garden page
+- **THEN** the task fails and says that Marksman attached to the page of a Logseq graph

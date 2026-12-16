@@ -131,7 +131,7 @@ function M.check_local_leader(config)
   )
 end
 
--- Warn when Marksman is attached to a garden buffer although the plugin keeps it out, which
+-- Warn when Marksman is attached to a Logseq graph's buffer although the plugin keeps it out, which
 -- happens when another config sets its own Marksman `root_dir`.
 ---@param bufnr integer
 ---@param config lsg.Config
@@ -142,9 +142,9 @@ function M.check_marksman(bufnr, config)
   if #vim.lsp.get_clients({ name = "marksman", bufnr = bufnr }) == 0 then
     return
   end
-  vim.health.warn("Marksman is attached to this garden buffer, so another config replaced the plugin's root_dir for it", {
+  vim.health.warn("Marksman is attached to this buffer in a Logseq graph, so another config replaced the plugin's root_dir for it", {
     "To stop it now, run  :lsp stop marksman",
-    "To keep it out of gardens, start your own Marksman root_dir with the plugin's test:",
+    "To keep it out of Logseq graphs, start your own Marksman root_dir with the plugin's test:",
     '  root_dir = function(bufnr, on_dir) if require("lsg").garden_root(bufnr) then return end on_dir(vim.fs.root(bufnr, { ".marksman.toml", ".git" })) end',
   })
 end

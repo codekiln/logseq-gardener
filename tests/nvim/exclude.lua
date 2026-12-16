@@ -1,6 +1,6 @@
 -- `exclude_markdown_tools`, on by default, on pages/Recipes.md of a copy of the LSP fixture garden:
--- a stand-in Marksman starts for a Markdown file outside the garden and not for the garden page,
--- markdownlint's condition is false in the garden only, and the health check's warnings give
+-- a stand-in Marksman starts for a Markdown file outside the Logseq graph and not for the Logseq graph's page,
+-- markdownlint's condition is false in the Logseq graph only, and the health check's warnings give
 -- their fixes. Run by `mise run lsp:nvim-check`.
 local function fail(message)
   io.stderr:write("error: " .. message .. "\n")
@@ -42,7 +42,7 @@ end, 50) then
 end
 vim.wait(500)
 if #vim.lsp.get_clients({ name = "marksman", bufnr = garden }) > 0 then
-  fail("Marksman attached to the garden page")
+  fail("Marksman attached to the Logseq graph's page")
 end
 
 local lsg = require("lsg")
@@ -53,10 +53,10 @@ end
 local page = vim.api.nvim_buf_get_name(garden)
 local exclude = require("lsg.exclude")
 if exclude.lint_enabled({ filename = page }) then
-  fail("markdownlint's condition is true for the garden page")
+  fail("markdownlint's condition is true for the Logseq graph's page")
 end
 
--- A Markdown file beside the garden, outside it.
+-- A Markdown file beside the Logseq graph, outside it.
 local outside = vim.fs.dirname(root) .. "/outside-notes.md"
 vim.fn.writefile({ "# Notes" }, outside)
 vim.cmd.edit(vim.fn.fnameescape(outside))
@@ -64,13 +64,13 @@ local other = vim.api.nvim_get_current_buf()
 if not vim.wait(20000, function()
   return #vim.lsp.get_clients({ name = "marksman", bufnr = other }) > 0
 end, 50) then
-  fail("Marksman did not attach to a Markdown file outside the garden")
+  fail("Marksman did not attach to a Markdown file outside the Logseq graph")
 end
 if lsg.garden_root(other) ~= nil then
   fail("garden_root found a garden for a file outside it")
 end
 if not exclude.lint_enabled({ filename = outside }) then
-  fail("markdownlint's condition is false outside the garden")
+  fail("markdownlint's condition is false outside the Logseq graph")
 end
 
 -- The health check's warnings, each with advice that gives the fix.
@@ -105,5 +105,5 @@ end
 if not warnings[2].advice:find(":lsp stop marksman", 1, true) or not warnings[2].advice:find('require("lsg").garden_root', 1, true) then
   fail("the Marksman warning does not give its fixes: " .. warnings[2].advice)
 end
-io.stdout:write("Marksman starts outside the garden and not in it, markdownlint's condition is false in the garden only, and both health warnings give their fixes\n")
+io.stdout:write("Marksman starts outside the Logseq graph and not in it, markdownlint's condition is false in the Logseq graph only, and both health warnings give their fixes\n")
 vim.cmd("qall!")

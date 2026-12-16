@@ -25,7 +25,7 @@ see-also:: [[lsg/Ref/Command Line]], [[lsg/Ref/Language Server/Performance]], [[
 				  ```
 			- The plugin starts the server only for a Markdown buffer inside a folder that holds `logseq/config.edn`, and passes that folder to the server as the garden. Markdown files anywhere else keep the servers you already use.
 		- ### 2. Check that the server attached
-			- Open a page of your garden and run `:checkhealth lsg`. The report shows your Neovim version, the version of `lsg`, whether the buffer is in a garden and whether the server attached. When `lsg` is older than the plugin, the report says so; update `lsg` with mise. The report also warns when your local leader is the same key as your leader, or when Marksman runs in a garden page, and each warning gives the line to add to your config.
+			- Open a page of your garden and run `:checkhealth lsg`. The report shows your Neovim version, the version of `lsg`, whether the buffer is in a garden and whether the server attached. When `lsg` is older than the plugin, the report says so; update `lsg` with mise. The report also warns when your local leader is the same key as your leader, or when Marksman runs in a page of your Logseq graph, and each warning gives the line to add to your config.
 			- `:Lsg status` shows the garden the server read, how many pages and journals it holds, and the server's version.
 		- ### 3. Learn the keys
 			- In a garden buffer the plugin adds these keys. `\` is LazyVim's local leader, the key Vim keeps for keys that belong to one kind of file; with another `maplocalleader`, press that key in place of `\`. which-key shows the keys under `\` as the `garden` group. If you set `maplocalleader` to Space, the same key as LazyVim's leader, the plugin's keys share their first key with LazyVim's Space menus: `\c` becomes `<Space>c`, beside the code menu. `:checkhealth lsg` warns about this and gives the line that puts `\` back.
@@ -77,8 +77,8 @@ see-also:: [[lsg/Ref/Command Line]], [[lsg/Ref/Language Server/Performance]], [[
 				- `keep_format`: save a garden page without LazyVim's Markdown formatter, so your tabs and bullets stay as Logseq writes them;
 				- `editing`: Logseq's outline keys;
 				- `hide_path_source`: turn off blink.cmp's file path completion in a garden, where the server completes links to asset files.
-				- `exclude_markdown_tools`: keep Marksman and LazyVim's markdownlint linter out of a garden, where they report Logseq's own Markdown as errors. Markdown files outside a garden keep both.
-			- When your own config sets a `root_dir` for Marksman, it replaces the plugin's. Start it with the plugin's garden test so Marksman stays out of gardens:
+				- `exclude_markdown_tools`: keep Marksman and LazyVim's markdownlint linter out of a Logseq graph, a folder that holds `logseq/config.edn`, where they report Logseq's own Markdown as errors. Markdown files outside a Logseq graph, such as an Obsidian vault, keep both.
+			- When your own config sets a `root_dir` for Marksman, it replaces the plugin's. Start it with the plugin's test for a Logseq graph, so Marksman stays out of Logseq graphs:
 				- ```lua
 				  vim.lsp.config("marksman", {
 				    root_dir = function(bufnr, on_dir)
@@ -252,7 +252,7 @@ see-also:: [[lsg/Ref/Command Line]], [[lsg/Ref/Language Server/Performance]], [[
 	- ## Troubleshooting
 		- If no client attaches, run `:checkhealth lsg`. It checks that a folder at or above the file holds `logseq/config.edn` and that Neovim can run `lsg`. The buffer's filetype must be `markdown`.
 		- If Neovim reports that `lsg` is not executable, run `command -v lsg` in the shell you start Neovim from. [[lsg/How To/Install with mise]] shows how to put `lsg` on your `PATH`.
-		- If Marksman or another Markdown server reports every link to a page without a file as an error, run `:checkhealth lsg`. The plugin keeps Marksman out of gardens unless your config sets its own Marksman `root_dir`; step 4 shows how to start that function with `require("lsg").garden_root`. In Logseq, linking a page is how you create it, so the error is wrong for a garden.
+		- If Marksman or another Markdown server reports every link to a page without a file as an error, run `:checkhealth lsg`. The plugin keeps Marksman out of Logseq graphs unless your config sets its own Marksman `root_dir`; step 4 shows how to start that function with `require("lsg").garden_root`. In Logseq, linking a page is how you create it, so the error is wrong for a Logseq graph.
 		- `:lua vim.cmd.edit(vim.lsp.log.get_filename())` opens the log that holds the server's messages.
 		- If a table's top and bottom borders sit left of its rows, the table is in a nested block and render-markdown.nvim is measuring the tabs before it as one column each. [[lsg/Rendering in Neovim]] explains why the fix belongs to the renderer. Until render-markdown.nvim releases a fix, load a fork that carries it:
 		  ```lua
