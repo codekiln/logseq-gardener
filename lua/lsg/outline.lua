@@ -1,4 +1,4 @@
--- Logseq's outline editing in a garden buffer: new blocks from Enter, `o` and `O`; Tab and
+-- Logseq's outline editing in a Logseq graph buffer: new blocks from Enter, `o` and `O`; Tab and
 -- Shift+Tab to indent and outdent a block with its children; Alt+j and Alt+k to move a block with
 -- its children; and `gq` that wraps a long block without breaking a link.
 local M = {}
@@ -48,7 +48,7 @@ local function wrap_block_line(line, width)
   return lines
 end
 
--- `gq` in a garden buffer. LazyVim's `formatexpr` sends `gq` to prettier, which writes `* `
+-- `gq` in a Logseq graph buffer. LazyVim's `formatexpr` sends `gq` to prettier, which writes `* `
 -- for each `- ` and joins nested blocks into one line. Vim's own formatter joins property
 -- lines and code into the text. This one wraps each long line in the range and joins none, and
 -- leaves property lines, code blocks, `#+BEGIN_…` blocks, headings and tables as they are.
@@ -104,7 +104,7 @@ local function outline(lines)
   return starts, in_code
 end
 
--- Whether `:editor/logical-outdenting? true` is set in the garden's `logseq/config.edn`.
+-- Whether `:editor/logical-outdenting? true` is set in the Logseq graph's `logseq/config.edn`.
 local function logical_outdenting(root)
   local ok, lines = pcall(vim.fn.readfile, root .. "/logseq/config.edn")
   if not ok then
@@ -372,7 +372,7 @@ end
 M.indent_outdent_block = indent_outdent_block
 M.move_block = move_block
 
--- Set the editing options and keys in a garden buffer.
+-- Set the editing options and keys in a Logseq graph buffer.
 ---@param buf integer
 function M.attach(buf)
   -- In Logseq, Enter at the end of a block starts a new block at the same level, and Enter

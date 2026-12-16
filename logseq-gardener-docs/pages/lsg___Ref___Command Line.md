@@ -1,5 +1,5 @@
 tags:: [[Diataxis/Reference]]
-see-also:: [[lsg/How To/Look Up a Page File]], [[lsg/How To/Edit a Garden in Neovim]], [[lsg/Ref/Language Server/Performance]], [[lsg/Ref/Publish Options]]
+see-also:: [[lsg/How To/Look Up a Page File]], [[lsg/How To/Edit a Logseq Graph in Neovim]], [[lsg/Ref/Language Server/Performance]], [[lsg/Ref/Publish Options]]
 
 - # Command Line Reference
 	- ## Overview
@@ -12,7 +12,7 @@ see-also:: [[lsg/How To/Look Up a Page File]], [[lsg/How To/Edit a Garden in Neo
 			- `lsg lookup NAME --graph PATH --filename-format legacy|triple-lowbar` prints the source file of the page that `NAME` names, so an editor or agent can open it. [[lsg/How To/Look Up a Page File]] shows how to use it, and Lookup matching below gives its rules.
 			- `lsg lookup help`, `lsg lookup --help` and `lsg lookup -h` show its documentation.
 		- ### lsp
-			- `lsg lsp` serves the Language Server Protocol (LSP) for a garden on standard input and output. An editor starts it; [[lsg/How To/Edit a Garden in Neovim]] gives the Neovim configuration. Language server below describes what it reads and answers.
+			- `lsg lsp` serves the Language Server Protocol (LSP) for a garden on standard input and output. An editor starts it; [[lsg/How To/Edit a Logseq Graph in Neovim]] gives the Neovim configuration. Language server below describes what it reads and answers.
 			- `lsg lsp help`, `lsg lsp --help` and `lsg lsp -h` show its documentation without starting a server.
 		- ### publish
 			- `lsg publish` generates a static site from selected namespaces of a garden. [[lsg/Ref/Publish Options]] lists its options and its JSON report, and [[lsg/How To/Publish Selected Namespaces]] walks through a first site.

@@ -10,7 +10,7 @@ local M = {}
 local function client_for(bufnr, command)
   local client = server.client(bufnr)
   if not client then
-    vim.notify("lsg lsp is not attached to this buffer. Open a page of a Logseq garden.", vim.log.levels.WARN)
+    vim.notify("lsg lsp is not attached to this buffer. Open a page of a Logseq graph.", vim.log.levels.WARN)
     return nil
   end
   if command and not server.offers(client, command) then
@@ -40,7 +40,7 @@ function M.journal(day)
   local bufnr = vim.api.nvim_get_current_buf()
   local client = server.client(bufnr) or vim.lsp.get_clients({ name = server.name })[1]
   if not client then
-    vim.notify("lsg lsp is not running. Open a page of a Logseq garden first.", vim.log.levels.WARN)
+    vim.notify("lsg lsp is not running. Open a page of a Logseq graph first.", vim.log.levels.WARN)
     return
   end
   if not server.offers(client, "lsg.openJournal") then
@@ -57,7 +57,7 @@ end
 -- Opens the page `name` names. A page without a file opens as a new buffer at the file Logseq
 -- would create, holding one empty bullet, as Logseq saves an empty block.
 --
--- In a garden that sets `:lsg/url-safe-page-names true`, the server opens nothing for a new
+-- In a Logseq graph that sets `:lsg/url-safe-page-names true`, the server opens nothing for a new
 -- name that is not URL-safe and answers with a suggested name; this asks which name to use.
 ---@param client vim.lsp.Client
 ---@param name string
@@ -79,7 +79,7 @@ local function open_page(client, name, keep_name)
       end
       table.insert(choices, name)
       vim.ui.select(choices, {
-        prompt = ("%s is not URL-safe in this garden. Open which page?"):format(name),
+        prompt = ("%s is not URL-safe in this Logseq graph. Open which page?"):format(name),
         format_item = function(choice)
           return choice == name and choice .. " (keep the name)" or choice
         end,

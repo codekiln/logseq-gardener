@@ -1,5 +1,5 @@
 -- The plugin with its defaults, on pages/Recipes.md of a copy of the LSP fixture garden: the keys
--- it maps in a garden buffer, the `:Lsg` completion, the warnings, the health check and the
+-- it maps in a Logseq graph buffer, the `:Lsg` completion, the warnings, the health check and the
 -- display settings. Run by `mise run lsp:nvim-check`.
 local function fail(message)
   io.stderr:write("error: " .. message .. "\n")
@@ -38,7 +38,7 @@ local expected = {
 for lhs, desc in pairs(expected) do
   local map = vim.fn.maparg(lhs, "n", false, true)
   if map.buffer ~= 1 or map.desc ~= desc then
-    fail(("%s in a garden buffer is %s, expected a buffer key %q"):format(lhs, vim.inspect(map), desc))
+    fail(("%s in a Logseq graph buffer is %s, expected a buffer key %q"):format(lhs, vim.inspect(map), desc))
   end
 end
 for _, lhs in ipairs({ "\\t", "\\a" }) do
@@ -46,7 +46,7 @@ for _, lhs in ipairs({ "\\t", "\\a" }) do
     fail(lhs .. " has no visual-mode key")
   end
 end
-say("a garden buffer maps \\jj, \\jt, \\jy, ]j, [j, \\p, \\P, \\h, \\u, \\yr, \\ye, \\t, \\a, \\b and \\c, with their descriptions")
+say("a Logseq graph buffer maps \\jj, \\jt, \\jy, ]j, [j, \\p, \\P, \\h, \\u, \\yr, \\ye, \\t, \\a, \\b and \\c, with their descriptions")
 
 local names = vim.fn.getcompletion("Lsg ", "cmdline")
 local want = { "journal", "page", "hierarchy", "unlinked", "status", "ref", "embed", "task", "priority" }
@@ -63,10 +63,10 @@ if vim.wo.foldexpr ~= "v:lua.vim.lsp.foldexpr()" then
   fail("foldexpr is " .. vim.wo.foldexpr)
 end
 if not vim.lsp.inlay_hint.is_enabled({ bufnr = garden_buf }) then
-  fail("inlay hints are off in a garden buffer")
+  fail("inlay hints are off in a Logseq graph buffer")
 end
 if not vim.lsp.codelens.is_enabled({ bufnr = garden_buf }) then
-  fail("code lenses are off in a garden buffer")
+  fail("code lenses are off in a Logseq graph buffer")
 end
 if vim.b[garden_buf].autoformat ~= false then
   fail("vim.b.autoformat is " .. vim.inspect(vim.b[garden_buf].autoformat))
@@ -75,29 +75,29 @@ local hl = vim.api.nvim_get_hl(0, { name = "LsgHighlight" })
 if hl.bg ~= 0xfef3ac or hl.fg ~= 0x262626 then
   fail("LsgHighlight is " .. vim.inspect(hl))
 end
-say("a garden buffer folds with the server, shows inlay hints and code lenses, skips autoformat, and LsgHighlight is defined")
+say("a Logseq graph buffer folds with the server, shows inlay hints and code lenses, skips autoformat, and LsgHighlight is defined")
 
--- The health check, run from the garden buffer.
+-- The health check, run from the Logseq graph buffer.
 vim.cmd("checkhealth lsg")
 local report = table.concat(vim.api.nvim_buf_get_lines(0, 0, -1, false), "\n")
-for _, text in ipairs({ "OK Neovim", "OK lsg ", "OK This buffer is in the garden", "OK lsg lsp is attached" }) do
+for _, text in ipairs({ "OK Neovim", "OK lsg ", "OK This buffer is in the Logseq graph", "OK lsg lsp is attached" }) do
   if not report:find(text, 1, true) then
     fail(":checkhealth lsg lacks " .. text .. ":\n" .. report)
   end
 end
 vim.cmd("tabclose")
-say(":checkhealth lsg reports Neovim, lsg's version, the garden and the attached client")
+say(":checkhealth lsg reports Neovim, lsg's version, the Logseq graph and the attached client")
 
--- A Markdown file outside the garden: no client, no keys, and a warning from :Lsg.
+-- A Markdown file outside the Logseq graph: no client, no keys, and a warning from :Lsg.
 local outside = vim.fn.tempname() .. ".md"
 vim.fn.writefile({ "- A note" }, outside)
 vim.cmd.edit(outside)
 vim.wait(500)
 if #vim.lsp.get_clients({ name = "logseq_gardener", bufnr = 0 }) > 0 then
-  fail("a client attached to a Markdown file outside the garden")
+  fail("a client attached to a Markdown file outside the Logseq graph")
 end
 if vim.fn.maparg("\\jj", "n") ~= "" then
-  fail("\\jj is mapped outside the garden")
+  fail("\\jj is mapped outside the Logseq graph")
 end
 local warnings = {}
 local notify = vim.notify
@@ -107,12 +107,12 @@ end
 vim.cmd("Lsg task")
 vim.notify = notify
 if #warnings ~= 1 or warnings[1].level ~= vim.log.levels.WARN or not warnings[1].message:find("not attached", 1, true) then
-  fail(":Lsg task outside the garden notified " .. vim.inspect(warnings))
+  fail(":Lsg task outside the Logseq graph notified " .. vim.inspect(warnings))
 end
 if table.concat(vim.api.nvim_buf_get_lines(0, 0, -1, false), "\n") ~= "- A note" then
-  fail(":Lsg task outside the garden changed the buffer")
+  fail(":Lsg task outside the Logseq graph changed the buffer")
 end
-say("a Markdown file outside the garden has no client and no keys, and :Lsg task warns: " .. warnings[1].message)
+say("a Markdown file outside the Logseq graph has no client and no keys, and :Lsg task warns: " .. warnings[1].message)
 
 -- An lsg without a command: the subcommand names the missing command.
 vim.cmd.buffer(garden_buf)

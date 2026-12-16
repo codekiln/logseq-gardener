@@ -81,7 +81,7 @@ function M.check()
   end
   local root = server.garden_root(bufnr)
   if root then
-    health.ok("This buffer is in the garden " .. root)
+    health.ok("This buffer is in the Logseq graph " .. root)
     if server.client(bufnr) then
       health.ok("lsg lsp is attached to this buffer")
     else
@@ -89,7 +89,7 @@ function M.check()
     end
     M.check_marksman(bufnr, config)
   else
-    health.info("This buffer is not in a Logseq garden (no logseq/config.edn at or above it)")
+    health.info("This buffer is not in a Logseq graph (no logseq/config.edn at or above it)")
   end
   M.check_local_leader(config)
 end

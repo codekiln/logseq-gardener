@@ -27,7 +27,7 @@ end
 vim.cmd.edit("pages/Outline scratch.md")
 vim.bo.filetype = "markdown"
 if vim.fn.maparg("<Tab>", "i", false, true).buffer ~= 1 then
-  fail("<Tab> is not mapped in insert mode in a garden buffer")
+  fail("<Tab> is not mapped in insert mode in a Logseq graph buffer")
 end
 
 -- Tab in insert mode indents a block with its children under the block before it.

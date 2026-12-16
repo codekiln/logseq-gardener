@@ -1,4 +1,4 @@
--- How a garden buffer looks: folds by block, the text of referenced blocks, the namespace code
+-- How a Logseq graph buffer looks: folds by block, the text of referenced blocks, the namespace code
 -- lens, Logseq's highlight colour, and saving without LazyVim's Markdown formatter.
 local server = require("lsg.server")
 

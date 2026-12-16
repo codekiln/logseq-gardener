@@ -12,5 +12,5 @@ end, {
   complete = function(arg_lead, cmdline)
     return require("lsg.commands").complete(arg_lead, cmdline)
   end,
-  desc = "Logseq garden: journal, page, hierarchy, unlinked, status, ref, embed, task, priority",
+  desc = "Logseq graph: journal, page, hierarchy, unlinked, status, ref, embed, task, priority",
 })

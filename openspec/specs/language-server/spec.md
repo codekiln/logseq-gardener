@@ -113,7 +113,7 @@ The server SHALL answer `lsg/status` with the garden root, the filename format, 
 
 ### Requirement: Documented Neovim setup
 
-The docs graph SHALL hold the page `lsg/How To/Edit a Garden in Neovim`, which SHALL begin with the lazy.nvim spec that installs the Neovim plugin, then give the plugin's default keys and options, a setup for Neovim without lazy.nvim, and LazyVim's keys that follow a link, list references and show a hover. `lsg/Ref/Command Line` SHALL link to the page. In this spec, the documented configuration is the plugin with its default options. `mise run lsp:nvim-check` SHALL run `nvim --headless --clean` with the checkout added to `runtimepath` and `require("lsg").setup()` against a copy of the fixture garden, and fail unless the client attaches to a page buffer, answers `lsg/status`, and `vim.lsp.buf.definition()` opens the file a fixture link leads to, for a page with a file and for a page without one. `mise run ci` SHALL run the task, with Neovim pinned in `mise.toml`.
+The docs graph SHALL hold the page `lsg/How To/Edit a Logseq Graph in Neovim`, which SHALL begin with the lazy.nvim spec that installs the Neovim plugin, then give the plugin's default keys and options, a setup for Neovim without lazy.nvim, and LazyVim's keys that follow a link, list references and show a hover. `lsg/Ref/Command Line` SHALL link to the page. In this spec, the documented configuration is the plugin with its default options. `mise run lsp:nvim-check` SHALL run `nvim --headless --clean` with the checkout added to `runtimepath` and `require("lsg").setup()` against a copy of the fixture garden, and fail unless the client attaches to a page buffer, answers `lsg/status`, and `vim.lsp.buf.definition()` opens the file a fixture link leads to, for a page with a file and for a page without one. `mise run ci` SHALL run the task, with Neovim pinned in `mise.toml`.
 
 #### Scenario: Run the documented configuration
 
@@ -489,7 +489,7 @@ The server SHALL answer `textDocument/rename` on a property key with one `Worksp
 
 ### Requirement: Fold the outline in Neovim
 
-The page `lsg/How To/Edit a Garden in Neovim` SHALL say that the plugin folds a page's outline by block and closes the blocks Logseq shows collapsed when a page opens, and how to turn that off. `mise run lsp:nvim-check` SHALL fail unless, with the plugin's defaults, closing the fold at a block's bullet hides that block's children and leaves the next top-level block visible.
+The page `lsg/How To/Edit a Logseq Graph in Neovim` SHALL say that the plugin folds a page's outline by block and closes the blocks Logseq shows collapsed when a page opens, and how to turn that off. `mise run lsp:nvim-check` SHALL fail unless, with the plugin's defaults, closing the fold at a block's bullet hides that block's children and leaves the next top-level block visible.
 
 #### Scenario: Fold a block in Neovim
 
@@ -638,7 +638,7 @@ When the client supports `window/showDocument`, the server SHALL send that reque
 
 ### Requirement: Neovim opens a day's journal
 
-The page `lsg/How To/Edit a Garden in Neovim` SHALL give `:Lsg journal` and its keys. `mise run lsp:nvim-check` SHALL run `:Lsg journal` with the plugin and fail unless Neovim shows the journal of a date with a file, of a date without one, of today and of tomorrow, and creates no file.
+The page `lsg/How To/Edit a Logseq Graph in Neovim` SHALL give `:Lsg journal` and its keys. `mise run lsp:nvim-check` SHALL run `:Lsg journal` with the plugin and fail unless Neovim shows the journal of a date with a file, of a date without one, of today and of tomorrow, and creates no file.
 
 #### Scenario: The check opens journals
 
@@ -676,7 +676,7 @@ The `initialize` response SHALL advertise `inlayHintProvider`. For `textDocument
 
 ### Requirement: Neovim shows a block reference's text
 
-The page `lsg/How To/Edit a Garden in Neovim` SHALL say that the plugin shows a referenced block's text after the reference, and how to turn that off. `mise run lsp:nvim-check` SHALL fail unless, with the plugin's defaults, Neovim holds the hint of the referenced block's first line for the block embed in `pages/Recipes.md`.
+The page `lsg/How To/Edit a Logseq Graph in Neovim` SHALL say that the plugin shows a referenced block's text after the reference, and how to turn that off. `mise run lsp:nvim-check` SHALL fail unless, with the plugin's defaults, Neovim holds the hint of the referenced block's first line for the block embed in `pages/Recipes.md`.
 
 #### Scenario: A hint in Neovim
 
@@ -727,7 +727,7 @@ For a position the index refuses, a document outside the garden or a missing arg
 
 ### Requirement: Neovim copies a block reference
 
-The page `lsg/How To/Edit a Garden in Neovim` SHALL give `:Lsg ref` and `:Lsg embed` and their keys, which run `lsg.blockReference` at the cursor and put the reference, or the embed, in the unnamed register and the system clipboard. `mise run lsp:nvim-check` SHALL run them with the plugin and fail unless `:Lsg ref` copies a reference, the buffer gains the id line, a second run copies the same reference and `:Lsg embed` copies the embed.
+The page `lsg/How To/Edit a Logseq Graph in Neovim` SHALL give `:Lsg ref` and `:Lsg embed` and their keys, which run `lsg.blockReference` at the cursor and put the reference, or the embed, in the unnamed register and the system clipboard. `mise run lsp:nvim-check` SHALL run them with the plugin and fail unless `:Lsg ref` copies a reference, the buffer gains the id line, a second run copies the same reference and `:Lsg embed` copies the embed.
 
 #### Scenario: A block without an id in Neovim
 
@@ -810,7 +810,7 @@ The server SHALL answer `textDocument/codeAction` with no action that creates a 
 
 ### Requirement: Neovim creates the file of a linked page
 
-The page `lsg/How To/Edit a Garden in Neovim` SHALL say how to open the code action menu on a link to a page without a file and that `:wall` writes the new file. `mise run lsp:nvim-check` SHALL run `vim.lsp.buf.code_action` with the documented configuration and fail unless the new file's buffer holds `-`, the cursor's buffer stays the same, `:wall` writes the file and the server then offers no action on the link.
+The page `lsg/How To/Edit a Logseq Graph in Neovim` SHALL say how to open the code action menu on a link to a page without a file and that `:wall` writes the new file. `mise run lsp:nvim-check` SHALL run `vim.lsp.buf.code_action` with the documented configuration and fail unless the new file's buffer holds `-`, the cursor's buffer stays the same, `:wall` writes the file and the server then offers no action on the link.
 
 #### Scenario: A link in Neovim
 
@@ -881,7 +881,7 @@ The server SHALL answer with no action that turns a block into a page for a clie
 
 ### Requirement: Neovim turns a block into a page
 
-The page `lsg/How To/Edit a Garden in Neovim` SHALL say how to open the code action menu on a block with nested blocks, what the action changes and that `:wall` writes both files. `mise run lsp:nvim-check` SHALL run `vim.lsp.buf.code_action` with the documented configuration on `- Pear tart` and fail unless the new file's buffer holds the nested blocks, the block's line reads `- [[Pear tart]]`, the nested blocks are gone from the page and `:wall` writes the new file.
+The page `lsg/How To/Edit a Logseq Graph in Neovim` SHALL say how to open the code action menu on a block with nested blocks, what the action changes and that `:wall` writes both files. `mise run lsp:nvim-check` SHALL run `vim.lsp.buf.code_action` with the documented configuration on `- Pear tart` and fail unless the new file's buffer holds the nested blocks, the block's line reads `- [[Pear tart]]`, the nested blocks are gone from the page and `:wall` writes the new file.
 
 #### Scenario: A block in Neovim
 
@@ -971,7 +971,7 @@ When a path beneath `assets/` is created, changed or deleted, the server SHALL c
 
 ### Requirement: Show the asset warning in the documented Neovim setup
 
-The page `lsg/How To/Edit a Garden in Neovim` SHALL list the warning for a link to an asset file that does not exist among the problems the server marks. `mise run lsp:nvim-check` SHALL add an image whose file is missing to a fixture page with the documented configuration, and SHALL fail unless Neovim holds a warning with the code `missing-asset` on that line and the warning goes away after the file is written.
+The page `lsg/How To/Edit a Logseq Graph in Neovim` SHALL list the warning for a link to an asset file that does not exist among the problems the server marks. `mise run lsp:nvim-check` SHALL add an image whose file is missing to a fixture page with the documented configuration, and SHALL fail unless Neovim holds a warning with the code `missing-asset` on that line and the warning goes away after the file is written.
 
 #### Scenario: Run the Neovim check
 
@@ -1009,7 +1009,7 @@ For `textDocument/completion` in an asset file context, the server SHALL answer 
 
 ### Requirement: Show asset file completion in the documented Neovim setup
 
-The page `lsg/How To/Edit a Garden in Neovim` SHALL list `](../assets/` among the texts that open the completion menu. `mise run lsp:nvim-check` SHALL ask for completion after `- ![photo](../assets/pho` in a fixture page with the documented configuration, and SHALL fail unless the first item is a file of the garden's `assets/` folder and its text edit completes the link.
+The page `lsg/How To/Edit a Logseq Graph in Neovim` SHALL list `](../assets/` among the texts that open the completion menu. `mise run lsp:nvim-check` SHALL ask for completion after `- ![photo](../assets/pho` in a fixture page with the documented configuration, and SHALL fail unless the first item is a file of the garden's `assets/` folder and its text edit completes the link.
 
 #### Scenario: Run the Neovim check
 
@@ -1102,7 +1102,7 @@ The action SHALL carry a workspace edit with two document changes in this order:
 
 ### Requirement: Neovim adds nested blocks to a page that has a file
 
-The page `lsg/How To/Edit a Garden in Neovim` SHALL say that the code action menu offers `Add to the page <title>` on a block named after a page that has a file, and where the nested blocks go. `mise run lsp:nvim-check` SHALL run `vim.lsp.buf.code_action` with the documented configuration on `- [[Fruit/Pear]]` in `pages/Fruit.md` and check the result.
+The page `lsg/How To/Edit a Logseq Graph in Neovim` SHALL say that the code action menu offers `Add to the page <title>` on a block named after a page that has a file, and where the nested blocks go. `mise run lsp:nvim-check` SHALL run `vim.lsp.buf.code_action` with the documented configuration on `- [[Fruit/Pear]]` in `pages/Fruit.md` and check the result.
 
 #### Scenario: Run the check
 
@@ -1148,7 +1148,7 @@ For a position the index refuses, a document outside the garden or a missing arg
 
 ### Requirement: Neovim moves a block to its next task state
 
-The page `lsg/How To/Edit a Garden in Neovim` SHALL give `:Lsg task` and its key, which run `lsg.cycleTask` at the cursor, and SHALL say which markers the cycle writes, which clock lines it writes, and when the server changes nothing. `mise run lsp:nvim-check` SHALL run `:Lsg task` with the plugin on `- Ideas` in the fixture garden, which tracks time, and fail unless the line reads `- LATER Ideas`, a second run writes `- NOW Ideas` with a logbook that holds an open clock line, and a third run writes `- DONE Ideas` and closes that line.
+The page `lsg/How To/Edit a Logseq Graph in Neovim` SHALL give `:Lsg task` and its key, which run `lsg.cycleTask` at the cursor, and SHALL say which markers the cycle writes, which clock lines it writes, and when the server changes nothing. `mise run lsp:nvim-check` SHALL run `:Lsg task` with the plugin on `- Ideas` in the fixture garden, which tracks time, and fail unless the line reads `- LATER Ideas`, a second run writes `- NOW Ideas` with a logbook that holds an open clock line, and a third run writes `- DONE Ideas` and closes that line.
 
 #### Scenario: Run the check
 
@@ -1232,7 +1232,7 @@ For a position or range the index refuses, the server SHALL answer `lsg.setPrior
 
 ### Requirement: Neovim sets a block's priority
 
-The page `lsg/How To/Edit a Garden in Neovim` SHALL give `:Lsg priority` and its keys, which take the letter and an optional line range and run `lsg.setPriority`. `mise run lsp:nvim-check` SHALL run `:Lsg priority` with the plugin and fail unless `- Ideas` reads `- [#B] Ideas` after `:Lsg priority B`, and a range of three lines gets `[#A]` on each block after `:Lsg priority A`.
+The page `lsg/How To/Edit a Logseq Graph in Neovim` SHALL give `:Lsg priority` and its keys, which take the letter and an optional line range and run `lsg.setPriority`. `mise run lsp:nvim-check` SHALL run `:Lsg priority` with the plugin and fail unless `- Ideas` reads `- [#B] Ideas` after `:Lsg priority B`, and a range of three lines gets `[#A]` on each block after `:Lsg priority A`.
 
 #### Scenario: Run the check
 
@@ -1973,7 +1973,7 @@ When `:default-templates {:journals "<name>"}` is set, `lsg.openJournal` on toda
 
 ### Requirement: Neovim steps to the next and previous journal
 
-The plugin SHALL map `]j` and `[j` in a garden buffer to `:Lsg journal next` and `:Lsg journal previous`. `mise run lsp:nvim-check` SHALL fail unless those keys open the journal of the day after and before the one in the current buffer, including a journal without a file.
+The plugin SHALL map `]j` and `[j` in a Logseq graph buffer to `:Lsg journal next` and `:Lsg journal previous`. `mise run lsp:nvim-check` SHALL fail unless those keys open the journal of the day after and before the one in the current buffer, including a journal without a file.
 
 #### Scenario: Stepping from a journal without a file
 
@@ -2014,7 +2014,7 @@ The plugin SHALL map `]j` and `[j` in a garden buffer to `:Lsg journal next` and
 
 ### Requirement: Neovim lists unlinked references in the quickfix list
 
-The page `lsg/How To/Edit a Garden in Neovim` SHALL give `:Lsg unlinked` and its key, which run `lsg.unlinkedReferences` with the current buffer's URI and put the answer in the quickfix list. `mise run lsp:nvim-check` SHALL fail unless `:Lsg unlinked` lists a block that writes the page's title as plain text in an unsaved buffer and leaves out a block that links the page.
+The page `lsg/How To/Edit a Logseq Graph in Neovim` SHALL give `:Lsg unlinked` and its key, which run `lsg.unlinkedReferences` with the current buffer's URI and put the answer in the quickfix list. `mise run lsp:nvim-check` SHALL fail unless `:Lsg unlinked` lists a block that writes the page's title as plain text in an unsaved buffer and leaves out a block that links the page.
 
 #### Scenario: An unsaved buffer
 
@@ -2358,7 +2358,7 @@ The `initialize` response SHALL list `lsg.pageNames` in `executeCommandProvider.
 
 ### Requirement: Neovim opens a page by its name
 
-lsg's Neovim plugin SHALL give `:Lsg page`, which runs `lsg.openPage` with its argument, completes the argument with `lsg.pageNames`, and puts `-` in the empty buffer of a page without a file. In a garden buffer the plugin SHALL map `<localleader>p` to type `:Lsg page ` and `<localleader>P` to type `:Lsg page ` followed by the current page's namespace. `mise run lsp:nvim-check` SHALL run the command with the plugin's defaults on a copy of the fixture garden in a folder of a git repository. The check SHALL pass only when Neovim opens the file of a page, the file of the page an alias names, and buffers for the new pages `Fruit/Plum` and `Fruit/Quince/Seed`, where `Fruit/Quince` has no file either. Each new page's buffer SHALL hold `-`, with no file on disk. Command-line completion of `:Lsg page Fruit/` SHALL offer `Fruit/Apple`.
+lsg's Neovim plugin SHALL give `:Lsg page`, which runs `lsg.openPage` with its argument, completes the argument with `lsg.pageNames`, and puts `-` in the empty buffer of a page without a file. In a Logseq graph buffer the plugin SHALL map `<localleader>p` to type `:Lsg page ` and `<localleader>P` to type `:Lsg page ` followed by the current page's namespace. `mise run lsp:nvim-check` SHALL run the command with the plugin's defaults on a copy of the fixture garden in a folder of a git repository. The check SHALL pass only when Neovim opens the file of a page, the file of the page an alias names, and buffers for the new pages `Fruit/Plum` and `Fruit/Quince/Seed`, where `Fruit/Quince` has no file either. Each new page's buffer SHALL hold `-`, with no file on disk. Command-line completion of `:Lsg page Fruit/` SHALL offer `Fruit/Apple`.
 
 #### Scenario: The check opens a new page
 

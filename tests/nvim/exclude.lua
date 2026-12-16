@@ -67,7 +67,7 @@ end, 50) then
   fail("Marksman did not attach to a Markdown file outside the Logseq graph")
 end
 if lsg.garden_root(other) ~= nil then
-  fail("garden_root found a garden for a file outside it")
+  fail("garden_root found a Logseq graph for a file outside it")
 end
 if not exclude.lint_enabled({ filename = outside }) then
   fail("markdownlint's condition is false outside the Logseq graph")
