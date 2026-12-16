@@ -45,7 +45,7 @@ return { { "codekiln/logseq-gardener", version = "*", opts = {} } }
 
 ### Write a garden in Neovim
 
-The plugin starts `lsg lsp`, a language server, when you open a page of a garden. As you type, it completes page links, tags, block references and dates. You can jump from a link to its page, list every page that links to the one you are on, open today's journal with `:Lsg journal today`, and rename a page and update every link to it. [Edit a Garden in Neovim](https://codekiln.github.io/logseq-gardener/lsg/How%20To/Edit%20a%20Garden%20in%20Neovim/) sets it up, and the [Neovim Cheat Sheet](https://codekiln.github.io/logseq-gardener/lsg/Ref/Neovim%20Cheat%20Sheet/) lists the keys.
+The plugin lets Neovim complete, follow and update the links between pages. As you type, it completes `[[page links]]`, `#tags`, dates and `((block references))`, which point at one bullet on another page. You can jump from a link to its page, list every page that links to the one you are on, open today's journal page with `:Lsg journal today`, and rename a page along with every link to it. The plugin does this through `lsg lsp`, a language server it starts when you open a page of a garden. [Edit a Garden in Neovim](https://codekiln.github.io/logseq-gardener/lsg/How%20To/Edit%20a%20Garden%20in%20Neovim/) sets it up, and the [Neovim Cheat Sheet](https://codekiln.github.io/logseq-gardener/lsg/Ref/Neovim%20Cheat%20Sheet/) lists the keys.
 
 ### Publish part of a garden as a website
 
