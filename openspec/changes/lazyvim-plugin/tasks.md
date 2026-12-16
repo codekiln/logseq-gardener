@@ -1,0 +1,38 @@
+## 1. Plugin core
+
+- [ ] 1.1 Add `lua/lsg/init.lua` with `setup(opts)`, the option defaults, and the augroup `lsg`
+- [ ] 1.2 Start the server with `vim.lsp.config` and `vim.lsp.enable`, with the garden `root_dir` and the `cmd` option
+- [ ] 1.3 Add `plugin/lsg.lua` and `lua/lsg/commands.lua` with `:Lsg` and the subcommands `journal`, `hierarchy`, `unlinked`, `status`, `ref`, `embed`, `task` and `priority`, their completion, and the warnings for a buffer without the client and for an older `lsg`
+- [ ] 1.4 Add `lua/lsg/keys.lua` with the default keys, the `keys` option and the which-key groups, set on `LspAttach`
+- [ ] 1.5 Add `lua/lsg/health.lua`, reading the plugin's version from `Cargo.toml`, and `lazy.lua` with `main = "lsg"`
+- [ ] 1.6 Change `mise run lsp:nvim-check` to load the plugin from the checkout and run its checks through `:Lsg` and the keys, and add checks for the warnings, the key options and a Markdown file outside a garden
+- [ ] 1.7 Add `mise run nvim:lazyvim-check`: LazyVim at a pinned commit with `lang.markdown`, blink.cmp, the install spec from the checkout and a second spec that gives nvim-lspconfig an `init`
+- [ ] 1.8 Run `nvim:lazyvim-check` in CI and cache LazyVim's plugins
+- [ ] 1.9 Add a plugin-only `🩹 fix` case to `mise run release:impact-test`
+
+## 2. Display and editing defaults
+
+- [ ] 2.1 `fold`: fold with `vim.lsp.foldexpr()` and close `collapsed:: true` blocks after the first folding answer
+- [ ] 2.2 `inlay_hints` and `codelens`, with the `lsg.namespacePages` lens command
+- [ ] 2.3 `highlight`: `LsgHighlight` on the server's `string` tokens
+- [ ] 2.4 `keep_format`: `vim.b.autoformat = false`
+- [ ] 2.5 `editing`: `comments` and `formatoptions`, `<Tab>` and `<S-Tab>`, `<A-j>` and `<A-k>`, and the `gq` wrap, moved from the dotfiles file into `lua/lsg/outline.lua`
+- [ ] 2.6 `hide_path_source`: the optional blink.cmp spec in `lazy.lua`
+- [ ] 2.7 Add headless tests in `tests/nvim/` for each default and for turning it off, and add each default to `nvim:lazyvim-check`
+
+## 3. Open or create a page
+
+- [ ] 3.1 Rebase PR #963 and keep its server commands `lsg.openPage` and `lsg.pageNames`; drop its guide Lua
+- [ ] 3.2 Add `:Lsg page` with completion, and the key `<localleader>p`
+- [ ] 3.3 Offer the URL-safe name when `:Lsg page` creates a page, for #962, once PR #960 merges
+
+## 4. Docs and journeys
+
+- [ ] 4.1 Rewrite `lsg/How To/Edit a Garden in Neovim` to lead with the install spec, the key table and the options
+- [ ] 4.2 Update `lsg/Ref/Neovim Cheat Sheet` and the Neovim tutorial pages to the default keys
+- [ ] 4.3 Load the plugin in `mise run lsp:journeys` and change `tests/journeys/*.lua` to `:Lsg`
+- [ ] 4.4 Name `lua/`, `plugin/` and `lazy.lua` in the README's layout section, and run `assess-readme-style` and `assess-readme-purpose`
+
+## 5. Dotfiles
+
+- [ ] 5.1 Once a release carries every row of the design's migration table, replace codekiln's `lua/plugins/logseq-gardener.lua` with the install spec and remove the formatter block from `lua/config/autocmds.lua`, in a dotfiles pull request
