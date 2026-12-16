@@ -1,0 +1,480 @@
+-- Logseq's outline editing in a garden buffer: new blocks from Enter, `o` and `O`; Tab and
+-- Shift+Tab to indent and outdent a block with its children; Alt+j and Alt+k to move a block with
+-- its children; and `gq` that wraps a long block without breaking a link.
+local M = {}
+
+local garden_root = require("lsg.server").garden_root
+
+-- Split one block line into lines of at most `width` display columns. A break goes only at a
+-- space outside brackets, parentheses, braces and inline code, so `[[page links]]`, `((block
+-- refs))`, `{{macros}}` and `code` stay on one line, as Logseq needs. Continuation lines take
+-- the block's indent and two spaces, as Logseq writes a block of several lines.
+local function wrap_block_line(line, width)
+  local indent, bullet, text = line:match("^(%s*)(%- )(.*)$")
+  if not indent then
+    indent, text = line:match("^(%s*)(.*)$")
+    bullet = ""
+  end
+  local first = indent .. bullet
+  local rest = indent .. (bullet ~= "" and "  " or "")
+  local breaks, depth, in_code = {}, 0, false
+  for i = 1, #text do
+    local c = text:sub(i, i)
+    if c == "`" then
+      in_code = not in_code
+    elseif not in_code then
+      if c == "[" or c == "(" or c == "{" then
+        depth = depth + 1
+      elseif (c == "]" or c == ")" or c == "}") and depth > 0 then
+        depth = depth - 1
+      elseif c == " " and depth == 0 then
+        breaks[#breaks + 1] = i
+      end
+    end
+  end
+  local lines, prefix, start, last_fit = {}, first, 1, nil
+  for _, b in ipairs(breaks) do
+    if vim.fn.strdisplaywidth(prefix .. text:sub(start, b - 1)) > width and last_fit and last_fit > start then
+      lines[#lines + 1] = prefix .. text:sub(start, last_fit - 1)
+      prefix, start = rest, last_fit + 1
+    end
+    last_fit = b
+  end
+  if last_fit and last_fit > start and vim.fn.strdisplaywidth(prefix .. text:sub(start)) > width then
+    lines[#lines + 1] = prefix .. text:sub(start, last_fit - 1)
+    prefix, start = rest, last_fit + 1
+  end
+  lines[#lines + 1] = prefix .. text:sub(start)
+  return lines
+end
+
+-- `gq` in a garden buffer. LazyVim's `formatexpr` sends `gq` to prettier, which writes `* `
+-- for each `- ` and joins nested blocks into one line. Vim's own formatter joins property
+-- lines and code into the text. This one wraps each long line in the range and joins none, and
+-- leaves property lines, code blocks, `#+BEGIN_…` blocks, headings and tables as they are.
+-- Insert mode keeps Vim's own wrapping, which runs only when `textwidth` is set.
+function M.formatexpr()
+  if vim.fn.mode():match("^[iR]") then
+    return 1
+  end
+  local first, last = vim.v.lnum, vim.v.lnum + vim.v.count - 1
+  local width = vim.bo.textwidth > 0 and vim.bo.textwidth or math.min(79, vim.o.columns - 1)
+  local lines = vim.api.nvim_buf_get_lines(0, 0, last, false)
+  local skip, fenced = {}, false
+  for i, line in ipairs(lines) do
+    local body = line:gsub("^%s*", ""):gsub("^%- ", "")
+    if body:match("^```") or body:match("^~~~") then
+      skip[i], fenced = true, not fenced
+    elseif body:match("^#%+BEGIN_") or body:match("^#%+begin_") then
+      skip[i], fenced = true, true
+    elseif body:match("^#%+END_") or body:match("^#%+end_") then
+      skip[i], fenced = true, false
+    else
+      skip[i] = fenced
+        or body:match("^[^%s:]+:: ") ~= nil
+        or body:match("^[^%s:]+::$") ~= nil
+        or body:match("^#+ ") ~= nil
+        or body:match("^|") ~= nil
+    end
+  end
+  for i = last, first, -1 do
+    if not skip[i] and vim.fn.strdisplaywidth(lines[i]) > width then
+      vim.api.nvim_buf_set_lines(0, i - 1, i, false, wrap_block_line(lines[i], width))
+    end
+  end
+  return 0
+end
+
+
+-- The first line of each block in `lines`, with its indent, and for each line whether it sits
+-- inside a code fence. A `- ` line inside a fence starts no block.
+local function outline(lines)
+  local starts, in_code, fenced = {}, {}, false
+  for i, line in ipairs(lines) do
+    in_code[i] = fenced
+    local indent = line:match("^(%s*)%- ") or line:match("^(%s*)%-$")
+    if indent and not fenced then
+      starts[#starts + 1] = { lnum = i, width = #indent }
+    end
+    local body = line:gsub("^%s*", ""):gsub("^%- ", "")
+    if body:match("^```") or body:match("^~~~") then
+      fenced = not fenced
+    end
+  end
+  return starts, in_code
+end
+
+-- Whether `:editor/logical-outdenting? true` is set in the garden's `logseq/config.edn`.
+local function logical_outdenting(root)
+  local ok, lines = pcall(vim.fn.readfile, root .. "/logseq/config.edn")
+  if not ok then
+    return false
+  end
+  for _, line in ipairs(lines) do
+    if line:gsub(";.*$", ""):match(":editor/logical%-outdenting%?%s+true") then
+      return true
+    end
+  end
+  return false
+end
+
+-- Move the block at line `top`, with its children, one level in or out, as Logseq 0.10.15's
+-- `indent-outdent-blocks` does. With `bottom`, the move takes as well each following block at
+-- the same level whose first line is at or above `bottom`, as Logseq indents and outdents
+-- several selected blocks. `top` defaults to the cursor's line, and the cursor stays on the
+-- same text. Returns false when `top` is in no block or in a code fence, so the key keeps its
+-- own meaning there, and otherwise true and the number of lines the blocks moved by.
+-- https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/modules/outliner/core.cljs#L802-L853
+local function indent_outdent_block(indent, top, bottom)
+  local buf = 0
+  local lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
+  local row, col = unpack(vim.api.nvim_win_get_cursor(0))
+  top = top or row
+  bottom = bottom or top
+  local starts, in_code = outline(lines)
+  local k
+  for i, start in ipairs(starts) do
+    if start.lnum <= top then
+      k = i
+    end
+  end
+  if not k or in_code[top] then
+    return false
+  end
+  local block = starts[k]
+  -- The last block that moves: the last block at the same level, under the same parent, whose
+  -- first line is at or above `bottom`.
+  local kk = k
+  for i = k + 1, #starts do
+    if starts[i].width < block.width or starts[i].lnum > bottom then
+      break
+    end
+    if starts[i].width == block.width then
+      kk = i
+    end
+  end
+  local last = #lines
+  for i = kk + 1, #starts do
+    if starts[i].width <= block.width then
+      last = starts[i].lnum - 1
+      break
+    end
+  end
+  local unit = vim.bo[buf].expandtab and string.rep(" ", vim.fn.shiftwidth()) or "\t"
+  -- The block above at the same level, and the parent block.
+  local sibling, parent
+  for i = k - 1, 1, -1 do
+    if not sibling and starts[i].width == block.width then
+      sibling = i
+    end
+    if starts[i].width < block.width then
+      parent = i
+      break
+    end
+  end
+  local moved = {}
+  for i = block.lnum, last do
+    local line = lines[i]
+    if indent then
+      line = line == "" and line or unit .. line
+    elseif line:sub(1, #unit) == unit then
+      line = line:sub(#unit + 1)
+    else
+      line = (line:gsub("^\t", "", 1))
+    end
+    moved[#moved + 1] = line
+  end
+  local shift = 0
+  if row >= block.lnum and row <= last then
+    shift = #moved[row - block.lnum + 1] - #lines[row]
+  end
+
+  if indent then
+    -- Logseq indents a block only under the block above it at the same level, as that
+    -- block's last child, and expands that block, which removes its `collapsed:: true` line.
+    if not sibling then
+      return true, 0
+    end
+    local collapsed
+    for i = starts[sibling].lnum + 1, starts[sibling + 1].lnum - 1 do
+      if lines[i]:match("^%s*collapsed::%s*true%s*$") then
+        collapsed = i
+        break
+      end
+    end
+    if collapsed then
+      local new = vim.list_slice(lines, collapsed + 1, block.lnum - 1)
+      vim.list_extend(new, moved)
+      vim.api.nvim_buf_set_lines(buf, collapsed - 1, last, false, new)
+      vim.api.nvim_win_set_cursor(0, { row - 1, math.max(col + shift, 0) })
+      return true, -1
+    end
+    vim.api.nvim_buf_set_lines(buf, block.lnum - 1, last, false, moved)
+    vim.api.nvim_win_set_cursor(0, { row, math.max(col + shift, 0) })
+    return true, 0
+  end
+
+  -- Logseq outdents only a block that has a parent block.
+  if not parent then
+    return true, 0
+  end
+  if not logical_outdenting(garden_root(buf)) then
+    -- Direct outdenting, Logseq's default: the block keeps its place, so the blocks after it
+    -- under the same parent become its children.
+    vim.api.nvim_buf_set_lines(buf, block.lnum - 1, last, false, moved)
+    vim.api.nvim_win_set_cursor(0, { row, math.max(col + shift, 0) })
+    return true, 0
+  end
+  -- Logical outdenting: the block moves after its parent's other children.
+  local parent_last = #lines
+  for i = parent + 1, #starts do
+    if starts[i].width <= starts[parent].width then
+      parent_last = starts[i].lnum - 1
+      break
+    end
+  end
+  local new = vim.list_slice(lines, last + 1, parent_last)
+  vim.list_extend(new, moved)
+  vim.api.nvim_buf_set_lines(buf, block.lnum - 1, parent_last, false, new)
+  vim.api.nvim_win_set_cursor(0, { row + (parent_last - last), math.max(col + shift, 0) })
+  return true, parent_last - last
+end
+
+-- The first and last line of block `k` of `starts`, children included. Blank lines after the
+-- block stay out of it.
+local function block_range(lines, starts, k)
+  local last = #lines
+  for i = k + 1, #starts do
+    if starts[i].width <= starts[k].width then
+      last = starts[i].lnum - 1
+      break
+    end
+  end
+  while last > starts[k].lnum and lines[last] == "" do
+    last = last - 1
+  end
+  return starts[k].lnum, last
+end
+
+-- Move the block at line `top`, with its children, above the block before it or below the
+-- block after it, as Logseq 0.10.15's `move-blocks-up-down` does. With `bottom`, the move
+-- takes as well each following block at the same level whose first line is at or above
+-- `bottom`, as Logseq moves several selected blocks. The blocks keep their level: a first
+-- child moving up goes to the end of its parent's previous sibling's children, and a last
+-- child moving down goes to the start of its parent's next sibling's children. `top` defaults
+-- to the cursor's line, and the cursor moves with the blocks. Returns the number of lines the
+-- blocks moved by and the last line they end on, or nil when `top` is in no block or in a code
+-- fence, so the key keeps its own meaning.
+-- https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/modules/outliner/core.cljs#L760-L799
+local function move_block(up, top, bottom)
+  local lines = vim.api.nvim_buf_get_lines(0, 0, -1, false)
+  local row, col = unpack(vim.api.nvim_win_get_cursor(0))
+  top = top or row
+  bottom = bottom or top
+  local starts, in_code = outline(lines)
+  local k
+  for i, start in ipairs(starts) do
+    if start.lnum <= top then
+      k = i
+    end
+  end
+  if not k or in_code[top] then
+    return nil
+  end
+  local width = starts[k].width
+  -- The last block that moves: the last block at the same level, under the same parent, whose
+  -- first line is at or above `bottom`.
+  local kk = k
+  for i = k + 1, #starts do
+    if starts[i].width < width or starts[i].lnum > bottom then
+      break
+    end
+    if starts[i].width == width then
+      kk = i
+    end
+  end
+  local first = starts[k].lnum
+  local _, last = block_range(lines, starts, kk)
+  -- The block before it at the same level, its parent, and the first block after it at the
+  -- same or a smaller indent.
+  local prev, parent, after
+  for i = k - 1, 1, -1 do
+    if starts[i].width < width then
+      parent = i
+      break
+    end
+    if starts[i].width == width and not prev then
+      prev = i
+    end
+  end
+  for i = kk + 1, #starts do
+    if starts[i].width <= width then
+      after = i
+      break
+    end
+  end
+  local block = vim.list_slice(lines, first, last)
+
+  -- Replace lines `from` to `to` with `new`, and move the cursor with the blocks to their new
+  -- place, which starts at `block_start`.
+  local function place(from, to, new, block_start)
+    vim.api.nvim_buf_set_lines(0, from - 1, to, false, new)
+    local shift = block_start - first
+    vim.api.nvim_win_set_cursor(0, { row + shift, col })
+    return shift, last + shift
+  end
+
+  if up then
+    if prev then
+      local pf, pl = block_range(lines, starts, prev)
+      local new = vim.list_extend(vim.list_slice(block), vim.list_slice(lines, pl + 1, first - 1))
+      return place(pf, last, vim.list_extend(new, vim.list_slice(lines, pf, pl)), pf)
+    end
+    -- A first child goes after the last line of its parent's previous sibling.
+    if not parent then
+      return 0, last
+    end
+    local uncle
+    for i = parent - 1, 1, -1 do
+      if starts[i].width < starts[parent].width then
+        break
+      end
+      if starts[i].width == starts[parent].width then
+        uncle = i
+        break
+      end
+    end
+    if not uncle then
+      return 0, last
+    end
+    local _, ul = block_range(lines, starts, uncle)
+    local new = vim.list_extend(vim.list_slice(block), vim.list_slice(lines, ul + 1, first - 1))
+    return place(ul + 1, last, new, ul + 1)
+  end
+
+  if after and starts[after].width == width then
+    local nf, nl = block_range(lines, starts, after)
+    local new = vim.list_extend(vim.list_slice(lines, nf, nl), vim.list_slice(lines, last + 1, nf - 1))
+    return place(first, nl, vim.list_extend(new, block), first + (nl - last))
+  end
+  -- A last child goes before the first child of its parent's next sibling.
+  if not (parent and after and starts[after].width == starts[parent].width) then
+    return 0, last
+  end
+  local head_end = starts[after + 1] and starts[after + 1].lnum - 1 or #lines
+  while head_end > starts[after].lnum and lines[head_end] == "" do
+    head_end = head_end - 1
+  end
+  local new = vim.list_extend(vim.list_slice(lines, last + 1, head_end), block)
+  return place(first, head_end, new, first + (head_end - last))
+end
+
+M.indent_outdent_block = indent_outdent_block
+M.move_block = move_block
+
+-- Set the editing options and keys in a garden buffer.
+---@param buf integer
+function M.attach(buf)
+  -- In Logseq, Enter at the end of a block starts a new block at the same level, and Enter
+  -- inside a block splits it. Neovim's Markdown ftplugin keeps `- ` to a list item's first line
+  -- (`fb:-`) and leaves `r` and `o` out of `formatoptions`. With `b:-`, `r` and `o`, the new line
+  -- starts with `- ` at the block's indent. Vim's `<C-d>` then outdents the new block, as
+  -- Logseq's Enter does on an empty last child, and `<C-u>` deletes the `- ` to continue the
+  -- block, as Logseq's Shift+Enter does.
+  -- https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L2449-L2519
+  vim.bo[buf].comments = "b:-,n:>"
+  -- Logseq indents blocks with tabs. LazyVim and Neovim's Markdown ftplugin set `expandtab`, which
+  -- would indent a moved block with spaces that Logseq reads as part of the text.
+  vim.bo[buf].expandtab = false
+  vim.bo[buf].shiftwidth = 0
+  vim.bo[buf].formatoptions = vim.bo[buf].formatoptions:gsub("[ro]", "") .. "ro"
+  vim.bo[buf].formatexpr = "v:lua.require'lsg.outline'.formatexpr()"
+
+  -- Tab and Shift+Tab move the block and its children one level in or out, as Logseq does while
+  -- editing a block; in visual mode they move the selected blocks, the selection follows them,
+  -- and a count repeats the move. An active snippet keeps Tab for its next field, and a line in
+  -- a code fence or above the first block keeps the key's own meaning. blink.cmp calls this key
+  -- when it has nothing to do with Tab.
+  -- https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L2816-L2847
+  for key, indent in pairs({ ["<Tab>"] = true, ["<S-Tab>"] = false }) do
+    vim.keymap.set("i", key, function()
+      local direction = indent and 1 or -1
+      if vim.snippet.active({ direction = direction }) then
+        vim.snippet.jump(direction)
+      elseif not indent_outdent_block(indent) then
+        vim.api.nvim_feedkeys(vim.keycode(key), "ni", false)
+      end
+    end, { buffer = buf, desc = indent and "Indent block" or "Outdent block" })
+    vim.keymap.set("x", key, function()
+      local count = vim.v.count1
+      local top, bottom = vim.fn.line("v"), vim.fn.line(".")
+      if top > bottom then
+        top, bottom = bottom, top
+      end
+      vim.cmd("normal! \27")
+      local moved = 0
+      for _ = 1, count do
+        local ok, shift = indent_outdent_block(indent, top + moved, bottom + moved)
+        if not ok then
+          vim.api.nvim_feedkeys(vim.keycode("gv" .. key), "n", false)
+          return
+        end
+        moved = moved + shift
+      end
+      vim.api.nvim_buf_set_mark(0, "<", top + moved, 0, {})
+      vim.api.nvim_buf_set_mark(0, ">", bottom + moved, math.max(#vim.fn.getline(bottom + moved) - 1, 0), {})
+      vim.cmd("normal! gv")
+    end, { buffer = buf, desc = indent and "Indent blocks" or "Outdent blocks" })
+  end
+
+  -- Alt+k and Alt+j move the block with its children past the block before or after it, as
+  -- Logseq's `mod+shift+up` and `mod+shift+down` do, where LazyVim moves one line. In visual
+  -- mode they move the selected blocks, and the selection follows them. A line in a code fence
+  -- or above the first block keeps LazyVim's line move.
+  -- https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/modules/shortcut/config.cljs#L285-L289
+  for key, up in pairs({ ["<A-k>"] = true, ["<A-j>"] = false }) do
+    local desc = up and "Move block up" or "Move block down"
+    vim.keymap.set("n", key, function()
+      local count = vim.v.count1
+      if not move_block(up) then
+        pcall(vim.cmd, up and ("move .-" .. (count + 1)) or ("move .+" .. count))
+        vim.cmd("normal! ==")
+        return
+      end
+      for _ = 2, count do
+        move_block(up)
+      end
+    end, { buffer = buf, desc = desc })
+    vim.keymap.set("i", key, function()
+      if not move_block(up) then
+        local line_move = up and "<esc><cmd>m .-2<cr>==gi" or "<esc><cmd>m .+1<cr>==gi"
+        vim.api.nvim_feedkeys(vim.keycode(line_move), "ni", false)
+      end
+    end, { buffer = buf, desc = desc })
+    vim.keymap.set("x", key, function()
+      local count = vim.v.count1
+      local top, bottom = vim.fn.line("v"), vim.fn.line(".")
+      if top > bottom then
+        top, bottom = bottom, top
+      end
+      vim.cmd("normal! \27")
+      local shift, last = move_block(up, top, bottom)
+      if not shift then
+        local line_move = up and ("'<,'>move '<-" .. (count + 1)) or ("'<,'>move '>+" .. count)
+        vim.api.nvim_feedkeys(vim.keycode("gv:<C-u>" .. line_move .. "<cr>gv=gv"), "n", false)
+        return
+      end
+      -- The selection keeps its lines, ending at the last line of the moved blocks.
+      bottom = math.min(bottom, last - shift)
+      local moved = shift
+      for _ = 2, count do
+        moved = moved + move_block(up, top + moved, bottom + moved)
+      end
+      vim.api.nvim_buf_set_mark(0, "<", top + moved, 0, {})
+      vim.api.nvim_buf_set_mark(0, ">", bottom + moved, math.max(#vim.fn.getline(bottom + moved) - 1, 0), {})
+      vim.cmd("normal! gv")
+    end, { buffer = buf, desc = up and "Move blocks up" or "Move blocks down" })
+  end
+end
+
+return M

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Run lsg's Neovim plugin inside LazyVim, with its Markdown extra and a second spec that gives nvim-lspconfig an init, and check that lsg lsp attaches to a fixture page, that the garden keys exist and open today's journal, that the window folds with the server and that LazyVim will not format the page on save"
+#MISE description="Run lsg's Neovim plugin inside LazyVim, with its Markdown extra and a second spec that gives nvim-lspconfig an init, and check that lsg lsp attaches to a fixture page, that the garden keys exist and open today's journal, that the window folds with the server and that LazyVim will not format the page on save, that blink.cmp's Path source is off and that Tab indents a block with its children"
 #USAGE flag "-h --help" help="Show task help"
 set -euo pipefail
 

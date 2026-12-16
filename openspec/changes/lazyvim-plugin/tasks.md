@@ -16,9 +16,9 @@
 - [x] 2.2 `inlay_hints` and `codelens`, with the `lsg.namespacePages` lens command
 - [x] 2.3 `highlight`: `LsgHighlight` on the server's `string` tokens
 - [x] 2.4 `keep_format`: `vim.b.autoformat = false`
-- [ ] 2.5 `editing`: `comments` and `formatoptions`, `<Tab>` and `<S-Tab>`, `<A-j>` and `<A-k>`, and the `gq` wrap, moved from the dotfiles file into `lua/lsg/outline.lua`
-- [ ] 2.6 `hide_path_source`: the optional blink.cmp spec in `lazy.lua`
-- [ ] 2.7 Add headless tests in `tests/nvim/` for each default and for turning it off, and add each default to `nvim:lazyvim-check`
+- [x] 2.5 `editing`: `comments` and `formatoptions`, `<Tab>` and `<S-Tab>`, `<A-j>` and `<A-k>`, and the `gq` wrap, moved from the dotfiles file into `lua/lsg/outline.lua`
+- [x] 2.6 `hide_path_source`: the optional blink.cmp spec in `lazy.lua`
+- [x] 2.7 Add headless tests in `tests/nvim/` for each default and for turning it off, and add each default to `nvim:lazyvim-check`
 
 ## 3. Open or create a page
 

@@ -1,6 +1,6 @@
 -- The plugin with changed options, on pages/Recipes.md of a copy of the LSP fixture garden:
--- `keys = { journal_today = "<localleader>d", task = false }`, `fold = false` and
--- `inlay_hints = false`. Run by `mise run lsp:nvim-check`.
+-- `keys = { journal_today = "<localleader>d", task = false }`, `fold = false`,
+-- `inlay_hints = false` and `editing = false`. Run by `mise run lsp:nvim-check`.
 local function fail(message)
   io.stderr:write("error: " .. message .. "\n")
   vim.cmd("cquit 1")
@@ -24,5 +24,8 @@ end
 if vim.lsp.inlay_hint.is_enabled({ bufnr = buf }) then
   fail("with inlay_hints = false, inlay hints are on")
 end
-io.stdout:write("with changed options, \\d opens today's journal, \\jj and \\t are unmapped, folds come from Tree-sitter and inlay hints are off\n")
+if vim.fn.maparg("<Tab>", "i", false, true).buffer == 1 then
+  fail("with editing = false, the garden buffer maps <Tab> in insert mode")
+end
+io.stdout:write("with changed options, \\d opens today's journal, \\jj and \\t are unmapped, folds come from Tree-sitter, inlay hints are off and <Tab> keeps its meaning\n")
 vim.cmd("qall!")

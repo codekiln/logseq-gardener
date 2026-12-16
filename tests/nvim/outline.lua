@@ -1,0 +1,82 @@
+-- Logseq's outline keys from the plugin's `editing` option, on a scratch page of a copy of the
+-- LSP fixture garden. Run by `mise run lsp:nvim-check`; `nvim:lazyvim-check` runs the Tab step
+-- inside LazyVim, where blink.cmp sets its own Tab.
+local function fail(message)
+  io.stderr:write("error: " .. message .. "\n")
+  vim.cmd("cquit 1")
+end
+
+local function lines()
+  return vim.api.nvim_buf_get_lines(0, 0, -1, false)
+end
+
+local function expect(want, what)
+  if not vim.deep_equal(lines(), want) then
+    fail(what .. " left\n" .. table.concat(lines(), "\n") .. "\nexpected\n" .. table.concat(want, "\n"))
+  end
+end
+
+local function reset(content)
+  vim.api.nvim_buf_set_lines(0, 0, -1, false, content)
+end
+
+local function type_keys(keys)
+  vim.api.nvim_feedkeys(vim.keycode(keys), "mtx", false)
+end
+
+vim.cmd.edit("pages/Outline scratch.md")
+vim.bo.filetype = "markdown"
+if vim.fn.maparg("<Tab>", "i", false, true).buffer ~= 1 then
+  fail("<Tab> is not mapped in insert mode in a garden buffer")
+end
+
+-- Tab in insert mode indents a block with its children under the block before it.
+reset({ "- Apple", "- Pear", "\t- Asian" })
+vim.api.nvim_win_set_cursor(0, { 2, 3 })
+type_keys("i<Tab><Esc>")
+expect({ "- Apple", "\t- Pear", "\t\t- Asian" }, "<Tab> on - Pear")
+-- Shift+Tab outdents it again.
+vim.api.nvim_win_set_cursor(0, { 2, 3 })
+type_keys("i<S-Tab><Esc>")
+expect({ "- Apple", "- Pear", "\t- Asian" }, "<S-Tab> on - Pear")
+io.stdout:write("<Tab> and <S-Tab> in insert mode indent and outdent - Pear with its child\n")
+
+-- Alt+k moves a block with its children past the block before it.
+reset({ "- Apple", "- Pear", "\t- Asian" })
+vim.api.nvim_win_set_cursor(0, { 2, 0 })
+type_keys("<A-k>")
+expect({ "- Pear", "\t- Asian", "- Apple" }, "<A-k> on - Pear")
+type_keys("<A-j>")
+expect({ "- Apple", "- Pear", "\t- Asian" }, "<A-j> on - Pear")
+io.stdout:write("<A-k> and <A-j> move - Pear with its child\n")
+
+-- In a code fence, Alt+j moves one line.
+reset({ "- Code", "\t```", "\tone", "\ttwo", "\t```" })
+vim.api.nvim_win_set_cursor(0, { 3, 0 })
+type_keys("<A-j>")
+if lines()[3] ~= "\ttwo" or lines()[4] ~= "\tone" then
+  fail("<A-j> in a code fence left\n" .. table.concat(lines(), "\n"))
+end
+io.stdout:write("<A-j> in a code fence moves one line\n")
+
+-- `o` starts a new block at the same level.
+reset({ "- Apple", "\t- Pear" })
+vim.api.nvim_win_set_cursor(0, { 2, 0 })
+type_keys("oQuince<Esc>")
+expect({ "- Apple", "\t- Pear", "\t- Quince" }, "o on - Pear")
+io.stdout:write("o after - Pear writes a new block at its level\n")
+
+-- `gq` wraps a long block at spaces outside links.
+reset({ "- one two three four five six seven [[a long page name]] eight nine ten eleven twelve" })
+vim.bo.textwidth = 40
+type_keys("gqq")
+for _, line in ipairs(lines()) do
+  if line:find("[[a long", 1, true) and not line:find("[[a long page name]]", 1, true) then
+    fail("gq broke the link:\n" .. table.concat(lines(), "\n"))
+  end
+end
+if #lines() < 2 or not lines()[2]:match("^  ") then
+  fail("gq left\n" .. table.concat(lines(), "\n"))
+end
+io.stdout:write("gq wraps a long block and keeps [[a long page name]] on one line\n")
+vim.cmd("qall!")

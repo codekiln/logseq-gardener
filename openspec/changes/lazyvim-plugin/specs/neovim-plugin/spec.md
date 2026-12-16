@@ -141,6 +141,7 @@ Each setting SHALL be local to the buffer or its windows.
 Unless the option `editing` is `false`, a `markdown` buffer in a garden SHALL:
 
 - write `- ` at the block's indent on a new line from Enter, `o` and `O`, through `comments` holding `b:-` and `formatoptions` holding `r` and `o`;
+- indent with tabs, as Logseq writes blocks, through `noexpandtab` and `shiftwidth=0`;
 - indent with `<Tab>` and outdent with `<S-Tab>` the cursor's block with its children in insert mode, and the selected blocks in visual mode, as Logseq's Tab and Shift+Tab do; an active snippet keeps `<Tab>` for its next field;
 - move the cursor's block with its children past the block before it with `<A-k>` and past the block after it with `<A-j>`, in normal, insert and visual mode, as Logseq's `mod+shift+up` and `mod+shift+down` do;
 - leave Vim's insert-mode `<C-d>` and `<C-u>` as they are, so after Enter `<C-d>` outdents the new block and `<C-u>` deletes its `- `;
@@ -151,7 +152,7 @@ A line in a code fence or above the first block SHALL keep the key's LazyVim mea
 #### Scenario: Indent a block with its children
 
 - **WHEN** the cursor is in insert mode on a top-level block with one child, after a sibling block, and the user presses `<Tab>`
-- **THEN** the block and its child are each one level deeper, under the sibling
+- **THEN** the block and its child are each one tab deeper, under the sibling
 
 #### Scenario: Move a block with its children
 
