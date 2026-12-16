@@ -872,8 +872,9 @@ impl GardenIndex {
             .collect()
     }
 
-    /// Every block that writes an id and whose text holds each typed word, and, once the
-    /// typed text holds [`NEW_ID_TYPED_CHARS`] characters, every block that writes none.
+    /// Every block that writes an id and whose text holds each typed word, punctuation left
+    /// out, and, once the typed text holds [`NEW_ID_TYPED_CHARS`] characters, every block
+    /// that writes none.
     /// Only the best `keep` become candidates: a common word matches tens of thousands of
     /// blocks, so the text, page and new id are made for those alone.
     fn block_candidates(
@@ -890,7 +891,9 @@ impl GardenIndex {
             id: Option<&'a str>,
         }
         let query = normalize(typed);
-        let words: Vec<&str> = query.split(' ').filter(|word| !word.is_empty()).collect();
+        // The typed words without punctuation, as Logseq's `((` menu matches them: `apt,
+        // pacman,` finds `[[apt]], [[pacman]]`, where a comma never follows `apt`.
+        let words: Vec<&str> = crate::search::words(&query).collect();
         let matches = |searched: &str| words.iter().all(|word| searched.contains(word));
         let score = |searched: &str| {
             if query.is_empty() {
@@ -1614,6 +1617,31 @@ mod tests {
         // A block that writes an id keeps it.
         let pear = complete(&index, "- ((pear ripens|");
         assert_eq!(pear.candidates[0].write_id, None);
+    }
+
+    #[test]
+    fn matches_typed_words_without_their_punctuation() {
+        let (_garden, index) = garden(&[(
+            "pages/Linux.md",
+            "- [[apt]], [[pacman]], [[snap]]\n- apt and pacman\n",
+        )]);
+        for typed in ["- ((apt, pacman, snap,|", "- ((apt pacman snap|"] {
+            let found = complete(&index, typed);
+            let paths: Vec<_> = found
+                .candidates
+                .iter()
+                .filter_map(|candidate| candidate.write_id.as_ref())
+                .map(|write| (write.path.clone(), write.first_line.clone()))
+                .collect();
+            assert_eq!(
+                paths,
+                [(
+                    PathBuf::from("pages/Linux.md"),
+                    "[[apt]], [[pacman]], [[snap]]".to_owned()
+                )],
+                "{typed}"
+            );
+        }
     }
 
     #[test]
