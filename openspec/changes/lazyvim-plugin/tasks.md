@@ -22,8 +22,8 @@
 
 ## 3. Open or create a page
 
-- [ ] 3.1 Rebase PR #963 and keep its server commands `lsg.openPage` and `lsg.pageNames`; drop its guide Lua
-- [ ] 3.2 Add `:Lsg page` with completion, and the key `<localleader>p`
+- [x] 3.1 Rebase PR #963 and keep its server commands `lsg.openPage` and `lsg.pageNames`; drop its guide Lua
+- [x] 3.2 Add `:Lsg page` with completion, and the keys `<localleader>p` and `<localleader>P`
 - [ ] 3.3 Offer the URL-safe name when `:Lsg page` creates a page, for #962, once PR #960 merges
 
 ## 4. Docs and journeys

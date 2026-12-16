@@ -15,7 +15,23 @@ M.actions = {
   journal_yesterday = { "n", cmd("Lsg journal yesterday"), "Yesterday's journal", "lsg.openJournal" },
   journal_next = { "n", cmd("Lsg journal next"), "Next journal", "lsg.openJournal" },
   journal_previous = { "n", cmd("Lsg journal previous"), "Previous journal", "lsg.openJournal" },
-  page = { "n", cmd("Lsg page"), "Open or create a page", "lsg.openPage" },
+  -- Types `:Lsg page ` and leaves the name to the command line, which completes it.
+  page = {
+    "n",
+    function()
+      vim.api.nvim_feedkeys(":Lsg page ", "n", false)
+    end,
+    "Open or create a page",
+    "lsg.openPage",
+  },
+  page_beside = {
+    "n",
+    function()
+      require("lsg.commands").page_beside()
+    end,
+    "Page beside this one",
+    "lsg.pageNames",
+  },
   hierarchy = { "n", cmd("Lsg hierarchy"), "Pages under this page", "lsg.namespacePages" },
   unlinked = { "n", cmd("Lsg unlinked"), "Unlinked references", "lsg.unlinkedReferences" },
   ref = { "n", cmd("Lsg ref"), "Copy block reference", "lsg.blockReference" },
