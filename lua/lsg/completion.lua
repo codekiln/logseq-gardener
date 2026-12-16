@@ -1,5 +1,5 @@
 -- Whether blink.cmp's Path source runs in the current buffer. After `](../assets/`, `lsg lsp`
--- completes the files of the garden's `assets/` folder in the form Logseq writes, a space as
+-- completes the files of the Logseq graph's `assets/` folder in the form Logseq writes, a space as
 -- `%20` and the link closed with `)`, and the Path source would list the same files without
 -- either. A server that completes asset files lists `/` among its completion trigger characters.
 local M = {}

@@ -213,7 +213,7 @@ When a step needs something taught later, give the minimum commands and a link t
 
 Before:
 
-> Neovim with `lsg lsp` set up, as [[lsg/How To/Edit a Garden in Neovim]] shows. I'll give you LazyVim's keys; the how-to has the plain Neovim ones if you need them.
+> Neovim with `lsg lsp` set up, as [[lsg/How To/Edit a Logseq Graph in Neovim]] shows. I'll give you LazyVim's keys; the how-to has the plain Neovim ones if you need them.
 
 After: this passage already follows the rule. Keep it.
 

@@ -1,5 +1,5 @@
 tags:: [[Diataxis/Explanation]]
-see-also:: [[lsg/How To/Edit a Garden in Neovim]], [[lsg/Architecture]]
+see-also:: [[lsg/How To/Edit a Logseq Graph in Neovim]], [[lsg/Architecture]]
 
 - # Rendering in Neovim
 	- In Neovim, `lsg` draws no Markdown. A Markdown renderer, such as [render-markdown.nvim](https://github.com/MeanderingProgrammer/render-markdown.nvim) from LazyVim's Markdown extra, draws headings, tables and code blocks. `lsg lsp` supplies what only Logseq means, such as page links, block references, embeds, queries and properties, through the language server protocol.
@@ -11,4 +11,4 @@ see-also:: [[lsg/How To/Edit a Garden in Neovim]], [[lsg/Architecture]]
 		- When a renderer has a bug that Logseq gardens hit often, the fix goes to the renderer, with a plain Markdown example that shows the bug.
 	- ## Example: table borders in nested blocks
 		- In LazyVim, a table in a nested Logseq block shows its top and bottom borders a few columns left of its rows. Logseq indents blocks with tabs. render-markdown.nvim pads a table's borders by the number of characters before the table, and a tab is one character but spans more than one screen column. A tab-indented table under a list item in a plain `.md` file shows the same shift, so the bug belongs to the renderer.
-		- A fix with a test is on the `fix/table-border-tab-indent` branch of [codekiln/render-markdown.nvim](https://github.com/codekiln/render-markdown.nvim). [[lsg/How To/Edit a Garden in Neovim]] shows how to load that branch until render-markdown.nvim releases a fix.
+		- A fix with a test is on the `fix/table-border-tab-indent` branch of [codekiln/render-markdown.nvim](https://github.com/codekiln/render-markdown.nvim). [[lsg/How To/Edit a Logseq Graph in Neovim]] shows how to load that branch until render-markdown.nvim releases a fix.

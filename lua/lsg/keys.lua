@@ -55,7 +55,7 @@ function M.attach(client, bufnr, keys)
   local ok, wk = pcall(require, "which-key")
   if ok and wk.add then
     wk.add({
-      { "<localleader>", group = "garden", buffer = bufnr },
+      { "<localleader>", group = "logseq", buffer = bufnr },
       { "<localleader>j", group = "journal", buffer = bufnr },
       { "<localleader>y", group = "copy block", buffer = bufnr },
     })

@@ -1,4 +1,4 @@
--- lsg's Neovim plugin: starts `lsg lsp` in Logseq gardens and adds the `:Lsg` command and
+-- lsg's Neovim plugin: starts `lsg lsp` in Logseq graphs and adds the `:Lsg` command and
 -- its keys. `require("lsg").setup(opts)` turns it on; lazy.nvim calls it for `opts = {}`.
 local M = {}
 
@@ -6,7 +6,7 @@ local M = {}
 M.defaults = {
   -- The command that starts the language server.
   cmd = { "lsg", "lsp" },
-  -- Keys set in a garden buffer, by action. `false` leaves a key unset.
+  -- Keys set in a Logseq graph buffer, by action. `false` leaves a key unset.
   keys = {
     journal_today = "<localleader>jj",
     journal_tomorrow = "<localleader>jt",
@@ -32,11 +32,11 @@ M.defaults = {
   codelens = true,
   -- Draw Logseq's highlighted text in the colours Logseq uses.
   highlight = true,
-  -- Save a garden page without LazyVim's Markdown formatter.
+  -- Save a Logseq page without LazyVim's Markdown formatter.
   keep_format = true,
   -- Logseq's outline keys: new blocks from Enter, Tab and Shift+Tab, Alt+j and Alt+k, and `gq`.
   editing = true,
-  -- Turn off blink.cmp's Path source in a garden buffer, where the server completes asset links.
+  -- Turn off blink.cmp's Path source in a Logseq graph buffer, where the server completes asset links.
   hide_path_source = true,
   -- Keep Marksman and LazyVim's markdownlint linter out of Logseq graph buffers, where they
   -- report Logseq's own Markdown as errors. Markdown outside a Logseq graph keeps both.

@@ -1,4 +1,4 @@
--- Start `lsg lsp` for Markdown buffers inside a Logseq garden, with Neovim's own
+-- Start `lsg lsp` for Markdown buffers inside a Logseq graph, with Neovim's own
 -- `vim.lsp.config` and `vim.lsp.enable`.
 local M = {}
 
@@ -20,7 +20,7 @@ function M.setup(config)
   vim.lsp.config(M.name, {
     cmd = config.cmd,
     filetypes = { "markdown" },
-    -- A server starts only when `on_dir` is called, so a Markdown file outside a garden gets no
+    -- A server starts only when `on_dir` is called, so a Markdown file outside a Logseq graph gets no
     -- `lsg lsp`.
     root_dir = function(bufnr, on_dir)
       local root = M.garden_root(bufnr)

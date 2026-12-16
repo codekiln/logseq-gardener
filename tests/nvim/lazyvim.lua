@@ -24,7 +24,12 @@ say("in LazyVim with a second nvim-lspconfig init, logseq_gardener attached to p
 if vim.g.maplocalleader ~= "\\" then
   fail("LazyVim's maplocalleader is " .. vim.inspect(vim.g.maplocalleader))
 end
-local map = vim.fn.maparg("\\jj", "n", false, true)
+-- The plugin sets its keys when the client attaches, which can end after the client is listed.
+local map
+vim.wait(10000, function()
+  map = vim.fn.maparg("\\jj", "n", false, true)
+  return map.buffer == 1
+end, 50)
 if map.buffer ~= 1 or map.desc ~= "Today's journal" then
   fail("\\jj is " .. vim.inspect(map))
 end
@@ -44,9 +49,9 @@ say("LazyVim will not format pages/Recipes.md on save")
 -- blink.cmp's Path source is off where the server completes asset links.
 local path = require("blink.cmp.config").sources.providers.path
 if type(path.enabled) ~= "function" or path.enabled() ~= false then
-  fail("blink.cmp's Path source is on in a garden buffer")
+  fail("blink.cmp's Path source is on in a Logseq graph buffer")
 end
-say("blink.cmp's Path source is off in a garden buffer")
+say("blink.cmp's Path source is off in a Logseq graph buffer")
 
 -- Tab in insert mode indents a block with its children, through blink.cmp's own Tab.
 local scratch = vim.fn.getcwd() .. "/pages/Outline scratch.md"
