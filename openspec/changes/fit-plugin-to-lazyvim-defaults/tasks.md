@@ -14,8 +14,8 @@
 
 ## 3. Health check
 
-- [ ] 3.1 Warn in `lua/lsg/health.lua` when `vim.g.maplocalleader` equals `vim.g.mapleader`, naming the `keys` option and LazyVim's `\`
-- [ ] 3.2 Warn when a `marksman` client is attached to a garden buffer while the option is on, naming `require("lsg").garden_root`
+- [ ] 3.1 Warn in `lua/lsg/health.lua` when `vim.g.maplocalleader` equals `vim.g.mapleader`, with advice that gives the line `vim.g.maplocalleader = "\\"`, the file `lua/config/options.lua` and a `keys` option entry
+- [ ] 3.2 Warn when a `marksman` client is attached to a garden buffer while the option is on, with advice that gives a ready-to-paste `root_dir` function calling `require("lsg").garden_root` and names `:lsp stop marksman`
 - [ ] 3.3 Add a case for each warning and for LazyVim's default leader keys
 
 ## 4. Check inside LazyVim

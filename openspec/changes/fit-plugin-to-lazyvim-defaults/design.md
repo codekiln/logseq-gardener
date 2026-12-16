@@ -119,6 +119,12 @@ When a person's config sets its own `root_dir` for Marksman, that function repla
 
 `:checkhealth lsg` warns when `vim.g.maplocalleader` equals `vim.g.mapleader`. The warning says that the plugin's `<localleader>` keys then share their first key with the `<leader>` menus, and names the `keys` option and LazyVim's default `\`. The plugin keeps following the person's `maplocalleader`; it changes no key for them.
 
+Each warning also says how to fix the problem, so a person can act on it without looking anything up. codekiln asked for this: "sounds great. I like things that are user friendly like this. but be sure to not just warn but make it easy to solve, if possible." (codekiln, 2026-12-16, in chat with mn-kb-2026-12-15)
+
+- The local leader warning's advice gives the line to add, `vim.g.maplocalleader = "\\"`, and the file LazyVim reads it from, `lua/config/options.lua`. It also gives the `keys` option entry that moves a single key, for a person who wants to keep Space.
+- The Marksman warning's advice gives a `root_dir` function to paste into the person's Marksman config. The function calls `require("lsg").garden_root(bufnr)` and returns no root for a garden buffer. The advice also names `:lsp stop marksman`, which stops Marksman in the running session.
+- The plugin never edits a person's config file. A health check reports and advises; the person applies the change.
+
 ### The LazyVim check tests the keys and the option
 
 `mise run nvim:lazyvim-check` gains these checks:
@@ -164,7 +170,7 @@ To go back, a person sets `exclude_markdown_tools = false`.
 >
 > I recommend keeping the keys: they meet nothing with LazyVim's defaults, LazyVim's R and Octo extras behave the same way under a Space local leader, and no regrouping removes the overlap.
 
-<ANSWER_HERE>
+> "sounds good." (codekiln, 2026-12-16, in chat with mn-kb-2026-12-15, on dropping `maplocalleader = " "`, returning to `\` and keeping every key under `<localleader>`)
 
 ### 2 - Should the plugin keep Marksman and markdownlint out of garden buffers, on by default?
 
@@ -183,4 +189,4 @@ To go back, a person sets `exclude_markdown_tools = false`.
 >
 > I recommend yes: Marksman and `lsg lsp` both answering completion in one buffer is a fault for every reader, and one option turns the behaviour off.
 
-<ANSWER_HERE>
+> "ok, sounds good." (codekiln, 2026-12-16, in chat with mn-kb-2026-12-15, on `exclude_markdown_tools` on by default, with the Marksman garden test moved from the dotfiles into the plugin)

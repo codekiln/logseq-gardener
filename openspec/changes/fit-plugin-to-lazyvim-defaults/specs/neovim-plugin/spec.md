@@ -88,7 +88,8 @@ With LazyVim's `mapleader`, Space, and LazyVim's `maplocalleader`, `\`, no key i
 #### Scenario: The local leader equals the leader
 
 - **WHEN** a config sets `vim.g.maplocalleader = " "` in LazyVim and `:checkhealth lsg` runs
-- **THEN** the report warns that the plugin's keys share Space with the `<leader>` menus and names the `keys` option
+- **THEN** the report warns that the plugin's keys share Space with the `<leader>` menus
+- **AND** its advice gives the line `vim.g.maplocalleader = "\\"`, the file `lua/config/options.lua`, and a `keys` option entry that moves a single key
 
 #### Scenario: LazyVim's leader keys
 
@@ -98,7 +99,8 @@ With LazyVim's `mapleader`, Space, and LazyVim's `maplocalleader`, `\`, no key i
 #### Scenario: Another config replaced Marksman's root
 
 - **WHEN** a config sets its own `root_dir` for `marksman` that starts it in a garden, and `:checkhealth lsg` runs in a garden page
-- **THEN** the report warns that Marksman is attached to the buffer and names `require("lsg").garden_root`
+- **THEN** the report warns that Marksman is attached to the buffer
+- **AND** its advice gives a `root_dir` function that calls `require("lsg").garden_root`, ready to paste, and names `:lsp stop marksman` to stop Marksman in the running session
 
 ### Requirement: Check the plugin inside LazyVim
 
