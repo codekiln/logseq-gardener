@@ -1,6 +1,6 @@
 -- Journey: rename a page from a link in today's journal, and see its links follow.
 --
--- For each sampled page: open today's journal with :LsgJournal, write a link to the page, go
+-- For each sampled page: open today's journal with :Lsg journal, write a link to the page, go
 -- to its definition to learn its file, rename it at the link with vim.lsp.buf.rename, as
 -- `<leader>cr` does, and write every buffer with :wall. Then the old file must be gone, the
 -- new link must lead to a file, no file may still link the old name, and the files must link
@@ -76,7 +76,7 @@ local function definition(line)
 end
 
 for _, sample in ipairs(samples) do
-  vim.cmd("silent! LsgJournal")
+  vim.cmd("silent! Lsg journal")
   local today = os.date("%Y_%m_%d")
   local opened = vim.wait(10000, function()
     return vim.api.nvim_buf_get_name(0):find("/journals/" .. today, 1, true) ~= nil
@@ -95,7 +95,7 @@ for _, sample in ipairs(samples) do
       end, 100)
       vim.cmd("silent! wall")
       record(sample, "renaming it at the link removes the old file", renamed, old_file)
-      vim.cmd("silent! LsgJournal")
+      vim.cmd("silent! Lsg journal")
       local written = vim.api.nvim_buf_get_lines(0, line, line + 1, false)[1]
       if record(sample, "the journal's link holds the new name", written == "- [[" .. sample.new_name .. "]]", written) then
         local new_file = definition(line)

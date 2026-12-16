@@ -1,6 +1,6 @@
 -- Journey: link a page I already link to, then follow the link.
 --
--- For each sampled name: open today's journal with :LsgJournal, type `- [[` and the start of
+-- For each sampled name: open today's journal with :Lsg journal, type `- [[` and the start of
 -- the name, find the page among the first completion items, accept it as a completion plugin
 -- does, check the written link, then go to definition and check where it leads. Reads the
 -- names from $LSG_JOURNEY_SAMPLES and writes one result per step to $LSG_JOURNEY_RESULTS.
@@ -35,7 +35,7 @@ local function key(text)
 end
 
 for _, sample in ipairs(samples) do
-  vim.cmd("silent! LsgJournal")
+  vim.cmd("silent! Lsg journal")
   local journal = vim.api.nvim_get_current_buf()
   -- Today's journal, in the file name format Logseq uses unless a garden changes it.
   local today = os.date("%Y_%m_%d")

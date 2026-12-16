@@ -2,8 +2,8 @@
 """Run user journeys in headless Neovim against `lsg lsp` on a copy of a real garden.
 
 A journey is a workflow a person does in Neovim, such as linking a page they already link to,
-broken into steps. Each journey is a Lua script in tests/journeys/ that runs with the Neovim
-configuration from lsg/How To/Edit a Garden in Neovim. The names a journey uses are sampled
+broken into steps. Each journey is a Lua script in tests/journeys/ that runs with lsg's Neovim
+plugin from this checkout and its defaults. The names a journey uses are sampled
 from the garden's latest journals, a few of each kind (a page with a file, an alias, a
 journal, a namespace parent only, a tag only, a link only), so the journeys meet the cases a
 real garden holds rather than hand-picked ones. The garden is copied to a temporary folder
@@ -28,7 +28,6 @@ import replay  # noqa: E402
 from perf import command_output, garden_files  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-GUIDE = os.path.join(ROOT, "logseq-gardener-docs", "pages", "lsg___How To___Edit a Garden in Neovim.md")
 JOURNEYS = os.path.join(ROOT, "tests", "journeys")
 # Journeys in the order the report lists them: (script, title).
 SCRIPTS = [
@@ -54,28 +53,14 @@ REPORT_ONLY = {"the menu shows the page after its first characters", "the menu s
 LINKED_KINDS = ["page with a file", "alias", "journal", "namespace parent only", "tag only", "link only"]
 
 
-def lua_blocks(path):
-    """The lua code blocks of a Logseq page, without the outline indentation."""
-    lines = open(path, encoding="utf-8").read().split("\n")
-    at = 0
-    while True:
-        start = next((i for i in range(at, len(lines)) if lines[i].strip() in ("- ```lua", "```lua")), None)
-        if start is None:
-            return
-        end = next(i for i in range(start + 1, len(lines)) if lines[i].strip() == "```")
-        indent = len(lines[end]) - len(lines[end].lstrip())
-        yield "\n".join(line[indent:] for line in lines[start + 1 : end])
-        at = end + 1
-
-
 def init_lua(path):
-    """The guide's configuration and its journal and task commands, as a person would copy them."""
-    blocks = list(lua_blocks(GUIDE))
-    config = next(block for block in blocks if "vim.lsp.enable" in block)
-    journal = next(block for block in blocks if "lsg.openJournal" in block)
-    task = next(block for block in blocks if "lsg.cycleTask" in block)
+    """lsg's Neovim plugin from the checkout with its defaults, as a person who installs it gets it."""
     with open(path, "w", encoding="utf-8") as handle:
-        handle.write(config + "\n" + journal + "\n" + task + "\n")
+        handle.write(
+            f"vim.opt.runtimepath:prepend({json.dumps(ROOT)})\n"
+            'vim.cmd.runtime("plugin/lsg.lua")\n'
+            'require("lsg").setup()\n'
+        )
 
 
 def sample_tasks(garden, journals, count, seed):

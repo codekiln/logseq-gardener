@@ -1,9 +1,9 @@
 -- Journey: write a task in today's journal, then finish it.
 --
--- For each sampled task text: open today's journal with :LsgJournal, write the text and
--- `/todo`, pick `TODO` from the completion menu, then run :LsgTask twice, which writes
+-- For each sampled task text: open today's journal with :Lsg journal, write the text and
+-- `/todo`, pick `TODO` from the completion menu, then run :Lsg task twice, which writes
 -- `DOING` and then `DONE`, with an open and then a closed clock line in the block's logbook
--- when the garden tracks time. Last, run :LsgTask on a block without a marker, which writes
+-- when the garden tracks time. Last, run :Lsg task on a block without a marker, which writes
 -- the first marker of the garden's workflow. Reads the texts and the garden's settings from
 -- $LSG_JOURNEY_TASKS and writes one result per step to $LSG_JOURNEY_RESULTS.
 
@@ -43,11 +43,11 @@ local function block_lines(buffer, line)
   return block
 end
 
--- Run :LsgTask on `line` and wait until the block's first line changes.
+-- Run :Lsg task on `line` and wait until the block's first line changes.
 local function cycle(buffer, line)
   local before = vim.api.nvim_buf_get_lines(buffer, line, line + 1, false)[1]
   vim.api.nvim_win_set_cursor(0, { line + 1, 3 })
-  vim.cmd("LsgTask")
+  vim.cmd("Lsg task")
   vim.wait(10000, function()
     return vim.api.nvim_buf_get_lines(buffer, line, line + 1, false)[1] ~= before
   end, 50)
@@ -64,7 +64,7 @@ local function clock(block)
 end
 
 for _, text in ipairs(tasks.samples) do
-  vim.cmd("silent! LsgJournal")
+  vim.cmd("silent! Lsg journal")
   local today = os.date("%Y_%m_%d")
   local opened = vim.wait(10000, function()
     return vim.api.nvim_buf_get_name(0):find("/journals/" .. today, 1, true) ~= nil
@@ -98,18 +98,18 @@ for _, text in ipairs(tasks.samples) do
         local open = clock(block)
         local doing = vim.trim(block[1]) == "- DOING " .. text
           and (tasks.time_tracking and open ~= nil and not open:find("--", 1, true) or not tasks.time_tracking and open == nil)
-        record(text, ":LsgTask writes DOING", doing, table.concat(block, " | "))
+        record(text, ":Lsg task writes DOING", doing, table.concat(block, " | "))
         block = cycle(journal, line)
         local closed = clock(block)
         local done = vim.trim(block[1]) == "- DONE " .. text
           and (tasks.time_tracking and closed ~= nil and closed:find("--", 1, true) ~= nil or not tasks.time_tracking and closed == nil)
-        record(text, ":LsgTask writes DONE", done, table.concat(block, " | "))
+        record(text, ":Lsg task writes DONE", done, table.concat(block, " | "))
       end
     end
     local plain = vim.api.nvim_buf_line_count(journal)
     vim.api.nvim_buf_set_lines(journal, plain, plain, false, { "- " .. text })
     local block = cycle(journal, plain)
-    record(text, ":LsgTask on a block without a marker writes the workflow's first marker",
+    record(text, ":Lsg task on a block without a marker writes the workflow's first marker",
       vim.trim(block[1]) == "- " .. tasks.first_marker .. " " .. text, block[1])
   end
 end
