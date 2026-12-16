@@ -33,7 +33,7 @@ Check that the shell finds it:
 lsg --version
 ```
 
-To add the Neovim plugin (Neovim 0.12 or later) with lazy.nvim, which LazyVim uses, save this line in a plugin file such as `lua/plugins/logseq-gardener.lua`:
+The Neovim plugin needs Neovim 0.12 or later. If you install plugins with lazy.nvim, as LazyVim does, save this line as `~/.config/nvim/lua/plugins/logseq-gardener.lua`:
 
 ```lua
 return { { "codekiln/logseq-gardener", version = "*", opts = {} } }
