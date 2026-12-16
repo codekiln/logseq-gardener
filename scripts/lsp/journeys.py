@@ -37,6 +37,7 @@ SCRIPTS = [
     ("write_a_task.lua", "Write a task in today's journal, then finish it"),
     ("rename_a_page.lua", "Rename a page from a link, and see its links follow"),
     ("tag_a_block.lua", "Tag a block with a tag the garden uses, then follow the tag"),
+    ("reference_a_block.lua", "Reference a block with ((, then follow the reference"),
 ]
 # A page renamed in the rename journey is linked at most this often in the garden, so one
 # rename rewrites a bounded number of files.
@@ -49,7 +50,7 @@ TASK_LINE = re.compile(r"^\s*- (?:LATER|NOW|TODO|DOING|DONE|WAITING|CANCELED|CAN
 HOVER_HIERARCHY_ROWS = 20
 # Steps that report how well the server ranks a name without failing `--check`: a person who
 # does not see the page after a few characters types more.
-REPORT_ONLY = {"the menu shows the page after its first characters"}
+REPORT_ONLY = {"the menu shows the page after its first characters", "the menu shows the block after its first three words"}
 LINKED_KINDS = ["page with a file", "alias", "journal", "namespace parent only", "tag only", "link only"]
 
 
@@ -149,6 +150,59 @@ def sample_tags(garden_index, journal_regex, count, seed):
     chosen = random.Random(seed).sample(sorted(names), min(count, len(names)))
     return [{"name": names[k][0], "kind": names[k][1], "has_file": names[k][1] in ("page with a file", "alias")}
             for k in chosen]  # fmt: skip
+
+
+def garden_blocks(garden, files):
+    """Each block of the garden's files: (path, line, first-line text, its id or None)."""
+    blocks = []
+    for relative in files:
+        lines = replay.read(garden, relative).split("\n")
+        for number, line in enumerate(lines):
+            bullet = replay.BULLET.match(line)
+            if not bullet or not line.lstrip().startswith("-"):
+                continue
+            indent = len(bullet.group(1).expandtabs(2))
+            block_id = None
+            for below in lines[number + 1 :]:
+                if replay.BULLET.match(below) and below.lstrip().startswith("-"):
+                    break
+                found = replay.ID_PROPERTY.match(below)
+                if found and len(found.group(1).expandtabs(2)) > indent:
+                    block_id = found.group(2).lower()
+            blocks.append((relative, number, bullet.group(2).strip(), block_id))
+    return blocks
+
+
+def typable_block(text):
+    """Whether a person would find a block by its first words: plain text of at least three
+    words, not a property, a code fence, a quote, a table, a macro or another reference."""
+    if re.match(r"^(\S+::|```|>|\||\{\{)", text) or "((" in text or "::" in text:
+        return False
+    return len(replay.block_words(text, 99).split()) >= 3
+
+
+def sample_blocks(garden, files, journals, garden_index, count, seed):
+    """Blocks to reference: blocks with an id that the garden references and that no other block
+    shares, and blocks of the latest journals that have no id, in a repeatable order."""
+    blocks = garden_blocks(garden, files)
+    by_id = defaultdict(list)
+    for block in blocks:
+        if block[3]:
+            by_id[block[3]].append(block)
+    referenced = {name for found in garden_index["occurrences"].values() for kind, name, *_ in found if kind == "(("}
+    with_id = sorted(
+        by_id[name][0] for name in referenced if len(by_id.get(name, [])) == 1 and typable_block(by_id[name][0][2])
+    )
+    recent = set(journals)
+    without_id = sorted(block for block in blocks if block[0] in recent and not block[3] and typable_block(block[2]))
+    rng = random.Random(seed)
+    chosen = [(block, "block with an id") for block in rng.sample(with_id, min(count, len(with_id)))]
+    chosen += [(block, "block without an id") for block in rng.sample(without_id, min(count, len(without_id)))]
+    return [
+        {"name": replay.block_words(text, 8), "kind": kind, "path": path, "line": line, "text": text,
+         "words": replay.block_words(text, 99).split(), "id": block_id}
+        for (path, line, text, block_id), kind in chosen
+    ]  # fmt: skip
 
 
 def sample_renames(journals, garden_index, journal_regex, count, seed):
@@ -296,6 +350,7 @@ def main():
     renames = sample_renames(journals, garden_index, replay.journal_pattern(title_format), args.per_kind, args.seed)
     tasks = sample_tasks(garden, journals, args.per_kind, args.seed)
     namespaces = sample_namespaces(journals, garden_index, 2 * args.per_kind, args.seed, hierarchy_rows == ":with-files")
+    blocks = sample_blocks(garden, files, journals, garden_index, args.per_kind, args.seed)
 
     journeys = []
     with tempfile.TemporaryDirectory(prefix="lsg-journeys-") as work:
@@ -316,10 +371,13 @@ def main():
         task_samples = os.path.join(work, "tasks.json")
         with open(task_samples, "w", encoding="utf-8") as handle:
             json.dump(tasks, handle)
+        block_samples = os.path.join(work, "blocks.json")
+        with open(block_samples, "w", encoding="utf-8") as handle:
+            json.dump(blocks, handle)
         env = dict(os.environ, PATH=os.path.dirname(lsg) + os.pathsep + os.environ["PATH"],
                    LSG_JOURNEY_SAMPLES=samples, LSG_JOURNEY_NAMESPACES=namespace_samples,
                    LSG_JOURNEY_TASKS=task_samples, LSG_JOURNEY_RENAMES=rename_samples,
-                   LSG_JOURNEY_TAGS=tag_samples)  # fmt: skip
+                   LSG_JOURNEY_TAGS=tag_samples, LSG_JOURNEY_BLOCKS=block_samples)  # fmt: skip
         for script, title in SCRIPTS:
             results_path = os.path.join(work, script + ".json")
             env["LSG_JOURNEY_RESULTS"] = results_path
@@ -348,6 +406,8 @@ def main():
         f"{RENAME_MAX_LINKS} times, each to its name and `{RENAME_SUFFIX.strip()}`",
         "Tasks": f"{len(tasks['samples'])} from the same journals, workflow {tasks['workflow']}, "
         f"time tracking {'on' if tasks['time_tracking'] else 'off'}",
+        "Blocks": f"{sum(b['kind'] == 'block with an id' for b in blocks)} with an id that the garden references, "
+        f"{sum(b['kind'] == 'block without an id' for b in blocks)} without an id from the same journals",
     }
     report = markdown(facts, journeys)
     print(report)

@@ -10,7 +10,7 @@ see-also:: [[lsg/Ref/Logseq Compatibility]], [[lsg/Ref/Parity Tasks]], [[lsg/Ref
 		  | --- | --- | --- |
 		  | Link a page I already link to, then follow the link | Passes, run on the encode garden on 2026-12-14 | `mise run lsp:journeys` |
 		  | Tag a block with a tag the garden uses, then follow the tag | Passes, run on the encode garden on 2026-12-15 | `mise run lsp:journeys` |
-		  | Reference a block with `((uuid))` | Untested | |
+		  | Reference a block with `((`, then follow the reference | Passes, run on the encode garden on 2026-12-15 | `mise run lsp:journeys` |
 		  | Write a task in today's journal, then finish it | Passes, run on the encode garden on 2026-12-15 | `mise run lsp:journeys` |
 		  | Rename a page from a link, and see its links follow | Passes, run on the encode garden on 2026-12-15 | `mise run lsp:journeys` |
 		  | See the pages under a namespace, then go to one | Passes in a page link's hover and in the code lens on the namespace's own page, run on the encode garden on 2026-12-15 | `mise run lsp:journeys` |
@@ -63,3 +63,14 @@ see-also:: [[lsg/Ref/Logseq Compatibility]], [[lsg/Ref/Parity Tasks]], [[lsg/Ref
 			- **Go to definition opens the tag's page**: the page's file when it has one, otherwise the file Logseq would create, inside the garden.
 		- The latest journals write few tags, so the sample takes up to three names the whole garden writes after `#` or in a `tags::` value, leaving out journals.
 		- On 2026-12-15 the encode garden passed every step for three tags: a page with a file, a page only links name, `Amazon`, and a page only tags name, `Technical`.
+	- ## Reference a block with `((`, then follow the reference
+		- For each sampled block, the journey takes these steps:
+			- **Open today's journal** with `:LsgJournal`.
+			- **The menu shows the block after its first three words.** Type `- See ((` and the first three words of the block's text, without its task marker and its `[[ ]]`, `#` and emphasis marks. The block must be in the first ten items. This step is reported, not checked.
+			- **The menu shows the block before its text is typed in full.** Type one more word at a time until the block is in the first ten items.
+			- **Accepting it writes the reference.** Applying the item must leave `- See ((id))`, with the block's own id when it has one.
+			- **The block's file gets its id**, for a block without an id. Run the item's command, as a completion plugin does. The block's file must hold `id::` and the new id under the block.
+			- **Hover on the reference shows the block's text.**
+			- **Go to definition opens the block**: its file, at the line of the block.
+		- The sample takes up to three blocks with an id that the garden references, leaving out an id that two blocks write, and up to three blocks of the latest journals without an id. Each has at least three words of plain text and is no property, code fence, quote, table, macro or block reference.
+		- On 2026-12-15 the encode garden passed every step for six blocks. The first run found that the menu left out `[[apt]], [[pacman]], [[snap]], [[Package/Repository]]` after `((apt, pacman, snap,`, which Logseq's `((` menu offers: lsg now matches the typed words without their punctuation.
