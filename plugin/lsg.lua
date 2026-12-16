@@ -1,0 +1,16 @@
+-- The `:Lsg` command. Everything else starts with `require("lsg").setup()`.
+if vim.g.loaded_lsg then
+  return
+end
+vim.g.loaded_lsg = true
+
+vim.api.nvim_create_user_command("Lsg", function(opts)
+  require("lsg.commands").run(opts)
+end, {
+  nargs = "*",
+  range = true,
+  complete = function(arg_lead, cmdline)
+    return require("lsg.commands").complete(arg_lead, cmdline)
+  end,
+  desc = "Logseq garden: journal, page, hierarchy, unlinked, status, ref, embed, task, priority",
+})

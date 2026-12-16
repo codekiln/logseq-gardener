@@ -2,7 +2,7 @@
 
 ### Requirement: Install with one lazy.nvim spec
 
-The repository root SHALL be a Neovim plugin: `lua/lsg/` holds its modules, `plugin/lsg.lua` defines the `:Lsg` command, and `lazy.lua` holds the plugin's own lazy.nvim specs. The lazy.nvim spec `{ "codekiln/logseq-gardener", version = "*", opts = {} }` SHALL install the plugin and call `require("lsg").setup({})`. `setup` SHALL register every feature. `lazy.lua` SHALL set `main = "lsg"`. The plugin SHALL run on Neovim 0.12 and newer and SHALL need no other plugin.
+The repository root SHALL be a Neovim plugin: `lua/lsg/` holds its modules, `plugin/lsg.lua` defines the `:Lsg` command, and `lazy.lua` holds the plugin's own lazy.nvim specs. The lazy.nvim spec `{ "codekiln/logseq-gardener", version = "*", opts = {} }` SHALL install the plugin and call `require("lsg").setup({})`. `setup` SHALL register every feature. `lua/` SHALL hold one top-level module, `lsg`, so lazy.nvim finds `setup` without a `main` field. The plugin SHALL run on Neovim 0.12 and newer and SHALL need no other plugin.
 
 #### Scenario: Install in LazyVim
 

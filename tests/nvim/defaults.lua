@@ -1,0 +1,134 @@
+-- The plugin with its defaults, on pages/Recipes.md of a copy of the LSP fixture garden: the keys
+-- it maps in a garden buffer, the `:Lsg` completion, the warnings, the health check and the
+-- display settings. Run by `mise run lsp:nvim-check`.
+local function fail(message)
+  io.stderr:write("error: " .. message .. "\n")
+  vim.cmd("cquit 1")
+end
+
+local function say(message)
+  io.stdout:write(message .. "\n")
+end
+
+local garden_buf = vim.api.nvim_get_current_buf()
+if not vim.wait(20000, function()
+  return #vim.lsp.get_clients({ name = "logseq_gardener", bufnr = garden_buf }) > 0
+end, 50) then
+  fail("no logseq_gardener client attached")
+end
+
+-- LazyVim's `maplocalleader`.
+local expected = {
+  ["\\jj"] = "Today's journal",
+  ["\\jt"] = "Tomorrow's journal",
+  ["\\jy"] = "Yesterday's journal",
+  ["]j"] = "Next journal",
+  ["[j"] = "Previous journal",
+  ["\\h"] = "Pages under this page",
+  ["\\u"] = "Unlinked references",
+  ["\\yr"] = "Copy block reference",
+  ["\\ye"] = "Copy block embed",
+  ["\\t"] = "Next task state",
+  ["\\a"] = "Priority A",
+  ["\\b"] = "Priority B",
+  ["\\c"] = "Priority C",
+}
+for lhs, desc in pairs(expected) do
+  local map = vim.fn.maparg(lhs, "n", false, true)
+  if map.buffer ~= 1 or map.desc ~= desc then
+    fail(("%s in a garden buffer is %s, expected a buffer key %q"):format(lhs, vim.inspect(map), desc))
+  end
+end
+for _, lhs in ipairs({ "\\t", "\\a" }) do
+  if vim.fn.maparg(lhs, "x") == "" then
+    fail(lhs .. " has no visual-mode key")
+  end
+end
+say("a garden buffer maps \\jj, \\jt, \\jy, ]j, [j, \\h, \\u, \\yr, \\ye, \\t, \\a, \\b and \\c, with their descriptions")
+
+local names = vim.fn.getcompletion("Lsg ", "cmdline")
+local want = { "journal", "page", "hierarchy", "unlinked", "status", "ref", "embed", "task", "priority" }
+if not vim.deep_equal(names, want) then
+  fail(":Lsg completes to " .. vim.inspect(names))
+end
+if not vim.deep_equal(vim.fn.getcompletion("Lsg journal to", "cmdline"), { "today", "tomorrow" }) then
+  fail(":Lsg journal to completes to " .. vim.inspect(vim.fn.getcompletion("Lsg journal to", "cmdline")))
+end
+say(":Lsg completes to " .. table.concat(names, ", "))
+
+-- Display settings.
+if vim.wo.foldexpr ~= "v:lua.vim.lsp.foldexpr()" then
+  fail("foldexpr is " .. vim.wo.foldexpr)
+end
+if not vim.lsp.inlay_hint.is_enabled({ bufnr = garden_buf }) then
+  fail("inlay hints are off in a garden buffer")
+end
+if not vim.lsp.codelens.is_enabled({ bufnr = garden_buf }) then
+  fail("code lenses are off in a garden buffer")
+end
+if vim.b[garden_buf].autoformat ~= false then
+  fail("vim.b.autoformat is " .. vim.inspect(vim.b[garden_buf].autoformat))
+end
+local hl = vim.api.nvim_get_hl(0, { name = "LsgHighlight" })
+if hl.bg ~= 0xfef3ac or hl.fg ~= 0x262626 then
+  fail("LsgHighlight is " .. vim.inspect(hl))
+end
+say("a garden buffer folds with the server, shows inlay hints and code lenses, skips autoformat, and LsgHighlight is defined")
+
+-- The health check, run from the garden buffer.
+vim.cmd("checkhealth lsg")
+local report = table.concat(vim.api.nvim_buf_get_lines(0, 0, -1, false), "\n")
+for _, text in ipairs({ "OK Neovim", "OK lsg ", "OK This buffer is in the garden", "OK lsg lsp is attached" }) do
+  if not report:find(text, 1, true) then
+    fail(":checkhealth lsg lacks " .. text .. ":\n" .. report)
+  end
+end
+vim.cmd("tabclose")
+say(":checkhealth lsg reports Neovim, lsg's version, the garden and the attached client")
+
+-- A Markdown file outside the garden: no client, no keys, and a warning from :Lsg.
+local outside = vim.fn.tempname() .. ".md"
+vim.fn.writefile({ "- A note" }, outside)
+vim.cmd.edit(outside)
+vim.wait(500)
+if #vim.lsp.get_clients({ name = "logseq_gardener", bufnr = 0 }) > 0 then
+  fail("a client attached to a Markdown file outside the garden")
+end
+if vim.fn.maparg("\\jj", "n") ~= "" then
+  fail("\\jj is mapped outside the garden")
+end
+local warnings = {}
+local notify = vim.notify
+vim.notify = function(message, level)
+  table.insert(warnings, { message = message, level = level })
+end
+vim.cmd("Lsg task")
+vim.notify = notify
+if #warnings ~= 1 or warnings[1].level ~= vim.log.levels.WARN or not warnings[1].message:find("not attached", 1, true) then
+  fail(":Lsg task outside the garden notified " .. vim.inspect(warnings))
+end
+if table.concat(vim.api.nvim_buf_get_lines(0, 0, -1, false), "\n") ~= "- A note" then
+  fail(":Lsg task outside the garden changed the buffer")
+end
+say("a Markdown file outside the garden has no client and no keys, and :Lsg task warns: " .. warnings[1].message)
+
+-- An lsg without a command: the subcommand names the missing command.
+vim.cmd.buffer(garden_buf)
+local client = vim.lsp.get_clients({ name = "logseq_gardener", bufnr = garden_buf })[1]
+local provider = client.server_capabilities.executeCommandProvider
+local commands = provider.commands
+provider.commands = vim.tbl_filter(function(name)
+  return name ~= "lsg.unlinkedReferences"
+end, commands)
+warnings = {}
+vim.notify = function(message, level)
+  table.insert(warnings, { message = message, level = level })
+end
+vim.cmd("Lsg unlinked")
+vim.notify = notify
+provider.commands = commands
+if #warnings ~= 1 or not warnings[1].message:find("lsg.unlinkedReferences", 1, true) then
+  fail(":Lsg unlinked with an older lsg notified " .. vim.inspect(warnings))
+end
+say("with an lsg that lacks lsg.unlinkedReferences, :Lsg unlinked warns: " .. warnings[1].message)
+vim.cmd("qall!")

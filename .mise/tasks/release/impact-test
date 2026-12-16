@@ -97,6 +97,11 @@ run_case 1.2.3 "✨ feat: add SDK capability" 1.3.0 release-plz-post-1.toml sdk/
 run_case 0.2.3 "✨ feat: add language server capability" 0.2.4 release-plz.toml lsp/src/lib.rs
 run_case 1.2.3 "✨ feat: add language server capability" 1.3.0 release-plz-post-1.toml lsp/src/lib.rs
 
+# The Neovim plugin at the repository root belongs to the CLI's package, so a plugin-only fix
+# releases like a fix to the Rust code.
+run_case 0.2.3 "🩹 fix: correct a garden key" 0.2.4 release-plz.toml lua/lsg/keys.lua
+run_case 1.2.3 "🩹 fix: correct a garden key" 1.2.4 release-plz-post-1.toml lua/lsg/keys.lua
+
 # release-plz stops when a package is missing from the latest release tag unless
 # release:prepare-config marks the package as a first release.
 run_case 0.2.3 "✨ feat: add the language server" 0.2.4 release-plz.toml "$new_package"

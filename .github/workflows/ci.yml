@@ -38,6 +38,11 @@ jobs:
       - uses: jdx/mise-action@e6a8b3978addb5a52f2b4cd9d91eafa7f0ab959d # v4
         with:
           version: 2026.12.4
+      # The plugins LazyVim installs for `mise run nvim:lazyvim-check`.
+      - uses: actions/cache@v4
+        with:
+          path: target/lazyvim-check
+          key: lazyvim-check-${{ hashFiles('.mise/tasks/nvim/lazyvim-check') }}
       - run: mise run ci
 
   # The benchmark jobs below run only when .mise/tasks/pr/needs-benchmarks prints true for the pull

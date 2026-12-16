@@ -54,7 +54,7 @@ blink.cmp, which LazyVim installs by default, puts a Rust crate and its Lua plug
 
 `lua/lsg/` holds the modules and `plugin/lsg.lua` defines `:Lsg` and nothing else at startup. A `lazy.lua` at the root holds the plugin's own lazy.nvim specs, such as the blink.cmp setting below. Tests for the plugin go in `tests/nvim/`, beside `tests/journeys/`. The table in Context gives the reasons.
 
-The Lua module is `lsg`, the command's name, so `require("lsg")` and `:Lsg` match what a reader types in a shell. `lazy.lua` sets `main = "lsg"`, so lazy.nvim finds `setup` even if another top-level module is added later.
+The Lua module is `lsg`, the command's name, so `require("lsg")` and `:Lsg` match what a reader types in a shell. `lua/` holds that one top-level module, so lazy.nvim finds `setup` without a `main` field; lazy.nvim adds `lazy.lua`'s specs under the plugin's own spec, so `lazy.lua` can't name the plugin's `main`.
 
 ### Install with one spec
 

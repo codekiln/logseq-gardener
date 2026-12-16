@@ -1,0 +1,65 @@
+-- lsg's Neovim plugin: starts `lsg lsp` in Logseq gardens and adds the `:Lsg` command and
+-- its keys. `require("lsg").setup(opts)` turns it on; lazy.nvim calls it for `opts = {}`.
+local M = {}
+
+---@class lsg.Config
+M.defaults = {
+  -- The command that starts the language server.
+  cmd = { "lsg", "lsp" },
+  -- Keys set in a garden buffer, by action. `false` leaves a key unset.
+  keys = {
+    journal_today = "<localleader>jj",
+    journal_tomorrow = "<localleader>jt",
+    journal_yesterday = "<localleader>jy",
+    journal_next = "]j",
+    journal_previous = "[j",
+    page = "<localleader>p",
+    hierarchy = "<localleader>h",
+    unlinked = "<localleader>u",
+    ref = "<localleader>yr",
+    embed = "<localleader>ye",
+    task = "<localleader>t",
+    priority_a = "<localleader>a",
+    priority_b = "<localleader>b",
+    priority_c = "<localleader>c",
+  },
+  -- Fold by block, and close the blocks that write `collapsed:: true` when a page opens.
+  fold = true,
+  -- Show a referenced block's text after the reference.
+  inlay_hints = true,
+  -- Show the count of pages under a namespace page on its first line.
+  codelens = true,
+  -- Draw Logseq's highlighted text in the colours Logseq uses.
+  highlight = true,
+  -- Save a garden page without LazyVim's Markdown formatter.
+  keep_format = true,
+}
+
+---@type lsg.Config
+M.config = vim.deepcopy(M.defaults)
+
+M.group = vim.api.nvim_create_augroup("lsg", { clear = true })
+
+---@param opts? table
+function M.setup(opts)
+  if vim.fn.has("nvim-0.12") == 0 then
+    vim.notify("lsg needs Neovim 0.12 or newer.", vim.log.levels.ERROR)
+    return
+  end
+  M.config = vim.tbl_deep_extend("force", vim.deepcopy(M.defaults), opts or {})
+  M.group = vim.api.nvim_create_augroup("lsg", { clear = true })
+  require("lsg.server").setup(M.config)
+  require("lsg.display").setup(M.config)
+  vim.api.nvim_create_autocmd("LspAttach", {
+    group = M.group,
+    callback = function(args)
+      local client = vim.lsp.get_client_by_id(args.data.client_id)
+      if client and client.name == require("lsg.server").name then
+        require("lsg.keys").attach(client, args.buf, M.config.keys)
+        require("lsg.display").attach(client, args.buf, M.config)
+      end
+    end,
+  })
+end
+
+return M
