@@ -2,7 +2,7 @@
 
 ## Why
 
-On 2026-12-16 codekiln read the README and asked for a complete rewrite ([Issue #1145 · Rewrite the README for readers who don't know Logseq](https://github.com/codekiln/logseq-gardener/issues/1145)). Its first sentence assumes the reader knows Logseq, an app fewer people know each year. Its Project status section tells a visitor nothing they need: the release binaries, the CI link and the maintainer line are a click away on GitHub. A project with a documentation site needs a short README that says who the project is for and who it is not for, shows the install, makes the uses clear, and links to the site. The `repository-readme` spec requires the status, maturity and maintainer text, so the spec changes with the README.
+A visitor who has never used Logseq should learn from the README what `lsg` does, whether it suits them and how to install it, with links to the documentation site for the rest. The README on `main` assumes in its first sentence that the reader knows Logseq, an app fewer people know each year. The README's Project status section repeats what GitHub already shows: the release binaries, the CI link and the maintainer. codekiln asked for a rewrite on 2026-12-16 in [Issue #1145 · Rewrite the README for readers who don't know Logseq](https://github.com/codekiln/logseq-gardener/issues/1145). The `repository-readme` spec requires the status, maturity and maintainer text, so the spec changes with the README.
 
 ## What Changes
 
