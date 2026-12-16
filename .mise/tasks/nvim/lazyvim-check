@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Run lsg's Neovim plugin inside LazyVim, with its Markdown extra and a second spec that gives nvim-lspconfig an init, and check that lsg lsp attaches to a fixture page, that the garden keys exist and open today's journal, that the window folds with the server and that LazyVim will not format the page on save, that blink.cmp's Path source is off and that Tab indents a block with its children"
+#MISE description="Run lsg's Neovim plugin inside LazyVim, with its Markdown extra and a second spec that gives nvim-lspconfig an init, and check that lsg lsp attaches to a fixture page, that the garden keys exist and open today's journal, that the window folds with the server and that LazyVim will not format the page on save, that blink.cmp's Path source is off, that Tab indents a block with its children, that Marksman and markdownlint stay out of the Logseq graph and that no default key meets a LazyVim key"
 #USAGE flag "-h --help" help="Show task help"
 set -euo pipefail
 
@@ -34,11 +34,11 @@ require("lazy").setup({
     { dir = "$root", name = "logseq-gardener", opts = {} },
     -- A second init for nvim-lspconfig, as codekiln's dotfiles have. lazy.nvim keeps one init.
     { "neovim/nvim-lspconfig", init = function() vim.g.lsg_check_other_init = true end },
-    -- The check needs no tools from Mason or Tree-sitter parsers.
+    -- The check needs no tools from Mason or Tree-sitter parsers. It gives Marksman a stand-in
+    -- server and reads nvim-lint's settings without running markdownlint.
     { "mason-org/mason.nvim", enabled = false },
     { "mason-org/mason-lspconfig.nvim", enabled = false },
     { "nvim-treesitter/nvim-treesitter", opts = function(_, opts) opts.ensure_installed = {} end },
-    { "mfussenegger/nvim-lint", enabled = false },
   },
   install = { missing = true },
   checker = { enabled = false },

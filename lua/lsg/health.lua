@@ -87,9 +87,66 @@ function M.check()
     else
       health.warn("lsg lsp is not attached to this buffer", { "Run :LspInfo, and check that setup() ran" })
     end
+    M.check_marksman(bufnr, config)
   else
     health.info("This buffer is not in a Logseq garden (no logseq/config.edn at or above it)")
   end
+  M.check_local_leader(config)
+end
+
+-- The local leader the plugin's keys use, as Neovim reads it: `\` when unset.
+---@return string
+function M.local_leader()
+  local key = vim.g.maplocalleader
+  if key == nil or key == "" then
+    return "\\"
+  end
+  return key
+end
+
+-- Warn when the local leader is the leader, so the plugin's keys share their first key with the
+-- `<leader>` menus, and give the line that puts LazyVim's default back.
+---@param config lsg.Config
+function M.check_local_leader(config)
+  local leader = vim.g.mapleader
+  if leader == nil or leader == "" then
+    leader = "\\"
+  end
+  if M.local_leader() ~= leader then
+    return
+  end
+  local actions = vim.tbl_keys(config.keys)
+  table.sort(actions)
+  local action = vim.iter(actions):find(function(a)
+    local key = config.keys[a]
+    return type(key) == "string" and key:find("^<localleader>") ~= nil
+  end) or "task"
+  local name = leader == " " and "Space" or leader
+  vim.health.warn(
+    ("The local leader is the leader (%s), so the plugin's <localleader> keys share their first key with the <leader> menus"):format(name),
+    {
+      'To use LazyVim\'s default local leader, add this line to lua/config/options.lua:  vim.g.maplocalleader = "\\\\"',
+      ('To keep %s, move a key in the plugin\'s keys option, or set it to false to leave it unset, for example:  opts = { keys = { %s = false } }'):format(name, action),
+    }
+  )
+end
+
+-- Warn when Marksman is attached to a Logseq graph's buffer although the plugin keeps it out, which
+-- happens when another config sets its own Marksman `root_dir`.
+---@param bufnr integer
+---@param config lsg.Config
+function M.check_marksman(bufnr, config)
+  if not config.exclude_markdown_tools then
+    return
+  end
+  if #vim.lsp.get_clients({ name = "marksman", bufnr = bufnr }) == 0 then
+    return
+  end
+  vim.health.warn("Marksman is attached to this buffer in a Logseq graph, so another config replaced the plugin's root_dir for it", {
+    "To stop it now, run  :lsp stop marksman",
+    "To keep it out of Logseq graphs, start your own Marksman root_dir with the plugin's test:",
+    '  root_dir = function(bufnr, on_dir) if require("lsg").garden_root(bufnr) then return end on_dir(vim.fs.root(bufnr, { ".marksman.toml", ".git" })) end',
+  })
 end
 
 return M

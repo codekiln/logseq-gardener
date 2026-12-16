@@ -723,7 +723,7 @@ vim.cmd("qall!")
 LUA
 
 # The plugin's own keys, completion, warnings, health check and options, each on a fresh copy.
-for test in defaults options outline page url_safe; do
+for test in defaults options outline page url_safe exclude; do
   rm -rf "$work/plugin"
   dir="$work/plugin"
   if [ "$test" = page ]; then

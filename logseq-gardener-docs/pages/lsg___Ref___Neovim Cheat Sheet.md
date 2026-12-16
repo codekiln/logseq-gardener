@@ -10,7 +10,7 @@ see-also:: [[lsg/How To/Edit a Garden in Neovim]], [[lsg/Tutorial/Neovim/Follow 
 		- | Task | LazyVim | Notes |
 		  | --- | --- | --- |
 		  | See which servers attached | `<Space>cl` | Look for `logseq_gardener` with your garden folder as its root. `q` closes the window. |
-		  | Full health report | `:checkhealth lsg` | Neovim, `lsg`'s version, the garden and the client. |
+		  | Full health report | `:checkhealth lsg` | Neovim, `lsg`'s version, the garden and the client. Each warning gives its fix. |
 		  | What the server read | `:Lsg status` | The garden, its pages and journals, and the server's version. |
 		  | Read the server's log | `:lua vim.cmd.edit(vim.lsp.log.get_filename())` | |
 		- When nothing attaches, the file is not under a folder that holds `logseq/config.edn`. Quit, `cd` into the garden and open the page again.
@@ -86,4 +86,4 @@ see-also:: [[lsg/How To/Edit a Garden in Neovim]], [[lsg/Tutorial/Neovim/Follow 
 		  | Show the problem under the cursor | `<Space>cd` | |
 		  | List the problems in every open page | `<Space>xx` | |
 		  | Turn the text after block references on or off | `<Space>uh` | The grey text is an inlay hint, not part of the file. |
-		- A link to a page with no file gets no mark, because linking a page is how Logseq creates it.
+		- A page of a Logseq graph shows `lsg lsp`'s problems only: the plugin keeps Marksman and markdownlint out, so a link to a page with no file gets no mark, because linking a page is how Logseq creates it.

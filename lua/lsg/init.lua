@@ -38,6 +38,9 @@ M.defaults = {
   editing = true,
   -- Turn off blink.cmp's Path source in a garden buffer, where the server completes asset links.
   hide_path_source = true,
+  -- Keep Marksman and LazyVim's markdownlint linter out of Logseq graph buffers, where they
+  -- report Logseq's own Markdown as errors. Markdown outside a Logseq graph keeps both.
+  exclude_markdown_tools = true,
 }
 
 ---@type lsg.Config
@@ -54,6 +57,9 @@ function M.setup(opts)
   M.config = vim.tbl_deep_extend("force", vim.deepcopy(M.defaults), opts or {})
   M.group = vim.api.nvim_create_augroup("lsg", { clear = true })
   require("lsg.server").setup(M.config)
+  if M.config.exclude_markdown_tools then
+    require("lsg.exclude").marksman()
+  end
   require("lsg.display").setup(M.config)
   if M.config.editing then
     local server = require("lsg.server")
@@ -86,6 +92,14 @@ function M.setup(opts)
       end
     end,
   })
+end
+
+-- The folder that holds `logseq/config.edn` at or above the buffer or file, or nil. A config that
+-- sets its own Marksman `root_dir` calls this to keep Marksman out of Logseq graphs.
+---@param source? integer|string a buffer number (the current buffer when nil), or a file's path
+---@return string?
+function M.garden_root(source)
+  return require("lsg.server").garden_root(source or vim.api.nvim_get_current_buf())
 end
 
 return M
