@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.132](https://github.com/codekiln/logseq-gardener/compare/v0.0.131...v0.0.132) - 2026-12-16
+
+### Added
+
+- *(nvim)* keep Marksman and markdownlint out of Logseq graphs, and give each health warning its fix (#1150)
+
 ## [0.0.131](https://github.com/codekiln/logseq-gardener/compare/v0.0.130...v0.0.131) - 2026-12-16
 
 ### Added
