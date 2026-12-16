@@ -49,7 +49,7 @@ The plugin starts `lsg lsp`, a language server, when you open a page of a garden
 
 ### Publish part of a garden as a website
 
-`lsg publish` builds a static website from the page groups you choose, such as `Recipes` and every `Recipes/…` page beneath it, with the outline, linked references, search and graph view of a site Logseq publishes. A page with the property `public:: false` stays off the site. Use `--filename-format triple-lowbar` when your garden's `logseq/config.edn` sets `:file/name-format :triple-lowbar`, and `legacy` otherwise.
+`lsg publish` builds a static website from the pages you name with `--include`, such as `Recipes` and every `Recipes/…` page under it. Each page on the site shows its bullets as an outline and lists the pages that link to it. The site has a graph view, a map of how pages link to each other, and with `--search` it also has search. If your garden's `logseq/config.edn` sets `:publishing/all-pages-public? true`, or the garden has no such file, `lsg publish` includes every selected page except those marked `public:: false`. Otherwise it includes only the pages marked `public:: true`. Set `--filename-format` to `triple-lowbar` when `logseq/config.edn` sets `:file/name-format :triple-lowbar`, and to `legacy` otherwise.
 
 ```bash
 lsg publish --graph ~/notes --output site --filename-format triple-lowbar --include Recipes --search
