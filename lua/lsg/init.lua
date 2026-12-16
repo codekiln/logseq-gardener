@@ -33,6 +33,10 @@ M.defaults = {
   highlight = true,
   -- Save a garden page without LazyVim's Markdown formatter.
   keep_format = true,
+  -- Logseq's outline keys: new blocks from Enter, Tab and Shift+Tab, Alt+j and Alt+k, and `gq`.
+  editing = true,
+  -- Turn off blink.cmp's Path source in a garden buffer, where the server completes asset links.
+  hide_path_source = true,
 }
 
 ---@type lsg.Config
@@ -50,6 +54,27 @@ function M.setup(opts)
   M.group = vim.api.nvim_create_augroup("lsg", { clear = true })
   require("lsg.server").setup(M.config)
   require("lsg.display").setup(M.config)
+  if M.config.editing then
+    local server = require("lsg.server")
+    local function edit(buf)
+      if vim.bo[buf].filetype == "markdown" and server.garden_root(buf) then
+        require("lsg.outline").attach(buf)
+      end
+    end
+    vim.api.nvim_create_autocmd("FileType", {
+      group = M.group,
+      pattern = "markdown",
+      callback = function(args)
+        edit(args.buf)
+      end,
+    })
+    -- Buffers opened before `setup` ran, as when lazy.nvim loads the plugin late.
+    for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+      if vim.api.nvim_buf_is_loaded(buf) then
+        edit(buf)
+      end
+    end
+  end
   vim.api.nvim_create_autocmd("LspAttach", {
     group = M.group,
     callback = function(args)

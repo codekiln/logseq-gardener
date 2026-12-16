@@ -723,10 +723,10 @@ vim.cmd("qall!")
 LUA
 
 # The plugin's own keys, completion, warnings, health check and options, each on a fresh copy.
-for test in defaults options; do
+for test in defaults options outline; do
   rm -rf "$work/plugin" && cp -R "$fixture" "$work/plugin"
   if [ "$test" = options ]; then
-    setup='{ keys = { journal_today = "<localleader>d", task = false }, fold = false, inlay_hints = false }'
+    setup='{ keys = { journal_today = "<localleader>d", task = false }, fold = false, inlay_hints = false, editing = false }'
   else
     setup=''
   fi

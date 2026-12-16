@@ -41,6 +41,26 @@ if LazyVim.format.enabled(buf) then
 end
 say("LazyVim will not format pages/Recipes.md on save")
 
+-- blink.cmp's Path source is off where the server completes asset links.
+local path = require("blink.cmp.config").sources.providers.path
+if type(path.enabled) ~= "function" or path.enabled() ~= false then
+  fail("blink.cmp's Path source is on in a garden buffer")
+end
+say("blink.cmp's Path source is off in a garden buffer")
+
+-- Tab in insert mode indents a block with its children, through blink.cmp's own Tab.
+local scratch = vim.fn.getcwd() .. "/pages/Outline scratch.md"
+vim.cmd.edit(scratch)
+vim.api.nvim_buf_set_lines(0, 0, -1, false, { "- Apple", "- Pear", "\t- Asian" })
+vim.api.nvim_win_set_cursor(0, { 2, 3 })
+vim.api.nvim_feedkeys(vim.keycode("i<Tab><Esc>"), "mtx", false)
+local after = vim.api.nvim_buf_get_lines(0, 0, -1, false)
+if not vim.deep_equal(after, { "- Apple", "\t- Pear", "\t\t- Asian" }) then
+  fail("<Tab> in LazyVim left\n" .. table.concat(after, "\n"))
+end
+say("<Tab> in insert mode indents - Pear with its child, with tabs")
+vim.cmd("bwipeout!")
+
 vim.cmd("normal \\jj")
 local today = os.date("%Y_%m_%d")
 if not vim.wait(20000, function()
