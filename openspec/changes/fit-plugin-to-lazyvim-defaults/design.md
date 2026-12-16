@@ -130,10 +130,10 @@ Each warning also says how to fix the problem, so a person can act on it without
 `mise run nvim:lazyvim-check` gains these checks:
 
 - In a Markdown buffer outside a garden, where the plugin sets no key, `mapcheck` finds no mapping that equals, starts or extends a default key of the `Default keys in a garden buffer` table. The outline keys `<Tab>`, `<S-Tab>`, `<A-j>` and `<A-k>` are left out, because they replace LazyVim's keys on purpose.
-- A garden page has a `logseq_gardener` client, no `marksman` client and no diagnostic whose source is `markdownlint`.
+- A garden page has a `logseq_gardener` client and no `marksman` client, and nvim-lint's `condition` for `markdownlint-cli2` is false for it.
 - A Markdown file beside the garden has a `marksman` client.
 
-The check installs Marksman and `markdownlint-cli2` with Mason, as LazyVim does, so the checks on the garden page and on the file beside the garden test the real tools.
+The check gives Marksman a stand-in server that answers in the Neovim process and declares the capabilities that make LazyVim set its LSP keys, such as `<leader>ca`. It reads markdownlint's `condition` from nvim-lint's settings instead of running markdownlint. So the check tests LazyVim's real wiring with no tools to install. (Changed during implementation: the design first installed both tools with Mason. The stand-in needs no network or Node in CI, and it also lets the key check see LazyVim's LSP keys.)
 
 ## Risks / Trade-offs
 
@@ -141,7 +141,7 @@ The check installs Marksman and `markdownlint-cli2` with Mason, as LazyVim does,
 - [A config that sets its own Marksman `root_dir` loses the plugin's] → that config makes one call, to `garden_root`, and the health check reports Marksman in a garden buffer.
 - [The plugin's `setup` must run before Neovim starts Marksman for a buffer] → the plugin loads at startup, as its install spec does today. A person who loads the plugin lazily gets Marksman on the first garden page; the guide says to keep the install spec as written.
 - [Outside LazyVim, markdownlint still runs through nvim-lint] → the guide shows the line for a plain nvim-lint config.
-- [The LazyVim check gets slower and needs Mason to install Marksman and `markdownlint-cli2`] → CI caches Mason's packages beside LazyVim's plugins.
+- [The LazyVim check uses a stand-in Marksman, so it can miss a change in how the real Marksman starts] → the stand-in goes through `vim.lsp.config` and `vim.lsp.enable` like the real one, and the check tests only where it starts.
 - [A person with Space as local leader still has the overlap] → the health check and the guide say so, and the `keys` option sets any key to another one.
 
 ## Migration Plan

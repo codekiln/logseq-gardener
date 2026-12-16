@@ -17,4 +17,19 @@ return {
       },
     },
   },
+  -- LazyVim's markdownlint linter stays out of a garden buffer. `condition` is LazyVim's setting
+  -- for turning a linter off by context; nvim-lint alone ignores it.
+  {
+    "mfussenegger/nvim-lint",
+    optional = true,
+    opts = {
+      linters = {
+        ["markdownlint-cli2"] = {
+          condition = function(ctx)
+            return require("lsg.exclude").lint_enabled(ctx)
+          end,
+        },
+      },
+    },
+  },
 }

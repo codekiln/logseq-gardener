@@ -7,10 +7,10 @@ M.name = "logseq_gardener"
 -- The folder at or above the buffer that holds `logseq/config.edn`, the file Logseq writes at
 -- each graph root. `vim.fs.root` matches on the name it finds, so the function also checks that
 -- `logseq/` holds the file.
----@param bufnr integer
+---@param source integer|string a buffer number, or a file's path
 ---@return string?
-function M.garden_root(bufnr)
-  return vim.fs.root(bufnr, function(name, path)
+function M.garden_root(source)
+  return vim.fs.root(source, function(name, path)
     return name == "logseq" and vim.uv.fs_stat(path .. "/logseq/config.edn") ~= nil
   end)
 end
