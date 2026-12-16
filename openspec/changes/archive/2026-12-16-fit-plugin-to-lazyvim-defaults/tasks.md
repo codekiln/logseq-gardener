@@ -35,5 +35,5 @@
 ## 6. Verify and hand over
 
 - [x] 6.1 Run `openspec validate fit-plugin-to-lazyvim-defaults --strict`, `mise run lsp:nvim-check` and `mise run nvim:lazyvim-check`
-- [ ] 6.2 After the release that carries the option, comment on [codekiln/dotfiles](https://github.com/codekiln/dotfiles) change `converge-nvim-on-lazyvim-defaults` with the release tag, so its Marksman tasks can start
-- [ ] 6.3 Close Issue #1137 and Issue #1143 when their pull requests merge
+- [x] 6.2 After the release that carries the option, comment on [codekiln/dotfiles](https://github.com/codekiln/dotfiles) change `converge-nvim-on-lazyvim-defaults` with the release tag, so its Marksman tasks can start
+- [x] 6.3 Close Issue #1137 and Issue #1143 when their pull requests merge
