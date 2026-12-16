@@ -5,7 +5,7 @@
 
 Logseq Gardener (`lsg`) is a command-line tool and Neovim plugin for notes kept as outlines in plain Markdown files. In this format each page is one file, each note is a bullet that can nest under another, and `[[Page Name]]` links one page to another. [Logseq](https://github.com/logseq/logseq), an open-source note-taking app, saves notes this way and calls a folder of them a graph; this project calls the folder a garden.
 
-With `lsg` you can write a garden in Neovim, with links, daily journal pages and tasks that behave as they do in Logseq; publish part of it as a website that loads quickly; and let scripts and AI engines find the file behind any page. The project's goal is to replace the Logseq desktop app: Neovim for writing, and a published site for reading.
+With `lsg` you can write a garden in Neovim, publish chosen pages as a website that loads quickly, and let scripts and AI engines find the file that holds any page. In Neovim, links and dates complete as you type, each day gets its own journal page, and a key moves a to-do item to its next state, such as from TODO to DOING to DONE. The project's goal is to replace the Logseq desktop app: Neovim for writing, and a published site for reading.
 
 ## Who it is for
 
