@@ -18,7 +18,7 @@ None.
 
 ### Modified Capabilities
 
-- `repository-readme`: the README names its audience and who it is not for, lists its uses, and drops maturity, maintainer, release-target and CI claims; first use becomes `lsg --version` and the use sections.
+- `repository-readme`: the README explains the note format before it uses Logseq's terms, says who `lsg` is for and who it is not for, and gives each use a section that links its guide on the documentation site. The README drops the maturity, maintainer, release-target and CI claims, and its runnable example becomes `lsg --version`.
 
 ## Impact
 
