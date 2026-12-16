@@ -4,13 +4,14 @@ see-also:: [[lsg/How To/Edit a Garden in Neovim]], [[lsg/Tutorial/Neovim/Follow 
 - # Neovim Cheat Sheet
 	- ## Overview
 		- Keep this page open beside Neovim while you learn to tend a Logseq garden with `lsg lsp`. Each table lists a task, the key or command in LazyVim, and the Logseq action it stands in for.
-		- The keys assume LazyVim with `lsg lsp` set up as [[lsg/How To/Edit a Garden in Neovim]] shows, and `<Space>` as the leader key. Rows marked *setup* need the snippet from the how-to step named in the row; [[lsg/How To/Edit a Garden in Neovim]] has each one.
+		- The keys assume LazyVim with `lsg`'s Neovim plugin installed as [[lsg/How To/Edit a Garden in Neovim]] shows, `<Space>` as the leader key and `\` as the local leader. The keys under `\` belong to the plugin and work only in a garden buffer.
 		- The cursor's position decides what a key acts on. On a `[[link]]`, `#tag`, `((block reference))`, `{{embed}}`, journal date or page name in a property such as `tags::`, a key acts on the page or block it names. In plain text, it acts on the page you are in.
 	- ## Check the server
 		- | Task | LazyVim | Notes |
 		  | --- | --- | --- |
 		  | See which servers attached | `<Space>cl` | Look for `logseq_gardener` with your garden folder as its root. `q` closes the window. |
-		  | Full health report | `:checkhealth vim.lsp` | |
+		  | Full health report | `:checkhealth lsg` | Neovim, `lsg`'s version, the garden and the client. |
+		  | What the server read | `:Lsg status` | The garden, its pages and journals, and the server's version. |
 		  | Read the server's log | `:lua vim.cmd.edit(vim.lsp.log.get_filename())` | |
 		- When nothing attaches, the file is not under a folder that holds `logseq/config.edn`. Quit, `cd` into the garden and open the page again.
 	- ## Move between pages
@@ -25,15 +26,19 @@ see-also:: [[lsg/How To/Edit a Garden in Neovim]], [[lsg/Tutorial/Neovim/Follow 
 		  | Find a page or journal by part of its name | `<Space>sS` | Search |
 		  | List this page's blocks as a tree | `<Space>ss` | |
 		  | Open the YouTube video of a `{{youtube-timestamp}}` at its time | `gx` | Click the timestamp |
-		  | List this page's unlinked references *setup, step 18* | `:LsgUnlinked`, then `]q` and `[q` | Unlinked references |
+		  | Open or create a page by its name | `\p` | Search, then Create |
+		  | Open or create a page in this page's namespace | `\P` | |
+		  | Pick a page under this page | `\h` | Hierarchy |
+		  | List this page's unlinked references | `\u`, then `]q` and `[q` | Unlinked references |
 		- `gd` on a link to a page with no file opens a new buffer at the path Logseq would create. The file appears when you save it.
 		- `gr` on a journal also lists the tasks scheduled or due that day. On a `{{query …}}` it lists the blocks the query matches.
 	- ## Open journals
 		- | Task | LazyVim | In Logseq |
 		  | --- | --- | --- |
-		  | Open today's journal *setup, step 11* | `:LsgJournal` | Journals |
-		  | Open tomorrow, yesterday or a date *setup, step 11* | `:LsgJournal tomorrow`, `:LsgJournal 2026-01-04` | |
-		  | Next or previous day *setup, step 11* | `]j` and `[j` | `g n` and `g p` |
+		  | Open today's journal | `\jj` | Journals |
+		  | Open tomorrow's or yesterday's journal | `\jt`, `\jy` | |
+		  | Open a date's journal | `:Lsg journal 2026-01-04` | |
+		  | Next or previous day | `]j` and `[j` | `g n` and `g p` |
 	- ## Type links and blocks
 		- Type the trigger and pick from the completion menu.
 		- | You type | The menu offers | In Logseq |
@@ -56,17 +61,23 @@ see-also:: [[lsg/How To/Edit a Garden in Neovim]], [[lsg/Tutorial/Neovim/Follow 
 		  | Create the file of a linked page | `<Space>ca`, then `Create the page …` | Click a link to a new page |
 		  | Move a block's children to a page of their own | `<Space>ca`, then `Turn into the page …` | |
 		  | Fix a scheduled date's weekday | `<Space>ca` on the weekday | |
-		  | Copy a reference to the block under the cursor *setup, step 13* | `:LsgCopyBlockRef` | Copy block ref |
-		  | Copy an embed of the block under the cursor *setup, step 13* | `:LsgCopyBlockRef!` | Copy block embed |
-		  | Move a block, or each block of a selection, to its next task state *setup, step 16* | `:LsgTask` | `Ctrl-Enter` |
-		  | Set a block's priority *setup, step 17* | `:LsgPriority A` | `/A` |
+		  | Copy a reference to the block under the cursor | `\yr` | Copy block ref |
+		  | Copy an embed of the block under the cursor | `\ye` | Copy block embed |
+		  | Move a block, or each block of a selection, to its next task state | `\t` | `Ctrl-Enter` |
+		  | Set a block's priority | `\a`, `\b`, `\c` | `/A` |
 		  | Undo the last change in this buffer | `u` | `Ctrl-z` |
 		- A rename writes the renamed files at once and leaves the other changed files unsaved, so run `:wall` after it. A merge deletes a file that `u` cannot bring back; commit the garden before you merge.
+	- ## Edit the outline
+		- | Task | LazyVim | In Logseq |
+		  | --- | --- | --- |
+		  | Start a new block | `o`, or Enter in insert mode | Enter |
+		  | Indent or outdent a block with its children | `Tab`, `Shift-Tab` in insert mode | `Tab`, `Shift-Tab` |
+		  | Move a block with its children down or up | `Alt-j`, `Alt-k` | `Mod-Shift-Down`, `Mod-Shift-Up` |
 	- ## Fold the outline
 		- | Task | LazyVim | In Logseq |
 		  | --- | --- | --- |
-		  | Close, open or toggle the block under the cursor *setup, step 10* | `zc`, `zo`, `za` | Click the bullet's arrow |
-		  | Close or open every block *setup, step 10* | `zM`, `zR` | `t o` |
+		  | Close, open or toggle the block under the cursor | `zc`, `zo`, `za` | Click the bullet's arrow |
+		  | Close or open every block | `zM`, `zR` | `t o` |
 		- Folding in Neovim leaves the `collapsed::` property as it is.
 	- ## Find problems
 		- | Task | LazyVim | Notes |

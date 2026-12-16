@@ -28,10 +28,10 @@
 
 ## 4. Docs and journeys
 
-- [ ] 4.1 Rewrite `lsg/How To/Edit a Garden in Neovim` to lead with the install spec, the key table and the options
-- [ ] 4.2 Update `lsg/Ref/Neovim Cheat Sheet` and the Neovim tutorial pages to the default keys
-- [ ] 4.3 Load the plugin in `mise run lsp:journeys` and change `tests/journeys/*.lua` to `:Lsg`
-- [ ] 4.4 Name `lua/`, `plugin/` and `lazy.lua` in the README's layout section, and run `assess-readme-style` and `assess-readme-purpose`
+- [x] 4.1 Rewrite `lsg/How To/Edit a Garden in Neovim` to lead with the install spec, the key table and the options
+- [x] 4.2 Update `lsg/Ref/Neovim Cheat Sheet` and the Neovim tutorial pages to the default keys
+- [x] 4.3 Load the plugin in `mise run lsp:journeys` and change `tests/journeys/*.lua` to `:Lsg`
+- [x] 4.4 Show the plugin's install spec in the README's First use section, since the README has no layout section, and run `assess-readme-style` and `assess-readme-purpose`
 
 ## 5. Dotfiles
 
