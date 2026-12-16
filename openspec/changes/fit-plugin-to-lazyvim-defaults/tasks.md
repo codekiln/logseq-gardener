@@ -30,10 +30,10 @@
 - [x] 5.1 In `lsg/How To/Edit a Garden in Neovim`, add `exclude_markdown_tools` to the options, say what a config with its own Marksman `root_dir` calls, show the line for nvim-lint outside LazyVim, and say what to expect when the local leader equals the leader
 - [x] 5.2 In `lsg/Ref/Neovim Cheat Sheet`, say that a garden buffer shows `lsg lsp`'s diagnostics only
 - [x] 5.3 Add an entry to the docs journal of the day of each pull request
-- [ ] 5.4 Create or reuse the cleanup sub-issue for each implementation pull request, recording the pull request and the change name `fit-plugin-to-lazyvim-defaults`
+- [x] 5.4 Create or reuse the cleanup sub-issue for each implementation pull request, recording the pull request and the change name `fit-plugin-to-lazyvim-defaults` Cleanup: [Issue #1151 · Sync and archive fit-plugin-to-lazyvim-defaults](https://github.com/codekiln/logseq-gardener/issues/1151).
 
 ## 6. Verify and hand over
 
-- [ ] 6.1 Run `openspec validate fit-plugin-to-lazyvim-defaults --strict`, `mise run lsp:nvim-check` and `mise run nvim:lazyvim-check`
+- [x] 6.1 Run `openspec validate fit-plugin-to-lazyvim-defaults --strict`, `mise run lsp:nvim-check` and `mise run nvim:lazyvim-check`
 - [ ] 6.2 After the release that carries the option, comment on [codekiln/dotfiles](https://github.com/codekiln/dotfiles) change `converge-nvim-on-lazyvim-defaults` with the release tag, so its Marksman tasks can start
 - [ ] 6.3 Close Issue #1137 and Issue #1143 when their pull requests merge
