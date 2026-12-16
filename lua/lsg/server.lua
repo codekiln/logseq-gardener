@@ -1,0 +1,56 @@
+-- Start `lsg lsp` for Markdown buffers inside a Logseq garden, with Neovim's own
+-- `vim.lsp.config` and `vim.lsp.enable`.
+local M = {}
+
+M.name = "logseq_gardener"
+
+-- The folder at or above the buffer that holds `logseq/config.edn`, the file Logseq writes at
+-- each graph root. `vim.fs.root` matches on the name it finds, so the function also checks that
+-- `logseq/` holds the file.
+---@param bufnr integer
+---@return string?
+function M.garden_root(bufnr)
+  return vim.fs.root(bufnr, function(name, path)
+    return name == "logseq" and vim.uv.fs_stat(path .. "/logseq/config.edn") ~= nil
+  end)
+end
+
+---@param config lsg.Config
+function M.setup(config)
+  vim.lsp.config(M.name, {
+    cmd = config.cmd,
+    filetypes = { "markdown" },
+    -- A server starts only when `on_dir` is called, so a Markdown file outside a garden gets no
+    -- `lsg lsp`.
+    root_dir = function(bufnr, on_dir)
+      local root = M.garden_root(bufnr)
+      if root then
+        on_dir(root)
+      end
+    end,
+    commands = {
+      -- The code lens on a namespace page runs this command.
+      ["lsg.namespacePages"] = function(_, ctx)
+        require("lsg.commands").hierarchy(ctx.bufnr)
+      end,
+    },
+  })
+  vim.lsp.enable(M.name)
+end
+
+-- The `lsg lsp` client attached to the buffer, or nil.
+---@param bufnr? integer
+---@return vim.lsp.Client?
+function M.client(bufnr)
+  return vim.lsp.get_clients({ name = M.name, bufnr = bufnr or vim.api.nvim_get_current_buf() })[1]
+end
+
+-- Whether the client's server offers the `workspace/executeCommand` command.
+---@param client vim.lsp.Client
+---@param command string
+function M.offers(client, command)
+  local provider = client.server_capabilities.executeCommandProvider
+  return provider ~= nil and vim.list_contains(provider.commands or {}, command)
+end
+
+return M

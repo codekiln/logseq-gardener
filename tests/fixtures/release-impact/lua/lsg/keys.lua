@@ -1,0 +1,2 @@
+-- A file of the Neovim plugin. The release impact test changes the marker.
+-- MARKER: u8 = 0

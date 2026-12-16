@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+#MISE description="Run lsg's Neovim plugin inside LazyVim, with its Markdown extra and a second spec that gives nvim-lspconfig an init, and check that lsg lsp attaches to a fixture page, that the garden keys exist and open today's journal, that the window folds with the server and that LazyVim will not format the page on save"
+#USAGE flag "-h --help" help="Show task help"
+set -euo pipefail
+
+root=$(git rev-parse --show-toplevel)
+fixture="$root/tests/fixtures/lsp-garden"
+# LazyVim and lazy.nvim at fixed commits, so the check changes only when the plugin changes. The
+# other plugins LazyVim installs follow their latest commits.
+lazyvim_commit=855de2264b7522ee0946c75127acc2ddca674e1b
+lazy_commit=85c7ff3711b730b4030d03144f6db6375044ae82
+
+cargo build --locked --release --bin lsg
+export PATH="$root/target/release:$PATH"
+
+# Plugins stay in target/ between runs, and CI caches the folder.
+state="$root/target/lazyvim-check"
+mkdir -p "$state/config/nvim" "$state/data" "$state/cache" "$state/state"
+export XDG_CONFIG_HOME="$state/config" XDG_DATA_HOME="$state/data" XDG_CACHE_HOME="$state/cache" XDG_STATE_HOME="$state/state"
+
+lazy="$state/data/nvim/lazy/lazy.nvim"
+if [ ! -d "$lazy/.git" ]; then
+  git clone --quiet --filter=blob:none https://github.com/folke/lazy.nvim.git "$lazy"
+fi
+git -C "$lazy" checkout --quiet "$lazy_commit" 2>/dev/null || { git -C "$lazy" fetch --quiet origin && git -C "$lazy" checkout --quiet "$lazy_commit"; }
+
+cat >"$state/config/nvim/init.lua" <<LUA
+vim.opt.rtp:prepend("$lazy")
+require("lazy").setup({
+  spec = {
+    { "LazyVim/LazyVim", commit = "$lazyvim_commit", import = "lazyvim.plugins" },
+    { import = "lazyvim.plugins.extras.lang.markdown" },
+    -- The install spec, loading the plugin from this checkout.
+    { dir = "$root", name = "logseq-gardener", opts = {} },
+    -- A second init for nvim-lspconfig, as codekiln's dotfiles have. lazy.nvim keeps one init.
+    { "neovim/nvim-lspconfig", init = function() vim.g.lsg_check_other_init = true end },
+    -- The check needs no tools from Mason or Tree-sitter parsers.
+    { "mason-org/mason.nvim", enabled = false },
+    { "mason-org/mason-lspconfig.nvim", enabled = false },
+    { "nvim-treesitter/nvim-treesitter", opts = function(_, opts) opts.ensure_installed = {} end },
+    { "mfussenegger/nvim-lint", enabled = false },
+  },
+  install = { missing = true },
+  checker = { enabled = false },
+  change_detection = { enabled = false },
+})
+LUA
+
+work=$(mktemp -d "${TMPDIR:-/tmp}/lsg-lazyvim-check.XXXXXX")
+trap 'rm -rf "$work"' EXIT
+cp -R "$fixture" "$work/garden"
+
+# Install the plugins once, then run the check.
+nvim --headless "+Lazy! install" +qa >/dev/null 2>&1 || true
+cd "$work/garden"
+nvim --headless "pages/Recipes.md" \
+  -c "lua local ok, err = pcall(dofile, '$root/tests/nvim/lazyvim.lua') if not ok then io.stderr:write('error: ' .. tostring(err) .. '\\n') vim.cmd('cquit 1') end"

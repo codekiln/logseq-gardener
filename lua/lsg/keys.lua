@@ -1,0 +1,49 @@
+-- The default keys, set in each buffer the `lsg lsp` client attaches to.
+local server = require("lsg.server")
+
+local M = {}
+
+local function cmd(text)
+  return "<cmd>" .. text .. "<cr>"
+end
+
+-- Each action: its modes, what it runs, its which-key description, and the server command it
+-- needs.
+M.actions = {
+  journal_today = { "n", cmd("Lsg journal today"), "Today's journal", "lsg.openJournal" },
+  journal_tomorrow = { "n", cmd("Lsg journal tomorrow"), "Tomorrow's journal", "lsg.openJournal" },
+  journal_yesterday = { "n", cmd("Lsg journal yesterday"), "Yesterday's journal", "lsg.openJournal" },
+  journal_next = { "n", cmd("Lsg journal next"), "Next journal", "lsg.openJournal" },
+  journal_previous = { "n", cmd("Lsg journal previous"), "Previous journal", "lsg.openJournal" },
+  page = { "n", cmd("Lsg page"), "Open or create a page", "lsg.openPage" },
+  hierarchy = { "n", cmd("Lsg hierarchy"), "Pages under this page", "lsg.namespacePages" },
+  unlinked = { "n", cmd("Lsg unlinked"), "Unlinked references", "lsg.unlinkedReferences" },
+  ref = { "n", cmd("Lsg ref"), "Copy block reference", "lsg.blockReference" },
+  embed = { "n", cmd("Lsg embed"), "Copy block embed", "lsg.blockReference" },
+  task = { { "n", "x" }, ":Lsg task<cr>", "Next task state", "lsg.cycleTask" },
+  priority_a = { { "n", "x" }, ":Lsg priority A<cr>", "Priority A", "lsg.setPriority" },
+  priority_b = { { "n", "x" }, ":Lsg priority B<cr>", "Priority B", "lsg.setPriority" },
+  priority_c = { { "n", "x" }, ":Lsg priority C<cr>", "Priority C", "lsg.setPriority" },
+}
+
+---@param client vim.lsp.Client
+---@param bufnr integer
+---@param keys table<string, string|false>
+function M.attach(client, bufnr, keys)
+  for action, lhs in pairs(keys) do
+    local spec = M.actions[action]
+    if spec and lhs and server.offers(client, spec[4]) then
+      vim.keymap.set(spec[1], lhs, spec[2], { buffer = bufnr, desc = spec[3], silent = true })
+    end
+  end
+  local ok, wk = pcall(require, "which-key")
+  if ok and wk.add then
+    wk.add({
+      { "<localleader>", group = "garden", buffer = bufnr },
+      { "<localleader>j", group = "journal", buffer = bufnr },
+      { "<localleader>y", group = "copy block", buffer = bufnr },
+    })
+  end
+end
+
+return M

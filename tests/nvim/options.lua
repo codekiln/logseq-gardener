@@ -1,0 +1,28 @@
+-- The plugin with changed options, on pages/Recipes.md of a copy of the LSP fixture garden:
+-- `keys = { journal_today = "<localleader>d", task = false }`, `fold = false` and
+-- `inlay_hints = false`. Run by `mise run lsp:nvim-check`.
+local function fail(message)
+  io.stderr:write("error: " .. message .. "\n")
+  vim.cmd("cquit 1")
+end
+
+local buf = vim.api.nvim_get_current_buf()
+if not vim.wait(20000, function()
+  return #vim.lsp.get_clients({ name = "logseq_gardener", bufnr = buf }) > 0
+end, 50) then
+  fail("no logseq_gardener client attached")
+end
+if vim.fn.maparg("\\d", "n", false, true).desc ~= "Today's journal" then
+  fail("\\d is not today's journal")
+end
+if vim.fn.maparg("\\jj", "n") ~= "" or vim.fn.maparg("\\t", "n") ~= "" then
+  fail("\\jj or \\t is still mapped")
+end
+if vim.wo.foldexpr ~= "v:lua.vim.treesitter.foldexpr()" then
+  fail("with fold = false, foldexpr is " .. vim.wo.foldexpr)
+end
+if vim.lsp.inlay_hint.is_enabled({ bufnr = buf }) then
+  fail("with inlay_hints = false, inlay hints are on")
+end
+io.stdout:write("with changed options, \\d opens today's journal, \\jj and \\t are unmapped, folds come from Tree-sitter and inlay hints are off\n")
+vim.cmd("qall!")

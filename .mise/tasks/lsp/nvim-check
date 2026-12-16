@@ -1,10 +1,9 @@
 #!/usr/bin/env bash
-#MISE description="Run the Neovim configuration from the docs page in headless Neovim and check that lsg lsp attaches to a fixture page, that a link to a missing asset file shows a warning until the file appears, that completion after ](../assets/ offers that file, that a block folds with its children, that an inlay hint shows a referenced block's text and follows a change to that block in another buffer, that completion writes a new block id in another file, that go to definition opens the linked file, that :LsgJournal opens a day's journal and ]j and [j the day after and before, that :LsgCopyBlockRef copies a block reference and writes its id, that :LsgTask moves a block to its next task state, writing a CLOCK line as a task starts and ends, and with a range every block of the range, that :LsgPriority sets a block's priority and with a range every block's, that :LsgUnlinked lists a page's unlinked references in the quickfix list, that :LsgPages offers the pages under a page and opens the one picked, that a code action creates the file of a linked page, that a code action turns a block into a page, that a rename rewrites links and file names, and that a rename to the title of another page merges the two pages and shows the page that received the blocks"
+#MISE description="Run lsg's Neovim plugin from the checkout in headless Neovim and check that lsg lsp attaches to a fixture page, that a link to a missing asset file shows a warning until the file appears, that completion after ](../assets/ offers that file, that a block folds with its children, that an inlay hint shows a referenced block's text and follows a change to that block in another buffer, that completion writes a new block id in another file, that go to definition opens the linked file, that :Lsg journal opens a day's journal and ]j and [j the day after and before, that :Lsg ref copies a block reference and writes its id, that :Lsg task moves a block to its next task state, writing a CLOCK line as a task starts and ends, and with a range every block of the range, that :Lsg priority sets a block's priority and with a range every block's, that :Lsg unlinked lists a page's unlinked references in the quickfix list, that :Lsg hierarchy offers the pages under a page and opens the one picked, that a code action creates the file of a linked page, that a code action turns a block into a page, that a rename rewrites links and file names, and that a rename to the title of another page merges the two pages and shows the page that received the blocks"
 #USAGE flag "-h --help" help="Show task help"
 set -euo pipefail
 
 root=$(git rev-parse --show-toplevel)
-page="$root/logseq-gardener-docs/pages/lsg___How To___Edit a Garden in Neovim.md"
 fixture="$root/tests/fixtures/lsp-garden"
 
 cargo build --locked --release --bin lsg
@@ -16,69 +15,12 @@ trap 'rm -rf "$work"' EXIT
 cp -R "$fixture" "$work/garden"
 mkdir "$work/garden/assets"
 
-# The page's configuration: its first lua code block, without the outline indentation.
-python3 - "$page" "$work/init.lua" <<'PY'
-import sys
-
-page, target = sys.argv[1:]
-lines = open(page, encoding="utf-8").read().split("\n")
-start = next((i for i, line in enumerate(lines) if line.strip() in ("- ```lua", "```lua")), None)
-if start is None:
-    sys.exit(f"error: {page} has no lua code block")
-end = next(i for i in range(start + 1, len(lines)) if lines[i].strip() == "```")
-# A code block inside a bullet is indented by the bullet's tabs and two spaces.
-indent = len(lines[end]) - len(lines[end].lstrip())
-code = [line[indent:] for line in lines[start + 1 : end]]
-if "vim.lsp.enable" not in "\n".join(code):
-    sys.exit(f"error: the first lua code block of {page} does not enable a server")
-
-
-def blocks():
-    at = 0
-    while True:
-        start = next((i for i in range(at, len(lines)) if lines[i].strip() in ("- ```lua", "```lua")), None)
-        if start is None:
-            return
-        end = next(i for i in range(start + 1, len(lines)) if lines[i].strip() == "```")
-        indent = len(lines[end]) - len(lines[end].lstrip())
-        yield [line[indent:] for line in lines[start + 1 : end]]
-        at = end + 1
-
-
-# The page's fold settings: the lua code block that folds with the server.
-folds = next((block for block in blocks() if "vim.lsp.foldexpr" in "\n".join(block)), None)
-if folds is None:
-    sys.exit(f"error: {page} has no lua code block with the fold settings")
-# The page's journal command: the lua code block that runs lsg.openJournal.
-journal = next((block for block in blocks() if "lsg.openJournal" in "\n".join(block)), None)
-if journal is None:
-    sys.exit(f"error: {page} has no lua code block with the journal command")
-# The page's inlay hint setting: the lua code block that turns inlay hints on.
-hints = next((block for block in blocks() if "vim.lsp.inlay_hint.enable" in "\n".join(block)), None)
-if hints is None:
-    sys.exit(f"error: {page} has no lua code block that turns inlay hints on")
-# The page's copy command: the lua code block that runs lsg.blockReference.
-copy = next((block for block in blocks() if "lsg.blockReference" in "\n".join(block)), None)
-if copy is None:
-    sys.exit(f"error: {page} has no lua code block with the copy command")
-# The page's task command: the lua code block that runs lsg.cycleTask.
-task = next((block for block in blocks() if "lsg.cycleTask" in "\n".join(block)), None)
-if task is None:
-    sys.exit(f"error: {page} has no lua code block with the task command")
-# The page's priority command: the lua code block that runs lsg.setPriority.
-priority = next((block for block in blocks() if "lsg.setPriority" in "\n".join(block)), None)
-if priority is None:
-    sys.exit(f"error: {page} has no lua code block with the priority command")
-# The page's unlinked references command: the lua code block that runs lsg.unlinkedReferences.
-unlinked = next((block for block in blocks() if "lsg.unlinkedReferences" in "\n".join(block)), None)
-if unlinked is None:
-    sys.exit(f"error: {page} has no lua code block with the unlinked references command")
-# The page's namespace pages command: the lua code block that runs lsg.namespacePages.
-pages = next((block for block in blocks() if "lsg.namespacePages" in "\n".join(block)), None)
-if pages is None:
-    sys.exit(f"error: {page} has no lua code block with the namespace pages command")
-open(target, "w", encoding="utf-8").write("\n".join(code + folds + journal + hints + copy + task + priority + unlinked + pages) + "\n")
-PY
+# Load the plugin from the checkout, as `vim.pack.add` or lazy.nvim would, with its defaults.
+cat >"$work/init.lua" <<LUA
+vim.opt.runtimepath:prepend("$root")
+vim.cmd.runtime("plugin/lsg.lua")
+require("lsg").setup()
+LUA
 
 cat >"$work/check.lua" <<'LUA'
 local function fail(message)
@@ -283,10 +225,10 @@ if vim.uv.fs_stat(garden .. "/pages/Fruit___Quince.md") then
   fail("go to definition created pages/Fruit___Quince.md")
 end
 
--- :LsgJournal opens a journal with a file, one without a file, and today's.
+-- :Lsg journal opens a journal with a file, one without a file, and today's.
 local function journal(argument, expected)
   vim.api.nvim_set_current_buf(recipes)
-  vim.cmd("LsgJournal " .. argument)
+  vim.cmd("Lsg journal " .. argument)
   local target = garden .. "/" .. expected
   local function current()
     local name = vim.api.nvim_buf_get_name(0)
@@ -296,9 +238,9 @@ local function journal(argument, expected)
     return current() == target
   end, 50)
   if not opened then
-    fail((":LsgJournal %s opened %s, expected %s"):format(argument, current(), target))
+    fail((":Lsg journal %s opened %s, expected %s"):format(argument, current(), target))
   end
-  io.stdout:write((":LsgJournal %s opened %s\n"):format(argument, expected))
+  io.stdout:write((":Lsg journal %s opened %s\n"):format(argument, expected))
 end
 journal("2026-01-02", "journals/2026_01_02.md")
 journal("2026-01-04", "journals/2026_01_04.md")
@@ -306,7 +248,10 @@ journal("", "journals/" .. os.date("%Y_%m_%d") .. ".md")
 journal("tomorrow", "journals/" .. os.date("%Y_%m_%d", os.time() + 86400) .. ".md")
 -- ]j and [j open the day after and before the journal on screen, one without a file too.
 local function step(keys, expected)
-  vim.fn.maparg(keys, "n", false, true).callback()
+  if vim.fn.maparg(keys, "n") == "" then
+    fail(keys .. " is not mapped in " .. vim.api.nvim_buf_get_name(0))
+  end
+  vim.cmd("normal " .. keys)
   local target = garden .. "/" .. expected
   local opened = vim.wait(20000, function()
     local name = vim.api.nvim_buf_get_name(0)
@@ -323,10 +268,10 @@ step("[j", "journals/2026_01_04.md")
 step("[j", "journals/2026_01_03.md")
 step("[j", "journals/2026_01_02.md")
 if vim.uv.fs_stat(garden .. "/journals/2026_01_04.md") then
-  fail(":LsgJournal created journals/2026_01_04.md")
+  fail(":Lsg journal created journals/2026_01_04.md")
 end
 
--- :LsgUnlinked lists the blocks of other pages that write a page's title without a link. An
+-- :Lsg unlinked lists the blocks of other pages that write a page's title without a link. An
 -- unsaved buffer of pages/Kitchen.md writes fruit/pear as plain text and [[Fruit/Pear]].
 vim.cmd("edit " .. vim.fn.fnameescape("pages/Kitchen.md"))
 local kitchen = vim.api.nvim_get_current_buf()
@@ -339,24 +284,24 @@ if not attached_pear then
   fail("no logseq_gardener client attached to pages/Fruit___Pear.md")
 end
 vim.fn.setqflist({}, "r")
-vim.cmd("LsgUnlinked")
+vim.cmd("Lsg unlinked")
 local listed = vim.wait(20000, function()
   return #vim.fn.getqflist() > 0
 end, 50)
 if not listed then
-  fail(":LsgUnlinked filled no quickfix list")
+  fail(":Lsg unlinked filled no quickfix list")
 end
 local unlinked_items = vim.fn.getqflist()
 local unlinked_name = vim.api.nvim_buf_get_name(unlinked_items[1].bufnr)
 if #unlinked_items ~= 1 or unlinked_name:sub(-#"/pages/Kitchen.md") ~= "/pages/Kitchen.md"
   or unlinked_items[1].lnum ~= 1 or unlinked_items[1].col ~= 8 then
-  fail((":LsgUnlinked listed %s"):format(vim.inspect(unlinked_items)))
+  fail((":Lsg unlinked listed %s"):format(vim.inspect(unlinked_items)))
 end
-io.stdout:write((":LsgUnlinked listed pages/Kitchen.md:%d:%d\n"):format(unlinked_items[1].lnum, unlinked_items[1].col))
+io.stdout:write((":Lsg unlinked listed pages/Kitchen.md:%d:%d\n"):format(unlinked_items[1].lnum, unlinked_items[1].col))
 vim.cmd("cclose")
 vim.api.nvim_buf_delete(kitchen, { force = true })
 
--- :LsgPages offers the pages under the page in the buffer. pages/Fruit.md has Fruit/Apple,
+-- :Lsg hierarchy offers the pages under the page in the buffer. pages/Fruit.md has Fruit/Apple,
 -- Fruit/Pear and Fruit/Quince under it, and Fruit/Quince has no file; picking Fruit/Pear opens
 -- its file.
 vim.cmd("edit " .. vim.fn.fnameescape("pages/Fruit.md"))
@@ -376,22 +321,22 @@ vim.ui.select = function(items, opts, on_choice)
     end
   end
 end
-vim.cmd("LsgPages")
+vim.cmd("Lsg hierarchy")
 local picked = vim.wait(20000, function()
   return offered ~= nil
 end, 50)
 vim.ui.select = select
 if not picked then
-  fail(":LsgPages offered no pages")
+  fail(":Lsg hierarchy offered no pages")
 end
 if not vim.deep_equal(offered, { "Fruit/Apple", "Fruit/Pear", "Fruit/Quince (no file)" }) then
-  fail((":LsgPages offered %s"):format(vim.inspect(offered)))
+  fail((":Lsg hierarchy offered %s"):format(vim.inspect(offered)))
 end
 local opened_pear = vim.api.nvim_buf_get_name(0)
 if opened_pear:sub(-#"/pages/Fruit___Pear.md") ~= "/pages/Fruit___Pear.md" then
-  fail(":LsgPages opened " .. opened_pear)
+  fail(":Lsg hierarchy opened " .. opened_pear)
 end
-io.stdout:write((":LsgPages offered %s and opened pages/Fruit___Pear.md\n"):format(table.concat(offered, ", ")))
+io.stdout:write((":Lsg hierarchy offered %s and opened pages/Fruit___Pear.md\n"):format(table.concat(offered, ", ")))
 
 -- Complete `((cool` in pages/Recipes.md and pick a block that writes no id. As a completion
 -- plugin does, apply the item's text edit and run its command; Neovim applies the server's
@@ -440,7 +385,7 @@ end
 vim.cmd("silent wall")
 io.stdout:write("completion wrote id:: " .. id .. " in pages/Fruit___Apple.md\n")
 
--- :LsgCopyBlockRef on a block without an id copies ((id)) and writes the id after the
+-- :Lsg ref on a block without an id copies ((id)) and writes the id after the
 -- block's properties. On the same block again it copies the same id, and with ! the embed.
 local function copy(command)
   vim.api.nvim_set_current_buf(recipes)
@@ -458,28 +403,28 @@ local function copy(command)
   end
   return vim.fn.getreg('"')
 end
-local copied = copy("LsgCopyBlockRef")
+local copied = copy("Lsg ref")
 local tart = copied:match("^%(%((%x+%-%x+%-%x+%-%x+%-%x+)%)%)$")
 if not tart then
-  fail(":LsgCopyBlockRef copied " .. copied)
+  fail(":Lsg ref copied " .. copied)
 end
 local has_id = vim.wait(20000, function()
   local text = table.concat(vim.api.nvim_buf_get_lines(recipes, 0, -1, false), "\n")
   return text:find("- Pear tart\n  type:: recipe\n  id:: " .. tart .. "\n", 1, true) ~= nil
 end, 50)
 if not has_id then
-  fail(":LsgCopyBlockRef wrote no id:: " .. tart .. " under - Pear tart in pages/Recipes.md")
+  fail(":Lsg ref wrote no id:: " .. tart .. " under - Pear tart in pages/Recipes.md")
 end
-if copy("LsgCopyBlockRef") ~= copied then
-  fail("a second :LsgCopyBlockRef copied " .. vim.fn.getreg('"') .. ", expected " .. copied)
+if copy("Lsg ref") ~= copied then
+  fail("a second :Lsg ref copied " .. vim.fn.getreg('"') .. ", expected " .. copied)
 end
-if copy("LsgCopyBlockRef!") ~= "{{embed " .. copied .. "}}" then
-  fail(":LsgCopyBlockRef! copied " .. vim.fn.getreg('"'))
+if copy("Lsg embed") ~= "{{embed " .. copied .. "}}" then
+  fail(":Lsg embed copied " .. vim.fn.getreg('"'))
 end
 vim.cmd("silent wall")
-io.stdout:write(":LsgCopyBlockRef copied " .. copied .. " and wrote its id under - Pear tart\n")
+io.stdout:write(":Lsg ref copied " .. copied .. " and wrote its id under - Pear tart\n")
 
--- :LsgTask writes the first marker of the garden's workflow on a block without one, which
+-- :Lsg task writes the first marker of the garden's workflow on a block without one, which
 -- is LATER in the fixture garden. The fixture garden tracks time, as Logseq does without the
 -- key, so the step from LATER to NOW writes a logbook with an open CLOCK line, and the step
 -- to DONE closes it.
@@ -489,18 +434,18 @@ if vim.fn.search("\\V- Ideas", "cw") == 0 then
   fail("pages/Recipes.md has no - Ideas")
 end
 local ideas = vim.fn.line(".")
-vim.cmd("LsgTask")
+vim.cmd("Lsg task")
 local marked = vim.wait(20000, function()
   return vim.api.nvim_get_current_line() == "- LATER Ideas"
 end, 50)
 if not marked then
-  fail(":LsgTask left the line " .. vim.api.nvim_get_current_line())
+  fail(":Lsg task left the line " .. vim.api.nvim_get_current_line())
 end
 local function lines_from(first, count)
   return vim.api.nvim_buf_get_lines(recipes, first - 1, first - 1 + count, false)
 end
 local stamp = "%d%d%d%d%-%d%d%-%d%d %a%a%a %d%d:%d%d:%d%d"
-vim.cmd("LsgTask")
+vim.cmd("Lsg task")
 local clocked = vim.wait(20000, function()
   return vim.api.nvim_get_current_line() == "- NOW Ideas"
 end, 50)
@@ -511,26 +456,26 @@ if
   or not logbook[3]:match("^  CLOCK: %[" .. stamp .. "%]$")
   or logbook[4] ~= "  :END:"
 then
-  fail("a second :LsgTask in a garden that tracks time left\n" .. table.concat(logbook, "\n"))
+  fail("a second :Lsg task in a garden that tracks time left\n" .. table.concat(logbook, "\n"))
 end
-vim.cmd("LsgTask")
+vim.cmd("Lsg task")
 local done = vim.wait(20000, function()
   return vim.api.nvim_get_current_line() == "- DONE Ideas"
 end, 50)
 local closed = lines_from(ideas, 4)[3]
 if not done or not closed:match("^  CLOCK: %[" .. stamp .. "%]%-%-%[" .. stamp .. "%] =>  %d%d:%d%d:%d%d$") then
-  fail("a third :LsgTask left\n" .. table.concat(lines_from(ideas, 4), "\n"))
+  fail("a third :Lsg task left\n" .. table.concat(lines_from(ideas, 4), "\n"))
 end
 vim.api.nvim_buf_set_lines(recipes, ideas - 1, ideas + 3, false, { "- Ideas" })
-io.stdout:write(":LsgTask wrote - LATER Ideas, then NOW with an open CLOCK line, then DONE with the line " .. vim.trim(closed) .. "\n")
+io.stdout:write(":Lsg task wrote - LATER Ideas, then NOW with an open CLOCK line, then DONE with the line " .. vim.trim(closed) .. "\n")
 
--- With a range, :LsgTask moves every block that has a line in the range, each from its own
+-- With a range, :Lsg task moves every block that has a line in the range, each from its own
 -- marker: the block without a marker gets LATER, DONE loses its marker, and LATER becomes
 -- NOW with a logbook.
 local three = { "- Ideas", "\t- DONE [[Fruit/Quince]] jam has no page yet.", "\t- LATER A reference to a block that is gone: ((66f1a2b0-0000-4000-8000-00000000dead))" }
 local before = vim.api.nvim_buf_get_lines(recipes, ideas - 1, ideas + 2, false)
 vim.api.nvim_buf_set_lines(recipes, ideas - 1, ideas + 2, false, three)
-vim.cmd(("%d,%dLsgTask"):format(ideas, ideas + 2))
+vim.cmd(("%d,%dLsg task"):format(ideas, ideas + 2))
 local function range_lines()
   return lines_from(ideas, 7)
 end
@@ -547,24 +492,24 @@ if
   or after[6] ~= "\t  :END:"
   or after[7] ~= "\t- `[[Inside Code]]` stays text."
 then
-  fail((":%d,%dLsgTask left the lines\n%s"):format(ideas, ideas + 2, table.concat(after, "\n")))
+  fail((":%d,%dLsg task left the lines\n%s"):format(ideas, ideas + 2, table.concat(after, "\n")))
 end
 vim.api.nvim_buf_set_lines(recipes, ideas - 1, ideas + 5, false, before)
 vim.cmd("silent wall")
-io.stdout:write((":%d,%dLsgTask wrote LATER on - Ideas, took DONE from the block under it and wrote NOW with a logbook on the next\n"):format(ideas, ideas + 2))
+io.stdout:write((":%d,%dLsg task wrote LATER on - Ideas, took DONE from the block under it and wrote NOW with a logbook on the next\n"):format(ideas, ideas + 2))
 
--- :LsgPriority writes the priority after the task marker, and with a range into every block
+-- :Lsg priority writes the priority after the task marker, and with a range into every block
 -- of the range.
 vim.api.nvim_win_set_cursor(0, { ideas, 0 })
 vim.api.nvim_buf_set_lines(recipes, ideas - 1, ideas, false, { "- TODO Ideas" })
-vim.cmd("LsgPriority B")
+vim.cmd("Lsg priority B")
 local prioritized = vim.wait(20000, function()
   return vim.api.nvim_get_current_line() == "- TODO [#B] Ideas"
 end, 50)
 if not prioritized then
-  fail(":LsgPriority B left the line " .. vim.api.nvim_get_current_line())
+  fail(":Lsg priority B left the line " .. vim.api.nvim_get_current_line())
 end
-vim.cmd(("%d,%dLsgPriority a"):format(ideas, ideas + 2))
+vim.cmd(("%d,%dLsg priority a"):format(ideas, ideas + 2))
 local all = vim.wait(20000, function()
   return range_lines()[1] == "- TODO [#A] Ideas"
 end, 50)
@@ -575,11 +520,11 @@ if
   or after[3] ~= "\t- [#A] A reference to a block that is gone: ((66f1a2b0-0000-4000-8000-00000000dead))"
   or after[4] ~= "\t- `[[Inside Code]]` stays text."
 then
-  fail((":%d,%dLsgPriority a left the lines\n%s"):format(ideas, ideas + 2, table.concat(after, "\n")))
+  fail((":%d,%dLsg priority a left the lines\n%s"):format(ideas, ideas + 2, table.concat(after, "\n")))
 end
 vim.api.nvim_buf_set_lines(recipes, ideas - 1, ideas + 2, false, before)
 vim.cmd("silent wall")
-io.stdout:write((":LsgPriority B wrote - TODO [#B] Ideas, and :%d,%dLsgPriority a wrote [#A] on each block\n"):format(ideas, ideas + 2))
+io.stdout:write((":Lsg priority B wrote - TODO [#B] Ideas, and :%d,%dLsg priority a wrote [#A] on each block\n"):format(ideas, ideas + 2))
 
 -- The code action on a link to a page without a file opens a buffer for the file with one
 -- empty bullet, and :wall writes it. vim.lsp.buf.code_action is what `gra` runs, and `apply`
@@ -777,5 +722,25 @@ io.stdout:write(("rename of multi word to pear tart merged the page into pages/P
 vim.cmd("qall!")
 LUA
 
+# The plugin's own keys, completion, warnings, health check and options, each on a fresh copy.
+for test in defaults options; do
+  rm -rf "$work/plugin" && cp -R "$fixture" "$work/plugin"
+  if [ "$test" = options ]; then
+    setup='{ keys = { journal_today = "<localleader>d", task = false }, fold = false, inlay_hints = false }'
+  else
+    setup=''
+  fi
+  cat >"$work/init-$test.lua" <<LUA
+vim.g.maplocalleader = "\\\\"
+vim.opt.runtimepath:prepend("$root")
+vim.cmd.runtime("plugin/lsg.lua")
+require("lsg").setup($setup)
+LUA
+  (cd "$work/plugin" && nvim --headless --clean -u "$work/init-$test.lua" "pages/Recipes.md" \
+    -c "lua local ok, err = pcall(dofile, '$root/tests/nvim/$test.lua') if not ok then io.stderr:write('error: ' .. tostring(err) .. '\\n') vim.cmd('cquit 1') end")
+done
+
 cd "$work/garden"
-nvim --headless --clean -u "$work/init.lua" "pages/Recipes.md" -c "luafile $work/check.lua"
+# A Lua error in the check exits with status 1 instead of leaving Neovim waiting.
+nvim --headless --clean -u "$work/init.lua" "pages/Recipes.md" \
+  -c "lua local ok, err = pcall(dofile, '$work/check.lua') if not ok then io.stderr:write('error: ' .. tostring(err) .. '\\n') vim.cmd('cquit 1') end"
