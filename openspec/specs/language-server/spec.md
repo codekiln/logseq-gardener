@@ -113,16 +113,16 @@ The server SHALL answer `lsg/status` with the garden root, the filename format, 
 
 ### Requirement: Documented Neovim setup
 
-The docs graph SHALL hold the page `lsg/How To/Edit a Garden in Neovim` with a Neovim configuration that starts `lsg lsp` for Markdown buffers inside a directory that holds `logseq/config.edn`, a LazyVim variant, and the keys that follow a link, list references and show a hover. `lsg/Ref/Command Line` SHALL link to the page. `mise run lsp:nvim-check` SHALL take the configuration from the page, run it in `nvim --headless --clean` against a copy of the fixture garden, and fail unless the client attaches to a page buffer, answers `lsg/status`, and `vim.lsp.buf.definition()` opens the file a fixture link leads to, for a page with a file and for a page without one. `mise run ci` SHALL run the task, with Neovim pinned in `mise.toml`.
+The docs graph SHALL hold the page `lsg/How To/Edit a Garden in Neovim`, which SHALL begin with the lazy.nvim spec that installs the Neovim plugin, then give the plugin's default keys and options, a setup for Neovim without lazy.nvim, and LazyVim's keys that follow a link, list references and show a hover. `lsg/Ref/Command Line` SHALL link to the page. In this spec, the documented configuration is the plugin with its default options. `mise run lsp:nvim-check` SHALL run `nvim --headless --clean` with the checkout added to `runtimepath` and `require("lsg").setup()` against a copy of the fixture garden, and fail unless the client attaches to a page buffer, answers `lsg/status`, and `vim.lsp.buf.definition()` opens the file a fixture link leads to, for a page with a file and for a page without one. `mise run ci` SHALL run the task, with Neovim pinned in `mise.toml`.
 
 #### Scenario: Run the documented configuration
 
 - **WHEN** a contributor runs `mise run lsp:nvim-check`
 - **THEN** headless Neovim attaches a client named `logseq_gardener` to a fixture page and the task exits with status 0
 
-#### Scenario: The page changes
+#### Scenario: The plugin changes
 
-- **WHEN** the configuration on the docs page stops working
+- **WHEN** a change to the plugin stops the client from attaching
 - **THEN** `mise run ci` fails at the Neovim check
 
 #### Scenario: Follow a link in Neovim
@@ -489,11 +489,11 @@ The server SHALL answer `textDocument/rename` on a property key with one `Worksp
 
 ### Requirement: Fold the outline in Neovim
 
-The page `lsg/How To/Edit a Garden in Neovim` SHALL show the Neovim settings that fold a page's outline with the server's folding ranges and close the blocks Logseq shows collapsed when a page opens. `mise run lsp:nvim-check` SHALL apply those settings and fail unless closing the fold at a block's bullet hides that block's children and leaves the next top-level block visible.
+The page `lsg/How To/Edit a Garden in Neovim` SHALL say that the plugin folds a page's outline by block and closes the blocks Logseq shows collapsed when a page opens, and how to turn that off. `mise run lsp:nvim-check` SHALL fail unless, with the plugin's defaults, closing the fold at a block's bullet hides that block's children and leaves the next top-level block visible.
 
 #### Scenario: Fold a block in Neovim
 
-- **WHEN** the task opens `pages/Recipes.md` with the documented fold settings and closes the fold on the line `- Apple cake #[[multi word]] #sweet`
+- **WHEN** the task opens `pages/Recipes.md` with the plugin's defaults and closes the fold on the line `- Apple cake #[[multi word]] #sweet`
 - **THEN** the lines of that block's children are inside the closed fold and the line `- Pear tart` is not
 
 ### Requirement: Folding ranges
@@ -638,11 +638,11 @@ When the client supports `window/showDocument`, the server SHALL send that reque
 
 ### Requirement: Neovim opens a day's journal
 
-The documentation page SHALL give a Neovim user command that runs `lsg.openJournal`. `mise run lsp:nvim-check` SHALL run that command with the documented configuration and fail unless Neovim shows the journal of a date with a file, of a date without one, of today and of tomorrow, and creates no file.
+The page `lsg/How To/Edit a Garden in Neovim` SHALL give `:Lsg journal` and its keys. `mise run lsp:nvim-check` SHALL run `:Lsg journal` with the plugin and fail unless Neovim shows the journal of a date with a file, of a date without one, of today and of tomorrow, and creates no file.
 
 #### Scenario: The check opens journals
 
-- **WHEN** the task runs `:LsgJournal 2026-01-04` in the fixture garden
+- **WHEN** the task runs `:Lsg journal 2026-01-04` in the fixture garden
 - **THEN** the current buffer is `journals/2026_01_04.md`, and the garden holds no such file
 
 ### Requirement: Inlay hints after block references
@@ -676,11 +676,11 @@ The `initialize` response SHALL advertise `inlayHintProvider`. For `textDocument
 
 ### Requirement: Neovim shows a block reference's text
 
-The page `lsg/How To/Edit a Garden in Neovim` SHALL show the Neovim setting that turns inlay hints on for the server. `mise run lsp:nvim-check` SHALL apply that setting and fail unless Neovim holds the hint of the referenced block's first line for the block embed in `pages/Recipes.md`.
+The page `lsg/How To/Edit a Garden in Neovim` SHALL say that the plugin shows a referenced block's text after the reference, and how to turn that off. `mise run lsp:nvim-check` SHALL fail unless, with the plugin's defaults, Neovim holds the hint of the referenced block's first line for the block embed in `pages/Recipes.md`.
 
 #### Scenario: A hint in Neovim
 
-- **WHEN** the task opens `pages/Recipes.md` with the documented setting
+- **WHEN** the task opens `pages/Recipes.md` with the plugin's defaults
 - **THEN** `vim.lsp.inlay_hint.get()` holds one hint, on the line of `{{embed ((66f1a2b0-0000-4000-8000-000000000002))}}`, with the label `Store apart from [[Fruit/Pear]].`
 
 ### Requirement: Copy a reference to the block at a position
@@ -727,11 +727,11 @@ For a position the index refuses, a document outside the garden or a missing arg
 
 ### Requirement: Neovim copies a block reference
 
-The page `lsg/How To/Edit a Garden in Neovim` SHALL give a Neovim user command, `:LsgCopyBlockRef`, that runs `lsg.blockReference` at the cursor and puts the reference in the unnamed register and the system clipboard, or the embed with `!`. `mise run lsp:nvim-check` SHALL run that command with the documented configuration and fail unless it copies a reference, the buffer gains the id line, a second run copies the same reference and `:LsgCopyBlockRef!` copies the embed.
+The page `lsg/How To/Edit a Garden in Neovim` SHALL give `:Lsg ref` and `:Lsg embed` and their keys, which run `lsg.blockReference` at the cursor and put the reference, or the embed, in the unnamed register and the system clipboard. `mise run lsp:nvim-check` SHALL run them with the plugin and fail unless `:Lsg ref` copies a reference, the buffer gains the id line, a second run copies the same reference and `:Lsg embed` copies the embed.
 
 #### Scenario: A block without an id in Neovim
 
-- **WHEN** the task runs `:LsgCopyBlockRef` on `- Pear tart` in `pages/Recipes.md`
+- **WHEN** the task runs `:Lsg ref` on `- Pear tart` in `pages/Recipes.md`
 - **THEN** the unnamed register holds `((<id>))` and the buffer holds `  id:: <id>` after `  type:: recipe`
 
 ### Requirement: Offer to create the file of a page
@@ -1148,12 +1148,12 @@ For a position the index refuses, a document outside the garden or a missing arg
 
 ### Requirement: Neovim moves a block to its next task state
 
-The page `lsg/How To/Edit a Garden in Neovim` SHALL give a Neovim user command, `:LsgTask`, that runs `lsg.cycleTask` at the cursor, and SHALL say which markers the cycle writes, which clock lines it writes, and when the server changes nothing. `mise run lsp:nvim-check` SHALL run that command with the documented configuration on `- Ideas` in the fixture garden, which tracks time, and fail unless the line reads `- LATER Ideas`, a second run writes `- NOW Ideas` with a logbook that holds an open clock line, and a third run writes `- DONE Ideas` and closes that line.
+The page `lsg/How To/Edit a Garden in Neovim` SHALL give `:Lsg task` and its key, which run `lsg.cycleTask` at the cursor, and SHALL say which markers the cycle writes, which clock lines it writes, and when the server changes nothing. `mise run lsp:nvim-check` SHALL run `:Lsg task` with the plugin on `- Ideas` in the fixture garden, which tracks time, and fail unless the line reads `- LATER Ideas`, a second run writes `- NOW Ideas` with a logbook that holds an open clock line, and a third run writes `- DONE Ideas` and closes that line.
 
 #### Scenario: Run the check
 
 - **WHEN** a contributor runs `mise run lsp:nvim-check`
-- **THEN** the output reports that `:LsgTask` wrote `- LATER Ideas`, then `NOW` with an open clock line, then `DONE` with the closed line, and the task exits with status 0
+- **THEN** the output reports that `:Lsg task` wrote `- LATER Ideas`, then `NOW` with an open clock line, then `DONE` with the closed line, and the task exits with status 0
 
 ### Requirement: Move every block of a range to its next task state
 
@@ -1185,17 +1185,17 @@ For a range the index refuses, the server SHALL answer with an error, send a `wi
 
 ### Requirement: Neovim moves the blocks of a range
 
-The `:LsgTask` command on the page `lsg/How To/Edit a Garden in Neovim` SHALL take a line range and run `lsg.cycleTask` with a range from the start of its first line to the start of the line after its last, and the page SHALL give a visual-mode key for it. `mise run lsp:nvim-check` SHALL run that command on a range of three lines of the fixture garden, which tracks time, and fail unless each line reads as the scenario says.
+`:Lsg task` SHALL take a line range and run `lsg.cycleTask` with a range from the start of its first line to the start of the line after its last, and the plugin's task key SHALL do the same in visual mode. `mise run lsp:nvim-check` SHALL run `:Lsg task` on a range of three lines of the fixture garden, which tracks time, and fail unless each line reads as the scenario says.
 
 #### Scenario: The three lines
 
-- **WHEN** the check runs `:LsgTask` on the lines of `- Ideas`, a `DONE` block and a `LATER` block
+- **WHEN** the check runs `:Lsg task` on the lines of `- Ideas`, a `DONE` block and a `LATER` block
 - **THEN** the first line reads `- LATER Ideas`, the `DONE` block has no marker and the `LATER` block stays as it is
 
 #### Scenario: Run the check
 
 - **WHEN** a contributor runs `mise run lsp:nvim-check`
-- **THEN** the output reports that `:LsgTask` with a range wrote `LATER` on `- Ideas` and took `DONE` from the block under it, and the task exits with status 0
+- **THEN** the output reports that `:Lsg task` with a range wrote `LATER` on `- Ideas` and took `DONE` from the block under it, and the task exits with status 0
 
 ### Requirement: Set a block's priority
 
@@ -1232,12 +1232,12 @@ For a position or range the index refuses, the server SHALL answer `lsg.setPrior
 
 ### Requirement: Neovim sets a block's priority
 
-The page `lsg/How To/Edit a Garden in Neovim` SHALL give a Neovim user command, `:LsgPriority`, that takes the letter and an optional line range and runs `lsg.setPriority`. `mise run lsp:nvim-check` SHALL run that command with the documented configuration and fail unless `- Ideas` reads `- [#B] Ideas` after `:LsgPriority B`, and a range of three lines gets `[#A]` on each block after `:LsgPriority A`.
+The page `lsg/How To/Edit a Garden in Neovim` SHALL give `:Lsg priority` and its keys, which take the letter and an optional line range and run `lsg.setPriority`. `mise run lsp:nvim-check` SHALL run `:Lsg priority` with the plugin and fail unless `- Ideas` reads `- [#B] Ideas` after `:Lsg priority B`, and a range of three lines gets `[#A]` on each block after `:Lsg priority A`.
 
 #### Scenario: Run the check
 
 - **WHEN** a contributor runs `mise run lsp:nvim-check`
-- **THEN** the output reports what `:LsgPriority` wrote, and the task exits with status 0
+- **THEN** the output reports what `:Lsg priority` wrote, and the task exits with status 0
 
 ### Requirement: Find references on a query
 
@@ -1973,7 +1973,7 @@ When `:default-templates {:journals "<name>"}` is set, `lsg.openJournal` on toda
 
 ### Requirement: Neovim steps to the next and previous journal
 
-The documentation page's journal configuration SHALL map `]j` and `[j` to `lsg.openJournal` with `next` and `previous` and the current buffer's URI. `mise run lsp:nvim-check` SHALL fail unless those keys open the journal of the day after and before the one in the current buffer, including a journal without a file.
+The plugin SHALL map `]j` and `[j` in a garden buffer to `:Lsg journal next` and `:Lsg journal previous`. `mise run lsp:nvim-check` SHALL fail unless those keys open the journal of the day after and before the one in the current buffer, including a journal without a file.
 
 #### Scenario: Stepping from a journal without a file
 
@@ -2014,12 +2014,12 @@ The documentation page's journal configuration SHALL map `]j` and `[j` to `lsg.o
 
 ### Requirement: Neovim lists unlinked references in the quickfix list
 
-The documentation page SHALL give a `:LsgUnlinked` command that runs `lsg.unlinkedReferences` with the current buffer's URI and puts the answer in the quickfix list. `mise run lsp:nvim-check` SHALL fail unless `:LsgUnlinked` lists a block that writes the page's title as plain text in an unsaved buffer and leaves out a block that links the page.
+The page `lsg/How To/Edit a Garden in Neovim` SHALL give `:Lsg unlinked` and its key, which run `lsg.unlinkedReferences` with the current buffer's URI and put the answer in the quickfix list. `mise run lsp:nvim-check` SHALL fail unless `:Lsg unlinked` lists a block that writes the page's title as plain text in an unsaved buffer and leaves out a block that links the page.
 
 #### Scenario: An unsaved buffer
 
 - **GIVEN** an unsaved buffer of `pages/Kitchen.md` writes `- Bake fruit/pear tarts` and `- [[Fruit/Pear]] is a link`
-- **WHEN** the check runs `:LsgUnlinked` in `pages/Fruit___Pear.md`
+- **WHEN** the check runs `:Lsg unlinked` in `pages/Fruit___Pear.md`
 - **THEN** the quickfix list holds one item, line 1 column 8 of `pages/Kitchen.md`
 
 ### Requirement: Replay a garden's journals
@@ -2093,7 +2093,7 @@ CI SHALL run `mise run lsp:replay` on the encode garden commit that the benchmar
 
 ### Requirement: Run journeys in headless Neovim
 
-`mise run lsp:journeys <garden>` SHALL build the release binary and run headless Neovim with the Neovim guide's setup on a copy of the garden. For each name it samples from the garden's latest journals, it SHALL open today's journal with `:LsgJournal`, type `[[` and the start of the name, keep typing until the page is in the first ten completion items, accept the item, and go to its definition. It SHALL report each step as passed or failed, and with `--check` SHALL exit 1 when a checked step fails.
+`mise run lsp:journeys <garden>` SHALL build the release binary and run headless Neovim with the plugin loaded from the checkout on a copy of the garden. For each name it samples from the garden's latest journals, it SHALL open today's journal with `:Lsg journal`, type `[[` and the start of the name, keep typing until the page is in the first ten completion items, accept the item, and go to its definition. It SHALL report each step as passed or failed, and with `--check` SHALL exit 1 when a checked step fails.
 
 #### Scenario: Link a page and follow the link
 
@@ -2195,13 +2195,15 @@ The language server SHALL read a Markdown link to a file in block text as a link
 
 ### Requirement: Run the task journey
 
-`mise run lsp:journeys <garden>` SHALL also sample up to `--per-kind` texts of the tasks the garden's latest journals write, without their markers and leaving out texts with a slash, or one stand-in text when they write none. For each text it SHALL, in today's journal and with the Neovim guide's `:LsgTask` command, write the text and `/todo`, check that completion offers `TODO` and that applying it writes `TODO` at the start of the block, run `:LsgTask` and check for `DOING`, run it again and check for `DONE`, and run it on a block without a marker and check for the first marker of the garden's workflow: `TODO` when `logseq/config.edn` sets `:preferred-workflow :todo`, otherwise `LATER`. When the garden tracks time, the block SHALL hold an open clock line after `DOING` and a closed one after `DONE`; when it sets `:feature/enable-timetracking? false`, the block SHALL hold no clock line. The report SHALL name the workflow and whether the garden tracks time.
+`mise run lsp:journeys <garden>` SHALL also sample up to `--per-kind` texts of the tasks the garden's latest journals write, without their markers and leaving out texts with a slash, or one stand-in text when they write none. For each text it SHALL, in today's journal and with the plugin's `:Lsg task` command, write the text and `/todo`, check that completion offers `TODO` and that applying it writes `TODO` at the start of the block, run `:Lsg task` and check for `DOING`, run it again and check for `DONE`, and run it on a block without a marker and check for the first marker of the garden's workflow: `TODO` when `logseq/config.edn` sets `:preferred-workflow :todo`, otherwise `LATER`. When the garden tracks time, the block SHALL hold an open clock line after `DOING` and a closed one after `DONE`; when it sets `:feature/enable-timetracking? false`, the block SHALL hold no clock line. The report SHALL name the workflow and whether the garden tracks time.
 
 #### Scenario: The fixture garden
+
 - **WHEN** a developer runs `mise run lsp:journeys tests/fixtures/lsp-garden --check`, whose journals write no task and which tracks time
 - **THEN** the task journey uses the stand-in text, finds an open clock line after `DOING` and a closed one after `DONE`, every step passes, and the task exits 0
 
 #### Scenario: A garden with the TODO workflow and no time tracking
+
 - **WHEN** the garden sets `:preferred-workflow :todo` and `:feature/enable-timetracking? false`
 - **THEN** the journey expects no clock line after `DOING` or `DONE`, and `TODO` on a block without a marker
 
@@ -2258,11 +2260,11 @@ The server SHALL list `lsg.namespacePages` among its commands. Run with a page's
 
 ### Requirement: Pick a page under a namespace in Neovim
 
-The Neovim guide SHALL give a client handler for `lsg.namespacePages` and a `:LsgPages` command that offer the pages under the page in the buffer with `vim.ui.select` and open the one picked, and `mise run lsp:nvim-check` SHALL check them on the fixture garden.
+The plugin's `:Lsg hierarchy` and its key, and the code lens command `lsg.namespacePages`, SHALL offer the pages under the page in the buffer with `vim.ui.select` and open the one picked, and `mise run lsp:nvim-check` SHALL check them on the fixture garden.
 
 #### Scenario: Pick Fruit/Pear
 
-- **WHEN** `:LsgPages` runs in `pages/Fruit.md` of the fixture garden and `Fruit/Pear` is picked
+- **WHEN** `:Lsg hierarchy` runs in `pages/Fruit.md` of the fixture garden and `Fruit/Pear` is picked
 - **THEN** it offered `Fruit/Apple`, `Fruit/Pear` and `Fruit/Quince (no file)`, and `pages/Fruit___Pear.md` is open
 
 ### Requirement: Check the namespace code lens in the namespace journey
@@ -2291,3 +2293,187 @@ After `((`, the server SHALL split the typed text into words of letters, digits 
 
 - **WHEN** the journey samples a journal block without an id and accepts its completion item
 - **THEN** the item's `lsg.writeBlockId` command writes `id::` and the new id under the block, and hover and go to definition then find the block
+
+### Requirement: Open a page by its name
+
+The `initialize` response SHALL list `lsg.openPage` in `executeCommandProvider.commands`. For `workspace/executeCommand` with that command and a page name, the server SHALL answer with the `uri` of the page's file, the page's `title` and whether the file `exists`. A name that is a page's title or one of its aliases SHALL lead to that page's file, and the title SHALL be the page's title. Any other name SHALL lead to the file Logseq would create for it under the garden's `:file/name-format`, with the trimmed name as the title. When the name matches several files, the server SHALL answer with the first by path. The server SHALL create no file, and SHALL answer with an error for a name that is empty or not a string.
+
+#### Scenario: A page with a file
+
+- **WHEN** a client runs `lsg.openPage` with `fruit/pear` in the LSP fixture garden
+- **THEN** the answer holds the URI of `pages/Fruit___Pear.md`, the title `Fruit/Pear` and `exists` true
+
+#### Scenario: An alias
+
+- **WHEN** a client runs `lsg.openPage` with `Malus`
+- **THEN** the answer holds the URI of `pages/Fruit___Apple.md` and the title `Fruit/Apple`
+
+#### Scenario: A new page
+
+- **WHEN** a client runs `lsg.openPage` with `Fruit/Plum`
+- **THEN** the answer holds the URI of `pages/Fruit___Plum.md` and `exists` false, and the garden holds no such file afterwards
+
+#### Scenario: A namespace child of a page without a file
+
+- **WHEN** a client runs `lsg.openPage` with `Fruit/Quince/Seed`, and `Fruit/Quince` has no file
+- **THEN** the answer holds the URI of `pages/Fruit___Quince___Seed.md` and `exists` false
+
+#### Scenario: A name that is empty
+
+- **WHEN** a client runs `lsg.openPage` with `  `
+- **THEN** the server answers with an error and sends no `window/showDocument`
+
+### Requirement: Show the page in the editor
+
+When the client supports `window/showDocument`, the server SHALL send that request for `lsg.openPage` with the page's `uri` and `takeFocus` set. For a client without that support it SHALL send no such request.
+
+#### Scenario: A client that shows documents
+
+- **WHEN** a client that supports `window/showDocument` runs `lsg.openPage` with `Fruit/Plum`
+- **THEN** the server sends `window/showDocument` with the URI of `pages/Fruit___Plum.md` and `takeFocus` true
+
+#### Scenario: A client that shows no documents
+
+- **WHEN** the client's capabilities leave out `window.showDocument.support`
+- **THEN** the server answers with the `uri` and sends no `window/showDocument`
+
+### Requirement: Complete a page name
+
+The `initialize` response SHALL list `lsg.pageNames` in `executeCommandProvider.commands`. For that command with an argument object holding `typed`, the server SHALL answer with `names`, the names that completion after `[[` offers for the same typed text, in the same order, at most 100 of them. When the object also holds `textDocument` with the URI of a page of the garden, the answer SHALL hold `namespace`, the part of that page's title up to and including its last `/`, or an empty string for a title without `/`.
+
+#### Scenario: Names beneath a namespace
+
+- **WHEN** a client runs `lsg.pageNames` with `{"typed": "Fruit/"}` in the LSP fixture garden
+- **THEN** `names` starts with `Fruit/Apple` and `Fruit/Pear`
+
+#### Scenario: An alias and a namespace parent
+
+- **WHEN** a client runs `lsg.pageNames` with `{"typed": "mal"}` and then with `{"typed": "Fru"}`
+- **THEN** the first answer's `names` holds `Malus`, and the second holds `Fruit`
+
+#### Scenario: The namespace of the current page
+
+- **WHEN** a client runs `lsg.pageNames` with `{"typed": "", "textDocument": {"uri": <pages/Fruit___Apple.md>}}`, and then with the URI of `pages/Recipes.md`
+- **THEN** the first answer holds the namespace `Fruit/`, and the second the namespace `""`
+
+### Requirement: Neovim opens a page by its name
+
+lsg's Neovim plugin SHALL give `:Lsg page`, which runs `lsg.openPage` with its argument, completes the argument with `lsg.pageNames`, and puts `-` in the empty buffer of a page without a file. In a garden buffer the plugin SHALL map `<localleader>p` to type `:Lsg page ` and `<localleader>P` to type `:Lsg page ` followed by the current page's namespace. `mise run lsp:nvim-check` SHALL run the command with the plugin's defaults on a copy of the fixture garden in a folder of a git repository. The check SHALL pass only when Neovim opens the file of a page, the file of the page an alias names, and buffers for the new pages `Fruit/Plum` and `Fruit/Quince/Seed`, where `Fruit/Quince` has no file either. Each new page's buffer SHALL hold `-`, with no file on disk. Command-line completion of `:Lsg page Fruit/` SHALL offer `Fruit/Apple`.
+
+#### Scenario: The check opens a new page
+
+- **WHEN** the task runs `:Lsg page Fruit/Plum` in the copy of the fixture garden
+- **THEN** the current buffer is `pages/Fruit___Plum.md` and holds `-`, and the garden holds no such file
+
+#### Scenario: The check opens an alias
+
+- **WHEN** the task runs `:Lsg page Malus`
+- **THEN** the current buffer is `pages/Fruit___Apple.md`
+
+#### Scenario: The check completes a name
+
+- **WHEN** the task asks for the command-line completion of `Lsg page Fruit/`
+- **THEN** the list holds `Fruit/Apple`
+
+### Requirement: Warn about a page name that is not URL-safe
+
+When the garden's `logseq/config.edn` sets the top-level key `:lsg/url-safe-page-names` to `true`, the index SHALL list a `url-unsafe-page-name` warning for each page, not journal, whose name holds white space, or a character that Logseq's `:triple-lowbar` file name writes as a `%` escape: `: * ? " < > | # \`, a `%` before two hexadecimal digits, a leading `.`, or an `_` that Logseq escapes beside a namespace `/`. The warning's range SHALL be the value of the page's leading `title::` property, or the page's first line when it has none. Its message SHALL name the page and what makes the name unsafe. Without the key, or with `false`, the index SHALL list no such warning. The server SHALL publish the warning for an open document only, and SHALL publish it again when the setting or the page's name changes.
+
+#### Scenario: A page with a space
+
+- **WHEN** the key is `true` and a client opens `pages/Pear tart.md`, whose first line is `- Bake at 180`
+- **THEN** it receives one warning with the code `url-unsafe-page-name` on `- Bake at 180`, whose message is `The page name Pear tart is not URL-safe: it has a space`
+
+#### Scenario: A page with a percent escape
+
+- **WHEN** the key is `true` and a client opens `pages/Music___Note___4___G%23.md`, which holds `title:: Music/Note/4/G#`
+- **THEN** it receives one `url-unsafe-page-name` warning on `Music/Note/4/G#` after `title:: `, whose message ends `it has #`
+
+#### Scenario: A garden without the key
+
+- **WHEN** `logseq/config.edn` has no `:lsg/url-safe-page-names`, or sets it to `false`, and a client opens `pages/Pear tart.md`
+- **THEN** it receives no `url-unsafe-page-name` warning
+
+#### Scenario: Safe names and journals
+
+- **WHEN** the key is `true` and a client opens `pages/Fruit___Pear-Tart.md` or a journal such as `journals/2026_12_05.md`
+- **THEN** it receives no `url-unsafe-page-name` warning
+
+#### Scenario: A garden in a folder of a repository
+
+- **WHEN** the garden is the folder `docs/` of a git repository, the client's workspace folder is that garden, and the key is `true`
+- **THEN** a page with a space gets the warning and its quick fix works as in a garden at the repository's root
+
+### Requirement: Offer a rename to a URL-safe name as a quick fix
+
+For `textDocument/codeAction`, the server SHALL answer for a `url-unsafe-page-name` warning when the requested range touches the warning's range or the start of the warning's line, so a cursor on `title::` finds the warning. The server SHALL suggest a name built from each segment of the page's name between `/`: `#` after a letter `A` to `G` that starts a word and ends it becomes `-sharp`, `?` and `"` are dropped, a `:` before white space or the segment's end is dropped, and the remaining words, split at white space and without words made only of hyphens, are joined with `-`. When the suggestion is not URL-safe or leaves a segment empty, the server SHALL offer no action for the warning.
+
+Otherwise the server SHALL answer with one preferred action of the kind `quickfix`, titled `Rename page to <name>`, or `Merge page into <name>` when the rename merges the page into another page, whose `edit` is the workspace edit `textDocument/rename` gives for that page and name. When the rename is refused, or the client lacks a resource operation the edit needs, the server SHALL send the action with `disabled.reason` set to the rename's error message to a client that lists `codeAction.disabledSupport`, and SHALL leave it out for any other client. After a merge from the page's own document, the server SHALL show the page that received the blocks, as it does after a rename.
+
+#### Scenario: Rename a page with a space
+
+- **WHEN** a client that lists the `rename` resource operation asks for code actions on the warning of `pages/Pear tart.md`, which `pages/Recipes.md` links as `[[Pear tart]]`, and applies the action
+- **THEN** the answer holds `Rename page to Pear-tart`, the file is `pages/Pear-tart.md`, and `pages/Recipes.md` links `[[Pear-tart]]`
+
+#### Scenario: Spell out a sharp
+
+- **WHEN** a client asks for code actions on the warning of the page `Music/Note/4/G#`
+- **THEN** the answer holds `Rename page to Music/Note/4/G-sharp`, and the edit renames the file to `pages/Music___Note___4___G-sharp.md`
+
+#### Scenario: A question
+
+- **WHEN** a client asks for code actions on the warning of the page `Q/Can I record here?`
+- **THEN** the answer holds `Rename page to Q/Can-I-record-here`
+
+#### Scenario: A name the rule cannot suggest
+
+- **WHEN** a client asks for code actions on the warning of the page `Plan *draft*`
+- **THEN** the answer holds no action for the warning
+
+#### Scenario: The suggested name is another page's title
+
+- **WHEN** the garden holds the page `Pear-tart` and a client asks for code actions on the warning of `Pear tart`
+- **THEN** the answer holds `Merge page into Pear-tart`, whose edit deletes `pages/Pear tart.md` and adds its blocks to `pages/Pear-tart.md`
+
+#### Scenario: The suggested name is another page's alias
+
+- **WHEN** another page writes `alias:: Pear-tart` and a client that lists `codeAction.disabledSupport` asks for code actions on the warning of `Pear tart`
+- **THEN** the answer holds `Rename page to Pear-tart` with a `disabled.reason` that starts `cannot rename:`, and a client without `disabledSupport` gets no action for the warning
+
+### Requirement: Open a page by a name that is not URL-safe
+
+In a garden whose `logseq/config.edn` sets `:lsg/url-safe-page-names true`, `lsg.openPage` with a name that leads to no file and that is not URL-safe SHALL show no document and SHALL answer with the page's `uri`, its `title`, `exists` false, `unsafe` true and `suggestion`, the URL-safe name the server suggests or null. With a second argument `{"keepName": true}`, the server SHALL show and answer for the typed name as for any new page. A name that leads to a file, an alias or a journal, and every name in a garden without the setting, SHALL open as before.
+
+#### Scenario: A new name with a space asks first
+
+- **WHEN** a client runs `lsg.openPage` with `Pear tart` in a copy of the LSP fixture garden that sets `:lsg/url-safe-page-names true`
+- **THEN** the answer holds `unsafe` true and `suggestion` `Pear-tart`, the server sends no `window/showDocument`, and the garden holds no `pages/Pear tart.md`
+
+#### Scenario: Keeping the typed name opens it
+
+- **WHEN** the client runs `lsg.openPage` with `Pear tart` and `{"keepName": true}` in that garden
+- **THEN** the server shows `pages/Pear tart.md` and writes no file
+
+#### Scenario: An existing page with an unsafe name opens
+
+- **WHEN** the client runs `lsg.openPage` with `multi word` in that garden
+- **THEN** the server shows `pages/multi word.md` and the answer holds no `unsafe`
+
+#### Scenario: A garden without the setting opens the name
+
+- **WHEN** a client runs `lsg.openPage` with `Pear tart` in the LSP fixture garden
+- **THEN** the server shows `pages/Pear tart.md`
+
+### Requirement: Neovim asks which name to use for a page that is not URL-safe
+
+When `lsg.openPage` answers with `unsafe`, lsg's Neovim plugin SHALL ask with `vim.ui.select` between the suggestion, when there is one, and the typed name, and SHALL run `lsg.openPage` with the choice and `{"keepName": true}`. The new page's buffer SHALL hold `-`, with no file on disk. `mise run lsp:nvim-check` SHALL run `:Lsg page` in a copy of the fixture garden that sets the key, once choosing the suggestion and once the typed name.
+
+#### Scenario: Choosing the suggestion
+
+- **WHEN** the check runs `:Lsg page Pear tart` and picks the first item
+- **THEN** the items were `Pear-tart` and `Pear tart`, and the buffer is `pages/Pear-tart.md` holding `-`, with no file on disk
+
+#### Scenario: Keeping the typed name
+
+- **WHEN** the check runs `:Lsg page Plum jam` and picks the last item
+- **THEN** the buffer is `pages/Plum jam.md` holding `-`

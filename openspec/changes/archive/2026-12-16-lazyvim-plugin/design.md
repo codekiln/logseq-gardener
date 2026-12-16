@@ -205,11 +205,4 @@ Readers move by deleting the pasted Lua and adding the install spec. The server 
 
 ### 1 - Should the plugin keep Marksman and markdownlint out of garden buffers?
 
-> Context from the drafting agent, for question 1.
-> LazyVim's `lang.markdown` extra adds Marksman, a Markdown language server, and `markdownlint-cli2` as a linter through nvim-lint (`LazyVim/lua/lazyvim/plugins/extras/lang/markdown.lua`). The formatter half of markdownlint is covered by `keep_format` above, which uses LazyVim's own per-buffer switch.
-> In a garden, Marksman reports each Logseq link to a page without a file as "Link to non-existent document"; on one garden page that was all 20 of its errors. markdownlint reports Logseq's outline format, tabs and bullets on every line, as errors. codekiln's dotfiles keep Marksman out with a `root_dir` that refuses a folder holding `logseq/config.edn` ([dotfiles/chezmoi/dot_config/nvim/lua/plugins/marksman.lua](https://github.com/codekiln/dotfiles/blob/main/chezmoi/dot_config/nvim/lua/plugins/marksman.lua), lines 100–125), and turn markdownlint off in `lua/config/autocmds.lua`.
-> With an option `exclude_markdown_tools`, on by default, the plugin would detach Marksman when it attaches to a garden buffer (`vim.lsp.buf_detach_client`) and clear nvim-lint's linters for that buffer. Another LazyVim user with the Markdown extra would get no false errors in a garden, and the dotfiles could drop both blocks. The plugin would then reach into two other plugins' behaviour, which [My/Principle/Prefer-Modular-Solutions](https://github.com/codekiln/logseq-encode-garden/blob/main/pages/My___Principle___Prefer-Modular-Solutions.md) warns against.
-> Without the option, the guide tells LazyVim users how to keep both out, and the dotfiles keep their blocks.
-> I recommend the option, on by default: every LazyVim user with the Markdown extra hits the false errors, and one setting turns it off.
-
-<ANSWER_HERE>
+This question moved to [Issue #1143 · Keep Marksman and markdownlint out of garden buffers in lsg's Neovim plugin?](https://github.com/codekiln/logseq-gardener/issues/1143) when the change was archived, with its context, the options and a recommendation. codekiln decides there.

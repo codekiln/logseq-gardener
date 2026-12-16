@@ -24,7 +24,7 @@
 
 - [x] 3.1 Rebase PR #963 and keep its server commands `lsg.openPage` and `lsg.pageNames`; drop its guide Lua
 - [x] 3.2 Add `:Lsg page` with completion, and the keys `<localleader>p` and `<localleader>P`
-- [ ] 3.3 Offer the URL-safe name when `:Lsg page` creates a page, for #962, once PR #960 merges
+- [x] 3.3 Offer the URL-safe name when `:Lsg page` creates a page, for #962, once PR #960 merges. Done in [PR #1139 · ask before :Lsg page makes a page whose name is not URL-safe](https://github.com/codekiln/logseq-gardener/pull/1139), under the change `lsp-open-page-url-safe`.
 
 ## 4. Docs and journeys
 
@@ -35,4 +35,4 @@
 
 ## 5. Dotfiles
 
-- [ ] 5.1 Once a release carries every row of the design's migration table, replace codekiln's `lua/plugins/logseq-gardener.lua` with the install spec and remove the formatter block from `lua/config/autocmds.lua`, in a dotfiles pull request
+- [x] 5.1 Once a release carries every row of the design's migration table, replace codekiln's `lua/plugins/logseq-gardener.lua` with the install spec and remove the formatter block from `lua/config/autocmds.lua`, in a dotfiles pull request. Done in [codekiln/dotfiles#540 · install lsg's Neovim plugin in place of the pasted Lua](https://github.com/codekiln/dotfiles/pull/540). The formatter block stays, because it stops format-on-save for every Markdown file, and the plugin's `keep_format` covers garden buffers only.
