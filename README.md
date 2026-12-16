@@ -49,7 +49,11 @@ The plugin lets Neovim complete, follow and update the links between pages. As y
 
 ### Publish part of a garden as a website
 
-`lsg publish` builds a static website from the pages you name with `--include`, such as `Recipes` and every `Recipes/…` page under it. Each page on the site shows its bullets as an outline and lists the pages that link to it. The site has a graph view, a map of how pages link to each other, and with `--search` it also has search. `lsg publish` reads `logseq/config.edn`, the garden's settings file, to choose which of the selected pages to include. You mark a page for the site with the property line `public:: true` at the top of its file, and keep it off with `public:: false`. When `logseq/config.edn` sets `:publishing/all-pages-public? true`, or the garden has no such file, `lsg publish` includes every selected page except those marked `public:: false`. Otherwise it includes only the pages marked `public:: true`. Pass `--filename-format triple-lowbar` when `logseq/config.edn` sets `:file/name-format :triple-lowbar`, which stores the page `Recipes/Bread` as `pages/Recipes___Bread.md`, and `--filename-format legacy` otherwise.
+`lsg publish` turns the pages you choose into a website. `--include Recipes` chooses the page `Recipes` and every page whose title starts with `Recipes/`. Each page on the site shows its bullets as an outline and lists the pages that link to it, the site has a graph view that maps how pages link to each other, and `--search` adds search.
+
+`lsg publish` puts a chosen page on the site when the page's file has the line `public:: true` at the top. When the garden's settings file, `logseq/config.edn`, sets `:publishing/all-pages-public? true`, or the garden has no settings file, `lsg publish` puts every chosen page on the site except those marked `public:: false`.
+
+`lsg publish` also needs to know how the garden names its files. Pass `--filename-format triple-lowbar` when `logseq/config.edn` sets `:file/name-format :triple-lowbar`, which stores the page `Recipes/Bread` as `pages/Recipes___Bread.md`, and `--filename-format legacy` otherwise.
 
 ```bash
 lsg publish --graph ~/notes --output site --filename-format triple-lowbar --include Recipes --search
