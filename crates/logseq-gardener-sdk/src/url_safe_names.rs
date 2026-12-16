@@ -1,0 +1,176 @@
+//! Page names that are URL-safe: the page name, its file name and its published URL are the
+//! same string, apart from `/` becoming `___` in the file name.
+//!
+//! A name is unsafe when it holds white space, which a URL writes as `%20`, or a character
+//! that Logseq's `:triple-lowbar` file name writes as a `%` escape. [`url_safe_name`]
+//! suggests a safe name when the change is obvious.
+//!
+//! ```
+//! use logseq_gardener_sdk::url_safe_names::{unsafe_parts, url_safe_name};
+//!
+//! assert_eq!(unsafe_parts("Music/Note/4/G#"), ["#"]);
+//! assert!(unsafe_parts("Music/Note/4/G-sharp").is_empty());
+//! assert_eq!(url_safe_name("Music/Note/4/G#").as_deref(), Some("Music/Note/4/G-sharp"));
+//! assert_eq!(url_safe_name("Pear tart").as_deref(), Some("Pear-tart"));
+//! assert_eq!(url_safe_name("Plan *draft*"), None);
+//! ```
+
+use crate::file_names::page_file_name;
+use crate::page_titles::FilenameFormat;
+
+/// The characters Logseq's `:triple-lowbar` file name writes as `%` escapes wherever they are.
+const ESCAPED: [char; 9] = [':', '*', '?', '"', '<', '>', '|', '#', '\\'];
+
+/// What makes a page name unsafe, each as the message shows it, in order of first
+/// appearance: `a space` for white space, each escaped character, `%` before two
+/// hexadecimal digits, `a leading .`, and `_ beside a /`. Empty for a safe name.
+pub fn unsafe_parts(name: &str) -> Vec<String> {
+    let file = page_file_name(name, FilenameFormat::TripleLowbar);
+    let space = name.chars().any(char::is_whitespace);
+    if !space && file.matches('%').count() <= name.matches('%').count() {
+        return Vec::new();
+    }
+    let mut parts: Vec<String> = Vec::new();
+    let mut push = |part: String| {
+        if !parts.contains(&part) {
+            parts.push(part);
+        }
+    };
+    let bytes = name.as_bytes();
+    for (at, c) in name.char_indices() {
+        let hex = |index: usize| bytes.get(index).is_some_and(u8::is_ascii_hexdigit);
+        if c.is_whitespace() {
+            push("a space".to_owned());
+        } else if ESCAPED.contains(&c) || (c == '%' && hex(at + 1) && hex(at + 2)) {
+            push(c.to_string());
+        }
+    }
+    if file.starts_with("%2E") {
+        push("a leading .".to_owned());
+    }
+    if file.contains("%5F") {
+        push("_ beside a /".to_owned());
+    }
+    parts
+}
+
+/// The parts of [`unsafe_parts`] as one phrase: `a space`, `a space and #`, or
+/// `a space, # and ?`.
+pub fn describe_parts(parts: &[String]) -> String {
+    match parts.split_last() {
+        Some((last, rest)) if !rest.is_empty() => format!("{} and {last}", rest.join(", ")),
+        Some((last, _)) => last.clone(),
+        None => String::new(),
+    }
+}
+
+/// A URL-safe name for a page, or `None` when the change is not obvious or the name is
+/// safe already.
+///
+/// Each segment between `/` changes on its own: `#` after a letter `A` to `G` that starts a
+/// word and ends it becomes `-sharp`, `?` and `"` are dropped, and a `:` before white space
+/// or the segment's end is dropped. The words, split at white space and without words made
+/// only of hyphens, are joined with `-`. A suggestion that is still unsafe, or that leaves a
+/// segment empty, gives `None`.
+pub fn url_safe_name(name: &str) -> Option<String> {
+    if unsafe_parts(name).is_empty() {
+        return None;
+    }
+    let segments: Option<Vec<String>> = name.split('/').map(segment).collect();
+    let suggestion = segments?.join("/");
+    (unsafe_parts(&suggestion).is_empty() && !suggestion.is_empty()).then_some(suggestion)
+}
+
+fn segment(segment: &str) -> Option<String> {
+    let chars: Vec<char> = segment.chars().collect();
+    let ends_word = |index: usize| {
+        chars
+            .get(index)
+            .is_none_or(|c| c.is_whitespace() || *c == '-')
+    };
+    let starts_word =
+        |index: usize| index == 0 || chars[index - 1].is_whitespace() || chars[index - 1] == '-';
+    let mut text = String::with_capacity(segment.len());
+    for (index, &c) in chars.iter().enumerate() {
+        match c {
+            '#' if index > 0
+                && ('A'..='G').contains(&chars[index - 1])
+                && starts_word(index - 1)
+                && ends_word(index + 1) =>
+            {
+                text.push_str(" sharp");
+            }
+            '?' | '"' => {}
+            ':' if ends_word(index + 1) && chars.get(index + 1) != Some(&'-') => {}
+            c => text.push(c),
+        }
+    }
+    let words: Vec<&str> = text
+        .split_whitespace()
+        .filter(|word| !word.chars().all(|c| c == '-'))
+        .collect();
+    (!words.is_empty()).then(|| words.join("-"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn names_what_makes_a_name_unsafe() {
+        assert_eq!(unsafe_parts("Pear tart"), ["a space"]);
+        assert_eq!(unsafe_parts("G# major?"), ["#", "a space", "?"]);
+        assert_eq!(unsafe_parts("Rate 50%25"), ["a space", "%"]);
+        assert_eq!(unsafe_parts(".hidden"), ["a leading ."]);
+        assert_eq!(unsafe_parts("Fruit/_draft"), ["_ beside a /"]);
+        for safe in [
+            "Pear-tart",
+            "Fruit/Pear",
+            "50%",
+            "Q&A",
+            "Node.js",
+            "snake_case",
+        ] {
+            assert!(unsafe_parts(safe).is_empty(), "{safe}");
+        }
+        assert_eq!(
+            describe_parts(&unsafe_parts("G# major?")),
+            "#, a space and ?"
+        );
+        assert_eq!(describe_parts(&unsafe_parts("Pear tart")), "a space");
+    }
+
+    #[test]
+    fn suggests_an_obvious_name() {
+        let suggest = |name: &str| url_safe_name(name);
+        assert_eq!(suggest("Pear tart").as_deref(), Some("Pear-tart"));
+        assert_eq!(
+            suggest("Fruit / Pear  tart").as_deref(),
+            Some("Fruit/Pear-tart")
+        );
+        assert_eq!(suggest("A - B").as_deref(), Some("A-B"));
+        assert_eq!(
+            suggest("Music/Note/4/G#").as_deref(),
+            Some("Music/Note/4/G-sharp")
+        );
+        assert_eq!(suggest("C# notes").as_deref(), Some("C-sharp-notes"));
+        assert_eq!(
+            suggest("Q/Can I record here?").as_deref(),
+            Some("Q/Can-I-record-here")
+        );
+        assert_eq!(suggest("Ref: Foo").as_deref(), Some("Ref-Foo"));
+        assert_eq!(suggest("Say \"hi\"").as_deref(), Some("Say-hi"));
+        assert_eq!(suggest("Pear-tart"), None);
+        // No obvious spelling.
+        for name in [
+            "Plan *draft*",
+            "Issue #12",
+            "H#",
+            "At 12:30",
+            "a|b",
+            "Fruit/?",
+        ] {
+            assert_eq!(suggest(name), None, "{name}");
+        }
+    }
+}

@@ -26,6 +26,9 @@ pub mod page_titles;
 /// The file Logseq writes a page or journal to.
 pub mod file_names;
 
+/// Page names that are URL-safe, and a suggested name for one that is not.
+pub mod url_safe_names;
+
 /// Video macros, YouTube timestamps, and which video each timestamp seeks.
 pub mod media;
 
