@@ -1,0 +1,220 @@
+## ADDED Requirements
+
+### Requirement: Install with one lazy.nvim spec
+
+The repository root SHALL be a Neovim plugin: `lua/lsg/` holds its modules, `plugin/lsg.lua` defines the `:Lsg` command, and `lazy.lua` holds the plugin's own lazy.nvim specs. The lazy.nvim spec `{ "codekiln/logseq-gardener", version = "*", opts = {} }` SHALL install the plugin and call `require("lsg").setup({})`. `setup` SHALL register every feature. `lazy.lua` SHALL set `main = "lsg"`. The plugin SHALL run on Neovim 0.12 and newer and SHALL need no other plugin.
+
+#### Scenario: Install in LazyVim
+
+- **WHEN** a LazyVim config holds the install spec and Neovim opens a page of a garden
+- **THEN** the `logseq_gardener` client attaches to the buffer and `\jj` opens today's journal
+
+#### Scenario: Install without lazy.nvim
+
+- **WHEN** a config installs the repository with `vim.pack.add` and calls `require("lsg").setup()`
+- **THEN** Neovim behaves as it does with the lazy.nvim spec
+
+### Requirement: Start the server in a garden
+
+`setup` SHALL configure the server `logseq_gardener` with `vim.lsp.config`, running `lsg lsp` for `markdown` buffers whose folder or a folder above it holds `logseq/config.edn`, and SHALL enable it with `vim.lsp.enable`. The option `cmd` SHALL replace the command. The plugin SHALL leave nvim-lspconfig's spec unchanged, and SHALL put each of its autocommands in the augroup `lsg`, which `setup` clears.
+
+#### Scenario: A page of a garden
+
+- **WHEN** Neovim opens `pages/Recipes.md` in the fixture garden
+- **THEN** a `logseq_gardener` client attaches with the garden's root as its root
+
+#### Scenario: A Markdown file outside a garden
+
+- **WHEN** Neovim opens a Markdown file in a folder with no `logseq/config.edn` at or above it
+- **THEN** no `logseq_gardener` client attaches
+
+#### Scenario: Another spec gives nvim-lspconfig an init
+
+- **WHEN** a LazyVim config holds the install spec and a second spec `{ "neovim/nvim-lspconfig", init = function() end }`
+- **THEN** the client attaches to a garden page and the plugin's keys exist in that buffer
+
+### Requirement: The Lsg command
+
+`:Lsg` SHALL take the subcommands `journal`, `page`, `hierarchy`, `unlinked`, `status`, `ref`, `embed`, `task` and `priority`, and `:Lsg <Tab>` SHALL list them. `:Lsg` SHALL take a line range, which only `task` and `priority` use. Each SHALL run its server command in the current buffer's `logseq_gardener` client:
+
+- `journal [day]` runs `lsg.openJournal` with the day, `today` when none is given, and the current buffer's URI. The day is `today`, `tomorrow`, `yesterday`, `next`, `previous` or a date.
+- `page [name]` runs `lsg.openPage` with the name, and asks for one when none is given. It completes names with the server's `lsg.pageNames` answer for the text typed so far.
+- `hierarchy` runs `lsg.namespacePages` with the current buffer's URI, offers the answer with `vim.ui.select`, marking a page without a file `(no file)`, and opens the page picked.
+- `status` sends `lsg/status` and shows the garden root, the number of pages and the server's version.
+- `unlinked` runs `lsg.unlinkedReferences` with the current buffer's URI and puts the answer in the quickfix list, or says there are none.
+- `ref` and `embed` run `lsg.blockReference` at the cursor and put the reference, or the embed, in the unnamed register and the system clipboard.
+- `task` runs `lsg.cycleTask` at the cursor, or with a line range from the start of its first line to the start of the line after its last.
+- `priority {A,B,C}` runs `lsg.setPriority` with the letter, at the cursor or with a line range.
+
+A subcommand in a buffer with no `logseq_gardener` client SHALL say so and do nothing. A subcommand whose server command the client's `executeCommandProvider` lacks SHALL say that the running `lsg` is too old for it.
+
+#### Scenario: Open a journal without a file
+
+- **WHEN** `:Lsg journal 2026-01-04` runs in the fixture garden
+- **THEN** the current buffer is `journals/2026_01_04.md`, and the garden holds no such file
+
+#### Scenario: Complete the subcommands
+
+- **WHEN** a user types `:Lsg ` and presses Tab
+- **THEN** the completion lists `journal`, `page`, `hierarchy`, `unlinked`, `status`, `ref`, `embed`, `task` and `priority`
+
+#### Scenario: Outside a garden
+
+- **WHEN** `:Lsg task` runs in a Markdown file outside a garden
+- **THEN** Neovim shows a warning that `lsg lsp` is not attached to the buffer, and the buffer is unchanged
+
+#### Scenario: An older lsg
+
+- **WHEN** `:Lsg unlinked` runs with a server whose `executeCommandProvider` lacks `lsg.unlinkedReferences`
+- **THEN** Neovim shows a warning that the running `lsg` lacks `lsg.unlinkedReferences`
+
+### Requirement: Default keys in a garden buffer
+
+When the `logseq_gardener` client attaches to a buffer, the plugin SHALL set these buffer-local keys, each with a description that which-key shows:
+
+| Key | Mode | Runs |
+| --- | --- | --- |
+| `<localleader>jj` | normal | `:Lsg journal today` |
+| `<localleader>jt` | normal | `:Lsg journal tomorrow` |
+| `<localleader>jy` | normal | `:Lsg journal yesterday` |
+| `]j` | normal | `:Lsg journal next` |
+| `[j` | normal | `:Lsg journal previous` |
+| `<localleader>p` | normal | `:Lsg page` |
+| `<localleader>h` | normal | `:Lsg hierarchy` |
+| `<localleader>u` | normal | `:Lsg unlinked` |
+| `<localleader>yr` | normal | `:Lsg ref` |
+| `<localleader>ye` | normal | `:Lsg embed` |
+| `<localleader>t` | normal, visual | `:Lsg task` |
+| `<localleader>a`, `<localleader>b`, `<localleader>c` | normal, visual | `:Lsg priority A`, `B`, `C` |
+
+When which-key is installed, the plugin SHALL name the group at `<localleader>` `garden` and the group at `<localleader>j` `journal` and the group at `<localleader>y` `copy block` in that buffer. The option `keys` SHALL map each action name to a key, and `false` SHALL leave that key unset. A buffer without the client SHALL have none of these keys.
+
+#### Scenario: Keys in a garden page
+
+- **WHEN** the client attaches to `pages/Recipes.md` in LazyVim, whose `maplocalleader` is `\`
+- **THEN** `\jj`, `\t` and `]j` are mapped in that buffer, with the descriptions `Today's journal`, `Next task state` and `Next journal`
+
+#### Scenario: Change and remove keys
+
+- **WHEN** `setup` runs with `keys = { journal_today = "<localleader>d", task = false }`
+- **THEN** a garden buffer maps `\d` to today's journal, and leaves `\jj` and `\t` unmapped
+
+#### Scenario: A Markdown file outside a garden
+
+- **WHEN** Neovim opens a Markdown file outside a garden
+- **THEN** `\jj` is unmapped in that buffer
+
+### Requirement: Display defaults in a garden buffer
+
+In a buffer with the `logseq_gardener` client, the plugin SHALL turn on each of these when its option is `true`, the default, and turn it off in that buffer when its option is `false`, including where LazyVim would turn it on:
+
+- `fold`: set the buffer's windows to fold with `vim.lsp.foldexpr()`, and close the folds of blocks that write `collapsed:: true` after the server's first folding answer. Off, the windows fold with Tree-sitter's `foldexpr`.
+- `inlay_hints`: enable inlay hints for the buffer; off, disable them for the buffer.
+- `codelens`: enable code lenses for the buffer with `vim.lsp.codelens.enable` and answer the lens command `lsg.namespacePages` with the `:Lsg hierarchy` picker.
+- `keep_format`: set `vim.b.autoformat` to `false` for the buffer, so saving leaves the file as written.
+- `highlight`: draw the server's `string` semantic tokens with the group `LsgHighlight`, defined with `default = true` as a background of `#fef3ac` and text of `#262626` and defined again after each `ColorScheme` event.
+
+Each setting SHALL be local to the buffer or its windows.
+
+#### Scenario: Fold a block
+
+- **WHEN** the plugin opens `pages/Recipes.md` with its defaults and the fold on `- Apple cake #[[multi word]] #sweet` is closed
+- **THEN** the lines of that block's children are inside the closed fold and the line `- Pear tart` is not
+
+#### Scenario: A block reference's text
+
+- **WHEN** the plugin opens `pages/Recipes.md` with its defaults
+- **THEN** `vim.lsp.inlay_hint.get()` holds one hint on the line of `{{embed ((66f1a2b0-0000-4000-8000-000000000002))}}`, with the label `Store apart from [[Fruit/Pear]].`
+
+#### Scenario: Turn folding off
+
+- **WHEN** `setup` runs with `fold = false` and the plugin opens `pages/Recipes.md`
+- **THEN** the window's `foldexpr` is `v:lua.vim.treesitter.foldexpr()`
+
+#### Scenario: Save a page in LazyVim
+
+- **WHEN** LazyVim with the `lang.markdown` extra saves an unchanged garden page indented with tabs
+- **THEN** the file is unchanged
+
+### Requirement: Outline editing keys in a garden buffer
+
+Unless the option `editing` is `false`, a `markdown` buffer in a garden SHALL:
+
+- write `- ` at the block's indent on a new line from Enter, `o` and `O`, through `comments` holding `b:-` and `formatoptions` holding `r` and `o`;
+- indent with `<Tab>` and outdent with `<S-Tab>` the cursor's block with its children in insert mode, and the selected blocks in visual mode, as Logseq's Tab and Shift+Tab do; an active snippet keeps `<Tab>` for its next field;
+- move the cursor's block with its children past the block before it with `<A-k>` and past the block after it with `<A-j>`, in normal, insert and visual mode, as Logseq's `mod+shift+up` and `mod+shift+down` do;
+- leave Vim's insert-mode `<C-d>` and `<C-u>` as they are, so after Enter `<C-d>` outdents the new block and `<C-u>` deletes its `- `;
+- wrap a block with `gq` at spaces outside links, block references, macros and inline code.
+
+A line in a code fence or above the first block SHALL keep the key's LazyVim meaning. When blink.cmp is installed, its insert-mode `<Tab>` SHALL fall back to the garden's `<Tab>` when blink.cmp has nothing to do.
+
+#### Scenario: Indent a block with its children
+
+- **WHEN** the cursor is in insert mode on a top-level block with one child, after a sibling block, and the user presses `<Tab>`
+- **THEN** the block and its child are each one level deeper, under the sibling
+
+#### Scenario: Move a block with its children
+
+- **WHEN** the cursor is on the second of two top-level blocks, which has a child, and the user presses `<A-k>`
+- **THEN** that block and its child come before the first block
+
+#### Scenario: A code fence
+
+- **WHEN** the cursor is on a line inside a code fence and the user presses `<A-j>`
+- **THEN** the line moves down one line, as LazyVim's `<A-j>` does
+
+### Requirement: Turn off blink.cmp's Path source in a garden buffer
+
+`lazy.lua` SHALL hold an optional spec for `saghen/blink.cmp` whose Path source is disabled in a buffer whose `logseq_gardener` client lists `/` among its completion trigger characters, unless the option `hide_path_source` is `false`.
+
+#### Scenario: Complete an asset link
+
+- **WHEN** blink.cmp is installed and the user types `](../assets/` in a garden page
+- **THEN** the completion menu holds the server's items and no item from the Path source
+
+### Requirement: Health check
+
+`:checkhealth lsg` SHALL report whether `lsg` is on `PATH`, the version `lsg --version` prints beside the plugin's version, read from `version` in the plugin's `Cargo.toml`, whether Neovim is 0.12 or newer, whether the current buffer is in a garden, and whether a `logseq_gardener` client is attached to it. It SHALL warn when `lsg` is older than the plugin.
+
+#### Scenario: Matching versions
+
+- **WHEN** `lsg --version` prints the version in the plugin's `Cargo.toml` and `:checkhealth lsg` runs in a garden page
+- **THEN** every item reports OK
+
+#### Scenario: An older lsg
+
+- **WHEN** the plugin's `Cargo.toml` says `0.0.130` and `lsg --version` prints `0.0.128`
+- **THEN** `:checkhealth lsg` warns that `lsg` is older than the plugin
+
+#### Scenario: lsg is missing
+
+- **WHEN** `lsg` is not on `PATH`
+- **THEN** `:checkhealth lsg` reports an error that names `mise use -g github:codekiln/logseq-gardener` as one way to install it
+
+### Requirement: Release the plugin with lsg
+
+Each release tag `vX.Y.Z` SHALL carry the plugin, and `Cargo.toml` at that tag SHALL hold `version = "X.Y.Z"`. A commit that changes only the plugin's files SHALL lead to a release pull request like a commit that changes the Rust code, and `mise run release:impact-test` SHALL check that case.
+
+#### Scenario: A release
+
+- **WHEN** release-plz tags `v0.0.130`
+- **THEN** `lua/lsg/` and `plugin/lsg.lua` are in the tag, and `Cargo.toml` at that tag holds `version = "0.0.130"`
+
+#### Scenario: A plugin-only fix
+
+- **WHEN** a `🩹 fix` commit that changes only `lua/lsg/keys.lua` merges into `main`
+- **THEN** release-plz opens a release pull request
+
+### Requirement: Check the plugin inside LazyVim
+
+`mise run nvim:lazyvim-check` SHALL start LazyVim at a pinned commit in a temporary config folder with the `lang.markdown` extra, blink.cmp, the install spec loading the plugin from the checkout and a second spec that gives nvim-lspconfig an `init`, open a page of a copy of the fixture garden, and fail unless the client attaches, `\jj` opens today's journal, `<Tab>` in insert mode indents a block with its children, the window folds with `vim.lsp.foldexpr()`, and saving the unchanged page leaves its file unchanged. CI SHALL run the task.
+
+#### Scenario: Run the check
+
+- **WHEN** a contributor runs `mise run nvim:lazyvim-check`
+- **THEN** the task reports each check and exits with status 0
+
+#### Scenario: Another init replaces the plugin's setup
+
+- **WHEN** a change makes the plugin's keys depend on nvim-lspconfig's `init`
+- **THEN** the task fails
