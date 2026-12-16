@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.131](https://github.com/codekiln/logseq-gardener/compare/v0.0.130...v0.0.131) - 2026-12-16
+
+### Added
+
+- *(lsp)* ask before :Lsg page makes a page whose name is not URL-safe (#1139)
+
 ## [0.0.130](https://github.com/codekiln/logseq-gardener/compare/v0.0.129...v0.0.130) - 2026-12-16
 
 ### Added
