@@ -59,7 +59,7 @@ In a desktop browser, a page of an `lsg` site shows its title almost at once, wh
 
 ### Find the file behind a page
 
-`lsg lookup` prints the path of the file that holds a page, named by its title, one of its aliases or a journal date. A script or an AI engine can open the file without searching file names.
+`lsg lookup` prints the path of the file that holds a page, a path a script cannot always work out from the page's title. With triple-lowbar file names, Logseq stores the page `Recipes/Bread` in `pages/Recipes___Bread.md`; a page can also take its title from a `title::` property instead of its file name, and list other names for itself in an `alias::` property. Give `lsg lookup` a page's title, one of its aliases or a journal date, and a script or an AI engine can open the file without searching file names.
 
 ```bash
 lsg lookup "Recipes/Bread" --graph ~/notes --filename-format triple-lowbar
