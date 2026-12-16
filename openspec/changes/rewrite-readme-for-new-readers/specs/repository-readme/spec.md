@@ -7,7 +7,7 @@ The README SHALL explain, in words that assume no knowledge of Logseq, what Logs
 #### Scenario: Reader new to Logseq
 
 - **WHEN** a reader who has never used Logseq reads the README's opening paragraphs
-- **THEN** they learn the note format `lsg` reads and what `lsg` does with it before the README names any Logseq-specific term without explaining it
+- **THEN** the opening paragraphs explain the note format `lsg` reads and what `lsg` does with it, and explain each Logseq term, such as graph, where it first appears
 
 #### Scenario: Audience
 
