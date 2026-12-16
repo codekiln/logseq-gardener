@@ -197,3 +197,77 @@ fn the_namespace_of_the_current_page() {
     assert_eq!(page_names(&mut client, recipes)["namespace"], "");
     assert_eq!(client.shutdown().code(), Some(0));
 }
+
+/// A copy of the fixture garden whose `logseq/config.edn` sets `:lsg/url-safe-page-names true`.
+fn url_safe_garden() -> Garden {
+    let garden = Garden::copy();
+    let config = garden.read("logseq/config.edn");
+    let at = config.find('{').expect("config.edn opens a map") + 1;
+    garden.write(
+        "logseq/config.edn",
+        &format!(
+            "{}:lsg/url-safe-page-names true\n{}",
+            &config[..at],
+            &config[at..]
+        ),
+    );
+    garden
+}
+
+#[test]
+fn a_new_page_with_an_unsafe_name_answers_with_the_suggested_name_and_shows_nothing() {
+    let garden = url_safe_garden();
+    let mut client = Client::start(&garden, Options::default());
+    let page = open_page(&mut client, json!(["Pear tart"]));
+    assert_eq!(
+        page,
+        json!({
+            "uri": garden.uri("pages/Pear tart.md"),
+            "title": "Pear tart",
+            "exists": false,
+            "unsafe": true,
+            "suggestion": "Pear-tart",
+        })
+    );
+    assert!(shown(&mut client).is_empty());
+    assert!(!garden.path("pages/Pear tart.md").exists());
+    assert_eq!(client.shutdown().code(), Some(0));
+}
+
+#[test]
+fn keep_name_opens_the_typed_name_anyway() {
+    let garden = url_safe_garden();
+    let mut client = Client::start(&garden, Options::default());
+    let page = open_page(&mut client, json!(["Pear tart", {"keepName": true}]));
+    assert_eq!(page["exists"], false);
+    assert!(page.get("unsafe").is_none(), "{page}");
+    let params = client.wait_for_server_request("window/showDocument");
+    assert_eq!(params["uri"], garden.uri("pages/Pear tart.md"));
+    assert!(!garden.path("pages/Pear tart.md").exists());
+    assert_eq!(client.shutdown().code(), Some(0));
+}
+
+#[test]
+fn a_safe_new_name_and_an_existing_page_with_an_unsafe_name_open_as_before() {
+    let garden = url_safe_garden();
+    let mut client = Client::start(&garden, Options::default());
+    let plum = open_page(&mut client, json!(["Fruit/Plum"]));
+    assert!(plum.get("unsafe").is_none(), "{plum}");
+    let existing = open_page(&mut client, json!(["multi word"]));
+    assert_eq!(existing["uri"], garden.uri("pages/multi word.md"));
+    assert_eq!(existing["exists"], true);
+    assert!(existing.get("unsafe").is_none(), "{existing}");
+    assert_eq!(shown(&mut client).len(), 2);
+    assert_eq!(client.shutdown().code(), Some(0));
+}
+
+#[test]
+fn without_the_setting_an_unsafe_new_name_opens() {
+    let garden = Garden::copy();
+    let mut client = Client::start(&garden, Options::default());
+    let page = open_page(&mut client, json!(["Pear tart"]));
+    assert_eq!(page["exists"], false);
+    assert!(page.get("unsafe").is_none(), "{page}");
+    assert_eq!(shown(&mut client).len(), 1);
+    assert_eq!(client.shutdown().code(), Some(0));
+}
