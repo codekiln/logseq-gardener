@@ -1,6 +1,6 @@
 -- Journey: see the pages under a namespace, then go to one.
 --
--- For each sampled namespace: open today's journal with :LsgJournal, write a link to the
+-- For each sampled namespace: open today's journal with :Lsg journal, write a link to the
 -- namespace and hover it, as `K` does, and look for the Hierarchy and the pages Logseq lists
 -- under it, including a page that only links name. Then type the namespace and a slash, find
 -- the first page under it in the completion menu, and go to its definition. Reads the
@@ -47,7 +47,7 @@ local function lists(markdown, label)
 end
 
 for _, sample in ipairs(samples) do
-  vim.cmd("silent! LsgJournal")
+  vim.cmd("silent! Lsg journal")
   local today = os.date("%Y_%m_%d")
   local opened = vim.wait(10000, function()
     return vim.api.nvim_buf_get_name(0):find("/journals/" .. today, 1, true) ~= nil

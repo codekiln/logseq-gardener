@@ -1,6 +1,6 @@
 -- Journey: tag a block with a tag the garden already uses, then follow the tag.
 --
--- For each sampled tag: open today's journal with :LsgJournal, type `- Note #` and the start
+-- For each sampled tag: open today's journal with :Lsg journal, type `- Note #` and the start
 -- of the tag's name, four characters at a time and never past a space, since Logseq's `#`
 -- menu closes at a space, until the menu shows the page. Accept it, which writes `#name`, or
 -- `#[[name]]` for a name that cannot stand bare, and go to the tag's definition. Reads the
@@ -37,7 +37,7 @@ end
 local PREFIX = "- Note #"
 
 for _, sample in ipairs(samples) do
-  vim.cmd("silent! LsgJournal")
+  vim.cmd("silent! Lsg journal")
   local today = os.date("%Y_%m_%d")
   local opened = vim.wait(10000, function()
     return vim.api.nvim_buf_get_name(0):find("/journals/" .. today, 1, true) ~= nil

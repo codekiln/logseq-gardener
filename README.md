@@ -6,8 +6,9 @@ Logseq Gardener (`lsg`) is a command-line tool for people and coding agents who 
 
 - `lsg publish` turns the namespaces you choose into a static website that reads like a site Logseq 0.10 publishes, with the same outline, linked references, sidebars, search and graph view. Logseq's published site loads the whole garden into the browser. `lsg` writes each page as its own HTML file and evaluates queries, lays out the graph view and splits the search index when it builds the site, so the browser loads more data only when a reader asks for it. On codekiln's [public garden](https://github.com/codekiln/logseq-encode-garden), a page of the `lsg` site shows its title in a desktop browser in tens of milliseconds, and the same page of Logseq's site in about 20 seconds ([Performance](https://codekiln.github.io/logseq-gardener/lsg/Ref/Logseq%20Compatibility/Performance/)). [Logseq Compatibility](https://codekiln.github.io/logseq-gardener/lsg/Ref/Logseq%20Compatibility/) lists what `lsg` publishes as Logseq does and where it differs.
 - `lsg lookup` prints the path of the file that holds a page named by its title, alias or journal date.
+- `lsg lsp` is a language server: an editor such as Neovim starts it to complete links, follow them to their pages and blocks, and rename a page with every link to it. The server writes no file itself; the editor applies each change it proposes.
 
-The project aims to help you find notes, follow relationships and review changes to your notes from the terminal and Neovim. `lsg publish` and `lsg lookup` are the commands that read a garden so far.
+The project aims to help you find notes, follow relationships and review changes to your notes from the terminal and Neovim. `lsg publish`, `lsg lookup` and `lsg lsp` are the commands that read a garden so far.
 
 ## Project status
 
@@ -51,6 +52,14 @@ lsg version --format json
 To publish your notes, start with the tutorial [Publish Part of a Public Garden](https://codekiln.github.io/logseq-gardener/lsg/Tutorial/Publish%20Part%20of%20a%20Public%20Garden/), which builds a site on your computer from two namespaces of a public garden. [Publish Selected Namespaces](https://codekiln.github.io/logseq-gardener/lsg/How%20To/Publish%20Selected%20Namespaces/) shows how to publish your own garden, and [Publish a Garden to GitHub Pages](https://codekiln.github.io/logseq-gardener/lsg/How%20To/Publish%20a%20Garden%20to%20GitHub%20Pages/) puts the site on the web. `lsg publish` applies Logseq's publishing rules to the pages you select, so a page marked `public:: false` stays off the site; [Selection and Visibility](https://codekiln.github.io/logseq-gardener/lsg/Ref/Selection%20and%20Visibility/) describes the rules.
 
 To find the file that holds a page, by the page's title, alias or journal date, follow [Look Up a Page File](https://codekiln.github.io/logseq-gardener/lsg/How%20To/Look%20Up%20a%20Page%20File/).
+
+To edit a garden in Neovim 0.12 or later, add `lsg`'s Neovim plugin. With lazy.nvim, which LazyVim uses, the plugin takes one line in a plugin file such as `lua/plugins/logseq-gardener.lua`:
+
+```lua
+return { { "codekiln/logseq-gardener", version = "*", opts = {} } }
+```
+
+The plugin starts `lsg lsp` when you open a page of a garden, and adds the `:Lsg` command with keys for journals, pages, tasks and block references. [Edit a Garden in Neovim](https://codekiln.github.io/logseq-gardener/lsg/How%20To/Edit%20a%20Garden%20in%20Neovim/) lists the keys and options.
 
 ## Documentation
 

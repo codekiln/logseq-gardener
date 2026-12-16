@@ -1,6 +1,6 @@
 -- Journey: reference a block with ((, then follow the reference.
 --
--- For each sampled block: open today's journal with :LsgJournal, type `- See ((` and the
+-- For each sampled block: open today's journal with :Lsg journal, type `- See ((` and the
 -- block's first three words, then one more word at a time, until the menu shows the block.
 -- Accept it, which writes `((id))`: the block's own id, or a new one that the item's
 -- lsg.writeBlockId command writes under the block in its file. Hover on the reference, then
@@ -49,7 +49,7 @@ local PREFIX = "- See (("
 local FIRST_WORDS = 3
 
 for _, sample in ipairs(samples) do
-  vim.cmd("silent! LsgJournal")
+  vim.cmd("silent! Lsg journal")
   local today = os.date("%Y_%m_%d")
   local opened = vim.wait(10000, function()
     return vim.api.nvim_buf_get_name(0):find("/journals/" .. today, 1, true) ~= nil

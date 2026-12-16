@@ -5,7 +5,7 @@ see-also:: [[lsg/How To/Edit a Garden in Neovim]], [[lsg/Ref/Neovim Cheat Sheet]
 	- ## What You'll Create
 		- By the end of this lesson you'll have your own practice copy of this documentation garden open in Neovim, and you'll move through it by its links the way you'd click through it in Logseq.
 	- ## Prerequisites
-		- LazyVim with `lsg lsp` set up, as [[lsg/How To/Edit a Garden in Neovim]] shows. Your leader key is `<Space>`.
+		- LazyVim with `lsg`'s Neovim plugin installed, as [[lsg/How To/Edit a Garden in Neovim]] shows. Your leader key is `<Space>`.
 		- [[lsg/Ref/Neovim Cheat Sheet]] open beside Neovim, if you like a list of the keys to glance at.
 		- git, and a clone of [codekiln/logseq-gardener](https://github.com/codekiln/logseq-gardener):
 			- ```sh
