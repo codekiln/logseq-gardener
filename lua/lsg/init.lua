@@ -14,6 +14,7 @@ M.defaults = {
     journal_next = "]j",
     journal_previous = "[j",
     page = "<localleader>p",
+    page_beside = "<localleader>P",
     hierarchy = "<localleader>h",
     unlinked = "<localleader>u",
     ref = "<localleader>yr",

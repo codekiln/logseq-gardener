@@ -54,42 +54,88 @@ function M.journal(day)
   }, { bufnr = bufnr })
 end
 
+-- Opens the page `name` names. A page without a file opens as a new buffer at the file Logseq
+-- would create, holding one empty bullet, as Logseq saves an empty block.
+---@param client vim.lsp.Client
+---@param name string
+local function open_page(client, name)
+  client:request("workspace/executeCommand", { command = "lsg.openPage", arguments = { name } }, function(err, page)
+    if err then
+      vim.notify(err.message, vim.log.levels.WARN)
+      return
+    end
+    if page and not page.exists then
+      local buf = vim.uri_to_bufnr(page.uri)
+      vim.fn.bufload(buf)
+      if vim.api.nvim_buf_line_count(buf) == 1 and vim.api.nvim_buf_get_lines(buf, 0, 1, false)[1] == "" then
+        vim.api.nvim_buf_set_lines(buf, 0, -1, false, { "-" })
+      end
+    end
+  end)
+end
+
 ---@param name? string
 function M.page(name)
-  local bufnr = vim.api.nvim_get_current_buf()
-  local client = client_for(bufnr, "lsg.openPage")
+  local client = client_for(vim.api.nvim_get_current_buf(), "lsg.openPage")
   if not client then
     return
   end
-  local function open(chosen)
-    if chosen and chosen ~= "" then
-      client:exec_cmd({ title = "Open a page", command = "lsg.openPage", arguments = { chosen } }, { bufnr = bufnr })
-    end
-  end
-  if name and name ~= "" then
-    open(name)
+  if name and vim.trim(name) ~= "" then
+    open_page(client, name)
   else
-    vim.ui.input({ prompt = "Page: ", completion = "customlist,v:lua.require'lsg.commands'.complete_page" }, open)
+    vim.ui.input({ prompt = "Page: ", completion = "customlist,v:lua.require'lsg.commands'.complete_page" }, function(chosen)
+      if chosen and vim.trim(chosen) ~= "" then
+        open_page(client, chosen)
+      end
+    end)
   end
 end
 
--- Names that complete `typed`, from the server's `lsg.pageNames`.
+-- The server's answer to `lsg.pageNames`: `names` that complete `typed`, and with `bufnr` the
+-- `namespace` of that buffer's page, such as `Fruit/` for `Fruit/Apple`.
 ---@param typed string
----@return string[]
-function M.page_names(typed)
-  local client = server.client()
+---@param bufnr? integer
+---@return { names: string[]?, namespace: string? }
+function M.page_names(typed, bufnr)
+  local client = server.client(bufnr) or vim.lsp.get_clients({ name = server.name })[1]
   if not client or not server.offers(client, "lsg.pageNames") then
     return {}
   end
+  local argument = { typed = typed }
+  if bufnr then
+    argument.textDocument = { uri = vim.uri_from_bufnr(bufnr) }
+  end
   local response = client:request_sync("workspace/executeCommand", {
     command = "lsg.pageNames",
-    arguments = { typed },
-  }, 2000, 0)
+    arguments = { argument },
+  }, 2000, bufnr or 0)
   return response and response.result or {}
 end
 
-function M.complete_page(arg_lead)
-  return M.page_names(arg_lead)
+-- Completes the last word of a page name. Neovim replaces only that word, while the server
+-- matches the whole name, so each item drops the words before it.
+---@param word string
+---@param typed string the whole name typed so far
+---@return string[]
+local function complete_name(word, typed)
+  local before = typed:sub(1, #typed - #word)
+  local items = {}
+  for _, name in ipairs(M.page_names(typed).names or {}) do
+    if name:sub(1, #before):lower() == before:lower() then
+      table.insert(items, name:sub(#before + 1))
+    end
+  end
+  return items
+end
+
+function M.complete_page(word, line)
+  return complete_name(word, line)
+end
+
+-- Starts `:Lsg page ` on the command line with the current page's namespace typed.
+function M.page_beside()
+  local namespace = M.page_names("", vim.api.nvim_get_current_buf()).namespace or ""
+  vim.api.nvim_feedkeys(":Lsg page " .. namespace, "n", false)
 end
 
 ---@param bufnr? integer
@@ -233,9 +279,6 @@ M.subcommands = {
     run = function(args)
       M.page(table.concat(args, " "))
     end,
-    complete = function(lead)
-      return M.page_names(lead)
-    end,
   },
   hierarchy = { run = function() M.hierarchy() end },
   unlinked = { run = function() M.unlinked() end },
@@ -278,12 +321,12 @@ function M.complete(arg_lead, cmdline)
       return vim.startswith(name, arg_lead)
     end, M.order)
   end
+  if words[1] == "page" then
+    return complete_name(arg_lead, cmdline:match("^%S*Lsg!?%s+page%s+(.*)$") or "")
+  end
   local sub = M.subcommands[words[1]]
   if not sub or not sub.complete then
     return {}
-  end
-  if words[1] == "page" then
-    return sub.complete(table.concat(vim.list_slice(words, 2), " "))
   end
   return vim.tbl_filter(function(item)
     return vim.startswith(item:lower(), arg_lead:lower())

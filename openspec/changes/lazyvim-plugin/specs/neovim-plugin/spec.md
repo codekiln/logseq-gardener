@@ -79,7 +79,8 @@ When the `logseq_gardener` client attaches to a buffer, the plugin SHALL set the
 | `<localleader>jy` | normal | `:Lsg journal yesterday` |
 | `]j` | normal | `:Lsg journal next` |
 | `[j` | normal | `:Lsg journal previous` |
-| `<localleader>p` | normal | `:Lsg page` |
+| `<localleader>p` | normal | types `:Lsg page ` |
+| `<localleader>P` | normal | types `:Lsg page ` and the current page's namespace |
 | `<localleader>h` | normal | `:Lsg hierarchy` |
 | `<localleader>u` | normal | `:Lsg unlinked` |
 | `<localleader>yr` | normal | `:Lsg ref` |
