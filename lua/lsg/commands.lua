@@ -56,12 +56,38 @@ end
 
 -- Opens the page `name` names. A page without a file opens as a new buffer at the file Logseq
 -- would create, holding one empty bullet, as Logseq saves an empty block.
+--
+-- In a garden that sets `:lsg/url-safe-page-names true`, the server opens nothing for a new
+-- name that is not URL-safe and answers with a suggested name; this asks which name to use.
 ---@param client vim.lsp.Client
 ---@param name string
-local function open_page(client, name)
-  client:request("workspace/executeCommand", { command = "lsg.openPage", arguments = { name } }, function(err, page)
+---@param keep_name? boolean open the typed name even when it is not URL-safe
+local function open_page(client, name, keep_name)
+  local arguments = { name }
+  if keep_name then
+    arguments[2] = { keepName = true }
+  end
+  client:request("workspace/executeCommand", { command = "lsg.openPage", arguments = arguments }, function(err, page)
     if err then
       vim.notify(err.message, vim.log.levels.WARN)
+      return
+    end
+    if page and page.unsafe then
+      local choices = {}
+      if page.suggestion ~= vim.NIL and page.suggestion then
+        table.insert(choices, page.suggestion)
+      end
+      table.insert(choices, name)
+      vim.ui.select(choices, {
+        prompt = ("%s is not URL-safe in this garden. Open which page?"):format(name),
+        format_item = function(choice)
+          return choice == name and choice .. " (keep the name)" or choice
+        end,
+      }, function(choice)
+        if choice then
+          open_page(client, choice, true)
+        end
+      end)
       return
     end
     if page and not page.exists then

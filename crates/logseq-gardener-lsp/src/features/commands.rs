@@ -20,6 +20,7 @@ use logseq_gardener_sdk::index::{
     RelativeDay, Replacement, SourceRange, Target, TaskStep, id_line_edit,
 };
 use logseq_gardener_sdk::journals::{JournalDate, parse_journal_reference};
+use logseq_gardener_sdk::url_safe_names::{unsafe_parts, url_safe_name};
 use lsp_types::request::{ApplyWorkspaceEdit, ShowDocument};
 use lsp_types::{
     ApplyWorkspaceEditParams, Command, CreateFile, CreateFileOptions, DocumentChangeOperation,
@@ -313,7 +314,17 @@ fn write_journal_template(
 /// Show a page in the editor by its name and answer with its file. A title or an alias leads
 /// to the page's file, and any other name to the file Logseq would create for it, which the
 /// server does not write.
+///
+/// In a garden that sets `:lsg/url-safe-page-names true`, a name that leads to no file and
+/// is not URL-safe shows nothing: the answer holds `unsafe` and `suggestion`, the suggested
+/// name or null, so the client can ask which name to use. A second argument
+/// `{"keepName": true}` opens the typed name anyway.
 fn open_page(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>> {
+    let keep_name = arguments
+        .get(1)
+        .and_then(|options| options.get("keepName"))
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
     let name = match arguments.first() {
         Some(Value::String(name)) if !name.trim().is_empty() => name.trim().to_owned(),
         other => {
@@ -335,6 +346,19 @@ fn open_page(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>
         .and_then(|document| document.title.clone())
         .unwrap_or_else(|| name.clone());
     let uri = server.paths.uri(&destination.path);
+    if !destination.exists
+        && !keep_name
+        && server.index.settings().url_safe_page_names
+        && !unsafe_parts(&name).is_empty()
+    {
+        return Ok(Some(json!({
+            "uri": uri,
+            "title": title,
+            "exists": false,
+            "unsafe": true,
+            "suggestion": url_safe_name(&name),
+        })));
+    }
     show_document(server, &destination.path)?;
     Ok(Some(json!({
         "uri": uri,
