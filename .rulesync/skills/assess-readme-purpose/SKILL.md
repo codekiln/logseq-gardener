@@ -1,6 +1,6 @@
 ---
 name: assess-readme-purpose
-description: Evaluate whether README.md gives a first-time visitor the information needed to understand, trust, install, and try Logseq Gardener, with links to focused details. Use after changing the README or when asked whether it serves its purpose.
+description: Evaluate whether README.md gives a first-time visitor, who may not know Logseq, the information needed to understand, install, and use Logseq Gardener, with links to focused details. Use after changing the README or when asked whether it serves its purpose.
 targets: ["agentsskills", "claudecode", "codexcli"]
 license: MIT
 ---
@@ -13,19 +13,16 @@ Evaluate the root `README.md` as a first-time visitor's path from discovery to f
 
 1. Read `README.md` with line numbers.
 2. Check each question against repository evidence rather than expectation:
-   - What will Logseq Gardener help users do, and what does the foundation currently implement?
-   - Who is it for?
-   - Why do garden relationships matter?
-   - Why would someone choose Logseq Gardener's approach?
-   - What is the project's maturity?
-   - Is there a current release, and which operating systems and processors does it support?
-   - Where can a reader verify continuous integration, maintenance, help, and the license?
-   - Does the README show the global and the project mise install commands before any other installation method?
-   - Does it link directly and descriptively to the site's install pages, starting with [lsg/How To/Install with mise](https://codekiln.github.io/logseq-gardener/lsg/How%20To/Install%20with%20mise/), for checksums, other platforms and building from source?
-   - Can a reader run `lsg help outline` after the documented install, understand the shown result, and navigate a section and inspect the version?
-   - Is the quick path designed to finish in under five minutes? If the text alone cannot establish timing, record uncertainty and request execution evidence.
-   - Can a reader find focused guidance for CLI use, architecture, and contribution, with links to pages on the documentation site at https://codekiln.github.io/logseq-gardener/?
-3. Check the order. Purpose, audience, value, status, installation, and first use must precede reference, development, and historical detail.
+   - Does the opening explain the note format and what Logseq Gardener does without assuming the reader knows Logseq?
+   - Who is it for, and who is it not for?
+   - Why would someone choose Logseq Gardener over the tools they use now?
+   - Does the README show the global mise install command and the Neovim plugin's lazy.nvim spec before any other installation method?
+   - Does it link directly and descriptively to the site's install pages, starting with [lsg/How To/Install with mise](https://codekiln.github.io/logseq-gardener/lsg/How%20To/Install%20with%20mise/), for pinning a project, checksums, other platforms and building from source?
+   - Can a reader check the install with `lsg --version`?
+   - Is each use clear: what it does, a short example, and a link to its page on the documentation site?
+   - Can a reader find the documentation site at <https://codekiln.github.io/logseq-gardener/>, contribution guidance, help and the license?
+   - Does the README leave out maturity, maintainer, release-target and CI claims, which a visitor finds on GitHub?
+3. Check the order. Purpose, who the project is for and not for, installation, and uses must precede documentation, development, and license detail.
 4. Apply progressive disclosure. A concise installation example plus a descriptive installation-guide link is complete. System-by-system procedures in the README are premature detail. Deferred information with no findable path is missing information.
 5. Verify commands, claims, and links against repository files and current release evidence when available. State uncertainty when verification is unavailable.
 
@@ -64,6 +61,6 @@ Expected finding: organization and progressive disclosure. Keep the mise install
 
 Complete first-use path:
 
-> Install with `mise use -g github:codekiln/logseq-gardener`, then run `lsg help outline`. For checksums, other platforms and building from source, see [Install with mise](https://codekiln.github.io/logseq-gardener/lsg/How%20To/Install%20with%20mise/).
+> Install with `mise use -g github:codekiln/logseq-gardener`, then run `lsg --version`. For checksums, other platforms and building from source, see [Install with mise](https://codekiln.github.io/logseq-gardener/lsg/How%20To/Install%20with%20mise/).
 
-Expected result: the installation structure passes if the commands work, the linked pages cover every supported download, and nearby text explains the first result and how to check another command.
+Expected result: the installation structure passes if the commands work, the linked pages cover every supported download, and the use sections link their pages on the site.

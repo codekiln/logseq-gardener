@@ -1,76 +1,84 @@
 # Logseq Gardener
 
-Logseq Gardener (`lsg`) is a command-line tool for people and coding agents who keep notes in a Logseq Markdown garden: the folder of pages and journals that Logseq calls a graph. Page aliases, references to individual blocks, and pages mentioned only through links make a garden difficult to navigate with filename searches alone.
+[![GitHub Release](https://img.shields.io/github/v/release/codekiln/logseq-gardener)](https://github.com/codekiln/logseq-gardener/releases/latest)
+[![License: AGPL-3.0-only](https://img.shields.io/badge/License-AGPL--3.0--only-blue.svg)](LICENSE)
 
-`lsg` resolves those relationships by Logseq's rules and leaves every file in the garden unchanged:
+Logseq Gardener (`lsg`) is a command-line tool and Neovim plugin for notes kept as outlines in plain Markdown files. In this format each page is one file, each note is a bullet that can nest under another, and `[[Page Name]]` links one page to another. [Logseq](https://github.com/logseq/logseq), an open-source note-taking app, saves notes this way and calls a folder of them a graph; this project calls the folder a garden.
 
-- `lsg publish` turns the namespaces you choose into a static website that reads like a site Logseq 0.10 publishes, with the same outline, linked references, sidebars, search and graph view. Logseq's published site loads the whole garden into the browser. `lsg` writes each page as its own HTML file and evaluates queries, lays out the graph view and splits the search index when it builds the site, so the browser loads more data only when a reader asks for it. On codekiln's [public garden](https://github.com/codekiln/logseq-encode-garden), a page of the `lsg` site shows its title in a desktop browser in tens of milliseconds, and the same page of Logseq's site in about 20 seconds ([Performance](https://codekiln.github.io/logseq-gardener/lsg/Ref/Logseq%20Compatibility/Performance/)). [Logseq Compatibility](https://codekiln.github.io/logseq-gardener/lsg/Ref/Logseq%20Compatibility/) lists what `lsg` publishes as Logseq does and where it differs.
-- `lsg lookup` prints the path of the file that holds a page named by its title, alias or journal date.
-- `lsg lsp` is a language server: an editor such as Neovim starts it to complete links, follow them to their pages and blocks, and rename a page with every link to it. The server writes no file itself; the editor applies each change it proposes.
+With `lsg` you can write a garden in Neovim, publish chosen pages as a website that loads quickly, and let scripts and AI engines find the file that holds any page. In Neovim, links and dates complete as you type, each day gets its own journal page, and a key moves a to-do item to its next state, such as from TODO to DOING to DONE. The project's goal is to replace the Logseq desktop app: Neovim for writing, and a published site for reading.
 
-The project aims to help you find notes, follow relationships and review changes to your notes from the terminal and Neovim. `lsg publish`, `lsg lookup` and `lsg lsp` are the commands that read a garden so far.
+## Who it is for
 
-## Project status
+- People who keep notes in a Logseq garden and want to write them in Neovim.
+- People who want to publish some of their notes as a website without publishing the rest.
+- People who let AI engines, such as Claude Code or Codex, read and edit their notes.
 
-This is an initial development version. [GitHub Releases](https://github.com/codekiln/logseq-gardener/releases) carry `lsg` binaries for macOS on Apple silicon and Intel, Linux on x86-64, and Windows on x86-64. [CI runs](https://github.com/codekiln/logseq-gardener/actions/workflows/ci.yml) show the results of the project checks on Linux, and the maintainer also runs them on Apple silicon macOS.
+## Who it is not for
 
-[@codekiln](https://github.com/codekiln) maintains the project. Ask for help or report a bug in [GitHub Issues](https://github.com/codekiln/logseq-gardener/issues).
+- Users of Logseq's newer database version, which keeps notes in a database instead of Markdown files. `lsg` reads the Markdown files that Logseq's file-based versions write, such as Logseq 0.10.15.
+- Gardens written in Org mode. `lsg` reads Markdown pages only; [Garden Loading](https://codekiln.github.io/logseq-gardener/lsg/Ref/Garden%20Loading/) lists the files it reads.
+- People who want a desktop app with buttons and menus. `lsg` runs in a terminal and inside Neovim.
 
 ## Install
 
-Install a released `lsg` with mise, for every project on your computer or for the project in the current folder. mise must be installed and activated in your shell, as mise's [Getting Started](https://mise.jdx.dev/getting-started.html) guide shows.
+Install `lsg` with [mise](https://mise.jdx.dev/getting-started.html):
 
 ```bash
-# Every project: adds lsg to your global mise config
 mise use -g github:codekiln/logseq-gardener
-# The project in the current folder: adds lsg to its mise.toml
-mise use github:codekiln/logseq-gardener
 ```
 
-Each command installs the newest release. If mise already installed a version of `lsg`, the command uses that version. Commit the project's `mise.toml`, and everyone who works on the project gets `lsg` from `mise install`. Check the install:
+Check that the shell finds it:
 
 ```sh
 lsg --version
 ```
 
-It prints the installed version, such as `lsg 0.0.8`.
-
-[Install with mise](https://codekiln.github.io/logseq-gardener/lsg/How%20To/Install%20with%20mise/) shows how to pin a version or move to the newest release, what to do when the shell cannot find `lsg`, and how mise checks each download against the release's SHA-256 checksum. To download a release archive and check its checksum yourself, follow [Install a Release Archive](https://codekiln.github.io/logseq-gardener/lsg/How%20To/Install%20a%20Release%20Archive/). To build `lsg` for another platform or from a checkout, follow [Build from Source](https://codekiln.github.io/logseq-gardener/lsg/How%20To/Build%20from%20Source/).
-
-## First use
-
-These commands read the documentation built into `lsg` and report its version. They work offline and change no files.
-
-```sh
-lsg help outline
-lsg help section behavior --recursive
-lsg version --format json
-```
-
-`lsg help outline` lists the headings, each followed by the name in parentheses that `lsg help section` takes. `lsg help section behavior --recursive` prints the Behavior heading with its subheadings: what the commands do and which permissions they need. `lsg version --format json` prints the version as one JSON document for scripts and agents.
-
-To publish your notes, start with the tutorial [Publish Part of a Public Garden](https://codekiln.github.io/logseq-gardener/lsg/Tutorial/Publish%20Part%20of%20a%20Public%20Garden/), which builds a site on your computer from two namespaces of a public garden. [Publish Selected Namespaces](https://codekiln.github.io/logseq-gardener/lsg/How%20To/Publish%20Selected%20Namespaces/) shows how to publish your own garden, and [Publish a Garden to GitHub Pages](https://codekiln.github.io/logseq-gardener/lsg/How%20To/Publish%20a%20Garden%20to%20GitHub%20Pages/) puts the site on the web. `lsg publish` applies Logseq's publishing rules to the pages you select, so a page marked `public:: false` stays off the site; [Selection and Visibility](https://codekiln.github.io/logseq-gardener/lsg/Ref/Selection%20and%20Visibility/) describes the rules.
-
-To find the file that holds a page, by the page's title, alias or journal date, follow [Look Up a Page File](https://codekiln.github.io/logseq-gardener/lsg/How%20To/Look%20Up%20a%20Page%20File/).
-
-To edit a garden in Neovim 0.12 or later, add `lsg`'s Neovim plugin. With lazy.nvim, which LazyVim uses, the plugin takes one line in a plugin file such as `lua/plugins/logseq-gardener.lua`:
+The Neovim plugin needs Neovim 0.12 or later. If you install plugins with lazy.nvim, as LazyVim does, save this line as `~/.config/nvim/lua/plugins/logseq-gardener.lua`:
 
 ```lua
 return { { "codekiln/logseq-gardener", version = "*", opts = {} } }
 ```
 
-The plugin starts `lsg lsp` when you open a page of a garden, and adds the `:Lsg` command with keys for journals, pages, tasks and block references. [Edit a Garden in Neovim](https://codekiln.github.io/logseq-gardener/lsg/How%20To/Edit%20a%20Garden%20in%20Neovim/) lists the keys and options.
+[Install with mise](https://codekiln.github.io/logseq-gardener/lsg/How%20To/Install%20with%20mise/) shows how to pin `lsg` for one project and how mise checks each download. [Install a Release Archive](https://codekiln.github.io/logseq-gardener/lsg/How%20To/Install%20a%20Release%20Archive/) and [Build from Source](https://codekiln.github.io/logseq-gardener/lsg/How%20To/Build%20from%20Source/) install it without mise.
+
+## What you can do with it
+
+### Write a garden in Neovim
+
+The plugin lets Neovim complete, follow and update the links between pages. As you type, it completes `[[page links]]`, `#tags`, dates and `((block references))`, which point at one bullet on another page. You can jump from a link to its page, list every page that links to the one you are on, open today's journal page with `:Lsg journal today`, and rename a page along with every link to it. The plugin does this through `lsg lsp`, a language server it starts when you open a page of a garden. [Edit a Garden in Neovim](https://codekiln.github.io/logseq-gardener/lsg/How%20To/Edit%20a%20Garden%20in%20Neovim/) sets it up, and the [Neovim Cheat Sheet](https://codekiln.github.io/logseq-gardener/lsg/Ref/Neovim%20Cheat%20Sheet/) lists the keys.
+
+### Publish part of a garden as a website
+
+`lsg publish` turns the pages you choose into a website. `--include Recipes` chooses the page `Recipes` and every page whose title starts with `Recipes/`. Each page on the site shows its bullets as an outline and lists the pages that link to it, the site has a graph view that maps how pages link to each other, and `--search` adds search.
+
+`lsg publish` puts a chosen page on the site when the page's file has the line `public:: true` at the top. When the garden's settings file, `logseq/config.edn`, sets `:publishing/all-pages-public? true`, or the garden has no settings file, `lsg publish` puts every chosen page on the site except those marked `public:: false`.
+
+`lsg publish` also needs to know how the garden names its files. Pass `--filename-format triple-lowbar` when `logseq/config.edn` sets `:file/name-format :triple-lowbar`, which stores the page `Recipes/Bread` as `pages/Recipes___Bread.md`, and `--filename-format legacy` otherwise.
+
+```bash
+lsg publish --graph ~/notes --output site --filename-format triple-lowbar --include Recipes --search
+```
+
+In a desktop browser, a page of an `lsg` site shows its title almost at once, while Logseq's published site loads the whole garden first and takes many seconds; [Performance](https://codekiln.github.io/logseq-gardener/lsg/Ref/Logseq%20Compatibility/Performance/) has the measurements. Start with the tutorial [Publish Part of a Public Garden](https://codekiln.github.io/logseq-gardener/lsg/Tutorial/Publish%20Part%20of%20a%20Public%20Garden/), then [Publish a Garden to GitHub Pages](https://codekiln.github.io/logseq-gardener/lsg/How%20To/Publish%20a%20Garden%20to%20GitHub%20Pages/).
+
+### Find the file behind a page
+
+`lsg lookup` prints the path of the file that holds a page, a path a script cannot always work out from the page's title. With triple-lowbar file names, Logseq stores the page `Recipes/Bread` in `pages/Recipes___Bread.md`; a page can also take its title from a `title::` property instead of its file name, and list other names for itself in an `alias::` property. Give `lsg lookup` a page's title, one of its aliases or a journal date, and a script or an AI engine can open the file without searching file names.
+
+```bash
+lsg lookup "Recipes/Bread" --graph ~/notes --filename-format triple-lowbar
+```
+
+[Look Up a Page File](https://codekiln.github.io/logseq-gardener/lsg/How%20To/Look%20Up%20a%20Page%20File/) covers aliases, journals and JSON output.
 
 ## Documentation
 
-The [documentation site](https://codekiln.github.io/logseq-gardener/) holds every guide and reference page. The `logseq-gardener-docs` folder of this repository holds the same pages as a Logseq graph, which you can open in Logseq.
+The [documentation site](https://codekiln.github.io/logseq-gardener/) has every guide and reference page. [Command Line](https://codekiln.github.io/logseq-gardener/lsg/Ref/Command%20Line/) lists the commands, and `lsg help` and `lsg <command> --help` print each command's help offline.
 
-- [Command Line](https://codekiln.github.io/logseq-gardener/lsg/Ref/Command%20Line/) lists the commands, their JSON output and their exit codes.
-- [Architecture](https://codekiln.github.io/logseq-gardener/lsg/Architecture/) explains how the Rust SDK and the command line divide the work.
-- [Releases](https://codekiln.github.io/logseq-gardener/lsg/Releases/) explains how a merged pull request becomes a release.
-- [Contribute a Change](https://codekiln.github.io/logseq-gardener/lsg/How%20To/Contribute%20a%20Change/) shows how to take a change from plan to pull request, and [CONTRIBUTING.md](CONTRIBUTING.md) shows how to run the project checks. First-time setup: `mise run setup`, once in a fresh clone.
-- [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) records the third-party code the project adapts, with its licenses and notices.
+## Contribute or get help
+
+To work on `lsg` itself, run `mise run setup` once in a fresh clone; a new Git worktree of a clone you have set up needs nothing more. [Contribute a Change](https://codekiln.github.io/logseq-gardener/lsg/How%20To/Contribute%20a%20Change/) and [CONTRIBUTING.md](CONTRIBUTING.md) explain the rest. Ask for help or report a bug in [GitHub Issues](https://github.com/codekiln/logseq-gardener/issues).
 
 ## License
 
-Copyright © 2026 codekiln. Logseq Gardener is licensed under the [GNU Affero General Public License, version 3 only](LICENSE), without warranty. [Licensing](https://codekiln.github.io/logseq-gardener/lsg/Licensing/) explains the dependency notices and how each distributed build carries the source its licenses require.
+Logseq Gardener is licensed under the [GNU Affero General Public License, version 3 only](LICENSE). [Licensing](https://codekiln.github.io/logseq-gardener/lsg/Licensing/) explains the notices for its dependencies, and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) records the code it adapts.
