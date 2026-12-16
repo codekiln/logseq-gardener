@@ -8,4 +8,4 @@
 - [x] 2.1 Ask with `vim.ui.select` in `lua/lsg/commands.lua` and open the choice with `keepName`
 - [x] 2.2 Run the prompt in `mise run lsp:nvim-check` through `tests/nvim/url_safe.lua`
 - [x] 2.3 Mention `keepName` in the `lsg lsp` help text and `lsg/Ref/Command Line`, and add the day's journal entry
-- [ ] 2.4 Describe the prompt in `lsg/How To/Edit a Garden in Neovim`, in the guide rewrite of [PR #1131 · lead the Neovim guide with the plugin's install and keys](https://github.com/codekiln/logseq-gardener/pull/1131)
+- [x] 2.4 Describe the prompt in `lsg/How To/Edit a Garden in Neovim`, in the guide rewrite of [PR #1131 · lead the Neovim guide with the plugin's install and keys](https://github.com/codekiln/logseq-gardener/pull/1131)
