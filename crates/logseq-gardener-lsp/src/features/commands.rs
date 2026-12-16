@@ -33,8 +33,8 @@ use serde_json::{Value, json};
 
 use crate::clock;
 use crate::dispatch::{Answer, failed, invalid};
-use crate::features::definition::location;
 use crate::features::completion;
+use crate::features::definition::location;
 use crate::server::Server;
 
 pub(crate) const WRITE_BLOCK_ID: &str = "lsg.writeBlockId";
