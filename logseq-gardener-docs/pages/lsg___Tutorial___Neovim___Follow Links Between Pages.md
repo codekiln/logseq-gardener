@@ -35,7 +35,7 @@ see-also:: [[lsg/How To/Edit a Logseq Graph in Neovim]], [[lsg/Ref/Neovim Cheat 
 				  nvim pages/lsg.md
 				  ```
 			- Now press `<Space>cl`, for **c**ode **l**anguage server. A window opens listing the language servers attached to this file. Find `logseq_gardener` in the list. Its root directory should be your practice copy's `logseq-gardener-docs` folder.
-			- If you see that, the server is reading your garden. Press `q` to close the window.
+			- If you see that, the server is reading your garden. Press `Esc` to close the window.
 		- ### 3. Read a page in a hover window
 			- Find the heading `Get started`. To read a page without leaving this one, put your cursor anywhere inside `[[lsg/How To/Install with mise]]` and press `K` (that's `Shift+k`).
 			- A window opens beside the cursor with the page's title, how many places link to it and its first few lines. Move the cursor and the window closes.

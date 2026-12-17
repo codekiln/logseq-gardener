@@ -13,6 +13,12 @@ return {
               return require("lsg.completion").path_enabled()
             end,
           },
+          -- Markdown snippets stay out too, so Enter ends a block instead of inserting one.
+          snippets = {
+            enabled = function()
+              return require("lsg.completion").snippets_enabled()
+            end,
+          },
         },
       },
     },

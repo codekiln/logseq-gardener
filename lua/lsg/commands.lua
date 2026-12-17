@@ -47,11 +47,23 @@ function M.journal(day)
     vim.notify("The running lsg lacks lsg.openJournal. Update lsg to use this command.", vim.log.levels.WARN)
     return
   end
-  client:exec_cmd({
-    title = "Open a journal",
+  client:request("workspace/executeCommand", {
     command = "lsg.openJournal",
     arguments = { day or "today", vim.uri_from_bufnr(bufnr) },
-  }, { bufnr = bufnr })
+  }, function(err, journal)
+    if err then
+      vim.notify(err.message, vim.log.levels.WARN)
+      return
+    end
+    -- A journal with no file and no template opens holding one empty bullet, as a new page does.
+    if journal and journal.exists == false and (journal.template == nil or journal.template == vim.NIL) then
+      vim.schedule(function()
+        local buf = vim.uri_to_bufnr(journal.uri)
+        vim.fn.bufload(buf)
+        require("lsg.outline").seed_bullet(buf)
+      end)
+    end
+  end, bufnr)
 end
 
 -- Opens the page `name` names. A page without a file opens as a new buffer at the file Logseq

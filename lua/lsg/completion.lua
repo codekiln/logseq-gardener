@@ -18,4 +18,16 @@ function M.path_enabled()
   return true
 end
 
+-- Whether blink.cmp's Snippets source runs in the current buffer. friendly-snippets' Markdown
+-- snippets are not Logseq's, and the menu preselects one that fuzzy-matches the word being typed,
+-- such as `strikethrough` for `thought`, so Enter would insert it where a Logseq page needs a new
+-- block. The server's own items, snippet-format ones too, come through the LSP source.
+function M.snippets_enabled()
+  local ok, lsg = pcall(require, "lsg")
+  if not ok or not lsg.config.hide_snippets_source then
+    return true
+  end
+  return not require("lsg.server").garden_root(0)
+end
+
 return M
