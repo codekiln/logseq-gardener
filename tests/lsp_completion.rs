@@ -876,7 +876,7 @@ fn a_long_block_with_no_id_is_offered_while_its_opening_words_are_typed() {
 
     for (page, open_text) in [
         // The block's own journal, where the line being typed is the last bullet.
-        ("journals/2026_12_15.md", format!("{LOOKALIKES}")),
+        ("journals/2026_12_15.md", LOOKALIKES.to_string()),
         // Another page.
         (DRAFT, String::new()),
     ] {
