@@ -856,3 +856,55 @@ fn code_block_and_calculator_write_a_fenced_block_at_the_blocks_indent() {
     );
     assert_eq!(buffer.client.shutdown().code(), Some(0));
 }
+
+/// A journal whose blocks open with the same words, as a day's journal does when a person
+/// writes several entries that begin "Today the Neovim ...", and one block longer than the
+/// menu's label.
+const LOOKALIKES: &str = "\
+- Today the Neovim plugin learned to complete block references · #1128
+- Today lsg became a Neovim plugin that a reader installs with one line
+- Today the Neovim guide started from the plugin: a reader installs it with one line, opens a page, types two parentheses and picks a block, then follows the reference to the block and back again with the jump keys that LazyVim already has · #1131
+";
+
+#[test]
+fn a_long_block_with_no_id_is_offered_while_its_opening_words_are_typed() {
+    let garden = Garden::empty();
+    garden.write("logseq/config.edn", "{}\n");
+    garden.write("journals/2026_12_15.md", LOOKALIKES);
+    let long = LOOKALIKES.lines().nth(2).unwrap().trim_start_matches("- ");
+    let words: Vec<&str> = long.split(' ').collect();
+
+    for (page, open_text) in [
+        // The block's own journal, where the line being typed is the last bullet.
+        ("journals/2026_12_15.md", format!("{LOOKALIKES}")),
+        // Another page.
+        (DRAFT, String::new()),
+    ] {
+        let mut client = Client::start(&garden, Options::default());
+        let uri = garden.uri(page);
+        client.open(&uri, &open_text);
+        let mut buffer = Buffer {
+            client,
+            uri,
+            version: 1,
+        };
+        for count in 1..=words.len() {
+            let typed = format!("{open_text}- See (({}|", words[..count].join(" "));
+            let (answer, _) = buffer.complete(&typed);
+            let offered = answer["items"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|item| item["filterText"].as_str() == Some(long));
+            // Typing three words or more narrows the menu to the blocks that hold them.
+            if count >= 3 {
+                assert!(
+                    offered,
+                    "{page}: after {count} words the menu holds {:?}",
+                    labels(&answer)
+                );
+            }
+        }
+        assert_eq!(buffer.client.shutdown().code(), Some(0));
+    }
+}
