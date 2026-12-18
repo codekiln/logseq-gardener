@@ -58,7 +58,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				  │ n <Space>snl  callback               Noice Last  │
 				  ╰──────────────────────────────────────────────────╯
 				  ```
-			- Each row shows the mode (`n` for Normal, `x` for Visual), the keys, what they run and a short description. The picker matches letters in order rather than whole words, so a few of LazyVim's keymaps, such as `Lsp Info`, slip in at the bottom. The outline keymaps from steps 3 and 4 don't show up for `Lsg` at all, because what they run doesn't name it.
+			- Each row shows the mode (`n` for Normal, `x` for Visual), the keys, what they run and a short description. The picker matches letters in order rather than whole words, so a few of LazyVim's keymaps, such as `Lsp Info`, slip in at the bottom. `Tab` and `Shift-Tab`, the outline keys you'll use in the next steps, run Lua functions instead of an `:Lsg` command, so typing `Lsg` leaves them out. Type `block` and you'll find them by their descriptions, `Indent block` and `Outdent block`.
 			- Keep typing to narrow it to one task. `Lsg journal` leaves the journal keymaps: `\jj`, `\jt`, `\jy`, `[j` and `]j`. Press `Esc` to close the picker and go back to Normal mode.
 			- I use `<Space>sk` more than any list of keymaps, because I usually remember what I want to do and not the keys.
 		- ### 3. Write a thought
