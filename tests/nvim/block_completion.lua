@@ -263,8 +263,12 @@ local function run(target)
         return vim.api.nvim_get_current_buf() ~= journal or vim.api.nvim_win_get_cursor(0)[1] ~= line
       end, 8000)
       local target_line = vim.api.nvim_get_current_line()
-      check(arrived and plain(target_line):find(plain(target.text):sub(1, 40), 1, true) ~= nil,
-        name .. ": gd goes to the block: " .. vim.inspect(target_line:sub(1, 60)))
+      -- The journal can hold a look-alike of the block, so the file must be the block's own.
+      local target_file = vim.api.nvim_buf_get_name(0)
+      check(arrived and target_file:sub(-#target.path) == target.path
+        and plain(target_line):find(plain(target.text):sub(1, 40), 1, true) ~= nil,
+        name .. ": gd goes to the block: " .. vim.fn.fnamemodify(target_file, ":t") .. " "
+          .. vim.inspect(vim.fn.strcharpart(target_line, 0, 60)))
       press("<C-o>")
       await(function() return vim.api.nvim_get_current_buf() == journal and vim.api.nvim_win_get_cursor(0)[1] == line end, 3000)
       check(vim.api.nvim_get_current_buf() == journal and vim.api.nvim_win_get_cursor(0)[1] == line,
@@ -354,6 +358,8 @@ local co = coroutine.create(function()
     return #vim.lsp.get_clients({ name = "logseq_gardener", bufnr = journal }) > 0
   end, 60000) then
     check(false, "logseq_gardener attached")
+    -- End Neovim here: nothing else would, and a headless run would wait forever.
+    vim.cmd("cquit 1")
     return
   end
   vim.lsp.get_clients({ name = "logseq_gardener" })[1]:request_sync("lsg/status", vim.NIL, 60000, journal)
