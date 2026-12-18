@@ -127,7 +127,7 @@ When a step depends on what the reader's graph contains, say what to do both whe
 
 ### Write learning goals that make the reader want the lesson
 
-Each learning goal names something the reader will be able to do in their own garden and why they'd want it, in plain words and in the first person's voice. Leave out the mechanics: keys, files, commands and the language server belong in the steps. Read the goals aloud before you commit; a goal that sounds like a list of parts needs rewriting.
+Each learning goal names something the reader will be able to do in their own garden and why they'd want it, in plain words, speaking to the reader as "you". Leave out the mechanics: keys, files, commands and the language server belong in the steps. Read the goals aloud before you commit; a goal that sounds like a list of parts needs rewriting.
 
 Before: "You'll read a page, follow its link, list what links to it, and return."
 
