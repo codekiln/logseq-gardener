@@ -43,5 +43,5 @@ The Logseq parity rule does not apply: this change decides no page that `lsg` kn
 
 ## Risks / Trade-offs
 
-- [A reader new to LazyVim reaches the practice path second] → The landing page says, before the first lesson, that a reader who wants to try `lsg` without changing their setup can open the optional section in lesson 01.
+- [A reader who wants to try `lsg` without adding it to their everyday LazyVim has no separate path] → Lesson 01's step 2 and the landing page's Clean Up section say that removing the plugin takes deleting one file and running `:Lazy clean`.
 - [The first-session check (`mise run nvim:first-session`) plays only the practice path] → The PR verifies the main path by hand on a fixture graph that already has today's journal and other pages, in a LazyVim profile that already has the plugin, and records the run in the PR.
