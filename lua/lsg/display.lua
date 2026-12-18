@@ -40,6 +40,7 @@ function M.attach(client, buf, config)
       end,
     })
     if config.fold then
+      require("lsg.fold").attach(client, buf)
       -- Neovim builds the folds on the first `foldexpr` evaluation, so wait for the server's first
       -- folding answer before closing the blocks Logseq shows collapsed. Returning true deletes
       -- the autocommand, so later edits leave folds as they are.
