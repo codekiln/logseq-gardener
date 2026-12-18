@@ -37,6 +37,11 @@ local function plain(text)
   return (text:gsub("[%[%]#*_~^=`]", ""):gsub("%s+", " ")):lower()
 end
 
+-- Text with each run of spaces collapsed to one, as the sample's text is.
+local function flat(text)
+  return vim.trim((text:gsub("%s+", " ")))
+end
+
 -- The lines of a garden file, from its buffer when one is loaded, since edits are unsaved.
 local function file_lines(path)
   local buf = vim.fn.bufnr(path)
@@ -130,7 +135,7 @@ for _, sample in ipairs(samples) do
             local lines = file_lines(source)
             local start
             for number, text in ipairs(lines) do
-              if vim.trim(text:gsub("^%s*%- ?", "", 1)) == sample.text then
+              if flat(text:gsub("^%s*%- ?", "", 1)) == sample.text then
                 start = number
                 break
               end
@@ -178,7 +183,7 @@ for _, sample in ipairs(samples) do
         local target = place and vim.uv.fs_realpath(place.filename)
         local at = place and file_lines(place.filename)[place.lnum] or ""
         record(sample, "go to definition opens the block",
-          target == vim.uv.fs_realpath(source) and at:find(sample.text, 1, true) ~= nil,
+          target == vim.uv.fs_realpath(source) and flat(at):find(sample.text, 1, true) ~= nil,
           place and ("%s:%d %s"):format(place.filename, place.lnum, at) or "no definition")
         vim.cmd("silent! buffer " .. journal)
       end
