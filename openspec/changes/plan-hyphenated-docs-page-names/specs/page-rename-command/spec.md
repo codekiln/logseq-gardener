@@ -1,0 +1,29 @@
+## ADDED Requirements
+
+### Requirement: Rename a page from the command line
+
+`lsg rename OLD NEW` SHALL read the garden at `--graph DIR`, or the nearest folder at or above the working directory that holds `logseq/config.edn`, plan the rename of the page that `OLD` names with `GardenIndex::rename_page`, and apply the plan to the files on disk: the same text edits, file renames, merges and refusals as `textDocument/rename` in `lsg lsp`. It SHALL print each file it changes or renames, one per line, or a JSON report with `--format json`. A refused rename SHALL exit 1 with the refusal's message on stderr and change no file. A name that matches no page SHALL exit 1 and change no file.
+
+#### Scenario: Rename a page and its links
+
+- **WHEN** a contributor runs `lsg rename Fruit "Sweet Produce"` in a copy of `tests/fixtures/lsp-rename-garden/before`
+- **THEN** every file of the copy equals the file of the same name in `tests/fixtures/lsp-rename-garden/after`, and the output lists each changed file
+
+#### Scenario: Rename a namespace parent with no file
+
+- **WHEN** a garden holds `pages/lsg___How To___Install with mise.md` and no `pages/lsg___How To.md`, and a contributor runs `lsg rename "lsg/How To" lsg/How-To`
+- **THEN** the file is `pages/lsg___How-To___Install with mise.md` and every link to the page names `lsg/How-To/Install with mise`
+
+#### Scenario: A refused rename
+
+- **WHEN** a contributor renames a page to a name that another page declares as an alias
+- **THEN** the command exits 1, stderr names that page, and no file changes
+
+### Requirement: Preview a rename
+
+`lsg rename --dry-run OLD NEW` SHALL print the files the rename would change or rename and SHALL write nothing.
+
+#### Scenario: Dry run
+
+- **WHEN** a contributor runs `lsg rename --dry-run Fruit "Sweet Produce"` in a copy of the fixture garden
+- **THEN** the output lists the files a rename would change, and every file is unchanged

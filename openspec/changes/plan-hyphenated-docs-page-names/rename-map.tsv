@@ -1,0 +1,109 @@
+old_title	new_title	old_file	new_file	note
+contents	contents	contents.md	contents.md	Logseq creates this page in every graph; the name is already URL-safe
+Diataxis	Diataxis	Diataxis.md	Diataxis.md	
+Diataxis/Explanation	Diataxis/Explanation	Diataxis___Explanation.md	Diataxis___Explanation.md	its alias Diataxis/Concept is already URL-safe
+Diataxis/How To	Diataxis/How-To	Diataxis___How To.md	Diataxis___How-To.md	codekiln's encode garden still has Diataxis/How To; see design
+Diataxis/Reference	Diataxis/Reference	Diataxis___Reference.md	Diataxis___Reference.md	
+Diataxis/Tutorial	Diataxis/Tutorial	Diataxis___Tutorial.md	Diataxis___Tutorial.md	
+lsg	lsg	lsg.md	lsg.md	already URL-safe; its alias Logseq Gardener stays (see design)
+lsg/Architecture	lsg/Architecture	lsg___Architecture.md	lsg___Architecture.md	
+lsg/How To/Add a Site Plugin	lsg/How-To/Add-a-Site-Plugin	lsg___How To___Add a Site Plugin.md	lsg___How-To___Add-a-Site-Plugin.md	
+lsg/How To/Build from Source	lsg/How-To/Build-from-Source	lsg___How To___Build from Source.md	lsg___How-To___Build-from-Source.md	
+lsg/How To/Change the Parser Revision	lsg/How-To/Change-the-Parser-Revision	lsg___How To___Change the Parser Revision.md	lsg___How-To___Change-the-Parser-Revision.md	
+lsg/How To/Compare a Build with Logseq	lsg/How-To/Compare-a-Build-with-Logseq	lsg___How To___Compare a Build with Logseq.md	lsg___How-To___Compare-a-Build-with-Logseq.md	
+lsg/How To/Contribute a Change	lsg/How-To/Contribute-a-Change	lsg___How To___Contribute a Change.md	lsg___How-To___Contribute-a-Change.md	
+lsg/How To/Customize a Published Site	lsg/How-To/Customize-a-Published-Site	lsg___How To___Customize a Published Site.md	lsg___How-To___Customize-a-Published-Site.md	
+lsg/How To/Edit a Logseq Graph in Neovim	lsg/How-To/Edit-a-Logseq-Graph-in-Neovim	lsg___How To___Edit a Logseq Graph in Neovim.md	lsg___How-To___Edit-a-Logseq-Graph-in-Neovim.md	its alias lsg/How To/Edit a Garden in Neovim moves to :lsg/redirects
+lsg/How To/Edit the Documentation	lsg/How-To/Edit-the-Documentation	lsg___How To___Edit the Documentation.md	lsg___How-To___Edit-the-Documentation.md	
+lsg/How To/Finish an OpenSpec Change After Merge	lsg/How-To/Finish-an-OpenSpec-Change-After-Merge	lsg___How To___Finish an OpenSpec Change After Merge.md	lsg___How-To___Finish-an-OpenSpec-Change-After-Merge.md	
+lsg/How To/Install a Published Garden as an App	lsg/How-To/Install-a-Published-Garden-as-an-App	lsg___How To___Install a Published Garden as an App.md	lsg___How-To___Install-a-Published-Garden-as-an-App.md	
+lsg/How To/Install a Release Archive	lsg/How-To/Install-a-Release-Archive	lsg___How To___Install a Release Archive.md	lsg___How-To___Install-a-Release-Archive.md	
+lsg/How To/Install with mise	lsg/How-To/Install-with-mise	lsg___How To___Install with mise.md	lsg___How-To___Install-with-mise.md	mise is a command name and keeps its lower case
+lsg/How To/Link CLI Help to a Docs Page	lsg/How-To/Link-CLI-Help-to-a-Docs-Page	lsg___How To___Link CLI Help to a Docs Page.md	lsg___How-To___Link-CLI-Help-to-a-Docs-Page.md	
+lsg/How To/Look Up a Page File	lsg/How-To/Look-Up-a-Page-File	lsg___How To___Look Up a Page File.md	lsg___How-To___Look-Up-a-Page-File.md	
+lsg/How To/Measure Performance	lsg/How-To/Measure-Performance	lsg___How To___Measure Performance.md	lsg___How-To___Measure-Performance.md	
+lsg/How To/Publish a Garden to GitHub Pages	lsg/How-To/Publish-a-Garden-to-GitHub-Pages	lsg___How To___Publish a Garden to GitHub Pages.md	lsg___How-To___Publish-a-Garden-to-GitHub-Pages.md	
+lsg/How To/Publish Selected Namespaces	lsg/How-To/Publish-Selected-Namespaces	lsg___How To___Publish Selected Namespaces.md	lsg___How-To___Publish-Selected-Namespaces.md	
+lsg/How To/Read a Published Garden Offline	lsg/How-To/Read-a-Published-Garden-Offline	lsg___How To___Read a Published Garden Offline.md	lsg___How-To___Read-a-Published-Garden-Offline.md	
+lsg/How To/Review Help Examples	lsg/How-To/Review-Help-Examples	lsg___How To___Review Help Examples.md	lsg___How-To___Review-Help-Examples.md	
+lsg/How To/Rotate the Release App Key	lsg/How-To/Rotate-the-Release-App-Key	lsg___How To___Rotate the Release App Key.md	lsg___How-To___Rotate-the-Release-App-Key.md	
+lsg/How To/Run a Release	lsg/How-To/Run-a-Release	lsg___How To___Run a Release.md	lsg___How-To___Run-a-Release.md	
+lsg/How To/Set Up Release Automation	lsg/How-To/Set-Up-Release-Automation	lsg___How To___Set Up Release Automation.md	lsg___How-To___Set-Up-Release-Automation.md	
+lsg/How To/Update Dependencies	lsg/How-To/Update-Dependencies	lsg___How To___Update Dependencies.md	lsg___How-To___Update-Dependencies.md	
+lsg/How To/Use the Rust SDK	lsg/How-To/Use-the-Rust-SDK	lsg___How To___Use the Rust SDK.md	lsg___How-To___Use-the-Rust-SDK.md	
+lsg/LazyVim-Logseq-Book-Plan	lsg/LazyVim-Logseq-Book-Plan	lsg___LazyVim-Logseq-Book-Plan.md	lsg___LazyVim-Logseq-Book-Plan.md	
+lsg/Licensing	lsg/Licensing	lsg___Licensing.md	lsg___Licensing.md	
+lsg/Parser Adoption	lsg/Parser-Adoption	lsg___Parser Adoption.md	lsg___Parser-Adoption.md	
+lsg/Ref/Build Plugin Protocol	lsg/Ref/Build-Plugin-Protocol	lsg___Ref___Build Plugin Protocol.md	lsg___Ref___Build-Plugin-Protocol.md	
+lsg/Ref/Command Line	lsg/Ref/Command-Line	lsg___Ref___Command Line.md	lsg___Ref___Command-Line.md	
+lsg/Ref/Dependencies	lsg/Ref/Dependencies	lsg___Ref___Dependencies.md	lsg___Ref___Dependencies.md	
+lsg/Ref/Favicon Options	lsg/Ref/Favicon-Options	lsg___Ref___Favicon Options.md	lsg___Ref___Favicon-Options.md	
+lsg/Ref/First-Party Plugins	lsg/Ref/First-Party-Plugins	lsg___Ref___First-Party Plugins.md	lsg___Ref___First-Party-Plugins.md	keeps the hyphen inside First-Party
+lsg/Ref/Garden Loading	lsg/Ref/Garden-Loading	lsg___Ref___Garden Loading.md	lsg___Ref___Garden-Loading.md	
+lsg/Ref/Host Integration API	lsg/Ref/Host-Integration-API	lsg___Ref___Host Integration API.md	lsg___Ref___Host-Integration-API.md	
+lsg/Ref/Install Options	lsg/Ref/Install-Options	lsg___Ref___Install Options.md	lsg___Ref___Install-Options.md	
+lsg/Ref/Language Server/Performance	lsg/Ref/Language-Server/Performance	lsg___Ref___Language Server___Performance.md	lsg___Ref___Language-Server___Performance.md	
+lsg/Ref/Logseq Compatibility	lsg/Ref/Logseq-Compatibility	lsg___Ref___Logseq Compatibility.md	lsg___Ref___Logseq-Compatibility.md	
+lsg/Ref/Logseq Compatibility/All Pages	lsg/Ref/Logseq-Compatibility/All-Pages	lsg___Ref___Logseq Compatibility___All Pages.md	lsg___Ref___Logseq-Compatibility___All-Pages.md	
+lsg/Ref/Logseq Compatibility/App Shell	lsg/Ref/Logseq-Compatibility/App-Shell	lsg___Ref___Logseq Compatibility___App Shell.md	lsg___Ref___Logseq-Compatibility___App-Shell.md	
+lsg/Ref/Logseq Compatibility/Code and Tables	lsg/Ref/Logseq-Compatibility/Code-and-Tables	lsg___Ref___Logseq Compatibility___Code and Tables.md	lsg___Ref___Logseq-Compatibility___Code-and-Tables.md	
+lsg/Ref/Logseq Compatibility/Comparison Harness	lsg/Ref/Logseq-Compatibility/Comparison-Harness	lsg___Ref___Logseq Compatibility___Comparison Harness.md	lsg___Ref___Logseq-Compatibility___Comparison-Harness.md	
+lsg/Ref/Logseq Compatibility/Flashcards	lsg/Ref/Logseq-Compatibility/Flashcards	lsg___Ref___Logseq Compatibility___Flashcards.md	lsg___Ref___Logseq-Compatibility___Flashcards.md	
+lsg/Ref/Logseq Compatibility/Graph View	lsg/Ref/Logseq-Compatibility/Graph-View	lsg___Ref___Logseq Compatibility___Graph View.md	lsg___Ref___Logseq-Compatibility___Graph-View.md	
+lsg/Ref/Logseq Compatibility/Hierarchy	lsg/Ref/Logseq-Compatibility/Hierarchy	lsg___Ref___Logseq Compatibility___Hierarchy.md	lsg___Ref___Logseq-Compatibility___Hierarchy.md	
+lsg/Ref/Logseq Compatibility/Inline Markup	lsg/Ref/Logseq-Compatibility/Inline-Markup	lsg___Ref___Logseq Compatibility___Inline Markup.md	lsg___Ref___Logseq-Compatibility___Inline-Markup.md	
+lsg/Ref/Logseq Compatibility/Journals	lsg/Ref/Logseq-Compatibility/Journals	lsg___Ref___Logseq Compatibility___Journals.md	lsg___Ref___Logseq-Compatibility___Journals.md	
+lsg/Ref/Logseq Compatibility/Journeys	lsg/Ref/Logseq-Compatibility/Journeys	lsg___Ref___Logseq Compatibility___Journeys.md	lsg___Ref___Logseq-Compatibility___Journeys.md	
+lsg/Ref/Logseq Compatibility/Media Embeds	lsg/Ref/Logseq-Compatibility/Media-Embeds	lsg___Ref___Logseq Compatibility___Media Embeds.md	lsg___Ref___Logseq-Compatibility___Media-Embeds.md	
+lsg/Ref/Logseq Compatibility/Page Outline	lsg/Ref/Logseq-Compatibility/Page-Outline	lsg___Ref___Logseq Compatibility___Page Outline.md	lsg___Ref___Logseq-Compatibility___Page-Outline.md	
+lsg/Ref/Logseq Compatibility/Performance	lsg/Ref/Logseq-Compatibility/Performance	lsg___Ref___Logseq Compatibility___Performance.md	lsg___Ref___Logseq-Compatibility___Performance.md	
+lsg/Ref/Logseq Compatibility/Queries	lsg/Ref/Logseq-Compatibility/Queries	lsg___Ref___Logseq Compatibility___Queries.md	lsg___Ref___Logseq-Compatibility___Queries.md	
+lsg/Ref/Logseq Compatibility/References	lsg/Ref/Logseq-Compatibility/References	lsg___Ref___Logseq Compatibility___References.md	lsg___Ref___Logseq-Compatibility___References.md	
+lsg/Ref/Logseq Compatibility/Right Sidebar	lsg/Ref/Logseq-Compatibility/Right-Sidebar	lsg___Ref___Logseq Compatibility___Right Sidebar.md	lsg___Ref___Logseq-Compatibility___Right-Sidebar.md	
+lsg/Ref/Logseq Compatibility/Search Performance	lsg/Ref/Logseq-Compatibility/Search-Performance	lsg___Ref___Logseq Compatibility___Search Performance.md	lsg___Ref___Logseq-Compatibility___Search-Performance.md	
+lsg/Ref/Logseq Compatibility/Search	lsg/Ref/Logseq-Compatibility/Search	lsg___Ref___Logseq Compatibility___Search.md	lsg___Ref___Logseq-Compatibility___Search.md	
+lsg/Ref/Logseq Compatibility/Slides	lsg/Ref/Logseq-Compatibility/Slides	lsg___Ref___Logseq Compatibility___Slides.md	lsg___Ref___Logseq-Compatibility___Slides.md	
+lsg/Ref/Logseq Compatibility/Transclusion	lsg/Ref/Logseq-Compatibility/Transclusion	lsg___Ref___Logseq Compatibility___Transclusion.md	lsg___Ref___Logseq-Compatibility___Transclusion.md	
+lsg/Ref/Logseq Published Site	lsg/Ref/Logseq-Published-Site	lsg___Ref___Logseq Published Site.md	lsg___Ref___Logseq-Published-Site.md	
+lsg/Ref/Logseq Published Site/All Pages	lsg/Ref/Logseq-Published-Site/All-Pages	lsg___Ref___Logseq Published Site___All Pages.md	lsg___Ref___Logseq-Published-Site___All-Pages.md	
+lsg/Ref/Logseq Published Site/Backlinks	lsg/Ref/Logseq-Published-Site/Backlinks	lsg___Ref___Logseq Published Site___Backlinks.md	lsg___Ref___Logseq-Published-Site___Backlinks.md	
+lsg/Ref/Logseq Published Site/Clickable Prototype	lsg/Ref/Logseq-Published-Site/Clickable-Prototype	lsg___Ref___Logseq Published Site___Clickable Prototype.md	lsg___Ref___Logseq-Published-Site___Clickable-Prototype.md	
+lsg/Ref/Logseq Published Site/Flashcards Review	lsg/Ref/Logseq-Published-Site/Flashcards-Review	lsg___Ref___Logseq Published Site___Flashcards Review.md	lsg___Ref___Logseq-Published-Site___Flashcards-Review.md	
+lsg/Ref/Logseq Published Site/Frontmatter and Properties	lsg/Ref/Logseq-Published-Site/Frontmatter-and-Properties	lsg___Ref___Logseq Published Site___Frontmatter and Properties.md	lsg___Ref___Logseq-Published-Site___Frontmatter-and-Properties.md	
+lsg/Ref/Logseq Published Site/Graph View	lsg/Ref/Logseq-Published-Site/Graph-View	lsg___Ref___Logseq Published Site___Graph View.md	lsg___Ref___Logseq-Published-Site___Graph-View.md	
+lsg/Ref/Logseq Published Site/Inline Syntax	lsg/Ref/Logseq-Published-Site/Inline-Syntax	lsg___Ref___Logseq Published Site___Inline Syntax.md	lsg___Ref___Logseq-Published-Site___Inline-Syntax.md	
+lsg/Ref/Logseq Published Site/Journals Home	lsg/Ref/Logseq-Published-Site/Journals-Home	lsg___Ref___Logseq Published Site___Journals Home.md	lsg___Ref___Logseq-Published-Site___Journals-Home.md	
+lsg/Ref/Logseq Published Site/Namespace Hierarchy	lsg/Ref/Logseq-Published-Site/Namespace-Hierarchy	lsg___Ref___Logseq Published Site___Namespace Hierarchy.md	lsg___Ref___Logseq-Published-Site___Namespace-Hierarchy.md	
+lsg/Ref/Logseq Published Site/Outline and Blocks	lsg/Ref/Logseq-Published-Site/Outline-and-Blocks	lsg___Ref___Logseq Published Site___Outline and Blocks.md	lsg___Ref___Logseq-Published-Site___Outline-and-Blocks.md	
+lsg/Ref/Logseq Published Site/Page View	lsg/Ref/Logseq-Published-Site/Page-View	lsg___Ref___Logseq Published Site___Page View.md	lsg___Ref___Logseq-Published-Site___Page-View.md	
+lsg/Ref/Logseq Published Site/Reference Sheet	lsg/Ref/Logseq-Published-Site/Reference-Sheet	lsg___Ref___Logseq Published Site___Reference Sheet.md	lsg___Ref___Logseq-Published-Site___Reference-Sheet.md	
+lsg/Ref/Logseq Published Site/Search and More Menu	lsg/Ref/Logseq-Published-Site/Search-and-More-Menu	lsg___Ref___Logseq Published Site___Search and More Menu.md	lsg___Ref___Logseq-Published-Site___Search-and-More-Menu.md	
+lsg/Ref/Logseq Published Site/Transclusion	lsg/Ref/Logseq-Published-Site/Transclusion	lsg___Ref___Logseq Published Site___Transclusion.md	lsg___Ref___Logseq-Published-Site___Transclusion.md	
+lsg/Ref/Neovim Cheat Sheet	lsg/Ref/Neovim-Cheat-Sheet	lsg___Ref___Neovim Cheat Sheet.md	lsg___Ref___Neovim-Cheat-Sheet.md	
+lsg/Ref/Offline Options	lsg/Ref/Offline-Options	lsg___Ref___Offline Options.md	lsg___Ref___Offline-Options.md	
+lsg/Ref/Page Titles	lsg/Ref/Page-Titles	lsg___Ref___Page Titles.md	lsg___Ref___Page-Titles.md	
+lsg/Ref/Parity Tasks	lsg/Ref/Parity-Tasks	lsg___Ref___Parity Tasks.md	lsg___Ref___Parity-Tasks.md	
+lsg/Ref/Plugin Host API	lsg/Ref/Plugin-Host-API	lsg___Ref___Plugin Host API.md	lsg___Ref___Plugin-Host-API.md	
+lsg/Ref/Project Checks	lsg/Ref/Project-Checks	lsg___Ref___Project Checks.md	lsg___Ref___Project-Checks.md	
+lsg/Ref/Publication Speed	lsg/Ref/Publication-Speed	lsg___Ref___Publication Speed.md	lsg___Ref___Publication-Speed.md	
+lsg/Ref/Publish Options	lsg/Ref/Publish-Options	lsg___Ref___Publish Options.md	lsg___Ref___Publish-Options.md	
+lsg/Ref/Published Pages	lsg/Ref/Published-Pages	lsg___Ref___Published Pages.md	lsg___Ref___Published-Pages.md	
+lsg/Ref/Publishing Cleanup Verification	lsg/Ref/Publishing-Cleanup-Verification	lsg___Ref___Publishing Cleanup Verification.md	lsg___Ref___Publishing-Cleanup-Verification.md	
+lsg/Ref/Release Archives	lsg/Ref/Release-Archives	lsg___Ref___Release Archives.md	lsg___Ref___Release-Archives.md	
+lsg/Ref/Rendering and Assets	lsg/Ref/Rendering-and-Assets	lsg___Ref___Rendering and Assets.md	lsg___Ref___Rendering-and-Assets.md	
+lsg/Ref/Search Dialog	lsg/Ref/Search-Dialog	lsg___Ref___Search Dialog.md	lsg___Ref___Search-Dialog.md	
+lsg/Ref/Selection and Visibility	lsg/Ref/Selection-and-Visibility	lsg___Ref___Selection and Visibility.md	lsg___Ref___Selection-and-Visibility.md	
+lsg/Ref/Site Manifest	lsg/Ref/Site-Manifest	lsg___Ref___Site Manifest.md	lsg___Ref___Site-Manifest.md	its alias lsg-site.json is already URL-safe
+lsg/Ref/Site Navigation	lsg/Ref/Site-Navigation	lsg___Ref___Site Navigation.md	lsg___Ref___Site-Navigation.md	
+lsg/Ref/Static Search Data	lsg/Ref/Static-Search-Data	lsg___Ref___Static Search Data.md	lsg___Ref___Static-Search-Data.md	
+lsg/Releases	lsg/Releases	lsg___Releases.md	lsg___Releases.md	
+lsg/Rendering in Neovim	lsg/Rendering-in-Neovim	lsg___Rendering in Neovim.md	lsg___Rendering-in-Neovim.md	
+lsg/Static Publishing	lsg/Static-Publishing	lsg___Static Publishing.md	lsg___Static-Publishing.md	
+lsg/Tutorial/Neovim/Follow Links Between Pages	lsg/Tutorial/Neovim/Follow-Links-Between-Pages	lsg___Tutorial___Neovim___Follow Links Between Pages.md	lsg___Tutorial___Neovim___Follow-Links-Between-Pages.md	
+lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers	lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers	lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers.md	lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers.md	
+lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/01-Install-lsg-in-a-Scratch-LazyVim	lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/01-Install-lsg-in-a-Scratch-LazyVim	lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___01-Install-lsg-in-a-Scratch-LazyVim.md	lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___01-Install-lsg-in-a-Scratch-LazyVim.md	
+lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/02-Capture-and-Nest-a-Thought	lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/02-Capture-and-Nest-a-Thought	lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___02-Capture-and-Nest-a-Thought.md	lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___02-Capture-and-Nest-a-Thought.md	
+lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/03-Link-a-Page-Follow-It-and-Come-Back	lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/03-Link-a-Page-Follow-It-and-Come-Back	lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___03-Link-a-Page-Follow-It-and-Come-Back.md	lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___03-Link-a-Page-Follow-It-and-Come-Back.md	
+lsg/Tutorial/Publish Part of a Public Garden	lsg/Tutorial/Publish-Part-of-a-Public-Garden	lsg___Tutorial___Publish Part of a Public Garden.md	lsg___Tutorial___Publish-Part-of-a-Public-Garden.md	
+lsg/How To	lsg/How-To	-	-	namespace parent with no file; renaming it renames every lsg/How To/ page
+lsg/Ref/Language Server	lsg/Ref/Language-Server	-	-	namespace parent with no file
