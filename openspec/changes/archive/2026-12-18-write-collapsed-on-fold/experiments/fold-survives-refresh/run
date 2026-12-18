@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root=$(git rev-parse --show-toplevel)
+here=$(cd "$(dirname "$0")" && pwd)
+export PATH="$root/target/release:$PATH"
+work=$(mktemp -d "${TMPDIR:-/tmp}/lsg-fold-exp.XXXXXX")
+trap 'rm -rf "$work"' EXIT
+cp -R "$root/tests/fixtures/lsp-garden" "$work/garden"
+cat >"$work/init.lua" <<LUA
+vim.opt.runtimepath:prepend("$root")
+vim.cmd.runtime("plugin/lsg.lua")
+require("lsg").setup()
+LUA
+cd "$work/garden"
+nvim --headless --clean -u "$work/init.lua" pages/Recipes.md -c "luafile $here/check.lua"

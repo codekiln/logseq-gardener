@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.136](https://github.com/codekiln/logseq-gardener/compare/v0.0.135...v0.0.136) - 2026-12-18
+
+### Fixed
+
+- *(journeys)* type bracket-joined block words as separate words (#1186)
+
+## [0.0.135](https://github.com/codekiln/logseq-gardener/compare/v0.0.134...v0.0.135) - 2026-12-18
+
+### Fixed
+
+- *(journeys)* collapse runs of spaces when the block journey compares text (#1180)
+
+## [0.0.134](https://github.com/codekiln/logseq-gardener/compare/v0.0.133...v0.0.134) - 2026-12-18
+
+### Added
+
+- *(nvim)* write collapsed:: true when a fold key changes a block's fold (#1172)
+
 ## [0.0.133](https://github.com/codekiln/logseq-gardener/compare/v0.0.132...v0.0.133) - 2026-12-18
 
 ### Added
