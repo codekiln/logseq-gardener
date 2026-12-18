@@ -33,6 +33,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				  ```
 			- That's what typing ` and read [[Install with` shows in the practice graph.
 			- The menu lists every page whose name contains what you typed, anywhere in the name. Press Enter to accept it, and the line now ends in the page's full name, such as `[[lsg/How To/Install with mise]]`. Keep this link; you'll preview its page in step 3. Typing `[[` is how Logseq starts a link, and logseq-gardener fills the menu with the pages of your graph.
+			- If the menu shows words from the page and no page names, you've hit [Issue #1194 · `[[` completion lists buffer words and no page names after `\jj` on a small graph](https://github.com/codekiln/logseq-gardener/issues/1194). Type the rest of the page's name and close the link with `]]`. The later steps work the same on a link you typed in full.
 		- ### 2. Link a page that doesn't exist yet
 			- Still in Insert mode, type ` and plan [[Weekend Plan`. The completion menu that drops down shows no entries, because no page has that name yet. That's expected: in Logseq, linking to a name is how you make a new page. Keep this link too; steps 3 to 5 use it. Press `Esc` to go back to Normal mode. If your graph already has a page named `Weekend Plan`, use a name it doesn't have.
 		- ### 3. Preview a page without leaving
