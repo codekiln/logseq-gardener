@@ -48,7 +48,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				  ```
 			- My graphs are ghq clones, so for me that's `cd ~/ghq/github.com/codekiln/logseq-encode-garden`. The page's outline appears, with a bullet on each block.
 		- ### 4. Check that logseq-gardener reads your graph
-			- In Normal mode, run `:Lsg status` (logseq-gardener), which stands for **Lsg** and **status**. A message appears at the top right and closes again after a few seconds. The message is narrow, so a long path loses its end.
+			- In Normal mode, run `:Lsg status` (logseq-gardener). A message appears at the top right and closes again after a few seconds. The message is narrow, so a long path loses its end.
 			- To read the whole message, press `<Space>snl` (LazyVim, Noice). That's a [[lsg/Keymap]], a short sequence of keys that runs an action: `Space`, then `s`, `n` and `l`, for **s**earch, **n**oice, **l**ast. Noice is the plugin LazyVim shows messages with, and this keymap opens its last message again, wide enough for the path:
 				- ```text
 				  lsg 0.0.136: /home/you/path/to/your-graph
