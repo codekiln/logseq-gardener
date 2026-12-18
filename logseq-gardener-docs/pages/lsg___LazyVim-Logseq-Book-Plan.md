@@ -9,7 +9,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]]
 		- Each keymap the book introduces gets a reason, a mnemonic or, when it has none, an honest note and where the key comes from, so it is easier to recall.
 		- Each lesson ends with questions to answer from memory, each with its answer hidden until the reader opens it, because recalling a keymap fixes it better than rereading.
 		- Each lesson shows what the screen looks like, and says what to try when it looks different.
-		- When a lesson needed a workaround, the plugin changed instead, so the reader has nothing to memorize. The first session changed three things this way: a new journal now starts with a bullet, the text after a lone `-` follows a space, and blink.cmp's Markdown snippets stay out of a graph so Enter starts a block.
+		- When a lesson needed a workaround, we changed the plugin instead, so the reader has nothing extra to remember. After the first session, the plugin starts a new journal with a bullet, adds the space after a lone `-` when you type the next character, and keeps blink.cmp's Markdown snippets out of a graph so that Enter starts a block.
 	- ## What Comes Next
 		- Chapters for finding pages (`<Space>sS`, `<Space>ss`), tasks, renaming and merging pages, and block references, each as a short lesson in the same shape.
 		- A skill that guides a learner through the chapters with an AI agent beside Neovim, with the same checks, on any AI engine.
