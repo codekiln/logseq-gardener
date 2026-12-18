@@ -1,6 +1,6 @@
 ## Context
 
-The book [LazyVim Logseq for Ambitious Developers](https://codekiln.github.io/logseq-gardener/lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/) has three lessons and a landing page. Lesson 01 makes a second LazyVim with `NVIM_APPNAME=lsg-lazyvim` and clones the repository to `~/lsg-practice`; lessons 02 and 03 assume both, an empty journal for today, and a graph whose `git status` was clean. "Follow Links Between Pages", the lesson the book points to next, makes a sibling worktree at `../lsg-practice`.
+The book [LazyVim Logseq for Ambitious Developers](https://codekiln.github.io/logseq-gardener/lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/) asks every reader to build a second LazyVim and clone a practice copy of the documentation graph before the second lesson, even a reader like codekiln who already has the plugin in their everyday LazyVim and a graph of their own. Lessons 02 and 03 then assume the practice graph: an empty journal for today and a clean `git status`. "Follow Links Between Pages", the lesson the book points to next, makes one more copy, a `git worktree` at `../lsg-practice`.
 
 codekiln's LazyVim already installs `lsg`'s plugin with the same spec the lesson gives (`{ "codekiln/logseq-gardener", version = "*", opts = {} }` in their dotfiles), with LazyVim's default interface: Noice and Snacks' notifier.
 
