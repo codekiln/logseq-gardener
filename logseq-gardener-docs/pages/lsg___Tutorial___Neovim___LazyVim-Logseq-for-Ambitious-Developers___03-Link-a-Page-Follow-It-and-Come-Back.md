@@ -32,7 +32,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			- `:wall` writes every changed page, the journal and the new one. Quit with `:qa`, then run this in your shell:
 				- ```sh
 				  git status --short
-				  cat journals/*.md
+				  cat journals/$(date +%Y_%m_%d).md
 				  cat "pages/Weekend Plan.md"
 				  ```
 			- You'll see two new files, and each holds what you typed:
@@ -43,7 +43,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				  	- Nest this under it and read [[lsg/How To/Install with mise]] and plan [[Weekend Plan]]
 				  - Find a quiet hour
 				  ```
-			- The indent is a tab, as Logseq writes it. `git status` lists only the two files, so the rest of the graph is untouched.
+			- The indent is a tab, as Logseq writes it. `git status` lists only the two files, so the rest of the graph is untouched. If the documentation already had a journal for today, the one you removed in the first lesson, `git status` shows ` M journals/…` for it in place of `??`.
 	- ## What You've Learned
 		- `[[` completes links, and a link to a page that doesn't exist yet makes the page when you follow it and save. `K` reads, `gd` follows, `Ctrl-o` returns, `gr` lists who links here, and `:wall` writes everything.
 		- Answer from memory: Which key goes back? Which lists the links to this page? What does `K` do on a link? The answers are `Ctrl-o`, `gr`, and open a window with the page.

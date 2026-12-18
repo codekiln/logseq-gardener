@@ -40,7 +40,7 @@ Unless the option `editing` is `false`, the first character typed at the end of 
 
 ### Requirement: Turn off blink.cmp's Snippets source in a Logseq graph buffer
 
-`lazy.lua` SHALL hold an optional spec for `saghen/blink.cmp` whose Snippets source is disabled in a buffer of a Logseq graph, unless the option `hide_snippets_source` is `false`. The server's own items, including its snippet-format items, SHALL stay.
+`lazy.lua` SHALL hold an optional spec for `saghen/blink.cmp` whose Snippets source is disabled in a Markdown buffer of a Logseq graph, and stays on in a buffer of another type under the graph, unless the option `hide_snippets_source` is `false`. The server's own items, including its snippet-format items, SHALL stay.
 
 #### Scenario: Type a word that fuzzy-matches a snippet
 

@@ -7,7 +7,7 @@ A first session in LazyVim with `lsg`'s plugin breaks in two places, found while
 
 ## What Changes
 
-- A new, empty page or journal buffer in a Logseq graph opens holding one empty bullet, `-`, whichever way it was opened: `:Lsg journal`, `gd` on a link or `:Lsg page`.
+- A new, empty page or journal buffer in a Logseq graph opens holding one empty bullet, `-`, when it opens through `:Lsg journal`, `:Lsg page` or `gd` on a page link. A journal opened by `gd` on a journal link keeps today's behaviour, because the server may still write a template into it.
 - The first character typed after a lone `-` at the end of a line follows a space, so `A` and `a` give `- text`.
 - blink.cmp's Snippets source is off in a Logseq graph buffer, unless the option `hide_snippets_source` is `false`, as the Path source already is.
 

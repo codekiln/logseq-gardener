@@ -401,13 +401,14 @@ function M.attach(buf)
       M.seed_bullet(buf)
     end)
   end
-  -- The first character typed after a line's lone `-` starts the block's text after a space.
+  -- The first character typed after a line's lone `-` starts the block's text after a space. A second
+  -- `-` stays, so `--` and `---` type as written.
   vim.api.nvim_create_autocmd("InsertCharPre", {
     group = vim.api.nvim_create_augroup("lsg-empty-bullet-" .. buf, { clear = true }),
     buffer = buf,
     callback = function()
       local line = vim.api.nvim_get_current_line()
-      if vim.v.char ~= " " and line:match("^%s*%-$") and vim.fn.col(".") == #line + 1 then
+      if vim.v.char ~= " " and vim.v.char ~= "-" and line:match("^%s*%-$") and vim.fn.col(".") == #line + 1 then
         vim.v.char = " " .. vim.v.char
       end
     end,

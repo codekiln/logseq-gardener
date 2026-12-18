@@ -50,6 +50,13 @@ vim.api.nvim_feedkeys("ACapture a thought\rNest it\27", "x", false)
 expect({ "- Capture a thought", "- Nest it" }, "typing on the empty bullet")
 say("A, a line of text and Enter gave the blocks - Capture a thought and - Nest it")
 
+-- A second `-` after a lone `-` stays as typed.
+vim.api.nvim_buf_set_lines(0, 0, -1, false, { "-" })
+vim.api.nvim_win_set_cursor(0, { 1, 0 })
+vim.api.nvim_feedkeys("A--\27", "x", false)
+expect({ "---" }, "typing -- after a lone -")
+say("typing -- after a lone - gave ---")
+
 -- `gd` on a link to a page with no file opens a buffer holding one empty bullet.
 vim.api.nvim_buf_set_lines(0, 0, -1, false, { "- See [[Weekend Plan]]" })
 vim.api.nvim_win_set_cursor(0, { 1, 12 })
@@ -76,6 +83,11 @@ if type(snippets.enabled) ~= "function" or snippets.enabled() ~= false then
   fail("blink.cmp's Snippets source is on in a Logseq graph buffer")
 end
 say("blink.cmp's Snippets source is off in a Logseq graph buffer")
+vim.cmd.edit(garden .. "/logseq/config.edn")
+if snippets.enabled() ~= true then
+  fail("blink.cmp's Snippets source is off in logseq/config.edn")
+end
+say("blink.cmp's Snippets source is on in a file of another type in the graph")
 local outside = vim.fn.tempname() .. ".md"
 vim.fn.writefile({ "# Notes" }, outside)
 vim.cmd.edit(outside)
