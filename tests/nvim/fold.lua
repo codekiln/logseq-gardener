@@ -1,0 +1,92 @@
+-- The fold keys write `collapsed:: true` to the page, on a copy of the LSP fixture garden's
+-- pages/Recipes.md. Run by `mise run lsp:nvim-check`.
+local function fail(message)
+  io.stderr:write("error: " .. message .. "\n")
+  vim.cmd("cquit 1")
+end
+
+local function lines()
+  return vim.api.nvim_buf_get_lines(0, 0, -1, false)
+end
+
+local function type_keys(keys)
+  vim.api.nvim_feedkeys(vim.keycode(keys), "mtx", false)
+end
+
+-- The page as it opened, with `collapsed:: true` after the lines in `after`, each at its indent.
+local page = vim.deepcopy(lines())
+local function expect(after, what)
+  local want = {}
+  for i, line in ipairs(page) do
+    want[#want + 1] = line
+    if after[i] then
+      want[#want + 1] = after[i] .. "  collapsed:: true"
+    end
+  end
+  if not vim.deep_equal(lines(), want) then
+    fail(what .. " left\n" .. table.concat(lines(), "\n") .. "\nexpected\n" .. table.concat(want, "\n"))
+  end
+end
+
+local attached = vim.wait(20000, function()
+  return #vim.lsp.get_clients({ name = "logseq_gardener", bufnr = 0 }) > 0
+end, 50)
+if not attached then
+  fail("no logseq_gardener client attached to pages/Recipes.md")
+end
+if vim.fn.maparg("zc", "n", false, true).buffer ~= 1 then
+  fail("zc is not mapped in a Logseq graph buffer")
+end
+if not vim.wait(20000, function()
+  return vim.fn.foldlevel(4) > 0
+end, 50) then
+  fail("the server gave pages/Recipes.md no folds")
+end
+
+-- `zc` on - Apple cake writes the line after its properties, and the fold stays closed.
+vim.api.nvim_win_set_cursor(0, { 3, 0 })
+type_keys("zc")
+expect({ [5] = "" }, "zc on - Apple cake")
+if vim.fn.foldclosed(3) ~= 3 then
+  fail("the fold at - Apple cake opened after zc wrote collapsed:: true")
+end
+-- After the server's next folding answer it is still closed.
+vim.wait(1000)
+if vim.fn.foldclosed(3) ~= 3 then
+  fail("the fold at - Apple cake opened after the server's folding answer")
+end
+io.stdout:write("zc on - Apple cake writes collapsed:: true after serves:: 8 and keeps the fold closed\n")
+
+-- `u` takes the line back in one step, and `zo` removes it.
+type_keys("u")
+expect({}, "u after zc")
+type_keys("zR")
+vim.api.nvim_win_set_cursor(0, { 3, 0 })
+type_keys("zc")
+type_keys("zo")
+expect({}, "zo on - Apple cake")
+io.stdout:write("u undoes the written line, and zo removes it\n")
+
+-- `zc` on a nested block writes the line at its indent plus two spaces.
+vim.api.nvim_win_set_cursor(0, { 6, 0 })
+type_keys("zc")
+expect({ [6] = "\t" }, "zc on - Peel four")
+io.stdout:write("zc on a nested block writes a tab and two spaces before collapsed:: true\n")
+
+-- `zM` writes it on every top-level block with children, and leaves the nested block's line,
+-- whose fold sits inside its parent's closed fold. `zR` removes every line.
+type_keys("zM")
+expect({ [5] = "", [6] = "\t", [10] = "", [13] = "" }, "zM")
+type_keys("zR")
+expect({}, "zR")
+io.stdout:write("zM writes collapsed:: true on each block with children, and zR removes it\n")
+
+-- A block without children gets no line.
+vim.api.nvim_buf_set_lines(0, -1, -1, false, { "- Plain", "  type:: note" })
+page = vim.deepcopy(lines())
+vim.wait(1000)
+vim.api.nvim_win_set_cursor(0, { #page - 1, 0 })
+pcall(type_keys, "zc")
+expect({}, "zc on a block without children")
+io.stdout:write("zc on a block without children writes nothing\n")
+vim.cmd("qall!")
