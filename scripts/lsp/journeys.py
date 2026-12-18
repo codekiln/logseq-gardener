@@ -184,7 +184,9 @@ def sample_blocks(garden, files, journals, garden_index, count, seed):
     chosen = [(block, "block with an id") for block in rng.sample(with_id, min(count, len(with_id)))]
     chosen += [(block, "block without an id") for block in rng.sample(without_id, min(count, len(without_id)))]
     return [
-        {"name": replay.block_words(text, 8), "kind": kind, "path": path, "line": line, "text": text,
+        {"name": replay.block_words(text, 8), "kind": kind, "path": path, "line": line,
+         # The server collapses runs of spaces in the text it offers, so the sample does too.
+         "text": " ".join(text.split()),
          "words": replay.block_words(text, 99).split(), "id": block_id}
         for (path, line, text, block_id), kind in chosen
     ]  # fmt: skip
