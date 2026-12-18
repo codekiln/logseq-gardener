@@ -12,5 +12,6 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]]
 		- When a lesson needed a workaround, the plugin changed instead, so the reader has nothing to memorize. The first session changed three things this way: a new journal now starts with a bullet, the text after a lone `-` follows a space, and blink.cmp's Markdown snippets stay out of a graph so Enter starts a block.
 	- ## What Comes Next
 		- Chapters for finding pages (`<Space>sS`, `<Space>ss`), tasks, renaming and merging pages, and block references, each as a short lesson in the same shape.
-		- A skill that guides a learner through the chapters from a second tmux pane, with the same checks, on any AI engine.
+		- A skill that guides a learner through the chapters with an AI agent beside Neovim, with the same checks, on any AI engine.
+		- The lessons inside Neovim, with `:Tutor lsg`, as [Issue #1197](https://github.com/codekiln/logseq-gardener/issues/1197) proposes. Each step is one action and what the reader sees, and stands on its own, so the lessons can move there.
 		- Known rough spots are filed as issues labelled `docs`; each names the steps to reproduce and the smoother behavior.

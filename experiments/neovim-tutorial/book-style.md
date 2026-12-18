@@ -149,7 +149,11 @@ Don't explain standard Vim keys such as `A`, `o`, `G` or `Ctrl-o`. The lessons l
 
 ### Say where the reader reads the lesson
 
-The book's landing page recommends one layout for reading a lesson while working: the published lesson in a browser beside the terminal where LazyVim runs in tmux. It mentions the one-window alternative, a LazyVim split. Lesson 01's "Where you are" points to that layout; later lessons' "Where you are" blocks describe only the terminal.
+The book's landing page recommends reading a lesson in a LazyVim split with `:setlocal winfixbuf`, beside the page the reader edits, and doing the steps from the page's window. A browser beside the terminal is the alternative, and lesson 01 has to be read that way. The book needs no tmux. Later lessons' "Where you are" blocks describe the page's window.
+
+### Write each step so it stands on its own
+
+Each step is one action and what the reader sees after it. Refer to nothing by its position on the page or the site, such as "the page above" or "the box on the right", so the lessons can move into Neovim's `:Tutor` later ([Issue #1197](https://github.com/codekiln/logseq-gardener/issues/1197)).
 
 ### Say where the reader is before the first step
 

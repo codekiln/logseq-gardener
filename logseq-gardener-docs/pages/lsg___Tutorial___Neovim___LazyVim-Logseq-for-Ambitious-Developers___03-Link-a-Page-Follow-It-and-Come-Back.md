@@ -18,6 +18,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				  - Capture a thought
 				  │ - Nest this under it
 				  ```
+			- If you read the lessons in a LazyVim split, this lesson is in the right window, and your cursor is in the left one. Press `Ctrl-w h` (Vim) if it isn't.
 			- If your screen shows something else, open Neovim in your graph and press `\jj` (logseq-gardener) to open today's journal:
 				- ```sh
 				  cd ~/path/to/your-graph

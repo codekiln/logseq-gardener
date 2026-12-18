@@ -7,20 +7,27 @@ see-also:: [[lsg/How To/Edit a Logseq Graph in Neovim]], [[lsg/Ref/Neovim Cheat 
 		- If you have no Logseq graph yet, or you'd rather keep the lessons' notes out of yours, the first lesson ends with an optional section that sets up a practice copy of this documentation graph.
 		- The working title borrows the idea, not the text, of [LazyVim for Ambitious Developers](https://lazyvim-ambitious-devs.phillips.codes/) by Dusty Phillips, which helped me learn LazyVim by explaining each key carefully. This book is separate and unaffiliated, and the prose is original. [[lsg/LazyVim-Logseq-Book-Plan]] lists what the book borrows in method.
 	- ## Read the Lessons Beside Your Editor
-		- I read each lesson on this site in a browser window beside the terminal where LazyVim runs in tmux, so the step and the screen it describes are both in view:
+		- I read each lesson in a LazyVim split beside the page I'm editing, so the step and the screen it describes are both in view:
 			- ```text
-			  ┌──────────────────────────────┐┌──────────────────────────────┐
-			  │ Browser                      ││ Terminal: tmux               │
-			  │                              ││                              │
-			  │ 02 Capture and Nest a Thought││ LazyVim, in your graph       │
-			  │                              ││                              │
-			  │ ### 1. Open today's journal  ││   2026_12_17.md              │
-			  │ Press \ and wait a moment... ││ 1   -                        │
-			  │                              ││                              │
-			  └──────────────────────────────┘└──────────────────────────────┘
+			  ┌──────────────────────────────┬──────────────────────────────┐
+			  │ your page or today's journal │ the lesson (winfixbuf)       │
+			  │                              │                              │
+			  │   2026_12_17.md              │ ### 1. Open today's journal  │
+			  │ 1   -                        │ Press \ and wait a moment... │
+			  │                              │                              │
+			  │ do the steps here            │ Ctrl-w l to read the lesson, │
+			  │                              │ Ctrl-w h to come back        │
+			  └──────────────────────────────┴──────────────────────────────┘
 			  ```
-		- On a tiling desktop such as Omarchy, open the browser and the terminal side by side, and move between them with the desktop's keys for moving focus. Elsewhere, put the two windows side by side and click or `Alt-Tab` between them. Moving between windows changes nothing in either: LazyVim keeps its mode and cursor, and the browser keeps your place in the lesson. Click a collapsed answer in the browser to open it.
-		- If you'd rather stay in one window, open the lesson's file from a clone of this repository in a LazyVim split, with `:vsplit` and the path under `logseq-gardener-docs/pages/`, and move between the splits with `Ctrl-w w` (Vim). In the split, `za` (Vim) opens a collapsed answer. The steps assume the side-by-side layout, and the "Where you are" part of each lesson describes only the terminal.
+		- The lessons are pages of this repository's `logseq-gardener-docs` folder, so you need a clone of [codekiln/logseq-gardener](https://github.com/codekiln/logseq-gardener). With a page of your graph open, open a lesson on the right and fix it there:
+			- ```text
+			  :vsplit ~/path/to/logseq-gardener/logseq-gardener-docs/pages/lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___02-Capture-and-Nest-a-Thought.md
+			  :setlocal winfixbuf
+			  ```
+		- `:vsplit` (Vim) opens the file in a new window on the right. `:setlocal winfixbuf` (Neovim) keeps that window on the lesson: a command that would put another page in it fails with `E1513: Cannot switch buffer` instead. Press `Ctrl-w h` (Vim) to go back to your page, and `Ctrl-w l` to read the lesson. Each window keeps its own cursor, so you come back to the same place in both.
+		- Do the steps with the cursor in your page's window. I tried the lessons' keymaps from the lesson window: `\jj` failed there with `E1513`, because it would have replaced the lesson, and `gd`, `Ctrl-o` and `<Space><Space>` changed nothing. From your page's window, all of them work as the lessons describe. In the lesson window, `za` (Vim) opens a collapsed answer.
+		- If you'd rather not split, read the lessons on this site in a browser window beside the terminal, and switch windows with your desktop's keys. Click a collapsed answer to open it. Lesson 01 has to be read that way, because it installs the plugin.
+	- ## Start Here
 		- If `lsg`'s plugin is already in your LazyVim, open a page in your graph, run `:Lsg status`, and press `<Space>snl` to read the whole answer. If it names your graph's folder, start at [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/02-Capture-and-Nest-a-Thought]].
 		- Otherwise, start at the first lesson.
 	- ## The First Session

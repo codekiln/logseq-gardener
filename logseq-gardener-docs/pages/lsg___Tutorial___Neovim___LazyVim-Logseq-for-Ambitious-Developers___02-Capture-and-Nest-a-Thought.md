@@ -26,6 +26,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				  1   - A block of the page
 				  2   │ - A block nested under it
 				  ```
+			- If you read the lessons in a LazyVim split, this lesson is in the right window, and your cursor is in the left one. Press `Ctrl-w h` (Vim) if it isn't.
 			- If your screen shows something else, quit with `:qa` and open the page again:
 				- ```sh
 				  cd ~/path/to/your-graph
