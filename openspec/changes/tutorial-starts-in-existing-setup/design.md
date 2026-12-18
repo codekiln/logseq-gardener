@@ -10,7 +10,7 @@ The published site renders a block with `collapsed:: true` and children as a clo
 
 **Goals:**
 
-- Each Neovim tutorial's main path works in codekiln's everyday LazyVim and their own graph, with nothing to install twice and nothing to clean up.
+- Each Neovim tutorial's main path works in codekiln's everyday LazyVim and their own graph.
 - A reader who wants a practice copy still finds the whole walkthrough, its reason and its cleanup, one click away.
 - A check keeps future lessons from putting the practice copy back in the main path.
 

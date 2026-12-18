@@ -121,7 +121,7 @@ These rules apply inside the page shape from [Logseq/Entity/Diataxis/Tutorial](h
 
 ### Start in codekiln's own setup; make other paths optional
 
-The main path of every lesson is codekiln's: the LazyVim they use every day, with `lsg`'s plugin installed, and their own Logseq graph. codekiln is not trying `lsg` out, so the main path has nothing to install twice and nothing to clean up. A path for other readers, such as a practice copy of the documentation graph, is optional and comes second. Put it in a block with `collapsed:: true`, open it with the reason a reader would choose it, and include its own cleanup. `mise run docs:check` fails when a Neovim tutorial names the practice copy (`lsg-practice`, `NVIM_APPNAME`, `lsg-lazyvim` or `git worktree`) outside a collapsed block.
+The main path of every lesson runs in the reader's everyday LazyVim, with `lsg`'s plugin installed, and in their own Logseq graph, because that is where the book's first reader, codekiln, works every day. A path for other readers, such as a practice copy of the documentation graph, is optional and comes after the main path. Put it in a block with `collapsed:: true`, open it with the reason a reader would choose it, and end it with the command that deletes it. `mise run docs:check` fails when a Neovim tutorial names the practice copy (`lsg-practice`, `NVIM_APPNAME`, `lsg-lazyvim` or `git worktree`) outside a collapsed block.
 
 When a step depends on what the reader's graph contains, say what to do both when it is empty and when it already has content, such as a journal that already has blocks or a page name the graph already uses.
 

@@ -3,7 +3,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]]
 
 - # Plan for the LazyVim Logseq Book
 	- ## How The Lessons Are Written
-		- Each lesson starts in the reader's everyday LazyVim, with the plugin installed, and in their own [[lsg/Graph]]. The book's first reader uses LazyVim every day and isn't trying `lsg` out, so the main path has nothing to install twice and nothing to clean up. A practice copy of this documentation graph is optional and comes second, in a collapsed section that says why a reader would choose it.
+		- Each lesson starts in the reader's everyday LazyVim, with the plugin installed, and in their own [[lsg/Graph]], where the book's first reader works every day. A practice copy of this documentation graph is optional and comes second, in a collapsed section that says why a reader would choose it.
 		- Each lesson opens its steps with where the reader should be and what the screen shows, and a way back when it doesn't match.
 		- Each key, command and behaviour says where it comes from: Vim, Neovim, LazyVim or one of its plugins, or logseq-gardener. Standard Vim keys are a prerequisite, and [LazyVim for Ambitious Developers](https://lazyvim-ambitious-devs.phillips.codes/) helps a reader learn them.
 		- Each keymap the book introduces gets a reason, a mnemonic or, when it has none, an honest note and where the key comes from, so it is easier to recall.
