@@ -23,6 +23,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				  cd ~/path/to/your-graph
 				  nvim pages/your-page.md
 				  ```
+			- If the two blocks are gone, write them again at the end of the journal: `- Capture a thought`, and `- Nest this under it` nested under it with `Tab`.
 		- ### 1. Link a page that exists
 			- Think of a page you know is in your graph. Put the cursor on the line `- Nest this under it`, press `A`, and type ` and read [[` and the first few letters of that page's name. As you type, a menu lists the pages whose names match:
 				- ```text
@@ -30,14 +31,25 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				     lsg/How To/Install with mise
 				  ```
 			- That's what typing ` and read [[Install with` shows in the practice graph.
-			- The menu lists every page whose name contains what you typed, anywhere in the name. Press Enter to accept it, and the line now ends in the page's full name, such as `[[lsg/How To/Install with mise]]`. Typing `[[` is how Logseq starts a link, and logseq-gardener fills the menu with the pages of your graph.
+			- The menu lists every page whose name contains what you typed, anywhere in the name. Press Enter to accept it, and the line now ends in the page's full name, such as `[[lsg/How To/Install with mise]]`. Keep this link; you'll preview its page in step 3. Typing `[[` is how Logseq starts a link, and logseq-gardener fills the menu with the pages of your graph.
 		- ### 2. Link a page that doesn't exist yet
-			- Still in Insert mode, type ` and plan [[Weekend Plan`. The completion menu that drops down shows no entries, because no page has that name yet. That's expected: in Logseq, linking to a name is how you make a new page. Press `Esc` to go back to Normal mode. If your graph already has a page named `Weekend Plan`, use a name it doesn't have.
+			- Still in Insert mode, type ` and plan [[Weekend Plan`. The completion menu that drops down shows no entries, because no page has that name yet. That's expected: in Logseq, linking to a name is how you make a new page. Keep this link too; steps 3 to 5 use it. Press `Esc` to go back to Normal mode. If your graph already has a page named `Weekend Plan`, use a name it doesn't have.
 		- ### 3. Preview a page without leaving
-			- In Normal mode, with the cursor on `Weekend Plan`, press `K` (LazyVim). In Insert mode, `K` would just type a K. A window opens. It shows that the page has no file yet, where `gd` would create it, and how many places link to it.
-			- Move the cursor onto the link you made in step 1, such as `[[lsg/How To/Install with mise]]`, and press `K` again. You'll see the page's first lines. `K` has no mnemonic; in LazyVim it shows what the thing under the cursor is, and in a graph that thing is a page.
+			- The line now has both links. In the practice graph it reads like this, with `^` marking where to put the cursor, anywhere inside the second link's name:
+				- ```text
+				  - Nest this under it and read [[lsg/How To/Install with mise]] and plan [[Weekend Plan]]
+				                                                                              ^
+				  ```
+			- If a link is missing, press `A` at the end of the line and type it again: ` and read [[` and a page name for the first, ` and plan [[Weekend Plan` for the second.
+			- In Normal mode, with the cursor inside `Weekend Plan`, press `K` (LazyVim). In Insert mode, `K` would just type a K. A window opens. It shows that the page has no file yet, where `gd` would create it, and how many places link to it.
+			- Move the cursor inside the first link's name, the page you picked in step 1, and press `K` again:
+				- ```text
+				  - Nest this under it and read [[lsg/How To/Install with mise]] and plan [[Weekend Plan]]
+				                                      ^
+				  ```
+			- You'll see the page's first lines. `K` has no mnemonic; in LazyVim it shows what the thing under the cursor is, and in a graph that thing is a page.
 		- ### 4. Follow the link
-			- Put the cursor back on `Weekend Plan` and press `gd` (LazyVim), for **g**o to **d**efinition. A link is defined by its page. A new tab opens on `Weekend Plan`, with one empty bullet. Press `A` and type `Find a quiet hour`.
+			- Put the cursor back inside `Weekend Plan` and press `gd` (LazyVim), for **g**o to **d**efinition. A link is defined by its page. A new tab opens on `Weekend Plan`, with one empty bullet. Press `A` and type `Find a quiet hour`.
 			- Press `Esc` to go back to Normal mode, then `Ctrl-o` (Vim) to return to the journal.
 		- ### 5. See what links to a page
 			- Press `gd` on `Weekend Plan` again, then `gr` (LazyVim), for **g**o to **r**eferences. It jumps to the line `- Nest this under it and read … [[Weekend Plan]]` in today's journal, because that's the only place that links to `Weekend Plan`. With more links, a list opens and you choose.

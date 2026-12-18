@@ -155,6 +155,10 @@ Open each lesson's Steps section with a "Where you are" block: the folder, the p
 
 When a step leaves the reader in one mode and the next key works only in another, name the mode and the key that gets there: "Press `Esc` to go back to Normal mode, then press `K`." The "Where you are" block names the mode the lesson starts in and how to get to it.
 
+### Say what to keep, and where the cursor goes
+
+When a later step uses something the reader makes, say so as they make it: "Keep this link; you'll preview its page in step 3." When a step needs the cursor in a particular place, show the line as it appears on the page with `^` under the cursor position. Give a one-line way to recreate the thing if the reader no longer has it. On the main path, the thing must work in the reader's own graph, so let the reader pick a page they know and use the practice graph's page as the example.
+
 ### Give every sentence a subject that can do its verb
 
 A menu, window, page, file or server doesn't know, offer, say, ask or want. Write what the reader sees, or what a named program does: "The completion menu shows no entries", not "The menu has nothing to offer". This follows codekiln's rule [Give every sentence a subject that can do its verb](https://github.com/codekiln/logseq-encode-garden/blob/main/pages/My___Pref___Writing___Give%20every%20sentence%20a%20subject%20that%20can%20do%20its%20verb.md).

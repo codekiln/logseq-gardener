@@ -73,7 +73,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				  - Capture a thought
 				  │ - Nest this under it
 				  ```
-			- `Tab` nests a block under the block above it, together with the block's children. `Shift-Tab` lifts it back out. Try both and end with the block nested.
+			- `Tab` nests a block under the block above it, together with the block's children. `Shift-Tab` lifts it back out. Try both and end with the block nested. Keep these two blocks; lesson 03 adds links to them.
 			- Both keys work in Insert mode, as in Logseq, where you press them while you edit a block.
 		- ### 5. Save the journal
 			- Press `Esc` to go back to Normal mode, then type `:wall` (Vim) and press Enter to save all your changes at once. Vim calls saving "writing", so `:wall` is **w**rite **all**. The bottom line names the file:
