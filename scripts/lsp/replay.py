@@ -230,6 +230,8 @@ def classify(name, place_kind, garden_index, journal_regex):
 def block_words(text, count):
     """The first words of a block's text, as a person types them after `((`."""
     text = re.sub(r"^(TODO|DOING|DONE|LATER|NOW|WAITING|CANCELED|CANCELLED)\s+", "", text)
+    # Where one bracketed group meets the next, as in `[CTRL][2]`, a person types two words.
+    text = text.replace("][", "] [")
     text = re.sub(r"[\[\]#*_~^=`]", "", text)
     return " ".join(text.split()[:count])
 
