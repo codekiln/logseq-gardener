@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.135](https://github.com/codekiln/logseq-gardener/compare/v0.0.134...v0.0.135) - 2026-12-18
+
+### Fixed
+
+- *(journeys)* collapse runs of spaces when the block journey compares text (#1180)
+
 ## [0.0.134](https://github.com/codekiln/logseq-gardener/compare/v0.0.133...v0.0.134) - 2026-12-18
 
 ### Added
