@@ -20,7 +20,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 		- If you don't have a graph yet, or you'd rather not write lesson notes in yours, open the section "Practice in a copy of this documentation graph" at the end of this lesson.
 	- ## Learning Goals
 		- You'll have your Logseq notes open in the editor you already live in, so you never have to switch apps to follow a thought.
-		- You'll check at a glance that logseq-gardener has read your whole graph, and how to get back a message that vanished before you could read it.
+		- You'll see at a glance whether logseq-gardener has read your whole graph, and you'll bring back a message that vanished before you could read it.
 	- ## Steps
 		- ### Where you are
 			- In a terminal, in any folder, with no Neovim open, and this lesson open in a browser. Once the plugin is installed, you can read the later lessons in a LazyVim split, as [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]] shows. Quit any Neovim you have open with `:qa` before step 2.
