@@ -71,7 +71,7 @@ see-also:: [[lsg/Ref/Command Line]], [[lsg/Ref/Language Server/Performance]], [[
 				  }
 				  ```
 			- The keys take the names `journal_today`, `journal_tomorrow`, `journal_yesterday`, `journal_next`, `journal_previous`, `page`, `page_beside`, `hierarchy`, `unlinked`, `ref`, `embed`, `task`, `priority_a`, `priority_b` and `priority_c`. These options are on unless you turn them off:
-				- `fold`: fold by block, and close the blocks that write `collapsed:: true` when a page opens;
+				- `fold`: fold by block, close the blocks that write `collapsed:: true` when a page opens, and write or remove that line when a fold key closes or opens a block;
 				- `inlay_hints`: show a referenced block's text after the reference;
 				- `codelens`: show the count of pages under a namespace page on its first line;
 				- `highlight`: give highlighted text, `^^text^^` or `==text==`, Logseq's yellow background;
@@ -182,7 +182,7 @@ see-also:: [[lsg/Ref/Command Line]], [[lsg/Ref/Language Server/Performance]], [[
 			- `zc` closes the block under the cursor, `zo` opens it, `za` toggles it and `zM` and `zR` close and open every block. A closed fold shows the block's first line, or a drawer's `:LOGBOOK:` line.
 			- `gO`, or `<leader>ss` in LazyVim, lists the page's blocks as a tree. A heading block shows without its `#` marks.
 			- `:lua vim.lsp.buf.workspace_symbol()`, or `<leader>sS` in LazyVim, finds pages and journals by part of their title or of an alias. An alias match shows the alias next to the page, and choosing a page opens its file.
-			- Folding a block in Neovim leaves its `collapsed::` property as it is, so Logseq keeps showing the block as the file says.
+			- A fold key also writes the fold to the page, as Logseq does. When `zc`, `zo`, `za`, `zC`, `zO`, `zA`, `zM` or `zR` closes a block that has children, the plugin adds `collapsed:: true` after the block's first line and its properties; when the key opens it, the plugin removes that line. Save the page and Logseq shows the same blocks collapsed, and Neovim closes them the next time it opens the page. `u` undoes the line. A block without children gets no line, and a click in the fold column changes the fold without writing it, because Neovim reports no event for it.
 		- ### 12. Open a day's journal
 			- `\jj` opens today's journal, and `\jt` and `\jy` tomorrow's and yesterday's. `:Lsg journal 2026-01-04` opens the journal of a date in any format Logseq accepts, and `:Lsg journal` alone opens today's.
 			- `]j` opens the journal of the day after the one you are reading, and `[j` the day before, as `g n` and `g p` do in Logseq. The `j` stands for journal, and `]` and `[` are the keys LazyVim uses for next and previous, as in `]d` for the next diagnostic. From a page that is not a journal, `]j` opens tomorrow and `[j` yesterday. A day with no journal still opens, so you can step through a week one day at a time. `:Lsg journal next` and `:Lsg journal previous` do the same.

@@ -78,7 +78,7 @@ see-also:: [[lsg/How To/Edit a Logseq Graph in Neovim]], [[lsg/Tutorial/Neovim/F
 		  | --- | --- | --- |
 		  | Close, open or toggle the block under the cursor | `zc`, `zo`, `za` | Click the bullet's arrow |
 		  | Close or open every block | `zM`, `zR` | `t o` |
-		- Folding in Neovim leaves the `collapsed::` property as it is.
+		- A fold key writes `collapsed:: true` on a block with children that it closes, and removes it from one it opens, so Logseq shows the same folds after you save.
 	- ## Find problems
 		- | Task | LazyVim | Notes |
 		  | --- | --- | --- |
