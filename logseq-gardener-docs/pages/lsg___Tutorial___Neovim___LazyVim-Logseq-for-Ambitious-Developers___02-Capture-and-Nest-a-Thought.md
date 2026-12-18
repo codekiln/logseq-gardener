@@ -33,7 +33,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				  nvim pages/your-page.md
 				  ```
 		- ### 1. Open today's journal
-			- logseq-gardener's [[lsg/Keymap]]s start with `\`, LazyVim's [[lsg/Local-Leader]]. LazyVim's own keymaps start with `<Space>` and work in every file; keymaps that start with `\` belong to one kind of file, and here that's a page of a Logseq graph.
+			- logseq-gardener's [[lsg/Keymap]]s start with `\`, LazyVim's [[lsg/Local-Leader]], and work only in a page of a Logseq graph. Many of LazyVim's own keymaps start with `<Space>` and work in every file.
 			- Press `\` and wait a moment. A menu named `logseq` lists logseq-gardener's keymaps, such as `j` for journal and `p` for page. Pressing `j` shows the journal keymaps. Press `Esc` to close it. The menu comes from which-key (LazyVim, which-key.nvim), which shows the keys that can follow the ones you've pressed.
 			- Now press `\jj` (logseq-gardener). The tab bar gets a second tab, named for today's date. If you haven't written in today's journal yet, the page shows one empty bullet:
 				- ```text
