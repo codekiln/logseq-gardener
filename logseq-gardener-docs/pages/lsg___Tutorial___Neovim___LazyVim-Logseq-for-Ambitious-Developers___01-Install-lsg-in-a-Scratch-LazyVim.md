@@ -23,7 +23,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 		- You'll check at a glance that logseq-gardener has read your whole graph, and how to get back a message that vanished before you could read it.
 	- ## Steps
 		- ### Where you are
-			- In a terminal, in any folder, with no Neovim open. Quit any Neovim you have open with `:qa` before step 2.
+			- This lesson in a browser window, and beside it a terminal, in any folder, with no Neovim open. [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]] shows the layout and how to move between the two. Quit any Neovim you have open with `:qa` before step 2.
 		- ### 1. Tell LazyVim to install the plugin
 			- Save this as `~/.config/nvim/lua/plugins/logseq-gardener.lua`:
 				- ```lua

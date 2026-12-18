@@ -147,6 +147,10 @@ Don't explain standard Vim keys such as `A`, `o`, `G` or `Ctrl-o`. The lessons l
 - Say "block" for a bullet of a Logseq outline, not "note".
 - Give each Logseq or LazyVim term its own page in the docs graph, such as [lsg/Block](../../logseq-gardener-docs/pages/lsg___Block.md) or [lsg/Local-Leader](../../logseq-gardener-docs/pages/lsg___Local-Leader.md), and link the term to its page the first time a lesson uses it.
 
+### Say where the reader reads the lesson
+
+The book's landing page recommends one layout for reading a lesson while working: the published lesson in a browser beside the terminal where LazyVim runs in tmux. It mentions the one-window alternative, a LazyVim split. Lesson 01's "Where you are" points to that layout; later lessons' "Where you are" blocks describe only the terminal.
+
 ### Say where the reader is before the first step
 
 Open each lesson's Steps section with a "Where you are" block: the folder, the program (such as Neovim in their graph), the page that's open and what's on screen, with a small drawing or a quoted excerpt where that helps. Give a way back when the screen doesn't match, such as the command that opens the right page. `mise run docs:check` fails when a Neovim tutorial's Steps section opens with anything else.

@@ -6,7 +6,21 @@ see-also:: [[lsg/How To/Edit a Logseq Graph in Neovim]], [[lsg/Ref/Neovim Cheat 
 		- A short book that helps you learn to keep a Logseq [[lsg/Graph]] in LazyVim with `lsg`. You work in the LazyVim you use every day and in your own graph, and you finish the first session in an afternoon.
 		- If you have no Logseq graph yet, or you'd rather keep the lessons' notes out of yours, the first lesson ends with an optional section that sets up a practice copy of this documentation graph.
 		- The working title borrows the idea, not the text, of [LazyVim for Ambitious Developers](https://lazyvim-ambitious-devs.phillips.codes/) by Dusty Phillips, which helped me learn LazyVim by explaining each key carefully. This book is separate and unaffiliated, and the prose is original. [[lsg/LazyVim-Logseq-Book-Plan]] lists what the book borrows in method.
-	- ## Start Here
+	- ## Read the Lessons Beside Your Editor
+		- I read each lesson on this site in a browser window beside the terminal where LazyVim runs in tmux, so the step and the screen it describes are both in view:
+			- ```text
+			  ┌──────────────────────────────┐┌──────────────────────────────┐
+			  │ Browser                      ││ Terminal: tmux               │
+			  │                              ││                              │
+			  │ 02 Capture and Nest a Thought││ LazyVim, in your graph       │
+			  │                              ││                              │
+			  │ ### 1. Open today's journal  ││   2026_12_17.md              │
+			  │ Press \ and wait a moment... ││ 1   -                        │
+			  │                              ││                              │
+			  └──────────────────────────────┘└──────────────────────────────┘
+			  ```
+		- On a tiling desktop such as Omarchy, open the browser and the terminal side by side, and move between them with the desktop's keys for moving focus. Elsewhere, put the two windows side by side and click or `Alt-Tab` between them. Moving between windows changes nothing in either: LazyVim keeps its mode and cursor, and the browser keeps your place in the lesson. Click a collapsed answer in the browser to open it.
+		- If you'd rather stay in one window, open the lesson's file from a clone of this repository in a LazyVim split, with `:vsplit` and the path under `logseq-gardener-docs/pages/`, and move between the splits with `Ctrl-w w` (Vim). In the split, `za` (Vim) opens a collapsed answer. The steps assume the side-by-side layout, and the "Where you are" part of each lesson describes only the terminal.
 		- If `lsg`'s plugin is already in your LazyVim, open a page in your graph, run `:Lsg status`, and press `<Space>snl` to read the whole answer. If it names your graph's folder, start at [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/02-Capture-and-Nest-a-Thought]].
 		- Otherwise, start at the first lesson.
 	- ## The First Session
