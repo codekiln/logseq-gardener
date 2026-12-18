@@ -1,0 +1,47 @@
+## Context
+
+The book [LazyVim Logseq for Ambitious Developers](https://codekiln.github.io/logseq-gardener/lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/) has three lessons and a landing page. Lesson 01 makes a second LazyVim with `NVIM_APPNAME=lsg-lazyvim` and clones the repository to `~/lsg-practice`; lessons 02 and 03 assume both, an empty journal for today, and a graph whose `git status` was clean. "Follow Links Between Pages", the lesson the book points to next, makes a sibling worktree at `../lsg-practice`.
+
+codekiln's LazyVim already installs `lsg`'s plugin with the same spec the lesson gives (`{ "codekiln/logseq-gardener", version = "*", opts = {} }` in their dotfiles), with LazyVim's default interface: Noice and Snacks' notifier.
+
+The published site renders a block with `collapsed:: true` and children as a closed `<details>` disclosure (capability `authored-outline-collapse`), and Logseq shows the same block folded.
+
+## Goals / Non-Goals
+
+**Goals:**
+
+- Each Neovim tutorial's main path works in codekiln's everyday LazyVim and their own graph, with nothing to install twice and nothing to clean up.
+- A reader who wants a practice copy still finds the whole walkthrough, its reason and its cleanup, one click away.
+- A check keeps future lessons from putting the practice copy back in the main path.
+
+**Non-Goals:**
+
+- A guided skill that runs the lessons from a second tmux pane; the book plan lists it as a later chapter.
+- A change to how `:Lsg status` shows the graph's path; a separate issue proposes it.
+
+## Decisions
+
+**The main path names the reader's own graph and the steps say what to do when it already has content.** Lesson 02 opens today's journal with `\jj`; in a graph where today's journal already has bullets, the reader goes to the last block with `G` and starts a new one with `o`. Lesson 03 links a page the reader knows exists, and names `lsg/How To/Install with mise` as the example for the practice graph. Its `git status` step says the two new files appear among any other changes. The alternative, keeping the documentation graph as the main path for every reader, is what codekiln rejected.
+
+**The practice copy is the documentation graph only, in one collapsed section.** codekiln asked for a reason worth the effort of a second LazyVim, or none. Taking the plugin out of an everyday LazyVim is one file and `:Lazy clean`, so the copy protected little and cost a clone, an `export` in every terminal and a long cleanup. A practice graph still serves a reader with no graph, or one who would rather keep lesson blocks out of theirs, and costs one `git clone`. Lesson 01 ends with the collapsed section "Practice in a copy of this documentation graph"; lessons 02 and 03 add a collapsed or one-line note where the practice graph differs. A separate page for the practice path would break the existing link to lesson 01; #1174 asks to keep the original chapter URL.
+
+**Recall answers hide under their questions.** Each question is its own block with one collapsed `Answer` child, so the reader opens one answer at a time. The check in `docs.py` enforces the shape.
+
+**Each key says where it comes from, in parentheses after its first use in a lesson.** The labels are Vim, Neovim, LazyVim (with the plugin, such as snacks.nvim or Noice, when one provides it), lazy.nvim and logseq-gardener. Each was checked against LazyVim's source at the pinned commit.
+
+**Terms get their own pages in the `lsg/` explanation namespace**, linked at first use. `lsg/Local-Leader` takes the hyphenated form that #1170 plans for every page; the single-word pages are the same either way.
+
+**`<Space>snl` reads the whole `:Lsg status` message.** In LazyVim at commit `855de22` with Noice, tested in a 100- and a 150-column tmux pane: the notification cuts the path at its width and closes after a few seconds; `<Space>n` lists it, but the list and its preview cut the path as well; `:messages` shows nothing, because Noice routes `vim.notify` around it; `<Space>snl`, Noice's last message, shows the whole message and stays until the cursor moves. `<Space>snh`, Noice's history, also shows it in a split. The lesson gives `<Space>snl`, with the mnemonic **s**earch, **n**oice, **l**ast.
+
+**"Follow Links Between Pages" reads the clone the reader already has.** The lesson only reads pages, so a worktree protects nothing. Its step opens `logseq-gardener-docs` in the reader's clone; for codekiln, the ghq clone.
+
+**`docs.py` checks the collapsed sections and the recall answers.** For each page titled `lsg/Tutorial/Neovim/…`, the check builds the block tree from tab indentation, marks a block collapsed when one of its property lines is `collapsed:: true`, and reports any line naming `NVIM_APPNAME`, `lsg-lazyvim`, `lsg-practice` or `git worktree` whose block has no collapsed block at or above it. A word list is narrow, but these are the names the practice path uses; a lesson that invents a new name for a copy would pass, and review covers that.
+
+**The audience rule lives where every agent that writes the book reads it.** `.rulesync/rules/goals.md` gains the rule under "Start from codekiln's taste", so `rulesync generate` gives it to every harness. The book plan and `book-style.md` state it for readers and writers of the book. The `docs.py` check is the mechanical part.
+
+The Logseq parity rule does not apply: this change decides no page that `lsg` knows, offers, shows or publishes.
+
+## Risks / Trade-offs
+
+- [A reader new to LazyVim reaches the practice path second] → The landing page says, before the first lesson, that a reader who wants to try `lsg` without changing their setup can open the optional section in lesson 01.
+- [The first-session check (`mise run nvim:first-session`) plays only the practice path] → The PR verifies the main path by hand on a fixture graph that already has today's journal and other pages, in a LazyVim profile that already has the plugin, and records the run in the PR.
