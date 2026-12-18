@@ -7,7 +7,7 @@
 #### Scenario: Fresh build
 
 - **WHEN** a contributor runs `mise run docs:site` twice
-- **THEN** each run builds `lsg` from the checkout and writes a new directory whose `index.html` shows the `lsg` page and which holds `lsg-site.json` and the search manifest
+- **THEN** each run builds `lsg` from the checkout and writes a new directory whose `index.html` shows the `lsg` page and which contains `lsg-site.json` and the search manifest
 
 #### Scenario: Readable page URLs
 
@@ -18,7 +18,7 @@
 
 ### Requirement: Old docs URLs open the renamed pages
 
-`logseq-gardener-docs/logseq/config.edn` SHALL list in `:lsg/redirects` each title a docs page had before it was hyphenated, and any other earlier title that published pages or `lsg` help have linked, mapped to the page's current title. The built site SHALL hold a redirect at each listed title's readable URL.
+`logseq-gardener-docs/logseq/config.edn` SHALL list in `:lsg/redirects` each title a docs page had before it was hyphenated, each title a docs journal had before the graph set its `yyyy-MM-dd` title format, and any other earlier title that published pages or `lsg` help have linked, mapped to the page's current title. The built site SHALL have a redirect at each listed title's readable URL.
 
 #### Scenario: A URL that an older lsg prints
 
@@ -29,3 +29,8 @@
 
 - **WHEN** a reader opens `lsg/How%20To/Edit%20a%20Garden%20in%20Neovim/`
 - **THEN** the browser opens `lsg/How-To/Edit-a-Logseq-Graph-in-Neovim/`
+
+#### Scenario: A journal URL from before the title format
+
+- **WHEN** a reader opens `Dec%2018th%2C%202026/`
+- **THEN** the browser opens `2026-12-18/`

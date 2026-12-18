@@ -9,6 +9,7 @@ codekiln wants a page's name, its file name and its published URL to be the same
 - `lsg publish` reports a diagnostic for each published page whose name is not URL-safe when the garden sets `:lsg/url-safe-page-names true`. The docs site build already fails on any diagnostic, so a new page with a space fails CI.
 - A garden's `logseq/config.edn` can map old page names to current ones with `:lsg/redirects`, and `lsg publish --redirect-old-urls` writes a redirect page at each old name's URL.
 - The docs site turns on `:lsg/url-safe-page-names`, lists every old name in `:lsg/redirects` and publishes with `--redirect-old-urls`.
+- The docs garden titles journals with `yyyy-MM-dd`, so the journal of 2026-12-18 is published at `2026-12-18/` in place of `Dec%2018th%2C%202026/`.
 - Links to docs pages from the repository follow the rename: help text and its tests, `README.md`, `CONTRIBUTING.md`, the RuleSync sources, scripts, mise tasks, code comments and current specs. Archived OpenSpec changes keep the names they were written with.
 - URL-safe names count every character the site's URL would percent-encode, such as `,`, `'` and `(`, not only white space and the characters Logseq escapes in a file name.
 
@@ -20,7 +21,7 @@ codekiln wants a page's name, its file name and its published URL to be the same
 
 ### Modified Capabilities
 
-- `docs-graph`: page titles use hyphens in place of spaces, and the graph turns on the URL-safe page name check.
+- `docs-graph`: page titles use hyphens in place of spaces, journals use `yyyy-MM-dd` titles, and the graph turns on the URL-safe page name check.
 - `docs-site`: readable URLs have no `%20`, and the build writes redirects from every old page URL.
 - `local-static-publishing`: the publisher reports page names that are not URL-safe in a garden that asks for URL-safe names.
 - `old-page-url-redirects`: redirects from old page names that `logseq/config.edn` lists.

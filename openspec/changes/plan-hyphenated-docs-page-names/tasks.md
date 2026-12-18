@@ -1,7 +1,8 @@
 ## 1. Plan (pull request A)
 
-- [ ] 1.1 codekiln reviews this change and answers the open question in `design.md`
-- [ ] 1.2 Open an issue for each of pull requests B, C, D and F as sub-issues of Issue #1062, each linking this change
+- [x] 1.1 codekiln answers the open question in `design.md`: journal titles use `yyyy-MM-dd`
+- [ ] 1.2 codekiln reviews this change
+- [ ] 1.3 Open an issue for each of pull requests B, C, D and F as sub-issues of Issue #1062, each linking this change
 
 ## 2. `lsg rename` (pull request B)
 
@@ -25,10 +26,11 @@
 
 - [ ] 5.1 Run `lsg rename` for each changed row of `rename-map.tsv`, namespace parents first, and confirm each file name matches the map
 - [ ] 5.2 Set `:lsg/url-safe-page-names true` and `:lsg/redirects` with every old title and `lsg/How To/Edit a Garden in Neovim`, remove that alias, and update `:favorites`
-- [ ] 5.3 Pass `--redirect-old-urls` in `.mise/tasks/docs/site`
-- [ ] 5.4 Update page names and URLs in `src/help.rs`, `src/docs.rs`, `tests/`, `README.md`, `CONTRIBUTING.md`, `THIRD_PARTY_NOTICES.md`, `fnox.toml`, `.github/`, `.rulesync/` (then `rulesync generate`), `.mise/tasks/`, `scripts/`, `docs/`, `experiments/`, crate comments, `openspec/specs/` and open changes, leaving `openspec/changes/archive/` as written
-- [ ] 5.5 Search the repository outside the archive for every old title, file name and `%20` URL and fix what remains
-- [ ] 5.6 Run `mise run docs:check` and `mise run ci`, open a few old URLs on the built site, and add the docs journal entry
+- [ ] 5.3 Set `:journal/page-title-format "yyyy-MM-dd"`, add each journal's earlier title, such as `Dec 18th, 2026`, to `:lsg/redirects`, and confirm the built site publishes each journal at its `yyyy-MM-dd` URL
+- [ ] 5.4 Pass `--redirect-old-urls` in `.mise/tasks/docs/site`
+- [ ] 5.5 Update page names and URLs in `src/help.rs`, `src/docs.rs`, `tests/`, `README.md`, `CONTRIBUTING.md`, `THIRD_PARTY_NOTICES.md`, `fnox.toml`, `.github/`, `.rulesync/` (then `rulesync generate`), `.mise/tasks/`, `scripts/`, `docs/`, `experiments/`, crate comments, `openspec/specs/` and open changes, leaving `openspec/changes/archive/` as written
+- [ ] 5.6 Search the repository outside the archive for every old title, file name and `%20` URL and fix what remains
+- [ ] 5.7 Run `mise run docs:check` and `mise run ci`, open a few old URLs on the built site, and add the docs journal entry
 
 ## 6. Links from codekiln's gardens (pull request F)
 

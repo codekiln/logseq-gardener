@@ -49,13 +49,21 @@ Logseq 0.10.15 renames a page with `rename!`, which this change does not alter; 
 
 ### New names: hyphens in place of white space, case as written
 
-Each run of white space becomes one hyphen. Letter case, small words such as `a`, `to` and `with`, acronyms such as `SDK` and `CLI`, and command names such as `mise` stay as written, so `lsg/How To/Use the Rust SDK` becomes `lsg/How-To/Use-the-Rust-SDK`. No docs page name holds any other character the URL would encode. A rule that also changed case or small words would rename pages for reasons the principle does not state, and would differ from the hyphenated pages already in the garden.
+Each run of white space becomes one hyphen. Letter case, small words such as `a`, `to` and `with`, acronyms such as `SDK` and `CLI`, and command names such as `mise` stay as written, so `lsg/How To/Use the Rust SDK` becomes `lsg/How-To/Use-the-Rust-SDK`. No docs page name has any other character the URL would encode. A rule that also changed case or small words would rename pages for reasons the principle does not state, and would differ from the hyphenated pages already in the garden.
 
 `Diataxis/How To` becomes `Diataxis/How-To` with the rest. codekiln's encode garden, where the Diataxis convention lives, still has `Diataxis/How To`; its new pages already use `How-To`, such as `fnox/How-To/Refresh-the-Sync-Cache-After-a-Rotation`, and the encode garden's own rule renames the rest over time.
 
 ### Aliases
 
 `Logseq Gardener`, the alias of `lsg`, keeps its space: an alias has no URL on the site, and it matches what a person types to find the page. `lsg/How To/Edit a Garden in Neovim`, the alias on `lsg/How-To/Edit-a-Logseq-Graph-in-Neovim`, exists only to keep an old URL working; it moves to `:lsg/redirects` and the alias is removed, as [My/AI/Rule/Logseq/No Aliases Unless Asked](https://github.com/codekiln/logseq-encode-garden/blob/main/pages/My___AI___Rule___Logseq___No%20Aliases%20Unless%20Asked.md) prefers.
+
+### Journal titles: `yyyy-MM-dd`
+
+codekiln chose `yyyy-MM-dd` for the docs garden on 2026-12-18. The docs garden sets `:journal/page-title-format "yyyy-MM-dd"`, so the journal of 2026-12-18 is titled `2026-12-18` and published at `2026-12-18/`, in place of `Dec 18th, 2026` at `Dec%2018th%2C%202026/`. The title is URL-safe, short, sorts by date and can be typed from a phone. Journal files keep their names, such as `journals/2026_12_18.md`, because `:journal/file-name-format` stays at its default. `lsg` already reads the setting, as the `journal-identity` capability states.
+
+No docs page links a journal by its title today, so only the journals' own titles and URLs change. E adds each journal's earlier title to `:lsg/redirects`, so a journal URL shared before the change still opens the journal.
+
+Alternatives considered: `yyyy-MM-dd-EEE` matches the encode garden's format more closely but makes the title longer; leaving the default keeps `%20` and `%2C` in every journal URL.
 
 ### Rename with a new `lsg rename` command
 
@@ -69,7 +77,7 @@ Alternatives considered: driving `lsg lsp` from headless Neovim, as `mise run ls
 
 With `:lsg/url-safe-page-names true`, `lsg publish` reports one diagnostic for each page it publishes whose name is not URL-safe, naming the page and the name `url_safe_name` suggests. The docs site build already fails on any diagnostic, so CI enforces the rule with no new task, and any garden that sets the key gets the same check from the same line that turns on the editor warning.
 
-The check covers what the build gives a URL: pages with a file, pages that only links, tags or property values name, and generated namespace pages. Journals are skipped, as in `lsg lsp`, because their names come from the journal title format. Aliases are skipped, because they get no URL.
+The check covers what the build gives a URL: pages with a file, pages that only links, tags or property values name, and generated namespace pages. Journals are skipped, as in `lsg lsp`, because their names come from the journal title format; the docs garden's format, chosen below, gives them URL-safe names anyway. Aliases are skipped, because they get no URL.
 
 Alternatives considered: a separate `mise run docs:names` task would check only the docs garden, and a test in `tests/` would check only one fixture. A rule in `AGENTS.md` alone would need someone to remember it.
 
@@ -115,16 +123,4 @@ E deploys the renamed pages and the redirects in one site build, so no old URL i
 
 ## Open Questions
 
-### 1 - Which journal title format should the docs garden use?
-
-> Context from the drafting agent, for question 1.
->
-> Journal pages are named by `:journal/page-title-format`, not by their author. The docs garden sets none, so Logseq's default `MMM do, yyyy` titles a journal `Dec 18th, 2026`, published at `Dec%2018th%2C%202026/`. Your encode garden uses `yyyy-MM-dd EEE`, which gives `2026-12-18 Fri` and `%20` in the URL. The principle does not say whether journals follow it, so this plan skips journals, as `lsg lsp` does.
->
-> - `yyyy-MM-dd`, giving `2026-12-18` (recommended): URL-safe, short, sorts by date, and can be typed from a phone.
-> - `yyyy-MM-dd-EEE`, giving `2026-12-18-Fri`: closest to the encode garden's format.
-> - Leave the default: journals keep encoded URLs.
->
-> Changing the format retitles every docs journal and the pages that link one by its title. Your choice may also settle the encode garden's format.
-
-`<ANSWER_HERE>`
+None. codekiln chose the journal title format on 2026-12-18; see the decision on journal titles.

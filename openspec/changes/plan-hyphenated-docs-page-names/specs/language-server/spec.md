@@ -2,7 +2,7 @@
 
 ### Requirement: Warn about a page name that is not URL-safe
 
-When the garden's `logseq/config.edn` sets the top-level key `:lsg/url-safe-page-names` to `true`, the index SHALL list a `url-unsafe-page-name` warning for each page, not journal, whose name holds white space, a character that Logseq's `:triple-lowbar` file name writes as a `%` escape (`: * ? " < > | # \`, a `%` before two hexadecimal digits, a leading `.`, or an `_` that Logseq escapes beside a namespace `/`), or any other ASCII character that the readable page URL percent-encodes, which is every ASCII character other than a letter, a digit, `-`, `.`, `_`, `~` and the `/` between segments. A letter outside ASCII SHALL count as safe. The warning's range SHALL be the value of the page's leading `title::` property, or the page's first line when it has none. Its message SHALL name the page and what makes the name unsafe. Without the key, or with `false`, the index SHALL list no such warning. The server SHALL publish the warning for an open document only, and SHALL publish it again when the setting or the page's name changes.
+When the garden's `logseq/config.edn` sets the top-level key `:lsg/url-safe-page-names` to `true`, the index SHALL list a `url-unsafe-page-name` warning for each page, not journal, whose name contains white space, a character that Logseq's `:triple-lowbar` file name writes as a `%` escape (`: * ? " < > | # \`, a `%` before two hexadecimal digits, a leading `.`, or an `_` that Logseq escapes beside a namespace `/`), or any other ASCII character that the readable page URL percent-encodes, which is every ASCII character other than a letter, a digit, `-`, `.`, `_`, `~` and the `/` between segments. A letter outside ASCII SHALL count as safe. The warning's range SHALL be the value of the page's leading `title::` property, or the page's first line when it has none. Its message SHALL name the page and what makes the name unsafe. Without the key, or with `false`, the index SHALL list no such warning. The server SHALL publish the warning for an open document only, and SHALL publish it again when the setting or the page's name changes.
 
 #### Scenario: A page with a space
 
@@ -11,7 +11,7 @@ When the garden's `logseq/config.edn` sets the top-level key `:lsg/url-safe-page
 
 #### Scenario: A page with a percent escape
 
-- **WHEN** the key is `true` and a client opens `pages/Music___Note___4___G%23.md`, which holds `title:: Music/Note/4/G#`
+- **WHEN** the key is `true` and a client opens `pages/Music___Note___4___G%23.md`, which contains `title:: Music/Note/4/G#`
 - **THEN** it receives one `url-unsafe-page-name` warning on `Music/Note/4/G#` after `title:: `, whose message ends `it has #`
 
 #### Scenario: A garden without the key
@@ -48,34 +48,34 @@ Otherwise the server SHALL answer with one preferred action of the kind `quickfi
 #### Scenario: Rename a page with a space
 
 - **WHEN** a client that lists the `rename` resource operation asks for code actions on the warning of `pages/Pear tart.md`, which `pages/Recipes.md` links as `[[Pear tart]]`, and applies the action
-- **THEN** the answer holds `Rename page to Pear-tart`, the file is `pages/Pear-tart.md`, and `pages/Recipes.md` links `[[Pear-tart]]`
+- **THEN** the answer contains `Rename page to Pear-tart`, the file is `pages/Pear-tart.md`, and `pages/Recipes.md` links `[[Pear-tart]]`
 
 #### Scenario: Spell out a sharp
 
 - **WHEN** a client asks for code actions on the warning of the page `Music/Note/4/G#`
-- **THEN** the answer holds `Rename page to Music/Note/4/G-sharp`, and the edit renames the file to `pages/Music___Note___4___G-sharp.md`
+- **THEN** the answer contains `Rename page to Music/Note/4/G-sharp`, and the edit renames the file to `pages/Music___Note___4___G-sharp.md`
 
 #### Scenario: A question
 
 - **WHEN** a client asks for code actions on the warning of the page `Q/Can I record here?`
-- **THEN** the answer holds `Rename page to Q/Can-I-record-here`
+- **THEN** the answer contains `Rename page to Q/Can-I-record-here`
 
 #### Scenario: A name the rule cannot suggest
 
 - **WHEN** a client asks for code actions on the warning of the page `Plan *draft*`
-- **THEN** the answer holds no action for the warning
+- **THEN** the answer contains no action for the warning
 
 #### Scenario: The suggested name is another page's title
 
-- **WHEN** the garden holds the page `Pear-tart` and a client asks for code actions on the warning of `Pear tart`
-- **THEN** the answer holds `Merge page into Pear-tart`, whose edit deletes `pages/Pear tart.md` and adds its blocks to `pages/Pear-tart.md`
+- **WHEN** the garden has the page `Pear-tart` and a client asks for code actions on the warning of `Pear tart`
+- **THEN** the answer contains `Merge page into Pear-tart`, whose edit deletes `pages/Pear tart.md` and adds its blocks to `pages/Pear-tart.md`
 
 #### Scenario: The suggested name is another page's alias
 
 - **WHEN** another page writes `alias:: Pear-tart` and a client that lists `codeAction.disabledSupport` asks for code actions on the warning of `Pear tart`
-- **THEN** the answer holds `Rename page to Pear-tart` with a `disabled.reason` that starts `cannot rename:`, and a client without `disabledSupport` gets no action for the warning
+- **THEN** the answer contains `Rename page to Pear-tart` with a `disabled.reason` that starts `cannot rename:`, and a client without `disabledSupport` gets no action for the warning
 
 #### Scenario: Drop a comma
 
 - **WHEN** a client asks for code actions on the warning of the page `Link a Page, Follow It`
-- **THEN** the answer holds `Rename page to Link-a-Page-Follow-It`
+- **THEN** the answer contains `Rename page to Link-a-Page-Follow-It`
