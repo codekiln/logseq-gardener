@@ -67,7 +67,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				- ```text
 				  - Capture a thought
 				  ```
-			- The space after the dash came from logseq-gardener: the first character you type after a lone `-` follows a space. Each bullet is a block, and a page's file is a list of blocks.
+			- logseq-gardener typed the space after the dash: when you type a character right after a lone `-`, the plugin puts a space before it. Each bullet is a block, and a page's file is a list of blocks.
 		- ### 4. Start the next block and nest it
 			- Still in Insert mode, press Enter (logseq-gardener). The next line starts with `- `, as Enter does in Logseq. Press `Tab` (logseq-gardener), and the new block moves under `Capture a thought`, with the one level of indent that Logseq uses. Type `Nest this under it`:
 				- ```text
