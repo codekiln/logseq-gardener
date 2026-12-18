@@ -1,5 +1,5 @@
 tags:: [[Diataxis/Reference]]
-see-also:: [[lsg/How To/Edit a Logseq Graph in Neovim]], [[lsg/Tutorial/Neovim/Follow Links Between Pages]]
+see-also:: [[lsg/How To/Edit a Logseq Graph in Neovim]], [[lsg/Tutorial/Neovim/Follow Links Between Pages]], [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]]
 
 - # Neovim Cheat Sheet
 	- ## Overview
@@ -9,7 +9,7 @@ see-also:: [[lsg/How To/Edit a Logseq Graph in Neovim]], [[lsg/Tutorial/Neovim/F
 	- ## Check the server
 		- | Task | LazyVim | Notes |
 		  | --- | --- | --- |
-		  | See which servers attached | `<Space>cl` | Look for `logseq_gardener` with your garden folder as its root. `q` closes the window. |
+		  | See which servers attached | `<Space>cl` | Look for `logseq_gardener` with your garden folder as its root. Type `logseq` to filter the list and `Esc` closes the window. `:Lsg status` below gives a shorter answer. |
 		  | Full health report | `:checkhealth lsg` | Neovim, `lsg`'s version, the garden and the client. Each warning gives its fix. |
 		  | What the server read | `:Lsg status` | The garden, its pages and journals, and the server's version. |
 		  | Read the server's log | `:lua vim.cmd.edit(vim.lsp.log.get_filename())` | |

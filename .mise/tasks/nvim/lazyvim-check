@@ -55,6 +55,10 @@ nvim --headless "+Lazy! install" +qa >/dev/null 2>&1 || true
 cd "$work/garden"
 nvim --headless "pages/Recipes.md" \
   -c "lua local ok, err = pcall(dofile, '$root/tests/nvim/lazyvim.lua') if not ok then io.stderr:write('error: ' .. tostring(err) .. '\\n') vim.cmd('cquit 1') end"
+# The first minutes in a new page, on a fresh copy of the fixture.
+rm -rf "$work/garden" && cp -R "$fixture" "$work/garden" && cd "$work/garden"
+nvim --headless "pages/Recipes.md" \
+  -c "lua local ok, err = pcall(dofile, '$root/tests/nvim/first_session.lua') if not ok then io.stderr:write('error: ' .. tostring(err) .. '\\n') vim.cmd('cquit 1') end"
 
 # Block references through blink.cmp's menu, in a new, empty folder that the script fills with a
 # small Logseq graph.

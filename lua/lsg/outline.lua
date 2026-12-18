@@ -372,9 +372,47 @@ end
 M.indent_outdent_block = indent_outdent_block
 M.move_block = move_block
 
+-- Give a new, empty buffer of a page with no file one empty bullet, as Logseq saves an empty block.
+-- The file appears when the person saves the buffer.
+---@param buf integer
+function M.seed_bullet(buf)
+  if not vim.api.nvim_buf_is_valid(buf) or vim.bo[buf].modified then
+    return
+  end
+  if vim.api.nvim_buf_line_count(buf) ~= 1 or vim.api.nvim_buf_get_lines(buf, 0, 1, false)[1] ~= "" then
+    return
+  end
+  local name = vim.api.nvim_buf_get_name(buf)
+  if name == "" or vim.uv.fs_stat(name) then
+    return
+  end
+  vim.api.nvim_buf_set_lines(buf, 0, -1, false, { "-" })
+end
+
 -- Set the editing options and keys in a Logseq graph buffer.
 ---@param buf integer
 function M.attach(buf)
+  -- A page with no file opens holding one empty bullet. A journal gets its bullet from `:Lsg journal`,
+  -- because the server may write a template into it.
+  local root = garden_root(buf)
+  local name = vim.api.nvim_buf_get_name(buf)
+  if root and vim.startswith(name, root .. "/pages/") then
+    vim.schedule(function()
+      M.seed_bullet(buf)
+    end)
+  end
+  -- The first character typed after a line's lone `-` starts the block's text after a space. A second
+  -- `-` stays, so `--` and `---` type as written.
+  vim.api.nvim_create_autocmd("InsertCharPre", {
+    group = vim.api.nvim_create_augroup("lsg-empty-bullet-" .. buf, { clear = true }),
+    buffer = buf,
+    callback = function()
+      local line = vim.api.nvim_get_current_line()
+      if vim.v.char ~= " " and vim.v.char ~= "-" and line:match("^%s*%-$") and vim.fn.col(".") == #line + 1 then
+        vim.v.char = " " .. vim.v.char
+      end
+    end,
+  })
   -- In Logseq, Enter at the end of a block starts a new block at the same level, and Enter
   -- inside a block splits it. Neovim's Markdown ftplugin keeps `- ` to a list item's first line
   -- (`fb:-`) and leaves `r` and `o` out of `formatoptions`. With `b:-`, `r` and `o`, the new line

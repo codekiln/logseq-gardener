@@ -224,6 +224,9 @@ follow("[[Fruit/Quince]]", "pages/Fruit___Quince.md")
 if vim.uv.fs_stat(garden .. "/pages/Fruit___Quince.md") then
   fail("go to definition created pages/Fruit___Quince.md")
 end
+-- Opening a page with no file seeds its buffer with a bullet, and the server counts an open
+-- buffer's text. Close the buffer, so the pages after this step see Fruit/Quince as a page with no file.
+vim.api.nvim_buf_delete(vim.fn.bufnr(garden .. "/pages/Fruit___Quince.md"), { force = true })
 
 -- :Lsg journal opens a journal with a file, one without a file, and today's.
 local function journal(argument, expected)

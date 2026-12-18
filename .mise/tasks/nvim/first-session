@@ -1,0 +1,100 @@
+#!/usr/bin/env bash
+#MISE description="Play the first session of the LazyVim Logseq book in a real terminal: run LazyVim inside tmux on a copy of the docs graph, press the keys of chapters 2 and 3, and check what the screen shows and what the saved files hold"
+#USAGE flag "-h --help" help="Show task help"
+#USAGE flag "--keep" help="Leave the tmux session and the graph copy in place"
+set -euo pipefail
+
+root=$(git rev-parse --show-toplevel)
+command -v tmux >/dev/null || { echo "error: tmux is not installed" >&2; exit 1; }
+
+# The LazyVim profile that `nvim:lazyvim-check` builds and keeps in target/.
+mise run nvim:lazyvim-check >/dev/null
+state="$root/target/lazyvim-check"
+work=$(mktemp -d "${TMPDIR:-/tmp}/lsg-first-session.XXXXXX")
+graph="$work/graph"
+cp -R "$root/logseq-gardener-docs" "$graph"
+# The docs graph keeps a project log in journals/, which may already hold today.
+rm -f "$graph/journals/$(date +%Y_%m_%d).md"
+sock="lsg-first-session-$$"
+cleanup() {
+  tmux -L "$sock" kill-server 2>/dev/null || true
+  if [ -z "${keep:-}" ]; then rm -rf "$work"; fi
+}
+trap cleanup EXIT
+keep="${usage_keep:-}"
+
+env_prefix="PATH='$root/target/release':\$PATH XDG_CONFIG_HOME='$state/config' XDG_DATA_HOME='$state/data' XDG_CACHE_HOME='$state/cache' XDG_STATE_HOME='$state/state'"
+tmux -L "$sock" new-session -d -s t -x 150 -y 45 -c "$graph" "bash --noprofile --norc"
+send() { tmux -L "$sock" send-keys -t t "$@"; }
+type_text() { tmux -L "$sock" send-keys -t t -l "$1"; }
+screen() { tmux -L "$sock" capture-pane -t t -p; }
+fail() { echo "error: $1" >&2; echo "--- screen ---" >&2; screen >&2; exit 1; }
+# Wait up to 20 seconds for `text` on the screen.
+await() {
+  for _ in $(seq 1 100); do
+    if screen | grep -qF -- "$1"; then echo "screen shows: $1"; return 0; fi
+    sleep 0.2
+  done
+  fail "the screen never showed: $1"
+}
+
+send "export $env_prefix; cd '$graph'; nvim pages/lsg.md" Enter
+await "lsg.md"
+
+# Chapter 1: the server reads the graph.
+for _ in $(seq 1 150); do
+  send Escape
+  type_text ":Lsg status"; send Enter
+  if screen | grep -q "pages and .* journals"; then break; fi
+  sleep 0.4
+done
+await "pages and"
+
+# Chapter 2: today's journal, a thought, a nested thought.
+type_text '\jj'
+await "$(date +%Y_%m_%d).md"
+# A new buffer gets its language server a moment after it opens.
+sleep 4
+type_text 'ACapture a thought'
+sleep 1
+await "- Capture a thought"
+send Enter
+sleep 1
+send Tab
+sleep 1
+type_text 'Nest this under it'
+sleep 1
+
+# Chapter 3: complete a link, link a new page, follow it and come back.
+# The menu follows each letter, so type the name at a person's pace; a script's burst can outrun it.
+type_text ' and read [['
+for letter in I n s t a l l ' ' w i t h; do type_text "$letter"; sleep 0.2; done
+await "lsg/How To/Install with mise"
+send Enter
+sleep 0.5
+type_text ' and plan [[Weekend Plan'
+sleep 1
+send Escape
+sleep 0.5
+send K
+await "This page has no file"
+send Escape
+sleep 0.5
+send g d
+sleep 1.5
+type_text 'AFind a quiet hour'
+sleep 0.5
+send Escape
+send C-o
+sleep 1
+type_text ':wall'; send Enter
+sleep 1
+type_text ':qa'; send Enter
+sleep 1
+
+journal=$(ls "$graph"/journals/"$(date +%Y_%m_%d)".md)
+want_journal=$'- Capture a thought\n\t- Nest this under it and read [[lsg/How To/Install with mise]] and plan [[Weekend Plan]]'
+[ "$(cat "$journal")" = "$want_journal" ] || fail "the journal holds: $(cat -A "$journal")"
+echo "the journal holds the nested thought and both links"
+[ "$(cat "$graph/pages/Weekend Plan.md")" = "- Find a quiet hour" ] || fail "Weekend Plan.md holds: $(cat -A "$graph/pages/Weekend Plan.md")"
+echo "pages/Weekend Plan.md holds the new line"
