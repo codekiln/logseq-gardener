@@ -1,6 +1,6 @@
--- The two quick ways to start a task in LazyVim, on a copy of the LSP fixture graph: LazyVim's
--- keymap picker, `<leader>sk`, finds `\t` by "todo" and by "task", and typing `/todo` on a new
--- page's empty bullet lists `TODO` first in blink.cmp's menu and writes `- TODO ` when accepted.
+-- Checks, in LazyVim on a copy of the LSP fixture graph, that LazyVim's keymap picker, `<leader>sk`,
+-- lists `\t` for the searches "todo" and "task", and that typing `/todo` on a new page's empty
+-- bullet lists `TODO` first in blink.cmp's menu and writes `- TODO ` when accepted.
 -- Run by `mise run nvim:lazyvim-check`.
 local function fail(message)
   io.stderr:write("error: " .. message .. "\n")
