@@ -496,7 +496,7 @@ function M.repeat_open()
   set_repeat(count, state.text)
 end
 
--- The `o` that has opened a block and waits for insert mode to end.
+-- The count, text and copies of the `o` whose insert mode has just ended, kept until `M.finish_open` runs.
 local pending_open
 
 -- Run by `o` after insert mode ends, before any key typed after it: add the blocks the rest of
@@ -513,9 +513,9 @@ function M.finish_open()
   set_repeat(state.count, state.text)
 end
 
--- Wait for the insert mode that `o` starts to end, then read the text typed after `prefix`, the
--- keys that wrote the bullet, and run `M.finish_open`. `copies` is the count of blocks to write
--- in all, or 1 when Neovim's own `o` writes them.
+-- When the insert mode that `o` started ends, read the text typed after the bullet, run
+-- `M.finish_open`, and remove this autocommand. `prefix` holds the keys that wrote the bullet.
+-- `copies` is the number of blocks lsg writes in all, or 1 when Neovim's own `o` writes them.
 local function finish_after_insert(buf, count, prefix, copies)
   pending_open = nil
   vim.api.nvim_create_autocmd("ModeChanged", {
@@ -608,8 +608,8 @@ function M.attach(buf)
   -- `o` on a block with properties or other lines below its first line, and Enter at the end of
   -- that first line, open the new block after those lines, which stay on the block. Enter inside
   -- the line still splits the block, and Enter at the end of a later line continues the block.
-  -- `.` repeats it, as `M.repeat_open` describes. With a count, lsg writes the blocks after the
-  -- first, because Neovim's own count would repeat the keys that write the first block's bullet.
+  -- `.` repeats it, as the comment above `repeat_state` describes. With a count, lsg writes the blocks
+  -- after the first, because Neovim's own count would repeat the keys that write the first block's bullet.
   vim.keymap.set("n", "o", function()
     local count = vim.v.count1
     local move, bullet = keys_to_open_below_block(vim.fn.line("."))
