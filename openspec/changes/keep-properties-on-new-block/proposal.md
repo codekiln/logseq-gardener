@@ -1,6 +1,6 @@
 ## Why
 
-In a Logseq graph buffer, `o` or Enter at the end of a block's first line opens the new block right below that line, above the block's property lines, such as `id:: …` and `collapsed:: true`, and its other lines. Logseq then reads those lines as the new block's, so a block reference to the old block breaks. Logseq keeps them on the old block. codekiln found this while fixing [Issue #1224 · o and Enter on a block with children make the new block the parent of those children](https://github.com/codekiln/logseq-gardener/issues/1224): [Issue #1225 · o and Enter on a block's first line put the new block above the block's properties](https://github.com/codekiln/logseq-gardener/issues/1225).
+In a Logseq graph buffer, `o` or Enter at the end of a block's first line opens the new block right below that line, above the block's property lines such as `id:: …` and `collapsed:: true`. When Logseq next reads the file, those property lines belong to the new block, so a block reference to the old block breaks. Logseq's own Enter keeps `id::` and `collapsed::` on the old block. codekiln found this bug while fixing [Issue #1224 · o and Enter on a block with children make the new block the parent of those children](https://github.com/codekiln/logseq-gardener/issues/1224), and [Issue #1225 · o and Enter on a block's first line put the new block above the block's properties](https://github.com/codekiln/logseq-gardener/issues/1225) tracks it.
 
 ## What Changes
 
