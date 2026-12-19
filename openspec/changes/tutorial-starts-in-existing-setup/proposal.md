@@ -8,9 +8,9 @@ The LazyVim Logseq book starts every reader in a second LazyVim and a practice c
 - The second LazyVim (`NVIM_APPNAME`) is dropped: taking the plugin out of an everyday LazyVim is one file and `:Lazy clean`, so a whole copy costs more setup than it saves. A practice copy of the documentation graph stays, in an optional section that starts collapsed, for a reader with no graph or one who would rather keep lesson blocks out of theirs. The section opens with that reason.
 - Lesson 01's step to read `:Lsg status` points to `<Space>snl`, the key that shows the whole message again and keeps it on screen.
 - "Follow Links Between Pages" reads the documentation graph in the reader's existing clone. Its sibling `git worktree` is gone, because the lesson changes no file.
-- `mise run docs:check` fails when a Neovim tutorial names the practice copy outside a collapsed block, or shows a recall answer next to its question.
+- `mise run docs:check` fails when the practice copy appears outside a collapsed block in a Neovim tutorial, when a recall answer appears next to its question, or when the tutorial's Steps section opens with anything other than a "Where you are" block.
 - Further notes from codekiln in #1191 apply across the book: each recall question gets its own answer, collapsed; learning goals name what the reader gains, without mechanics; every key, command and behaviour says where it comes from; the book says "keymap", "block" and "save"; standard Vim keys are a prerequisite, not explained; terms such as block, graph, journal, keymap and local leader get their own pages; and lesson 02 gains a step on finding keymaps with `<Space>sk`.
-- The book plan, `experiments/neovim-tutorial/book-style.md` and the rule `goals.md` record the audience rule: a lesson's main path is codekiln's own setup, and a path for other readers is optional and comes second.
+- We add the same rule to the book plan, `experiments/neovim-tutorial/book-style.md` and `.rulesync/rules/goals.md`: a lesson's main path runs in the LazyVim the reader uses every day and in the reader's own graph, the setup codekiln uses, and a practice copy for other readers sits in a collapsed section after the main path.
 
 Page names stay as they are; [#1170](https://github.com/codekiln/logseq-gardener/pull/1170) renames the pages separately.
 
@@ -22,7 +22,7 @@ None.
 
 ### Modified Capabilities
 
-- `docs-graph`: new requirements that a Neovim tutorial starts in the reader's own setup with the practice copy in a collapsed block, and that each recall answer starts hidden, both checked by `mise run docs:check`.
+- `docs-graph`: new requirements that a Neovim tutorial starts in the reader's own setup with the practice copy in a collapsed block, that each recall answer starts hidden, and that each lesson's Steps section opens with a "Where you are" block, all checked by `mise run docs:check`.
 
 ## Impact
 
