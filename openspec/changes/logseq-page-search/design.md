@@ -72,9 +72,9 @@ The port gives each name its place in Logseq's index, computed from ClojureScrip
 
 Each completion item's `filterText` is the typed text, so every item ties on the editor's own match score and the editor keeps the order of `sortText`. The alternative, sending the name and relying on each editor's ranking, is what failed. Every completion list is marked incomplete. A client that kept a complete list would filter the next keystroke against the old typed text and hide every item. The client asks the server on each keystroke instead, which the budget covers.
 
-### Share the search, not one list of names
+### Completion and the published site run the same search over different page lists
 
-Completion, `lsg search` and the published site's browser engine run the same page search, checked by the same fixture. Each searches its own list of names. Logseq's `[[` menu offers pages that the published site leaves out on purpose: unpublished pages, link-only names, journals without files, property key pages and the pages Logseq creates in every graph. One list shared by both would either publish names the reader chose to keep private or leave names out of completion that Logseq offers.
+codekiln asked in [Issue #1204 · LazyVim completion lists an alias typed in another letter case below worse matches](https://github.com/codekiln/logseq-gardener/issues/1204) for completion to use the published site's search index. Completion uses the site's search code but keeps its own list of names, because Logseq's `[[` menu offers pages the site keeps private: unpublished pages, names that only links write, journals without files, property key pages and the pages Logseq creates in every graph. One list shared by both would either publish names a person chose to keep private or leave out names Logseq's menu offers. Completion, `lsg search` and the browser engine run the same port, and the same fixture checks it, so two names that appear in both lists come out in the same order in both. This falls short of the single index codekiln asked for.
 
 ### Keep the name list current as the reader types and saves
 
