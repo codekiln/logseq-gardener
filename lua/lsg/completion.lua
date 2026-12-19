@@ -38,11 +38,12 @@ function M.snippets_enabled()
   return not require("lsg.server").garden_root(0)
 end
 
--- The page name typed before the cursor and the column, counted from 1, where it starts, when the
--- command line holds `:Lsg page ` or the prompt that `:Lsg page` opens with no name.
+-- Returns the page name typed before the cursor and the column where that name starts, counted
+-- from 1. Returns nothing unless the command line holds `:Lsg page ` or is the prompt that
+-- `:Lsg page` opens when no name follows it.
 ---@param context blink.cmp.Context
 ---@return string?, integer?
-local function page_typed(context)
+local function typed_page_name(context)
   local before = context.line:sub(1, context.cursor[2])
   local kind = vim.fn.getcmdtype()
   if kind == ":" then
@@ -56,14 +57,15 @@ end
 
 -- Completes a page name after `:Lsg page ` for blink.cmp's command-line source, which `lazy.lua`
 -- points here. blink.cmp's own source asks `:Lsg` to complete only the text before the word under
--- the cursor, such as `Person/` for `Person/Tiago`, and filters what it gets itself, so the menu
--- missed every name past the server's first 100. This asks the server for the whole typed name
--- on each keystroke and keeps the server's order. Other command lines go to blink.cmp's source.
+-- the cursor, such as `Person/` for `Person/Tiago`, and filters the server's first 100 names
+-- itself, which can leave out the name being typed. `M.cmdline` asks the server for the whole
+-- typed name on each keystroke and keeps the server's order. Other command lines go to
+-- blink.cmp's source.
 ---@param source blink.cmp.Source blink.cmp's command-line source
 ---@param context blink.cmp.Context
 ---@param callback fun(response?: blink.cmp.CompletionResponse)
 function M.cmdline(source, context, callback)
-  local typed, start = page_typed(context)
+  local typed, start = typed_page_name(context)
   local client = typed and (server.client(0) or vim.lsp.get_clients({ name = server.name })[1])
   if not typed or not client or not server.offers(client, "lsg.pageNames") then
     return source:get_completions(context, callback)
