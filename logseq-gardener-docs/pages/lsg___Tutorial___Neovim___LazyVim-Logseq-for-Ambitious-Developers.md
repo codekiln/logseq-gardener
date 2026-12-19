@@ -13,17 +13,31 @@ see-also:: [[lsg/How To/Edit a Logseq Graph in Neovim]], [[lsg/Ref/Neovim Cheat 
 			    Foods___Fruits___Apple.md
 			    Foods___Fruits___Banana.md
 			  ```
-		- The second hierarchy is inside each page. At the heart of Logseq is the [[lsg/Block]]: a Markdown list item that can contain any Markdown and can have child blocks. A page can have several top-level blocks, each with children, grandchildren and so on.
-		- What I love most is how [[lsg/Logseq-Markdown]] reads as plain text. Markdown looks like tidy, readable web content in a browser, and unlike raw HTML, it reads just as well as a text file. In Logseq's Markdown, a thought I nest under another is indented under it in the file, so I see at a glance which thought belongs to which, in Neovim as much as in Logseq:
+		- This documentation graph works the same way. Its how-to pages are all named `lsg/How To/…`, so their files sit together in `pages/`, ahead of `lsg/Journal`, a page outside that namespace:
 			- ```text
-			  pages/Foods___Fruits___Apple.md
-
-			  - Varieties I've tried
-			  	- Honeycrisp
-			  		- Sweet and crisp; my favorite for eating raw
-			  	- Granny Smith
-			  		- Tart; the one I bake with
-			  - Goes well with [[Foods/Fruits/Banana]] in a smoothie
+			  pages/
+			    lsg___How To___Rotate the Release App Key.md
+			    lsg___How To___Run a Release.md
+			    lsg___How To___Set Up Release Automation.md
+			    lsg___How To___Update Dependencies.md
+			    lsg___How To___Use the Rust SDK.md
+			    lsg___Journal.md
+			  ```
+		- The second hierarchy is inside each page. At the heart of Logseq is the [[lsg/Block]]: a Markdown list item that can contain any Markdown and can have child blocks. A page can have several top-level blocks, each with children, grandchildren and so on.
+		- What I love most is how [[lsg/Logseq-Markdown]] reads as plain text. Markdown looks like tidy, readable web content in a browser, and unlike raw HTML, it reads just as well as a text file. In Logseq's Markdown, a thought I nest under another is indented under it in the file, so I see at a glance which thought belongs to which, in Neovim as much as in Logseq. Here is [[lsg/How To/Rotate the Release App Key]], a page of this graph, as text. At each `…`, I cut a long line short or left out blocks. Each step's heading is a block, and the instruction under it is a child block:
+			- ```text
+			  - # How To Rotate the Release App Key
+			  	- ## Overview
+			  		- Release automation signs in as the GitHub App `logseq-gardener-release` …
+			  	- ## Steps
+			  		- ### 1. Generate a new key
+			  			- On the App's [private keys page](…), select Generate a private key. …
+			  		- ### 2. Store the new key
+			  			- Run the store task with the downloaded file: …
+			  		- ### 3. Delete the old key
+			  			- Delete the old key on the [private keys page](…).
+			  	- ## Troubleshooting
+			  		- If the task stops because a tool is missing, install `op`, `fnox`, `gh` or `jq` …
 			  ```
 	- ## Why You'd Care
 		- Your garden is a folder of Markdown files that read well wherever you open them: as text in your editor, in Logseq's app, or as a website that `lsg publish` makes from it. You can search them with `grep`, track them with Git, and read them without Logseq.
