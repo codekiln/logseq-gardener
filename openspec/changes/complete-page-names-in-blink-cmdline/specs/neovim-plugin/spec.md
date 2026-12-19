@@ -52,7 +52,7 @@
 - **WHEN** a change removes the plugin's `root_dir` for `marksman`
 - **THEN** the task fails and says that Marksman attached to the page of a Logseq graph
 
-#### Scenario: The :Lsg page menu filters a short list
+#### Scenario: blink.cmp completes `Person/Tiago` from lsg's names for `Person/`
 
 - **WHEN** a change lets blink.cmp complete `:Lsg page Person/Tiago` from the names lsg gives for `Person/`
 - **THEN** the task fails and names the item the menu listed first
