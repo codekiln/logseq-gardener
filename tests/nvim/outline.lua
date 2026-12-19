@@ -76,7 +76,7 @@ vim.api.nvim_win_set_cursor(0, { 1, 0 })
 type_keys("A<CR>Quince<Esc>")
 expect({ "- Apple", "\t- Quince", "\t- Pear" }, "Enter at the end of - Apple")
 io.stdout:write("o and Enter on a block with children write its first child\n")
--- Tab then leaves the first child where it is, and <C-d> outdents it as before.
+-- <C-d> right after `o` outdents the new first child to the block's level.
 reset({ "- Apple", "\t- Pear" })
 vim.api.nvim_win_set_cursor(0, { 1, 0 })
 type_keys("oQuince<C-d><Esc>")
