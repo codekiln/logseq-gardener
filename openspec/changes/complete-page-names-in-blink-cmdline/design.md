@@ -30,4 +30,4 @@ Options compared:
 ## Risks / Trade-offs
 
 - [blink.cmp renames the provider, or changes how `override` passes the source] → The LazyVim check follows blink.cmp's latest commit, so it fails on such a change.
-- [The prompt with no name keeps blink.cmp's own completion where Snacks' input is off] → The override also handles a `@` command line whose completion is the plugin's `complete_page`.
+- [Where Snacks' input is turned off, `:Lsg page` with no name opens Neovim's own `input()` prompt, and blink.cmp would filter the short list there too] → The override answers that prompt as well, once it sees that the prompt completes with the plugin's `complete_page`.
