@@ -365,7 +365,8 @@ class InstallBuildBenchTest(unittest.TestCase):
 class NoOpBuildBenchTest(unittest.TestCase):
     def test_the_in_process_no_op_is_compared_by_the_median_of_paired_rounds(self):
         # Issue #1256: the runner slowed after the first plain build, so the fastest no-op build is
-        # a second slower than the fastest plain build, while each round differs by 10 ms or less.
+        # one second slower than the fastest plain build. Only the first round holds that second; the
+        # other rounds differ by 10 ms or less, so the median of the rounds is 10 ms.
         results = {'SDK example without plugins': {'seconds': [20.0, 21.0, 21.0]},
                    'in-process no-op with blocks': {'seconds': [21.01, 21.01, 21.0]}}
         added = build_bench.added_ms(results, 'in-process no-op with blocks', 'SDK example without plugins')
