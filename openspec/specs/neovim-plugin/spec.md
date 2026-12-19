@@ -159,7 +159,8 @@ Each setting SHALL be local to the buffer or its windows.
 
 Unless the option `editing` is `false`, a `markdown` buffer in a Logseq graph SHALL:
 
-- write `- ` at the start of each new line that Enter, `o` or `O` opens, through `comments` holding `b:-` and `formatoptions` holding `r` and `o`, and indent that line as follows:
+- write `- ` at the start of each new line that Enter, `o` or `O` opens, through `comments` holding `b:-` and `formatoptions` holding `r` and `o`;
+- indent each new line from Enter, `o` or `O` through `indentexpr`:
   - after a block whose children are in a closed fold, at the folded block's indent, as Logseq's Enter does on a collapsed block;
   - after a block whose children are showing, at its first child's indent, so the new block becomes the block's first child, as Logseq 0.10.15's Enter does on a block with children ([editor.cljs#L428-L453](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L428-L453));
   - anywhere else, at the indent of the line the cursor was on;
