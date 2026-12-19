@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Run lsg's Neovim plugin inside LazyVim, with its Markdown extra and a second spec that gives nvim-lspconfig an init, and check that lsg lsp attaches to a fixture page, that the garden keys exist and open today's journal, that the window folds with the server and that LazyVim will not format the page on save, that blink.cmp's Path source is off, that Tab indents a block with its children, that Marksman and markdownlint stay out of the Logseq graph and that no default key meets a LazyVim key"
+#MISE description="Run lsg's Neovim plugin inside LazyVim, with its Markdown extra and a second spec that gives nvim-lspconfig an init, and check that lsg lsp attaches to a fixture page, that the garden keys exist and open today's journal, that the window folds with the server and that LazyVim will not format the page on save, that blink.cmp's Path source is off, that Tab indents a block with its children, that Marksman and markdownlint stay out of the Logseq graph, that no default key meets a LazyVim key and that blink.cmp's menu after `:Lsg page ` lists the server's best name for the whole typed name first"
 #USAGE flag "-h --help" help="Show task help"
 set -euo pipefail
 
@@ -50,6 +50,9 @@ work=$(mktemp -d "${TMPDIR:-/tmp}/lsg-lazyvim-check.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 cp -R "$fixture" "$work/garden"
 
+# lazy.nvim keeps the plugin's lazy.lua in a cache that outlives a change to the checkout, and CI
+# caches the folder, so the check reads lazy.lua afresh each run.
+rm -f "$state/state/nvim/lazy/pkg-cache.lua"
 # Install the plugins once, then run the check.
 nvim --headless "+Lazy! install" +qa >/dev/null 2>&1 || true
 cd "$work/garden"
@@ -59,3 +62,10 @@ nvim --headless "pages/Recipes.md" \
 rm -rf "$work/garden" && cp -R "$fixture" "$work/garden" && cd "$work/garden"
 nvim --headless "pages/Recipes.md" \
   -c "lua local ok, err = pcall(dofile, '$root/tests/nvim/first_session.lua') if not ok then io.stderr:write('error: ' .. tostring(err) .. '\\n') vim.cmd('cquit 1') end"
+# The `:Lsg page` menu, on a fresh copy with more than 100 pages under `Person/` whose names sort
+# before `Person/Tiago Forte`.
+rm -rf "$work/garden" && cp -R "$fixture" "$work/garden" && cd "$work/garden"
+for n in $(seq -w 1 120); do printf -- '- A person.\n' >"pages/Person___Aaron $n.md"; done
+printf -- '- Author of Building a Second Brain.\n' >"pages/Person___Tiago Forte.md"
+nvim --headless "pages/Recipes.md" \
+  -c "lua local ok, err = pcall(dofile, '$root/tests/nvim/page_cmdline.lua') if not ok then io.stderr:write('error: ' .. tostring(err) .. '\\n') vim.cmd('cquit 1') end"

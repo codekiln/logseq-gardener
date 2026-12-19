@@ -1,0 +1,33 @@
+## Context
+
+[Issue #1217](https://github.com/codekiln/logseq-gardener/issues/1217) holds the reproduction. In blink.cmp at 78336bc, the command-line source (`lua/blink/cmp/sources/cmdline/init.lua`) cuts the current argument at the start of the keyword under the cursor, calls `getcompletion()` with the text before it, and answers with `is_incomplete_forward = false`. blink.cmp then filters and ranks the items with its own fuzzy matcher as the person types, without asking again until a new word starts. `/` and space end a keyword, so for `:Lsg page Person/Tiago` the plugin's completion function receives `Person/`, and for `:Lsg page Tiago` it receives an empty name. The server answers `lsg.pageNames` with at most 100 names, so a namespace with more pages than that loses the wanted name before blink.cmp filters.
+
+Options compared:
+
+- **Answer for blink.cmp on `:Lsg page`.** blink.cmp lets a provider's spec override a source's functions (`sources.providers.<id>.override`). The plugin already ships an optional blink.cmp spec in `lazy.lua`. Overriding `get_completions` of the `cmdline` provider gives the plugin the whole line and cursor, so it can ask for the whole typed name and mark the list incomplete. Other command lines pass through unchanged.
+- **Return every name under the namespace.** The 100-name limit would go for this path, and blink.cmp's matcher would rank the names. Its ranking disagrees with Logseq's `[[` order, which [PR #1215](https://github.com/codekiln/logseq-gardener/pull/1215) adopts for completion, and an empty name would send every page of the graph on each new word.
+- **Open a picker for `:Lsg page`.** A picker searches the whole name, but it changes the command for every editor and setup to fix one completion plugin's menu, and the command line's completion would still be wrong.
+
+## Goals / Non-Goals
+
+**Goals:**
+
+- In LazyVim with no configuration, `:Lsg page` and `\p` list the server's names for the whole typed name, in the server's order.
+- The LazyVim check catches a return of the bug and tests the checkout's `lazy.lua`.
+
+**Non-Goals:**
+
+- Completing `:Lsg page` names in Snacks' input prompt, which LazyVim uses for `vim.ui.input`. `:Lsg page` with no name opens that prompt in LazyVim, and its completion is a separate question.
+
+## Decisions
+
+- **Override the `cmdline` provider's `get_completions` in `lazy.lua`.** It reaches every blink.cmp setup that loads the plugin with lazy.nvim, as the Path and Snippets settings beside it do, and it adds no source name a person must list. A separate source would need adding to `cmdline.sources`, which would replace LazyVim's or the person's own list.
+- **Give every item the typed name as its `filterText` and the server's rank as its `sortText`.** Every item then ties on blink.cmp's score, so the menu keeps the server's order. PR #1215 uses the same method for `[[` completion.
+- **Replace the whole typed name.** A page name can hold spaces and `/`, so the item's edit runs from the start of the name to the cursor, and the menu label is the whole name.
+- **Ask asynchronously and cancel on the next keystroke.** The request goes through the client's `request`, and the function blink.cmp receives cancels it.
+- **Delete lazy.nvim's `pkg-cache.lua` in the LazyVim check.** lazy.nvim stores each plugin's `lazy.lua` there, and CI caches the folder, so a change to `lazy.lua` was invisible to the check. On the first run of this change the check read the old `lazy.lua` and failed with the fix in place.
+
+## Risks / Trade-offs
+
+- [blink.cmp renames the provider, or changes how `override` passes the source] → The LazyVim check follows blink.cmp's latest commit, so it fails on such a change.
+- [The prompt with no name keeps blink.cmp's own completion where Snacks' input is off] → The override also handles a `@` command line whose completion is the plugin's `complete_page`.
