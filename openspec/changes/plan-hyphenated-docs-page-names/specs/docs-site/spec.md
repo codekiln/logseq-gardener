@@ -25,7 +25,7 @@
 - **WHEN** a reader opens `https://codekiln.github.io/logseq-gardener/lsg/Ref/Static%20Search%20Data/`, which the help of earlier releases prints
 - **THEN** the browser opens `lsg/Ref/Static-Search-Data/`
 
-#### Scenario: An earlier title that was not only respelled
+#### Scenario: An old alias that became a redirect
 
 - **WHEN** a reader opens `lsg/How%20To/Edit%20a%20Garden%20in%20Neovim/`
 - **THEN** the browser opens `lsg/How-To/Edit-a-Logseq-Graph-in-Neovim/`

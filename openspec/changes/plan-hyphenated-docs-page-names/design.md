@@ -71,7 +71,7 @@ Alternatives considered: `yyyy-MM-dd-EEE` matches the encode garden's format mor
 
 `lsg rename OLD NEW` writes to disk the rename plan that [`GardenIndex::rename_page` in `index/rename.rs:676`](https://github.com/codekiln/logseq-gardener/blob/cbf77b56666ccca916115cb798be5ee8e49a0bf3/crates/logseq-gardener-sdk/src/index/rename.rs#L676) already builds for `lsg lsp`: the same edits, file renames, merge and refusals. `--dry-run` prints the files it would change and writes nothing. It is the first `lsg` command that writes to a garden, and it prints each file it changes.
 
-The docs rename then runs `lsg rename` for each row of `rename-map.tsv`, namespace parents first, so `lsg/How To` renames every page under it in one step.
+A worker renames the docs pages with `lsg rename`, namespace parents first. Renaming `lsg/How To` to `lsg/How-To` also renames the pages under it, so `lsg/How To/Install with mise` becomes `lsg/How-To/Install with mise`. The worker then renames each of those pages to its title in `rename-map.tsv`, such as `lsg/How-To/Install-with-mise`.
 
 Alternatives considered: driving `lsg lsp` from headless Neovim, as `mise run lsp:nvim-check` does, needs no new command but makes Neovim a requirement for a batch rename; a one-off script that edits files would repeat the rename rules outside `lsg`, which codekiln asked to avoid in [Issue #1062 · Rename the docs site's pages to hyphenated names, so each URL matches its page name](https://github.com/codekiln/logseq-gardener/issues/1062). A command also gives codekiln's later conversion of the encode garden a tool that agents and scheduled tasks can run.
 
@@ -91,7 +91,7 @@ Alternatives considered: a separate `mise run docs:names` task would check only 
 
 `:lsg/redirects` maps each old page name to its current one, such as `{"lsg/How To/Install with mise" "lsg/How-To/Install-with-mise"}`. With `--redirect-old-urls` and readable URLs, the publisher writes a redirect page at each old name's route, built like the existing digest redirects. An entry whose target is not published, or whose old route is a published page's route, fails the build.
 
-When `lsg rename` renames a page that a `:lsg/redirects` entry points at, it changes that entry to point at the new name, so each old URL opens the page in one step. The publisher fails on an entry whose target is itself an old name, so the list has to stay direct when codekiln later regroups the docs namespaces, such as `How-To`. This change keeps the namespaces as they are.
+When `lsg rename` renames a page that a `:lsg/redirects` entry points at, it changes the entry to the page's new name. The publisher fails the build on an entry whose target is not a published page, so this update keeps the build passing when codekiln renames docs pages again, such as moving the `How-To` pages into another namespace.
 
 Alternatives considered: keeping each old name as an `alias::` and redirecting it as [Issue #1154 · Redirect a page's alias URLs to the page in a site with readable URLs](https://github.com/codekiln/logseq-gardener/issues/1154) proposes would add a non-URL-safe name per page to Logseq's `[[` menu; a `404.html` that guesses the hyphenated route needs JavaScript and handles only renames that changed spaces. The list is explicit, works without JavaScript and is easy to review in a pull request.
 

@@ -25,7 +25,7 @@
 
 ## 5. Rename the docs pages ([Issue #1062 · Rename the docs site's pages to hyphenated names, so each URL matches its page name](https://github.com/codekiln/logseq-gardener/issues/1062))
 
-- [ ] 5.1 Run `lsg rename` for each changed row of `rename-map.tsv`, namespace parents first, and confirm each file name matches the map
+- [ ] 5.1 Run `lsg rename` on each namespace parent in `rename-map.tsv`, then on each page under it by the title it has after the parent's rename, and check each file name against the map
 - [ ] 5.2 Set `:lsg/url-safe-page-names true` and `:lsg/redirects` with every old title and `lsg/How To/Edit a Garden in Neovim`, remove that alias, and update `:favorites`
 - [ ] 5.3 Set `:journal/page-title-format "yyyy-MM-dd"`, add each journal's earlier title, such as `Dec 18th, 2026`, to `:lsg/redirects`, and confirm the built site publishes each journal at its `yyyy-MM-dd` URL
 - [ ] 5.4 Pass `--redirect-old-urls` in `.mise/tasks/docs/site`
