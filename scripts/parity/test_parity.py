@@ -362,6 +362,23 @@ class InstallBuildBenchTest(unittest.TestCase):
         self.assertAlmostEqual(noisy['install']['added_ms'], 10, places=3)
 
 
+class NoOpBuildBenchTest(unittest.TestCase):
+    def test_the_in_process_no_op_is_compared_by_the_median_of_paired_rounds(self):
+        # Issue #1256: the runner slowed after the first plain build, so the fastest no-op build is
+        # a second slower than the fastest plain build, while each round differs by 10 ms or less.
+        results = {'SDK example without plugins': {'seconds': [20.0, 21.0, 21.0]},
+                   'in-process no-op with blocks': {'seconds': [21.01, 21.01, 21.0]}}
+        added = build_bench.added_ms(results, 'in-process no-op with blocks', 'SDK example without plugins')
+        self.assertAlmostEqual(added, 10, places=3)
+        self.assertAlmostEqual(results['in-process no-op with blocks']['added_ms'], 10, places=3)
+
+    def test_a_no_op_that_slows_every_round_still_adds_its_time(self):
+        results = {'lsg without plugins': {'seconds': [20.0, 22.0, 20.1]},
+                   'process no-op with blocks': {'seconds': [21.0, 23.0, 21.1]}}
+        self.assertAlmostEqual(build_bench.added_ms(results, 'process no-op with blocks', 'lsg without plugins'),
+                               1000, places=3)
+
+
 class OfflineBudgetTest(unittest.TestCase):
     LIMITS = {'offline': {'sw_kb': 5, 'sw_gzip_kb': 2, 'script_kb': 2, 'script_gzip_kb': 1, 'page_growth_kb': 0.6,
                           'page_growth_gzip_kb': 0.3, 'nav_overhead_ms': 50, 'memory_growth_mb': 2,
