@@ -90,8 +90,12 @@ sha=$(gh api "repos/$repo/git/ref/heads/main" --jq .object.sha)
 create() { gh api -X POST "repos/$repo/git/refs" -f ref="refs/$ref" -f sha="$sha" >/dev/null 2>&1; }
 
 if ! create; then
-  when=$(gh api "repos/$repo/issues/$issue/events" --paginate \
-    --jq "[.[] | select(.event == \"labeled\" and .label.name == \"$label\")] | last | .created_at // empty" | tail -n 1)
+  labels=$(gh issue view "$issue" --repo "$repo" --json labels --jq '.labels[].name')
+  when=""
+  if grep -qxF "$label" <<<"$labels"; then
+    when=$(gh api "repos/$repo/issues/$issue/events" --paginate \
+      --jq "[.[] | select(.event == \"labeled\" and .label.name == \"$label\")] | last | .created_at // empty" | tail -n 1)
+  fi
   if [ -z "$when" ]; then
     echo "#$issue is claimed by the branch claim/$issue" >&2
     exit 1
