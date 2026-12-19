@@ -24,18 +24,18 @@ On 2026-12-18, `mise run parity:menu` read the Logseq 0.10.15 app's `[[` menu he
 
 ### Measurements
 
-Measured on 2026-12-18 on an Intel Core i7-12700KF with 20 logical cores, release builds, on logseq-encode-garden at commit `bcdf69fceb1`, which has 16,089 page names in lsg's completion list. `mise run lsp:typing` types each text one character at a time after a bullet, `-` and a space, and times the completion request after each keystroke.
+Measured on 2026-12-19 on an Intel Core i7-12700KF with 20 logical cores, release builds, on logseq-encode-garden at [`5095bdf`](https://github.com/codekiln/logseq-encode-garden/commit/5095bdf6e569607d806ef89b8be8e5c5e69853fd), the commit CI pins. `mise run lsp:typing` types each text one character at a time after a bullet, `-` and a space, and times the completion request after each keystroke. `taskset` limited the cores.
 
 | Build | Cores | Page names, 95th percentile | Page names, slowest | Blocks after `((`, 95th percentile |
 | --- | --- | --- | --- | --- |
-| main at `cbf77b5` | 4 | 86.2 ms | 89.5 ms | 21.4 ms |
-| this change | 20 | 2.5 ms | 2.9 ms | 21.2 ms |
-| this change | 4 | 5.3 ms | 6.0 ms | 20.9 ms |
-| this change | 1 | 10.4 ms | 12.1 ms | 21.6 ms |
+| main at [`cbf77b5`](https://github.com/codekiln/logseq-gardener/commit/cbf77b5) | 4 | 92.6 ms | 127.3 ms | 19.8 ms |
+| this change | 20 | 2.6 ms | 3.1 ms | 17.1 ms |
+| this change | 4 | 4.8 ms | 6.7 ms | 17.8 ms |
+| this change | 1 | 9.5 ms | 11.0 ms | 18.9 ms |
 
-On main, a completion request rebuilt the page name list whenever the buffer's links changed. An editor's auto-pairing writes `]]` after `[[`, so every keystroke in a link changed the links: about 86 ms a keystroke with the closing brackets and about 30 ms without them.
+On main, a completion request rebuilt the page name list whenever the buffer's links changed. An editor's auto-pairing writes `]]` after `[[`, so every keystroke in a link changed the links, and each request paid for the rebuild.
 
-Other measurements:
+Other measurements, taken on 2026-12-18 on a local copy of logseq-encode-garden newer than the pinned commit, with 16,089 page names in lsg's completion list:
 
 - The page search alone, over the 16,089 names, for each prefix of `mise file task`: slowest 2.2 ms on 20 cores and 9.3 ms on one core. Building its index takes about 25 ms.
 - The browser engine's page search in Node 26 over the same names: slowest 31 ms, and 32 ms to build its index. The published site holds only published pages and their aliases, a shorter list.
