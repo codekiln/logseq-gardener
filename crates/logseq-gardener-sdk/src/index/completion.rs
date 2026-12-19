@@ -55,8 +55,8 @@ pub enum CompletionKind {
     PropertyKey,
     /// The value of the property with this key, in lower case.
     PropertyValue { key: String },
-    /// One name of the list in the value of `tags::`, `alias::`, `aliases::` or a key of the
-    /// garden's `:property/separated-by-commas`, whose key is this one in lower case.
+    /// The name after the last comma in the value of the property with this key, in lower case,
+    /// when the key is `tags`, `alias`, `aliases` or a key in the garden's `:property/separated-by-commas`.
     PropertyListValue { key: String },
     /// The path of a file beneath `assets/`, after `](../assets/` in a link or an image.
     AssetFile,
@@ -1141,9 +1141,9 @@ impl GardenIndex {
     }
 
     /// The names the garden writes in the values of a key whose value is a list of page
-    /// names, split as Logseq's `get-property-values` splits them: a value that names one
-    /// page or none is one entry, and a value that names several gives each name, written
-    /// `[[name]]` or `#name` when the value writes it so.
+    /// names, split as Logseq's `get-property-values` splits them. When a value names one
+    /// page or none, this lists the whole value. When a value names several pages, this lists
+    /// each name on its own, as `[[name]]` or `#name` when the value writes it that way.
     fn list_value_candidates(&self, key: &str, context: &CompletionContext) -> Vec<Candidate> {
         let typed = context.typed.trim();
         let space = if context.needs_space { " " } else { "" };
