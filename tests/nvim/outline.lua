@@ -66,6 +66,36 @@ type_keys("oQuince<Esc>")
 expect({ "- Apple", "\t- Pear", "\t- Quince" }, "o on - Pear")
 io.stdout:write("o after - Pear writes a new block at its level\n")
 
+-- `o` and Enter on a block with children start its first child, as Logseq's Enter does.
+reset({ "- Apple", "-", "\t- Pear", "\t\t- Asian" })
+vim.api.nvim_win_set_cursor(0, { 2, 0 })
+type_keys("oQuince<Esc>")
+expect({ "- Apple", "-", "\t- Quince", "\t- Pear", "\t\t- Asian" }, "o on a block with children")
+reset({ "- Apple", "\t- Pear" })
+vim.api.nvim_win_set_cursor(0, { 1, 0 })
+type_keys("A<CR>Quince<Esc>")
+expect({ "- Apple", "\t- Quince", "\t- Pear" }, "Enter at the end of - Apple")
+io.stdout:write("o and Enter on a block with children write its first child\n")
+-- <C-d> right after `o` outdents the new first child to the block's level.
+reset({ "- Apple", "\t- Pear" })
+vim.api.nvim_win_set_cursor(0, { 1, 0 })
+type_keys("oQuince<C-d><Esc>")
+expect({ "- Apple", "- Quince", "\t- Pear" }, "<C-d> after o on - Apple")
+-- `o` on a closed fold opens the new block after the fold, at the block's level.
+reset({ "- Apple", "\t- Pear", "- Plum" })
+vim.wo.foldmethod = "manual"
+vim.cmd("1,2fold")
+vim.api.nvim_win_set_cursor(0, { 1, 0 })
+type_keys("oQuince<Esc>")
+vim.cmd("normal! zE")
+expect({ "- Apple", "\t- Pear", "- Quince", "- Plum" }, "o on a closed fold")
+io.stdout:write("o on a closed fold writes a new block after it\n")
+-- `=` leaves an empty block with children as it is.
+reset({ "- Apple", "-", "\t- Pear" })
+vim.api.nvim_win_set_cursor(0, { 1, 0 })
+type_keys("gg=G")
+expect({ "- Apple", "-", "\t- Pear" }, "= over an empty block with children")
+
 -- `gq` wraps a long block at spaces outside links.
 reset({ "- one two three four five six seven [[a long page name]] eight nine ten eleven twelve" })
 vim.bo.textwidth = 40
