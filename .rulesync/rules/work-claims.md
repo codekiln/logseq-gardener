@@ -13,6 +13,6 @@ Several computers and agent sessions work on `lsg` at the same time. GitHub is t
 3. Do the work on a branch named `ghi-<issue>-<short-name>`. Push it and open a draft pull request early, with `Closes #<issue>` or `Refs #<issue>` in its description.
 4. When the pull request merges, the issue closes and the claim is no longer needed. When you stop without finishing, run `mise run work:claim --release <issue>`.
 
-Do not claim with a comment, and leave no comment in routine work. Write one short comment only when you hand the issue to someone else, saying where you left off. Say nothing in the repository about the computer you run on.
+Comment on an issue only when you hand it to someone else, and say in that comment where you left off. `mise run work:claim` records the claim with a branch and a label. This repository is public, so keep the name and details of your computer out of everything you write in it.
 
 A claim with no open pull request counts as abandoned after eight hours, and the next session may take it over.
