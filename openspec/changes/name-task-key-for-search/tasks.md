@@ -5,7 +5,7 @@
 
 ## 2. LazyVim check
 
-- [x] 2.1 Add `tests/nvim/find_task.lua`, which searches Snacks' keymap picker for `todo` and `task` and types `/todo` on a new page
+- [x] 2.1 Add `tests/nvim/find_task.lua`, which searches Snacks' keymap picker for `todo` and `task` and types `/todo` on one new page and `/t` on another
 - [x] 2.2 Run it from `.mise/tasks/nvim/lazyvim-check` on a fresh copy of the fixture, and name it in the task's description
 - [x] 2.3 Run `mise run nvim:lazyvim-check` and `mise run lsp:nvim-check`
 

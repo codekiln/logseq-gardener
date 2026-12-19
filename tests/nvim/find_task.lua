@@ -1,6 +1,7 @@
 -- Checks, in LazyVim on a copy of the LSP fixture graph, that LazyVim's keymap picker, `<leader>sk`,
--- lists `\t` for the searches "todo" and "task", and that typing `/todo` on a new page's empty
--- bullet lists `TODO` first in blink.cmp's menu and writes `- TODO ` when accepted.
+-- lists `\t` for the searches "todo" and "task", and that typing `/todo` on one new page's empty
+-- bullet and `/t` on another's lists `TODO` first in blink.cmp's menu and writes `- TODO ` when
+-- accepted.
 -- Run by `mise run nvim:lazyvim-check`.
 local function fail(message)
   io.stderr:write("error: " .. message .. "\n")
@@ -39,50 +40,67 @@ for _, search in ipairs({ "todo", "task" }) do
   say(("LazyVim's keymap picker lists \\t for the search %q"):format(search))
 end
 
--- `/todo` typed one character at a time on the empty bullet of a new page.
+-- `/todo`, and then `/t`, typed one character at a time on the empty bullet of a new page.
 local menu = require("blink.cmp.completion.list")
-vim.cmd.edit(vim.fn.fnameescape(vim.fn.getcwd() .. "/pages/Task scratch.md"))
-local buf = vim.api.nvim_get_current_buf()
+local cases = {
+  { typed = "/todo", page = "pages/Task scratch 1.md" },
+  { typed = "/t", page = "pages/Task scratch 2.md" },
+}
 
-local function check()
+local run_case
+
+local function check(case, buf, next_case)
   local first = menu.items and menu.items[1]
   if not first or first.label ~= "TODO" then
-    fail("typing /todo listed " .. vim.inspect(first and first.label) .. " first, not TODO")
+    fail(("typing %s listed %s first, not TODO"):format(case.typed, vim.inspect(first and first.label)))
   end
   require("blink.cmp").accept()
   vim.defer_fn(function()
     vim.cmd.stopinsert()
     local lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
     if not vim.deep_equal(lines, { "- TODO " }) then
-      fail("accepting TODO after /todo gave " .. vim.inspect(lines))
+      fail(("accepting TODO after %s gave %s"):format(case.typed, vim.inspect(lines)))
     end
-    say("typing /todo, blink.cmp lists TODO first, and accepting it writes - TODO ")
-    vim.cmd("qall!")
+    say(("typing %s, blink.cmp lists TODO first, and accepting it writes - TODO "):format(case.typed))
+    vim.defer_fn(function()
+      run_case(next_case)
+    end, 500)
   end, 1000)
 end
 
-local function start()
-  if #vim.lsp.get_clients({ name = "logseq_gardener", bufnr = buf }) == 0 then
-    return vim.defer_fn(start, 100)
+run_case = function(at)
+  local case = cases[at]
+  if not case then
+    return vim.cmd("qall!")
   end
-  vim.api.nvim_feedkeys("A", "t", false)
-  local chars = vim.split("/todo", "")
-  local function type_next(at)
-    if at > #chars then
-      -- The menu shows the answer to the last keystroke once blink.cmp has drawn it.
-      return vim.defer_fn(check, 1500)
+  vim.cmd.edit(vim.fn.fnameescape(vim.fn.getcwd() .. "/" .. case.page))
+  local buf = vim.api.nvim_get_current_buf()
+  local function start()
+    if #vim.lsp.get_clients({ name = "logseq_gardener", bufnr = buf }) == 0 then
+      return vim.defer_fn(start, 100)
     end
-    vim.api.nvim_feedkeys(chars[at], "t", false)
+    vim.api.nvim_feedkeys("A", "t", false)
+    local chars = vim.split(case.typed, "")
+    local function type_next(i)
+      if i > #chars then
+        -- The menu shows the answer to the last keystroke once blink.cmp has drawn it.
+        return vim.defer_fn(function()
+          check(case, buf, at + 1)
+        end, 1500)
+      end
+      vim.api.nvim_feedkeys(chars[i], "t", false)
+      vim.defer_fn(function()
+        type_next(i + 1)
+      end, 150)
+    end
     vim.defer_fn(function()
-      type_next(at + 1)
-    end, 150)
+      type_next(1)
+    end, 500)
   end
-  vim.defer_fn(function()
-    type_next(1)
-  end, 500)
+  start()
 end
 
 vim.defer_fn(function()
-  fail("the task check did not finish within 60 seconds")
-end, 60000)
-start()
+  fail("the task check did not finish within 90 seconds")
+end, 90000)
+run_case(1)

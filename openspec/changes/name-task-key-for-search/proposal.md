@@ -6,7 +6,7 @@ codekiln wanted a quick way to start a task while editing a Logseq page in LazyV
 
 - The which-key description of `\t` becomes `Next task state (TODO/LATER, DOING/NOW, DONE)`.
 - `mise run nvim:lazyvim-check` searches LazyVim's keymap picker for `todo` and for `task` in a Logseq page, and checks that the picker lists `\t`.
-- The same check types `- /todo` into a page and checks that blink.cmp's menu lists `TODO` first and that accepting `TODO` writes `- TODO `.
+- The same check types `/todo` on one new page and `/t` on another, and checks each time that blink.cmp's menu lists `TODO` first and that accepting `TODO` writes `- TODO `.
 
 ## Capabilities
 
@@ -16,7 +16,7 @@ None.
 
 ### Modified Capabilities
 
-- `neovim-plugin`: the description of `\t` names the task markers, and the LazyVim check finds `\t` by "todo" and "task" in LazyVim's keymap picker and completes `/todo`.
+- `neovim-plugin`: the description of `\t` names the task markers, and the LazyVim check finds `\t` by "todo" and "task" in LazyVim's keymap picker and completes `/todo` and `/t`.
 
 ## Impact
 

@@ -11,7 +11,7 @@ A check in the profile that `mise run nvim:lazyvim-check` builds, on 2026-12-19,
 **Goals:**
 
 - A search for "todo" or "task" in LazyVim's keymap picker finds `\t`.
-- The LazyVim check keeps `/todo` working as it works today.
+- The LazyVim check keeps `/todo` and `/t` working as they work today.
 
 **Non-Goals:**
 

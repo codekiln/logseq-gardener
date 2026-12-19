@@ -39,9 +39,9 @@ When which-key is installed, the plugin SHALL name the group at `<localleader>` 
 
 ## ADDED Requirements
 
-### Requirement: Find the task key and `/todo` in LazyVim
+### Requirement: Find the task key, `/todo` and `/t` in LazyVim
 
-In a Logseq page, `mise run nvim:lazyvim-check` SHALL check that LazyVim's keymap picker, which `<leader>sk` opens, lists the buffer's `\t` key for the search `todo` and for the search `task`. It SHALL also type `/todo` one character at a time on the empty bullet of a new page and check that blink.cmp's menu lists `TODO` first and that accepting `TODO` leaves the line `- TODO `.
+In a Logseq page, `mise run nvim:lazyvim-check` SHALL check that LazyVim's keymap picker, which `<leader>sk` opens, lists the buffer's `\t` key for the search `todo` and for the search `task`. It SHALL also type `/todo`, and then `/t`, one character at a time on the empty bullet of a new page, and check each time that blink.cmp's menu lists `TODO` first and that accepting `TODO` leaves the line `- TODO `.
 
 #### Scenario: Search the keymap picker for todo
 
@@ -51,4 +51,9 @@ In a Logseq page, `mise run nvim:lazyvim-check` SHALL check that LazyVim's keyma
 #### Scenario: Complete /todo on a new page
 
 - **WHEN** the check types `/todo` after the bullet of a new page and accepts the first item
+- **THEN** the first item was `TODO` and the line reads `- TODO `
+
+#### Scenario: Complete /t on a new page
+
+- **WHEN** the check types `/t` after the bullet of a new page and accepts the first item
 - **THEN** the first item was `TODO` and the line reads `- TODO `
