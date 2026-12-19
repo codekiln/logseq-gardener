@@ -369,6 +369,45 @@ local function move_block(up, top, bottom)
   return place(first, head_end, new, first + (head_end - last))
 end
 
+-- The indent of a line that Enter, `o` or `O` opens. A new block between a block and its first
+-- child becomes the first child, as Logseq 0.10.15's Enter does on a block with children; Logseq
+-- adds a sibling only after a block with no children or a collapsed one. Every other line keeps
+-- its indent: the function acts only on the bare bullet Neovim has just opened under the cursor,
+-- and `=`, which runs in operator-pending mode, changes nothing.
+-- https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L428-L453
+function M.indentexpr()
+  local lnum = vim.v.lnum
+  if vim.fn.mode(1):match("^no") or lnum < 2 or vim.fn.line(".") ~= lnum then
+    return -1
+  end
+  if not vim.fn.getline(lnum):match("^%s*%-%s*$") then
+    return -1
+  end
+  -- `o` on a closed fold opens the line after the fold, where Neovim copies the indent of the
+  -- fold's last line. The new block goes at the folded block's level.
+  local fold = vim.fn.foldclosed(lnum - 1)
+  if fold > 0 then
+    return vim.fn.indent(fold)
+  end
+  local lines = vim.api.nvim_buf_get_lines(0, 0, lnum + 1, false)
+  local starts, in_code = outline(lines)
+  if in_code[lnum] then
+    return -1
+  end
+  local above, below
+  for _, start in ipairs(starts) do
+    if start.lnum < lnum then
+      above = start
+    elseif start.lnum == lnum + 1 then
+      below = start
+    end
+  end
+  if not (above and below and below.width > above.width) then
+    return -1
+  end
+  return vim.fn.indent(below.lnum)
+end
+
 M.indent_outdent_block = indent_outdent_block
 M.move_block = move_block
 
@@ -413,8 +452,9 @@ function M.attach(buf)
       end
     end,
   })
-  -- In Logseq, Enter at the end of a block starts a new block at the same level, and Enter
-  -- inside a block splits it. Neovim's Markdown ftplugin keeps `- ` to a list item's first line
+  -- In Logseq, Enter at the end of a block starts a new block: the block's first child when the
+  -- block has children (see `M.indentexpr`), and its next sibling otherwise. Enter inside a block
+  -- splits it. Neovim's Markdown ftplugin keeps `- ` to a list item's first line
   -- (`fb:-`) and leaves `r` and `o` out of `formatoptions`. With `b:-`, `r` and `o`, the new line
   -- starts with `- ` at the block's indent. Vim's `<C-d>` then outdents the new block, as
   -- Logseq's Enter does on an empty last child, and `<C-u>` deletes the `- ` to continue the
@@ -427,6 +467,10 @@ function M.attach(buf)
   vim.bo[buf].shiftwidth = 0
   vim.bo[buf].formatoptions = vim.bo[buf].formatoptions:gsub("[ro]", "") .. "ro"
   vim.bo[buf].formatexpr = "v:lua.require'lsg.outline'.formatexpr()"
+  -- A new block between a block and its first child goes at the child's indent. `indentkeys`
+  -- keeps the indent from changing as the person types.
+  vim.bo[buf].indentexpr = "v:lua.require'lsg.outline'.indentexpr()"
+  vim.bo[buf].indentkeys = "o,O"
 
   -- Tab and Shift+Tab move the block and its children one level in or out, as Logseq does while
   -- editing a block; in visual mode they move the selected blocks, the selection follows them,
