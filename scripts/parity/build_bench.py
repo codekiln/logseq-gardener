@@ -2,12 +2,13 @@
 """Measure what build plugins add to a whole-garden build, and check the [build_plugins] budgets.
 
 Builds the garden without plugins and with each no-op fixture: the in-process example with blocks,
-and the Node process fixture without and with blocks. Each variant is compared with a build of the
-same binary without plugins: added time per published page, the lsg process's peak memory, and
-identical output. It also builds a copy of the garden with each first-party plugin turned on alone
-in its logseq/config.edn, and checks the added time per page against [plugins.<id>]
-build_ms_per_page: the median over paired rounds of the plugin copy's build time less that of a
-copy without the key.
+and the Node process fixture without and with blocks. The script compares each variant with a build
+of the same binary without plugins on added time per published page, the lsg process's peak memory
+and identical output. The added time is the median over paired rounds of the variant's build time
+less the plain build's in the same round. It also builds a copy of the garden with each first-party
+plugin turned on alone in its logseq/config.edn, and checks the added time per page against
+[plugins.<id>] build_ms_per_page: the median over paired rounds of the plugin copy's build time
+less that of a copy without the key.
 """
 import argparse
 import hashlib
@@ -99,14 +100,16 @@ def garden_with_install(garden, folder):
     return folder
 
 
-def added_ms(results, variant):
-    """The milliseconds the config key of `variant` adds to the whole build.
+def added_ms(results, variant, baseline='copy without key'):
+    """The milliseconds `variant` adds to the whole build over `baseline`.
 
-    The comparison is with a copy of the garden that has no key, because a hard-linked copy builds
-    a little slower than the original folder. The builds run in interleaved rounds, and the added
-    time is the median over the rounds of the variant's build time less the copy's in the same
-    round, so a slow moment of the machine, which hits both builds of a round, does not count."""
-    plain, keyed = results['copy without key']['seconds'], results[variant]['seconds']
+    For a config key, the baseline is a copy of the garden that has no key, because a hard-linked
+    copy builds a little slower than the original folder. The builds run in interleaved rounds, and
+    the added time is the median over the rounds of the variant's build time less the baseline's in
+    the same round, so a slow moment of the machine, which hits both builds of a round, does not
+    count. Subtracting the fastest plain build from the fastest variant build would count a slow
+    moment, because the two fastest builds can come from different rounds (issue #1256)."""
+    plain, keyed = results[baseline]['seconds'], results[variant]['seconds']
     added = statistics.median(k - p for p, k in zip(plain, keyed)) * 1000
     results[variant]['added_ms'] = added
     return added
@@ -134,7 +137,7 @@ def published_pages(site):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--garden', help='garden path (default: the encode garden from ghq)')
-    parser.add_argument('--runs', type=int, default=3, help='builds per variant; the fastest counts (default: 3)')
+    parser.add_argument('--runs', type=int, default=3, help='builds per variant, run in interleaved rounds (default: 3)')
     parser.add_argument('--output', help='write the measurements as JSON to this file')
     parser.add_argument('--install-only', action='store_true',
                         help='measure only the [install] build_ms row: a copy without the key and a copy with it')
@@ -215,14 +218,9 @@ def main():
         line = f'{name}: {result["best_seconds"]:.2f} s, peak {result["peak_mb"]:.0f} MB'
         if name in baseline_of:
             base = results[baseline_of[name]]
-            if name.startswith('first-party'):
-                added = added_ms(results, name) / pages
-                how = f'median of {args.runs} paired rounds'
-            else:
-                added = (result['best_seconds'] - base['best_seconds']) * 1000 / pages
-                how = f'fastest of {args.runs}'
+            added = added_ms(results, name, baseline_of[name]) / pages
             result['added_ms_per_page'] = added
-            line += f', {added:+.4f} ms per page (budget {budget_of[name]}, {how})'
+            line += f', {added:+.4f} ms per page (budget {budget_of[name]}, median of {args.runs} paired rounds)'
             if added > budget_of[name]:
                 failures.append(f'{name}: adds {added:.4f} ms per page, over {budget_of[name]}')
             if not name.startswith('first-party') and result['digest'] != base['digest']:
