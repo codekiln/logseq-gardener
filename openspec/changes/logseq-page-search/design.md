@@ -2,7 +2,7 @@
 
 Issue [#1204](https://github.com/codekiln/logseq-gardener/issues/1204) reports that typing `[[mise file task` in LazyVim lists the alias `mise File Tasks` below names such as `mise file task runner`, while Logseq 0.10.15's `[[` menu lists it first. codekiln's acceptance, from the issue: the menu LazyVim shows lists the same pages, aliases included, in the same order as Logseq's `[[` menu, as fast as possible, and on the search index the published site uses, so the two rank alike.
 
-The causes, both confirmed before the change:
+LazyVim showed the alias last because lsg and then blink.cmp each ranked the names in their own way:
 
 - lsg ranked names with its own rules, groups of exact, prefix and other names each ordered by a fuzzy score. The rules were close to Logseq's, but not the same.
 - blink.cmp, LazyVim's completion plugin, ranks the server's items again by how well each item's `filterText`, the name, matches the typed text. On main, for `[[mise file task` in the LSP fixture with the pages this change's LazyVim check adds, the server sends `mise File Tasks` first and blink.cmp shows it last. `mise run lsp:replay` reads the server's answer, so it could not see the problem.
