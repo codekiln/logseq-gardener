@@ -450,7 +450,98 @@ local function keys_to_open_below_block(lnum)
   -- A block with children gets a new first child, as in `M.indentexpr`.
   local level = after and after.width > first.width and after or first
   local indent = lines[level.lnum]:match("^%s*")
-  return ("<Cmd>call cursor(%d, %d)<CR>"):format(last, #lines[last] + 1), "<C-u>" .. indent .. "- "
+  return ("<Cmd>call cursor(%d, %d)<CR>"):format(last, #lines[last] + 1), "<C-u>" .. indent .. "- ", last
+end
+
+-- `.` after `o` repeats the count and the text typed after the bullet. Neovim's own `.` would
+-- repeat the `o` and the text but not the move to the block's last line, so on another block with
+-- properties it would open the new block above them. After `o`, lsg runs `g@l` with `operatorfunc`
+-- set to `M.repeat_open`, as `:h :map-operator` describes, so `.` repeats `g@l` and opens the new
+-- block as `o` does, with no repeat plugin. `repeat_state` holds the count and the text, and is nil
+-- while lsg runs `g@l` only to set what `.` repeats.
+local repeat_state
+
+-- Open `count` blocks below the cursor's block, each holding `text`, as `o` and the `.` after it do.
+-- The first goes after the block's last line; each other block goes after the one before it, at
+-- its level, as Neovim's own `o` repeats with a count.
+local function open_blocks(count, text)
+  local _, bullet, last = keys_to_open_below_block(vim.fn.line("."))
+  if last then
+    vim.fn.cursor(last, 1)
+    vim.cmd("normal! o" .. vim.keycode(bullet) .. text)
+  else
+    vim.cmd("normal! o" .. text)
+  end
+  for _ = 2, count do
+    vim.cmd("normal! o" .. text)
+  end
+end
+
+-- Make `.` repeat `count` new blocks holding `text`.
+local function set_repeat(count, text)
+  repeat_state = nil
+  vim.go.operatorfunc = "v:lua.require'lsg.outline'.repeat_open"
+  vim.cmd("normal! g@l")
+  repeat_state = { count = count, text = text }
+end
+
+-- The `operatorfunc` that `.` calls after `o`. A count given to `.` replaces the count of `o`.
+function M.repeat_open()
+  local state = repeat_state
+  if not state then
+    return
+  end
+  local count = vim.v.count > 0 and vim.v.count or state.count
+  open_blocks(count, state.text)
+  set_repeat(count, state.text)
+end
+
+-- The `o` whose insert mode has just ended: its count, the typed text, and `copies`, the number of
+-- blocks lsg writes. `M.finish_open` reads it and clears it.
+local pending_open
+
+-- Run by `o` after insert mode ends, before any key typed after it: for `o` with a count, add the
+-- second and later blocks in the same undo step, then make `.` repeat the whole `o`.
+function M.finish_open()
+  local state = pending_open
+  pending_open = nil
+  if not state then
+    return
+  end
+  for _ = 2, state.copies do
+    vim.cmd("undojoin | normal! o" .. state.text)
+  end
+  set_repeat(state.count, state.text)
+end
+
+-- When the insert mode that `o` started ends, read the text typed after the bullet, run
+-- `M.finish_open`, and remove this autocommand. `prefix` holds the keys that wrote the bullet.
+-- `copies` is the number of blocks lsg writes in all, or 1 when Neovim's own `o` writes them.
+local function finish_after_insert(buf, count, prefix, copies)
+  pending_open = nil
+  vim.api.nvim_create_autocmd("ModeChanged", {
+    group = vim.api.nvim_create_augroup("lsg-open-block-" .. buf, { clear = true }),
+    buffer = buf,
+    callback = function()
+      -- Skip the mode changes that happen while the person is still typing: lsg creates this
+      -- autocommand before `o` enters insert mode, `<C-o>` runs one command and returns to insert
+      -- mode, and completion menus change the mode within insert mode.
+      local mode = vim.v.event.new_mode
+      if mode:match("^i") or mode:match("^ni") then
+        return
+      end
+      if mode == "n" then
+        local text = vim.fn.getreg(".")
+        if vim.startswith(text, prefix) then
+          text = text:sub(#prefix + 1)
+        end
+        pending_open = { count = count, text = text, copies = copies }
+        -- A key fed to the front of the input runs before the keys after `<Esc>`, even in a macro.
+        vim.api.nvim_feedkeys(vim.keycode("<Cmd>lua require('lsg.outline').finish_open()<CR>"), "ni", false)
+      end
+      return true
+    end,
+  })
 end
 
 M.indent_outdent_block = indent_outdent_block
@@ -519,9 +610,18 @@ function M.attach(buf)
   -- `o` on a block with properties or other lines below its first line, and Enter at the end of
   -- that first line, open the new block after those lines, which stay on the block. Enter inside
   -- the line still splits the block, and Enter at the end of a later line continues the block.
+  -- `.` repeats `o`, as the comment above `repeat_state` describes. For `o` with a count, lsg writes
+  -- the second and later blocks itself, because Neovim's own count would repeat the keys that write
+  -- the first block's bullet.
   vim.keymap.set("n", "o", function()
+    local count = vim.v.count1
     local move, bullet = keys_to_open_below_block(vim.fn.line("."))
-    return move and (move .. vim.v.count1 .. "o" .. bullet) or "o"
+    if not move then
+      finish_after_insert(buf, count, "", 1)
+      return count .. "o"
+    end
+    finish_after_insert(buf, count, vim.keycode(bullet), count)
+    return move .. "o" .. bullet
   end, { buffer = buf, expr = true, desc = "Open block below" })
   vim.keymap.set("i", "<CR>", function()
     local lnum = vim.fn.line(".")
