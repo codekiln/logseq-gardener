@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.141](https://github.com/codekiln/logseq-gardener/compare/v0.0.140...v0.0.141) - 2026-12-19
+
+### Fixed
+
+- *(nvim)* start :Lsg page on the command line when no name is given (#1228)
+
+## [0.0.140](https://github.com/codekiln/logseq-gardener/compare/v0.0.139...v0.0.140) - 2026-12-19
+
+### Fixed
+
+- *(nvim)* start a block's first child from o and Enter (#1226)
+
+## [0.0.139](https://github.com/codekiln/logseq-gardener/compare/v0.0.138...v0.0.139) - 2026-12-19
+
+### Fixed
+
+- *(nvim)* list :Lsg page names for the whole typed name in blink.cmp (#1218)
+
 ## [0.0.138](https://github.com/codekiln/logseq-gardener/compare/v0.0.137...v0.0.138) - 2026-12-19
 
 ### Added

@@ -13,6 +13,15 @@ return {
               return require("lsg.completion").path_enabled()
             end,
           },
+          -- After `:Lsg page `, the command line's menu lists the server's names for the whole
+          -- typed name, in the server's order.
+          cmdline = {
+            override = {
+              get_completions = function(source, context, callback)
+                return require("lsg.completion").cmdline(source, context, callback)
+              end,
+            },
+          },
           -- Markdown snippets stay out too, so Enter ends a block instead of inserting one.
           snippets = {
             enabled = function()
