@@ -335,13 +335,18 @@ Each release tag `vX.Y.Z` SHALL carry the plugin, and `Cargo.toml` at that tag S
 - **WHEN** a change lets blink.cmp complete `:Lsg page Person/Tiago` from the names lsg gives for `Person/`
 - **THEN** the task fails and names the item the menu listed first
 
-### Requirement: The LazyVim check finds the task key by "todo" and completes `/todo` and `/t`
+### Requirement: Check in LazyVim that a search for todo finds `\t` and that `/todo` and `/t` write `TODO`
 
 In a Logseq page, `mise run nvim:lazyvim-check` SHALL check that LazyVim's keymap picker, which `<leader>sk` opens, lists the buffer's `\t` key for the search `todo` and for the search `task`. It SHALL also type `/todo`, and then `/t`, one character at a time on the empty bullet of a new page, and check each time that blink.cmp's menu lists `TODO` first and that accepting `TODO` leaves the line `- TODO `.
 
 #### Scenario: Search the keymap picker for todo
 
 - **WHEN** the check opens LazyVim's keymap picker in `pages/Recipes.md` with the search `todo`
+- **THEN** the picker lists `\t`
+
+#### Scenario: Search the keymap picker for task
+
+- **WHEN** the check opens LazyVim's keymap picker in `pages/Recipes.md` with the search `task`
 - **THEN** the picker lists `\t`
 
 #### Scenario: Complete /todo on a new page
