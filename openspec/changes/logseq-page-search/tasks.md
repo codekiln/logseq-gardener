@@ -30,4 +30,4 @@
 - [x] 5.1 Add third-party notices for the Fuse.js port and the remove-accents table
 - [x] 5.2 File issues for the property value menu ([Issue #1212 · Completion after tags:: offers every page name where Logseq offers the tags already written](https://github.com/codekiln/logseq-gardener/issues/1212)), for the first keystroke in a new page ([Issue #1213 · The first keystroke in a new page and the first `[[` completion after it are slow on a large garden](https://github.com/codekiln/logseq-gardener/issues/1213)) and for the spelling of a name written in several letter cases ([Issue #1214 · lsg keeps a different spelling than Logseq for a name written in several letter cases](https://github.com/codekiln/logseq-gardener/issues/1214))
 - [x] 5.3 Add the docs journal entry
-- [ ] 5.4 Run `mise run ci`
+- [x] 5.4 Run `mise run ci`
