@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.139](https://github.com/codekiln/logseq-gardener/compare/v0.0.138...v0.0.139) - 2026-12-19
+
+### Fixed
+
+- *(nvim)* list :Lsg page names for the whole typed name in blink.cmp (#1218)
+
 ## [0.0.138](https://github.com/codekiln/logseq-gardener/compare/v0.0.137...v0.0.138) - 2026-12-19
 
 ### Added
