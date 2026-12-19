@@ -42,7 +42,7 @@ The repository root SHALL be a Neovim plugin: `lua/lsg/` holds its modules, `plu
 `:Lsg` SHALL take the subcommands `journal`, `page`, `hierarchy`, `unlinked`, `status`, `ref`, `embed`, `task` and `priority`, and `:Lsg <Tab>` SHALL list them. `:Lsg` SHALL take a line range, which only `task` and `priority` use. Each SHALL run its server command in the current buffer's `logseq_gardener` client:
 
 - `journal [day]` runs `lsg.openJournal` with the day, `today` when none is given, and the current buffer's URI. The day is `today`, `tomorrow`, `yesterday`, `next`, `previous` or a date.
-- `page [name]` runs `lsg.openPage` with the name, and asks for one when none is given. It completes names with the server's `lsg.pageNames` answer for the text typed so far.
+- `page [name]` runs `lsg.openPage` with the name. With no name, it types `:Lsg page ` on the command line, as `<localleader>p` does, and the person types the name there. The command line completes names with the server's `lsg.pageNames` answer for the text typed so far.
 - `hierarchy` runs `lsg.namespacePages` with the current buffer's URI, offers the answer with `vim.ui.select`, marking a page without a file `(no file)`, and opens the page picked.
 - `status` sends `lsg/status` and shows the Logseq graph root, the number of pages and the server's version.
 - `unlinked` runs `lsg.unlinkedReferences` with the current buffer's URI and puts the answer in the quickfix list, or says there are none.
@@ -56,6 +56,11 @@ A subcommand in a buffer with no `logseq_gardener` client SHALL say so and do no
 
 - **WHEN** `:Lsg journal 2026-01-04` runs in the fixture Logseq graph
 - **THEN** the current buffer is `journals/2026_01_04.md`, and the Logseq graph holds no such file
+
+#### Scenario: `:Lsg page` with no name
+
+- **WHEN** a user types `:Lsg page` and presses Enter
+- **THEN** the command line reads `:Lsg page `, and no prompt opens
 
 #### Scenario: Complete the subcommands
 
@@ -164,13 +169,15 @@ Unless the option `editing` is `false`, a `markdown` buffer in a Logseq graph SH
   - after a block whose children are in a closed fold, at the folded block's indent, as Logseq's Enter does on a collapsed block;
   - after a block whose children are showing, at its first child's indent, so the new block becomes the block's first child, as Logseq 0.10.15's Enter does on a block with children ([editor.cljs#L428-L453](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L428-L453));
   - anywhere else, at the indent of the line the cursor was on;
+- open the new block after a block's last line, above its first child, when the person presses `o` on any line of the block or Enter at the end of its first line. The block keeps its properties and any other lines under its first line, as Logseq 0.10.15's Enter keeps a block's built-in properties on it ([editor.cljs#L298-L320](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L298-L320));
+- split the block at the cursor on Enter inside a line, and add a line to the block on Enter at the end of a later line;
 - indent with tabs, as Logseq writes blocks, through `noexpandtab` and `shiftwidth=0`;
 - indent with `<Tab>` and outdent with `<S-Tab>` the cursor's block with its children in insert mode, and the selected blocks in visual mode, as Logseq's Tab and Shift+Tab do; an active snippet keeps `<Tab>` for its next field;
 - move the cursor's block with its children past the block before it with `<A-k>` and past the block after it with `<A-j>`, in normal, insert and visual mode, as Logseq's `mod+shift+up` and `mod+shift+down` do;
 - leave Vim's insert-mode `<C-d>` and `<C-u>` as they are, so after Enter `<C-d>` outdents the new block and `<C-u>` deletes its `- `;
 - wrap a block with `gq` at spaces outside links, block references, macros and inline code.
 
-A line in a code fence or above the first block SHALL keep the key's LazyVim meaning. When blink.cmp is installed, its insert-mode `<Tab>` SHALL fall back to the Logseq graph's `<Tab>` when blink.cmp has nothing to do.
+A line in a code fence or above the first block SHALL keep the key's LazyVim meaning. When blink.cmp is installed, its insert-mode `<Tab>` and `<CR>` SHALL fall back to the Logseq graph's `<Tab>` and `<CR>` when blink.cmp has nothing to do.
 
 #### Scenario: A new block under a block with children
 
@@ -186,6 +193,21 @@ A line in a code fence or above the first block SHALL keep the key's LazyVim mea
 
 - **WHEN** the cursor is on a top-level block whose children are in a closed fold, and the user presses `o`
 - **THEN** the new block comes after the children, at the top level
+
+#### Scenario: A new block after a block's properties
+
+- **WHEN** the cursor is on a top-level block followed by the property line `id:: 1234` and a child, and the user presses `o` and types `New`
+- **THEN** `- New` sits after the `id:: 1234` line, one tab deeper, as the block's first child, and `id:: 1234` stays on the block
+
+#### Scenario: Enter at the end of the first line of a block with properties
+
+- **WHEN** the cursor is at the end of a block's first line, the block has the property line `id:: 1234` and no children, and the user presses Enter and types `New`
+- **THEN** `- New` sits after the `id:: 1234` line, at the block's level
+
+#### Scenario: Enter inside a block's first line
+
+- **WHEN** the cursor is inside a block's first line, before its last character, and the user presses Enter
+- **THEN** the text after the cursor starts a new block right below, as Logseq's Enter splits a block
 
 #### Scenario: Indent a block with its children
 
@@ -313,7 +335,7 @@ Each release tag `vX.Y.Z` SHALL carry the plugin, and `Cargo.toml` at that tag S
 
 ### Requirement: Check the plugin inside LazyVim
 
-`mise run nvim:lazyvim-check` SHALL start LazyVim at a pinned commit in a temporary config folder with the `lang.markdown` extra, blink.cmp, the install spec loading the plugin from the checkout and a second spec that gives nvim-lspconfig an `init`, open a page of a copy of the fixture Logseq graph, and fail unless the client attaches, `\jj` opens today's journal, `<Tab>` in insert mode indents a block with its children, the window folds with `vim.lsp.foldexpr()`, and saving the unchanged page leaves its file unchanged. It SHALL also fail unless the page of a Logseq graph has no `marksman` client, a Markdown file beside the Logseq graph has a `marksman` client, nvim-lint's `condition` for `markdownlint-cli2` is false for the page of a Logseq graph and true for the file beside it, no default key meets a LazyVim key, and blink.cmp's menu lists `Person/Tiago Forte` first, in a copy of the fixture Logseq graph with more than 100 pages under `Person/` whose names sort before `Person/Tiago Forte`, after each of `:Lsg page Person/Tiago`, `:Lsg page Tiago`, `:Lsg page person/tiago f`, and `\p` followed by `Person/Tiago`. The task SHALL read the plugin's `lazy.lua` from the checkout on each run, whatever lazy.nvim cached before. CI SHALL run the task.
+`mise run nvim:lazyvim-check` SHALL start LazyVim at a pinned commit in a temporary config folder with the `lang.markdown` extra, blink.cmp, the install spec loading the plugin from the checkout and a second spec that gives nvim-lspconfig an `init`, open a page of a copy of the fixture Logseq graph, and fail unless the client attaches, `\jj` opens today's journal, `<Tab>` in insert mode indents a block with its children, the window folds with `vim.lsp.foldexpr()`, and saving the unchanged page leaves its file unchanged. It SHALL also fail unless the page of a Logseq graph has no `marksman` client, a Markdown file beside the Logseq graph has a `marksman` client, nvim-lint's `condition` for `markdownlint-cli2` is false for the page of a Logseq graph and true for the file beside it, no default key meets a LazyVim key, and blink.cmp's menu lists `Person/Tiago Forte` first, in a copy of the fixture Logseq graph with more than 100 pages under `Person/` whose names sort before `Person/Tiago Forte`, after each of `:Lsg page Person/Tiago`, `:Lsg page Tiago`, `:Lsg page person/tiago f`, `\p` followed by `Person/Tiago`, and `:Lsg page` with no name, Enter and `Person/Tiago`. The task SHALL read the plugin's `lazy.lua` from the checkout on each run, whatever lazy.nvim cached before. CI SHALL run the task.
 
 #### Scenario: Run the check
 
@@ -447,7 +469,7 @@ Unless the option `editing` is `false`, the first character typed at the end of 
 
 ### Requirement: Complete page names in blink.cmp's command line
 
-`lazy.lua`'s optional spec for `saghen/blink.cmp` SHALL override the completion request of blink.cmp's command-line source. The plugin SHALL answer that request itself on a command line that holds `:Lsg page`, a space and a name, and in the Neovim `input()` prompt that `:Lsg page` opens when no name follows it and no plugin such as Snacks has replaced `vim.ui.input`. On those lines, when the current buffer's `logseq_gardener` client offers `lsg.pageNames`, the plugin SHALL ask `lsg.pageNames` for the whole name typed before the cursor, list each name the server returns in the server's order, replace the whole typed name with the chosen one, and mark the list incomplete so blink.cmp asks again on the next keystroke. Any other command line, or a buffer without such a client, SHALL get blink.cmp's own completion.
+`lazy.lua`'s optional spec for `saghen/blink.cmp` SHALL override the completion request of blink.cmp's command-line source. The plugin SHALL answer that request itself on a command line that holds `:Lsg page`, a space and a name. On that line, when the current buffer's `logseq_gardener` client offers `lsg.pageNames`, the plugin SHALL ask `lsg.pageNames` for the whole name typed before the cursor, list each name the server returns in the server's order, replace the whole typed name with the chosen one, and mark the list incomplete so blink.cmp asks again on the next keystroke. Any other command line, or a buffer without such a client, SHALL get blink.cmp's own completion.
 
 lsg's language server chooses which page names to return for `lsg.pageNames`, and in what order, following Logseq 0.10.15's page search, and the language server's requirements cover each kind of page Logseq shows, such as aliases, journals and pages that only a link names. The plugin changes only how blink.cmp asks for those names and shows them, so the cases here are the ones the editor affects: a namespace with more names than the server returns, a name with a space, and a name typed in another letter case.
 
@@ -459,6 +481,11 @@ lsg's language server chooses which page names to return for `lsg.pageNames`, an
 #### Scenario: Press `\p` and type `Person/Tiago`
 
 - **WHEN** the user presses `\p` in that graph and types `Person/Tiago`
+- **THEN** blink.cmp's menu lists `Person/Tiago Forte` first
+
+#### Scenario: `:Lsg page` with no name, then `Person/Tiago`
+
+- **WHEN** the user types `:Lsg page`, presses Enter and types `Person/Tiago`, in a Logseq graph with more than 100 pages under `Person/` whose names sort before `Person/Tiago Forte`
 - **THEN** blink.cmp's menu lists `Person/Tiago Forte` first
 
 #### Scenario: A name without its namespace
