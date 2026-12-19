@@ -1,6 +1,6 @@
 ## Context
 
-`lua/lsg/outline.lua` starts a new block on Enter, `o` and `O` through Neovim's comment leaders: `comments` holds `b:-` and `formatoptions` holds `r` and `o`, so the new line starts with `- ` at the current line's indent. Neovim knows nothing of the outline, so a new line opened between a block and its first child lands at the block's level and takes the children.
+When `o`, `O` or Enter opens a line under a block that has children, Neovim writes the new block at the block's own level, so Logseq reads the children as the new block's children. lsg starts each new block through Neovim's comment leaders (`comments` holds `b:-`, and `formatoptions` holds `r` and `o`), and Neovim gives the new line the current line's indent without looking at the lines below.
 
 Logseq 0.10.15 decides in `outliner-insert-block!`: a new block is a sibling only when the block has no children or is collapsed; otherwise it is the first child ([editor.cljs#L428-L453](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L428-L453)). Enter at the end of a block and Enter inside a block both go through it ([editor.cljs#L487-L511](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L487-L511)).
 
@@ -13,7 +13,7 @@ Logseq 0.10.15 decides in `outliner-insert-block!`: a new block is a sibling onl
 
 **Non-Goals:**
 
-- A block whose first line is followed by property or continuation lines. `o` on its first line still opens the new block before those lines; [Issue #1225](https://github.com/codekiln/logseq-gardener/issues/1225) tracks it.
+- A block whose first line is followed by property or continuation lines. `o` on its first line still opens the new block before those lines; [Issue #1225 · o and Enter on a block's first line put the new block above the block's properties](https://github.com/codekiln/logseq-gardener/issues/1225) tracks it.
 - A key that indents a block without its children. Logseq has none, and Vim's `>>` in normal mode and `<C-t>` in insert mode already move one line.
 
 ## Decisions
@@ -37,5 +37,5 @@ Alternatives considered:
 
 ## Risks / Trade-offs
 
-- [Another plugin that opens a line and leaves a bare bullet under the cursor, outside operator-pending mode, gets the same indent as `o`.] → That indent is where Logseq would put a new block there.
+- [When another plugin opens a line and leaves a bare `-` under the cursor, lsg indents that line the way it indents a line that `o` opens.] → That is where Logseq would put a new block.
 - [`indentexpr` replaces any value another plugin set for Markdown.] → Neovim's Markdown runtime and LazyVim set none for Markdown, and lsg sets it only in a Logseq graph buffer.
