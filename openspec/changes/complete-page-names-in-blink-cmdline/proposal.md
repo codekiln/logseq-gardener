@@ -4,7 +4,7 @@ In LazyVim, typing `:Lsg page Person/Tiago` should put `Person/Tiago Forte` at t
 
 ## What Changes
 
-- `lazy.lua`'s optional blink.cmp spec overrides the command-line source's completion request. On a line that holds `:Lsg page` and a name, or in the prompt `:Lsg page` opens with no name, the plugin asks `lsg.pageNames` for the whole name typed so far, lists the answer in the server's order, and marks the list incomplete so blink.cmp asks again on the next keystroke. Every other command line goes to blink.cmp's own source.
+- `lazy.lua`'s optional blink.cmp spec overrides the command-line source's completion request. On a line that holds `:Lsg page` and a name, or in Neovim's own `input()` prompt, which `:Lsg page` opens with no name when `vim.ui.input` has not been replaced, the plugin asks `lsg.pageNames` for the whole name typed so far, lists the answer in the server's order, and marks the list incomplete so blink.cmp asks again on the next keystroke. Every other command line goes to blink.cmp's own source.
 - `mise run nvim:lazyvim-check` types `:Lsg page Person/Tiago`, `\p` followed by `Person/Tiago`, `Tiago`, and `person/tiago f` in a Logseq graph with more than 100 names under `Person/`, and fails unless the menu lists `Person/Tiago Forte` first.
 - `mise run nvim:lazyvim-check` reads `lazy.lua` afresh each run. lazy.nvim kept the plugin's `lazy.lua` in a cache that the CI cache carries between runs, so the check tested an old copy.
 
