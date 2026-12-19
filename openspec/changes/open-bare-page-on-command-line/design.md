@@ -18,7 +18,7 @@ The `:` command line does complete page names. [PR #1218 · fix(nvim): list :Lsg
 ## Decisions
 
 - **Put a bare `:Lsg page` on the command line, where page names already complete.** The bare command then behaves like `\p`, and one completion path serves LazyVim, plain Neovim and any other setup, with no plugin code for Snacks. A Snacks picker would list names before the person types and preview each page, but it works only where Snacks is installed, ranks names with its own matcher unless the plugin turns sorting off, and needs its own way to create a page whose name matches nothing. Turning blink.cmp on inside Snacks' input would override a setting both Snacks and blink.cmp chose on purpose, and blink.cmp would still offer words from the buffer there instead of page names.
-- **Feed `:Lsg page ` with `nvim_feedkeys`, mode `n`.** The keys run after the current command returns, as `\p` does. Mode `n` keeps a person's mappings of `:` out of it.
+- **Type `:Lsg page ` with `nvim_feedkeys` in mode `n`, as `\p` does.** Neovim types the keys after `:Lsg page` returns. In mode `n`, the `:` the plugin types opens Neovim's command line even when a person has mapped `:` to something else.
 - **Remove the `input()` prompt's completion.** `complete_page`, and the branch of blink.cmp's command-line override that matched `getcmdtype() == "@"`, served only the prompt. Keeping them would leave code with no caller.
 - **Test the bare command in the LazyVim check.** `tests/nvim/page_cmdline.lua` from PR #1218 types each case one character at a time and reads blink.cmp's menu. A case that starts with `:Lsg page<CR>` covers the bare command with the same check.
 
