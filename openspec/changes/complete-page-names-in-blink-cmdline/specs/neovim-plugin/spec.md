@@ -11,7 +11,7 @@ lsg's language server chooses which page names to return for `lsg.pageNames`, an
 - **WHEN** a Logseq graph has more than 100 pages under `Person/` whose names sort before `Person/Tiago Forte`, and the user types `:Lsg page Person/Tiago` one character at a time
 - **THEN** blink.cmp's menu lists `Person/Tiago Forte` first
 
-#### Scenario: The key that types :Lsg page
+#### Scenario: Press `\p` and type `Person/Tiago`
 
 - **WHEN** the user presses `\p` in that graph and types `Person/Tiago`
 - **THEN** blink.cmp's menu lists `Person/Tiago Forte` first
