@@ -34,7 +34,10 @@ use crate::ast::Inline;
 use crate::cards::is_hidden_property;
 use crate::inline_references::tag_page_name;
 use crate::journals::{JournalDate, parse_journal_reference};
-use crate::page_names::{has_outer_space, is_linkable_property, lookup_key, page_alias_spellings};
+use crate::page_names::{
+    has_outer_space, is_linkable_property, linkable_property_names, lookup_key,
+    page_alias_spellings,
+};
 use crate::page_search::{self, PageSearch, menu_order};
 use crate::property_names::valid_property_name;
 use crate::search::{fuzzy_score, normalize};
@@ -52,9 +55,9 @@ pub enum CompletionKind {
     PropertyKey,
     /// The value of the property with this key, in lower case.
     PropertyValue { key: String },
-    /// One page name in the value of `tags::`, `alias::`, `aliases::` or a key of the garden's
-    /// `:property/separated-by-commas`.
-    PropertyPage,
+    /// One name of the list in the value of `tags::`, `alias::`, `aliases::` or a key of the
+    /// garden's `:property/separated-by-commas`, whose key is this one in lower case.
+    PropertyListValue { key: String },
     /// The path of a file beneath `assets/`, after `](../assets/` in a link or an image.
     AssetFile,
     /// The date after `SCHEDULED: <` or `DEADLINE: <` on a line of its own. With `close`,
@@ -497,7 +500,9 @@ impl Line<'_> {
         let typed = rest.rsplit(commas).next().unwrap_or(rest).trim_start();
         let tail = self.after.find(commas).unwrap_or(self.after.len());
         let mut context = self.context(
-            CompletionKind::PropertyPage,
+            CompletionKind::PropertyListValue {
+                key: key.to_lowercase(),
+            },
             typed,
             self.after[..tail].trim_end().len(),
         );
@@ -631,7 +636,7 @@ impl GardenIndex {
     ) -> Completions {
         let today = now.map(ClockTime::date);
         let (mut candidates, pages) = match &context.kind {
-            CompletionKind::PageLink | CompletionKind::Tag | CompletionKind::PropertyPage => (
+            CompletionKind::PageLink | CompletionKind::Tag => (
                 self.page_candidates(
                     path.map(|path| (path, &context.replace)),
                     context,
@@ -654,6 +659,9 @@ impl GardenIndex {
                 false,
             ),
             CompletionKind::PropertyValue { key } => (self.value_candidates(key, context), false),
+            CompletionKind::PropertyListValue { key } => {
+                (self.list_value_candidates(key, context), false)
+            }
             CompletionKind::PlanningDate { close } => {
                 (date_candidates(&context.typed, today, *close), true)
             }
@@ -930,15 +938,10 @@ impl GardenIndex {
             .collect();
         let ordered = menu_order(found, |at| name_at(at).name.as_str(), typed);
 
-        let space = if context.needs_space { " " } else { "" };
         let candidate = |name: &Name, filter: String, day: Option<RelativeDay>| {
             let insert = match context.kind {
                 CompletionKind::Tag if bare_tag(&name.name) => name.name.clone(),
                 CompletionKind::Tag => format!("[[{}]]", name.name),
-                CompletionKind::PropertyPage if name.name.contains([',', '，']) => {
-                    format!("{space}[[{}]]", name.name)
-                }
-                CompletionKind::PropertyPage => format!("{space}{}", name.name),
                 _ => format!("{}]]", name.name),
             };
             Candidate {
@@ -1136,6 +1139,54 @@ impl GardenIndex {
             |value| format!("{space}{value}"),
         )
     }
+
+    /// The names the garden writes in the values of a key whose value is a list of page
+    /// names, split as Logseq's `get-property-values` splits them: a value that names one
+    /// page or none is one entry, and a value that names several gives each name, written
+    /// `[[name]]` or `#name` when the value writes it so.
+    fn list_value_candidates(&self, key: &str, context: &CompletionContext) -> Vec<Candidate> {
+        let typed = context.typed.trim();
+        let space = if context.needs_space { " " } else { "" };
+        let mut counts: HashMap<String, usize> = HashMap::new();
+        for (value, count) in self.property_values(key) {
+            for entry in list_entries(value) {
+                *counts.entry(entry).or_default() += count;
+            }
+        }
+        let values = counts
+            .iter()
+            .map(|(value, count)| (value.as_str(), *count))
+            .filter(|(value, count)| !(value.is_empty() || (*value == typed && *count == 1)));
+        counted(
+            values,
+            &typed.to_lowercase(),
+            CandidateKind::PropertyValue,
+            |value| format!("{space}{value}"),
+        )
+    }
+}
+
+/// The entries Logseq's value menu lists for one written value of a list key.
+fn list_entries(value: &str) -> Vec<String> {
+    let value = value.trim();
+    let names = linkable_property_names(value);
+    if names.len() <= 1 {
+        return vec![value.to_owned()];
+    }
+    names
+        .into_iter()
+        .map(|name| {
+            let link = format!("[[{name}]]");
+            let tag = format!("#{name}");
+            if value.contains(&link) {
+                link
+            } else if value.contains(&tag) {
+                tag
+            } else {
+                name
+            }
+        })
+        .collect()
 }
 
 /// Rank counted texts as page names are ranked, then by count.
@@ -1389,6 +1440,7 @@ mod tests {
     fn reads_property_keys_and_values() {
         use CompletionKind::*;
         let value = |key: &str| PropertyValue { key: key.into() };
+        let list = |key: &str| PropertyListValue { key: key.into() };
         assert_eq!(read("ty|"), entry(PropertyKey, "ty", "ty"));
         assert_eq!(read("alias:: A\n|"), entry(PropertyKey, "", ""));
         assert_eq!(read("- Block\n  ty|"), entry(PropertyKey, "ty", "ty"));
@@ -1417,11 +1469,11 @@ mod tests {
 
         assert_eq!(
             read("tags:: sweet, Fru|"),
-            entry(PropertyPage, "Fru", "Fru")
+            entry(list("tags"), "Fru", "Fru")
         );
         assert_eq!(
             read("alias:: Fr|u, Other"),
-            entry(PropertyPage, "Fr", "Fru")
+            entry(list("alias"), "Fr", "Fru")
         );
         assert_eq!(read("tags:: [[Fru|]], b"), entry(PageLink, "Fru", "Fru]]"));
         assert_eq!(read("tags:: a, #sw|"), entry(Tag, "sw", "sw"));
@@ -1432,7 +1484,12 @@ mod tests {
         let text = "- Book\n  Authors:: Ann Lee, Fru";
         let keys = ["authors".to_owned()];
         let context = completion_context_with(text, text.len(), &keys).unwrap();
-        assert_eq!(context.kind, CompletionKind::PropertyPage);
+        assert_eq!(
+            context.kind,
+            CompletionKind::PropertyListValue {
+                key: "authors".into()
+            }
+        );
         assert_eq!(context.typed, "Fru");
         let unlisted = completion_context(text, text.len()).unwrap();
         assert_eq!(
@@ -1490,6 +1547,56 @@ mod tests {
         // Nothing typed lists nothing, as in Logseq's menu.
         assert!(complete(&index, "- [[|").candidates.is_empty());
         assert!(complete(&index, "- [[zzzz|").candidates.is_empty());
+    }
+
+    #[test]
+    fn offers_the_values_written_for_a_list_key_as_logseqs_menu_does() {
+        let (_garden, index) = garden(&[
+            ("pages/One.md", "- tags:: alpha, [[beta gamma]]\n- body\n"),
+            (
+                "pages/Two.md",
+                "tags:: delta\nalias:: Uno Alias\n\n- body\n",
+            ),
+            ("pages/Three.md", "- links [[Zebra]] and #Zulu\n"),
+            ("pages/Zeta.md", "- zeta page\n"),
+            ("pages/Four.md", "- color:: red\n"),
+        ]);
+        // Values that name several pages give each name as written; one that names one
+        // page gives its whole text.
+        // The fixture garden writes `tags:: [[Fruit]], sweet`.
+        assert_eq!(
+            labels(&complete(&index, "- Note\n  tags::|")),
+            ["[[Fruit]]", "[[beta gamma]]", "alpha", "delta", "sweet"]
+        );
+        assert_eq!(
+            labels(&complete(&index, "- Note\n  tags:: del|")),
+            ["delta"]
+        );
+        let found = complete(&index, "- Note\n  tags::|");
+        let alpha = candidate(&found, "alpha");
+        assert_eq!(alpha.kind, CandidateKind::PropertyValue);
+        assert_eq!(alpha.insert, " alpha");
+        // A page that no `tags::` value writes is not offered: a page file, a link-only
+        // page, a tag-only page, a property key page, a built-in page and a value of
+        // another key.
+        for typed in ["z", "col", "tod", "red", "wait"] {
+            let text = format!("- Note\n  tags:: {typed}|");
+            assert!(complete(&index, &text).candidates.is_empty(), "{typed}");
+        }
+        assert_eq!(
+            labels(&complete(&index, "- Note\n  alias:: uno|")),
+            ["Uno Alias"]
+        );
+        // The name after the last comma.
+        let found = complete(&index, "- Note\n  tags:: sweet, del|");
+        assert_eq!(labels(&found), ["delta"]);
+        assert_eq!(candidate(&found, "delta").insert, "delta");
+        // `[[` and `#` in a value offer every page.
+        assert_eq!(
+            labels(&complete(&index, "- Note\n  tags:: [[Ze|")),
+            ["Zeta", "Zebra"]
+        );
+        assert!(labels(&complete(&index, "- Note\n  tags:: #Zu|")).contains(&"Zulu"));
     }
 
     #[test]
@@ -1841,10 +1948,10 @@ mod tests {
                 .is_empty()
         );
 
-        // `tags::` takes page names.
+        // `tags::` offers the tags already written, as Logseq's menu does.
         let found = complete(&index, "tags:: sweet, fru|");
-        assert_eq!(labels(&found), ["Fruit", "Fruit/Pear", "Fruit/Apple"]);
-        assert_eq!(candidate(&found, "Fruit").insert, "Fruit");
+        assert_eq!(labels(&found), ["[[Fruit]]"]);
+        assert_eq!(candidate(&found, "[[Fruit]]").insert, "[[Fruit]]");
     }
 
     #[test]

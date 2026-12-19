@@ -6,7 +6,7 @@
 
 All links are to Logseq's code at the `0.10.15` tag.
 
-- Typing `::` opens the key menu. Choosing a key writes `key:: ` and opens the value menu, [`property-value-search`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/editor.cljs#L269-L294), headed "Matched property values".
+- Typing `::` opens the key menu. Choosing a key writes `key::` and a space, and opens the value menu, [`property-value-search`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/editor.cljs#L269-L294), headed "Matched property values".
 - That menu calls [`frontend.search/property-value-search`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/search.cljs#L204-L215). It lists [`get-property-values`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/db/model.cljs#L1407-L1443) for the key, sorted when nothing is typed and ranked by `fuzzy-search` otherwise. No key is treated apart: `tags` and `alias` get the same menu as `type`.
 - `get-property-values` reads every block's value for the key. A value that names one page or none gives its whole text. A value that names several pages gives one entry per page, written `[[name]]` or `#name` when the value writes it so. It removes blank and repeated strings.
 - When nothing matches, the menu shows "Create a new property value: …", and Enter writes the typed text.
@@ -48,7 +48,7 @@ lsg offers the values written for the key, as Logseq does, and stops offering ev
 
 ### Complete one name of a list
 
-Logseq's value menu matches the whole text after `key:: ` and replaces it with the chosen value. lsg keeps completing the name after the last comma, as it did, so choosing a value in `tags:: sweet, fr` keeps `sweet`. What the menu lists is the same; only what a choice replaces differs, and Logseq's way would delete the names already written.
+Logseq's value menu matches the whole text after `key::` and replaces it with the chosen value. lsg keeps completing the name after the last comma, as it did, so choosing a value in `tags:: sweet, fr` keeps `sweet`. What the menu lists is the same; only what a choice replaces differs, and Logseq's way would delete the names already written.
 
 ### Split a written value as Logseq does
 

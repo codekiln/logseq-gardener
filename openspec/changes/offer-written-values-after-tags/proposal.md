@@ -16,12 +16,13 @@ None.
 ### Modified Capabilities
 
 - `garden-index`: the requirement "Property candidates" offers written values for every key, and says how a list value splits into names.
-- `language-server`: the requirements "Offer the pages Logseq makes for property keys in completion" and "Offer Logseq's built-in pages in completion" no longer name a `tags::` value.
+- `language-server`: the scenario of "Answer completion requests" that checks blink.cmp's order types `tags:: [[mise file task`, and the requirements "Offer the pages Logseq makes for property keys in completion" and "Offer Logseq's built-in pages in completion" no longer name a `tags::` value.
 
 ## Impact
 
 - `crates/logseq-gardener-sdk/src/index/completion.rs`: the context for a list value and its candidates.
-- `tests/lsp_completion.rs` and the SDK's completion tests.
+- `tests/lsp_completion.rs`, `tests/nvim/completion_order.lua` and the SDK's completion tests.
+- The completion tables in the docs pages `lsg/Ref/Command Line` and `lsg/How To/Edit a Logseq Graph in Neovim`.
 - `logseq-gardener-docs`: a journal entry.
 
 ## Citations
