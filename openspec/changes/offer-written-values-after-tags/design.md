@@ -12,9 +12,9 @@ All links are to Logseq's code at the `0.10.15` tag.
 - When nothing matches, the menu shows "Create a new property value: …", and Enter writes the typed text.
 - `#` inside a value opens the page menu with every page. `[[` does too once the value menu is closed.
 
-### A check of the app
+### What Logseq's app showed after `tags::` and `alias::`
 
-On 2026-12-19 a script drove the Logseq 0.10.15 Linux app headless on a small garden: `tags:: alpha, [[beta gamma]]` in one page, `tags:: delta` and `alias:: Uno Alias` in another, a link to `Zebra`, a tag `#Zulu`, a page file `Zeta` and `color:: red`. The script and its README are in `experiments/property-value-menu/`. The app showed:
+On 2026-12-19 a script typed each entry in the Typed column below into the Logseq 0.10.15 desktop app and read the menu that opened. The garden it opened writes `tags:: alpha, [[beta gamma]]` on one page, `tags:: delta` and `alias:: Uno Alias` on another, a link to `Zebra`, a tag `#Zulu` and `color:: red`, and has a page file `Zeta`. The script and its README are in `experiments/property-value-menu/`.
 
 | Typed | Menu |
 | --- | --- |
@@ -38,7 +38,7 @@ Logseq keeps the tags already written and the full list of pages in separate men
 
 **Non-Goals:**
 
-- lsg ranks property values the way it ranks property keys, with Logseq's page score. Logseq's value menu ranks them with its `fuzzy-search` and sorts them alphabetically when nothing is typed, so the two menus can list the same values in a different order. In the app check both put `alpha` first for `tags:: a`. [Issue #1260 · Completion ranks property keys and values by Logseq's page score where Logseq's menus use its older fuzzy-search](https://github.com/codekiln/logseq-gardener/issues/1260), labelled `parity`, tracks the port.
+- Listing values in the order Logseq's value menu uses. Logseq sorts values alphabetically when nothing is typed and ranks them with its `fuzzy-search` otherwise; lsg ranks them with Logseq's page score, as it ranks keys, so the two menus can order the same values differently. In the app check both put `alpha` first for `tags:: a`. [Issue #1260 · Completion ranks property keys and values by Logseq's page score where Logseq's menus use its older fuzzy-search](https://github.com/codekiln/logseq-gardener/issues/1260), labelled `parity`, tracks porting `fuzzy-search`.
 
 ## Decisions
 
