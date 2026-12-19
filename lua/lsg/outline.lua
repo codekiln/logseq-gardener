@@ -452,8 +452,9 @@ function M.attach(buf)
       end
     end,
   })
-  -- In Logseq, Enter at the end of a block starts a new block, at the same level or, on a block
-  -- with children, as its first child (see `M.indentexpr`), and Enter inside a block splits it. Neovim's Markdown ftplugin keeps `- ` to a list item's first line
+  -- In Logseq, Enter at the end of a block starts a new block: the block's first child when the
+  -- block has children (see `M.indentexpr`), and its next sibling otherwise. Enter inside a block
+  -- splits it. Neovim's Markdown ftplugin keeps `- ` to a list item's first line
   -- (`fb:-`) and leaves `r` and `o` out of `formatoptions`. With `b:-`, `r` and `o`, the new line
   -- starts with `- ` at the block's indent. Vim's `<C-d>` then outdents the new block, as
   -- Logseq's Enter does on an empty last child, and `<C-u>` deletes the `- ` to continue the
