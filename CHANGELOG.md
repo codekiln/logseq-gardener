@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.145](https://github.com/codekiln/logseq-gardener/compare/v0.0.144...v0.0.145) - 2026-12-19
+
+### Fixed
+
+- *(completion)* offer the values already written after tags:: and alias::, as Logseq does (#1257)
+
+## [0.0.144](https://github.com/codekiln/logseq-gardener/compare/v0.0.143...v0.0.144) - 2026-12-19
+
+### Fixed
+
+- *(parity)* measure no-op build plugins by the median of per-round differences (#1259)
+
 ## [0.0.143](https://github.com/codekiln/logseq-gardener/compare/v0.0.142...v0.0.143) - 2026-12-19
 
 ### Fixed

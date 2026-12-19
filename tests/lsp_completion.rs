@@ -366,12 +366,18 @@ fn a_property_line_offers_keys_and_values() {
     let (answer, _) = buffer.complete("- Block\n  type:: |");
     assert_eq!(item(&answer, "recipe")["kind"], 12);
 
-    // `tags::` and `alias::` take page names.
+    // `tags::` and `alias::` offer the values already written, one name of a list at a
+    // time, as Logseq's menu does.
+    let (answer, _) = buffer.complete("tags:: sweet, Fru|");
+    assert_eq!(labels(&answer), ["[[Fruit]]"]);
+    assert_eq!(item(&answer, "[[Fruit]]")["kind"], 12);
     assert_eq!(
-        buffer.accept("tags:: sweet, Fru|", "Fruit/Pear"),
-        "tags:: sweet, Fruit/Pear"
+        buffer.accept("tags:: sweet, Fru|", "[[Fruit]]"),
+        "tags:: sweet, [[Fruit]]"
     );
-    assert_eq!(buffer.accept("alias:: rec|", "Recipes"), "alias:: Recipes");
+    assert_eq!(buffer.accept("alias:: py|", "Pyrus"), "alias:: Pyrus");
+    let (answer, _) = buffer.complete("alias:: rec|");
+    assert!(labels(&answer).is_empty(), "{:?}", labels(&answer));
 
     assert_eq!(buffer.client.shutdown().code(), Some(0));
 }
