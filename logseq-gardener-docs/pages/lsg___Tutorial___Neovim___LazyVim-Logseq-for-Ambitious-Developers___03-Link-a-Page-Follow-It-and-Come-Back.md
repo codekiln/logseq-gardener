@@ -74,7 +74,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			- In your own graph, `git status` also lists anything else you had changed, today's journal shows ` M` if it had a file before, and the journal keeps the blocks you wrote earlier. If your graph isn't a git repository, the two `cat` lines show the same thing.
 			- The blocks and the new page are ordinary parts of your graph now. Keep them, or delete the blocks and run `rm "pages/Weekend Plan.md"`.
 	- ## What You've Learned
-		- Typing `[[` brings up your graph's page names as you type a link, To make a new page, link to a name no page has, follow the link with `gd`, type a block and save. `K` previews, `gd` follows, `Ctrl-o` returns, `gr` lists who links here, and `:wall` saves everything.
+		- Typing `[[` brings up your graph's page names as you type a link. To make a new page, link to a name no page has, follow the link with `gd`, type a block and save. `K` previews, `gd` follows, `Ctrl-o` returns, `gr` lists who links here, and `:wall` saves everything.
 		- Answer from memory, then open the answer to check:
 			- Which keymap lists the places that link to this page?
 				- Answer
