@@ -24,7 +24,7 @@ Options compared:
 - **Override the `cmdline` provider's `get_completions` in `lazy.lua`.** It reaches every blink.cmp setup that loads the plugin with lazy.nvim, as the Path and Snippets settings beside it do, and it adds no source name a person must list. A separate source would need adding to `cmdline.sources`, which would replace LazyVim's or the person's own list.
 - **Give every item the typed name as its `filterText` and the server's rank as its `sortText`.** Every item then ties on blink.cmp's score, so the menu keeps the server's order. [PR #1215 · fix(completion): list page names as Logseq's `[[` menu does](https://github.com/codekiln/logseq-gardener/pull/1215), still open, uses the same method for `[[` completion.
 - **Replace the whole typed name.** A page name can hold spaces and `/`, so the item's edit runs from the start of the name to the cursor, and the menu label is the whole name.
-- **Ask asynchronously and cancel on the next keystroke.** The request goes through the client's `request`, and the function blink.cmp receives cancels it.
+- **Ask asynchronously and cancel on the next keystroke.** The plugin sends `lsg.pageNames` with the client's `request` method and returns a function that cancels that request. blink.cmp calls it when the next keystroke starts a new request.
 - **Delete lazy.nvim's `pkg-cache.lua` in the LazyVim check.** lazy.nvim stores each plugin's `lazy.lua` there, and CI caches the folder, so a change to `lazy.lua` was invisible to the check. On the first run of this change the check read the old `lazy.lua` and failed with the fix in place.
 
 ## Risks / Trade-offs
