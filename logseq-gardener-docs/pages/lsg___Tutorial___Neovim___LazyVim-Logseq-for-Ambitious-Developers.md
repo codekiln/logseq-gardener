@@ -3,9 +3,35 @@ see-also:: [[lsg/How To/Edit a Logseq Graph in Neovim]], [[lsg/Ref/Neovim Cheat 
 
 - # LazyVim Logseq for Ambitious Developers
 	- ## What This Is
-		- A short book that helps you learn to keep a Logseq [[lsg/Graph]] in LazyVim with `lsg`. You work in the LazyVim you use every day and in your own graph, and you finish the first session in an afternoon.
-		- If you have no Logseq graph yet, or you'd rather keep the lessons' notes out of yours, the first lesson ends with an optional section that sets up a practice copy of this documentation graph.
-		- The working title borrows the idea, not the text, of [LazyVim for Ambitious Developers](https://lazyvim-ambitious-devs.phillips.codes/) by Dusty Phillips, which helped me learn LazyVim by explaining each key carefully. This book is separate and unaffiliated, and the prose is original. [[lsg/LazyVim-Logseq-Book-Plan]] lists what the book borrows in method.
+		- logseq-gardener is a Neovim plugin that works with LazyVim. It lets you keep a knowledge garden, notes you write, link and rearrange over years, in the format of Logseq before 1.0, the file-based 0.10 versions.
+		- This short book helps you learn knowledge gardening in Logseq's format, in the LazyVim you use every day and in your own [[lsg/Graph]]. I wrote it for someone who knows Vim, and ideally Neovim or LazyVim, but may be new to Logseq or to keeping a garden. The plugin's keymaps come in as the way to do each practice in LazyVim. You finish the first session in an afternoon.
+	- ## Why Logseq
+		- I like Logseq because it's opinionated and still flexible. Every page has the same shape, and what goes in it is up to you. The shape is a hierarchy, and hierarchies are excellent for organizing what you know.
+		- The first hierarchy is in page names. A [[lsg/Namespace]] puts pages under a parent with slashes, as in [[Foods/Fruits/Apple]] and [[Foods/Fruits/Banana]]. Logseq saves those pages as `pages/Foods___Fruits___{Apple,Banana}.md`, so when you list the folder, they sort next to each other, with the parent page [[Foods/Fruits]] right above them and a sibling such as [[Foods/Fruits/Cherry]] beside them. This graph has those pages, so you can open each one:
+			- ```text
+			  pages/
+			    Foods___Fruits.md
+			    Foods___Fruits___Apple.md
+			    Foods___Fruits___Banana.md
+			    Foods___Fruits___Cherry.md
+			  ```
+		- The second hierarchy is inside each page. At the heart of Logseq is the [[lsg/Block]]: a Markdown list item that can contain any Markdown and can have child blocks. A page can have several top-level blocks, each with children, grandchildren and so on.
+		- What I love most is how [[lsg/Logseq-Markdown]] reads as plain text. Markdown looks like tidy, readable web content in a browser, and unlike raw HTML, it reads just as well as a text file. In Logseq's Markdown, a thought I nest under another is indented under it in the file, so I see at a glance which thought belongs to which, in Neovim as much as in Logseq. Here is [[Foods/Fruits/Apple]] as text. Each variety is nested under "Varieties I've tried", and each note about a variety is nested under that variety:
+			- ```text
+			  tags:: [[lsg/Example]]
+
+			  - This page is an example for [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], showing blocks nested under blocks.
+			  - Varieties I've tried
+			  	- Honeycrisp
+			  		- Sweet and crisp, for eating raw
+			  	- Granny Smith
+			  		- Tart, for baking
+			  - Goes well with [[Foods/Fruits/Banana]] in a smoothie
+			  ```
+	- ## Why You'd Care
+		- Your garden is a folder of Markdown files that read well wherever you open them: as text in your editor, in Logseq's app, or as a website that `lsg publish` makes from it. You can search them with `grep`, track them with Git, and read them without Logseq.
+	- ## Why Neovim
+		- Because Logseq saves plain text, you can read and change every page directly, with the Vim editing you already know. logseq-gardener adds what you'd miss from Logseq's app. LazyVim's usual keymaps work on links: `gd` opens a linked page, `K` previews it in a pop-up window, and `gr` lists the pages that link to it. When you type `[[`, Neovim offers the names of the pages in your graph. Those keymaps work because a [[lsg/Language-Server]] reads every page of your graph, the way one reads the files of a program.
 	- ## Read the Lessons Beside Your Editor
 		- I read each lesson in a LazyVim split beside the page I'm editing, so the step and the screen it describes are both in view:
 			- ```text
@@ -30,6 +56,7 @@ see-also:: [[lsg/How To/Edit a Logseq Graph in Neovim]], [[lsg/Ref/Neovim Cheat 
 	- ## Start Here
 		- If `lsg`'s plugin is already in your LazyVim, open a page in your graph, run `:Lsg status`, and press `<Space>snl` to read the whole answer. If it names your graph's folder, start at [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/02-Capture-and-Nest-a-Thought]].
 		- Otherwise, start at the first lesson.
+		- If you have no Logseq graph yet, or you'd rather keep the lessons' blocks out of yours, the first lesson ends with an optional section that sets up a practice copy of this documentation graph.
 	- ## The First Session
 		- Read these in order. Each ends with a result you can see and a few questions to answer from memory.
 			- [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/01-Install-lsg-in-a-Scratch-LazyVim]]: add the plugin to your LazyVim, open a page of your graph, and check that the server reads it.
@@ -51,3 +78,5 @@ see-also:: [[lsg/How To/Edit a Logseq Graph in Neovim]], [[lsg/Ref/Neovim Cheat 
 			- ```sh
 			  rm -rf ~/lsg-practice
 			  ```
+	- ## About the Title
+		- The working title borrows the idea, not the text, of [LazyVim for Ambitious Developers](https://lazyvim-ambitious-devs.phillips.codes/) by Dusty Phillips, which helped me learn LazyVim by explaining each key carefully. This book is separate and unaffiliated, and the prose is original. [[lsg/LazyVim-Logseq-Book-Plan]] lists what the book borrows in method.

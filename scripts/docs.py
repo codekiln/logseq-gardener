@@ -95,22 +95,49 @@ def page_title(page, properties):
     return properties.get('title') or urllib.parse.unquote(page.stem.replace('___', '/'))
 
 
+# The LazyVim Logseq book's example pages: real pages the book links, tagged with this page, outside the
+# lsg namespace when the example needs its own names.
+EXAMPLE_TAG = 'lsg/example'
+BOOK = 'lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers'
+
+
+def page_tags(properties):
+    return {tag_name(tag) for tag in properties.get('tags', '').split(',') if tag.strip()}
+
+
+def is_example(properties):
+    return EXAMPLE_TAG in page_tags(properties)
+
+
+def check_example_pages():
+    """Each example page of the book, tagged [[lsg/Example]], links the book in its first block."""
+    errors = []
+    for page in sorted((DOCS / 'pages').glob('*.md')):
+        text = page.read_text(encoding='utf-8')
+        if not is_example(page_properties(text)):
+            continue
+        first = next((line for line in text.splitlines() if line.lstrip().startswith('- ')), '')
+        if f'[[{BOOK}]]' not in first:
+            errors.append(f'{page}: an example page of the book needs [[{BOOK}]] in its first block')
+    return errors
+
+
 def check_kind_tags():
-    """Every page other than contents.md and the kind index pages carries the kind tag its title names."""
+    """Every page other than contents.md, the kind index pages and the book's examples carries the kind tag its title names."""
     errors = []
     for page in sorted((DOCS / 'pages').glob('*.md')):
         if page.name == 'contents.md':
             continue
         properties = page_properties(page.read_text(encoding='utf-8'))
         title = page_title(page, properties)
-        if title.lower() in KIND_PAGES:
+        if title.lower() in KIND_PAGES or is_example(properties):
             continue
         expected = expected_tag(title)
         if expected is None:
             errors.append(f'{page}: {title} needs a title that names its kind: lsg/How To/..., lsg/Tutorial/..., '
-                          f'lsg/Ref/... or lsg/...')
+                          f'lsg/Ref/... or lsg/..., or the tag [[lsg/Example]] if it is an example page of the book')
             continue
-        tags = {tag_name(tag) for tag in properties.get('tags', '').split(',') if tag.strip()}
+        tags = page_tags(properties)
         if tags & KIND_TAGS != {expected.lower()}:
             errors.append(f'{page}: {title} needs the kind tag [[{expected}]] in tags::, and no other kind tag')
     return errors
@@ -285,7 +312,7 @@ documents = old_documents()
 other_documents = sorted(OTHER_DOCS.rglob('*.md'))
 errors = [*check_relative_links([readme, Path('CONTRIBUTING.md'), Path('THIRD_PARTY_NOTICES.md'), *documents,
                                 *other_documents]),
-          *check_site_links(readme), *check_hidden(documents), *check_kind_tags(), *check_practice_copy_collapsed(),
+          *check_site_links(readme), *check_hidden(documents), *check_kind_tags(), *check_example_pages(), *check_practice_copy_collapsed(),
           *check_recall_answers_collapsed(), *check_where_you_are()]
 if errors:
     raise SystemExit('\n'.join(errors))
