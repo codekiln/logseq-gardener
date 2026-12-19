@@ -174,7 +174,7 @@ A line in a code fence or above the first block SHALL keep the key's LazyVim mea
 #### Scenario: A new block under a block with children
 
 - **WHEN** the cursor is on a top-level block with one child, and the user presses `o` and types `New`
-- **THEN** `- New` sits one tab deeper, as the block's first child, and the child follows it at the same level
+- **THEN** `- New` sits one tab deeper as the block's first child, and the old child sits below `- New` at the same depth
 
 #### Scenario: A new block after a block without children
 
