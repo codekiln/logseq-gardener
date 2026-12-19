@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.137](https://github.com/codekiln/logseq-gardener/compare/v0.0.136...v0.0.137) - 2026-12-19
+
+### Fixed
+
+- *(completion)* list page names as Logseq's [[ menu does (#1215)
+
 ## [0.0.136](https://github.com/codekiln/logseq-gardener/compare/v0.0.135...v0.0.136) - 2026-12-18
 
 ### Changed

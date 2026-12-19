@@ -173,7 +173,11 @@ fn names_complete_as_after_a_link() {
     let garden = Garden::copy();
     let mut client = Client::start(&garden, Options::default());
     let beneath = names(&page_names(&mut client, json!({"typed": "Fruit/"})));
-    assert_eq!(beneath[..2], ["Fruit/Apple", "Fruit/Pear"], "{beneath:?}");
+    assert_eq!(
+        beneath[..3],
+        ["Fruit", "Fruit/Pear", "Fruit/Apple"],
+        "{beneath:?}"
+    );
     let aliases = names(&page_names(&mut client, json!({"typed": "mal"})));
     assert!(aliases.contains(&"Malus".to_owned()), "{aliases:?}");
     let parents = names(&page_names(&mut client, json!({"typed": "Fru"})));
@@ -192,7 +196,10 @@ fn the_namespace_of_the_current_page() {
     let garden = Garden::copy();
     let mut client = Client::start(&garden, Options::default());
     let apple = json!({"typed": "", "textDocument": {"uri": garden.uri("pages/Fruit___Apple.md")}});
-    assert_eq!(page_names(&mut client, apple)["namespace"], "Fruit/");
+    let answer = page_names(&mut client, apple);
+    assert_eq!(answer["namespace"], "Fruit/");
+    // Logseq's `[[` menu offers no page names before a character is typed.
+    assert_eq!(answer["names"], json!([]));
     let recipes = json!({"typed": "", "textDocument": {"uri": garden.uri("pages/Recipes.md")}});
     assert_eq!(page_names(&mut client, recipes)["namespace"], "");
     assert_eq!(client.shutdown().code(), Some(0));

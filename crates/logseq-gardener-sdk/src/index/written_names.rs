@@ -67,9 +67,35 @@ impl GardenIndex {
             .clone()
     }
 
+    /// [`Self::link_only_pages`] as if the documents `without` wrote no page names.
+    pub(super) fn link_only_pages_without(
+        &self,
+        without: &BTreeSet<PathBuf>,
+    ) -> Arc<Vec<LinkOnlyPage>> {
+        if without.is_empty() {
+            return self.link_only_pages();
+        }
+        let others: BTreeMap<&String, BTreeSet<PathBuf>> = self
+            .page_links
+            .iter()
+            .filter(|(_, writers)| writers.iter().any(|path| without.contains(path)))
+            .map(|(key, writers)| (key, writers.difference(without).cloned().collect()))
+            .collect();
+        let links = self
+            .page_links
+            .iter()
+            .map(|(key, writers)| (key, others.get(key).unwrap_or(writers)))
+            .filter(|(_, writers)| !writers.is_empty());
+        Arc::new(self.link_only_pages_in(self.written_names_in(links)))
+    }
+
     fn find_link_only_pages(&self) -> Vec<LinkOnlyPage> {
+        self.link_only_pages_in(self.written_page_names())
+    }
+
+    fn link_only_pages_in(&self, written: BTreeMap<String, String>) -> Vec<LinkOnlyPage> {
         let mut found = BTreeMap::new();
-        for (key, name) in self.written_page_names() {
+        for (key, name) in written {
             match self.page_id(&name) {
                 PageId::Journal(date) => {
                     let title = self.journal_title(date);

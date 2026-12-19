@@ -5,9 +5,8 @@ const { readFileSync } = require('node:fs');
 const { pathToFileURL } = require('node:url');
 const loaded = import(pathToFileURL(path.join(__dirname, '../crates/logseq-gardener-sdk/src/site/search-ui.mjs')));
 const site = path.join(__dirname, '../crates/logseq-gardener-sdk/src/site');
-const engineSource = readFileSync(path.join(site, 'search.mjs'), 'utf8')
-  .replace('// __LSG_FUZZY__', () => readFileSync(path.join(site, 'fuzzy.js'), 'utf8'));
-const realEngine = import('data:text/javascript;base64,' + Buffer.from(engineSource).toString('base64'));
+const { importEngine } = require('./search-engine.cjs');
+const realEngine = importEngine();
 // The shared fixture's published files, served beside a nested page.
 const { files, manifest: manifestName } = JSON.parse(readFileSync(path.join(__dirname, 'search-fixture.json'), 'utf8')).published;
 const revision = JSON.parse(files[manifestName]).revision;

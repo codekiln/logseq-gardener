@@ -137,7 +137,7 @@ jobs:
 
   # Journal replay (language-server): completion, definition and hover for each name the pinned
   # encode garden's latest journals write, with the misses by kind of name. A report for now: a
-  # miss does not fail the job.
+  # miss does not fail the job. Then completion's time budget for each keystroke, which does.
   lsp-replay:
     needs: changes
     if: needs.changes.outputs.benchmarks == 'true'
@@ -162,9 +162,16 @@ jobs:
           MISE_AUTO_INSTALL: "false"
       - run: cat target/lsp-replay.md >> "$GITHUB_STEP_SUMMARY"
         if: always()
+      # Completion's time budget for each keystroke, after [[, #[[, #, tags:: and ((. Fails the
+      # job when a request is over budget.
+      - run: set -o pipefail; mise run lsp:typing target/encode-garden --json target/lsp-typing.json | tee -a "$GITHUB_STEP_SUMMARY"
+        env:
+          MISE_AUTO_INSTALL: "false"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: lsp-replay
-          path: target/lsp-replay.json
+          path: |
+            target/lsp-replay.json
+            target/lsp-typing.json
           if-no-files-found: ignore
