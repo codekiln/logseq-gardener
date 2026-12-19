@@ -24,20 +24,21 @@ see-also:: [[lsg/How To/Edit a Logseq Graph in Neovim]], [[lsg/Ref/Neovim Cheat 
 			    lsg___Journal.md
 			  ```
 		- The second hierarchy is inside each page. At the heart of Logseq is the [[lsg/Block]]: a Markdown list item that can contain any Markdown and can have child blocks. A page can have several top-level blocks, each with children, grandchildren and so on.
-		- What I love most is how [[lsg/Logseq-Markdown]] reads as plain text. Markdown looks like tidy, readable web content in a browser, and unlike raw HTML, it reads just as well as a text file. In Logseq's Markdown, a thought I nest under another is indented under it in the file, so I see at a glance which thought belongs to which, in Neovim as much as in Logseq. Here is [[lsg/How To/Rotate the Release App Key]], a page of this graph, as text. At each `…`, I cut a long line short or left out blocks. Each step's heading is a block, and the instruction under it is a child block:
+		- What I love most is how [[lsg/Logseq-Markdown]] reads as plain text. Markdown looks like tidy, readable web content in a browser, and unlike raw HTML, it reads just as well as a text file. In Logseq's Markdown, a thought I nest under another is indented under it in the file, so I see at a glance which thought belongs to which, in Neovim as much as in Logseq. Here is the start of [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/02-Capture-and-Nest-a-Thought]], a lesson of this book, as text, without its prerequisites and the instructions under each step. Each section heading is a block, and what belongs to that section is nested under it:
 			- ```text
-			  - # How To Rotate the Release App Key
-			  	- ## Overview
-			  		- Release automation signs in as the GitHub App `logseq-gardener-release` …
+			  - # Tutorial: Capture and Nest a Thought
+			  	- ## What You'll Create
+			  		- Today's [[lsg/Journal]] in your graph, with a thought written as a [[lsg/Block]] and a second thought nested under it.
+			  	- ## Learning Goals
+			  		- You'll jump to today's journal from anywhere in your graph, so a passing thought gets written down before it's gone.
+			  		- You'll find any keymap you've forgotten by describing what you want to do, so you never have to memorize a list.
+			  		- You'll shape your thoughts into an outline as you type, nesting one idea under another the way Logseq does.
 			  	- ## Steps
-			  		- ### 1. Generate a new key
-			  			- On the App's [private keys page](…), select Generate a private key. …
-			  		- ### 2. Store the new key
-			  			- Run the store task with the downloaded file: …
-			  		- ### 3. Delete the old key
-			  			- Delete the old key on the [private keys page](…).
-			  	- ## Troubleshooting
-			  		- If the task stops because a tool is missing, install `op`, `fnox`, `gh` or `jq` …
+			  		- ### 1. Open today's journal
+			  		- ### 2. Find a keymap you forgot
+			  		- ### 3. Write a thought
+			  		- ### 4. Start the next block and nest it
+			  		- ### 5. Save the journal
 			  ```
 	- ## Why You'd Care
 		- Your garden is a folder of Markdown files that read well wherever you open them: as text in your editor, in Logseq's app, or as a website that `lsg publish` makes from it. You can search them with `grep`, track them with Git, and read them without Logseq.
