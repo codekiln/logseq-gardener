@@ -39,5 +39,5 @@ lsg keeps all of a block's lines below its first line on the old block, not only
 
 ## Risks / Trade-offs
 
-- [`.` after the new `o` repeats Neovim's own `o` with the typed text, so on another block with properties it opens the new block above them.] → Press `o` again on that block. A fix would need a repeat mapping, which LazyVim does not ship.
+- [`.` after the new `o` repeats Neovim's own `o` with the typed text, so on another block with properties it opens the new block above them.] → Press `o` again on that block. [Issue #1245 · Make . repeat the o that opens a block after its properties](https://github.com/codekiln/logseq-gardener/issues/1245) tracks a fix through `operatorfunc` and `g@l`, which needs no repeat plugin.
 - [A block line with no indent below the first line leaves `<C-u>` nothing to clear, and `<C-u>` would join the lines.] → The mappings fall back to Neovim's key when the block's last line has no indent or `autoindent` is off. Logseq always indents a block's later lines.
