@@ -6,7 +6,7 @@ A reader who opens the docs site sees a command-line tool first, and the LazyVim
 
 - The docs home page, `lsg`, opens by saying `lsg` helps you keep a knowledge garden in Logseq's format, as a Neovim plugin and a command-line tool, and its first section links the book. The "Get started" section, which "Follow Links Between Pages" uses, stays.
 - The book's landing page opens with what logseq-gardener is and who the book is for, then sections "Why Logseq", "Why You'd Care" and "Why Neovim". They keep codekiln's examples: `[[Foods/Fruits/Apple]]` beside `[[Foods/Fruits/Banana]]` on disk, nested blocks, and Markdown that reads well as text. Each term links its page.
-- A new term page, `lsg/Namespace`.
+- New term pages `lsg/Namespace` and `lsg/Language-Server`. The second says how the plugin, Lua code in Neovim, differs from `lsg lsp`, the program that reads the graph and answers Neovim's requests; "Why Neovim" links it without naming the program.
 - The style guide `experiments/neovim-tutorial/book-style.md` records the book's goal and audience.
 
 ## Capabilities

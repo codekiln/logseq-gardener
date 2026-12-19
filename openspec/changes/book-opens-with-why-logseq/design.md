@@ -22,7 +22,7 @@
 - **One short section per question codekiln asked.** "Why Logseq", "Why You'd Care" and "Why Neovim" mirror codekiln's list, so a reader who wants one answer finds it by heading. A single essay was the alternative; headings serve a reader who skims.
 - **Keep codekiln's examples and extend them only within their theme.** The nested-block example is the file of `[[Foods/Fruits/Apple]]`, so the namespace and the nesting use the same page.
 - **A new `lsg/Namespace` term page**, because the book's term-page rule asks for a page for each Logseq term the book uses, and namespace had none.
-- **The language server is named once,** in "Why Neovim", because codekiln's outline names it as what makes Neovim able to do this. The lessons still name it only where the reader acts on it.
+- **"Why Neovim" links a language server term page and doesn't name the program.** On 2026-12-18 codekiln said a passing mention helps a reader tell a language server from a plugin, and left the place open. The managing session decided: a term page, `lsg/Language-Server`, explains the difference, "Why Neovim" links it once, and lesson 01, where the reader runs `:Lsg status`, carries the passing mention (that lesson belongs to #1199's worker). Naming `lsg lsp` in the opening was the alternative; the book's rule names the server only where the reader acts on it.
 - **The practice-copy note moves to "Start Here",** and the credit to Dusty Phillips's book moves to the end, so the reasons come first.
 
 ## Risks / Trade-offs

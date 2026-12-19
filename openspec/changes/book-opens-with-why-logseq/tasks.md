@@ -2,7 +2,7 @@
 
 - [x] 1.1 Rewrite the opening of `lsg.md` so it names the plugin and the command, and make the book its first section
 - [x] 1.2 Open the book's landing page with "What This Is", "Why Logseq", "Why You'd Care" and "Why Neovim", using codekiln's examples from #1201
-- [x] 1.3 Add the term page `lsg/Namespace`
+- [x] 1.3 Add the term pages `lsg/Namespace` and `lsg/Language-Server`, and link the second from "Why Neovim"
 - [x] 1.4 Add the book's goal and audience to `experiments/neovim-tutorial/book-style.md`
 - [x] 1.5 Add an entry to the 2026-12-18 docs journal
 

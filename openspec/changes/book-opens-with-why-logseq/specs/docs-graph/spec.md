@@ -16,7 +16,7 @@ The docs graph's home page, `lsg`, SHALL say in its first block that `lsg` helps
 
 ### Requirement: The book opens with why Logseq and Neovim
 
-The landing page `lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers` SHALL open, before any lesson list or reading instructions, with what logseq-gardener is and who the book is for, then sections that say why Logseq is special, why the reader should care and why Neovim makes it possible. The sections SHALL use codekiln's examples from [#1201](https://github.com/codekiln/logseq-gardener/issues/1201): the pages `[[Foods/Fruits/Apple]]` and `[[Foods/Fruits/Banana]]` and their files next to each other in `pages/`, blocks nested under blocks, and Markdown that reads well as text. Each of block, namespace, graph and Logseq's Markdown SHALL link its term page the first time the landing page names it.
+The landing page `lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers` SHALL open, before any lesson list or reading instructions, with what logseq-gardener is and who the book is for, then sections that say why Logseq is special, why the reader should care and why Neovim makes it possible. The sections SHALL use codekiln's examples from [#1201](https://github.com/codekiln/logseq-gardener/issues/1201): the pages `[[Foods/Fruits/Apple]]` and `[[Foods/Fruits/Banana]]` and their files next to each other in `pages/`, blocks nested under blocks, and Markdown that reads well as text. "Why Neovim" SHALL link the term page `lsg/Language-Server` without naming the program `lsg lsp`, and that page SHALL say how the plugin, Lua code in Neovim, differs from the language server, a separate program that reads the graph and answers Neovim's requests. Each of block, namespace, graph and Logseq's Markdown SHALL link its term page the first time the landing page names it.
 
 This requirement decides no page that `lsg` knows, offers, shows or publishes, so the page cases of the Logseq parity rule do not apply.
 
@@ -29,3 +29,8 @@ This requirement decides no page that `lsg` knows, offers, shows or publishes, s
 
 - **WHEN** the landing page first names a namespace, a block, a graph and Logseq's Markdown
 - **THEN** each name links `lsg/Namespace`, `lsg/Block`, `lsg/Graph` and `lsg/Logseq-Markdown`, and each of those pages exists in the docs graph
+
+#### Scenario: Why Neovim links the language server term
+
+- **WHEN** a reader reads "Why Neovim"
+- **THEN** the section links `lsg/Language-Server` once and does not name `lsg lsp`, and `lsg/Language-Server` says the plugin adds keymaps, commands and settings inside Neovim while `lsg lsp` answers completion, `gd`, `K` and `gr`

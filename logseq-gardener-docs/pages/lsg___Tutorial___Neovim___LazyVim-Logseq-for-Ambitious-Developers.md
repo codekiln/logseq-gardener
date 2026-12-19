@@ -28,7 +28,7 @@ see-also:: [[lsg/How To/Edit a Logseq Graph in Neovim]], [[lsg/Ref/Neovim Cheat 
 	- ## Why You'd Care
 		- Your garden is a folder of Markdown files that read well wherever you open them: as text in your editor, in Logseq's app, or as a website that `lsg publish` makes from it. You can search them with `grep`, track them with Git, and read them without Logseq.
 	- ## Why Neovim
-		- Because Logseq saves plain text, you can read and change every page directly, with the Vim editing you already know. logseq-gardener adds what you'd miss from Logseq's app. LazyVim's usual keymaps work on links: `gd` opens a linked page, `K` previews it in a pop-up window, and `gr` lists the pages that link to it. When you type `[[`, Neovim offers the names of the pages in your graph. Behind those keymaps, `lsg lsp`, a language server, reads every page of your graph, the way a language server reads the files of a program.
+		- Because Logseq saves plain text, you can read and change every page directly, with the Vim editing you already know. logseq-gardener adds what you'd miss from Logseq's app. LazyVim's usual keymaps work on links: `gd` opens a linked page, `K` previews it in a pop-up window, and `gr` lists the pages that link to it. When you type `[[`, Neovim offers the names of the pages in your graph. Those keymaps work because a [[lsg/Language-Server]] reads every page of your graph, the way one reads the files of a program.
 	- ## Read the Lessons Beside Your Editor
 		- I read each lesson in a LazyVim split beside the page I'm editing, so the step and the screen it describes are both in view:
 			- ```text
