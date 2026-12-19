@@ -10,9 +10,10 @@ set -euo pipefail
 
 # A claim is the branch `claim/<issue>` on GitHub. Creating a branch that exists fails, so when two
 # computers claim at the same moment only one succeeds. The label `status: in progress` makes the
-# claim visible in the issue list, and the time the label was added is the claim's age. An assignee,
-# an open or draft pull request that links the issue, or a branch named `ghi-<issue>-…` or
-# `<issue>-…` also counts as a claim.
+# claim visible in the issue list, and the time the label was added is the claim's age. An assignee
+# or an open or draft pull request that links the issue also counts as a claim. So does a branch
+# named `ghi-<issue>-…` or `<issue>-…` while it has an open pull request or its last commit is
+# younger than the claim's time limit; a branch left behind by a crash then stops blocking the issue.
 
 release=false list=false ttl=8 repo=codekiln/logseq-gardener issue=""
 while (($#)); do
@@ -65,9 +66,22 @@ fi
 
 branches=$(gh api "repos/$repo/git/matching-refs/heads/" --paginate \
   --jq ".[].ref | sub(\"refs/heads/\"; \"\") | select(test(\"^(ghi-)?$issue-\"))")
-if [ -n "$branches" ]; then
-  echo "#$issue already has a branch; pick another issue:" >&2
-  echo "$branches" >&2
+now=$(date -u +%s)
+hours_since() { echo $(( (now - $(date -u -j -f %Y-%m-%dT%H:%M:%SZ "$1" +%s 2>/dev/null || date -u -d "$1" +%s)) / 3600 )); }
+
+live=""
+for branch in $branches; do
+  pr=$(gh pr list --repo "$repo" --state open --head "$branch" --json url --jq '.[0].url // empty')
+  committed=$(gh api "repos/$repo/commits/$branch" --jq .commit.committer.date)
+  if [ -n "$pr" ]; then
+    live+="$branch, pull request $pr"$'\n'
+  elif [ "$(hours_since "$committed")" -lt "$ttl" ]; then
+    live+="$branch, last commit $committed"$'\n'
+  fi
+done
+if [ -n "$live" ]; then
+  echo "#$issue already has a branch in use; pick another issue:" >&2
+  printf '%s' "$live" >&2
   exit 1
 fi
 
@@ -81,7 +95,7 @@ if ! create; then
     echo "#$issue is claimed by the branch claim/$issue" >&2
     exit 1
   fi
-  age=$(( ($(date -u +%s) - $(date -u -j -f %Y-%m-%dT%H:%M:%SZ "$when" +%s 2>/dev/null || date -u -d "$when" +%s)) / 3600 ))
+  age=$(hours_since "$when")
   if [ "$age" -lt "$ttl" ]; then
     echo "#$issue is claimed since $when" >&2
     exit 1
