@@ -1,0 +1,32 @@
+## Why
+
+In LazyVim, `:Lsg page` with no name opens a prompt that lists no page names, so a person must know the exact name before typing it ([Issue #1220 · Complete page names in the prompt :Lsg page opens in LazyVim](https://github.com/codekiln/logseq-gardener/issues/1220)). LazyVim replaces Neovim's prompt with Snacks' input, where its completion plugin, blink.cmp, does not run. The `:` command line already completes page names in LazyVim and in plain Neovim, and `\p` already starts `:Lsg page ` there. Sending the bare command to that same command line gives every setup one way to type a page name, with no completion code for Snacks. A picker was the close alternative: it shows names before typing, but it needs Snacks and sorts names its own way. The design's Context compares the options.
+
+## What Changes
+
+- `:Lsg page` with no name types `:Lsg page ` on the command line, as `\p` does, instead of opening a `vim.ui.input` prompt. The command line's completion then lists the server's names for the whole typed name.
+- The plugin drops its completion of the `input()` prompt: the `complete_page` function, and the branch of blink.cmp's command-line override that answered that prompt.
+- `mise run nvim:lazyvim-check` also runs `:Lsg page` with no name, types `Person/Tiago`, and fails unless blink.cmp's menu lists `Person/Tiago Forte` first.
+- The how-to for editing a Logseq graph in Neovim says what a bare `:Lsg page` does.
+
+## Capabilities
+
+### New Capabilities
+
+None.
+
+### Modified Capabilities
+
+- `neovim-plugin`: `:Lsg page` with no name starts the command line instead of asking in a prompt, blink.cmp's command-line requirement drops the `input()` prompt, and the LazyVim check covers the bare command.
+
+## Impact
+
+- `lua/lsg/commands.lua`, `lua/lsg/completion.lua`
+- `.mise/tasks/nvim/lazyvim-check`, `tests/nvim/page_cmdline.lua`
+- `logseq-gardener-docs/pages/lsg___How To___Edit a Logseq Graph in Neovim.md`
+- No server change.
+
+## Citations
+
+- [My/Principle/Simplify/Prefer Standards and Defaults](https://github.com/codekiln/logseq-encode-garden/blob/main/pages/My___Principle___Simplify___Prefer%20Standards%20and%20Defaults.md)
+- [My/Principle/Simplify](https://github.com/codekiln/logseq-encode-garden/blob/main/pages/My___Principle___Simplify.md)
