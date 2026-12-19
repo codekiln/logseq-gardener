@@ -37,13 +37,13 @@ see-also:: [[lsg/How To/Edit a Logseq Graph in Neovim]], [[lsg/Ref/Neovim Cheat 
 			- [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/03-Link-a-Page-Follow-It-and-Come-Back]]: complete a link to an existing page, link a page that does not exist yet, read it, follow it, list what links to it, write the files and check them.
 		- After that, [[lsg/Tutorial/Neovim/Follow Links Between Pages]] goes further through the documentation graph, and [[lsg/Ref/Neovim Cheat Sheet]] is the page to keep open beside Neovim.
 	- ## How The Keymaps Are Grouped
-		- A [[lsg/Keymap]] is a key or a short sequence of keys that runs an action, such as `gd` or `\jj`. The lessons' keymaps come from three places, and once you know the place, you can guess what a keymap does.
-			- LazyVim's own keymaps work in a graph as they do in code. `gd` goes to a definition, `K` reads the thing under the cursor, `gr` lists references, `<Space>cr` renames. A link's page is its definition.
-			- `\` is LazyVim's [[lsg/Local-Leader]], which starts the keymaps of one kind of file. In a Logseq graph, `\` opens a menu named `logseq` that lists every keymap the plugin adds: journals under `\j`, pages under `\p`, tasks under `\t`.
-			- Logseq's outline keys are the ones Logseq uses: Enter for the next [[lsg/Block]], `Tab` to nest and `Shift-Tab` to lift out.
+		- A [[lsg/Keymap]] is a key or a short sequence of keys that runs an action, such as `gd` or `\jj`. Each keymap these lessons introduce comes from LazyVim or from logseq-gardener, and once you know which, you can guess what it does.
+			- LazyVim's own keymaps work in a graph as they do in code: `gd` goes to a definition, `K` shows what is under the cursor, `gr` lists references and `<Space>cr` renames. A link's page is its definition.
+			- logseq-gardener's keymaps start with `\`, LazyVim's [[lsg/Local-Leader]], which starts the keymaps of one kind of file. In a Logseq graph, `\` opens a menu named `logseq` that lists them: journals under `\j`, pages under `\p`, tasks under `\t`.
+			- logseq-gardener also maps Enter, `Tab` and `Shift-Tab` in Insert mode to do what they do in Logseq: Enter starts the next [[lsg/Block]], `Tab` nests it and `Shift-Tab` lifts it out.
 		- When a keymap slips your mind, press `\` and read the menu, or press `<Space>sk` and type part of what it does. Finding it again takes a few seconds, and it sticks better than one looked up in a list.
 	- ## Where This Is Checked
-		- Each lesson's keymaps and on-screen results were run in LazyVim in a terminal, in a profile and graph made for the run. The first session also runs as a headless check in `mise run nvim:lazyvim-check`, which fails when a lesson's step stops working.
+		- We pressed each lesson's keymaps in LazyVim in a terminal, in a profile and graph made for the purpose, and compared the screen with the lesson. `mise run nvim:lazyvim-check` plays the first session's steps headless and fails when a step stops working.
 	- ## Clean Up
 		- The notes you write are in your graph, to keep or delete like any other. To take the plugin out of LazyVim, delete `lua/plugins/logseq-gardener.lua` and run `:Lazy clean`.
 		- If you made the practice graph in the first lesson, delete it when you finish:

@@ -20,14 +20,14 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 		- You'll shape your thoughts into an outline as you type, nesting one idea under another the way Logseq does.
 	- ## Steps
 		- ### Where you are
-			- In a terminal, in your graph's folder, with Neovim open on a page of your graph, in Normal mode: the bottom left of the screen shows `NORMAL`. If it shows `INSERT`, press `Esc`. The screen shows the page's outline, a bullet on each block, and the page's file name in the tab bar at the top:
+			- In a terminal, in your graph's folder, with Neovim open on a page of your graph, in Normal mode: the bottom left of the screen shows `NORMAL`. If it shows `INSERT`, press `Esc` (Vim). The screen shows the page's outline, a bullet on each block, and the page's file name in the tab bar at the top:
 				- ```text
 				    your-page.md
 				  1   - A block of the page
 				  2   │ - A block nested under it
 				  ```
 			- If you read the lessons in a LazyVim split, this lesson is in the right window, and your cursor is in the left one. Press `Ctrl-w h` (Vim) if it isn't.
-			- If your screen shows something else, quit with `:qa` and open the page again:
+			- If your screen shows something else, quit with `:qa` (Vim) and open the page again:
 				- ```sh
 				  cd ~/path/to/your-graph
 				  nvim pages/your-page.md
@@ -62,7 +62,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			- Keep typing to narrow it to one task. `Lsg journal` leaves the journal keymaps: `\jj`, `\jt`, `\jy`, `[j` and `]j`. Press `Esc` to close the picker and go back to Normal mode.
 			- I use `<Space>sk` more than any list of keymaps, because I usually remember what I want to do and not the keys.
 		- ### 3. Write a thought
-			- If today's journal shows one empty bullet, press `A`. If it already has blocks, press `G`, then `o` to start a new block below the last one. When that new bullet is indented under another block, press `Shift-Tab` (logseq-gardener) until it reaches the left edge.
+			- If today's journal shows one empty bullet, press `A` (Vim). If it already has blocks, press `G` (Vim), then `o` (Vim) to start a new block below the last one. When that new bullet is indented under another block, press `Shift-Tab` (logseq-gardener) until it reaches the left edge.
 			- You're in Insert mode now. Type `Capture a thought`. The line reads:
 				- ```text
 				  - Capture a thought

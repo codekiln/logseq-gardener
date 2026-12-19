@@ -5,7 +5,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 	- ## What You'll Create
 		- A link from today's journal to a page that exists and to a page you make, a new page with a [[lsg/Block]] of its own, and a check from your shell that the files contain what you wrote.
 	- ## Prerequisites
-		- [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/02-Capture-and-Nest-a-Thought]] is done, with today's journal written. Open your graph and press `\jj`.
+		- [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/02-Capture-and-Nest-a-Thought]] is done, and you saved today's journal at its end. Open a page of your graph and press `\jj` (logseq-gardener) to open today's journal.
 	- ## Learning Goals
 		- You'll link your thoughts to pages you already have, picking the name from a list as you type, so you never mistype a page.
 		- You'll start a new page just by naming it in a link, the moment the idea comes up.
@@ -32,7 +32,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				     lsg/How To/Install with mise
 				  ```
 			- That's what typing ` and read [[Install with` shows in the practice graph.
-			- The menu lists every page whose name contains what you typed, anywhere in the name. Press Enter to accept it, and the line now ends in the page's full name, such as `[[lsg/How To/Install with mise]]`. Keep this link; you'll preview its page in step 3. Typing `[[` is how Logseq starts a link, and logseq-gardener fills the menu with the pages of your graph.
+			- The menu lists every page whose name contains what you typed, anywhere in the name. Press Enter (LazyVim, blink.cmp) to accept the page. While the completion menu is open, Enter picks an entry instead of starting a new block. The line now ends in the page's full name, such as `[[lsg/How To/Install with mise]]`. Keep this link; you'll preview its page in step 3. Typing `[[` is how Logseq starts a link, and logseq-gardener fills the menu with the pages of your graph.
 			- If the menu shows words from the page and no page names, you've hit [Issue #1194 · `[[` completion lists buffer words and no page names after `\jj` on a small graph](https://github.com/codekiln/logseq-gardener/issues/1194). Type the rest of the page's name and close the link with `]]`. The later steps work the same on a link you typed in full.
 		- ### 2. Link a page that doesn't exist yet
 			- Still in Insert mode, type ` and plan [[Weekend Plan`. The completion menu that drops down shows no entries, because no page has that name yet. That's expected: in Logseq, linking to a name is how you make a new page. Keep this link too; steps 3 to 5 use it. Press `Esc` to go back to Normal mode. If your graph already has a page named `Weekend Plan`, use a name it doesn't have.
@@ -56,7 +56,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 		- ### 5. See what links to a page
 			- Press `gd` on `Weekend Plan` again, then `gr` (LazyVim), for **g**o to **r**eferences. It jumps to the line `- Nest this under it and read … [[Weekend Plan]]` in today's journal, because that's the only place that links to `Weekend Plan`. With more links, a list opens and you choose.
 		- ### 6. Save and check the files
-			- Save all your changes at once with `:wall` (Vim), the journal and the new page together. Quit with `:qa`, then run this in your shell:
+			- Save all your changes at once with `:wall` (Vim), the journal and the new page together. Quit with `:qa` (Vim), then run this in your shell:
 				- ```sh
 				  git status --short
 				  cat journals/$(date +%Y_%m_%d).md
@@ -74,7 +74,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			- In your own graph, `git status` also lists anything else you had changed, today's journal shows ` M` if it had a file before, and the journal keeps the blocks you wrote earlier. If your graph isn't a git repository, the two `cat` lines show the same thing.
 			- The blocks and the new page are ordinary parts of your graph now. Keep them, or delete the blocks and run `rm "pages/Weekend Plan.md"`.
 	- ## What You've Learned
-		- Typing `[[` brings up your graph's page names as you type a link, and a link to a page that doesn't exist yet makes the page when you follow it and save. `K` previews, `gd` follows, `Ctrl-o` returns, `gr` lists who links here, and `:wall` saves everything.
+		- Typing `[[` brings up your graph's page names as you type a link, To make a new page, link to a name no page has, follow the link with `gd`, type a block and save. `K` previews, `gd` follows, `Ctrl-o` returns, `gr` lists who links here, and `:wall` saves everything.
 		- Answer from memory, then open the answer to check:
 			- Which keymap lists the places that link to this page?
 				- Answer

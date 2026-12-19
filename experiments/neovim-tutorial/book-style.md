@@ -135,7 +135,7 @@ After: "You'll peek at a linked page without losing your place, jump into it, an
 
 ### Say where every key, command and behaviour comes from
 
-The first time a lesson uses a key, command or behaviour, put its source in parentheses right after it: `A` (Vim), `:checkhealth` (Neovim), `gd` (LazyVim), `<Space>sk` (LazyVim, snacks.nvim), `<Space>snl` (LazyVim, Noice), `:Lazy clean` (lazy.nvim), `\jj` (logseq-gardener). A reader who knows where a key comes from knows where to read more about it and whether it works outside a graph. Check the source before you label a key: LazyVim defines `gd`, `gr` and `K` in `lua/lazyvim/plugins/lsp/init.lua`, and `<Space>sk` in its snacks.nvim picker extra.
+The first time a lesson uses a key, command or behaviour, put its source in parentheses right after it: `A` (Vim), `:checkhealth` (Neovim), `gd` (LazyVim), `<Space>sk` (LazyVim, snacks.nvim), `<Space>snl` (LazyVim, Noice), `:Lazy clean` (LazyVim, lazy.nvim), `\jj` (logseq-gardener). A reader who knows where a key comes from knows where to read more about it and whether it works outside a graph. Check the source before you label a key: LazyVim defines `gd`, `gr` and `K` in `lua/lazyvim/plugins/lsp/init.lua`, and `<Space>sk` in its snacks.nvim picker extra.
 
 Don't explain standard Vim keys such as `A`, `o`, `G` or `Ctrl-o`. The lessons list Vim editing as a prerequisite and link [LazyVim for Ambitious Developers](https://lazyvim-ambitious-devs.phillips.codes/) for learning it.
 
