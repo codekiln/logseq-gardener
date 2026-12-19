@@ -20,7 +20,7 @@ A subcommand in a buffer with no `logseq_gardener` client SHALL say so and do no
 - **WHEN** `:Lsg journal 2026-01-04` runs in the fixture Logseq graph
 - **THEN** the current buffer is `journals/2026_01_04.md`, and the Logseq graph holds no such file
 
-#### Scenario: No name given
+#### Scenario: `:Lsg page` with no name
 
 - **WHEN** a user types `:Lsg page` and presses Enter
 - **THEN** the command line reads `:Lsg page `, and no prompt opens
