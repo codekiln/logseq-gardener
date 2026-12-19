@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Run lsg's Neovim plugin inside LazyVim, with its Markdown extra and a second spec that gives nvim-lspconfig an init, and check that lsg lsp attaches to a fixture page, that the garden keys exist and open today's journal, that the window folds with the server and that LazyVim will not format the page on save, that blink.cmp's Path source is off, that Tab indents a block with its children, that Marksman and markdownlint stay out of the Logseq graph and that no default key meets a LazyVim key"
+#MISE description="Run lsg's Neovim plugin inside LazyVim, with its Markdown extra and a second spec that gives nvim-lspconfig an init, and check that lsg lsp attaches to a fixture page, that the garden keys exist and open today's journal, that the window folds with the server and that LazyVim will not format the page on save, that blink.cmp's Path source is off, that Tab indents a block with its children, that Marksman and markdownlint stay out of the Logseq graph, that no default key meets a LazyVim key and that blink.cmp lists completion items in the server's order after `[[`, `#[[`, `tags::` and `((`"
 #USAGE flag "-h --help" help="Show task help"
 set -euo pipefail
 
@@ -59,3 +59,11 @@ nvim --headless "pages/Recipes.md" \
 rm -rf "$work/garden" && cp -R "$fixture" "$work/garden" && cd "$work/garden"
 nvim --headless "pages/Recipes.md" \
   -c "lua local ok, err = pcall(dofile, '$root/tests/nvim/first_session.lua') if not ok then io.stderr:write('error: ' .. tostring(err) .. '\\n') vim.cmd('cquit 1') end"
+# The order of blink.cmp's completion menu, on a fresh copy with pages whose names match the
+# typed text in several ways: an alias in another letter case, and longer names that start alike.
+rm -rf "$work/garden" && cp -R "$fixture" "$work/garden" && cd "$work/garden"
+printf 'alias:: [[mise File Tasks]]\n\n- A file task is an executable file in .mise/tasks.\n' >"pages/mise___Task___File.md"
+printf -- '- Yes, if the executable file task is in a tasks folder mise reads.\n  id:: 6750a1b2-0000-4000-8000-000000000001\n' >"pages/mise___Q___If I place an executable file task in ~___.config___mise.md"
+printf -- '- [[mise file task runner]] and [[Mise Tasks]] and [[mise]]\n' >"pages/mise notes.md"
+nvim --headless "pages/Recipes.md" \
+  -c "lua local ok, err = pcall(dofile, '$root/tests/nvim/completion_order.lua') if not ok then io.stderr:write('error: ' .. tostring(err) .. '\\n') vim.cmd('cquit 1') end"

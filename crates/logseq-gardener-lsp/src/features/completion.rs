@@ -3,7 +3,8 @@
 //!
 //! The SDK reads what is being typed and ranks the candidates. This module turns each
 //! candidate into an item whose text edit replaces the typed text and a closing `]]`, `))` or
-//! `)` after the cursor. The server tells the SDK the local date, so `[[today`, `[[tomorrow`
+//! `)` after the cursor, and whose filter text is the typed text, so a client keeps the
+//! server's order. The server tells the SDK the local date, so `[[today`, `[[tomorrow`
 //! and `[[yesterday` offer that day's journal, and `SCHEDULED: <` offers the days from today.
 //! A block command such as `<query` writes its block as a snippet with the cursor inside,
 //! when the client takes snippets. A `/` command that changes the block, such as `/TODO`,
@@ -80,6 +81,12 @@ pub(crate) fn completion(server: &mut Server, params: CompletionParams) -> Answe
         position(context.replace.start),
         position(context.replace.end),
     );
+    // Every item's filter text is the typed text, the part of the range before the cursor.
+    // A client that filters and sorts the items again, as blink.cmp and VS Code do, then
+    // gives every item the same score and keeps the server's order.
+    let typed = text
+        .get(context.replace.start..offset.max(context.replace.start))
+        .unwrap_or("");
     let items = found
         .candidates
         .into_iter()
@@ -88,7 +95,7 @@ pub(crate) fn completion(server: &mut Server, params: CompletionParams) -> Answe
             let write = candidate.write_id.take();
             let block_edits = candidate.block_edits.clone();
             let snippets = snippets.then_some(line_indent);
-            let mut item = item(candidate, rank, range, snippets);
+            let mut item = item(candidate, rank, range, typed, snippets);
             // A `/` command that changes the block, such as `/TODO`, edits its first line, and
             // `/Number children` edits each child.
             if !block_edits.is_empty() {
@@ -116,14 +123,24 @@ pub(crate) fn completion(server: &mut Server, params: CompletionParams) -> Answe
             item
         })
         .collect();
+    // Always incomplete, so the client asks again as the typed text grows: a client that
+    // filtered this list itself would compare the next typed text with filter texts that
+    // hold the text typed before it.
     Ok(CompletionList {
-        is_incomplete: found.partial,
+        is_incomplete: true,
         items,
     })
 }
 
-/// `snippets` holds the indent of the cursor's line when the client takes snippets.
-fn item(candidate: Candidate, rank: usize, range: Range, snippets: Option<&str>) -> CompletionItem {
+/// `typed` is the text the range holds before the cursor; `snippets` holds the indent of the
+/// cursor's line when the client takes snippets.
+fn item(
+    candidate: Candidate,
+    rank: usize,
+    range: Range,
+    typed: &str,
+    snippets: Option<&str>,
+) -> CompletionItem {
     let detail = match (candidate.kind, &candidate.page, candidate.uses) {
         // The first line written, such as `#+BEGIN_QUERY`, or the text a `/` command writes,
         // such as `<ins></ins>`, `TODO` or `SCHEDULED: <2026-12-04 Fri>`. When only white
@@ -184,7 +201,7 @@ fn item(candidate: Candidate, rank: usize, range: Range, snippets: Option<&str>)
             description: Some(page),
         }),
         detail,
-        filter_text: Some(candidate.filter),
+        filter_text: Some(typed.to_owned()),
         // The rank in digits of equal length, so a client that sorts by this text keeps the
         // server's order.
         sort_text: Some(format!("{rank:04}")),
