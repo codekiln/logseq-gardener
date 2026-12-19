@@ -108,8 +108,8 @@ def added_ms(results, variant, baseline='copy without key'):
     copy builds a little slower than the original folder. The builds run in interleaved rounds, and
     the added time is the median over the rounds of the variant's build time less the baseline's in
     the same round, so a slow moment of the machine, which hits both builds of a round, does not
-    count. A difference of two fastest builds does count it: the two minima can come from rounds
-    on a fast and a slow moment (issue #1256)."""
+    count. Subtracting the fastest plain build from the fastest variant build would count a slow
+    moment, because the two fastest builds can come from different rounds (issue #1256)."""
     plain, keyed = results[baseline]['seconds'], results[variant]['seconds']
     added = statistics.median(k - p for p, k in zip(plain, keyed)) * 1000
     results[variant]['added_ms'] = added
