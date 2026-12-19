@@ -39,20 +39,16 @@ function M.snippets_enabled()
 end
 
 -- Returns the page name typed before the cursor and the column where that name starts, counted
--- from 1. Returns nothing unless the command line holds `:Lsg page ` or is the prompt that
--- `:Lsg page` opens when no name follows it.
+-- from 1. Returns nothing unless the command line holds `:Lsg page `.
 ---@param context blink.cmp.Context
 ---@return string?, integer?
 local function typed_page_name(context)
+  if vim.fn.getcmdtype() ~= ":" then
+    return
+  end
   local before = context.line:sub(1, context.cursor[2])
-  local kind = vim.fn.getcmdtype()
-  if kind == ":" then
-    local start, typed = before:match("^%s*Lsg!?%s+page%s+()(.*)$")
-    return typed, start
-  end
-  if kind == "@" and vim.fn.getcmdcompltype():find("lsg'.commands'.complete_page", 1, true) then
-    return before, 1
-  end
+  local start, typed = before:match("^%s*Lsg!?%s+page%s+()(.*)$")
+  return typed, start
 end
 
 -- Completes a page name after `:Lsg page ` for blink.cmp's command-line source, which `lazy.lua`
