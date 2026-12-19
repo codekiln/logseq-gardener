@@ -15,7 +15,7 @@ None.
 
 ### Modified Capabilities
 
-- `garden-index`: the requirement "Property candidates" offers written values for every key, and says how a list value splits into names.
+- `garden-index`: "Property candidates" now says that the index offers the values written for every key, `tags` and `alias` included, and how it splits a list value into names.
 - `language-server`: in the scenario "LazyVim keeps the server's order" of "Answer completion requests", `mise run nvim:lazyvim-check` now types `tags:: [[mise file task`. "Offer the pages Logseq makes for property keys in completion" and "Offer Logseq's built-in pages in completion" now cover `[[` and `#` only.
 
 ## Impact
