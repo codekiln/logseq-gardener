@@ -8,7 +8,7 @@ The `:` command line does complete page names. [PR #1218 · fix(nvim): list :Lsg
 
 **Goals:**
 
-- In LazyVim with no configuration, `:Lsg page`, Enter and `Person/Tiago` list `Person/Tiago Forte` first, in the order `lsg.pageNames` returns, and `mise run nvim:lazyvim-check` covers it.
+- In LazyVim with no configuration, after a person types `:Lsg page`, presses Enter and types `Person/Tiago`, blink.cmp's menu lists `Person/Tiago Forte` first, in the order `lsg.pageNames` returns, and `mise run nvim:lazyvim-check` covers it.
 - `:Lsg page` and `\p` behave the same, so a person learns one way to open a page by name.
 
 **Non-Goals:**
