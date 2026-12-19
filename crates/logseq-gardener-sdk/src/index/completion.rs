@@ -19,14 +19,15 @@
 //! ```
 
 use std::cmp::Ordering;
-use std::collections::BTreeSet;
-use std::path::Path;
+use std::collections::{BTreeSet, HashMap};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 
 use super::block_commands::block_command_candidates;
 use super::logbook::ClockTime;
 use super::planning_dates::{PLANNING_OPENERS, date_candidates};
 use super::{
-    ASSETS_DIRECTORY, BlockIdWrite, GardenIndex, Replacement, SourceRange, id_line_edit,
+    ASSETS_DIRECTORY, BlockIdWrite, GardenIndex, PageId, Replacement, SourceRange, id_line_edit,
     new_block_id,
 };
 use crate::ast::Inline;
@@ -34,6 +35,7 @@ use crate::cards::is_hidden_property;
 use crate::inline_references::tag_page_name;
 use crate::journals::{JournalDate, parse_journal_reference};
 use crate::page_names::{has_outer_space, is_linkable_property, lookup_key, page_alias_spellings};
+use crate::page_search::{self, PageSearch, menu_order};
 use crate::property_names::valid_property_name;
 use crate::search::{fuzzy_score, normalize};
 
@@ -533,14 +535,47 @@ fn property_line_follows(above: &str) -> bool {
 }
 
 /// A page name that a link, a tag or a `tags::` value can write.
-struct Name {
+#[derive(Debug, Clone)]
+pub(super) struct Name {
     kind: CandidateKind,
     name: String,
-    /// The name in lower case, which scores compare.
+    /// The name in lower case, which tells names apart.
     lower: String,
     page: Option<String>,
-    filter: Option<String>,
-    day: Option<RelativeDay>,
+}
+
+/// Every page name of the garden but those only open buffers write, and the Logseq search
+/// over them, built once and kept until a title, an alias, a property key, the set of open
+/// buffers or a name written outside them changes. Typing in a buffer changes the names it
+/// writes on each keystroke, so a request adds the names only buffers write to this list
+/// instead of building it again.
+#[derive(Debug, Default)]
+pub(super) struct PageNames {
+    names: Vec<Name>,
+    search: PageSearch,
+    /// Each name's place in `names`, by the name in lower case.
+    places: HashMap<String, usize>,
+    /// The open buffers whose names are left out.
+    without: BTreeSet<PathBuf>,
+}
+
+/// The last [`PageNames`], which the index clears when the names it holds may change.
+#[derive(Debug, Default)]
+pub(super) struct PageNamesCache(Mutex<Option<Arc<PageNames>>>);
+
+impl PageNamesCache {
+    pub(super) fn clear(&self) {
+        *self
+            .0
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner()) = None;
+    }
+}
+
+impl PartialEq for PageNamesCache {
+    fn eq(&self, _: &Self) -> bool {
+        true
+    }
 }
 
 /// Compare two scores, the higher first.
@@ -643,11 +678,46 @@ impl GardenIndex {
         }
     }
 
+    /// Build the page names completion searches, so the next completion request finds them
+    /// ready. Call it after a buffer opens or closes, when the next keystroke would
+    /// otherwise wait for them.
+    pub fn prepare_completion(&self) {
+        self.page_names();
+    }
+
+    /// The page names and their search, from the cache when no name changed since the last
+    /// request.
+    pub(super) fn page_names(&self) -> Arc<PageNames> {
+        let mut cached = self
+            .page_names
+            .0
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        if let Some(names) = &*cached
+            && names.without == self.buffers
+        {
+            return Arc::clone(names);
+        }
+        let names = self.find_page_names(&self.buffers);
+        let search = PageSearch::new(names.iter().map(|name| name.name.as_str()));
+        let places = names
+            .iter()
+            .enumerate()
+            .map(|(at, name)| (name.lower.clone(), at))
+            .collect();
+        let found = Arc::new(PageNames {
+            names,
+            search,
+            places,
+            without: self.buffers.clone(),
+        });
+        *cached = Some(Arc::clone(&found));
+        found
+    }
+
     /// Every title, alias and namespace parent, then every page that only links, tags and
-    /// page-valued property values name, one per name.
-    /// `typed_at` is the document and range of the name being typed, whose own spelling is
-    /// left out unless something else writes it.
-    fn page_names(&self, typed_at: Option<(&Path, &SourceRange)>) -> Vec<Name> {
+    /// page-valued property values outside the documents `without` name, one per name.
+    fn find_page_names(&self, without: &BTreeSet<PathBuf>) -> Vec<Name> {
         let mut names = Vec::new();
         let mut seen = BTreeSet::new();
         for document in self.documents() {
@@ -664,8 +734,6 @@ impl GardenIndex {
                     name: title.clone(),
                     lower,
                     page: None,
-                    filter: None,
-                    day: None,
                 });
             }
         }
@@ -684,8 +752,6 @@ impl GardenIndex {
                             name: alias,
                             lower,
                             page: Some(title.clone()),
-                            filter: None,
-                            day: None,
                         });
                     }
                 }
@@ -706,8 +772,6 @@ impl GardenIndex {
                     name: parent.to_owned(),
                     lower,
                     page: None,
-                    filter: None,
-                    day: None,
                 });
             }
         }
@@ -721,20 +785,14 @@ impl GardenIndex {
                     name: (*title).to_owned(),
                     lower,
                     page: None,
-                    filter: None,
-                    day: None,
                 });
             }
         }
-        let typed_only = typed_at
-            .map(|(path, range)| self.written_only_at(path, range))
-            .unwrap_or_default();
-        for page in self.link_only_pages().iter() {
+        for page in self.link_only_pages_without(without).iter() {
             let lower = page.name.to_lowercase();
-            if seen.contains(&lower) || typed_only.contains(&lookup_key(&page.name)) {
+            if !seen.insert(lower.clone()) {
                 continue;
             }
-            seen.insert(lower.clone());
             names.push(Name {
                 kind: match page.journal {
                     Some(_) => CandidateKind::Journal,
@@ -743,8 +801,6 @@ impl GardenIndex {
                 name: page.name.clone(),
                 lower,
                 page: None,
-                filter: None,
-                day: None,
             });
         }
         for name in self.property_key_pages() {
@@ -755,16 +811,55 @@ impl GardenIndex {
                     name,
                     lower,
                     page: None,
-                    filter: None,
-                    day: None,
                 });
             }
         }
         names
     }
 
-    /// Page names for a link, a tag or a `tags::` value. Only the best `limit` become
-    /// candidates, because a garden holds thousands of names.
+    /// The link-only names that only open buffers write, which [`PageNames`] leaves out, but
+    /// not those in `left_out`.
+    fn buffer_names(&self, cached: &PageNames, left_out: &BTreeSet<String>) -> Vec<Name> {
+        let keys: BTreeSet<&String> = self
+            .buffers
+            .iter()
+            .filter_map(|path| self.documents.get(path))
+            .flat_map(|document| document.page_spellings.keys())
+            .collect();
+        let links = keys
+            .into_iter()
+            .filter_map(|key| self.page_links.get_key_value(key));
+        let mut names: Vec<Name> = Vec::new();
+        let mut seen = BTreeSet::new();
+        for (_, name) in self.written_names_in(links) {
+            let (name, journal) = match self.page_id(&name) {
+                PageId::Journal(date) => (self.journal_title(date), true),
+                PageId::Name(_) if !left_out.contains(&lookup_key(&name)) => (name, false),
+                _ => continue,
+            };
+            let lower = name.to_lowercase();
+            if cached.places.contains_key(&lower) || !seen.insert(lower.clone()) {
+                continue;
+            }
+            names.push(Name {
+                kind: if journal {
+                    CandidateKind::Journal
+                } else {
+                    CandidateKind::Linked
+                },
+                name,
+                lower,
+                page: None,
+            });
+        }
+        names
+    }
+
+    /// Page names for a link, a tag or a `tags::` value: the pages Logseq 0.10.15's `[[`
+    /// menu lists for the typed text, in its order ([`crate::page_search`]), after the
+    /// journal the typed text names by date or by day. `typed_at` is the document and range
+    /// of the name being typed, whose own spelling is left out unless something else writes
+    /// it, and whose page Logseq leaves out of the menu.
     fn page_candidates(
         &self,
         typed_at: Option<(&Path, &SourceRange)>,
@@ -773,8 +868,18 @@ impl GardenIndex {
         limit: usize,
     ) -> Vec<Candidate> {
         let typed = context.typed.as_str();
-        let query = typed.to_lowercase();
-        let mut names = self.page_names(typed_at);
+        let page_names = self.page_names();
+        // A name only the typed text writes is not a page yet.
+        let typed_only = typed_at
+            .map(|(path, range)| self.written_only_at(path, range))
+            .unwrap_or_default();
+        let added = self.buffer_names(&page_names, &typed_only);
+        let name_at = |at: usize| -> &Name {
+            page_names
+                .names
+                .get(at)
+                .unwrap_or_else(|| &added[at - page_names.names.len()])
+        };
 
         // The journal whose date the typed text spells or whose day it names, in the
         // garden's title format.
@@ -787,88 +892,78 @@ impl GardenIndex {
         }
         .map(|date| self.journal_title(date));
         let day = day.map(|(day, _)| day);
-        if let Some(title) = &dated {
+        let dated = dated.map(|title| {
             let lower = title.to_lowercase();
-            match names.iter_mut().find(|name| name.lower == lower) {
-                Some(name) => {
-                    name.filter = Some(typed.to_owned());
-                    name.day = day;
-                }
-                None => names.push(Name {
+            let known = page_names
+                .places
+                .get(&lower)
+                .map(|at| &page_names.names[*at])
+                .or_else(|| added.iter().find(|name| name.lower == lower));
+            match known {
+                Some(name) => name.clone(),
+                None => Name {
                     kind: CandidateKind::Journal,
-                    name: title.clone(),
+                    name: title,
                     lower,
                     page: None,
-                    filter: Some(typed.to_owned()),
-                    day,
-                }),
+                },
             }
-        }
-        // The namespace before the last `/`, with that slash, and the text after it.
-        let level = query
-            .rsplit_once('/')
-            .map(|(parent, rest)| (format!("{}/", lookup_key(parent)), rest));
-
-        // Dated first, then the pages one level beneath the typed namespace, then the rest.
-        // Within each group an exact name comes first, then a name that starts with the
-        // typed text, then the other fuzzy matches, as in the published search.
-        let mut ranked: Vec<(u8, u8, f64, usize)> = Vec::new();
-        for (at, name) in names.iter().enumerate() {
-            if name.filter.is_some() {
-                ranked.push((2, 0, 0.0, at));
-                continue;
-            }
-            let child = level.as_ref().and_then(|(parent, rest)| {
-                let segment = name.lower.strip_prefix(parent.as_str())?;
-                if segment.is_empty() || segment.contains('/') {
-                    return None;
-                }
-                matched(rest, segment)
-            });
-            if let Some((bucket, score)) = child {
-                ranked.push((1, bucket, score, at));
-            } else if let Some((bucket, score)) = matched(&query, &name.lower) {
-                ranked.push((0, bucket, score, at));
-            }
-        }
-        ranked.sort_by(|a, b| {
-            b.0.cmp(&a.0)
-                .then_with(|| a.1.cmp(&b.1))
-                .then_with(|| higher(a.2, b.2))
-                .then_with(|| names[a.3].lower.cmp(&names[b.3].lower))
-                .then_with(|| names[a.3].kind.cmp(&names[b.3].kind))
-                .then_with(|| names[a.3].page.cmp(&names[b.3].page))
         });
-        // One more than the limit, so the caller sees that the list was cut.
-        ranked.truncate(limit.saturating_add(1));
+
+        // Logseq leaves the page being edited out of the menu, so a page cannot link to
+        // itself ([`get-matched-pages`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L1642-L1653)).
+        let editing = typed_at
+            .and_then(|(path, _)| self.document(path)?.title.as_deref())
+            .map(page_search::page_name_key);
+        let more = PageSearch::new(added.iter().map(|name| name.name.as_str()));
+        let found: Vec<usize> = page_names
+            .search
+            .search_with(&more, typed, page_search::LIMIT)
+            .into_iter()
+            .filter(|at| {
+                let name = name_at(*at);
+                dated.as_ref().is_none_or(|dated| dated.lower != name.lower)
+                    && editing
+                        .as_ref()
+                        .is_none_or(|editing| *editing != page_search::page_name_key(&name.name))
+            })
+            .collect();
+        let ordered = menu_order(found, |at| name_at(at).name.as_str(), typed);
 
         let space = if context.needs_space { " " } else { "" };
-        ranked
-            .into_iter()
-            .map(|(_, _, _, at)| {
-                let name = &names[at];
-                let insert = match context.kind {
-                    CompletionKind::Tag if bare_tag(&name.name) => name.name.clone(),
-                    CompletionKind::Tag => format!("[[{}]]", name.name),
-                    CompletionKind::PropertyPage if name.name.contains([',', '，']) => {
-                        format!("{space}[[{}]]", name.name)
-                    }
-                    CompletionKind::PropertyPage => format!("{space}{}", name.name),
-                    _ => format!("{}]]", name.name),
-                };
-                Candidate {
-                    kind: name.kind,
-                    label: name.name.clone(),
-                    insert,
-                    filter: name.filter.clone().unwrap_or_else(|| name.name.clone()),
-                    day: name.day,
-                    page: name.page.clone(),
-                    uses: None,
-                    write_id: None,
-                    cursor: None,
-                    block_edits: Vec::new(),
+        let candidate = |name: &Name, filter: String, day: Option<RelativeDay>| {
+            let insert = match context.kind {
+                CompletionKind::Tag if bare_tag(&name.name) => name.name.clone(),
+                CompletionKind::Tag => format!("[[{}]]", name.name),
+                CompletionKind::PropertyPage if name.name.contains([',', '，']) => {
+                    format!("{space}[[{}]]", name.name)
                 }
-            })
+                CompletionKind::PropertyPage => format!("{space}{}", name.name),
+                _ => format!("{}]]", name.name),
+            };
+            Candidate {
+                kind: name.kind,
+                label: name.name.clone(),
+                insert,
+                filter,
+                day,
+                page: name.page.clone(),
+                uses: None,
+                write_id: None,
+                cursor: None,
+                block_edits: Vec::new(),
+            }
+        };
+        dated
+            .iter()
+            .map(|name| candidate(name, typed.to_owned(), day))
+            .chain(
+                ordered
+                    .into_iter()
+                    .map(|at| candidate(name_at(at), name_at(at).name.clone(), None)),
+            )
+            // One more than the limit, so the caller sees that the list was cut.
+            .take(limit.saturating_add(1))
             .collect()
     }
 
@@ -1374,18 +1469,26 @@ mod tests {
         );
         assert_eq!(candidate(&found, "Tools").kind, CandidateKind::Namespace);
 
-        // Nothing typed: every name, in name order, with `Category` and `sweet`, which only
-        // links, tags and property values write.
-        let found = complete(&index, "- [[|");
-        // `colour`, `secret` and `type` are property keys, which Logseq makes pages for, and
-        // Logseq creates its built-in pages, such as `TODO`, in every graph.
-        assert_eq!(found.candidates.len(), 33, "{:?}", labels(&found));
+        // Every name, with `Category` and `sweet`, which only links, tags and property values
+        // write. `colour`, `secret` and `type` are property keys, which Logseq makes pages
+        // for, and Logseq creates its built-in pages, such as `TODO`, in every graph.
+        let names = index.page_names();
+        assert_eq!(names.names.len(), 33, "{:?}", names.names);
+        let kind = |label: &str| {
+            names
+                .names
+                .iter()
+                .find(|name| name.name == label)
+                .map(|name| name.kind)
+        };
+        assert_eq!(kind("colour"), Some(CandidateKind::PropertyPage));
+        assert_eq!(kind("sweet"), Some(CandidateKind::Linked));
         assert_eq!(
-            candidate(&found, "colour").kind,
-            CandidateKind::PropertyPage
+            candidate(&complete(&index, "- [[swe|"), "sweet").kind,
+            CandidateKind::Linked
         );
-        assert_eq!(candidate(&found, "sweet").kind, CandidateKind::Linked);
-        assert_eq!(labels(&found)[..3], ["A", "B", "C"]);
+        // Nothing typed lists nothing, as in Logseq's menu.
+        assert!(complete(&index, "- [[|").candidates.is_empty());
         assert!(complete(&index, "- [[zzzz|").candidates.is_empty());
     }
 
@@ -1406,12 +1509,12 @@ mod tests {
     fn offers_the_pages_logseq_makes_for_property_keys() {
         let pages = |files: &[(&str, &str)]| {
             let (_garden, index) = garden(files);
-            let found = complete(&index, "- [[|");
-            found
-                .candidates
+            index
+                .page_names()
+                .names
                 .iter()
-                .filter(|candidate| candidate.kind == CandidateKind::PropertyPage)
-                .map(|candidate| candidate.label.clone())
+                .filter(|name| name.kind == CandidateKind::PropertyPage)
+                .map(|name| name.name.clone())
                 .collect::<Vec<_>>()
         };
         let notes = (
@@ -1443,14 +1546,16 @@ mod tests {
     }
 
     #[test]
-    fn puts_an_exact_name_and_then_a_prefix_before_other_matches() {
+    fn orders_names_as_logseqs_menu_does() {
         let (_garden, index) = garden(&[
             ("pages/Blog.md", "- b\n"),
             ("pages/Log.md", "- l\n"),
             ("pages/Logbook.md", "- l\n"),
         ]);
+        // A name equal to the typed text puts the shortest names first.
         let found = complete(&index, "- [[log|");
-        assert_eq!(labels(&found), ["Log", "Logbook", "Blog"]);
+        assert_eq!(labels(&found), ["Log", "Blog", "Logbook"]);
+        // Otherwise the names that start with the typed text come first, shortest first.
         let found = complete(&index, "- [[lo|");
         assert_eq!(labels(&found)[..3], ["Log", "Logbook", "Blog"]);
         // A key that starts with the typed text comes before one that holds it.
@@ -1459,15 +1564,71 @@ mod tests {
     }
 
     #[test]
-    fn offers_one_namespace_level_first() {
+    fn an_alias_in_another_letter_case_comes_first() {
+        // The case of issue #1204: Logseq's menu lists the alias first, because it starts
+        // with the typed text and is shorter than the other names that do.
+        let (_garden, index) = garden(&[
+            (
+                "pages/mise___Task___File.md",
+                "alias:: [[mise File Tasks]]\n\n- A file task\n",
+            ),
+            (
+                "pages/mise notes.md",
+                "- [[mise file task runner]] and [[Mise Tasks]]\n",
+            ),
+        ]);
+        let found = complete(&index, "- [[mise file task|]]");
+        assert_eq!(
+            labels(&found)[..2],
+            ["mise File Tasks", "mise file task runner"]
+        );
+        assert_eq!(
+            candidate(&found, "mise File Tasks").page.as_deref(),
+            Some("mise/Task/File")
+        );
+    }
+
+    #[test]
+    fn offers_every_kind_of_page() {
         let (_garden, index) = garden(&[]);
+        for (typed, label) in [
+            ("fru", "Fruit/Apple"),
+            ("pom", "Pomme"),
+            ("tool", "Tools"),
+            ("swe", "sweet"),
+            ("cat", "Category"),
+            ("jan", "Jan 2nd, 2026"),
+            ("col", "colour"),
+            ("wait", "WAIT"),
+            ("conte", "Contents"),
+        ] {
+            candidate(&complete(&index, &format!("- [[{typed}|")), label);
+        }
+    }
+
+    #[test]
+    fn leaves_out_the_page_being_edited() {
+        let (_garden, index) = garden(&[]);
+        let text = "- [[Recipes";
+        let context = completion_context(text, text.len()).unwrap();
+        let found =
+            index.completions_in(Some("pages/Recipes.md".as_ref()), None, None, &context, 100);
+        assert!(!labels(&found).contains(&"Recipes"), "{:?}", labels(&found));
+        let found = index.completions(&context, 100);
+        assert_eq!(labels(&found)[0], "Recipes");
+    }
+
+    #[test]
+    fn a_namespace_and_a_slash_lists_that_page_first() {
+        let (_garden, index) = garden(&[]);
+        // Logseq names a page without a trailing `/`, so `Fruit/` is the page `Fruit`, and
+        // the other names follow, shortest first.
         let found = complete(&index, "- [[Fruit/|");
-        // The level beneath `Fruit` in name order, then the other matches.
-        assert_eq!(labels(&found), ["Fruit/Apple", "Fruit/Pear", "Fruit"]);
+        assert_eq!(labels(&found), ["Fruit", "Fruit/Pear", "Fruit/Apple"]);
         let found = complete(&index, "- [[tools/|");
         assert_eq!(
             labels(&found),
-            ["Tools/Editor", "Tools/Editor/Neovim", "Tools"]
+            ["Tools", "Tools/Editor", "Tools/Editor/Neovim"]
         );
         let found = complete(&index, "- [[fruit/pe|");
         assert_eq!(labels(&found)[0], "Fruit/Pear");

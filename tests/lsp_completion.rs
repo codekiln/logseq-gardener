@@ -110,11 +110,19 @@ fn a_page_link_offers_titles_aliases_namespaces_and_journals() {
     let garden = Garden::copy();
     let mut buffer = Buffer::open(&garden, Options::default());
 
-    // Right after the trigger: every name, and the list can grow as the person types.
+    // Right after the trigger nothing is listed, as in Logseq's menu, and the list grows as
+    // the person types.
     let (answer, _) = buffer.complete("- [[|");
     assert_eq!(answer["isIncomplete"], true);
-    for name in ["Fruit", "Fruit/Apple", "Recipes", "multi word", "Pomme"] {
-        item(&answer, name);
+    assert!(labels(&answer).is_empty());
+    for (typed, name) in [
+        ("fru", "Fruit"),
+        ("apple", "Fruit/Apple"),
+        ("rec", "Recipes"),
+        ("multi", "multi word"),
+        ("pom", "Pomme"),
+    ] {
+        item(&buffer.complete(&format!("- [[{typed}|")).0, name);
     }
 
     let (answer, _) = buffer.complete("- See [[Fru|");
@@ -128,7 +136,8 @@ fn a_page_link_offers_titles_aliases_namespaces_and_journals() {
         apple["textEdit"]["range"],
         json!({"start": {"line": 0, "character": 8}, "end": {"line": 0, "character": 11}})
     );
-    assert_eq!(apple["filterText"], "Fruit/Apple");
+    // The typed text, so a client that sorts again keeps the server's order.
+    assert_eq!(apple["filterText"], "Fru");
     // File.
     assert_eq!(apple["kind"], 17);
     // The items sort in ranked order.
@@ -145,12 +154,12 @@ fn a_page_link_offers_titles_aliases_namespaces_and_journals() {
     let alias = item(&answer, "Pomme");
     assert_eq!(alias["labelDetails"]["description"], "Fruit/Apple");
     assert_eq!(alias["detail"], "alias of Fruit/Apple");
-    assert_eq!(alias["filterText"], "Pomme");
+    assert_eq!(alias["filterText"], "Pom");
     assert_eq!(alias["textEdit"]["newText"], "Pomme]]");
 
-    // One namespace level after `/`.
+    // A namespace and `/`: that page, then the others shortest first.
     let (answer, _) = buffer.complete("- [[Fruit/|");
-    assert_eq!(labels(&answer)[..2], ["Fruit/Apple", "Fruit/Pear"]);
+    assert_eq!(labels(&answer)[..3], ["Fruit", "Fruit/Pear", "Fruit/Apple"]);
     assert_eq!(
         buffer.accept("- [[Fruit/pe|", "Fruit/Pear"),
         "- [[Fruit/Pear]]"
@@ -160,7 +169,7 @@ fn a_page_link_offers_titles_aliases_namespaces_and_journals() {
     let uri = garden.uri("pages/Tools___Editor___Neovim.md");
     buffer.client.files_changed(&[(&uri, 1)]);
     let (answer, _) = buffer.complete("- [[Tools/|");
-    assert_eq!(labels(&answer)[0], "Tools/Editor");
+    assert_eq!(labels(&answer)[..2], ["Tools", "Tools/Editor"]);
     // Folder.
     assert_eq!(item(&answer, "Tools/Editor")["kind"], 19);
 
@@ -188,7 +197,7 @@ fn a_closing_pair_after_the_cursor_is_replaced() {
         buffer.accept("- See [[Fru|]] today", "Fruit/Apple"),
         "- See [[Fruit/Apple]] today"
     );
-    assert_eq!(buffer.accept("- [[|]]", "Recipes"), "- [[Recipes]]");
+    assert_eq!(buffer.accept("- [[rec|]]", "Recipes"), "- [[Recipes]]");
     assert_eq!(
         buffer.accept("- ((apple red|))", "An apple is red or green."),
         format!("- (({APPLE_BLOCK}))")
@@ -240,6 +249,10 @@ fn a_page_that_only_links_and_tags_name_is_offered() {
     // A link the unsaved buffer writes on another line counts at once.
     let (answer, _) = buffer.complete("- [[Brand New Thing]]\n- [[Brand|");
     assert_eq!(labels(&answer), ["Brand New Thing"]);
+    // Once the buffer no longer writes it, the name is gone, and the name being typed,
+    // with the closing pair an editor adds, is no page either.
+    let (answer, _) = buffer.complete("- [[Brand Old Thing]]\n- [[Brand|]]");
+    assert_eq!(labels(&answer), ["Brand Old Thing"]);
     assert_eq!(buffer.client.shutdown().code(), Some(0));
 }
 
@@ -277,13 +290,13 @@ fn a_block_reference_offers_blocks_by_their_text() {
     let (answer, _) = buffer.complete("- ((|");
     // Every id a block writes, each once.
     assert_eq!(answer["items"].as_array().unwrap().len(), 4);
-    assert_eq!(answer["isIncomplete"], false);
+    assert_eq!(answer["isIncomplete"], true);
 
     let (answer, _) = buffer.complete("- See ((apart PEAR|");
     assert_eq!(labels(&answer), ["Store apart from [[Fruit/Pear]]."]);
     let block = &answer["items"][0];
     assert_eq!(block["labelDetails"]["description"], "Fruit/Apple");
-    assert_eq!(block["filterText"], "Store apart from [[Fruit/Pear]].");
+    assert_eq!(block["filterText"], "apart PEAR");
     assert_eq!(
         block["textEdit"]["newText"],
         "66f1a2b0-0000-4000-8000-000000000002))"
@@ -322,7 +335,7 @@ fn a_property_line_offers_keys_and_values() {
     assert!(!keys.contains(&"secret"), "{keys:?}");
     // The keys written most often come first.
     assert_eq!(keys[..2], ["id", "type"]);
-    assert_eq!(answer["isIncomplete"], false);
+    assert_eq!(answer["isIncomplete"], true);
     // Property.
     assert_eq!(item(&answer, "type")["kind"], 10);
 
@@ -417,15 +430,11 @@ fn a_link_to_an_asset_offers_the_files_beneath_assets() {
     // Right after the folder: every file, without the hidden one and the one DVC writes.
     let (answer, _) = buffer.complete("- ![photo](../assets/|");
     assert_eq!(labels(&answer), ["Papers/paper one.pdf", "photo.png"]);
-    assert_eq!(answer["isIncomplete"], false);
+    assert_eq!(answer["isIncomplete"], true);
     let photo = item(&answer, "photo.png");
     assert_eq!(photo["kind"], 17);
     assert_eq!(photo["detail"], "asset file");
-    assert_eq!(photo["filterText"], "photo.png");
-    assert_eq!(
-        item(&answer, "Papers/paper one.pdf")["filterText"],
-        "Papers/paper%20one.pdf"
-    );
+    assert_eq!(photo["filterText"], "");
 
     // The chosen file closes the link, and replaces a `)` that already follows.
     assert_eq!(
@@ -511,7 +520,7 @@ fn a_long_list_is_cut_and_marked_incomplete() {
     assert_eq!(answer["items"].as_array().unwrap().len(), 100);
     assert_eq!(answer["isIncomplete"], true);
     let (answer, _) = buffer.complete("- Block\n  key14|");
-    assert_eq!(answer["isIncomplete"], false);
+    assert_eq!(answer["isIncomplete"], true);
     item(&answer, "key149");
     assert_eq!(buffer.client.shutdown().code(), Some(0));
 }
@@ -555,13 +564,13 @@ fn an_angle_bracket_where_a_line_starts_offers_logseqs_block_commands() {
     let mut buffer = Buffer::open(&garden, Options::default());
     let (answer, _) = buffer.complete("- <|");
     assert_eq!(labels(&answer)[..3], ["Quote", "Src", "Query"]);
-    assert_eq!(answer["isIncomplete"], false);
+    assert_eq!(answer["isIncomplete"], true);
 
     let (answer, _) = buffer.complete("- Notes\n\t- <que|");
     let query = item(&answer, "Query");
     assert_eq!(query["kind"], 15);
     assert_eq!(query["detail"], "#+BEGIN_QUERY");
-    assert_eq!(query["filterText"], "<Query");
+    assert_eq!(query["filterText"], "<que");
     assert_eq!(query["insertTextMode"], 1);
     assert!(query.get("insertTextFormat").is_none());
     // Without snippets the block is plain text at the line's indent.
@@ -605,13 +614,13 @@ fn a_slash_after_white_space_offers_logseqs_slash_commands() {
     let mut buffer = Buffer::open(&garden, Options::default());
     let (answer, _) = buffer.complete("- /|");
     assert_eq!(labels(&answer)[..2], ["Page reference", "Page embed"]);
-    assert_eq!(answer["isIncomplete"], false);
+    assert_eq!(answer["isIncomplete"], true);
 
     let (answer, _) = buffer.complete("- see /under|");
     let underline = item(&answer, "Underline");
     assert_eq!(underline["kind"], 15);
     assert_eq!(underline["detail"], "<ins></ins>");
-    assert_eq!(underline["filterText"], "/Underline");
+    assert_eq!(underline["filterText"], "/under");
     assert_eq!(
         buffer.accept("- see /under| more", "Underline"),
         "- see <ins></ins> more"

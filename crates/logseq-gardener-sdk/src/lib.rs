@@ -86,6 +86,10 @@ pub mod reference_only;
 /// Search records, the word index, the query and the published search files.
 pub mod search;
 
+/// Logseq 0.10.15's page search, which its `[[` menu and its search dialog use, shared by
+/// completion and the published search.
+pub mod page_search;
+
 /// First and last commit times of page and journal files.
 pub mod git_dates;
 

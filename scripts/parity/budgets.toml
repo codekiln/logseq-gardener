@@ -409,8 +409,10 @@ unlinked_total_mb = 15
 linked_total_mb = 10
 search_engine_baseline_kb = 15.533
 # 0.5 before search format version 5, whose slot and number decoding took 0.86 more
-# (keep-search-shards-on-page-changes).
-search_engine_growth_kb = 1.4
+# (keep-search-shards-on-page-changes). 1.4 before logseq-page-search, whose port of Logseq's
+# page search, Fuse.js's Bitap search and remove-accents' table took 9.3 more (4.4 gzip), so
+# the published search ranks pages as Logseq does.
+search_engine_growth_kb = 10.8
 build_slowdown_pct = 10
 
 # Publication speed (publication-speed). parity:publish-bench --check compares the fastest warm

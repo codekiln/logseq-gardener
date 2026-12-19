@@ -10,9 +10,35 @@ use crate::transclusion::ReferenceTargets;
 /// The marker in `search.mjs` and `all-pages.js` that the shared fuzzy score replaces.
 pub(super) const FUZZY_MARKER: &str = "// __LSG_FUZZY__";
 
-/// The browser engine: the shared fuzzy score spliced into `search.mjs`.
+/// The marker in `search.mjs` that the page search replaces.
+pub(super) const PAGE_SEARCH_MARKER: &str = "// __LSG_PAGE_SEARCH__";
+/// The marker in `page-search.js` that the accent table replaces.
+const ACCENTS_MARKER: &str = "// __LSG_ACCENTS__";
+
+/// Logseq's page search for the browser, with `remove-accents`' table, which the SDK's
+/// [`crate::page_search`] also reads.
+pub(super) fn page_search_script() -> String {
+    // Each sequence and its replacement, all separated by spaces, which no entry holds: half
+    // the size of the JSON table.
+    let pairs: Vec<(String, String)> =
+        serde_json::from_str(include_str!("remove-accents.json")).expect("accent table");
+    let words: Vec<String> = pairs
+        .into_iter()
+        .flat_map(|(from, to)| [from, to])
+        .collect();
+    let table = format!(
+        "const ACCENT_PAIRS = {};",
+        serde_json::to_string(&words.join(" ")).expect("accent string")
+    );
+    include_str!("page-search.js").replacen(ACCENTS_MARKER, &table, 1)
+}
+
+/// The browser engine: the shared fuzzy score and the page search spliced into
+/// `search.mjs`.
 pub(super) fn engine() -> String {
-    include_str!("search.mjs").replacen(FUZZY_MARKER, include_str!("fuzzy.js"), 1)
+    include_str!("search.mjs")
+        .replacen(FUZZY_MARKER, include_str!("fuzzy.js"), 1)
+        .replacen(PAGE_SEARCH_MARKER, &page_search_script(), 1)
 }
 
 pub(super) struct Search {
