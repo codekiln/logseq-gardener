@@ -7,7 +7,7 @@ see-also:: [[lsg/How To/Edit a Logseq Graph in Neovim]], [[lsg/Ref/Neovim Cheat 
 		- This short book helps you learn knowledge gardening in Logseq's format, in the LazyVim you use every day and in your own [[lsg/Graph]]. I wrote it for someone who knows Vim, and ideally Neovim or LazyVim, but may be new to Logseq or to keeping a garden. The plugin's keymaps come in as the way to do each practice in LazyVim. You finish the first session in an afternoon.
 	- ## Why Logseq
 		- I like Logseq because it's opinionated and still flexible. Every page has the same shape, and what goes in it is up to you. The shape is a hierarchy, and hierarchies are excellent for organizing what you know.
-		- The first hierarchy is in page names. A [[lsg/Namespace]] puts pages under a parent with slashes, as in `[[Foods/Fruits/Apple]]` and `[[Foods/Fruits/Banana]]`. Logseq saves those pages as `pages/Foods___Fruits___{Apple,Banana}.md`, so when you list the folder, they sort next to each other, with the parent page `Foods/Fruits` right above them and a sibling such as `Foods/Fruits/Cherry` beside them:
+		- The first hierarchy is in page names. A [[lsg/Namespace]] puts pages under a parent with slashes, as in [[Foods/Fruits/Apple]] and [[Foods/Fruits/Banana]]. Logseq saves those pages as `pages/Foods___Fruits___{Apple,Banana}.md`, so when you list the folder, they sort next to each other, with the parent page [[Foods/Fruits]] right above them and a sibling such as [[Foods/Fruits/Cherry]] beside them. This graph has those pages, so you can open each one:
 			- ```text
 			  pages/
 			    Foods___Fruits.md
@@ -16,16 +16,15 @@ see-also:: [[lsg/How To/Edit a Logseq Graph in Neovim]], [[lsg/Ref/Neovim Cheat 
 			    Foods___Fruits___Cherry.md
 			  ```
 		- The second hierarchy is inside each page. At the heart of Logseq is the [[lsg/Block]]: a Markdown list item that can contain any Markdown and can have child blocks. A page can have several top-level blocks, each with children, grandchildren and so on.
-		- What I love most is how [[lsg/Logseq-Markdown]] reads as plain text. Markdown looks like tidy, readable web content in a browser, and unlike raw HTML, it reads just as well as a text file. In Logseq's Markdown, a thought I nest under another is indented under it in the file, so I see at a glance which thought belongs to which, in Neovim as much as in Logseq. Here is that page itself, as text. At each `…`, I cut a line short or left out a block. The explanation of the example file is nested under the block that introduces it:
+		- What I love most is how [[lsg/Logseq-Markdown]] reads as plain text. Markdown looks like tidy, readable web content in a browser, and unlike raw HTML, it reads just as well as a text file. In Logseq's Markdown, a thought I nest under another is indented under it in the file, so I see at a glance which thought belongs to which, in Neovim as much as in Logseq. Here is [[Foods/Fruits/Apple]] as text. Each variety is nested under "Varieties I've tried", and each note about a variety is nested under that variety:
 			- ```text
-			  - # Logseq Markdown
-			  	- Logseq saves each page and journal of a [[lsg/Graph]] as a Markdown file written as an outline. …
-			  	- In Logseq's Markdown, a tab indents a child block under its parent. Each level of nesting adds one tab.
-			  	- A line of `key:: value` is a property, not a block. …
-			  		- …
-			  		- In this file, `tags:: [[Recipes]]` is a property of the page. …
-			  	- Logseq's Markdown also adds `[[Page Name]]`, which links a page …
-			  	- …
+			  - This page is an example for [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], showing blocks nested under blocks.
+			  - Varieties I've tried
+			  	- Honeycrisp
+			  		- Sweet and crisp, for eating raw
+			  	- Granny Smith
+			  		- Tart, for baking
+			  - Goes well with [[Foods/Fruits/Banana]] in a smoothie
 			  ```
 	- ## Why You'd Care
 		- Your garden is a folder of Markdown files that read well wherever you open them: as text in your editor, in Logseq's app, or as a website that `lsg publish` makes from it. You can search them with `grep`, track them with Git, and read them without Logseq.

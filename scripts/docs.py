@@ -95,15 +95,37 @@ def page_title(page, properties):
     return properties.get('title') or urllib.parse.unquote(page.stem.replace('___', '/'))
 
 
+# The LazyVim Logseq book's example namespace: real pages the book links, outside the lsg namespace.
+EXAMPLE_NAMESPACE = 'Foods'
+BOOK = 'lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers'
+
+
+def is_example(title):
+    return title == EXAMPLE_NAMESPACE or title.startswith(EXAMPLE_NAMESPACE + '/')
+
+
+def check_example_pages():
+    """Each page in the book's example namespace links the book in its first block."""
+    errors = []
+    for page in sorted((DOCS / 'pages').glob('*.md')):
+        text = page.read_text(encoding='utf-8')
+        if not is_example(page_title(page, page_properties(text))):
+            continue
+        first = next((line for line in text.splitlines() if line.lstrip().startswith('- ')), '')
+        if f'[[{BOOK}]]' not in first:
+            errors.append(f'{page}: an example page of the book needs [[{BOOK}]] in its first block')
+    return errors
+
+
 def check_kind_tags():
-    """Every page other than contents.md and the kind index pages carries the kind tag its title names."""
+    """Every page other than contents.md, the kind index pages and the book's examples carries the kind tag its title names."""
     errors = []
     for page in sorted((DOCS / 'pages').glob('*.md')):
         if page.name == 'contents.md':
             continue
         properties = page_properties(page.read_text(encoding='utf-8'))
         title = page_title(page, properties)
-        if title.lower() in KIND_PAGES:
+        if title.lower() in KIND_PAGES or is_example(title):
             continue
         expected = expected_tag(title)
         if expected is None:
@@ -285,7 +307,7 @@ documents = old_documents()
 other_documents = sorted(OTHER_DOCS.rglob('*.md'))
 errors = [*check_relative_links([readme, Path('CONTRIBUTING.md'), Path('THIRD_PARTY_NOTICES.md'), *documents,
                                 *other_documents]),
-          *check_site_links(readme), *check_hidden(documents), *check_kind_tags(), *check_practice_copy_collapsed(),
+          *check_site_links(readme), *check_hidden(documents), *check_kind_tags(), *check_example_pages(), *check_practice_copy_collapsed(),
           *check_recall_answers_collapsed(), *check_where_you_are()]
 if errors:
     raise SystemExit('\n'.join(errors))
