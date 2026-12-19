@@ -364,9 +364,10 @@ build_ms = 1000
 # and that every page without derived rows matches the build without plugins once the plugin
 # metadata tags and the source anchors that block links need are left out. parity:build-bench builds a pinned commit of the encode garden
 # without plugins and with each no-op fixture (in-process with blocks, process without and with
-# blocks), and fails when the added build time per published page (the median over interleaved
-# rounds of each round's no-op build less its build without plugins), the lsg process's peak memory
-# growth with the process fixture and blocks, or any difference in output exceeds these.
+# blocks), and fails when the added build time per published page, the lsg process's peak memory
+# growth with the process fixture and blocks, or any difference in output exceeds these. The added
+# build time is the median, over interleaved rounds, of the no-op build's time less the time of the
+# build without plugins in the same round.
 [build_plugins]
 derived_rows_gzip_kb = 30
 in_process_blocks_ms_per_page = 0.05
