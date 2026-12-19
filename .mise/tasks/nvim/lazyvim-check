@@ -50,8 +50,9 @@ work=$(mktemp -d "${TMPDIR:-/tmp}/lsg-lazyvim-check.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 cp -R "$fixture" "$work/garden"
 
-# lazy.nvim keeps the plugin's lazy.lua in a cache that outlives a change to the checkout, and CI
-# caches the folder, so the check reads lazy.lua afresh each run.
+# Delete lazy.nvim's cached copy of the plugin's lazy.lua, so the check reads lazy.lua from the
+# checkout. lazy.nvim keeps that copy in pkg-cache.lua after the checkout changes, and CI restores
+# target/lazyvim-check, pkg-cache.lua included, from its cache on each run.
 rm -f "$state/state/nvim/lazy/pkg-cache.lua"
 # Install the plugins once, then run the check.
 nvim --headless "+Lazy! install" +qa >/dev/null 2>&1 || true
