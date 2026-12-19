@@ -17,7 +17,7 @@ None.
 
 ### Modified Capabilities
 
-- `neovim-plugin`: `:Lsg page` with no name starts the command line instead of asking in a prompt, blink.cmp's command-line requirement drops the `input()` prompt, and the LazyVim check covers the bare command.
+- `neovim-plugin`: `:Lsg page` with no name puts `:Lsg page ` on the command line instead of asking in a prompt, the requirement `Complete page names in blink.cmp's command line` covers the `:` command line alone, and the LazyVim check runs the bare command.
 
 ## Impact
 
