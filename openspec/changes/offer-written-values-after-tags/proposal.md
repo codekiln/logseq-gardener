@@ -1,6 +1,6 @@
 ## Why
 
-In LazyVim, completion after `tags::` or `alias::` lists every page in the garden, so a person picking a tag sees pages that were never used as tags. Logseq 0.10.15's menu after `key::` lists only the values the garden already writes for that key, for `tags` and `alias` as for any other key. A person tags with a new page there by typing its name, or with `#` or `[[`, which open the full page menu. The issue that reported this asked whether a list of every page helps more. A headless check of the app settled it: Logseq keeps the two menus apart, and lsg already offers the full page menu after `#` and `[[` inside a value. lsg follows the app. The design's Context holds the source and the check.
+In LazyVim, completion after `tags::` or `alias::` lists every page in the garden, so a person picking a tag sees pages that were never used as tags. Logseq 0.10.15's menu after `key::` lists only the values the garden already writes for that key, for `tags` and `alias` as for any other key. A person tags with a new page there by typing its name, or with `#` or `[[`, which open the full page menu. [Issue #1212 · Completion after tags:: offers every page name where Logseq offers the tags already written](https://github.com/codekiln/logseq-gardener/issues/1212) asked whether a list of every page would help a person more. Running the Logseq app headless showed that it keeps written values and every page in separate menus. lsg already lists every page after `#` and `[[` inside a value, so lsg now matches the app. The Context section of [design.md](design.md) cites Logseq's source and shows what the app listed.
 
 ## What Changes
 
@@ -16,7 +16,7 @@ None.
 ### Modified Capabilities
 
 - `garden-index`: the requirement "Property candidates" offers written values for every key, and says how a list value splits into names.
-- `language-server`: the scenario of "Answer completion requests" that checks blink.cmp's order types `tags:: [[mise file task`, and the requirements "Offer the pages Logseq makes for property keys in completion" and "Offer Logseq's built-in pages in completion" no longer name a `tags::` value.
+- `language-server`: in the scenario "LazyVim keeps the server's order" of "Answer completion requests", `mise run nvim:lazyvim-check` now types `tags:: [[mise file task`. "Offer the pages Logseq makes for property keys in completion" and "Offer Logseq's built-in pages in completion" now cover `[[` and `#` only.
 
 ## Impact
 
