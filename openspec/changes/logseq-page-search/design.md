@@ -52,7 +52,6 @@ Other measurements, taken on 2026-12-18 on a local copy of logseq-encode-garden 
 
 **Non-Goals:**
 
-- Match Logseq's menu in property values. After any key, `tags::` included, Logseq offers the values already written for that key, ranked by its older fuzzy search, while lsg offers every page name after `tags::`, `alias::` and `aliases::`. [#1212](https://github.com/codekiln/logseq-gardener/issues/1212) tracks the difference.
 - Match the `((` menu's block search to Logseq's. The block search is unchanged, and its time is in the budget.
 - Make the first keystroke in a new page, and the first page name request after it, faster. Main has the same costs. [#1213](https://github.com/codekiln/logseq-gardener/issues/1213) tracks them.
 
