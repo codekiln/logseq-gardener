@@ -496,7 +496,8 @@ function M.repeat_open()
   set_repeat(count, state.text)
 end
 
--- The count, text and copies of the `o` whose insert mode has just ended, kept until `M.finish_open` runs.
+-- The `o` whose insert mode has just ended: its count, the typed text, and `copies`, the number of
+-- blocks lsg writes. `M.finish_open` reads it and clears it.
 local pending_open
 
 -- Run by `o` after insert mode ends, before any key typed after it: for `o` with a count, add the
@@ -522,8 +523,9 @@ local function finish_after_insert(buf, count, prefix, copies)
     group = vim.api.nvim_create_augroup("lsg-open-block-" .. buf, { clear = true }),
     buffer = buf,
     callback = function()
-      -- The autocommand starts before `o` enters insert mode. `<C-o>` runs one command and returns
-      -- to insert mode, and completion menus change the mode within insert mode.
+      -- Skip the mode changes that happen while the person is still typing: lsg creates this
+      -- autocommand before `o` enters insert mode, `<C-o>` runs one command and returns to insert
+      -- mode, and completion menus change the mode within insert mode.
       local mode = vim.v.event.new_mode
       if mode:match("^i") or mode:match("^ni") then
         return
@@ -608,8 +610,9 @@ function M.attach(buf)
   -- `o` on a block with properties or other lines below its first line, and Enter at the end of
   -- that first line, open the new block after those lines, which stay on the block. Enter inside
   -- the line still splits the block, and Enter at the end of a later line continues the block.
-  -- `.` repeats it, as the comment above `repeat_state` describes. With a count, lsg writes the blocks
-  -- after the first, because Neovim's own count would repeat the keys that write the first block's bullet.
+  -- `.` repeats `o`, as the comment above `repeat_state` describes. For `o` with a count, lsg writes
+  -- the second and later blocks itself, because Neovim's own count would repeat the keys that write
+  -- the first block's bullet.
   vim.keymap.set("n", "o", function()
     local count = vim.v.count1
     local move, bullet = keys_to_open_below_block(vim.fn.line("."))
