@@ -52,7 +52,7 @@ The server SHALL return at most 100 items for one request and SHALL set `isIncom
 #### Scenario: LazyVim keeps the server's order
 
 - **WHEN** `mise run nvim:lazyvim-check` types `- [[mise file task`, `- #[[mise file task`, `tags:: mise file task` and `- ((executable file task` one character at a time in a headless LazyVim, on the LSP fixture garden with a page `mise/Task/File` whose alias is `mise File Tasks`, and reads blink.cmp's menu
-- **THEN** the menu lists the server's items in the order of their `sortText`, and `mise File Tasks` first after each of the first three
+- **THEN** the menu lists the server's items in the order of their `sortText`, and after `[[`, `#[[` and `tags::` the first item is `mise File Tasks`
 
 #### Scenario: A time budget for each keystroke
 

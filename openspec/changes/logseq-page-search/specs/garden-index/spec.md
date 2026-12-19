@@ -10,7 +10,7 @@ When the typed text spells a date in a format Logseq accepts, the index SHALL al
 
 A candidate's inserted text SHALL be the name followed by `]]` for a page link. For a tag it SHALL be the name when Logseq reads `#name` as that one tag, and `[[name]]` otherwise.
 
-Which names the index searches is unchanged by Logseq's ranking. A page that `public:: false` keeps from the published site is still searched, as Logseq's menu offers it, and a file in a folder that `:hidden` in `logseq/config.edn` lists is not read, so its names are searched only where another page writes them.
+The index SHALL search a page marked `public:: false`, because Logseq's menu offers it even though the published site leaves it out. The index SHALL NOT read a file in a folder listed under `:hidden` in `logseq/config.edn`, so a name from that file is searched only when another page writes it.
 
 #### Scenario: Every kind of page
 

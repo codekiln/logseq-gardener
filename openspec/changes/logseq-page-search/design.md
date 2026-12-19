@@ -91,11 +91,11 @@ Saving a buffer changes nothing, because the server already reads the buffer's t
 
 ### Set a time budget for each keystroke
 
-`mise run lsp:typing` fails when the 95th percentile of page name requests is over 20 ms or one is over 50 ms, and when the 95th percentile of block requests is over 50 ms or one is over 100 ms. CI runs it on the logseq-encode-garden commit the benchmark jobs pin. The page name budget is about twice the time on one core, so a slower runner passes, and main fails it by four times. The block budget is about twice today's block search time and guards against a slowdown.
+`mise run lsp:typing` fails when the 95th percentile of page name requests is over 20 ms or one is over 50 ms, and when the 95th percentile of block requests is over 50 ms or one is over 100 ms. CI runs it on the logseq-encode-garden commit the benchmark jobs pin. The page name budget is about twice the time on one core, so a slower CI runner still passes. main's 86 ms on four cores is four times the budget. The block budget is about twice today's block search time and guards against a slowdown.
 
 ### Check the order in LazyVim
 
-`mise run nvim:lazyvim-check` types after `[[`, `#[[`, `tags::` and `((` in a headless LazyVim, one character at a time, and reads blink.cmp's menu. The check fails when the menu's order differs from the server's `sortText`, and when `mise File Tasks` is not first for `mise file task`. On main the check fails as #1204 describes.
+`mise run nvim:lazyvim-check` types after `[[`, `#[[`, `tags::` and `((` in a headless LazyVim, one character at a time, and reads blink.cmp's menu. The check fails when the menu's order differs from the server's `sortText`, and when `mise File Tasks` is not first for `mise file task`. On main the check fails as [Issue #1204 · LazyVim completion lists an alias typed in another letter case below worse matches](https://github.com/codekiln/logseq-gardener/issues/1204) describes.
 
 ### Follow Logseq where its menu differs from lsg's old rules
 
@@ -112,4 +112,4 @@ Saving a buffer changes nothing, because the server already reads the buffer's t
 
 ## Migration Plan
 
-None. Clients pick up the new order with the next release.
+Editors pick up the new order when they update lsg, with no setting to change. An editor now asks lsg for a new list on every keystroke, where it used to filter the list it already had.
