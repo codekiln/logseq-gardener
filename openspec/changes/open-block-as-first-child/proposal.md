@@ -6,7 +6,7 @@ In a Logseq graph buffer, `o` or Enter on a block that has children writes the n
 
 - `o`, `O` and Enter that open a new block between a block and its first child write the new block at the child's level, so it becomes the first child, as Logseq 0.10.15's Enter does.
 - `o` on a closed fold opens the new block after the fold, at the folded block's level, as Logseq's Enter does on a collapsed block. Neovim used to give the new block the indent of the fold's last child.
-- `<C-d>` right after `o` outdents the new block to its parent's level, where it becomes a sibling and takes the children, for a person who wants a sibling instead of a first child. Tab on the new block does nothing, as in Logseq, because a first child has no block above it at its level to go under.
+- `<C-d>` right after `o` outdents the new block to its parent's level. The new block is then the parent's next sibling, and the parent's children become its children, as every new block did before this change. Tab on the new block does nothing, as in Logseq, because a first child has no block above it at its level to go under.
 
 ## Capabilities
 
