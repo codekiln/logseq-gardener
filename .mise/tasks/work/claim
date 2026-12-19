@@ -11,9 +11,10 @@ set -euo pipefail
 # A claim is the branch `claim/<issue>` on GitHub. Creating a branch that exists fails, so when two
 # computers claim at the same moment only one succeeds. The label `status: in progress` makes the
 # claim visible in the issue list, and the time the label was added is the claim's age. An assignee
-# or an open or draft pull request that links the issue also counts as a claim. So does a branch
-# named `ghi-<issue>-…` or `<issue>-…` while it has an open pull request or its last commit is
-# younger than the claim's time limit; a branch left behind by a crash then stops blocking the issue.
+# or an open or draft pull request that links the issue also counts as a claim.
+# So does a branch named `ghi-<issue>-…` or `<issue>-…` while it has an open pull request or a
+# commit from the last `--ttl` hours. A branch that a crashed session left behind stops counting
+# once its last commit is older than that.
 
 release=false list=false ttl=8 repo=codekiln/logseq-gardener issue=""
 while (($#)); do
