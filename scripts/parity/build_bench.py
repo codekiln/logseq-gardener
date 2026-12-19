@@ -6,10 +6,9 @@ and the Node process fixture without and with blocks. The script compares each v
 of the same binary without plugins on added time per published page, the lsg process's peak memory
 and identical output. The added time is the median over paired rounds of the variant's build time
 less the plain build's in the same round. It also builds a copy of the garden with each first-party
-plugin turned on alone
-in its logseq/config.edn, and checks the added time per page against [plugins.<id>]
-build_ms_per_page: the median over paired rounds of the plugin copy's build time less that of a
-copy without the key.
+plugin turned on alone in its logseq/config.edn, and checks the added time per page against
+[plugins.<id>] build_ms_per_page: the median over paired rounds of the plugin copy's build time
+less that of a copy without the key.
 """
 import argparse
 import hashlib
