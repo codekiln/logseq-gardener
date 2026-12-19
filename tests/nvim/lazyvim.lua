@@ -64,6 +64,16 @@ if not vim.deep_equal(after, { "- Apple", "\t- Pear", "\t\t- Asian" }) then
   fail("<Tab> in LazyVim left\n" .. table.concat(after, "\n"))
 end
 say("<Tab> in insert mode indents - Pear with its child, with tabs")
+-- Enter at the end of a block's first line opens the new block after its properties, through
+-- blink.cmp's own Enter.
+vim.api.nvim_buf_set_lines(0, 0, -1, false, { "- Apple", "  id:: 1234", "- Pear" })
+vim.api.nvim_win_set_cursor(0, { 1, 0 })
+vim.api.nvim_feedkeys(vim.keycode("A<CR>Quince<Esc>"), "mtx", false)
+after = vim.api.nvim_buf_get_lines(0, 0, -1, false)
+if not vim.deep_equal(after, { "- Apple", "  id:: 1234", "- Quince", "- Pear" }) then
+  fail("Enter in LazyVim left\n" .. table.concat(after, "\n"))
+end
+say("Enter at the end of - Apple opens the new block after its id:: line")
 vim.cmd("bwipeout!")
 
 -- Marksman and markdownlint stay out of the Logseq graph. Marksman is a stand-in that answers
