@@ -4,14 +4,14 @@
 
 LazyVim's `<leader>sk` opens Snacks' keymap picker. The picker lists a key when the letters of the search appear in order in the key's mode, its keys, the command it runs and its description, with other letters allowed between them. For `\t` that text is `:Lsg task<cr>` and `Next task state`, which has no letter `o`, so a search for "task" lists the key and a search for "todo" does not.
 
-A check in the profile that `mise run nvim:lazyvim-check` builds, on 2026-12-19, typed `/todo` and `/t` on the empty bullet of a new page. blink.cmp listed `TODO` first both times, and accepting it wrote `- TODO `. `/todo` works, so there is no bug against [Issue #925 · Complete Logseq's / commands that change the block](https://github.com/codekiln/logseq-gardener/issues/925).
+`/todo` already works in LazyVim, so [Issue #925 · Complete Logseq's / commands that change the block](https://github.com/codekiln/logseq-gardener/issues/925) needs no new bug report. On 2026-12-19 we typed `/todo`, and then `/t`, on the empty bullet of a new page in the LazyVim profile that `mise run nvim:lazyvim-check` builds. Both times blink.cmp listed `TODO` first, and accepting it wrote `- TODO `.
 
 ## Goals / Non-Goals
 
 **Goals:**
 
 - A search for "todo" or "task" in LazyVim's keymap picker finds `\t`.
-- The LazyVim check keeps `/todo` and `/t` working as they work today.
+- `mise run nvim:lazyvim-check` fails when `/todo` or `/t` stops listing `TODO` first or stops writing `- TODO `.
 
 **Non-Goals:**
 
