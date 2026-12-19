@@ -91,7 +91,7 @@ Saving a buffer changes nothing, because the server already reads the buffer's t
 
 ### Set a time budget for each keystroke
 
-`mise run lsp:typing` fails when the 95th percentile of page name requests is over 20 ms or one is over 50 ms, and when the 95th percentile of block requests is over 50 ms or one is over 100 ms. CI runs it on the logseq-encode-garden commit the benchmark jobs pin. The page name budget is about twice the time on one core, so a slower CI runner still passes. main's 86 ms on four cores is four times the budget. The block budget is about twice today's block search time and guards against a slowdown.
+`mise run lsp:typing` fails when the 95th percentile of page name requests is over 20 ms or one is over 50 ms, and when the 95th percentile of block requests is over 50 ms or one is over 100 ms. CI runs it on the logseq-encode-garden commit the benchmark jobs pin. The page name budget is about twice this change's time on one core, so a slower CI runner still passes. On four cores, main takes more than four times the budget, as the Measurements table shows. The block budget is about twice today's block search time and guards against a slowdown.
 
 ### Check the order in LazyVim
 
