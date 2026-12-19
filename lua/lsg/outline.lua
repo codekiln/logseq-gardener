@@ -499,8 +499,8 @@ end
 -- The count, text and copies of the `o` whose insert mode has just ended, kept until `M.finish_open` runs.
 local pending_open
 
--- Run by `o` after insert mode ends, before any key typed after it: add the blocks the rest of
--- the count asks for, in the same undo step, and make `.` repeat the whole `o`.
+-- Run by `o` after insert mode ends, before any key typed after it: for `o` with a count, add the
+-- second and later blocks in the same undo step, then make `.` repeat the whole `o`.
 function M.finish_open()
   local state = pending_open
   pending_open = nil
