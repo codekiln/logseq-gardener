@@ -4,9 +4,9 @@ blink.cmp asks lsg for the names that complete `Person/` and then picks the `Per
 
 Options compared:
 
-- **Answer for blink.cmp on `:Lsg page`.** blink.cmp lets a provider's spec override a source's functions (`sources.providers.<id>.override`). The plugin already ships an optional blink.cmp spec in `lazy.lua`. Overriding `get_completions` of the `cmdline` provider gives the plugin the whole line and cursor, so it can ask for the whole typed name and mark the list incomplete. Other command lines pass through unchanged.
+- **Chosen: the plugin answers blink.cmp's completion request on `:Lsg page`.** blink.cmp lets a provider's spec override a source's functions (`sources.providers.<id>.override`). The plugin already ships an optional blink.cmp spec in `lazy.lua`. Overriding `get_completions` of the `cmdline` provider gives the plugin the whole line and cursor, so it can ask for the whole typed name and mark the list incomplete. Other command lines pass through unchanged.
 - **Rejected: the server returns every name under the namespace.** The server would drop its 100-name limit for `:Lsg page`, and blink.cmp's matcher would rank the names. blink.cmp would then rank names differently from Logseq's `[[` menu. [PR #1215 · fix(completion): list page names as Logseq's `[[` menu does](https://github.com/codekiln/logseq-gardener/pull/1215), still open, makes lsg's `[[` completion follow that menu's order. An empty name, as in `:Lsg page Tiago`, would also make the server send every page of the graph each time a new word starts.
-- **Open a picker for `:Lsg page`.** A picker searches the whole name, but it changes the command for every editor and setup to fix one completion plugin's menu, and the command line's completion would still be wrong.
+- **Rejected: `:Lsg page` opens a picker.** A picker searches the whole name, but it changes the command for every editor and setup to fix one completion plugin's menu, and the command line's completion would still be wrong.
 
 ## Goals / Non-Goals
 
