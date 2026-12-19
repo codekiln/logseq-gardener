@@ -408,15 +408,17 @@ function M.indentexpr()
   return vim.fn.indent(below.lnum)
 end
 
--- The keys that open a new block after the own lines of the block at line `lnum`: its properties
--- and its other lines before its first child. Logseq keeps those lines on the block when Enter
--- starts a new block, but Neovim opens the new line right below the cursor, so the lines below
--- would become the new block's. The keys move the cursor to the block's last own line, open a
--- line, and write the bullet at the level `M.indentexpr` gives. Returns nil when the block has
--- one own line, when `lnum` is in no block, in a code fence or after the block's own lines, and
--- in a closed fold, where Neovim's own key already opens the new block in the right place.
+-- Returns the keys for `o` and Enter that open a new block below the whole block at line `lnum`:
+-- after its property lines and any other lines above its first child, so those lines stay on the
+-- block. Neovim alone opens the new line right below the cursor, and the lines under it would
+-- become the new block's. Logseq 0.10.15 keeps a block's built-in properties, such as `id::`, on
+-- the block when Enter starts a new one:
 -- https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L298-L320
-local function open_after_own_lines(lnum)
+-- The keys move the cursor to the block's last line, open a line, and write the bullet at the
+-- level `M.indentexpr` gives. Returns nil, and the caller sends Neovim's own key, when the block
+-- is one line long, when `lnum` is above the first block, in a code fence, in a closed fold or on
+-- a blank line after the block, or when the block's last line has no indent for `<C-u>` to clear.
+local function keys_to_open_below_block(lnum)
   if vim.fn.foldclosed(lnum) > 0 then
     return nil
   end
@@ -440,7 +442,7 @@ local function open_after_own_lines(lnum)
   while last > first.lnum and lines[last]:match("^%s*$") do
     last = last - 1
   end
-  -- `<C-u>` clears the indent Neovim copies from the last own line. With no indent to clear, it
+  -- `<C-u>` clears the indent Neovim copies from the block's last line. With no indent to clear, it
   -- would join the new line to that line.
   if last == first.lnum or lnum > last or not (vim.bo.autoindent and lines[last]:match("^%s")) then
     return nil
@@ -518,14 +520,14 @@ function M.attach(buf)
   -- that first line, open the new block after those lines, which stay on the block. Enter inside
   -- the line still splits the block, and Enter at the end of a later line continues the block.
   vim.keymap.set("n", "o", function()
-    local move, bullet = open_after_own_lines(vim.fn.line("."))
+    local move, bullet = keys_to_open_below_block(vim.fn.line("."))
     return move and (move .. vim.v.count1 .. "o" .. bullet) or "o"
   end, { buffer = buf, expr = true, desc = "Open block below" })
   vim.keymap.set("i", "<CR>", function()
     local lnum = vim.fn.line(".")
     local start = outline({ vim.fn.getline(lnum) })[1]
     if vim.fn.pumvisible() == 0 and start and vim.fn.col(".") == #vim.fn.getline(lnum) + 1 then
-      local move, bullet = open_after_own_lines(lnum)
+      local move, bullet = keys_to_open_below_block(lnum)
       if move then
         return move .. "<CR>" .. bullet
       end
