@@ -161,7 +161,7 @@ Unless the option `editing` is `false`, a `markdown` buffer in a Logseq graph SH
 
 - write `- ` at the start of each new line that Enter, `o` or `O` opens, through `comments` holding `b:-` and `formatoptions` holding `r` and `o`, and indent that line as follows:
   - after a block whose children are in a closed fold, at the folded block's indent, as Logseq's Enter does on a collapsed block;
-  - after a block whose first child comes next, at that child's indent, so the new block is the block's first child, as Logseq 0.10.15's Enter does on a block with children ([editor.cljs#L428-L453](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L428-L453));
+  - after a block whose children are showing, at its first child's indent, so the new block becomes the block's first child, as Logseq 0.10.15's Enter does on a block with children ([editor.cljs#L428-L453](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L428-L453));
   - anywhere else, at the indent of the line the cursor was on;
 - indent with tabs, as Logseq writes blocks, through `noexpandtab` and `shiftwidth=0`;
 - indent with `<Tab>` and outdent with `<S-Tab>` the cursor's block with its children in insert mode, and the selected blocks in visual mode, as Logseq's Tab and Shift+Tab do; an active snippet keeps `<Tab>` for its next field;
