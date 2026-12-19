@@ -2,7 +2,7 @@
 #MISE description="Claim an issue so no other computer or agent session works on it, release it, or list claims"
 #USAGE flag "-h --help" help="Show task help"
 #USAGE flag "--release" help="Release the claim on the issue"
-#USAGE flag "--list" help="List issues that hold a claim"
+#USAGE flag "--list" help="List issues that hold a claim/<issue> branch"
 #USAGE flag "--ttl <hours>" default="8" help="Hours after which a claim with no open pull request counts as abandoned"
 #USAGE flag "--repo <owner/name>" default="codekiln/logseq-gardener" help="Repository that holds the issue"
 #USAGE arg "[issue]" help="Issue number"

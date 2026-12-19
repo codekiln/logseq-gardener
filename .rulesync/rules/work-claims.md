@@ -8,7 +8,7 @@ description: "Claim an issue before working on it so computers and agent session
 
 Several computers and agent sessions work on `lsg` at the same time. GitHub is the shared record of who is doing what.
 
-1. Before you choose work, run `mise run work:claim --list` and `gh pr list`. Skip anything claimed or already in a pull request.
+1. Before you choose work, run `mise run work:claim --list`, `gh issue list --assignee '*'` and `gh pr list`. Skip anything claimed, assigned or already in a pull request. `--list` shows only issues with a `claim/<issue>` branch; `mise run work:claim <issue>` also checks the issue's assignee and branches.
 2. Claim the issue with `mise run work:claim <issue>`. If it exits non-zero, someone else has the issue; pick another. An assignee, an open or draft pull request that links the issue, and a branch named `ghi-<issue>-…` or `<issue>-…` each count as a claim. Work with no issue gets an issue first, so it can be claimed.
 3. Do the work on a branch named `ghi-<issue>-<short-name>`. Push it and open a draft pull request after your first commit, with `Closes #<issue>` or `Refs #<issue>` in its description, so other sessions find the work with `gh pr list`.
 4. When the pull request merges, the issue closes and the claim is no longer needed. When you stop without finishing, run `mise run work:claim --release <issue>`. If you opened a draft pull request, leave it and its branch in place and comment on the pull request with where you left off; `mise run work:claim` sends the next session to that pull request to finish it.
