@@ -31,8 +31,8 @@ codekiln wants a page's name, its file name and its published URL to be the same
 
 - Rust: a new `rename` command in `src/`, the SDK's publisher and `old_urls.rs`, `url_safe_names.rs`, help text in `src/help.rs` and `src/docs.rs`, and tests in `tests/publish.rs` and `tests/docs_links.rs`.
 - Docs garden: every page file with a space in its name, `logseq/config.edn`, and every link between pages.
-- Repository text that names docs pages or their URLs, listed in the design's Reach section.
-- Outside this repository: some pages in codekiln's encode garden link the docs site by URL. The redirects keep them working, and a follow-up updates them.
+- Repository text that names docs pages or their URLs, listed in the design's section Places that link docs pages by name or URL.
+- Outside this repository: some pages in codekiln's encode garden link the docs site by URL. The redirects keep those links working, and a worker updates them under [Issue #1210 · Point the encode garden's links at the hyphenated docs URLs](https://github.com/codekiln/logseq-gardener/issues/1210) once the docs rename deploys.
 
 ## Citations
 

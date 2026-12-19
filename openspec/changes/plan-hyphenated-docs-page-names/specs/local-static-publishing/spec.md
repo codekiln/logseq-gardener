@@ -11,7 +11,7 @@ Logseq 0.10.15 has no URL-safe check, so this requirement matches no Logseq beha
 - **WHEN** the key is `true` and the build publishes `pages/Pear tart.md`
 - **THEN** the report contains one diagnostic naming `Pear tart`, `a space` and the suggestion `Pear-tart`
 
-#### Scenario: A page that only links, tags or a property value name
+#### Scenario: A page that a link, a tag or a property value names, with no file
 
 - **WHEN** the key is `true` and a published page links `[[Pear tart]]`, tags `#[[Plum cake]]` and writes `related:: [[Fig roll]]`, and no file has those titles
 - **THEN** the report contains a diagnostic for each of `Pear tart`, `Plum cake` and `Fig roll` that the build publishes as a reference-only page

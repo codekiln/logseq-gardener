@@ -2,7 +2,7 @@
 
 - [x] 1.1 codekiln answers the open question in `design.md`: journal titles use `yyyy-MM-dd`
 - [ ] 1.2 codekiln reviews this change
-- [x] 1.3 Open an issue for each of the `lsg rename`, publisher check, redirects and encode garden links pull requests as sub-issues of Issue #1062, each linking this change: #1207, #1208, #1209 and #1210
+- [x] 1.3 Open a sub-issue of [Issue #1062 · Rename the docs site's pages to hyphenated names, so each URL matches its page name](https://github.com/codekiln/logseq-gardener/issues/1062) for each pull request, each linking this change: [Issue #1207 · Add lsg rename, so a page and its links can be renamed from the command line](https://github.com/codekiln/logseq-gardener/issues/1207), [Issue #1208 · Report page names that are not URL-safe from lsg publish, so CI rejects them](https://github.com/codekiln/logseq-gardener/issues/1208), [Issue #1209 · Redirect old page names listed in config.edn, so renamed pages keep their old URLs](https://github.com/codekiln/logseq-gardener/issues/1209) and [Issue #1210 · Point the encode garden's links at the hyphenated docs URLs](https://github.com/codekiln/logseq-gardener/issues/1210)
 
 ## 2. `lsg rename`
 
@@ -23,7 +23,7 @@
 - [ ] 4.2 Write a redirect at each old name's readable route and accept old names in the `#/page/<name>` script, extending `old_urls.rs`
 - [ ] 4.3 Describe the key on `lsg/Ref/Publish Options` and in publishing help
 
-## 5. Rename the docs pages (Issue #1062)
+## 5. Rename the docs pages ([Issue #1062 · Rename the docs site's pages to hyphenated names, so each URL matches its page name](https://github.com/codekiln/logseq-gardener/issues/1062))
 
 - [ ] 5.1 Run `lsg rename` for each changed row of `rename-map.tsv`, namespace parents first, and confirm each file name matches the map
 - [ ] 5.2 Set `:lsg/url-safe-page-names true` and `:lsg/redirects` with every old title and `lsg/How To/Edit a Garden in Neovim`, remove that alias, and update `:favorites`
@@ -35,7 +35,7 @@
 
 ## 6. Links from codekiln's gardens
 
-- [ ] 6.1 After the docs rename deploys, update the docs links in the encode garden pages named in the design's Reach section, following the encode garden's change workflow
+- [ ] 6.1 After the docs rename deploys, update the docs links in the encode garden pages named in the design's section Places that link docs pages by name or URL, following the encode garden's change workflow
 
 ## 7. Finish
 

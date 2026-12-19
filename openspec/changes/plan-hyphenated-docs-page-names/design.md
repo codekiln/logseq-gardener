@@ -4,7 +4,7 @@
 
 codekiln wants the docs garden to use hyphenated page names by Sunday 2026-12-20, following [My/Principle/Referential-Transparency](https://github.com/codekiln/logseq-encode-garden/blob/main/pages/My___Principle___Referential-Transparency.md): a page's name, its file name and its published URL are the same text, apart from `/` becoming `___` in the file name. [Issue #1062 · Rename the docs site's pages to hyphenated names, so each URL matches its page name](https://github.com/codekiln/logseq-gardener/issues/1062) states the acceptance for the docs site, and this change is its plan.
 
-The new names replace each space with a hyphen and keep each word's letter case, as codekiln's [My/AI/Rule/Logseq/New-Page-Names-Follow-Referential-Transparency](https://github.com/codekiln/logseq-encode-garden/blob/main/pages/My___AI___Rule___Logseq___New-Page-Names-Follow-Referential-Transparency.md) and [Logseq/Pref/Page/Name](https://github.com/codekiln/logseq-encode-garden/blob/main/pages/Logseq___Pref___Page___Name.md) say: "hyphens in place of spaces, Title Case kept". The docs pages added this week already look like this, such as `lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers`. In this change, a "hyphenated name" means a name written this way; "kebab case" usually means lower-case words, so the change avoids that term.
+Each new name is the old name with a hyphen in place of each space and every letter in its original case, as codekiln's [My/AI/Rule/Logseq/New-Page-Names-Follow-Referential-Transparency](https://github.com/codekiln/logseq-encode-garden/blob/main/pages/My___AI___Rule___Logseq___New-Page-Names-Follow-Referential-Transparency.md) and [Logseq/Pref/Page/Name](https://github.com/codekiln/logseq-encode-garden/blob/main/pages/Logseq___Pref___Page___Name.md) say: "hyphens in place of spaces, Title Case kept". The docs pages added this week already have names like this, such as `lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers`.
 
 ### What exists already
 
@@ -13,13 +13,13 @@ The new names replace each space with a hyphen and keep each word's letter case,
 - `lsg publish --redirect-old-urls` writes redirects from earlier digest file names and from Logseq's `#/page/<name>` links. It has no way to redirect from an earlier page name. [Issue #1154 · Redirect a page's alias URLs to the page in a site with readable URLs](https://github.com/codekiln/logseq-gardener/issues/1154) proposes redirects from aliases. The docs site does not pass the option.
 - `mise run docs:site` fails on any diagnostic of `lsg publish`, and CI runs it on every pull request.
 
-### Inventory
+### `rename-map.tsv` lists every docs page and its new name
 
 [`rename-map.tsv`](rename-map.tsv) lists every file in `logseq-gardener-docs/pages/` with its new title and file name, plus the namespace parents that have no file. Every new name is the old name with each run of white space replaced by one hyphen. That is also the name the `lsg lsp` quick fix suggests today, which [`url_safe_name` in `url_safe_names.rs:75`](https://github.com/codekiln/logseq-gardener/blob/cbf77b56666ccca916115cb798be5ee8e49a0bf3/crates/logseq-gardener-sdk/src/url_safe_names.rs#L75) builds. Pages whose names have no space, such as `lsg`, `Diataxis` and `contents`, keep their names. The `note` column marks the names that need a word of explanation; none of them changes the rule.
 
-### Reach
+### Places that link docs pages by name or URL
 
-What names a docs page by its title, file name or URL, outside the page itself:
+Each place below links a docs page by its title, its file name or its URL, so each one changes with the rename or keeps working through a redirect.
 
 - **Docs garden.** Page links, `tags::` values (every page carries a `Diataxis/...` kind tag), `alias::` values, embeds, and `:favorites` and `:default-home` in `logseq/config.edn`. `lsg rename` rewrites all of these except `:favorites`, which `lsg`'s rename does not update yet.
 - **Help text.** `src/help.rs` links pages through `docs::page_link`, and `tests/publish.rs`, `tests/docs_links.rs` and `src/docs.rs` assert the `%20` URLs. Released `lsg` binaries print these URLs and cannot be changed, which is the main reason for redirects.
@@ -29,7 +29,7 @@ What names a docs page by its title, file name or URL, outside the page itself:
 
 ### Logseq parity
 
-`lsg rename` follows Logseq 0.10.15's `rename!` through the same steps `lsg lsp` already traced to it. Logseq has no URL-safe check and no redirects, so the publisher check and `:lsg/redirects` have no Logseq behaviour to match.
+`lsg rename` applies the same rename plan as `lsg lsp`, and each step of that plan follows Logseq 0.10.15's `rename!`, as [the design of the lsp-rename-page change](https://github.com/codekiln/logseq-gardener/blob/main/openspec/changes/archive/2026-11-15-lsp-rename-page/design.md) shows step by step. Logseq has no URL-safe check and no redirects, so the publisher check and `:lsg/redirects` have no Logseq behaviour to match.
 
 ## Goals / Non-Goals
 
@@ -73,19 +73,19 @@ Alternatives considered: `yyyy-MM-dd-EEE` matches the encode garden's format mor
 
 The docs rename then runs `lsg rename` for each row of `rename-map.tsv`, namespace parents first, so `lsg/How To` renames every page under it in one step.
 
-Alternatives considered: driving `lsg lsp` from headless Neovim, as `mise run lsp:nvim-check` does, needs no new command but makes Neovim a requirement for a batch rename; a one-off script that edits files would repeat the rename rules outside `lsg`, which codekiln asked to avoid in Issue #1062. A command also gives codekiln's later conversion of the encode garden a tool that agents and scheduled tasks can run.
+Alternatives considered: driving `lsg lsp` from headless Neovim, as `mise run lsp:nvim-check` does, needs no new command but makes Neovim a requirement for a batch rename; a one-off script that edits files would repeat the rename rules outside `lsg`, which codekiln asked to avoid in [Issue #1062 · Rename the docs site's pages to hyphenated names, so each URL matches its page name](https://github.com/codekiln/logseq-gardener/issues/1062). A command also gives codekiln's later conversion of the encode garden a tool that agents and scheduled tasks can run.
 
 ### `lsg publish` reports page names that are not URL-safe when `:lsg/url-safe-page-names` is on
 
 With `:lsg/url-safe-page-names true`, `lsg publish` reports one diagnostic for each page it publishes whose name is not URL-safe, naming the page and the name `url_safe_name` suggests. The docs site build already fails on any diagnostic, so CI enforces the rule with no new task, and any garden that sets the key gets the same check from the same line that turns on the editor warning.
 
-The check covers what the build gives a URL: pages with a file, pages that only links, tags or property values name, and generated namespace pages. The check skips journals, as `lsg lsp` does, because the journal title format names them; with the docs garden's `yyyy-MM-dd` format their names are URL-safe anyway. It also skips aliases, which get no URL.
+The check covers every page the build gives a URL: a page with a file, a page that exists only because a link, a tag or a property value names it, and a namespace page the build generates. The check skips journals, as `lsg lsp` does, because the journal title format names them; with the docs garden's `yyyy-MM-dd` format their names are URL-safe anyway. It also skips aliases, which get no URL.
 
 Alternatives considered: a separate `mise run docs:names` task would check only the docs garden, and a test in `tests/` would check only one fixture. A rule in `AGENTS.md` alone would need someone to remember it.
 
-### URL-safe means the URL encodes nothing
+### A URL-safe name uses only letters, digits, `-`, `.`, `_` and `~`
 
-The site's readable URL keeps only letters, digits, `-`, `.`, `_` and `~` in each segment and percent-encodes every other character. [`unsafe_parts` in `url_safe_names.rs:27`](https://github.com/codekiln/logseq-gardener/blob/cbf77b56666ccca916115cb798be5ee8e49a0bf3/crates/logseq-gardener-sdk/src/url_safe_names.rs#L27), the function that lists what makes a name unsafe for the editor warning, flags only white space and the characters Logseq escapes in a file name, so `Link a Page, Follow It` would pass as `Link-a-Page,-Follow-It` and still publish at `Link-a-Page%2C-Follow-It/`. The check flags every ASCII character the URL encodes, and the suggestion drops `,`, `'`, `!`, `(` and `)`. Letters outside ASCII, such as `é` in a person's name, stay allowed: a browser shows them as written in the address bar, and the principle does not settle them.
+`lsg publish` percent-encodes every other character when it links a page by its readable URL. Today [`unsafe_parts` in `url_safe_names.rs:27`](https://github.com/codekiln/logseq-gardener/blob/cbf77b56666ccca916115cb798be5ee8e49a0bf3/crates/logseq-gardener-sdk/src/url_safe_names.rs#L27) flags only white space and the characters Logseq escapes in a file name. A name such as `Link-a-Page,-Follow-It` passes that check, and `lsg publish` links it as `Link-a-Page%2C-Follow-It/`. The wider check flags every ASCII character that `lsg publish` encodes, and the suggested name drops `,`, `'`, `!`, `(` and `)`. Letters outside ASCII, such as the `é` in a person's name, stay allowed: a browser shows them as written in the address bar. codekiln's principle does not yet say whether they belong in a page name.
 
 ### Redirects from a list in `logseq/config.edn`
 
