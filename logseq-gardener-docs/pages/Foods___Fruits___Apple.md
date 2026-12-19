@@ -1,3 +1,5 @@
+tags:: [[lsg/Example]]
+
 - This page is an example for [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], showing blocks nested under blocks.
 - Varieties I've tried
 	- Honeycrisp

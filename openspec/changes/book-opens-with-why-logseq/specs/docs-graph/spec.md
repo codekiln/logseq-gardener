@@ -37,13 +37,13 @@ This requirement decides no page that `lsg` knows, offers, shows or publishes, s
 
 ### Requirement: Example pages of the LazyVim Logseq book
 
-The docs graph SHALL contain the pages `Foods/Fruits`, `Foods/Fruits/Apple`, `Foods/Fruits/Banana` and `Foods/Fruits/Cherry`, the example namespace the book's landing page links. Each such page's first block SHALL say it is an example for the book and link `[[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]]`, and `mise run docs:check` SHALL fail, naming the page, when a page whose title starts with `Foods/` lacks that link in its first block. `Foods/Fruits/Apple` SHALL have short blocks nested at least two levels deep.
+The docs graph SHALL contain the pages `Foods/Fruits`, `Foods/Fruits/Apple`, `Foods/Fruits/Banana` and `Foods/Fruits/Cherry`, the example namespace the book's landing page links. Each example page SHALL carry `tags:: [[lsg/Example]]`, and its first block SHALL say it is an example for the book and link `[[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]]`. `mise run docs:check` SHALL fail, naming the page, when a page tagged `[[lsg/Example]]` lacks that link in its first block. The page `lsg/Example` SHALL explain what an example page is, and its Pages tagged with section lists every example, in Logseq and on the site. `Foods/Fruits/Apple` SHALL have short blocks nested at least two levels deep.
 
 The example pages are ordinary pages with files, so `lsg` treats them as Logseq 0.10.15 does any page with a file: `[[` completion offers them, and `mise run parity:pages` compares them with Logseq like every other page. `Foods`, their namespace parent, has no file and is a page as any namespace parent is. The other page cases of the Logseq parity rule are unchanged by these pages and do not apply.
 
 #### Scenario: Example page without the book link
 
-- **WHEN** `mise run docs:check` runs on a graph where `Foods/Fruits/Cherry`'s first block is `- Cherry`
+- **WHEN** `mise run docs:check` runs on a graph where `Foods/Fruits/Cherry` carries `tags:: [[lsg/Example]]` and its first block is `- Cherry`
 - **THEN** the check fails and names `Foods___Fruits___Cherry.md`
 
 #### Scenario: Completion offers the example pages
@@ -55,7 +55,7 @@ The example pages are ordinary pages with files, so `lsg` treats them as Logseq 
 
 ### Requirement: Page titles and tags by reader need
 
-Every page in `logseq-gardener-docs/pages/` other than `contents.md`, the kind index pages and the pages of the book's example namespace `Foods` SHALL have a title in the `lsg` namespace that names its Diataxis kind: `lsg/How To/<task>` for a how-to page, `lsg/Tutorial/<goal>` for a tutorial, `lsg/Ref/<subject>` for a reference page, and `lsg` or `lsg/<concept>` for an explanation page. Each such page SHALL carry a `tags::` page property holding the tag of its kind: `[[Diataxis/How To]]`, `[[Diataxis/Tutorial]]`, `[[Diataxis/Reference]]` or `[[Diataxis/Explanation]]`. `mise run docs:check` SHALL fail when a page's kind tag is missing or does not match its title.
+Every page in `logseq-gardener-docs/pages/` other than `contents.md`, the kind index pages and the book's example pages, which carry `tags:: [[lsg/Example]]`, SHALL have a title in the `lsg` namespace that names its Diataxis kind: `lsg/How To/<task>` for a how-to page, `lsg/Tutorial/<goal>` for a tutorial, `lsg/Ref/<subject>` for a reference page, and `lsg` or `lsg/<concept>` for an explanation page. Each such page SHALL carry a `tags::` page property holding the tag of its kind: `[[Diataxis/How To]]`, `[[Diataxis/Tutorial]]`, `[[Diataxis/Reference]]` or `[[Diataxis/Explanation]]`. `mise run docs:check` SHALL fail when a page's kind tag is missing or does not match its title.
 
 #### Scenario: Tag matches the title
 
@@ -69,5 +69,10 @@ Every page in `logseq-gardener-docs/pages/` other than `contents.md`, the kind i
 
 #### Scenario: Example page of the book
 
-- **WHEN** `mise run docs:check` runs on a graph with the page `Foods/Fruits/Apple` and no `tags::` property
+- **WHEN** `mise run docs:check` runs on a graph where `Foods/Fruits/Apple` carries `tags:: [[lsg/Example]]` and no kind tag
 - **THEN** the kind-tag check passes that page
+
+#### Scenario: Page outside lsg without the example tag
+
+- **WHEN** `mise run docs:check` runs on a graph where `Foods/Fruits/Cherry` carries no `tags::` property
+- **THEN** the check fails, names the page, and says it needs a title that names its kind or the tag `[[lsg/Example]]`
