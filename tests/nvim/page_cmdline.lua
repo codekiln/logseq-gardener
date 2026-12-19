@@ -95,7 +95,8 @@ if not vim.wait(60000, function()
 end, 50) then
   fail("no logseq_gardener client attached in LazyVim")
 end
--- `\p` is set when the client attaches, which can end after the client is listed.
+-- The plugin maps `\p` when the client attaches, and attaching can finish after
+-- `vim.lsp.get_clients()` already lists the client, so wait for the mapping too.
 vim.wait(10000, function()
   return vim.fn.maparg("\\p", "n", false, true).buffer == 1
 end, 50)
