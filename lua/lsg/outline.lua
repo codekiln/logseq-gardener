@@ -408,6 +408,49 @@ function M.indentexpr()
   return vim.fn.indent(below.lnum)
 end
 
+-- The keys that open a new block after the own lines of the block at line `lnum`: its properties
+-- and its other lines before its first child. Logseq keeps those lines on the block when Enter
+-- starts a new block, but Neovim opens the new line right below the cursor, so the lines below
+-- would become the new block's. The keys move the cursor to the block's last own line, open a
+-- line, and write the bullet at the level `M.indentexpr` gives. Returns nil when the block has
+-- one own line, when `lnum` is in no block, in a code fence or after the block's own lines, and
+-- in a closed fold, where Neovim's own key already opens the new block in the right place.
+-- https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L298-L320
+local function open_after_own_lines(lnum)
+  if vim.fn.foldclosed(lnum) > 0 then
+    return nil
+  end
+  local lines = vim.api.nvim_buf_get_lines(0, 0, -1, false)
+  local starts, in_code = outline(lines)
+  if in_code[lnum] then
+    return nil
+  end
+  local k
+  for i, start in ipairs(starts) do
+    if start.lnum > lnum then
+      break
+    end
+    k = i
+  end
+  if not k then
+    return nil
+  end
+  local first, after = starts[k], starts[k + 1]
+  local last = after and after.lnum - 1 or #lines
+  while last > first.lnum and lines[last]:match("^%s*$") do
+    last = last - 1
+  end
+  -- `<C-u>` clears the indent Neovim copies from the last own line. With no indent to clear, it
+  -- would join the new line to that line.
+  if last == first.lnum or lnum > last or not (vim.bo.autoindent and lines[last]:match("^%s")) then
+    return nil
+  end
+  -- A block with children gets a new first child, as in `M.indentexpr`.
+  local level = after and after.width > first.width and after or first
+  local indent = lines[level.lnum]:match("^%s*")
+  return ("<Cmd>call cursor(%d, %d)<CR>"):format(last, #lines[last] + 1), "<C-u>" .. indent .. "- "
+end
+
 M.indent_outdent_block = indent_outdent_block
 M.move_block = move_block
 
@@ -471,6 +514,24 @@ function M.attach(buf)
   -- keeps the indent from changing as the person types.
   vim.bo[buf].indentexpr = "v:lua.require'lsg.outline'.indentexpr()"
   vim.bo[buf].indentkeys = "o,O"
+  -- `o` on a block with properties or other lines below its first line, and Enter at the end of
+  -- that first line, open the new block after those lines, which stay on the block. Enter inside
+  -- the line still splits the block, and Enter at the end of a later line continues the block.
+  vim.keymap.set("n", "o", function()
+    local move, bullet = open_after_own_lines(vim.fn.line("."))
+    return move and (move .. vim.v.count1 .. "o" .. bullet) or "o"
+  end, { buffer = buf, expr = true, desc = "Open block below" })
+  vim.keymap.set("i", "<CR>", function()
+    local lnum = vim.fn.line(".")
+    local start = outline({ vim.fn.getline(lnum) })[1]
+    if vim.fn.pumvisible() == 0 and start and vim.fn.col(".") == #vim.fn.getline(lnum) + 1 then
+      local move, bullet = open_after_own_lines(lnum)
+      if move then
+        return move .. "<CR>" .. bullet
+      end
+    end
+    return "<CR>"
+  end, { buffer = buf, expr = true, desc = "New block" })
 
   -- Tab and Shift+Tab move the block and its children one level in or out, as Logseq does while
   -- editing a block; in visual mode they move the selected blocks, the selection follows them,
