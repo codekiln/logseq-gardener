@@ -17,7 +17,7 @@ Options compared:
 
 **Non-Goals:**
 
-- Completing `:Lsg page` names in Snacks' input prompt, which LazyVim uses for `vim.ui.input`. `:Lsg page` with no name opens that prompt in LazyVim, and its completion is a separate question.
+- Page-name completion in Snacks' input prompt. In LazyVim, `:Lsg page` typed with no name opens Snacks' input, and blink.cmp does not complete inside it, so after this change that prompt still lists no page names. [Issue #1220 · Complete page names in the prompt `:Lsg page` opens in LazyVim](https://github.com/codekiln/logseq-gardener/issues/1220) tracks it.
 
 ## Decisions
 
