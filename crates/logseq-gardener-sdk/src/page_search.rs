@@ -12,7 +12,7 @@
 //!
 //! [`PageSearch`] ports the index and its scoring, and [`menu_order`] the menus' sort, so
 //! `lsg lsp` and the published search give the same answer as Logseq. `site/page-search.js`
-//! is the same port for the browser, and `tests/page-search-fixture.json`, made with
+//! is the same port for the browser, and `tests/page-search/fixture.json`, made with
 //! Fuse.js itself, checks both.
 //!
 //! ```
