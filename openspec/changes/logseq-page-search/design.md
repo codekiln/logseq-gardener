@@ -1,6 +1,6 @@
 ## Context
 
-Issue [#1204](https://github.com/codekiln/logseq-gardener/issues/1204) reports that typing `[[mise file task` in LazyVim lists the alias `mise File Tasks` below names such as `mise file task runner`, while Logseq 0.10.15's `[[` menu lists it first. codekiln's acceptance, from the issue: the menu LazyVim shows lists the same pages, aliases included, in the same order as Logseq's `[[` menu, as fast as possible, and on the search index the published site uses, so the two rank alike.
+[Issue #1204 · LazyVim completion lists an alias typed in another letter case below worse matches](https://github.com/codekiln/logseq-gardener/issues/1204) reports that typing `[[mise file task` in LazyVim lists the alias `mise File Tasks` below names such as `mise file task runner`, while Logseq 0.10.15's `[[` menu lists it first. codekiln's acceptance, from the issue: the menu LazyVim shows lists the same pages, aliases included, in the same order as Logseq's `[[` menu, as fast as possible, and on the search index the published site uses, so the two rank alike.
 
 LazyVim showed the alias last because lsg and then blink.cmp each ranked the names in their own way:
 
@@ -20,7 +20,7 @@ All links are to Logseq's code at the `0.10.15` tag.
 
 ### Checked against the Logseq app
 
-On 2026-12-18, `mise run parity:menu` read the Logseq 0.10.15 app's `[[` menu headless on logseq-encode-garden for `log`, `Logseq`, `mise/`, `mise file task`, `tmx`, `the`, `zettel`, `Fruit`, `query`, `logseq query` and `a`. lsg's candidates match the app's name for name, in order, for every query but `a`, including the lists of 100 names. Before lsg broke ties by Logseq's index order, 5 of these menus differed. After `a`, two names differ because lsg spells two pages differently from the app: `Agents` and `Author` where the app keeps `AGENTS` and `author`. [#1214](https://github.com/codekiln/logseq-gardener/issues/1214) tracks the spelling.
+On 2026-12-18, `mise run parity:menu` read the Logseq 0.10.15 app's `[[` menu headless on logseq-encode-garden for `log`, `Logseq`, `mise/`, `mise file task`, `tmx`, `the`, `zettel`, `Fruit`, `query`, `logseq query` and `a`. lsg's candidates match the app's name for name, in order, for every query but `a`, including the lists of 100 names. Before lsg broke ties by Logseq's index order, 5 of these menus differed. After `a`, two names differ because lsg spells two pages differently from the app: `Agents` and `Author` where the app keeps `AGENTS` and `author`. [Issue #1214 · lsg keeps a different spelling than Logseq for a name written in several letter cases](https://github.com/codekiln/logseq-gardener/issues/1214) tracks the spelling.
 
 ### Measurements
 
@@ -53,7 +53,7 @@ Other measurements, taken on 2026-12-18 on a local copy of logseq-encode-garden 
 **Non-Goals:**
 
 - Match the `((` menu's block search to Logseq's. The block search is unchanged, and its time is in the budget.
-- Make the first keystroke in a new page, and the first page name request after it, faster. Main has the same costs. [#1213](https://github.com/codekiln/logseq-gardener/issues/1213) tracks them.
+- Make the first keystroke in a new page, and the first page name request after it, faster. Main has the same costs. [Issue #1213 · The first keystroke in a new page and the first `[[` completion after it are slow on a large garden](https://github.com/codekiln/logseq-gardener/issues/1213) tracks them.
 
 ## Decisions
 
@@ -65,7 +65,7 @@ The Rust port gets most of its speed by searching the names on several threads, 
 
 ### Break ties as Logseq's index does
 
-The port gives each name its place in Logseq's index, computed from ClojureScript's hash, and breaks ties between scores by that place, whatever order the names arrive in. The fixture generator puts names in the same order before it builds the real Fuse.js index. The alternative, breaking ties by lsg's own order of names, matched the app on short lists and differed on most lists of 100 names, because it kept different names at the cut. The hash depends on the spelling Logseq keeps for a page, so a page lsg spells differently can move ([#1214](https://github.com/codekiln/logseq-gardener/issues/1214)).
+The port gives each name its place in Logseq's index, computed from ClojureScript's hash, and breaks ties between scores by that place, whatever order the names arrive in. The fixture generator puts names in the same order before it builds the real Fuse.js index. The alternative, breaking ties by lsg's own order of names, matched the app on short lists and differed on most lists of 100 names, because it kept different names at the cut. The hash depends on the spelling Logseq keeps for a page, so a page lsg spells differently can move ([Issue #1214 · lsg keeps a different spelling than Logseq for a name written in several letter cases](https://github.com/codekiln/logseq-gardener/issues/1214)).
 
 ### Make the editor keep the server's order
 
