@@ -18,7 +18,7 @@ local cases = {
   -- Logseq's `[[` menu puts names that start with the typed text first, shortest first.
   { typed = "- [[mise file task", first = "mise File Tasks" },
   { typed = "- #[[mise file task", first = "mise File Tasks" },
-  { typed = "tags:: mise file task", first = "mise File Tasks" },
+  { typed = "tags:: [[mise file task", first = "mise File Tasks" },
   { typed = "- ((executable file task" },
 }
 

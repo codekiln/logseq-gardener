@@ -125,7 +125,7 @@ see-also:: [[lsg/Ref/Command Line]], [[lsg/Ref/Language Server/Performance]], [[
 			  | `#` | The same names. A name with a space is written as `#[[multi word]]`. |
 			  | `((` | Blocks, matched by words from their first line. The item inserts the block's id. After three typed characters the menu also offers blocks without an `id::`. |
 			  | The first letters of a key on a property line | Property keys used in the graph. |
-			  | `key::` | Values already written for that key. `tags::`, `alias::` and the keys of `:property/separated-by-commas` offer page names. |
+			  | `key::` | Values already written for that key, as in Logseq. In `tags::`, `alias::` and the keys of `:property/separated-by-commas`, type `#` or `[[` for every page. |
 			  | `](../assets/` in a link or an image | The files in your graph's `assets/` folder and its subfolders. The item inserts the file's name and the closing `)`. |
 			  | `SCHEDULED: <` or `DEADLINE: <` on a line of its own under a block | Today, tomorrow and the twelve days after them, written as Logseq writes them, such as `2026-12-04 Fri`. The item inserts the date and the closing `>`. |
 			  | `<` where the text of a line starts, such as `- <` | Logseq's block commands: `Quote`, `Src`, `Query`, `Note`, `Tip`, `Warning` and the rest, matched by the letters after the `<`. The item writes the empty block, such as `#+BEGIN_QUERY` … `#+END_QUERY`, or a code fence for `Src`. |
