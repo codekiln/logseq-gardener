@@ -344,7 +344,7 @@ impl<'a> Parts<'a> {
         pieces: usize,
     ) -> Vec<usize> {
         let searcher = Bitap::new(pattern);
-        let bound = Deficit::new(&searcher);
+        let bound = ScoreLowerBound::new(&searcher);
         let size = self.len().div_ceil(pieces);
         let search_piece = |offset: usize| {
             let end = (offset + size).min(self.len());
@@ -388,7 +388,7 @@ impl<'a> Parts<'a> {
         &self,
         range: std::ops::Range<usize>,
         searcher: &Bitap,
-        bound: Option<&Deficit>,
+        bound: Option<&ScoreLowerBound>,
         limit: usize,
         skip: &impl Fn(usize) -> bool,
     ) -> Vec<Scored> {
@@ -493,7 +493,7 @@ impl Ord for Scored {
 /// `m - 1` pairs of neighbouring characters, so `e` is at least half the pairs the name lacks
 /// (the q-gram lemma). `None` for a query Fuse.js splits into pieces, whose scores average
 /// differently.
-struct Deficit {
+struct ScoreLowerBound {
     slot: [u8; 128],
     other: Vec<(u16, u8)>,
     needed: Vec<u8>,
@@ -505,7 +505,7 @@ struct Deficit {
     len: f64,
 }
 
-impl Deficit {
+impl ScoreLowerBound {
     fn new(searcher: &Bitap) -> Option<Self> {
         let [chunk] = searcher.chunks.as_slice() else {
             return None;
