@@ -4,7 +4,7 @@
 
 `lazy.lua`'s optional spec for `saghen/blink.cmp` SHALL override the completion request of blink.cmp's command-line source. When the command line holds `:Lsg page` followed by a space and a name, or is Neovim's own `input()` prompt, which `:Lsg page` opens with no name when `vim.ui.input` has not been replaced, and the current buffer's `logseq_gardener` client offers `lsg.pageNames`, the plugin SHALL ask `lsg.pageNames` for the whole name typed before the cursor, list each name the server returns in the server's order, replace the whole typed name with the chosen one, and mark the list incomplete so blink.cmp asks again on the next keystroke. Any other command line, or a buffer without such a client, SHALL get blink.cmp's own completion.
 
-The names and their order come from `lsg.pageNames`, which follows Logseq 0.10.15's page search, so the page cases of Logseq parity are decided by the server and are covered by the language server's requirements. This requirement adds no page of its own. The cases that depend on the editor are a name in a namespace with more names than the server returns, a name with a space, and a name typed in another letter case.
+`lsg.pageNames` decides which pages exist and in what order, following Logseq 0.10.15's page search, and the language server's requirements cover each kind of page that Logseq parity lists. The plugin changes only how blink.cmp asks for those names and shows them, so the cases here are the ones the editor affects: a namespace with more names than the server returns, a name with a space, and a name typed in another letter case.
 
 #### Scenario: A name past the first 100 in its namespace
 
