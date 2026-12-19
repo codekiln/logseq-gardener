@@ -20,7 +20,7 @@ pub(crate) fn did_open(server: &mut Server, params: DidOpenTextDocumentParams) {
     index_buffer(server, &uri);
     // Completion's page names leave out what open buffers write, so they change now and not
     // as the person types.
-    server.index.prepare_completion();
+    server.index.build_page_names();
 }
 
 pub(crate) fn did_change(server: &mut Server, params: DidChangeTextDocumentParams) {
@@ -61,7 +61,7 @@ pub(crate) fn did_close(server: &mut Server, params: DidCloseTextDocumentParams)
     diagnostics::closed(server, uri, &path);
     inlay_hints::refresh(server, None);
     rename::show_merged(server, &path);
-    server.index.prepare_completion();
+    server.index.build_page_names();
 }
 
 /// Give the index the buffer's current text when the document is one the garden holds,

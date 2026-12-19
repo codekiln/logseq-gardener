@@ -678,10 +678,10 @@ impl GardenIndex {
         }
     }
 
-    /// Build the page names completion searches, so the next completion request finds them
+    /// Build the page name list and its search index, so the next completion request finds them
     /// ready. Call it after a buffer opens or closes, when the next keystroke would
     /// otherwise wait for them.
-    pub fn prepare_completion(&self) {
+    pub fn build_page_names(&self) {
         self.page_names();
     }
 
