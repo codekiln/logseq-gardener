@@ -20,12 +20,12 @@ When the `logseq_gardener` client attaches to a buffer, the plugin SHALL set the
 | `<localleader>t` | normal, visual | `:Lsg task` |
 | `<localleader>a`, `<localleader>b`, `<localleader>c` | normal, visual | `:Lsg priority A`, `B`, `C` |
 
-When which-key is installed, the plugin SHALL name the group at `<localleader>` `logseq` and the group at `<localleader>j` `journal` and the group at `<localleader>y` `copy block` in that buffer. The description of `<localleader>t` SHALL name the task markers `TODO`, `DOING` and `DONE`, so a search for "todo" or "task" in LazyVim's keymap picker finds the key. The option `keys` SHALL map each action name to a key, and `false` SHALL leave that key unset. A buffer without the client SHALL have none of these keys.
+When which-key is installed, the plugin SHALL name the group at `<localleader>` `logseq` and the group at `<localleader>j` `journal` and the group at `<localleader>y` `copy block` in that buffer. The description of `<localleader>t` SHALL name the task markers of both of Logseq's workflows, `TODO` or `LATER`, `DOING` or `NOW`, and `DONE`, so it is true whichever workflow `:preferred-workflow` sets and a search for "todo" or "task" in LazyVim's keymap picker finds the key. The option `keys` SHALL map each action name to a key, and `false` SHALL leave that key unset. A buffer without the client SHALL have none of these keys.
 
 #### Scenario: Keys in a Logseq page
 
 - **WHEN** the client attaches to `pages/Recipes.md` in LazyVim, whose `maplocalleader` is `\`
-- **THEN** `\jj`, `\t` and `]j` are mapped in that buffer, with the descriptions `Today's journal`, `Next task state (TODO, DOING, DONE)` and `Next journal`
+- **THEN** `\jj`, `\t` and `]j` are mapped in that buffer, with the descriptions `Today's journal`, `Next task state (TODO/LATER, DOING/NOW, DONE)` and `Next journal`
 
 #### Scenario: Change and remove keys
 

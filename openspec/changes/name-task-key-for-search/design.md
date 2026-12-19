@@ -19,7 +19,9 @@ A check in the profile that `mise run nvim:lazyvim-check` builds, on 2026-12-19,
 
 ## Decisions
 
-The description is `Next task state (TODO, DOING, DONE)`. It keeps "task", which is the mnemonic of `t`, and adds the markers a person names a task by. The markers are those of Logseq's `:todo` workflow, which codekiln's gardens use. A graph on Logseq's default `:now` workflow cycles through `LATER` and `NOW` instead; listing both cycles makes the which-key line long, and "todo" still finds the key in that graph, as Logseq names the action "Toggle TODO" in both workflows.
+The description is `Next task state (TODO/LATER, DOING/NOW, DONE)`, one fixed string that is true in both of Logseq's workflows. It keeps "task", the mnemonic of `t`, and adds the markers a person names a task by, so a search for "todo" finds the key. A graph on Logseq's default `:now` workflow cycles through `LATER`, `NOW` and `DONE`, and a graph that sets `:preferred-workflow :todo`, as codekiln's gardens do, cycles through `TODO`, `DOING` and `DONE`. `lsg`'s defaults serve people on Logseq's defaults as well as codekiln, so the description names both cycles rather than only codekiln's.
+
+A description built from `:preferred-workflow` was the closest alternative. It would name only the markers the key writes, but it needs code that reads the setting before the key is set, and in a `:now` graph its text would hold no "todo", so the search codekiln tried would miss the key there. `Next task state (TODO, DOING, DONE)` was the first draft; it is wrong in a graph on Logseq's default workflow.
 
 A description that names only Logseq's action, such as `Toggle TODO`, was the alternative. It drops the word "task" that the key and the command use.
 

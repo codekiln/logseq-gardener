@@ -1,6 +1,6 @@
 ## 1. Description
 
-- [x] 1.1 Change the which-key description of the `task` action in `lua/lsg/keys.lua` to `Next task state (TODO, DOING, DONE)`
+- [x] 1.1 Change the which-key description of the `task` action in `lua/lsg/keys.lua` to `Next task state (TODO/LATER, DOING/NOW, DONE)`
 - [x] 1.2 Update the expected description in `tests/nvim/defaults.lua`
 
 ## 2. LazyVim check
