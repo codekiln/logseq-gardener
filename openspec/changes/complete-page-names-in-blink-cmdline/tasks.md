@@ -1,6 +1,6 @@
 ## 1. Test
 
-- [x] 1.1 Add `tests/nvim/page_cmdline.lua`, which types `:Lsg page Person/Tiago`, `\p` and `Person/Tiago`, `Tiago`, and `person/tiago f` in LazyVim, reads blink.cmp's menu, accepts the last, and checks that `:Lsg pa` still lists `page`
+- [x] 1.1 Add `tests/nvim/page_cmdline.lua`, which types `:Lsg page Person/Tiago`, `\p` and `Person/Tiago`, `Tiago`, and `person/tiago f` in LazyVim, reads blink.cmp's menu, accepts the first item for `person/tiago f`, and checks that `:Lsg pa` still lists `page`
 - [x] 1.2 Run it from `mise run nvim:lazyvim-check` on a copy of the fixture graph with 120 pages under `Person/` that sort before `Person/Tiago Forte`, and see it fail on main
 - [x] 1.3 Delete lazy.nvim's `pkg-cache.lua` in the task, so the check reads the checkout's `lazy.lua`
 
