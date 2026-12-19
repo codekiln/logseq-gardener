@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.142](https://github.com/codekiln/logseq-gardener/compare/v0.0.141...v0.0.142) - 2026-12-19
+
+### Fixed
+
+- *(work)* claim without comments and honor assignees and issue branches (#1236)
+
+## [0.0.141](https://github.com/codekiln/logseq-gardener/compare/v0.0.140...v0.0.141) - 2026-12-19
+
+### Fixed
+
+- *(nvim)* start :Lsg page on the command line when no name is given (#1228)
+
 ## [0.0.140](https://github.com/codekiln/logseq-gardener/compare/v0.0.139...v0.0.140) - 2026-12-19
 
 ### Fixed

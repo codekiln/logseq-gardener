@@ -18,6 +18,8 @@ end
 local cases = {
   { start = ":Lsg page ", typed = "Person/Tiago", first = "Person/Tiago Forte" },
   { start = "\\p", typed = "Person/Tiago", first = "Person/Tiago Forte" },
+  -- `:Lsg page` with no name starts `:Lsg page ` on the command line, as `\p` does.
+  { start = ":Lsg page<CR>", typed = "Person/Tiago", first = "Person/Tiago Forte" },
   { start = ":Lsg page ", typed = "Tiago", first = "Person/Tiago Forte" },
   -- A name typed in another letter case, and a name with a space in it.
   { start = ":Lsg page ", typed = "person/tiago f", first = "Person/Tiago Forte", accept = true },

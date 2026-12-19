@@ -2,15 +2,19 @@
 #MISE description="Claim an issue so no other computer or agent session works on it, release it, or list claims"
 #USAGE flag "-h --help" help="Show task help"
 #USAGE flag "--release" help="Release the claim on the issue"
-#USAGE flag "--list" help="List issues that hold a claim"
+#USAGE flag "--list" help="List issues that hold a claim/<issue> branch"
 #USAGE flag "--ttl <hours>" default="8" help="Hours after which a claim with no open pull request counts as abandoned"
 #USAGE flag "--repo <owner/name>" default="codekiln/logseq-gardener" help="Repository that holds the issue"
 #USAGE arg "[issue]" help="Issue number"
 set -euo pipefail
 
 # A claim is the branch `claim/<issue>` on GitHub. Creating a branch that exists fails, so when two
-# computers claim at the same moment only one succeeds. A comment records who holds the claim and
-# since when, and the label `status: in progress` makes the claim visible in the issue list.
+# computers claim at the same moment only one succeeds. The label `status: in progress` makes the
+# claim visible in the issue list, and the time the label was added is the claim's age. An assignee
+# or an open or draft pull request that links the issue also counts as a claim.
+# So does a branch named `ghi-<issue>-…` or `<issue>-…` while it has an open pull request or a
+# commit from the last `--ttl` hours. A branch that a crashed session left behind stops counting
+# once its last commit is older than that.
 
 release=false list=false ttl=8 repo=codekiln/logseq-gardener issue=""
 while (($#)); do
@@ -26,7 +30,6 @@ while (($#)); do
 done
 
 label="status: in progress"
-who="$(hostname -s) ${CLAUDE_SESSION_ID:-${USER:-agent}}"
 
 if $list; then
   gh api "repos/$repo/git/matching-refs/heads/claim/" --jq '.[].ref | sub("refs/heads/claim/"; "")' |
@@ -42,13 +45,18 @@ ref="heads/claim/$issue"
 if $release; then
   gh api -X DELETE "repos/$repo/git/refs/$ref" >/dev/null 2>&1 || true
   gh issue edit "$issue" --repo "$repo" --remove-label "$label" >/dev/null 2>&1 || true
-  gh issue comment "$issue" --repo "$repo" --body "<!-- lsg-claim -->Released by $who." >/dev/null
   echo "released #$issue"
   exit 0
 fi
 
 state=$(gh issue view "$issue" --repo "$repo" --json state --jq .state)
 [ "$state" = OPEN ] || { echo "#$issue is $state; pick another issue" >&2; exit 2; }
+
+assignees=$(gh issue view "$issue" --repo "$repo" --json assignees --jq '[.assignees[].login] | join(", ")')
+if [ -n "$assignees" ]; then
+  echo "#$issue is assigned to $assignees; pick another issue" >&2
+  exit 1
+fi
 
 prs=$(gh pr list --repo "$repo" --state open --search "#$issue in:title,body" --json number,url --jq '.[] | "#\(.number) \(.url)"')
 if [ -n "$prs" ]; then
@@ -57,23 +65,51 @@ if [ -n "$prs" ]; then
   exit 3
 fi
 
+branches=$(gh api "repos/$repo/git/matching-refs/heads/" --paginate \
+  --jq ".[].ref | sub(\"refs/heads/\"; \"\") | select(test(\"^(ghi-)?$issue-\"))")
+now=$(date -u +%s)
+hours_since() { echo $(( (now - $(date -u -j -f %Y-%m-%dT%H:%M:%SZ "$1" +%s 2>/dev/null || date -u -d "$1" +%s)) / 3600 )); }
+
+live=""
+for branch in $branches; do
+  pr=$(gh pr list --repo "$repo" --state open --head "$branch" --json url --jq '.[0].url // empty')
+  committed=$(gh api "repos/$repo/commits/$branch" --jq .commit.committer.date)
+  if [ -n "$pr" ]; then
+    live+="$branch, pull request $pr"$'\n'
+  elif [ "$(hours_since "$committed")" -lt "$ttl" ]; then
+    live+="$branch, last commit $committed"$'\n'
+  fi
+done
+if [ -n "$live" ]; then
+  echo "#$issue already has a branch in use; pick another issue:" >&2
+  printf '%s' "$live" >&2
+  exit 1
+fi
+
 sha=$(gh api "repos/$repo/git/ref/heads/main" --jq .object.sha)
 create() { gh api -X POST "repos/$repo/git/refs" -f ref="refs/$ref" -f sha="$sha" >/dev/null 2>&1; }
 
 if ! create; then
-  last=$(gh api "repos/$repo/issues/$issue/comments" --paginate \
-    --jq '[.[] | select(.body | startswith("<!-- lsg-claim -->"))] | last | "\(.created_at)\t\(.body)"')
-  when=${last%%$'\t'*}
-  age=$(( ($(date -u +%s) - $(date -u -j -f %Y-%m-%dT%H:%M:%SZ "$when" +%s 2>/dev/null || date -u -d "$when" +%s)) / 3600 ))
+  labels=$(gh issue view "$issue" --repo "$repo" --json labels --jq '.labels[].name')
+  when=""
+  if grep -qxF "$label" <<<"$labels"; then
+    when=$(gh api "repos/$repo/issues/$issue/events" --paginate \
+      --jq "[.[] | select(.event == \"labeled\" and .label.name == \"$label\")] | last | .created_at // empty" | tail -n 1)
+  fi
+  if [ -z "$when" ]; then
+    echo "#$issue is claimed by the branch claim/$issue" >&2
+    exit 1
+  fi
+  age=$(hours_since "$when")
   if [ "$age" -lt "$ttl" ]; then
-    echo "#$issue is claimed since $when: ${last#*$'\t'}" >&2
+    echo "#$issue is claimed since $when" >&2
     exit 1
   fi
   echo "claim on #$issue is $age hours old with no pull request; taking it over" >&2
   gh api -X DELETE "repos/$repo/git/refs/$ref" >/dev/null
+  gh issue edit "$issue" --repo "$repo" --remove-label "$label" >/dev/null 2>&1 || true
   create || { echo "another session took #$issue first" >&2; exit 1; }
 fi
 
 gh issue edit "$issue" --repo "$repo" --add-label "$label" >/dev/null
-gh issue comment "$issue" --repo "$repo" --body "<!-- lsg-claim -->Claimed by $who at $(date -u +%Y-%m-%dT%H:%M:%SZ). Pull requests for this issue should come from that session; \`mise run work:claim --release $issue\` frees it." >/dev/null
 echo "claimed #$issue"
