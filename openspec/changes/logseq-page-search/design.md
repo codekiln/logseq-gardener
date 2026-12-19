@@ -5,7 +5,7 @@
 LazyVim showed the alias last because lsg and then blink.cmp each ranked the names in their own way:
 
 - lsg ranked names with its own rules, groups of exact, prefix and other names each ordered by a fuzzy score. The rules were close to Logseq's, but not the same.
-- blink.cmp, LazyVim's completion plugin, ranks the server's items again by how well each item's `filterText`, the name, matches the typed text. On main, for `[[mise file task` in the LSP fixture with the pages this change's LazyVim check adds, the server sends `mise File Tasks` first and blink.cmp shows it last. `mise run lsp:replay` reads the server's answer, so it could not see the problem.
+- blink.cmp, LazyVim's completion plugin, ranks the server's items again by how well each item's `filterText`, the name, matches the typed text. On main, when `mise run nvim:lazyvim-check` types `[[mise file task` into a copy of the LSP fixture garden that also holds the page `mise/Task/File`, whose alias is `mise File Tasks`, the server sends `mise File Tasks` first and blink.cmp shows it last. `mise run lsp:replay` checks only the server's answer, so it never saw blink.cmp's reordering.
 
 ### How Logseq 0.10.15 searches page names
 
