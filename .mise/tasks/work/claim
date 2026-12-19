@@ -12,7 +12,7 @@ set -euo pipefail
 # computers claim at the same moment only one succeeds. The label `status: in progress` makes the
 # claim visible in the issue list, and the time the label was added is the claim's age. An assignee,
 # an open or draft pull request that links the issue, or a branch named `ghi-<issue>-…` or
-# `<issue>-…` also counts as a claim. The task posts no comment.
+# `<issue>-…` also counts as a claim.
 
 release=false list=false ttl=8 repo=codekiln/logseq-gardener issue=""
 while (($#)); do
