@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Run lsg's Neovim plugin inside LazyVim, with its Markdown extra and a second spec that gives nvim-lspconfig an init, and check that lsg lsp attaches to a fixture page, that the garden keys exist and open today's journal, that the window folds with the server and that LazyVim will not format the page on save, that blink.cmp's Path source is off, that Tab indents a block with its children, that Marksman and markdownlint stay out of the Logseq graph, that no default key meets a LazyVim key, that blink.cmp lists completion items in the server's order after `[[`, `#[[`, `tags::` and `((` and that blink.cmp's menu after `:Lsg page ` lists the server's best name for the whole typed name first"
+#MISE description="Run lsg's Neovim plugin inside LazyVim, with its Markdown extra and a second spec that gives nvim-lspconfig an init, and check that lsg lsp attaches to a fixture page, that the garden keys exist and open today's journal, that the window folds with the server and that LazyVim will not format the page on save, that blink.cmp's Path source is off, that Tab indents a block with its children, that Marksman and markdownlint stay out of the Logseq graph, that no default key meets a LazyVim key, that blink.cmp lists completion items in the server's order after `[[`, `#[[`, `tags::` and `((`, that blink.cmp's menu after `:Lsg page ` lists the server's best name for the whole typed name first, that LazyVim's keymap picker finds the task key by \"todo\" and \"task\", and that `/todo` lists and writes TODO"
 #USAGE flag "-h --help" help="Show task help"
 set -euo pipefail
 
@@ -78,3 +78,7 @@ for n in $(seq -w 1 120); do printf -- '- A person.\n' >"pages/Person___Aaron $n
 printf -- '- Author of Building a Second Brain.\n' >"pages/Person___Tiago Forte.md"
 nvim --headless "pages/Recipes.md" \
   -c "lua local ok, err = pcall(dofile, '$root/tests/nvim/page_cmdline.lua') if not ok then io.stderr:write('error: ' .. tostring(err) .. '\\n') vim.cmd('cquit 1') end"
+# The keymap picker's search for `\t`, and `/todo` on a new page, on a fresh copy.
+rm -rf "$work/garden" && cp -R "$fixture" "$work/garden" && cd "$work/garden"
+nvim --headless "pages/Recipes.md" \
+  -c "lua local ok, err = pcall(dofile, '$root/tests/nvim/find_task.lua') if not ok then io.stderr:write('error: ' .. tostring(err) .. '\\n') vim.cmd('cquit 1') end"
