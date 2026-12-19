@@ -2,7 +2,7 @@
 
 [Issue #1223 · Make starting a task in Neovim as quick as Logseq's /TODO and Ctrl+Enter](https://github.com/codekiln/logseq-gardener/issues/1223) offers three sketches: a key that cycles the task marker in insert mode, a description of `\t` that a search for "todo" finds, and a check that `/t` offers `TODO` first. It asks whether `/todo` works in LazyVim at all.
 
-LazyVim's `<leader>sk` opens Snacks' keymap picker. The picker matches the search against the mode, the key, the command it runs and the description. For `\t` that text is `:Lsg task<cr>` and `Next task state`, so "task" finds the key and "todo" does not: the text has no `o` after a `t`.
+LazyVim's `<leader>sk` opens Snacks' keymap picker. The picker lists a key when the letters of the search appear in order in the key's mode, its keys, the command it runs and its description, with other letters allowed between them. For `\t` that text is `:Lsg task<cr>` and `Next task state`, which has no letter `o`, so a search for "task" lists the key and a search for "todo" does not.
 
 A check in the profile that `mise run nvim:lazyvim-check` builds, on 2026-12-19, typed `/todo` and `/t` on the empty bullet of a new page. blink.cmp listed `TODO` first both times, and accepting it wrote `- TODO `. `/todo` works, so there is no bug against [Issue #925 · Complete Logseq's / commands that change the block](https://github.com/codekiln/logseq-gardener/issues/925).
 
@@ -15,7 +15,7 @@ A check in the profile that `mise run nvim:lazyvim-check` builds, on 2026-12-19,
 
 **Non-Goals:**
 
-- A key that moves a block to its next task state while typing, as Logseq's `mod+enter` does. `/todo` already starts a task without leaving insert mode, and `/t` with Enter is as short as a key.
+- A key that moves a block to its next task state while typing, as Logseq's `mod+enter` does. In insert mode, `/t` and Enter already write `TODO`, and `/doing` and `/done` write the later markers, with no new key to learn. A single key would save a keystroke or two each time.
 
 ## Decisions
 
