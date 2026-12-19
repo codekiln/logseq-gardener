@@ -27,3 +27,8 @@ The publisher SHALL fail before it creates the output directory, with an error n
 
 - **WHEN** `:lsg/redirects {"Pear-tart" "Plum-cake"}` is set and `Pear-tart` is a published page
 - **THEN** publication fails and the error names the entry
+
+#### Scenario: A chained entry
+
+- **WHEN** `:lsg/redirects {"Pear tart" "Pear-tart" "Pear-tart" "Pear-Tart"}` is set and only `Pear-Tart` is published
+- **THEN** publication fails and the error names the entry `"Pear tart" "Pear-tart"`, whose target is not published

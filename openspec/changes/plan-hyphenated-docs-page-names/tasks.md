@@ -8,7 +8,8 @@
 
 - [ ] 2.1 Add the `rename` command with `--graph`, `--dry-run` and `--format json`, applying the plan of `GardenIndex::rename_page` to disk, with help text and a section on the command-line reference page
 - [ ] 2.2 Test the fixture rename, a namespace parent with no file, a refusal and a dry run in `tests/`
-- [ ] 2.3 Check whether Logseq 0.10.15's `rename!` updates `:favorites`; if it does, make the rename plan update `:favorites`, otherwise record the answer in the design
+- [ ] 2.3 Rewrite `:lsg/redirects` targets that name the renamed page or a page under its namespace, with a test that renames a page a second time
+- [ ] 2.4 Check whether Logseq 0.10.15's `rename!` updates `:favorites`; if it does, make the rename plan update `:favorites`, otherwise record the answer in the design
 
 ## 3. Publisher check and wider URL-safe rule (pull request C)
 

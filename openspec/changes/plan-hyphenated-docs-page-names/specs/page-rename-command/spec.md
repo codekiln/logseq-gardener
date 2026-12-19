@@ -2,7 +2,7 @@
 
 ### Requirement: Rename a page from the command line
 
-`lsg rename OLD NEW` SHALL read the garden at `--graph DIR`, or the nearest folder at or above the working directory that contains `logseq/config.edn`, plan the rename of the page that `OLD` names with `GardenIndex::rename_page`, and apply the plan to the files on disk: the same text edits, file renames, merges and refusals as `textDocument/rename` in `lsg lsp`. It SHALL print each file it changes or renames, one per line, or a JSON report with `--format json`. A refused rename SHALL exit 1 with the refusal's message on stderr and change no file. A name that matches no page SHALL exit 1 and change no file.
+`lsg rename OLD NEW` SHALL read the garden at `--graph DIR`, or the nearest folder at or above the working directory that contains `logseq/config.edn`, plan the rename of the page that `OLD` names with `GardenIndex::rename_page`, and apply the plan to the files on disk: the same text edits, file renames, merges and refusals as `textDocument/rename` in `lsg lsp`. It SHALL print each file it changes or renames, one per line, or a JSON report with `--format json`. A refused rename SHALL exit 1 with the refusal's message on stderr and change no file. A name that matches no page SHALL exit 1 and change no file. The rename SHALL also rewrite each `:lsg/redirects` target in `logseq/config.edn` that names the renamed page or a page under its namespace, so every old name keeps pointing straight at the page's newest name.
 
 #### Scenario: Rename a page and its links
 
@@ -13,6 +13,11 @@
 
 - **WHEN** a garden has `pages/lsg___How To___Install with mise.md` and no `pages/lsg___How To.md`, and a contributor runs `lsg rename "lsg/How To" lsg/How-To`
 - **THEN** the file is `pages/lsg___How-To___Install with mise.md` and every link to the page names `lsg/How-To/Install with mise`
+
+#### Scenario: A second rename keeps redirects direct
+
+- **WHEN** `logseq/config.edn` sets `:lsg/redirects {"lsg/How To/Install with mise" "lsg/How-To/Install-with-mise"}` and a contributor runs `lsg rename lsg/How-To/Install-with-mise lsg/Guide/Install-with-mise`
+- **THEN** the entry's target is `lsg/Guide/Install-with-mise`, and the page file and its links use the new name
 
 #### Scenario: A refused rename
 

@@ -89,6 +89,8 @@ The site's readable URL keeps only letters, digits, `-`, `.`, `_` and `~` in eac
 
 `:lsg/redirects` maps each old page name to its current one, such as `{"lsg/How To/Install with mise" "lsg/How-To/Install-with-mise"}`. With `--redirect-old-urls` and readable URLs, the publisher writes a redirect page at each old name's route, built like the existing digest redirects. An entry whose target is not published, or whose old route is a published page's route, fails the build.
 
+The namespaces stay as they are, because codekiln may regroup the docs pages, such as the `How-To` namespace, once the garden uses Logseq entities; for that later round, each entry points straight at the newest name, since a chained entry fails the build, and `lsg rename` rewrites every `:lsg/redirects` target that names the renamed page.
+
 Alternatives considered: keeping each old name as an `alias::` with Issue #1154 would add a non-URL-safe name per page to Logseq's `[[` menu; a `404.html` that guesses the hyphenated route needs JavaScript and handles only renames that changed spaces. The list is explicit, works without JavaScript and is easy to review in a pull request.
 
 ### Archived changes keep old names
