@@ -8,7 +8,7 @@ For a property value, the index SHALL offer the values already written for that 
 
 For `tags`, `alias`, `aliases` and a key in `comma_separated_properties`, whose values Logseq reads as page names separated by commas, the index SHALL complete the name after the last comma. It SHALL offer a written value that names one page or none as its whole text, and a value that names several pages as one candidate for each name: `[[name]]` when the value writes `[[name]]`, `#name` when it writes `#name`, and the bare name otherwise, as `get-property-values` does. It SHALL offer each spelling of a name as written, as Logseq lists distinct strings.
 
-These cases need no scenario of their own, because each value is text written after the key. A journal's title, a namespace name such as `Fruit/Apple`, an alias and a page marked `public:: false` are offered when a value of the key writes them, and their pages are not offered otherwise. The parent `Fruit` of a written `Fruit/Apple` is not offered, and neither is a journal without a file that no value names. A value in a file under a folder listed in `:hidden` is not offered, because the index does not read that file.
+The index offers a name after a key only when a value of that key writes it, whatever kind of page the name belongs to. A journal's title, a namespace name such as `Fruit/Apple`, an alias and a page marked `public:: false` are offered when a value writes them. The namespace parent `Fruit`, which has no file, and a journal with no file are offered only when a value writes them too. The index reads no file under a folder listed in `:hidden`, so it offers no value written there.
 
 #### Scenario: Keys without hidden ones
 
