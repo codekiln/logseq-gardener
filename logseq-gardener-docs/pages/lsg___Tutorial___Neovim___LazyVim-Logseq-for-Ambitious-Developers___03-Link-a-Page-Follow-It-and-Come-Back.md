@@ -70,7 +70,8 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				  	- Nest this under it and read [[lsg/How To/Install with mise]] and plan [[Weekend Plan]]
 				  - Find a quiet hour
 				  ```
-			- The indent is a tab, as Logseq writes it. In your own graph, `git status` also lists anything else you had changed, today's journal shows ` M` if it had a file before, and the journal keeps the blocks you wrote earlier. If your graph isn't a git repository, the two `cat` lines show the same thing.
+			- In [[lsg/Logseq-Markdown]], a tab indents a child block under its parent, so the line of `Nest this under it` starts with one tab.
+			- In your own graph, `git status` also lists anything else you had changed, today's journal shows ` M` if it had a file before, and the journal keeps the blocks you wrote earlier. If your graph isn't a git repository, the two `cat` lines show the same thing.
 			- The blocks and the new page are ordinary parts of your graph now. Keep them, or delete the blocks and run `rm "pages/Weekend Plan.md"`.
 	- ## What You've Learned
 		- Typing `[[` brings up your graph's page names as you type a link, and a link to a page that doesn't exist yet makes the page when you follow it and save. `K` previews, `gd` follows, `Ctrl-o` returns, `gr` lists who links here, and `:wall` saves everything.
