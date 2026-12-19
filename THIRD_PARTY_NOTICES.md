@@ -26,6 +26,14 @@ The SDK uses [lsdoc 0.5.8 at 32e63ef0](https://github.com/martinkoutecky/lsdoc/t
 
 The SDK highlights fenced code with the TextMate grammars that [two-face 0.5.2](https://codeberg.org/CosmicHarper/two-face) bundles, curated from the [`bat` project](https://github.com/sharkdp/bat) 0.26.1. The grammars are compiled into the `lsg` binary without changes; only the colours they produce reach published pages, as CodeMirror class names. Each grammar keeps its own license, mostly MIT, BSD or Apache-2.0. two-face's acknowledgement listing, with every grammar's license text, is in [licenses/two-face-grammars.md](licenses/two-face-grammars.md); preserve it when redistributing the SDK or the `lsg` binary.
 
+## Fuse.js
+
+The page search in `crates/logseq-gardener-sdk/src/page_search.rs` and `crates/logseq-gardener-sdk/src/site/page-search.js` ports the Bitap search and scoring of [Fuse.js 6.4.6](https://github.com/krisk/Fuse/tree/v6.4.6), which Logseq 0.10.15 uses to search page names, so that lsg finds and orders page names as Logseq does. Changes made December 18, 2026: the search is rewritten in Rust and in plain JavaScript for one key and Logseq's settings, with the same results, and the Rust port splits the names across threads and skips names that cannot reach the best 100. Copyright 2017 Kirollos Risk. License: Apache-2.0; the complete license is in [licenses/fuse.js-Apache-2.0.txt](licenses/fuse.js-Apache-2.0.txt). Preserve the notice when redistributing the SDK, the `lsg` binary or published sites.
+
+## remove-accents
+
+`crates/logseq-gardener-sdk/src/site/remove-accents.json` is the character table of [remove-accents 0.4.2](https://github.com/tyxla/remove-accents/tree/v0.4.2), which Logseq 0.10.15 uses to remove accents before it searches page names, written as pairs in the package's order without other changes. Copyright (c) 2015 Marin Atanasov. License: MIT; the complete notice is in [licenses/remove-accents-MIT.txt](licenses/remove-accents-MIT.txt). Preserve the notice when redistributing the SDK, the `lsg` binary or published sites.
+
 ## Cargo dependencies
 
 [lsg/Ref/Dependencies](logseq-gardener-docs/pages/lsg___Ref___Dependencies.md) explains the direct dependencies of the CLI and the SDK. [The source inventory](docs/dependency-sources.json) records each locked package's version, source, checksum, and declared license. [Third-party dependency licenses](THIRD_PARTY_LICENSES.txt) contains the upstream license and NOTICE text for locked packages. No dependency source has been modified or incorporated into the project's Rust modules.
