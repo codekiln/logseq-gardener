@@ -76,7 +76,7 @@ Each completion item's `filterText` is the typed text, so every item ties on the
 
 codekiln asked in [Issue #1204 · LazyVim completion lists an alias typed in another letter case below worse matches](https://github.com/codekiln/logseq-gardener/issues/1204) for completion to use the published site's search index. Completion uses the site's search code but keeps its own list of names, because Logseq's `[[` menu offers pages the site keeps private: unpublished pages, names that only links write, journals without files, property key pages and the pages Logseq creates in every graph. One list shared by both would either publish names a person chose to keep private or leave out names Logseq's menu offers. Completion, `lsg search` and the browser engine run the same port, and the same fixture checks it, so two names that appear in both lists come out in the same order in both. This falls short of the single index codekiln asked for.
 
-### Keep the name list current as the reader types and saves
+### The language server builds the page name list once and reuses it while a person types
 
 The language server keeps one list of page names, with its search index, between requests, and builds it when a buffer opens or closes, so the first keystroke after opening a page does not wait for it. The list leaves out the names that only open buffers write. Each request adds those names as a small second list, searched with the first and numbered after it. Typing in a buffer therefore never rebuilds the list. After the server clears the list, the next completion request builds it again.
 
