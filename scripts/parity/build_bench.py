@@ -2,10 +2,11 @@
 """Measure what build plugins add to a whole-garden build, and check the [build_plugins] budgets.
 
 Builds the garden without plugins and with each no-op fixture: the in-process example with blocks,
-and the Node process fixture without and with blocks. Each variant is compared with a build of the
-same binary without plugins: added time per published page, as the median over paired rounds of
-the variant's build time less the plain build's, the lsg process's peak memory, and identical
-output. It also builds a copy of the garden with each first-party plugin turned on alone
+and the Node process fixture without and with blocks. The script compares each variant with a build
+of the same binary without plugins on added time per published page, the lsg process's peak memory
+and identical output. The added time is the median over paired rounds of the variant's build time
+less the plain build's in the same round. It also builds a copy of the garden with each first-party
+plugin turned on alone
 in its logseq/config.edn, and checks the added time per page against [plugins.<id>]
 build_ms_per_page: the median over paired rounds of the plugin copy's build time less that of a
 copy without the key.
