@@ -45,7 +45,8 @@ Other measurements, taken on 2026-12-18 on a local copy of logseq-encode-garden 
 
 **Goals:**
 
-- For the same typed text, completion after `[[`, `#`, `#[[` and in `tags::`, `alias::` and `aliases::` lists the names Logseq's `[[` menu lists, in the same order, in the menu LazyVim shows.
+- For the same typed text, completion after `[[`, `#` and `#[[` lists the names Logseq's `[[` menu lists, in the same order, in the menu LazyVim shows.
+- After `tags::`, `alias::` and `aliases::`, completion lists page names in that same order. Logseq lists the values already written for the key there, and [Issue #1212 · Completion after tags:: offers every page name where Logseq offers the tags already written](https://github.com/codekiln/logseq-gardener/issues/1212) tracks that difference.
 - The published site's page search and `lsg search` return Logseq's search dialog results, from the same port.
 - A completion request after a keystroke stays within a time budget that CI checks.
 
