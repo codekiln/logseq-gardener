@@ -58,7 +58,7 @@ lsg's language server chooses which page names to return for `lsg.pageNames`, an
 
 #### Scenario: `:Lsg page` with no name, then `Person/Tiago`
 
-- **WHEN** the user types `:Lsg page`, presses Enter and types `Person/Tiago` in that graph
+- **WHEN** the user types `:Lsg page`, presses Enter and types `Person/Tiago`, in a Logseq graph with more than 100 pages under `Person/` whose names sort before `Person/Tiago Forte`
 - **THEN** blink.cmp's menu lists `Person/Tiago Forte` first
 
 #### Scenario: A name without its namespace
