@@ -15,7 +15,7 @@ The index SHALL search a page marked `public:: false`, because Logseq's menu off
 #### Scenario: Every kind of page
 
 - **WHEN** the typed text after `[[` is `fru`, `pom`, `tool`, `swe`, `cat`, `jan`, `col`, `wait` and `conte` in the fixture garden
-- **THEN** the candidates include the page with a file `Fruit/Apple`, written in another letter case, the alias `Pomme`, the namespace parent without a file `Tools`, the name `sweet` that only a `tags::` value writes, the name `Category` that only a link in a property value writes, the journal with a file `Jan 2nd, 2026`, the property key page `colour`, and the pages Logseq creates in every graph `WAIT` and `Contents`. A journal without a file is offered when the typed text spells its date, and a name that only a link in a block writes as the scenario below shows
+- **THEN** the candidates include the page with a file `Fruit/Apple`, written in another letter case, the alias `Pomme`, the namespace parent without a file `Tools`, the name `sweet` that only a `tags::` value writes, the name `Category` that only a link in a property value writes, the journal with a file `Jan 2nd, 2026`, the property key page `colour`, and the pages Logseq creates in every graph `WAIT` and `Contents`. A journal without a file and a name that only a block's link writes have scenarios of their own: "A journal by another date format" and "A name that only a link writes".
 
 #### Scenario: A title and an alias
 
