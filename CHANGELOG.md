@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.143](https://github.com/codekiln/logseq-gardener/compare/v0.0.142...v0.0.143) - 2026-12-19
+
+### Fixed
+
+- *(nvim)* name TODO in the task key's description so <leader>sk finds it (#1250)
+- *(nvim)* o and Enter open the new block below a block's properties (#1243)
+
+## [0.0.142](https://github.com/codekiln/logseq-gardener/compare/v0.0.141...v0.0.142) - 2026-12-19
+
+### Fixed
+
+- *(work)* claim without comments and honor assignees and issue branches (#1236)
+
 ## [0.0.141](https://github.com/codekiln/logseq-gardener/compare/v0.0.140...v0.0.141) - 2026-12-19
 
 ### Fixed

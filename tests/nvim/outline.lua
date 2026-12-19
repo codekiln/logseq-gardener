@@ -1,6 +1,6 @@
 -- Logseq's outline keys from the plugin's `editing` option, on a scratch page of a copy of the
--- LSP fixture garden. Run by `mise run lsp:nvim-check`; `nvim:lazyvim-check` runs the Tab step
--- inside LazyVim, where blink.cmp sets its own Tab.
+-- LSP fixture garden. Run by `mise run lsp:nvim-check`; `nvim:lazyvim-check` runs the Tab and
+-- Enter steps inside LazyVim, where blink.cmp sets its own Tab and Enter.
 local function fail(message)
   io.stderr:write("error: " .. message .. "\n")
   vim.cmd("cquit 1")
@@ -90,6 +90,33 @@ type_keys("oQuince<Esc>")
 vim.cmd("normal! zE")
 expect({ "- Apple", "\t- Pear", "- Quince", "- Plum" }, "o on a closed fold")
 io.stdout:write("o on a closed fold writes a new block after it\n")
+-- `o` on any line of a block with properties, and Enter at the end of its first line, open the new
+-- block after the properties, so they stay on the block, as Logseq keeps them.
+reset({ "- Apple", "  id:: 1234", "\t- Pear" })
+vim.api.nvim_win_set_cursor(0, { 1, 0 })
+type_keys("oQuince<Esc>")
+expect({ "- Apple", "  id:: 1234", "\t- Quince", "\t- Pear" }, "o on - Apple with id::")
+type_keys("u")
+expect({ "- Apple", "  id:: 1234", "\t- Pear" }, "u after o on - Apple with id::")
+reset({ "- Apple", "  id:: 1234", "  collapsed:: false", "- Plum" })
+vim.api.nvim_win_set_cursor(0, { 2, 0 })
+type_keys("oQuince<Esc>")
+expect({ "- Apple", "  id:: 1234", "  collapsed:: false", "- Quince", "- Plum" }, "o on the id:: line of - Apple")
+reset({ "\t- Apple", "\t  id:: 1234" })
+vim.api.nvim_win_set_cursor(0, { 1, 0 })
+type_keys("A<CR>Quince<Esc>")
+expect({ "\t- Apple", "\t  id:: 1234", "\t- Quince" }, "Enter at the end of - Apple with id::")
+io.stdout:write("o and Enter on a block with properties write the new block after them\n")
+-- Enter inside the first line still splits the block, and Enter after a property adds a line to
+-- the block.
+reset({ "- Apple", "  id:: 1234" })
+vim.api.nvim_win_set_cursor(0, { 1, 4 })
+type_keys("i<CR><Esc>")
+expect({ "- Ap", "- ple", "  id:: 1234" }, "Enter inside - Apple")
+reset({ "- Apple", "  id:: 1234" })
+vim.api.nvim_win_set_cursor(0, { 2, 0 })
+type_keys("A<CR>tags:: fruit<Esc>")
+expect({ "- Apple", "  id:: 1234", "  tags:: fruit" }, "Enter at the end of id::")
 -- `=` leaves an empty block with children as it is.
 reset({ "- Apple", "-", "\t- Pear" })
 vim.api.nvim_win_set_cursor(0, { 1, 0 })
