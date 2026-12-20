@@ -26,7 +26,7 @@ Alternatives considered:
 
 ### Name the option `strikethrough`
 
-The option names what it controls. `strikethrough = true`, the default, draws the line as Logseq does. A person who finds the line hard to read sets `strikethrough = false`. codekiln's choice to offer that difference from Logseq is recorded as `# Decision: Finished tasks without a line through` on [My/Pref/Dev/Tool/logseq-gardener/Parity-With-Logseq](https://github.com/codekiln/logseq-encode-garden/blob/main/pages/My___Pref___Dev___Tool___logseq-gardener___Parity-With-Logseq.md), added in [PR #877 · docs(pref): record the decision to show finished tasks without a line through in lsg](https://github.com/codekiln/logseq-encode-garden/pull/877).
+The option names what it controls. `strikethrough = true`, the default, draws the line as Logseq does. A person who finds the line hard to read sets `strikethrough = false`. codekiln's choice to offer that difference from Logseq is recorded as `# Decision: Finished tasks without a line through in Neovim` on [My/Pref/Dev/Tool/logseq-gardener/Parity-With-Logseq](https://github.com/codekiln/logseq-encode-garden/blob/main/pages/My___Pref___Dev___Tool___logseq-gardener___Parity-With-Logseq.md), added in [PR #877 · docs(pref): record the decision to show finished tasks without a line through in lsg](https://github.com/codekiln/logseq-encode-garden/pull/877).
 
 ## Risks / Trade-offs
 
