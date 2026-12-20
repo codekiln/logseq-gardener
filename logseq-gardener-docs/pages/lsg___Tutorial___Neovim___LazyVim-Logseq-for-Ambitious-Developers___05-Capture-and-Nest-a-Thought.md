@@ -67,7 +67,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				  - Capture a thought
 				  │ - Nest this under it
 				  ```
-			- `Tab` nests a block under the block above it, together with the block's children. `Shift-Tab` lifts it back out. Try both and end with the block nested. In the file, each level of nesting is one tab, as [[lsg/Logseq-Markdown]] shows.
+			- `Tab` nests a block under the block above it, together with the block's children. `Shift-Tab` lifts it back out. Try both, and end with `- Nest this under it` nested under `- Capture a thought`. In the file, each level of nesting is one tab, as [[lsg/Logseq-Markdown]] shows.
 			- Nesting is how a garden keeps a thought with its details. The block `- Nest this under it` now folds with `- Capture a thought`, as the recall answers did in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/04-Find-a-Page-a-Keymap-and-a-Fold]], and moves with it, as step 5 shows.
 			- Both keys work in Insert mode, as in Logseq, where you press them while you edit a block. They also work in Normal mode, like Logseq's Tab on a block you selected with `Esc`. In Normal mode, `.` repeats the last `Tab` on the block under the cursor, the way it repeats any change ([`:help .`](https://vimhelp.org/repeat.txt.html#.)). I nest a run of blocks with `Tab`, `j`, `.`, `j`, `.`.
 		- ### 5. Move a thought with what's under it
