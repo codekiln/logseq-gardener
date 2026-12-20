@@ -100,6 +100,14 @@ see-also:: [[lsg/How To/Publish Selected Namespaces]], [[lsg/Ref/Command Line]],
 				- A title's first segment is a file or folder that the build writes at the output root, such as `assets`, `graph.html` or `lsg-site.json`.
 			- Rename the page, or give it a `title::` property, then publish again.
 			- Windows also refuses `<`, `>`, `:`, `"`, `|`, `?` and `*` in file names. A readable build on Windows stops at the first title with one of them, names the path it could not write, and can leave partial output.
+		- ### Keep page names URL-safe
+			- To keep every page's link free of percent escapes, such as the `%20` in `Notes/Q%26A%3A%202026/`, add this line inside the map in `logseq/config.edn`:
+			- ```clojure
+			  :lsg/url-safe-page-names true
+			  ```
+			- `lsg publish` then reports a diagnostic for each page it gives an address whose name has a character other than letters, digits, `-`, `.`, `_` and `~`, a segment that starts with `.`, or an `_` beside a `/`. The diagnostic names the page, what makes the name unsafe and a suggested name, such as `Pear-tart` for `Pear tart`. A letter outside ASCII, such as `é`, is allowed.
+			- The check covers pages with a file, namespace pages the build makes, and pages that exist only because a link, a tag or a property value names them. It skips journals, whose names come from `:journal/page-title-format`, and aliases, which get no address. It changes no page and no address.
+			- A build that must fail on any diagnostic, such as a site build in CI, then fails on a page with a space in its name. The same line turns on the warning in `lsg lsp`; see Keep page names URL-safe in [[lsg/How To/Edit a Logseq Graph in Neovim]].
 	- ## Old URL redirects
 		- `--redirect-old-urls` keeps links to a garden's earlier addresses working after it moves to `--readable-urls`. Use it when the site was published before with lsg's default layout or with Logseq's own publishing:
 		- ```sh

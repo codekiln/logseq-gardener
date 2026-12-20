@@ -13,9 +13,9 @@
 
 ## 3. Publisher check and wider URL-safe rule
 
-- [ ] 3.1 Widen `unsafe_parts` and `url_safe_name` to the ASCII characters the readable URL encodes, with the language-server scenarios
-- [ ] 3.2 Report the URL-safe diagnostic from `lsg publish` when the key is `true`, with a test for each page case in the `local-static-publishing` delta
-- [ ] 3.3 Run the check on a copy of the docs garden with the key set and confirm it lists the pages in `rename-map.tsv`
+- [x] 3.1 Widen `unsafe_parts` and `url_safe_name` to the ASCII characters the readable URL encodes, with the language-server scenarios
+- [x] 3.2 Report the URL-safe diagnostic from `lsg publish` when the key is `true`, with a test for each page case in the `local-static-publishing` delta
+- [x] 3.3 Run the check on a copy of the docs garden with the key set and confirm it lists the pages in `rename-map.tsv`
 
 ## 4. Redirects from old page names
 

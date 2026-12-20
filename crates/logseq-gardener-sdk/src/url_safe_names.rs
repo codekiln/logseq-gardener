@@ -1,14 +1,17 @@
 //! Page names that are URL-safe: the page name, its file name and its published URL are the
 //! same string, apart from `/` becoming `___` in the file name.
 //!
-//! A name is unsafe when it holds white space, which a URL writes as `%20`, or a character
-//! that Logseq's `:triple-lowbar` file name writes as a `%` escape. [`url_safe_name`]
-//! suggests a safe name when the change is obvious.
+//! A segment of a name between `/` is safe when it holds only letters, digits, `-`, `.`, `_`
+//! and `~`, the characters a readable URL keeps as written, does not start with `.`, and has
+//! no `_` that Logseq's `:triple-lowbar` file name escapes beside a `/`. A letter outside
+//! ASCII counts as safe, because a browser shows it as written. [`url_safe_name`] suggests a
+//! safe name when the change is obvious.
 //!
 //! ```
 //! use logseq_gardener_sdk::url_safe_names::{unsafe_parts, url_safe_name};
 //!
 //! assert_eq!(unsafe_parts("Music/Note/4/G#"), ["#"]);
+//! assert_eq!(unsafe_parts("Link a Page, Follow It"), ["a space", ","]);
 //! assert!(unsafe_parts("Music/Note/4/G-sharp").is_empty());
 //! assert_eq!(url_safe_name("Music/Note/4/G#").as_deref(), Some("Music/Note/4/G-sharp"));
 //! assert_eq!(url_safe_name("Pear tart").as_deref(), Some("Pear-tart"));
@@ -18,37 +21,33 @@
 use crate::file_names::page_file_name;
 use crate::page_titles::FilenameFormat;
 
-/// The characters Logseq's `:triple-lowbar` file name writes as `%` escapes wherever they are.
-const ESCAPED: [char; 9] = [':', '*', '?', '"', '<', '>', '|', '#', '\\'];
+/// Whether a readable URL keeps `c` as written: an RFC 3986 unreserved character, or a
+/// character outside ASCII, which a browser shows as written.
+fn kept(c: char) -> bool {
+    !c.is_ascii() || c.is_ascii_alphanumeric() || matches!(c, '-' | '.' | '_' | '~')
+}
 
 /// What makes a page name unsafe, each as the message shows it, in order of first
-/// appearance: `a space` for white space, each escaped character, `%` before two
-/// hexadecimal digits, `a leading .`, and `_ beside a /`. Empty for a safe name.
+/// appearance: `a space` for white space, each other character the readable URL
+/// percent-encodes, then `a leading .` and `_ beside a /`. Empty for a safe name.
 pub fn unsafe_parts(name: &str) -> Vec<String> {
-    let file = page_file_name(name, FilenameFormat::TripleLowbar);
-    let space = name.chars().any(char::is_whitespace);
-    if !space && file.matches('%').count() <= name.matches('%').count() {
-        return Vec::new();
-    }
     let mut parts: Vec<String> = Vec::new();
     let mut push = |part: String| {
         if !parts.contains(&part) {
             parts.push(part);
         }
     };
-    let bytes = name.as_bytes();
-    for (at, c) in name.char_indices() {
-        let hex = |index: usize| bytes.get(index).is_some_and(u8::is_ascii_hexdigit);
+    for c in name.chars() {
         if c.is_whitespace() {
             push("a space".to_owned());
-        } else if ESCAPED.contains(&c) || (c == '%' && hex(at + 1) && hex(at + 2)) {
+        } else if c != '/' && !kept(c) {
             push(c.to_string());
         }
     }
-    if file.starts_with("%2E") {
+    if name.split('/').any(|segment| segment.starts_with('.')) {
         push("a leading .".to_owned());
     }
-    if file.contains("%5F") {
+    if page_file_name(name, FilenameFormat::TripleLowbar).contains("%5F") {
         push("_ beside a /".to_owned());
     }
     parts
@@ -68,9 +67,9 @@ pub fn describe_parts(parts: &[String]) -> String {
 /// safe already.
 ///
 /// Each segment between `/` changes on its own: `#` after a letter `A` to `G` that starts a
-/// word and ends it becomes `-sharp`, `?` and `"` are dropped, and a `:` before white space
-/// or the segment's end is dropped. The words, split at white space and without words made
-/// only of hyphens, are joined with `-`. A suggestion that is still unsafe, or that leaves a
+/// word and ends it becomes `-sharp`, `?`, `"`, `,`, `'`, `!`, `(` and `)` are dropped, and a
+/// `:` before white space or the segment's end is dropped. The words, split at white space and
+/// without words made only of hyphens, are joined with `-`. A suggestion that is still unsafe, or that leaves a
 /// segment empty, gives `None`.
 pub fn url_safe_name(name: &str) -> Option<String> {
     if unsafe_parts(name).is_empty() {
@@ -100,7 +99,7 @@ fn segment(segment: &str) -> Option<String> {
             {
                 text.push_str(" sharp");
             }
-            '?' | '"' => {}
+            '?' | '"' | ',' | '\'' | '!' | '(' | ')' => {}
             ':' if ends_word(index + 1) && chars.get(index + 1) != Some(&'-') => {}
             c => text.push(c),
         }
@@ -123,13 +122,25 @@ mod tests {
         assert_eq!(unsafe_parts("Rate 50%25"), ["a space", "%"]);
         assert_eq!(unsafe_parts(".hidden"), ["a leading ."]);
         assert_eq!(unsafe_parts("Fruit/_draft"), ["_ beside a /"]);
+        assert_eq!(unsafe_parts("Fruit/.hidden"), ["a leading ."]);
+        // Every ASCII character the readable URL percent-encodes.
+        assert_eq!(unsafe_parts("50%"), ["%"]);
+        assert_eq!(unsafe_parts("Q&A"), ["&"]);
+        assert_eq!(unsafe_parts("Link a Page, Follow It"), ["a space", ","]);
+        assert_eq!(
+            unsafe_parts("Rock'n'Roll(live)!+=@;$[]{}^`"),
+            [
+                "'", "(", ")", "!", "+", "=", "@", ";", "$", "[", "]", "{", "}", "^", "`"
+            ]
+        );
         for safe in [
             "Pear-tart",
             "Fruit/Pear",
-            "50%",
-            "Q&A",
             "Node.js",
             "snake_case",
+            "Tilde~",
+            "Person/Grégory-Pakosz",
+            "Café/Crème-brûlée",
         ] {
             assert!(unsafe_parts(safe).is_empty(), "{safe}");
         }
@@ -160,6 +171,14 @@ mod tests {
         );
         assert_eq!(suggest("Ref: Foo").as_deref(), Some("Ref-Foo"));
         assert_eq!(suggest("Say \"hi\"").as_deref(), Some("Say-hi"));
+        assert_eq!(
+            suggest("Link a Page, Follow It").as_deref(),
+            Some("Link-a-Page-Follow-It")
+        );
+        assert_eq!(
+            suggest("Rock 'n' Roll (live)!").as_deref(),
+            Some("Rock-n-Roll-live")
+        );
         assert_eq!(suggest("Pear-tart"), None);
         // No obvious spelling.
         for name in [
@@ -169,6 +188,8 @@ mod tests {
             "At 12:30",
             "a|b",
             "Fruit/?",
+            "Q&A",
+            "50%",
         ] {
             assert_eq!(suggest(name), None, "{name}");
         }
