@@ -17,7 +17,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			    journals/           one Markdown file per day
 			  ```
 		- Each file is an outline: every line starts with `- `, and a line indented under another belongs to it. Logseq calls each of those lines a [[lsg/Block]].
-		- If you don't have a graph yet, you can still install the plugin and read the Navigate lessons, which use this documentation graph. [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/05-Capture-and-Nest-a-Thought]], the first lesson that writes, sets up a practice copy if you want one.
+		- If you don't have a graph yet, you can still install the plugin and read the Navigate lessons, which use this documentation graph. When you reach [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/05-Capture-and-Nest-a-Thought]], the first lesson where you write in a graph, it shows how to set up a practice copy.
 	- ## Learning Goals
 		- You'll have your Logseq notes open in the editor you already live in, so you never have to switch apps to follow a thought.
 		- You'll see at a glance whether logseq-gardener has read your whole graph, and you'll bring back a message that vanished before you could read it.
@@ -64,9 +64,9 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				- ```text
 				  :edit ~/.local/share/nvim/lazy/logseq-gardener/logseq-gardener-docs/pages/lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___02-Follow-a-Link-and-Come-Back.md
 				  ```
-			- `:edit` (Vim) opens a file in the current window. If Neovim says the file doesn't exist, run `:echo stdpath('data')` (Neovim) to see where Neovim keeps its data on your computer, and put that in place of `~/.local/share/nvim`.
+			- If Neovim says the file doesn't exist, run `:echo stdpath('data')` (Neovim) to see where Neovim keeps its data on your computer, and put that in place of `~/.local/share/nvim`.
 			- The page's outline appears, and the tab bar shows the lesson's file name. The lessons in that folder match the release of the plugin you installed, so their keymaps match what your plugin does. `:Lazy update` (LazyVim, lazy.nvim) brings both up to the latest release.
-			- Opening the book takes a long path for now. [Issue #1200 · Open the book from Neovim with :Lsg tutorial](https://github.com/codekiln/logseq-gardener/issues/1200) would make it one command.
+			- For now you type the whole file path to open a lesson. [Issue #1200 · Open the book from Neovim with :Lsg tutorial](https://github.com/codekiln/logseq-gardener/issues/1200) proposes `:Lsg tutorial`, one command that opens the book.
 	- ## What You've Learned
 		- The plugin is one file in `lua/plugins`, `:Lsg status` shows whether logseq-gardener reads your graph, `<Space>snl` shows the whole message again, and the book's lessons came with the plugin.
 		- Answer from memory, then open the answer to check:

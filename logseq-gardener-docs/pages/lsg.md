@@ -34,6 +34,7 @@ tags:: [[Diataxis/Explanation]]
 		- [[lsg/How To/Contribute a Change]] shows how to take a change from plan to pull request.
 		- [[lsg/How To/Edit the Documentation]] shows how to edit these pages and build the site.
 		- [[lsg/Architecture]] explains how the SDK and the command line divide the work.
+		- [[lsg/Plugin-System-Analysis]] compares the plugin systems of Logseq, Obsidian and LazyVim with `lsg`'s, and recommends how `lsg`'s plugins should grow.
 		- [[lsg/Ref/Project Checks]] lists the checks every pull request passes.
 	- ## Kinds of pages
 		- Each page serves one reader need, and its title and tag name the need: a how-to page for a task, a tutorial for learning by doing, a reference page for looking something up, and an explanation for understanding why. [[Diataxis]] lists the kinds, and the Hierarchy section below lists every page.

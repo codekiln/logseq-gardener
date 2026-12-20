@@ -6,14 +6,14 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 	- ## What You'll Create
 		- Today's [[lsg/Journal]] in your graph, with a thought written as a [[lsg/Block]] and a second thought nested under it.
 	- ## Prerequisites
-		- [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/02-Follow-a-Link-and-Come-Back]] is done. Lessons 03 and 04 aren't written yet. This lesson starts the Write part, so it leaves the documentation graph for your own: quit Neovim with `:qa` and open a page of your graph:
+		- [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/02-Follow-a-Link-and-Come-Back]] is done. From here on you write in your own graph, so quit Neovim with `:qa` and open a page of your graph:
 			- ```sh
 			  cd ~/path/to/your-graph
 			  nvim pages/your-page.md
 			  ```
 		- Practice in a copy of this documentation graph
 		  collapsed:: true
-			- Choose this if you don't have a Logseq graph yet, or you'd rather type the next lessons' journal blocks and new page somewhere other than your own notes. When you delete the copy, everything you saved during the lessons goes with it.
+			- Choose this if you don't have a Logseq graph yet, or you'd rather type this lesson's journal blocks and lesson 06's new page somewhere other than your own notes. When you delete the copy, you delete everything you saved in it.
 			- This repository's `logseq-gardener-docs` folder is a Logseq graph. Clone a copy you can change freely:
 				- ```sh
 				  git clone --depth 1 https://github.com/codekiln/logseq-gardener ~/lsg-practice
@@ -25,8 +25,8 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				- ```text
 				  assets  journals  logseq  pages
 				  ```
-			- The documentation keeps a project log in `journals/`, so today's journal may already have an entry. The `rm` line removes it from your copy, so the journal you open in the next lesson starts empty.
-			- Run `nvim pages/lsg.md`, then `:Lsg status` as in step 4 of [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/01-Install-lsg-in-a-Scratch-LazyVim]]. The path ends in `lsg-practice/logseq-gardener-docs`. In this lesson and the next, `cd ~/lsg-practice/logseq-gardener-docs` before you start `nvim`.
+			- The documentation keeps a project log in `journals/`, so today's journal may already have an entry. The `rm` line deletes today's journal from your copy, so `\jj` in step 1 opens an empty one.
+			- Run `nvim pages/lsg.md`, then `:Lsg status`. The graph folder it names ends in `lsg-practice/logseq-gardener-docs`. In this lesson and the next, `cd ~/lsg-practice/logseq-gardener-docs` before you start `nvim`.
 			- When you're done with the book, delete the copy:
 				- ```sh
 				  rm -rf ~/lsg-practice
