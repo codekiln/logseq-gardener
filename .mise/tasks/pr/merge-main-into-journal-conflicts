@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+#MISE description="Merge main into each open pull request that GitHub reports as conflicting but Git merges cleanly, such as one whose only conflict is in a docs journal"
+#USAGE flag "--dry-run" help="Merge locally and report, but push nothing"
+set -euo pipefail
+
+# GitHub ignores the union merge in .gitattributes, so it reports a conflict when two pull
+# requests both add a block to the same day's journal. Git applies the union merge, so a local
+# merge of main goes through; pushing it lets the pull request back into the merge queue.
+# GitHub also reports some conflicts that Git's own merge resolves; those get the same merge.
+# A pull request with any other conflict is left for its author. Needs GH_TOKEN, and a checkout
+# whose origin accepts pushes to pull request branches.
+dry_run="${usage_dry_run:-false}"
+git fetch --quiet origin main
+
+# Merge in a worktree of its own, so the checkout this runs from stays as it was, and with no
+# hooks. The union merge comes from a file of its own, because a branch made before main's
+# .gitattributes had the line doesn't have it.
+work=$(mktemp -d)
+attributes=$(mktemp)
+echo 'logseq-gardener-docs/journals/*.md merge=union' > "$attributes"
+git -c core.hooksPath=/dev/null worktree add --quiet --detach "$work" origin/main
+trap 'git worktree remove --force "$work"; rm -f "$attributes"' EXIT
+wgit() { git -C "$work" -c core.hooksPath=/dev/null -c core.attributesFile="$attributes" "$@"; }
+
+# GitHub works out whether a pull request conflicts only when asked, so the first answer after
+# a push to main may be UNKNOWN.
+for attempt in 1 2 3 4 5 6; do
+  prs=$(gh pr list --state open --limit 200 --json number,headRefName,isCrossRepository,mergeable \
+    --jq '.[] | select(.isCrossRepository | not)')
+  if ! jq -e 'select(.mergeable == "UNKNOWN")' <<< "$prs" > /dev/null; then
+    break
+  fi
+  [[ $attempt == 6 ]] || sleep 20
+done
+
+status=0
+while read -r number branch; do
+  [[ -n "$number" ]] || continue
+  git fetch --quiet origin "$branch"
+  wgit checkout --quiet --detach "origin/$branch"
+  if ! wgit merge --quiet --no-edit -m "Merge main into $branch" origin/main > /dev/null 2>&1; then
+    wgit merge --abort
+    echo "#$number: conflicts outside the journals; left for its author" >&2
+    continue
+  fi
+  if [[ "$dry_run" == true ]]; then
+    echo "#$number: main merges cleanly with the union merge; not pushed (--dry-run)" >&2
+  elif wgit push --quiet origin "HEAD:refs/heads/$branch"; then
+    echo "#$number: merged main into $branch" >&2
+  else
+    echo "#$number: could not push $branch; it may have moved since the fetch" >&2
+    status=1
+  fi
+done < <(jq -r 'select(.mergeable == "CONFLICTING") | "\(.number) \(.headRefName)"' <<< "$prs")
+exit "$status"

@@ -40,3 +40,5 @@ In a pull request that addresses an issue, add an entry to the journal of the da
 ```markdown
 - Today we sketched a tutorial series that helps people learn `lsg` in LazyVim, with an AI agent guiding the learner from a tmux pane. See [Issue #839 · Help people learn lsg in LazyVim with a tutorial series on the docs site](https://github.com/codekiln/logseq-gardener/issues/839).
 ```
+
+Add the entry as a new top-level block at the end of the journal, and leave the other blocks as they are. Git merges the journals with a union merge, which keeps the blocks from both sides, so merging main into your branch never stops on a journal. GitHub doesn't apply that merge and reports a conflict, so after each merge into main the Journal conflicts workflow merges main into each pull request that Git merges cleanly. When you push to your branch afterwards, pull first.

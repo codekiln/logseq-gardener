@@ -2,16 +2,18 @@ name: Pull request text
 
 # Checks the title and the Changelog section of the description. It runs on edits too, so fixing
 # either reruns the check without a push. The job is named `title` because branch protection
-# requires a check by that name.
+# requires a check by that name. In the merge queue the job passes without checking: the pull
+# request's own run already checked its text, and a merge group has no title or description.
 on:
   pull_request:
     types: [opened, edited, synchronize, reopened]
+  merge_group:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -21,16 +23,22 @@ jobs:
       # Only the tools these checks use.
       MISE_AUTO_INSTALL: "false"
     steps:
-      - uses: actions/checkout@v4
-      - uses: jdx/mise-action@e6a8b3978addb5a52f2b4cd9d91eafa7f0ab959d # v4
+      - if: github.event_name == 'merge_group'
+        run: echo "The pull request's own run checked its title and Changelog section."
+      - if: github.event_name == 'pull_request'
+        uses: actions/checkout@v4
+      - if: github.event_name == 'pull_request'
+        uses: jdx/mise-action@e6a8b3978addb5a52f2b4cd9d91eafa7f0ab959d # v4
         with:
           version: 2026.12.4
           install_args: usage python
       - name: Validate pull request title
+        if: github.event_name == 'pull_request'
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
         run: mise run pr:title "$PR_TITLE"
       - name: Validate the Changelog section
+        if: github.event_name == 'pull_request'
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
           PR_BODY: ${{ github.event.pull_request.body }}
