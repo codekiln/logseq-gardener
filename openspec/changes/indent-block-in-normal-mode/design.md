@@ -25,7 +25,7 @@ The normal-mode keys run the same function as the insert-mode keys, so the three
 
 ### `.` repeats the move through `operatorfunc` and `g@l`
 
-lsg already makes `.` repeat `o` this way, as the design of [Pull request #1262 · Make . repeat the o that opens a block after its properties](https://github.com/codekiln/logseq-gardener/blob/main/openspec/changes/archive/2026-12-19-repeat-open-block-with-dot/design.md) describes: after the move, lsg sets `operatorfunc` to `repeat_indent` and runs `g@l` with nothing to repeat, then stores the direction and count. `.` runs `g@l` again, and `repeat_indent` moves the block under the cursor. No repeat plugin is needed, per [My/Principle/Simplify/Prefer Standards and Defaults](https://github.com/codekiln/logseq-encode-garden/blob/main/pages/My___Principle___Simplify___Prefer%20Standards%20and%20Defaults.md).
+lsg already makes `.` repeat `o` this way, as the design of [Pull request #1262 · Make . repeat the o that opens a block after its properties](https://github.com/codekiln/logseq-gardener/blob/main/openspec/changes/archive/2026-12-19-repeat-open-block-with-dot/design.md) describes: after the move, lsg sets `operatorfunc` to `repeat_indent_outdent` and runs `g@l` with nothing to repeat, then stores the direction and count. `.` runs `g@l` again, and `repeat_indent_outdent` moves the block under the cursor. No repeat plugin is needed, per [My/Principle/Simplify/Prefer Standards and Defaults](https://github.com/codekiln/logseq-encode-garden/blob/main/pages/My___Principle___Simplify___Prefer%20Standards%20and%20Defaults.md).
 
 Alternative considered: vim-repeat, which LazyVim does not install.
 

@@ -547,7 +547,7 @@ end
 -- What `.` repeats after normal-mode `<Tab>` or `<S-Tab>`: the direction (`indent`) and the
 -- `count`. lsg clears it before the `g@l` that records the key for `.`, so that `g@l` moves no
 -- block, as `repeat_state` does for `o`.
-local indent_repeat
+local indent_outdent_repeat
 
 -- Move the cursor's block with its children `count` levels in or out, in one undo step, and make
 -- `.` repeat the move. Returns false when the cursor is in no block or in a code fence.
@@ -559,17 +559,17 @@ local function indent_outdent_in_normal_mode(indent, count)
     pcall(vim.cmd.undojoin)
     indent_outdent_block(indent)
   end
-  indent_repeat = nil
-  vim.go.operatorfunc = "v:lua.require'lsg.outline'.repeat_indent"
+  indent_outdent_repeat = nil
+  vim.go.operatorfunc = "v:lua.require'lsg.outline'.repeat_indent_outdent"
   vim.cmd("normal! g@l")
-  indent_repeat = { indent = indent, count = count }
+  indent_outdent_repeat = { indent = indent, count = count }
   return true
 end
 
 -- The `operatorfunc` that `.` calls after normal-mode `<Tab>` or `<S-Tab>`. A count given to `.`
 -- replaces the count of the key.
-function M.repeat_indent()
-  local state = indent_repeat
+function M.repeat_indent_outdent()
+  local state = indent_outdent_repeat
   if not state then
     return
   end
