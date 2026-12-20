@@ -267,6 +267,7 @@ for _ in $(seq 1 150); do
 done
 await "pages and"
 lesson05=lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___05-Capture-and-Nest-a-Thought.md
+# The reader opens lesson 05 from the plugin's copy under LazyVim's lazy folder, which this run has no path to.
 type_text ":vsplit pages/$lesson05"; send Enter
 on_page "$lesson05"
 type_text ':setlocal winfixbuf'; send Enter

@@ -63,4 +63,15 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				- Answer
 				  collapsed:: true
 					- The page: logseq-gardener adds `collapsed:: true` under the block, as Logseq does.
-		- That's the Navigate part. From here on you write in your own graph, with each lesson in a split beside it. Quit Neovim with `:qa`, open a page of your graph, and open [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/05-Capture-and-Nest-a-Thought]] on the right with `:vsplit` and `:setlocal winfixbuf`, as [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]] shows under Read the Lessons Beside Your Editor. In lesson 05 you open today's journal and capture a thought.
+		- That's the Navigate part. From here on you write in your own graph, with each lesson in a split beside it. Quitting Neovim closes this page, so read these commands before you run `:qa`.
+			- Quit Neovim with `:qa`, and open a page of your graph:
+				- ```sh
+				  cd ~/path/to/your-graph
+				  nvim pages/your-page.md
+				  ```
+			- Open lesson 05 on the right, from the plugin's copy of the docs, and keep it there:
+				- ```text
+				  :vsplit ~/.local/share/nvim/lazy/logseq-gardener/logseq-gardener-docs/pages/lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___05-Capture-and-Nest-a-Thought.md
+				  :setlocal winfixbuf
+				  ```
+			- In [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/05-Capture-and-Nest-a-Thought]] you open today's journal and capture a thought.
