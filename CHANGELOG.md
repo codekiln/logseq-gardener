@@ -18,7 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.144](https://github.com/codekiln/logseq-gardener/compare/v0.0.143...v0.0.144) - 2026-12-19
 
-- Changed nothing you would notice; this release changes only how `lsg` is developed and tested
+- No changes for people who use `lsg`; the developers changed only how `lsg` is built and tested
 
 ## [0.0.143](https://github.com/codekiln/logseq-gardener/compare/v0.0.142...v0.0.143) - 2026-12-19
 
@@ -27,7 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.142](https://github.com/codekiln/logseq-gardener/compare/v0.0.141...v0.0.142) - 2026-12-19
 
-- Changed nothing you would notice; this release changes only how `lsg` is developed and tested
+- No changes for people who use `lsg`; the developers changed only how `lsg` is built and tested
 
 ## [0.0.141](https://github.com/codekiln/logseq-gardener/compare/v0.0.140...v0.0.141) - 2026-12-19
 
@@ -43,7 +43,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.138](https://github.com/codekiln/logseq-gardener/compare/v0.0.137...v0.0.138) - 2026-12-19
 
-- Changed nothing you would notice; this release changes only how `lsg` is developed and tested
+- No changes for people who use `lsg`; the developers changed only how `lsg` is built and tested
 
 ## [0.0.137](https://github.com/codekiln/logseq-gardener/compare/v0.0.136...v0.0.137) - 2026-12-19
 

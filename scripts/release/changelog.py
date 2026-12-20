@@ -39,7 +39,7 @@ PR_NUMBER = re.compile(r'\s*\(#(\d+)\)\s*$')
 BREAKING = '[**breaking**] '
 
 NO_ENTRY = 'None'
-EMPTY_RELEASE = '- Changed nothing you would notice; this release changes only how `lsg` is developed and tested'
+EMPTY_RELEASE = '- No changes for people who use `lsg`; the developers changed only how `lsg` is built and tested'
 
 # A section is None when the description has no `## Changelog` heading, NO_ENTRY when it says
 # None, and otherwise its bullets, which may be empty.
