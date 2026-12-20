@@ -343,15 +343,17 @@ def check_keymap_coverage():
     return errors
 
 
-# The user guide's map: one page per area of Logseq Desktop, each row a feature with its status in Neovim and a
-# link to where a reader learns it. See lsg/Ref/Logseq-Desktop-in-Neovim and issue #1356.
-GUIDE_PAGES = 'lsg___Ref___Logseq-Desktop-in-Neovim___*.md'
-GUIDE_STATUSES = {'Works', 'Partly', 'Not yet', "Won't do"}
+# The Logseq Desktop audit: each page under lsg/Ref/Logseq-Desktop-in-Neovim compares Logseq Desktop features with
+# the way to do each one in Neovim, gives its status and links where a reader learns it. Issue #1356, "Run a regular
+# Logseq-to-LazyVim parity loop, and keep every feature in the user guide"
+# (https://github.com/codekiln/logseq-gardener/issues/1356), asked docs:check to keep these pages complete.
+AUDIT_PAGES = 'lsg___Ref___Logseq-Desktop-in-Neovim___*.md'
+AUDIT_STATUSES = {'Works', 'Partly', 'Not yet', "Won't do"}
 ISSUE_LINK = re.compile(r'https://github\.com/codekiln/logseq-gardener/issues/\d+')
 PAGE_LINK = re.compile(r'\[\[([^\]]+)\]\]')
-# Keys and commands the plugin adds that no guide row names yet, because the page for their area of Logseq is still
+# Keys and commands the plugin adds that no audit row names yet, because the page for their area of Logseq is still
 # to come. The list only shrinks: docs:check fails when a key on it gains a row, and when a new key has no row.
-GUIDE_KNOWN_GAPS = {
+KEYS_AWAITING_AUDIT_PAGE = {
     # Journals: the page is still to come.
     '\\jj', '\\jt', '\\jy', ']j', '[j', ':Lsg journal',
     # Namespaces: no row compares Logseq's hierarchy list yet.
@@ -360,7 +362,7 @@ GUIDE_KNOWN_GAPS = {
     ':Lsg task', ':Lsg priority',
 }
 # Keys and commands with no Logseq Desktop feature to compare, and the reason.
-GUIDE_NEOVIM_ONLY = {':Lsg status': 'reports on the language server, which Logseq has no counterpart for'}
+KEYS_ONLY_IN_NEOVIM = {':Lsg status': 'reports on the language server, which Logseq has no counterpart for'}
 
 
 def table_cells(line):
@@ -384,10 +386,10 @@ def table_cells(line):
     return cells
 
 
-def guide_rows():
-    """Each feature row of the guide's pages, as (page, line number, {column name: cell}); a table with a Status
+def audit_rows():
+    """Each feature row of the audit's pages, as (page, line number, {column name: cell}); a table with a Status
     column is a feature table."""
-    for page in sorted((DOCS / 'pages').glob(GUIDE_PAGES)):
+    for page in sorted((DOCS / 'pages').glob(AUDIT_PAGES)):
         header = None
         for number, line in lines_outside_code_blocks(page):
             cells = table_cells(line)
@@ -399,19 +401,19 @@ def guide_rows():
                 yield page, number, dict(zip(header, cells))
 
 
-def check_guide_map():
-    """Each row of the guide has a status, and a Learn it cell that says where the reader learns the feature: a
+def check_audit_rows():
+    """Each row of the audit has a status, and a Learn it cell that says where the reader learns the feature: a
     [[page]] for Works and Partly, the issue for Not yet, the decision and the reason for Won't do. Each key and
     command the plugin adds appears in the Neovim column of a row that works."""
     names, errors, named = page_names(), [], set()
-    for page, number, row in guide_rows():
+    for page, number, row in audit_rows():
         where = f'{page}:{number}'
         status, learn = row.get('Status', ''), row.get('Learn it')
         if learn is None:
             errors.append(f'{where}: the feature table has no Learn it column')
             continue
-        if status not in GUIDE_STATUSES:
-            errors.append(f'{where}: status "{status}" is not one of {", ".join(sorted(GUIDE_STATUSES))}')
+        if status not in AUDIT_STATUSES:
+            errors.append(f'{where}: status "{status}" is not one of {", ".join(sorted(AUDIT_STATUSES))}')
             continue
         links = PAGE_LINK.findall(learn)
         for link in links:
@@ -433,12 +435,12 @@ def check_guide_map():
             if not (ISSUE_LINK.search(learn) or links) or len(reason.split()) < 3:
                 errors.append(f'{where}: a Won\'t do row links the decision and gives the reason in Learn it')
     keys = plugin_keymaps()
-    errors.extend(f'{DOCS}/pages/{GUIDE_PAGES}: no Works or Partly row names `{key}` in its Neovim with lsg column; '
+    errors.extend(f'{DOCS}/pages/{AUDIT_PAGES}: no Works or Partly row names `{key}` in its Neovim with lsg column; '
                   f'add it to the row of the Logseq feature it does'
-                  for key in sorted(keys - named - GUIDE_KNOWN_GAPS - GUIDE_NEOVIM_ONLY.keys()))
+                  for key in sorted(keys - named - KEYS_AWAITING_AUDIT_PAGE - KEYS_ONLY_IN_NEOVIM.keys()))
     # A known gap that gains a row only warns, so the pull request that adds the row needn't touch this script.
-    for key in sorted(GUIDE_KNOWN_GAPS & named):
-        print(f'scripts/docs.py: `{key}` now has a guide row; remove it from GUIDE_KNOWN_GAPS')
+    for key in sorted(KEYS_AWAITING_AUDIT_PAGE & named):
+        print(f'scripts/docs.py: `{key}` now has an audit row; remove it from KEYS_AWAITING_AUDIT_PAGE')
     return errors
 
 
@@ -522,7 +524,7 @@ errors = [*check_relative_links([readme, Path('CONTRIBUTING.md'), Path('THIRD_PA
                                 *other_documents]),
           *check_site_links(readme), *check_hidden(documents), *check_kind_tags(), *check_example_pages(), *check_practice_copy_collapsed(),
           *check_recall_answers_collapsed(), *check_where_you_are(), *check_page_names_linked(),
-          *check_rejected_phrases(), *check_keymap_coverage(), *check_guide_map()]
+          *check_rejected_phrases(), *check_keymap_coverage(), *check_audit_rows()]
 if errors:
     raise SystemExit('\n'.join(errors))
 run_commands(readme)
