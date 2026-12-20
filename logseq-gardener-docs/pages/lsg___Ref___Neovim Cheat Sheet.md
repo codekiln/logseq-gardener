@@ -26,6 +26,7 @@ see-also:: [[lsg/How To/Edit a Logseq Graph in Neovim]], [[lsg/Tutorial/Neovim/L
 		  | Find a page or journal by part of its name | `<Space>sS` | Search |
 		  | List this page's blocks as a tree | `<Space>ss` | |
 		  | Open the YouTube video of a `{{youtube-timestamp}}` at its time | `gx` | Click the timestamp |
+		  | Open a file in `assets/` that a link or image names | `gx` | Click the link |
 		  | Open or create a page by its name | `\p` | Search, then Create |
 		  | Open or create a page in this page's namespace | `\P` | |
 		  | Pick a page under this page | `\h` | Hierarchy |
