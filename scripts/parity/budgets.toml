@@ -300,7 +300,7 @@ phone_heap_growth_mb = 0.5
 build_ms_per_page = 0.05
 
 [plugins.page-maturity]
-# An entry holds one short stage name; the growth is mostly the host loader.
+# An entry holds one short stage name, so most of the added page size is the host loader.
 script_styles_gzip_kb = 1.5
 page_growth_gzip_kb = 0.5
 phone_heap_growth_mb = 0.1
