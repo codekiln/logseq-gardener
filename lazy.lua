@@ -32,9 +32,10 @@ return {
       },
     },
   },
-  -- Sources that list plain words, such as blink.cmp's Buffer source, stay out of a Logseq graph
-  -- buffer too, so the menu lists only the server's pages, tags and properties, as Logseq does. A
-  -- function, so it sees the sources that LazyVim and the specs before it added.
+  -- In a Logseq graph buffer, turn off blink.cmp's Buffer source and the other sources that list
+  -- plain words, so the menu lists only the server's pages, tags and properties, as Logseq does.
+  -- `opts` is a function so that it runs after LazyVim and the specs above have added their
+  -- sources, and can wrap each one.
   {
     "saghen/blink.cmp",
     optional = true,
