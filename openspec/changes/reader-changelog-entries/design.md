@@ -45,7 +45,7 @@ The author writes the entry while the change is fresh, and the reviewer sees it 
 
 or, for a change a reader won't notice, the single line `None`. The squash-commit option was close. It needs no new release step, but it changes a repository-wide merge setting, and every agent that merges with `gh pr merge --body` would lose the entry without noticing.
 
-### The required `title` check checks the section
+### The required `title` check fails a `feat` or `fix` pull request with no Changelog section
 
 `mise run pr:changelog` reads the description and fails, with a message that says how to fix it, when:
 
@@ -69,15 +69,14 @@ The commit's author is the release app's bot account. release-plz closes a relea
 
 The section rewrite is a pure function of the old text and the descriptions, in a Python module with unit tests. The task only fetches and commits.
 
-### Release pull requests leave the library crates' changelogs
+### release-plz skips `🔖 release:` commits when it writes the library crates' changelogs
 
 release-plz lists the `🔖 release: prepare v0.0.x` commits in the crates' own changelogs as `Changed` entries, because they touch those crates' files. A commit parser that skips `release` commits removes them.
 
 ## Risks / Trade-offs
 
 - [An author writes a bullet that passes the check but is still hard to read] → The RuleSync rule gives examples, and the codekiln-review skill reads the description.
-- [The GitHub contents API refuses the commit, for example because the app lacks the permission] → The step fails the Prepare release run before auto-merge is turned on, so the release waits instead of shipping the old entries.
-- [A release merges between the rewrite and a later update] → The release merged with the rewritten entries; the next release pull request starts from the new `main`.
+- [The GitHub contents API refuses the commit, for example because the app lacks the permission] → The step fails the Prepare release run before it turns on auto-merge, so the release pull request stays open until someone gives the app the permission and runs the workflow again.
 - [Old pull requests have no section] → Their entries fall back to the cleaned title. The recent releases are rewritten by hand in this change.
 
 ## Migration Plan
