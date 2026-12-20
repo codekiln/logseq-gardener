@@ -32,6 +32,20 @@ return {
       },
     },
   },
+  -- In a Logseq graph buffer, turn off blink.cmp's Buffer source and the other sources that list
+  -- plain words, so the menu lists only the server's pages, tags and properties, as Logseq does.
+  -- `opts` is a function so that it runs after LazyVim and the specs above have added their
+  -- sources, and can wrap each one.
+  {
+    "saghen/blink.cmp",
+    optional = true,
+    opts = function(_, opts)
+      opts.sources = opts.sources or {}
+      opts.sources.providers = opts.sources.providers or {}
+      opts.sources.providers.buffer = opts.sources.providers.buffer or {}
+      require("lsg.completion").hide_word_sources(opts.sources.providers)
+    end,
+  },
   -- LazyVim's markdownlint linter stays out of a Logseq graph's buffers. `condition` is LazyVim's setting
   -- for turning a linter off by context; nvim-lint alone ignores it.
   {
