@@ -29,7 +29,7 @@ class AliasSpellingReferenceFixture(unittest.TestCase):
                                 capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
-    def test_check_passes_when_the_graph_sits_in_a_folder_named_journals(self):
+    def test_check_passes_when_the_folder_above_the_graph_ends_in_journals(self):
         # Logseq's filter-files treats any path that contains journals/ as a journal and reads
         # journals in reverse order. With absolute paths under audit-journals/, Logseq would read
         # Run.md before Notes.md and spell the alias Runtime. The check gives Logseq paths relative
