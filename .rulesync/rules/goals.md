@@ -12,6 +12,8 @@ codekiln is the first user of `lsg`. Refer to codekiln as they. The design of `l
 
 When you design a feature, find the part of codekiln's preference that serves anyone with a similar setup, and make that part the default. The model is David Heinemeier Hansson's [Omarchy](https://omarchy.org/), which ships one person's carefully chosen setup as defaults that others can take whole, in the spirit of omakase, the chef's-choice menu. Keep what is personal to codekiln, such as machine paths, private repositories and personal names, out of `lsg`'s defaults.
 
+A tutorial's main path runs in the reader's everyday setup, the kind codekiln works in: the LazyVim they use every day, with `lsg`'s plugin installed, and their own Logseq graph. A path for other readers, such as a practice copy of a graph, comes after the main path, in a block with `collapsed:: true` that opens with the reason a reader would choose it. `mise run docs:check` fails when a Neovim tutorial puts the practice copy in its main path. `experiments/neovim-tutorial/book-style.md` has the rest of the book's rules.
+
 ## Make the defaults good enough to use unchanged
 
 codekiln uses `lsg`'s defaults and avoids customizing the tools codekiln uses, following [My/Principle/Simplify/Prefer Standards and Defaults](https://github.com/codekiln/logseq-encode-garden/blob/main/pages/My___Principle___Simplify___Prefer%20Standards%20and%20Defaults.md).

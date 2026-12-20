@@ -116,6 +116,97 @@ def check_kind_tags():
     return errors
 
 
+# A Neovim tutorial's main path is the reader's own LazyVim and graph. These names belong to the optional
+# practice copy, which sits in a block that carries collapsed:: true.
+PRACTICE_COPY = re.compile(r'NVIM_APPNAME|lsg-lazyvim|lsg-practice|git worktree')
+NEOVIM_TUTORIAL = 'lsg/Tutorial/Neovim/'
+RECALL = 'Answer from memory'
+
+
+def outline_blocks(text):
+    """The page's blocks in order, each a dict with its parent's index, whether it carries collapsed:: true, its
+    child indexes and its lines as (line number, text)."""
+    blocks, stack = [], []
+    for number, line in enumerate(text.splitlines(), 1):
+        start = re.match(r'^(\t*)- ', line)
+        if start:
+            depth = len(start.group(1))
+            while stack and blocks[stack[-1]]['depth'] >= depth:
+                stack.pop()
+            parent = stack[-1] if stack else None
+            blocks.append({'depth': depth, 'parent': parent, 'collapsed': False, 'children': [], 'lines': []})
+            if parent is not None:
+                blocks[parent]['children'].append(len(blocks) - 1)
+            stack.append(len(blocks) - 1)
+        if not blocks:
+            continue
+        if re.match(r'^\t*\s+collapsed::\s*true\s*$', line):
+            blocks[-1]['collapsed'] = True
+        blocks[-1]['lines'].append((number, line))
+    return blocks
+
+
+def neovim_tutorials():
+    for page in sorted((DOCS / 'pages').glob('*.md')):
+        text = page.read_text(encoding='utf-8')
+        if page_title(page, page_properties(text)).startswith(NEOVIM_TUTORIAL):
+            yield page, outline_blocks(text)
+
+
+def check_practice_copy_collapsed():
+    """In a Neovim tutorial, every line that names the practice copy sits in a collapsed block or under one."""
+    errors = []
+    for page, blocks in neovim_tutorials():
+        for block in blocks:
+            closed, parent = block['collapsed'], block['parent']
+            while not closed and parent is not None:
+                closed, parent = blocks[parent]['collapsed'], blocks[parent]['parent']
+            if closed:
+                continue
+            errors.extend(f'{page}:{number}: put the practice copy in a block with collapsed:: true; a Neovim '
+                          f'tutorial starts in the reader\'s own LazyVim and graph'
+                          for number, line in block['lines'] if PRACTICE_COPY.search(line))
+    return errors
+
+
+def check_recall_answers_collapsed():
+    """In a Neovim tutorial, each question under "Answer from memory" is its own block, with its answer in a child
+    block that carries collapsed:: true, so the reader sees the answer only on request."""
+    errors = []
+    for page, blocks in neovim_tutorials():
+        for block in blocks:
+            number, first = block['lines'][0]
+            if RECALL not in first:
+                continue
+            if '?' in first:
+                errors.append(f'{page}:{number}: put each recall question in its own child block')
+            if not block['children']:
+                errors.append(f'{page}:{number}: give each recall question a child block')
+            for index in block['children']:
+                question = blocks[index]
+                q_number, q_first = question['lines'][0]
+                answers = [blocks[i] for i in question['children'] if blocks[i]['collapsed'] and blocks[i]['children']]
+                if not q_first.rstrip().endswith('?') or len(question['children']) != 1 or not answers:
+                    errors.append(f'{page}:{q_number}: write one question per block, ending in "?", with its answer '
+                                  f'in one child block that carries collapsed:: true and has the answer under it')
+    return errors
+
+
+def check_where_you_are():
+    """Each Neovim tutorial's Steps section opens with a "Where you are" block that says where the reader should be
+    and what they should see, so a reader can tell whether their screen matches before the first step."""
+    errors = []
+    for page, blocks in neovim_tutorials():
+        steps = [block for block in blocks if re.match(r'^\t*- #+ Steps\s*$', block['lines'][0][1])]
+        if not steps:
+            continue
+        number, _ = steps[0]['lines'][0]
+        first = blocks[steps[0]['children'][0]]['lines'][0][1] if steps[0]['children'] else ''
+        if not re.match(r'^\t*- #+ Where you are\s*$', first):
+            errors.append(f'{page}:{number}: open the Steps section with a "### Where you are" block')
+    return errors
+
+
 def without_code(text):
     """Markdown text with its fenced code blocks and code spans removed, so example syntax is not a link."""
     text = re.sub(r'(?ms)^[ \t]*(`{3,}|~{3,}).*?^[ \t]*\1[ \t]*$', '', text)
@@ -194,7 +285,8 @@ documents = old_documents()
 other_documents = sorted(OTHER_DOCS.rglob('*.md'))
 errors = [*check_relative_links([readme, Path('CONTRIBUTING.md'), Path('THIRD_PARTY_NOTICES.md'), *documents,
                                 *other_documents]),
-          *check_site_links(readme), *check_hidden(documents), *check_kind_tags()]
+          *check_site_links(readme), *check_hidden(documents), *check_kind_tags(), *check_practice_copy_collapsed(),
+          *check_recall_answers_collapsed(), *check_where_you_are()]
 if errors:
     raise SystemExit('\n'.join(errors))
 run_commands(readme)
