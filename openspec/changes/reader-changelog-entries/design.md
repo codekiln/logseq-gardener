@@ -67,7 +67,7 @@ After release-plz opens or updates the release pull request, and before auto-mer
 
 The commit's author is the release app's bot account. release-plz closes a release pull request when someone other than a bot has added a commit to it ([`contributors_from_commits`](https://github.com/release-plz/release-plz/blob/main/crates/release_plz_core/src/git/forge.rs)), so a bot commit keeps release-plz updating the same pull request. Each later update force-pushes a fresh `CHANGELOG.md`, and the step runs again on it.
 
-The section rewrite is a pure function of the old text and the descriptions, in a Python module with unit tests. The task only fetches and commits.
+`rewrite_section` in `scripts/release/changelog.py` builds the new section from the old `CHANGELOG.md` text and a function that returns each pull request's description, so its unit tests run on made-up descriptions without GitHub. `mise run release:reader-entries` reads `CHANGELOG.md` from the release branch, runs the module, and commits the result.
 
 ### release-plz skips `🔖 release:` commits when it writes the library crates' changelogs
 
