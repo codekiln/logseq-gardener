@@ -14,7 +14,7 @@ When a garden turns on `page-maturity`, the plugin SHALL give an entry to each p
 - **WHEN** a published journal page carries `maturity:: seedling`
 - **THEN** its header shows the Seedling label as any other page's would
 
-### Requirement: No label without a recognised stage
+### Requirement: Label a page only for a recognised stage
 
 The plugin SHALL give no entry to a page with no `maturity::` property, with a value other than the three stages, with more than one value, or with `maturity` listed in `:block-hidden-properties`. Such a page's content SHALL be what it is with the plugin off, the build SHALL succeed, and no generated file SHALL hold a hidden `maturity` value. The plugin SHALL give no entry to a page withheld by `public:: false` or excluded by namespace selection.
 
