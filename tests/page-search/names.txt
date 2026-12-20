@@ -1,0 +1,3809 @@
+Blog
+Log
+Logbook
+Fruit
+Fruit/Apple
+Fruit/Pear
+Pomme
+Café Crème
+cafe
+Café
+Crème brûlée
+Ærøskøbing
+Straße
+İstanbul
+ΣΟΦΙΑ
+東京/渋谷
+日本語のページ
+emoji 🍎 apple
+🍐
+  padded name  
+a/b/c/d/e/f/g/h
+An extremely long page name that goes well past the thirty-two character limit of Fuse
+An extremely long page name that goes well past the thirty-two character limit, again
+x
+under_score_name
+(parenthesized) [bracketed] name
+ﬁne ligature
+Ｆｕｌｌｗｉｄｔｈ
+.9999
+.env
+.tmux.conf
+.tmux.conf.local
+1/8 inch Stereo Audio Jack
+11ty
+1488
+1500-1599
+16/4
+1614
+17-string Bass
+17/5/0
+1722
+18
+18/2/8
+18/4/4
+18/6/7
+18/8/5
+1800-1899
+1842
+1873
+1892
+19/0/5
+19/1/4
+19/2/4
+19/4/4
+19/5/8
+19/7
+19/8/2
+19/9/3
+1905
+1917
+1931
+1955
+1970
+1988
+1996
+1Password
+1Password Shared Vault
+1Password/Blog/24/11/Leveling up the 1Password Developer Experience
+1Password/Browser Extension/How To/Scan QR Code on Existing Login Item
+1Password/Dev/CLI/Ref/Concept/Template Syntax
+1Password/Dev/Connect Server
+1Password/Dev/Doc/Guide
+1Password/Dev/Doc/SSHnGit/Manage SSH Keys
+1Password/Dev/Doc/SSHnGit/SSH Agent/Overview/Eligible Keys
+1Password/Dev/Doc/secrets-automation/Overview
+1Password/Dev/How To
+1Password/Dev/How To/Replace .env secrets with op refs/Q/Can mise wrap op run
+1Password/Dev/SDK
+1Password/Dev/op/run
+1Password/Doc/Autofill Behavior
+1Password/Environment/Q/When using 1Password Environments, is there an easy way to load a variable from a 1Password secret?
+1Password/GitHub/1password-claude-plugin
+1Password/How To/Handle No accounts configured for use with 1Password CLI
+1Password/Idea/Populate EnvVars
+1Password/Vault
+1Password/YouTube/25
+20/0
+20/1/2
+20/2
+20/2/5
+2012
+2020
+2026
+3d Printer
+9/0/0
+@logseq
+@logseq/nbb-logseq
+A-sharp-2
+A-sharp-8
+A2
+A7
+AGI
+AI Agent Hooks
+AI Coding
+AI Coding/Security
+AI Engineer
+AI Engineer Summit
+AI Eval
+AI Model Card
+AI Product Factors
+AI Subagent
+AI/Agent/Agentic
+AI/Agent/Agentic/Engineer/ing/Tool/Idea
+AI/Agent/Guidance
+AI/Agent/Multi
+AI/App/Idea/Audio-First Learning Platform with Layered Lenses
+AI/Apps
+AI/Batch Inference/Concept/AWS vs OpenAI vs LangChain
+AI/Benchmark/NIAH
+AI/Coding/Agents.md
+AI/Coding/Concept/Land the Plane
+AI/Coding/History/Phase/1 - Primitive/Chat Model Copy Paste
+AI/Coding/History/Phase/3 - Direct Agentic Coding/Hard-Coded Rules
+AI/Coding/History/Phase/5 - Context Engineering/Skill Bundles
+AI/Coding/Idea/25/12/Agent Commits Should Have Model Name and Context Pct
+AI/Coding/Idea/26/08
+AI/Coding/Idea/26/12/Follow-a-Markdown-Link-to-a-tmux-Pane-and-a-Neovim-Heading
+AI/Coding/Idea/26/12/Follow-a-Markdown-Link-to-a-tmux-Pane-and-a-Neovim-Heading/Q
+AI/Coding/Idea/26/12/Follow-a-Markdown-Link-to-a-tmux-Pane-and-a-Neovim-Heading/Q/How-could-a-Markdown-link-focus-a-tmux-pane-and-a-heading-in-its-Neovim
+AI/Coding/Idea/26/12/Let-Agent-Links-Change-What-I-See-in-tmux-and-LazyVim
+AI/Coding/Q/25/09
+AI/Coding/Session
+AI/Coding/Technique/Phased Planning/ai-coding dir
+AI/Coding/Tip/Use DeepWiki to Draft GitHub Issues
+AI/Coding/Tool/Plugin/Report/26/Agentic Coding Plugin Systems and Cross-Provider Portability
+AI/Coding/Tool/Report/25/Skills Comparison
+AI/Coding/Vibe/25/02
+AI/Coding/v0/File
+AI/Cognitive/Science/Report/25/11
+AI/Concept/Explore/vs
+AI/Concept/Multiplayer/Log/26
+AI/Context/Portfolio/Personal
+AI/E/WS/25
+AI/ES/25/11 Code/CODE/21 Fri
+AI/ES/25/11 Code/CODE/21 Fri/1010 From Code Snippets to Codebases Then Now and What's Next for Coding Evals
+AI/ES/25/11 Code/CODE/21 Fri/1140 RL Environments at Scale
+AI/ES/25/11 Code/CODE/21 Fri/1425 Amp Code Next-Generation AI Coding
+AI/ES/25/11 Code/CODE/21 Fri/1620 Continual System-Prompt Learning for Code Agents
+AI/ES/25/11 Code/LEAD/20 Thu
+AI/ES/25/11 Code/LEAD/20 Thu/1120 McKinsey Moving away from Agile
+AI/ES/25/11 Code/LEAD/20 Thu/1425 Lei Zhang Bloomberg Tech Infra Eng
+AI/ES/25/ws
+AI/ES/25/ws/2
+AI/ES/25/ws/3/How Clay Performs Agent Evaluation/Pics
+AI/ES/25/ws/What I Learned at the AI Engineer Summit Workshops 2025
+AI/Education/Concept
+AI/Embedding/Concept/How are Graph Embeddings different than traditional RAG
+AI/Engineer/World's Fair/25
+AI/Eval
+AI/Fiction/26
+AI/Fiction/26/03/Intelligent Pets/v2/draft
+AI/Graph Embeddings
+AI/LLM/Context
+AI/LLM/Problem
+AI/LLM/Technique/Convert PDF PPTX DOCX dir to Markdown
+AI/Learning Test
+AI/ML
+AI/Model/General
+AI/Optimization/Policy
+AI/Paper/19/09
+AI/Paper/25/03/Navigating the Jagged Technological Frontier
+AI/Privacy/Concept
+AI/Product/Factor
+AI/Prompt/Template
+AI/Reinforcement Learning
+AI/Security/Attack
+AI/Security/Attack/Prompt/Injection/Instruction File Poisoning
+AI/Tool/Abstraction Layer/Concept
+AI/UX/Streaming/Catalog/Report
+AI/Voice/from
+AICC
+ARM64
+AST
+AWS/AppConfig/Blog/22
+AWS/Bedrock/Access/Gateway
+AWS/Blog/25
+AWS/Builder
+AWS/CLI
+AWS/ECS/Scaling
+AWS/GAIIC
+AWS/IAM/How To
+AWS/IAM/Identity Center/Technique/Long-Lived Temporary Credentials
+AWS/Okta Keyman/How To/Install and Configure for Bedrock
+AWS/Reddit/24/09
+AWS/STS/API
+AWS/STS/Explanation/Why-Care-About-the-New-OIDC-Federation-Controls
+AWS/Secrets Manager/Secret/Multi-Value
+AWS/Solutions Library/Sample/Guidance for Claude Code with Amazon Bedrock
+AWS/Whitepaper
+AbleSet
+Ableton Live Follow Actions
+Ableton/Arrangement View/Clip/How To
+Ableton/Arrangement View/Q/Can I record in Arrangement View while playing Session View clips?
+Ableton/Arrangement View/Track
+Ableton/Clip/How To/Export Multiple Clips to Wav Files
+Ableton/Collection
+Ableton/File/.alc
+Ableton/File/.ask
+Ableton/How To/Produce a single sample audio clip for color coding
+Ableton/Instrument/Drum Rack/How To/Map Sample Minutes to Octaves
+Ableton/Instrument/Drum Rack/mise
+Ableton/Instrument/Drum Rack/mise/Task
+Ableton/Instrument/Drum Rack/mise/Task/builder
+Ableton/Instrument/Drum Rack/mise/Task/builder/test
+Ableton/Instrument/Drum Rack/mise/Task/builder/up
+Ableton/Instrument/Drum Rack/mise/Task/builder/verify
+Ableton/Keyshort/Q/What is the "zoom to selection" keyshort in Ableton Live?
+Ableton/Live/Action/Follow
+Ableton/Live/Concept
+Ableton/Live/Experiment/MF-Number-Pad-from-a-Fresh-Clone
+Ableton/Live/Idea/Declare a Live Set in Logseq
+Ableton/Live/Idea/MIDI-Routing-Across-Sets/Discussion/Analysis/Opus
+Ableton/Live/Idea/Store-Ableton-in-the-Garden/Plan
+Ableton/Live/Idea/Store-Ableton-in-the-Garden/Plan/Discussion/Analysis/Opus/26/11/28
+Ableton/Live/Instrument/Drum
+Ableton/Live/Instrument/Drum/Forevertron/Log/26/11/09-Mon
+Ableton/Live/Keyshort/Add-Remove-Stop-Button
+Ableton/Live/Keyshort/Adjust-Loop-Brace-Length
+Ableton/Live/Keyshort/Arm-Selected-Tracks
+Ableton/Live/Keyshort/Chop-Notes-in-Increments-of-1
+Ableton/Live/Keyshort/Continue-Play-from-Stop-Point
+Ableton/Live/Keyshort/Deactivate-Selection
+Ableton/Live/Keyshort/Delete-Transient
+Ableton/Live/Keyshort/Export-Audio-Video
+Ableton/Live/Keyshort/Fixed-Zoom-Adaptive-Grid
+Ableton/Live/Keyshort/Halve-Double-Loop-Length
+Ableton/Live/Keyshort/Hide-Show-In-Out
+Ableton/Live/Keyshort/Hide-Show-Sends
+Ableton/Live/Keyshort/Ignore-Grid-Quantization-When-Dragging
+Ableton/Live/Keyshort/Insert-Scene
+Ableton/Live/Keyshort/Jump-to-Highlighted-Track-Title-Bar
+Ableton/Live/Keyshort/Left-Out
+Ableton/Live/Keyshort/Move-Focus-to-Mixer
+Ableton/Live/Keyshort/Move-Focus-to-the-Device-View
+Ableton/Live/Keyshort/Move-Insert-Marker-to-End
+Ableton/Live/Keyshort/Move-Start-Marker-to-Position
+Ableton/Live/Keyshort/Navigate-Between-Settings-Tabs
+Ableton/Live/Keyshort/Paste-Time
+Ableton/Live/Keyshort/Quantize
+Ableton/Live/Keyshort/Replace-Main-Take-Clip-with-Next-Previous-Take
+Ableton/Live/Keyshort/Save-as-Similarity-Reference
+Ableton/Live/Keyshort/Select-Next-Previous-Note
+Ableton/Live/Keyshort/Set-Loop-Brace-Start
+Ableton/Live/Keyshort/Show-Take-Lanes
+Ableton/Live/Keyshort/Split-Clip-at-Selection
+Ableton/Live/Keyshort/Swap-to-Previous-Similar-Sample
+Ableton/Live/Keyshort/Toggle-Automation-Mode
+Ableton/Live/Keyshort/Toggle-Hot-Swap-Mode
+Ableton/Live/Keyshort/Toggle-Session-Arrangement-View
+Ableton/Live/Keyshort/Ungroup-Notes
+Ableton/Live/Keyshort/Zoom-In-Window
+Ableton/Live/Log/26/11/07-Sat
+Ableton/Live/Log/26/11/26-Thu/Asset/Image/Shape-Clip-Scale-On/png
+Ableton/Live/MIDI/Port/Asset/Live-11-Link-Tempo-MIDI-preferences/png
+Ableton/Live/Q
+Ableton/Live/Q/In Arrangement View with Automation Mode on, what is the difference between selecting the strip at the top of a track and selecting the track body below it?/Asset/Image/Automation-Mode-Off
+Ableton/Live/Q/Is there a keyboard shortcut to select all the clips on one track or on several selected tracks and delete only those clips, the way Excel selects and deletes a row?
+Ableton/Live/Trait
+Ableton/Live/UG
+Ableton/Live/UG/02 First Steps/02 Learning About Live/01 Learn View
+Ableton/Live/UG/02 First Steps/03 Live's Settings/03 Audio
+Ableton/Live/UG/02 First Steps/03 Live's Settings/09 Record Warp & Launch
+Ableton/Live/UG/03 Live Concepts/04 Sound Similarity
+Ableton/Live/UG/03 Live Concepts/10 MIDI Clips and MIDI Files
+Ableton/Live/UG/03 Live Concepts/16 Routing
+Ableton/Live/UG/04 Browser
+Ableton/Live/UG/04 Browser/04 Filters and Tags/01 Filter Groups
+Ableton/Live/UG/04 Browser/07 Places
+Ableton/Live/UG/04 Browser/07 Places/06 User Library
+Ableton/Live/UG/05 Managing Files and Sets
+Ableton/Live/UG/05 Managing Files and Sets/02 MIDI Files/01 Exporting MIDI Files
+Ableton/Live/UG/05 Managing Files and Sets/04 Live Sets/04 Exporting Session Clips as New Sets
+Ableton/Live/UG/05 Managing Files and Sets/05 Live Projects/03 Managing Files in a Project
+Ableton/Live/UG/05 Managing Files and Sets/07 Collecting External Files/02 Aggregated Locating and Collecting
+Ableton/Live/UG/05 Managing Files and Sets/10 File Management FAQs/03 Can I Work On Multiple Versions of a Set
+Ableton/Live/UG/06 Arrangement View/03 Transport and Playback
+Ableton/Live/UG/06 Arrangement View/09 Selecting Clips and Time
+Ableton/Live/UG/06 Arrangement View/14 Linked-Track Editing/01 Linking and Unlinking Tracks
+Ableton/Live/UG/07 Session View/02 Tracks and Scenes/01 Editing Scene Tempo and Time Signature Values
+Ableton/Live/UG/07 Session View/04 Setting Up the Session View Grid/03 Editing Scenes
+Ableton/Live/UG/08 Clip View/01 Clip View Layout/03 Editor View Modes
+Ableton/Live/UG/08 Clip View/03 Extended Clip Properties
+Ableton/Live/UG/08 Clip View/04 Audio Utilities Panel/03 Destructive Sample Editing
+Ableton/Live/UG/08 Clip View/05 Pitch and Time Utilities Panel/01 Pitch Tools
+Ableton/Live/UG/08 Clip View/10 Clip View Sample Details
+Ableton/Live/UG/09 Audio Clips Tempo and Warping/01 Tempo
+Ableton/Live/UG/09 Audio Clips Tempo and Warping/02 Warping/01 Warping Options in Settings
+Ableton/Live/UG/09 Audio Clips Tempo and Warping/02 Warping/07 Quantizing Audio
+Ableton/Live/UG/09 Audio Clips Tempo and Warping/03 Warp Modes/05 Complex and Complex Pro Mode
+Ableton/Live/UG/10 Editing MIDI/03 Creating a MIDI Clip
+Ableton/Live/UG/10 Editing MIDI/05 Editing MIDI Notes/02 Selecting Notes and Timespan
+Ableton/Live/UG/10 Editing MIDI/05 Editing MIDI Notes/08 Note Operations
+Ableton/Live/UG/10 Editing MIDI/06 Folding and Scales
+Ableton/Live/UG/10 Editing MIDI/08 Multi-Clip Editing/01 Focus Mode
+Ableton/Live/UG/11 MIDI Tools/02 Transformation Tools
+Ableton/Live/UG/11 MIDI Tools/02 Transformation Tools/06 Ornament
+Ableton/Live/UG/11 MIDI Tools/02 Transformation Tools/12 Velocity Shaper
+Ableton/Live/UG/11 MIDI Tools/03 Generative Tools/05 Euclidean
+Ableton/Live/UG/12 Editing MPE/05 MPE in External Plug-ins
+Ableton/Live/UG/13 Audio to MIDI/01 Slice to New MIDI Track/01 Resequencing Slices
+Ableton/Live/UG/14 Grooves
+Ableton/Live/UG/14 Grooves/03 Groove Tips
+Ableton/Live/UG/15 Tuning Systems/02 The Tuning Section
+Ableton/Live/UG/16 Launching Clips/01 The Launch Controls
+Ableton/Live/UG/16 Launching Clips/07 Follow Actions
+Ableton/Live/UG/16 Launching Clips/07 Follow Actions/06 Creating Nonrepetitive Structures
+Ableton/Live/UG/17 Routing and IO/03 External MIDI In-Out/01 MIDI Port Inputs and Outputs
+Ableton/Live/UG/17 Routing and IO/05 Internal Routings/01 Internal Routing Points
+Ableton/Live/UG/18 Mixing/03 Group Tracks
+Ableton/Live/UG/18 Mixing/09 Performance Impact Track Indicators
+Ableton/Live/UG/19 Recording New Clips/03 Recording/02 Recording Into Session Slots
+Ableton/Live/UG/19 Recording New Clips/06 Recording with Count-in
+Ableton/Live/UG/19 Recording New Clips/10 Capturing MIDI/02 Adding Material to an Existing Live Set
+Ableton/Live/UG/21 Comping/01 Take Lanes
+Ableton/Live/UG/21 Comping/07 Source Highlights
+Ableton/Live/UG/23 Instruments and Effects/01 Device View
+Ableton/Live/UG/23 Instruments and Effects/02 Using Devices/05 Saving Presets
+Ableton/Live/UG/24 Plug-Ins/01 Plug-Ins in the Device View/02 Plug-In Configure Mode
+Ableton/Live/UG/25 Racks
+Ableton/Live/UG/25 Racks/04 Chain List
+Ableton/Live/UG/25 Racks/05 Zones/04 Chain Select Zones
+Ableton/Live/UG/25 Racks/07 Using the Macro Controls/03 Macro Control Variations
+Ableton/Live/UG/26 Automation/03 Overwriting Automation
+Ableton/Live/UG/26 Automation/06 Creating Automation Envelopes/01 Adding Automation Envelope Breakpoints
+Ableton/Live/UG/26 Automation/07 Editing Automation/03 Simplifying Envelopes
+Ableton/Live/UG/27 Clip Envelopes
+Ableton/Live/UG/27 Clip Envelopes/02 Audio Clip Envelopes/04 Scrambling Beats
+Ableton/Live/UG/27 Clip Envelopes/04 MIDI Controller Clip Envelopes
+Ableton/Live/UG/27 Clip Envelopes/05 Unlinking Clip Envelopes From Clips/05 Warping Linked Envelopes
+Ableton/Live/UG/28 Video/02 The Appearance of Video in Live/03 Clip View
+Ableton/Live/UG/29 Audio Effect Reference/02 Auto Filter
+Ableton/Live/UG/29 Audio Effect Reference/02 Auto Filter/06 Global Controls
+Ableton/Live/UG/29 Audio Effect Reference/04 Auto Shift/03 MIDI Tab
+Ableton/Live/UG/29 Audio Effect Reference/06 Cabinet/01 Cabinet Tips
+Ableton/Live/UG/29 Audio Effect Reference/09 Compressor/01 Sidechain Parameters
+Ableton/Live/UG/29 Audio Effect Reference/10 Corpus/04 Global Parameters
+Ableton/Live/UG/29 Audio Effect Reference/13 Dynamic Tube
+Ableton/Live/UG/29 Audio Effect Reference/15 EQ Eight
+Ableton/Live/UG/29 Audio Effect Reference/21 Glue Compressor
+Ableton/Live/UG/29 Audio Effect Reference/23 Hybrid Reverb/03 Convolution Reverb Engine
+Ableton/Live/UG/29 Audio Effect Reference/25 Looper/01 Feedback Routing
+Ableton/Live/UG/29 Audio Effect Reference/27 Overdrive
+Ableton/Live/UG/29 Audio Effect Reference/30 Redux/02 Bit Reduction
+Ableton/Live/UG/29 Audio Effect Reference/32 Reverb/04 Chorus
+Ableton/Live/UG/29 Audio Effect Reference/33 Roar/03 Modulation Section
+Ableton/Live/UG/29 Audio Effect Reference/35 Shifter/01 Tuning and Delay Section
+Ableton/Live/UG/29 Audio Effect Reference/36 Spectral Resonator
+Ableton/Live/UG/29 Audio Effect Reference/36 Spectral Resonator/06 Spectral Resonator Tips
+Ableton/Live/UG/29 Audio Effect Reference/38 Spectrum
+Ableton/Live/UG/29 Audio Effect Reference/39 Tuner/05 Reference Slider
+Ableton/Live/UG/30 MIDI Effect Reference/01 Arpeggiator
+Ableton/Live/UG/30 MIDI Effect Reference/07 Scale
+Ableton/Live/UG/31 Instrument Reference/01 Analog/03 Noise Generator
+Ableton/Live/UG/31 Instrument Reference/01 Analog/09 MPE Sources
+Ableton/Live/UG/31 Instrument Reference/02 Collision/05 LFO Tab
+Ableton/Live/UG/31 Instrument Reference/03 Drift/03 Filter Section
+Ableton/Live/UG/31 Instrument Reference/04 Drum Sampler/01 Sample Controls Section
+Ableton/Live/UG/31 Instrument Reference/05 Electric/01 Architecture and Interface
+Ableton/Live/UG/31 Instrument Reference/07 Impulse
+Ableton/Live/UG/31 Instrument Reference/07 Impulse/06 Global Controls
+Ableton/Live/UG/31 Instrument Reference/08 Meld/04 Envelopes Tab
+Ableton/Live/UG/31 Instrument Reference/08 Meld/10 Mix Section
+Ableton/Live/UG/31 Instrument Reference/09 Operator/04 Envelopes
+Ableton/Live/UG/31 Instrument Reference/09 Operator/10 The Complete Parameter List
+Ableton/Live/UG/31 Instrument Reference/10 Sampler/05 The Zone Tab
+Ableton/Live/UG/31 Instrument Reference/10 Sampler/11 Importing Third-Party Multisamples
+Ableton/Live/UG/31 Instrument Reference/11 Simpler/05 LFO
+Ableton/Live/UG/31 Instrument Reference/12 Tension/02 String Tab
+Ableton/Live/UG/31 Instrument Reference/13 Wavetable/03 Sub Oscillator
+Ableton/Live/UG/31 Instrument Reference/13 Wavetable/09 Hi-Quality Mode
+Ableton/Live/UG/32 Max for Live/05 Max Dependencies
+Ableton/Live/UG/33 Max for Live Devices/01 Max for Live Instruments/03 DS Cymbal
+Ableton/Live/UG/33 Max for Live Devices/02 Max for Live Audio Effects
+Ableton/Live/UG/33 Max for Live Devices/03 Max for Live MIDI Effects/01 Envelope MIDI
+Ableton/Live/UG/34 MIDI and Key Remote
+Ableton/Live/UG/34 MIDI and Key Remote/02 The Mapping Browser/01 Assigning MIDI Remote Control
+Ableton/Live/UG/35 Push 1/01 Setup
+Ableton/Live/UG/35 Push 1/03 Playing and Programming Beats/04 Loading Individual Drums
+Ableton/Live/UG/35 Push 1/04 Additional Recording Options/02 Quantizing
+Ableton/Live/UG/35 Push 1/07 Melodic Sequencer + 32 Notes/01 32 Notes
+Ableton/Live/UG/35 Push 1/12 Step Sequencing Automation
+Ableton/Live/UG/35 Push 1/15 Push 1 Control Reference
+Ableton/Live/UG/36 Push 2/03 Playing and Programming Beats/02 16 Velocities Mode
+Ableton/Live/UG/36 Push 2/04 Additional Recording Options
+Ableton/Live/UG/36 Push 2/06 Step Sequencing Melodies and Harmonies
+Ableton/Live/UG/36 Push 2/08 Working with Samples/01 Classic Playback Mode
+Ableton/Live/UG/36 Push 2/10 Working With Instruments and Effects/02 Working with Racks
+Ableton/Live/UG/36 Push 2/14 Clip Mode/01 Using MIDI Tracks in Clip Mode
+Ableton/Live/UG/36 Push 2/16 Setup Menu
+Ableton/Live/UG/37 Sync with Link Tempo Follower and MIDI/01 Synchronizing via Link/03 Using Link Audio
+Ableton/Live/UG/37 Sync with Link Tempo Follower and MIDI/03 Synchronizing via MIDI/03 Sync Delay
+Ableton/Live/UG/38 Computer Audio Resources/01 Managing the CPU Load/04 Track Freeze
+Ableton/Live/UG/39 Audio Fact Sheet/02 Neutral Operations/01 Undithered Rendering
+Ableton/Live/UG/39 Audio Fact Sheet/02 Neutral Operations/07 Freezing Tracks
+Ableton/Live/UG/39 Audio Fact Sheet/03 Non-Neutral Operations/02 Sample Rate Conversion-Transposition
+Ableton/Live/UG/39 Audio Fact Sheet/03 Non-Neutral Operations/08 Clip Fades
+Ableton/Live/UG/40 MIDI Fact Sheet/01 Ideal MIDI Behavior
+Ableton/Live/UG/41 Accessibility and Keyboard Nav
+Ableton/Live/UG/41 Accessibility and Keyboard Nav/02 Audio Setup
+Ableton/Live/UG/41 Accessibility and Keyboard Nav/05 Editing Automation and Modulation Envelopes/02 Selecting and Editing Breakpoints
+Ableton/Live/UG/42 Keyboard Shortcuts/04 Working with Devices and Plug-Ins
+Ableton/Live/UG/42 Keyboard Shortcuts/10 Clip View Editor View Modes
+Ableton/Live/UG/42 Keyboard Shortcuts/16 Arrangement View
+Ableton/Live/UG/42 Keyboard Shortcuts/22 Browser
+Ableton/Live/UG/42 Keyboard Shortcuts/26 General Keyboard Navigation and Workflow/02 Navigating Between Controls in the Settings Menu
+Ableton/Live/UI/Arrangement-View
+Ableton/Live/UI/Arrangement-View/Marker
+Ableton/Live/UI/Arrangement-View/Scrub-Area/Marker/Locator
+Ableton/Live/UI/Arrangement-View/Toggle/Lock-Envelopes
+Ableton/Live/UI/Browser/Filter-View/Content-Filter-Group/Tag/MIDI-Tool/Asset
+Ableton/Live/UI/Clip-View/Generate-Panel/Asset
+Ableton/Live/UI/Clip-View/Generate-Panel/Button/Reset
+Ableton/Live/UI/Clip-View/Transform-Panel/Button/Apply
+Ableton/Live/UI/Control-Bar/Button
+Ableton/Live/UI/Control-Bar/Field/Arrangement-Position
+Ableton/Live/UI/Control-Bar/Switch
+Ableton/Live/UI/Control-Bar/Toggle/Arrangement-Loop
+Ableton/Live/v/12/Note Probability Group
+Ableton/Manual/06/03 Launching the Arrangement with Locators
+Ableton/Max for Live/Idea
+Ableton/Max for Live/MIDI Effect
+Ableton/Menu/View/Zoom/Arrangement Time Selection
+Ableton/Packs
+Ableton/Setting
+Ableton/Track/IO/Monitor
+Ableton/Track/Q/What's the difference between Post FX and Post Mixer for a track's audio input?
+Ableton/YouTube/21/04
+Abundan/ce
+Acousmatic Music
+Acronyms
+Ad/Block/er/uBlock/Concept
+Adafruit
+Adafruit/Understanding USB Type C - Cable Types Pitfalls etc
+Adam Murray
+Aesthetic
+Agent/Command/vs Agent Skills
+AgentDeskAI
+Agentic Coding Tool
+Agentic Engineering Tool
+Agents
+Agile/Scrum
+Algo
+Alpha/Bet/ic
+Altera/YouTube
+Amazon/Strands Agents
+Analytical
+Anecdote
+Annoy
+Answer/AI
+Anth/ro/polog
+Anthropic/App
+Anthropic/App/Claude Code/Command
+Anthropic/App/Claude Code/Docs/IDE Integrations
+Anthropic/App/Claude Code/GitHub
+Anthropic/App/Claude Code/How To/Bootstrap Claude Code with Mise + UV-Powered Okta Role Assumption
+Anthropic/App/Claude Code/How To/Export Conversation to File
+Anthropic/App/Claude Code/How To/Set Up Github MCP with 1Password GH token and mise
+Anthropic/App/Claude Code/MCP/json
+Anthropic/App/Claude Code/Q/How can I fix dark text on a dark background in the terminal
+Anthropic/App/Claude Code/Settings
+Anthropic/App/Claude Desktop/Code
+Anthropic/Blog
+Anthropic/Blog/25/02/Claude 3.7 Sonnet and Claude Code
+Anthropic/Blog/26/05
+Anthropic/Model
+Anthropic/Model/Claude/3.7/Sonnet
+Anthropic/Model/Claude/4.8
+Anthropic/Model/Claude/5/1/Fable/Doc
+Anthropic/Model/Claude/5/2/Fable/Doc
+Anthropic/Model/Claude/5/5/Opus/Doc/Artificial Analysis
+Anthropic/Model/Claude/Sonnet
+Anthropic/Product/Claude/Platform/AWS
+Anthropic/YouTube/25/07/Claude Code Best Practices
+Aphex Twin/Music/Recording
+App/Idea/Flyover reader
+Apple/Account
+Apple/Cable
+Apple/Forum/22/12
+Apple/Q/Can I add something to the Apple Wallet for my iPhone from my MacBook if I'm logged in to the same Apple account on both?
+Arch/itecture
+Architecture
+Art/Sound/Idea
+Articles
+ArtificialAnalysis
+ArtificialAnalysis/Leaderboard/Intelligence
+Arturia MIDI Control Center
+Arturia/MCC/UG
+Arturia/MCC/UG/02 Overview/01 Main Window/02 Sync
+Arturia/MCC/UG/02 Overview/02 Basics of Editing
+Arturia/MCC/UG/03 Working with Templates/01 Sync Button/01 Sync Operations
+Arturia/MCC/UG/03 Working with Templates/03 Project and Template Browser/02 Build Library
+Arturia/MCC/UG/03 Working with Templates/03 Project and Template Browser/04 Revise Template/02 Not Synced
+Arturia/MCC/UG/04 Device Settings/01 Device Settings Tab
+Arturia/MCC/UG/05 Controller Maps/01 Create Controller Map/01 Assignable Controls
+Arturia/MCC/UG/07 Troubleshooting/01 Error Messages
+Arturia/MicroFreak/Idea/Rust CLI Preset Manager
+Asset/mise
+Asset/mise/Task
+Asset/mise/Task/add
+Asset/mise/Task/convert
+Asset/mise/Task/fetch
+Asset/mise/Task/push
+Asset/mise/Task/report
+Asset/mise/Task/status
+Atlassian
+Atlassian/Confluence/API
+Atlassian/Forge
+Atlassian/RovoAI/Agent
+Attack Chains
+Audio/Balanced
+Audio/Connector/Phone/TRS/3.5mm
+Audio/Connector/RCA
+Audio/Effect
+Audio/Signal Level
+Authorization
+Azure
+B0
+B6
+BCWSC/26/1000 AI Lessons Learned the Hard Way
+BCWSC/26/1445 Everything You Never Wanted to Know about Google Cloud Service Account Keys
+BDD
+BPM/Tap
+Backblaze
+Backblaze/YouTube/24/05/How To
+Balance
+Beads/Bug/Dolt Difficulties
+Beads/Q/What is necessary in order to use Dolt in a private Git repository that should never be pushed to GitHub as a backing for Beads (bd)?
+BeaverNotes
+Behavior/Observed
+Bellingcat/Investigation Toolkit
+Best Next Action
+Bibio/Music
+Big News
+Blink Shell
+Blog/mgranda
+Boards of Canada/Music/Recording/Inferno
+Book/16/This Is an Uprising
+Book/23/Wellbeing
+Book/AI Applications in Online Higher Education Administration: Strategies for Maximizing Returns and Improving Outcomes
+Book/Coocoo's egg
+Book/Hermeneutics
+Book/Physical
+Book/Tao Te Ching
+Book/The Laws of Simplicity/Law 02 - Organize
+Book/The Laws of Simplicity/Law 08 - Trust
+Book/Thinking
+Booking.com
+Brave/How To
+Brownfield Coding
+Browsh
+Building a Second Brain
+C#
+C-sharp-4
+C-sharp-minus-1
+C4
+C4/Abstraction/4 - Code
+C4/Diagram/Deployment
+C8
+CIS
+CLI Coaching
+CLI command
+CLI/Coaching
+CLI/Craftsperson/Kevin Hwang
+CLI/Q/Are there CLI or terminal apps to manage hierarchical keyboard-shortcut reference for CLI and TUI tools, with spaced repetition?
+CLI/Tool/Mac
+CLI/Tool/displayplacer/How To/Save and Restore Monitor Configurations with mise
+CNMAT
+CPaaS
+CUI
+Cachix
+Carcinisation
+Catppuccin/tmux
+Chainlit
+ChatGPT Tasks
+ChatGPT/App/Desktop/Concept/Chat, Work, and Codex
+ChatGPT/App/Desktop/Q/How does the Codex desktop app associate browser tabs with conversations, and can I find tabs across conversations?
+ChatGPT/Atlas/Deep Research
+ChatGPT/Button/Microphone
+ChatGPT/Cloud/Browser/Q/Does it have any password management or credential management?
+ChatGPT/Deep Research/How To/Clean Up Markdown with Citations
+ChatGPT/Deep Research/Report/26/06/Free AI Coding Providers With Current Free Tiers
+ChatGPT/Deep-Research/Report
+ChatGPT/Dictation
+ChatGPT/GPT/How To
+ChatGPT/Pages
+ChatGPT/Plus/Q
+ChatGPT/Project/File
+ChatGPT/Project/Instruction/Diataxis Logseq
+ChatGPT/Remote/Voice
+ChatGPT/Sites/Q/To what extent is it possible, either using Claude artifacts or using ChatGPT sites, to have a database that backs the site?
+ChatGPT/Space
+ChatGPT/Tool/3rd Party/deepresearch2markdown
+ChatGPT/Wallet
+Chess
+Chroma/Paper
+Chron/ological/Order
+Claude
+Claude Code Memory
+Claude Code Slash Commands
+Claude/Artifact
+Claude/Artifact/Q/How can I find my storage quota for Claude artifacts on seat-based Enterprise?
+Claude/Code/--add-dir
+Claude/Code/Bedrock/How To/Get Around Security Token Timeout
+Claude/Code/Bug/Failed to save memory: No tool use found in response
+Claude/Code/Command/Slash/Docs/Comparison with Skills
+Claude/Code/Docs
+Claude/Code/Docs/Tutorial/Run parallel Claude Code sessions with Git worktrees
+Claude/Code/EnvVar/CLAUDE_CODE_SKIP_BEDROCK_AUTH
+Claude/Code/GitHub/Issue/25/05
+Claude/Code/How To/Approve Actions Denied by the Auto Mode Classifier
+Claude/Code/How To/Bootstrap Claude Code with Mise + UV-Powered Okta Role Assumption
+Claude/Code/How To/Get Started with AWS Bedrock
+Claude/Code/How To/Set Up Github MCP with 1Password GH token and mise
+Claude/Code/MCP/json/How To
+Claude/Code/Plugin/Marketplace/Report
+Claude/Code/Plugin/Marketplace/Report/26/01/Automated Testing
+Claude/Code/Q/Can the ~ tilde character be used in Claude Code's additionalDirectories setting in settings.json?
+Claude/Code/Q/How can I keep my private Claude Code plugin marketplaces up to date daily?
+Claude/Code/Q/How-do-I-configure-my-terminal-so-Claude-Code-can-paste-images-from-the-clipboard-when-it-runs-in-WSL-and-inside-tmux
+Claude/Code/Q/If I rename a CLI session with 
+Claude/Code/Q/In Claude Code settings, is it possible to declare additional directories that should be checked for the directories that skills are loaded from?
+Claude/Code/Q/Is there a Claude Code CLI slash command to see a diff of changed files, and why doesn't /diff show the diff content?
+Claude/Code/Q/What does the skill listing truncation warning mean?
+Claude/Code/Q/Why can't I scroll up in tmux copy mode when Claude Code is in TUI mode?
+Claude/Code/Q/Why do I have multiple installations when using mise?
+Claude/Code/Q/Why does piping claude --help to bat break keyboard scrolling while mise --help works fine?
+Claude/Code/Q/Why does voice dictation work in only one of my Claude Code terminals on macOS when I run several in tmux?
+Claude/Code/Q/Why-Does-Claude-Code-Scrollback-Stay-Narrow-in-tmux-After-the-Pane-Widens
+Claude/Code/Q/Why-do-macOS-screenshots-stop-pasting-into-Claude-Code-in-tmux-under-WezTerm
+Claude/Code/Reddit
+Claude/Code/Ref
+Claude/Code/Settings/Override
+Claude/Code/Skill/run
+Claude/Code/Slash/team-onboarding
+Claude/Code/Tutorial/Connect to MCP Servers
+Claude/Cowork/Q/What can Claude Cowork do that Claude Code can't do, and vice versa?
+Claude/Desktop/Capability
+Claude/Desktop/Code/Q/How can I make sure a Routine in Claude Desktop's Code tab has all the permissions it needs to run, since there's no obvious way to set automatic permission mode?
+Claude/Desktop/Code/Q/What-is-the-command-for-exporting-a-chat-in-the-Code-tab
+Claude/Desktop/How To/Use BYOK with AWS Bedrock
+Claude/Desktop/Q
+Claude/Desktop/Scheduled Task
+Claude/Managed Agents
+Claude/Project/Explanation
+Claude/Reddit/26
+Claude/Routine
+ClojureScript
+Cloudflare/R2/Concept
+Co-Founder
+Co/EduBase
+Co/Truffle Security/Truffle Center
+Code
+Code/Forge
+Codemod
+Codewall/Blog
+Codex Agent Skills
+Codex/CLI/Q/How can the Codex conversation name become the tmux pane title?
+Codex/Cloud
+Codex/Desktop/MacOS/Bug
+Codex/GitHub
+Codex/Hook
+Codex/Plugin/Q/Does registering a local plugin copy it into a home-directory cache?
+Codex/Q/What does Switch to Light in ChatGPT Codex?
+Codium
+CognitionAI/Blog/25/09/Rebuilding Devin for Claude Sonnet 4.5
+ComfyUI
+Comics
+Compile-time
+Compli/cat/ed
+Computer Music
+Conductor
+Conductor/Blog/26/09/Sign in with ChatGPT
+Conference/ORCwAI/Pt1/1120 Fireside Chat with Gergely Orosz and Addy Osmani
+Conference/ORCwAI/Pt2/1300 Dev Skills in AI-Assisted World – Birgitta Böckeler
+Conference/ORCwAI/Pt3/1445 How Does GenAI Affect Developer Productivity – Chelsea Troy
+Configuration/Management
+Confluence/Agentic-Attribution
+Confluence/How To
+Conscious/ness
+Container
+Containers
+Continuously Variable Transmission
+Conventional Emoji Commits
+Cosine Similarity
+Course/Reweaving Project
+Coway/Airmega/AP-1512HH
+Coway/Airmega/AP-1512HH/UG/02-Parts/Asset
+Coway/Airmega/AP-1512HH/UG/02-Parts/Asset/03-Air-quality-indicator/png
+Coway/Airmega/AP-1512HH/UG/04-Before-Use/Asset
+Coway/Airmega/AP-1512HH/UG/04-Before-Use/Asset/03-Remove-plastic-bags/png
+Coway/Airmega/AP-1512HH/UG/05-Indicators-and-Buttons/Asset/01-Indication-part/png
+Coway/Airmega/AP-1512HH/UG/06-How-to-Use/Asset/01-Power-then-speed/png
+Coway/Airmega/AP-1512HH/UG/07-Adjust-Sensor/Asset
+Coway/Airmega/AP-1512HH/UG/07-Adjust-Sensor/Asset/03-Press-speed/png
+Coway/Airmega/AP-1512HH/UG/08-Cleaning/Asset/01-Open-sensor-cover/png
+Coway/Airmega/AP-1512HH/UG/08-Cleaning/Asset/04-Clean-front-cover/png
+Coway/Airmega/AP-1512HH/UG/08-Cleaning/Asset/07-Remove-pre-filter/png
+Coway/Airmega/AP-1512HH/UG/09-Filter-Replacement/Asset
+Coway/Airmega/AP-1512HH/UG/11-Specification
+Credential Management
+CrowdStrike/Blog/26/01
+Crypto
+Cultural Anthropology
+CursorAI Project Rule GitHub Link
+CursorAI/.cursor/mcp.json
+CursorAI/@/Codebase
+CursorAI/@/Folders
+CursorAI/@/Summarized Composers
+CursorAI/Agent
+CursorAI/Bug
+CursorAI/CLI/26/01
+CursorAI/CLI/Bug/26/03/Session/Killed upon entering k key
+CursorAI/CLI/Q
+CursorAI/Command
+CursorAI/Docs/@ Symbols/@Codebase
+CursorAI/Docs/@ Symbols/@Git
+CursorAI/Docs/@ Symbols/@Web
+CursorAI/Docs/Account/Usage
+CursorAI/Docs/Context
+CursorAI/Fast Requests
+CursorAI/Forum/24/02/Composer Agent Refined Workflow - Detailed Instructions and Example Repo for Practice
+CursorAI/Forum/24/12
+CursorAI/Forum/25/03
+CursorAI/Forum/Post/24
+CursorAI/Forum/Post/25/01
+CursorAI/Forum/User/maxfahl
+CursorAI/How To/Give Instructions to Agent to Execute a VSCode Command
+CursorAI/Idea/Proj Rules GitHub CLI AI SLDC
+CursorAI/Idea/Using Logseq with Project Rules
+CursorAI/MCP/Browser Extension
+CursorAI/Plugin
+CursorAI/Project Rule/Frontmatter/alwaysApply
+CursorAI/Project Rule/Link/Local
+CursorAI/Project Rule/Test/Agent/✅/Find MDC/in Subfolder
+CursorAI/Project Rule/Type/Always
+CursorAI/Project Rule/logseq-asset-linker.mdc
+CursorAI/Project Rule/logseq-flavored-markdown.mdc
+CursorAI/Q/How can I export a conversation to a file in the Cursor desktop app?
+CursorAI/Security
+CursorAI/Settings/General
+CursorAI/Sites
+CursorAI/Technique
+CursorAI/Technique/Logseq
+CursorAI/Technique/Logseq/Summarize Meetings
+CursorAI/Terminal/Q/Why does the Cursor integrated terminal lack a Nerd Font while Ghostty renders one correctly?
+CursorAI/Tutorial
+CursorAI/v/0.46 - Agent is ready and UI Refresh
+CursorAI/v/1
+CursorAI/v0.47
+D-minus-1
+D-sharp-5
+D0
+D6
+DBs
+DMS
+DVC/StackOverflow/19/10
+Data
+Data/Open Semantic Interchange
+Data/Structure
+Database/Schema
+Datascript
+De/centralize
+Declar
+Declar/es
+Declares
+Defect
+Deno/Q/Under what circumstances would I need or want deno installed globally on my machine?
+Dependency/Update/Automation
+Design/Good/Web
+Design/Report/26
+DeterminateSystems
+Dev/Barefoot
+DevContainer Features
+DevContainer/Docker Compose/Concept/Using Docker Compose
+DevContainer/Feature/Lifecycle
+DevContainer/Hook
+DevContainer/Hook/updateContentCommand
+DevContainer/Q
+DevContainer/Report
+DevContainer/Rust/How To/Configure Debugging
+DevContainer/lock.json
+Developing Talent in Young People
+Diagram/ing
+Diataxis Reference Page
+Diataxis/How To/Create a How To
+Digital Garden/Reddit/24
+Digital Twin/Q
+Discourse/GitHub/discourse/.devcontainer
+Distractor
+Docker/Compose
+Docker/Compose/How To/Remove Volumes
+Docker/For Mac
+Document/Source
+Dorian Concept/Music/Recording
+Duplicity
+E2
+E7
+ECMAScript 5
+Earendil Works
+EdTech
+EdTech/Co
+EdTech/Co/Learning Pool/Learning Locker
+EdTech/Co/eLearning Industry/Blog/21
+EdTech/Idea/LearnMark/Q/What precedents exist for LMS-agnostic format
+EdTech/Wiki
+Edith Snugglenut/Music
+Elixir
+Emulation
+Engineering
+EnvVar/.env/tool
+EnvVar/Article/22/08/Analyzing the Hidden Danger of Environment Variables for Keeping Secrets
+Environment Variables
+Equipment
+Equipment/Exercise/Chest Fly Machine
+Equipment/Exercise/Leg Extension Machine
+Equipment/Exercise/Standing Leg Curl Machine
+Etymology
+Event
+Every/Blog/Source Code
+Every/GitHub/compound-engineering-plugin
+Examples
+Exec/ut/able
+Exercise
+Exercise/Body/Cardio/Mile Time Trial
+Exercise/Body/Cardio/Walk
+Exercise/Body/Flexibility/Reverse Tabletop
+Exercise/Body/Strength/Back Squat
+Exercise/Body/Strength/Chin Tuck
+Exercise/Body/Strength/Dumbbell Bench Press
+Exercise/Body/Strength/Forearm Plank
+Exercise/Body/Strength/Hack Squat
+Exercise/Body/Strength/Leg Press
+Exercise/Body/Strength/Overhead Press
+Exercise/Body/Strength/Rear Delt Fly
+Exercise/Body/Strength/Shrug
+Exercise/Body/Strength/Wrist Deviation
+Explanation Page
+Explore vs Exploit Trade-Off
+F-sharp-2
+F-sharp-8
+F3
+F9
+FV
+Fast and Slow
+FastAPI/BackgroundTasks/Q
+FastAPI/Docs/Ref
+FastAPI/GitHub/full-stack-fastapi-template
+FastAPI/Reddit/24/04/Request for sample fastAPI projects github repos
+Feature Flags
+Feynman Point
+File System Link Comparison
+Filmmaker
+FlatFile
+Foam/GitHub
+Font
+Forensics
+FormalCo
+Format/ing
+Fourth party
+Freakonomics Radio
+Freakonomics-Radio/Pod/Series/We-Are-All-Gamers-Now/3/26
+Frust/rat/ion
+G-sharp-0
+G-sharp-6
+G2
+G8
+GItP/A/Log
+GPU
+Game/Cooperative/Find-Design-Principles-for-AI-Built-Software
+Game/Cooperative/Find-Design-Principles-for-AI-Built-Software/Write-the-Rules
+Game/Theory/Winner/Curse
+Game/Video/Dev
+Game/Video/Idea
+Game/Video/Rebels in the Sky
+Gard/en/er
+Gemini 2.5 Pro Experimental
+Gender
+General AI Models
+Ghost in the Patch - Front vs Back House Responsibilities
+Ghost in the Patch Light
+Ghostty/GitHub
+Ghostty/Shell
+Git Worktrees
+GitHub
+GitHub Codespace universal image
+GitHub Fine-Grained Personal Access Token
+GitHub Pages
+GitHub Project Template
+GitHub/API/Q
+GitHub/Action/Doc
+GitHub/Action/Runner/ARM
+GitHub/App/Docs
+GitHub/Auth/OAuth/Scope
+GitHub/Auth/OAuth/Scope/codespace
+GitHub/Auth/OAuth/Scope/public_repo
+GitHub/Auth/OAuth/Scope/read:public_key
+GitHub/Auth/OAuth/Scope/repo_deployment
+GitHub/Auth/OAuth/Scope/write:gpg_key
+GitHub/Auth/Personal/Fine-Grained
+GitHub/CLI/EnvVar
+GitHub/CLI/Extension/gh-sub-issue
+GitHub/CLI/Q/Is it possible to scope gh CLI permissions by directory or repo
+GitHub/CLI/Q/Where-should-gh-store-its-token-on-WSL
+GitHub/CLI/gh/gl2gh
+GitHub/CoPilot/CLI/BYOK
+GitHub/CoPilot/CLI/Q/Why doesn't the GitHub mobile app show a notification for the Copilot CLI device authorization code?
+GitHub/CoPilot/Docs/Tutorial/Coding Agent/Get Best Results
+GitHub/Codespace/Q
+GitHub/Codespace/Q/Does starting tmux in a GitHub Codespace keep it alive?
+GitHub/Codespace/Q/What does the Install App dialog do when opening a GitHub Codespace?
+GitHub/Codespaces
+GitHub/Docs/Actions
+GitHub/Docs/Authentication/Account security/Manage personal access tokens
+GitHub/Issue/Draft
+GitHub/Lum1104
+GitHub/MCP/How To/Set up MCP in Claude Code with 1Password GH Token and mise
+GitHub/MR
+GitHub/Project/Concept
+GitHub/Projects
+GitHub/Repo/How to view the history of a folder
+GitHub/Repo/Template/Report/26/03
+GitHub/Search/How To/Use a Regex or Globbed Path Expression
+GitHub/User/aome510
+GitHub/aptrn
+GitHub/codekiln
+GitHub/codekiln/project
+GitHub/garkimasera
+GitHub/k1LoW
+GitHub/mgmeyers
+GitHub/nikitavoloboev
+GitHub/sihooleebd
+GitHub/vercel/turborepo
+GitHub/zsteinkamp/m4l-typescript-base
+GitP/A/Log/26/09
+GitP/A/Log/26/09/26 Sat - RSS Project/Q/What Backblaze Options would work with Logseq?
+GitP/A/Log/26/10/04 Sun/Dvc for Knowledge Gardens
+GitP/A/Log/26/10/04 Sun/Front v Back Split/Plan/Sep25 Handoff
+GitP/A/Log/26/10/08 Thu - rename October 6 session
+GitP/A/Log/26/11/09-Mon/B2 Asset Links/Render Test
+GitP/A/Log/26/11/19-Thu
+GitP/A/Log/26/11/27-Fri
+GitP/A/Session/24/11
+GitP/A/Session/24/11/19-Tue/Asset/Preset
+GitP/A/Session/24/11/19-Tue/Asset/Preset/C/mfpz
+GitP/A/Session/24/12/04-Wed/Asset
+GitP/A/Session/24/12/04-Wed/Asset/MIDI/Microfreak/mid
+GitP/A/Session/24/12/04-Wed/Asset/Preset/C
+GitP/A/Session/24/12/04-Wed/Asset/Synth/Full/mp3
+GitP/A/Session/26/09/24-Thu/Asset/Synth/Full
+GitP/A/Session/26/09/25-Fri/Asset/Synth/Full
+GitP/A/Session/26/10/06-Tue/Asset/MIDI/Full
+GitP/A/Session/26/10/07-Wed/Asset
+GitP/A/Session/26/10/07-Wed/Asset/Synth/Full/mp3
+GitP/A/Session/26/10/09-Fri/Asset/Preset/399
+GitP/A/Session/26/10/11-Sun/Asset
+GitP/A/Session/26/10/11-Sun/Asset/Synth/Full/mp3
+GitP/A/Session/26/10/12-Mon/Export Log
+GitP/A/Session/26/10/14-Wed/Export Log
+GitP/A/Session/26/10/20-Tue
+GitP/A/Session/26/10/20-Tue/Asset/Audio/Synth-Forward/0000-0540/png
+GitP/A/Session/26/10/20-Tue/Asset/Audio/Synth-Forward/1442-2418/png
+GitP/A/Session/26/10/20-Tue/Asset/Audio/Synth-Forward/3550-4501/png
+GitP/A/Session/26/10/20-Tue/Asset/Audio/Synth-Forward/5421-6023/png
+GitP/A/Session/26/10/20-Tue/Asset/Audio/Synth-Forward/6833-7559/png
+GitP/A/Session/26/10/20-Tue/Asset/Audio/Synth-Forward/7836-9150/png
+GitP/A/Session/26/10/22-Thu/Asset
+GitP/A/Session/26/10/24-Sat
+GitP/A/Session/26/10/24-Sat/Asset/MIDI/Session
+GitP/A/Session/26/10/26-Mon/Asset
+GitP/A/Session/26/10/26-Mon/Asset/MIDI/Session/mid
+GitP/A/Session/26/10/26-Mon/Asset/Preset/119-NoiseBusters/bin
+GitP/A/Session/26/10/29-Thu/Asset
+GitP/A/Session/26/10/29-Thu/Asset/MIDI/Halloween/mid
+GitP/A/Session/26/11/01-Sun/Asset/Audio/Full/mp3
+GitP/A/Session/26/11/06-Fri/Asset/Audio
+GitP/A/Session/26/11/06-Fri/Set
+GitP/A/Session/26/11/06-Fri/Set/Track/1A-Audio
+GitP/A/Session/26/11/06-Fri/Set/Track/2A-Audio
+GitP/A/Session/26/11/06-Fri/Set/Track/4B-Audio
+GitP/A/Session/26/11/06-Fri/Set/Track/commentary
+GitP/A/Session/26/11/07-Sat/Asset
+GitP/A/Session/26/11/14-Sat/Asset/Audio
+GitP/A/Session/26/11/14-Sat/Asset/MIDI/Session
+GitP/A/Session/26/11/14-Sat/Set/Asset/Image/Session-View/png
+GitP/A/Session/26/11/14-Sat/Set/Track/END/END 6
+GitP/A/Session/26/11/14-Sat/Set/Track/POOL PIANO DRUMS- LPP sequencer track 2
+GitP/A/Session/26/11/14-Sat/Set/Track/utility/MF to LPP
+GitP/A/Session/26/11/18-Wed/Asset/Audio/Full/mp3
+GitP/A/Session/26/11/22-Sun/Asset/Audio
+GitP/A/Session/26/11/23-Mon
+GitP/A/Session/26/11/23-Mon/Asset/Audio/Episode/v2/mp3
+GitP/A/Session/26/11/23-Mon/Set/Track/A-Reverb
+GitP/A/Session/26/11/23-Mon/Set/Track/mf1-rec
+GitP/A/Session/26/11/23-Mon/Set/Track/mf3-rec
+GitP/A/Session/26/11/23-Mon/Set/Track/utility/MF to LPP
+GitP/A/Session/26/11/25-Wed/Asset/Audio/Episode/mp3
+GitP/A/Session/26/11/25-Wed/Set/Track/A-Reverb
+GitP/A/Session/26/11/25-Wed/Set/Track/MF2
+GitP/A/Session/26/11/25-Wed/Set/Track/TALK/TALK-MIDI
+GitP/A/Template/LPP-Seq/Asset/Set/als
+GitP/A/Template/LPP-Seq/Set/Track/buffer
+GitP/A/Template/LPP-Seq/Set/Track/mf3-MIDI
+GitP/A/Template/LPP-Seq/Set/Track/utility/SONOBUS BRIDGE
+GitP/A/Template/Pattern A and B/Set/Track
+GitP/A/Template/Pattern A and B/Set/Track/Pattern A
+GitP/A/Template/Pattern A and B/Set/Track/Performance Audio
+GitP/Ceremon/y
+GitP/House/Front
+GitP/Light/Low
+GitP/mise
+GitP/mise/Task
+GitP/mise/Task/ableton
+GitP/mise/Task/ableton/sync
+GitP/mise/Task/media
+GitP/mise/Task/media/upload
+Gitlab/How To/Create a GitLab Container-Registry Read Token and Configure DOCKER_AUTH_CONFIG for private runner image
+Glow/Q/How do I use Glow as a default pager for markdown documents when I'm in a terminal?
+Go/StdLib
+Good Design
+Google AI Edge Eloquent
+Google/AI/Model/Gemini/2.5
+Google/Drive/AI
+Google/Photos/App/Mobile/Bug
+Google/Sheet
+Google/Whitepaper/25/Agentic Companion
+Goose/How To/Use Mise to Set AWS Bedrock Env Vars for Desktop App
+Grain
+GraphQL
+Greatest Of All Time
+Group/Beak/Music/Recording
+Group/Hinge Quartet
+Guqin
+HBR/IdeaCast/25/03/25 The Keys to Great Conversation - ep1019
+HackerNews
+Hammered Dulcimer
+Hard Fork/Pod/26
+Harper Reed
+Hasura
+Hatchery/Article/26
+Heresies
+Horcrux
+Hyprland
+ICMC/25/Installation/Art Gallery/75
+ICMC/25/Installation/Screening/04 Resilience in Color
+ICMC/25/d1/0900 Papers/0900 - 66 Interactive Music Somax2 Flute
+ICMC/25/d1/1400 Concert n02/02  couloirs...
+ICMC/25/d1/1400 Concert n02/07 Soundscape Beyond Black and White
+ICMC/25/d1/1930 Concert n04/03 Echoes of the Machine Mind I
+ICMC/25/d2/1100 Concert n05
+ICMC/25/d2/1100 Concert n05/06 Self-Censorship
+ICMC/25/d2/1100 Concert n06/04 2CUBES
+ICMC/25/d2/1100 Concert n08
+ICMC/25/d2/1100 Concert n08/06 Four Seasons Fragrance
+ICMC/25/d3
+ICMC/25/d3/1700 Concert n10/05 Two Unworkable Contraptions
+ICMC/25/d4/1120 Concert n11/03 Here Comes A Candle To Light You To Bed
+ICMC/25/d4/1120 Concert n12
+ICMC/25/d4/1120 Concert n12/06 Taqsim The Humanity of Arabs
+ICMC/25/d4/1120 Concert n13/01 The Space Between
+ICMC/25/d4/1120 Concert n13/07 Pazhvak Astaneh
+ICMC/25/d4/Club 04
+ICMC/25/d4/Club 04/06 nin
+ICMC/25/d5/1600 Papers 8/B/05 0505 LiveCoding
+ICMC/25/d6/0900 Papers/9/B/02 FLAPIBOX platform for electroacoustic augmentation - Inventing a Versatile Platform for Instrument Augmentation and Electroacoustic Composition
+ICMC/25/d6/1130 Concert 16/06 Meditation I for Patti Cudd
+ICMC/25/d6/1400 Concert 17/03 The Magic Flute
+ICMC/25/d6/1400 Concert 18/06 Migration Script
+IEEE Learning Technology Standards Committee
+IEEE/Std
+IETF
+IMS/APIP
+IMSCC
+Icon
+Idea/Accumulata
+Idea/My
+Idea/Preferences-That-Earn-Interest/Discussion/Analysis/Astra/26
+Idea/Preferences-That-Earn-Interest/Discussion/Analysis/Astra/26/12/15/0607-ET-Measure-what-it-costs-to-write-a-passage-codekiln-keeps
+Idea/Preferences-That-Earn-Interest/Discussion/Analysis/Fable/26/12
+Idea/Preferences-That-Earn-Interest/Discussion/Analysis/Fable/26/12/15/0610-ET-Switch-to-a-cheaper-model-when-codekiln-keeps-its-drafts-as-often-for-less
+Idea/Standard
+Idea/tion
+Impossibility
+Inflation vs Deflation Trade-Off
+Infralovers/Blog
+InkAndSwitch/Essay
+Inodes
+Instrument/Accordion
+Instrument/Dulcimar
+Instrument/Piano
+Instrument/Violin
+Inter-Process Communication
+Interim Computer Museum/Article/25/06/MIT-MC.ARPA
+Internet
+Interoperability
+InvariantLabsAI
+Investigator/Principal
+JIRA
+JIRA/How To
+JIRA/How To/Switch between Boards in a project
+JSON Schema
+JavaScript
+JetBrains/Font
+Jev
+Joplin
+Journalist
+Judaism/Mishnah
+Julius.ai
+JustDo/Blog
+KB
+Key
+Key/Arrow/Down
+Key/Colon
+Key/Escape
+Key/Hyphen
+Key/Mac/Command (⌘)
+Key/Page Down
+Key/Q
+Key/Space
+Key/X
+Kikù Hibino/Music/Recording/Rococo ∞ Echomatter
+Knowledge Bases
+Knowledge/Concept
+Knowledge/Q
+LFRF
+LMS
+LMS/Courses
+LV4AD/Ch/01 Intro and Install
+LV4AD/Ch/03 Getting Around/02 Scrolling the Screen
+LV4AD/Ch/03 Getting Around/03 Counting/Count Prefix Movement
+LV4AD/Ch/03 Getting Around/05 Moving by Words
+LV4AD/Ch/03 Getting Around/07 Line Targets
+LV4AD/Ch/04 Opening Files/01 Introducing File Pickers
+LV4AD/Ch/04 Opening Files/02 Root vs Cwd/Local Change Directory Command
+LV4AD/Ch/04 Opening Files/03 Snacks Explorer/Root vs Cwd Lowercase Uppercase Pattern
+LV4AD/Ch/05 Plugin Basics
+Label/Invada Records
+Label/Warp Records
+LangChain/Academy/LangSmith/M2 Testing and Evals/L2 Evaluators
+LangChain/Academy/LangSmith/Quickstart Essentials
+LangChain/Blog/25/01/Exploring Prompt Optimization
+LangChain/Blog/25/10
+LangChain/Forum/25/09
+LangChain/GitHub/intro-to-langsmith/notebooks/module_2/evaluators.ipynb
+LangChain/How To
+LangChain/Reddit/25
+LangChain/YT/PL/Get Started LangSmith/06 Automations n Online Evaluation
+LangChain/YouTube/25/07
+LangChain/YouTube/26/05/Interrupt 2026 Day 1 Keynote
+LangChain/output_parsers/retry/RetryOutputParser
+LangSmith Annotation Queue
+LangSmith/26/09
+LangSmith/Annotation
+LangSmith/Dataset
+LangSmith/Deployment/Bug/Deployment Modal Closes Abruptly
+LangSmith/Deployment/Q
+LangSmith/Docs/Custom Output Rendering
+LangSmith/Engine
+LangSmith/Evaluator
+LangSmith/MCP
+LangSmith/PromptHub/How To
+LangSmith/PromptHub/Idea/Synctool Library/PRD
+LangSmith/Q/Which LangChain tools manage each part of a LangSmith setup?
+LangSmith/Resource
+LangSmith/Storage
+LangSmith/client
+Langstar/Log
+Latent-Space/Blog
+Latent-Space/Blog/26
+Latent-Space/Pod/24/11/Erik-Schluntz-from-Anthropic-on-SOTA-Agents
+Latent-Space/Pod/25/06/Solomon-Hykes-with-Dagger-to-Contain-Agent-Chaos/Agentic-Impetus
+Launchpad/Custom/Available
+Launchpad/Custom/Available/2-MF-Presets/Asset/Components-editor/png
+Launchpad/Custom/Idea/Control-Rendering-With-Ableton-and-MIDI
+Launchpad/Custom/Pad/Mode/Trigger
+Launchpad/Custom/Slot/5
+Launchpad/Idea/Pick-MicroFreak-Presets-through-Live/Asset
+Launchpad/MIDI
+Launchpad/MIDI/Port/LPProMK3 DIN
+Launchpad/PRG/02 Bootloader/Asset/Bootloader-surface
+Launchpad/PRG/04 Controlling the Surface
+Launchpad/PRG/04 Controlling the Surface/02 Colour Palette/Asset
+Launchpad/PRG/04 Controlling the Surface/03 Flashing Colour/Asset
+Launchpad/PRG/04 Controlling the Surface/04 Pulsing Colour/Asset/Pulsing-waveform/png
+Launchpad/PRG/05 Software Integration/03 DAW Faders
+Launchpad/PRG/05 Software Integration/06 DAW Drumrack
+Launchpad/PRG/05 Software Integration/09 Note Chord Buttons
+Launchpad/PRG/05 Software Integration/12 Factory Custom Modes
+Launchpad/PRG/06 SysEx Command Summary
+Launchpad/Q/Do Custom Modes have pagination for selecting more MicroFreak presets?
+Launchpad/Scale/Q
+Launchpad/Sequencer/Q/How do I launch patterns across tracks as a scene?
+Launchpad/UG/02 Getting Up and Running/01 Easy Start
+Launchpad/UG/02 Getting Up and Running/05 Standalone
+Launchpad/UG/03 Hardware Overview/Asset/02-Launchpad-Pro-rear-connections
+Launchpad/UG/05 Session Mode/01 Ableton Live Session View
+Launchpad/UG/05 Session Mode/02 Session Overview
+Launchpad/UG/05 Session Mode/03 Clip Functions/04 Double Clip Length
+Launchpad/UG/05 Session Mode/04 Track Controls/02 Mute
+Launchpad/UG/05 Session Mode/04 Track Controls/08 Stop Clip
+Launchpad/UG/05 Session Mode/06 Production Controls/03 Tap Tempo
+Launchpad/UG/06 Note Mode/02 Chromatic Mode/Asset
+Launchpad/UG/06 Note Mode/03 Scale Mode/Asset/Scale-Note-Mode-layout/png
+Launchpad/UG/06 Note Mode/06 Drum Mode
+Launchpad/UG/07 Chord Mode
+Launchpad/UG/07 Chord Mode/03 Note Area
+Launchpad/UG/08 Custom Modes/03 Master MIDI Channel
+Launchpad/UG/09 Sequencer
+Launchpad/UG/09 Sequencer/02 Steps View/04 Duplicate Steps
+Launchpad/UG/09 Sequencer/02 Steps View/07 Gate Length/Asset/01-Ten-step-gate-length/png
+Launchpad/UG/09 Sequencer/02 Steps View/09 Ableton Live/Asset/02-Ableton-Live-track-MIDI-channels
+Launchpad/UG/09 Sequencer/02 Steps View/Asset/01-Steps-View-layout/png
+Launchpad/UG/09 Sequencer/03 Patterns View/05 Instant Change
+Launchpad/UG/09 Sequencer/04 Scenes/01 Assign
+Launchpad/UG/09 Sequencer/04 Scenes/Asset/01-Scenes-in-Patterns-View
+Launchpad/UG/09 Sequencer/05 Pattern Settings/Asset
+Launchpad/UG/09 Sequencer/06 Velocity/01 Step Velocity/Asset/01-Velocity-view
+Launchpad/UG/09 Sequencer/07 Probability/01 Edit/Asset/01-Probability-view
+Launchpad/UG/09 Sequencer/08 Mutation/01 Edit/Asset/01-Mutation-view
+Launchpad/UG/09 Sequencer/09 Micro Steps/01 Edit/Asset/01-Micro-Step-editing-view
+Launchpad/UG/09 Sequencer/10 Tempo and Swing/01 Edit/Asset
+Launchpad/UG/09 Sequencer/11 Print to Clip/Asset
+Launchpad/UG/09 Sequencer/11 Print to Clip/Asset/03-Full-Ableton-Live-Lite-track/png
+Launchpad/UG/09 Sequencer/13 Settings/01 Access/Asset
+Launchpad/UG/09 Sequencer/13 Settings/05 MIDI Channel
+Launchpad/UG/10 Setup/02 LED Settings/Asset/LED-Settings-grid/png
+Launchpad/UG/10 Setup/04 Aftertouch Settings/Asset
+Launchpad/UG/10 Setup/05 MIDI Settings/Asset/MIDI-Settings-grid/png
+Launchpad/UG/10 Setup/07 Live and Programmer Mode/Asset
+Launchpad/UG/10 Setup/08 Bootloader Menu/Asset/Bootloader-controls/png
+Launchpad/UG/11 Appendix/01 Default MIDI Mappings/01 Custom 1/Asset/Custom-1-MIDI-map/png
+Launchpad/UG/11 Appendix/01 Default MIDI Mappings/03 Custom 3/Asset
+Launchpad/UG/11 Appendix/01 Default MIDI Mappings/04 Custom 4/Asset/Custom-4-MIDI-map/png
+Launchpad/UG/11 Appendix/01 Default MIDI Mappings/06 Custom 6/Asset
+Launchpad/UG/11 Appendix/01 Default MIDI Mappings/07 Custom 7/Asset/Custom-7-MIDI-map/png
+Launchpad/UG/11 Appendix/01 Default MIDI Mappings/09 Programmer Mode/Asset
+Launchpad/UG/11 Appendix/02 Overlap Layouts/01 Five Finger/Asset/Five-Finger-overlap-layouts
+Launchpad/UG/11 Appendix/02 Overlap Layouts/03 Sequential
+Launchpad/UI/Area/0-Top
+Launchpad/UI/Area/0-Top/4-Note-Button/Shift
+Launchpad/UI/Area/0-Top/6-Custom-Button/Shift
+Launchpad/UI/Area/0-Top/8-Projects-Button/Shift
+Launchpad/UI/Area/1-Left/4-Duplicate-Button
+Launchpad/UI/Area/1-Left/6-Fixed-Length-Button
+Launchpad/UI/Area/1-Left/8-Record-Button/Shift/Capture-MIDI
+Launchpad/UI/Area/3-Right/3-Patterns-Settings-Button
+Launchpad/UI/Area/4-Bottom
+Launchpad/UI/Area/4-Bottom/1-Track-Select/4-Button
+Launchpad/UI/Area/4-Bottom/2-Track-Control/1-Record-Arm-Button
+Launchpad/UI/Area/4-Bottom/2-Track-Control/3-Solo-Button
+Launchpad/UI/Area/4-Bottom/2-Track-Control/6-Sends-Button/Shift
+Launchpad/UI/Area/4-Bottom/2-Track-Control/8-Stop-Clip-Button/Shift
+Launchpad/UI/Area/5-Rear/4-MIDI-In-Jack
+Launchpad/UI/Mode/5-Sequencer
+Launchpad/UI/Mode/5-Sequencer/View
+Launchpad/UI/Mode/5-Sequencer/View/6-Mutation
+Law
+LazyVim File Picker
+LazyVim/Keyshort/Buffer
+LazyVim/Keyshort/Git/Q
+LazyVim/Keyshort/Terminal
+LazyVim/Log/26
+LazyVim/Log/26/12
+LazyVim/Q/Does LazyVim support indenting with tabs the way Logseq expects? If so, how do I indent and de-indent with tabs in markdown?
+LazyVim/Q/How-can-I-turn-off-the-spell-checker-in-Markdown-files-and-default-to-having-it-off
+LazyVim/Q/How-can-Neovim-show-outside-changes-to-a-file-as-they-happen-like-Logseq-VS-Code-JetBrains-and-Obsidian
+LazyVim/Q/How-do-I-quickly-change-Neovims-directory-to-the-Logseq-Encode-Garden-so-the-explorer-shows-it
+LazyVim/Q/In LazyVim, is there a way to quickly see what PRs are open for the repo at my pwd, without leaving vim?
+LazyVim/Q/What is the easiest workflow to look up a file and diff it against another branch?
+LazyVim/Q/Why-does-the-Sidekick-Spell-Review-key-have-no-icon-in-the-keymaps-picker
+LazyVim/Tutorial/Link-a-Logseq-Page-That-Has-No-File-2026-12-14
+LazyVim/Tutorial/Search for a Phrase Across Files/Q/How does the picker split the phrase from the extra rg arguments?
+LazyVim/Tutorial/Use-GitHub-Copilot-in-Neovim-with-sidekick.nvim
+LazyVim/plugins/extras/lang
+LazyVim/plugins/extras/lang/python
+Lazydocker
+Lazygit/26/05/23 Sat Rebase conflict resolution on 2026-05-20 journal
+Lazygit/Keyshort/Copy to clipboard
+Lazygit/Keyshort/Push
+Lazygit/Keyshort/View Recent Repositories
+Lazygit/Q/What are the main keyboard shortcuts for lazygit?
+Learning Engineering
+Learning/Concept
+Learning/Idea/26/03/Terminal toolbelt learning/Proto Session
+Lectora
+Lexicographic/Order
+LiaScript/Blog/25/03/Automating LiaScript Transformations on GitHub with Enhanced Workflows and Asset Generation
+Library/Science/Classification/Dewey
+Lightroom
+Lightroom/Classic/Keyshort/Library/Flag photo as pick
+Lightroom/Classic/Keyshort/Managing Photos and Catalogs/Show in Explorer and Finder
+Linters
+Linux/Distro/Ubuntu
+Listen/Again
+LobsteRS
+LobsteRS/User/vpr
+LocalSend
+Logitech/Mouse
+Logseq
+Logseq Entities
+Logseq Favorites
+Logseq Flashcards
+Logseq Flavored Markdown
+Logseq Journal
+Logseq Namespaces
+Logseq Pages
+Logseq Proxy Page
+Logseq Slideshow
+Logseq Slideshows
+Logseq/AI
+Logseq/AI/Deep Research
+Logseq/AI/Deep Research/Report
+Logseq/AI/Deep Research/Report/Github Action Idea
+Logseq/Best Practice
+Logseq/Best Practice/Entity should be parent namespace of identity on other sites
+Logseq/Best Practice/Utilize Date Namespacing Under Entity Name
+Logseq/Block
+Logseq/Block/Attribute
+Logseq/Block/Attribute/collapsed
+Logseq/Block/Id
+Logseq/Bug
+Logseq/Bug/Cannot Copy Block with Block Quote of Numbered List
+Logseq/Concept
+Logseq/Concept/Logical-Page
+Logseq/Configuration
+Logseq/DB
+Logseq/DB/Alternative
+Logseq/DB/FAQ
+Logseq/DB/FAQ/Unofficial
+Logseq/Date
+Logseq/Doc
+Logseq/Doc/slide
+Logseq/Docs
+Logseq/Docs/The basics of block references
+Logseq/Docs/term
+Logseq/Docs/term/block
+Logseq/Entity
+Logseq/Entity/AI
+Logseq/Entity/AI/Improvement
+Logseq/Entity/AI/Leaderboard
+Logseq/Entity/AI/Model
+Logseq/Entity/AI/Model/Doc
+Logseq/Entity/AI/Model/Doc/API
+Logseq/Entity/AI/Model/Doc/Analysis
+Logseq/Entity/Abbreviation
+Logseq/Entity/Ableton
+Logseq/Entity/Ableton/Device
+Logseq/Entity/Ableton/Device/Max
+Logseq/Entity/Ableton/Project
+Logseq/Entity/Ableton/Set
+Logseq/Entity/Ableton/Track
+Logseq/Entity/Ableton/Track/Group
+Logseq/Entity/Ableton/Track/Track
+Logseq/Entity/Ableton/Trait
+Logseq/Entity/Agent
+Logseq/Entity/Article
+Logseq/Entity/Article/Blog
+Logseq/Entity/Asset
+Logseq/Entity/Asset/B2
+Logseq/Entity/Asset/Frontmatter
+Logseq/Entity/Asset/Frontmatter/duration-seconds
+Logseq/Entity/Axiom
+Logseq/Entity/Book
+Logseq/Entity/Book/Section
+Logseq/Entity/Book/Section/Level 1
+Logseq/Entity/Book/Section/Level 2
+Logseq/Entity/Book/Section/Level 3
+Logseq/Entity/Book/Section/Level 4
+Logseq/Entity/Book/User Guide
+Logseq/Entity/CLI
+Logseq/Entity/CLI/Command
+Logseq/Entity/CLI/Flag
+Logseq/Entity/Card
+Logseq/Entity/Collection
+Logseq/Entity/Color
+Logseq/Entity/Color/Theme
+Logseq/Entity/Company
+Logseq/Entity/Concept
+Logseq/Entity/Conference
+Logseq/Entity/Course
+Logseq/Entity/Course/Syllabus
+Logseq/Entity/Decision
+Logseq/Entity/Definition
+Logseq/Entity/Definition/Discussion
+Logseq/Entity/Diataxis
+Logseq/Entity/Diataxis/Explanation
+Logseq/Entity/Diataxis/How To
+Logseq/Entity/Diataxis/Reference
+Logseq/Entity/Diataxis/Tutorial
+Logseq/Entity/Discussion
+Logseq/Entity/Dotfiles
+Logseq/Entity/Dotfiles/Dep
+Logseq/Entity/Dotfiles/Dep/Frontmatter
+Logseq/Entity/Dotfiles/Dep/Frontmatter/dotfiles-dep-stage
+Logseq/Entity/Dotfiles/Dep/Frontmatter/dotfiles-dep-stage/1 - Incubating
+Logseq/Entity/Dotfiles/Dep/Frontmatter/dotfiles-dep-stage/2 - Researching
+Logseq/Entity/Dotfiles/Dep/Frontmatter/dotfiles-dep-stage/3 - Shortlisted
+Logseq/Entity/Dotfiles/Dep/Frontmatter/dotfiles-dep-stage/4 - Vetting
+Logseq/Entity/Dotfiles/Dep/Frontmatter/dotfiles-dep-stage/5 - Selected
+Logseq/Entity/Dotfiles/Dep/Frontmatter/dotfiles-dep-stage/Adopted
+Logseq/Entity/Dotfiles/Dep/Frontmatter/dotfiles-dep-stage/Declined
+Logseq/Entity/Dotfiles/Dep/Frontmatter/dotfiles-dep-stage/Retired
+Logseq/Entity/Dotfiles/Dep/Idea
+Logseq/Entity/Dotfiles/Dependency
+Logseq/Entity/Equipment
+Logseq/Entity/Exercise
+Logseq/Entity/Exercise/Body
+Logseq/Entity/Exercise/Body/Cardio
+Logseq/Entity/Exercise/Body/Flexibility
+Logseq/Entity/Exercise/Body/Strength
+Logseq/Entity/Exercise/Music
+Logseq/Entity/Exercise/Music/Piano
+Logseq/Entity/Feed
+Logseq/Entity/Feed/Subscribed
+Logseq/Entity/Field of Study
+Logseq/Entity/File
+Logseq/Entity/File/Format
+Logseq/Entity/Font
+Logseq/Entity/Forum
+Logseq/Entity/Forum/Post
+Logseq/Entity/Frontmatter
+Logseq/Entity/Frontmatter/Definition
+Logseq/Entity/Game
+Logseq/Entity/Game/Type
+Logseq/Entity/Hardware
+Logseq/Entity/Hardware/Adapter
+Logseq/Entity/Hardware/Air-Purifier
+Logseq/Entity/Hardware/Audio
+Logseq/Entity/Hardware/Audio/Mixer
+Logseq/Entity/Hardware/Audio/Speaker
+Logseq/Entity/Hardware/Cable
+Logseq/Entity/Hardware/Connector
+Logseq/Entity/Hardware/Connector/Audio
+Logseq/Entity/Hardware/Storage
+Logseq/Entity/Hierarchy
+Logseq/Entity/Hierarchy/Discussion
+Logseq/Entity/Hierarchy/Discussion/Analysis
+Logseq/Entity/Hierarchy/Discussion/Analysis/Opus
+Logseq/Entity/Hierarchy/Discussion/Analysis/Opus/26
+Logseq/Entity/Hierarchy/Discussion/Analysis/Opus/26/10
+Logseq/Entity/Hierarchy/Discussion/Analysis/Opus/26/10/01
+Logseq/Entity/Hierarchy/Discussion/Analysis/Opus/26/10/01/0611 ET Mark each page with the most specific entity in each lineage
+Logseq/Entity/Hierarchy/Frontmatter
+Logseq/Entity/Hierarchy/Frontmatter/Type
+Logseq/Entity/Hierarchy/Frontmatter/Type/extends
+Logseq/Entity/Hierarchy/Frontmatter/Type/part-of
+Logseq/Entity/Identity
+Logseq/Entity/Identity/Frontmatter
+Logseq/Entity/Identity/Frontmatter/identity-of
+Logseq/Entity/Identity/Music
+Logseq/Entity/Identity/Music/Band
+Logseq/Entity/Key
+Logseq/Entity/Keyshort
+Logseq/Entity/Launchpad
+Logseq/Entity/Launchpad/Custom
+Logseq/Entity/Launchpad/Custom/Mode
+Logseq/Entity/Launchpad/Custom/Slot
+Logseq/Entity/Log
+Logseq/Entity/Log/26
+Logseq/Entity/Log/26/10
+Logseq/Entity/Log/26/10/05 Mon - Mise Tasks Accompany Logseq Proxies
+Logseq/Entity/Log/26/10/05 Mon - Mise Tasks Accompany Logseq Proxies/Plan
+Logseq/Entity/MIDI
+Logseq/Entity/MIDI/Port
+Logseq/Entity/Mise
+Logseq/Entity/Mise/Task
+Logseq/Entity/Movie
+Logseq/Entity/Music
+Logseq/Entity/Music/Form
+Logseq/Entity/Music/Form/Discussion
+Logseq/Entity/Music/Label
+Logseq/Entity/Music/Note
+Logseq/Entity/Music/Note/Frontmatter
+Logseq/Entity/Music/Note/Frontmatter/midi-note
+Logseq/Entity/Music/Performance
+Logseq/Entity/Music/Performance/Preparation
+Logseq/Entity/Music/Recording
+Logseq/Entity/Music/Recording/Frontmatter
+Logseq/Entity/Music/Recording/Frontmatter/performer
+Logseq/Entity/Music/Recording/Frontmatter/record-label
+Logseq/Entity/Music/Scale
+Logseq/Entity/Music/Scale/Discussion
+Logseq/Entity/Music/Scale/Frontmatter
+Logseq/Entity/Music/Scale/Frontmatter/scale-semitones-above-tonic
+Logseq/Entity/Music/Sheet
+Logseq/Entity/Music/Sheet/Piano
+Logseq/Entity/Music/Work
+Logseq/Entity/Music/Work/Frontmatter
+Logseq/Entity/Music/Work/Frontmatter/music-form
+Logseq/Entity/Named Law
+Logseq/Entity/Organization
+Logseq/Entity/Package
+Logseq/Entity/Package/Manager
+Logseq/Entity/Paradigm
+Logseq/Entity/Person
+Logseq/Entity/Person/Character
+Logseq/Entity/Person/Knowledge Gardener
+Logseq/Entity/Person/Maker
+Logseq/Entity/Person/Maker/Art
+Logseq/Entity/Person/Maker/Art/Sound
+Logseq/Entity/Person/Maker/Discussion
+Logseq/Entity/Person/Maker/Music
+Logseq/Entity/Person/Maker/Music/Arrangement
+Logseq/Entity/Person/Maker/Music/Composition
+Logseq/Entity/Person/Maker/Music/Composition/Song
+Logseq/Entity/Person/Maker/Music/Performance
+Logseq/Entity/Person/Maker/Music/Performance/Conducting
+Logseq/Entity/Person/Maker/Music/Production
+Logseq/Entity/Person/Maker/Music/Tech
+Logseq/Entity/Person/Maker/Music/Theory
+Logseq/Entity/Person/Music
+Logseq/Entity/Person/Music/ian
+Logseq/Entity/Person/Musician
+Logseq/Entity/Person/Professor
+Logseq/Entity/Podcast
+Logseq/Entity/Podcast/Episode
+Logseq/Entity/Podcast/Episode/Frontmatter
+Logseq/Entity/Podcast/Episode/Frontmatter/podcast-guid
+Logseq/Entity/Podcast/Episode/Frontmatter/podcast-published-at
+Logseq/Entity/Podcast/Episode/GitP
+Logseq/Entity/Podcast/Episode/GitP/A
+Logseq/Entity/Podcast/Episode/GitP/A/Frontmatter
+Logseq/Entity/Podcast/Episode/GitP/A/Frontmatter/public
+Logseq/Entity/Podcast/Episode/GitP/A/Layer
+Logseq/Entity/Podcast/Episode/GitP/A/mise
+Logseq/Entity/Podcast/Episode/GitP/A/mise/Task
+Logseq/Entity/Podcast/Episode/GitP/A/mise/Task/ableton
+Logseq/Entity/Podcast/Episode/GitP/A/mise/Task/ableton/locators
+Logseq/Entity/Podcast/Episode/GitP/A/mise/Task/ableton/locators/sync
+Logseq/Entity/Preset
+Logseq/Entity/Preset/Synth
+Logseq/Entity/Preset/Synth/Frontmatter
+Logseq/Entity/Preset/Synth/Frontmatter/preset-synth-file
+Logseq/Entity/Preset/Synth/Frontmatter/preset-synth-file-sha256
+Logseq/Entity/Preset/Synth/Frontmatter/preset-synth-origin
+Logseq/Entity/Preset/Synth/Frontmatter/preset-synth-origin/Custom
+Logseq/Entity/Preset/Synth/Frontmatter/preset-synth-origin/Factory
+Logseq/Entity/Preset/Synth/Frontmatter/preset-synth-origin/Unknown
+Logseq/Entity/Preset/Synth/Microfreak
+Logseq/Entity/Preset/Synth/Microfreak/Frontmatter
+Logseq/Entity/Preset/Synth/Microfreak/Frontmatter/preset-synth-microfreak-category
+Logseq/Entity/Preset/Synth/Microfreak/Frontmatter/preset-synth-microfreak-category/Bass
+Logseq/Entity/Preset/Synth/Microfreak/Frontmatter/preset-synth-microfreak-category/Brass
+Logseq/Entity/Preset/Synth/Microfreak/Frontmatter/preset-synth-microfreak-category/Keys
+Logseq/Entity/Preset/Synth/Microfreak/Frontmatter/preset-synth-microfreak-category/Lead
+Logseq/Entity/Preset/Synth/Microfreak/Frontmatter/preset-synth-microfreak-category/Organ
+Logseq/Entity/Preset/Synth/Microfreak/Frontmatter/preset-synth-microfreak-category/Pad
+Logseq/Entity/Preset/Synth/Microfreak/Frontmatter/preset-synth-microfreak-category/Percussion
+Logseq/Entity/Preset/Synth/Microfreak/Frontmatter/preset-synth-microfreak-category/SFX
+Logseq/Entity/Preset/Synth/Microfreak/Frontmatter/preset-synth-microfreak-category/Sequence
+Logseq/Entity/Preset/Synth/Microfreak/Frontmatter/preset-synth-microfreak-category/Strings
+Logseq/Entity/Preset/Synth/Microfreak/Frontmatter/preset-synth-microfreak-category/Template
+Logseq/Entity/Preset/Synth/Microfreak/Frontmatter/preset-synth-microfreak-category/Vocoder
+Logseq/Entity/Preset/Synth/Microfreak/Frontmatter/preset-synth-microfreak-initialized
+Logseq/Entity/Preset/Synth/Microfreak/Frontmatter/preset-synth-microfreak-name
+Logseq/Entity/Preset/Synth/Microfreak/Frontmatter/preset-synth-microfreak-number
+Logseq/Entity/Preset/Synth/Microfreak/Frontmatter/preset-synth-microfreak-on-device
+Logseq/Entity/Preset/Synth/Microfreak/Frontmatter/preset-synth-microfreak-oscillator-type
+Logseq/Entity/Preset/Synth/Microfreak/Frontmatter/preset-synth-microfreak-parameter-payload-sha256
+Logseq/Entity/Preset/Synth/Microfreak/Frontmatter/preset-synth-microfreak-vcf-cutoff-raw-hex
+Logseq/Entity/Preset/Synth/Microfreak/Frontmatter/preset-synth-microfreak-vcf-reso-raw-hex
+Logseq/Entity/Preset/Synth/Microfreak/Frontmatter/preset-synth-microfreak-vco-type-raw-hex
+Logseq/Entity/Proxy
+Logseq/Entity/Proxy/Page
+Logseq/Entity/Proxy/Page/Frontmatter
+Logseq/Entity/Proxy/Page/Frontmatter/logseq-proxy-codeforge-url
+Logseq/Entity/Proxy/Page/Frontmatter/logseq-proxy-last-sync-date
+Logseq/Entity/Proxy/Page/Frontmatter/logseq-proxy-url
+Logseq/Entity/Proxy/Page/mise
+Logseq/Entity/Proxy/Page/mise/Task
+Logseq/Entity/Proxy/Page/mise/Task/docs
+Logseq/Entity/Proxy/Page/mise/Task/docs/serve
+Logseq/Entity/Proxy/Page/mise/Task/sync
+Logseq/Entity/Purchase
+Logseq/Entity/Question
+Logseq/Entity/Quote
+Logseq/Entity/Repo
+Logseq/Entity/Repo/Awesome
+Logseq/Entity/Security
+Logseq/Entity/Security/Attack
+Logseq/Entity/Security/Vuln
+Logseq/Entity/Security/Vulnerability
+Logseq/Entity/Series
+Logseq/Entity/Software
+Logseq/Entity/Software/Distribution
+Logseq/Entity/Software/Distro
+Logseq/Entity/Software/Extension
+Logseq/Entity/Software/Feature
+Logseq/Entity/Software/Option
+Logseq/Entity/Software/Plugin
+Logseq/Entity/Software/Plugin/Collection
+Logseq/Entity/Software/Product
+Logseq/Entity/Software/Product/Tier
+Logseq/Entity/Software/Project
+Logseq/Entity/Software/Version
+Logseq/Entity/Standard
+Logseq/Entity/Term
+Logseq/Entity/Term/Acronym
+Logseq/Entity/Term/Portmanteau
+Logseq/Entity/Time
+Logseq/Entity/Time/Date
+Logseq/Entity/Time/Year
+Logseq/Entity/Time/Year/Todos
+Logseq/Entity/Trade-Off
+Logseq/Entity/Trade-Off/Component
+Logseq/Entity/UI
+Logseq/Entity/UI/Area
+Logseq/Entity/UI/Control
+Logseq/Entity/UI/Control/Kind
+Logseq/Entity/UI/Control/Setting
+Logseq/Entity/UX
+Logseq/Entity/UX/Pattern
+Logseq/Entity/Website
+Logseq/Entity/Website/Collection
+Logseq/Entity/Wishlist
+Logseq/Entity/YouTube
+Logseq/Entity/YouTube/Playlist
+Logseq/Entity/software-project
+Logseq/Favorite
+Logseq/Flashcard
+Logseq/Flashcard/Bug
+Logseq/Flashcard/Bug/Blank Flashcards
+Logseq/Flashcard/Review
+Logseq/Flashcard/Review/Favorite
+Logseq/Flashcard/Review/Favorite/Ableton-Live
+Logseq/Flashcard/Review/Favorite/Codex
+Logseq/Flashcard/Review/Favorite/DevContainer
+Logseq/Flashcard/Review/Favorite/LazyVim
+Logseq/Flashcard/Review/Favorite/Lazygit
+Logseq/Flashcard/Review/Favorite/Obsidian
+Logseq/Flashcard/Review/Favorite/Zoxide
+Logseq/Flashcard/Review/Favorite/chezmoi
+Logseq/Flashcard/Review/Favorite/fzf
+Logseq/Flashcard/Review/Favorite/mise
+Logseq/Flashcard/Review/Favorite/nvim
+Logseq/Flashcard/Review/Favorite/rg
+Logseq/Flashcard/Review/Favorite/tmux
+Logseq/Flashcard/Review/Favorite/vim
+Logseq/Flashcard/Review/Favorite/yazi
+Logseq/Flavored Markdown
+Logseq/Forum
+Logseq/Forum/23
+Logseq/Forum/23/06
+Logseq/Forum/23/06/Logseq Markdown Reference Links and Footnotes
+Logseq/Forum/24
+Logseq/Forum/24/12
+Logseq/Forum/24/12/This chart shows what makes Logseq unique
+Logseq/Forum/25
+Logseq/Forum/25/04
+Logseq/Forum/25/04/MCP Server for Logseq
+Logseq/Forum/User
+Logseq/Forum/User/Luhmann
+Logseq/Frontmatter
+Logseq/Frontmatter/alias
+Logseq/Frontmatter/created-by-identities
+Logseq/Frontmatter/date-created
+Logseq/Frontmatter/github-link
+Logseq/Frontmatter/logseq-created-time-year
+Logseq/Frontmatter/logseq-entity
+Logseq/Frontmatter/see-also
+Logseq/Frontmatter/tags
+Logseq/Frontmatter/via
+Logseq/Garden
+Logseq/How To
+Logseq/How To/Collapse Linked References By Default
+Logseq/How To/Create a Markdown Footnote
+Logseq/How To/Create an Agenda using Cursor and an ics file
+Logseq/Idea
+Logseq/Idea/Logseq MCP
+Logseq/Idea/Neo4J and GraphRAG
+Logseq/Idea/Proxy
+Logseq/Idea/Rust Rewrite
+Logseq/Journal
+Logseq/Journal/Editorial headings
+Logseq/Journal/Section
+Logseq/Journal/Section/Friction
+Logseq/Keyshort
+Logseq/Keyshort/Add to or remove from favorites
+Logseq/Link
+Logseq/Link/Labeled Wikilink
+Logseq/Logseq Dir
+Logseq/Logseq Dir/custom.css
+Logseq/MCP
+Logseq/MCP/Server
+Logseq/MCP/Server/JS
+Logseq/MCP/Server/JS/@joelhooks
+Logseq/MCP/Server/JS/@joelhooks/logseq-mcp-tools
+Logseq/MCP/Server/Py
+Logseq/MCP/Server/Py/apw124
+Logseq/MCP/Server/Py/apw124/logseq-mcp
+Logseq/MCP/Server/Py/ergut
+Logseq/MCP/Server/Py/ergut/mcp-logseq-server
+Logseq/MCP/Server/Py/gustavo-meilus
+Logseq/MCP/Server/Py/gustavo-meilus/logseq-api-mcp
+Logseq/MCP/Server/Py/mcp-server-logseq
+Logseq/MCP/Server/Py/ruliana
+Logseq/MCP/Server/Py/ruliana/mcp-pkm-logseq
+Logseq/MCP/Server/Survey
+Logseq/MCP/Server/Survey/Report
+Logseq/Math
+Logseq/Namespace
+Logseq/Namespaces
+Logseq/NeoVim
+Logseq/NeoVim/LSP
+Logseq/OG
+Logseq/Page
+Logseq/Plugin
+Logseq/Plugin/logseq-fenced-code-plus
+Logseq/Pref
+Logseq/Pref/Page
+Logseq/Pref/Page/Name
+Logseq/Pref/Page/Name/Identifier
+Logseq/Priority
+Logseq/Proj
+Logseq/Proj/LsqMCP
+Logseq/Proj/LsqMCP/PRD
+Logseq/Proxy
+Logseq/Publish
+Logseq/Publish/Explanation
+Logseq/Publish/Explanation/Options for Hosting Larger Files
+Logseq/Publish/How To
+Logseq/Publish/How To/Publish with a Theme
+Logseq/Publish/Workaround for Storage
+Logseq/Q
+Logseq/Q/Can the graph view be disabled?
+Logseq/Q/What data does srs-of-matrix.edn store in a Logseq graph?
+Logseq/Q/When using Logseq GUI is there a keyshort that will take me to the parent of a page?
+Logseq/Q/Will Logseq render relative markdown links? What about if a page is renamed, will it refactor relative markdown links to that page?
+Logseq/Queries
+Logseq/Reddit
+Logseq/Reddit/25
+Logseq/Reddit/25/03
+Logseq/Reddit/25/03/Lost hope in logseq
+Logseq/Roadmap
+Logseq/Roadmap/Public
+Logseq/Slideshow
+Logseq/Slideshow/How To
+Logseq/Slideshow/How To/Create a Logseq Slideshow
+Logseq/Slideshow/How To/Present a Slideshow with Keyboard Shortcuts
+Logseq/Tags
+Logseq/Task
+Logseq/Unlinked-References
+Logseq/config.edn
+Logseq/config.edn/:ref
+Logseq/config.edn/:ref/default-open-blocks-level
+Logseq/config.edn/:ref/linked-references-collapsed-threshold
+Logseq/mise
+Logseq/mise/Task
+Logseq/mise/Task/check-page-names
+Logseq/mise/Task/fix-wikilink-labels
+Logseq/npm
+Logseq/npm/@logseq
+Logseq/npm/@logseq/nbb-logseq
+Logseq/nvim
+Logseq/nvim/Cheat-Sheet
+Logseq/v
+Logseq/v/0
+Logseq/v/0/10
+Logseq/v/0/10/15
+Logseq/v/2
+Logseq/v/2/0
+Logseq/v/2/0/1
+LogseqDB
+Loss
+Lossy
+MCP
+MCP/Atlassian/Q/Can I authenticate without loading the server into context
+MCP/Doc/How To/Set up with mise and Claude Code with Langgraph llms.txt
+MCP/GitHub/create-python-server
+MCP/GitHub/quickstart-resources
+MCP/Idea/MCP Metatool
+MCP/Server/Attack/Root Problem/Attacker Compromised MCP Server
+MCP/Server/Attack/Root Problem/MCP Server from Ethically Dubious Entity
+MCP/npm
+MIDI/Bank-Select-and-Program-Change
+MIDI/Pitch-Bend
+MIDI/Q/Why-can-a-Program-Change-only-reach-128-presets
+MIT/Blog/25/07
+MIT/Conference/IIA/25/04/15
+MITM
+MSI/Storage/SPATIUM M470 PRO
+Mac/App/WisprFlow
+Mac/OS/App/Management/Popup/Q/What happens when a terminal pop up that triggers this dialog
+Mac/OS/Q/How can I open a particular system setting from the command line?
+MacOS
+MacOS/Concept
+MacOS/Keyshort
+Machine Gods/Pod/26
+Machine Learning
+Making/Music/Log
+Making/Music/Log/26/09/21 Mon - iPad Microfreak Session 2
+Making/Music/Log/26/10/09 Fri
+Making/Music/Log/26/10/25 Sun/Asset
+Making/Music/Log/26/10/25 Sun/Asset/Notebook/Yellow-03
+Making/Music/Log/26/10/26-Mon/Asset/Notebook/Yellow-04/jpg
+Making/Music/Log/26/10/26-Mon/Asset/Notebook/Yellow-07/jpg
+Making/Music/Log/26/10/26-Mon/Asset/Notebook/Yellow-10/jpg
+Making/Music/Log/26/10/30 Fri/Asset/Notebook/Yellow-14
+Making/Music/Log/26/10/31-Sat/Asset/Notebook
+Making/Music/Log/26/11/02-Mon/Asset
+Making/Music/Log/26/11/06-Fri
+Man in the Middle Attack
+Markdown/Code
+Markdown/Flavor/Github
+Markdown/Flavor/Logseq
+Markdown/Guide/Extended Syntax
+Markdown/Idea/25/07/Metalibrary to enable schema to markdown syntax formatting using LLMs
+Markdown/Q/Can-fold-state-live-in-the-Markdown-file-so-Obsidian-Logseq-and-Neovim-show-the-same-folds-and-write-them-back
+Markdown/Q/Which two existing tools could lint Obsidian, Logseq and regular Markdown in a pre-commit hook an AI calls?
+Markdown/Tool/Evaluation
+Markup Language
+Mastodon/GitHub/mastodon/.devcontainer
+McKinsey
+MediaWiki
+Mermaid Diagram
+Merveilles Webring
+Meta
+Meta/Model/Muse/Spark/1/3
+Mice
+Microfreak/CLI/Preset metadata over USB
+Microfreak/Log/26
+Microfreak/MIDI/Port/Arturia MicroFreak
+Microfreak/Patch/Write a patch
+Microfreak/Preset/001 NervousKeys/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/003 Trance/Asset
+Microfreak/Preset/004 Ether/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/006 Aft-WavPad/Asset
+Microfreak/Preset/007 Brd But Arp/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/009 261e/Asset
+Microfreak/Preset/010 Raverz/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/012 Darkstream/Asset
+Microfreak/Preset/013 Pikdown/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/015 PolyBells/Asset
+Microfreak/Preset/016 Voidom/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/018 Chip/Asset
+Microfreak/Preset/019 BrightBinary/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/021 Short Strings/Asset
+Microfreak/Preset/022 BouncKeyPara/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/024 Stan2/Asset
+Microfreak/Preset/025 808 St8 M8/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/027 Nost/Asset
+Microfreak/Preset/028 Daft/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/030 HarmonicTuneUp/Asset
+Microfreak/Preset/031 Ixos/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/033 Organism/Asset
+Microfreak/Preset/034 Corrosion/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/036 Rollie Lov/Asset
+Microfreak/Preset/037 Chunk/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/039 Nostromo/Asset
+Microfreak/Preset/040 Disrespectful/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/042 Hoss/Asset
+Microfreak/Preset/043 IDm5/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/045 Lottreux/Asset
+Microfreak/Preset/046 XnastX/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/048 VintageEdge/Asset
+Microfreak/Preset/049 Sci Organ/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/051 Solitude/Asset
+Microfreak/Preset/052 Ringussion/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/054 Michtack/Asset
+Microfreak/Preset/055 Analordic/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/057 Hollows/Asset
+Microfreak/Preset/058 Junk.J/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/060 Unstable Solo/Asset
+Microfreak/Preset/061 AftrBlush/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/063 Kendrok/Asset
+Microfreak/Preset/064 Mood/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/066 Vanarx/Asset
+Microfreak/Preset/067 Angels/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/069 3opeR/Asset
+Microfreak/Preset/070 Cliched Things/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/072 Buzzsaw/Asset
+Microfreak/Preset/073 S.H Ld/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/075 Saying Goodbye/Asset
+Microfreak/Preset/076 AutoCHILL/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/079 ArpZap
+Microfreak/Preset/080 Traditon/Asset/Device-Read-2026-10-25
+Microfreak/Preset/082 Over Me
+Microfreak/Preset/083 Leeds Strings/Asset/Device-Read-2026-10-25
+Microfreak/Preset/085 Arp 2ol9
+Microfreak/Preset/086 Whimsy/Asset/Device-Read-2026-10-25
+Microfreak/Preset/088 D-Funk
+Microfreak/Preset/089 Kleo/Asset/Device-Read-2026-10-25
+Microfreak/Preset/091 Cathil
+Microfreak/Preset/092 Smooth Pd/Asset/Device-Read-2026-10-25
+Microfreak/Preset/094 Gloudal
+Microfreak/Preset/095 Boers/Asset/Device-Read-2026-10-25
+Microfreak/Preset/097 SH Stutter
+Microfreak/Preset/098 Lo-FiOrgan/Asset/Device-Read-2026-10-25
+Microfreak/Preset/100 Tinnendo
+Microfreak/Preset/101 Etna 01/Asset/Device-Read-2026-10-25
+Microfreak/Preset/103 Padel
+Microfreak/Preset/104 Wait.../Asset/Device-Read-2026-10-25
+Microfreak/Preset/106 Clave String
+Microfreak/Preset/107 Arame/Asset/Device-Read-2026-10-25
+Microfreak/Preset/109 VeloSparklz
+Microfreak/Preset/110 F-Back/Asset/Device-Read-2026-10-25
+Microfreak/Preset/112 Anlg
+Microfreak/Preset/113 D3 Chords/Asset/Device-Read-2026-10-25
+Microfreak/Preset/115 Notobeat
+Microfreak/Preset/116 Analog Chaser/Asset/Device-Read-2026-10-25
+Microfreak/Preset/118 Fight
+Microfreak/Preset/119 NoiseBusters/Asset/Device-Read-2026-10-25
+Microfreak/Preset/121 Fat Moves
+Microfreak/Preset/122 Simon Says/Asset/Device-Read-2026-10-25
+Microfreak/Preset/124 Luna5
+Microfreak/Preset/125 Amigras/Asset/Device-Read-2026-10-25
+Microfreak/Preset/127 Filicophyta
+Microfreak/Preset/128 KickBass/Asset/Device-Read-2026-10-25
+Microfreak/Preset/130 Sprt Brth
+Microfreak/Preset/131 Colik/Asset/Device-Read-2026-10-25
+Microfreak/Preset/133 Malfunction
+Microfreak/Preset/134 Qbit Brass/Asset/Device-Read-2026-10-25
+Microfreak/Preset/136 Chip Thunder
+Microfreak/Preset/137 Solide/Asset/Device-Read-2026-10-25
+Microfreak/Preset/139 Long FM Bass
+Microfreak/Preset/140 Hats maker/Asset/Device-Read-2026-10-25
+Microfreak/Preset/142 Kick A
+Microfreak/Preset/143 Kick B/Asset/Device-Read-2026-10-25
+Microfreak/Preset/145 Hihat B
+Microfreak/Preset/146 Snare Seq 1/Asset/Device-Read-2026-10-25
+Microfreak/Preset/148 Mad Drums
+Microfreak/Preset/149 Colt/Asset/Device-Read-2026-10-25
+Microfreak/Preset/151 The Unstable
+Microfreak/Preset/153 Pig/Asset
+Microfreak/Preset/154 Old Tapes/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/156 Prosper/Asset
+Microfreak/Preset/157 Ice Cold/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/159 Snow Man/Asset
+Microfreak/Preset/160 Incoming Ship/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/162 Roid/Asset
+Microfreak/Preset/163 Sausage Bass/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/165 Kick N Hard/Asset
+Microfreak/Preset/166 Rnd Rytm Arp/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/168 Arpic/Asset
+Microfreak/Preset/169 Pats/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/171 Prof/Asset
+Microfreak/Preset/172 Snare Four/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/174 Auster/Asset
+Microfreak/Preset/175 Wuuut/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/177 Square Poly/Asset
+Microfreak/Preset/178 Keys 1/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/180 7th Keys/Asset
+Microfreak/Preset/181 Toy Piano/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/183 JP Strings/Asset
+Microfreak/Preset/184 Xylophone/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/186 Strings 2/Asset
+Microfreak/Preset/187 KarpluStrings/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/189 Brass 1/Asset
+Microfreak/Preset/190 Brass 2/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/192 Organ 1/Asset
+Microfreak/Preset/193 Organ 2/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/195 Night Organ/Asset
+Microfreak/Preset/196 Chorgan/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/198 Lucky Lead/Asset
+Microfreak/Preset/199 FM Bass/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/201 Square Bass/Asset
+Microfreak/Preset/202 Acid Bass 2/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/204 Simple Sub/Asset
+Microfreak/Preset/205 Exotic Perc/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/207 Bells 2/Asset
+Microfreak/Preset/208 Boarding/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/210 Movie Chase/Asset
+Microfreak/Preset/211 Motorway/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/213 Hypno Chaos/Asset
+Microfreak/Preset/214 Gaia/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/216 Rubber Band/Asset
+Microfreak/Preset/217 Rectify/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/219 Dusty Bass/Asset
+Microfreak/Preset/220 Planetary Dial/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/222 Systemshock/Asset
+Microfreak/Preset/223 Aphexian Kick/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/225 Neutrino A/Asset
+Microfreak/Preset/226 Lowride/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/228 Last Days/Asset
+Microfreak/Preset/229 Japan Xeno/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/231 KataKick/Asset
+Microfreak/Preset/232 LektrO/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/234 Stillbass/Asset
+Microfreak/Preset/235 Shy Robot/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/237 Funk Blaster/Asset
+Microfreak/Preset/238 Deep Sea Call/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/240 Move U Head/Asset
+Microfreak/Preset/241 Numnum Yoy/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/243 Noisy/Asset
+Microfreak/Preset/244 Nebem/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/246 Queity/Asset
+Microfreak/Preset/247 Laity/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/249 RisoLFO/Asset
+Microfreak/Preset/250 Organic Random/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/252 Monotron/Asset
+Microfreak/Preset/253 Carrytron/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/255 WubbliDub/Asset
+Microfreak/Preset/256 Fmit/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/258 Glip/Asset
+Microfreak/Preset/259 Infini Pad/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/261 Eurgon Lead/Asset
+Microfreak/Preset/262 Pled/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/264 Disaster/Asset
+Microfreak/Preset/265 Bliss/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/267 Tracteur/Asset
+Microfreak/Preset/268 Melon/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/270 Emo/Asset
+Microfreak/Preset/271 Debout/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/273 Good/Asset
+Microfreak/Preset/274 Sardine/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/276 Dandi/Asset
+Microfreak/Preset/277 Profet/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/279 Woody/Asset
+Microfreak/Preset/280 Clark/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/282 Cosy Evening/Asset
+Microfreak/Preset/283 Far Away/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/285 70s Resolution/Asset
+Microfreak/Preset/286 Driftsynchros/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/288 Solo Trancer/Asset
+Microfreak/Preset/289 Down For Bass/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/291 Poisoned 0scs/Asset
+Microfreak/Preset/292 Moving Cars/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/294 Synchronizer/Asset
+Microfreak/Preset/295 Tactile Techno/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/297 Shiny Hat/Asset
+Microfreak/Preset/298 King Snap/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/300 MfCheese/Asset
+Microfreak/Preset/301 Perculiar Bass/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/303 2020 Behind/Asset
+Microfreak/Preset/304 Saw Vox/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/306 Low Battery/Asset
+Microfreak/Preset/307 Acetous Com/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/309 Low Noisy Vox/Asset
+Microfreak/Preset/310 Arp Sing/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/312 Shy Timbre/Asset
+Microfreak/Preset/313 Tremolo Saw/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/315 Crying/Asset
+Microfreak/Preset/316 PWM vox/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/318 Sequenced/Asset
+Microfreak/Preset/319 SnH Voicing/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/350 Smooth IPA/Asset
+Microfreak/Preset/351 Hoit/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/353 Work/Asset
+Microfreak/Preset/354 Fjit/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/356 Ridiance/Asset
+Microfreak/Preset/357 2024-11-10_Sun/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/359 Init/Asset
+Microfreak/Preset/360 TMF.24.11.18.A/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/362 TMF.24.11.18.C/Asset
+Microfreak/Preset/363 TMF.24.11.20.A/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/365 TMF.24.11.21.A/Asset
+Microfreak/Preset/366 TMF.24.11.21.B/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/368 TMF.24.11.23.B/Asset
+Microfreak/Preset/369 TMF.24.11.23.C/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/371 TMF.24.11.25.A/Asset
+Microfreak/Preset/372 TMF.24.11.25.B/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/374 TMF.24.12.04.A/Asset
+Microfreak/Preset/375 TMF.24.12.04.B/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/377 TMF.24.12.04.D/Asset
+Microfreak/Preset/378 Anit/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/380 Cnit/Asset
+Microfreak/Preset/381 Dnit/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/384 Bnit/Asset
+Microfreak/Preset/385 Cnit/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/387 Enit/Asset
+Microfreak/Preset/388 Anit1/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/390 Cnit2/Asset
+Microfreak/Preset/391 Dnit2/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/393 answ er/Asset
+Microfreak/Preset/394 Jing A/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/396 Anit/Asset
+Microfreak/Preset/397 Imit/Asset/Device-Read-2026-10-25/bin
+Microfreak/Preset/399 FireAlarmLoBat/Asset/Device-Read-2026-11-12/bin
+Microfreak/Preset/401 Init/Asset
+Microfreak/Preset/402 Init/Asset/Device-Read-2026-10-25/bin
+Microfreak/Sequence/Research
+Microfreak/UG/01 Welcome and Introduction/02 New in FW 5.0.0
+Microfreak/UG/02 Installation/04 Precautions
+Microfreak/UG/02 Installation/07 Latest Firmware/Asset/01-MIDI-Control-Center-device-and-firmware-revision/png
+Microfreak/UG/03 Overview/01 Front Panel/01 Top Row/01 Matrix
+Microfreak/UG/03 Overview/01 Front Panel/01 Top Row/02 Paraphonic/Asset/01-Selecting-paraphonic-mode
+Microfreak/UG/03 Overview/01 Front Panel/01 Top Row/04 Display Preset
+Microfreak/UG/03 Overview/01 Front Panel/01 Top Row/05 Save/Asset/01-Saving-Presets
+Microfreak/UG/03 Overview/01 Front Panel/01 Top Row/07 Master Volume
+Microfreak/UG/03 Overview/01 Front Panel/01 Top Row/Asset/01-Top-Row/png
+Microfreak/UG/03 Overview/01 Front Panel/02 Middle Row/02 Digital Osc
+Microfreak/UG/03 Overview/01 Front Panel/02 Middle Row/03 Analog Filter/Asset/01-The-Analog-Filter
+Microfreak/UG/03 Overview/01 Front Panel/02 Middle Row/Asset
+Microfreak/UG/03 Overview/01 Front Panel/03 Bottom Row/01 Octave Select/Asset/01-Octave-select
+Microfreak/UG/03 Overview/01 Front Panel/03 Bottom Row/03 Arp Seq
+Microfreak/UG/03 Overview/01 Front Panel/03 Bottom Row/04 LFO/Asset/01-The-LFO
+Microfreak/UG/03 Overview/01 Front Panel/03 Bottom Row/06 Keyboard
+Microfreak/UG/03 Overview/01 Front Panel/03 Bottom Row/07 Icon Strip/Asset/01-The-icon-strip
+Microfreak/UG/03 Overview/01 Front Panel/03 Bottom Row/Asset/01-Bottom-row-of-the-MicroFreak/png
+Microfreak/UG/03 Overview/02 Rear Panel/02 Pitch Gate Pressure
+Microfreak/UG/03 Overview/02 Rear Panel/03 Clock/Asset/01-Clock-input-and-output
+Microfreak/UG/03 Overview/02 Rear Panel/05 USB DC In
+Microfreak/UG/03 Overview/02 Rear Panel/06 Power Switch/Asset/01-The-On-Off-switch
+Microfreak/UG/03 Overview/02 Rear Panel/Asset
+Microfreak/UG/03 Overview/03 Signal Flow/Asset/01-The-signal-flow-of-the-MicroFreak/png
+Microfreak/UG/04 Presets/02 Save Presets
+Microfreak/UG/04 Presets/05 Digital Control
+Microfreak/UG/05 Connections/02 Matrix and Encoder
+Microfreak/UG/05 Connections/02 Matrix and Encoder/Asset
+Microfreak/UG/06 Dig Osc/01 as Soundgen/Asset
+Microfreak/UG/06 Dig Osc/03 Types/01 BasicWaves
+Microfreak/UG/06 Dig Osc/03 Types/02 SuperWave/Asset/01-The-Superwave-Oscillator-Model
+Microfreak/UG/06 Dig Osc/03 Types/04 Harmo
+Microfreak/UG/06 Dig Osc/03 Types/05 KarplusStr/Asset/01-Karplus-Oscillator-Model
+Microfreak/UG/06 Dig Osc/03 Types/07 Waveshaper
+Microfreak/UG/06 Dig Osc/03 Types/08 Two Op.FM/Asset/01-Two-operator-Oscillator-Model
+Microfreak/UG/06 Dig Osc/03 Types/10 Chords
+Microfreak/UG/06 Dig Osc/03 Types/11 Speech/Asset/01-Vowel-and-speech-synthesis-Oscillator-Model
+Microfreak/UG/06 Dig Osc/03 Types/13 Noise
+Microfreak/UG/06 Dig Osc/03 Types/14 BASS/Asset/01-BASS-Oscillator-Model
+Microfreak/UG/06 Dig Osc/03 Types/16 HARM
+Microfreak/UG/06 Dig Osc/03 Types/17 WaveUser/Asset/01-User-Wavetable-Oscillator-Model
+Microfreak/UG/06 Dig Osc/03 Types/18 Sample/Asset/02-Sample-display-showing-the-sample-select-menu-and-Start-value
+Microfreak/UG/06 Dig Osc/03 Types/20 Cloud Grains
+Microfreak/UG/06 Dig Osc/03 Types/21 Hit Grains/Asset/01-Hit-grains-oscillator-model
+Microfreak/UG/07 Filter
+Microfreak/UG/07 Filter/01 Modifying Sound/05 Resonance
+Microfreak/UG/07 Filter/Asset/01-The-Analogue-Filter/png
+Microfreak/UG/08 LFO/Asset
+Microfreak/UG/09 Envelope Gen/03 Envelope Stages
+Microfreak/UG/09 Envelope Gen/06 Cycling Envelope
+Microfreak/UG/09 Envelope Gen/06 Cycling Envelope/03 Legato Options
+Microfreak/UG/09 Envelope Gen/Asset/01-The-Envelope-Generator
+Microfreak/UG/10 Keyboard/03 Glide
+Microfreak/UG/10 Keyboard/04 Octave Buttons/Asset/01-The-Octave-Buttons
+Microfreak/UG/10 Keyboard/Asset/02-A-Key-in-Close-Up
+Microfreak/UG/11 Icon Strip/01 Key Hold Button/Asset/01-The-Hold-Icon/png
+Microfreak/UG/11 Icon Strip/02 Sequencer and Arpeggiator/Asset/01-Arpeggio-and-Sequencer-Control-Icons/png
+Microfreak/UG/11 Icon Strip/03 Touch Strip/02 Bend/Asset/01-The-Bend-Strip/png
+Microfreak/UG/11 Icon Strip/Asset/01-The-Icon-Strip/png
+Microfreak/UG/12 Arpeggiator/03 Arpeggio Rate/01 Using Sync
+Microfreak/UG/12 Arpeggiator/05 Arpeggio Range/Asset
+Microfreak/UG/12 Arpeggiator/Asset
+Microfreak/UG/13 Sequencer/01 Use
+Microfreak/UG/13 Sequencer/01 Use/03 Record/03 Real Time
+Microfreak/UG/13 Sequencer/01 Use/Asset/02-The-Sequencer-Controls-Stop-and-Start
+Microfreak/UG/13 Sequencer/02 Mod Tracks/01 Step Time/Asset
+Microfreak/UG/13 Sequencer/03 Fun/01 Hidden Feature
+Microfreak/UG/13 Sequencer/Asset/02-The-Shift-Button
+Microfreak/UG/14 Config/02 MIDI Control Center
+Microfreak/UG/14 Config/02 MIDI Control Center/01 Device Tab/Asset/02-Right-column-of-MicroFreak-Device-Tab-in-MIDI-Control-Center/png
+Microfreak/UG/14 Config/02 MIDI Control Center/02 Wavetables Tab/01 Management/Asset/01-Wavetable-management-buttons
+Microfreak/UG/14 Config/02 MIDI Control Center/02 Wavetables Tab/01 Management/Asset/04-Export-choices
+Microfreak/UG/14 Config/02 MIDI Control Center/02 Wavetables Tab/02 Dragging
+Microfreak/UG/14 Config/02 MIDI Control Center/02 Wavetables Tab/Asset/01-Tab-for-loading-user-Wavetables/png
+Microfreak/UG/14 Config/02 MIDI Control Center/03 Samples Tab/01 Management/Asset/02-New-Bank-name-prompt
+Microfreak/UG/14 Config/02 MIDI Control Center/03 Samples Tab/01 Management/Asset/05-Delete-confirmation
+Microfreak/UG/14 Config/02 MIDI Control Center/03 Samples Tab/02 Dragging/Asset/01-Dragging-a-sample-between-computer-and-MicroFreak
+Microfreak/UG/14 Config/02 MIDI Control Center/03 Samples Tab/03 Deleting/Asset/02-Delete-button-in-the-MicroFreak-pane
+Microfreak/UG/14 Config/02 MIDI Control Center/03 Samples Tab/Asset/02-Sample-information-area/png
+Microfreak/UG/15 Using Scales/01 Scale Settings/Major
+Microfreak/UG/15 Using Scales/Asset/02-C-Major-Scale,-Root-D/png
+Microfreak/UG/16 Paraphonic Chord Mode/03 Spread Modulation
+Microfreak/UG/17 Ext Gear/01 Computer Connection/Asset/02-MicroFreak-with-power-bank
+Microfreak/UG/17 Ext Gear/02 CV Gate/01 Pitch Gate and Pressure/Asset
+Microfreak/UG/17 Ext Gear/02 CV Gate/01 Pitch Gate and Pressure/Asset/03-CV-setting-in-the-MIDI-Control-Center/png
+Microfreak/UG/17 Ext Gear/07 MIDI Tutorial MINI V
+Microfreak/UG/17 Ext Gear/10 Tutorial MIDI CC
+Microfreak/UG/17 Ext Gear/Asset/01-MicroFreak-Rear-Panel
+Microfreak/UG/19 Appendix B Vocoder/02 How It Works/01 Resolution
+Microfreak/UG/19 Appendix B Vocoder/02 How It Works/03 Vocoder Osc/01 Timbre/Asset/01-Vocoder-filter-bands/png
+Microfreak/UG/19 Appendix B Vocoder/02 How It Works/03 Vocoder Osc/Asset/02-Vocoder-waveforms/png
+Microfreak/UG/19 Appendix B Vocoder/05 Vocoder Preset
+Microfreak/UG/19 Appendix B Vocoder/08 Global Settings/02 Gain
+Microfreak/UG/19 Appendix B Vocoder/08 Global Settings/03 Set Gain/03 External Sources/Asset/01-Headphone-Microphone-Splitter
+Microfreak/UG/19 Appendix B Vocoder/08 Global Settings/04 MIDI Control Center/01 Settings/Asset
+Microfreak/UG/21 Appendix D - CC Values/01 What are CC Values
+Microfreak/UG/22 Declaration of Conformity/05 RoHS
+Microfreak/UG/23 Software License Agreement/01 Software Ownership
+Microfreak/UG/23 Software License Agreement/07 Upgrades and Updates
+Microfreak/UI/Front
+Microfreak/UI/Front/Row/01 Top/01 Matrix/Asset/Panel/png
+Microfreak/UI/Front/Row/01 Top/01 Matrix/Button/Assn/1/Asset/Panel/png
+Microfreak/UI/Front/Row/01 Top/01 Matrix/Button/Assn/2/Hold
+Microfreak/UI/Front/Row/01 Top/01 Matrix/Knob
+Microfreak/UI/Front/Row/01 Top/01 Matrix/Knob/Shift
+Microfreak/UI/Front/Row/01 Top/02 Paraphonic Button/Hold/Shift
+Microfreak/UI/Front/Row/01 Top/04 OLED/Asset
+Microfreak/UI/Front/Row/01 Top/05 Preset Knob/Asset/Panel/png
+Microfreak/UI/Front/Row/01 Top/06 Save Button/Asset/Panel/png
+Microfreak/UI/Front/Row/01 Top/08 Master Knob
+Microfreak/UI/Front/Row/02 Main/01 Glide Knob/Asset
+Microfreak/UI/Front/Row/02 Main/02 Digital Oscillator/Asset/Panel/png
+Microfreak/UI/Front/Row/02 Main/02 Digital Oscillator/Knob/Shape/Shift
+Microfreak/UI/Front/Row/02 Main/02 Digital Oscillator/Knob/Type
+Microfreak/UI/Front/Row/02 Main/02 Digital Oscillator/Knob/Wave/Asset
+Microfreak/UI/Front/Row/02 Main/03 Analog Filter/Asset/Panel
+Microfreak/UI/Front/Row/02 Main/03 Analog Filter/Button/Type/Asset/Panel/png
+Microfreak/UI/Front/Row/02 Main/03 Analog Filter/Knob/Cutoff/Asset
+Microfreak/UI/Front/Row/02 Main/03 Analog Filter/Knob/Resonance/Asset/Panel/png
+Microfreak/UI/Front/Row/02 Main/04 Cycling Envelope/Button/Mode
+Microfreak/UI/Front/Row/02 Main/04 Cycling Envelope/Button/Mode/Run
+Microfreak/UI/Front/Row/02 Main/04 Cycling Envelope/Knob/Fall
+Microfreak/UI/Front/Row/02 Main/04 Cycling Envelope/Knob/Hold Sustain/Asset
+Microfreak/UI/Front/Row/02 Main/04 Cycling Envelope/Knob/Rise/Asset/Panel/png
+Microfreak/UI/Front/Row/03 Bottom/01 Octave/Asset/Panel/png
+Microfreak/UI/Front/Row/03 Bottom/01 Octave/Button/Up
+Microfreak/UI/Front/Row/03 Bottom/02 Shift Button
+Microfreak/UI/Front/Row/03 Bottom/03 Arp Seq/Asset/Panel
+Microfreak/UI/Front/Row/03 Bottom/03 Arp Seq/Button/Arp Seq/Asset/Panel
+Microfreak/UI/Front/Row/03 Bottom/03 Arp Seq/Button/Oct Mod/Asset/Panel
+Microfreak/UI/Front/Row/03 Bottom/03 Arp Seq/Knob/Rate/Asset/Panel
+Microfreak/UI/Front/Row/03 Bottom/04 LFO/Asset/Panel
+Microfreak/UI/Front/Row/03 Bottom/04 LFO/Button/Shape/Asset/Panel/png
+Microfreak/UI/Front/Row/03 Bottom/04 LFO/Button/Shape/Triangle
+Microfreak/UI/Front/Row/03 Bottom/04 LFO/Knob/Rate/Press
+Microfreak/UI/Front/Row/03 Bottom/05 Envelope/Button/Amp Mod
+Microfreak/UI/Front/Row/03 Bottom/05 Envelope/Knob/Attack/Asset
+Microfreak/UI/Front/Row/03 Bottom/05 Envelope/Knob/Decay Rel/Asset/Panel/png
+Microfreak/UI/Front/Row/03 Bottom/05 Envelope/Knob/Sustain/Asset
+Microfreak/UI/Front/Row/04 Icon Strip/Button/Bend/Asset
+Microfreak/UI/Front/Row/04 Icon Strip/Button/Dice/Asset/Panel/png
+Microfreak/UI/Front/Row/04 Icon Strip/Button/Order B/Asset
+Microfreak/UI/Front/Row/04 Icon Strip/Button/Pattern Play/Asset
+Microfreak/UI/Front/Row/04 Icon Strip/Button/Random Record/Asset/Panel/png
+Microfreak/UI/Front/Row/04 Icon Strip/Button/Up A/Asset
+Microfreak/UI/Front/Row/04 Icon Strip/Strip/Touch
+Microfreak/UI/Oscillator
+Microfreak/UI/Oscillator/Knob/Type/BASS/Fold
+Microfreak/UI/Oscillator/Knob/Type/BasicWaves/Sym
+Microfreak/UI/Oscillator/Knob/Type/Cloud Grains/Chaos
+Microfreak/UI/Oscillator/Knob/Type/Formant/Shape
+Microfreak/UI/Oscillator/Knob/Type/Harmo/Chorus
+Microfreak/UI/Oscillator/Knob/Type/Hit Grains/Start
+Microfreak/UI/Oscillator/Knob/Type/Modal/Decay
+Microfreak/UI/Oscillator/Knob/Type/Noise/Wave
+Microfreak/UI/Oscillator/Knob/Type/Sample/Length
+Microfreak/UI/Oscillator/Knob/Type/Scan Grains/Scan
+Microfreak/UI/Oscillator/Knob/Type/SuperWave/Detune
+Microfreak/UI/Oscillator/Knob/Type/Two Op.FM/Shape
+Microfreak/UI/Oscillator/Knob/Type/Vocoder/Shape
+Microfreak/UI/Oscillator/Knob/Type/WaveUser/Table
+Microfreak/UI/Oscillator/Knob/Type/Wavetable/Chorus
+Microfreak/UI/Rear/01 Headphone Jack/Asset
+Microfreak/UI/Rear/02 Output Jack/Asset/Panel/png
+Microfreak/UI/Rear/03 CV Gate Out/Jack/CV
+Microfreak/UI/Rear/03 CV Gate Out/Jack/Gate/Asset/Panel
+Microfreak/UI/Rear/04 Clock
+Microfreak/UI/Rear/04 Clock/Jack/In/Asset
+Microfreak/UI/Rear/04 Clock/Jack/Out/Asset/Panel/png
+Microfreak/UI/Rear/05 MIDI/Jack/In
+Microfreak/UI/Rear/05 MIDI/Jack/Out/Asset/Panel
+Microfreak/UI/Rear/07 Power Switch
+Microfreak/UI/Rear/08 DC In Jack/Asset/Panel
+Microsoft
+Microsoft/GraphRAG
+MinIO
+MinusXAI/Blog
+Mistake
+Mock
+Monks of New Skete
+Monome/Norns
+Motherboard
+Movie/90/Paris Is Burning
+Multi-Language CodeMod Tool
+Music Scale
+Music/Composition
+Music/Computer
+Music/Idea
+Music/Listen/ing/Log/26
+Music/Listen/ing/Log/26/11/22-Sun-Inferno
+Music/Making/Log/26/10/28 Wed
+Music/Making/Log/26/10/29 Thu - GitP Halloween event prep/Asset
+Music/Making/Log/26/10/29 Thu - GitP Halloween event prep/Discussion/Analysis/Opus
+Music/Note
+Music/Note/-1/C-sharp
+Music/Note/-1/G
+Music/Note/0/C
+Music/Note/0/F-sharp
+Music/Note/1/B
+Music/Note/1/F
+Music/Note/2/A-sharp
+Music/Note/2/E
+Music/Note/3/A
+Music/Note/3/D-sharp
+Music/Note/4
+Music/Note/4/D
+Music/Note/4/G-sharp
+Music/Note/5/C-sharp
+Music/Note/5/G
+Music/Note/6/C
+Music/Note/6/F-sharp
+Music/Note/7/B
+Music/Note/7/F
+Music/Note/8/A-sharp
+Music/Note/8/E
+Music/Note/9/C
+Music/Note/9/F-sharp
+Music/Performance/Legibility
+Music/Scale/Hirajoshi
+Music/Scale/Minor/Melodic
+Music/Scale/Phrygian
+Music/al/Activation
+My
+My Notes
+My Thoughts
+My/AI/Agent/Chief of Staff/LEG Todos Heads Up Display/Detail
+My/AI/Agent/Chief of Staff/Log/26/08/24 Mon
+My/AI/Agent/Fleet
+My/AI/Improvement/26/12/18-Ask-for-My-Go-Where-the-Action-Runs
+My/AI/Improvement/26/12/18-Commit-What-Mise-Writes-to-mise-lock
+My/AI/Improvement/26/12/18-Isolated-Browser-Sessions-for-Terminal-Agents
+My/AI/Improvement/26/12/18-One-Managing-Agent-per-Tmux-Session
+My/AI/Improvement/26/12/18-Rumdl-Config-Skips-Logseq-Pages
+My/AI/Improvement/26/12/18-Show-Page-Reuses-the-Window-Neovim
+My/AI/Rule/Bring-Me-a-Decision-With-Zero-Hoops
+My/AI/Rule/Dev/Workflow/Git Worktree PR/Tmux
+My/AI/Rule/Draft-for-Others-in-a-Markdown-File
+My/AI/Rule/How to Communicate Effectively With Me
+My/AI/Rule/How to Communicate Effectively With Me/Be like the holograms Data from ST:TNG conferred with
+My/AI/Rule/How to Communicate Effectively With Me/Omit Ordinal Numbers Unless They Set a Structure for the Document
+My/AI/Rule/Logseq
+My/AI/Rule/Logseq/New-Page-Names-Follow-Referential-Transparency
+My/AI/Rule/Logseq/No Aliases Unless Asked
+My/AI/Rule/Logseq/Store binary files in B2 through DVC
+My/AI/Rule/Markdown/Single Line Paragraphs
+My/AI/Rule/Suggest-Fixes-That-Reach-Every-Agent
+My/AI/Rule/Tmux
+My/AI/Rule/Tmux/Window
+My/AI/Rule/Tmux/Window/Max-One-Neovim
+My/AI/Rule/Tmux/Window/Name-After-the-Work-Item
+My/AI/Rule/Upload a session WAV only when I ask
+My/Belief/Technology
+My/Dotfiles/Process/Adding a New Global Dependency/Idea
+My/Dotfiles/Technique
+My/Entity
+My/Exercise/Body/Plan/D2-Lower-Body
+My/Exercise/Body/Plan/Mobility-Circuit
+My/Knowledge/Garden
+My/Knowledge/Garden/logseq-encode-garden
+My/Pref/Dev
+My/Pref/Dev/AI/OpenSpec
+My/Pref/Dev/AI/OpenSpec/Change/Experiments
+My/Pref/Dev/AI/Workflow/tmux-AI-LazyVim
+My/Pref/Dev/Management
+My/Pref/Dev/Naming
+My/Pref/Dev/Tool/Dotfiles
+My/Pref/Dev/Tool/Obsidian/Plugins/One-Install-Task-for-Every-Garden
+My/Pref/Dev/Tool/PL/Py/Server Side APIs
+My/Pref/Dev/Tool/Prefer XDG-Compliant CLI Tools
+My/Pref/Dev/Tool/Secrets/AWS Secrets Manager
+My/Pref/Dev/Tool/logseq-gardener
+My/Pref/Dev/Tool/logseq-gardener/Parity-With-Logseq
+My/Pref/Dev/Tool/tmux
+My/Pref/Dev/Tool/tmux/Basic Prefs
+My/Pref/Dev/mise
+My/Pref/Dev/mise/Best Practice
+My/Pref/Dev/mise/Best Practice/CI
+My/Pref/Dev/mise/Tasks
+My/Pref/Dev/mise/Tasks/Discussion
+My/Pref/Logseq
+My/Pref/Logseq/Asset
+My/Pref/Logseq/Asset/Remote
+My/Pref/Logseq/Namespaces
+My/Pref/Logseq/Namespaces/Should-be
+My/Pref/Logseq/Namespaces/Should-be/Slugified
+My/Pref/Logseq/Namespaces/Should-be/Slugified/Discussion
+My/Pref/Logseq/Namespaces/Should-be/Slugified/Phase
+My/Pref/Logseq/Namespaces/Should-be/Slugified/Phase/1-Net-New-Pages-Slugified
+My/Pref/Logseq/Namespaces/Should-be/Slugified/Phase/2-Create-Skill
+My/Pref/Logseq/Namespaces/Should-be/Slugified/Phase/3-Scheduled-Task
+My/Pref/Protect-My-Time-Like-an-Executive-Assistant
+My/Pref/Writing/Avoid Jargon, Especially Tech-speek
+My/Pref/Writing/Give every sentence a subject that can do its verb
+My/Pref/Writing/Win the Reader's Trust/Persuade with Simple Narrative
+My/Principle/CLI/Centricity
+My/Principle/Explicit is better than Implicit
+My/Principle/Make Illegal States Unrepresentable/Discussion
+My/Principle/Problem/Solving
+My/Principle/Simplify
+My/Principle/Simplify/Fewer and Deeper/Discussion
+My/Proj
+My/iPad Air
+NBB-Logseq
+NVMe
+NVMe/M.2/Asset
+Naming Convention
+Neo4j/Blog/24/09
+Nerd Safari
+New Idea
+News
+NextKickLabs/Substack/26
+Nix/GitHub
+Nix/OS
+Nix/Q/What does nix config show download-buffer-size of 67108864 mean in practice?
+Nix/home-manager
+No Priors/Pod/26
+NodeJS/module
+Northwestern Mutual
+Novation/Launchpad
+Numtide/llm-agents.nix
+OCaml
+OReilly/Blog
+OReilly/Event/25/05
+OReilly/Event/25/09/AI Codecon/1125 Josh Woodward and Tim OReilly Fireside Chat
+OReilly/Event/25/09/AI Codecon/1300 Kathy Korevec and Addy Osmani Fireside Chat
+OReilly/Event/25/09/AI Codecon/People
+OReilly/Event/26/03
+OReilly/Event/26/03/AI Codecon/1220 Hidden Cost of Agentic Failure Nicole Koenigstein
+OReilly/Event/26/03/AI Codecon/1350 Agent Provenance Tatiana Botskina
+OReilly/Event/26/03/AI Codecon/People
+OS/File
+OS/File/System/Link/Concept/Comparison of Different Types
+Observations
+Obsidian/Bases
+Obsidian/Explanation/What a Base Is
+Obsidian/Feature/Task_Lists
+Obsidian/Keyshort/Edit File Title
+Obsidian/Migration
+Obsidian/Migration/26/05/30 about Openspec, AI Rules, Logseq, and avoiding Heresy
+Obsidian/Plugin/Bases
+Obsidian/Plugin/Foldstate/Security-Analysis
+Obsidian/Plugin/Recall
+Obsidian/Q/Are there any Obsidian plugins which provide better support for Markdown front matter YAML?
+Obsidian/Q/Can Obsidian be configured to show markdown files in folders that begin with a dot (dot-folders), e.g. to edit .claude/skills/<skill-name>/SKILL.md?
+Obsidian/Q/Can the Obsidian journal button open today's daily note when it lives as a Folder notes nested path like Journals/YYYY-MM-DD/YYYY-MM-DD?
+Obsidian/Q/Does Obsidian have the ability to handle kanban-style TODO DOING DONE todos?
+Obsidian/Q/In Obsidian, is there a command that inserts a callout, and what are those colored Info / Warning 
+Obsidian/Q/In obsidian, how can I link to a heading in another file?
+Obsidian/Q/Is there a keyboard shortcut in Obsidian to search for a page?
+Obsidian/Q/What is vim mode in Obsidian and how can I start to use it?
+Obsidian/nvim/Q/How-can-I-list-the-backlinks-to-the-page-I-am-on-without-typing-its-path
+Okta/GitHub
+Omarchy/Install/Log
+Omarchy/Install/Log/26/02/15 Sun
+Omarchy/Keyshort/Window/Pop-Out
+Omarchy/Log/26/12/15-Tue
+Omarchy/Q/How-do-I-make-Ghostty-the-default-terminal-in-my-dotfiles
+Omarchy/Q/Which-git-credential-helper-should-my-dotfiles-use-on-Omarchy
+Online Encyclopedia of Integer Sequences
+Open Sound Control
+OpenAI/Blog
+OpenAI/Blog/26/02/27
+OpenAI/Codex/CLI/How To
+OpenAI/Codex/CLI/How To/Get Started with mise and op the 1Password CLI
+OpenAI/Cookbook/25
+OpenAI/Dev/Day/23
+OpenAI/Docs/API/Sharing feedback evals and API data
+OpenAI/HN/25/04
+OpenAI/Model/GPT/4/1/mini
+OpenAI/Model/GPT/5/5
+OpenAI/Model/GPT/6/1/Terra
+OpenAI/Model/GPT/6/Astra/Doc/Artificial Analysis
+OpenAI/Model/GPT/6/Sol/Doc/Artificial Analysis
+OpenAI/Model/o3/Mini/High
+OpenClaw/Report/26/02/Secure VM-Based Agent Labs
+OpenFeature
+OpenSpec/Change/Proposal
+OpenSpec/Docs
+OpenSpec/config/profile/Step 2 - Configure Delivery
+OpenTelemetry/Research/AI/25/07
+OpenVAS
+Oraios
+Org/Hundredrabbits
+Org/Playlab
+Org/ani/sm/s
+Overlap
+PEBCAK
+PKM/Log/26
+PMF
+PTKM
+Package Management
+Package/Repository
+Pandoc
+Paradigm/Q/How is a School of Thought different or not different from a Paradigm?
+Partis
+Pay
+PayPal/Bill Pay
+People I Mostly Admire
+Perma/Computing/.net/Principles
+PerplexityAI/Event/25
+Person/AICodeKing/YouTube/24
+Person/Aaron Lanterman
+Person/Aaron Powell
+Person/Adam Murray/GitHub/producer-pal
+Person/Adrianne Lenker
+Person/Alessandro Ricottone/GitHub
+Person/Alex Pasmantier/GitHub/television
+Person/Alistair Mavin
+Person/Almog Gavra
+Person/Amos Troitski
+Person/Andrej Karpathy/Blog/16/09/A Survival Guide to a PhD
+Person/Andrej Karpathy/X
+Person/Andrew Huberman/Book
+Person/Andrew Huberman/Book/26/Protocols/YouTube/11/07
+Person/Andrew Huberman/Book/26/Protocols/YouTube/18/12
+Person/Andrew Huberman/Book/26/Protocols/YouTube/26/05
+Person/Andrew Huberman/Book/26/Protocols/YouTube/26/09/Introduction
+Person/Andrew Norris/YouTube/20/03/Using Ableton Collections and Folders
+Person/Andrew Wason
+Person/Ankit Pokhrel
+Person/Annette Vande Gorne/TAO, 1er élément, Eau
+Person/Antonio Gulli/Book/25/Agentic Design Patterns
+Person/Armin Ronacher/Blog/26
+Person/Arushee Garg
+Person/Atsushi Suzuki
+Person/Atul Gawande
+Person/Avi Kumar
+Person/Barry Truax
+Person/Bernard Parmegiani/De Natura Sonorum étude élastique
+Person/Beth Gibbons
+Person/Bill Mill/24/03
+Person/Brad Frost
+Person/Brian Casel/YouTube/25/06
+Person/Brian Madison/BMAD/Persona
+Person/Brian Madison/GitHub/BMAD-METHOD/Persona/Analyst
+Person/Brian Madison/GitHub/bmadcode/BMAD-METHOD/How To
+Person/Brian Madison/YouTube/25/02
+Person/Brian P. Hogan
+Person/Brian P. Hogan/Book/25/tmux 3
+Person/Buckminster Fuller
+Person/Cal Newport
+Person/Cal Newport/Pod/25/10/How to Reinvent a Life
+Person/Can Celik
+Person/Channing Spencer
+Person/Chris Aldrich/Blog/22
+Person/Chris Aldrich/Blog/22/06/reframing-and-simplifying-the-idea-of-how-to-keep-a-zettelkasten
+Person/Chris Krycho
+Person/Chris Krycho/GitHub
+Person/Chris Power/YouTube
+Person/Chris Power/YouTube/26
+Person/Christine Ott/Album/2000/Chimères
+Person/Christopher Alexander/Book/79/The Timeless Way of Building
+Person/Cole Medin/GitHub
+Person/Cole Medin/YouTube/25/05/RAG MCP Server for Docs replacing Context7
+Person/Cory Doctorow/Book/25/Enshittification
+Person/Ctrl Alt Tech/YouTube/25/08
+Person/Damon Centola/Book/21
+Person/Dan Shapiro/Blog
+Person/Dan Shipper/Blog/25
+Person/Dan Shipper/Blog/26/05/21
+Person/Daniel Avila/GitHub/claude-code-templates
+Person/Daniel Miessler
+Person/Daniel Miessler/Website/Telos
+Person/Dave Brubeck
+Person/David Abram/Book/96
+Person/David Crawshaw/Blog/26/02
+Person/David McRaney/Book
+Person/David Ondrej/YouTube/25
+Person/David Wessel/Timbre Space
+Person/David Zhang
+Person/Deniz Gokcin/GitHub
+Person/Devine Lu Linvega/Garden
+Person/Dexter Horthy/YouTube/25
+Person/Dizzy Gillespie
+Person/Doug Silkstone
+Person/Douglas Hofstadter/Book/85
+Person/Drew DeVault
+Person/Dusty Phillips/GitHub
+Person/Eduardo Ramos/Music
+Person/Elijah Manor/YouTube
+Person/Elinor Ostrom/Book/90
+Person/Elon Musk/First-Principles Framework/3 - Simplify
+Person/Emily F. Gorcenski/Blog/25/04
+Person/Eric Jacobsen
+Person/Eric Zakariasson
+Person/Erik Meijer
+Person/Ethan Mollick/Blog/25
+Person/Ethan Mollick/Blog/26/10
+Person/Eugene Wei/Blog/19/02/Status as a Service - StaaS
+Person/Farid Zakaria
+Person/Felipe Tovar-Henao
+Person/Fernando Lucktermberg/Blog/26/02
+Person/Floris van der Grinten
+Person/Forrest Knight/YouTube/25/06/im sorry nixOS ive failed you
+Person/Francis Dhomont/Phoenix XXI
+Person/Francis-Noël Thomas
+Person/François Bayle/Match nul
+Person/Gabriel Horner/GitHub/logseq-query
+Person/Gareth Rushgrove
+Person/Geoffrey Huntley/Blog/25
+Person/George Marshall/Book/14
+Person/Gergely Orosz
+Person/Gergely Orosz/Podcast/25/10
+Person/Gergely Orosz/Podcast/26/01/The Creator of Clawd I Ship Code I Dont Read/Quote
+Person/German S.
+Person/Greg Brockman/TwitX/26
+Person/Grégory Pakosz/GitHub/.vim
+Person/Grégory Pakosz/GitHub/tmux
+Person/Gustavo Meilus/GitHub/logseq-api-mcp
+Person/Hamza Khan
+Person/Han Wang
+Person/Hans P. Kjorstad/Music/Work/Syn
+Person/Harper Reed/Blog/25
+Person/Harper Reed/Blog/25/02/My LLM codegen workflow atm/Sample Mise Rules
+Person/Harper Reed/Blog/25/02/My LLM codegen workflow atm/Sample Mise Rules/LLM:copy_buffer_bundle
+Person/Harper Reed/Sample Mise Rules
+Person/Harrison Chase
+Person/Heinrich Glarean
+Person/Hendrik Mans/GitHub/miniplex
+Person/Hermann Broch
+Person/Hilary Cottam/Book
+Person/Howard Thurman
+Person/Hyeonsoo Lee/GitHub
+Person/Iain McGilchrist/Book/21
+Person/Iavor Bojinov
+Person/IndyDevDan/YouTube/25
+Person/Isaac Babel/Story/32
+Person/Ivo Malec
+Person/J. R. R. Tolkien/Book/Series/The Lord of the Rings
+Person/J. R. R. Tolkien/Book/Series/The Lord of the Rings/2/54/The Two Towers
+Person/Jack Brookes
+Person/James Clear
+Person/James Clear/Book/18/Atomic Habits/Quote/Good Easy, Bad Difficult
+Person/James McCartney
+Person/Jan-Erik Rediger/Blog/26
+Person/Jan-Erik Rediger/TIL/Nix
+Person/Jani Eväkallio
+Person/Jean Piaget/Proprio-Perceptive
+Person/Jeff Dickey/Blog/18/10
+Person/Jeff Dickey/Blog/26/03/02/Top 10 Features in Mise You're Not Using
+Person/Jeff Huber/YouTube
+Person/Jesse Duffield/Blog
+Person/Jesse Vincent
+Person/Jessy-Huang
+Person/Joanne Rowling/Book
+Person/Joanne Rowling/Book/Series/Harry Potter/2
+Person/Joanne Rowling/Book/Series/Harry Potter/4
+Person/Joanne Rowling/Book/Series/Harry Potter/6
+Person/Joanne Rowling/Book/Series/Harry Potter/Character
+Person/Joe Armstrong/Blog/14/06/25
+Person/Joel Hooks/Blog/22
+Person/Joel Hooks/GitHub/logseq-mcp-tools
+Person/Johann Goethe/Poem
+Person/John Adams/Music/Work
+Person/John B Rush/Blog/25/07/Building a Personal AI Factory
+Person/John MacFarlane
+Person/John Oswald
+Person/John Searle
+Person/Jonathan Lear
+Person/Jonty Harisson/Klang
+Person/Jordan Lord/Blog/26/04/07/3 constraints before I build anything
+Person/Josean Martinez/YouTube
+Person/Josh McKinney
+Person/Joss Whedon
+Person/Judah ha-Nasi
+Person/Justin M. Keyes
+Person/Kath Korevec
+Person/Kazu Haga/Book/25/Fierce Vulnerability
+Person/Ken Thompson
+Person/Kent Beck/Pod
+Person/Kevin Kelly/Blog/25
+Person/Kevin Leneway/YouTube
+Person/Kicshikxo/GitHub/Pico-TD
+Person/Konrad Malik
+Person/Konrad Malik/GitHub/neovim-flake
+Person/Kristen R. Ghodsee/Book/23/Everyday Utopia
+Person/Kristoffer Rakstad
+Person/Larry Tesler
+Person/Lee Boonstra/Book/26
+Person/Leo Bernard/GitHub/ableton-js
+Person/Lorne Bregitzer/YouTube/21/09/Recording Clips from the Session View to the Arrangement View
+Person/Luigi Ceccarelli
+Person/Luis Cardoso/Blog/26/01/A field guide to sandboxes for AI
+Person/Lyz/Garden/Navigation/Life
+Person/Lyz/Garden/Navigation/Life/Time/Abstraction/Vision
+Person/Lyz/Intent
+Person/Madonna
+Person/Madonna/Music/Performance/19/9/0/Vogue at the MTV Video Music Awards
+Person/Maggie Appleton/Essay
+Person/Maggie Appleton/Quote/Design Reduces Complexity to Simplest Form
+Person/Maimonides
+Person/Marc Backes/Blog/24/01
+Person/Marcia Villalba/YouTube/22/05
+Person/Mariana Alessandri/Book/23/Night Vision
+Person/Mark Twain/Quote
+Person/Marshall Ganz/Book/24/People, Power, Change
+Person/Martin Heidegger
+Person/Masaki Ishiyama/GitHub
+Person/Matt Pocock/GitHub
+Person/Matteo Spinelli
+Person/Matthew Wright
+Person/MeanderingProgrammer
+Person/Mehul Gupta/Blog/25/12
+Person/Michael B Paulson/GitHub
+Person/Michael Boulton
+Person/Michael Feathers/Book/04/Working Effectively with Legacy Code
+Person/Michael Obst/Metal drop music
+Person/Michael Yong
+Person/Michele Catasta
+Person/Mike Sandison
+Person/Mischa van den Burg/GitHub/zettelkasten
+Person/Mister Michaels/GitHub
+Person/Moxie Marlinspike/Blog/25
+Person/Natalia Beylis/Album
+Person/Nathaniel Whittemore/Class
+Person/Nathaniel Whittemore/Pod/26/02 Claude Code Killed the AI Bubble
+Person/Nathaniel Whittemore/Pod/26/10 What Anthropic’s IPO Filing Reveals/Takeaway
+Person/Nicholas C. Zakas
+Person/Nick Huang
+Person/Nikita Prokopov/GitHub/datascript
+Person/Nir Diamant
+Person/Oli Morris
+Person/Omer Hamerman/GitHub/dotfiles
+Person/Omer Hamerman/YouTube/26/07
+Person/Oskar Wickstrom/Blog
+Person/Patrick Deneen/Book
+Person/Paul Ford/Article
+Person/Paul Robello/GitHub
+Person/Peter Norvig/Article/00/The Gettysburg Powerpoint Presentation
+Person/Peter Steinberger/GitHub
+Person/Phil Hill/Blog/26
+Person/Philip Pullman/Book/Series
+Person/Philip Pullman/Book/Series/His Dark Materials/2/97
+Person/Philip Pullman/Book/Series/His Dark Materials/Character/Lyra Belacqua
+Person/Pierre Henry
+Person/Pierre Schaeffer/Form Matter Pair
+Person/Piotr Migdał/Blog/25/02/If it is worth keeping, save it in Markdown
+Person/Pranav Dhoolia/Blog/25/01/Building and Deploying an Agent with LangGraph
+Person/Przemysław Szypowicz/Blog/26
+Person/Rajashekar Chintalapati/Blog
+Person/Rajashekar Chintalapati/Blog/22/01/How to publish Logseq notes
+Person/Ranger Liu
+Person/Raphael Amorim/Blog/26/04/17/Introducing Glyph Protocol for Terminals
+Person/Ray Amjad/YouTube
+Person/Raymond Hettinger
+Person/Rek Bell/Garden
+Person/Remo De Vico/Web
+Person/Richard Boulanger
+Person/Richard Yu
+Person/Richard Yu/GitHub/logseq-plugin-slide-reveal
+Person/Rob Parrett/GitHub/entytd
+Person/Rob Shocks/GitHub
+Person/Rob Shocks/YouTube/25/02/Master Cursor AI App Dev with Rules
+Person/Robin Wall Kimmerer
+Person/Rubin Kodheli
+Person/Ryan Dahl
+Person/Ryoichi Izumita/Blog/25/03/Mimicking Windsurf Memory in Cursor
+Person/Sam Stephenson
+Person/Satya-Nadella
+Person/Satya-Nadella/Blog/26/12
+Person/Scott Motte
+Person/Sean Grove/YouTube/25/07
+Person/Sergei Rachmaninoff/Music
+Person/Sergei Smagin/Blog/19
+Person/Shawn @swyx Wang
+Person/Shawn-swyx-Wang/Blog/25/08/My-2025-New-Mac-Setup
+Person/Sherri Mitchell/Book/18/Sacred Instructions
+Person/Shunsuke Suzuki/GitHub
+Person/Simon Spati/Brain
+Person/Simon Willison/24/03/How I use Git Worktrees
+Person/Simon Willison/Blog/20/07
+Person/Simon Willison/Blog/25/03/Here is how I use LLMs to code
+Person/Simon Willison/Blog/25/09
+Person/Simon Willison/Blog/25/10/Video - Building Copy Paste Tool
+Person/Simon Willison/Blog/26/05/The solution might be cancelling my AI subscription
+Person/Simon Willison/YouTube/25/10
+Person/Simson Garfinkel/Book/94/The UNIX-HATERS Handbook
+Person/Simson Garfinkel/Book/94/The UNIX-HATERS Handbook/06 Terminal Insanity
+Person/Simson Garfinkel/Book/94/The UNIX-HATERS Handbook/12 Security
+Person/SingularityKChen/Blog/23
+Person/Stephan Badragan
+Person/Stephen King
+Person/Stephen King/Quote/Adverbs Suit Timid Writers
+Person/Stephen West/Pod/21/04 Episode 153 The Frankfurt School - Walter Benjamin Pt. 2 - Distraction
+Person/Steve Reich/Book/02/Writings on Music, 1965-2000
+Person/Steve Reich/Music/Work/Variations for Winds, Strings, and Keyboards
+Person/Steve Yegge/Agent/Bee - Wheelhouse Crew Seat
+Person/Steve Yegge/Agent/Envoy - Admin Liaison
+Person/Steve Yegge/Agent/Herald - Patch Notes
+Person/Steve Yegge/Agent/Mouse - Wheelhouse Crew Seat
+Person/Steve Yegge/Agent/Sheriff - Chief of Staff
+Person/Steve Yegge/Agent/Warden - Player Abuse Monitor
+Person/Steve Yegge/Blog/26/08/The Shape of Things to Come, Part 2: Model Welfare for Agentic Engineers
+Person/Steve Yegge/YouTube/26
+Person/Søren Kierkegaard
+Person/Tamay Besiroglu/Post/26
+Person/Terence Tao/Blog/26
+Person/Theo Browne
+Person/Thiago de Arruda Padilha
+Person/Thomas Parr/Book/2022
+Person/Tiago Forte/Blog/23
+Person/Tienson Qin
+Person/Tim Abell/GitHub
+Person/Tim Jackson/Book/21
+Person/Tito Puente
+Person/Tobias Hunke/Web
+Person/Tony Cerqui/Blog
+Person/Tony Cerqui/Blog/25/09/Building PKM GCP Logseq
+Person/Tony Fadell/Book/22
+Person/Trey Hunner/Blog/24/03/Every dunder method in Python
+Person/Vanessa Machado de Oliveira/Book
+Person/Ville-Matias Heikkilä
+Person/Vivek Aithal
+Person/W. C. Handy
+Person/Walter Benjamin/Essay/35/The Work of Art in the Age of Mechanical Reproduction/Aura
+Person/Wez Furlong
+Person/William Strunk Jr
+Person/William Zinsser/Quote/Strong Verbs Need No Adverbs
+Person/Yaron Minsky/Talk/Effective ML
+Person/Yegor Denisov-Blanch/YouTube/25/07/Does AI Boost Developer Productivity - 100k Devs Study - Stanford
+Person/Yuxiang Lin/GitHub/Understand-Anything
+Person/Zack Steinkamp
+Person/Zack Steinkamp/blog/posts
+Person/Zen van Riel/YouTube/25/09
+Person/bashbunni/YouTube/26
+Person/bell hooks/Book/01/Salvation
+Person/codekiln/GitHub/alits/Analysis
+Person/codekiln/GitHub/clilint/0.0.2
+Person/codekiln/GitHub/codekiln
+Person/codekiln/GitHub/gitpa
+Person/codekiln/GitHub/logseq-cursor-rules
+Person/codekiln/GitHub/logseq-encode-garden
+Person/codekiln/GitHub/logseq-encode-garden/mise
+Person/codekiln/GitHub/logseq-encode-garden/mise/Task
+Person/codekiln/GitHub/logseq-encode-garden/mise/Task/site
+Person/codekiln/GitHub/logseq-encode-garden/mise/Task/site/build
+Person/codekiln/GitHub/logseq-gardener
+Person/codekiln/GitHub/logseq-gardener/Analysis
+Person/codekiln/GitHub/logseq-gardener/Analysis/Codex
+Person/codekiln/GitHub/logseq-gardener/Analysis/Codex/26
+Person/codekiln/GitHub/logseq-gardener/Analysis/Codex/26/09
+Person/codekiln/GitHub/logseq-gardener/Analysis/Codex/26/09/12
+Person/codekiln/GitHub/logseq-gardener/Analysis/Codex/26/09/12/0733 ET Benchmark repeated commands and edits to widely linked pages
+Person/codekiln/GitHub/logseq-gardener/Analysis/Codex/26/09/12/0733 ET Build a command that shows what an edit affects
+Person/codekiln/GitHub/logseq-gardener/Analysis/Codex/26/09/12/0733 ET Keep editor buffers and worktrees separate in the shared cache
+Person/codekiln/GitHub/logseq-gardener/Analysis/Codex/26/09/12/0733 ET Resolve pages through evidence from the whole graph
+Person/codekiln/GitHub/logseq-gardener/Analysis/Codex/26/09/12/0733 ET Specify which Logseq features the publisher supports
+Person/codekiln/GitHub/logseq-gardener/Analysis/Codex/26/09/12/0733 ET Test graph meaning and preserve the original source text
+Person/codekiln/GitHub/logseq-gardener/Analysis/Fable
+Person/codekiln/GitHub/logseq-gardener/Analysis/Fable/26
+Person/codekiln/GitHub/logseq-gardener/Analysis/Fable/26/09
+Person/codekiln/GitHub/logseq-gardener/Analysis/Fable/26/09/12
+Person/codekiln/GitHub/logseq-gardener/Analysis/Fable/26/09/12/0658 ET A Logseq-aware git merge driver before a CRDT
+Person/codekiln/GitHub/logseq-gardener/Analysis/Fable/26/09/12/0658 ET Measure the corpus before designing the cache
+Person/codekiln/GitHub/logseq-gardener/Analysis/Fable/26/09/12/0658 ET One tool carries four names and two of them collide
+Person/codekiln/GitHub/logseq-gardener/Analysis/Fable/26/09/12/0658 ET Pick the parser first and let the language follow
+Person/codekiln/GitHub/logseq-gardener/Analysis/Fable/26/09/12/0658 ET Publish by exporting plain Markdown to a standard site generator
+Person/codekiln/GitHub/logseq-gardener/Analysis/Fable/26/09/12/0658 ET Ship the agent CLI first and let the LSP inherit the index
+Person/codekiln/GitHub/logseq-gardener/Analysis/Fable/26/09/12/0658 ET Smaller fixes to the Brief and Goals pages
+Person/codekiln/GitHub/logseq-gardener/Analysis/Fable/26/09/12/0933 ET Agents calling the CLI justify a persistent cache on a small garden
+Person/codekiln/GitHub/logseq-gardener/Analysis/Fable/26/09/12/0933 ET Answer page existence with a typed result and an exit code
+Person/codekiln/GitHub/logseq-gardener/Analysis/Fable/26/09/12/0933 ET Call the impact command garden diff and run it where the link checker runs
+Person/codekiln/GitHub/logseq-gardener/Analysis/Fable/26/09/12/0933 ET Expand embeds before evaluating queries in the publisher
+Person/codekiln/GitHub/logseq-gardener/Analysis/Fable/26/09/12/0933 ET Give each checkout its own cache and share parsed text later
+Person/codekiln/GitHub/logseq-gardener/Analysis/Fable/26/09/12/0933 ET Use Logseq's own graph-parser as the oracle and require a byte-identical round trip
+Person/codekiln/GitHub/logseq-gardener/Analysis/Fable/26/09/12/0933 ET Where my plan agrees with Astra's proposal and where it departs
+Person/codekiln/GitHub/logseq-gardener/Idea
+Person/codekiln/GitHub/logseq-gardener/Idea/Custom-Block-and-Static-Site-Rendering
+Person/codekiln/GitHub/logseq-gardener/Idea/Editor-Neutral-Adapters
+Person/codekiln/GitHub/logseq-gardener/Idea/Garden-Hosts-Static-Sites
+Person/codekiln/GitHub/logseq-gardener/Idea/Rust-Desktop-App-with-Neovim-at-a-Block
+Person/codekiln/GitHub/logseq-gardener/Idea/Spotify-Block-That-Plays-on-the-Site-and-in-Neovim
+Person/codekiln/GitHub/logseq-gardener/Project
+Person/codekiln/GitHub/logseq-gardener/Project/Brief
+Person/codekiln/GitHub/logseq-gardener/Project/Goals
+Person/codekiln/GitHub/logseq-gardener/Project/Neovim Compatibility Loop
+Person/codekiln/GitHub/logseq-gardener/Project/Proposal
+Person/codekiln/GitHub/logseq-gardener/Project/Proposal/Astra
+Person/codekiln/GitHub/logseq-gardener/Project/Proposal/Fable
+Person/codekiln/GitHub/logseq-gardener/Project/Research
+Person/codekiln/GitHub/logseq-gardener/Project/Research/26
+Person/codekiln/GitHub/logseq-gardener/Project/Research/26/09
+Person/codekiln/GitHub/logseq-gardener/Project/Research/26/09/relevant repo precedents
+Person/codekiln/GitHub/logseq-gardener/Q
+Person/codekiln/GitHub/logseq-gardener/Q/Is-there-open-source-code-from-Teamtype-or-Zed-that-a-logseq-gardener-Neovim-collaborative-editing-plugin-could-reuse-and-do-their-licenses-allow-it
+Person/codekiln/GitHub/sourcer/Project/Log
+Person/codekiln/GitHub/sourcer/Project/v0 AI Spec/Config
+Person/codekiln/GitHub/sourcer/Project/v0 AI Spec/Mise
+Person/comfyanonymous
+Person/dyoshikawa
+Person/grapeot
+Person/inmve
+Person/joshjetson/GitHub
+Person/lv416e/GitHub
+Person/neo451
+Person/phiresky/Blog/21
+Person/raf
+Person/runkids
+Person/sukharev
+Person/wenlzhang/GitHub/obsidian-file-title-updater
+Persuasive Design
+Phone
+Phrase/Over One's Skies
+PiAI
+PiAI/Extension/Ref
+Plain Writing Act
+Playwright/Extension/Decision
+PocketFlowAI
+Podcast/Deep Questions with Cal Newport
+Podcast/The AI Daily Brief
+Poetry
+Portishead/Music/Recording
+Prefect
+Principle
+Priv
+Private
+ProductHunt
+Programming Language
+Programming/Code Kata
+Programming/Code/Analysis/Static/Lint/ing
+Programming/Concept/Heap
+Programming/Dynamic
+Programming/Error/Handling/Retry Logic/Exponential Backoff
+Programming/Language/C/11
+Programming/Language/Concept/Type
+Programming/Language/Feature
+Programming/Language/Func/Haskell
+Programming/Language/General Purpose/Java
+Programming/Language/Lisp
+Programming/Language/Query/Datalog
+Programming/Language/Scripting/Python
+Programming/Language/Visual/Unreal/Blueprints
+Programming/Operator
+Programming/Technique/Codegen
+Programming/Time/Run
+Proj
+Prokopton
+Prompt Injection
+PromptQL
+Protocols Book Exercise Guide
+Proxy Page
+Purity
+Py/Dunder Method
+Py/Lib/mcp-pkm-logseq
+Py/Lib/pre-commit
+Py/Operator/Dunder
+Py/Packaging/Backend/Hatchling
+Py/Zen of Python
+Py/Zen of Python/Quote/Flat Beats Nested
+Py/Zen of Python/Quote/Refuse to Guess in Ambiguity
+Py/asyncio/How To/Use gather and await to wait for multiple futures
+PyCharm
+PyCharm/Testing/How To
+PyPoetry/Concept/Misconception - Disadvantages of Pip vs Poetry
+Pytest/Warning
+Pytest/asyncio/Explanation
+Python Libraries
+QOwnNotes
+Quality Assurance
+QuartzMD/Q/Is there a way to render Mermaid diagrams in a QuartzMD site?
+Questions
+RCA
+Rachmaninoff
+Ratatui
+Read/Later
+Readwise/AI/Chat
+Readwise/Blog
+Readwise/CLI/Idea/26
+Readwise/Highlight
+Readwise/Reader/Preferences/Add to Feed
+Real/Estate
+Reddit
+Reddit/User/inventor_black
+Reddit/cursor/Cursorrules, Rules for AI, or Project Rules
+Reddit/node
+Regex
+Repomix/Config
+Repository
+Review
+Risk vs Reward Trade-Off
+Role
+Rovo Dev CLI
+Rulesync/Skill/logseq-entity
+Rust/Book
+Rust/Book/TRPL/GitHub
+Rust/Book/TRPL/ch/04/03 Fixing Ownership Errors
+Rust/Closure
+Rust/Expression
+Rust/Owner/ship
+Rust/Trait
+Rust/Variable/Type/Compound/Array
+Rust/Variable/Type/Scalar/Integer
+Rust/Weather/Report/26/03/Survey of Rust-Centric CLI and TUI Weather Apps for Forecasting
+Rust/crate/rand
+Rust/loop/label
+Rust/std/result
+Rustaceans
+SAE/J3016/Level 2
+SCA
+SFT
+SOC 2
+SQLiteSync
+Salesforce
+Satisfice
+Scala
+School/New England Conservatory/Plimpton Shattuck Black Box Theater
+Scratch
+Secret
+Secrets Management
+Security/Application/DAST
+Security/DevSecOps
+Security/RBAC
+SemVer
+Semigraphics/Sextant Characters
+Server
+Service Organization Controls 2
+Shell/Builtin/type
+Shell/Prompt
+Shopping
+Shopping/Mouse/Gaming/MMO/24/11/03 initial research for replacement for Logitech G604 Mouse
+Shopping/Mouse/Gaming/MMO/Feature/Button
+Shopping/Mouse/Gaming/MMO/Feature/Framework_style_Company
+Shopping/Mouse/Gaming/MMO/Feature/Repairable Modular
+Shopping/Mouse/Gaming/MMO/Feature/macOS_and_Linux_Compatibility
+Singul
+Skeuomorphism
+Slack/MCP
+Slides
+Snowflake
+Snowflake/Snowpipe/Q
+Software Libraries
+Software/Category/Management System
+Software/Composition/vs/Inheritance/Composition
+Software/Engineering/Principle
+Software/Inheritance/Is-A
+Software/Inheritance/Prototype-Based
+Software/Self-hosted
+SolveSpace
+SonicBloom/YouTube/23
+Sound Artists
+Sound/Recording
+Sound/Sculpture/Audiokinetic
+Sourcegraph
+Splash Screen
+Spotify TUI Options
+Spotify/Playlists
+Spotify/Report/26/12/TUI-and-CLI-Clients-in-December-2026
+Spotify/Tool/TUI
+StackOverflow/10/02
+StackOverflow/17/09
+StackOverflow/23/01
+Standards
+Statsig/Q
+Stoic
+Strands Agents SDK
+StreamIO/Chat/Docs/Python
+StreamIO/Chat/How To/Measure Time Engaged with Channel
+StreamIO/Chat/ReactSDK/Component/AI
+StreamIO/GitHub/stream-py
+Structural Typing
+Structurizr/Tool
+Subject Matter Expert
+Subject/Matter/Translator
+Superlogical/Rex
+Symlink
+Synth/Aesthetic
+System
+System Prompt
+TAM
+TOML/Q/Is false a first-class primitive
+TUI/Q/Can you use agentic engineering tools to test TUI or Curses applications
+TWIML-AI/Pod/26
+Tailscale/Tailnet
+Task/Management/Git-Friendly/26/05
+Tavern
+Techmeme Ride Home Pod/25
+Tell (Archaeology)
+Term
+Terminal/Comparison
+Terms
+Text Expander
+The Feed Is You Reflected Back
+The Sorcerer's Apprentice
+Their Answer
+Three-Dimensional Chess
+Tiling Window Manager
+To Listen Again
+ToWAMoFM/01/01 Energy/01 Percussion-Resonance
+ToWAMoFM/Diffuser
+ToWAMoFM/Granulation
+ToWAMoFM/Sound Body
+Toggl/AI/Report/26
+Toggl/Bug/26/01
+Toggl/CLI/Node
+Toggl/CLI/Rust
+Toggl/MCP/Node
+Toggl/SDK
+Toggl/SDK/Typescript/garyhtou/toggl-track
+Toolbx
+Track
+Trackpad/Gestures
+Transluce/Blog/25/03/Introducing Docent
+TreeSheets
+Trumpet
+TwitX/robshocks
+Typescript/Concept
+UI
+UI/Text-based
+US/Gov/ADL/Blog/21
+US/Gov/ADL/GitHub/CATAPULT
+USB Audio Class
+USB/Connector/Ref/USB-A
+UX/Design
+UX/Design/Atomic/L5 - Page
+UX/Pattern/Text Input
+UX/Pattern/Tick-Mark-Table-of-Contents/Asset/Image
+UX/Screen/Splash
+Ubuntu/Blog/24/12/Docs dev and design for technical authors
+Uni/California/Berkeley/Function-Calling Leaderboard
+Uni/SNH
+Universal Installer
+Unix/Pipes
+Unreal
+Usability
+Username/Ableton Kurse
+Username/dsebastien
+Username/luixos/YouTube/26/01
+Username/tiangolo
+VSCode Commands
+VSCode Themes
+VSCode/Command/Markdown/Open Preview
+VSCode/Command/Search/Find in Files
+VSCode/Dev Containers
+VSCode/Docs/Editor/Code Basics/Search across Files
+VSCode/Docs/Languages/Python/Tutorial
+VSCode/Docs/User Guide/Code Navigation
+VSCode/Docs/remote/faq
+VSCode/Extension/GitHub Pull Requests/How To
+VSCode/Extension/OpenVSX
+VSCode/Extension/mise-vscode
+VSCode/Flashcards
+VSCode/How To/Copy the Python Dotted Class Path
+VSCode/How To/Find and Replace/Multiple Files
+VSCode/Keyshort/Copilot
+VSCode/Keyshort/Terminal
+VSCode/Language/Python/How To/Use Go To Reference with more than one python package and uv
+VSCode/Proj/24t3/LearnVSCode/01 Terminal
+VSCode/Q/How do I increase the readability of file explorer in the sidebar
+VSCode/Setting/Window
+VSCode/Setting/Workbench/Preferred Light Color Theme
+VSCode/Settings
+VSCode/Theme
+VSCode/Theme/Laravel PyCharm Theme by kiwi0fruit
+VSCode/YouTube/22/12
+Vector DB
+Vectorized
+Vercel
+Vercel/Skills/Web
+Vibe Coding
+Virga
+WSL
+Wabi
+Watch/Again/To
+Website/Specification
+Week/Review/26/09/20 Sun
+Week/Review/26/11/29-Sun
+WezTerm/Log
+Wiki/Logging_(computing)
+Windows/BitLocker
+Wireframe
+Word/Salad
+Workbench
+Writebook
+XDG/EnvVar
+YC/Conference/Context Eng/25
+Yamtrack
+Yes/Music
+YouTube/@code/Playlist
+YouTube/@robshocks
+YouTube/Fireship/Nix in 100 Seconds
+YouTube/zsteinkamp
+Zellij
+Zetteldeft
+Zettelkasten
+Zettelkastens
+Zine/Lovers Magazine
+Zoom H5
+Zoom H5/UG
+Zoom H5/UG/03 Parts/Asset/01-Left-and-front/png
+Zoom H5/UG/04 Mics/Asset/01-XY-mic-pickup/png
+Zoom H5/UG/05 Inputs/Asset
+Zoom H5/UG/05 Inputs/Asset/03-Concert-recording/png
+Zoom H5/UG/06 Display/Asset/02-Home-screen-STEREO-FILE/png
+Zoom H5/UG/07 Prep/01 Power
+Zoom H5/UG/07 Prep/02 SD Card
+Zoom H5/UG/07 Prep/04 Date and Time/Asset
+Zoom H5/UG/07 Prep/05 Battery Type/Asset/01-Battery-type-screen/png
+Zoom H5/UG/08 Recording/02 Mode Overview/Asset/01-MULTI-FILE-signal-flow/png
+Zoom H5/UG/08 Recording/03 Select Mode/Asset/01-Rec-mode-screen/png
+Zoom H5/UG/08 Recording/05 Inputs and Levels/Asset
+Zoom H5/UG/08 Recording/06 Recording/Asset
+Zoom H5/UG/08 Recording/07 Save Location/Asset/01-Folder-screen/png
+Zoom H5/UG/08 Recording/08 Auto Rec/Asset/02-Recording-standby/png
+Zoom H5/UG/08 Recording/11 Side Mic Level
+Zoom H5/UG/08 Recording/13 Overdubbing/Asset
+Zoom H5/UG/08 Recording/13 Overdubbing/Asset/03-Track-settings-screen/png
+Zoom H5/UG/09 Playback/02 Select from Lists
+Zoom H5/UG/09 Playback/03 Playback Mode/Asset/01-Play-mode-screen
+Zoom H5/UG/09 Playback/05 Speed
+Zoom H5/UG/09 Playback/06 AB Repeat/Asset/01-AB-repeat-screen
+Zoom H5/UG/09 Playback/07 Mixing Projects/Asset/01-Selected-tracks
+Zoom H5/UG/10 Project and File Editing
+Zoom H5/UG/10 Project and File Editing/03 Names
+Zoom H5/UG/10 Project and File Editing/04 Mixdown/Asset/01-Save-destination-screens
+Zoom H5/UG/10 Project and File Editing/06 Normalize
+Zoom H5/UG/10 Project and File Editing/07 Divide/Asset/01-Divide-screen
+Zoom H5/UG/10 Project and File Editing/09 Delete Files
+Zoom H5/UG/10 Project and File Editing/10 Delete Projects/Asset/01-Project-delete-list
+Zoom H5/UG/10 Project and File Editing/12 Voice Memos/Asset/01-Voice-memo-screen/png
+Zoom H5/UG/11 USB/02 Audio Interface
+Zoom H5/UG/11 USB/02 Audio Interface/Asset
+Zoom H5/UG/11 USB/03 Interface Settings/01 Direct Monitoring
+Zoom H5/UG/11 USB/03 Interface Settings/02 Monitor Mix/Asset/01-Monitor-mixer-screen
+Zoom H5/UG/11 USB/03 Interface Settings/03 Loop Back/Asset/01-Loop-back-on-off
+Zoom H5/UG/12 Tools/01 Tuner/Asset/01-Flat-tuning-indicator/png
+Zoom H5/UG/12 Tools/02 Metronome/Asset
+Zoom H5/UG/12 Tools/03 Monitor Mix/Asset
+Zoom H5/UG/12 Tools/04 Line Out Level/Asset
+Zoom H5/UG/12 Tools/05 MS-RAW Monitoring/Asset/01-MS-RAW-monitor-screen/png
+Zoom H5/UG/12 Tools/06 MS to Stereo/Asset/02-Input-setting-screen/png
+Zoom H5/UG/12 Tools/08 Rec Format/Asset
+Zoom H5/UG/12 Tools/09 Auto Rec Settings/01 Start Level/Asset/01-Start-level-screens
+Zoom H5/UG/12 Tools/10 Naming
+Zoom H5/UG/13 Settings/01 Low Cut/Asset
+Zoom H5/UG/13 Settings/02 Comp Limiter/Asset
+Zoom H5/UG/13 Settings/03 Phantom Power/Asset/01-Voltage-screen/png
+Zoom H5/UG/13 Settings/05 PAD/Asset
+Zoom H5/UG/13 Settings/06 Counter/01 Recording/Asset/01-Rec-counter-setup-screen
+Zoom H5/UG/13 Settings/07 Backlight
+Zoom H5/UG/13 Settings/08 Contrast/Asset/01-Display-contrast-screen
+Zoom H5/UG/13 Settings/10 Restore Defaults
+Zoom H5/UG/13 Settings/11 SD Space/Asset/01-SD-card-remain-screen
+Zoom H5/UG/13 Settings/13 Test SD
+Zoom H5/UG/13 Settings/13 Test SD/02 Full Test/Asset
+Zoom H5/UG/14 Other Functions/01 Firmware Update/Asset/01-Update-confirmation
+Zoom H5/UG/14 Other Functions/03 Remote Control
+Zoom H5/UG/15 Appendices/02 Specs
+Zoom H5/UI/Area/0-XY-Mic/2-Mic-Line-Input-Jack
+Zoom H5/UI/Area/1-Left/5-Power-Hold-Switch
+Zoom H5/UI/Area/2-Front/3-Track/2-R-Button
+Zoom H5/UI/Area/2-Front/4-Transport/3-Rec-Button
+Zoom H5/UI/Area/3-Right/3-Menu-Button
+Zoom H5/UI/Mode/4-Audio-Interface
+Zoox
+Zsh/Init
+admin:gpg_key
+aider
+aider/How To
+aider/How To/Use mise and op run to load API Keys
+aider/docs/Install/Optional
+aider/docs/llms/leaderboard
+and Behavior
+arXiv
+arXiv/Article/25/11/Word Salad Chopper
+asdf/.tool-versions
+awk/Q
+bat/--color
+bat/Q/When using bat as a pager, is there a keyboard shortcut that brings up the keyboard shortcuts?
+behave/Docs
+brew/file
+c74/M4L/.amxd/How To/Decompile .amxd into json
+c74/M4L/Ref/Creating Devices that use the Live API
+c74/M4L/Ref/jsliveapi/Properties
+c74/Node for Max API
+c74/max
+c74/max/Patcher/How To/Drag Bang or another object to another position
+c74/max/freezing
+c74/max/js/Q
+c74/max/obj
+c74/max/obj/node.script/Ref/Node for Max
+c74/user/Mattijs Kneppers
+cdm
+chezmoi
+chezmoi/Concept/Destination
+chezmoi/Concept/Target
+chezmoi/Externals
+chezmoi/Ref/Concepts
+chezmoi/Source
+chezmoi/User Guide
+chezmoi/config
+claude --resume
+claude-opus-4-7
+claude-sonnet-4-5
+codespace
+cvs
+devenv
+diagrams
+dotenv-org/dotenv
+dotfile/Reddit
+dotfiles repo
+dvc/Q/Can DVC keep files with certain extensions in a different remote from the rest, so lossless audio goes to a private B2 bucket?
+e2b
+eilmeldung/FAQ/Can I sync or refresh without starting eilmeldung?
+en.dev
+file
+fnox/Daemon
+fnox/How-To/Refresh-the-Sync-Cache-After-a-Rotation
+fzf/Keyshort/Pipe rg search to fzf and open result in nvim
+gemini-2.5-pro
+gh-aw
+gh-dash/Keyshort
+gh-dash/Q/What does the toggle bookmark option do?
+gh/grep/--include
+ghq/Q/Using ghq, what's the easiest way to cd to the local repo if it exists?
+git
+git/Friendly
+git/Q/What does git ls-files -i -c --exclude-standard do?
+git/attributes/filter
+git/clean/--force
+git/commit/Conventional/gitmoji
+git/hook/How To/Ignore pre-commit hooks on a single commit
+git/ls-files/--exclude-standard
+git/reflog
+git/ui
+gitmoji
+globs
+gpakosz/.tmux
+gpt-4.1-mini
+gpt-6.1-sol
+haiku-3.5
+herdr/Explanation/Doubled History After a Pane Resize
+herdr/Q/What does ui.show_agent_labels_on_pane_borders do?
+humanlayer/GitHub
+iPhone
+iPhone/Files/App
+iPhone/Files/App/How To/Transfer Files via USB to Mac/26/03/08 Sun
+iTerm2/Setting
+iia
+iia/1130 Built in Boston Scaling Global AI Company
+improved agent terminal and MCP images
+jq
+json/Schema
+kiro.dev
+langgraph/CLI/EnvVar
+langgraph/CLI/dev/How To/Handle blocking errors in async code
+langgraph/Docs/Cloud/How To
+langgraph/Docs/How To
+langgraph/GitHub/Discussion/25
+langgraph/GitHub/Issue/25/06/LangGraph config.configurable -> context management API 5023
+langgraph/Q
+langgraph/Studio/How to/Use Chat Interface to Test an Assistant
+langgraph/Tip
+langgraph/sdk/client
+lastmileAI
+lazyvim.plugins.extras.lang.nix
+lazyvim.plugins.extras.lang.yaml
+libuv
+llm-cli/Prompt template
+logseq-entity-hierarchy-type
+logseq-proxy-codeforge-url
+logseq-proxy-last-sync-date
+logseq-proxy-url
+logseq-url
+logseq/nbb-logseq
+lsg
+mbx
+mdcat
+mise
+mise Config Environments
+mise Core Tools
+mise Dev Tool
+mise Environments
+mise File Task Groups
+mise File Tasks
+mise Jobs to be Done
+mise Task Arguments
+mise use -g
+mise-en-place
+mise/Architecture
+mise/Architecture/Card
+mise/Architecture/Card/Jobs to be Done
+mise/Backend
+mise/Backend/aqua
+mise/Backend/asdf
+mise/Backend/npm
+mise/Backend/packslip
+mise/Backend/vfox
+mise/Config
+mise/Config/Global
+mise/Config/Setting
+mise/Config/Setting/github.credential_command
+mise/Config/Setting/minimum_release_age
+mise/Config/mise.toml
+mise/Config/mise.toml/Global
+mise/Config/mise.toml/Global/Lockfile
+mise/Config/mise.toml/env
+mise/Config/mise.toml/mise.lock
+mise/DevContainer
+mise/DevContainer/CodespacesPersistent Mise Install Issues
+mise/Docs
+mise/Docs/Cookbook
+mise/Docs/Cookbook/Python
+mise/Docs/Core Tools
+mise/Docs/Dev Tools Overview
+mise/Docs/Guides
+mise/Docs/Guides/Getting Started
+mise/Docs/Guides/Walkthrouh
+mise/Docs/Tool
+mise/Docs/Tool/Overview
+mise/Environment
+mise/GitHub
+mise/GitHub/Discussion
+mise/GitHub/Discussion/24
+mise/GitHub/Discussion/24/01
+mise/GitHub/Discussion/24/01/Vaults and Secrets Management
+mise/GitHub/Issue
+mise/GitHub/Issue/24
+mise/GitHub/Issue/24/02
+mise/GitHub/Issue/24/02/Struggles with integrating 1Password op
+mise/How To
+mise/How To/Install Mise
+mise/How To/Install Mise/Shell Completions in Zsh
+mise/How To/Install Mise/The First Time
+mise/How To/List tasks available in zsh
+mise/How To/Use 1Password runner only in dev
+mise/Issue
+mise/Issue/Conflict with PyEnv on Shell Startup
+mise/JTBD
+mise/JTBD/1 - Dev Tool Installer
+mise/JTBD/1 - Dev Tool Installer/Card
+mise/JTBD/1 - Dev Tool Installer/Card/How do I upgrade my global mise Tools
+mise/JTBD/2 - Environment Manager
+mise/JTBD/3 - Task Runner
+mise/Lockfile
+mise/Python
+mise/Python/How To
+mise/Python/How To/Use mise to set up a virtualenv with poetry
+mise/Python/How To/Use mise to set up a virtualenv with uv
+mise/Q
+mise/Q/Are people using mise only in development environments or are they using it for deploy as well
+mise/Q/How can I run mise commands to update pinned global dev tools using aqua and a mise Task
+mise/Q/How can I search for an npm tool?
+mise/Q/How do I clear the installed mise tools?
+mise/Q/How do I list installed mise tools that aren't in any config file?
+mise/Q/How do I remove a mise tool?
+mise/Q/How does mise interact with nvm and npx
+mise/Q/How does mise interact with pyenv
+mise/Q/If I place an executable file task in ~
+mise/Q/If I place an executable file task in ~/.config
+mise/Q/If I place an executable file task in ~/.config/mise
+mise/Q/If I place an executable file task in ~/.config/mise/tasks
+mise/Q/If I place an executable file task in ~/.config/mise/tasks/myscript, will mise run myscript work without extra configuration?
+mise/Q/What's the difference between mise unuse, mise uninstall, and mise cache clear?
+mise/Q/Will calling mise upgrade in a directory that has a local mise.toml upgrade global mise Tools?
+mise/Shim
+mise/Shim/Decision
+mise/Shim/Decision/Answer-the-Codex-Computer-Use-Automation-Prompt
+mise/Shim/Explanation
+mise/Task
+mise/Task/Argument
+mise/Task/File
+mise/Task/File/Group
+mise/Task/How To
+mise/Task/How To/invoke aws_okta_keyman from mise with a configuration that references a default AWS account
+mise/Task/LLM
+mise/Task/LLM/copy_buffer_bundle
+mise/Template
+mise/Templates
+mise/Todos
+mise/Tool
+mise/Tool/Core
+mise/Tool/Core/Python
+mise/Tool/Explanation
+mise/Tool/Explanation/When to Declare Tools
+mise/Tool/GitHub
+mise/Tool/GitHub/Token
+mise/Tool/GitHub/Token/Native
+mise/Tool/GitHub/Token/Native/GitHub
+mise/Tool/GitHub/Token/Native/GitHub/OAuth
+mise/activate
+mise/cache
+mise/cache/clear
+mise/cache/path
+mise/cache/prune
+mise/config/Environment
+mise/cookbook
+mise/cookbook/python
+mise/en
+mise/install
+mise/plugin
+mise/plugin/mise-sops
+mise/search
+mise/set
+mise/settings
+mise/tasks
+mise/tasks/add
+mise/tasks/add/file
+mise/tasks/edit
+mise/uninstall
+mise/unset
+mise/unuse
+mise/unuse/--global
+mise/unuse/-g
+mise/upgrade
+mise/upgrade/Bypass minimum_release_age for One Upgrade
+mise/use
+mise/use/--global
+mise/use/-g
+mise/use/Card
+mise/use/Card/vs Install
+mr-boxington
+newsflash
+nixpkgs
+note/my/side
+npm/package/@types
+nvim-treesitter
+nvim/Distro/LazyVim
+nvim/Explanation/When to Use a Terminal in nvim and When to Use a tmux Pane
+nvim/Keyshort/Open/Open URL or Filepath Under Cursor
+nvim/LSP/documentHighlight
+nvim/Plugin/Oil.nvim
+nvim/Plugin/flash.nvim
+nvim/Plugin/marksman/Incident/26
+nvim/Plugin/nvim-spider
+nvim/Plugin/snacks.nvim/Dashboard
+nvim/Plugin/snacks.nvim/Scratch
+nvim/Plugin/which-key.nvim
+nvim/Q/How can I quickly collapse and expand a block in nvim?
+nvim/Q/What does it mean when a W appears next to the line number in a document?
+nvim/Report/26/12/Real-time-collaborative-editing-for-Neovim-Vim-and-AI-coding-agents
+nx
+o1-mini
+o365/outlook/Calendar
+o365/pptx
+oclif
+oh-my-tmux
+oh-my-tmux/Installation
+oh-my-tmux/Keyshort
+oh-my-tmux/Keyshort/Pane
+oh-my-tmux/Keyshort/Pane/Navigate Panes Vim-style
+oh-my-tmux/Keyshort/Reload Config
+oh-my-tmux/Keyshort/Window
+oh-my-tmux/Keyshort/Window/Navigate Windows
+opencommit
+opencommit/How To/Mise OpenCommit with AzureOpenAI
+pacman
+playwright-mcp
+pmset/mise
+pmset/mise/Task
+pmset/mise/Task/lid-awake
+pmset/mise/Task/lid-awake/enable
+pmset/mise/Task/lid-awake/install-sudoers
+pmset/mise/Task/lid-awake/restore
+poml
+preset-synth-microfreak-initialized
+preset-synth-microfreak-vcf-cutoff-raw-hex
+protoform
+qmd
+rclone/Forum/24/09
+rclone/How To/wrap with 1Password and mise
+rclone/config/encryption
+read:project
+repeater
+repo_deployment
+rg/--null
+rg/-g
+rg/manpage
+rtk-ai/rtk
+rulesync/GitHub/Issue/25
+rulesync/GitHub/Issue/25/10/Feature request rulesync githook
+rulesync/Ignore
+rulesync/gitignore
+rulesync/log/25/10/04 Sat - Issues with gitignore
+rulesync/mise
+rumdl
+sbx
+security_events
+skills.sh
+smallstep/Blog/24/05/How to Handle Secrets on the Command Line
+source/control
+ssh/Key
+starlette
+td
+tf/Resource
+tldw.tube
+tmux
+tmux Active Pane
+tmux Keyshorts
+tmux Session Picker
+tmux Tree Mode
+tmux new
+tmux session group
+tmux session groups
+tmux set
+tmux.conf
+tmux.conf.local
+tmux/Bug
+tmux/Bug/Vim Right Pane Insert Shows Up in Left Pane
+tmux/Cheat Sheet
+tmux/Command
+tmux/Command/Prompt
+tmux/Command/Prompt/Q
+tmux/Command/Prompt/Q/How can I see the history of commands I entered?
+tmux/Command/Prompt/Q/How can Multiple commands be entered?
+tmux/Command/Prompt/Q/Will the TMux Command prompt use Vim or Emacs keys?
+tmux/Command/choose-tree
+tmux/Command/last-window
+tmux/Command/new-session
+tmux/Command/new-session/-t
+tmux/Command/new-window
+tmux/Command/set-option
+tmux/Command/show-prompt-history
+tmux/Command/source-file
+tmux/Config
+tmux/Config/local
+tmux/Docs
+tmux/Docs/Getting Started
+tmux/Docs/Getting Started/Basic Concepts
+tmux/Docs/Getting Started/Basic Concepts/Sessions, Windows and Panes
+tmux/Docs/Getting Started/Basic Concepts/Summary of Terms
+tmux/Docs/Getting Started/Using tmux interactively
+tmux/How To
+tmux/How To/Reload
+tmux/How To/Reload/Config
+tmux/How To/Reload/Config/and zshrc
+tmux/How To/Reload/Config/and zshrc/in all panes in session
+tmux/Idea
+tmux/Idea/Pomodoro with status line and silent flash
+tmux/Idea/Toggl Track status in status line
+tmux/Keyshort
+tmux/Keyshort/Copy Mode
+tmux/Keyshort/Detach Current Session
+tmux/Keyshort/Enable Mouse
+tmux/Keyshort/Pane
+tmux/Keyshort/Pane/Display Pane Menu
+tmux/Keyshort/Pane/Focus Next Pane
+tmux/Keyshort/Pane/Resize Pane
+tmux/Keyshort/Pane/Rotate Panes
+tmux/Keyshort/Pane/Select Pane by Number
+tmux/Keyshort/Pane/Show Pane Titles
+tmux/Keyshort/Pane/Zoom Pane
+tmux/Keyshort/Prefix
+tmux/Keyshort/Reload Config
+tmux/Keyshort/Session
+tmux/Keyshort/Session/Choose a Session from a List
+tmux/Keyshort/Session/Rename Current Session
+tmux/Keyshort/Window
+tmux/Keyshort/Window/Close Window
+tmux/Keyshort/Window/Kill Window
+tmux/Keyshort/Window/Last Window
+tmux/Keyshort/Window/Navigate Windows
+tmux/Keyshort/Window/Select Next Layout
+tmux/Leader
+tmux/Mode
+tmux/Mode/Choose
+tmux/Mode/Clock
+tmux/Mode/Command
+tmux/Mode/Copy
+tmux/Mode/Tree
+tmux/Option
+tmux/Option/focus-events
+tmux/Option/mode-keys
+tmux/Option/pane-active-border-style
+tmux/Option/pane-border-format
+tmux/Option/pane-border-indicators
+tmux/Option/pane-border-lines
+tmux/Option/pane-border-status
+tmux/Option/pane-border-style
+tmux/Option/status-keys
+tmux/Option/status-left
+tmux/Option/status-left-length
+tmux/Option/status-right
+tmux/Option/status-right-length
+tmux/Option/terminal-features
+tmux/Option/terminal-overrides
+tmux/Option/theme
+tmux/Pane
+tmux/Pane/Active
+tmux/Pane/Border
+tmux/Pane/Q
+tmux/Pane/Q/How can I display the names of the panes in tmux?
+tmux/Pane/Q/How can I go to a pane by number quickly with a keyshort in tmux?
+tmux/Pane/Q/How do I display each pane number?
+tmux/Pane/Q/How-can-I-increase-the-height-of-the-current-pane-in-a-split
+tmux/Pane/Q/How-can-a-new-split-start-in-the-working-directory-of-the-pane-I-split
+tmux/Pane/Q/Is-there-a-way-to-minimize-a-pane
+tmux/Pane/Q/What's the easiest way to bind a key that copies a pane's CWD to the clipboard or displays it?
+tmux/Pane/Q/What's the easiest way to get the CWD of a pane?
+tmux/Plugin
+tmux/Plugin/Manager
+tmux/Prefix
+tmux/Q
+tmux/Q/Are there two different modes of visual selection in tmux?
+tmux/Q/How can I click a link that Claude Code prints inside tmux with mouse mode on and have it open?
+tmux/Q/How can I create a new window running the top command named "processes"?
+tmux/Q/How can I enable vi keys for everything in tmux from the command prompt without editing the config?
+tmux/Q/How can I find all keyshorts including custom keybindings?
+tmux/Q/How can I make a declarative config of sessions windows panes
+tmux/Q/How can I open a link that Claude Code prints from tmux copy mode with the keyboard?
+tmux/Q/How can I put a thick border around the focused pane?
+tmux/Q/How can I query the current value of a tmux option?
+tmux/Q/How can I refresh .zshrc in all of my open panes and windows in tmux?
+tmux/Q/How can I show the current time in a Pane in large type?
+tmux/Q/How can I turn mouse mode on using a keyboard shortcut?
+tmux/Q/How do I activate M-1 through M-7 to select a tmux pane layout?
+tmux/Q/How do I browse between next and previous windows?
+tmux/Q/How do I get out of copy mode in tmux?
+tmux/Q/How do I switch between tmux sessions?
+tmux/Q/How-can-a-keyboard-shortcut-copy-a-screenshot-of-a-tmux-session-window-or-pane
+tmux/Q/How-do-I-search-up-in-copy-mode
+tmux/Q/In copy mode with vi keys, can you drop a selection without leaving copy mode?
+tmux/Q/In copy mode, can you yank soft-wrapped lines without embedded newlines?
+tmux/Q/Is it possible to split a pane for copy-mode scrollback above and live shell below like vim?
+tmux/Q/Is there a keyshort to jump back to my previous window, even in a different session, after using prefix w to open the session picker?
+tmux/Q/Is there a way to do rectangular selection when using oh-my-tmux and tmux with vim visual selection mode?
+tmux/Q/Is there a way to fuzzy find through the directories that are open in my tmux panes?
+tmux/Q/Is there an easy way to re-number the windows in a tmux session?
+tmux/Q/What do I need to know if I'm in tmux when I ssh into a server and use tmux?
+tmux/Q/What does it mean to zoom a tmux pane, and how do you zoom out?
+tmux/Q/What does the light blue tinge for window logo mean in oh-my-tmux
+tmux/Q/What expands every item in tree mode, and why does Cmd-plus resize the Ghostty font instead?
+tmux/Q/What is a conceptual overview of how copy paste works in oh-my-tmux with nvim?
+tmux/Q/What keyshort lets me visually browse a selectable list of windows?
+tmux/Q/Why does a session name containing a dot break every bare -t target?
+tmux/Q/Why does a tmux -t =session target fail in zsh?
+tmux/Q/Why doesn't prefix Alt-Left or Alt-Right resize the inner horizontal split in a nested tmux layout (outer top-bottom split and lower left-right split), while Alt-Up or Alt-Down still move the outer boundary?
+tmux/Session
+tmux/Session/Q
+tmux/Session/Q/How can I give the session name more room in the status line?
+tmux/Session/Q/What are tmux session groups good for?
+tmux/Session/Q/What is the idiomatic way to create a new tmux session from inside an existing session?
+tmux/Session/Q/What is the shortcut to choose a session from a list?
+tmux/Session/Q/What is the shortcut to rename the current session?
+tmux/Status Line
+tmux/Status Line/Q
+tmux/Status Line/Q/Why does my status-right repeat the same session name instead of listing every session?
+tmux/Tutorial
+tmux/Tutorial/26
+tmux/Tutorial/26/01
+tmux/Tutorial/26/01/Oboe - Mastering AI Dev Workflows
+tmux/Tutorial/Kanban for Agentic Coding
+tmux/Tutorial/Use tmux on Mac
+tmux/Window
+tmux/Window/Right Click
+tmux/list-keys
+tmux/man
+tmux/rename-window
+tmux/session/Name
+tmux/session/Picker
+tmux/session/Picker/Help
+tmux/session/Picker/Keyshort
+tmux/session/Picker/Keyshort/Change sort order
+tmux/session/Picker/Keyshort/Choose selected item
+tmux/session/Picker/Keyshort/Clear marked pane
+tmux/session/Picker/Keyshort/Collapse all items
+tmux/session/Picker/Keyshort/Collapse item
+tmux/session/Picker/Keyshort/Exit mode
+tmux/session/Picker/Keyshort/Expand all items
+tmux/session/Picker/Keyshort/Expand item
+tmux/session/Picker/Keyshort/Filter items by format
+tmux/session/Picker/Keyshort/Go to bottom
+tmux/session/Picker/Keyshort/Go to top
+tmux/session/Picker/Keyshort/Jump to starting pane
+tmux/session/Picker/Keyshort/Kill selected item
+tmux/session/Picker/Keyshort/Kill tagged items
+tmux/session/Picker/Keyshort/Page down
+tmux/session/Picker/Keyshort/Page up
+tmux/session/Picker/Keyshort/Repeat search backward
+tmux/session/Picker/Keyshort/Repeat search forward
+tmux/session/Picker/Keyshort/Reverse sort order
+tmux/session/Picker/Keyshort/Run a command for each tagged item
+tmux/session/Picker/Keyshort/Scroll previews left
+tmux/session/Picker/Keyshort/Scroll previews right
+tmux/session/Picker/Keyshort/Search forward
+tmux/session/Picker/Keyshort/Set marked pane
+tmux/session/Picker/Keyshort/Swap current and next window
+tmux/session/Picker/Keyshort/Swap current and previous window
+tmux/session/Picker/Keyshort/Tag all items
+tmux/session/Picker/Keyshort/Toggle item tag
+tmux/session/Picker/Keyshort/Toggle preview
+tmux/session/Picker/Keyshort/Untag all items
+tmux/session/Picker/Order
+tmux/session/Picker/Order/activity
+tmux/session/Picker/Order/index
+tmux/session/Picker/Order/name
+tmux/session/Picker/Order/z
+tmux/session/Picker/Q
+tmux/session/Picker/Q/How-can-I-paste-into-the-search-mode-in-the-Ctrl-b-switch-sessions-pane
+tmux/session/Picker/Q/Is-there-an-easy-way-to-reorder-the-sessions-in-the-session-picker
+tmux/session/Picker/Window Expanded
+tmux/setw
+tmux/v
+tmux/v/3.7a
+tmux/v/3.7b
+tuicr/Agent/Skill
+tuicr/Diff View/Toggle line wrap
+tuicr/Log/26
+tuicr/Q/If I comment on a PR and exit without running submit, is the comment still there next time I open the PR?
+tuicr/Q/In tuicr, is there a way to turn on word wrap for PR descriptions in Overview?
+tuicr/Wishlist
+user:email
+uv
+uv/concept
+uvicorn
+ux/co/uxmatters.com/blog/16
+vim
+vim/Keyshort/Find the executable path of vim
+vim/Keyshort/Help/Follow a Help Tag Under Cursor
+vim/Keyshort/Join Lines
+vim/Keyshort/Move by Word
+vim/Keyshort/Text Object/Select and Delete
+vim/Q
+vim/Q/In (neo-)vim or LazyVim, how can I browse to references of a Python function?
+vim/Q/What is the difference between $VIMRUNTIME and runtimepath in vim?
+vim/help/Tag
+vim/jumplist
+vim/vsplit
+write:gpg_key
+xAI
+xAPI/LRS
+yazi/How To/cd to a directory on yazi exit
+yazi/Keyshort/Leader
+yazi/Keyshort/Plugin/fr/Search file by content (rga)
+yazi/Keyshort/Sort/Time/Modification
+yazi/Plugin/spotter
+yazi/Q/How can I preview PDFs?
+yazi/Q/In yazi, if nvim is my $EDITOR, is there a key which can open it up in my editor in read-only mode?
+yt-dlp
+¯_(ツ)

@@ -11,4 +11,4 @@
 
 - [x] 3.1 Add `tests/nvim/fold.lua` and run it from `mise run lsp:nvim-check`
 - [x] 3.2 Update the Neovim guide, the cheat sheet and the docs journal
-- [ ] 3.3 Run `mise run lsp:nvim-check` and `mise run nvim:lazyvim-check`, and open the pull request
+- [x] 3.3 Run `mise run lsp:nvim-check` and `mise run nvim:lazyvim-check`, and open the pull request

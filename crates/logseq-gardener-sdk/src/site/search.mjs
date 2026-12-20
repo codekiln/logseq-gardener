@@ -6,6 +6,7 @@
 export const FORMAT_VERSION = 5;
 export const LIMITS = Object.freeze({ query: 256, terms: 16, results: 100, snippet: 240, parents: 3 });
 // __LSG_FUZZY__
+// __LSG_PAGE_SEARCH__
 export const score = (query, name) => fuzzyScore(query, name);
 
 // Lowercase, NFC and single spaces, as the SDK's search::normalize.
@@ -99,13 +100,15 @@ export function createIndex(manifest, titlesSource) {
     const [title, aliases = [], id = titleRoute(title, manifest.urls)] = record;
     if (!route(id) || byId.has(id) || !Array.isArray(aliases) || !aliases.every(text)) invalid();
     const page = Object.freeze({ number, id, title, href: id,
-      aliases: Object.freeze([...aliases]), titleKey: normalize(title),
-      aliasKeys: Object.freeze(aliases.map(normalize)), start, blocks: manifest.counts[number] });
+      aliases: Object.freeze([...aliases]), start, blocks: manifest.counts[number] });
     start += page.blocks;
     byId.set(page.id, page);
     return page;
   });
-  return { manifest, pages: Object.freeze(pages), byId, shards: new Map(), chunks: new Map() };
+  // Every title and alias, each page's title before its aliases, for the page search.
+  const owners = pages.flatMap(page => [[page, null], ...page.aliases.map(alias => [page, alias])]);
+  const names = pageSearchIndex(owners.map(([page, alias]) => alias ?? page.title));
+  return { manifest, pages: Object.freeze(pages), byId, owners, names, shards: new Map(), chunks: new Map() };
 }
 
 /** The page that holds block `number`; a page's blocks are consecutive records. */
@@ -250,24 +253,10 @@ export function query(index, input, { limit = LIMITS.results, currentPage = null
   if (parsed.error) return failure(parsed.error);
   const { query: normalized, terms: queryTerms } = parsed;
   if (!normalized) return failure(null);
-  const pages = [];
-  for (const page of index.pages) {
-    let best = null;
-    const candidates = [[page.titleKey, null], ...page.aliasKeys.map((key, at) => [key, page.aliases[at]])];
-    for (const [key, alias] of candidates) {
-      const value = fuzzyScore(normalized, key);
-      let bucket;
-      if (key === normalized) bucket = alias === null ? 0 : 1;
-      else if (key.startsWith(normalized)) bucket = 2;
-      else if (value > 0) bucket = 3;
-      else continue;
-      if (!best || bucket < best.bucket || (bucket === best.bucket && value > best.score)) best = { bucket, score: value, alias };
-    }
-    if (best) pages.push({ ...best, page });
-  }
-  pages.sort((a, b) => a.bucket - b.bucket || b.score - a.score || a.page.number - b.page.number);
   const outcome = failure(null);
-  outcome.pages = group(pages.map(({ page, alias }) => ({ kind: 'page', page: page.id, title: page.title, href: page.href, alias })), limit);
+  // Logseq's page search over every title and alias, in its order.
+  const pages = pageSearch(index.names, input).map(at => index.owners[at]);
+  outcome.pages = group(pages.map(([page, alias]) => ({ kind: 'page', page: page.id, title: page.title, href: page.href, alias })), limit);
   if (!blocks || queryTerms.every(single)) return outcome;
   if (missingShards(index, input).length) return failure('shards-not-loaded');
   let matched = null;

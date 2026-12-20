@@ -365,7 +365,9 @@ build_ms = 1000
 # metadata tags and the source anchors that block links need are left out. parity:build-bench builds a pinned commit of the encode garden
 # without plugins and with each no-op fixture (in-process with blocks, process without and with
 # blocks), and fails when the added build time per published page, the lsg process's peak memory
-# growth with the process fixture and blocks, or any difference in output exceeds these.
+# growth with the process fixture and blocks, or any difference in output exceeds these. The added
+# build time is the median, over interleaved rounds, of the no-op build's time less the time of the
+# build without plugins in the same round.
 [build_plugins]
 derived_rows_gzip_kb = 30
 in_process_blocks_ms_per_page = 0.05
@@ -409,8 +411,10 @@ unlinked_total_mb = 15
 linked_total_mb = 10
 search_engine_baseline_kb = 15.533
 # 0.5 before search format version 5, whose slot and number decoding took 0.86 more
-# (keep-search-shards-on-page-changes).
-search_engine_growth_kb = 1.4
+# (keep-search-shards-on-page-changes). 1.4 before logseq-page-search, whose port of Logseq's
+# page search, Fuse.js's Bitap search and remove-accents' table took 9.3 more (4.4 gzip), so
+# the published search ranks pages as Logseq does.
+search_engine_growth_kb = 10.8
 build_slowdown_pct = 10
 
 # Publication speed (publication-speed). parity:publish-bench --check compares the fastest warm

@@ -3,10 +3,9 @@ const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const path = require('node:path');
 const site = path.join(__dirname, '../crates/logseq-gardener-sdk/src/site');
-// The engine as the publisher writes it: search.mjs with the shared fuzzy score spliced in.
-const source = readFileSync(path.join(site, 'search.mjs'), 'utf8')
-  .replace('// __LSG_FUZZY__', () => readFileSync(path.join(site, 'fuzzy.js'), 'utf8'));
-const modulePromise = import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
+// The engine as the publisher writes it.
+const { importEngine } = require('./search-engine.cjs');
+const modulePromise = importEngine();
 const fixture = JSON.parse(readFileSync(path.join(__dirname, 'search-fixture.json'), 'utf8'));
 const { files, manifest: manifestName } = fixture.published;
 
