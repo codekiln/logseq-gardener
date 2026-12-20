@@ -31,6 +31,7 @@ None.
 ### Modified Capabilities
 
 - `docs-graph`: adds requirements for how the LazyVim Logseq book is structured and checked: lesson ownership, links instead of code-formatted page names, cited claims about editor behavior, continuity between lessons, and keymap coverage.
+- `docs-site`: `mise run docs:site` passes `--redirect-old-urls`, so the renumbered lessons' old URLs open the lessons that replaced them.
 
 ## Impact
 
