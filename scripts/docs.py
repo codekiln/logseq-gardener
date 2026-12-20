@@ -305,7 +305,9 @@ def plugin_keymaps():
     table = init.split('keys = {', 1)[1].split('}', 1)[0]
     keys = {key.replace('<localleader>', '\\') for key in re.findall(r'=\s*"([^"]+)"', table)}
     fold = (PLUGIN / 'fold.lua').read_text(encoding='utf-8')
-    keys.update(re.findall(r'"([^"]+)"', re.search(r'M\.keys = \{([^}]*)\}', fold).group(1)))
+    # `M.keys` lists each fold key with its description, as `{ "zc", "Close fold (writes collapsed::)" }`.
+    table = re.search(r'^M\.keys = \{\n(.*?)^\}', fold, re.M | re.S).group(1)
+    keys.update(re.findall(r'\{\s*"([^"]+)"\s*,', table))
     commands = (PLUGIN / 'commands.lua').read_text(encoding='utf-8').split('M.subcommands = {', 1)[1]
     keys.update(f':Lsg {name}' for name in re.findall(r'^  ([a-z_]+) = \{', commands, re.M))
     return keys
