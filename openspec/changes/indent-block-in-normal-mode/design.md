@@ -15,7 +15,7 @@ In normal mode, Neovim reads `<Tab>` as `<C-i>`, jump forward in the jumplist (`
 **Non-Goals:**
 
 - Change `>>` and `<<`.
-- Map `<C-i>` to another key in a terminal that sends it as `<Tab>`. lsg cannot tell the two apart there.
+- Give jump forward a second key for a terminal that sends `<C-i>` as `<Tab>`. Neovim receives the same key for both there, so inside an outline `<C-i>` indents the block, as `<Tab>` does, and `<C-o>` still jumps back.
 
 ## Decisions
 
