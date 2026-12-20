@@ -3,7 +3,7 @@
 -- script writes. It types `- See ((` and a block's words one at a time, as a person does, and
 -- reads the menu blink.cmp shows: it checks that the block appears before its text is typed in
 -- full, that its label tells it from the blocks that begin with the same words, that <C-n> and
--- <CR> pick it, that the reference holds the block's id and the block writes that id, and that
+-- <CR> pick it, that the reference holds the block's id and an id:: line under the block holds the same id, and that
 -- `gd` follows the reference and <C-o> comes back. Each step prints `ok:` or `FAIL:`.
 local failures = {}
 
@@ -215,7 +215,7 @@ local function run(target)
     press("<CR>")
     local written = ""
     await(function()
-      -- An id line that the block writes above this line moves it down.
+      -- Accepting the item can insert the block's id:: line above this line, which moves this line down.
       local lines = vim.api.nvim_buf_get_lines(journal, 0, -1, false)
       for number = #lines, 1, -1 do
         if lines[number]:match("^%- See %(%(") then
@@ -229,7 +229,7 @@ local function run(target)
     local uuid = id and id:match("^%x%x%x%x%x%x%x%x%-%x%x%x%x%-%x%x%x%x%-%x%x%x%x%-%x%x%x%x%x%x%x%x%x%x%x%x$")
     check(uuid ~= nil and (not target.id or id:lower() == target.id), name .. ": <CR> writes the reference " .. vim.inspect(written))
     if uuid then
-      -- The block writes the id, in its buffer or in its file.
+      -- The block's id:: line, in the open buffer or in the block's file.
       local function block_lines()
         local path = garden .. "/" .. target.path
         local buf = vim.fn.bufnr(path)
@@ -254,7 +254,7 @@ local function run(target)
         end
         return false
       end
-      check(await(has_id, 8000) == true, name .. ": the block writes id:: " .. id)
+      check(await(has_id, 8000) == true, name .. ": the block has id:: " .. id)
       -- Follow the reference and come back.
       press("<Esc>")
       vim.api.nvim_win_set_cursor(0, { line, 9 })
@@ -324,7 +324,7 @@ end
 
 -- Reported, not checked: a person who moves down the menu with <C-n> past its second item.
 -- blink.cmp previews each item's text in the line, and here the menu can close after the second
--- preview, which leaves an id in the line that no block writes.
+-- preview, which leaves a reference in the line whose id no block holds.
 local function report_menu_after_ctrl_n_presses()
   vim.api.nvim_set_current_buf(journal)
   press("<Esc>")
