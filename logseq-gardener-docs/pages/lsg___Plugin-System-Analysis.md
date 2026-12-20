@@ -37,7 +37,7 @@ see-also:: [[lsg/Ref/First-Party Plugins]], [[lsg/Ref/Plugin Host API]], [[lsg/L
 	- ## Worked example: no strikethrough on DONE tasks
 		- codekiln finds that the line through a finished task in LazyVim makes the text harder to read. Logseq strikes through `DONE`, `CANCELED` and `CANCELLED` blocks, so `lsg` does too by default.
 		- ### Where the line comes from
-			- **Logseq**: [`block.css`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/block.css#L216-L220) gives `.done`, `.canceled` and `.cancelled` `text-decoration: line-through`.
+			- **Logseq**: [`common.css`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/common.css#L216-L221) gives `.done`, `.canceled` and `.cancelled` `text-decoration: line-through`.
 			- **lsg in Neovim**: the language server gives every token on the first line of a finished task the `deprecated` modifier ([`features/tokens.rs`](https://github.com/codekiln/logseq-gardener/blob/main/crates/logseq-gardener-lsp/src/features/tokens.rs)). Neovim colours that modifier with `@lsp.mod.deprecated`, which links to `DiagnosticDeprecated`, which is struck through.
 			- **lsg's site**: `outline.css` gives `.done`, `.canceled` and `.cancelled` a line through and lower opacity, as Logseq does.
 		- ### How each model would turn it off
