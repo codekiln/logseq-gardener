@@ -41,7 +41,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				  this lesson ──gd──▶ Install with mise    ──Ctrl-o──▶ this lesson
 				  this lesson ──gd──▶ Neovim Cheat Sheet   ──Ctrl-o──▶ this lesson
 				  this lesson ──gd──▶ the embedded block   ──Ctrl-o──▶ this lesson
-				              ◀─Ctrl-o──  ──Ctrl-i─▶  walk the same list back and forth
+				this lesson ──Ctrl-i──▶ the embedded block ──Ctrl-o──▶ this lesson
 				  ```
 			- `Ctrl-o` is the key I press most in a garden. I follow any link that looks interesting, because I know `Ctrl-o` brings me back.
 	- ## What You've Learned
