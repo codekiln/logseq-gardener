@@ -23,6 +23,10 @@ M.defaults = {
     priority_a = "<localleader>a",
     priority_b = "<localleader>b",
     priority_c = "<localleader>c",
+    link_inside = "ir",
+    link_around = "ar",
+    copy_link = "<localleader>yl",
+    link_menu = "<localleader>l",
     image = "<localleader>i",
   },
   -- Fold by block, and close the blocks that write `collapsed:: true` when a page opens.

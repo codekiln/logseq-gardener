@@ -40,6 +40,36 @@ M.actions = {
   priority_a = { { "n", "x" }, ":Lsg priority A<cr>", "Priority A", "lsg.setPriority" },
   priority_b = { { "n", "x" }, ":Lsg priority B<cr>", "Priority B", "lsg.setPriority" },
   priority_c = { { "n", "x" }, ":Lsg priority C<cr>", "Priority C", "lsg.setPriority" },
+  -- The Logseq link under the cursor. These use the server's standard requests, so they need no
+  -- server command.
+  link_inside = {
+    { "o", "x" },
+    function()
+      require("lsg.link").select(false)
+    end,
+    "Logseq link name",
+  },
+  link_around = {
+    { "o", "x" },
+    function()
+      require("lsg.link").select(true)
+    end,
+    "Logseq link",
+  },
+  copy_link = {
+    "n",
+    function()
+      require("lsg.link").copy()
+    end,
+    "Copy link reference",
+  },
+  link_menu = {
+    "n",
+    function()
+      require("lsg.link").menu()
+    end,
+    "Link actions",
+  },
   image = { "n", cmd("Lsg image"), "Paste clipboard image", "lsg.assetLink" },
 }
 
@@ -49,7 +79,7 @@ M.actions = {
 function M.attach(client, bufnr, keys)
   for action, lhs in pairs(keys) do
     local spec = M.actions[action]
-    if spec and lhs and server.offers(client, spec[4]) then
+    if spec and lhs and (not spec[4] or server.offers(client, spec[4])) then
       vim.keymap.set(spec[1], lhs, spec[2], { buffer = bufnr, desc = spec[3], silent = true })
     end
   end
@@ -58,7 +88,7 @@ function M.attach(client, bufnr, keys)
     wk.add({
       { "<localleader>", group = "logseq", buffer = bufnr },
       { "<localleader>j", group = "journal", buffer = bufnr },
-      { "<localleader>y", group = "copy block", buffer = bufnr },
+      { "<localleader>y", group = "copy", buffer = bufnr },
     })
   end
 end

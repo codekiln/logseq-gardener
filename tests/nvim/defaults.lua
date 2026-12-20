@@ -34,6 +34,8 @@ local expected = {
   ["\\a"] = "Priority A",
   ["\\b"] = "Priority B",
   ["\\c"] = "Priority C",
+  ["\\yl"] = "Copy link reference",
+  ["\\l"] = "Link actions",
   ["\\i"] = "Paste clipboard image",
 }
 for lhs, desc in pairs(expected) do
@@ -47,7 +49,7 @@ for _, lhs in ipairs({ "\\t", "\\a" }) do
     fail(lhs .. " has no visual-mode key")
   end
 end
-say("a Logseq graph buffer maps \\jj, \\jt, \\jy, ]j, [j, \\p, \\P, \\h, \\u, \\yr, \\ye, \\t, \\a, \\b, \\c and \\i, with their descriptions")
+say("a Logseq graph buffer maps \\jj, \\jt, \\jy, ]j, [j, \\p, \\P, \\h, \\u, \\yr, \\ye, \\yl, \\l, \\t, \\a, \\b, \\c and \\i, with their descriptions")
 
 local names = vim.fn.getcompletion("Lsg ", "cmdline")
 local want = { "journal", "page", "hierarchy", "unlinked", "status", "ref", "embed", "task", "priority", "image" }

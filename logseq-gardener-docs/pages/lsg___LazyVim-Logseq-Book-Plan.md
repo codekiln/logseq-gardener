@@ -25,10 +25,10 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]]
 			- Covers: `\jj`, `\jy`, `\jt`, `]j`, `[j`, `:Lsg journal`, `<CR>`, `o`, `<Tab>`, `<S-Tab>`, `<A-j>`, `<A-k>`, `gq`, `:wall`
 		- 06 Link the Things You Keep (drafted; its page is numbered 03 until the book is renumbered: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/03-Link-a-Page-Follow-It-and-Come-Back]])
 			- Practice: connect a note to a project or a person.
-			- Covers: `[[`
+			- Covers: `[[`, `ar`, `ir`, `\yl`, `\l`
 		- 07 Tag and Reference Blocks (planned)
 			- Practice: reuse a thought in another place.
-			- Covers: `tags::`, `\yr`, `:Lsg ref`, `\ye`, `:Lsg embed`
+			- Covers: `tags::`, `\yr`, `:Lsg ref`, `\ye`, `:Lsg embed`, `\i`, `:Lsg image`
 		- 08 Track Tasks (planned)
 			- Practice: keep track of what to do.
 			- Covers: `\t`, `:Lsg task`, `\a`, `\b`, `\c`, `:Lsg priority`
