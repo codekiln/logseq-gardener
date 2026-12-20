@@ -17,7 +17,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			- Look at the end of this page, under What You've Learned. Each answer is folded: you see the line `Answer` and not the answer under it. You'll unfold one in step 5.
 		- ### 1. Find a keymap by what it does
 			- Press `<Space>sk`, for **s**earch **k**eymaps ([LazyVim's keymaps](https://www.lazyvim.org/keymaps#general)). A picker lists every keymap with its description.
-			- Type `unlinked`. The first keymap in the list is `\u`, Unlinked references, the keymap from lesson 03, and the window on the right shows its details. Press `Esc` to close the picker without running it.
+			- Type `unlinked`. The first keymap in the list is `\u`, Unlinked references, from [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/03-See-What-Links-Here]], and the window on the right shows its details. Press `Esc` to close the picker without running it.
 				- ```text
 				  ╭───────────────── Keymaps ──────────────────╮╭────────────────────────────────────╮
 				  │ unlinked                                   ││ {                                  │
@@ -30,13 +30,13 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				  ```
 			- I use `<Space>sk` more than any cheat sheet. When I forget a key, I type what it does, and the picker lists the keymaps whose description matches.
 		- ### 2. Open a page by its name
-			- Press `\p`, for **p**age. `\` is LazyVim's [[lsg/Local-Leader]], as in lesson 03. The command line opens in a box in the middle of the screen with `Lsg page ` already typed, and a menu lists the graph's page names as you type.
+			- Press `\p`, for **p**age. `\` is LazyVim's [[lsg/Local-Leader]], as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/03-See-What-Links-Here]]. The command line opens in a box in the middle of the screen with `Lsg page ` already typed, and a menu lists the graph's page names as you type.
 			- Type `Cherry`. The first name in the menu is [[Foods/Fruits/Cherry]]. Press `Tab` to put it on the command line, then Enter. You're on the cherry page.
 			- `:Lsg page` also makes a page that doesn't exist yet, which you'll use in the Write part.
 		- ### 3. Open another page in the same namespace
 			- On the cherry page, press `\P`, the capital of `\p`, for a **P**age with the same **P**arent. The command line opens with `Lsg page Foods/Fruits/`, the cherry page's [[lsg/Namespace]] already typed, and the menu lists the other pages in it.
 			- Type `Ap`, press `Tab` to complete the name of [[Foods/Fruits/Apple]], then Enter. You're on the apple page.
-			- Press `Ctrl-o` twice to come back here: once to the cherry page, and once to this page.
+			- Press `Ctrl-o` twice to come back here, as you did in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/02-Follow-a-Link-and-Come-Back]]: once to the cherry page, and once to this page.
 		- ### 4. Jump to a heading of this page
 			- Press `<Space>ss`, for **s**earch **s**ymbols ([LazyVim's LSP keymaps](https://www.lazyvim.org/keymaps#lsp)). A picker lists the blocks of this page, one line for each.
 			- Type `Learned` and press Enter. The cursor is on `## What You've Learned`, near the end of the page. Press `Ctrl-o` to come back.
