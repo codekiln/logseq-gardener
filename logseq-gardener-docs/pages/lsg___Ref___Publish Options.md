@@ -9,7 +9,7 @@ see-also:: [[lsg/How To/Publish Selected Namespaces]], [[lsg/Ref/Command Line]],
 		    [--include NAMESPACE]... [--include-all] [--exclude NAMESPACE]... [OPTIONS]
 		  ```
 		- Run `lsg publish help` to read the command's documentation offline.
-		- A garden's own `logseq/config.edn` also holds keys that `lsg publish` reads, with no command-line option: `:lsg/plugins` turns on first-party plugins, [[lsg/Ref/First-Party Plugins]] describes it, `:lsg/install` makes the site installable as an app, which [[lsg/Ref/Install Options]] describes, `:lsg/offline` lets readers keep pages for offline reading, which [[lsg/Ref/Offline Options]] describes, and `:lsg/hierarchy-rows` chooses which rows the Hierarchy section lists: `:logseq`, the default, lists every namespace page as Logseq does, and `:with-files` lists only pages with a file, as [[lsg/Ref/Logseq Compatibility/Hierarchy]] describes.
+		- A garden's own `logseq/config.edn` also holds keys that `lsg publish` reads, with no command-line option: `:lsg/plugins` turns on first-party plugins, [[lsg/Ref/First-Party Plugins]] describes it, `:lsg/install` makes the site installable as an app, which [[lsg/Ref/Install Options]] describes, `:lsg/offline` lets readers keep pages for offline reading, which [[lsg/Ref/Offline Options]] describes, `:lsg/redirects` lists the old names of renamed pages, which Redirects from renamed pages below describes, and `:lsg/hierarchy-rows` chooses which rows the Hierarchy section lists: `:logseq`, the default, lists every namespace page as Logseq does, and `:with-files` lists only pages with a file, as [[lsg/Ref/Logseq Compatibility/Hierarchy]] describes.
 	- ## Options
 		- | Option | Meaning |
 		  | --- | --- |
@@ -117,3 +117,17 @@ see-also:: [[lsg/How To/Publish Selected Namespaces]], [[lsg/Ref/Command Line]],
 		- Without `--readable-urls`, pages are already at their digest files, so only the `#/` links are redirected.
 		- A digest redirect whose name another generated file already has, such as a page titled `p-<digest>.html`, stops the build before it creates the output directory and names the page.
 		- Rust callers set `SiteOptions::old_url_redirects` to `true`.
+	- ### Redirects from renamed pages
+		- When you rename a page, list its old name in the garden's `logseq/config.edn` under `:lsg/redirects`, so links to the old address keep working. The key maps each old page name to the current title, both strings:
+		- ```clojure
+		  :lsg/redirects {"lsg/How To/Install with mise" "lsg/How-To/Install-with-mise"}
+		  ```
+		- With `--readable-urls` and `--redirect-old-urls`, `lsg publish` writes a redirect at each old name's address, such as `lsg/How%20To/Install%20with%20mise/`. Opening `lsg/How%20To/Install%20with%20mise/#ls-block-1` takes the browser to `lsg/How-To/Install-with-mise/#ls-block-1`. A Logseq link such as `#/page/lsg%2FHow%20To%2FInstall%20with%20mise` opens the current page too. Without either option, the key changes no output. Logseq ignores the key.
+		- The current title can be any page, journal or namespace page the build publishes, in any letter case.
+		- These problems stop the build before it creates the output directory, and the error names `logseq/config.edn`, the key and the entry:
+			- the value is not a map of strings to strings, or lists an old name twice;
+			- the current title is not a page the build publishes, which also rules out an entry that points at another old name;
+			- the old name is still a published page, or has the same address as one, ignoring letter case;
+			- two old names have the same address, ignoring letter case;
+			- the old name cannot have a readable address, or its address would fall inside a file or folder the build writes at the output root.
+		- A malformed value stops the build with or without `--redirect-old-urls`; the other checks run only when the build writes the redirects.

@@ -1,5 +1,6 @@
 //! Old page URL redirects: digest files of the default layout that open readable pages, the
-//! name map that `index.html` reads for Logseq `#/page/<name>` links, and the collision check.
+//! name map that `index.html` reads for Logseq `#/page/<name>` links, the collision check, and
+//! redirects from the old page names that `:lsg/redirects` lists.
 use logseq_gardener_sdk::journals::JournalDate;
 use logseq_gardener_sdk::page_titles::FilenameFormat;
 use logseq_gardener_sdk::publishing::NamespaceSelection;
@@ -264,4 +265,109 @@ fn a_page_named_like_a_redirect_file_fails_before_output() {
     .unwrap_err();
     assert!(error.to_string().contains(&name), "{error}");
     assert!(!output.exists());
+}
+
+const CONFIG: &str =
+    r#"{:publishing/all-pages-public? true :journal/page-title-format "yyyy-MM-dd EEE""#;
+
+fn with_redirects(f: &Fixture, entries: &str) {
+    f.write(
+        "logseq/config.edn",
+        &format!("{CONFIG} :lsg/redirects {{{entries}}}}}"),
+    );
+}
+
+fn fails_before_output(f: &Fixture, options: &SiteOptions) -> String {
+    let output = f.0.join("failed");
+    let error = f.publish("failed", options).unwrap_err().to_string();
+    assert!(!output.exists(), "{error}");
+    error
+}
+
+#[test]
+fn a_listed_old_name_opens_its_current_page() {
+    let f = Fixture::new();
+    with_redirects(
+        &f,
+        r#""GitP/A/Old Session" "GitP/A/Session" "Old Notes" "gitp/a""#,
+    );
+    let output = f
+        .publish("site", &f.options(PageUrls::Readable, true))
+        .unwrap();
+    let html = fs::read_to_string(output.join("GitP/A/Old Session/index.html")).unwrap();
+    assert!(
+        html.contains("location.replace(\"GitP/A/Session/\" + location.hash)"),
+        "{html}"
+    );
+    assert!(html.contains("<link rel=\"canonical\" href=\"GitP/A/Session/\">"));
+    assert!(html.contains("<meta name=\"robots\" content=\"noindex\">"));
+    let namespace = fs::read_to_string(output.join("Old Notes/index.html")).unwrap();
+    assert!(namespace.contains("location.replace(\"GitP/A/\" + location.hash)"));
+    let map: BTreeMap<String, String> =
+        serde_json::from_slice(&fs::read(output.join("lsg-old-urls.json")).unwrap()).unwrap();
+    assert_eq!(map["gitp/a/old session"], "GitP/A/Session/");
+    assert_eq!(map["old notes"], "GitP/A/");
+    assert!(!urls(&output).contains_key("GitP/A/Old Session"));
+}
+
+#[test]
+fn listed_old_names_change_nothing_without_readable_urls_or_the_option() {
+    let f = Fixture::new();
+    with_redirects(&f, r#""GitP/A/Old Session" "GitP/A/Session""#);
+    for (urls, redirect) in [
+        (PageUrls::Digest, true),
+        (PageUrls::Readable, false),
+        (PageUrls::Digest, false),
+    ] {
+        let output = f
+            .publish(
+                &format!("site-{urls:?}-{redirect}"),
+                &f.options(urls, redirect),
+            )
+            .unwrap();
+        assert!(!output.join("GitP/A/Old Session").exists());
+        if redirect {
+            let map = fs::read_to_string(output.join("lsg-old-urls.json")).unwrap();
+            assert!(!map.contains("old session"), "{map}");
+        }
+    }
+}
+
+#[test]
+fn a_listed_entry_the_build_cannot_publish_fails_before_output() {
+    let f = Fixture::new();
+    let readable = f.options(PageUrls::Readable, true);
+    let cases = [
+        (
+            r#""Old" "Missing""#,
+            r#"logseq/config.edn: :lsg/redirects entry "Old" "Missing": "Missing" is not the title of a published page"#,
+        ),
+        (
+            r#""Other" "GitP/A/Session""#,
+            r#"logseq/config.edn: :lsg/redirects entry "Other" "GitP/A/Session": "Other" has the URL of the published page "Other""#,
+        ),
+        (
+            r#""Pear tart" "Pear-tart" "Pear-tart" "Other""#,
+            r#"logseq/config.edn: :lsg/redirects entry "Pear tart" "Pear-tart": "Pear-tart" is not the title of a published page"#,
+        ),
+    ];
+    for (entries, expected) in cases {
+        with_redirects(&f, entries);
+        assert_eq!(fails_before_output(&f, &readable), expected, "{entries}");
+    }
+}
+
+#[test]
+fn a_malformed_redirects_key_fails_before_output_with_or_without_the_option() {
+    let f = Fixture::new();
+    with_redirects(&f, r#""Old" :Other"#);
+    for options in [
+        f.options(PageUrls::Readable, true),
+        f.options(PageUrls::Digest, false),
+    ] {
+        assert_eq!(
+            fails_before_output(&f, &options),
+            r#"logseq/config.edn: :lsg/redirects entry "Old" :Other must map a string to a string, such as {"Old name" "Current-Title"}"#
+        );
+    }
 }
