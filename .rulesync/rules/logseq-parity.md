@@ -6,7 +6,7 @@ description: "How to write and check a requirement that names Logseq pages"
 
 # Logseq parity
 
-Use this rule when you write or review an OpenSpec requirement, a test or a fix that decides which pages `lsg` knows, offers, shows or publishes. This rule settles what a feature does; [Turn a Logseq feature into idiomatic LazyVim](logseq-to-lazyvim.md) settles how a LazyVim user reaches it.
+Use this rule when you write or review an OpenSpec requirement, a test or a fix that decides which pages `lsg` knows, offers, shows or publishes. When the same change decides how a LazyVim user reaches the feature, such as a key, a picker or a split, follow [Turn a Logseq feature into idiomatic LazyVim](logseq-to-lazyvim.md).
 
 ## Match what Logseq's app shows
 

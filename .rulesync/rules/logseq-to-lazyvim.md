@@ -17,7 +17,7 @@ Use this rule when you design how a Logseq Desktop feature works in Neovim with 
 | an operating-system integration, such as the clipboard | the approach of the plugin LazyVim users already use for it, credited, before code of `lsg`'s own |
 | a setting in `config.edn` | the same setting, read from `config.edn` |
 
-The feature's behavior still matches Logseq 0.10.15, as [Logseq parity](logseq-parity.md) says. This table decides only how a LazyVim user reaches it.
+Build the feature to do what Logseq 0.10.15 does, as codekiln asks in [My/Pref/Dev/Tool/logseq-gardener/Parity-With-Logseq](https://github.com/codekiln/logseq-encode-garden/blob/main/pages/My___Pref___Dev___Tool___logseq-gardener___Parity-With-Logseq.md), and use this table to choose how a LazyVim user reaches it. For a feature that decides which pages `lsg` knows, also follow [Logseq parity](logseq-parity.md).
 
 ## Grow the table
 
