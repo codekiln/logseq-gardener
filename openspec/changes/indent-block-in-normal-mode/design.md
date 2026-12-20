@@ -21,7 +21,7 @@ In normal mode, Neovim reads `<Tab>` as `<C-i>`, jump forward in the jumplist (`
 
 ### Normal-mode `<Tab>` and `<S-Tab>` call `indent_outdent_block`
 
-The normal-mode keys run the same function as the insert-mode keys, so the three modes move blocks the same way, `collapsed:: true` and logical outdenting included. A count calls the function that many times, joined into one undo step with `undojoin`. Where the function moves nothing, because the line is in a code fence or above the first block, `<Tab>` runs Neovim's own `<Tab>` with the count, and `<S-Tab>` does nothing, as Neovim's own `<S-Tab>` does in normal mode.
+The normal-mode keys run the same function as the insert-mode and visual-mode keys, so a block moves the same way in every mode. Indenting a block under a collapsed block expands that block and removes its `collapsed:: true` line, as Logseq does. When the graph's `logseq/config.edn` sets `:editor/logical-outdenting? true`, an outdented block moves after its parent's other children, as Logseq does with that setting. A count calls the function that many times, joined into one undo step with `undojoin`. Where the function moves nothing, because the line is in a code fence or above the first block, `<Tab>` runs Neovim's own `<Tab>` with the count, and `<S-Tab>` does nothing, as Neovim's own `<S-Tab>` does in normal mode.
 
 ### `.` repeats the move through `operatorfunc` and `g@l`
 
