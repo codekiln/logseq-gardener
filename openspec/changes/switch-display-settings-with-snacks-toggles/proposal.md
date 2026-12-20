@@ -7,7 +7,7 @@ A person writing in a Logseq page sometimes wants a quieter screen: no line thro
 - With snacks.nvim installed, lsg registers `Snacks.toggle` toggles with the ids `lsg_strikethrough`, `lsg_highlight` and `lsg_codelens`.
 - In a Logseq graph buffer, `<leader>uX` switches the line through finished tasks and `<leader>uH` switches Logseq's highlights. The page counts have the key action `toggle_codelens`, with no default key.
 - The `strikethrough` and `highlight` settings can change while Neovim runs, and keep their state when a colour scheme loads.
-- The rule for turning a Logseq feature into LazyVim gains a row for display switches.
+- A row in [Turn a Logseq feature into idiomatic LazyVim](https://github.com/codekiln/logseq-gardener/blob/main/.rulesync/rules/logseq-to-lazyvim.md) tells an agent to build a Logseq display switch, such as `t w` for wide mode, as an option in `setup()`, a `Snacks.toggle` with an `lsg_` id and a buffer-local `<leader>u` key.
 
 ## Capabilities
 
