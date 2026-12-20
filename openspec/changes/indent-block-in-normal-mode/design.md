@@ -50,4 +50,4 @@ lsg's buffer mapping hides the global `<Tab>` from LazyVim's `ai.sidekick` extra
 
 - [In a terminal that sends `<C-i>` as `<Tab>`, `<C-i>` indents the block] → The how-to page names the terminals and the tmux setting that keep `<C-i>`, and `<C-i>` still jumps forward on a line in no block.
 - [Like lsg's `.` after `o`, the `g@l` that sets up `.` moves the `[` and `]` marks to the cursor] → A person rarely uses those marks after an indent.
-- [`indent_outdent_block` returns true on a block with no sibling above it, and moves nothing] → Logseq also does nothing there, and `<Tab>` does not fall back to a jump in the middle of an outline.
+- [On the first block under its parent, `<Tab>` leaves the outline as it is, because `indent_outdent_block` reports success there] → Logseq's Tab leaves that block where it is too. Because the function reports success, the cursor stays on the block, and Tab in the middle of an outline never jumps elsewhere in the jumplist.
