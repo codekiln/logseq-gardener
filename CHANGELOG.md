@@ -14,7 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.145](https://github.com/codekiln/logseq-gardener/compare/v0.0.144...v0.0.145) - 2026-12-19
 
-- Changed completion after `tags::` and `alias::` to list the values your garden already writes for that key, as Logseq does; type `#` or `[[` in the value to choose from every page (#1257)
+- Changed completion after `tags::` and `alias::` to list the values you already use for that key in your garden, as Logseq does; type `#` or `[[` in the value to choose from every page (#1257)
 
 ## [0.0.144](https://github.com/codekiln/logseq-gardener/compare/v0.0.143...v0.0.144) - 2026-12-19
 
@@ -31,7 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.141](https://github.com/codekiln/logseq-gardener/compare/v0.0.140...v0.0.141) - 2026-12-19
 
-- Changed `:Lsg page` with no name to start `:Lsg page ` on the command line, where blink.cmp lists page names as you type (#1228)
+- Changed `:Lsg page` with no name to leave `:Lsg page ` typed on the command line, so blink.cmp lists page names as you type one (#1228)
 
 ## [0.0.140](https://github.com/codekiln/logseq-gardener/compare/v0.0.139...v0.0.140) - 2026-12-19
 

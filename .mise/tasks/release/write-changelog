@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Write reader entries from pull request descriptions into a release pull request's CHANGELOG.md"
+#MISE description="Write each merged pull request's Changelog bullets into the release pull request's CHANGELOG.md"
 #USAGE flag "--pr <number>" required=#true help="Number of the release pull request"
 #USAGE flag "--dry-run" help="Print the new CHANGELOG.md instead of committing it"
 set -euo pipefail
@@ -24,13 +24,13 @@ if [[ "${usage_dry_run:-false}" == true ]]; then
 fi
 
 if cmp -s "$work/old.md" "$work/new.md"; then
-  echo "release:reader-entries: CHANGELOG.md on $branch already has reader entries" >&2
+  echo "release:write-changelog: CHANGELOG.md on $branch already lists the Changelog bullets" >&2
   exit 0
 fi
 
 gh api --method PUT "repos/$repo/contents/CHANGELOG.md" \
-  -f message="📝 docs(changelog): write reader entries from pull request descriptions" \
+  -f message="📝 docs(changelog): write Changelog bullets from pull request descriptions" \
   -f content="$(base64 -w0 < "$work/new.md")" \
   -f sha="$(jq -r .sha "$work/file.json")" \
   -f branch="$branch" > /dev/null
-echo "release:reader-entries: wrote reader entries to CHANGELOG.md on $branch" >&2
+echo "release:write-changelog: wrote the Changelog bullets into CHANGELOG.md on $branch" >&2

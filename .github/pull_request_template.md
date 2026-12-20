@@ -5,8 +5,7 @@
 ## Changelog
 
 <!--
-Bullets for the people who upgrade lsg, each starting with Added, Improved, Changed, Removed or Fixed,
-naming the key, command or setting. Write None when a reader won't notice the change.
+Bullets for the people who upgrade lsg, each starting with Added, Improved, Made, Changed, Renamed, Reduced, Deprecated, Removed or Fixed and naming the key, command or setting. Write None when a reader won't notice the change.
 See .rulesync/rules/changelog.md.
 -->
 

@@ -19,12 +19,12 @@ None.
 
 ### Modified Capabilities
 
-- `semantic-releases`: the title check also checks the changelog section, and the Prepare release workflow writes reader entries from pull request descriptions.
+- `semantic-releases`: the title check also checks the changelog section, and the Prepare release workflow copies Changelog bullets from pull request descriptions into the release notes.
 
 ## Impact
 
 - `.github/workflows/ci.yml`, which loses its `title` job; `.github/workflows/pull-request-text.yml`, a new workflow that runs the `title` job whenever a pull request's title or description changes; and `.github/workflows/prepare-release.yml`.
-- New `pr:changelog` and `release:reader-entries` mise tasks, with a Python module and tests under `scripts/release/`.
+- New `pr:changelog` and `release:write-changelog` mise tasks, with a Python module and tests under `scripts/release/`.
 - `release-plz.toml` and `release-plz-post-1.toml`.
 - `.github/pull_request_template.md`, `.rulesync/rules/`, `CHANGELOG.md` and the GitHub releases of the recent versions.
 

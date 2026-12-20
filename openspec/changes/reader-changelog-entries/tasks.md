@@ -8,7 +8,7 @@
 ## 2. Release entries
 
 - [x] 2.1 Add the section rewrite to `scripts/release/changelog.py`, with unit tests for the fallback, `None`, ordering and the scenarios in the spec
-- [x] 2.2 Add the `release:reader-entries` task, which reads the descriptions with `gh` and commits through the contents API
+- [x] 2.2 Add the `release:write-changelog` task, which reads the descriptions with `gh` and commits through the contents API
 - [x] 2.3 Run the task in the Prepare release workflow before auto-merge is turned on
 - [x] 2.4 Skip `release` commits in both release-plz configs
 

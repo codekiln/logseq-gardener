@@ -137,7 +137,7 @@ def _rank(bullet: str) -> int:
 
 
 def rewrite_section(changelog: str, lookup: Callable[[int], Optional[str]]) -> str:
-    """Rewrite the newest release section of CHANGELOG.md with reader entries.
+    """Rewrite the newest release section of CHANGELOG.md with the Changelog bullets from pull request descriptions.
 
     `lookup` returns the description of a pull request by number, or None.
     """
@@ -206,7 +206,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     check_cmd = commands.add_parser('check', help="Check a pull request description's changelog section")
     check_cmd.add_argument('--title', required=True)
     check_cmd.add_argument('--body-file', type=Path, required=True)
-    rewrite_cmd = commands.add_parser('rewrite', help='Rewrite the newest CHANGELOG.md section with reader entries')
+    rewrite_cmd = commands.add_parser('rewrite', help='Rewrite the newest CHANGELOG.md section with Changelog bullets')
     rewrite_cmd.add_argument('changelog', type=Path)
     rewrite_cmd.add_argument('--repo', help='owner/name of the repository the pull requests are in')
     args = parser.parse_args(argv)

@@ -24,8 +24,7 @@ release-plz builds entries from Git commits. Its templates can read a commit's m
 **Goals:**
 
 - Every release's entries read like Claude Code's: one flat list of bullets, each starting with a verb such as Added, Fixed, Improved or Changed, naming the key, command or setting.
-- Nobody has to remember anything: the required check asks for the section, and the release workflow copies it.
-- An author writes the entry before merging, because the merge starts the Prepare release workflow, which copies the entry into the release pull request. To change an entry after that, the author edits the description and runs `gh workflow run prepare-release.yml` before the release pull request merges.
+- An author writes each entry before their pull request merges, when the required check asks for it, and the release workflow copies it with nothing else to remember.
 
 **Non-Goals:**
 
@@ -58,16 +57,16 @@ Other types, such as `docs` and `test`, don't release, so their section is optio
 
 ### The release workflow writes the entries into the release pull request
 
-After release-plz opens or updates the release pull request, and before auto-merge is turned on, `mise run release:reader-entries --pr <number>` does this:
+After release-plz opens or updates the release pull request, and before auto-merge is turned on, `mise run release:write-changelog --pr <number>` does this:
 
 1. It reads `CHANGELOG.md` from the release branch and finds the newest version's section.
 2. For each entry that ends in a pull request number, it reads that pull request's description and replaces the entry with the description's bullets, keeping the number. A `None` section removes the entry. An entry whose pull request has no section, such as one merged before this change, keeps its text with the scope removed and the first letter capitalized.
 3. It removes the group headings and orders the bullets by verb, Added first and Fixed last, as Claude Code does.
 4. It commits the new `CHANGELOG.md` to the release branch through GitHub's contents API with the release app's token.
 
-The commit's author is the release app's bot account. release-plz closes a release pull request when someone other than a bot has added a commit to it ([`contributors_from_commits`](https://github.com/release-plz/release-plz/blob/main/crates/release_plz_core/src/git/forge.rs)), so a bot commit keeps release-plz updating the same pull request. Each time another merge leads release-plz to update the release pull request, release-plz force-pushes a fresh `CHANGELOG.md`, and the Prepare release workflow runs `release:reader-entries` on it again.
+The commit's author is the release app's bot account. release-plz closes a release pull request when someone other than a bot has added a commit to it ([`contributors_from_commits`](https://github.com/release-plz/release-plz/blob/main/crates/release_plz_core/src/git/forge.rs)), so a bot commit keeps release-plz updating the same pull request. Each time another merge leads release-plz to update the release pull request, release-plz force-pushes a fresh `CHANGELOG.md`, and the Prepare release workflow runs `release:write-changelog` on it again.
 
-`rewrite_section` in `scripts/release/changelog.py` builds the new section from the old `CHANGELOG.md` text and a function that returns each pull request's description, so its unit tests run on made-up descriptions without GitHub. `mise run release:reader-entries` reads `CHANGELOG.md` from the release branch, runs the module, and commits the result.
+`rewrite_section` in `scripts/release/changelog.py` builds the new section from the old `CHANGELOG.md` text and a function that returns each pull request's description, so its unit tests run on made-up descriptions without GitHub. `mise run release:write-changelog` reads `CHANGELOG.md` from the release branch, runs the module, and commits the result.
 
 ### release-plz skips `🔖 release:` commits when it writes the library crates' changelogs
 
@@ -75,10 +74,11 @@ release-plz lists the `🔖 release: prepare v0.0.x` commits in the crates' own 
 
 ## Risks / Trade-offs
 
+- [An author edits a description after their pull request merged; the merge already started the Prepare release workflow, so nothing copies the edit] → The rule tells the author to run `gh workflow run prepare-release.yml` before the release pull request merges, and after a release to fix `CHANGELOG.md` in a pull request and the release notes with `gh release edit`. This late fix still depends on the author remembering it.
 - [An author writes a bullet that passes the check but is still hard to read] → The RuleSync rule gives examples, and the codekiln-review skill reads the description.
 - [The GitHub contents API refuses the commit, for example because the app lacks the permission] → The step fails the Prepare release run before it turns on auto-merge, so the release pull request stays open until someone gives the app the permission and runs the workflow again.
 - [Old pull requests have no section] → Their entries fall back to the cleaned title. The recent releases are rewritten by hand in this change.
 
 ## Migration Plan
 
-This change rewrites today's releases, v0.0.137 to v0.0.146, in `CHANGELOG.md`. After it merges, the author rewrites the matching GitHub release notes with `gh release edit`. To roll back, remove the `release:reader-entries` step from `prepare-release.yml`, and release-plz writes pull request titles again.
+This change rewrites today's releases, v0.0.137 to v0.0.146, in `CHANGELOG.md`. After it merges, the author rewrites the matching GitHub release notes with `gh release edit`. To roll back, remove the `release:write-changelog` step from `prepare-release.yml`, and release-plz writes pull request titles again.

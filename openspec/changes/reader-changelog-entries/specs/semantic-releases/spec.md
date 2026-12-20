@@ -29,9 +29,9 @@ The required `title` check SHALL check the `## Changelog` section of a pull requ
 - **WHEN** the author adds a valid section to a pull request whose `title` check failed
 - **THEN** the `title` check runs again and passes
 
-### Requirement: Reader entries in release notes
+### Requirement: Release notes list each pull request's Changelog bullets
 
-`mise run release:reader-entries`, which the Prepare release workflow runs before it turns on auto-merge, SHALL replace each entry in the release pull request's newest `CHANGELOG.md` section with the bullets from the `## Changelog` section of the pull request the entry names, keeping the pull request number. It SHALL remove an entry whose section is `None`, SHALL keep an entry whose pull request has no section with its scope removed and its first letter capitalized, and SHALL write the section as one list without group headings, ordered by verb from Added to Fixed. The GitHub release notes SHALL carry the same entries.
+`mise run release:write-changelog`, which the Prepare release workflow runs before it turns on auto-merge, SHALL replace each entry in the release pull request's newest `CHANGELOG.md` section with the bullets from the `## Changelog` section of the pull request the entry names, keeping the pull request number. It SHALL remove an entry whose section is `None`, SHALL keep an entry whose pull request has no section with its scope removed and its first letter capitalized, and SHALL write the section as one list without group headings, ordered by verb from Added to Fixed. The GitHub release notes SHALL carry the same entries.
 
 #### Scenario: Release with a fix
 
@@ -46,7 +46,7 @@ The required `title` check SHALL check the `## Changelog` section of a pull requ
 #### Scenario: Release pull request updated after another merge
 
 - **WHEN** another pull request merges while the release pull request is open, and release-plz rewrites the release branch
-- **THEN** the Prepare release workflow writes the reader entries again, and release-plz keeps updating the same release pull request
+- **THEN** the Prepare release workflow runs `mise run release:write-changelog` again, and release-plz keeps updating the same release pull request
 
 ### Requirement: Release commits stay out of crate changelogs
 
