@@ -38,7 +38,7 @@ Alternatives considered:
 - Leave normal-mode `<Tab>` unmapped and pick another key, such as `<A-l>` and `<A-h>`. A Logseq user would have to learn a key Logseq does not have, which defeats the request.
 - Map `<Tab>` only when Neovim can tell it from `<C-i>`. Neovim cannot report what the terminal sends, so lsg cannot detect this.
 
-### Give a sidekick.nvim next edit the first turn at normal-mode `<Tab>`
+### Normal-mode `<Tab>` jumps to or applies a sidekick.nvim edit suggestion before it moves a block
 
 lsg's buffer mapping hides the global `<Tab>` from LazyVim's `ai.sidekick` extra. When `sidekick.nes` is loaded and has a suggestion, lsg's `<Tab>` jumps to it or applies it, as the extra does, and moves the block only when there is none. This mirrors insert-mode `<Tab>`, which gives an active snippet the first turn. lsg checks `package.loaded`, so the check costs nothing without sidekick.nvim.
 
