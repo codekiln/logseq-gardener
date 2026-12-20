@@ -32,7 +32,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			- Type `Learned` and press Enter. The cursor is on `## What You've Learned`, near the end of the page. Press `Ctrl-o` to come back.
 			- `<Space>sS`, with a capital `S`, searches the names of every page and journal of the graph instead, in a picker with a preview. I use it when I want to read a page before I open it, and `\p` when I know where I'm going.
 		- ### 5. Fold and unfold blocks
-			- Type `/you're on?$` and press Enter, then `j`. The `$` matches the end of a line, so the search skips this step's text and lands on the first recall question under What You've Learned, and `j` moves down to its folded `Answer`. A search that lands inside a fold opens it ([`:help 'foldopen'`](https://vimhelp.org/options.txt.html#%27foldopen%27)), so I search for the question and step down with `j`, which leaves the fold closed.
+			- Press `G` to go to the last line of this page, then `k`. The cursor is on the folded `Answer` under the question What does `zc` change besides the window?
 			- Press `zo`, for fold **o**pen. The answer appears, and the line `collapsed:: true` under `Answer` is gone: logseq-gardener removed it from the page. Press `zc`, for fold **c**lose, and the answer folds again. logseq-gardener has written `collapsed:: true` back inside the fold, so the next time the page opens, in Logseq or in Neovim, the answer is folded.
 			- `za` opens a closed fold and closes an open one. I know no mnemonic for its `a`; it's the fold key I use most, because I don't have to check which state the fold is in. In Vim, `z` starts every fold command; I picture a sheet of paper folded into a z ([`:help fold-commands`](https://vimhelp.org/fold.txt.html#fold-commands)).
 			- Press `zM`, for fold **m**ore. Every block folds, up to the block at the top of the page, and you see this lesson as its title line. logseq-gardener writes `collapsed:: true` under that top block. Press `zR`, for fold **r**educe, and every fold in the window opens.
@@ -40,7 +40,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			- You're in the plugin's copy of the docs, so put this page back as it came before you go on: run `:edit!`, which reads the file again and drops your changes ([`:help :edit!`](https://vimhelp.org/editing.txt.html#%3Aedit%21)). The recall answers under What You've Learned are folded again.
 	- ## What You've Learned
 		- You can find your way around a garden too big to read from the top. `\p` and `\P` open a page by name, `<Space>sk` finds a keymap by what it does, `<Space>ss` jumps to a heading of the page, and the `z` keys fold blocks, keeping Logseq's `collapsed::` up to date.
-		- Answer from memory, then open the answer to check, now with `za`:
+		- Answer from memory, then press `za` on an `Answer` to check. `za` changes this page the way `zo` does, so run `:edit!` again when you've checked them.
 			- How do you open another page in the same namespace as the one you're on?
 				- Answer
 				  collapsed:: true
@@ -53,4 +53,4 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				- Answer
 				  collapsed:: true
 					- The page: logseq-gardener adds `collapsed:: true` under the block, as Logseq does.
-		- That's the Navigate part. Next you'll write in your own graph. In [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/05-Capture-and-Nest-a-Thought]] you open today's journal and capture a thought, with the lesson open beside your editor as [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]] shows under Read the Lessons Beside Your Editor.
+		- That's the Navigate part. From here on you write in your own graph, with each lesson in a split beside it. Quit Neovim with `:qa`, open a page of your graph, and open [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/05-Capture-and-Nest-a-Thought]] on the right with `:vsplit` and `:setlocal winfixbuf`, as [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]] shows under Read the Lessons Beside Your Editor. In lesson 05 you open today's journal and capture a thought.

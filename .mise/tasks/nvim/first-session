@@ -3,6 +3,7 @@
 #USAGE flag "-h --help" help="Show task help"
 #USAGE flag "--keep" help="Leave the tmux session and the graph copy in place"
 set -euo pipefail
+shopt -s extglob
 
 root=$(git rev-parse --show-toplevel)
 command -v tmux >/dev/null || { echo "error: tmux is not installed" >&2; exit 1; }
@@ -195,28 +196,81 @@ await "Lsp Symbols"
 sleep 1
 type_text 'Learned'; sleep 1; send Enter
 on_line "## What You've Learned"
-send C-o
 sleep 0.5
+send C-o
+on_page "$lesson04"
+sleep 1
 echo "lesson 04: \\p, \\P, <Space>sk and <Space>ss all work"
 # Lesson 04's folds: the recall answers open folded, zo and zc write collapsed::, :edit! puts the page back.
 expr() { nvim --server "$nvim_sock" --remote-expr "$1" 2>/dev/null; }
-type_text "/you're on?$"; send Enter
-sleep 0.5
-send j; sleep 0.5
+# Wait up to 10 seconds for the line under the cursor's line to match the extended glob `pattern`:
+# logseq-gardener writes collapsed:: a moment after the fold key.
+next_line_matches() {
+  for _ in $(seq 1 50); do
+    # shellcheck disable=SC2254
+    case "$(expr 'getline(line(".") + 1)')" in $1) return 0;; esac
+    sleep 0.2
+  done
+  return 1
+}
+# Wait up to 10 seconds for the Vim expression `e` to be 1.
+expr_true() {
+  for _ in $(seq 1 50); do
+    [ "$(expr "$1")" = 1 ] && return 0
+    sleep 0.2
+  done
+  return 1
+}
+send G; sleep 0.5
+[ "$(expr 'line(".") == line("$")')" = 1 ] || fail "G didn't go to the last line"
+send k; sleep 0.5
 on_line "- Answer"
+[ "$(expr 'getline(line(".") - 1)')" = $'\t\t\t- What does `zc` change besides the window?' ] || fail "G and k didn't land on the Answer under the zc question"
 [ "$(expr 'foldclosed(".") == line(".")')" = 1 ] || fail "the recall answer under the cursor isn't folded when the page opens"
 send z o; sleep 1
 [ "$(expr 'foldclosed(".")')" = -1 ] || fail "zo left the answer folded"
-case "$(expr 'getline(line(".") + 1)')" in *collapsed::*) fail "zo left collapsed:: true under Answer";; esac
+next_line_matches '!(*([[:space:]])collapsed::*)' || fail "zo left collapsed:: true under Answer"
 send z c; sleep 1
-case "$(expr 'getline(line(".") + 1)')" in *"collapsed:: true"*) ;; *) fail "zc wrote no collapsed:: true under Answer";; esac
+next_line_matches '*([[:space:]])collapsed:: true' || fail "zc wrote no collapsed:: true under Answer"
 send z M; sleep 1
 send z R; sleep 1
 type_text ':edit!'; send Enter
 sleep 2
 [ "$(expr '&modified')" = 0 ] || fail ":edit! left the page modified"
-[ "$(expr 'foldclosed(".") == line(".")')" = 1 ] || fail "after :edit! the recall answer isn't folded again"
+# :edit! keeps the cursor's line number, which may now sit in another answer, so check every answer.
+expr_true "empty(filter(range(1, line('\$')), {_, l -> getline(l) =~# '^\\s*- Answer\$' && foldclosed(l) != l}))" || fail "after :edit! a recall answer isn't folded again"
 echo "lesson 04: the recall answers open folded, zo and zc write collapsed::, and :edit! puts the page back"
+# The recall answers: za opens one and changes the page; :edit! puts it back so :qa doesn't stop.
+send z a; sleep 1
+[ "$(expr 'foldclosed(".")')" = -1 ] || fail "za left the answer folded"
+[ "$(expr '&modified')" = 1 ] || fail "za didn't change the page"
+type_text ':edit!'; send Enter
+sleep 2
+[ "$(expr '&modified')" = 0 ] || fail ":edit! after the recall answers left the page modified"
+# The end of lesson 04: quit, open a page of the graph, and open lesson 05 in a split on the right.
+type_text ':qa'; send Enter
+for _ in $(seq 1 50); do [ -S "$nvim_sock" ] || break; sleep 0.2; done
+[ -S "$nvim_sock" ] && fail ":qa didn't quit Neovim"
+send "nvim --listen '$nvim_sock' pages/lsg.md" Enter
+on_page "lsg.md"
+for _ in $(seq 1 150); do
+  send Escape
+  type_text ":Lsg status"; send Enter
+  if screen | grep -q "pages and .* journals"; then break; fi
+  sleep 0.4
+done
+await "pages and"
+lesson05=lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___05-Capture-and-Nest-a-Thought.md
+type_text ":vsplit pages/$lesson05"; send Enter
+on_page "$lesson05"
+type_text ':setlocal winfixbuf'; send Enter
+send C-w h
+on_page "lsg.md"
+# With lesson 05 visible, the completion menu offers its words and Enter accepts one instead of
+# starting a block, which lesson 05 doesn't cover yet: issue #1387. Close the split until it does.
+type_text ':only'; send Enter
+sleep 0.5
+echo "lesson 04: za and :edit! on the recall answers, then :qa and lesson 05 in a split beside a page of the graph"
 
 # Lesson 05: today's journal, a thought, a nested thought.
 send Escape
