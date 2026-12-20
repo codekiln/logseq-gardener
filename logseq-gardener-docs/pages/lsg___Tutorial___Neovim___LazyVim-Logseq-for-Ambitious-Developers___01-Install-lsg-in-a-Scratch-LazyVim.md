@@ -66,7 +66,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				  ```
 			- If Neovim says the file doesn't exist, run `:echo stdpath('data')` (Neovim) to see where Neovim keeps its data on your computer, and put that in place of `~/.local/share/nvim`.
 			- The page's outline appears, and the tab bar shows the lesson's file name. The lessons in that folder match the release of the plugin you installed, so their keymaps match what your plugin does. `:Lazy update` (LazyVim, lazy.nvim) brings both up to the latest release.
-			- Opening the book takes a long path for now. [Issue #1200 · Open the book from Neovim with :Lsg tutorial](https://github.com/codekiln/logseq-gardener/issues/1200) would make it one command.
+			- For now you type the whole file path to open a lesson. [Issue #1200 · Open the book from Neovim with :Lsg tutorial](https://github.com/codekiln/logseq-gardener/issues/1200) proposes `:Lsg tutorial`, one command that opens the book.
 	- ## What You've Learned
 		- The plugin is one file in `lua/plugins`, `:Lsg status` shows whether logseq-gardener reads your graph, `<Space>snl` shows the whole message again, and the book's lessons came with the plugin.
 		- Answer from memory, then open the answer to check:
