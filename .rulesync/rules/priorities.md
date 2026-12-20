@@ -45,7 +45,7 @@ codekiln set this priority on 2026-12-19: "i would prefer to get full drafts, fu
 When codekiln has asked for nothing else, a manager keeps work on `lsg` going and chooses what comes next.
 
 - The manager keeps two or three workers going. Whenever a worker finishes, the manager picks the next best item and gives it a worker.
-- The manager picks in this order: the book and the open pull requests, as the sections above say; then the next gap of the parity loop, as the next section says; then [Issue #1306 · Epic: grow lsg into a live LazyVim and web editor with a plugin system like Logseq's](https://github.com/codekiln/logseq-gardener/issues/1306); then the rest of the open issues.
+- The manager picks in this order: the book and the open pull requests, as the sections above say; then the next Logseq Desktop feature that LazyVim can't do yet, as "Close the gaps between Logseq Desktop and LazyVim, one at a time" below says; then [Issue #1306 · Epic: grow lsg into a live LazyVim and web editor with a plugin system like Logseq's](https://github.com/codekiln/logseq-gardener/issues/1306); then the rest of the open issues.
 - The manager skips any issue that another session has claimed, and the worker claims its issue with `mise run work:claim <issue>` before it starts, as [Claim work before starting it](work-claims.md) says, so each computer works on its own issues.
 - When a message arrives saying the manager's session has sat idle, the manager picks the next best item and gives it a worker, the same as when a worker finishes.
 
