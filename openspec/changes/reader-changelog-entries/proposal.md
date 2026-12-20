@@ -6,7 +6,7 @@ A person who upgrades `lsg` reads the changelog to learn what changed for them. 
 
 - Each pull request that changes what a reader sees has a `## Changelog` section in its description, with bullets written for readers. A pull request that changes nothing a reader sees says `None`.
 - The required `title` check also checks that section. It runs again when someone edits the description.
-- Preparing a release writes each merged pull request's bullets into the release pull request's newest `CHANGELOG.md` section, as one flat list, before the release merges. The GitHub release notes, which cargo-dist copies from `CHANGELOG.md`, get the same entries.
+- The Prepare release workflow writes each merged pull request's bullets into the release pull request's newest `CHANGELOG.md` section, as one flat list, before the release merges. The GitHub release notes, which cargo-dist copies from `CHANGELOG.md`, get the same entries.
 - Release pull requests no longer show up in the library crates' changelogs as "prepare v0.0.x" entries.
 - The pull request template asks for the section, and a RuleSync rule tells every agent how to write it.
 - The recent releases' entries and release notes are rewritten in the new style.
@@ -19,7 +19,7 @@ None.
 
 ### Modified Capabilities
 
-- `semantic-releases`: the title check also checks the changelog section, and release preparation writes reader entries from pull request descriptions.
+- `semantic-releases`: the title check also checks the changelog section, and the Prepare release workflow writes reader entries from pull request descriptions.
 
 ## Impact
 
