@@ -24,5 +24,5 @@ The LazyVim check writes its own small graph, because other tests count the comp
 
 ## Risks / Trade-offs
 
-- blink.cmp's matcher and timing differ between machines → the check waits for the menu and settles before it acts, and fails only on steps a person depends on.
-- The check needs the plugins `nvim:lazyvim-check` already installs, and blink.cmp's prebuilt matcher, which it downloads on first use; blink.cmp falls back to its Lua matcher.
+- blink.cmp's matcher and timing differ between machines → before it acts on the menu, the check waits until blink.cmp's list of items stops changing. It fails only on the steps the requirement names: the block in the menu within its first three words, selecting it, `<CR>`, the `id::` line, `gd` and `<C-o>`.
+- blink.cmp downloads its prebuilt matcher on first use, and when the download fails it uses its Lua matcher. The check has run only with the prebuilt matcher, so a machine without the download may show a different menu.
