@@ -1,5 +1,5 @@
 tags:: [[Diataxis/Reference]]
-see-also:: [[lsg/How To/Edit a Logseq Graph in Neovim]], [[lsg/Tutorial/Neovim/Follow Links Between Pages]], [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]]
+see-also:: [[lsg/How To/Edit a Logseq Graph in Neovim]], [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/02-Follow-a-Link-and-Come-Back]], [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]]
 
 - # Neovim Cheat Sheet
 	- ## Overview
@@ -66,12 +66,14 @@ see-also:: [[lsg/How To/Edit a Logseq Graph in Neovim]], [[lsg/Tutorial/Neovim/F
 		  | Copy an embed of the block under the cursor | `\ye` | Copy block embed |
 		  | Move a block, or each block of a selection, to its next task state | `\t` | `Ctrl-Enter` |
 		  | Set a block's priority | `\a`, `\b`, `\c` | `/A` |
+		  | Paste the clipboard's image into `assets/` with a link | `\i` | `Ctrl-v` |
 		  | Undo the last change in this buffer | `u` | `Ctrl-z` |
 		- A rename writes the renamed files at once and leaves the other changed files unsaved, so run `:wall` after it. A merge deletes a file that `u` cannot bring back; commit the garden before you merge.
 	- ## Edit the outline
 		- | Task | LazyVim | In Logseq |
 		  | --- | --- | --- |
 		  | Start a new block | `o`, or Enter in insert mode | Enter |
+		  | Add a line to the current block | `Shift-Enter` in insert mode, or `Alt-Enter` | Shift+Enter |
 		  | Indent or outdent a block with its children | `Tab`, `Shift-Tab` in insert mode | `Tab`, `Shift-Tab` |
 		  | Move a block with its children down or up | `Alt-j`, `Alt-k` | `Mod-Shift-Down`, `Mod-Shift-Up` |
 		  | Continue the block on a new line | Enter, then `Ctrl-u`, in insert mode | `Shift+Enter` |
