@@ -1,0 +1,165 @@
+## Context
+
+The book is the landing page [LazyVim Logseq for Ambitious Developers](https://codekiln.github.io/logseq-gardener/lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/), three lessons under it, and a separate older tutorial, [Follow Links Between Pages](https://codekiln.github.io/logseq-gardener/lsg/Tutorial/Neovim/Follow%20Links%20Between%20Pages/). Two open pull requests change it and are expected to merge before this change is carried out:
+
+- [PR #1195 · start the LazyVim Logseq book in the reader's own setup](https://github.com/codekiln/logseq-gardener/pull/1195) answers most of codekiln's notes in [#1191](https://github.com/codekiln/logseq-gardener/issues/1191): term pages, hidden recall answers, source labels on keys, "Where you are", and the style rules in `experiments/neovim-tutorial/book-style.md`.
+- [PR #1202 · open the docs site with the book, and the book with why Logseq and Neovim](https://github.com/codekiln/logseq-gardener/pull/1202) opens the docs site with the book and the book with why Logseq and why Neovim, using real example pages under `Foods/Fruits`.
+
+Those pull requests fix sentences. They don't decide the shape of the book, so the same problems come back: the standalone tutorial repeats the lessons, pages are named in backticks, claims about Vim have no source, and a sentence codekiln flagged on 2026-12-18 ("The indent is a tab, as Logseq writes it") was still there on 2026-12-19. This design decides the shape once.
+
+The book's goal, from [#1201](https://github.com/codekiln/logseq-gardener/issues/1201): help a reader who knows Vim, and preferably LazyVim, learn knowledge gardening in Logseq's format. The keymaps are the means. Its model and voice are in `.claude/rules/goals.md`: Dusty Phillips's [LazyVim for Ambitious Developers](https://lazyvim-ambitious-devs.phillips.codes/), first person, candid, a Diátaxis tutorial.
+
+## Goals / Non-Goals
+
+**Goals:**
+
+- A reader meets each instruction once, in the lesson that owns it, and every later mention links back there.
+- The book reads in one direction: each lesson starts where the previous one ended, and Navigate comes before Write.
+- The book leans into Logseq: pages are links the reader can follow, in Neovim and on the published site.
+- Every claim can be checked: claims about editors link their documentation, and claims about the screen match what `mise run nvim:first-session` sees.
+- A problem codekiln has flagged once stays fixed.
+- The whole book is planned, so the plugin's keymaps each have a lesson or a stated reason they're outside the book.
+
+**Non-Goals:**
+
+- Taking the lessons into Neovim with `:Tutor lsg` ([#1197](https://github.com/codekiln/logseq-gardener/issues/1197)). The lessons stay Logseq pages first; this design keeps each step one action and one result so the Tutor files can be generated later.
+- Recall questions as Logseq flashcards reviewed in LazyVim ([#1171](https://github.com/codekiln/logseq-gardener/issues/1171)). Until then the collapsed answers from #1195 stay.
+- `:Lsg tutorial` to open the first Navigate lesson ([#1200](https://github.com/codekiln/logseq-gardener/issues/1200)). Until it ships, lesson 01 gives the path.
+
+## Decisions
+
+### 1. The book has two parts: Navigate, then Write
+
+codekiln proposed the phases in [#1197](https://github.com/codekiln/logseq-gardener/issues/1197#issuecomment-7856822805), and codekiln's own notes on LazyVim for Ambitious Developers follow the same order: "Getting Around" comes before "Basic Editing". Moving around pages that exist needs no made-up page, so the reader learns `K`, `gd`, `gr` and `Ctrl-o` before writing anything.
+
+- **Navigate** happens on the lesson pages themselves, in the copy of `logseq-gardener-docs` that lazy.nvim already cloned with the plugin, at the plugin's release tag. The reader reads in one window: the lesson is the page that moves, `gd` leaves it and `Ctrl-o` comes back. Nothing is saved, so the plugin's copy stays clean for `:Lazy update`.
+- **Write** happens in the reader's own garden, as #1174 decided. The lesson stays beside the garden: the published site in a browser, or a Neovim split with `:setlocal winfixbuf` on the lesson window. A reader with no garden uses the optional practice copy, offered once, collapsed, in the first Write lesson.
+
+The plan, with what each lesson owns. Lesson numbers are the reading order; page names follow the hyphenated form from [PR #1170](https://github.com/codekiln/logseq-gardener/pull/1170), whose renames land on 2026-12-20.
+
+| Part | Lesson | The gardening practice | Owns |
+|---|---|---|---|
+| — | Landing page | Why Logseq, why Neovim, how to read the book | What `lsg` is, the audience and prerequisites (knowing Vim, with a link to LazyVim for Ambitious Developers), the two reading layouts, the list of lessons |
+| — | 01 Install lsg and Open the Book | Get the tools and open the first page | The plugin file, `:Lazy` install, `:Lsg status` and `<Space>snl`, opening lesson 02 in the plugin's copy of the docs graph |
+| Navigate | 02 Follow a Link and Come Back | Read a garden by its links | `K` (preview), `gd` on a link, a page-valued property and a block embed, `Ctrl-o` and `Ctrl-i`, the inlay hint after a block reference |
+| Navigate | 03 See What Links Here | Find the pages that mention this one | `gr`, `\u` (unlinked references), `\h` (hierarchy), namespaces as on-disk neighbours, the namespace page's count |
+| Navigate | 04 Find a Page, a Keymap and a Fold | Find your way around a large garden | `<Space>sk`, `\p` and `\P`, `<Space>ss` and `<Space>sS`, folding blocks (`za`, `zc`, `zo`, `zM`, `zR`) and `collapsed::` |
+| Write | 05 Capture and Nest a Thought | Write today's note | `\jj`, `\jy`, `\jt`, `]j` and `[j`, the outline keys (Enter, `o`, Tab, Shift-Tab, Alt-j, Alt-k, `gq`), the block and its indent, `:wall`; the optional practice copy |
+| Write | 06 Link the Things You Keep | Connect a note to a project or a person | Completing `[[` part by part, including `[[lsg/`, making a page by linking it, the page's file name on disk |
+| Write | 07 Tag and Reference Blocks | Reuse a thought in another place | `tags::` and other properties, `\yr`, `\ye` |
+| Write | 08 Track Tasks | Keep track of what to do | `\t`, `\a`, `\b`, `\c` |
+| Write | 09 Tend the Garden | Rename, merge and split pages as the garden grows | What the plugin supports for renaming and merging pages and turning a block into a page; what it can't do yet is listed on the book plan page with its issue |
+
+The book plan page, [lsg/LazyVim-Logseq-Book-Plan](https://codekiln.github.io/logseq-gardener/lsg/LazyVim-Logseq-Book-Plan/), holds this table as the source of truth. The landing page lists the lessons by part.
+
+### 2. Each lesson owns what it teaches, and later lessons link back
+
+A keymap, command or setup step is explained in exactly one lesson. A later lesson uses it by name with a link, as `book-style.md` already asks ("Use a key from an earlier lesson by name, with a link"). The landing page and lesson 01 own all setup; no other lesson repeats a clone, an install or a status check.
+
+`scripts/docs.py` reads the plugin's default `keys` table in `lua/lsg/init.lua`, its fold keys, and the `:Lsg` subcommands in `lua/lsg/commands.lua`, then checks each against the book plan page: owned by exactly one lesson, or listed as outside the book with a reason. This is the check codekiln asked for in [#1199](https://github.com/codekiln/logseq-gardener/issues/1199) ("fails when no lesson teaches it"), and it also fails when two lessons claim the same keymap, which is how repetition starts.
+
+### 3. "Follow Links Between Pages" becomes lesson 02
+
+The standalone tutorial already practises on real links in the docs graph: a `[[link]]`, a `see-also::` property and a block embed, with the `Ctrl-o` and `Ctrl-i` drawing. That is lesson 02's content. Its setup steps (clone, worktree, `<Space>cl`) go, because lesson 01 owns setup and `:Lsg status` already shows that the server reads the graph.
+
+Lesson 02's links move into the lesson page itself, so the reader practises on the page they are reading: the lesson links [lsg](https://codekiln.github.io/logseq-gardener/lsg/) (the docs home page), [lsg/How To/Install with mise](https://codekiln.github.io/logseq-gardener/lsg/How%20To/Install%20with%20mise/), and a block embed. The detour through `see-also::` stays, written as "there and back": the step says to follow the link, look at one named thing, and press `Ctrl-o` to return to the quoted line.
+
+The old page is deleted, and its name becomes an `alias::` of lesson 02, so `[[lsg/Tutorial/Neovim/Follow Links Between Pages]]` links elsewhere in the graph still land on the lesson. The implementer checks that `lsg publish` keeps the old URL working through the alias; if it doesn't, that is filed as an `lsg` issue and the old URL is listed in the pull request as changed.
+
+### 4. Pages are links; backticks are for what the reader types
+
+A page of the graph is written `[[Page]]`. Code formatting is for characters the reader types, keys, and file paths in a lesson about files on disk. This answers codekiln's "the tutorial needs to lean into logseq more, not describe it with backticks." `scripts/docs.py` fails a book page that puts a page name of the graph in backticks outside a code block or a typed example; the check looks up each backticked phrase in the graph's page names, so it needs no list kept by hand.
+
+### 5. Claims about editors link their source
+
+Every statement about how Vim, Neovim, LazyVim or a LazyVim plugin behaves, or where a key comes from, links the documentation that supports it. For `K`: Vim's [`:help K`](https://vimhelp.org/various.txt.html#K) says `K` runs a program to look up the keyword under the cursor, and Neovim's [`K-lsp-default`](https://neovim.io/doc/user/lsp.html#K-lsp-default) maps `K` to the language server's hover. LazyVim keys link [LazyVim's keymap list](https://www.lazyvim.org/keymaps). A claim with no source found is cut. This extends #1195's rule that every key says where it comes from.
+
+### 6. Every step names its target exactly, and every detour comes back
+
+- A step names what the cursor goes on by quoting the exact text, such as "put the cursor on `[[lsg/How To/Install with mise]]` under the heading Get Started". "The same link" and "the nested block" are not allowed.
+- A step that sends the reader to another page says in the same step how to return. The next step starts where the reader returns.
+- A step that leaves the reader in a different mode says so, and the next key's step names the mode it needs (from #1195).
+
+### 7. Each lesson starts where the last one ended
+
+Each lesson's "Where you are" is the previous lesson's final state. Each Navigate lesson ends with the cursor on the link to the next lesson, and the last step is `gd`, so the reader walks the book with the keys it teaches. Lesson 04's last step links to lesson 05 and explains the switch to the Write layout. `mise run nvim:first-session` runs all lessons in order in one Neovim session, so a lesson that assumes a different start fails the rehearsal.
+
+### 8. The text matches the screen, or says where it differs
+
+What a lesson says the screen shows is what `nvim:first-session` checks. When a known bug can change the screen, the step says what the reader may see, what to do, and links the issue. Lesson 03's claim that the `[[` menu shows nothing after `[[Weekend Plan` is wrong in codekiln's LazyVim, where it listed buffer words ([#1194](https://github.com/codekiln/logseq-gardener/issues/1194)). In the new plan that step moves to lesson 06, says the menu may list words from the page instead of page names, and links #1194. When #1194 is fixed, the note goes. When a step needs a workaround the reader would have to remember, the plugin changes instead, as [#1159](https://github.com/codekiln/logseq-gardener/issues/1159) and `goals.md` ask, and the lesson is rehearsed again.
+
+### 9. A flagged problem stays fixed
+
+codekiln flagged "The indent is a tab, as Logseq writes it" in #1191 on 2026-12-18 and found it unchanged on 2026-12-19. Two things stop that from happening again:
+
+- **A feedback ledger.** The book plan page gets a section that lists every comment codekiln has made on the book, with its link and the lesson and rule that answer it. Before a book pull request asks codekiln for review, the author reads each ledger entry against the new text and records the check in the pull request. The `codekiln-review` skill reads the ledger as part of its review.
+- **Rejected phrases.** `book-style.md` gets a list of phrases codekiln rejected, each with the rewrite rule. `scripts/docs.py` fails a book page that contains one. A rule that can't be matched as a phrase, such as "never refer to earlier work by description alone", stays in the ledger and the style guide.
+
+### 10. Answers to codekiln's comments
+
+Numbers match the ledger. "#1191" means a note in [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Comments from 2026-12-19 came through the managing agent from codekiln's line comments on the pages in `main`.
+
+| # | Comment | Where | Answer |
+|---|---|---|---|
+| 1 | Follow Links steps 1–2 repeat the setup the lessons give | 2026-12-19 | Decisions 2 and 3: setup belongs to lesson 01; the page becomes lesson 02 without it |
+| 2 | `Get started` in backticks; make it a regular link | 2026-12-19 | Decision 4 |
+| 3 | The claim about `K` needs a link | 2026-12-19 | Decision 5 |
+| 4 | "keep your cursor on the same link" is ambiguous | 2026-12-19 | Decision 6 |
+| 5 | Link the `see-also::` page and bring people there and back | 2026-12-19 | Decisions 3 and 6 |
+| 6 | `lsg.md` in backticks; link [lsg](https://codekiln.github.io/logseq-gardener/lsg/) | 2026-12-19 | Decision 4 |
+| 7 | Lesson 03 "The menu has nothing to offer" disagrees with the real menu | 2026-12-19, #1194 | Decision 8 |
+| 8 | The book needs continuity, integrity and design; nothing said twice | 2026-12-19 | Decisions 1, 2 and 7 |
+| 9 | `:Lsg status` cuts the path off | #1191 | Lesson 01 owns it; #1195 sends the reader to `<Space>snl`; [#1192](https://github.com/codekiln/logseq-gardener/issues/1192) tracks the plugin fix |
+| 10 | Heading "Make a LazyVim that reads its own folders" | #1191 | Answered in #1195; ledger entry and rejected phrase (Decision 9) |
+| 11 | Why a second LazyVim? | #1191 | #1195 drops it; Decision 1 puts the optional practice copy once, in lesson 05 |
+| 12 | `opts = {}` wording; say what the plugin does first | #1191 | Lesson 01 opens with what the plugin does; the landing page says why |
+| 13 | "Start Neovim once to install everything" | #1191 | Answered in #1195; rejected phrase |
+| 14 | The definition of a graph is wrong | #1191 | The term page [lsg/Graph](https://codekiln.github.io/logseq-gardener/lsg/Graph/) owns it; lessons link it |
+| 15 | The practice copy is a pain | #1191 | Decision 1: optional, collapsed, once, only for Write |
+| 16 | "one key" for a key sequence | #1191 | "keymap" everywhere, term page [lsg/Keymap](https://codekiln.github.io/logseq-gardener/lsg/Keymap/) |
+| 17 | Local leader is undefined | #1191 | Term page [lsg/Local-Leader](https://codekiln.github.io/logseq-gardener/lsg/Local-Leader/), linked at first use in each lesson |
+| 18 | "note" for a block | #1191 | "block" everywhere, term page [lsg/Block](https://codekiln.github.io/logseq-gardener/lsg/Block/) |
+| 19 | Don't teach Vim basics | #1191 | The landing page owns the prerequisite (Decision 1 table) |
+| 20 | Recall answers sit next to the questions | #1191 | Collapsed answers from #1195; flashcards later (#1171) |
+| 21 | Pair each question with its answer | #1191 | From #1195; `docs.py` checks it |
+| 22 | Say where each feature comes from | #1191 | Source labels from #1195, now with a link (Decision 5) |
+| 23 | `<Space>sk` deserves its own heading and drawing | #1191 | Lesson 04 owns it |
+| 24 | Nobody cares about "a server" | #1191 | Rejected phrase in goals; the server is named only where the reader acts |
+| 25 | "read a page" isn't a learning goal | #1191 | Goals name the skill, as in #1195 |
+| 26 | "write" means save | #1191 | "save" everywhere |
+| 27 | Learning goals read like word salad | #1191 | Each lesson's goal is its gardening practice (Decision 1 table) |
+| 28 | "the nested block" is vague | #1191 | Decision 6 |
+| 29 | Orient the reader first | #1191 | "Where you are", now tied to the previous lesson (Decision 7) |
+| 30 | Give each sentence a subject that can do its verb | #1191 | From #1195; ledger entry |
+| 31 | `K` needs Normal mode after Insert mode | #1191 | Decision 6 |
+| 32 | Say what to keep; show the link as a link | #1191 | Decisions 4 and 6 |
+| 33 | Where does the reader read the lesson? | #1191 | Decision 1: one layout per part, on the landing page |
+| 34 | "Weekend Plan" means nothing to a reader | #1191 | Lesson 06 links a project and a person a reader would keep, with the reason |
+| 35 | Navigation depends on a made-up page | #1191 | Decision 1 |
+| 36 | "The indent is a tab, as Logseq writes it" | #1191 | Term page [lsg/Logseq-Markdown](https://codekiln.github.io/logseq-gardener/lsg/Logseq-Markdown/) states the rule; rejected phrase (Decision 9) |
+| 37 | Show namespace completion part by part | #1191 | Lesson 06 owns it |
+| 38 | Logseq pages first, Tutor later, one source, phases | [#1197](https://github.com/codekiln/logseq-gardener/issues/1197#issuecomment-7856822805) | Decision 1; Tutor is a non-goal |
+| 39 | Recall questions should become flashcards | [#1199](https://github.com/codekiln/logseq-gardener/issues/1199) | Non-goal until #1171 |
+| 40 | Follow Links repeats the book; start Navigate from it | #1199 | Decision 3 |
+| 41 | "where's the rest of the tutorial?" | #1199 | Decision 1 plans every lesson; Decision 2's coverage check |
+| 42 | The goal is knowledge gardening; keymaps are the means | [#1201](https://github.com/codekiln/logseq-gardener/issues/1201) | Each lesson is named for a gardening practice |
+| 43 | The tutorial is front and center on the docs site | #1201 | From #1202 |
+| 44 | Open with what `lsg` is, why Logseq, why Neovim | #1201 | From #1202; the landing page owns it |
+| 45 | Start in the reader's existing setup | [#1174](https://github.com/codekiln/logseq-gardener/issues/1174) | From #1195; Decision 1 |
+| 46 | A clumsy step is a plugin problem | [#1159](https://github.com/codekiln/logseq-gardener/issues/1159) | Decision 8 |
+| 47 | Mnemonics, the book's voice, Diátaxis shape | `.claude/rules/goals.md` | Kept from `book-style.md` |
+| 48 | Learn to move before learning to edit | codekiln's [LV4AD notes](https://github.com/codekiln/logseq-encode-garden/blob/main/pages/LV4AD.md) | Decision 1 |
+| 49 | "The indent is a tab, as Logseq writes it" again: "i think I commented on this yesterday" | 2026-12-19, repeat of 36 | Decision 9 |
+
+### Logseq parity
+
+These requirements decide how the book is written and checked, not which pages `lsg` knows, offers, shows or publishes, so the page cases in `.rulesync/rules/logseq-parity.md` don't apply. The alias in Decision 3 uses Logseq's ordinary `alias::` property.
+
+## Risks / Trade-offs
+
+- **The plan is larger than one pull request.** Five lessons are new. → The redesign lands in steps: first the plan page, ledger, checks and lessons 01 to 06 rewritten from today's material; then one sub-issue under [#839](https://github.com/codekiln/logseq-gardener/issues/839) per new lesson (07, 08, 09), each claimed and written separately. Until a lesson is written, the coverage check accepts its row on the plan page as ownership, and the landing page marks it "planned".
+- **Lesson 09 depends on plugin features that may not exist yet.** → Its row lists only what the plugin supports; the rest goes under "outside the book" with the issue that would add it.
+- **The plugin's copy of the docs graph is at the release tag, not `main`.** A reader on an older plugin reads older lessons. → That is intended: the lessons match the installed plugin. The landing page says so.
+- **Reading in one window during Navigate hides the instructions when the reader leaves the lesson.** → Each step says everything before the key that leaves the page, and the way back, so the reader never needs the text while away.
+- **The rejected-phrase check can block a sentence that uses a phrase well.** → Each entry is a whole phrase codekiln rejected, not a single word, and the list is short.
+- **Depends on #1195 and #1202 merging first.** → Implementation starts after both merge and after #1170's renames on 2026-12-20, so each page is renamed once.
