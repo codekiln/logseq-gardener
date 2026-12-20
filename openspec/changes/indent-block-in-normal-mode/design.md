@@ -40,7 +40,7 @@ Alternatives considered:
 
 ### Normal-mode `<Tab>` jumps to or applies a sidekick.nvim edit suggestion before it moves a block
 
-lsg's buffer mapping hides the global `<Tab>` from LazyVim's `ai.sidekick` extra. When `sidekick.nes` is loaded and has a suggestion, lsg's `<Tab>` jumps to it or applies it, as the extra does, and moves the block only when there is none. This mirrors insert-mode `<Tab>`, which gives an active snippet the first turn. lsg checks `package.loaded`, so the check costs nothing without sidekick.nvim.
+In a Logseq graph buffer, lsg's `<Tab>` mapping runs in place of the normal-mode `<Tab>` that LazyVim's `ai.sidekick` extra maps for every buffer. So when `sidekick.nes` is loaded and has a suggestion, lsg's `<Tab>` jumps to it or applies it, as the extra does, and moves the block only when there is none. Insert-mode `<Tab>` works the same way: it jumps to an active snippet's next field before it moves a block. lsg checks `package.loaded`, so the check costs nothing without sidekick.nvim.
 
 ### Keep `>>` and `<<` as Neovim's one-line shift
 
