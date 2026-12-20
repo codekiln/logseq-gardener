@@ -234,7 +234,7 @@ def check_where_you_are():
     return errors
 
 
-# The book plan page says which lesson owns each keymap and command, and lists what is outside the book.
+# The book plan page says which lesson covers each keymap and command, and lists what is outside the book.
 BOOK_PLAN = DOCS / 'pages' / 'lsg___LazyVim-Logseq-Book-Plan.md'
 BOOK_STYLE = Path('experiments/neovim-tutorial/book-style.md')
 PLUGIN = Path('lua/lsg')
@@ -246,7 +246,7 @@ def code_spans(line):
     return re.findall(r'(`+)(.+?)\1', line)
 
 
-def book_lines(page):
+def lines_outside_code_blocks(page):
     """The page's lines outside fenced code blocks, as (line number, text)."""
     fence = None
     for number, line in enumerate(page.read_text(encoding='utf-8').splitlines(), 1):
@@ -273,7 +273,7 @@ def check_page_names_linked():
     on the site; code formatting is for what the reader types."""
     names, errors = page_names(), []
     for page, _ in neovim_tutorials():
-        for number, line in book_lines(page):
+        for number, line in lines_outside_code_blocks(page):
             for _, span in code_spans(line):
                 if span.strip().lower() in names:
                     errors.append(f'{page}:{number}: write the page `{span}` as the link [[{span}]], not in '
@@ -292,7 +292,7 @@ def check_rejected_phrases():
     """A Neovim tutorial uses none of the phrases codekiln rejected in review."""
     phrases, errors = rejected_phrases(), []
     for page, _ in neovim_tutorials():
-        for number, line in book_lines(page):
+        for number, line in lines_outside_code_blocks(page):
             for phrase, rule in phrases:
                 if phrase.lower() in line.lower():
                     errors.append(f'{page}:{number}: codekiln rejected "{phrase}": {rule}')
@@ -312,34 +312,34 @@ def plugin_keymaps():
 
 
 def plan_sections():
-    """The plan page's blocks under "What Each Lesson Owns" and "Outside the Book"."""
+    """The plan page's blocks under "What Each Lesson Covers" and "Outside the Book"."""
     blocks = outline_blocks(BOOK_PLAN.read_text(encoding='utf-8'))
     def under(heading):
         for block in blocks:
             if re.match(rf'^\t*- #+ {heading}\s*$', block['lines'][0][1]):
                 return [blocks[i] for i in block['children']]
         return []
-    return blocks, under('What Each Lesson Owns'), under('Outside the Book')
+    return blocks, under('What Each Lesson Covers'), under('Outside the Book')
 
 
-def check_keymap_owners():
-    """Each keymap and command the plugin adds is owned by one lesson on the book plan page, or listed there as
-    outside the book; no item is owned by two lessons."""
+def check_keymap_coverage():
+    """Each keymap and command the plugin adds is covered by one lesson on the book plan page, or listed there as
+    outside the book; no item is covered by two lessons."""
     blocks, lessons, outside = plan_sections()
-    owners = {}
+    covered_by = {}
     for lesson in lessons:
         name = re.split(r'[:(]', re.sub(r'^\t*- ', '', lesson['lines'][0][1]))[0].strip()
         for child in (blocks[i] for i in lesson['children']):
             number, line = child['lines'][0]
-            if re.match(r'^\t*- Owns:', line):
+            if re.match(r'^\t*- Covers:', line):
                 for _, span in code_spans(line):
-                    owners.setdefault(span, []).append(name)
+                    covered_by.setdefault(span, []).append(name)
     outside_items = {span for block in outside for _, span in code_spans(block['lines'][0][1])[:1]}
-    errors = [f'{BOOK_PLAN}: `{item}` is owned by more than one lesson: {"; ".join(names)}'
-              for item, names in sorted(owners.items()) if len(names) > 1]
-    errors.extend(f'{BOOK_PLAN}: no lesson owns `{item}`; add it to one lesson\'s Owns: line, or list it under '
+    errors = [f'{BOOK_PLAN}: `{item}` is covered by more than one lesson: {"; ".join(names)}'
+              for item, names in sorted(covered_by.items()) if len(names) > 1]
+    errors.extend(f'{BOOK_PLAN}: no lesson covers `{item}`; add it to one lesson\'s Covers: line, or list it under '
                   f'Outside the Book with the reason'
-                  for item in sorted(plugin_keymaps() - owners.keys() - outside_items))
+                  for item in sorted(plugin_keymaps() - covered_by.keys() - outside_items))
     return errors
 
 
@@ -423,7 +423,7 @@ errors = [*check_relative_links([readme, Path('CONTRIBUTING.md'), Path('THIRD_PA
                                 *other_documents]),
           *check_site_links(readme), *check_hidden(documents), *check_kind_tags(), *check_example_pages(), *check_practice_copy_collapsed(),
           *check_recall_answers_collapsed(), *check_where_you_are(), *check_page_names_linked(),
-          *check_rejected_phrases(), *check_keymap_owners()]
+          *check_rejected_phrases(), *check_keymap_coverage()]
 if errors:
     raise SystemExit('\n'.join(errors))
 run_commands(readme)

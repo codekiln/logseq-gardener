@@ -2,46 +2,47 @@ tags:: [[Diataxis/Explanation]]
 see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]]
 
 - # Plan for the LazyVim Logseq Book
-	- The book helps a reader who knows Vim learn knowledge gardening in Logseq's format, with logseq-gardener in LazyVim as the means. It has two parts. In **Navigate**, the reader moves around the lesson pages themselves, in the copy of this graph that lazy.nvim downloaded with the plugin, and saves nothing. In **Write**, the reader writes in their own graph. The design behind this plan is the OpenSpec change [book-reads-as-one-design](https://github.com/codekiln/logseq-gardener/tree/main/openspec/changes/book-reads-as-one-design).
-	- ## What Each Lesson Owns
-		- Each keymap, command and setup step belongs to one lesson, which explains it; a later lesson uses it by name, with a link to that lesson. `mise run docs:check` reads each lesson's Owns: line below and fails when a keymap or `:Lsg` command of the plugin has no lesson, or has two. A lesson marked planned isn't written yet.
+	- The book helps a reader who knows Vim learn knowledge gardening in Logseq's format, with logseq-gardener in LazyVim as the means. It has two parts. In **Navigate**, the reader moves around the lesson pages themselves, in the copy of this graph that lazy.nvim downloaded with the plugin, and saves nothing. In **Write**, the reader writes in their own graph. The reasons for this plan are in [PR #1271 · plan the LazyVim Logseq book as one design](https://github.com/codekiln/logseq-gardener/pull/1271).
+	- ## What Each Lesson Covers
+		- Each keymap, command and setup step is explained in one lesson, and a later lesson that uses it links back to that lesson. A lesson marked planned isn't written yet.
 		- Landing page: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]]
 			- Practice: why Logseq, why Neovim, and how to read the book.
-			- Owns: what logseq-gardener is, who the book is for, knowing Vim as a prerequisite, the two reading layouts, the list of lessons.
+			- Covers: what logseq-gardener is, who the book is for, knowing Vim as a prerequisite, the two reading layouts, the list of lessons.
 		- 01 Install lsg and Open the Book: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/01-Install-lsg-in-a-Scratch-LazyVim]]
 			- Practice: get the tools and open the first page.
-			- Owns: the plugin file, `:Lazy`, `:Lsg status`, `<Space>snl`
+			- Covers: the plugin file, `:Lazy`, `:Lsg status`, `<Space>snl`
 		- 02 Follow a Link and Come Back: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/02-Follow-a-Link-and-Come-Back]]
 			- Practice: read a garden by its links.
-			- Owns: `K`, `gd`, `<C-o>`, `<C-i>`
+			- Covers: `K`, `gd`, `<C-o>`, `<C-i>`
 		- 03 See What Links Here (planned)
 			- Practice: find the pages that mention this one.
-			- Owns: `gr`, `\u`, `:Lsg unlinked`, `\h`, `:Lsg hierarchy`
+			- Covers: `gr`, `\u`, `:Lsg unlinked`, `\h`, `:Lsg hierarchy`
 		- 04 Find a Page, a Keymap and a Fold (planned)
 			- Practice: find your way around a large garden.
-			- Owns: `<Space>sk`, `\p`, `\P`, `:Lsg page`, `<Space>ss`, `<Space>sS`, `za`, `zc`, `zo`, `zA`, `zC`, `zO`, `zM`, `zR`
+			- Covers: `<Space>sk`, `\p`, `\P`, `:Lsg page`, `<Space>ss`, `<Space>sS`, `za`, `zc`, `zo`, `zA`, `zC`, `zO`, `zM`, `zR`
 		- 05 Capture and Nest a Thought, being rewritten: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/05-Capture-and-Nest-a-Thought]]
 			- Practice: write today's note.
-			- Owns: `\jj`, `\jy`, `\jt`, `]j`, `[j`, `:Lsg journal`, `<CR>`, `o`, `<Tab>`, `<S-Tab>`, `<A-j>`, `<A-k>`, `gq`, `:wall`
+			- Covers: `\jj`, `\jy`, `\jt`, `]j`, `[j`, `:Lsg journal`, `<CR>`, `o`, `<Tab>`, `<S-Tab>`, `<A-j>`, `<A-k>`, `gq`, `:wall`
 		- 06 Link the Things You Keep, being rewritten: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/06-Link-a-Page-Follow-It-and-Come-Back]]
 			- Practice: connect a note to a project or a person.
-			- Owns: `[[`
+			- Covers: `[[`
 		- 07 Tag and Reference Blocks (planned)
 			- Practice: reuse a thought in another place.
-			- Owns: `tags::`, `\yr`, `:Lsg ref`, `\ye`, `:Lsg embed`
+			- Covers: `tags::`, `\yr`, `:Lsg ref`, `\ye`, `:Lsg embed`
 		- 08 Track Tasks (planned)
 			- Practice: keep track of what to do.
-			- Owns: `\t`, `:Lsg task`, `\a`, `\b`, `\c`, `:Lsg priority`
+			- Covers: `\t`, `:Lsg task`, `\a`, `\b`, `\c`, `:Lsg priority`
 		- 09 Tend the Garden (planned)
 			- Practice: rename, merge and split pages as the garden grows.
-			- Owns: `<Space>cr`
+			- Covers: `<Space>cr`
 	- ## Outside the Book
 		- These are left out of the book on purpose, each with the issue that would bring it in.
 		- Lessons inside Neovim with `:Tutor lsg`: the lessons stay Logseq pages first. See [Issue #1197 · Take the lsg tutorial inside Neovim with :Tutor lsg, and find it from :help lsg](https://github.com/codekiln/logseq-gardener/issues/1197).
-		- Recall questions as flashcards: until then, each recall answer is a collapsed block. See [Issue #1171 · Review recall questions as Logseq flashcards in LazyVim](https://github.com/codekiln/logseq-gardener/issues/1171).
-		- A command that opens the first lesson: until it ships, lesson 01 gives the path. See [Issue #1200 · Open the book from Neovim with :Lsg tutorial](https://github.com/codekiln/logseq-gardener/issues/1200).
-		- Renaming a page and its links from the command line: lesson 09 covers it once it ships. See [Issue #1207 · Add lsg rename, so a page and its links can be renamed from the command line](https://github.com/codekiln/logseq-gardener/issues/1207).
-		- Rendering a block embed in Neovim the way Logseq does, and opening a link in a new buffer: plugin requests codekiln made while reading, entries 56 and 64 of the ledger below.
+		- Recall questions as flashcards: until LazyVim can show a Logseq flashcard deck, each recall answer is a collapsed block. See [Issue #1171 · Review a Logseq flashcard deck from LazyVim](https://github.com/codekiln/logseq-gardener/issues/1171).
+		- A command that opens the first lesson: until `:Lsg tutorial` exists, lesson 01 gives the path to the first lesson. See [Issue #1200 · Open the LazyVim Logseq book from the plugin's own copy with :Lsg tutorial](https://github.com/codekiln/logseq-gardener/issues/1200).
+		- Renaming a page and its links from the command line: lesson 09 will cover `lsg rename` once it is released. See [Issue #1207 · Add lsg rename, so a page and its links can be renamed from the command line](https://github.com/codekiln/logseq-gardener/issues/1207).
+		- Showing an embedded page's blocks in place in Neovim, the way Logseq shows them. See [Issue #1205 · Show a page embed's blocks in place in LazyVim, as Logseq does](https://github.com/codekiln/logseq-gardener/issues/1205).
+		- Opening a page link by clicking it in Neovim. See [Issue #1206 · Open a linked page by clicking its link in Neovim](https://github.com/codekiln/logseq-gardener/issues/1206).
 	- ## How The Lessons Are Written
 		- Each lesson starts in the LazyVim the reader uses every day, with the plugin installed. Navigate lessons use this graph; Write lessons use the reader's own [[lsg/Graph]]. A reader who wants a practice copy of this graph opens a collapsed section in the first Write lesson, which says why a reader would choose it.
 		- Each lesson opens its steps with where the reader should be, which is where the previous lesson ended, and what the screen shows.
@@ -49,39 +50,39 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]]
 		- Each keymap the book introduces gets a reason, a mnemonic or, when it has none, an honest note and where the key comes from, so it is easier to recall.
 		- Each lesson ends with questions to answer from memory, each with its answer hidden until the reader opens it, because recalling a keymap fixes it better than rereading.
 		- When a step would have needed a workaround, we changed the plugin instead, so the reader has nothing extra to remember. The first time we worked through the lessons, we changed the plugin to start a new journal with a bullet, to add the space after a lone `-` when you type the next character, and to keep blink.cmp's Markdown snippets out of a graph so that Enter starts a block.
-		- `experiments/neovim-tutorial/book-style.md` in the repository holds the full style guide, including the phrases codekiln rejected.
+		- The full style guide, with the phrases codekiln rejected, is [book-style.md](https://github.com/codekiln/logseq-gardener/blob/main/experiments/neovim-tutorial/book-style.md) in the repository.
 	- ## Feedback Ledger
-		- Every comment codekiln has made on the book, with where it was made and what answers it. Before a book pull request merges, its author reads each entry against the new text and records the check in the pull request. Add a new comment here before the pull request that answers it.
+		- These are the comments codekiln made while reading drafts of the book, each with where codekiln made it and the lesson or style rule that answers it.
 		- 1. Follow Links steps 1–2 repeat the setup the lessons give
-			- From a line comment on a page of the book, 2026-12-19. Answered by: design decisions 2 and 3: setup belongs to lesson 01; the page becomes lesson 02 without it.
+			- From a line comment on a page of the book, 2026-12-19. Answered by: the list What Each Lesson Covers on this page puts setup in lesson 01, and Follow Links Between Pages becomes lesson 02, Follow a Link and Come Back, without the setup.
 		- 2. `Get started` in backticks; make it a regular link
-			- From a line comment on a page of the book, 2026-12-19. Answered by: design decision 4.
+			- From a line comment on a page of the book, 2026-12-19. Answered by: the style rule [Write a page of the graph as a link](https://github.com/codekiln/logseq-gardener/blob/main/experiments/neovim-tutorial/book-style.md#write-a-page-of-the-graph-as-a-link).
 		- 3. The claim about `K` needs a link
-			- From a line comment on a page of the book, 2026-12-19. Answered by: design decision 5.
+			- From a line comment on a page of the book, 2026-12-19. Answered by: the style rule [Link the source of every claim about an editor](https://github.com/codekiln/logseq-gardener/blob/main/experiments/neovim-tutorial/book-style.md#link-the-source-of-every-claim-about-an-editor).
 		- 4. "keep your cursor on the same link" is ambiguous
-			- From a line comment on a page of the book, 2026-12-19. Answered by: design decision 6.
+			- From a line comment on a page of the book, 2026-12-19. Answered by: the style rules [Quote the exact text the cursor goes on](https://github.com/codekiln/logseq-gardener/blob/main/experiments/neovim-tutorial/book-style.md#quote-the-exact-text-the-cursor-goes-on) and [Bring the reader back from every detour](https://github.com/codekiln/logseq-gardener/blob/main/experiments/neovim-tutorial/book-style.md#bring-the-reader-back-from-every-detour).
 		- 5. Link the `see-also::` page and bring people there and back
-			- From a line comment on a page of the book, 2026-12-19. Answered by: design decisions 3 and 6.
+			- From a line comment on a page of the book, 2026-12-19. Answered by: Follow Links Between Pages becomes lesson 02, Follow a Link and Come Back, and the style rules [Quote the exact text the cursor goes on](https://github.com/codekiln/logseq-gardener/blob/main/experiments/neovim-tutorial/book-style.md#quote-the-exact-text-the-cursor-goes-on) and [Bring the reader back from every detour](https://github.com/codekiln/logseq-gardener/blob/main/experiments/neovim-tutorial/book-style.md#bring-the-reader-back-from-every-detour).
 		- 6. `lsg.md` in backticks; link [lsg](https://codekiln.github.io/logseq-gardener/lsg/)
-			- From a line comment on a page of the book, 2026-12-19. Answered by: design decision 4.
+			- From a line comment on a page of the book, 2026-12-19. Answered by: the style rule [Write a page of the graph as a link](https://github.com/codekiln/logseq-gardener/blob/main/experiments/neovim-tutorial/book-style.md#write-a-page-of-the-graph-as-a-link).
 		- 7. Lesson 03 "The menu has nothing to offer" disagrees with the real menu
-			- From a line comment on lesson 03, 2026-12-19; see [Issue #1194 · the `[[` menu lists buffer words](https://github.com/codekiln/logseq-gardener/issues/1194). Answered by: design decision 8.
+			- From a line comment on lesson 03, 2026-12-19; see [Issue #1194 · `[[` completion lists buffer words and no page names after `\jj` on a small graph](https://github.com/codekiln/logseq-gardener/issues/1194). Answered by: the style rule [Make the text match the screen](https://github.com/codekiln/logseq-gardener/blob/main/experiments/neovim-tutorial/book-style.md#make-the-text-match-the-screen).
 		- 8. The book needs continuity, integrity and design; nothing said twice
-			- From a line comment on a page of the book, 2026-12-19. Answered by: design decisions 1, 2 and 7.
+			- From a line comment on a page of the book, 2026-12-19. Answered by: the book's two parts, Navigate and Write, at the top of this page, the list What Each Lesson Covers on this page, and the style rule [Start each lesson where the last one ended](https://github.com/codekiln/logseq-gardener/blob/main/experiments/neovim-tutorial/book-style.md#start-each-lesson-where-the-last-one-ended).
 		- 9. `:Lsg status` cuts the path off
-			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: lesson 01 owns it; #1195 sends the reader to `<Space>snl`; [#1192](https://github.com/codekiln/logseq-gardener/issues/1192) tracks the plugin fix.
+			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: lesson 01, which has the reader press `<Space>snl` to read the whole `:Lsg status` answer, as [PR #1195 · start the LazyVim Logseq book in the reader's own setup](https://github.com/codekiln/logseq-gardener/pull/1195) wrote it. [Issue #1192 · Show the whole graph path when :Lsg status reports](https://github.com/codekiln/logseq-gardener/issues/1192) tracks the fix in the plugin.
 		- 10. Heading "Make a LazyVim that reads its own folders"
-			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: answered in #1195; ledger entry and rejected phrase (design decision 9).
+			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: [PR #1195 · start the LazyVim Logseq book in the reader's own setup](https://github.com/codekiln/logseq-gardener/pull/1195) rewrote the heading, and `mise run docs:check` now fails when a lesson uses the phrase.
 		- 11. Why a second LazyVim?
-			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: #1195 drops it; design decision 1 puts the optional practice copy once, in lesson 05.
+			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: [PR #1195 · start the LazyVim Logseq book in the reader's own setup](https://github.com/codekiln/logseq-gardener/pull/1195) dropped the second LazyVim, and the optional practice copy appears once, in a collapsed section of lesson 05, the first Write lesson.
 		- 12. `opts = {}` wording; say what the plugin does first
 			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: lesson 01 opens with what the plugin does; the landing page says why.
 		- 13. "Start Neovim once to install everything"
-			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: answered in #1195; rejected phrase.
+			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: [PR #1195 · start the LazyVim Logseq book in the reader's own setup](https://github.com/codekiln/logseq-gardener/pull/1195) rewrote the step, and `mise run docs:check` now fails when a lesson uses the phrase.
 		- 14. The definition of a graph is wrong
-			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: the term page [lsg/Graph](https://codekiln.github.io/logseq-gardener/lsg/Graph/) owns it; lessons link it.
+			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: the term page [lsg/Graph](https://codekiln.github.io/logseq-gardener/lsg/Graph/) explains it; lessons link it.
 		- 15. The practice copy is a pain
-			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: design decision 1: optional, collapsed, once, only for Write.
+			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: the book's two parts, Navigate and Write, at the top of this page: the practice copy is optional, collapsed, offered once, and only for Write.
 		- 16. "one key" for a key sequence
 			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: "keymap" everywhere, term page [lsg/Keymap](https://codekiln.github.io/logseq-gardener/lsg/Keymap/).
 		- 17. Local leader is undefined
@@ -89,94 +90,94 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]]
 		- 18. "note" for a block
 			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: "block" everywhere, term page [lsg/Block](https://codekiln.github.io/logseq-gardener/lsg/Block/).
 		- 19. Don't teach Vim basics
-			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: the landing page owns the prerequisite (design decision 1 table).
+			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: the landing page explains the prerequisite, as the list What Each Lesson Covers on this page shows.
 		- 20. Recall answers sit next to the questions
-			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: collapsed answers from #1195; flashcards later (#1171).
+			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: collapsed answers from [PR #1195 · start the LazyVim Logseq book in the reader's own setup](https://github.com/codekiln/logseq-gardener/pull/1195); flashcards later, in [Issue #1171 · Review a Logseq flashcard deck from LazyVim](https://github.com/codekiln/logseq-gardener/issues/1171).
 		- 21. Pair each question with its answer
-			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: kept from #1195; `docs.py` checks it.
+			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: kept from [PR #1195 · start the LazyVim Logseq book in the reader's own setup](https://github.com/codekiln/logseq-gardener/pull/1195); `mise run docs:check` checks it.
 		- 22. Say where each feature comes from
-			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: source labels from #1195, now with a link (design decision 5).
+			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: source labels from [PR #1195 · start the LazyVim Logseq book in the reader's own setup](https://github.com/codekiln/logseq-gardener/pull/1195), now with a link, as the style rule [Link the source of every claim about an editor](https://github.com/codekiln/logseq-gardener/blob/main/experiments/neovim-tutorial/book-style.md#link-the-source-of-every-claim-about-an-editor) asks.
 		- 23. `<Space>sk` deserves its own heading and drawing
-			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: lesson 04 owns it.
+			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: lesson 04 explains it.
 		- 24. Nobody cares about "a server"
 			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: rejected phrase in goals; the server is named only where the reader acts.
 		- 25. "read a page" isn't a learning goal
-			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: goals name the skill, as in #1195.
+			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: goals name the skill, as in [PR #1195 · start the LazyVim Logseq book in the reader's own setup](https://github.com/codekiln/logseq-gardener/pull/1195).
 		- 26. "write" means save
 			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: "save" everywhere.
 		- 27. Learning goals read like word salad
-			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: each lesson's goal is its gardening practice (design decision 1 table).
+			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: each lesson's goal is its gardening practice, as the list What Each Lesson Covers on this page shows.
 		- 28. "the nested block" is vague
-			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: design decision 6.
+			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: the style rules [Quote the exact text the cursor goes on](https://github.com/codekiln/logseq-gardener/blob/main/experiments/neovim-tutorial/book-style.md#quote-the-exact-text-the-cursor-goes-on) and [Bring the reader back from every detour](https://github.com/codekiln/logseq-gardener/blob/main/experiments/neovim-tutorial/book-style.md#bring-the-reader-back-from-every-detour).
 		- 29. Orient the reader first
-			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: "Where you are", now tied to the previous lesson (design decision 7).
+			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: "Where you are", now tied to the previous lesson by the style rule [Start each lesson where the last one ended](https://github.com/codekiln/logseq-gardener/blob/main/experiments/neovim-tutorial/book-style.md#start-each-lesson-where-the-last-one-ended).
 		- 30. Give each sentence a subject that can do its verb
-			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: kept from #1195; ledger entry.
+			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: kept from [PR #1195 · start the LazyVim Logseq book in the reader's own setup](https://github.com/codekiln/logseq-gardener/pull/1195) as the style rule [Give every sentence a subject that can do its verb](https://github.com/codekiln/logseq-gardener/blob/main/experiments/neovim-tutorial/book-style.md#give-every-sentence-a-subject-that-can-do-its-verb).
 		- 31. `K` needs Normal mode after Insert mode
-			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: design decision 6.
+			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: the style rules [Quote the exact text the cursor goes on](https://github.com/codekiln/logseq-gardener/blob/main/experiments/neovim-tutorial/book-style.md#quote-the-exact-text-the-cursor-goes-on) and [Bring the reader back from every detour](https://github.com/codekiln/logseq-gardener/blob/main/experiments/neovim-tutorial/book-style.md#bring-the-reader-back-from-every-detour).
 		- 32. Say what to keep; show the link as a link
-			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: design decisions 4 and 6.
+			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: the style rules [Write a page of the graph as a link](https://github.com/codekiln/logseq-gardener/blob/main/experiments/neovim-tutorial/book-style.md#write-a-page-of-the-graph-as-a-link), [Quote the exact text the cursor goes on](https://github.com/codekiln/logseq-gardener/blob/main/experiments/neovim-tutorial/book-style.md#quote-the-exact-text-the-cursor-goes-on) and [Bring the reader back from every detour](https://github.com/codekiln/logseq-gardener/blob/main/experiments/neovim-tutorial/book-style.md#bring-the-reader-back-from-every-detour).
 		- 33. Where does the reader read the lesson?
-			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: design decision 1: one layout per part, on the landing page.
+			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: the book's two parts, Navigate and Write, at the top of this page, with one reading layout for each part on the landing page.
 		- 34. "Weekend Plan" means nothing to a reader
 			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: lesson 06 links a project and a person a reader would keep, with the reason.
 		- 35. Navigation depends on a made-up page
-			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: design decision 1.
+			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: the book's two parts, Navigate and Write, at the top of this page: Navigate moves around the lesson pages themselves.
 		- 36. "The indent is a tab, as Logseq writes it"
-			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: term page [lsg/Logseq-Markdown](https://codekiln.github.io/logseq-gardener/lsg/Logseq-Markdown/) states the rule; rejected phrase (design decision 9).
+			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: the term page [lsg/Logseq-Markdown](https://codekiln.github.io/logseq-gardener/lsg/Logseq-Markdown/) states the rule, and the phrase is in the list [Phrases codekiln rejected](https://github.com/codekiln/logseq-gardener/blob/main/experiments/neovim-tutorial/book-style.md#phrases-codekiln-rejected), which `mise run docs:check` enforces.
 		- 37. Show namespace completion part by part
-			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: lesson 06 owns it.
+			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: lesson 06 explains it.
 		- 38. Logseq pages first, Tutor later, one source, phases
-			- From [Issue #1197 · Take the lsg tutorial inside Neovim with :Tutor lsg](https://github.com/codekiln/logseq-gardener/issues/1197). Answered by: design decision 1; Tutor is a non-goal.
+			- From [Issue #1197 · Take the lsg tutorial inside Neovim with :Tutor lsg](https://github.com/codekiln/logseq-gardener/issues/1197). Answered by: the book's two parts, Navigate and Write, at the top of this page; `:Tutor lsg` is listed under Outside the Book.
 		- 39. Recall questions should become flashcards
-			- From [Issue #1199 · Restructure the LazyVim Logseq book: navigate existing pages first, then write your own](https://github.com/codekiln/logseq-gardener/issues/1199). Answered by: non-goal until #1171.
+			- From [Issue #1199 · Restructure the LazyVim Logseq book: navigate existing pages first, then write your own](https://github.com/codekiln/logseq-gardener/issues/1199). Answered by: left outside the book until [Issue #1171 · Review a Logseq flashcard deck from LazyVim](https://github.com/codekiln/logseq-gardener/issues/1171).
 		- 40. Follow Links repeats the book; start Navigate from it
-			- From [Issue #1199 · Restructure the LazyVim Logseq book: navigate existing pages first, then write your own](https://github.com/codekiln/logseq-gardener/issues/1199). Answered by: design decision 3.
+			- From [Issue #1199 · Restructure the LazyVim Logseq book: navigate existing pages first, then write your own](https://github.com/codekiln/logseq-gardener/issues/1199). Answered by: Follow Links Between Pages becomes lesson 02, Follow a Link and Come Back.
 		- 41. "where's the rest of the tutorial?"
-			- From [Issue #1199 · Restructure the LazyVim Logseq book: navigate existing pages first, then write your own](https://github.com/codekiln/logseq-gardener/issues/1199). Answered by: design decision 1 plans every lesson; design decisions 2's coverage check.
+			- From [Issue #1199 · Restructure the LazyVim Logseq book: navigate existing pages first, then write your own](https://github.com/codekiln/logseq-gardener/issues/1199). Answered by: the list What Each Lesson Covers on this page plans every lesson, and `mise run docs:check` fails when a keymap or command of the plugin has no lesson.
 		- 42. The goal is knowledge gardening; keymaps are the means
 			- From [Issue #1201 · Open the docs site with the LazyVim Logseq book, and open the book with why Logseq and Neovim](https://github.com/codekiln/logseq-gardener/issues/1201). Answered by: each lesson is named for a gardening practice.
 		- 43. The tutorial is front and center on the docs site
-			- From [Issue #1201 · Open the docs site with the LazyVim Logseq book, and open the book with why Logseq and Neovim](https://github.com/codekiln/logseq-gardener/issues/1201). Answered by: from #1202.
+			- From [Issue #1201 · Open the docs site with the LazyVim Logseq book, and open the book with why Logseq and Neovim](https://github.com/codekiln/logseq-gardener/issues/1201). Answered by: [PR #1202 · open the docs site with the book, and the book with why Logseq and Neovim](https://github.com/codekiln/logseq-gardener/pull/1202).
 		- 44. Open with what `lsg` is, why Logseq, why Neovim
-			- From [Issue #1201 · Open the docs site with the LazyVim Logseq book, and open the book with why Logseq and Neovim](https://github.com/codekiln/logseq-gardener/issues/1201). Answered by: from #1202; the landing page owns it.
+			- From [Issue #1201 · Open the docs site with the LazyVim Logseq book, and open the book with why Logseq and Neovim](https://github.com/codekiln/logseq-gardener/issues/1201). Answered by: [PR #1202 · open the docs site with the book, and the book with why Logseq and Neovim](https://github.com/codekiln/logseq-gardener/pull/1202); the landing page explains it.
 		- 45. Start in the reader's existing setup
-			- From [Issue #1174 · Start the tutorial in the reader's existing setup](https://github.com/codekiln/logseq-gardener/issues/1174). Answered by: kept from #1195; design decision 1.
+			- From [Issue #1174 · Start the tutorial in the reader's existing setup](https://github.com/codekiln/logseq-gardener/issues/1174). Answered by: kept from [PR #1195 · start the LazyVim Logseq book in the reader's own setup](https://github.com/codekiln/logseq-gardener/pull/1195); How The Lessons Are Written on this page starts each lesson in the reader's own LazyVim.
 		- 46. A clumsy step is a plugin problem
-			- From [Issue #1159 · A clumsy tutorial step is a plugin problem](https://github.com/codekiln/logseq-gardener/issues/1159). Answered by: design decision 8.
+			- From [Issue #1159 · A clumsy tutorial step is a plugin problem](https://github.com/codekiln/logseq-gardener/issues/1159). Answered by: the style rule [Make the text match the screen](https://github.com/codekiln/logseq-gardener/blob/main/experiments/neovim-tutorial/book-style.md#make-the-text-match-the-screen).
 		- 47. Mnemonics, the book's voice, Diátaxis shape
 			- From `.rulesync/rules/goals.md`. Answered by: kept from `book-style.md`.
 		- 48. Learn to move before learning to edit
-			- From codekiln's [LV4AD notes](https://github.com/codekiln/logseq-encode-garden/blob/main/pages/LV4AD.md). Answered by: design decision 1.
+			- From codekiln's [LV4AD notes](https://github.com/codekiln/logseq-encode-garden/blob/main/pages/LV4AD.md). Answered by: the book's two parts, Navigate and Write, at the top of this page: Navigate comes before Write.
 		- 49. "The indent is a tab, as Logseq writes it" again: "i think I commented on this yesterday"
-			- From a line comment on lesson 03, 2026-12-19, repeating entry 36. Answered by: design decision 9.
+			- From a line comment on lesson 03, 2026-12-19, repeating entry 36. Answered by: the list [Phrases codekiln rejected](https://github.com/codekiln/logseq-gardener/blob/main/experiments/neovim-tutorial/book-style.md#phrases-codekiln-rejected), which `mise run docs:check` enforces.
 		- 50. "I don't think we should assume the reader has tmux installed (because tmux has nothing to do with lsg so far)"
-			- From said to an agent session, 2026-12-18 18:54 EST. Answered by: design decision 1: the two reading layouts are a browser or a Neovim split; no lesson names tmux.
+			- codekiln said this to an agent session on 2026-12-18. Answered by: the two reading layouts on the landing page are a browser or a Neovim split, and no lesson names tmux.
 		- 51. "this is pretty brittle: it's only easy if I have cloned it exactly to that directory"
-			- From said to an agent session, 2026-12-18 19:52 EST. Answered by: design decision 2: the landing page and lesson 01 own setup and use the plugin's copy of the docs graph, so no step depends on where the reader cloned the repository.
+			- codekiln said this to an agent session on 2026-12-18. Answered by: the landing page and lesson 01 explain setup and use the plugin's copy of the docs graph, so no step depends on where the reader cloned the repository.
 		- 52. "what .. does the tutorial have a bug report in it?"
-			- From said to an agent session, 2026-12-18 19:53 EST. Answered by: design decision 8: a lesson links a known issue where it affects the screen; reporting a bug is a link from the landing page, never a paragraph in a lesson.
+			- codekiln said this to an agent session on 2026-12-18. Answered by: the style rule [Make the text match the screen](https://github.com/codekiln/logseq-gardener/blob/main/experiments/neovim-tutorial/book-style.md#make-the-text-match-the-screen): a lesson links a known issue where it affects the screen; reporting a bug is a link from the landing page, never a paragraph in a lesson.
 		- 53. "it's fine to mention the lsp somewhere in the book in passing, as a way of helping them know the difference between an lsp and a plugin, but I'm not sure where the right place is."
-			- From said to an agent session, 2026-12-18 19:33 EST. Answered by: the term page [lsg/Language-Server](https://codekiln.github.io/logseq-gardener/lsg/Language-Server/) from [PR #1202](https://github.com/codekiln/logseq-gardener/pull/1202) owns it; the landing page's "Why Neovim" and lesson 01 link it at `:Lsg status`.
+			- codekiln said this to an agent session on 2026-12-18. Answered by: the term page [lsg/Language-Server](https://codekiln.github.io/logseq-gardener/lsg/Language-Server/) from [PR #1202 · open the docs site with the book, and the book with why Logseq and Neovim](https://github.com/codekiln/logseq-gardener/pull/1202) explains it; the landing page's "Why Neovim" and lesson 01 link it at `:Lsg status`.
 		- 54. "when the plugin installs, could we just clone it into the plugin dir?"
-			- From said to an agent session, 2026-12-18 19:02 EST. Answered by: design decisions 3 and lesson 01: the plugin opens its own copy of the docs graph, so the reader clones nothing to read the book.
+			- codekiln said this to an agent session on 2026-12-18. Answered by: lesson 01: the plugin opens its own copy of the docs graph, so the reader clones nothing to read the book.
 		- 55. ""the worker's fruit details .. " what? where?"
-			- From said to an agent session, 2026-12-18 19:38 EST. Answered by: design decision 6: every step names its target exactly. The page and line were not given, so the author checks the landing page and term pages for this wording when rewriting them.
+			- codekiln said this to an agent session on 2026-12-18. Answered by: the style rule [Quote the exact text the cursor goes on](https://github.com/codekiln/logseq-gardener/blob/main/experiments/neovim-tutorial/book-style.md#quote-the-exact-text-the-cursor-goes-on): every step names its target exactly. The page and line were not given, so the landing page and term pages are checked for this wording when they are rewritten.
 		- 56. "{{embed [[mise/Task/File/Group]]}} ^^ ideally, this would be rendered the same way it's rendered in Logseq, just in lazyvim."
-			- From said to an agent session, 2026-12-18 19:41 EST. Answered by: lesson 02 teaches the block embed as it works today (design decisions 8, no workaround in the book); rendering embeds in Neovim is a plugin request, outside the book.
+			- codekiln said this to an agent session on 2026-12-18. Answered by: lesson 02 shows the embed as it works today, as the style rule [Make the text match the screen](https://github.com/codekiln/logseq-gardener/blob/main/experiments/neovim-tutorial/book-style.md#make-the-text-match-the-screen) asks; showing an embed's blocks in place in Neovim is outside the book, in [Issue #1205 · Show a page embed's blocks in place in LazyVim, as Logseq does](https://github.com/codekiln/logseq-gardener/issues/1205).
 		- 57. "i asked multiple times for multiple workers on multipel computers to continue merging and continue the tutorial"
-			- From said to an agent session, 2026-12-19 19:02 EST. Answered by: not a book rule: the plan's steps in Risks (plan and lessons 01 to 06 first, then one sub-issue each for lessons 07 to 09).
+			- codekiln said this to an agent session on 2026-12-19. Answered by: [.rulesync/rules/priorities.md](https://github.com/codekiln/logseq-gardener/blob/main/.rulesync/rules/priorities.md), which puts the book first for every agent session that chooses work on lsg.
 		- 58. "I wish there was a guided tutorial for lsg in lazyvim that worked with an external AI agent."
-			- From said to an agent session, 2026-12-18 06:20 EST. Answered by: the whole design: design decisions 1 and the plan table; `:Lsg tutorial` is [#1200](https://github.com/codekiln/logseq-gardener/issues/1200).
+			- codekiln said this to an agent session on 2026-12-18. Answered by: the whole plan on this page; a command that opens the book is [Issue #1200 · Open the LazyVim Logseq book from the plugin's own copy with :Lsg tutorial](https://github.com/codekiln/logseq-gardener/issues/1200).
 		- 59. "I think a neovim split might make snese .. but then if you open a buffer .. wouldn't that take you away from it?"
-			- From said to an agent session, 2026-12-18 18:53 EST. Answered by: design decision 1: one layout per part; the Neovim split uses `:setlocal winfixbuf` so opening a page does not take the reader away from the lesson.
+			- codekiln said this to an agent session on 2026-12-18. Answered by: the landing page gives one reading layout for each part; the Neovim split uses `:setlocal winfixbuf` so opening a page does not take the reader away from the lesson.
 		- 60. "the audience here is someone who may be new to logseq or new to knoweldge gardening but isn't new to vim, and preferably not new to neovim or lazyvim."
-			- From said to an agent session, 2026-12-18 19:24 EST. Answered by: the landing page owns the audience and prerequisites (design decision 1 table); lesson 05 and the term pages carry the Logseq reasons (namespaces sort together on disk, blocks nest, Markdown reads as text).
+			- codekiln said this to an agent session on 2026-12-18. Answered by: the landing page explains the audience and prerequisites, as the list What Each Lesson Covers on this page shows; lesson 05 and the term pages carry the Logseq reasons (namespaces sort together on disk, blocks nest, Markdown reads as text).
 		- 61. "Telling a person that the defaults feel sensible is pointless."
-			- From said to an agent session, 2026-12-18 18:24 EST. Answered by: lesson 01 mentions defaults only to ask for feedback on them; rejected phrase (design decision 9).
+			- codekiln said this to an agent session on 2026-12-18. Answered by: lesson 01 mentions defaults only to ask for feedback on them, and the phrase is in the list [Phrases codekiln rejected](https://github.com/codekiln/logseq-gardener/blob/main/experiments/neovim-tutorial/book-style.md#phrases-codekiln-rejected), which `mise run docs:check` enforces.
 		- 62. "do menus as things in the universe "make offerings?" then don't use a verb phrase like "nothing to offer" on a menu."
-			- From said to an agent session, 2026-12-18 18:49 EST. Answered by: rejected phrase "nothing to offer" and the rule in row 30 (design decision 9); lesson 06 says what the menu lists.
+			- codekiln said this to an agent session on 2026-12-18. Answered by: "nothing to offer" is in the list [Phrases codekiln rejected](https://github.com/codekiln/logseq-gardener/blob/main/experiments/neovim-tutorial/book-style.md#phrases-codekiln-rejected), which `mise run docs:check` enforces, with the rule in entry 30, give each sentence a subject that can do its verb; lesson 06 says what the menu lists.
 		- 63. "it seems like most of this could happen directly in the docs site that's not a clone and then you could have actual links, not fake links that are confusing non-formatted text"
-			- From said to an agent session, 2026-12-18 19:01 EST. Answered by: design decisions 3 and 4: the lessons live in the docs graph with real links, so no step asks the reader to copy it.
+			- codekiln said this to an agent session on 2026-12-18. Answered by: Follow Links Between Pages becomes lesson 02, Follow a Link and Come Back, and the style rule [Write a page of the graph as a link](https://github.com/codekiln/logseq-gardener/blob/main/experiments/neovim-tutorial/book-style.md#write-a-page-of-the-graph-as-a-link): the lessons live in the docs graph with real links, so no step asks the reader to copy it.
 		- 64. "oh yeah, and if I click on a logseq page link, .. should that open a new buffer? i think that could be pretty cool."
-			- From said to an agent session, 2026-12-18 19:51 EST. Answered by: lesson 02 teaches `gd` on a link, which opens the page in the same window and returns with `Ctrl-o`; opening a link in a new buffer is a plugin question, outside the book.
+			- codekiln said this to an agent session on 2026-12-18. Answered by: lesson 02 teaches `gd` on a link, which opens the page in the same window and returns with `Ctrl-o`; opening a link by clicking it is outside the book, in [Issue #1206 · Open a linked page by clicking its link in Neovim](https://github.com/codekiln/logseq-gardener/issues/1206).
