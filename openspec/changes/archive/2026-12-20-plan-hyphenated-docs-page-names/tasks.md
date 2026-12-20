@@ -1,7 +1,7 @@
 ## 1. Plan
 
 - [x] 1.1 codekiln answers the open question in `design.md`: journal titles use `yyyy-MM-dd`
-- [ ] 1.2 codekiln reviews this change
+- [x] 1.2 codekiln reviews this change. codekiln reviews merged work instead, as they asked on 2026-12-19 in [Standing priorities for work on lsg](https://github.com/codekiln/logseq-gardener/blob/main/.rulesync/rules/priorities.md), so their feedback on the plan goes in a new issue
 - [x] 1.3 Open a sub-issue of [Issue #1062 · Rename the docs site's pages to hyphenated names, so each URL matches its page name](https://github.com/codekiln/logseq-gardener/issues/1062) for each pull request, each linking this change: [Issue #1207 · Add lsg rename, so a page and its links can be renamed from the command line](https://github.com/codekiln/logseq-gardener/issues/1207), [Issue #1208 · Report page names that are not URL-safe from lsg publish, so CI rejects them](https://github.com/codekiln/logseq-gardener/issues/1208), [Issue #1209 · Redirect old page names listed in config.edn, so renamed pages keep their old URLs](https://github.com/codekiln/logseq-gardener/issues/1209) and [Issue #1210 · Point the encode garden's links at the hyphenated docs URLs](https://github.com/codekiln/logseq-gardener/issues/1210)
 
 ## 2. `lsg rename`
@@ -35,8 +35,8 @@
 
 ## 6. Links from codekiln's gardens
 
-- [ ] 6.1 After the docs rename deploys, update the docs links in the encode garden pages named in the design's section Places that link docs pages by name or URL, following the encode garden's change workflow
+- [x] 6.1 Moved to [Issue #1210 · Point the encode garden's links at the hyphenated docs URLs](https://github.com/codekiln/logseq-gardener/issues/1210), because it changes the encode garden and changes nothing in this repository: after the docs rename deploys, update the docs links in the encode garden pages named in the design's section Places that link docs pages by name or URL, following the encode garden's change workflow
 
 ## 7. Finish
 
-- [ ] 7.1 After the docs rename merges, follow `lsg/How-To/Finish-an-OpenSpec-Change-After-Merge` to sync the specs and archive this change
+- [x] 7.1 After the docs rename merges, follow `lsg/How-To/Finish-an-OpenSpec-Change-After-Merge` to sync the specs and archive this change

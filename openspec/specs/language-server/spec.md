@@ -2401,7 +2401,7 @@ lsg's Neovim plugin SHALL give `:Lsg page`, which runs `lsg.openPage` with its a
 
 ### Requirement: Warn about a page name that is not URL-safe
 
-When the garden's `logseq/config.edn` sets the top-level key `:lsg/url-safe-page-names` to `true`, the index SHALL list a `url-unsafe-page-name` warning for each page, not journal, whose name holds white space, or a character that Logseq's `:triple-lowbar` file name writes as a `%` escape: `: * ? " < > | # \`, a `%` before two hexadecimal digits, a leading `.`, or an `_` that Logseq escapes beside a namespace `/`. The warning's range SHALL be the value of the page's leading `title::` property, or the page's first line when it has none. Its message SHALL name the page and what makes the name unsafe. Without the key, or with `false`, the index SHALL list no such warning. The server SHALL publish the warning for an open document only, and SHALL publish it again when the setting or the page's name changes.
+A page name is URL-safe when each segment between `/` contains only letters, digits, `-`, `.`, `_` and `~`, does not start with `.`, and has no `_` next to a `/`. Logseq writes such a `_` as `%5F` in a `:triple-lowbar` file name, so that it cannot be read as part of the `___` that stands for `/`. A letter outside ASCII SHALL count as safe. When the garden's `logseq/config.edn` sets the top-level key `:lsg/url-safe-page-names` to `true`, the index SHALL list a `url-unsafe-page-name` warning for each page other than a journal whose name is not URL-safe. The warning's range SHALL be the value of the page's leading `title::` property, or the page's first line when it has none. Its message SHALL name the page and what makes the name unsafe. Without the key, or with `false`, the index SHALL list no such warning. The server SHALL publish the warning for an open document only, and SHALL publish it again when the setting or the page's name changes.
 
 #### Scenario: A page with a space
 
@@ -2428,9 +2428,19 @@ When the garden's `logseq/config.edn` sets the top-level key `:lsg/url-safe-page
 - **WHEN** the garden is the folder `docs/` of a git repository, the client's workspace folder is that garden, and the key is `true`
 - **THEN** a page with a space gets the warning and its quick fix works as in a garden at the repository's root
 
+#### Scenario: A comma that the URL encodes
+
+- **WHEN** the key is `true` and a client opens the page `Link a Page, Follow It`
+- **THEN** its warning's message ends `it has a space and ,`
+
+#### Scenario: A letter outside ASCII
+
+- **WHEN** the key is `true` and a client opens the page `Person/Grégory-Pakosz`
+- **THEN** it receives no `url-unsafe-page-name` warning
+
 ### Requirement: Offer a rename to a URL-safe name as a quick fix
 
-For `textDocument/codeAction`, the server SHALL answer for a `url-unsafe-page-name` warning when the requested range touches the warning's range or the start of the warning's line, so a cursor on `title::` finds the warning. The server SHALL suggest a name built from each segment of the page's name between `/`: `#` after a letter `A` to `G` that starts a word and ends it becomes `-sharp`, `?` and `"` are dropped, a `:` before white space or the segment's end is dropped, and the remaining words, split at white space and without words made only of hyphens, are joined with `-`. When the suggestion is not URL-safe or leaves a segment empty, the server SHALL offer no action for the warning.
+For `textDocument/codeAction`, the server SHALL answer for a `url-unsafe-page-name` warning when the requested range touches the warning's range or the start of the warning's line, so a cursor on `title::` finds the warning. The server SHALL suggest a name built from each segment of the page's name between `/`: `#` after a letter `A` to `G` that starts a word and ends it becomes `-sharp`, `?`, `"`, `,`, `'`, `!`, `(` and `)` are dropped, a `:` before white space or the segment's end is dropped, and the remaining words, split at white space and without words made only of hyphens, are joined with `-`. When the suggestion is not URL-safe or leaves a segment empty, the server SHALL offer no action for the warning.
 
 Otherwise the server SHALL answer with one preferred action of the kind `quickfix`, titled `Rename page to <name>`, or `Merge page into <name>` when the rename merges the page into another page, whose `edit` is the workspace edit `textDocument/rename` gives for that page and name. When the rename is refused, or the client lacks a resource operation the edit needs, the server SHALL send the action with `disabled.reason` set to the rename's error message to a client that lists `codeAction.disabledSupport`, and SHALL leave it out for any other client. After a merge from the page's own document, the server SHALL show the page that received the blocks, as it does after a rename.
 
@@ -2463,6 +2473,11 @@ Otherwise the server SHALL answer with one preferred action of the kind `quickfi
 
 - **WHEN** another page writes `alias:: Pear-tart` and a client that lists `codeAction.disabledSupport` asks for code actions on the warning of `Pear tart`
 - **THEN** the answer holds `Rename page to Pear-tart` with a `disabled.reason` that starts `cannot rename:`, and a client without `disabledSupport` gets no action for the warning
+
+#### Scenario: Drop a comma
+
+- **WHEN** a client asks for code actions on the warning of the page `Link a Page, Follow It`
+- **THEN** the answer holds `Rename page to Link-a-Page-Follow-It`
 
 ### Requirement: Open a page by a name that is not URL-safe
 
