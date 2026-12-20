@@ -1,6 +1,6 @@
 ## 1. Fold collapsed blocks
 
-- [x] 1.1 Close the folds of blocks that write `collapsed:: true` once `vim.lsp.foldexpr()` returns folds for the buffer's current version, on attach, after `BufReadPost` and in a window's first `BufWinEnter`, in `lua/lsg/fold.lua`
+- [x] 1.1 Close the fold of each block with a `collapsed:: true` line once `vim.lsp.foldexpr()` returns folds for the buffer's current version, on attach, after `BufReadPost` and in a window's first `BufWinEnter`, in `lua/lsg/fold.lua`
 - [x] 1.2 Set the fold options again on `FileType`, only when they differ, and set `foldlevel` once per window, in `lua/lsg/display.lua`
 - [x] 1.3 Clear the buffer's fold autocommands before the client attaches again
 
