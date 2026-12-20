@@ -87,7 +87,7 @@ When a lesson describes what the screen shows, the description SHALL match what 
 
 ### Requirement: Book feedback stays answered
 
-The book plan page SHALL keep a ledger of every comment codekiln has made on the book, each with its link and the lesson or rule that answers it. `experiments/neovim-tutorial/book-style.md` SHALL list the phrases codekiln rejected, each with its rewrite rule, and `mise run docs:check` SHALL fail a book page that contains one. A pull request that changes the book SHALL record that its author checked the new text against each ledger entry before asking codekiln for review.
+The book plan page SHALL keep a ledger of every comment codekiln has made on the book, each with its link and the lesson or rule that answers it. `experiments/neovim-tutorial/book-style.md` SHALL list the phrases codekiln rejected, each with its rewrite rule, and `mise run docs:check` SHALL fail a book page that contains one. A pull request that changes the book SHALL record that its author checked the new text against each ledger entry before it merges.
 
 #### Scenario: A rejected phrase comes back
 
