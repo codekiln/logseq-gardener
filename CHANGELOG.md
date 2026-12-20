@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.152](https://github.com/codekiln/logseq-gardener/compare/v0.0.151...v0.0.152) - 2026-12-20
+
+### Fixed
+
+- *(nvim)* keep blocks with collapsed:: true folded in LazyVim (#1365)
+
 ## [0.0.151](https://github.com/codekiln/logseq-gardener/compare/v0.0.150...v0.0.151) - 2026-12-20
 
 - Added `\i` and `:Lsg image` to paste the clipboard's image into `assets/` with the same file name and link Logseq writes (#1305)
