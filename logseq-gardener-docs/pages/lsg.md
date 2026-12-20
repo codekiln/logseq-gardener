@@ -19,7 +19,7 @@ tags:: [[Diataxis/Explanation]]
 		- [[lsg/Ref/Command Line]] lists the commands, their JSON output and their exit codes.
 		- [[lsg/How To/Look Up a Page File]] finds the file that holds a page, by the page's title, alias or journal date.
 		- [[lsg/How To/Edit a Logseq Graph in Neovim]] starts the `lsg lsp` language server from Neovim.
-		- [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]] helps you learn the Neovim plugin in a first session, in a scratch LazyVim.
+		- [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]] helps you learn the Neovim plugin in a first session, in your own LazyVim and graph.
 		- [[lsg/Ref/Neovim Cheat Sheet]] lists the LazyVim keys and commands for tending a garden with `lsg lsp`.
 		- [[lsg/Rendering in Neovim]] explains what `lsg` shows in Neovim and what it leaves to the Markdown renderer.
 		- [[lsg/Ref/Publish Options]] lists the options of `lsg publish`.
