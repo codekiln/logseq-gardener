@@ -22,6 +22,7 @@ codekiln uses `lsg`'s defaults and avoids customizing the tools codekiln uses, f
 - Installing `lsg` in Neovim should take a few lines.
 - Choose the better design over keeping an existing key, command or name. As of December 2026 codekiln has not started using `lsg` day to day and has learned none of `lsg`'s keys, so no key or name needs to stay for codekiln's sake.
 - In Neovim, follow LazyVim's conventions. Standard LSP features use LazyVim's keys. A key `lsg` adds must clash with nothing in LazyVim or LazyVim's extras, must make sense next to LazyVim's keys, and must have a which-key name.
+- To decide what a Logseq Desktop feature becomes in LazyVim, such as a key, a picker or a split, follow [Turn a Logseq feature into idiomatic LazyVim](logseq-to-lazyvim.md).
 
 ## Design what a person can learn and remember
 
