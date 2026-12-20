@@ -55,7 +55,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			- Put the cursor back inside `Weekend Plan` and press `gd`, as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/02-Follow-a-Link-and-Come-Back]]. A new tab opens on `Weekend Plan`, with one empty bullet. Press `A` and type `Find a quiet hour`.
 			- Press `Esc` to go back to Normal mode, then `Ctrl-o` to return to the journal.
 		- ### 5. See what links to a page
-			- Press `gd` on `Weekend Plan` again, then `gr` (LazyVim), for **g**o to **r**eferences. It jumps to the line `- Nest this under it and read … [[Weekend Plan]]` in today's journal, because that's the only place that links to `Weekend Plan`. With more links, a list opens and you choose.
+			- Press `gd` on `Weekend Plan` again, then `gr`, which [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/03-See-What-Links-Here]] covers. It jumps to the line `- Nest this under it and read … [[Weekend Plan]]` in today's journal, because that's the only place that links to `Weekend Plan`. With more links, a list opens and you choose.
 		- ### 6. Copy the link and see what else you can do with it
 			- Put the cursor inside `Weekend Plan` again and type `yar` (logseq-gardener). Vim reads it as **y**ank **a**round **r**eference: `a` takes the whole object, and `r` is the object lsg adds for a link, named for what Logseq calls a link, a page reference. LazyVim flashes `[[Weekend Plan]]` to show what it copied, and `p` would paste it, as with any yank. `yir`, **i**nside, copies only `Weekend Plan`.
 			- Press `\yl` (logseq-gardener), **y**ank **l**ink. `\` is LazyVim's [[lsg/Local-Leader]], where logseq-gardener's keys start. A message at the top right says `Copied [[Weekend Plan]]`. On a tag such as `#weekend`, `\yl` copies `[[weekend]]`, so the text you paste links the page instead of tagging the block.
@@ -79,12 +79,8 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			- In your own graph, `git status` also lists anything else you had changed, today's journal shows ` M` if it had a file before, and the journal keeps the blocks you wrote earlier. If your graph isn't a git repository, the two `cat` lines show the same thing.
 			- The blocks and the new page are ordinary parts of your graph now. Keep them, or delete the blocks and run `rm "pages/Weekend Plan.md"`.
 	- ## What You've Learned
-		- Typing `[[` brings up your graph's page names as you type a link. To make a new page, link to a name no page has, follow the link with `gd`, type a block and save. `K` previews, `gd` follows, `Ctrl-o` returns, `gr` lists who links here, `yar` copies the link, `\l` lists everything you can do with it, and `:wall` saves everything.
+		- Typing `[[` brings up your graph's page names as you type a link. To make a new page, link to a name no page has, follow the link with `gd`, type a block and save. `K` previews, `gd` follows, `Ctrl-o` returns, `yar` copies the link, `\l` lists everything you can do with it, and `:wall` saves everything.
 		- Answer from memory, then open the answer to check:
-			- Which keymap lists the places that link to this page?
-				- Answer
-				  collapsed:: true
-					- `gr` (LazyVim), for **g**o to **r**eferences.
 			- What does `K` do on a link?
 				- Answer
 				  collapsed:: true
