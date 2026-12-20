@@ -20,8 +20,6 @@ None.
 
 - `neovim-plugin`: the requirement "Outline editing keys in a Logseq graph buffer" adds normal mode to `<Tab>` and `<S-Tab>`, and says what happens to `<C-i>`, `>>` and `<<`.
 
-The change decides no page that lsg knows, offers, shows or publishes, so the page cases in `.rulesync/rules/logseq-parity.md` do not apply.
-
 ## Impact
 
 - `lua/lsg/outline.lua`: normal-mode `<Tab>`, `<S-Tab>` and `<C-i>`, and a function that `.` calls through `operatorfunc`.
