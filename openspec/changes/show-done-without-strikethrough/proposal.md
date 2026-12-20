@@ -16,7 +16,7 @@ None.
 
 ### Modified Capabilities
 
-- `neovim-plugin`: adds the requirement "Finished tasks without a line through", for the `strikethrough` option.
+- `neovim-plugin`: adds the requirement "The `strikethrough` option turns the line through finished tasks on or off".
 
 ## Impact
 
