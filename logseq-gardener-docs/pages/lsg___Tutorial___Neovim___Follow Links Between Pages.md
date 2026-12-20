@@ -39,7 +39,7 @@ see-also:: [[lsg/How To/Edit a Logseq Graph in Neovim]], [[lsg/Ref/Neovim Cheat 
 			- A window opens beside the cursor with the page's title, how many places link to it and its first few lines. Move the cursor and the window closes.
 			- `K` has no mnemonic; in LazyVim it shows what the thing under the cursor is, and in a garden that thing is a page. I use it all the time to decide whether a page is worth opening.
 		- ### 4. Follow a link
-			- To open that page, keep your cursor on the same link and press `gd` (LazyVim), for **g**o to **d**efinition. If you've used `gd` in code to jump to where a function is defined, it's the same idea: a link is defined by its page.
+			- To open that page, keep your cursor inside `[[lsg/How To/Install with mise]]` and press `gd` (LazyVim), for **g**o to **d**efinition. If you've used `gd` in code to jump to where a function is defined, it's the same idea: a link is defined by its page.
 			- You're now in `pages/lsg___How To___Install with mise.md`. Notice the file name: each `/` of the page title is written as `___`. It looks odd, and you'll be seeing it everywhere from now on.
 			- Let's go one page further. At the top of this page, put your cursor on `[[lsg/How To/Install a Release Archive]]` in the `see-also::` line and press `gd`. A page name in a property works just like a link.
 		- ### 5. Find your way back
