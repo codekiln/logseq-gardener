@@ -667,6 +667,33 @@ function M.attach(buf)
     return "<CR>"
   end, { buffer = buf, expr = true, desc = "New block" })
 
+  -- Shift+Enter adds a line to the block under the cursor, as Logseq does, aligned with the
+  -- block's text, which sits two spaces right of its bullet. Neovim reads Shift+Enter apart from
+  -- Enter when the terminal reports it; Alt+Enter is the key for a terminal that does not. With the
+  -- completion menu open, in a code fence or above the first block, the key acts as Enter.
+  for _, key in ipairs({ "<S-CR>", "<M-CR>" }) do
+    vim.keymap.set("i", key, function()
+      local lnum, col = vim.fn.line("."), vim.fn.col(".") - 1
+      local lines = vim.api.nvim_buf_get_lines(0, 0, -1, false)
+      local starts, in_code = outline(lines)
+      local block
+      for _, start in ipairs(starts) do
+        if start.lnum > lnum then
+          break
+        end
+        block = start
+      end
+      if vim.fn.pumvisible() == 1 or in_code[lnum] or not block then
+        vim.api.nvim_feedkeys(vim.keycode("<CR>"), "m", false)
+        return
+      end
+      local indent = lines[block.lnum]:match("^%s*") .. "  "
+      local line = lines[lnum]
+      vim.api.nvim_buf_set_lines(0, lnum - 1, lnum, false, { line:sub(1, col), indent .. line:sub(col + 1) })
+      vim.api.nvim_win_set_cursor(0, { lnum + 1, #indent })
+    end, { buffer = buf, desc = "Continue block" })
+  end
+
   -- Tab and Shift+Tab move the block and its children one level in or out, as Logseq does while
   -- editing a block and on a selected block, which is where Escape leaves a Logseq user; in
   -- visual mode they move the selected blocks, the selection follows them, and a count repeats
