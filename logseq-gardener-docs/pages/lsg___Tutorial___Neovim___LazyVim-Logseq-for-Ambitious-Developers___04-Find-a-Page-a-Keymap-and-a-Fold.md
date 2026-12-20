@@ -28,7 +28,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				  │ …                                          ││ }                                  │
 				  ╰────────────────────────────────────────────╯╰────────────────────────────────────╯
 				  ```
-			- I use `<Space>sk` more than any cheat sheet. When I forget a key, I remember what it does, and the description finds it.
+			- I use `<Space>sk` more than any cheat sheet. When I forget a key, I type what it does, and the picker lists the keymaps whose description matches.
 		- ### 2. Open a page by its name
 			- Press `\p`, for **p**age. `\` is LazyVim's [[lsg/Local-Leader]], as in lesson 03. The command line opens in a box in the middle of the screen with `Lsg page ` already typed, and a menu lists the graph's page names as you type.
 			- Type `Cherry`. The first name in the menu is [[Foods/Fruits/Cherry]]. Press `Tab` to put it on the command line, then Enter. You're on the cherry page.
