@@ -273,8 +273,10 @@ on_page "$lesson05"
 type_text ':setlocal winfixbuf'; send Enter
 send C-w h
 on_page "lsg.md"
-# With lesson 05 visible, the completion menu offers its words and Enter accepts one instead of
-# starting a block, which lesson 05 doesn't cover yet: issue #1387. Close the split until it does.
+# With lesson 05 visible, the completion menu lists words from lesson 05, and Enter picks one instead
+# of starting a block. Lesson 05 doesn't cover that yet: issue #1387, Lesson 05: Enter accepts a
+# completion instead of starting a block when the lesson is open beside the journal. Close the split
+# until lesson 05 does.
 type_text ':only'; send Enter
 sleep 0.5
 echo "lesson 04: za and :edit! on the recall answers, then :qa and lesson 05 in a split beside a page of the graph"
