@@ -233,10 +233,10 @@ next_line_matches '!(*([[:space:]])collapsed::*)' || fail "zo left collapsed:: t
 send z c; sleep 1
 next_line_matches '*([[:space:]])collapsed:: true' || fail "zc wrote no collapsed:: true under Answer"
 send z M; sleep 1
-# zM folds every block into the page's title line, under tags:: and see-also::, and writes collapsed:: under it.
+# zM folds every block into the page's title line, folds the properties into the tags:: line, and writes collapsed:: under the title.
 expr_true "foldclosed(4) == 4 && foldclosedend(4) == line('\$')" || fail "zM didn't fold the page into its title line"
 [ "$(expr 'getline(4)')" = '- # Tutorial: Find a Page, a Keymap and a Fold' ] || fail "the line zM leaves isn't the lesson's title"
-[ "$(expr 'foldclosed(1) == -1 && foldclosed(2) == -1')" = 1 ] || fail "zM folded the tags:: or see-also:: line"
+[ "$(expr 'foldclosed(1) == 1 && foldclosedend(1) == 2')" = 1 ] || fail "zM didn't fold the page's properties into the tags:: line"
 expr_true "getline(5) =~# '^\\s*collapsed:: true\$'" || fail "zM wrote no collapsed:: true under the title line"
 send z R; sleep 1
 [ "$(expr 'foldclosed(".")')" = -1 ] || fail "zR left the cursor's block folded"
