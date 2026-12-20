@@ -1,4 +1,4 @@
-//! `lsg rename`: rename a page and every name that leads to it, on disk.
+//! `lsg rename`: rename a page and every link to it, on disk.
 //!
 //! The command plans the rename with [`GardenIndex::rename_page`], the plan `lsg lsp` answers
 //! `textDocument/rename` with, and carries it out with [`RenamePlan::apply`].
