@@ -135,7 +135,7 @@ fn help_names_no_docs_files() {
 fn publish_help_links_the_search_data_page() {
     let behavior = run(&["publish", "help", "section", "behavior"]);
     assert!(
-        behavior.contains("lsg/Ref/Static Search Data (https://codekiln.github.io/logseq-gardener/lsg/Ref/Static%20Search%20Data/)"),
+        behavior.contains("lsg/Ref/Static-Search-Data (https://codekiln.github.io/logseq-gardener/lsg/Ref/Static-Search-Data/)"),
         "{behavior}"
     );
 }

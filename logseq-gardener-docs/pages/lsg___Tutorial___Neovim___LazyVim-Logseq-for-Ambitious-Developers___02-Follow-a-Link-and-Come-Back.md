@@ -1,6 +1,6 @@
 tags:: [[Diataxis/Tutorial]]
-alias:: [[lsg/Tutorial/Neovim/Follow Links Between Pages]]
-see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[lsg/Ref/Neovim Cheat Sheet]]
+alias:: [[lsg/Tutorial/Neovim/Follow-Links-Between-Pages]]
+see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[lsg/Ref/Neovim-Cheat-Sheet]]
 
 - # Tutorial: Follow a Link and Come Back
 	- ## What You'll Create
@@ -16,17 +16,17 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			- When you press `gd`, Neovim replaces this lesson with the page you follow. Read each step to its end before you press `gd`, so you know what to look at on the other page and which key brings you back here.
 			- If you're reading this in a browser, open [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/01-Install-lsg-in-a-Scratch-LazyVim]] and follow its last step, Open the next lesson in Neovim. Then carry on from here in Neovim.
 		- ### 1. Peek at a page without leaving
-			- This sentence ends with a link to the page that shows how to install `lsg` using mise: [[lsg/How To/Install with mise]]
+			- This sentence ends with a link to the page that shows how to install `lsg` using mise: [[lsg/How-To/Install-with-mise]]
 			- Type `/with mise` and press Enter. The cursor lands inside that link. Press `n` if it lands anywhere else in the page first.
 			- Press `K`. A window opens beside the cursor with the page's title, how many places link to it and its first lines. Move the cursor and the window closes.
 			- `K` comes from Vim, where it looks up the word under the cursor ([`:help K`](https://vimhelp.org/various.txt.html#K)). On a page of your graph, Neovim hands `K` to logseq-gardener ([`K-lsp-default`](https://neovim.io/doc/user/lsp.html#K-lsp-default)), which shows the page the link names. `K` has no mnemonic; I remember it as the key I press before I decide whether to go.
 		- ### 2. Follow the link and come back
-			- Put the cursor back inside [[lsg/How To/Install with mise]] in step 1 and press `gd`, for **g**o to **d**efinition. In code, `gd` jumps to where a function is defined ([LazyVim's LSP keymaps](https://www.lazyvim.org/keymaps#lsp)); on a link, logseq-gardener opens the page the link names.
-			- You're now on the install page, and the tab bar shows `lsg___How To___Install with mise.md`. Each `/` of the page title is written `___` in the file name. Look at the heading at the top, `# How To Install with mise`, then press `Ctrl-o`.
+			- Put the cursor back inside [[lsg/How-To/Install-with-mise]] in step 1 and press `gd`, for **g**o to **d**efinition. In code, `gd` jumps to where a function is defined ([LazyVim's LSP keymaps](https://www.lazyvim.org/keymaps#lsp)); on a link, logseq-gardener opens the page the link names.
+			- You're now on the install page, and the tab bar shows `lsg___How-To___Install-with-mise.md`. Each `/` of the page title is written `___` in the file name. Look at the heading at the top, `# How To Install with mise`, then press `Ctrl-o`.
 			- `Ctrl-o` ([`:help CTRL-O`](https://vimhelp.org/motion.txt.html#CTRL-O)) takes you back to the link in step 1, because each `gd` adds a place to Vim's jump list, even when it opens another page. I think of it as **o**ut, back out of where I went.
 		- ### 3. Follow a page named in a property
-			- The first lines of this page are its properties. The `see-also::` line names [[lsg/Ref/Neovim Cheat Sheet]], a page that lists the keymaps in tables.
-			- Press `gg`, type `/Cheat` and press Enter. The cursor lands inside `[[lsg/Ref/Neovim Cheat Sheet]]` on the `see-also::` line. Press `gd`. A page name in a property is a link like any other.
+			- The first lines of this page are its properties. The `see-also::` line names [[lsg/Ref/Neovim-Cheat-Sheet]], a page that lists the keymaps in tables.
+			- Press `gg`, type `/Cheat` and press Enter. The cursor lands inside `[[lsg/Ref/Neovim-Cheat-Sheet]]` on the `see-also::` line. Press `gd`. A page name in a property is a link like any other.
 			- On the cheat sheet, find the heading `## Move between pages` and its first row, `Read a page or block in a hover window`, which is `K` from step 1. Then press `Ctrl-o` to come back to the `see-also::` line.
 			- Type `/Follow an embedded` and press Enter to reach step 4.
 		- ### 4. Follow an embedded block
