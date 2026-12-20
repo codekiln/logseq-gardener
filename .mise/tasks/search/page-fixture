@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+#MISE description="Rewrite tests/page-search/fixture.json with the pages Logseq 0.10.15 lists for each query, using the Fuse.js and remove-accents releases Logseq runs, downloaded from npm into a temporary folder"
+#USAGE flag "-h --help" help="Show task help"
+set -euo pipefail
+
+root=$(git rev-parse --show-toplevel)
+work=$(mktemp -d "${TMPDIR:-/tmp}/lsg-page-fixture.XXXXXX")
+trap 'rm -rf "$work"' EXIT
+
+# The versions in Logseq 0.10.15's package.json.
+(cd "$work" && npm pack --silent fuse.js@6.4.6 remove-accents@0.4.2 >/dev/null)
+mkdir "$work/fuse" "$work/accents"
+tar -xzf "$work/fuse.js-6.4.6.tgz" -C "$work/fuse" --strip-components 1
+tar -xzf "$work/remove-accents-0.4.2.tgz" -C "$work/accents" --strip-components 1
+
+node "$root/scripts/search/page_search_fixture.mjs" \
+  --fuse "$work/fuse" \
+  --accents "$work/accents" \
+  --names "$root/tests/page-search/names.txt" \
+  --output "$root/tests/page-search/fixture.json"
