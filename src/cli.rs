@@ -9,7 +9,7 @@ use logseq_gardener_sdk::{
 use serde_json::json;
 use std::path::PathBuf;
 
-use crate::{help, output};
+use crate::{help, output, rename};
 
 #[derive(Clone, Copy, Default, ValueEnum)]
 pub enum Format {
@@ -42,6 +42,7 @@ enum Command {
     Publish(PublishArgs),
     Lookup(LookupArgs),
     Lsp(LspArgs),
+    Rename(RenameArgs),
 }
 
 #[derive(Args, Default)]
@@ -146,6 +147,28 @@ enum LspCommand {
     Help(HelpArgs),
 }
 
+#[derive(Args)]
+#[command(
+    disable_help_flag = true,
+    disable_help_subcommand = true,
+    args_conflicts_with_subcommands = true
+)]
+struct RenameArgs {
+    old: Option<String>,
+    new: Option<String>,
+    #[arg(long)]
+    graph: Option<PathBuf>,
+    #[arg(long)]
+    dry_run: bool,
+    #[command(subcommand)]
+    command: Option<RenameCommand>,
+}
+
+#[derive(Subcommand)]
+enum RenameCommand {
+    Help(HelpArgs),
+}
+
 #[derive(Clone, Copy, ValueEnum)]
 enum PublishFilenameFormat {
     Legacy,
@@ -192,6 +215,7 @@ pub fn run() -> Result<Response, Failure> {
         Some(Command::Publish(_)) => &["publish"],
         Some(Command::Lookup(_)) => &["lookup"],
         Some(Command::Lsp(_)) => &["lsp"],
+        Some(Command::Rename(_)) => &["rename"],
         _ => &[],
     };
     if cli.help {
@@ -220,6 +244,24 @@ pub fn run() -> Result<Response, Failure> {
             command: Some(LspCommand::Help(args)),
         })) => help::render(path, &args, cli.format, cli.programmatic),
         Some(Command::Lsp(LspArgs { command: None })) => return lsp(),
+        Some(Command::Rename(RenameArgs {
+            command: Some(RenameCommand::Help(args)),
+            ..
+        })) => help::render(path, &args, cli.format, cli.programmatic),
+        Some(Command::Rename(args)) => {
+            let required = |name: &str| {
+                Failure::from(format!("missing required {name}; use 'lsg rename help'"))
+            };
+            return rename::run(
+                rename::Request {
+                    old: args.old.ok_or_else(|| required("OLD page name"))?,
+                    new: args.new.ok_or_else(|| required("NEW page name"))?,
+                    graph: args.graph,
+                    dry_run: args.dry_run,
+                },
+                cli.format,
+            );
+        }
         None => help::render(path, &HelpArgs::default(), cli.format, cli.programmatic),
     }?;
     Ok(text.into())

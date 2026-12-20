@@ -17,6 +17,7 @@ fn document(path: &[&str], programmatic: bool) -> Vec<Section> {
     let publish = path == ["publish"];
     let lookup = path == ["lookup"];
     let lsp = path == ["lsp"];
+    let rename = path == ["rename"];
     let command = if version {
         "lsg version"
     } else if publish {
@@ -25,11 +26,15 @@ fn document(path: &[&str], programmatic: bool) -> Vec<Section> {
         "lsg lookup"
     } else if lsp {
         "lsg lsp"
+    } else if rename {
+        "lsg rename"
     } else {
         "lsg"
     };
     let mut sections = vec![
-        Section { level: 1, title: "Purpose", section: "purpose", content: if lookup {
+        Section { level: 1, title: "Purpose", section: "purpose", content: if rename {
+            "Rename a page of a Logseq garden, and every link, tag, embed and property value that names it, by changing the files on disk, as Logseq renames a page.".into()
+        } else if lookup {
             "Print the source file of a Logseq page named by its title, an alias or a journal date, for opening in an editor or reading by an agent.".into()
         } else if lsp {
             "Serve the Language Server Protocol (LSP) for a Logseq garden over standard input and output, so an editor such as Neovim can ask where a page link, tag, block reference or property leads.".into()
@@ -38,20 +43,22 @@ fn document(path: &[&str], programmatic: bool) -> Vec<Section> {
         } else if version {
             "Report the installed Logseq Gardener version. Use this when reporting a bug or identifying a build.".into()
         } else {
-            "Logseq Gardener provides a terminal interface for people and coding agents working with Logseq Markdown gardens. Use lookup to find a page's source file, lsp to serve an editor, publish to generate selected local HTML pages, or version to identify the installed build.".into()
+            "Logseq Gardener provides a terminal interface for people and coding agents working with Logseq Markdown gardens. Use lookup to find a page's source file, lsp to serve an editor, rename to rename a page and its links, publish to generate selected local HTML pages, or version to identify the installed build.".into()
         }},
         Section { level: 2, title: "Usage", section: "usage", content: format!(
             "Usage: {command}{}\n       {command} help [outline | section <section> [--recursive]]\n       {command} --help\n\nOptions:\n  -h, --help          Show this documentation\n  -V, --version       Report the installed version\n  --format human|json Select output format (default: human)\n  --programmatic     Add guidance for scripts and agents\n  --no-input         Explicit noninteractive mode (the default)\n\nOutline options: --level N or --max-level N (1 through 6).\nSection option: --recursive includes descendant sections.",
-            if lookup { " NAME --graph PATH --filename-format legacy|triple-lowbar" } else if publish { " --graph PATH --output PATH --filename-format legacy|triple-lowbar [--include NAMESPACE]... [--include-all] [--exclude NAMESPACE]... [--stylesheet PATH] [--homepage TITLE] [--search] [--journals] [--readable-urls] [--redirect-old-urls] [--plugin PATH]... [--timings]" } else if version { " [--format human|json]" } else if lsp { "" } else { " [lookup | lsp | publish | version]" }
+            if lookup { " NAME --graph PATH --filename-format legacy|triple-lowbar" } else if publish { " --graph PATH --output PATH --filename-format legacy|triple-lowbar [--include NAMESPACE]... [--include-all] [--exclude NAMESPACE]... [--stylesheet PATH] [--homepage TITLE] [--search] [--journals] [--readable-urls] [--redirect-old-urls] [--plugin PATH]... [--timings]" } else if version { " [--format human|json]" } else if lsp { "" } else if rename { " OLD NEW [--graph PATH] [--dry-run]" } else { " [lookup | lsp | publish | rename | version]" }
         )},
-        Section { level: 2, title: "Commands", section: "commands", content: if version || publish || lookup || lsp {
+        Section { level: 2, title: "Commands", section: "commands", content: if version || publish || lookup || lsp || rename {
             "No child commands. Use help to read this document, help outline to list headings, or help section <section> to retrieve a heading.".into()
         } else {
-            "lookup   Print the source file of a named page.\nlsp      Serve an editor over the Language Server Protocol.\npublish  Generate selected local HTML pages.\nversion  Report the installed version.\n\nUse lsg lookup help, lsg lsp help, lsg publish help or lsg version help for each command's documentation. Use lsg help outline to discover headings and lsg help section <section> to read a section.".into()
+            "lookup   Print the source file of a named page.\nlsp      Serve an editor over the Language Server Protocol.\npublish  Generate selected local HTML pages.\nrename   Rename a page and every link to it.\nversion  Report the installed version.\n\nUse lsg lookup help, lsg lsp help, lsg publish help, lsg rename help or lsg version help for each command's documentation. Use lsg help outline to discover headings and lsg help section <section> to read a section.".into()
         }},
         Section { level: 2, title: "Behavior", section: "behavior", content: "Help displays documentation included in lsg; version reports the installed build. Both work offline and finish without prompts, a pager, or reading standard input. They leave garden files unchanged.".into() },
         Section { level: 3, title: "Permissions", section: "permissions", content: "You only need permission to run lsg.".into() },
-        Section { level: 2, title: "Examples", section: "examples", content: if lookup {
+        Section { level: 2, title: "Examples", section: "examples", content: if rename {
+            "lsg rename --dry-run \"lsg/How To\" lsg/How-To\n\nRun inside the garden, this lists the files that renaming the namespace lsg/How To would change, and writes nothing. Run it again without --dry-run to rename the files: pages/lsg___How To___Install with mise.md becomes pages/lsg___How-To___Install with mise.md, and every [[lsg/How To/Install with mise]] becomes [[lsg/How-To/Install with mise]].".into()
+        } else if lookup {
             "nvim \"$(lsg lookup nvim --graph ~/garden --filename-format triple-lowbar)\"\n\nOpens the page titled or aliased nvim in Neovim; the command prints its path, such as ~/garden/pages/nvim.md. With --format json the result also gives the title, the path relative to the garden, page or journal, and whether the name matched the title, an alias or a journal date.".into()
         } else if lsp {
             format!("vim.lsp.config(\"logseq_gardener\", {{ cmd = {{ \"lsg\", \"lsp\" }}, filetypes = {{ \"markdown\" }}, root_markers = {{ \"logseq\" }} }})\nvim.lsp.enable(\"logseq_gardener\")\n\nThese two lines of Neovim 0.11 Lua start lsg lsp for a Markdown buffer inside a folder that holds a logseq folder. {} gives a configuration that checks for logseq/config.edn, a LazyVim variant and a way to check that the server attached.", docs::page_link("lsg/How To/Edit a Logseq Graph in Neovim"))
@@ -65,8 +72,8 @@ fn document(path: &[&str], programmatic: bool) -> Vec<Section> {
         Section { level: 2, title: "Output and exits", section: "output", content: "Results go to stdout and diagnostics go to stderr. JSON responses include format_version 1 and command_path. Invalid commands leave stdout empty. Exit 0 means success (including a closed downstream pipe), 2 means invalid arguments or an unknown section, and 1 means output could not be written. Redirected output contains no terminal control sequences.".into() },
     ];
     if path.is_empty() {
-        sections.iter_mut().find(|s| s.section == "behavior").unwrap().content = "Help and version work offline without prompts, a pager, or reading stdin. Lookup reads a garden and prints a page's source path. Lsp reads a garden and answers an editor's requests on stdin and stdout until the editor ends the session. Publish reads a garden and creates a fresh HTML directory outside it, leaving source files unchanged; use lsg publish help for selectors, destination protection and rendering limitations.".into();
-        sections.iter_mut().find(|s| s.section == "permissions").unwrap().content = "Help and version only require permission to run lsg. Lookup and lsp require read access to the garden. Publishing requires read access to the garden, referenced assets and any selected stylesheet, plus write access to the destination parent.".into();
+        sections.iter_mut().find(|s| s.section == "behavior").unwrap().content = "Help and version work offline without prompts, a pager, or reading stdin. Lookup reads a garden and prints a page's source path. Lsp reads a garden and answers an editor's requests on stdin and stdout until the editor ends the session. Rename reads a garden and changes its files to rename a page and every link to it; it is the only command that writes to a garden. Publish reads a garden and creates a fresh HTML directory outside it, leaving source files unchanged; use lsg publish help for selectors, destination protection and rendering limitations.".into();
+        sections.iter_mut().find(|s| s.section == "permissions").unwrap().content = "Help and version only require permission to run lsg. Lookup and lsp require read access to the garden; rename also requires write access. Publishing requires read access to the garden, referenced assets and any selected stylesheet, plus write access to the destination parent.".into();
     }
     if publish {
         sections
@@ -109,6 +116,17 @@ fn document(path: &[&str], programmatic: bool) -> Vec<Section> {
             .content = "Requires read access to the garden.".into();
         sections.iter_mut().find(|s| s.section == "output").unwrap().content = "Prints one path per line on stdout. When several pages share the name, all of them print in source-path order and stderr says how many matched. JSON reports format_version 1, command_path [lookup], query, diagnostic_count and pages, each with title, path, relative_path, kind (page or journal) and matched_by (title, alias or journal-date). Files left out because their title or journal date cannot be read are listed on stderr. Exit 0 means at least one page matched, 1 means no page matched or the garden could not be read (stdout empty), and 2 means invalid arguments or an unknown section. A closed downstream pipe exits 0. Redirected output contains no terminal control sequences.".into();
         sections.push(Section { level: 2, title: "Limitations", section: "limitations", content: "Each call reads and parses the whole garden; on a garden of about 9,000 pages that takes under a second. Names are not matched by prefix or fuzzily. Namespace pages that exist only through child pages have no file and are not found.".into() });
+    } else if rename {
+        sections.iter_mut().find(|s| s.section == "behavior").unwrap().content = "Reads the garden at --graph PATH, or else the nearest folder at or above the working directory that holds logseq/config.edn. OLD is a page's title or one of its aliases, or the name of a page with no file, such as a name that only links use or a namespace parent like lsg/How To. lsg rename changes the files on disk the way lsg lsp's rename does: it rewrites every page link, tag, embed and property value that names the page by its title, in any letter case, gives each renamed page file the name Logseq gives the new title, and renames namespace children, so renaming lsg/How To also renames lsg/How To/Install with mise. When NEW is the title of another page, lsg rename merges the two pages, as Logseq does. In logseq/config.edn it updates :default-home, the :favorites entries that name a renamed page, in their place, and each :lsg/redirects target that names a renamed page, so every old name keeps leading straight to the page. Before it writes, it checks that no file changed since it read the garden. --dry-run lists the same files and writes nothing.".into();
+        sections
+            .iter_mut()
+            .find(|s| s.section == "permissions")
+            .unwrap()
+            .content =
+            "Requires read and write access to the garden; --dry-run requires read access only."
+                .into();
+        sections.iter_mut().find(|s| s.section == "output").unwrap().content = "Prints each file the rename changes, one per line and relative to the garden: a file it edits as its path, a file it renames as OLD-PATH -> NEW-PATH, and a file a merge deletes with (deleted) after it. Then it writes the number of changed files to stderr. JSON reports format_version 1, command_path [rename], from, to, graph, dry_run, files (each with path, new_path, replacements, renamed and deleted), pages (each page file that gets a new title, with path, from and to) and merges. Exit 1 means the rename was refused or failed, with the reason on stderr: OLD matches no page, NEW is empty, holds a line break, spells a journal date or belongs to another page through an alias, a file is in the way, a journal without a file was named, or a file changed after the garden was read. A refused rename changes no file. Exit 2 means invalid arguments or no garden found.".into();
+        sections.push(Section { level: 2, title: "Limitations", section: "limitations", content: "A name written in plain text, a code block or a URL keeps the old name, and so do queries and settings in logseq/config.edn other than :default-home, :favorites and :lsg/redirects. A name written with one of the page's aliases stays as written. Logseq moves a renamed favorite to the front of :favorites in lower case; lsg rename keeps its place and letter case. If writing fails part way, the files written so far keep their changes; run the command from a clean git checkout to undo with git.".into() });
     } else if !version && !lsp {
         sections.iter_mut().find(|s| s.section == "output").unwrap().content = "Results go to stdout and diagnostics go to stderr. JSON responses include format_version 1 and command_path. Publish reports pages, journals, assets, withheld_pages, skipped_journals, diagnostic_count, output_directory and index_path (paths are display strings). With --timings, publish also reports how long each phase took: one stderr line in milliseconds, or timings (a list of phase and ms) and total_ms in JSON. Unsupported content with a completed site exits 0. Fatal generation failures leave stdout empty and exit 1. Exit 2 means invalid arguments or an unknown section. Output write failure exits 1; a closed downstream pipe exits 0. Redirected output contains no terminal control sequences.".into();
     }
@@ -192,6 +210,7 @@ pub fn render(
                     json!({"name": "lookup"}),
                     json!({"name": "lsp"}),
                     json!({"name": "publish"}),
+                    json!({"name": "rename"}),
                     json!({"name": "version"}),
                 ]
             } else {
