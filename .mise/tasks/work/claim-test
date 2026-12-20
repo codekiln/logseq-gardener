@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+#MISE description="Test when work:claim takes over an existing claim/<issue> branch"
+#USAGE flag "-h --help" help="Show task help"
+set -euo pipefail
+
+# Runs work:claim against a stand-in for gh that answers from fixed GitHub data and records every
+# call, so the test needs no network and changes nothing on GitHub. In each case issue #7 is open
+# and unassigned, has no pull request, and already has a claim/7 branch, and its history holds a
+# "status: in progress" label event from long ago.
+
+task="$(git rev-parse --show-toplevel)/.mise/tasks/work/claim"
+dir=$(mktemp -d)
+trap 'rm -rf "$dir"' EXIT
+
+cat >"$dir/gh" <<'STUB'
+#!/usr/bin/env bash
+set -euo pipefail
+echo "$*" >>"$STUB_DIR/calls"
+jq_expr=""
+args=("$@")
+for i in "${!args[@]}"; do
+  [ "${args[$i]}" = --jq ] && jq_expr="${args[$((i + 1))]}"
+done
+answer() { if [ -n "$jq_expr" ]; then jq -r "$jq_expr" <<<"$1"; else echo "$1"; fi; }
+case "$*" in
+  "issue view 7 "*"--json state "*) answer '{"state":"OPEN"}' ;;
+  "issue view 7 "*"--json assignees "*) answer '{"assignees":[]}' ;;
+  "issue view 7 "*"--json labels "*) answer "{\"labels\":$STUB_LABELS}" ;;
+  "pr list "*) answer '[]' ;;
+  "api repos/"*"/git/matching-refs/heads/ "*) answer '[{"ref":"refs/heads/main"},{"ref":"refs/heads/claim/7"}]' ;;
+  "api repos/"*"/git/ref/heads/main "*) answer '{"object":{"sha":"abc123"}}' ;;
+  "api repos/"*"/issues/7/events "*)
+    answer '[{"event":"labeled","label":{"name":"status: in progress"},"created_at":"2020-01-01T00:00:00Z"},{"event":"unlabeled","label":{"name":"status: in progress"},"created_at":"2020-01-02T00:00:00Z"}]' ;;
+  "api -X POST "*)
+    # The first create fails because claim/7 exists; a create after a takeover succeeds.
+    if [ -e "$STUB_DIR/created-once" ]; then exit 0; fi
+    touch "$STUB_DIR/created-once"
+    exit 1 ;;
+  "api -X DELETE "* | "issue edit "*) ;;
+  *) echo "unexpected gh call: $*" >&2; exit 99 ;;
+esac
+STUB
+chmod +x "$dir/gh"
+
+run() {
+  rm -f "$dir/calls" "$dir/created-once"
+  STUB_DIR="$dir" STUB_LABELS="$1" PATH="$dir:$PATH" "$task" 7 2>"$dir/stderr"
+}
+
+# A released claim removed the label but left its old event. A session that has just created
+# claim/7 and not yet added the label holds the claim, so work:claim must not take it over.
+if run '[]'; then
+  echo "work:claim took over a fresh claim/7 branch because of a released claim's old label event" >&2
+  exit 1
+fi
+grep -q "claimed by the branch claim/7" "$dir/stderr" || { cat "$dir/stderr" >&2; exit 1; }
+if grep -q -- "-X DELETE" "$dir/calls"; then
+  echo "work:claim deleted claim/7 while the issue had no label" >&2
+  exit 1
+fi
+
+# With the label on the issue and its event older than eight hours, the claim is abandoned and
+# work:claim takes it over.
+run '[{"name":"status: in progress"}]' >/dev/null || { cat "$dir/stderr" >&2; exit 1; }
+grep -q -- "-X DELETE repos/codekiln/logseq-gardener/git/refs/heads/claim/7" "$dir/calls" || {
+  echo "work:claim did not take over an abandoned claim/7 branch" >&2
+  exit 1
+}
