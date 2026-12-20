@@ -42,12 +42,12 @@ In the LazyVim Logseq book, a page of the docs graph SHALL be written as a Logse
 
 #### Scenario: A page name in backticks
 
-- **WHEN** a book page contains `` `lsg/How To/Install with mise` `` outside a code block and outside a typed example
+- **WHEN** a book page contains `` `lsg/How-To/Install-with-mise` `` outside a code block and outside a typed example
 - **THEN** `mise run docs:check` fails and names the page and the line
 
 #### Scenario: A link the reader types
 
-- **WHEN** a step tells the reader to type `[[lsg/How To/Install with mise]]`
+- **WHEN** a step tells the reader to type `[[lsg/How-To/Install-with-mise]]`
 - **THEN** the typed text appears in code formatting as an example to type
 - **AND** `mise run docs:check` passes
 
