@@ -60,7 +60,7 @@ When the book and the open pull requests each have a worker, the manager gives a
 3. **Try it on a real garden.** Open a worktree of a garden codekiln keeps, such as `logseq-encode-garden`, in LazyVim with your build of the plugin, and do the feature the way codekiln's journals show they do it. Never try it in codekiln's own checkout.
 4. **Update the audit and the place it's learned, in the same pull request.** Set the row's status and its Learn it link. Add the feature where a reader would look to learn it: the book lesson that covers its area, a How To, or the Neovim Cheat Sheet. In a book lesson, mark a feature that isn't built yet with one paragraph that starts `**Not yet:**` and spells keys the way the book spells them, such as `` **Not yet:** Logseq zooms into a block with `Alt-Right`; Neovim can't yet. See [Issue #1326 · Zoom into a block and out again](https://github.com/codekiln/logseq-gardener/issues/1326). ``
 
-`mise run docs:check` keeps the map honest. It fails when a row has no status or no Learn it link, and when a key or `:Lsg` command the plugin adds appears in no row that works, so a feature pull request that adds a key updates the map too.
+`mise run docs:check` fails when an audit row has no status or no Learn it link, and when a key or `:Lsg` command the plugin adds appears in no row marked Works or Partly. A pull request that adds a key therefore adds the key to the audit.
 
 When the Logseq way doesn't fit Neovim, mark the row Won't do and link the decision with its reason, such as the issue closed as not planned. When codekiln wants a feature to work differently from Logseq, [Turn a Logseq feature into idiomatic LazyVim](logseq-to-lazyvim.md) says how to build the difference.
 
