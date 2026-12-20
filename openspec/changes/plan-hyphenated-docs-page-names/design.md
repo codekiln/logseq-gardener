@@ -77,7 +77,7 @@ Alternatives considered: driving `lsg lsp` from headless Neovim, as `mise run ls
 
 ### `lsg rename` updates `:favorites` in place
 
-Logseq 0.10.15 updates `:favorites` when it renames a page: [`rename-page-aux` in `page.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/page.cljs#L507-L510) removes the old name and puts the new name, in lower case, at the front of the list. `lsg rename` gives the entry the page's new name, as written, in the entry's own place, and renames the entries for pages under a renamed namespace too. Keeping the place keeps the order a person chose, which a batch rename of many pages would otherwise reverse, and keeping the case matches how the name is written everywhere else. A merge leaves `:favorites` alone, as Logseq's `merge-pages!` does.
+Logseq 0.10.15 updates `:favorites` when it renames a page: [`rename-page-aux` in `page.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/page.cljs#L507-L510) removes the old name and puts the new name, in lower case, at the front of the list. `lsg rename` gives the entry the page's new name, as written, in the entry's own place, and renames the entries for pages under a renamed namespace too. A person who arranged their favorites finds them in the same order after the docs rename. Logseq's way would move each renamed page to the front, so renaming many pages would reverse the list. Each entry also keeps the letter case the page's name has in every link. A merge leaves `:favorites` alone, as Logseq's `merge-pages!` does.
 
 ### `lsg publish` reports page names that are not URL-safe when `:lsg/url-safe-page-names` is on
 
