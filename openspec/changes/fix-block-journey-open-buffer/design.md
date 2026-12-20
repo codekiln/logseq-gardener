@@ -1,6 +1,6 @@
 ## Context
 
-[Issue #1134 · Block completion misses a long block whose opening words other blocks of the open journal share](https://github.com/codekiln/logseq-gardener/issues/1134) reported that `mise run lsp:journeys` failed the step "the menu shows the block before its text is typed in full" for the long journal block `Today the Neovim guide started from the plugin: …`, and suspected the server's ranking, the punctuation in the typed words, or the journey's comparison.
+`mise run lsp:journeys` reported that the `((` menu never showed the long journal block `Today the Neovim guide started from the plugin: …` before its text was typed in full. The agent session that filed [Issue #1134 · Block completion misses a long block whose opening words other blocks of the open journal share](https://github.com/codekiln/logseq-gardener/issues/1134) suspected the server's ranking, the punctuation in the typed words, or the journey's comparison.
 
 The journey's own check was wrong. For a block in the journal being typed into, the server writes the block's new id with `additionalTextEdits` and sends no `lsg.writeBlockId` command, and the journey looked only for that command. When the journey ran on a copy of the docs garden whose journal for today held the sampled blocks, every block of that journal failed and every block of another file passed. A server test, and a LazyVim run with v0.0.132 and with the main build, show the block in the menu within its first three words.
 
