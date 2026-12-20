@@ -46,7 +46,7 @@ When codekiln has asked for nothing else, a manager keeps work on `lsg` going an
 
 - The manager keeps two or three workers going. Whenever a worker finishes, the manager picks the next best item and gives it a worker.
 - The manager picks in this order: the book and the open pull requests, as the sections above say; then the epics, such as [Issue #1306 · Epic: grow lsg into a live LazyVim and web editor with a plugin system like Logseq's](https://github.com/codekiln/logseq-gardener/issues/1306), [Issue #1301 · Add a rule for turning a Logseq feature into idiomatic LazyVim](https://github.com/codekiln/logseq-gardener/issues/1301) and [Issue #955 · Audit what Logseq Desktop can do that Neovim with lsg can't](https://github.com/codekiln/logseq-gardener/issues/955); then the rest of the open issues.
-- Before a worker starts an issue, the issue is claimed as [Claim work before starting it](work-claims.md) says, so sessions on other computers don't take the same work.
+- The manager skips any issue that another session has claimed, and the worker claims its issue with `mise run work:claim <issue>` before it starts, as [Claim work before starting it](work-claims.md) says, so each computer works on its own issues.
 - When an idle timer nudges the manager, or the manager has no workers, the manager treats that as a request to pick the next best item.
 
 codekiln set this priority on 2026-12-20: "make sure that this computer is regularly working on logseq gardener stuff, trying to improve it periodically. I don't want to specify exactly what, but you know, like, it should try to pick the next best thing, and it should keep sequencing it."
