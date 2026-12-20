@@ -17,7 +17,17 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			- Look at the end of this page, under What You've Learned. Each answer is folded: you see the line `Answer` and not the answer under it. You'll unfold one in step 5.
 		- ### 1. Find a keymap by what it does
 			- Press `<Space>sk`, for **s**earch **k**eymaps ([LazyVim's keymaps](https://www.lazyvim.org/keymaps#general)). A picker lists every keymap with its description.
-			- Type `unlinked`. The list keeps `\u`, Unlinked references, the keymap from lesson 03. Press `Esc` to close the picker without running it.
+			- Type `unlinked`. The first keymap in the list is `\u`, Unlinked references, the keymap from lesson 03, and the window on the right shows its details. Press `Esc` to close the picker without running it.
+				- ```text
+				  ╭───────────────── Keymaps ──────────────────╮╭────────────────────────────────────╮
+				  │ unlinked                                   ││ {                                  │
+				  │────────────────────────────────────────────││   desc = "Unlinked references",    │
+				  │ n \u         <Cmd>Lsg unlinked<CR> Unli…   ││   lhs = "\\u",                     │
+				  │ n <Space>uL  callback        Toggle Rel…   ││   mode = "n",                      │
+				  │ n <Space>uh  callback        Toggle Inl…   ││   rhs = "<Cmd>Lsg unlinked<CR>",   │
+				  │ …                                          ││ }                                  │
+				  ╰────────────────────────────────────────────╯╰────────────────────────────────────╯
+				  ```
 			- I use `<Space>sk` more than any cheat sheet. When I forget a key, I remember what it does, and the description finds it.
 		- ### 2. Open a page by its name
 			- Press `\p`, for **p**age. `\` is LazyVim's [[lsg/Local-Leader]], as in lesson 03. The command line opens in a box in the middle of the screen with `Lsg page ` already typed, and a menu lists the graph's page names as you type.
