@@ -64,6 +64,13 @@ if not vim.deep_equal(after, { "- Apple", "\t- Pear", "\t\t- Asian" }) then
   fail("<Tab> in LazyVim left\n" .. table.concat(after, "\n"))
 end
 say("<Tab> in insert mode indents - Pear with its child, with tabs")
+-- Shift+Tab in normal mode outdents it again.
+vim.api.nvim_feedkeys(vim.keycode("<S-Tab>"), "mtx", false)
+after = vim.api.nvim_buf_get_lines(0, 0, -1, false)
+if not vim.deep_equal(after, { "- Apple", "- Pear", "\t- Asian" }) then
+  fail("normal-mode <S-Tab> in LazyVim left\n" .. table.concat(after, "\n"))
+end
+say("<S-Tab> in normal mode outdents - Pear with its child")
 -- Enter at the end of a block's first line opens the new block after its properties, through
 -- blink.cmp's own Enter.
 vim.api.nvim_buf_set_lines(0, 0, -1, false, { "- Apple", "  id:: 1234", "- Pear" })
