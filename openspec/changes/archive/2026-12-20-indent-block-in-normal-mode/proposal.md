@@ -24,4 +24,4 @@ None.
 
 - `lua/lsg/outline.lua`: normal-mode `<Tab>`, `<S-Tab>` and `<C-i>`, and a function that `.` calls through `operatorfunc`.
 - `tests/nvim/outline.lua` and `tests/nvim/lazyvim.lua`: checks for normal-mode `<Tab>`, `<S-Tab>`, a count, `u`, `.` and the jump forward.
-- `logseq-gardener-docs`: `lsg/How-To/Edit-a-Logseq-Graph-in-Neovim`, lesson 02 of the LazyVim Logseq book, and a journal entry.
+- `logseq-gardener-docs`: `lsg/How To/Edit a Logseq Graph in Neovim`, lesson 02 of the LazyVim Logseq book, and a journal entry.

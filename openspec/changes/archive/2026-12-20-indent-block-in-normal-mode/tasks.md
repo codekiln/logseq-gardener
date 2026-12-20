@@ -6,6 +6,6 @@
 
 ## 2. Document the keys
 
-- [x] 2.1 Add the normal-mode keys, `<C-i>` and the terminal note to `lsg/How-To/Edit-a-Logseq-Graph-in-Neovim`.
+- [x] 2.1 Add the normal-mode keys, `<C-i>` and the terminal note to `lsg/How To/Edit a Logseq Graph in Neovim`.
 - [x] 2.2 Add normal-mode `Tab` and `Shift-Tab` to lesson 02 of the LazyVim Logseq book.
 - [x] 2.3 Add a journal entry in `logseq-gardener-docs/journals/2026_12_20.md`.
