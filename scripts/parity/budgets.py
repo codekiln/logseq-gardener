@@ -60,8 +60,10 @@ FIRST_PARTY_OVERHEAD_PAGE = 'Tools/Queries'
 LONG_EPISODE = 'Tools/Plugins/Show/Long Episode'
 LONG_EPISODE_CHAPTERS = 120
 # The fixture pages that get each first-party plugin's entry; the two episodes also form a sequence,
+# Episode Two carries maturity:: budding,
 # and the Set embeds a group, a track inside it and a track outside any group.
 FIRST_PARTY_ENTRIES = {'ableton-set': ['Tools/Plugins/Live Set'],
+                       'page-maturity': ['Tools/Plugins/Show/Episode Two'],
                        'podcast-episode': ['Tools/Plugins/Show/Episode One', 'Tools/Plugins/Show/Episode Two',
                                            'Tools/Plugins/Show/Hidden Type', LONG_EPISODE],
                        'sequence-header': ['Tools/Plugins/Show/Episode One', 'Tools/Plugins/Show/Episode Two']}

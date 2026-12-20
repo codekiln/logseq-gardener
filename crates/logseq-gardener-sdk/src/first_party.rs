@@ -36,6 +36,9 @@ pub enum FirstParty {
     /// `ableton-set`: an Ableton Live Set page as a track view, one column per track, with
     /// group columns holding their tracks.
     AbletonSet,
+    /// `page-maturity`: the Seedling, Budding or Evergreen stage that a page's `maturity::`
+    /// property names, as a label under the page title.
+    PageMaturity,
     /// `podcast-episode`: a player that keeps an episode's recording playing across pages, and
     /// chapter headings, timestamp-led chapter bullets and dialogue lines that seek it.
     PodcastEpisode,
@@ -66,6 +69,13 @@ const ABLETON_SET: &[Embedded] = embedded!(
     "ableton-set.css"
 );
 
+const PAGE_MATURITY: &[Embedded] = embedded!(
+    "page-maturity",
+    "lsg-plugin.json",
+    "page-maturity.mjs",
+    "page-maturity.css"
+);
+
 const PODCAST_EPISODE: &[Embedded] = embedded!(
     "podcast-episode",
     "lsg-plugin.json",
@@ -82,13 +92,19 @@ const SEQUENCE_HEADER: &[Embedded] = embedded!(
 
 impl FirstParty {
     /// Every first-party plugin, in id order.
-    pub const ALL: [Self; 3] = [Self::AbletonSet, Self::PodcastEpisode, Self::SequenceHeader];
+    pub const ALL: [Self; 4] = [
+        Self::AbletonSet,
+        Self::PageMaturity,
+        Self::PodcastEpisode,
+        Self::SequenceHeader,
+    ];
 
     /// The plugin's id, which is also its `:lsg/plugins` keyword without the colon.
     #[must_use]
     pub fn id(self) -> &'static str {
         match self {
             Self::AbletonSet => "ableton-set",
+            Self::PageMaturity => "page-maturity",
             Self::PodcastEpisode => "podcast-episode",
             Self::SequenceHeader => "sequence-header",
         }
@@ -107,6 +123,9 @@ impl FirstParty {
             Self::AbletonSet => {
                 "shows an Ableton Live Set page as a track view: one column per track with its type, routing, monitor and arm state and devices"
             }
+            Self::PageMaturity => {
+                "shows the Seedling, Budding or Evergreen stage that a page's maturity:: property names as a label under the page title"
+            }
             Self::PodcastEpisode => {
                 "keeps a podcast episode's recording playing across pages; chapter timestamps and dialogue timestamps seek it"
             }
@@ -119,6 +138,7 @@ impl FirstParty {
     fn files(self) -> &'static [Embedded] {
         match self {
             Self::AbletonSet => ABLETON_SET,
+            Self::PageMaturity => PAGE_MATURITY,
             Self::PodcastEpisode => PODCAST_EPISODE,
             Self::SequenceHeader => SEQUENCE_HEADER,
         }
@@ -172,6 +192,7 @@ impl FirstParty {
     pub fn build_step(self, inputs: &FirstPartyInputs<'_>) -> FirstPartyStep {
         match self {
             Self::AbletonSet => ableton_set(inputs),
+            Self::PageMaturity => page_maturity(inputs),
             Self::PodcastEpisode => podcast_episode(inputs),
             Self::SequenceHeader => sequence_header(inputs),
         }
@@ -443,6 +464,56 @@ impl<'a> AbletonSet<'a> {
     }
 }
 
+/// The growth stages `page-maturity` recognises, as a `maturity::` value names them.
+const MATURITY_STAGES: [&str; 3] = ["seedling", "budding", "evergreen"];
+
+/// The stage a `maturity::` value names: one of [`MATURITY_STAGES`], written in any letter case
+/// with spaces around it, as plain text or as one page link. Any other value, including several
+/// values, names none.
+fn maturity_stage(value: &str) -> Option<&'static str> {
+    let value = value.trim();
+    let value = value
+        .strip_prefix("[[")
+        .and_then(|inner| inner.strip_suffix("]]"))
+        .filter(|inner| !inner.contains("[[") && !inner.contains("]]"))
+        .unwrap_or(value)
+        .trim();
+    MATURITY_STAGES
+        .into_iter()
+        .find(|stage| value.eq_ignore_ascii_case(stage))
+}
+
+/// `page-maturity`: each published page whose page properties hold a `maturity::` value that
+/// [`maturity_stage`] recognises gets `stage`. A garden that hides `maturity` with
+/// `:block-hidden-properties` gives no page an entry. The stage comes only from the property.
+fn page_maturity(inputs: &FirstPartyInputs<'_>) -> FirstPartyStep {
+    let hidden = inputs.hidden_properties.iter().any(|key| key == "maturity");
+    let entries = if hidden {
+        Vec::new()
+    } else {
+        inputs
+            .pages
+            .iter()
+            .filter_map(|(title, _, document)| {
+                let properties = crate::query::leading_properties(document);
+                let (_, value) = properties.iter().find(|(key, _)| key == "maturity")?;
+                let stage = maturity_stage(value)?;
+                let mut values = Map::new();
+                values.insert("stage".to_owned(), Value::String(stage.to_owned()));
+                Some((lookup_key(title), values))
+            })
+            .collect()
+    };
+    FirstPartyStep {
+        plugin: Arc::new(PreparedMetadata {
+            id: FirstParty::PageMaturity.id(),
+            entries,
+        }),
+        diagnostics: Vec::new(),
+        anchors: BTreeMap::new(),
+    }
+}
+
 /// `podcast-episode`: each published page typed [`crate::podcast::EPISODE_TYPE`] gets
 /// `recording` (a URL relative to the site root, or an `https` URL), `title` and, when it has
 /// any, `chapters`. A typed page without a recording gets no entry and one diagnostic.
@@ -701,6 +772,26 @@ mod tests {
                     plugin.id()
                 );
             }
+        }
+    }
+
+    #[test]
+    fn maturity_values_name_a_stage_only_when_they_name_one() {
+        for (value, stage) in [
+            ("seedling", Some("seedling")),
+            ("  Budding ", Some("budding")),
+            ("EVERGREEN", Some("evergreen")),
+            ("[[evergreen]]", Some("evergreen")),
+            ("[[ Seedling ]]", Some("seedling")),
+            ("ripe", None),
+            ("", None),
+            ("seedling, budding", None),
+            ("[[seedling]], [[budding]]", None),
+            ("[[seedling]] [[budding]]", None),
+            ("#seedling", None),
+            ("seedlings", None),
+        ] {
+            assert_eq!(maturity_stage(value), stage, "{value:?}");
         }
     }
 

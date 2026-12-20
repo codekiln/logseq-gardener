@@ -16,12 +16,12 @@ When a garden turns on `page-maturity`, the plugin SHALL give an entry to each p
 
 ### Requirement: No label without a recognised stage
 
-The plugin SHALL give no entry to a page with no `maturity::` property, with a value other than the three stages, with more than one value, or with `maturity` listed in `:block-hidden-properties`. Such a page SHALL publish as it does with the plugin off, the build SHALL succeed, and no generated file SHALL hold a hidden `maturity` value. The plugin SHALL give no entry to a page withheld by `public:: false` or excluded by namespace selection.
+The plugin SHALL give no entry to a page with no `maturity::` property, with a value other than the three stages, with more than one value, or with `maturity` listed in `:block-hidden-properties`. Such a page's content SHALL be what it is with the plugin off, the build SHALL succeed, and no generated file SHALL hold a hidden `maturity` value. The plugin SHALL give no entry to a page withheld by `public:: false` or excluded by namespace selection.
 
 #### Scenario: Unlabelled page
 
 - **WHEN** a reader opens a fixture page without `maturity::` on a site with the plugin on
-- **THEN** the header shows no stage label, the browser requests no file under `plugins/page-maturity/`, and the page's HTML is identical to the same build with the plugin off
+- **THEN** the header shows no stage label, the browser requests no file under `plugins/page-maturity/`, and the page's `<main>` is identical to the same build with the plugin off. The page's head holds the plugin host loader, as it does on every page of a site with any plugin turned on
 
 #### Scenario: Unknown value
 

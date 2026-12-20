@@ -18,7 +18,7 @@ see-also:: [[lsg/Ref/Plugin Host API]], [[lsg/Ref/Build Plugin Protocol]], [[lsg
 			- an entry repeats a name;
 			- a `--plugin` manifest, or a Rust build plugin, has the id of a turned-on first-party plugin.
 		- ~~~text
-		  logseq/config.edn: :lsg/plugins names :podcast-epsiode, which lsg 0.0.39 does not ship. It ships :ableton-set, :podcast-episode and :sequence-header.
+		  logseq/config.edn: :lsg/plugins names :podcast-epsiode, which lsg 0.0.39 does not ship. It ships :ableton-set, :page-maturity, :podcast-episode and :sequence-header.
 		  ~~~
 		- The same key inside a nested map has no effect.
 	- ## What a turned-on plugin adds
@@ -84,6 +84,34 @@ see-also:: [[lsg/Ref/Plugin Host API]], [[lsg/Ref/Build Plugin Protocol]], [[lsg
 			- When the module is absent or fails, the page shows its outline, with the embedded group and track pages, as it does without the plugin.
 		- ### Budget
 			- The `[plugins.ableton-set]` table of [`scripts/parity/budgets.toml`](https://github.com/codekiln/logseq-gardener/blob/main/scripts/parity/budgets.toml): at most 4 KB gzip of module and stylesheet, 2 KB gzip of added page size, 0.5 MB of added phone heap, and 0.05 ms of added build time per published page.
+	- ## page-maturity
+		- A label under the page title that says how much tending the page has had: Seedling, Budding or Evergreen. The stages come from Maggie Appleton's [A Brief History & Ethos of the Digital Garden](https://maggieappleton.com/garden-history). A stage describes the note's state, not its age or its authority.
+		- ### Pages it applies to
+			- A published page or journal whose page properties hold `maturity::` with one of these values:
+			- | Value | Label | What it tells a reader |
+			  | --- | --- | --- |
+			  | `seedling` | Seedling | An early, rough note. |
+			  | `budding` | Budding | A note that has been revised and clarified. |
+			  | `evergreen` | Evergreen | A reasonably complete note that may still change. |
+			- ~~~markdown
+			  maturity:: budding
+			  
+			  - The note itself.
+			  ~~~
+			- Letter case and surrounding spaces do not matter, and a page link such as `maturity:: [[budding]]` counts the same as the plain word. Logseq makes the value a page reference either way.
+			- Any other value, such as a misspelling or `seedling, budding`, gives no label and no build diagnostic. Neither does a `maturity::` property on a block further down the page.
+			- A garden that hides the property with `:block-hidden-properties #{:maturity}` gives no page a label, and the value reaches no generated file through the plugin.
+			- The plugin reads the stage only from the property. It never guesses one from file dates, Git history or how often a page changed.
+		- ### Entry
+			- | Key | Value |
+			  | --- | --- |
+			  | `stage` | `seedling`, `budding` or `evergreen`. |
+		- ### In the browser
+			- The module puts a `<p class="lsg-maturity lsg-maturity-<stage>">` right after the page title. The label shows the stage name; a screen reader also hears the stage's description, and hovering shows it.
+			- After each navigation the module draws the new page's label, or none when the page has no entry. Back shows the earlier page's label again.
+			- When the module is absent or fails, the page shows no label, and the `maturity` property row still shows the value unless the garden hides it.
+		- ### Budget
+			- The `[plugins.page-maturity]` table of [`scripts/parity/budgets.toml`](https://github.com/codekiln/logseq-gardener/blob/main/scripts/parity/budgets.toml): at most 1.5 KB gzip of module and stylesheet, 0.5 KB gzip of added page size, 0.1 MB of added phone heap, and 0.05 ms of added build time per published page.
 	- ## podcast-episode
 		- A player that keeps an episode's recording playing while the reader moves between pages, and chapter timestamps and dialogue timestamps that seek it.
 		- ### Pages it applies to
