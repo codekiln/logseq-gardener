@@ -28,7 +28,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			- Type `Ap`, press `Tab` to complete the name of [[Foods/Fruits/Apple]], then Enter. You're on the apple page.
 			- Press `Ctrl-o` twice to come back here: once to the cherry page, and once to this page.
 		- ### 4. Jump to a heading of this page
-			- Press `<Space>ss`, for **s**earch **s**ymbols ([LazyVim's LSP keymaps](https://www.lazyvim.org/keymaps#lsp)). For a Logseq page, logseq-gardener answers with the page's outline, one line for each block, so a picker lists the blocks of this page.
+			- Press `<Space>ss`, for **s**earch **s**ymbols ([LazyVim's LSP keymaps](https://www.lazyvim.org/keymaps#lsp)). A picker lists the blocks of this page, one line for each.
 			- Type `Learned` and press Enter. The cursor is on `## What You've Learned`, near the end of the page. Press `Ctrl-o` to come back.
 			- `<Space>sS`, with a capital `S`, searches the names of every page and journal of the graph instead, in a picker with a preview. I use it when I want to read a page before I open it, and `\p` when I know where I'm going.
 		- ### 5. Fold and unfold blocks
@@ -39,7 +39,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			- `zO` opens the block under the cursor and every block inside it. `zC` and `zA` close or toggle every fold around the cursor, up to the block at the top of the page, so I rarely use them.
 			- You're in the plugin's copy of the docs, so put this page back as it came before you go on: run `:edit!`, which reads the file again and drops your changes ([`:help :edit!`](https://vimhelp.org/editing.txt.html#%3Aedit%21)). The recall answers below are folded again.
 	- ## What You've Learned
-		- You can find your way around a garden too big to read from the top. `\p` and `\P` open a page by name, `<Space>sk` finds a keymap by what it does, `<Space>ss` jumps to a block of the page, and the `z` keys fold blocks, keeping Logseq's `collapsed::` up to date.
+		- You can find your way around a garden too big to read from the top. `\p` and `\P` open a page by name, `<Space>sk` finds a keymap by what it does, `<Space>ss` jumps to a heading of the page, and the `z` keys fold blocks, keeping Logseq's `collapsed::` up to date.
 		- Answer from memory, then open the answer to check, now with `za`:
 			- How do you open another page in the same namespace as the one you're on?
 				- Answer
