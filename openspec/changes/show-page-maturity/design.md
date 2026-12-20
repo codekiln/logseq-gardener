@@ -29,7 +29,7 @@ No existing convention competes, so the property is `maturity::`, as the issue s
 
 ### Show nothing for a missing, unknown or hidden value
 
-The plugin shows no label for a value it does not recognise, and the build still succeeds, because a wrong label misleads a reader more than a missing one. A garden that hides `maturity` with `:block-hidden-properties` has asked that readers not see the value, so the plugin gives no entry for it either. The property row itself keeps its existing behaviour: shown when visible, hidden when hidden.
+The plugin shows no label for a value it does not recognise, and the build still succeeds, because a wrong label misleads a reader more than a missing one. When a garden hides `maturity` with `:block-hidden-properties`, the author has asked that readers not see the stage, so the plugin draws no label on any page. The plugin leaves the `maturity` property row as it is: a page shows the row unless the garden hides it.
 
 ### Describe each stage in the label
 
