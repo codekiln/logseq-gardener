@@ -1,4 +1,4 @@
-// lsg first-party plugin ableton-set (logseq-gardener-docs/pages/lsg___Ref___First-Party Plugins.md): an
+// lsg first-party plugin ableton-set (logseq-gardener-docs/pages/lsg___Ref___First-Party-Plugins.md): an
 // Ableton Live Set page as a track view. The entry holds `title`, the Set's `live-version`,
 // `tempo` and `time-signature`, and `tracks`; a track holds `title`, `url`, its settings as
 // written, `arm` as a boolean, `devices` in chain order, and `tracks` when it is a group. A

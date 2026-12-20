@@ -15,10 +15,10 @@ DOCS = Path('logseq-gardener-docs')
 OTHER_DOCS = Path('docs')
 CONFIG = DOCS / 'logseq' / 'config.edn'
 # The kind index pages, which carry no kind tag of their own.
-KIND_PAGES = {'diataxis', 'diataxis/how to', 'diataxis/tutorial', 'diataxis/reference', 'diataxis/explanation'}
+KIND_PAGES = {'diataxis', 'diataxis/how-to', 'diataxis/tutorial', 'diataxis/reference', 'diataxis/explanation'}
 KIND_TAGS = KIND_PAGES - {'diataxis'} | {'diataxis/concept'}
 PROPERTY = re.compile(r'^([A-Za-z0-9_/-]+)::\s?(.*)$')
-# The documentation site, where each page is published at its title, as in SITE + 'lsg/Ref/Command%20Line/'.
+# The documentation site, where each page is published at its title, as in SITE + 'lsg/Ref/Command-Line/'.
 SITE = 'https://codekiln.github.io/logseq-gardener/'
 HOMEPAGE = 'lsg'
 # README commands that install software or change the reader's configuration go in ```bash blocks, which
@@ -76,7 +76,7 @@ def page_properties(text):
 
 
 def tag_name(tag):
-    """The page a tag names, lower-cased: `[[Diataxis/How To]]`, `#tag` and plain names."""
+    """The page a tag names, lower-cased: `[[Diataxis/How-To]]`, `#tag` and plain names."""
     tag = tag.strip().lstrip('#')
     if tag.startswith('[[') and tag.endswith(']]'):
         tag = tag[2:-2]
@@ -84,7 +84,7 @@ def tag_name(tag):
 
 
 def expected_tag(title):
-    for prefix, tag in (('lsg/How To/', 'Diataxis/How To'), ('lsg/Tutorial/', 'Diataxis/Tutorial'),
+    for prefix, tag in (('lsg/How-To/', 'Diataxis/How-To'), ('lsg/Tutorial/', 'Diataxis/Tutorial'),
                         ('lsg/Ref/', 'Diataxis/Reference')):
         if title.startswith(prefix):
             return tag
@@ -135,7 +135,7 @@ def check_kind_tags():
             continue
         expected = expected_tag(title)
         if expected is None:
-            errors.append(f'{page}: {title} needs a title that names its kind: lsg/How To/..., lsg/Tutorial/..., '
+            errors.append(f'{page}: {title} needs a title that names its kind: lsg/How-To/..., lsg/Tutorial/..., '
                           f'lsg/Ref/... or lsg/..., or the tag [[lsg/Example]] if it is an example page of the book')
             continue
         tags = page_tags(properties)
@@ -367,7 +367,11 @@ KEYS_AWAITING_AUDIT_PAGE = {
     'ar', 'ir', '\\yl', '\\l',
 }
 # Keys and commands with no Logseq Desktop feature to compare, and the reason.
-KEYS_ONLY_IN_NEOVIM = {':Lsg status': 'reports on the language server, which Logseq has no counterpart for'}
+KEYS_ONLY_IN_NEOVIM = {
+    ':Lsg status': 'reports on the language server, which Logseq has no counterpart for',
+    '<Space>uX': 'turns off the line through finished tasks, which Logseq always draws',
+    '<Space>uH': 'turns off ==highlight== colors, which Logseq always shows',
+}
 
 
 def table_cells(line):
@@ -488,7 +492,7 @@ def check_site_links(file):
         path = urllib.parse.unquote(link[len(SITE):].split('#')[0]).removesuffix('index.html').strip('/')
         if (path or HOMEPAGE) not in titles:
             errors.append(f'{file}: {link} names no page in {DOCS}/pages; a page is published at its title, '
-                          f'such as {SITE}lsg/Ref/Command%20Line/')
+                          f'such as {SITE}lsg/Ref/Command-Line/')
     return errors
 
 

@@ -1,5 +1,5 @@
 tags:: [[Diataxis/Explanation]]
-see-also:: [[lsg/Keymap]], [[lsg/Ref/Neovim Cheat Sheet]]
+see-also:: [[lsg/Keymap]], [[lsg/Ref/Neovim-Cheat-Sheet]]
 
 - # Local Leader
 	- The local leader is the key that starts the [[lsg/Keymap]]s for one kind of file. In LazyVim it is `\`. Many of LazyVim's keymaps start with the leader, `<Space>`, and work in every file. A keymap that starts with `\` works only in the kind of file that defines it.

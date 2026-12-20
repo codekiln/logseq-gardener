@@ -33,16 +33,16 @@ mod tests {
     #[test]
     fn page_url_uses_the_readable_route() {
         assert_eq!(
-            page_url("lsg/Ref/Static Search Data"),
-            format!("{BASE_URL}lsg/Ref/Static%20Search%20Data/")
+            page_url("lsg/Ref/Static-Search-Data"),
+            format!("{BASE_URL}lsg/Ref/Static-Search-Data/")
         );
     }
 
     #[test]
     fn page_link_names_the_title_and_its_url() {
         assert_eq!(
-            page_link("lsg/Ref/Publish Options"),
-            format!("lsg/Ref/Publish Options ({BASE_URL}lsg/Ref/Publish%20Options/)")
+            page_link("lsg/Ref/Publish-Options"),
+            format!("lsg/Ref/Publish-Options ({BASE_URL}lsg/Ref/Publish-Options/)")
         );
     }
 }

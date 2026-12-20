@@ -15,8 +15,8 @@
 
 #### Scenario: Readable page URLs
 
-- **WHEN** `mise run docs:site` publishes the page `lsg/How To/Install with mise`
-- **THEN** the page's URL relative to the site root is `lsg/How%20To/Install%20with%20mise/`, and `lsg-site.json` gives that URL as the page's `url`
+- **WHEN** `mise run docs:site` publishes the page `lsg/How-To/Install-with-mise`
+- **THEN** the page's URL relative to the site root is `lsg/How-To/Install-with-mise/`, and `lsg-site.json` gives that URL as the page's `url`
 
 #### Scenario: Example pages published
 

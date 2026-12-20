@@ -6,7 +6,7 @@ Logseq 0.10.15 draws a line through a finished task, a block marked `DONE`, `CAN
 
 - A new `strikethrough` option in `require("lsg").setup()`, `true` by default. With `strikethrough = false`, the first line of a finished task shows without a line through it.
 - Rust's and other file types' deprecated tokens keep their line.
-- `lsg/How To/Edit a Logseq Graph in Neovim` documents the option with the others.
+- `lsg/How-To/Edit-a-Logseq-Graph-in-Neovim` documents the option with the others.
 
 ## Capabilities
 

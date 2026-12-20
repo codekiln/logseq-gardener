@@ -1,5 +1,5 @@
 tags:: [[Diataxis/Explanation]]
-see-also:: [[lsg/Keymap]], [[lsg/How To/Edit a Logseq Graph in Neovim]]
+see-also:: [[lsg/Keymap]], [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]]
 
 - # Language Server
 	- logseq-gardener reaches Neovim in two parts: a plugin and a language server.
