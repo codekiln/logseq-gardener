@@ -2,7 +2,7 @@
 
 ### Requirement: Finished tasks without a line through
 
-Logseq 0.10.15 draws the first line of a `DONE`, `CANCELED` or `CANCELLED` block with a line through it ([`block.css`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/block.css#L216-L220)). With the option `strikethrough` `true`, the default, the plugin SHALL leave Neovim's highlight of the server's `deprecated` token modifier, which strikes such a line through. With `strikethrough = false`, the plugin SHALL define `@lsp.mod.deprecated.markdown` as an empty group with `default = true`, and define it again after each `ColorScheme` event, so that line shows without a line through it. Deprecated tokens in other file types SHALL keep their line.
+Logseq 0.10.15 draws the first line of a `DONE`, `CANCELED` or `CANCELLED` block with a line through it ([`common.css`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/common.css#L216-L221)). With the option `strikethrough` `true`, the default, the plugin SHALL leave Neovim's highlight of the server's `deprecated` token modifier, which strikes such a line through. With `strikethrough = false`, the plugin SHALL define `@lsp.mod.deprecated.markdown` as an empty group with `default = true`, and define it again after each `ColorScheme` event, so that line shows without a line through it. Deprecated tokens in other file types SHALL keep their line.
 
 This requirement decides how a task looks, not which pages `lsg` knows, so the page cases of the Logseq parity rule do not apply.
 
