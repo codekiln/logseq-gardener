@@ -30,7 +30,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			- The cherry page is [[Foods/Fruits/Cherry]]. Type `/Cherry]` and press Enter. The cursor lands inside the link. Press `gd` to open the page.
 			- On the cherry page, press `\u`, for **u**nlinked. `\` is LazyVim's [[lsg/Local-Leader]], which starts logseq-gardener's keymaps. The [quickfix list](https://neovim.io/doc/user/quickfix.html) opens at the bottom of the window with one line, from this lesson: the sentence that begins `This sentence names`. `:Lsg unlinked` does the same.
 			- The cursor is in the quickfix list, on that line. Press Enter. You're back in this lesson, on the cherry page's name in that sentence. Close the quickfix list with `:cclose` (Vim, [`:help :cclose`](https://vimhelp.org/quickfix.txt.html#%3Acclose)).
-			- In my own graph I'd type `[[` and `]]` around the name now, so the mention becomes a link and `gr` finds it too. Here you'd change the plugin's copy, so leave it.
+			- In my own graph I'd type `[[` and `]]` around the name now, so the mention becomes a link and `gr` finds it too. Here, leave the name as it is, because adding the brackets would change the plugin's copy of the docs.
 		- ### 4. See the pages under a namespace
 			- The pages about fruit sit under [[Foods/Fruits]] in a namespace. Type `/Fruits]` and press Enter. The cursor lands inside that link. Press `gd`.
 			- On the first line of [[Foods/Fruits]], grey text reads `3 pages under Foods/Fruits`. logseq-gardener draws that grey text, which Neovim calls a code lens ([`:help lsp-codelens`](https://neovim.io/doc/user/lsp.html#lsp-codelens)). The number is how many pages Logseq lists under Hierarchy at the bottom of the page.
