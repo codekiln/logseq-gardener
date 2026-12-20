@@ -30,7 +30,8 @@ const SUPPORTED: &[&str] = &[
     "gif",
     "webp",
     "svg",
-    "heic", // Documents.
+    "heic",
+    // Documents.
     "doc",
     "docx",
     "xls",
@@ -39,7 +40,8 @@ const SUPPORTED: &[&str] = &[
     "pptx",
     "one",
     "pdf",
-    "epub", // Audio.
+    "epub",
+    // Audio.
     "mp3",
     "ogg",
     "mpeg",
@@ -47,19 +49,22 @@ const SUPPORTED: &[&str] = &[
     "m4a",
     "flac",
     "wma",
-    "aac", // Video.
+    "aac",
+    // Video.
     "mp4",
     "webm",
     "mov",
     "flv",
     "avi",
-    "mkv", // Markup.
+    "mkv",
+    // Markup.
     "org",
     "md",
     "markdown",
     "asciidoc",
     "adoc",
-    "rst", // Text.
+    "rst",
+    // Text.
     "json",
     "yml",
     "dat",
@@ -110,9 +115,9 @@ pub fn pasted_file_name(file_name: &str, millis: u128, index: usize) -> String {
     collapsed + extension
 }
 
-/// The link Logseq inserts for a pasted file: `[file_name](path)` with the path from the
-/// folder of `document` to `asset`, both relative to the garden root, led by `!` for an
-/// image, audio, video or PDF file. The path is not percent-encoded.
+/// The link Logseq inserts for a pasted file: `[file_name](path)`, where `path` runs from the
+/// folder of `document` to `asset`, both relative to the garden root, and is not
+/// percent-encoded. The link starts with `!` for an image, audio, video or PDF file.
 pub fn pasted_link(file_name: &str, document: &Path, asset: &Path) -> String {
     let embed = last_extension(file_name)
         .is_some_and(|extension| EMBEDDED.contains(&extension.to_lowercase().as_str()));

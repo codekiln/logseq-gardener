@@ -1,6 +1,6 @@
 ## Context
 
-In Logseq Desktop, pasting while a block is open, with a screenshot on the clipboard, writes the image into `assets/` and puts an image link at the cursor. [Issue #1298 · Paste an image from the clipboard into assets/ with a link, as Logseq does](https://github.com/codekiln/logseq-gardener/issues/1298) asks for the same in LazyVim with `lsg`. It cites Logseq 0.10.15's source and img-clip.nvim's, and both were read again for this design.
+In Logseq Desktop, pasting while a block is open, with a screenshot on the clipboard, writes the image into `assets/` and puts an image link at the cursor. [Issue #1298 · Paste an image from the clipboard into assets/ with a link, as Logseq does](https://github.com/codekiln/logseq-gardener/issues/1298) asks for the same in LazyVim with `lsg`.
 
 ### What Logseq 0.10.15 writes
 
@@ -33,9 +33,9 @@ In Logseq Desktop, pasting while a block is open, with a screenshot on the clipb
 
 ### The server names the file and the link; the plugin reads the clipboard
 
-`lsg.assetLink` takes the document's URI and the pasted file's name and answers with `path`, `uri` and `link`. The rule in `.rulesync/rules/logseq-to-lazyvim.md` puts logic that decides what goes in the file in Rust, so every editor gets it, and the name and link are that logic. The server writes nothing: an LSP command carries JSON, and moving image bytes through it would mean base64 for no gain, since the editor runs on the same machine as the clipboard.
+`lsg.assetLink` takes the document's URI and the pasted file's name and answers with `path`, `uri` and `link`. The server computes the file name and the link in Rust, so every editor that runs `lsg lsp` gets the same answer. That follows the row for an action that writes to the file in `.rulesync/rules/logseq-to-lazyvim.md`, which [PR #1303 · docs(rules): add a rule for turning a Logseq feature into idiomatic LazyVim](https://github.com/codekiln/logseq-gardener/pull/1303) adds and which is not on `main` yet. The server writes nothing: an LSP command carries JSON, and moving image bytes through it would mean base64 for no gain, since the editor runs on the same machine as the clipboard.
 
-The plugin reads the clipboard, because the clipboard belongs to the editor's machine and session, and the same rule says to follow the plugin LazyVim users already use for an operating-system integration. `lua/lsg/clipboard.lua` uses img-clip's tools, order and commands, credited in a comment and in `THIRD_PARTY_NOTICES.md`.
+The plugin reads the clipboard, because the clipboard belongs to the editor's machine and session, and the operating-system integration row of `.rulesync/rules/logseq-to-lazyvim.md` says to follow the plugin LazyVim users already use for that integration. `lua/lsg/clipboard.lua` uses img-clip's tools, order and commands, credited in a comment and in `THIRD_PARTY_NOTICES.md`.
 
 Alternatives:
 
@@ -54,7 +54,7 @@ img-clip builds shell strings such as `wl-paste --type image/png > "path"`. The 
 
 In Logseq the cursor is a caret between characters; in Neovim's normal mode it sits on a character. The plugin puts the link after the cursor character, as `p` does, and leaves the cursor on the link's last character, so `a` then continues typing after it. On an empty line the link becomes the line.
 
-### The file name is always `image.png`
+### The plugin tells the server the pasted file is `image.png`
 
 Every clipboard tool above gives PNG data with no file name, which is how Logseq receives a screenshot. `lsg.assetLink` still takes any name, so a later drag-and-drop or file paste can pass the real one.
 
@@ -62,4 +62,4 @@ Every clipboard tool above gives PNG data with no file name, which is how Logseq
 
 - [Two pastes in the same millisecond would get the same name] → The server answers with the current time each call, and a person can't press the key twice in a millisecond. Logseq has the same limit.
 - [A clipboard tool that is installed but has no image gives a confusing error] → The plugin checks for an image first and says "The clipboard holds no image."
-- [A stand-in clipboard in the tests may hide a real tool's behaviour] → The stand-in is a script that answers the same arguments, and the cheat sheet's instructions were tried with `wl-paste` on Wayland.
+- [A stand-in clipboard in the tests may hide a real tool's behaviour] → The stand-in is a script that answers the same arguments as `wl-paste`. Nobody has run the paste against a real clipboard tool yet.

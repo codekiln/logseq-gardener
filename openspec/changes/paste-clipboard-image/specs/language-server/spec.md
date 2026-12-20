@@ -6,11 +6,13 @@ The `initialize` response SHALL list `lsg.assetLink` in `executeCommandProvider.
 
 - `path`: `assets/<name>` relative to the garden root, where `<name>` is the name Logseq 0.10.15's `save-assets!` gives the first file of a paste ([editor.cljs#L1405-L1419](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L1405-L1419)): the file name's stem with each space, `%` and `/` replaced by `_`, then `_`, the current time in milliseconds since the Unix epoch and `_0`, with each run of `_` collapsed into one, then the extension;
 - `uri`: the URI of that file;
-- `link`: the link Logseq's `upload-asset` inserts ([editor.cljs#L1515-L1559](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L1515-L1559), [assets.cljs#L117-L127](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/assets.cljs#L117-L127)): `[<fileName>](<path from the document's folder to the file>)`, led by `!` when the extension is one of Logseq 0.10.15's image, audio or video formats other than `mkv`, `wma` and `ogg`, which its link test leaves out, or is `pdf`, compared without regard to case, with the path not percent-encoded.
+- `link`: the link Logseq's `upload-asset` inserts ([editor.cljs#L1515-L1559](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L1515-L1559), [assets.cljs#L117-L127](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/assets.cljs#L117-L127)): `[<fileName>](<path>)`, where `<path>` runs from the document's folder to the file and is not percent-encoded.
+
+The link SHALL start with `!` when the file's extension, in any letter case, is `pdf` or one of Logseq 0.10.15's image, audio or video formats. Logseq's link test leaves out `mkv`, `wma` and `ogg`, so their links start without `!`.
 
 The extension SHALL be the part of the name from its last `.` when that part is one of the formats Logseq lists in `extname-of-supported?` ([config.cljs#L112-L147](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/config.cljs#L112-L147), with the text formats of [graph_parser/config.cljs#L61-L64](https://github.com/logseq/logseq/blob/0.10.15/deps/graph-parser/src/logseq/graph_parser/config.cljs#L61-L64)), and otherwise the part from the first `.` after the name's first character. The server SHALL write no file and create no folder. It SHALL answer with an error when `fileName` is missing, empty or not a string, and when the URI is outside the garden.
 
-The command names files, not pages, so it adds no page and the page cases of `.rulesync/rules/logseq-parity.md` do not apply. `:assets/alias-dirs` in `logseq/config.edn` is out of scope.
+The command creates no page: it names a file in `assets/`, and Logseq reads no page from that folder. The command always names a file in `assets/`, even when `:assets/alias-dirs` in `logseq/config.edn` sends that extension to another folder.
 
 #### Scenario: A screenshot pasted into a journal
 

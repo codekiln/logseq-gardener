@@ -1,7 +1,7 @@
 ## 1. Server command
 
 - [x] 1.1 Add the time in milliseconds since the Unix epoch to `crates/logseq-gardener-lsp/src/clock.rs`
-- [x] 1.2 Add `lsg.assetLink` to `crates/logseq-gardener-lsp/src/features/commands.rs`: the Logseq file name, the extension rule, the relative link and the `!` rule, with unit tests for the name and extension rules
+- [x] 1.2 Add the Logseq file name, the extension rule, the relative link and the `!` rule to `crates/logseq-gardener-sdk/src/pasted_assets.rs` with unit tests, and add `lsg.assetLink`, which calls them, to `crates/logseq-gardener-lsp/src/features/commands.rs`
 - [x] 1.3 Add `tests/lsp_assets.rs` with the spec's scenarios, matching the milliseconds by pattern
 
 ## 2. Neovim plugin

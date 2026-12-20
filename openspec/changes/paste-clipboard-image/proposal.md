@@ -7,8 +7,7 @@ A screenshot belongs in a Logseq page as a file in the graph's `assets/` folder 
 - A new server command, `lsg.assetLink`, answers with the file Logseq would write for a pasted file and the link Logseq would insert from the page being edited, such as `assets/image_1766246400000_0.png` and `![image.png](../assets/image_1766246400000_0.png)`.
 - A new `:Lsg image` subcommand and a buffer-local key, `<localleader>i`, with the which-key name `Paste clipboard image`, save the clipboard's image to that file, creating `assets/` when it is missing, and put the link after the cursor.
 - With no image on the clipboard, or no clipboard tool, the command says so and changes nothing.
-- The Neovim guide, the cheat sheet, a journey and the docs journal describe the key.
-- `.rulesync/rules/logseq-to-lazyvim.md` gets no new row: the clipboard is the "operating-system integration" row.
+- The Neovim guide, the cheat sheet and the docs journal describe the key, and the journeys page says that `tests/nvim/paste_image.lua` checks the paste.
 
 ## Capabilities
 
@@ -23,9 +22,10 @@ None.
 
 ## Impact
 
-- `crates/logseq-gardener-lsp/src/features/commands.rs` and `clock.rs`: the new command and the time in milliseconds.
+- `crates/logseq-gardener-sdk/src/pasted_assets.rs` (new): the file name and link Logseq writes for a pasted file, with unit tests.
+- `crates/logseq-gardener-lsp/src/features/commands.rs` and `clock.rs`: the `lsg.assetLink` command and the time in milliseconds.
 - `lua/lsg/clipboard.lua` (new), `lua/lsg/commands.lua`, `lua/lsg/keys.lua`, `plugin/lsg.lua`: reading the clipboard, the subcommand and the key.
-- Tests: `tests/lsp_assets.rs` (new), `tests/nvim/defaults.lua`, a new `tests/nvim/paste_image.lua` with a stand-in clipboard tool, and a journey.
+- Tests: `tests/lsp_assets.rs` (new), `tests/nvim/defaults.lua`, a new `tests/nvim/paste_image.lua` with a stand-in clipboard tool.
 - `logseq-gardener-docs/`: the Neovim guide, the cheat sheet, the journeys page and a journal entry.
 - `THIRD_PARTY_NOTICES.md`: credits img-clip.nvim, whose clipboard commands `lsg` follows.
 
