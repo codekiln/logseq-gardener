@@ -53,7 +53,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			- `\jy` and `\jt` (logseq-gardener) open yesterday's and tomorrow's journal, for **j**ournal **y**esterday and **j**ournal **t**omorrow.
 		- ### 2. Step to the next day and back
 			- Press `]j` (logseq-gardener). The left window shows tomorrow's journal, with one empty bullet unless you've already written in it. Press `[j` (logseq-gardener), and it shows today's again. From any journal, `]j` opens the day after it and `[j` the day before it, as Logseq's `g n` and `g p` do ([Logseq's keyboard shortcuts](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/modules/shortcut/config.cljs)). The brackets follow LazyVim, where `]` and `[` step forward and back, as `]b` and `[b` do through buffers ([LazyVim's keymaps](https://www.lazyvim.org/keymaps#general)); the `j` is for **j**ournal.
-			- A day you haven't written in shows one empty bullet and has no file. Its file appears only once you type in it, so stepping through the days leaves nothing behind.
+			- A day you haven't written in has no file yet. `:wall` saves a file for that day only after you type in it, so stepping through the days leaves no empty journals in your graph's `journals/` folder.
 		- ### 3. Write a thought
 			- If today's journal shows one empty bullet, press `A`. If it already has blocks, press `G`, then `o` (logseq-gardener) to start a new block below the last one. When that new bullet is indented under another block, press `Shift-Tab` (logseq-gardener) until it reaches the left edge.
 			- You're in Insert mode now. Type `Capture a thought`. The line reads:
