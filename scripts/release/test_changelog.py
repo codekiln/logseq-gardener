@@ -58,6 +58,12 @@ class CheckTest(unittest.TestCase):
         self.assertEqual(changelog.check('🩹 fix(parity): median', '## Changelog\n\nNone\n'), [])
         self.assertEqual(changelog.check('🩹 fix(parity): median', '## Changelog\n\nNone.\n'), [])
 
+    def test_attribution_line_is_not_part_of_the_last_section(self):
+        attribution = '\U0001f916 Generated with [Claude Code](https://claude.com/claude-code)'
+        self.assertEqual(changelog.check('\U0001fa79 fix(nvim): repeat o', '## Changelog\n\nNone\n\n' + attribution + '\n'), [])
+        body = '## Changelog\n\n- Fixed `.` repeating the `o`\n\n' + attribution + '\n'
+        self.assertEqual(changelog.changelog_section(body), ['Fixed `.` repeating the `o`'])
+
     def test_non_releasing_without_section_passes(self):
         self.assertEqual(changelog.check('📝 docs: update install', ''), [])
 

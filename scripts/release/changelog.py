@@ -32,6 +32,8 @@ VERBS = (
 RELEASING_TYPES = {'feat', 'fix', 'perf', 'revert'}
 
 TITLE = re.compile(r'^\S+\s+([a-z]+)(\([a-z0-9._/-]+\))?(!)?:\s+\S')
+# The attribution line that ends a pull request description written by an agent.
+ATTRIBUTION = re.compile(r'^\s*\U0001f916\s+Generated with\b')
 HEADING = re.compile(r'^(#{1,6})\s+(.*?)\s*#*\s*$')
 COMMENT = re.compile(r'<!--.*?-->', re.DOTALL)
 SCOPE = re.compile(r'^\*\([^)]*\)\*\s*')
@@ -66,7 +68,7 @@ def changelog_section(body: Optional[str]) -> Section:
     text = []
     for line in lines[start:]:
         m = HEADING.match(line)
-        if m and len(m.group(1)) <= 2:
+        if (m and len(m.group(1)) <= 2) or ATTRIBUTION.match(line):
             break
         text.append(line)
     words = ' '.join(line.strip() for line in text).strip()

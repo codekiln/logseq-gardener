@@ -299,6 +299,13 @@ page_growth_gzip_kb = 2
 phone_heap_growth_mb = 0.5
 build_ms_per_page = 0.05
 
+[plugins.page-maturity]
+# An entry holds one short stage name, so most of the added page size is the host loader.
+script_styles_gzip_kb = 1.5
+page_growth_gzip_kb = 0.5
+phone_heap_growth_mb = 0.1
+build_ms_per_page = 0.05
+
 [plugins.podcast-episode]
 # Gitpa's player code was about 7 KB gzip.
 script_styles_gzip_kb = 8
