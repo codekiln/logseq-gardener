@@ -1,6 +1,6 @@
 ## Context
 
-[Issue #1178](https://github.com/codekiln/logseq-gardener/issues/1178) asks for an opt-in, file-backed page maturity label that uses the three growth stages Maggie Appleton describes in [A Brief History & Ethos of the Digital Garden](https://maggieappleton.com/garden-history): Seedling, Budding and Evergreen. A stage describes how much tending a page has had. It does not describe the page's age, freshness, truth or authority.
+[Issue #1178 · Support opt-in Seedling, Budding, and Evergreen page maturity](https://github.com/codekiln/logseq-gardener/issues/1178) asks for an opt-in, file-backed page maturity label that uses the three growth stages Maggie Appleton describes in [A Brief History & Ethos of the Digital Garden](https://maggieappleton.com/garden-history): Seedling, Budding and Evergreen. A stage describes how much tending a page has had. It does not describe the page's age, freshness, truth or authority.
 
 `lsg` has no maturity convention today: no code, spec or docs page reads a `maturity`, `stage` or `growth` property. `lsg` already has first-party plugins (`ableton-set`, `podcast-episode`, `sequence-header`) that a garden turns on with `:lsg/plugins` in `logseq/config.edn`, that choose pages by their authored page properties, and that load their module only on pages that have an entry. `sequence-header` already draws links in the page header.
 

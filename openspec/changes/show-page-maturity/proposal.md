@@ -1,6 +1,6 @@
 ## Why
 
-A digital garden mixes rough notes with finished ones, and a reader of a published `lsg` site cannot tell which is which. Maggie Appleton's growth stages, Seedling, Budding and Evergreen, give authors a small shared vocabulary for how much tending a page has had ([Issue #1178](https://github.com/codekiln/logseq-gardener/issues/1178)). Authors can already write a page property in Logseq or LazyVim, so a published label needs no new editing tool.
+A digital garden mixes rough notes with finished ones, and a reader of a published `lsg` site cannot tell which is which. Maggie Appleton's growth stages, Seedling, Budding and Evergreen, give authors a small shared vocabulary for how much tending a page has had, as [Issue #1178 · Support opt-in Seedling, Budding, and Evergreen page maturity](https://github.com/codekiln/logseq-gardener/issues/1178) asks. Authors can already write a page property in Logseq or LazyVim, so a published label needs no new editing tool.
 
 ## What Changes
 
