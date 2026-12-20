@@ -25,7 +25,7 @@ release-plz builds entries from Git commits. Its templates can read a commit's m
 
 - Every release's entries read like Claude Code's: one flat list of bullets, each starting with a verb such as Added, Fixed, Improved or Changed, naming the key, command or setting.
 - Nobody has to remember anything: the required check asks for the section, and the release workflow copies it.
-- An author gets the entry right before the pull request merges, because the required check reads it then. To change an entry after merge but before the release pull request merges, the author edits the description and runs `gh workflow run prepare-release.yml`.
+- An author writes the entry before merging, because the merge starts the Prepare release workflow, which copies the entry into the release pull request. To change an entry after that, the author edits the description and runs `gh workflow run prepare-release.yml` before the release pull request merges.
 
 **Non-Goals:**
 
