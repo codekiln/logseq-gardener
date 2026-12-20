@@ -17,7 +17,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			- If you're reading this in a browser, open [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/01-Install-lsg-in-a-Scratch-LazyVim]] and follow its last step, Open the next lesson in Neovim. Then carry on from here in Neovim.
 		- ### 1. Peek at a page without leaving
 			- This sentence ends with a link to the page that shows how to install `lsg` using mise: [[lsg/How-To/Install-with-mise]]
-			- Type `/with mise` and press Enter. The cursor lands inside that link. Press `n` if it lands anywhere else in the page first.
+			- Type `/with-mise` and press Enter. The cursor lands inside that link. Press `n` if it lands anywhere else in the page first.
 			- Press `K`. A window opens beside the cursor with the page's title, how many places link to it and its first lines. Move the cursor and the window closes.
 			- `K` comes from Vim, where it looks up the word under the cursor ([`:help K`](https://vimhelp.org/various.txt.html#K)). On a page of your graph, Neovim hands `K` to logseq-gardener ([`K-lsp-default`](https://neovim.io/doc/user/lsp.html#K-lsp-default)), which shows the page the link names. `K` has no mnemonic; I remember it as the key I press before I decide whether to go.
 		- ### 2. Follow the link and come back
