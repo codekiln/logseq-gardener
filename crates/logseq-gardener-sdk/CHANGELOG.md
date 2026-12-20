@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.150](https://github.com/codekiln/logseq-gardener/compare/v0.0.149...v0.0.150) - 2026-12-20
+
+### Added
+
+- *(cli)* add lsg rename, which renames a page and its links on disk (#1274)
+- *(publish)* report page names that are not URL-safe (#1275)
+- *(publish)* redirect old page names listed in config.edn (#1276)
+
 ## [0.0.148](https://github.com/codekiln/logseq-gardener/compare/v0.0.147...v0.0.148) - 2026-12-20
 
 ### Added
