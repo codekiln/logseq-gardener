@@ -3,7 +3,7 @@ see-also:: [[lsg/How To/Look Up a Page File]], [[lsg/How To/Edit a Logseq Graph 
 
 - # Command Line Reference
 	- ## Overview
-		- `lsg` has five commands, `lookup`, `lsp`, `publish`, `rename` and `version`, and embedded help for each of them.
+		- `lsg` has the commands `lookup`, `lsp`, `publish`, `rename` and `version`, and embedded help for each of them.
 		- Help works offline with closed standard input, without a pager or prompts. `--no-input` makes that default explicit.
 	- ## Commands
 		- ### help
@@ -18,7 +18,7 @@ see-also:: [[lsg/How To/Look Up a Page File]], [[lsg/How To/Edit a Logseq Graph 
 			- `lsg publish` generates a static site from selected namespaces of a garden. [[lsg/Ref/Publish Options]] lists its options and its JSON report, and [[lsg/How To/Publish Selected Namespaces]] walks through a first site.
 			- `lsg publish help`, `lsg publish --help` and `lsg publish -h` show its documentation without garden arguments.
 		- ### rename
-			- `lsg rename OLD NEW [--graph PATH] [--dry-run]` renames the page that `OLD` names and every link, tag, embed and property value that names it, by changing the files on disk. It is the only command that writes to a garden. Rename command below gives its rules.
+			- `lsg rename OLD NEW [--graph PATH] [--dry-run]` renames the page that `OLD` names and every link, tag, embed and property value that names it, by changing the files on disk. It is the only command that writes to a garden. The Rename command section of this page, after Language server, says what the command changes in `logseq/config.edn`, what text it leaves alone and when it refuses.
 			- `lsg rename help`, `lsg rename --help` and `lsg rename -h` show its documentation.
 		- ### version
 			- `lsg version` identifies the build. `lsg version help`, `lsg version --help` and `lsg version -h` show its documentation.
@@ -48,7 +48,7 @@ see-also:: [[lsg/How To/Look Up a Page File]], [[lsg/How To/Edit a Logseq Graph 
 		- ### Lookup
 			- `lsg lookup --format json` returns `command_path: ["lookup"]`, `query`, `diagnostic_count` and `pages`. Each page has `title`, `path`, `relative_path`, `kind` (`page` or `journal`) and `matched_by` (`title`, `alias` or `journal-date`).
 		- ### Rename
-			- `lsg rename --format json` returns `command_path: ["rename"]`, `from`, `to`, `graph`, `dry_run`, `files`, `pages` and `merges`. Each file has `path` and `new_path` relative to the garden, `replacements`, the number of text ranges it changes, and `renamed` and `deleted`. Each page has the `path` of its file and the title it goes `from` and `to`. Each merge has `path`, `from`, `into_path` and `into`.
+			- `lsg rename --format json` returns `command_path: ["rename"]`, `from`, `to`, `graph`, `dry_run`, `files`, `pages` and `merges`. Each file has `path`, its path relative to the garden; `new_path`, its path after the rename, or null when a merge deletes it; `replacements`, the number of text ranges the rename changes in it; `renamed`, true when the file gets a new name; and `deleted`, true when a merge deletes it. Each page has `path`, its file, and `from` and `to`, its old and new titles. Each merge has `path` and `from`, the file and title of the page the merge deletes, and `into_path` and `into`, the file and title of the page that receives its blocks.
 		- ### Publish
 			- [[lsg/Ref/Publish Options]] lists the fields of `lsg publish --format json`.
 		- ### Compatibility
@@ -188,7 +188,7 @@ see-also:: [[lsg/How To/Look Up a Page File]], [[lsg/How To/Edit a Logseq Graph 
 		  | --- | --- |
 		  | 0 | Success, including early termination when a downstream pipe closes |
 		  | 1 | Generation failed, a lookup or rename matched no page or could not read the garden, a rename was refused or failed, output could not be written, or an `lsg lsp` session ended without `shutdown` |
-		  | 2 | Invalid arguments, an unknown command, or an unknown section |
+		  | 2 | Invalid arguments, an unknown command, an unknown section, or `lsg rename` without `--graph` outside a garden |
 		- Successful results go to stdout and diagnostics go to stderr. `lsg lsp` writes only LSP messages to stdout. Invalid invocations leave stdout empty, including with `--format json`, and an error writes no JSON document.
 		- Output contains no terminal control sequences and never depends on a TTY.
 		- `lsg rename` without `--dry-run` is the only command that changes garden files.
