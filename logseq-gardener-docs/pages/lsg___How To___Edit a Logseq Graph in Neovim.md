@@ -77,6 +77,7 @@ see-also:: [[lsg/Ref/Command Line]], [[lsg/Ref/Language Server/Performance]], [[
 				- `inlay_hints`: show a referenced block's text after the reference;
 				- `codelens`: show the count of pages under a namespace page on its first line;
 				- `highlight`: give highlighted text, `^^text^^` or `==text==`, Logseq's yellow background;
+				- `strikethrough`: draw a line through the first line of a `DONE`, `CANCELED` or `CANCELLED` block, as Logseq does. Turn it off if the line makes finished tasks hard to read. Only Markdown buffers change, so deprecated code in other files keeps its line;
 				- `keep_format`: save a Logseq page without LazyVim's Markdown formatter, so your tabs and bullets stay as Logseq writes them;
 				- `editing`: Logseq's outline keys;
 				- `hide_path_source`: turn off blink.cmp's file path completion in a graph, where the server completes links to asset files;
