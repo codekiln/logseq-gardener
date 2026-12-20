@@ -39,6 +39,32 @@ local function cursor_on(needle, offset)
   fail("pages/Recipes.md has no " .. needle)
 end
 
+-- Give a block of the page its own `id::` and a block a planning date, and wait until the server
+-- sees them.
+for lnum, line in ipairs(vim.api.nvim_buf_get_lines(buf, 0, -1, false)) do
+  if line == "- Ideas" then
+    vim.api.nvim_buf_set_lines(buf, lnum, lnum, false, {
+      "  id:: 66f1a2b0-0000-4000-8000-000000000005",
+      "\t- TODO Plant a quince",
+      "\t  SCHEDULED: <2026-01-03 Sat>",
+    })
+    break
+  end
+end
+if not vim.wait(20000, function()
+  local params = vim.lsp.util.make_position_params(0, client.offset_encoding)
+  for lnum, line in ipairs(vim.api.nvim_buf_get_lines(buf, 0, -1, false)) do
+    local col = line:find("66f1a2b0-0000-4000-8000-000000000005", 1, true)
+    if col then
+      params.position = { line = lnum - 1, character = col + 1 }
+    end
+  end
+  local answer = client:request_sync("textDocument/documentHighlight", params, 1000, buf)
+  return answer and type(answer.result) == "table" and #answer.result > 0
+end, 100) then
+  fail("the server highlighted nothing on the new id:: value")
+end
+
 local function yank(keys)
   vim.fn.setreg('"', "")
   vim.api.nvim_feedkeys(vim.keycode(keys), "mtx", false)
@@ -56,6 +82,20 @@ local cases = {
     "((66f1a2b0-0000-4000-8000-000000000002))",
     "((66f1a2b0-0000-4000-8000-000000000002))",
   },
+  -- The link of `[label]([[Page]])` is the `[[Page]]` inside the parentheses.
+  { "[[Fruit/Pear]])", 3, "Fruit/Pear", "[[Fruit/Pear]]", "[[Fruit/Pear]]" },
+  -- A block's own `id::` value names the block.
+  {
+    "66f1a2b0-0000-4000-8000-000000000005",
+    4,
+    "66f1a2b0-0000-4000-8000-000000000005",
+    "66f1a2b0-0000-4000-8000-000000000005",
+    "((66f1a2b0-0000-4000-8000-000000000005))",
+  },
+  -- A property key names the page Logseq makes for the key.
+  { "type:: recipe", 1, "type", "type", "[[type]]" },
+  -- A planning date names its day's journal, but has no reference to paste.
+  { "<2026-01-03 Sat>", 3, "<2026-01-03 Sat>", "<2026-01-03 Sat>", "" },
 }
 for _, case in ipairs(cases) do
   local needle, offset, inner, around, reference = unpack(case)
@@ -76,7 +116,7 @@ for _, case in ipairs(cases) do
     fail(("\\yl on %s copied %q, expected %q"):format(needle, vim.fn.getreg('"'), reference))
   end
 end
-say("yir, yar and \\yl copy the name, the whole link and the reference of [[Malus]], #[[multi word]], #sweet and a ((block ref))")
+say("yir, yar and \\yl copy the name, the whole link and the reference of [[Malus]], #[[multi word]], #sweet, a ((block ref)), [label]([[Page]]), an id:: value, a property key and a planning date")
 
 -- `var` selects the link in visual mode, and `cir` changes the page name inside the brackets.
 cursor_on("[[Fruit/Apple]]", 3)
@@ -105,26 +145,53 @@ say("dar on plain text changes nothing")
 -- `\l` lists what can be done with the link, with each entry's own key, and offers the server's
 -- code action that creates the page when the page has no file. This check runs without LazyVim,
 -- so the menu shows Neovim's default LSP keys.
-local items
-local original_select = vim.ui.select
-vim.ui.select = function(entries, opts, on_choice)
-  items = {}
-  for _, entry in ipairs(entries) do
-    items[#items + 1] = opts.format_item(entry)
+local function menu_on(needle, offset)
+  local items
+  local original_select = vim.ui.select
+  vim.ui.select = function(entries, opts, on_choice)
+    items = {}
+    for _, entry in ipairs(entries) do
+      items[#items + 1] = opts.format_item(entry)
+    end
+    on_choice(nil)
   end
-  on_choice(nil)
+  cursor_on(needle, offset)
+  vim.api.nvim_feedkeys(vim.keycode("\\l"), "mtx", false)
+  vim.ui.select = original_select
+  if not items then
+    fail("\\l showed no menu on " .. needle)
+  end
+  return table.concat(items, "\n")
 end
-cursor_on("[[Fruit/Quince]]", 3)
-vim.api.nvim_feedkeys(vim.keycode("\\l"), "mtx", false)
-vim.ui.select = original_select
-if not items then
-  fail("\\l showed no menu on [[Fruit/Quince]]")
-end
-local menu = table.concat(items, "\n")
+
+local menu = menu_on("[[Fruit/Quince]]", 3)
 for _, want in ipairs({ "Open the page  CTRL-]", "List its references  grr", "Rename the page  grn", "Copy its reference  \\yl", "Create the page Fruit/Quince  gra" }) do
   if not menu:find(want, 1, true) then
     fail("\\l on [[Fruit/Quince]] lacks " .. want .. ":\n" .. menu)
   end
 end
 say("\\l on [[Fruit/Quince]] lists open, references, hover, rename, copy and creating the page")
+
+-- On a block's own `id::` value, the menu acts on the block, which has no name to rename.
+menu = menu_on("66f1a2b0-0000-4000-8000-000000000005", 4)
+if not menu:find("Open the block", 1, true) or menu:find("Rename", 1, true) then
+  fail("\\l on an id:: value did not act on the block:\n" .. menu)
+end
+say("\\l on an id:: value opens the block and offers no rename")
+
+-- The menu shows the key the person set for copying the reference, and none when it is unset.
+local lsg = require("lsg")
+local copy_link = lsg.config.keys.copy_link
+lsg.config.keys.copy_link = "gy"
+menu = menu_on("[[Fruit/Quince]]", 3)
+if not menu:find("Copy its reference  gy", 1, true) then
+  fail("\\l with copy_link = gy shows:\n" .. menu)
+end
+lsg.config.keys.copy_link = false
+menu = menu_on("[[Fruit/Quince]]", 3)
+if not menu:find("Copy its reference  \n", 1, true) then
+  fail("\\l with copy_link = false shows:\n" .. menu)
+end
+lsg.config.keys.copy_link = copy_link
+say("\\l shows the key set for copy_link, and no key when it is unset")
 vim.cmd("qall!")
