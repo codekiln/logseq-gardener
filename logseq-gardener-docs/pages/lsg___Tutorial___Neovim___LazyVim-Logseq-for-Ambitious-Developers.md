@@ -1,5 +1,5 @@
 tags:: [[Diataxis/Tutorial]]
-see-also:: [[lsg/How To/Edit a Logseq Graph in Neovim]], [[lsg/Ref/Neovim Cheat Sheet]]
+see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Ref/Neovim-Cheat-Sheet]]
 
 - # LazyVim Logseq for Ambitious Developers
 	- ## What This Is
@@ -72,7 +72,7 @@ see-also:: [[lsg/How To/Edit a Logseq Graph in Neovim]], [[lsg/Ref/Neovim Cheat 
 			- 07 Tag and Reference Blocks, planned.
 			- 08 Track Tasks, planned.
 			- 09 Tend the Garden, planned.
-		- [[lsg/LazyVim-Logseq-Book-Plan]] says what each lesson covers. [[lsg/Ref/Neovim Cheat Sheet]] is the page to keep open beside Neovim. [[lsg/Ref/Logseq-Desktop-in-Neovim]] lists what Logseq's app does and how to do each thing in Neovim.
+		- [[lsg/LazyVim-Logseq-Book-Plan]] says what each lesson covers. [[lsg/Ref/Neovim-Cheat-Sheet]] is the page to keep open beside Neovim. [[lsg/Ref/Logseq-Desktop-in-Neovim]] lists what Logseq's app does and how to do each thing in Neovim.
 	- ## How The Keymaps Are Grouped
 		- A [[lsg/Keymap]] is a key or a short sequence of keys that runs an action, such as `gd` or `\jj`. Each keymap these lessons introduce comes from LazyVim or from logseq-gardener, and once you know which, you can guess what it does.
 			- LazyVim's own keymaps work in a graph as they do in code: `gd` goes to a definition, `K` shows what is under the cursor, `gr` lists references and `<Space>cr` renames. A link's page is its definition.

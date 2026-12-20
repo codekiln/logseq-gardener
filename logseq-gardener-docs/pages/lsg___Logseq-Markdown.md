@@ -17,4 +17,4 @@ see-also:: [[lsg/Block]], [[lsg/Graph]]
 		  ```
 		- In this file, `tags:: [[Recipes]]` is a property of the page. `collapsed:: true` is a property of the parent block and starts it folded. The parent block has two lines of text and one child block.
 	- Logseq's Markdown also adds `[[Page Name]]`, which links a page and makes the page if it doesn't exist yet, and `((id))`, which refers to another block by its id.
-	- Logseq 0.10.15 reads the text before the first `- ` line as the page's properties in [`deps/graph-parser/src/logseq/graph_parser/block.cljs`](https://github.com/logseq/logseq/blob/0.10.15/deps/graph-parser/src/logseq/graph_parser/block.cljs#L515-L550). [[lsg/Ref/Logseq Compatibility/Page Outline]] compares the outline on lsg's published site with the outline in Logseq's app.
+	- Logseq 0.10.15 reads the text before the first `- ` line as the page's properties in [`deps/graph-parser/src/logseq/graph_parser/block.cljs`](https://github.com/logseq/logseq/blob/0.10.15/deps/graph-parser/src/logseq/graph_parser/block.cljs#L515-L550). [[lsg/Ref/Logseq-Compatibility/Page-Outline]] compares the outline on lsg's published site with the outline in Logseq's app.
