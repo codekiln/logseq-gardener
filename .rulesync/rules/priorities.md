@@ -1,7 +1,7 @@
 ---
 root: false
 targets: ["*"]
-description: "The standing priorities for work on lsg: the LazyVim Logseq book, and open pull requests that must not go stale"
+description: "The standing priorities for work on lsg: the LazyVim Logseq book, open pull requests that must not go stale, and merging without waiting on codekiln"
 ---
 
 # Standing priorities for work on lsg
@@ -23,8 +23,19 @@ codekiln set this priority on 2026-12-19, after asking agent sessions on more th
 
 Merge or close the open pull requests before anyone starts a new issue. Among them, the book's pull requests come first.
 
-- Before a manager starts a worker on a new issue, the manager runs `gh pr list` and gives a worker to each open pull request that no session is working on. The worker answers its review comments, fixes its failing checks and resolves its conflicts, and merges it once a review round is clean, no thread is open and CI passes. If the work is no longer wanted, the worker closes the pull request with a comment that says where the work went.
+- Before a manager starts a worker on a new issue, the manager runs `gh pr list` and gives a worker to each open pull request that no session is working on. The worker answers its review comments, fixes its failing checks and resolves its conflicts, and merges it as the next section says. If the work is no longer wanted, the worker closes the pull request with a comment that says where the work went.
 - When a pull request has had no commit, review or comment for eight hours, it is stale, and the manager gives it a worker without waiting for codekiln. Eight hours is also when a claim branch expires in [Claim work before starting it](work-claims.md).
 - When a session stops before its pull request merges, it comments on the pull request with what the pull request still needs, as [Claim work before starting it](work-claims.md) says. A session that has a manager also sends the manager the pull request's link.
 
 codekiln set this priority on 2026-12-19, after seeing how many pull requests were open and unmerged.
+
+## Merge without waiting on codekiln
+
+codekiln gives feedback on merged, released work, so a pull request keeps moving without them.
+
+- When a review comment questions design or behavior, take the option you recommend, and record the choice and the reason in the pull request's description.
+- Merge once no review thread is open and CI passes.
+- codekiln's feedback on the released result becomes a new issue.
+- A pull request waits on codekiln only for a decision that is always theirs: credentials, production, an outward action in their name, or anything auto mode guards.
+
+codekiln set this priority on 2026-12-19: "i would prefer to get full drafts, fully merged and released, and then provide feedback on those, rather than hold up the pr process. i want things to move along at a good clip."
