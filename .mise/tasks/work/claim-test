@@ -4,9 +4,9 @@
 set -euo pipefail
 
 # Runs work:claim against a stand-in for gh that answers from fixed GitHub data and records every
-# call, so the test needs no network and changes nothing on GitHub. In each case issue #7 is open
-# and unassigned, has no pull request, and already has a claim/7 branch, and its history holds a
-# "status: in progress" label event from long ago.
+# call, so the test needs no network and changes nothing on GitHub. In the takeover cases, issue #7
+# is open and unassigned, has no pull request, and already has a claim/7 branch, and its history
+# holds a "status: in progress" label event from long ago.
 
 task="$(git rev-parse --show-toplevel)/.mise/tasks/work/claim"
 dir=$(mktemp -d)
@@ -68,8 +68,9 @@ grep -q -- "-X DELETE repos/codekiln/logseq-gardener/git/refs/heads/claim/7" "$d
   exit 1
 }
 
-# A pull request counts as a claim only when it links the issue. Each case below lists one open pull
-# request and lets work:claim create claim/7, so the claim fails only because of that pull request.
+# work:claim counts an open pull request as a claim only when the pull request links the issue. In
+# each case below, the stand-in for gh reports one open pull request and lets work:claim create
+# claim/7, so when work:claim refuses #7, that pull request is the reason.
 claim_with_pr() {
   rm -f "$dir/calls"
   STUB_DIR="$dir" STUB_LABELS='[]' STUB_CREATE_OK=1 STUB_PRS="$1" PATH="$dir:$PATH" "$task" 7 >/dev/null 2>"$dir/stderr"
