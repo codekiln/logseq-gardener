@@ -38,10 +38,10 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			- Press `Ctrl-i` ([`:help CTRL-I`](https://vimhelp.org/motion.txt.html#CTRL-I)). You're back on the install page's block: `Ctrl-i` goes forward along the jump list, the way `Ctrl-o` went back. Press `Ctrl-o` to return to the embed.
 			- Here's the whole trip of steps 2 to 5:
 				- ```text
-				  this lesson ──gd──▶ Install with mise    ──Ctrl-o──▶ this lesson
-				  this lesson ──gd──▶ Neovim Cheat Sheet   ──Ctrl-o──▶ this lesson
-				  this lesson ──gd──▶ the embedded block   ──Ctrl-o──▶ this lesson
-				this lesson ──Ctrl-i──▶ the embedded block ──Ctrl-o──▶ this lesson
+				  this lesson ──gd─────▶ Install with mise   ──Ctrl-o──▶ this lesson
+				  this lesson ──gd─────▶ Neovim Cheat Sheet  ──Ctrl-o──▶ this lesson
+				  this lesson ──gd─────▶ the embedded block  ──Ctrl-o──▶ this lesson
+				  this lesson ──Ctrl-i─▶ the embedded block  ──Ctrl-o──▶ this lesson
 				  ```
 			- `Ctrl-o` is the key I press most in a garden. I follow any link that looks interesting, because I know `Ctrl-o` brings me back.
 	- ## What You've Learned
