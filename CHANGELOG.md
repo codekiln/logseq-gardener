@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.147](https://github.com/codekiln/logseq-gardener/compare/v0.0.146...v0.0.147) - 2026-12-20
+
+### Added
+
+- *(release)* write changelog entries for readers from pull request descriptions (#1282)
+
 ## [0.0.146](https://github.com/codekiln/logseq-gardener/compare/v0.0.145...v0.0.146) - 2026-12-19
 
 - Fixed `.` after `o` on a block with properties: the repeated block now opens after the properties, as `o` does (#1262)
