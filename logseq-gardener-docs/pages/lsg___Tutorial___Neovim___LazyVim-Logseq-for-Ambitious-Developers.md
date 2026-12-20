@@ -63,7 +63,7 @@ see-also:: [[lsg/How To/Edit a Logseq Graph in Neovim]], [[lsg/Ref/Neovim Cheat 
 		- ### Navigate
 			- In this part you move around the pages of this documentation graph, starting with the lesson pages themselves, and you save nothing. Each lesson ends with the cursor on the link to the next one.
 			- [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/02-Follow-a-Link-and-Come-Back]]: peek at a page with `K`, follow links with `gd`, and come back with `Ctrl-o`.
-			- 03 See What Links Here, planned.
+			- [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/03-See-What-Links-Here]]: list the places that link to a page with `gr`, the places that name it without a link with `\u`, and the pages under a namespace with `\h`.
 			- 04 Find a Page, a Keymap and a Fold, planned.
 		- ### Write
 			- In this part you write in your own graph, with the lesson open beside it, as the section Read the Lessons Beside Your Editor above describes.
@@ -72,7 +72,7 @@ see-also:: [[lsg/How To/Edit a Logseq Graph in Neovim]], [[lsg/Ref/Neovim Cheat 
 			- 07 Tag and Reference Blocks, planned.
 			- 08 Track Tasks, planned.
 			- 09 Tend the Garden, planned.
-		- [[lsg/LazyVim-Logseq-Book-Plan]] says what each lesson covers. [[lsg/Ref/Neovim Cheat Sheet]] is the page to keep open beside Neovim.
+		- [[lsg/LazyVim-Logseq-Book-Plan]] says what each lesson covers. [[lsg/Ref/Neovim Cheat Sheet]] is the page to keep open beside Neovim. [[lsg/Ref/Logseq-Desktop-in-Neovim]] lists what Logseq's app does and how to do each thing in Neovim.
 	- ## How The Keymaps Are Grouped
 		- A [[lsg/Keymap]] is a key or a short sequence of keys that runs an action, such as `gd` or `\jj`. Each keymap these lessons introduce comes from LazyVim or from logseq-gardener, and once you know which, you can guess what it does.
 			- LazyVim's own keymaps work in a graph as they do in code: `gd` goes to a definition, `K` shows what is under the cursor, `gr` lists references and `<Space>cr` renames. A link's page is its definition.
