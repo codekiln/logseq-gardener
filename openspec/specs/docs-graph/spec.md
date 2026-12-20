@@ -191,10 +191,10 @@ The docs graph's home page, `lsg`, SHALL say in its first block that `lsg` helps
 - **WHEN** `mise run docs:site` publishes the docs graph and a reader opens the site's home page
 - **THEN** the first section after the opening paragraph links the LazyVim Logseq book, before any section about the command line
 
-#### Scenario: Follow Links Between Pages still finds its targets
+#### Scenario: Follow Links Between Pages starts at Get started
 
-- **WHEN** a reader follows "Follow Links Between Pages" from `lsg.md`
-- **THEN** the page has a `Get started` heading with the link `[[lsg/How To/Install with mise]]` and the embed of its install block
+- **WHEN** a reader starts the lesson `lsg/Tutorial/Neovim/Follow Links Between Pages`, which opens `lsg.md`
+- **THEN** `lsg.md` has a `Get started` heading with the link `[[lsg/How To/Install with mise]]` and the embed of its install block
 
 ### Requirement: The book opens with why Logseq and Neovim
 
