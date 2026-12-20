@@ -923,8 +923,9 @@ impl Renderer<'_> {
             self.html.push_str(&heading(size, false, self.in_reference));
         }
         // Logseq 0.10.15 gives a task's title the marker word in lower case as its class, such
-        // as `done`, `canceled` or `cancelled` (frontend/components/block.cljs, lines 1965-1967),
-        // so a garden's `custom.css` rule for `.done` styles the published task too.
+        // as `done`, `canceled` or `cancelled`, so a garden's `custom.css` rule for `.done` styles
+        // the published task too:
+        // https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/block.cljs#L1965-L1967
         let class = task.marker.map(|marker| {
             task.word
                 .filter(|word| TaskMarker::parse(word) == Some(marker))
