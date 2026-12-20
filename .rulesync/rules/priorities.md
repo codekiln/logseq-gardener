@@ -23,8 +23,8 @@ codekiln set this priority on 2026-12-19, after asking agent sessions on more th
 
 Merge or close the open pull requests before anyone starts a new issue. Among them, the book's pull requests come first.
 
-- Before a manager starts a worker on a new issue, the manager runs `gh pr list` and gives each open pull request a worker that will merge it or close it.
-- A pull request with no commit, review or comment for eight hours is stale, the same age at which a claim expires in [Claim work before starting it](work-claims.md). Give it a worker, or close it with a comment that says where the work went.
-- A session that stops before its pull request merges writes in its manager's work log which pull request is open and what it still needs.
+- Before a manager starts a worker on a new issue, the manager runs `gh pr list` and gives each open pull request a worker. The worker answers its review comments, fixes its failing checks and resolves its conflicts, and merges it once a review round is clean, no thread is open and CI passes. If the work is no longer wanted, the worker closes the pull request with a comment that says where the work went.
+- When a pull request has had no commit, review or comment for eight hours, it is stale, and the manager gives it a worker without waiting for codekiln. Eight hours is also when a claim branch expires in [Claim work before starting it](work-claims.md).
+- When a session stops before its pull request merges, it comments on the pull request with what the pull request still needs, as [Claim work before starting it](work-claims.md) says. A session that has a manager also sends the manager the pull request's link.
 
 codekiln set this priority on 2026-12-19, after seeing how many pull requests were open and unmerged.
