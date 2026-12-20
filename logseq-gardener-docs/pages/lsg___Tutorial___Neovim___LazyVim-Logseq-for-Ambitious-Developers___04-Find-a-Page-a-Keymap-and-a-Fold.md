@@ -8,7 +8,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 	- ## Prerequisites
 		- [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/03-See-What-Links-Here]] is done, and its last step opened this page in Neovim.
 	- ## Learning Goals
-		- You'll open any page of the graph by typing part of its name, and a page beside the one you're on.
+		- You'll open any page of the graph by typing part of its name, or another page in the same namespace as the one you're on.
 		- You'll find a keymap when you remember what it does but not its keys.
 		- You'll jump to a heading of a long page, and fold and unfold [[lsg/Block]]s the way Logseq does.
 	- ## Steps
@@ -23,8 +23,8 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			- Press `\p`, for **p**age. `\` is LazyVim's [[lsg/Local-Leader]], as in lesson 03. The command line opens in a box in the middle of the screen with `Lsg page ` already typed, and a menu lists the graph's page names as you type.
 			- Type `Cherry`. The first name in the menu is [[Foods/Fruits/Cherry]]. Press `Tab` to put it on the command line, then Enter. You're on the cherry page.
 			- `:Lsg page` also makes a page that doesn't exist yet, which you'll use in the Write part.
-		- ### 3. Open a page beside this one
-			- On the cherry page, press `\P`, the capital of `\p`, for a **P**age beside this one. The command line opens with `Lsg page Foods/Fruits/`, the cherry page's [[lsg/Namespace]] already typed, and the menu lists the pages beside it.
+		- ### 3. Open another page in the same namespace
+			- On the cherry page, press `\P`, the capital of `\p`, for a **P**age with the same **P**arent. The command line opens with `Lsg page Foods/Fruits/`, the cherry page's [[lsg/Namespace]] already typed, and the menu lists the other pages in it.
 			- Type `Ap`, press `Tab` to complete the name of [[Foods/Fruits/Apple]], then Enter. You're on the apple page.
 			- Press `Ctrl-o` twice to come back here: once to the cherry page, and once to this page.
 		- ### 4. Jump to a heading of this page
@@ -41,7 +41,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 	- ## What You've Learned
 		- You can find your way around a garden too big to read from the top. `\p` and `\P` open a page by name, `<Space>sk` finds a keymap by what it does, `<Space>ss` jumps to a block of the page, and the `z` keys fold blocks, keeping Logseq's `collapsed::` up to date.
 		- Answer from memory, then open the answer to check, now with `za`:
-			- How do you open the page beside the one you're on?
+			- How do you open another page in the same namespace as the one you're on?
 				- Answer
 				  collapsed:: true
 					- `\P`, which types the page's namespace after `:Lsg page `.
