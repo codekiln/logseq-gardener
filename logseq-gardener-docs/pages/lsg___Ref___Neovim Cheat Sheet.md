@@ -30,7 +30,7 @@ see-also:: [[lsg/How To/Edit a Logseq Graph in Neovim]], [[lsg/Tutorial/Neovim/F
 		  | Open or create a page in this page's namespace | `\P` | |
 		  | Pick a page under this page | `\h` | Hierarchy |
 		  | List this page's unlinked references | `\u`, then `]q` and `[q` | Unlinked references |
-		  | Open the page under the cursor in a split above | `Ctrl-w ]` | Shift-click a link |
+		  | Open the linked page under the cursor in a split | `Ctrl-w ]` | Shift-click a link |
 		- `gd` on a link to a page with no file opens a new buffer at the path Logseq would create. The file appears when you save it.
 		- `gr` on a journal also lists the tasks scheduled or due that day. On a `{{query …}}` it lists the blocks the query matches.
 	- ## Open journals
