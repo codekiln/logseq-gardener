@@ -579,8 +579,8 @@ end
 M.indent_outdent_block = indent_outdent_block
 M.move_block = move_block
 
--- Give a new, empty buffer of a page with no file one empty bullet, as Logseq saves an empty block.
--- The file appears when the person saves the buffer.
+-- Give a new, empty buffer of a page with no file one empty bullet, as Logseq shows an empty page.
+-- The buffer stays unmodified, so the file appears only once the person types and saves.
 ---@param buf integer
 function M.seed_bullet(buf)
   if not vim.api.nvim_buf_is_valid(buf) or vim.bo[buf].modified then
@@ -594,8 +594,7 @@ function M.seed_bullet(buf)
     return
   end
   vim.api.nvim_buf_set_lines(buf, 0, -1, false, { "-" })
-  -- The bullet is what Logseq shows for an empty page, not an edit: Logseq makes the file only
-  -- once you type, so `:wall` after a visit leaves no file behind.
+  -- Logseq writes a page's file only once you type, so `:wall` skips a page you only opened.
   vim.bo[buf].modified = false
 end
 

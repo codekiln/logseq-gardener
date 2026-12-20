@@ -43,7 +43,7 @@ expect({ "-" }, ":Lsg journal today")
 if vim.uv.fs_stat(garden .. "/journals/" .. today .. ".md") then
   fail(":Lsg journal today wrote a file")
 end
--- The bullet is no edit, so `:wall` after a visit leaves no file, as in Logseq.
+-- Opening the day leaves the buffer unmodified, so `:wall` writes no file until you type, as in Logseq.
 if vim.bo.modified then
   fail(":Lsg journal today left the buffer modified")
 end
