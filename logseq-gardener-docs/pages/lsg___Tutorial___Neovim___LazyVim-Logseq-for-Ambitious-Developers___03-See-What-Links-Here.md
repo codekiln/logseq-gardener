@@ -15,13 +15,13 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 		- ### Where you are
 			- In Neovim, on this page, in Normal mode: the bottom left shows `NORMAL`. The tab bar shows `lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___03-See-What-Links-Here.md`. You came here with `gd` from the end of lesson 02.
 			- The steps use the example pages under [[Foods/Fruits]], one page each for an apple, a banana and a cherry.
-		- ### 1. List the pages that link to a page
+		- ### 1. List what links to a page from its link
 			- [[Foods/Fruits/Banana]] is the example page about bananas, and other pages link to it.
 			- Type `/Banana]` and press Enter. The cursor lands inside the link to the banana page.
 			- Press `gr`, for **g**o to **r**eferences. LazyVim maps `gr` to the references of the word under the cursor ([LazyVim's LSP keymaps](https://www.lazyvim.org/keymaps#lsp)), and on a link, logseq-gardener lists every place in the graph that links to the page the link names. A picker titled `Lsp References` opens, with one line for each of those places and a preview of the selected one beside the list. The list also holds the first line of `Foods___Fruits___Banana.md`, the banana page's own file, because `gd` on the link goes there.
 			- The picker is snacks.nvim's, the one LazyVim uses: typing filters the list, and Enter opens the selected line ([snacks.nvim picker](https://github.com/folke/snacks.nvim/blob/main/docs/picker.md)). Type `smoothie`. The line on [[Foods/Fruits/Apple]], `Goes well with [[Foods/Fruits/Banana]] in a smoothie`, moves to the top of the list and is selected. A longer line can stay in the list below it, because the filter matches the letters you type in order, even with other letters between them. Press Enter to open the apple page on that line.
 			- Press `Ctrl-o` to come back to the link to the banana page, as you did in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/02-Follow-a-Link-and-Come-Back]].
-		- ### 2. List the pages that link to this page
+		- ### 2. List what links to the page you're on
 			- Put the cursor on any word of this sentence and press `gr`. With the cursor in plain text, logseq-gardener lists the places that link to the page you're on, this lesson.
 			- Type `02-Follow` and press Enter. You're on the last line of lesson 02, the one that sent you here. Press `Ctrl-o` to come back.
 			- Logseq lists the same places under Linked References at the bottom of the page. In Neovim they're one keymap away from any line, so I press `gr` whenever I wonder where else a page comes up.
