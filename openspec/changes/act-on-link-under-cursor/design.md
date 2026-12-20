@@ -1,6 +1,6 @@
 ## Context
 
-lsg's server already knows which link the cursor is on: go to definition, references, hover, rename, code actions and document highlight all start from the page or block the cursor names. In Neovim, a person who wants the link itself has only Vim's bracket objects: `yi[` on `[[Page]]` copies `[Page]`, and a tag such as `#sweet` or `#[[multi word]]` has no object at all. LazyVim installs mini.ai, which maps `i` and `a` in operator-pending and visual mode and reads the next key as the object's name; it uses `il` and `al` for "the last object", as in `vil(`, and Neovim 0.13 adds `il` for the current line and `al` for the whole buffer.
+lsg's server already knows which link the cursor is on: go to definition, references, hover, rename, code actions and document highlight all start from the page or block the cursor names. In Neovim, a person who wants the link itself has only Vim's bracket objects: with the cursor on the page name, `yi[` copies `Page` and `ya[` copies `[Page]`, so the whole link takes `2ya[`, and a tag such as `#sweet` or `#[[multi word]]` has no object at all. LazyVim installs mini.ai, which maps `i` and `a` in operator-pending and visual mode and reads the next key as the object's name; it uses `il` and `al` for "the last object", as in `vil(`, and Neovim 0.13 adds `il` for the current line and `al` for the whole buffer.
 
 ## Goals / Non-Goals
 
@@ -35,11 +35,11 @@ Alternatives considered:
 
 ### `\yl` copies the link as a reference
 
-`\yl`, for **y**ank **l**ink, sits beside `\yr` and `\ye` in the group at `\y`, which this change renames from `copy block` to `copy`. A tag copies as `[[tag]]`, because a person pastes a reference to the page, and `#` would make the pasted text a tag. A planning date such as `<2026-12-20 Sun>` names a journal but is not a reference, so `\yl` says that no link is under the cursor there.
+`\yl`, for **y**ank **l**ink, sits beside `\yr` and `\ye` in the group at `\y`, which this change renames from `copy block` to `copy`. A tag copies as `[[tag]]`, because a person pastes a reference to the page, and `#` would make the pasted text a tag. `[label]([[Page]])` copies as the `[[Page]]` inside its parentheses. A block's own `id::` value copies as `((id))`, because the server marks it as the block's declaration and the value names the block. A planning date such as `<2026-12-20 Sun>` names a journal but is not a reference, so `\yl` says that no link is under the cursor there.
 
 ### `\l` opens a menu that shows each action's own key
 
-`\l`, for **l**ink, shows `vim.ui.select` with open, references, hover with hierarchy, rename, copy (`\yl`) and the code actions the server offers on the link, such as creating a page that has no file. Each entry shows its key, so a person who opens the menu a few times learns the keys and stops needing it. The menu shows the keys a person can press in their setup. When LazyVim is loaded, they are LazyVim's: `gd`, `gr`, `K`, `<leader>cr` and `<leader>ca`. Otherwise they are Neovim's defaults from `:help lsp-defaults`: `CTRL-]`, `grr`, `K`, `grn` and `gra`. LazyVim draws `vim.ui.select` with its own picker. A which-key group would show the same keys but could not list the code actions, which depend on the link.
+`\l`, for **l**ink, opens a menu of what a person can do with the link: open it, list its references, show its hover and the page's hierarchy, rename the page, copy its reference with `\yl`, and run each code action the server offers on the link, such as creating a page that has no file. lsg draws the menu with `vim.ui.select`, which LazyVim shows in its own picker. Each entry shows its key, so a person who opens the menu a few times learns the keys and stops needing it. The menu shows the keys a person can press in their setup. When LazyVim is loaded, they are LazyVim's: `gd`, `gr`, `K`, `<leader>cr` and `<leader>ca`. Otherwise they are Neovim's defaults from `:help lsp-defaults`: `CTRL-]`, `grr`, `K`, `grn` and `gra`. The copy entry shows the key set for `copy_link`, with `<localleader>` written as the person's `maplocalleader`, and no key when `copy_link` is `false`. A which-key group would show the same keys but could not list the code actions, which depend on the link.
 
 ## Risks / Trade-offs
 
