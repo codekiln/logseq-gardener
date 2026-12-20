@@ -17,7 +17,9 @@ bullets under `## Chapters` and dialogue timestamps seek the player, which shows
 trail, and that a page whose module fails keeps its own recording. A third garden turns on
 sequence-header: the header shows a page's previous and next links, keyboard focus reaches them, a
 phone shows arrows alone, the links follow navigation and Back, and a page outside the sequence
-requests no plugin code. Another garden turns on ableton-set: a Set page shows one column per track with
+requests no plugin code. Another turns on page-maturity: a page's stage shows under its title with its
+description as accessible text, the label follows navigation and Back, and a page without a stage requests
+no plugin code. Another garden turns on ableton-set: a Set page shows one column per track with
 the group's track inside the group, each column links to its track page, keyboard focus reaches the
 links, the outline stays below, a phone scrolls the tracks and not the page, the dark theme applies,
 and a track page or a page that is not a Set requests no plugin code. A fourth garden checks that a video, View as slides, a flashcard review,
@@ -520,6 +522,95 @@ SET_PAGES = {
 }
 
 
+MATURITY_PAGES = {
+    'Grow___Bud.md': 'maturity:: Budding\n\n- A revised note. [[Grow/Plain]] [[Grow/Seed]]\n',
+    'Grow___Seed.md': 'maturity:: [[seedling]]\n\n- An early note.\n',
+    'Grow___Plain.md': '- A page without a stage. [[Grow/Bud]]\n',
+}
+
+
+def build_maturity(binary, temp):
+    """A garden that turns on page-maturity in its config.edn, published to temp/site-maturity."""
+    garden = temp / 'maturity'
+    (garden / 'pages').mkdir(parents=True)
+    (garden / 'logseq').mkdir()
+    (garden / 'logseq' / 'config.edn').write_text(
+        '{:publishing/all-pages-public? true :lsg/plugins [:page-maturity]}\n', encoding='utf-8')
+    for name, text in MATURITY_PAGES.items():
+        (garden / 'pages' / name).write_text(text, encoding='utf-8')
+    output = temp / 'site-maturity'
+    subprocess.run([str(binary), 'publish', '--graph', str(garden), '--output', str(output),
+                    '--filename-format', 'triple-lowbar', '--include', 'Grow'],
+                   check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return output
+
+
+def maturity_label(page):
+    return page.evaluate('''() => { const labels = document.querySelectorAll('main .lsg-maturity');
+      if (labels.length !== 1) return labels.length ? { count: labels.length } : null;
+      const label = labels[0], stage = label.querySelector('.lsg-maturity-stage');
+      return { stage: stage.textContent, text: label.textContent, title: label.title,
+        afterTitle: label.previousElementSibling?.tagName === 'H1',
+        shown: getComputedStyle(stage).display !== 'none',
+        descriptionHidden: getComputedStyle(label.querySelector('.lsg-maturity-description')).clipPath !== 'none' }; }''')
+
+
+def check_page_maturity(browser, site, prefix, screenshots, results):
+    """The first-party page-maturity plugin: the label and its description, and navigation."""
+    bud, seed, plain = (route(t) for t in ('Grow/Bud', 'Grow/Seed', 'Grow/Plain'))
+    module = 'plugins/page-maturity/page-maturity.mjs'
+    loaded = "performance.getEntriesByType('resource').some((r) => r.name.includes('lsg-host-'))"
+    shown = "document.querySelector('main .lsg-maturity')"
+
+    # A page without a stage, opened directly, requests no plugin file and shows no label.
+    context = browser.new_context()
+    page = context.new_page()
+    requests = []
+    page.on('request', lambda request: requests.append(request.url))
+    page.goto(prefix + plain, wait_until='load')
+    page.wait_for_function(loaded)
+    page.wait_for_timeout(300)
+    assert not [u for u in requests if '/plugins/page-maturity/' in u], requests
+    assert maturity_label(page) is None
+    context.close()
+    results['maturity_no_plugin_request_without_entry'] = True
+
+    context = browser.new_context(viewport={'width': 1280, 'height': 800})
+    page = context.new_page()
+    errors, requests = [], []
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    page.on('request', lambda request: requests.append(request.url))
+    page.goto(prefix + bud, wait_until='load')
+    page.wait_for_function(shown)
+    label = maturity_label(page)
+    assert label == {'stage': 'Budding', 'text': 'Budding: A note that has been revised and clarified.',
+                     'title': 'A note that has been revised and clarified.', 'afterTitle': True,
+                     'shown': True, 'descriptionHidden': True}, label
+    results['maturity_label'] = label['stage']
+    if screenshots:
+        screenshots.mkdir(parents=True, exist_ok=True)
+        page.screenshot(path=str(screenshots / 'maturity-1-budding.png'))
+
+    # Following a link to a page without a stage removes the label; Back brings it back.
+    follow(page, plain)
+    assert title(page) == 'Grow/Plain'
+    assert maturity_label(page) is None
+    page.go_back()
+    page.wait_for_function("document.querySelector('main h1')?.textContent === 'Grow/Bud'")
+    page.wait_for_function(shown)
+    assert maturity_label(page)['stage'] == 'Budding'
+    results['maturity_navigation_and_back'] = True
+
+    # Another stage replaces the label.
+    follow(page, seed)
+    label = maturity_label(page)
+    assert label and label['stage'] == 'Seedling' and label['title'] == 'An early, rough note.', label
+    assert len([u for u in requests if u.endswith(module)]) == 1, requests
+    assert not errors, errors
+    results['maturity_other_stage'] = True
+    context.close()
+
+
 def build_set(binary, temp):
     """A garden that turns on ableton-set in its config.edn, published to temp/site-set."""
     garden = temp / 'set'
@@ -985,6 +1076,7 @@ def main():
         plain = build(args.binary, temp, [])
         episodes = build_episodes(args.binary, temp)
         sequence = build_sequence(args.binary, temp)
+        maturity = build_maturity(args.binary, temp)
         live_set = build_set(args.binary, temp)
         features = build_features(args.binary, temp)
         installable = build_installable(args.binary, temp)
@@ -1179,6 +1271,7 @@ def main():
                 context.close()
                 check_podcast_episode(browser, episodes, f'{base}/{episodes.name}/', args.screenshots, results)
                 check_sequence_header(browser, sequence, f'{base}/{sequence.name}/', args.screenshots, results)
+                check_page_maturity(browser, maturity, f'{base}/{maturity.name}/', args.screenshots, results)
                 check_ableton_set(browser, live_set, f'{base}/{live_set.name}/', args.screenshots, results)
                 check_page_features(browser, f'{base}/{features.name}/', results)
                 check_installable(browser, installable, install_base, root_base, results)
