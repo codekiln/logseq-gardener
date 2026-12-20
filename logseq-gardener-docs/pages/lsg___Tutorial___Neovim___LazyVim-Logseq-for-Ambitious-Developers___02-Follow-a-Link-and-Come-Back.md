@@ -60,4 +60,4 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				  collapsed:: true
 					- `Ctrl-o`, back along Vim's jump list; `Ctrl-i` goes forward again.
 		- Before you go on, try it on your own: follow links outward from this page for a while, and get back here using only `Ctrl-o`.
-		- Next you'll write in your own graph. In [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/05-Capture-and-Nest-a-Thought]] you open today's journal and capture a thought, with the lesson open beside your editor as [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]] shows under Read the Lessons Beside Your Editor. When they're written, lesson 03 (See What Links Here) and lesson 04 (Find a Page, a Keymap and a Fold) will come before lesson 05.
+		- Next, in the Navigate part, you'll see which pages link to the one you're on: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/03-See-What-Links-Here]]. Put the cursor inside that link and press `gd`, as in step 2.

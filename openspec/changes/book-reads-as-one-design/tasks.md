@@ -26,7 +26,7 @@
 
 ## 4. Lessons 03 and 04, one pull request each
 
-- [ ] 4.1 Lesson 03, See What Links Here, on existing docs pages, including the `Foods/Fruits` examples, rehearsed after lesson 02, and replace lesson 06's explanation of `gr` with a link to lesson 03
+- [x] 4.1 Lesson 03, See What Links Here, on existing docs pages, including the `Foods/Fruits` examples, rehearsed after lesson 02, and replace lesson 06's explanation of `gr` with a link to lesson 03
 - [ ] 4.2 Lesson 04, Find a Page, a Keymap and a Fold, rehearsed after lesson 03, ending with the switch to the Write layout
 
 ## 5. Lessons 05 to 09, one pull request each

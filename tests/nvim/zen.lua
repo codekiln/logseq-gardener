@@ -1,0 +1,86 @@
+-- lsg's switches in LazyVim with snacks.nvim, on pages/Recipes.md of a copy of the LSP fixture
+-- garden: the toggle ids, their `<leader>u` keys, and snacks.nvim's Zen mode setting them while it
+-- is open and putting them back when it closes. Run by `mise run nvim:lazyvim-check`.
+local function fail(message)
+  io.stderr:write("error: " .. message .. "\n")
+  vim.cmd("cquit 1")
+end
+
+local function say(message)
+  io.stdout:write(message .. "\n")
+end
+
+local buf = vim.api.nvim_get_current_buf()
+if not vim.wait(20000, function()
+  return #vim.lsp.get_clients({ name = "logseq_gardener", bufnr = buf }) > 0
+end, 50) then
+  fail("no logseq_gardener client attached")
+end
+
+local function struck()
+  local id = vim.fn.synIDtrans(vim.fn.hlID("@lsp.mod.deprecated.markdown"))
+  return vim.fn.synIDattr(id, "strikethrough") == "1"
+end
+local function highlighted()
+  return next(vim.api.nvim_get_hl(0, { name = "LsgHighlight", link = false })) ~= nil
+end
+local function lenses()
+  return vim.lsp.codelens.is_enabled({ bufnr = buf })
+end
+
+for _, id in ipairs({ "lsg_codelens", "lsg_highlight", "lsg_strikethrough" }) do
+  if not Snacks.toggle.get(id) then
+    fail("Snacks.toggle.get(" .. id .. ") is nil")
+  end
+end
+say("Snacks.toggle.get finds lsg_codelens, lsg_highlight and lsg_strikethrough")
+
+-- The keys sit beside LazyVim's `<leader>u` switches, in the Logseq graph buffer only.
+for lhs, name in pairs({ ["<leader>uX"] = "Line Through Finished Tasks", ["<leader>uH"] = "Logseq Highlights" }) do
+  local map = vim.fn.maparg(vim.keycode(lhs), "n", false, true)
+  if map.buffer ~= 1 or map.desc ~= "Toggle " .. name then
+    fail(lhs .. " is " .. vim.inspect(map))
+  end
+end
+if not struck() or not highlighted() then
+  fail("with the defaults, the line or the highlight is off")
+end
+vim.api.nvim_feedkeys(vim.keycode("<leader>uX"), "mx", false)
+if struck() or require("lsg").config.strikethrough then
+  fail("<leader>uX left the line through finished tasks")
+end
+vim.api.nvim_feedkeys(vim.keycode("<leader>uX"), "mx", false)
+if not struck() then
+  fail("a second <leader>uX did not bring the line back")
+end
+vim.api.nvim_feedkeys(vim.keycode("<leader>uH"), "mx", false)
+if highlighted() then
+  fail("<leader>uH left LsgHighlight defined: " .. vim.inspect(vim.api.nvim_get_hl(0, { name = "LsgHighlight" })))
+end
+vim.api.nvim_feedkeys(vim.keycode("<leader>uH"), "mx", false)
+local hl = vim.api.nvim_get_hl(0, { name = "LsgHighlight", link = false })
+if hl.bg ~= 0xfef3ac or hl.fg ~= 0x262626 then
+  fail("a second <leader>uH gave LsgHighlight " .. vim.inspect(hl))
+end
+say("<leader>uX and <leader>uH turn the line through finished tasks and Logseq's highlights off and on")
+
+-- Zen sets each toggle in its table while it is open and puts each back when it closes.
+if not lenses() then
+  fail("code lenses are off before Zen")
+end
+Snacks.zen({ toggles = { lsg_codelens = false, lsg_strikethrough = false } })
+if vim.api.nvim_win_get_buf(0) ~= buf then
+  fail("Zen shows another buffer")
+end
+if lenses() or struck() then
+  fail(("inside Zen, code lenses are %s and the line is %s"):format(tostring(lenses()), tostring(struck())))
+end
+vim.cmd("close")
+vim.wait(1000, function()
+  return lenses() and struck()
+end, 20)
+if not lenses() or not struck() then
+  fail(("after Zen, code lenses are %s and the line is %s"):format(tostring(lenses()), tostring(struck())))
+end
+say("Zen with lsg_codelens = false and lsg_strikethrough = false turns both off, and closing it turns both on")
+vim.cmd("qall!")

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Play the first session of the LazyVim Logseq book in a real terminal: run LazyVim inside tmux on a copy of the docs graph, press the keys of lessons 02, 05 and 06, and check what the screen shows and what the saved files hold"
+#MISE description="Play the first session of the LazyVim Logseq book in a real terminal: run LazyVim inside tmux on a copy of the docs graph, press the keys of lessons 02, 03, 05 and 06, and check what the screen shows and what the saved files hold"
 #USAGE flag "-h --help" help="Show task help"
 #USAGE flag "--keep" help="Leave the tmux session and the graph copy in place"
 set -euo pipefail
@@ -49,6 +49,16 @@ on_page() {
   done
   fail "Neovim is on $current, not $1"
 }
+# Wait up to 20 seconds for the cursor's line to hold `text`.
+on_line() {
+  local line=
+  for _ in $(seq 1 100); do
+    line=$(nvim --server "$nvim_sock" --remote-expr 'getline(".")' 2>/dev/null || true)
+    case "$line" in *"$1"*) echo "on a line with: $1"; return 0;; esac
+    sleep 0.2
+  done
+  fail "the cursor's line is: $line"
+}
 
 send "export $env_prefix; cd '$graph'; nvim --listen '$nvim_sock' pages/lsg.md" Enter
 await "lsg.md"
@@ -93,6 +103,66 @@ on_page "lsg___How-To___Install-with-mise.md"
 send C-o
 on_page "$lesson"
 echo "lesson 02: K, gd on a link, a property and an embed, and Ctrl-o back, all work"
+
+# Lesson 03: lesson 02 ends on a link to it; gr from a link and from plain text, \u, \h.
+lesson03=lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___03-See-What-Links-Here.md
+send G
+type_text '/03-See'; send Enter
+sleep 0.5
+send g d
+on_page "$lesson03"
+sleep 2
+type_text '/Banana]'; send Enter
+sleep 0.5
+send g r
+await "Lsp References"
+# The picker draws its title before its input takes keys.
+sleep 1
+type_text 'smoothie'
+sleep 1
+send Enter
+on_page "Foods___Fruits___Apple.md"
+on_line "in a smoothie"
+send C-o
+on_page "$lesson03"
+type_text '/Put the cursor on any word'; send Enter
+sleep 0.5
+send g r
+await "Lsp References"
+sleep 1
+type_text '02-Follow'
+sleep 1
+send Enter
+on_page "$lesson"
+on_line "03-See-What-Links-Here"
+send C-o
+on_page "$lesson03"
+type_text '/Cherry]'; send Enter
+sleep 0.5
+send g d
+on_page "Foods___Fruits___Cherry.md"
+sleep 2
+type_text '\u'
+await "03-See-What-Links-Here.md|"
+send Enter
+on_page "$lesson03"
+on_line "This sentence names Foods/Fruits/Cherry"
+type_text ':cclose'; send Enter
+type_text '/Fruits]'; send Enter
+sleep 0.5
+send g d
+on_page "Foods___Fruits.md"
+await "3 pages under Foods/Fruits"
+type_text '\h'
+await "Pages under this page"
+sleep 1
+type_text 'Cherry'; sleep 1; send Enter
+on_page "Foods___Fruits___Cherry.md"
+send C-o
+on_page "Foods___Fruits.md"
+send C-o
+on_page "$lesson03"
+echo "lesson 03: gr from a link and from plain text, \\u and \\h all work"
 
 # Lesson 05: today's journal, a thought, a nested thought.
 send Escape
