@@ -1,0 +1,100 @@
+## ADDED Requirements
+
+### Requirement: LazyVim Logseq book in two parts
+
+The LazyVim Logseq book SHALL have two parts, in this order. In **Navigate**, the reader moves around pages that already exist, starting with the lesson pages themselves in the docs graph, and changes no file. In **Write**, the reader writes in their own garden, or in an optional practice copy of the docs graph. No Navigate step SHALL depend on a page that the reader created. The book's landing page SHALL list every lesson under its part and say which reading layout each part uses.
+
+#### Scenario: A Navigate lesson uses only existing pages
+
+- **WHEN** `mise run nvim:first-session` rehearses a Navigate lesson on an unchanged copy of the docs graph
+- **THEN** every link the lesson asks the reader to preview or follow resolves to a page with a file
+- **AND** no file in the graph changes
+
+#### Scenario: The landing page lists the whole book
+
+- **WHEN** a reader opens the book's landing page
+- **THEN** it lists each lesson, written or planned, under Navigate or Write
+- **AND** it says which reading layout each part uses
+
+### Requirement: Each lesson owns what it teaches
+
+Each keymap, command and setup step that the book teaches SHALL belong to exactly one lesson. The book plan page SHALL list, for each lesson, what it owns. A later lesson that uses something SHALL name it and link the lesson that owns it, without repeating the steps. Every keymap in the plugin's default `keys` table and every `:Lsg` subcommand SHALL be owned by one lesson or listed on the book plan page as outside the book, with the reason.
+
+#### Scenario: A keymap no lesson owns
+
+- **WHEN** the plugin adds a keymap to its default `keys` table and no lesson or out-of-scope entry on the book plan page names it
+- **THEN** `mise run docs:check` fails and names the keymap
+
+#### Scenario: Two lessons own one keymap
+
+- **WHEN** the book plan page lists the same keymap under two lessons
+- **THEN** `mise run docs:check` fails and names the keymap and both lessons
+
+#### Scenario: A later lesson uses an earlier keymap
+
+- **WHEN** a Write lesson needs `gd`, which the first Navigate lesson owns
+- **THEN** the step names `gd` and links the first Navigate lesson
+- **AND** the step does not explain `gd` again
+
+### Requirement: Book pages link pages of the graph
+
+In the LazyVim Logseq book, a page of the docs graph SHALL be written as a Logseq link, `[[Page]]`, so that it can be followed with `gd` in Neovim and clicked on the published site. A page name SHALL appear in code formatting only inside a code block, or in text the reader is meant to type character by character. A file path such as `pages/lsg.md` SHALL appear only where the lesson is about the file on disk.
+
+#### Scenario: A page name in backticks
+
+- **WHEN** a book page contains `` `lsg/How To/Install with mise` `` outside a code block and outside a typed example
+- **THEN** `mise run docs:check` fails and names the page and the line
+
+#### Scenario: A link the reader types
+
+- **WHEN** a step tells the reader to type `[[lsg/How To/Install with mise]]`
+- **THEN** the typed text appears in code formatting as an example to type
+- **AND** `mise run docs:check` passes
+
+### Requirement: Book claims about editor behavior cite a source
+
+A statement in the LazyVim Logseq book about how Vim, Neovim, LazyVim or one of LazyVim's plugins behaves, or where a key comes from, SHALL link documentation that supports it: Vim's or Neovim's help, LazyVim's keymap list, or the plugin's own documentation. A statement about logseq-gardener's behavior SHALL link the docs page for that behavior when one exists.
+
+#### Scenario: The origin of K
+
+- **WHEN** a lesson says that `K` is Vim's key for looking up the word under the cursor and that Neovim uses it for a language server's hover
+- **THEN** the sentence links Vim's `:help K` and Neovim's documentation of the `K` mapping for language servers
+
+### Requirement: Book lessons continue from one another
+
+Each lesson after the first SHALL open with "Where you are", and its state SHALL be the state the previous lesson ends in: the same program, folder, page and mode. Each Navigate lesson SHALL end with a step that opens the next lesson by following the link to it. A step that names something on the screen SHALL quote the exact text the cursor goes on. A step that sends the reader to another page SHALL say how to return, and the next step SHALL start where the reader returns to.
+
+#### Scenario: Moving from one Navigate lesson to the next
+
+- **WHEN** a reader finishes the last step of a Navigate lesson
+- **THEN** the cursor is on the link to the next lesson, and `gd` opens it
+- **AND** the next lesson's "Where you are" describes that page, in Normal mode
+
+#### Scenario: A detour to another page
+
+- **WHEN** a step asks the reader to follow a `see-also::` link to another page
+- **THEN** the same step says that `Ctrl-o` returns to the lesson
+- **AND** the next step starts on the lesson page, on the quoted text the reader left from
+
+### Requirement: Book text matches what the reader sees
+
+When a lesson describes what the screen shows, the description SHALL match what `mise run nvim:first-session` observes for that step. When a known bug can make the screen differ, the step SHALL say what the reader may see instead, what to do, and link the issue.
+
+#### Scenario: A known completion bug
+
+- **WHEN** a Write lesson has the reader type `[[` and part of a page name, and [#1194](https://github.com/codekiln/logseq-gardener/issues/1194) is open
+- **THEN** the step says the menu may list words from the page instead of page names, says to type the rest of the name and close it with `]]`, and links #1194
+
+### Requirement: Book feedback stays answered
+
+The book plan page SHALL keep a ledger of every comment codekiln has made on the book, each with its link and the lesson or rule that answers it. `experiments/neovim-tutorial/book-style.md` SHALL list the phrases codekiln rejected, each with its rewrite rule, and `mise run docs:check` SHALL fail a book page that contains one. A pull request that changes the book SHALL record that its author checked the new text against each ledger entry before it merges.
+
+#### Scenario: A rejected phrase comes back
+
+- **WHEN** a lesson contains "The indent is a tab, as Logseq writes it", which codekiln rejected in [#1191](https://github.com/codekiln/logseq-gardener/issues/1191)
+- **THEN** `mise run docs:check` fails and names the page, the line and the rewrite rule
+
+#### Scenario: A new comment from codekiln
+
+- **WHEN** codekiln comments on a book page
+- **THEN** the comment is added to the ledger with its link before the pull request that answers it is opened
