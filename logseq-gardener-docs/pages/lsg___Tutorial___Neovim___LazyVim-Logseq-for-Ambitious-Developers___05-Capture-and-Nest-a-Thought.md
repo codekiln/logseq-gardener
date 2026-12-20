@@ -83,12 +83,13 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				  - Keep a long thought in one block, even when it runs past the right edge of the window
 				  ```
 		- ### 6. Wrap a long thought
-			- With the cursor on `- Keep a long thought in one block`, press `gqq` (Vim). `gq` is Vim's key for formatting lines, and `gqq` formats the line under the cursor ([`:help gq`](https://vimhelp.org/change.txt.html#gq)); I know no mnemonic for its `q`. In a page of a graph, logseq-gardener breaks the line before it grows wider than a standard 80-column terminal, and the next line starts two spaces right of the bullet:
+			- Press `G` to put the cursor on `- Keep a long thought in one block`, then press `gqq` (Vim). `gq` is Vim's key for formatting lines, and `gqq` formats the line under the cursor ([`:help gq`](https://vimhelp.org/change.txt.html#gq)); I know no mnemonic for its `q`. In a page of a graph, logseq-gardener breaks the line so it fits in 80 columns, and the next line starts two spaces right of the bullet:
 				- ```text
 				  - Keep a long thought in one block, even when it runs past the right edge of
 				    the window
 				  ```
 			- The text is still one block: a line that starts two spaces right of a bullet continues that block, as [[lsg/Logseq-Markdown]] shows. logseq-gardener never breaks a line inside a `[[link]]`, so a wrapped link still works.
+			- In my own garden I leave most blocks on one line. LazyVim already wraps a long line on screen in a Markdown file ([LazyVim's autocmds](https://github.com/LazyVim/LazyVim/blob/main/lua/lazyvim/config/autocmds.lua)), and a block on one line keeps `git diff` to the words I changed.
 		- ### 7. Save the journal
 			- Type `:wall` (Vim) and press Enter to save all your changes at once ([`:help :wall`](https://vimhelp.org/editing.txt.html#%3Awall)). Vim calls saving "writing", so `:wall` is **w**rite **all**. The bottom line names the file:
 				- ```text
