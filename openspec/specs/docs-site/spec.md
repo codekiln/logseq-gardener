@@ -71,7 +71,7 @@ Each binary archive of a release SHALL contain the docs graph: `logseq-gardener-
 
 ### Requirement: Old docs URLs open the renamed pages
 
-`logseq-gardener-docs/logseq/config.edn` SHALL list in `:lsg/redirects` each title a docs page had before it was hyphenated, each title a docs journal had before the graph set its `yyyy-MM-dd` title format, and any other earlier title that published pages or `lsg` help have linked, mapped to the page's current title. The built site SHALL have a redirect at each listed title's readable URL.
+`logseq-gardener-docs/logseq/config.edn` SHALL map each earlier title of a docs page to the page's current title in `:lsg/redirects`. The earlier titles are each page's title from before the hyphenated rename, each journal's title from before `config.edn` set the `yyyy-MM-dd` title format, such as `Dec 18th, 2026`, and any other earlier title that a published page or `lsg` help has linked. The built site SHALL have a redirect at each listed title's readable URL.
 
 #### Scenario: A URL that an older lsg prints
 

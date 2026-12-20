@@ -144,7 +144,7 @@ The SDK SHALL accept an optional homepage page selector resolved through selecte
 
 ### Requirement: Report page names that are not URL-safe
 
-When the garden's `logseq/config.edn` sets `:lsg/url-safe-page-names true`, the publisher SHALL report one diagnostic for each page it gives a route whose title is not URL-safe, as the `language-server` capability defines it. The diagnostic SHALL name the page, what makes the name unsafe and the name `url_safe_name` suggests, or say that no name is suggested. Without the key, or with `false`, the publisher SHALL report no such diagnostic. The check SHALL change no route and no output file.
+When the garden's `logseq/config.edn` sets `:lsg/url-safe-page-names true`, the publisher SHALL report one diagnostic for each page that the build gives a URL and whose title is not URL-safe, as [Warn about a page name that is not URL-safe](../language-server/spec.md#requirement-warn-about-a-page-name-that-is-not-url-safe) defines URL-safe. The diagnostic SHALL name the page, what makes the name unsafe and the name `url_safe_name` suggests, or say that no name is suggested. Without the key, or with `false`, the publisher SHALL report no such diagnostic. The check SHALL change no route and no output file.
 
 Logseq 0.10.15 has no URL-safe check, so this requirement matches no Logseq behaviour. It covers each page that the build gives a URL, because the URL is what the check protects.
 
@@ -171,7 +171,7 @@ Logseq 0.10.15 has no URL-safe check, so this requirement matches no Logseq beha
 #### Scenario: Journals
 
 - **WHEN** the key is `true` and the build publishes the journal `journals/2026_12_05.md`, titled `Dec 5th, 2026`, and a page links the journal of a day that has no file
-- **THEN** the report contains no URL-safe diagnostic for either journal, because the journal title format names them
+- **THEN** the report contains no URL-safe diagnostic for either journal, because the check skips journals, whose titles come from their dates
 
 #### Scenario: A name written in another letter case
 

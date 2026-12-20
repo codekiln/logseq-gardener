@@ -235,7 +235,7 @@ The example pages are ordinary pages with files, so `lsg` treats them as Logseq 
 
 ### Requirement: Hyphenated page names
 
-Every page title in the graph SHALL be URL-safe as the `language-server` capability defines it: a page whose title had white space SHALL take the title with each run of white space replaced by one `-`, keeping letter case and every other character as written. An `alias::` value that names no URL MAY contain white space. A journal SHALL take its title from the graph's `yyyy-MM-dd` title format.
+Every page title in the graph SHALL be URL-safe, as [Warn about a page name that is not URL-safe](../language-server/spec.md#requirement-warn-about-a-page-name-that-is-not-url-safe) defines it, with its words joined by `-` and its letter case as written. An `alias::` value MAY contain white space, because the site gives an alias no URL of its own. A journal SHALL take its title from the graph's `yyyy-MM-dd` title format.
 
 #### Scenario: A how-to page
 

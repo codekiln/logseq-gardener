@@ -99,7 +99,7 @@ The publisher SHALL fail before it creates the output directory when a digest fi
 
 ### Requirement: Redirects from listed old page names
 
-A garden's `logseq/config.edn` MAY set `:lsg/redirects` to a map from an old page name to a current page title, both strings. With readable URLs and the option, the publisher SHALL write a redirect at the readable route of each old name that opens the current page's route, keeps the URL's fragment, and has the contents a digest file redirect has. The `#/page/<name>` script SHALL also accept each old name. Logseq ignores the key. Without the option, the key SHALL change no output.
+A garden's `logseq/config.edn` MAY set `:lsg/redirects` to a map from an old page name to a current page title, both strings. When `lsg publish` runs with readable URLs and `--redirect-old-urls`, the publisher SHALL write a redirect at the readable URL of each old name. Each redirect SHALL open the current page with the URL's fragment kept, and SHALL have the same contents as the redirect for a `p-<digest>.html` file. The `#/page/<name>` script SHALL also accept each old name. Logseq ignores the key. Without `--redirect-old-urls`, the key SHALL change no output.
 
 #### Scenario: A renamed page
 
