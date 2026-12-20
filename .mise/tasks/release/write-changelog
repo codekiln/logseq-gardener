@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+#MISE description="Write each merged pull request's Changelog bullets into the release pull request's CHANGELOG.md"
+#USAGE flag "--pr <number>" required=#true help="Number of the release pull request"
+#USAGE flag "--dry-run" help="Print the new CHANGELOG.md instead of committing it"
+set -euo pipefail
+
+# Needs GH_TOKEN with permission to write contents. The commit goes through GitHub's contents
+# API, so its author is the token's bot account: release-plz keeps updating a release pull
+# request whose extra commits come from a bot, and closes one with a person's commit.
+pr="${usage_pr:?--pr is required}"
+repo="${GITHUB_REPOSITORY:-$(gh repo view --json nameWithOwner --jq .nameWithOwner)}"
+branch=$(gh pr view "$pr" --repo "$repo" --json headRefName --jq .headRefName)
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+gh api "repos/$repo/contents/CHANGELOG.md?ref=$branch" > "$work/file.json"
+jq -r .content "$work/file.json" | base64 -d > "$work/old.md"
+python3 scripts/release/changelog.py rewrite "$work/old.md" --repo "$repo" > "$work/new.md"
+
+if [[ "${usage_dry_run:-false}" == true ]]; then
+  cat "$work/new.md"
+  exit 0
+fi
+
+if cmp -s "$work/old.md" "$work/new.md"; then
+  echo "release:write-changelog: CHANGELOG.md on $branch already lists the Changelog bullets" >&2
+  exit 0
+fi
+
+gh api --method PUT "repos/$repo/contents/CHANGELOG.md" \
+  -f message="📝 docs(changelog): write Changelog bullets from pull request descriptions" \
+  -f content="$(base64 -w0 < "$work/new.md")" \
+  -f sha="$(jq -r .sha "$work/file.json")" \
+  -f branch="$branch" > /dev/null
+echo "release:write-changelog: wrote the Changelog bullets into CHANGELOG.md on $branch" >&2
