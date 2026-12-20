@@ -92,7 +92,7 @@ When no tool applies, the plugin SHALL warn with the tools it looks for and chan
 #### Scenario: Paste a screenshot into a journal
 
 - **WHEN** a stand-in `wl-paste` offers a PNG image, `WAYLAND_DISPLAY` is set, and the person presses `\i` in `journals/2026_12_20.md` of a copy of the LSP fixture garden
-- **THEN** `assets/image_<ms>_0.png` holds the image's bytes and the line holds `![image.png](../assets/image_<ms>_0.png)` after the cursor
+- **THEN** `assets/image_<ms>_0.png` holds the image the stand-in offered, and the line holds `![image.png](../assets/image_<ms>_0.png)` after the cursor
 
 #### Scenario: A garden without an assets folder
 

@@ -1,6 +1,6 @@
 ## Context
 
-In Logseq Desktop, pasting while a block is open, with a screenshot on the clipboard, writes the image into `assets/` and puts an image link at the cursor. [Issue #1298 · Paste an image from the clipboard into assets/ with a link, as Logseq does](https://github.com/codekiln/logseq-gardener/issues/1298) asks for the same in LazyVim with `lsg`.
+When a person pastes a screenshot into an open block in Logseq Desktop, Logseq saves the image in `assets/` and puts an image link at the cursor. [Issue #1298 · Paste an image from the clipboard into assets/ with a link, as Logseq does](https://github.com/codekiln/logseq-gardener/issues/1298) asks for the same in LazyVim with `lsg`.
 
 ### What Logseq 0.10.15 writes
 
@@ -33,7 +33,7 @@ In Logseq Desktop, pasting while a block is open, with a screenshot on the clipb
 
 ### The server names the file and the link; the plugin reads the clipboard
 
-`lsg.assetLink` takes the document's URI and the pasted file's name and answers with `path`, `uri` and `link`. The server computes the file name and the link in Rust, so every editor that runs `lsg lsp` gets the same answer. That follows the row for an action that writes to the file in `.rulesync/rules/logseq-to-lazyvim.md`, which [PR #1303 · docs(rules): add a rule for turning a Logseq feature into idiomatic LazyVim](https://github.com/codekiln/logseq-gardener/pull/1303) adds. The server writes nothing: an LSP command carries JSON, and moving image bytes through it would mean base64 for no gain, since the editor runs on the same machine as the clipboard.
+`lsg.assetLink` takes the document's URI and the pasted file's name and answers with `path`, `uri` and `link`. The server computes the file name and the link in Rust, so every editor that runs `lsg lsp` gets the same answer. That follows the row for an action that writes to the file in `.rulesync/rules/logseq-to-lazyvim.md`, which [PR #1303 · docs(rules): add a rule for turning a Logseq feature into idiomatic LazyVim](https://github.com/codekiln/logseq-gardener/pull/1303) adds. The server writes nothing: an LSP command carries JSON text, and sending the image through it would mean encoding it as base64 for no gain, since the editor runs on the same machine as the clipboard.
 
 The plugin reads the clipboard, because the clipboard belongs to the editor's machine and session, and the operating-system integration row of `.rulesync/rules/logseq-to-lazyvim.md` says to follow the plugin LazyVim users already use for that integration. `lua/lsg/clipboard.lua` uses img-clip's tools, order and commands, credited in a comment and in `THIRD_PARTY_NOTICES.md`.
 
@@ -44,7 +44,7 @@ Alternatives:
 
 ### Run the tools without a shell
 
-img-clip builds shell strings such as `wl-paste --type image/png > "path"`. The plugin runs each tool with `vim.system` and an argument list, takes its standard output as bytes and writes them to the file in binary mode, so a garden path with a quote or a space needs no escaping. PowerShell on Windows saves straight to the path with `Clipboard::GetImage().Save(path)`, with the path passed as a PowerShell string literal.
+img-clip builds shell strings such as `wl-paste --type image/png > "path"`. The plugin runs each tool with `vim.system` and an argument list, and writes the tool's output to the file in binary mode, so a garden path with a quote or a space needs no escaping. PowerShell on Windows saves straight to the path with `Clipboard::GetImage().Save(path)`, with the path passed as a PowerShell string literal.
 
 ### The key is `<localleader>i`, with the subcommand `:Lsg image`
 
@@ -56,7 +56,7 @@ In Logseq the cursor is a caret between characters; in Neovim's normal mode it s
 
 ### The plugin tells the server the pasted file is `image.png`
 
-Every clipboard tool above gives PNG data with no file name, which is how Logseq receives a screenshot. `lsg.assetLink` still takes any name, so a later drag-and-drop or file paste can pass the real one.
+Every clipboard tool above gives PNG data with no file name. Logseq Desktop receives a pasted screenshot as a file named `image.png`, so the plugin sends that name and the server names the file as Logseq would. `lsg.assetLink` takes any name, so a later drag-and-drop or file paste can send the real one.
 
 ## Risks / Trade-offs
 
