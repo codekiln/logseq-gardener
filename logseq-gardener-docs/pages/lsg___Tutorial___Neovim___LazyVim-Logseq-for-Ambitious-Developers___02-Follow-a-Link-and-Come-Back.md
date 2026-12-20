@@ -30,7 +30,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			- On the cheat sheet, find the heading `## Move between pages` and its first row, `Read a page or block in a hover window`, which is `K` from step 1. Then press `Ctrl-o` to come back to the `see-also::` line.
 			- Type `/Follow an embedded` and press Enter to reach step 4.
 		- ### 4. Follow an embedded block
-			- The next block embeds a block of the install page, the one that holds the install command. In Neovim it shows the embed's id, and after the closing braces, in grey, the first line of the block it embeds. On the site, the block itself shows in its place.
+			- The line that starts `{{embed` embeds the block of the install page that holds the install command. In Neovim you see the embed's id and, after the closing braces, the first line of that block in grey. On the website, the whole block appears in its place.
 				- {{embed ((23ecf0c0-bef8-45bf-8fa8-26a273de5901))}}
 			- Move the cursor onto the grey text. The cursor skips past it, because the text isn't in the file; logseq-gardener draws it so you can read the block where it's embedded.
 			- Put the cursor on the id, `23ecf0c0-bef8-45bf-8fa8-26a273de5901`, and press `gd`. You land on the install page, on the block the id names, which starts with `Install` and holds the install command. Press `Ctrl-o` to come back to the embed.
