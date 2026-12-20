@@ -9,10 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.155](https://github.com/codekiln/logseq-gardener/compare/v0.0.154...v0.0.155) - 2026-12-20
 
-### Fixed
-
-- *(nvim)* stop `:wall` saving a page you only opened (#1391)
-- *(nvim)* keep word completion out of Logseq pages (#1400)
+- Added the `hide_word_sources` option, on by default, which keeps blink.cmp's Buffer source and other word sources out of Logseq pages (#1400)
+- Fixed `:wall` saving a file holding only `-` for every journal day or page you opened without typing in it (#1391)
+- Fixed Enter accepting a word from the completion menu instead of starting a new block in a Logseq page, when another file was open beside it (#1400)
+- Fixed `[[` listing words from open files instead of page names in a Logseq page (#1400)
 
 ## [0.0.154](https://github.com/codekiln/logseq-gardener/compare/v0.0.153...v0.0.154) - 2026-12-20
 
