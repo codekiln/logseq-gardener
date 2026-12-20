@@ -4,6 +4,7 @@
 - [x] 1.2 Add `lua/lsg/link.lua`, which finds the link through `textDocument/documentHighlight` and holds the text objects, the copy key and the menu.
 - [x] 1.3 Add the default keys `ir`, `ar`, `<localleader>yl` and `<localleader>l` in `lua/lsg/keys.lua` and `lua/lsg/init.lua`, and rename the which-key group at `<localleader>y` to `copy`.
 - [x] 1.4 Check in `tests/nvim/lazyvim.lua` that `yir` works beside mini.ai and that `yi(` still reaches mini.ai, and run `mise run lsp:nvim-check` and `mise run nvim:lazyvim-check`.
+- [x] 1.5 Show LazyVim's LSP keys in the `\l` menu when LazyVim is loaded and Neovim's default LSP keys otherwise, checked in `tests/nvim/link.lua` and `tests/nvim/lazyvim.lua`.
 
 ## 2. Document the keys
 

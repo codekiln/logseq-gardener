@@ -1,6 +1,6 @@
 ## Context
 
-lsg's server already knows which link the cursor is on: go to definition, references, hover, rename, code actions and document highlight all start from the page or block the cursor names. In Neovim, a person who wants the link itself has only Vim's bracket objects: `yi[` on `[[Page]]` copies `[Page]`, and a tag such as `#sweet` or `#[[multi word]]` has no object at all. LazyVim installs mini.ai, which maps `i` and `a` in operator-pending and visual mode and reads the next key as the object's name; it uses `il` and `al` for "the last object", as in `vil(`, and Neovim 0.13 adds its own `il` and `al` line objects.
+lsg's server already knows which link the cursor is on: go to definition, references, hover, rename, code actions and document highlight all start from the page or block the cursor names. In Neovim, a person who wants the link itself has only Vim's bracket objects: `yi[` on `[[Page]]` copies `[Page]`, and a tag such as `#sweet` or `#[[multi word]]` has no object at all. LazyVim installs mini.ai, which maps `i` and `a` in operator-pending and visual mode and reads the next key as the object's name; it uses `il` and `al` for "the last object", as in `vil(`, and Neovim 0.13 adds `il` for the current line and `al` for the whole buffer.
 
 ## Goals / Non-Goals
 
@@ -26,7 +26,7 @@ Alternative considered: a Lua pattern for `[[...]]`, `#tag` and `((...))`. It wo
 
 ### The text object is `r`, for reference
 
-`ir` and `ar` take the page name or the whole link. Logseq calls `[[Page]]` a page reference and `((id))` a block reference, and `\yr` already copies a block reference, so **r**eference is the word a Logseq user knows. `l`, for link, is taken: mini.ai uses `il` and `al` for its "last" objects in LazyVim, and Neovim 0.13 adds `il` and `al` for a line. mini.ai defines no `r` object, so a buffer-local `ir` hides none of mini.ai's objects, and `yi(` still reaches mini.ai; `mise run nvim:lazyvim-check` checks both.
+`ir` and `ar` take the page name or the whole link. Logseq calls `[[Page]]` a page reference and `((id))` a block reference, and `\yr` already copies a block reference, so **r**eference is the word a Logseq user knows. `l`, for link, is taken: mini.ai uses `il` and `al` for its "last" objects in LazyVim, and Neovim 0.13 adds `il` for the current line and `al` for the whole buffer. mini.ai defines no `r` object, so a buffer-local `ir` hides none of mini.ai's objects, and `yi(` still reaches mini.ai; `mise run nvim:lazyvim-check` checks both.
 
 Alternatives considered:
 
@@ -37,12 +37,12 @@ Alternatives considered:
 
 `\yl`, for **y**ank **l**ink, sits beside `\yr` and `\ye` in the group at `\y`, which this change renames from `copy block` to `copy`. A tag copies as `[[tag]]`, because a person pastes a reference to the page, and `#` would make the pasted text a tag. A planning date such as `<2026-12-20 Sun>` names a journal but is not a reference, so `\yl` says that no link is under the cursor there.
 
-### `\l` opens a menu whose entries teach the direct keys
+### `\l` opens a menu that shows each action's own key
 
-`\l`, for **l**ink, shows `vim.ui.select` with open (`gd`), references (`gr`), hover with hierarchy (`K`), rename (`<leader>cr`), copy (`\yl`) and the code actions the server offers on the link, such as creating a page that has no file. Each entry shows its key, so a person who opens the menu a few times learns the keys and stops needing it. LazyVim draws `vim.ui.select` with its own picker. A which-key group would show the same keys but could not list the code actions, which depend on the link.
+`\l`, for **l**ink, shows `vim.ui.select` with open, references, hover with hierarchy, rename, copy (`\yl`) and the code actions the server offers on the link, such as creating a page that has no file. Each entry shows its key, so a person who opens the menu a few times learns the keys and stops needing it. The menu shows the keys a person can press in their setup. When LazyVim is loaded, they are LazyVim's: `gd`, `gr`, `K`, `<leader>cr` and `<leader>ca`. Otherwise they are Neovim's defaults from `:help lsp-defaults`: `CTRL-]`, `grr`, `K`, `grn` and `gra`. LazyVim draws `vim.ui.select` with its own picker. A which-key group would show the same keys but could not list the code actions, which depend on the link.
 
 ## Risks / Trade-offs
 
 - [The text objects wait for the server] → On a slow or busy server, `yar` can take up to a second before it gives up; lsg's server answers this request from its index without reading files.
-- [A pause after `i` hands the key to mini.ai] → Neovim waits `timeoutlen` after `i` for the `r` of `ir`. A person who pauses longer gets mini.ai's `i`, which still reads the next key, so `yi(` works either way but `ir` typed slowly gets mini.ai's message that it has no `r` object. LazyVim's which-key popup after `i` passes the next key on, so the popup itself does not end the wait.
-- [The menu's keys are LazyVim's] → In plain Neovim, `gr` and `<leader>cr` may be other keys; each entry still runs its action when chosen.
+- [A pause between `i` and `r`] → After `timeoutlen`, Neovim runs mini.ai's `i`, which reads the `r`. mini.ai has no `r` object, so it passes `ir` on to lsg's mapping, and `yir` typed slowly still copies the page name.
+- [The menu shows LazyVim's keys or Neovim's defaults] → A person who maps these requests to keys of their own sees LazyVim's or Neovim's keys in the menu, not theirs. Each entry still runs its action when chosen.

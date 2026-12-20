@@ -4,11 +4,11 @@
 
 In a buffer the `logseq_gardener` client is attached to, the plugin SHALL find the link under the cursor by asking the server for `textDocument/documentHighlight` and taking the shortest range it returns that holds the cursor. A link SHALL be a page reference `[[Page]]`, a tag `#tag` or `#[[Page]]`, a block reference `((id))`, or a page that a property value names; inside `{{embed ((id))}}` or `{{embed [[Page]]}}` the link SHALL be the reference inside the embed. The plugin SHALL offer, with the default keys:
 
-- the text object `ar`, which selects the whole link, and `ir`, which selects the page name inside the brackets or after `#`, or the id inside `((` and `))`, so `yar`, `var`, `cir` and every other operator work on a link. On a line with no link, the text object SHALL select nothing, end the operator, and say that no Logseq link is under the cursor;
+- the text object `ar`, which selects the whole link, and `ir`, which selects the page name inside the brackets or after `#`, or the id inside `((` and `))`, so `yar`, `var`, `cir` and every other operator work on a link. When the cursor is on no link, the text object SHALL select nothing, end the operator, and say that no Logseq link is under the cursor;
 - `<localleader>yl`, which copies the link as a reference to paste elsewhere, to the unnamed register and the clipboard: `((id))` for a block reference, and `[[Page]]` for a page however the buffer names it, as `#tag` copies `[[tag]]`;
-- `<localleader>l`, which shows a menu of what can be done with the link, each entry with the key that does it directly: open it (`gd`), list its references (`gr`), show its hover with the page's hierarchy (`K`), rename the page (`<leader>cr`), copy its reference (`<localleader>yl`), and each code action the server offers on it, such as `Create the page Fruit/Quince` for a page with no file. Each entry SHALL run a request the server already answers.
+- `<localleader>l`, which shows a menu of what can be done with the link, each entry with the key that does it directly: open it, list its references, show its hover with the page's hierarchy, rename the page, copy its reference (`<localleader>yl`), and each code action the server offers on it, such as `Create the page Fruit/Quince` for a page with no file. Each entry SHALL run a request the server already answers. When LazyVim is loaded, the menu SHALL show LazyVim's keys for the LSP requests, `gd`, `gr`, `K`, `<leader>cr` and `<leader>ca`; otherwise it SHALL show Neovim's default LSP keys from `:help lsp-defaults`, `CTRL-]`, `grr`, `K`, `grn` and `gra`.
 
-Logseq has no text object or key for the link under the cursor, so these keys have no Logseq behavior to match. It decides no page that lsg knows, offers, shows or publishes: it acts on the page the server already resolves for go to definition.
+Logseq has no text object or key for the link under the cursor, so these keys have no Logseq behavior to match. The keys act on the page or block that the server already finds for go to definition, so they add no page to what lsg knows, offers, shows or publishes.
 
 #### Scenario: Copy the name and the whole link
 
@@ -37,8 +37,13 @@ Logseq has no text object or key for the link under the cursor, so these keys ha
 
 #### Scenario: The menu on a page with no file
 
-- **WHEN** the cursor is on `[[Fruit/Quince]]`, which names a page with no file, and the user presses `<localleader>l`
-- **THEN** the menu lists opening the page with `gd`, its references with `gr`, its hover with `K`, renaming it with `<leader>cr`, copying its reference with `<localleader>yl`, and `Create the page Fruit/Quince`
+- **WHEN** the cursor is on `[[Fruit/Quince]]`, which names a page with no file, in Neovim without LazyVim, and the user presses `<localleader>l`
+- **THEN** the menu lists opening the page with `CTRL-]`, its references with `grr`, its hover with `K`, renaming it with `grn`, copying its reference with `<localleader>yl`, and `Create the page Fruit/Quince` with `gra`
+
+#### Scenario: The menu in LazyVim
+
+- **WHEN** the cursor is on `[[Fruit/Apple]]` in LazyVim and the user presses `<localleader>l`
+- **THEN** the menu lists opening the page with `gd`, its references with `gr` and renaming it with `<leader>cr`
 
 ## MODIFIED Requirements
 
@@ -84,7 +89,7 @@ When which-key is installed, the plugin SHALL name the group at `<localleader>` 
 
 ### Requirement: Default keys meet no LazyVim key
 
-With LazyVim's `mapleader`, Space, and LazyVim's `maplocalleader`, `\`, no key in the table of `Default keys in a Logseq graph buffer` SHALL equal a key that LazyVim or its `lang.markdown` extra maps in a Markdown buffer, start one, or extend one. The text objects `ir` and `ar` SHALL be the exception: they extend the `i` and `a` that LazyVim's mini.ai maps in operator-pending and visual mode, as every text object does, and mini.ai SHALL define no `r` text object of its own, so `ir` and `ar` hide none of mini.ai's objects.
+With LazyVim's `mapleader`, Space, and LazyVim's `maplocalleader`, `\`, no key in the table of `Default keys in a Logseq graph buffer` SHALL equal a key that LazyVim or its `lang.markdown` extra maps in a Markdown buffer, start one, or extend one. The text objects `ir` and `ar` SHALL be the exception: they extend the `i` and `a` that LazyVim's mini.ai maps in operator-pending and visual mode, as every text object does. mini.ai defines no `r` text object, so `ir` and `ar` hide none of mini.ai's objects.
 
 #### Scenario: The default keys
 
