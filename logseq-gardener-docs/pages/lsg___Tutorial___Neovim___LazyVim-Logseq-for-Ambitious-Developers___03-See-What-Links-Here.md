@@ -16,14 +16,14 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			- In Neovim, on this page, in Normal mode: the bottom left shows `NORMAL`. The tab bar shows `lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___03-See-What-Links-Here.md`. You came here with `gd` from the end of lesson 02.
 			- The steps use the example pages of this graph, a few notes about fruit.
 		- ### 1. List the pages that link to a page
-			- [[Foods/Fruits/Apple]] is the example page about apples, and other fruit pages link to it.
-			- Type `/Fruits\/Apple` and press Enter. The cursor lands inside the link in the line above. The `\` before the `/` tells Vim's search that the `/` is part of the text ([`:help /`](https://vimhelp.org/pattern.txt.html#%2F)).
-			- Press `gr`, for **g**o to **r**eferences. LazyVim maps `gr` to the language server's references ([LazyVim's LSP keymaps](https://www.lazyvim.org/keymaps#lsp)), and for a link the server answers with every place in the graph that links to the same page. A picker opens with one line for each of those places, and a preview of the selected one beside the list.
-			- Type `Banana`. The list keeps only the line on [[Foods/Fruits/Banana]]: `a sibling of [[Foods/Fruits/Apple]]`. Press Enter to open that page on that line. The picker comes from snacks.nvim, LazyVim's picker, where typing filters the list and Enter opens the selected line ([snacks.nvim picker](https://github.com/folke/snacks.nvim/blob/main/docs/picker.md)).
+			- [[Foods/Fruits/Banana]] is the example page about bananas, and other pages link to it.
+			- Type `/Fruits\/Banana` and press Enter. The cursor lands inside the link in the line above. The `\` before the `/` tells Vim's search that the `/` is part of the text ([`:help /`](https://vimhelp.org/pattern.txt.html#%2F)).
+			- Press `gr`, for **g**o to **r**eferences. LazyVim maps `gr` to the references of the word under the cursor ([LazyVim's LSP keymaps](https://www.lazyvim.org/keymaps#lsp)), and on a link, logseq-gardener lists every place in the graph that links to the same page. A picker titled `Lsp References` opens, with one line for each of those places and a preview of the selected one beside the list. The first line of the page's own file is in the list too, because that's where `gd` would take you.
+			- Type `smoothie`. The line on [[Foods/Fruits/Apple]], `Goes well with [[Foods/Fruits/Banana]] in a smoothie`, moves to the top of the list and is selected. Press Enter to open that page on that line. The picker comes from snacks.nvim, LazyVim's picker, where typing filters the list and Enter opens the selected line ([snacks.nvim picker](https://github.com/folke/snacks.nvim/blob/main/docs/picker.md)). The filter matches the letters you type in order, even with other letters between them, so a long line can stay in the list below the one you want.
 			- Press `Ctrl-o` to come back to the link, as in lesson 02.
 		- ### 2. List the pages that link to this page
-			- Put the cursor on a word of this sentence that isn't a link, and press `gr`. With the cursor in plain text, the server answers for the page you're on, so the picker lists the places that link to this lesson.
-			- Type `02-Follow` and press Enter. You're on the line of lesson 02 that sent you here. Press `Ctrl-o` to come back.
+			- Put the cursor on a word of this sentence that isn't a link, and press `gr`. With the cursor in plain text, logseq-gardener answers for the page you're on, so the picker lists the places that link to this lesson.
+			- Type `02-Follow` and press Enter. You're on the last line of lesson 02, the one that sent you here. Press `Ctrl-o` to come back.
 			- Logseq lists the same places under Linked References at the bottom of the page. In Neovim they're one keymap away from any line, so I press `gr` whenever I wonder where else a page comes up.
 		- ### 3. Find the mentions that aren't links yet
 			- This sentence names Foods/Fruits/Cherry without brackets, so it mentions the page without linking it.
@@ -33,7 +33,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			- In my own graph I'd type `[[` and `]]` around the name now, so the mention becomes a link and `gr` finds it too. Here you'd change the plugin's copy, so leave it.
 		- ### 4. See the pages under a namespace
 			- The pages about fruit sit under [[Foods/Fruits]] in a namespace. Type `/Fruits\]` and press Enter. The cursor lands on the end of that link. Press `gd`.
-			- On the first line of [[Foods/Fruits]], grey text reads `3 pages under Foods/Fruits`. It's a code lens, a note the language server adds to a line ([`:help lsp-codelens`](https://neovim.io/doc/user/lsp.html#lsp-codelens)), and it counts what Logseq lists under Hierarchy at the bottom of the page.
+			- On the first line of [[Foods/Fruits]], grey text reads `3 pages under Foods/Fruits`. logseq-gardener adds that note, which Neovim calls a code lens ([`:help lsp-codelens`](https://neovim.io/doc/user/lsp.html#lsp-codelens)), and it counts the pages Logseq lists under Hierarchy at the bottom of the page.
 			- Press `\h`, for **h**ierarchy. A picker titled `Pages under this page` lists the three fruit pages. `:Lsg hierarchy` does the same. Type `Cherry` and press Enter to open [[Foods/Fruits/Cherry]].
 			- Press `Ctrl-o` twice: once back to [[Foods/Fruits]], and once back here.
 			- These pages also sit next to each other in the graph's folder, which the landing page shows under Why Logseq: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]].
