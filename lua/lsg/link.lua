@@ -133,6 +133,15 @@ local function code_actions(client, bufnr, link)
   return titles
 end
 
+-- The keys that run each LSP request: LazyVim's when LazyVim is loaded, and Neovim's own
+-- defaults otherwise (`:help lsp-defaults`), so the menu shows a key the person can press.
+local function lsp_keys()
+  if _G.LazyVim ~= nil then
+    return { definition = "gd", references = "gr", hover = "K", rename = "<leader>cr", code_action = "<leader>ca" }
+  end
+  return { definition = "CTRL-]", references = "grr", hover = "K", rename = "grn", code_action = "gra" }
+end
+
 -- Show what can be done with the link under the cursor, each entry with the key that does it
 -- directly, so the menu also helps a person learn those keys. Each entry runs a request the
 -- server already answers.
@@ -145,13 +154,14 @@ function M.menu()
     return
   end
   local block = link.text:match("^%(%(.*%)%)$") ~= nil
+  local keys = lsp_keys()
   local entries = {
-    { "Open the " .. (block and "block" or "page"), "gd", vim.lsp.buf.definition },
-    { "List its references", "gr", vim.lsp.buf.references },
-    { "Show its hover" .. (block and "" or " and hierarchy"), "K", vim.lsp.buf.hover },
+    { "Open the " .. (block and "block" or "page"), keys.definition, vim.lsp.buf.definition },
+    { "List its references", keys.references, vim.lsp.buf.references },
+    { "Show its hover" .. (block and "" or " and hierarchy"), keys.hover, vim.lsp.buf.hover },
   }
   if not block then
-    entries[#entries + 1] = { "Rename the page", "<leader>cr", vim.lsp.buf.rename }
+    entries[#entries + 1] = { "Rename the page", keys.rename, vim.lsp.buf.rename }
   end
   if M.reference(link.text) then
     entries[#entries + 1] = { "Copy its reference", "\\yl", M.copy }
@@ -159,7 +169,7 @@ function M.menu()
   for _, title in ipairs(code_actions(client, bufnr, link)) do
     entries[#entries + 1] = {
       title,
-      "<leader>ca",
+      keys.code_action,
       function()
         vim.lsp.buf.code_action({
           apply = true,

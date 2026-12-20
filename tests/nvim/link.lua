@@ -103,7 +103,8 @@ end
 say("dar on plain text changes nothing")
 
 -- `\l` lists what can be done with the link, with each entry's own key, and offers the server's
--- code action that creates the page when the page has no file.
+-- code action that creates the page when the page has no file. This check runs without LazyVim,
+-- so the menu shows Neovim's default LSP keys.
 local items
 local original_select = vim.ui.select
 vim.ui.select = function(entries, opts, on_choice)
@@ -120,7 +121,7 @@ if not items then
   fail("\\l showed no menu on [[Fruit/Quince]]")
 end
 local menu = table.concat(items, "\n")
-for _, want in ipairs({ "Open the page  gd", "List its references  gr", "Rename the page  <leader>cr", "Copy its reference  \\yl", "Create the page Fruit/Quince" }) do
+for _, want in ipairs({ "Open the page  CTRL-]", "List its references  grr", "Rename the page  grn", "Copy its reference  \\yl", "Create the page Fruit/Quince  gra" }) do
   if not menu:find(want, 1, true) then
     fail("\\l on [[Fruit/Quince]] lacks " .. want .. ":\n" .. menu)
   end
