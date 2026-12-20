@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Play the first session of the LazyVim Logseq book in a real terminal: run LazyVim inside tmux on a copy of the docs graph, press the keys of lessons 02, 03, 05 and 06, and check what the screen shows and what the saved files hold"
+#MISE description="Play the first session of the LazyVim Logseq book in a real terminal: run LazyVim inside tmux on a copy of the docs graph, press the keys of lessons 02 to 06, and check what the screen shows and what the saved files hold"
 #USAGE flag "-h --help" help="Show task help"
 #USAGE flag "--keep" help="Leave the tmux session and the graph copy in place"
 set -euo pipefail
@@ -163,6 +163,41 @@ on_page "Foods___Fruits.md"
 send C-o
 on_page "$lesson03"
 echo "lesson 03: gr from a link and from plain text, \\u and \\h all work"
+
+# Lesson 04: \p, \P, <Space>sk, <Space>ss, and the fold keys on the folded recall answers.
+lesson04=lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___04-Find-a-Page-a-Keymap-and-a-Fold.md
+send G
+type_text '/04-Find'; send Enter
+sleep 0.5
+send g d
+on_page "$lesson04"
+sleep 3
+send Space; sleep 0.3; send s k
+await "Keymaps"
+sleep 1
+type_text 'unlinked'
+await "Unlinked references"
+send Escape; sleep 0.5; send Escape; sleep 0.5
+type_text '\p'
+await "Lsg page"
+type_text 'Cherry'; sleep 1.5; send Tab; sleep 0.5; send Enter
+on_page "Foods___Fruits___Cherry.md"
+type_text '\P'
+await "Lsg page Foods/Fruits/"
+type_text 'Ap'; sleep 1; send Tab; sleep 0.5; send Enter
+on_page "Foods___Fruits___Apple.md"
+send C-o
+on_page "Foods___Fruits___Cherry.md"
+send C-o
+on_page "$lesson04"
+send Space; sleep 0.3; send s s
+await "Lsp Symbols"
+sleep 1
+type_text 'Learned'; sleep 1; send Enter
+on_line "## What You've Learned"
+send C-o
+sleep 0.5
+echo "lesson 04: \\p, \\P, <Space>sk and <Space>ss all work"
 
 # Lesson 05: today's journal, a thought, a nested thought.
 send Escape
