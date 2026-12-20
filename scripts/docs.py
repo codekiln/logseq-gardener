@@ -95,8 +95,8 @@ def page_title(page, properties):
     return properties.get('title') or urllib.parse.unquote(page.stem.replace('___', '/'))
 
 
-# The LazyVim Logseq book's example pages: real pages the book links, tagged with this page, outside the
-# lsg namespace when the example needs its own names.
+# The LazyVim Logseq book links example pages, such as Foods/Fruits/Apple, that carry
+# tags:: [[lsg/Example]]. An example page may sit outside the lsg namespace so it keeps its own name.
 EXAMPLE_TAG = 'lsg/example'
 BOOK = 'lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers'
 
