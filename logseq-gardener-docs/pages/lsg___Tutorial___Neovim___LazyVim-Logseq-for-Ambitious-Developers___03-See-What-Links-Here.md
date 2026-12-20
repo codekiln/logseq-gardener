@@ -14,7 +14,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 	- ## Steps
 		- ### Where you are
 			- In Neovim, on this page, in Normal mode: the bottom left shows `NORMAL`. The tab bar shows `lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___03-See-What-Links-Here.md`. You came here with `gd` from the end of lesson 02.
-			- The steps use the example pages of this graph, a few notes about fruit.
+			- The steps use the example pages under [[Foods/Fruits]], one page each for an apple, a banana and a cherry.
 		- ### 1. List the pages that link to a page
 			- [[Foods/Fruits/Banana]] is the example page about bananas, and other pages link to it.
 			- Type `/Banana]` and press Enter. The cursor lands inside the link to the banana page.
