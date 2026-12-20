@@ -6,7 +6,7 @@ see-also:: [[lsg/Ref/Neovim Cheat Sheet]], [[lsg/How To/Edit a Logseq Graph in N
 	- ## Features
 		- The features codekiln's journals use most come first.
 		- **Works** means Neovim does what Logseq does. **Partly** means the common action works and the feature's page lists what is missing. **Not yet** means Neovim has no way to do it yet, and the feature's row links the issue for adding it. **Won't do** means `lsg` leaves the feature out on purpose. **Page to come** means nobody has compared the feature yet.
-		- On each feature's page, the **Learn it** column links where you learn the Neovim way: a lesson of [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], a How To, or [[lsg/Ref/Neovim Cheat Sheet]]. A feature that isn't there yet links its issue, and one `lsg` won't do links the decision and gives the reason.
+		- On each feature's page, the **Learn it** column links where you learn the Neovim way: a lesson of [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], a How To, or [[lsg/Ref/Neovim Cheat Sheet]]. For a **Not yet** feature, the **Learn it** column links the issue that plans the work. For a **Won't do** feature, the column links the decision and gives the reason.
 		- | Feature | Status | Page |
 		  | --- | --- | --- |
 		  | Links and pages: link, follow, hover, references, aliases, create, rename and merge | Partly | [[lsg/Ref/Logseq-Desktop-in-Neovim/Links-and-Pages]] |
