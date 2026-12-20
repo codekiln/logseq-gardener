@@ -310,7 +310,7 @@ if vim.fn.foldclosed(3) ~= -1 then
 end
 say("coming back to pages/Folded.md in the same window keeps - Fruit open")
 
--- With a page of plain words open beside the journal, as a reader keeps a lesson open, blink.cmp
+-- With a Markdown file of plain words open beside the journal, as a reader keeps a lesson open, blink.cmp
 -- lists no word from either window in a Logseq graph buffer. Logseq completes only pages, tags and
 -- properties, so Enter after a word starts a new block, and `[[` lists only the server's names.
 local beside = vim.fn.tempname() .. ".md"
@@ -360,9 +360,9 @@ if #words > 0 then
 end
 after = vim.api.nvim_buf_get_lines(0, 0, -1, false)
 if not vim.deep_equal(after, { "- Capture a thought", "- Nest it" }) then
-  fail("Enter after `thought`, with a page of words beside the journal, left\n" .. table.concat(after, "\n"))
+  fail("Enter after `thought`, with a Markdown file of words beside the journal, left\n" .. table.concat(after, "\n"))
 end
-say("with a page of words beside the journal, Enter after `thought` starts a new block")
+say("with a Markdown file of words beside the journal, Enter after `thought` starts a new block")
 local labels, from_lsp = {}, true
 for _, item in ipairs(type_and_wait(" and read [[Rec", "<C-e><Esc>")) do
   labels[#labels + 1] = item.label

@@ -5,7 +5,7 @@
 
 ## 2. Checks
 
-- [x] 2.1 Type into today's journal in `tests/nvim/lazyvim.lua` with a page of words beside it, and check that Enter starts a block and `[[Rec` lists only the server's names
+- [x] 2.1 Type into today's journal in `tests/nvim/lazyvim.lua` with a Markdown file of words beside it, and check that Enter starts a block and `[[Rec` lists only the server's names
 
 ## 3. Docs
 
