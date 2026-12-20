@@ -922,7 +922,21 @@ impl Renderer<'_> {
         if let Some(size) = size {
             self.html.push_str(&heading(size, false, self.in_reference));
         }
-        let struck = matches!(task.marker, Some(TaskMarker::Done | TaskMarker::Canceled));
+        // Logseq 0.10.15 gives a task's title the marker word in lower case as its class, such
+        // as `done`, `canceled` or `cancelled`, so a garden's `custom.css` rule for `.done` styles
+        // the published task too:
+        // https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/block.cljs#L1965-L1967
+        let class = task.marker.map(|marker| {
+            task.word
+                .filter(|word| TaskMarker::parse(word) == Some(marker))
+                .unwrap_or(marker.label())
+                .trim()
+                .to_ascii_lowercase()
+        });
+        if let Some(class) = &class {
+            self.html
+                .push_str(&format!("<span class=\"{}\">", escape(class)));
+        }
         match task.marker {
             Some(TaskMarker::Done) => self
                 .html
@@ -954,9 +968,6 @@ impl Renderer<'_> {
                 ));
             }
         }
-        if struck {
-            self.html.push_str("<span class=\"task-done\">");
-        }
         if dialogue
             && !self.embedded
             && !self.in_reference
@@ -972,7 +983,7 @@ impl Renderer<'_> {
             self.html.push(' ');
             self.text(&format!("#{tag}"));
         }
-        if struck {
+        if class.is_some() {
             self.html.push_str("</span>");
         }
         if let Some(size) = size {
@@ -2015,21 +2026,32 @@ mod tests {
     #[test]
     fn task_markers_render_like_logseq() {
         let rendered = render(
-            "- DOING one\n- TODO [#A] two\n- DONE three\n- CANCELLED four\n- LATER [#B] five\n",
+            "- DOING one\n- TODO [#A] two\n- DONE three\n- CANCELLED four\n- LATER [#B] five\n- CANCELED six\n- NOW seven\n- WAITING eight\n",
         );
         let html = rendered.html.replace(BULLET, "");
-        assert!(html.contains("<li><input class=\"task-checkbox\" type=\"checkbox\" disabled> <span class=\"task-marker\">DOING</span> one</li>"), "{html}");
+        // Each task carries its marker word in lower case as its class, as Logseq's title does.
+        assert!(html.contains("<li><span class=\"doing\"><input class=\"task-checkbox\" type=\"checkbox\" disabled> <span class=\"task-marker\">DOING</span> one</span></li>"), "{html}");
         assert!(
             html.contains(
-                "<span class=\"task-marker\">TODO</span> <span class=\"priority\">[#A]</span> two"
+                "<span class=\"todo\"><input class=\"task-checkbox\" type=\"checkbox\" disabled> <span class=\"task-marker\">TODO</span> <span class=\"priority\">[#A]</span> two</span>"
             ),
             "{html}"
         );
-        assert!(html.contains("<li><input class=\"task-checkbox\" type=\"checkbox\" checked disabled> <span class=\"task-done\">three</span></li>"), "{html}");
+        assert!(html.contains("<li><span class=\"done\"><input class=\"task-checkbox\" type=\"checkbox\" checked disabled> three</span></li>"), "{html}");
         assert!(
-            html.contains("<li><span class=\"task-done\">four</span></li>"),
+            html.contains("<li><span class=\"cancelled\">four</span></li>"),
             "{html}"
         );
+        assert!(
+            html.contains("<li><span class=\"canceled\">six</span></li>"),
+            "{html}"
+        );
+        for class in ["later", "now", "waiting"] {
+            assert!(
+                html.contains(&format!("<span class=\"{class}\"><input")),
+                "{class}: {html}"
+            );
+        }
         let linked = render_document(
             &document("- LATER [#B] five\n"),
             &BTreeMap::from([("b".into(), "p-b.html".into())]),
