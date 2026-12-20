@@ -17,7 +17,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			- The steps use the example pages of this graph, a few notes about fruit.
 		- ### 1. List the pages that link to a page
 			- [[Foods/Fruits/Banana]] is the example page about bananas, and other pages link to it.
-			- Type `/Fruits\/Banana` and press Enter. The cursor lands inside the link in the line above. The `\` before the `/` tells Vim's search that the `/` is part of the text ([`:help /`](https://vimhelp.org/pattern.txt.html#%2F)).
+			- Type `/Banana]` and press Enter. The cursor lands inside the link to the banana page.
 			- Press `gr`, for **g**o to **r**eferences. LazyVim maps `gr` to the references of the word under the cursor ([LazyVim's LSP keymaps](https://www.lazyvim.org/keymaps#lsp)), and on a link, logseq-gardener lists every place in the graph that links to the same page. A picker titled `Lsp References` opens, with one line for each of those places and a preview of the selected one beside the list. The first line of the page's own file is in the list too, because that's where `gd` would take you.
 			- Type `smoothie`. The line on [[Foods/Fruits/Apple]], `Goes well with [[Foods/Fruits/Banana]] in a smoothie`, moves to the top of the list and is selected. Press Enter to open that page on that line. The picker comes from snacks.nvim, LazyVim's picker, where typing filters the list and Enter opens the selected line ([snacks.nvim picker](https://github.com/folke/snacks.nvim/blob/main/docs/picker.md)). The filter matches the letters you type in order, even with other letters between them, so a long line can stay in the list below the one you want.
 			- Press `Ctrl-o` to come back to the link, as in lesson 02.
@@ -27,12 +27,12 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			- Logseq lists the same places under Linked References at the bottom of the page. In Neovim they're one keymap away from any line, so I press `gr` whenever I wonder where else a page comes up.
 		- ### 3. Find the mentions that aren't links yet
 			- This sentence names Foods/Fruits/Cherry without brackets, so it mentions the page without linking it.
-			- The cherry page is [[Foods/Fruits/Cherry]]. Type `/Cherry\]` and press Enter. The cursor lands on the end of that link. Press `gd` to open the page.
+			- The cherry page is [[Foods/Fruits/Cherry]]. Type `/Cherry]` and press Enter. The cursor lands inside the link. Press `gd` to open the page.
 			- On the cherry page, press `\u`, for **u**nlinked. `\` is LazyVim's [[lsg/Local-Leader]], which starts logseq-gardener's keymaps. The [quickfix list](https://neovim.io/doc/user/quickfix.html) opens at the bottom of the window with one line: the sentence at the start of this step. `:Lsg unlinked` does the same.
 			- The cursor is in the quickfix list, on that line. Press Enter. You're back in this lesson, on the cherry page's name in that sentence. Close the quickfix list with `:cclose` (Vim, [`:help :cclose`](https://vimhelp.org/quickfix.txt.html#%3Acclose)).
 			- In my own graph I'd type `[[` and `]]` around the name now, so the mention becomes a link and `gr` finds it too. Here you'd change the plugin's copy, so leave it.
 		- ### 4. See the pages under a namespace
-			- The pages about fruit sit under [[Foods/Fruits]] in a namespace. Type `/Fruits\]` and press Enter. The cursor lands on the end of that link. Press `gd`.
+			- The pages about fruit sit under [[Foods/Fruits]] in a namespace. Type `/Fruits]` and press Enter. The cursor lands inside that link. Press `gd`.
 			- On the first line of [[Foods/Fruits]], grey text reads `3 pages under Foods/Fruits`. logseq-gardener adds that note, which Neovim calls a code lens ([`:help lsp-codelens`](https://neovim.io/doc/user/lsp.html#lsp-codelens)), and it counts the pages Logseq lists under Hierarchy at the bottom of the page.
 			- Press `\h`, for **h**ierarchy. A picker titled `Pages under this page` lists the three fruit pages. `:Lsg hierarchy` does the same. Type `Cherry` and press Enter to open [[Foods/Fruits/Cherry]].
 			- Press `Ctrl-o` twice: once back to [[Foods/Fruits]], and once back here.
