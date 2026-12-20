@@ -16,7 +16,7 @@ None.
 
 ### Modified Capabilities
 
-- `published-page-outline`: "Render task markers" gives each task Logseq's marker class.
+- `published-page-outline`: the requirement "Render task markers" adds that the publisher gives each task its marker word in lower case as a class, as Logseq does.
 
 ## Impact
 
