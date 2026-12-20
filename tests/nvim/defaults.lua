@@ -78,6 +78,11 @@ if hl.bg ~= 0xfef3ac or hl.fg ~= 0x262626 then
   fail("LsgHighlight is " .. vim.inspect(hl))
 end
 say("a Logseq graph buffer folds with the server, shows inlay hints and code lenses, skips autoformat, and LsgHighlight is defined")
+local root = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":h")
+if not dofile(root .. "/done_line.lua")(garden_buf, fail) then
+  fail("with the defaults, a DONE block's first line has no line through it")
+end
+say("a DONE block's first line has a line through it, as in Logseq")
 
 -- The health check, run from the Logseq graph buffer.
 vim.cmd("checkhealth lsg")
