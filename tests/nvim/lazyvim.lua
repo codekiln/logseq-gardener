@@ -183,4 +183,65 @@ end, 50) then
   fail("\\jj opened " .. vim.api.nvim_buf_get_name(0))
 end
 say("\\jj opened journals/" .. today .. ".md")
+
+-- A page opens with the block that writes `collapsed:: true` folded, as Logseq shows it, and the
+-- block folds again after another program saves the page and Neovim reads it again, which also
+-- runs LazyVim's FileType autocommand that sets Tree-sitter's `foldexpr`.
+local folded = vim.fn.getcwd() .. "/pages/Folded.md"
+local function write_page(lines)
+  local file = assert(io.open(folded, "w"))
+  file:write(table.concat(lines, "\n") .. "\n")
+  file:close()
+end
+local folded_page = { "- Fruit", "  collapsed:: true", "\t- Apple", "\t- Pear", "- Open", "\t- Quince" }
+write_page(folded_page)
+vim.cmd.edit(folded)
+local function closed_after(what)
+  if not vim.wait(20000, function()
+    return vim.fn.foldclosed(3) == 1 and vim.fn.foldclosedend(3) == 4
+  end, 50) then
+    fail(
+      ("- Fruit is not folded %s: foldclosed(3) is %d, foldexpr is %s"):format(
+        what,
+        vim.fn.foldclosed(3),
+        vim.wo.foldexpr
+      )
+    )
+  end
+  if vim.fn.foldclosed(6) ~= -1 then
+    fail("- Open, which has no collapsed:: line, is folded " .. what)
+  end
+end
+closed_after("when the page opens")
+say("pages/Folded.md opens with - Fruit, which writes collapsed:: true, folded")
+folded_page[#folded_page + 1] = "- Saved by another program"
+write_page(folded_page)
+-- Another program saves the page, and `:checktime` reads it again, as 'autoread' does when
+-- Neovim notices the change. The file's time moves ahead, since the write can fall in the same
+-- second as the read.
+local later = os.time() + 5
+vim.uv.fs_utime(folded, later, later)
+vim.cmd.checktime()
+if vim.api.nvim_buf_get_lines(0, -2, -1, false)[1] ~= "- Saved by another program" then
+  fail(":checktime did not read pages/Folded.md again")
+end
+if vim.wo.foldexpr ~= "v:lua.vim.lsp.foldexpr()" then
+  fail("after the page is read again the window's foldexpr is " .. vim.wo.foldexpr)
+end
+closed_after("after the page is read again")
+say("after the page is read again, it still folds by block and - Fruit is folded")
+
+-- Coming back to the page in the same window keeps the fold the reader opened. Neovim's own `zo`
+-- opens it without removing the line, so only the window remembers it.
+vim.cmd("normal! zo")
+if vim.fn.foldclosed(3) ~= -1 then
+  fail("zo left - Fruit folded")
+end
+vim.cmd.edit(vim.fn.fnameescape(page))
+vim.cmd.edit(folded)
+vim.wait(1000)
+if vim.fn.foldclosed(3) ~= -1 then
+  fail("- Fruit folded again when the window came back to pages/Folded.md")
+end
+say("coming back to pages/Folded.md in the same window keeps - Fruit open")
 vim.cmd("qall!")

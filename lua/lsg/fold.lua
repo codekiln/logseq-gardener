@@ -88,12 +88,59 @@ local function wait_for_folds(buf)
   end, 10)
 end
 
+-- The windows that still have to close the folds of the blocks that write `collapsed:: true`,
+-- each with the buffer it shows.
+local to_close = {}
+
+-- Whether Neovim holds folds from the server's ranges for `buf`. `vim.lsp.foldclose()`
+-- does nothing until then: Neovim makes that fold state on the first evaluation of
+-- `vim.lsp.foldexpr()`, a moment after the server's first folding answer, and drops it whenever
+-- `foldexpr` changes, as LazyVim's FileType autocommand changes it when a file is read again.
+local function has_folds(win, buf)
+  return vim.api.nvim_win_call(win, function()
+    for lnum = 1, vim.api.nvim_buf_line_count(buf) do
+      if vim.lsp.foldexpr(lnum) ~= "0" then
+        return true
+      end
+    end
+    return false
+  end)
+end
+
+-- Close the folds of the blocks that write `collapsed:: true` in each window waiting for it, once
+-- the folds come from the buffer as it is now. The server gives those blocks the kind `region`.
+local function close_collapsed(buf)
+  if answered[buf] ~= vim.lsp.util.buf_versions[buf] or vim.api.nvim_get_mode().mode:match("^i") then
+    return
+  end
+  for win, shown in pairs(to_close) do
+    if not vim.api.nvim_win_is_valid(win) or vim.api.nvim_win_get_buf(win) ~= shown then
+      to_close[win] = nil
+    elseif shown == buf and has_folds(win, buf) then
+      to_close[win] = nil
+      vim.lsp.foldclose("region", win)
+    end
+  end
+end
+
+-- Logseq shows a page with each block that writes `collapsed:: true` folded. Neovim opens every
+-- fold when it reads the file again, as after an agent saves the page, and a window that shows
+-- the buffer for the first time starts with every fold open, so each of these closes the
+-- collapsed blocks again.
+local function close_collapsed_in(buf, wins)
+  for _, win in ipairs(wins) do
+    to_close[win] = buf
+  end
+  close_collapsed(buf)
+end
+
 ---@param client vim.lsp.Client
 ---@param buf integer
 function M.attach(client, buf)
   answered[buf] = nil
+  local group = require("lsg").group
   vim.api.nvim_create_autocmd("LspRequest", {
-    group = require("lsg").group,
+    group = group,
     buffer = buf,
     callback = function(event)
       local request = event.data.request
@@ -106,11 +153,46 @@ function M.attach(client, buf)
       elseif request.type == "complete" or request.type == "cancel" then
         if request.type == "complete" then
           answered[buf] = asked[id]
+          -- Neovim's handler for the answer runs after this event, so look on the next loop.
+          vim.schedule(function()
+            if vim.api.nvim_buf_is_valid(buf) then
+              close_collapsed(buf)
+            end
+          end)
         end
         asked[id] = nil
       end
     end,
   })
+  vim.api.nvim_create_autocmd("BufReadPost", {
+    group = group,
+    buffer = buf,
+    callback = function()
+      -- Reading the file again sets the buffer's version back to 0, so the last answer no longer
+      -- says whether the folds match the text.
+      answered[buf] = nil
+      close_collapsed_in(buf, vim.fn.win_findbuf(buf))
+    end,
+  })
+  vim.api.nvim_create_autocmd("BufWinEnter", {
+    group = group,
+    buffer = buf,
+    callback = function()
+      local win = vim.api.nvim_get_current_win()
+      local shown = vim.w[win].lsg_folded or {}
+      if not shown[tostring(buf)] then
+        shown[tostring(buf)] = true
+        vim.w[win].lsg_folded = shown
+        close_collapsed_in(buf, { win })
+      end
+    end,
+  })
+  for _, win in ipairs(vim.fn.win_findbuf(buf)) do
+    local shown = vim.w[win].lsg_folded or {}
+    shown[tostring(buf)] = true
+    vim.w[win].lsg_folded = shown
+  end
+  close_collapsed_in(buf, vim.fn.win_findbuf(buf))
   for _, key in ipairs(M.keys) do
     vim.keymap.set("n", key, function()
       local count = vim.v.count > 0 and tostring(vim.v.count) or ""
