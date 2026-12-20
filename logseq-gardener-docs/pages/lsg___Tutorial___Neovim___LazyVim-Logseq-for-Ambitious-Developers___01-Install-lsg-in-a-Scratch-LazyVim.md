@@ -64,7 +64,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				- ```text
 				  :edit ~/.local/share/nvim/lazy/logseq-gardener/logseq-gardener-docs/pages/lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___02-Follow-a-Link-and-Come-Back.md
 				  ```
-			- `:edit` (Vim) opens a file in the current window. If Neovim says the file doesn't exist, run `:echo stdpath('data')` (Neovim) to see where Neovim keeps its data on your computer, and put that in place of `~/.local/share/nvim`.
+			- If Neovim says the file doesn't exist, run `:echo stdpath('data')` (Neovim) to see where Neovim keeps its data on your computer, and put that in place of `~/.local/share/nvim`.
 			- The page's outline appears, and the tab bar shows the lesson's file name. The lessons in that folder match the release of the plugin you installed, so their keymaps match what your plugin does. `:Lazy update` (LazyVim, lazy.nvim) brings both up to the latest release.
 			- Opening the book takes a long path for now. [Issue #1200 · Open the book from Neovim with :Lsg tutorial](https://github.com/codekiln/logseq-gardener/issues/1200) would make it one command.
 	- ## What You've Learned
