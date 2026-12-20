@@ -15,7 +15,7 @@
 
 ## Decisions
 
-### Clear `@lsp.mod.deprecated.markdown`
+### Empty Neovim's Markdown highlight for `deprecated` tokens, so code keeps its line
 
 With `strikethrough = false`, the plugin defines `@lsp.mod.deprecated.markdown` as an empty group with `default = true`, and defines it again after each `ColorScheme` event, because `:highlight clear` removes it. The empty group stops the fallback to `DiagnosticDeprecated` for Markdown only, so `@lsp.mod.deprecated.rust` and other file types keep the line.
 
