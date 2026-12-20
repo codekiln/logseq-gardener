@@ -1,6 +1,6 @@
 ## Why
 
-A learner who types `((` in LazyVim and the first words of a block expects the block in the menu. `mise run lsp:journeys` reported that it never appeared, but the server offered it each time. The journey only recognised an item that writes the block's id with a command, and the server writes the id of a block in the open buffer with `additionalTextEdits`, as the language-server requirement says. No check drove blink.cmp's own menu, so a report of this kind could not be tested against what a person sees.
+A person who types `((` and the first words of a block in LazyVim expects the block in the menu. `mise run lsp:journeys` reported that a long block of today's journal never appeared, but the server offered it each time. The journey looked only for an item that writes the block's id with the `lsg.writeBlockId` command. For a block in the file being typed into, the server writes the id with `additionalTextEdits` instead, as [language-server spec: Write a new block id from completion](https://github.com/codekiln/logseq-gardener/blob/main/openspec/specs/language-server/spec.md#L570) requires. This change adds the first check that types into blink.cmp's own menu, so a report like this one can now be tested against what a person sees.
 
 ## What Changes
 
