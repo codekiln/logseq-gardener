@@ -19,12 +19,12 @@ see-also:: [[lsg/How To/Edit a Logseq Graph in Neovim]], [[lsg/Ref/Neovim Cheat 
 			  │                              │ Ctrl-w h to come back        │
 			  └──────────────────────────────┴──────────────────────────────┘
 			  ```
-		- The lessons are pages of this repository's `logseq-gardener-docs` folder, so you need a clone of [codekiln/logseq-gardener](https://github.com/codekiln/logseq-gardener). With a page of your graph open, open a lesson on the right and fix it there:
+		- The lessons are pages in the plugin's `logseq-gardener-docs` folder, and lazy.nvim already downloaded the plugin, folder and all, to `~/.local/share/nvim/lazy/logseq-gardener`. lazy.nvim keeps each plugin in the `lazy` folder of Neovim's data folder ([lazy.nvim's default `root`](https://github.com/folke/lazy.nvim/blob/main/lua/lazy/core/config.lua)). If the folder isn't there, `:echo stdpath('data')` (Neovim) shows where Neovim's data folder is on your computer. With a page of your graph open, open a lesson on the right and keep it there:
 			- ```text
-			  :vsplit ~/path/to/logseq-gardener/logseq-gardener-docs/pages/lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___02-Capture-and-Nest-a-Thought.md
+			  :vsplit ~/.local/share/nvim/lazy/logseq-gardener/logseq-gardener-docs/pages/lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___02-Capture-and-Nest-a-Thought.md
 			  :setlocal winfixbuf
 			  ```
-		- `:vsplit` (Vim) opens the file in a new window on the right. `:setlocal winfixbuf` (Neovim) keeps that window on the lesson: a command that would put another page in it fails with `E1513: Cannot switch buffer` instead. Press `Ctrl-w h` (Vim) to go back to your page, and `Ctrl-w l` to read the lesson. Each window keeps its own cursor, so you come back to the same place in both.
+		- `:vsplit` (Vim) opens the file in a new window on the right. `:setlocal winfixbuf` (Neovim) keeps that window on the lesson, so a command can't put another page in it by mistake. Press `Ctrl-w h` (Vim) to go back to your page, and `Ctrl-w l` to read the lesson. Each window keeps its own cursor, so you come back to the same place in both.
 		- Do the steps with the cursor in your page's window. I tried the lessons' keymaps from the lesson window: `\jj` failed there with `E1513`, because it would have replaced the lesson, and `gd`, `Ctrl-o` and `<Space><Space>` changed nothing. From your page's window, all of them work as the lessons describe. In the lesson window, `za` (Vim) opens a collapsed answer.
 		- If you'd rather not split, read the lessons on this site in a browser window beside the terminal, and switch windows with your desktop's keys. Click a collapsed answer to open it. Lesson 01 has to be read that way, because it installs the plugin.
 	- ## Start Here
