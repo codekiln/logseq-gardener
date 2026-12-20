@@ -84,7 +84,7 @@ await "from the archives"
 send Escape
 sleep 0.5
 send g d
-on_page "lsg___How To___Install with mise.md"
+on_page "lsg___How-To___Install-with-mise.md"
 send C-o
 on_page "$lesson"
 sleep 1
@@ -92,14 +92,14 @@ send g g
 type_text '/Cheat'; send Enter
 sleep 0.5
 send g d
-on_page "lsg___Ref___Neovim Cheat Sheet.md"
+on_page "lsg___Ref___Neovim-Cheat-Sheet.md"
 send C-o
 sleep 1
 # The id alone: LazyVim's mini.pairs closes a ( typed on the command line.
 type_text '/23ecf0c0'; send Enter
 sleep 0.5
 send g d
-on_page "lsg___How To___Install with mise.md"
+on_page "lsg___How-To___Install-with-mise.md"
 send C-o
 on_page "$lesson"
 echo "lesson 02: K, gd on a link, a property and an embed, and Ctrl-o back, all work"
@@ -185,7 +185,7 @@ sleep 1
 # The menu follows each letter, so type the name at a person's pace; a script's burst can outrun it.
 type_text ' and read [['
 for letter in I n s t a l l ' ' w i t h; do type_text "$letter"; sleep 0.2; done
-await "lsg/How To/Install with mise"
+await "lsg/How-To/Install-with-mise"
 send Enter
 sleep 0.5
 type_text ' and plan [[Weekend Plan'
@@ -209,7 +209,7 @@ type_text ':qa'; send Enter
 sleep 1
 
 journal=$(ls "$graph"/journals/"$(date +%Y_%m_%d)".md)
-want_journal=$'- Capture a thought\n\t- Nest this under it and read [[lsg/How To/Install with mise]] and plan [[Weekend Plan]]'
+want_journal=$'- Capture a thought\n\t- Nest this under it and read [[lsg/How-To/Install-with-mise]] and plan [[Weekend Plan]]'
 [ "$(cat "$journal")" = "$want_journal" ] || fail "the journal holds: $(cat -A "$journal")"
 echo "the journal holds the nested thought and both links"
 [ "$(cat "$graph/pages/Weekend Plan.md")" = "- Find a quiet hour" ] || fail "Weekend Plan.md holds: $(cat -A "$graph/pages/Weekend Plan.md")"

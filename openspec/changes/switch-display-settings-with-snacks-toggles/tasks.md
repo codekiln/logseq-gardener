@@ -11,6 +11,6 @@
 
 ## 3. Documentation
 
-- [x] 3.1 Document the keys, the ids and the Zen example in `lsg/How To/Edit a Logseq Graph in Neovim`
+- [x] 3.1 Document the keys, the ids and the Zen example in `lsg/How-To/Edit-a-Logseq-Graph-in-Neovim`
 - [x] 3.2 Add a display-switch row to `.rulesync/rules/logseq-to-lazyvim.md`
 - [x] 3.3 Add a journal entry for the day
