@@ -1,5 +1,5 @@
 tags:: [[Diataxis/Tutorial]]
-see-also:: [[lsg/How To/Edit a Logseq Graph in Neovim]], [[lsg/Ref/Neovim Cheat Sheet]], [[lsg/Tutorial/Neovim/Follow Links Between Pages]]
+see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Ref/Neovim-Cheat-Sheet]], [[lsg/Tutorial/Neovim/Follow-Links-Between-Pages]]
 
 - # LazyVim Logseq for Ambitious Developers
 	- ## What This Is
@@ -63,7 +63,7 @@ see-also:: [[lsg/How To/Edit a Logseq Graph in Neovim]], [[lsg/Ref/Neovim Cheat 
 			- [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/01-Install-lsg-in-a-Scratch-LazyVim]]: add the plugin to your LazyVim, open a page of your graph, and check that the server reads it.
 			- [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/02-Capture-and-Nest-a-Thought]]: open today's journal, write a thought, and nest a second thought under it.
 			- [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/03-Link-a-Page-Follow-It-and-Come-Back]]: complete a link to an existing page, link a page that does not exist yet, read it, follow it, list what links to it, write the files and check them.
-		- After that, [[lsg/Tutorial/Neovim/Follow Links Between Pages]] goes further through the documentation graph, and [[lsg/Ref/Neovim Cheat Sheet]] is the page to keep open beside Neovim.
+		- After that, [[lsg/Tutorial/Neovim/Follow-Links-Between-Pages]] goes further through the documentation graph, and [[lsg/Ref/Neovim-Cheat-Sheet]] is the page to keep open beside Neovim.
 	- ## How The Keymaps Are Grouped
 		- A [[lsg/Keymap]] is a key or a short sequence of keys that runs an action, such as `gd` or `\jj`. Each keymap these lessons introduce comes from LazyVim or from logseq-gardener, and once you know which, you can guess what it does.
 			- LazyVim's own keymaps work in a graph as they do in code: `gd` goes to a definition, `K` shows what is under the cursor, `gr` lists references and `<Space>cr` renames. A link's page is its definition.

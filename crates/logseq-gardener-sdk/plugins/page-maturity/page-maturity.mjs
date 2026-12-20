@@ -1,4 +1,4 @@
-// lsg first-party plugin page-maturity (logseq-gardener-docs/pages/lsg___Ref___First-Party Plugins.md):
+// lsg first-party plugin page-maturity (logseq-gardener-docs/pages/lsg___Ref___First-Party-Plugins.md):
 // a label under the page title naming the stage that the page's `maturity::` property gives. The
 // entry holds `stage`: seedling, budding or evergreen. The stages and their descriptions follow
 // Maggie Appleton, https://maggieappleton.com/garden-history.

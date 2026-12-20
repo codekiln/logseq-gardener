@@ -399,7 +399,7 @@ With `fold` on, in a buffer with the `logseq_gardener` client, the plugin SHALL 
 
 The plugin SHALL write the line after the block's first line and the property lines that follow it, indented by the block's indentation plus two spaces, where Logseq 0.10.15 writes it. A block without children SHALL get no line. The edit SHALL be an ordinary buffer edit with its own undo step. Before it runs a key, the plugin SHALL wait up to one second for the server's folding answer to the buffer's current version, so a key pressed right after an edit acts on folds that match the text.
 
-The page `lsg/How To/Edit a Logseq Graph in Neovim` SHALL say which keys write the fold, where the line goes, and that a click in the fold column writes nothing. `mise run lsp:nvim-check` SHALL check each scenario below.
+The page `lsg/How-To/Edit-a-Logseq-Graph-in-Neovim` SHALL say which keys write the fold, where the line goes, and that a click in the fold column writes nothing. `mise run lsp:nvim-check` SHALL check each scenario below.
 
 #### Scenario: Close a block with children
 

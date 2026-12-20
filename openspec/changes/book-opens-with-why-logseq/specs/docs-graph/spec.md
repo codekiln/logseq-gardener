@@ -2,7 +2,7 @@
 
 ### Requirement: Home page leads with the LazyVim Logseq book
 
-The docs graph's home page, `lsg`, SHALL say in its first block that `lsg` helps a reader keep a knowledge garden in the format of Logseq before 1.0, as a Neovim plugin for LazyVim and as a command-line tool. Its first section SHALL link `lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers` and say who the book is for. The page SHALL keep its `Get started` section with the embedded install block, because `lsg/Tutorial/Neovim/Follow Links Between Pages` sends the reader there.
+The docs graph's home page, `lsg`, SHALL say in its first block that `lsg` helps a reader keep a knowledge garden in the format of Logseq before 1.0, as a Neovim plugin for LazyVim and as a command-line tool. Its first section SHALL link `lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers` and say who the book is for. The page SHALL keep its `Get started` section with the embedded install block, because `lsg/Tutorial/Neovim/Follow-Links-Between-Pages` sends the reader there.
 
 #### Scenario: Reader opens the docs site
 
@@ -12,7 +12,7 @@ The docs graph's home page, `lsg`, SHALL say in its first block that `lsg` helps
 #### Scenario: Follow Links Between Pages still finds its targets
 
 - **WHEN** a reader follows "Follow Links Between Pages" from `lsg.md`
-- **THEN** the page has a `Get started` heading with the link `[[lsg/How To/Install with mise]]` and the embed of its install block
+- **THEN** the page has a `Get started` heading with the link `[[lsg/How-To/Install-with-mise]]` and the embed of its install block
 
 ### Requirement: The book opens with why Logseq and Neovim
 
@@ -55,17 +55,17 @@ The example pages are ordinary pages with files, so `lsg` treats them as Logseq 
 
 ### Requirement: Page titles and tags by reader need
 
-Every page in `logseq-gardener-docs/pages/` other than `contents.md`, the kind index pages and the book's example pages, which carry `tags:: [[lsg/Example]]`, SHALL have a title in the `lsg` namespace that names its Diataxis kind: `lsg/How To/<task>` for a how-to page, `lsg/Tutorial/<goal>` for a tutorial, `lsg/Ref/<subject>` for a reference page, and `lsg` or `lsg/<concept>` for an explanation page. Each such page SHALL carry a `tags::` page property holding the tag of its kind: `[[Diataxis/How To]]`, `[[Diataxis/Tutorial]]`, `[[Diataxis/Reference]]` or `[[Diataxis/Explanation]]`. `mise run docs:check` SHALL fail when a page's kind tag is missing or does not match its title.
+Every page in `logseq-gardener-docs/pages/` other than `contents.md`, the kind index pages and the book's example pages, which carry `tags:: [[lsg/Example]]`, SHALL have a title in the `lsg` namespace that names its Diataxis kind: `lsg/How-To/<task>` for a how-to page, `lsg/Tutorial/<goal>` for a tutorial, `lsg/Ref/<subject>` for a reference page, and `lsg` or `lsg/<concept>` for an explanation page. Each such page SHALL carry a `tags::` page property holding the tag of its kind: `[[Diataxis/How-To]]`, `[[Diataxis/Tutorial]]`, `[[Diataxis/Reference]]` or `[[Diataxis/Explanation]]`. `mise run docs:check` SHALL fail when a page's kind tag is missing or does not match its title.
 
 #### Scenario: Tag matches the title
 
-- **WHEN** `mise run docs:check` runs on a graph where `lsg/Ref/Command Line` carries `tags:: [[Diataxis/How To]]`
-- **THEN** the check fails and names `lsg/Ref/Command Line` and the expected tag `[[Diataxis/Reference]]`
+- **WHEN** `mise run docs:check` runs on a graph where `lsg/Ref/Command-Line` carries `tags:: [[Diataxis/How-To]]`
+- **THEN** the check fails and names `lsg/Ref/Command-Line` and the expected tag `[[Diataxis/Reference]]`
 
 #### Scenario: Explanation named after its concept
 
 - **WHEN** a page explains the parser decision
-- **THEN** its title is `lsg/Parser Adoption` and it carries `tags:: [[Diataxis/Explanation]]`
+- **THEN** its title is `lsg/Parser-Adoption` and it carries `tags:: [[Diataxis/Explanation]]`
 
 #### Scenario: Example page of the book
 

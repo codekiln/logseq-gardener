@@ -44,7 +44,7 @@ Decision (2026-12-04): docs journals are a project log. As agents address issues
 
 Decision (2026-12-04): tutorial voice is personal, one teacher to one learner, the way a piano teacher talks in a lesson: "you", "let's", "I", what to look at, what to do if it doesn't work, which habit matters most. Plain words; no metaphors.
 
-Lesson 1 drafted: `logseq-gardener-docs/pages/lsg___Tutorial___Neovim___Follow Links Between Pages.md`. Docs journals turned on (`:feature/enable-journals? true`, `--journals` in `docs:site`); first entry `journals/2026_12_04.md`.
+Lesson 1 drafted: `logseq-gardener-docs/pages/lsg___Tutorial___Neovim___Follow-Links-Between-Pages.md`. Docs journals turned on (`:feature/enable-journals? true`, `--journals` in `docs:site`); first entry `journals/2026_12_04.md`.
 
 Lesson 1 revised to the style in `book-style.md` (LazyVim for Ambitious Developers): mnemonics with bold letters, the teacher's own habits, the fix in the step where a problem shows, a text diagram of the jump path, a closing summary that names the next lesson. `<Space>cl` replaces `:LspInfo` (LazyVim maps it to "Lsp Info" in `lazyvim/plugins/lsp/init.lua`). Screenshots are still to come: LSP info window, `K` hover, landing after `gd`, grey embed text, landing on the embedded block. Plan: nvim in a fixed-size tmux pane, `tmux capture-pane -e`, converted with charmbracelet/freeze (not installed yet).
 

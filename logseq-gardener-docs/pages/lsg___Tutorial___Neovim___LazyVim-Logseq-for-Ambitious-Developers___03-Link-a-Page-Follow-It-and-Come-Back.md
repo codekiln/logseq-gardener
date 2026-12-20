@@ -1,5 +1,5 @@
 tags:: [[Diataxis/Tutorial]]
-see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[lsg/Ref/Neovim Cheat Sheet]]
+see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[lsg/Ref/Neovim-Cheat-Sheet]]
 
 - # Tutorial: Link a Page, Follow It and Come Back
 	- ## What You'll Create
@@ -29,24 +29,24 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			- Think of a page you know is in your graph. Put the cursor on the line `- Nest this under it`, press `A`, and type ` and read [[` and the first few letters of that page's name. As you type, a menu lists the pages whose names match:
 				- ```text
 				  - Nest this under it and read [[Install with]]
-				     lsg/How To/Install with mise
+				     lsg/How-To/Install-with-mise
 				  ```
 			- That's what typing ` and read [[Install with` shows in the practice graph.
-			- The menu lists every page whose name contains what you typed, anywhere in the name. Press Enter (LazyVim, blink.cmp) to accept the page. While the completion menu is open, Enter picks an entry instead of starting a new block. The line now ends in the page's full name, such as `[[lsg/How To/Install with mise]]`. Keep this link; you'll preview its page in step 3. Typing `[[` is how Logseq starts a link, and logseq-gardener fills the menu with the pages of your graph.
+			- The menu lists every page whose name contains what you typed, anywhere in the name. Press Enter (LazyVim, blink.cmp) to accept the page. While the completion menu is open, Enter picks an entry instead of starting a new block. The line now ends in the page's full name, such as `[[lsg/How-To/Install-with-mise]]`. Keep this link; you'll preview its page in step 3. Typing `[[` is how Logseq starts a link, and logseq-gardener fills the menu with the pages of your graph.
 			- If the menu shows words from the page and no page names, you've hit [Issue #1194 · `[[` completion lists buffer words and no page names after `\jj` on a small graph](https://github.com/codekiln/logseq-gardener/issues/1194). Type the rest of the page's name and close the link with `]]`. The later steps work the same on a link you typed in full.
 		- ### 2. Link a page that doesn't exist yet
 			- Still in Insert mode, type ` and plan [[Weekend Plan`. The completion menu that drops down shows no entries, because no page has that name yet. That's expected: in Logseq, linking to a name is how you make a new page. Keep this link too; steps 3 to 5 use it. Press `Esc` to go back to Normal mode. If your graph already has a page named `Weekend Plan`, use a name it doesn't have.
 		- ### 3. Preview a page without leaving
 			- The line now has both links. In the practice graph it reads like this, with `^` marking where to put the cursor, anywhere inside the second link's name:
 				- ```text
-				  - Nest this under it and read [[lsg/How To/Install with mise]] and plan [[Weekend Plan]]
+				  - Nest this under it and read [[lsg/How-To/Install-with-mise]] and plan [[Weekend Plan]]
 				                                                                              ^
 				  ```
 			- If a link is missing, press `A` at the end of the line and type it again: ` and read [[` and a page name for the first, ` and plan [[Weekend Plan` for the second.
 			- In Normal mode, with the cursor inside `Weekend Plan`, press `K` (LazyVim). In Insert mode, `K` would just type a K. A window opens. It shows that the page has no file yet, where `gd` would create it, and how many places link to it.
 			- Move the cursor inside the first link's name, the page you picked in step 1, and press `K` again:
 				- ```text
-				  - Nest this under it and read [[lsg/How To/Install with mise]] and plan [[Weekend Plan]]
+				  - Nest this under it and read [[lsg/How-To/Install-with-mise]] and plan [[Weekend Plan]]
 				                                      ^
 				  ```
 			- You'll see the page's first lines. `K` has no mnemonic; in LazyVim it shows what the thing under the cursor is, and in a graph that thing is a page.
@@ -67,7 +67,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				  ?? journals/2026_12_17.md
 				  ?? "pages/Weekend Plan.md"
 				  - Capture a thought
-				  	- Nest this under it and read [[lsg/How To/Install with mise]] and plan [[Weekend Plan]]
+				  	- Nest this under it and read [[lsg/How-To/Install-with-mise]] and plan [[Weekend Plan]]
 				  - Find a quiet hour
 				  ```
 			- In [[lsg/Logseq-Markdown]], a tab indents a child block under its parent, so the line of `Nest this under it` starts with one tab.
@@ -88,4 +88,4 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				- Answer
 				  collapsed:: true
 					- Following the link with `gd`, typing in the new page, and saving with `:wall`.
-		- Next: [[lsg/Tutorial/Neovim/Follow Links Between Pages]] goes further, using the documentation graph's own links.
+		- Next: [[lsg/Tutorial/Neovim/Follow-Links-Between-Pages]] goes further, using the documentation graph's own links.
