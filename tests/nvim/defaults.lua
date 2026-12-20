@@ -36,6 +36,7 @@ local expected = {
   ["\\c"] = "Priority C",
   ["\\yl"] = "Copy link reference",
   ["\\l"] = "Link actions",
+  ["\\i"] = "Paste clipboard image",
 }
 for lhs, desc in pairs(expected) do
   local map = vim.fn.maparg(lhs, "n", false, true)
@@ -48,10 +49,10 @@ for _, lhs in ipairs({ "\\t", "\\a" }) do
     fail(lhs .. " has no visual-mode key")
   end
 end
-say("a Logseq graph buffer maps \\jj, \\jt, \\jy, ]j, [j, \\p, \\P, \\h, \\u, \\yr, \\ye, \\yl, \\l, \\t, \\a, \\b and \\c, with their descriptions")
+say("a Logseq graph buffer maps \\jj, \\jt, \\jy, ]j, [j, \\p, \\P, \\h, \\u, \\yr, \\ye, \\yl, \\l, \\t, \\a, \\b, \\c and \\i, with their descriptions")
 
 local names = vim.fn.getcompletion("Lsg ", "cmdline")
-local want = { "journal", "page", "hierarchy", "unlinked", "status", "ref", "embed", "task", "priority" }
+local want = { "journal", "page", "hierarchy", "unlinked", "status", "ref", "embed", "task", "priority", "image" }
 if not vim.deep_equal(names, want) then
   fail(":Lsg completes to " .. vim.inspect(names))
 end
