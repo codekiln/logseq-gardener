@@ -40,6 +40,8 @@ see-also:: [[lsg/Ref/Command Line]], [[lsg/Ref/Language Server/Performance]], [[
 				  | `\h` | Pick a page under this page | **h**ierarchy |
 				  | `\u` | List this page's unlinked references | **u**nlinked |
 				  | `\yr`, `\ye` | Copy a reference to the block, or an embed | **y**ank, as Vim calls copying: **r**eference, **e**mbed |
+				  | `\yl` | Copy the link under the cursor as a reference | **y**ank **l**ink |
+				  | `\l` | Show what you can do with the link under the cursor | **l**ink |
 				  | `\t` | Move the block to its next task state | **t**ask |
 				  | `\a`, `\b`, `\c` | Set the block's priority | the priority's letter |
 			- `\t`, `\a`, `\b` and `\c` also work on a visual selection, for every block it touches.
@@ -70,7 +72,7 @@ see-also:: [[lsg/Ref/Command Line]], [[lsg/Ref/Language Server/Performance]], [[
 				    },
 				  }
 				  ```
-			- The keys take the names `journal_today`, `journal_tomorrow`, `journal_yesterday`, `journal_next`, `journal_previous`, `page`, `page_beside`, `hierarchy`, `unlinked`, `ref`, `embed`, `task`, `priority_a`, `priority_b` and `priority_c`. These options are on unless you turn them off:
+			- The keys take the names `journal_today`, `journal_tomorrow`, `journal_yesterday`, `journal_next`, `journal_previous`, `page`, `page_beside`, `hierarchy`, `unlinked`, `ref`, `embed`, `copy_link`, `link_menu`, `link_name`, `link`, `task`, `priority_a`, `priority_b` and `priority_c`. These options are on unless you turn them off:
 				- `fold`: fold by block, close the blocks that write `collapsed:: true` when a page opens, and write or remove that line when a fold key closes or opens a block;
 				- `inlay_hints`: show a referenced block's text after the reference;
 				- `codelens`: show the count of pages under a namespace page on its first line;
@@ -108,6 +110,8 @@ see-also:: [[lsg/Ref/Command Line]], [[lsg/Ref/Language Server/Performance]], [[
 				  | Show it in a hover window | `K` | `K` |
 				  | Highlight the other places in this page that name it | `:lua vim.lsp.buf.document_highlight()` | when the cursor rests |
 				  | Jump to the next or previous of those places | | `]]` and `[[` |
+			- The link under the cursor is also a text object, `r` for **r**eference, as Logseq calls a link. `ar` is the whole link, `[[Fruit/Apple]]`, `#sweet`, `#[[multi word]]` or `((block ref))`, and `ir` is the page name or the block id inside it, so `yar` copies the link, `var` selects it and `cir` changes the page it names. `\yl` copies the link as a reference to paste in another block: `[[Page]]` for a page or a tag, and `((id))` for a block reference. On plain text, each says that no Logseq link is under the cursor.
+			- `\l` shows a menu of what you can do with the link under the cursor, each entry with its own key: open it, list its references, show its hover and hierarchy, rename the page, copy its reference, and create the page when it has no file. I use the menu when I forget a key, and the key it shows is the one I press next time.
 			- Go to definition opens the page's file, and puts the cursor on the block for a block reference. A link to a page or journal that has no file opens a new buffer at the path Logseq would create, such as `pages/Fruit___Quince.md` or `journals/2026_01_04.md`. The file appears when you save the buffer. On the date of a `SCHEDULED:` or `DEADLINE:` line, such as `<2026-12-04 Fri>`, go to definition opens that day's journal. On a property key, such as `serves` in `serves:: 8`, go to definition opens the page named after the key, as a click on the key does in Logseq, and hover shows that page. A key written with `_`, such as `due_date`, leads to `due-date`, the page Logseq creates. A graph whose `logseq/config.edn` sets `:property-pages/enabled? false` draws its keys as plain text in Logseq, and the server gives its keys no page.
 			- References from a link list every place that names the same page by its title or by one of its aliases. With the cursor in ordinary text, references list the places that link to the page you are in. On a block reference or an `id::` value they list the references and embeds of that block.
 			- References on a journal, or on a link to one, also list each task whose `SCHEDULED:` or `DEADLINE:` date is that day, done or not. Logseq shows those tasks under "SCHEDULED AND DEADLINE" on today's journal; `gr` in any journal lists the ones for its day, and `gr` on the date of a `SCHEDULED:` or `DEADLINE:` line lists the same as `gr` in that day's journal.
