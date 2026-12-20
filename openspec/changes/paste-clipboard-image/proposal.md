@@ -1,6 +1,6 @@
 ## Why
 
-A screenshot belongs in a Logseq page as a file in the graph's `assets/` folder and an image link to it. Logseq Desktop does both when a person pastes. A LazyVim user editing the same graph with `lsg` has to save the file and type the link by hand ([Issue #1298](https://github.com/codekiln/logseq-gardener/issues/1298)). A graph edited from both editors should hold the same files and links whichever one pasted. So `lsg` names the file and writes the link as Logseq 0.10.15 does, and reads the clipboard as img-clip.nvim does, the plugin LazyVim users already use for this. The design's Context compares the two and says what `lsg` takes from each.
+When a person pastes a screenshot into Logseq Desktop, Logseq saves the image in the graph's `assets/` folder and puts a link to it in the block. A person editing the same graph in LazyVim with `lsg` has to save the file and type the link by hand, as [Issue #1298 · Paste an image from the clipboard into assets/ with a link, as Logseq does](https://github.com/codekiln/logseq-gardener/issues/1298) reports. This change adds `<localleader>i` to `lsg`'s LazyVim plugin, which saves the clipboard's image under the name Logseq 0.10.15 would give it and puts in the link Logseq would write, so the graph looks the same whichever editor pasted. `lsg` reads the clipboard the way img-clip.nvim does, the plugin LazyVim users already install for pasting images.
 
 ## What Changes
 
