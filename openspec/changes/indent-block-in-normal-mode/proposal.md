@@ -1,6 +1,6 @@
 ## Why
 
-A person who writes in Logseq presses Tab and Shift+Tab to nest and lift a block, whether they are typing in it or have selected it with Escape. In a Logseq graph buffer, lsg gives those keys that meaning in insert and visual mode only. In normal mode, where Escape leaves a Neovim user, `<Tab>` jumps forward in the jumplist and `<S-Tab>` does nothing, so Logseq's muscle memory fails right after Escape. codekiln asked for this in their [2026-12-20 lsg log](https://codekiln.github.io/logseq-encode-garden/#/page/lsg%2FLog%2F26%2F12%2F20-Sun), and [Issue #1295 · Indent and outdent a block with Tab and Shift+Tab in normal mode](https://github.com/codekiln/logseq-gardener/issues/1295) tracks it.
+A person who writes in Logseq presses Tab and Shift+Tab to indent and outdent a block, whether they are typing in it or have selected it with Escape. In a Logseq graph buffer, lsg gives those keys that meaning in insert and visual mode only. In normal mode, where Escape leaves a Neovim user, `<Tab>` jumps forward in the jumplist and `<S-Tab>` does nothing. A Logseq user who presses Escape and then Tab lands somewhere else in the file, with the block still where it was. codekiln asked for this in their [2026-12-20 lsg log](https://codekiln.github.io/logseq-encode-garden/#/page/lsg%2FLog%2F26%2F12%2F20-Sun), and [Issue #1295 · Indent and outdent a block with Tab and Shift+Tab in normal mode](https://github.com/codekiln/logseq-gardener/issues/1295) tracks it.
 
 ## What Changes
 
