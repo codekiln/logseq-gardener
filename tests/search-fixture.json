@@ -253,11 +253,12 @@
         },
         "error": null,
         "pages": {
-          "count": 3,
+          "count": 4,
           "hits": [
             "tmux",
-            "tmux/Config",
-            "tmux/Config/local"
+            "tmux/Config/local ← tmux.conf.local",
+            "tmux/Config/local",
+            "tmux/Config"
           ]
         }
       },
@@ -275,11 +276,12 @@
         },
         "error": null,
         "pages": {
-          "count": 3,
+          "count": 4,
           "hits": [
+            "tmux/Config/local ← tmux.conf.local",
             "tmux",
-            "tmux/Config",
-            "tmux/Config/local"
+            "tmux/Config/local",
+            "tmux/Config"
           ]
         }
       },
@@ -300,8 +302,9 @@
         },
         "error": null,
         "pages": {
-          "count": 1,
+          "count": 2,
           "hits": [
+            "Logseq/Query",
             "Logseq/Query ← logseq query"
           ]
         }
@@ -352,11 +355,12 @@
         },
         "error": null,
         "pages": {
-          "count": 3,
+          "count": 4,
           "hits": [
             "tmux",
-            "tmux/Config",
-            "tmux/Config/local"
+            "tmux/Config/local ← tmux.conf.local",
+            "tmux/Config/local",
+            "tmux/Config"
           ]
         }
       },
@@ -377,10 +381,10 @@
         },
         "error": null,
         "pages": {
-          "count": 3,
+          "count": 4,
           "hits": [
             "tmux",
-            "tmux/Config"
+            "tmux/Config/local ← tmux.conf.local"
           ]
         }
       },
@@ -404,9 +408,10 @@
         },
         "error": null,
         "pages": {
-          "count": 1,
+          "count": 2,
           "hits": [
-            "Terminal ← term"
+            "Terminal ← term",
+            "Terminal"
           ]
         }
       },
@@ -424,13 +429,14 @@
         },
         "error": null,
         "pages": {
-          "count": 5,
+          "count": 6,
           "hits": [
             "Logseq",
-            "tmux/Config",
             "Logseq/Query",
             "Logseq/Search",
-            "tmux/Config/local"
+            "tmux/Config/local",
+            "tmux/Config",
+            "Logseq/Query ← logseq query"
           ]
         }
       },
@@ -581,9 +587,10 @@
         },
         "error": null,
         "pages": {
-          "count": 1,
+          "count": 2,
           "hits": [
-            "mise"
+            "mise",
+            "mise ← mise-en-place"
           ]
         }
       },
