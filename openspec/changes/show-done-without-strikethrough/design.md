@@ -30,4 +30,4 @@ The option names what it controls. `strikethrough = true`, the default, draws th
 
 ## Risks / Trade-offs
 
-- [Another Markdown language server marks tokens `deprecated` outside a Logseq graph, and loses the line with `strikethrough = false`] → Marksman, the server LazyVim's Markdown extra starts, does not use the modifier. The documentation says the option applies to Markdown buffers.
+- [With `strikethrough = false`, Neovim also drops the line from a `deprecated` token that another Markdown language server marks outside a Logseq graph] → Marksman, the server LazyVim's Markdown extra starts, marks no token `deprecated`. `lsg/How To/Edit a Logseq Graph in Neovim` says that `false` reaches every Markdown file.
