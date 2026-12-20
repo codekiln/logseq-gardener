@@ -507,6 +507,7 @@ fn place_reference_only(
                 title: name.title,
                 route,
                 journal: name.journal,
+                source: name.source,
             },
         );
     }
