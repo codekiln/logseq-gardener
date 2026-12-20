@@ -42,14 +42,14 @@ M.actions = {
   priority_c = { { "n", "x" }, ":Lsg priority C<cr>", "Priority C", "lsg.setPriority" },
   -- The Logseq link under the cursor. These use the server's standard requests, so they need no
   -- server command.
-  link_name = {
+  link_inside = {
     { "o", "x" },
     function()
       require("lsg.link").select(false)
     end,
     "Logseq link name",
   },
-  link = {
+  link_around = {
     { "o", "x" },
     function()
       require("lsg.link").select(true)
