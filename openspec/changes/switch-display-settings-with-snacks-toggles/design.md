@@ -21,7 +21,7 @@ LazyVim maps its display switches under `<leader>u` with `Snacks.toggle`, which 
 
 ### Switch the highlight groups, not the server's tokens
 
-The line through finished tasks comes from `@lsp.mod.deprecated.markdown`; Logseq's highlight from `LsgHighlight`. Each switch changes its group: off defines it empty, on clears the empty group or restores the definition it had, so a colour scheme's definition survives a round trip. The `LspTokenUpdate` handler now always marks `string` tokens with `LsgHighlight`, so turning the highlight on needs no new request to the server.
+The line through finished tasks comes from `@lsp.mod.deprecated.markdown`; Logseq's highlight from `LsgHighlight`. Turning a switch off saves its highlight group's definition and defines the group empty. Turning the switch on puts the saved definition back, or clears the empty group when nothing had defined it, so a colour scheme's own colours return. The `LspTokenUpdate` handler now always marks `string` tokens with `LsgHighlight`, so turning the highlight on needs no new request to the server.
 
 Alternative considered: stop marking tokens when off and ask the server for fresh tokens when on. That costs a request per buffer for a change only the colour needs.
 
