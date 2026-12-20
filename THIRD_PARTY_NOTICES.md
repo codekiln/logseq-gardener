@@ -34,6 +34,10 @@ The page search in `crates/logseq-gardener-sdk/src/page_search.rs` and `crates/l
 
 `crates/logseq-gardener-sdk/src/site/remove-accents.json` is the character table of [remove-accents 0.4.2](https://github.com/tyxla/remove-accents/tree/v0.4.2), which Logseq 0.10.15 uses to remove accents before it searches page names, written as pairs in the package's order without other changes. Copyright (c) 2015 Marin Atanasov. License: MIT; the complete notice is in [licenses/remove-accents-MIT.txt](licenses/remove-accents-MIT.txt). Preserve the notice when redistributing the SDK, the `lsg` binary or published sites.
 
+## img-clip.nvim
+
+The Neovim plugin's `lua/lsg/clipboard.lua` reads an image from the system clipboard with the tools, order and arguments that [img-clip.nvim at 99848daf](https://github.com/HakonHarnes/img-clip.nvim/blob/99848daf801789dbebe2192b475eb887d375002c/lua/img-clip/clipboard.lua) uses: `wl-paste`, `xclip`, `pngpaste` and PowerShell. The module is written anew; it runs each tool without a shell and saves under the name Logseq gives a pasted file. Copyright (c) 2023 Håkon Harnes. License: MIT; the complete notice is in [licenses/img-clip.nvim-MIT.txt](licenses/img-clip.nvim-MIT.txt). Preserve the notice when redistributing the plugin.
+
 ## Cargo dependencies
 
 [lsg/Ref/Dependencies](logseq-gardener-docs/pages/lsg___Ref___Dependencies.md) explains the direct dependencies of the CLI and the SDK. [The source inventory](docs/dependency-sources.json) records each locked package's version, source, checksum, and declared license. [Third-party dependency licenses](THIRD_PARTY_LICENSES.txt) contains the upstream license and NOTICE text for locked packages. No dependency source has been modified or incorporated into the project's Rust modules.

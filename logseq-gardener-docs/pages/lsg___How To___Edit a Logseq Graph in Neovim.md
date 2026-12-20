@@ -44,6 +44,7 @@ see-also:: [[lsg/Ref/Command Line]], [[lsg/Ref/Language Server/Performance]], [[
 				  | `\l` | Show what you can do with the link under the cursor | **l**ink |
 				  | `\t` | Move the block to its next task state | **t**ask |
 				  | `\a`, `\b`, `\c` | Set the block's priority | the priority's letter |
+				  | `\i` | Paste the clipboard's image into `assets/` with a link | **i**mage |
 			- `\t`, `\a`, `\b` and `\c` also work on a visual selection, for every block it touches.
 			- In a Logseq graph buffer the plugin also adds Logseq's outline keys. `o` and Enter start a new block. `Shift-Enter` in insert mode adds a line to the block you are typing in, lined up with its text, as Logseq's Shift+Enter does. Neovim can tell `Shift-Enter` from Enter only when the terminal reports it, which kitty, WezTerm and Ghostty do and tmux does when you set `extended-keys on`; where it cannot, use `Alt-Enter`, which does the same. `Tab` and `Shift-Tab` indent and outdent a block with its children, as in Logseq: in insert mode they move the block you are typing in, in normal mode the block under the cursor, and in visual mode every block you selected. `Alt-j` and `Alt-k` move the block with its children down and up. `gq` wraps a long block and keeps the wrapped lines in the block.
 				- In normal mode, `2 Tab` moves the block two levels, `u` undoes the move, and `.` repeats it on another block. `>>` and `<<` still shift one line, for a line in a code block or a property.
@@ -58,6 +59,7 @@ see-also:: [[lsg/Ref/Command Line]], [[lsg/Ref/Language Server/Performance]], [[
 				  | `:Lsg ref`, `:Lsg embed` | Copy a reference to the block, or an embed |
 				  | `:Lsg task` | Move the block, or each block of a range, to its next task state |
 				  | `:Lsg priority A` | Set the priority of the block, or of each block of a range |
+				  | `:Lsg image` | Paste the clipboard's image into `assets/` and link it after the cursor |
 				  | `:Lsg status` | Show the graph the server read and the server's version |
 			- LazyVim's own LSP keys, such as `gd`, `gr`, `K` and `<leader>cr`, work in a graph as in any other language. The steps below say what each one does on a Logseq page.
 		- ### 4. Change the defaults
@@ -74,11 +76,12 @@ see-also:: [[lsg/Ref/Command Line]], [[lsg/Ref/Language Server/Performance]], [[
 				    },
 				  }
 				  ```
-			- The keys take the names `journal_today`, `journal_tomorrow`, `journal_yesterday`, `journal_next`, `journal_previous`, `page`, `page_beside`, `hierarchy`, `unlinked`, `ref`, `embed`, `copy_link`, `link_menu`, `link_inside`, `link_around`, `task`, `priority_a`, `priority_b` and `priority_c`. These options are on unless you turn them off:
+			- The keys take the names `journal_today`, `journal_tomorrow`, `journal_yesterday`, `journal_next`, `journal_previous`, `page`, `page_beside`, `hierarchy`, `unlinked`, `ref`, `embed`, `copy_link`, `link_menu`, `link_inside`, `link_around`, `task`, `priority_a`, `priority_b`, `priority_c` and `image`. These options are on unless you turn them off:
 				- `fold`: fold by block, close the blocks that write `collapsed:: true` when a page opens, and write or remove that line when a fold key closes or opens a block;
 				- `inlay_hints`: show a referenced block's text after the reference;
 				- `codelens`: show the count of pages under a namespace page on its first line;
 				- `highlight`: give highlighted text, `^^text^^` or `==text==`, Logseq's yellow background;
+				- `strikethrough`: draw a line through the first line of a `DONE`, `CANCELED` or `CANCELLED` block, as Logseq does. Set it to `false` if the line makes finished tasks hard to read. `false` reaches every Markdown file you open, inside a graph or not. Code files keep the line Neovim draws through a deprecated function;
 				- `keep_format`: save a Logseq page without LazyVim's Markdown formatter, so your tabs and bullets stay as Logseq writes them;
 				- `editing`: Logseq's outline keys;
 				- `hide_path_source`: turn off blink.cmp's file path completion in a graph, where the server completes links to asset files;
@@ -185,8 +188,8 @@ see-also:: [[lsg/Ref/Command Line]], [[lsg/Ref/Language Server/Performance]], [[
 				- A name whose fix is not obvious, such as `Plan *draft*`, keeps its warning and gets no action. Rename it yourself with `<leader>cr`.
 				- The same line makes `lsg publish` report each page name that is not URL-safe, so a site build that fails on diagnostics catches a name you never opened. See Keep page names URL-safe in [[lsg/Ref/Publish Options]].
 		- ### 11. Fold the outline, list blocks and find pages
-			- The server gives Neovim one fold per block that spans more than one line, from the bullet to the block's last child, and one fold per drawer, such as a task's `:LOGBOOK:` … `:END:`. The plugin folds with them in a graph. When a page opens, it closes the blocks that write `collapsed:: true` and every drawer, as Logseq shows them.
-			- `zc` closes the block under the cursor, `zo` opens it, `za` toggles it and `zM` and `zR` close and open every block. A closed fold shows the block's first line, or a drawer's `:LOGBOOK:` line.
+			- The server gives Neovim one fold per block that spans more than one line, from the bullet to the block's last child, and one fold per drawer, such as a task's `:LOGBOOK:` … `:END:`. The plugin folds with them in a graph. When a page opens, it closes every drawer and each block that has a `collapsed:: true` line, as Logseq shows them. It closes them again when Neovim reads the page again, as after an agent or another program saves it, and in a window that shows the page for the first time. Coming back to a page in the same window keeps the folds you opened and closed.
+			- `zc` closes the block under the cursor, `zo` opens it, `za` toggles it and `zM` and `zR` close and open every block. `zC` and `zA` follow Neovim: on an open block they close every block around the cursor, up to the top-level one. A closed fold shows the block's first line, or a drawer's `:LOGBOOK:` line.
 			- `gO`, or `<leader>ss` in LazyVim, lists the page's blocks as a tree. A heading block shows without its `#` marks.
 			- `:lua vim.lsp.buf.workspace_symbol()`, or `<leader>sS` in LazyVim, finds pages and journals by part of their title or of an alias. An alias match shows the alias next to the page, and choosing a page opens its file.
 			- A fold key also writes the fold to the page, as Logseq does. When `zc`, `zo`, `za`, `zC`, `zO`, `zA`, `zM` or `zR` closes a block that has children, the plugin adds `collapsed:: true` after the block's first line and its properties; when the key opens it, the plugin removes that line. Save the page and Logseq shows the same blocks collapsed, and Neovim closes them the next time it opens the page. `u` undoes the line. A block without children gets no line, and a click in the fold column changes the fold without writing it, because Neovim reports no event for it.
@@ -254,6 +257,9 @@ see-also:: [[lsg/Ref/Command Line]], [[lsg/Ref/Language Server/Performance]], [[
 			- Open `pages/Fruit.md` and press `\h`, for "hierarchy", or run `:Lsg hierarchy`. The list holds each page under `Fruit` at any depth, such as `Fruit/Apple`, `Fruit/Apple/Red Delicious` and `Fruit/Pear`. Pick one to open its file. A page that has no file yet shows `(no file)`, and picking it opens a new buffer at the path the server would give it; save the buffer to create the page.
 			- With the cursor on the first line, `<leader>cc` in LazyVim runs the code lens, which opens the same list.
 			- A page with no pages under it, and a journal, gets no lens, and `\h` says there are none.
+		- ### 22. Paste an image from the clipboard
+			- In Logseq, pasting a screenshot into a block saves it in the graph's `assets/` folder and links it. Take a screenshot to the clipboard, put the cursor where the image belongs, and press `\i`, for "image", or run `:Lsg image`. The plugin saves the image as `assets/image_1766246400000_0.png`, where the number is the time of the paste in milliseconds, and puts `![image.png](../assets/image_1766246400000_0.png)` after the cursor, as `p` puts text. These are the file name and the link Logseq writes, so Logseq shows the image and a later paste in Logseq looks the same. The plugin creates `assets/` when the graph has none, and `u` takes the link back but leaves the file.
+			- The plugin reads the clipboard with the tool img-clip.nvim uses: `wl-paste` on Wayland, `xclip` on X11, `pngpaste` on macOS and PowerShell on Windows. When none is installed, or the clipboard holds text, it says so and changes nothing. To fix the warning, install the tool for your system with your package manager: `wl-clipboard` on Wayland, `xclip` on X11 or `pngpaste` on macOS.
 	- ## What the server reads
 		- The server reads `:file/name-format`, `:journal/page-title-format`, `:journal/file-name-format`, `:preferred-workflow`, `:feature/enable-timetracking?`, `:logbook/settings`, `:default-templates` and `:hidden` from `logseq/config.edn`, then every Markdown file beneath `pages/` and `journals/`. It skips names that start with a dot, `node_modules` and the paths `:hidden` lists. On the encode garden, about 9,300 pages and 525 journals, reading takes a little over a second, and Neovim shows the progress. [[lsg/Ref/Language Server/Performance]] records how long the server takes to load that graph and to answer each request.
 		- The text in an open buffer takes the place of its file until you close the buffer, so the server sees edits you have not saved.
