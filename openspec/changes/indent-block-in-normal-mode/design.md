@@ -31,7 +31,7 @@ Alternative considered: vim-repeat, which LazyVim does not install.
 
 ### Map `<C-i>` to Neovim's jump forward
 
-`:h CTRL-I` says a terminal that tells the keys apart still sends `<C-i>` to a `<Tab>` mapping unless `<C-i>` has its own. lsg maps normal-mode `<C-i>` to `<C-i>` with `noremap` in a Logseq graph buffer, so `<C-o>` and `<C-i>` keep walking the jumplist in a terminal that speaks CSI u or modifyOtherKeys, and inside tmux with `extended-keys on`. In a terminal that sends both as one byte, `<C-i>` indents the block, and on a line in no block it still jumps forward. The how-to page says so and names the tmux setting.
+`:h CTRL-I` says Neovim keeps `<C-i>` and `<Tab>` apart only when the terminal sends them as different keys and both keys have a mapping. With a `<Tab>` mapping alone, `<C-i>` runs it too. So lsg maps normal-mode `<C-i>` to Neovim's own jump forward, with `noremap`, in a Logseq graph buffer. In a terminal that sends the keys apart, such as Ghostty or kitty, and inside tmux with `extended-keys on`, `<C-o>` and `<C-i>` keep walking the jumplist. In a terminal that sends both as the same key, `<C-i>` indents the block, and on a line outside every block it still jumps forward. The how-to page says so and names the tmux setting.
 
 Alternatives considered:
 
