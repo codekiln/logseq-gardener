@@ -1,0 +1,226 @@
+-- The Logseq link under the cursor: the `ir` and `ar` text objects, the key that copies the link
+-- as a reference, and the menu of what can be done with the link. The server finds the link, so
+-- these see the same `[[Page]]`, `#tag`, `#[[Page]]`, `((block ref))` and page-valued property as
+-- go to definition, references and rename do, as well as `[label]([[Page]])`, a block's own `id::`
+-- value, a property key and the date of a `SCHEDULED:` or `DEADLINE:` line.
+local server = require("lsg.server")
+
+local M = {}
+
+-- A block id, as Logseq writes it in `id::` and `((id))`.
+local UUID = "^%x+%-%x+%-%x+%-%x+%-%x+$"
+
+-- How long to wait for the server to find the link, in milliseconds. A text object has to answer
+-- before the operator runs, so lsg asks the server and waits.
+local TIMEOUT = 1000
+
+-- The link under the cursor in the current window: its line (1-based), the byte column where it
+-- starts (0-based), the byte column after its end, its text, and whether it is a block's own
+-- `id::` value. Nil when the cursor is on no
+-- link. lsg asks the server for `textDocument/documentHighlight`, which lists each place in the
+-- buffer that names what the cursor names, and takes the shortest place that holds the cursor,
+-- so in `[[Fruit [[Apple]]]]` the cursor on `Apple` finds `[[Apple]]`.
+function M.at_cursor()
+  local bufnr = vim.api.nvim_get_current_buf()
+  local client = server.client(bufnr)
+  if not client then
+    return nil
+  end
+  local params = vim.lsp.util.make_position_params(0, client.offset_encoding)
+  local answer = client:request_sync("textDocument/documentHighlight", params, TIMEOUT, bufnr)
+  if not answer or answer.err or type(answer.result) ~= "table" then
+    return nil
+  end
+  local row, col = unpack(vim.api.nvim_win_get_cursor(0))
+  local line = vim.api.nvim_buf_get_lines(bufnr, row - 1, row, false)[1] or ""
+  local found
+  for _, highlight in ipairs(answer.result) do
+    local range = highlight.range
+    if range.start.line == row - 1 and range["end"].line == row - 1 then
+      local first = vim.str_byteindex(line, client.offset_encoding, range.start.character, false)
+      local last = vim.str_byteindex(line, client.offset_encoding, range["end"].character, false)
+      if first <= col and col < last and (not found or last - first < found.last - found.first) then
+        found = { row = row, first = first, last = last, text = line:sub(first + 1, last), kind = highlight.kind }
+      end
+    end
+  end
+  if not found then
+    return nil
+  end
+  -- The server names the whole `{{embed ((id))}}`, `{{embed [[Page]]}}`, `[label]([[Page]])` or
+  -- `[label](((id)))`; the link is the reference inside it.
+  local inside = found.text:match("^{{embed%s+(.-)%s*}}$") or found.text:match("^%[.-%]%((.+)%)$")
+  if inside and (inside:match("^%(%(.*%)%)$") or inside:match("^%[%[.*%]%]$")) then
+    local at = found.text:find(inside, 1, true)
+    found.first = found.first + at - 1
+    found.last = found.first + #inside
+    found.text = inside
+  end
+  -- A block's own `id::` value: the server marks it as the block's declaration (kind 3, Write).
+  found.block_id = found.text:match(UUID) ~= nil
+    and (found.kind == vim.lsp.protocol.DocumentHighlightKind.Write or line:match("^%s*id::%s") ~= nil)
+  -- A property key, such as `due_date` in `due_date:: …`. Logseq makes the key's page with `-`
+  -- for `_`, so `due_date` names the page `due-date`.
+  found.property_key = line:sub(found.last + 1, found.last + 2) == "::"
+  return found
+end
+
+-- The part of a link inside its brackets or after its `#`: the page name of `[[Page]]`, `#tag`
+-- and `#[[Page]]`, and the id of `((block ref))`. Returns the bytes to skip at each end.
+local function inner_margins(text)
+  if text:match("^#%[%[.*%]%]$") then
+    return 3, 2
+  elseif text:match("^%[%[.*%]%]$") or text:match("^%(%(.*%)%)$") then
+    return 2, 2
+  elseif text:match("^#") then
+    return 1, 0
+  end
+  return 0, 0
+end
+
+-- Whether the link names a block: a block reference or a block's own `id::` value.
+local function is_block(link)
+  return link.block_id or link.text:match("^%(%(.*%)%)$") ~= nil
+end
+
+-- The reference to paste elsewhere for the link: `((id))` for a block reference or a block's own
+-- `id::` value, and `[[Page]]` for a page however the buffer names it. A planning date such as
+-- `<2026-12-20 Sun>` has no reference of its own, so it gives nil.
+function M.reference(link)
+  local text = link.text
+  if link.block_id then
+    return "((" .. text .. "))"
+  elseif text:match("^%(%(.*%)%)$") or text:match("^%[%[.*%]%]$") then
+    return text
+  elseif link.property_key then
+    return "[[" .. (text:gsub("_", "-")) .. "]]"
+  elseif text:match("^<") then
+    return nil
+  end
+  local first, last = inner_margins(text)
+  return "[[" .. text:sub(first + 1, #text - last) .. "]]"
+end
+
+-- Select the link under the cursor in visual mode, the whole link for `ar` and the part inside
+-- its brackets for `ir`. With no link under the cursor, end the operator or the visual mode and
+-- say so, as Neovim's own `i(` ends them when the cursor is in no parentheses.
+---@param around boolean
+function M.select(around)
+  local link = M.at_cursor()
+  local mode = vim.api.nvim_get_mode().mode
+  if not link then
+    vim.notify("No Logseq link under the cursor", vim.log.levels.INFO)
+    vim.cmd("normal! \27")
+    return
+  end
+  local first, last = link.first, link.last
+  if not around then
+    local skip_start, skip_end = inner_margins(link.text)
+    first, last = first + skip_start, last - skip_end
+  end
+  if mode:match("^[vV\22]") then
+    vim.cmd("normal! \27")
+  end
+  vim.api.nvim_win_set_cursor(0, { link.row, first })
+  vim.cmd("normal! v")
+  vim.api.nvim_win_set_cursor(0, { link.row, math.max(last - 1, first) })
+end
+
+-- Copy the link under the cursor as a reference, to the unnamed register and the clipboard, as
+-- `:Lsg ref` copies a block's reference.
+function M.copy()
+  local link = M.at_cursor()
+  local text = link and M.reference(link)
+  if not text then
+    vim.notify("No Logseq link under the cursor", vim.log.levels.INFO)
+    return
+  end
+  vim.fn.setreg('"', text)
+  pcall(vim.fn.setreg, "+", text)
+  vim.notify("Copied " .. text)
+end
+
+-- The code actions the server offers on the link, such as creating the page it names when the page
+-- has no file.
+local function code_actions(client, bufnr, link)
+  local params = vim.lsp.util.make_range_params(0, client.offset_encoding)
+  params.context = { diagnostics = {}, triggerKind = vim.lsp.protocol.CodeActionTriggerKind.Invoked }
+  local answer = client:request_sync("textDocument/codeAction", params, TIMEOUT, bufnr)
+  local titles = {}
+  if answer and not answer.err and type(answer.result) == "table" then
+    for _, action in ipairs(answer.result) do
+      if action.title then
+        titles[#titles + 1] = action.title
+      end
+    end
+  end
+  return titles
+end
+
+-- The keys that run each LSP request: LazyVim's when LazyVim is loaded, and Neovim's own
+-- defaults otherwise (`:help lsp-defaults`), so the menu shows a key the person can press.
+local function lsp_keys()
+  if _G.LazyVim ~= nil then
+    return { definition = "gd", references = "gr", hover = "K", rename = "<leader>cr", code_action = "<leader>ca" }
+  end
+  return { definition = "CTRL-]", references = "grr", hover = "K", rename = "grn", code_action = "gra" }
+end
+
+-- Show what can be done with the link under the cursor, each entry with the key that does it
+-- directly, so the menu also helps a person learn those keys. Each entry runs a request the
+-- server already answers.
+function M.menu()
+  local bufnr = vim.api.nvim_get_current_buf()
+  local client = server.client(bufnr)
+  local link = client and M.at_cursor()
+  if not link then
+    vim.notify("No Logseq link under the cursor", vim.log.levels.INFO)
+    return
+  end
+  local block = is_block(link)
+  local keys = lsp_keys()
+  local entries = {
+    { "Open the " .. (block and "block" or "page"), keys.definition, vim.lsp.buf.definition },
+    { "List its references", keys.references, vim.lsp.buf.references },
+    { "Show its hover" .. (block and "" or " and hierarchy"), keys.hover, vim.lsp.buf.hover },
+  }
+  if not block then
+    entries[#entries + 1] = { "Rename the page", keys.rename, vim.lsp.buf.rename }
+  end
+  if M.reference(link) then
+    -- The key the person set for `copy_link`, as they would type it, and none when it is unset.
+    local key = require("lsg").config.keys.copy_link
+    key = key
+      and key:gsub("^<[Ll]ocal[Ll]eader>", function()
+        return vim.g.maplocalleader or "\\"
+      end)
+      or ""
+    entries[#entries + 1] = { "Copy its reference", key, M.copy }
+  end
+  for _, title in ipairs(code_actions(client, bufnr, link)) do
+    entries[#entries + 1] = {
+      title,
+      keys.code_action,
+      function()
+        vim.lsp.buf.code_action({
+          apply = true,
+          filter = function(action)
+            return action.title == title
+          end,
+        })
+      end,
+    }
+  end
+  vim.ui.select(entries, {
+    prompt = link.text,
+    format_item = function(entry)
+      return ("%s  %s"):format(entry[1], entry[2])
+    end,
+  }, function(entry)
+    if entry then
+      entry[3]()
+    end
+  end)
+end
+
+return M

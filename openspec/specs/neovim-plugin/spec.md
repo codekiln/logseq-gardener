@@ -174,7 +174,10 @@ Unless the option `editing` is `false`, a `markdown` buffer in a Logseq graph SH
 - open `count` new blocks after the block's last line for `o` with a count, one below the other at the first new block's level, and undo them with one `u`;
 - split the block at the cursor on Enter inside a line, and add a line to the block on Enter at the end of a later line;
 - indent with tabs, as Logseq writes blocks, through `noexpandtab` and `shiftwidth=0`;
-- indent with `<Tab>` and outdent with `<S-Tab>` the cursor's block with its children in insert mode, and the selected blocks in visual mode, as Logseq's Tab and Shift+Tab do; an active snippet keeps `<Tab>` for its next field;
+- indent with `<Tab>` and outdent with `<S-Tab>` the cursor's block with its children in insert and normal mode, and the selected blocks in visual mode, as Logseq 0.10.15's Tab and Shift+Tab do on the block being edited and on a selected block ([editor.cljs#L2834-L2847](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L2834-L2847)); while a snippet is active, insert-mode `<Tab>` jumps to the snippet's next field, and while sidekick.nvim shows an edit suggestion, normal-mode `<Tab>` jumps to or applies that suggestion;
+- in normal mode, repeat `<Tab>` or `<S-Tab>` for a count, undo the moves with one `u`, and repeat them with `.` on another block, without a repeat plugin; a count on `.` replaces the count of the key;
+- map normal-mode `<C-i>` to Neovim's jump forward, so `<C-i>` jumps forward in a terminal that sends `<C-i>` and `<Tab>` as different keys;
+- leave `>>` and `<<` as Neovim's one-line shift;
 - move the cursor's block with its children past the block before it with `<A-k>` and past the block after it with `<A-j>`, in normal, insert and visual mode, as Logseq's `mod+shift+up` and `mod+shift+down` do;
 - leave Vim's insert-mode `<C-d>` and `<C-u>` as they are, so after Enter `<C-d>` outdents the new block and `<C-u>` deletes its `- `;
 - wrap a block with `gq` at spaces outside links, block references, macros and inline code.
@@ -235,6 +238,27 @@ A line in a code fence or above the first block SHALL keep the key's LazyVim mea
 
 - **WHEN** the cursor is on a line inside a code fence and the user presses `<A-j>`
 - **THEN** the line moves down one line, as LazyVim's `<A-j>` does
+
+#### Scenario: Indent a block in normal mode
+
+- **WHEN** the cursor is in normal mode on a top-level block with one child, after a sibling block, and the user presses `<Tab>`
+- **THEN** the block and its child are each one tab deeper, under the sibling, and the cursor stays on the same text
+- **AND** `u` puts both lines back
+
+#### Scenario: Repeat a normal-mode indent on another block
+
+- **WHEN** the user presses `<Tab>` in normal mode on a block, moves to the next top-level block and presses `.`
+- **THEN** that block also moves one tab deeper, under the block above it
+
+#### Scenario: Outdent a block two levels
+
+- **WHEN** the cursor is in normal mode on a block three tabs deep, the last child of its parent and of its grandparent, and the user presses `2<S-Tab>`
+- **THEN** the block is one tab deep, and one `u` puts it back three tabs deep
+
+#### Scenario: Tab on the page's properties
+
+- **WHEN** the cursor is in normal mode on a page property above the first block, the jumplist has a newer position, and the user presses `<Tab>`
+- **THEN** the cursor jumps to the newer position and the buffer is unchanged
 
 ### Requirement: Turn off blink.cmp's Path source in a Logseq graph buffer
 
