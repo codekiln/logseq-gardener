@@ -38,8 +38,8 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				- ```sh
 				  nvim
 				  ```
-			- lazy.nvim opens its window and downloads the plugin's latest release from GitHub. The `lsg` program itself doesn't come with it; that's the one you installed with mise. When lazy.nvim's window shows the install as done, press `q` to close it, and `:qa` to quit.
-			- To take the plugin out again later, delete the file and run `:Lazy clean` (lazy.nvim).
+			- lazy.nvim opens its window and downloads the plugin's latest release from GitHub. The `lsg` program itself doesn't come with it; that's the one you installed with mise. When lazy.nvim's window shows the install as done, press `q` (LazyVim, lazy.nvim) to close it, and `:qa` (Vim) to quit.
+			- To take the plugin out again later, delete the file and run `:Lazy clean` (LazyVim, lazy.nvim).
 		- ### 3. Open a page in your graph
 			- Change to your graph's folder, the one with `logseq/` in it, and open a page you know:
 				- ```sh
@@ -54,14 +54,14 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				  lsg 0.0.136: /home/you/path/to/your-graph
 				  412 pages and 380 journals, read in 95 ms
 				  ```
-			- Your version, path and counts will differ. If the path is your graph's folder, logseq-gardener is reading your graph. Press `q` to close the window. `<Space>snh` (LazyVim, Noice), **s**earch **n**oice **h**istory, lists earlier messages too.
+			- Your version, path and counts will differ. If the path is your graph's folder, logseq-gardener is reading your graph. Press `q` (LazyVim, Noice) to close the window. `<Space>snh` (LazyVim, Noice), **s**earch **n**oice **h**istory, lists earlier messages too.
 			- I tried `<Space>n` (LazyVim, snacks.nvim) first, the notification list, but it cuts the path off as well. `:messages` (Vim) shows nothing here, because Noice shows messages in its own windows instead.
 			- If you see `lsg lsp is not attached to this buffer` instead, the background `lsg` isn't running for this page. Run `:checkhealth lsg` (Neovim's `:checkhealth`, with logseq-gardener's checks). Each warning gives its fix, and the usual cause is a Neovim that opened outside the graph folder: quit, `cd` to the folder with `logseq/` in it, and open the page again.
 			- You can also press `<Space>cl` (LazyVim), for **c**ode **l**anguage servers, type `logseq` to filter the list, and look for `logseq_gardener` with the graph folder as its root. Press `Esc` to close it.
 			- I reach for `:Lsg status` first, because it prints everything I need in one line.
 	- ## Practice in a copy of this documentation graph
 	  collapsed:: true
-		- Choose this if you don't have a Logseq graph yet, or you'd rather the next lessons wrote their journal entry and new page somewhere other than your own notes. Deleting the copy removes everything the lessons wrote.
+		- Choose this if you don't have a Logseq graph yet, or you'd rather type the next lessons' journal blocks and new page somewhere other than your own notes. When you delete the copy, everything you saved during the lessons goes with it.
 		- This repository's `logseq-gardener-docs` folder is a Logseq graph. Clone a copy you can change freely:
 			- ```sh
 			  git clone --depth 1 https://github.com/codekiln/logseq-gardener ~/lsg-practice

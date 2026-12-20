@@ -13,7 +13,7 @@
 
 ## 3. Audience rule
 
-- [x] 3.1 Record the audience rule in the book plan, `experiments/neovim-tutorial/book-style.md` and `.rulesync/rules/goals.md`, then run `rulesync generate`
+- [x] 3.1 Record the rule that lessons start in the reader's own setup in the book plan, `experiments/neovim-tutorial/book-style.md` and `.rulesync/rules/goals.md`, then run `rulesync generate`
 
 ## 4. Verify
 

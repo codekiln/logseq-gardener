@@ -125,7 +125,7 @@ The book helps a reader learn knowledge gardening in Logseq's format, using logs
 
 So each lesson is built around a gardening practice, such as capturing a thought in today's journal, nesting one thought under another, or linking a page and following the link, and its keymaps come in as the way to do that practice in LazyVim. Name the practice in the lesson's title and learning goals, and introduce each keymap when the practice needs it. The book's landing page opens with what logseq-gardener is, why Logseq is worth keeping a garden in, why that matters to the reader and why Neovim makes it possible, so every lesson can build on those reasons.
 
-### Start in codekiln's own setup; make other paths optional
+### Start in the reader's own LazyVim and graph; put the practice copy in a collapsed block
 
 The main path of every lesson runs in the reader's everyday LazyVim, with `lsg`'s plugin installed, and in their own Logseq graph, because that is where the book's first reader, codekiln, works every day. A path for other readers, such as a practice copy of the documentation graph, is optional and comes after the main path. Put it in a block with `collapsed:: true`, open it with the reason a reader would choose it, and end it with the command that deletes it. `mise run docs:check` fails when a Neovim tutorial names the practice copy (`lsg-practice`, `NVIM_APPNAME`, `lsg-lazyvim` or `git worktree`) outside a collapsed block.
 
@@ -141,7 +141,7 @@ After: "You'll peek at a linked page without losing your place, jump into it, an
 
 ### Say where every key, command and behaviour comes from
 
-The first time a lesson uses a key, command or behaviour, put its source in parentheses right after it: `A` (Vim), `:checkhealth` (Neovim), `gd` (LazyVim), `<Space>sk` (LazyVim, snacks.nvim), `<Space>snl` (LazyVim, Noice), `:Lazy clean` (lazy.nvim), `\jj` (logseq-gardener). A reader who knows where a key comes from knows where to read more about it and whether it works outside a graph. Check the source before you label a key: LazyVim defines `gd`, `gr` and `K` in `lua/lazyvim/plugins/lsp/init.lua`, and `<Space>sk` in its snacks.nvim picker extra.
+The first time a lesson uses a key, command or behaviour, put its source in parentheses right after it: `A` (Vim), `:checkhealth` (Neovim), `gd` (LazyVim), `<Space>sk` (LazyVim, snacks.nvim), `<Space>snl` (LazyVim, Noice), `:Lazy clean` (LazyVim, lazy.nvim), `\jj` (logseq-gardener). A reader who knows where a key comes from knows where to read more about it and whether it works outside a graph. Check the source before you label a key: LazyVim defines `gd`, `gr` and `K` in `lua/lazyvim/plugins/lsp/init.lua`, and `<Space>sk` in its snacks.nvim picker extra.
 
 Don't explain standard Vim keys such as `A`, `o`, `G` or `Ctrl-o`. The lessons list Vim editing as a prerequisite and link [LazyVim for Ambitious Developers](https://lazyvim-ambitious-devs.phillips.codes/) for learning it.
 
@@ -159,7 +159,7 @@ The book's landing page recommends reading a lesson in a LazyVim split with `:se
 
 ### Write each step so it stands on its own
 
-Each step is one action and what the reader sees after it. Refer to nothing by its position on the page or the site, such as "the page above" or "the box on the right", so the lessons can move into Neovim's `:Tutor` later ([Issue #1197](https://github.com/codekiln/logseq-gardener/issues/1197)).
+Each step is one action and what the reader sees after it. Refer to nothing by its position on the page or the site, such as "the page above" or "the box on the right", so we can copy the lessons into a Neovim `:Tutor` file later, as [Issue #1197 · Take the lsg tutorial inside Neovim with :Tutor lsg, and find it from :help lsg](https://github.com/codekiln/logseq-gardener/issues/1197) proposes.
 
 ### Say where the reader is before the first step
 
