@@ -184,9 +184,9 @@ end, 50) then
 end
 say("\\jj opened journals/" .. today .. ".md")
 
--- A page opens with the block with a `collapsed:: true` line folded, as Logseq shows it, and the
--- block folds again after another program saves the page and Neovim reads it again, which also
--- runs LazyVim's FileType autocommand that sets Tree-sitter's `foldexpr`.
+-- The plugin folds the block that has a `collapsed:: true` line when the page opens, as Logseq
+-- shows it, and folds it again after another program saves the page and Neovim reads it again,
+-- which also runs LazyVim's FileType autocommand that sets Tree-sitter's `foldexpr`.
 local folded = vim.fn.getcwd() .. "/pages/Folded.md"
 local function write_page(lines)
   local file = assert(io.open(folded, "w"))

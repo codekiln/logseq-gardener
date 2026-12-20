@@ -107,8 +107,9 @@ local function has_folds(win, buf)
   end)
 end
 
--- Close each block with a `collapsed:: true` line in each window on the list, once the folds
--- come from the buffer as it is now. The server gives those blocks the kind `region`.
+-- Once the last folding answer is for the buffer as it is now, close the server's `region`
+-- folds in each window on the list. The server marks the fold of each block that has a
+-- `collapsed:: true` line with the kind `region`.
 local function close_collapsed(buf)
   if answered[buf] ~= vim.lsp.util.buf_versions[buf] or vim.api.nvim_get_mode().mode:match("^i") then
     return

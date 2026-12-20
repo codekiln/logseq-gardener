@@ -44,9 +44,9 @@ require("lazy").setup({
   checker = { enabled = false },
   change_detection = { enabled = false },
 })
--- With a Markdown Tree-sitter parser installed, as in a LazyVim people use, LazyVim's FileType
--- autocommand gives each Markdown window Tree-sitter's foldexpr, including when Neovim reads a
--- page again. The check installs no parsers, so this stands in for that autocommand
+-- When a Markdown Tree-sitter parser is installed, LazyVim's FileType autocommand sets each
+-- Markdown window's foldexpr to Tree-sitter's, also when Neovim reads a page again. The check
+-- installs no parsers, so this autocommand sets it in their place
 -- (lazyvim/plugins/treesitter.lua, "folds").
 vim.api.nvim_create_autocmd("FileType", {
   pattern = "markdown",
