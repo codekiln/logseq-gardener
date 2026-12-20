@@ -1,0 +1,4 @@
+/* The description is read by screen readers and shown on hover through the title attribute. */
+.lsg-maturity{display:inline-flex;align-items:center;margin:-.5rem 0 1rem;padding:2px 10px;border:1px solid var(--lsg-border);border-radius:999px;background:var(--lsg-surface);color:var(--lsg-muted);font-size:.85rem;cursor:help}
+.lsg-maturity-stage{font-weight:600;color:var(--lsg-text)}
+.lsg-maturity-description{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
