@@ -359,7 +359,8 @@ KEYS_AWAITING_AUDIT_PAGE = {
     '\\jj', '\\jt', '\\jy', ']j', '[j', ':Lsg journal',
     # Namespaces: no row compares Logseq's hierarchy list yet.
     '\\h', ':Lsg hierarchy',
-    # Tasks and priorities: PR #1341 adds their page.
+    # Tasks and priorities: PR #1341, "docs(audit): add properties and tasks to the Logseq Desktop audit"
+    # (https://github.com/codekiln/logseq-gardener/pull/1341), adds their page. Remove these once it merges.
     ':Lsg task', ':Lsg priority',
 }
 # Keys and commands with no Logseq Desktop feature to compare, and the reason.
