@@ -13,5 +13,5 @@
 - [x] 2.1 Run `mise run docs:check` and `openspec validate book-opens-with-why-logseq --strict`
 - [x] 2.1a Build the site and check where the example pages appear; ask `lsg lsp` to complete `[[Foods/Fr`
 - [x] 2.2 Run `rumdl check` on the changed Markdown
-- [ ] 2.3 codekiln reviews the opening in the draft pull request
-- [ ] 2.4 Rebase onto [PR #1195 · start the LazyVim Logseq book in the reader's own setup](https://github.com/codekiln/logseq-gardener/pull/1195) or `main`, and onto the renames of [PR #1170 · plan hyphenated docs page names by 2026-12-20](https://github.com/codekiln/logseq-gardener/pull/1170), before merge
+- [x] 2.3 codekiln reviews the opening in the draft pull request (codekiln reviewed PR #1202 before it merged)
+- [x] 2.4 Rebase onto [PR #1195 · start the LazyVim Logseq book in the reader's own setup](https://github.com/codekiln/logseq-gardener/pull/1195) or `main`, and onto the renames of [PR #1170 · plan hyphenated docs page names by 2026-12-20](https://github.com/codekiln/logseq-gardener/pull/1170), before merge (PR #1202 merged onto `main` after #1195; the page names it uses are on `main`)
