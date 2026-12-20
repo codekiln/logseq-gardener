@@ -81,4 +81,4 @@ release-plz lists the `🔖 release: prepare v0.0.x` commits in the crates' own 
 
 ## Migration Plan
 
-Merge the change, then rewrite the recent releases' entries in `CHANGELOG.md` and their GitHub release notes with `gh release edit`. Rollback is removing the workflow step; release-plz then writes titles again.
+This change rewrites today's releases, v0.0.137 to v0.0.146, in `CHANGELOG.md`. After it merges, the author rewrites the matching GitHub release notes with `gh release edit`. To roll back, remove the `release:reader-entries` step from `prepare-release.yml`, and release-plz writes pull request titles again.
