@@ -38,7 +38,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			- Press `Ctrl-o` twice: once back to [[Foods/Fruits]], and once back here.
 			- These pages also sit next to each other in the graph's folder, which the landing page shows under Why Logseq: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]].
 	- ## What You've Learned
-		- You can see a page from the other side. `gr` lists the places that link to a page, from its link or from anywhere on the page itself, `\u` lists the places that name it without a link, and `\h` lists the pages under a namespace.
+		- `gr` lists the places that link to a page, from its link or from anywhere on the page itself; `\u` lists the places that name it without a link; and `\h` lists the pages under a namespace.
 		- Answer from memory, then open the answer to check:
 			- Which keymap lists the places that link to the page you're on?
 				- Answer
