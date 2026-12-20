@@ -299,6 +299,62 @@ After:
 - Spell out a shifted letter the first time: `K` (that's `Shift+k`).
 - Use the names Neovim and LazyVim show on screen for windows and menus. Leave modes and features unnamed when the screen gives them no name.
 
+### Write a page of the graph as a link
+
+Write a page of the docs graph as `[[Page]]`, so the reader can follow it with `gd` in Neovim and click it on the site. Keep code formatting for what the reader types, for keys, and for a file path in a step about the file on disk. codekiln, on a page named in backticks: "the tutorial needs to lean into logseq more, not describe it with backticks." `mise run docs:check` fails when a Neovim tutorial puts a page name of the graph in backticks outside a code block.
+
+### Link the source of every claim about an editor
+
+When a sentence says how Vim, Neovim, LazyVim or one of LazyVim's plugins behaves, or where a key comes from, link the documentation that says so: Vim's or Neovim's help, [LazyVim's keymap list](https://www.lazyvim.org/keymaps), or the plugin's own documentation. Cut a claim you can't find a source for.
+
+Before:
+
+> `K` has no mnemonic; in LazyVim it shows what the thing under the cursor is.
+
+After:
+
+> `K` comes from Vim, where it looks up the word under the cursor ([`:help K`](https://vimhelp.org/various.txt.html#K)); Neovim maps it to the language server's hover ([`K-lsp-default`](https://neovim.io/doc/user/lsp.html#K-lsp-default)), which in a garden shows the page a link names.
+
+### Quote the exact text the cursor goes on
+
+Name the target of a step by quoting the text the cursor goes on, and say where it is on the page. "The same link", "that page" and "the nested block" make the reader search for what you meant.
+
+Before:
+
+> Keep your cursor on the same link and press `gd`.
+
+After:
+
+> Keep your cursor inside `[[lsg/How To/Install with mise]]`, under the heading Get Started, and press `gd`.
+
+### Bring the reader back from every detour
+
+A step that sends the reader to another page says, in the same step, what to look at there and how to come back, usually `Ctrl-o`. The next step starts on the line the reader left from.
+
+### Start each lesson where the last one ended
+
+A lesson's "Where you are" is the state the previous lesson ends in: the same program, page and mode. A Navigate lesson ends with the cursor on the link to the next lesson, and its last step is `gd`. The book plan page, [[lsg/LazyVim-Logseq-Book-Plan]], says which lesson owns each keymap and command; a later lesson uses it by name, with a link to the lesson that owns it. `mise run docs:check` fails when a keymap or `:Lsg` command of the plugin has no lesson, or has two.
+
+### Make the text match the screen
+
+Describe only what `mise run nvim:first-session` sees for the step. When a known bug can change the screen, say what the reader may see instead and what to do, and link the issue.
+
+### Check new text against the feedback ledger
+
+The book plan page keeps a ledger of every comment codekiln has made on the book, with the lesson or rule that answers it. Before a book pull request merges, read each entry against the new text and record the check in the pull request, so a problem codekiln flagged once doesn't come back.
+
+### Phrases codekiln rejected
+
+`mise run docs:check` fails when a Neovim tutorial contains one of these phrases, and prints its rewrite rule. Each line is a phrase codekiln rejected word for word; add a phrase here when codekiln rejects one.
+
+- "Make a LazyVim that reads its own folders": say what the reader gets and in which LazyVim, such as "Install lsg in the LazyVim you use every day".
+- "Start Neovim once to install everything": say what installs and what the reader sees while it does.
+- "The indent is a tab, as Logseq writes it": link [[lsg/Logseq-Markdown]], which says how Logseq indents blocks, and say which key to press.
+- "nothing to offer": a menu offers nothing; say what the menu lists, or that it is empty.
+- "the defaults feel sensible": telling the reader a default feels sensible tells them nothing; ask for feedback on a default, or leave it out.
+- "the same link": quote the link the cursor goes on.
+- "the nested block": quote the text of the block.
+
 ### Keep humour to the tools
 
 A light remark about an odd key or a strange file name is welcome. Aim it at the software, and keep it occasional.
