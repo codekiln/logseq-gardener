@@ -1,6 +1,6 @@
 ## Context
 
-Logseq 0.10.15 renders a block's first line as one title element, a `span.inline` or a heading, and adds the marker in lower case to its classes (`build-block-title` in `block.cljs`). The checkbox, the marker label, the priority and the text are inside that element. `lsg publish` wrapped only the text of a `DONE` or `CANCELED` block, in `span.task-done`, and gave other tasks no class.
+Logseq 0.10.15 renders a block's first line as one title element, a `span.inline` or a heading, and adds the marker in lower case to its classes ([`build-block-title` in block.cljs L1965-1967](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/block.cljs#L1965-L1967)). The checkbox, the marker label, the priority and the text are inside that element. `lsg publish` wrapped only the text of a `DONE` or `CANCELED` block, in `span.task-done`, and gave other tasks no class.
 
 ## Goals / Non-Goals
 
