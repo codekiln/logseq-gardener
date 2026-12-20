@@ -1,5 +1,5 @@
 -- How a Logseq graph buffer looks: folds by block, the text of referenced blocks, the namespace code
--- lens, Logseq's highlight colour, and saving without LazyVim's Markdown formatter.
+-- lens, Logseq's highlight colour, the line through finished tasks, and saving without LazyVim's Markdown formatter.
 local server = require("lsg.server")
 
 local M = {}
@@ -22,6 +22,14 @@ end
 -- in both themes (frontend/common.css, lines 571-576). `default` lets a colour scheme override it.
 local function set_highlight_group()
   vim.api.nvim_set_hl(0, "LsgHighlight", { bg = "#fef3ac", fg = "#262626", default = true })
+end
+
+-- `lsg lsp` marks the first line of a finished task with the `deprecated` token modifier, which
+-- Neovim draws through `DiagnosticDeprecated`, struck through. Clearing the group for Markdown
+-- leaves Rust's and other file types' deprecated tokens struck through. `default` lets a colour
+-- scheme or the person's own definition win.
+local function set_strikethrough_group()
+  vim.api.nvim_set_hl(0, "@lsp.mod.deprecated.markdown", { default = true })
 end
 
 ---@param client vim.lsp.Client
@@ -82,6 +90,10 @@ end
 ---@param config lsg.Config
 function M.setup(config)
   local group = require("lsg").group
+  if not config.strikethrough then
+    set_strikethrough_group()
+    vim.api.nvim_create_autocmd("ColorScheme", { group = group, callback = set_strikethrough_group })
+  end
   if config.highlight then
     set_highlight_group()
     vim.api.nvim_create_autocmd("ColorScheme", { group = group, callback = set_highlight_group })
