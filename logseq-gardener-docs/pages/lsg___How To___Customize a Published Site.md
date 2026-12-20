@@ -60,7 +60,7 @@ see-also:: [[lsg/Ref/Publish Options]], [[lsg/Ref/Published Pages]], [[lsg/Ref/S
 			  lsg publish --graph /path/to/garden --output /private/tmp/styled-site --filename-format triple-lowbar --include GitP/A/Session --stylesheet /path/to/theme.css
 			  ```
 			- `lsg publish` copies the file unchanged to `custom.css` at the output root and loads it after the main built-in styles, so standard CSS specificity and cascade rules apply. The styles of All pages, the journals feed, the graph view, queries, media and search load after it, so a rule for those parts may need a more specific selector. Without `--stylesheet`, the site keeps the built-in look. The stylesheet does not count toward the report's asset count.
-			- A rule you wrote for Logseq in `logseq/custom.css` works on the site too, because published blocks carry Logseq's classes. For example, a task's first line has its marker in lower case as its class, such as `todo`, `done` or `cancelled`, so this rule shows finished tasks without a line through them in both:
+			- Published tasks carry Logseq's task classes, so a rule you wrote for tasks in `logseq/custom.css` works on the site too. A task's first line has its marker in lower case as its class, such as `todo`, `done` or `cancelled`. This rule shows finished tasks without a line through them in Logseq and on the site:
 			- ```css
 			  .done, .canceled, .cancelled { text-decoration: none; }
 			  ```
