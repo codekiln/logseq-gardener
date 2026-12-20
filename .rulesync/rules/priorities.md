@@ -11,7 +11,7 @@ description: "The standing priorities for work on lsg: the LazyVim Logseq book, 
 When you choose work on `lsg`, choose the LazyVim Logseq book first:
 
 1. List the book's open pull requests with `gh pr list --search 'book in:title'`, and move each one toward merge: answer its review comments, fix its failing checks and resolve its conflicts.
-2. Then write the next lesson from the plan in [PR #1271 · docs(openspec): plan the LazyVim Logseq book as one design](https://github.com/codekiln/logseq-gardener/pull/1271), which carries out [Issue #1199 · Restructure the LazyVim Logseq book: navigate existing pages first, then write your own](https://github.com/codekiln/logseq-gardener/issues/1199).
+2. Once every open pull request has a worker, as the next section says, write the next lesson from the plan in [PR #1271 · docs(openspec): plan the LazyVim Logseq book as one design](https://github.com/codekiln/logseq-gardener/pull/1271), which carries out [Issue #1199 · Restructure the LazyVim Logseq book: navigate existing pages first, then write your own](https://github.com/codekiln/logseq-gardener/issues/1199).
 
 A new session does not see codekiln's earlier comments on the book, so read every one before you write or revise a lesson, and act on each one that still holds. They are on [Issue #839 · Help people learn lsg in LazyVim with a tutorial series on the docs site](https://github.com/codekiln/logseq-gardener/issues/839), on [Issue #1199 · Restructure the LazyVim Logseq book: navigate existing pages first, then write your own](https://github.com/codekiln/logseq-gardener/issues/1199), and on the book's pull requests, merged ones included: `gh pr list --state all --search 'book in:title'` lists them.
 
@@ -23,7 +23,7 @@ codekiln set this priority on 2026-12-19, after asking agent sessions on more th
 
 Merge or close the open pull requests before anyone starts a new issue. Among them, the book's pull requests come first.
 
-- Before a manager starts a worker on a new issue, the manager runs `gh pr list` and gives each open pull request a worker. The worker answers its review comments, fixes its failing checks and resolves its conflicts, and merges it once a review round is clean, no thread is open and CI passes. If the work is no longer wanted, the worker closes the pull request with a comment that says where the work went.
+- Before a manager starts a worker on a new issue, the manager runs `gh pr list` and gives a worker to each open pull request that no session is working on. The worker answers its review comments, fixes its failing checks and resolves its conflicts, and merges it once a review round is clean, no thread is open and CI passes. If the work is no longer wanted, the worker closes the pull request with a comment that says where the work went.
 - When a pull request has had no commit, review or comment for eight hours, it is stale, and the manager gives it a worker without waiting for codekiln. Eight hours is also when a claim branch expires in [Claim work before starting it](work-claims.md).
 - When a session stops before its pull request merges, it comments on the pull request with what the pull request still needs, as [Claim work before starting it](work-claims.md) says. A session that has a manager also sends the manager the pull request's link.
 
