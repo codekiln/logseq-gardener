@@ -42,7 +42,9 @@ see-also:: [[lsg/Ref/Command-Line]], [[lsg/Ref/Language-Server/Performance]], [[
 				  | `\t` | Move the block to its next task state | **t**ask |
 				  | `\a`, `\b`, `\c` | Set the block's priority | the priority's letter |
 			- `\t`, `\a`, `\b` and `\c` also work on a visual selection, for every block it touches.
-			- In a Logseq graph buffer the plugin also adds Logseq's outline keys. `o` and Enter start a new block, `Tab` and `Shift-Tab` in insert mode indent and outdent the block with its children, as Logseq does, and `Alt-j` and `Alt-k` move the block with its children down and up. `gq` wraps a long block and keeps the wrapped lines in the block.
+			- In a Logseq graph buffer the plugin also adds Logseq's outline keys. `o` and Enter start a new block. `Tab` and `Shift-Tab` indent and outdent a block with its children, as in Logseq: in insert mode they move the block you are typing in, in normal mode the block under the cursor, and in visual mode every block you selected. `Alt-j` and `Alt-k` move the block with its children down and up. `gq` wraps a long block and keeps the wrapped lines in the block.
+				- In normal mode, `2 Tab` moves the block two levels, `u` undoes the move, and `.` repeats it on another block. `>>` and `<<` still shift one line, for a line in a code block or a property.
+				- `Ctrl-o` and `Ctrl-i` still walk back and forward through the places you jumped to, as long as your terminal sends `Ctrl-i` as a key of its own. Ghostty and kitty do. Inside tmux, also add `set -g extended-keys on` to `tmux.conf`. In a terminal that sends `Ctrl-i` and `Tab` as the same key, `Ctrl-i` indents the block, as `Tab` does. On the page's properties, above the first block, `Tab` jumps forward in every terminal.
 			- Each key runs a subcommand of `:Lsg`. `:Lsg <Tab>` lists them, so you can find one without this page:
 				- | Command | What it does |
 				  | --- | --- |
