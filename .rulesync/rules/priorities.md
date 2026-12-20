@@ -35,7 +35,7 @@ codekiln gives feedback on merged, released work, so a pull request keeps moving
 
 - When a review comment questions design or behavior, take the option you recommend, and record the choice and the reason in the pull request's description.
 - Merge once no review thread is open and CI passes.
-- codekiln's feedback on the released result becomes a new issue.
+- When codekiln gives feedback on merged work, open a new issue for it that links to where codekiln wrote it.
 - A pull request waits on codekiln only for a decision that is always theirs: credentials, production, an outward action in their name, or anything auto mode guards.
 
 codekiln set this priority on 2026-12-19: "i would prefer to get full drafts, fully merged and released, and then provide feedback on those, rather than hold up the pr process. i want things to move along at a good clip."
