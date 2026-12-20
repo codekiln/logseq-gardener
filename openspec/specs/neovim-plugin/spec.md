@@ -170,6 +170,8 @@ Unless the option `editing` is `false`, a `markdown` buffer in a Logseq graph SH
   - after a block whose children are showing, at its first child's indent, so the new block becomes the block's first child, as Logseq 0.10.15's Enter does on a block with children ([editor.cljs#L428-L453](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L428-L453));
   - anywhere else, at the indent of the line the cursor was on;
 - open the new block after a block's last line, above its first child, when the person presses `o` on any line of the block or Enter at the end of its first line. The block keeps its properties and any other lines under its first line, as Logseq 0.10.15's Enter keeps a block's built-in properties on it ([editor.cljs#L298-L320](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L298-L320));
+- repeat that `o` with `.` on another block, opening the new block after that block's last line with the same text, without a repeat plugin; a count on `.` replaces the count of `o`;
+- open `count` new blocks after the block's last line for `o` with a count, one below the other at the first new block's level, and undo them with one `u`;
 - split the block at the cursor on Enter inside a line, and add a line to the block on Enter at the end of a later line;
 - indent with tabs, as Logseq writes blocks, through `noexpandtab` and `shiftwidth=0`;
 - indent with `<Tab>` and outdent with `<S-Tab>` the cursor's block with its children in insert mode, and the selected blocks in visual mode, as Logseq's Tab and Shift+Tab do; an active snippet keeps `<Tab>` for its next field;
@@ -198,6 +200,16 @@ A line in a code fence or above the first block SHALL keep the key's LazyVim mea
 
 - **WHEN** the cursor is on a top-level block followed by the property line `id:: 1234` and a child, and the user presses `o` and types `New`
 - **THEN** `- New` sits after the `id:: 1234` line, one tab deeper, as the block's first child, and `id:: 1234` stays on the block
+
+#### Scenario: Repeat o on another block with properties
+
+- **WHEN** the user presses `o` on `- Apple`, which has the property line `id:: 1`, types `Quince` and presses Escape, then moves to `- Plum`, which has the property line `id:: 2` and a child, and presses `.`
+- **THEN** `- Quince` sits after the `id:: 2` line as the first child of `- Plum`, `id:: 2` stays on `- Plum`, and `u` removes only that new block
+
+#### Scenario: o with a count on a block with properties
+
+- **WHEN** the cursor is on a top-level block followed by the property line `id:: 1` and a child, and the user presses `2o`, types `Quince` and presses Escape
+- **THEN** two `- Quince` blocks sit after the `id:: 1` line, each one tab deeper, and one `u` removes both
 
 #### Scenario: Enter at the end of the first line of a block with properties
 
@@ -502,3 +514,21 @@ lsg's language server chooses which page names to return for `lsg.pageNames`, an
 
 - **WHEN** the user types `:Lsg pa`
 - **THEN** blink.cmp's menu lists `page`, from blink.cmp's own source
+
+### Requirement: Check block references in LazyVim's completion menu
+
+`mise run nvim:lazyvim-check` SHALL also write a small Logseq graph, open its journal in LazyVim, type `- See ((` and a block's words one key at a time, and read the menu that blink.cmp shows. It SHALL do this for a block of the open journal that has no id and shares its first words with other blocks, a block of another page with the same first words, a block with an id, and a block whose words hold punctuation.
+
+The check SHALL pass for a block when the menu shows the block within its first three words, typing more words or pressing `<C-n>` selects it, `<CR>` writes `((id))` with the block's own id when it has one, the block's buffer or file holds that `id::`, `gd` on the reference moves to the block, and `<C-o>` returns to the reference. Otherwise the check SHALL fail and name the block.
+
+The check SHALL change no LazyVim key and no blink.cmp option. It SHALL report, without failing, whether the menu draws one line for two blocks that differ only past the label's width, and whether the menu stays open through three `<C-n>` presses.
+
+#### Scenario: A long block in the journal being typed into
+
+- **WHEN** a person types `- See ((Today the Neovim guide` in a journal whose blocks begin `Today the Neovim`
+- **THEN** the menu shows the block, which has no id yet; accepting it writes `((id))` in the line and an `id::` line with the same id under the block in the journal; and `gd` and `<C-o>` go to the block and back
+
+#### Scenario: The server stops offering a block of the open buffer
+
+- **WHEN** a change makes `lsg lsp` leave out a block of the buffer being typed into
+- **THEN** `mise run nvim:lazyvim-check` fails and names the block

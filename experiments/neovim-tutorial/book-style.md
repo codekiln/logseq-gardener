@@ -113,11 +113,75 @@ For our tutorials, this structure suggests:
 - **Teach keys in pairs or small families when they belong together.** Introduce `Ctrl-o` and `Ctrl-i` in the same step, as the draft lesson already does.
 - **Make each key's first appearance answer a task question.** The step should let the learner say "to read a page without leaving, press `K`". A sentence that starts from the task ("To read a page without leaving this one, press `K`") gives the card its question directly.
 - **Keep the mnemonic and the one-line effect next to the key.** These are the parts codekiln copied onto every card.
-- **Give a lesson's keys their own pages that the lesson embeds.** In the docs garden, a page such as `lsg/Keyshort/LazyVim/Follow a Link` could hold the key, its mnemonic and what it does, and the tutorial step could embed it. The "What You've Learned" section could then embed the same pages, giving the learner a review list that links back to the steps. This is a proposal; the docs garden has no such pages yet.
+- **Give a lesson's keys their own pages that the lesson embeds.** In the docs garden, a page such as `lsg/Keyshort/LazyVim/Follow a Link` could contain the key, its mnemonic and what it does, and the tutorial step could embed it. The "What You've Learned" section could then embed the same pages, giving the learner a review list that links back to the steps. This is a proposal; the docs garden has no such pages yet.
 
 ## Style guide for our tutorials
 
 These rules apply inside the page shape from [Logseq/Entity/Diataxis/Tutorial](https://github.com/codekiln/logseq-encode-garden/blob/main/pages/Logseq___Entity___Diataxis___Tutorial.md). Each example rewrites a passage of [lsg/Tutorial/Neovim/Follow Links Between Pages](../../logseq-gardener-docs/pages/lsg___Tutorial___Neovim___Follow%20Links%20Between%20Pages.md).
+
+### Help the reader learn knowledge gardening; the keymaps are the means
+
+The book helps a reader learn knowledge gardening in Logseq's format, using logseq-gardener in LazyVim. The reader knows Vim, and ideally Neovim or LazyVim, but may be new to Logseq or to keeping a knowledge garden. codekiln set this goal on 2026-12-18 in [Issue #1201 · Open the docs site with the LazyVim Logseq book, and open the book with why Logseq and Neovim](https://github.com/codekiln/logseq-gardener/issues/1201): learning logseq-gardener's keymaps is a means to that end, not the goal.
+
+Build each lesson around a gardening practice, one thing people do in a garden, such as capturing a thought in today's journal, nesting one thought under another, or linking a page and following the link, and show the keymaps that do it in LazyVim. Name the practice in the lesson's title and learning goals, and introduce each keymap when the practice needs it. The book's landing page opens with what logseq-gardener is, why Logseq is worth keeping a garden in, why that matters to the reader and why Neovim makes it possible, so every lesson can build on those reasons.
+
+### Start in the reader's own LazyVim and graph; put the practice copy in a collapsed block
+
+The main path of every lesson runs in the reader's everyday LazyVim, with `lsg`'s plugin installed, and in their own Logseq graph, because that is where the book's first reader, codekiln, works every day. A path for other readers, such as a practice copy of the documentation graph, is optional and comes after the main path. Put it in a block with `collapsed:: true`, open it with the reason a reader would choose it, and end it with the command that deletes it. `mise run docs:check` fails when a Neovim tutorial names the practice copy (`lsg-practice`, `NVIM_APPNAME`, `lsg-lazyvim` or `git worktree`) outside a collapsed block.
+
+When a step depends on what the reader's graph contains, say what to do both when it is empty and when it already has content, such as a journal that already has blocks or a page name the graph already uses.
+
+### Write learning goals that make the reader want the lesson
+
+Each learning goal names something the reader will be able to do in their own garden and why they'd want it, in plain words, speaking to the reader as "you". Leave out the mechanics: keys, files, commands and the language server belong in the steps. Read the goals aloud before you commit; a goal that sounds like a list of parts needs rewriting.
+
+Before: "You'll read a page, follow its link, list what links to it, and return."
+
+After: "You'll peek at a linked page without losing your place, jump into it, and see every page that mentions it."
+
+### Say where every key, command and behaviour comes from
+
+The first time a lesson uses a key, command or behaviour, put its source in parentheses right after it: `A` (Vim), `:checkhealth` (Neovim), `gd` (LazyVim), `<Space>sk` (LazyVim, snacks.nvim), `<Space>snl` (LazyVim, Noice), `:Lazy clean` (LazyVim, lazy.nvim), `\jj` (logseq-gardener). A reader who knows where a key comes from knows where to read more about it and whether it works outside a graph. Check the source before you label a key: LazyVim defines `gd`, `gr` and `K` in `lua/lazyvim/plugins/lsp/init.lua`, and `<Space>sk` in its snacks.nvim picker extra.
+
+Don't explain standard Vim keys such as `A`, `o`, `G` or `Ctrl-o`. The lessons list Vim editing as a prerequisite and link [LazyVim for Ambitious Developers](https://lazyvim-ambitious-devs.phillips.codes/) for learning it.
+
+### Use the reader's words
+
+- Say "keymap" for a key or key sequence that runs an action, as LazyVim does, and introduce it with an example the first time a lesson uses it.
+- Say "save", not "write". Vim's word "write" appears only to explain the `w` in `:w` and `:wall`, labelled as Vim's.
+- Name the language server only where the reader has to act on it, such as when it isn't running. Elsewhere, say what the reader gets.
+- Say "block" for a bullet of a Logseq outline, not "note".
+- Give each Logseq or LazyVim term its own page in the docs graph, such as [lsg/Block](../../logseq-gardener-docs/pages/lsg___Block.md) or [lsg/Local-Leader](../../logseq-gardener-docs/pages/lsg___Local-Leader.md), and link the term to its page the first time a lesson uses it.
+
+### Say where the reader reads the lesson
+
+The book's landing page recommends reading a lesson in a LazyVim split with `:setlocal winfixbuf`, beside the page the reader edits, and doing the steps from the page's window. A browser beside the terminal is the alternative, and lesson 01 has to be read that way. The book needs no tmux. Later lessons' "Where you are" blocks describe the page's window.
+
+### Write each step so it stands on its own
+
+Each step is one action and what the reader sees after it. Refer to nothing by its position on the page or the site, such as "the page above" or "the box on the right", so we can copy the lessons into a Neovim `:Tutor` file later, as [Issue #1197 · Take the lsg tutorial inside Neovim with :Tutor lsg, and find it from :help lsg](https://github.com/codekiln/logseq-gardener/issues/1197) proposes.
+
+### Say where the reader is before the first step
+
+Open each lesson's Steps section with a "Where you are" block: the folder, the program (such as Neovim in their graph), the page that's open and what's on screen, with a small drawing or a quoted excerpt where that helps. Give a way back when the screen doesn't match, such as the command that opens the right page. `mise run docs:check` fails when a Neovim tutorial's Steps section opens with anything else.
+
+### Name the mode when the next key needs a different one
+
+When a step leaves the reader in one mode and the next key works only in another, name the mode and the key that gets there: "Press `Esc` to go back to Normal mode, then press `K`." The "Where you are" block names the mode the lesson starts in and how to get to it.
+
+### Say what to keep, and where the cursor goes
+
+When a later step uses something the reader makes, say so as they make it: "Keep this link; you'll preview its page in step 3." When a step needs the cursor in a particular place, show the line as it appears on the page with `^` under the cursor position. Give a one-line way to recreate the thing if the reader no longer has it. On the main path, the thing must work in the reader's own graph, so let the reader pick a page they know and use the practice graph's page as the example.
+
+### Give every sentence a subject that can do its verb
+
+A menu, window, page, file or server doesn't know, offer, say, ask or want. Write what the reader sees, or what a named program does: "The completion menu shows no entries", not "The menu has nothing to offer". This follows codekiln's rule [Give every sentence a subject that can do its verb](https://github.com/codekiln/logseq-encode-garden/blob/main/pages/My___Pref___Writing___Give%20every%20sentence%20a%20subject%20that%20can%20do%20its%20verb.md).
+
+When a sentence points back to something earlier, such as "the nested block", name the thing itself or quote it: "the line `- Nest this under it`".
+
+### Hide each recall answer until the reader asks for it
+
+Under "Answer from memory", put each question in its own block, and its answer in a child block named `Answer` that carries `collapsed:: true`. An answer the reader can see next to the question can't test their memory. `mise run docs:check` fails when a Neovim tutorial's recall question has no collapsed answer of its own.
 
 ### Say what to press, then what the screen does
 
@@ -137,7 +201,7 @@ After:
 
 ### Give each key a way to remember it, or say it has none
 
-A mnemonic goes right after the key's first use, with the letter in bold. When the key has no sensible reason, say so in one sentence; the learner stops looking for one.
+A mnemonic goes right after the key's first use, with the letter in bold. This applies to the keymaps the book introduces from LazyVim and logseq-gardener; standard Vim keys get no explanation, as the rule above says. When the key has no sensible reason, say so in one sentence; the learner stops looking for one.
 
 Before:
 
@@ -177,7 +241,7 @@ Before:
 
 After:
 
-> Take a look at the folder `logseq/` here, with `config.edn` inside it. That file tells the language server it's in a Logseq garden. If `K` later says there's no information under the cursor, or `gd` does nothing, quit Neovim, `cd` into the folder that holds `logseq/`, and open the page again.
+> Take a look at the folder `logseq/` here, with `config.edn` inside it. That file tells the language server it's in a Logseq garden. If `K` later says there's no information under the cursor, or `gd` does nothing, quit Neovim, `cd` into the folder that contains `logseq/`, and open the page again.
 
 ### Point out the detail on screen that the learner would miss
 
@@ -185,7 +249,7 @@ Use "Look at" or "Notice" for a detail the learner needs later. Pair a detail th
 
 Before:
 
-> Back in `lsg.md`, look under `Get started` for the line `{{embed ((23ecf0c0-bef8-45bf-8fa8-26a273de5901))}}`. Right after it, in a dimmer colour, Neovim shows the first line of the block it embeds. The file holds only the id; the server fills in the text so you can read it in place.
+> Back in `lsg.md`, look under `Get started` for the line `{{embed ((23ecf0c0-bef8-45bf-8fa8-26a273de5901))}}`. Right after it, in a dimmer colour, Neovim shows the first line of the block it embeds. The file contains only the id; the server fills in the text so you can read it in place.
 
 After:
 
@@ -193,7 +257,7 @@ After:
 >
 > ![An embed line in lsg.md with the embedded block's text shown in grey after it](../assets/tutorial-neovim-embed-hint.png)
 >
-> That grey text is drawn by the server; the file holds only the id. Try moving your cursor onto it: the cursor skips past it, because it isn't part of the file.
+> That grey text is drawn by the server; the file contains only the id. Try moving your cursor onto it: the cursor skips past it, because it isn't part of the file.
 
 ### Use a key from an earlier lesson by name, with a link
 
@@ -227,7 +291,7 @@ Before:
 
 After:
 
-> Keep your practice copy. In the next lesson, we'll use it to find every page that links to the one you're reading. When you're finished with the series, remove the copy with `git worktree remove ../lsg-practice`.
+> You can now move through a garden by its links. In the next lesson, we'll find every page that links to the one you're reading.
 
 ### Write keys the same way every time
 
@@ -245,7 +309,7 @@ Before:
 
 After:
 
-> Look at the file name for a second: the garden writes each `/` of a page title as `___`. It looks odd, but file names can't hold `/`, and you'll be reading `___` everywhere from now on.
+> Look at the file name for a second: the garden writes each `/` of a page title as `___`. It looks odd, but file names can't contain `/`, and you'll be reading `___` everywhere from now on.
 
 ## Visuals for the draft lesson
 
