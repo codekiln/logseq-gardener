@@ -6,15 +6,15 @@
 
 ## 2. Plan page, ledger, style rules and checks
 
-- [ ] 2.1 Rewrite [lsg/LazyVim-Logseq-Book-Plan](https://codekiln.github.io/logseq-gardener/lsg/LazyVim-Logseq-Book-Plan/) with the two parts, the table of what each lesson owns, and a section listing what is outside the book, with reasons and issues
-- [ ] 2.2 Add the feedback ledger to the plan page: every comment from the design's table, with its link and the lesson or rule that answers it
-- [ ] 2.3 Add to `experiments/neovim-tutorial/book-style.md`: pages as links, cited editor claims, exact targets, detours that come back, lesson-to-lesson continuity, and the list of rejected phrases with rewrite rules
-- [ ] 2.4 Point the book section of `.rulesync/rules/priorities.md` at the ledger, and run `rulesync generate`
-- [ ] 2.5 `scripts/docs.py`: fail a book page that puts a page name of the graph in backticks outside a code block or typed example
-- [ ] 2.6 `scripts/docs.py`: read the default `keys`, the fold keys and the `:Lsg` subcommands, and fail when one is owned by no lesson and not listed as outside the book, or by two lessons
-- [ ] 2.7 `scripts/docs.py`: fail a book page that contains a rejected phrase, naming the rewrite rule
-- [ ] 2.8 Add a failing fixture for each check and confirm each check names the page and line
-- [ ] 2.9 Landing page: list the lessons by part, mark each unwritten lesson "planned", say which reading layout each part uses, and keep the opening on why Logseq and why Neovim that [PR #1202 · open the docs site with the book, and the book with why Logseq and Neovim](https://github.com/codekiln/logseq-gardener/pull/1202) wrote
+- [x] 2.1 Rewrite [lsg/LazyVim-Logseq-Book-Plan](https://codekiln.github.io/logseq-gardener/lsg/LazyVim-Logseq-Book-Plan/) with the two parts, the table of what each lesson owns, and a section listing what is outside the book, with reasons and issues
+- [x] 2.2 Add the feedback ledger to the plan page: every comment from the design's table, with its link and the lesson or rule that answers it
+- [x] 2.3 Add to `experiments/neovim-tutorial/book-style.md`: pages as links, cited editor claims, exact targets, detours that come back, lesson-to-lesson continuity, and the list of rejected phrases with rewrite rules
+- [x] 2.4 Point the book section of `.rulesync/rules/priorities.md` at the ledger, and run `rulesync generate`
+- [x] 2.5 `scripts/docs.py`: fail a book page that puts a page name of the graph in backticks outside a code block or typed example
+- [x] 2.6 `scripts/docs.py`: read the default `keys`, the fold keys and the `:Lsg` subcommands, and fail when one is owned by no lesson and not listed as outside the book, or by two lessons
+- [x] 2.7 `scripts/docs.py`: fail a book page that contains a rejected phrase, naming the rewrite rule
+- [x] 2.8 Add a failing fixture for each check and confirm each check names the page and line
+- [x] 2.9 Landing page: list the lessons by part, mark each unwritten lesson "planned", say which reading layout each part uses, and keep the opening on why Logseq and why Neovim that [PR #1202 · open the docs site with the book, and the book with why Logseq and Neovim](https://github.com/codekiln/logseq-gardener/pull/1202) wrote
 
 ## 3. Lesson 02, Follow a Link and Come Back
 
