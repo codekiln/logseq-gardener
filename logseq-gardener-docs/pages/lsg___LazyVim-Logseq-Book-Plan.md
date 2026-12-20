@@ -11,7 +11,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]]
 		- 01 Install lsg and Open the Book: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/01-Install-lsg-in-a-Scratch-LazyVim]]
 			- Practice: get the tools and open the first page.
 			- Covers: the plugin file, `:Lazy`, `:Lsg status`, `<Space>snl`
-		- 02 Follow a Link and Come Back (planned; until it is written, [[lsg/Tutorial/Neovim/Follow Links Between Pages]] covers following links)
+		- 02 Follow a Link and Come Back: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/02-Follow-a-Link-and-Come-Back]]
 			- Practice: read a garden by its links.
 			- Covers: `K`, `gd`, `<C-o>`, `<C-i>`
 		- 03 See What Links Here (planned)
@@ -20,15 +20,15 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]]
 		- 04 Find a Page, a Keymap and a Fold (planned)
 			- Practice: find your way around a large garden.
 			- Covers: `<Space>sk`, `\p`, `\P`, `:Lsg page`, `<Space>ss`, `<Space>sS`, `za`, `zc`, `zo`, `zA`, `zC`, `zO`, `zM`, `zR`
-		- 05 Capture and Nest a Thought (drafted; its page is numbered 02 until the book is renumbered: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/02-Capture-and-Nest-a-Thought]])
+		- 05 Capture and Nest a Thought, being rewritten: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/05-Capture-and-Nest-a-Thought]]
 			- Practice: write today's note.
 			- Covers: `\jj`, `\jy`, `\jt`, `]j`, `[j`, `:Lsg journal`, `<CR>`, `o`, `<Tab>`, `<S-Tab>`, `<A-j>`, `<A-k>`, `gq`, `:wall`
-		- 06 Link the Things You Keep (drafted; its page is numbered 03 until the book is renumbered: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/03-Link-a-Page-Follow-It-and-Come-Back]])
+		- 06 Link the Things You Keep, being rewritten: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/06-Link-a-Page-Follow-It-and-Come-Back]]
 			- Practice: connect a note to a project or a person.
 			- Covers: `[[`, `ar`, `ir`, `\yl`, `\l`
 		- 07 Tag and Reference Blocks (planned)
 			- Practice: reuse a thought in another place.
-			- Covers: `tags::`, `\yr`, `:Lsg ref`, `\ye`, `:Lsg embed`
+			- Covers: `tags::`, `\yr`, `:Lsg ref`, `\ye`, `:Lsg embed`, `\i`, `:Lsg image`
 		- 08 Track Tasks (planned)
 			- Practice: keep track of what to do.
 			- Covers: `\t`, `:Lsg task`, `\a`, `\b`, `\c`, `:Lsg priority`, `<Space>uX`

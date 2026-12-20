@@ -32,6 +32,7 @@ M.defaults = {
     toggle_strikethrough = "<leader>uX",
     toggle_highlight = "<leader>uH",
     toggle_codelens = false,
+    image = "<localleader>i",
   },
   -- Fold by block, and close the blocks that write `collapsed:: true` when a page opens.
   fold = true,

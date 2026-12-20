@@ -1,5 +1,5 @@
 tags:: [[Diataxis/Reference]]
-see-also:: [[lsg/How To/Edit a Logseq Graph in Neovim]], [[lsg/Tutorial/Neovim/Follow Links Between Pages]], [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]]
+see-also:: [[lsg/How To/Edit a Logseq Graph in Neovim]], [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/02-Follow-a-Link-and-Come-Back]], [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]]
 
 - # Neovim Cheat Sheet
 	- ## Overview
@@ -30,6 +30,7 @@ see-also:: [[lsg/How To/Edit a Logseq Graph in Neovim]], [[lsg/Tutorial/Neovim/F
 		  | Open or create a page in this page's namespace | `\P` | |
 		  | Pick a page under this page | `\h` | Hierarchy |
 		  | List this page's unlinked references | `\u`, then `]q` and `[q` | Unlinked references |
+		  | Open the linked page under the cursor in a split | `Ctrl-w ]` | Shift-click a link |
 		- `gd` on a link to a page with no file opens a new buffer at the path Logseq would create. The file appears when you save it.
 		- `gr` on a journal also lists the tasks scheduled or due that day. On a `{{query …}}` it lists the blocks the query matches.
 	- ## Open journals
@@ -65,6 +66,7 @@ see-also:: [[lsg/How To/Edit a Logseq Graph in Neovim]], [[lsg/Tutorial/Neovim/F
 		  | Copy an embed of the block under the cursor | `\ye` | Copy block embed |
 		  | Move a block, or each block of a selection, to its next task state | `\t` | `Ctrl-Enter` |
 		  | Set a block's priority | `\a`, `\b`, `\c` | `/A` |
+		  | Paste the clipboard's image into `assets/` with a link | `\i` | `Ctrl-v` |
 		  | Undo the last change in this buffer | `u` | `Ctrl-z` |
 		- A rename writes the renamed files at once and leaves the other changed files unsaved, so run `:wall` after it. A merge deletes a file that `u` cannot bring back; commit the garden before you merge.
 	- ## Edit the outline
@@ -74,6 +76,7 @@ see-also:: [[lsg/How To/Edit a Logseq Graph in Neovim]], [[lsg/Tutorial/Neovim/F
 		  | Add a line to the current block | `Shift-Enter` in insert mode, or `Alt-Enter` | Shift+Enter |
 		  | Indent or outdent a block with its children | `Tab`, `Shift-Tab` in insert mode | `Tab`, `Shift-Tab` |
 		  | Move a block with its children down or up | `Alt-j`, `Alt-k` | `Mod-Shift-Down`, `Mod-Shift-Up` |
+		  | Continue the block on a new line | Enter, then `Ctrl-u`, in insert mode | `Shift+Enter` |
 	- ## Fold the outline
 		- | Task | LazyVim | In Logseq |
 		  | --- | --- | --- |
