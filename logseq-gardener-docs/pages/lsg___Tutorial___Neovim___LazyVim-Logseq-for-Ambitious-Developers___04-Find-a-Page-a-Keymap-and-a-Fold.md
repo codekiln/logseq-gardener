@@ -1,5 +1,5 @@
 tags:: [[Diataxis/Tutorial]]
-see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[lsg/Ref/Neovim Cheat Sheet]]
+see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[lsg/Ref/Neovim-Cheat-Sheet]]
 
 - # Tutorial: Find a Page, a Keymap and a Fold
 	- ## What You'll Create

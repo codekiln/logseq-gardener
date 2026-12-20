@@ -78,7 +78,7 @@ lesson=lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___02-Fo
 type_text ":edit pages/$lesson"; send Enter
 await "02-Follow-a-Link-and-Come-Back"
 sleep 3
-type_text '/with mise'; send Enter
+type_text '/with-mise'; send Enter
 sleep 0.5
 send K
 await "from the archives"
