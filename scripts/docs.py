@@ -344,8 +344,9 @@ def check_keymap_coverage():
 
 
 # The Logseq Desktop audit: each page under lsg/Ref/Logseq-Desktop-in-Neovim compares Logseq Desktop features with
-# the way to do each one in Neovim, gives its status and links where a reader learns it. docs:check fails when one of
-# these pages leaves a feature or a key out. codekiln asked for that check in Issue #1356,
+# the way to do each one in Neovim, gives its status and links where a reader learns it. docs:check fails when a row
+# has no valid status or no Learn it link, and when the plugin adds a key that no Works or Partly row names. codekiln
+# asked for that check in Issue #1356,
 # "Run a regular Logseq-to-LazyVim parity loop, and keep every feature in the user guide"
 # (https://github.com/codekiln/logseq-gardener/issues/1356).
 AUDIT_PAGES = 'lsg___Ref___Logseq-Desktop-in-Neovim___*.md'
