@@ -205,11 +205,11 @@ A mnemonic goes right after the key's first use, with the letter in bold. This a
 
 Before:
 
-> Find the heading `Get started`. Put your cursor anywhere inside `[[lsg/How To/Install with mise]]` and press `K`.
+> Find the heading `Get started`. Put your cursor anywhere inside `[[lsg/How-To/Install-with-mise]]` and press `K`.
 
 After:
 
-> Find the heading `Get started`. Put your cursor anywhere inside `[[lsg/How To/Install with mise]]` and press `K` (that's `Shift+k`). There's no good mnemonic for `K`; it's the key Vim has always used to look up the word under the cursor, and in a garden the word under the cursor is a page.
+> Find the heading `Get started`. Put your cursor anywhere inside `[[lsg/How-To/Install-with-mise]]` and press `K` (that's `Shift+k`). There's no good mnemonic for `K`; it's the key Vim has always used to look up the word under the cursor, and in a garden the word under the cursor is a page.
 
 Before:
 
@@ -277,7 +277,7 @@ When a step needs something taught later, give the minimum commands and a link t
 
 Before:
 
-> Neovim with `lsg lsp` set up, as [[lsg/How To/Edit a Logseq Graph in Neovim]] shows. I'll give you LazyVim's keys; the how-to has the plain Neovim ones if you need them.
+> Neovim with `lsg lsp` set up, as [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]] shows. I'll give you LazyVim's keys; the how-to has the plain Neovim ones if you need them.
 
 After: this passage already follows the rule. Keep it.
 
@@ -325,7 +325,7 @@ Before:
 
 After:
 
-> Keep your cursor inside `[[lsg/How To/Install with mise]]`, under the heading Get Started, and press `gd`.
+> Keep your cursor inside `[[lsg/How-To/Install-with-mise]]`, under the heading Get Started, and press `gd`.
 
 ### Bring the reader back from every detour
 
@@ -375,8 +375,8 @@ Store each image in `logseq-gardener-docs/assets/` with a `tutorial-neovim-` pre
 | --- | --- | --- |
 | 1. Make a practice copy | Text listing in a code block, no image | The practice folder with `logseq/config.edn`, `pages/` and `assets/`, so the learner knows what "a folder like this one" looks like. Produce it with `ls` or `tree -L 2` output pasted as text. |
 | 2. Open the home page and check the server | `tutorial-neovim-lspinfo.png` | The LSP report with the `logseq_gardener` client line and the root directory line visible. Crop to those lines. |
-| 3. Read a page in a hover window | `tutorial-neovim-hover.png` | `lsg.md` with the cursor on `[[lsg/How To/Install with mise]]` and the hover window open, showing the title, the count of linking places and the first lines. |
-| 4. Follow a link | `tutorial-neovim-gd-landing.png` | The install page after `gd`, with the file name `lsg___How To___Install with mise.md` visible in the window's title or status line, and the `see-also::` line visible at the top. |
+| 3. Read a page in a hover window | `tutorial-neovim-hover.png` | `lsg.md` with the cursor on `[[lsg/How-To/Install-with-mise]]` and the hover window open, showing the title, the count of linking places and the first lines. |
+| 4. Follow a link | `tutorial-neovim-gd-landing.png` | The install page after `gd`, with the file name `lsg___How-To___Install-with-mise.md` visible in the window's title or status line, and the `see-also::` line visible at the top. |
 | 5. Find your way back | `tutorial-neovim-jump-path.svg` | A diagram of the path taken: `lsg.md` → Install with mise → Install a Release Archive, with `gd` arrows forward, `Ctrl-o` arrows back and `Ctrl-i` arrows forward again. A text listing in the style of the book's Listing 10 works too. |
 | 6. Follow an embedded block | `tutorial-neovim-embed-hint.png` | The `{{embed ((…))}}` line with the grey inline text after it. |
 | 6. Follow an embedded block | `tutorial-neovim-embed-landing.png` | The install page after `gd` on the id, with the cursor on the block that carries `id:: 23ecf0c0-…`. |

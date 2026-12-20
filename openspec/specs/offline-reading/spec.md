@@ -162,7 +162,7 @@ The `[offline]` table in `scripts/parity/budgets.toml` SHALL set: `lsg-sw.js` at
 
 ### Requirement: Document offline reading for readers and authors
 
-The documentation SHALL include `lsg/How To/Read a Published Garden Offline`, which tells a reader how to choose Save and Remove, what is kept, how long, that Safari can delete a website's stored data, including saved pages, after seven days of Safari use in which the reader has not opened the site, and that a garden added to the Home Screen has its own count that resets when the reader uses the app, and how to clear it in the browser. It SHALL also include `lsg/Ref/Offline Options`, which lists the key, each limit, the generated files, the update and removal rules, the origin-root rule, the shared-origin caveat that scripts of any garden on the same origin can read the others' caches, and the steps to turn the feature off.
+The documentation SHALL include `lsg/How-To/Read-a-Published-Garden-Offline`, which tells a reader how to choose Save and Remove, what is kept, how long, that Safari can delete a website's stored data, including saved pages, after seven days of Safari use in which the reader has not opened the site, and that a garden added to the Home Screen has its own count that resets when the reader uses the app, and how to clear it in the browser. It SHALL also include `lsg/Ref/Offline-Options`, which lists the key, each limit, the generated files, the update and removal rules, the origin-root rule, the shared-origin caveat that scripts of any garden on the same origin can read the others' caches, and the steps to turn the feature off.
 
 #### Scenario: Reader's page
 - **WHEN** a reader opens the how-to page

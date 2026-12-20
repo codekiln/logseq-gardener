@@ -1,5 +1,5 @@
-//! Generate a selected local HTML garden. lsg/How To/Publish Selected Namespaces, in
-//! logseq-gardener-docs/pages/lsg___How To___Publish Selected Namespaces.md, shows the invocation.
+//! Generate a selected local HTML garden. lsg/How-To/Publish-Selected-Namespaces, in
+//! logseq-gardener-docs/pages/lsg___How-To___Publish-Selected-Namespaces.md, shows the invocation.
 use std::env;
 use std::error::Error;
 use std::path::PathBuf;

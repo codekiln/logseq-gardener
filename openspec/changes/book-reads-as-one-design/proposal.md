@@ -4,7 +4,7 @@
 
 codekiln read it on 2026-12-18 and 2026-12-19 and found the same kinds of problem again and again:
 
-- The book gives the same instructions twice. [Follow Links Between Pages](https://codekiln.github.io/logseq-gardener/lsg/Tutorial/Neovim/Follow%20Links%20Between%20Pages/) repeats lesson 01's setup and lesson 03's `K`, `gd` and `Ctrl-o` steps. codekiln: "it's weird that we're offering the same instructions twice."
+- The book gives the same instructions twice. [Follow Links Between Pages](https://codekiln.github.io/logseq-gardener/lsg/Tutorial/Neovim/Follow-Links-Between-Pages/) repeats lesson 01's setup and lesson 03's `K`, `gd` and `Ctrl-o` steps. codekiln: "it's weird that we're offering the same instructions twice."
 - Lessons name pages in backticks, such as `` `Get started` `` and `` `lsg.md` ``, where a Logseq reader expects a link they can follow. codekiln: "the tutorial needs to lean into logseq more, not describe it with backticks."
 - Lessons make claims about Vim without a source, refer to "the same link" or "the nested block" without saying which, and send the reader to a page without bringing them back.
 - Lesson 03 says the `[[` menu shows nothing after `[[Weekend Plan`. In codekiln's LazyVim the menu listed words from the buffer, which is bug [#1194](https://github.com/codekiln/logseq-gardener/issues/1194). The text and the real behavior disagree.
@@ -18,7 +18,7 @@ The choices were to keep patching lessons, to merge the standalone tutorial into
 
 - The book has two parts, as codekiln set out in [#1197](https://github.com/codekiln/logseq-gardener/issues/1197#issuecomment-7856822805) and [#1199](https://github.com/codekiln/logseq-gardener/issues/1199): **Navigate**, where the reader moves around the lesson pages themselves in the docs graph and changes no file, then **Write**, where the reader writes in their own garden. Every lesson planned for the book has a place in one part.
 - Each concept, keymap and setup step belongs to exactly one lesson. Later lessons use it by name, with a link to the lesson that owns it. The book plan page lists what each lesson owns.
-- [Follow Links Between Pages](https://codekiln.github.io/logseq-gardener/lsg/Tutorial/Neovim/Follow%20Links%20Between%20Pages/) stops being a separate tutorial. Its steps on real links become the first Navigate lesson, its setup steps go, and the old page name becomes an alias of that lesson.
+- [Follow Links Between Pages](https://codekiln.github.io/logseq-gardener/lsg/Tutorial/Neovim/Follow-Links-Between-Pages/) stops being a separate tutorial. Its steps on real links become the first Navigate lesson, its setup steps go, and the old page name becomes an alias of that lesson.
 - New book-wide rules: a page of the graph is written as a `[[link]]`; every claim about how Vim, Neovim or LazyVim behaves links its documentation; every step names its target by the exact text the cursor goes on; a step that sends the reader to another page brings them back; each lesson starts where the previous one ended and ends by opening the next; and the text matches what the reader will see, or says where it may differ and links the issue.
 - `mise run docs:check` gains checks for page names in backticks and for keymaps that no lesson owns or that two lessons own. `mise run nvim:first-session` runs the lessons in order in one session, so a lesson that does not start where the previous one ended fails it.
 
@@ -35,7 +35,7 @@ None.
 
 ## Impact
 
-- `logseq-gardener-docs/pages/`: the book's landing page, the book plan page, every lesson page, and [Follow Links Between Pages](https://codekiln.github.io/logseq-gardener/lsg/Tutorial/Neovim/Follow%20Links%20Between%20Pages/). New lesson pages for the planned lessons.
+- `logseq-gardener-docs/pages/`: the book's landing page, the book plan page, every lesson page, and [Follow Links Between Pages](https://codekiln.github.io/logseq-gardener/lsg/Tutorial/Neovim/Follow-Links-Between-Pages/). New lesson pages for the planned lessons.
 - `experiments/neovim-tutorial/book-style.md`: the new rules.
 - `scripts/docs.py`: the new checks.
 - `mise run nvim:first-session`: rehearses the new lessons in their new order.
