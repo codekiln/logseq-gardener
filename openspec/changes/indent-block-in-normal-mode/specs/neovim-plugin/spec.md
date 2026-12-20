@@ -16,7 +16,7 @@ Unless the option `editing` is `false`, a `markdown` buffer in a Logseq graph SH
 - indent with tabs, as Logseq writes blocks, through `noexpandtab` and `shiftwidth=0`;
 - indent with `<Tab>` and outdent with `<S-Tab>` the cursor's block with its children in insert and normal mode, and the selected blocks in visual mode, as Logseq 0.10.15's Tab and Shift+Tab do on the block being edited and on a selected block ([editor.cljs#L2834-L2847](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L2834-L2847)); while a snippet is active, insert-mode `<Tab>` jumps to the snippet's next field, and while sidekick.nvim shows an edit suggestion, normal-mode `<Tab>` jumps to or applies that suggestion;
 - in normal mode, repeat `<Tab>` or `<S-Tab>` for a count, undo the moves with one `u`, and repeat them with `.` on another block, without a repeat plugin; a count on `.` replaces the count of the key;
-- map normal-mode `<C-i>` to Neovim's jump forward, so a terminal that tells `<C-i>` from `<Tab>` keeps it;
+- map normal-mode `<C-i>` to Neovim's jump forward, so `<C-i>` jumps forward in a terminal that sends `<C-i>` and `<Tab>` as different keys;
 - leave `>>` and `<<` as Neovim's one-line shift;
 - move the cursor's block with its children past the block before it with `<A-k>` and past the block after it with `<A-j>`, in normal, insert and visual mode, as Logseq's `mod+shift+up` and `mod+shift+down` do;
 - leave Vim's insert-mode `<C-d>` and `<C-u>` as they are, so after Enter `<C-d>` outdents the new block and `<C-u>` deletes its `- `;
