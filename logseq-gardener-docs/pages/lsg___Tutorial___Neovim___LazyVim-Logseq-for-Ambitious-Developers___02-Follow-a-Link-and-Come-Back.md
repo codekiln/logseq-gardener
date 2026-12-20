@@ -9,7 +9,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 		- [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/01-Install-lsg-in-a-Scratch-LazyVim]] is done, and its last step opened this page in Neovim.
 	- ## Learning Goals
 		- You'll read the start of a linked page from where you are, and decide whether to open it.
-		- You'll follow links as far as you like, through text, page properties and embedded blocks, and always find your way back to the line you left.
+		- You'll follow links as far as you like, through text, page properties and an embedded [[lsg/Block]], and always find your way back to the line you left.
 	- ## Steps
 		- ### Where you are
 			- In Neovim, on this page, in Normal mode: the bottom left shows `NORMAL`. The tab bar shows `lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___02-Follow-a-Link-and-Come-Back.md`. That's where lesson 01 left you.
