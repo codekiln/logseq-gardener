@@ -94,10 +94,13 @@ When the `logseq_gardener` client attaches to a buffer, the plugin SHALL set the
 | `<localleader>u` | normal | `:Lsg unlinked` |
 | `<localleader>yr` | normal | `:Lsg ref` |
 | `<localleader>ye` | normal | `:Lsg embed` |
+| `<localleader>yl` | normal | copies the link under the cursor as a reference |
+| `<localleader>l` | normal | shows the menu of actions on the link under the cursor |
+| `ir`, `ar` | operator-pending, visual | select the link under the cursor |
 | `<localleader>t` | normal, visual | `:Lsg task` |
 | `<localleader>a`, `<localleader>b`, `<localleader>c` | normal, visual | `:Lsg priority A`, `B`, `C` |
 
-When which-key is installed, the plugin SHALL name the group at `<localleader>` `logseq` and the group at `<localleader>j` `journal` and the group at `<localleader>y` `copy block` in that buffer. The description of `<localleader>t` SHALL name the task markers of both of Logseq's workflows, `TODO` or `LATER`, `DOING` or `NOW`, and `DONE`, so it is true whichever workflow `:preferred-workflow` sets and a search for "todo" or "task" in LazyVim's keymap picker finds the key. The option `keys` SHALL map each action name to a key, and `false` SHALL leave that key unset. A buffer without the client SHALL have none of these keys.
+When which-key is installed, the plugin SHALL name the group at `<localleader>` `logseq` and the group at `<localleader>j` `journal` and the group at `<localleader>y` `copy` in that buffer. The description of `<localleader>t` SHALL name the task markers of both of Logseq's workflows, `TODO` or `LATER`, `DOING` or `NOW`, and `DONE`, so it is true whichever workflow `:preferred-workflow` sets and a search for "todo" or "task" in LazyVim's keymap picker finds the key. The option `keys` SHALL map each action name to a key, and `false` SHALL leave that key unset. A buffer without the client SHALL have none of these keys.
 
 #### Scenario: Keys in a Logseq page
 
@@ -116,7 +119,7 @@ When which-key is installed, the plugin SHALL name the group at `<localleader>` 
 
 ### Requirement: Default keys meet no LazyVim key
 
-With LazyVim's `mapleader`, Space, and LazyVim's `maplocalleader`, `\`, no key in the table of `Default keys in a Logseq graph buffer` SHALL equal a key that LazyVim or its `lang.markdown` extra maps in a Markdown buffer, start one, or extend one.
+With LazyVim's `mapleader`, Space, and LazyVim's `maplocalleader`, `\`, no key in the table of `Default keys in a Logseq graph buffer` SHALL equal a key that LazyVim or its `lang.markdown` extra maps in a Markdown buffer, start one, or extend one. The text objects `ir` and `ar` SHALL be the exception: they extend the `i` and `a` that LazyVim's mini.ai maps in operator-pending and visual mode, as every text object does. mini.ai defines no `r` text object, so `ir` and `ar` hide none of mini.ai's objects.
 
 #### Scenario: The default keys
 
@@ -127,6 +130,11 @@ With LazyVim's `mapleader`, Space, and LazyVim's `maplocalleader`, `\`, no key i
 
 - **WHEN** a change makes `<leader>ca`, LazyVim's code action key, the default key of an action
 - **THEN** `mise run nvim:lazyvim-check` fails and names the key
+
+#### Scenario: The link text object beside mini.ai
+
+- **WHEN** LazyVim opens a page of a Logseq graph holding `- See [[Fruit/Apple]] (soon)`, the user types `yir` with the cursor on `Fruit`, then `yi(` with the cursor on `soon`
+- **THEN** `yir` copies `Fruit/Apple` and `yi(` copies `soon`
 
 ### Requirement: Display defaults in a Logseq graph buffer
 
@@ -174,7 +182,10 @@ Unless the option `editing` is `false`, a `markdown` buffer in a Logseq graph SH
 - open `count` new blocks after the block's last line for `o` with a count, one below the other at the first new block's level, and undo them with one `u`;
 - split the block at the cursor on Enter inside a line, and add a line to the block on Enter at the end of a later line;
 - indent with tabs, as Logseq writes blocks, through `noexpandtab` and `shiftwidth=0`;
-- indent with `<Tab>` and outdent with `<S-Tab>` the cursor's block with its children in insert mode, and the selected blocks in visual mode, as Logseq's Tab and Shift+Tab do; an active snippet keeps `<Tab>` for its next field;
+- indent with `<Tab>` and outdent with `<S-Tab>` the cursor's block with its children in insert and normal mode, and the selected blocks in visual mode, as Logseq 0.10.15's Tab and Shift+Tab do on the block being edited and on a selected block ([editor.cljs#L2834-L2847](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L2834-L2847)); while a snippet is active, insert-mode `<Tab>` jumps to the snippet's next field, and while sidekick.nvim shows an edit suggestion, normal-mode `<Tab>` jumps to or applies that suggestion;
+- in normal mode, repeat `<Tab>` or `<S-Tab>` for a count, undo the moves with one `u`, and repeat them with `.` on another block, without a repeat plugin; a count on `.` replaces the count of the key;
+- map normal-mode `<C-i>` to Neovim's jump forward, so `<C-i>` jumps forward in a terminal that sends `<C-i>` and `<Tab>` as different keys;
+- leave `>>` and `<<` as Neovim's one-line shift;
 - move the cursor's block with its children past the block before it with `<A-k>` and past the block after it with `<A-j>`, in normal, insert and visual mode, as Logseq's `mod+shift+up` and `mod+shift+down` do;
 - leave Vim's insert-mode `<C-d>` and `<C-u>` as they are, so after Enter `<C-d>` outdents the new block and `<C-u>` deletes its `- `;
 - wrap a block with `gq` at spaces outside links, block references, macros and inline code.
@@ -235,6 +246,27 @@ A line in a code fence or above the first block SHALL keep the key's LazyVim mea
 
 - **WHEN** the cursor is on a line inside a code fence and the user presses `<A-j>`
 - **THEN** the line moves down one line, as LazyVim's `<A-j>` does
+
+#### Scenario: Indent a block in normal mode
+
+- **WHEN** the cursor is in normal mode on a top-level block with one child, after a sibling block, and the user presses `<Tab>`
+- **THEN** the block and its child are each one tab deeper, under the sibling, and the cursor stays on the same text
+- **AND** `u` puts both lines back
+
+#### Scenario: Repeat a normal-mode indent on another block
+
+- **WHEN** the user presses `<Tab>` in normal mode on a block, moves to the next top-level block and presses `.`
+- **THEN** that block also moves one tab deeper, under the block above it
+
+#### Scenario: Outdent a block two levels
+
+- **WHEN** the cursor is in normal mode on a block three tabs deep, the last child of its parent and of its grandparent, and the user presses `2<S-Tab>`
+- **THEN** the block is one tab deep, and one `u` puts it back three tabs deep
+
+#### Scenario: Tab on the page's properties
+
+- **WHEN** the cursor is in normal mode on a page property above the first block, the jumplist has a newer position, and the user presses `<Tab>`
+- **THEN** the cursor jumps to the newer position and the buffer is unchanged
 
 ### Requirement: Turn off blink.cmp's Path source in a Logseq graph buffer
 
@@ -532,3 +564,73 @@ The check SHALL change no LazyVim key and no blink.cmp option. It SHALL report, 
 
 - **WHEN** a change makes `lsg lsp` leave out a block of the buffer being typed into
 - **THEN** `mise run nvim:lazyvim-check` fails and names the block
+
+### Requirement: Act on the Logseq link under the cursor
+
+In a buffer the `logseq_gardener` client is attached to, the plugin SHALL find the link under the cursor by asking the server for `textDocument/documentHighlight` and taking the shortest range it returns that holds the cursor. A link SHALL be any place the server highlights for the cursor: a page reference `[[Page]]` or `[label]([[Page]])`, a tag `#tag` or `#[[Page]]`, a block reference `((id))` or a block's own `id::` value, a page that a property value names, a property key, which names the page Logseq makes for that key, or the date of a `SCHEDULED:` or `DEADLINE:` line, which names that day's journal; inside `{{embed ((id))}}` or `{{embed [[Page]]}}`, and inside the parentheses of `[label]([[Page]])` or `[label](((id)))`, the link SHALL be the reference inside. The plugin SHALL tell a block's own `id::` value by the highlight's kind, Write, which the server gives a declaration. The plugin SHALL offer, with the default keys:
+
+- the text objects `ar` and `ir`, so `yar`, `var`, `cir` and every other operator work on a link. `ar` SHALL select the whole link. `ir` SHALL select the page name inside `[[` and `]]` or after `#`, and the id inside `((` and `))`. On a link written without brackets or `#`, such as a block's own `id::` value, a property key or a planning date, `ir` SHALL select the same text as `ar`. When the cursor is on no link, the text object SHALL select nothing, end the operator, and say that no Logseq link is under the cursor;
+- `<localleader>yl`, which copies the link as a reference to paste elsewhere, to the unnamed register and the clipboard: `((id))` for a block reference or a block's own `id::` value, and `[[Page]]` for a page however the buffer names it, as `#tag` copies `[[tag]]` and a property key `due_date` copies `[[due-date]]`, the page Logseq makes for the key. On the date of a `SCHEDULED:` or `DEADLINE:` line, which has no reference to paste, `<localleader>yl` SHALL say that no Logseq link is under the cursor;
+- `<localleader>l`, which shows a menu of what can be done with the link, each entry with the key that does it directly: open it, list its references, show its hover with the page's hierarchy, rename the page, copy its reference, and each code action the server offers on it, such as `Create the page Fruit/Quince` for a page with no file. Each entry SHALL run a request the server already answers. When LazyVim is loaded, the menu SHALL show LazyVim's keys for the LSP requests, `gd`, `gr`, `K`, `<leader>cr` and `<leader>ca`; otherwise it SHALL show Neovim's default LSP keys from `:help lsp-defaults`, `CTRL-]`, `grr`, `K`, `grn` and `gra`. The copy entry SHALL show the key set for `copy_link`, with a leading `<localleader>` written as `maplocalleader`, or `\` when it is unset, and no key when `copy_link` is `false`. On a block reference or a block's own `id::` value, the menu SHALL open the block and offer no rename.
+
+Logseq has no text object or key for the link under the cursor, so these keys have no Logseq behavior to match. The keys act on the page or block that the server already finds for go to definition, so they add no page to what lsg knows, offers, shows or publishes.
+
+#### Scenario: Copy the name and the whole link
+
+- **WHEN** the cursor is on `Malus` in `[[Malus]]` and the user types `yir`, then `yar`
+- **THEN** `yir` copies `Malus` and `yar` copies `[[Malus]]`
+
+#### Scenario: A tag and a tag with spaces
+
+- **WHEN** the cursor is on `#sweet` or on `#[[multi word]]` and the user types `yir`
+- **THEN** `yir` copies `sweet` or `multi word`
+
+#### Scenario: Copy a tag as a page reference
+
+- **WHEN** the cursor is on `#sweet` and the user presses `<localleader>yl`
+- **THEN** the unnamed register and the clipboard hold `[[sweet]]`
+
+#### Scenario: A block reference inside an embed
+
+- **WHEN** the cursor is on the id in `{{embed ((66f1a2b0-0000-4000-8000-000000000002))}}` and the user presses `<localleader>yl`
+- **THEN** the unnamed register holds `((66f1a2b0-0000-4000-8000-000000000002))`
+
+#### Scenario: A labelled link
+
+- **WHEN** the cursor is on `Fruit/Pear` in `[the pear page]([[Fruit/Pear]])` and the user types `yir`, then presses `<localleader>yl`
+- **THEN** `yir` copies `Fruit/Pear` and the unnamed register then holds `[[Fruit/Pear]]`
+
+#### Scenario: A block's own id
+
+- **WHEN** the cursor is on the value of `id:: 66f1a2b0-0000-4000-8000-000000000005` and the user presses `<localleader>yl`, then `<localleader>l`
+- **THEN** the unnamed register holds `((66f1a2b0-0000-4000-8000-000000000005))`, and the menu offers to open the block and offers no rename
+
+#### Scenario: A planning date
+
+- **WHEN** the cursor is on `<2026-01-03 Sat>` in `SCHEDULED: <2026-01-03 Sat>` and the user presses `<localleader>yl`
+- **THEN** the unnamed register is unchanged and lsg says that no Logseq link is under the cursor
+
+#### Scenario: Plain text
+
+- **WHEN** the cursor is on plain text and the user types `dar`
+- **THEN** the buffer is unchanged and lsg says that no Logseq link is under the cursor
+
+#### Scenario: The menu on a page with no file
+
+- **WHEN** the cursor is on `[[Fruit/Quince]]`, which names a page with no file, in Neovim without LazyVim, and the user presses `<localleader>l`
+- **THEN** the menu lists opening the page with `CTRL-]`, its references with `grr`, its hover with `K`, renaming it with `grn`, copying its reference with `\yl`, and `Create the page Fruit/Quince` with `gra`
+
+#### Scenario: The menu shows the copy key that is set
+
+- **WHEN** `setup` runs with `keys = { copy_link = "gy" }` and the user presses `<localleader>l` on `[[Fruit/Quince]]`
+- **THEN** the menu lists copying its reference with `gy`; with `copy_link = false` the entry shows no key
+
+#### Scenario: The menu in LazyVim
+
+- **WHEN** the cursor is on `[[Fruit/Apple]]` in LazyVim and the user presses `<localleader>l`
+- **THEN** the menu lists opening the page with `gd`, its references with `gr` and renaming it with `<leader>cr`
+
+#### Scenario: Copy a property key written with `_`
+
+- **WHEN** the cursor is on `due_date` in `due_date:: [[Fruit/Apple]]` and the user presses `<localleader>yl`
+- **THEN** the unnamed register holds `[[due-date]]`, the page that go to definition opens
