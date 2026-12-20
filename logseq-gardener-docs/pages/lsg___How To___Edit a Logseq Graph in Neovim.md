@@ -86,7 +86,7 @@ see-also:: [[lsg/Ref/Command Line]], [[lsg/Ref/Language Server/Performance]], [[
 				- `hide_snippets_source`: turn off blink.cmp's snippets in a graph, where LazyVim's Markdown snippets, such as `strikethrough` for the word `thought`, would take the Enter that starts a new block.
 				- `exclude_markdown_tools`: keep Marksman and LazyVim's markdownlint linter out of a Logseq graph, a folder that holds `logseq/config.edn`, where they report Logseq's own Markdown as errors. Markdown files outside a Logseq graph, such as an Obsidian vault, keep both.
 			- Turn the line through finished tasks, Logseq's highlights and the page counts on namespace pages off and on while you work, the way LazyVim's `<leader>u` keys turn spelling or wrapping off and on. In a Logseq graph buffer, `<leader>uX` turns the line through finished tasks off and on, and `<leader>uH` does the same for Logseq's highlights. The page counts have no key until you set `toggle_codelens` in `keys`. With snacks.nvim, which LazyVim installs, which-key shows whether each switch is on.
-				- snacks.nvim knows the three as `lsg_strikethrough`, `lsg_highlight` and `lsg_codelens`, so its Zen mode, `<leader>uz` in LazyVim, can change them while Zen is open and put them back when it closes. For a quieter page while you write:
+				- snacks.nvim names these switches `lsg_strikethrough`, `lsg_highlight` and `lsg_codelens`. Zen mode, `<leader>uz` in LazyVim, sets each switch you list in its `toggles` table while Zen is open, and puts it back when Zen closes. For a quieter page while you write:
 				- ```lua
 				  {
 				    "folke/snacks.nvim",
