@@ -424,18 +424,22 @@ def check_audit_rows():
         if status in {'Works', 'Partly'}:
             nothing = learn.startswith('Nothing to learn')
             if not links and not nothing:
-                errors.append(f'{where}: a {status} row links where the reader learns it: a lesson, a How To or '
-                              f'the cheat sheet, as [[page]], or says "Nothing to learn" and why')
+                errors.append(f'{where}: this {status} row links no page where the reader learns the feature. In its '
+                              f'Learn it cell, link a lesson, a How To or the cheat sheet as [[page]], or start the '
+                              f'cell with "Nothing to learn" and say why')
             if nothing and status == 'Partly' and not ISSUE_LINK.search(learn):
-                errors.append(f'{where}: a Partly row with nothing to learn links the issue for what is missing')
+                errors.append(f'{where}: this Partly row says "Nothing to learn" and links no issue. Link the issue '
+                              f'for what is missing')
             for _, span in code_spans(row.get('Neovim with lsg', '')):
                 named.add(span)
         elif status == 'Not yet' and not ISSUE_LINK.search(learn):
-            errors.append(f'{where}: a Not yet row links the issue that plans it in Learn it')
+            errors.append(f'{where}: this Not yet row links no issue. Put the link to the issue that plans the '
+                          f'feature in its Learn it cell')
         elif status == "Won't do":
             reason = re.sub(r'\[[^\]]*\]\([^)]*\)|\[\[[^\]]*\]\]', '', learn).strip(' .,;:')
             if not (ISSUE_LINK.search(learn) or links) or len(reason.split()) < 3:
-                errors.append(f'{where}: a Won\'t do row links the decision and gives the reason in Learn it')
+                errors.append(f'{where}: this Won\'t do row needs a link to the decision and a sentence giving the '
+                              f'reason in its Learn it cell')
     keys = plugin_keymaps()
     errors.extend(f'{DOCS}/pages/{AUDIT_PAGES}: no Works or Partly row names `{key}` in its Neovim with lsg column; '
                   f'add it to the row of the Logseq feature it does'
