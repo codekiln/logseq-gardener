@@ -22,7 +22,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			- The picker is snacks.nvim's, the one LazyVim uses: typing filters the list, and Enter opens the selected line ([snacks.nvim picker](https://github.com/folke/snacks.nvim/blob/main/docs/picker.md)). Type `smoothie`. The line on [[Foods/Fruits/Apple]], `Goes well with [[Foods/Fruits/Banana]] in a smoothie`, moves to the top of the list and is selected. A longer line can stay in the list below it, because the filter matches the letters you type in order, even with other letters between them. Press Enter to open the apple page on that line.
 			- Press `Ctrl-o` to come back to the link, as in lesson 02.
 		- ### 2. List the pages that link to this page
-			- Put the cursor on a word of this sentence that isn't a link, and press `gr`. With the cursor in plain text, logseq-gardener answers for the page you're on, so the picker lists the places that link to this lesson.
+			- Put the cursor on any word of this sentence and press `gr`. With the cursor in plain text, logseq-gardener lists the places that link to the page you're on, this lesson.
 			- Type `02-Follow` and press Enter. You're on the last line of lesson 02, the one that sent you here. Press `Ctrl-o` to come back.
 			- Logseq lists the same places under Linked References at the bottom of the page. In Neovim they're one keymap away from any line, so I press `gr` whenever I wonder where else a page comes up.
 		- ### 3. Find the mentions that aren't links yet
