@@ -51,6 +51,14 @@ jobs:
           pr_number=$(jq -r '.prs[0].number // empty' <<< "$output")
           echo "pr-number=$pr_number" >> "$GITHUB_OUTPUT"
 
+      # Before auto-merge, so the release merges with the entries from the pull request
+      # descriptions. .rulesync/rules/changelog.md says how those entries are written.
+      - name: Write the Changelog bullets into the release pull request
+        if: steps.prepare.outputs.pr-number != ''
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: mise run release:write-changelog --pr "${{ steps.prepare.outputs.pr-number }}"
+
       - name: Enable squash auto-merge for the release pull request
         if: steps.prepare.outputs.pr-number != ''
         env:
