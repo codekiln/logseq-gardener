@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.155](https://github.com/codekiln/logseq-gardener/compare/v0.0.154...v0.0.155) - 2026-12-20
+
+### Fixed
+
+- *(nvim)* stop `:wall` saving a page you only opened (#1391)
+- *(nvim)* keep word completion out of Logseq pages (#1400)
+
 ## [0.0.154](https://github.com/codekiln/logseq-gardener/compare/v0.0.153...v0.0.154) - 2026-12-20
 
 - Changed published tasks to carry Logseq's classes, such as `done` and `cancelled`, so a garden's `logseq/custom.css` passed to `lsg publish --stylesheet` styles tasks on the site as it does in Logseq (#1360)
