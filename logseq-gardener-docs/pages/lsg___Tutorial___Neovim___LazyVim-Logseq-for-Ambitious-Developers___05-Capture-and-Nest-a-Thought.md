@@ -6,7 +6,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 	- ## What You'll Create
 		- Today's [[lsg/Journal]] in your graph, with a thought written as a [[lsg/Block]] and a second thought nested under it.
 	- ## Prerequisites
-		- [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/02-Follow-a-Link-and-Come-Back]] is done. Lessons 03 and 04 aren't written yet. This lesson starts the Write part, so it leaves the documentation graph for your own: quit Neovim with `:qa` and open a page of your graph:
+		- [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/02-Follow-a-Link-and-Come-Back]] is done. From here on you write in your own graph, so quit Neovim with `:qa` and open a page of your graph:
 			- ```sh
 			  cd ~/path/to/your-graph
 			  nvim pages/your-page.md
