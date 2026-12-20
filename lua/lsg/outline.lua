@@ -544,8 +544,9 @@ local function finish_after_insert(buf, count, prefix, copies)
   })
 end
 
--- The move that `.` repeats after normal-mode `<Tab>` or `<S-Tab>`: `indent` and `count`. It is
--- nil while lsg runs `g@l` only to set what `.` repeats, as `repeat_state` is for `o`.
+-- What `.` repeats after normal-mode `<Tab>` or `<S-Tab>`: the direction (`indent`) and the
+-- `count`. lsg clears it before the `g@l` that records the key for `.`, so that `g@l` moves no
+-- block, as `repeat_state` does for `o`.
 local indent_repeat
 
 -- Move the cursor's block with its children `count` levels in or out, in one undo step, and make
