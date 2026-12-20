@@ -21,7 +21,7 @@
 #### Scenario: Example pages published
 
 - **WHEN** `mise run docs:site` publishes the docs graph
-- **THEN** the site has a page at `Foods/Fruits/Apple/`, the book's links to it work, and the site's navigation lists no `Foods` entry outside All pages
+- **THEN** the site has a page at `Foods/Fruits/Apple/`, the book's links to it work, and the site's navigation shows the `Foods` pages only in its "All pages" list
 
 ### Requirement: Fail on any diagnostic
 
