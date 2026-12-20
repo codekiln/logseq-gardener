@@ -11,7 +11,7 @@ The check SHALL change no LazyVim key and no blink.cmp option. It SHALL report, 
 #### Scenario: A long block in the journal being typed into
 
 - **WHEN** a person types `- See ((Today the Neovim guide` in a journal whose blocks begin `Today the Neovim`
-- **THEN** the menu holds the block that writes no id, accepting it writes `((id))`, the journal holds that `id::` under the block, and `gd` and `<C-o>` go to the block and back
+- **THEN** the menu shows the block, which has no id yet; accepting it writes `((id))` in the line and an `id::` line with the same id under the block in the journal; and `gd` and `<C-o>` go to the block and back
 
 #### Scenario: The server stops offering a block of the open buffer
 
