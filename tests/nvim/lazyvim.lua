@@ -184,7 +184,7 @@ end, 50) then
 end
 say("\\jj opened journals/" .. today .. ".md")
 
--- A page opens with the block that writes `collapsed:: true` folded, as Logseq shows it, and the
+-- A page opens with the block with a `collapsed:: true` line folded, as Logseq shows it, and the
 -- block folds again after another program saves the page and Neovim reads it again, which also
 -- runs LazyVim's FileType autocommand that sets Tree-sitter's `foldexpr`.
 local folded = vim.fn.getcwd() .. "/pages/Folded.md"
@@ -213,12 +213,12 @@ local function closed_after(what)
   end
 end
 closed_after("when the page opens")
-say("pages/Folded.md opens with - Fruit, which writes collapsed:: true, folded")
+say("pages/Folded.md opens with - Fruit, which has a collapsed:: true line, folded")
 folded_page[#folded_page + 1] = "- Saved by another program"
 write_page(folded_page)
 -- Another program saves the page, and `:checktime` reads it again, as 'autoread' does when
--- Neovim notices the change. The file's time moves ahead, since the write can fall in the same
--- second as the read.
+-- Neovim notices the change. The test sets the file's modification time ahead, because the write
+-- can fall in the same second as the read, and `:checktime` would then see no change.
 local later = os.time() + 5
 vim.uv.fs_utime(folded, later, later)
 vim.cmd.checktime()

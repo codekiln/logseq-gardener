@@ -88,8 +88,8 @@ local function wait_for_folds(buf)
   end, 10)
 end
 
--- The windows that still have to close the folds of the blocks that write `collapsed:: true`,
--- each with the buffer it shows.
+-- Each window where the plugin still has to close the collapsed blocks, mapped to the buffer the
+-- window showed when the plugin added it to the list.
 local to_close = {}
 
 -- Whether Neovim holds folds from the server's ranges for `buf`. `vim.lsp.foldclose()`
@@ -107,8 +107,8 @@ local function has_folds(win, buf)
   end)
 end
 
--- Close the folds of the blocks that write `collapsed:: true` in each window waiting for it, once
--- the folds come from the buffer as it is now. The server gives those blocks the kind `region`.
+-- Close each block with a `collapsed:: true` line in each window on the list, once the folds
+-- come from the buffer as it is now. The server gives those blocks the kind `region`.
 local function close_collapsed(buf)
   if answered[buf] ~= vim.lsp.util.buf_versions[buf] or vim.api.nvim_get_mode().mode:match("^i") then
     return
@@ -123,11 +123,10 @@ local function close_collapsed(buf)
   end
 end
 
--- Logseq shows a page with each block that writes `collapsed:: true` folded. Neovim opens every
--- fold when it reads the file again, as after an agent saves the page, and a window that shows
--- the buffer for the first time starts with every fold open, so each of these closes the
--- collapsed blocks again.
-local function close_collapsed_in(buf, wins)
+-- Add `wins` to the windows where the plugin closes the collapsed blocks of `buf`, and close them
+-- now if Neovim already has the server's folds. Neovim opens every fold when it reads the file
+-- again, and a window that shows the buffer for the first time starts with every fold open.
+local function queue_close_collapsed(buf, wins)
   for _, win in ipairs(wins) do
     to_close[win] = buf
   end
@@ -171,7 +170,7 @@ function M.attach(client, buf)
       -- Reading the file again sets the buffer's version back to 0, so the last answer no longer
       -- says whether the folds match the text.
       answered[buf] = nil
-      close_collapsed_in(buf, vim.fn.win_findbuf(buf))
+      queue_close_collapsed(buf, vim.fn.win_findbuf(buf))
     end,
   })
   vim.api.nvim_create_autocmd("BufWinEnter", {
@@ -183,7 +182,7 @@ function M.attach(client, buf)
       if not shown[tostring(buf)] then
         shown[tostring(buf)] = true
         vim.w[win].lsg_folded = shown
-        close_collapsed_in(buf, { win })
+        queue_close_collapsed(buf, { win })
       end
     end,
   })
@@ -192,7 +191,7 @@ function M.attach(client, buf)
     shown[tostring(buf)] = true
     vim.w[win].lsg_folded = shown
   end
-  close_collapsed_in(buf, vim.fn.win_findbuf(buf))
+  queue_close_collapsed(buf, vim.fn.win_findbuf(buf))
   for _, key in ipairs(M.keys) do
     vim.keymap.set("n", key, function()
       local count = vim.v.count > 0 and tostring(vim.v.count) or ""

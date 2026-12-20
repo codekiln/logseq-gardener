@@ -20,8 +20,9 @@ local function set_folds(buf, on)
     set_option(win, "foldexpr", on and "v:lua.vim.lsp.foldexpr()" or "v:lua.vim.treesitter.foldexpr()")
     if on then
       set_option(win, "foldtext", "v:lua.vim.lsp.foldtext()")
-      -- Logseq shows every block open except those that write `collapsed:: true`. `zM` and `zR`
-      -- change the level, so it is set once in each window, when the window first shows the buffer.
+      -- Level 99 opens every fold, as Logseq opens every block without a `collapsed:: true` line.
+      -- `zM` and `zR` change the level, so the plugin sets `foldlevel` only the first time a window
+      -- shows the buffer.
       local leveled = vim.w[win].lsg_foldlevel or {}
       if not leveled[tostring(buf)] then
         leveled[tostring(buf)] = true
@@ -43,8 +44,8 @@ end
 ---@param config lsg.Config
 function M.attach(client, buf, config)
   local group = require("lsg").group
-  -- The client can attach again to the same buffer, as when Neovim reads the file again, so the
-  -- buffer's fold autocommands from the last attach go first.
+  -- The client attaches again to the same buffer when Neovim reads the file again, so clear the
+  -- fold autocommands the last attach created before creating them again.
   vim.api.nvim_clear_autocmds({
     group = group,
     buffer = buf,
