@@ -59,7 +59,7 @@ see-also:: [[lsg/How To/Edit a Logseq Graph in Neovim]], [[lsg/Ref/Neovim Cheat 
 		- Otherwise, start at the first lesson.
 		- If you have no Logseq graph yet, or you'd rather keep the lessons' blocks out of yours, the first lesson ends with an optional section that sets up a practice copy of this documentation graph.
 	- ## The Lessons
-		- Each lesson ends with a result you can see and a few questions to answer from memory. [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/01-Install-lsg-in-a-Scratch-LazyVim]] adds the plugin to your LazyVim and checks that it reads your graph. After it, the book has two parts.
+		- Each lesson ends with a result you can see and a few questions to answer from memory. In [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/01-Install-lsg-in-a-Scratch-LazyVim]] you add the plugin to your LazyVim and check that the plugin reads your graph. The rest of the book has two parts.
 		- ### Navigate
 			- In this part you move around the pages of this documentation graph, starting with the lesson pages themselves, and you save nothing. Each lesson ends with the cursor on the link to the next one.
 			- 02 Follow a Link and Come Back, planned. Until it's written, [[lsg/Tutorial/Neovim/Follow Links Between Pages]] covers following links through this graph.
