@@ -1,6 +1,6 @@
 ## Context
 
-`lsg lsp` gives every semantic token on the first line of a finished task the `deprecated` modifier. Neovim 0.12 draws a token's modifier with the group `@lsp.mod.<modifier>.<filetype>`, which falls back to `@lsp.mod.deprecated` and from there to `DiagnosticDeprecated`, a strikethrough. Neovim combines the attributes of every group on a character, so a second group with `strikethrough = false` cannot remove the line; the group that carries it has to change.
+`lsg lsp` marks every semantic token on the first line of a finished task with the `deprecated` modifier. Neovim 0.12 draws a token's modifier with the group `@lsp.mod.<modifier>.<filetype>`, which falls back to `@lsp.mod.deprecated` and from there to `DiagnosticDeprecated`, a strikethrough. Neovim combines the attributes of every group on a character, so a second group with `strikethrough = false` cannot remove the line; the group that carries it has to change.
 
 ## Goals / Non-Goals
 
