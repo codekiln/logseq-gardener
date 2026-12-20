@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Check the docs graph and the remaining Markdown files, run README examples, and check README web links."""
 import argparse
+import json
 import os
 import re
 from pathlib import Path
@@ -237,7 +238,6 @@ def check_where_you_are():
 # The book plan page says which lesson covers each keymap and command, and lists what is outside the book.
 BOOK_PLAN = DOCS / 'pages' / 'lsg___LazyVim-Logseq-Book-Plan.md'
 BOOK_STYLE = Path('experiments/neovim-tutorial/book-style.md')
-PLUGIN = Path('lua/lsg')
 # Page names that are also what a reader types, such as the program `lsg`, which stay in code formatting.
 TYPED_PAGE_NAMES = {'lsg'}
 
@@ -301,16 +301,11 @@ def check_rejected_phrases():
 
 def plugin_keymaps():
     """The keymaps and commands the plugin adds, written as the book writes them: `\\jj`, `<Space>uX`, `zc`,
-    `:Lsg status`. LazyVim's `<leader>` is Space, and its `<localleader>` is a backslash."""
-    init = (PLUGIN / 'init.lua').read_text(encoding='utf-8')
-    table = init.split('keys = {', 1)[1].split('}', 1)[0]
-    keys = {key.replace('<localleader>', '\\').replace('<leader>', '<Space>')
-            for key in re.findall(r'=\s*"([^"]+)"', table)}
-    fold = (PLUGIN / 'fold.lua').read_text(encoding='utf-8')
-    keys.update(re.findall(r'"([^"]+)"', re.search(r'M\.keys = \{([^}]*)\}', fold).group(1)))
-    commands = (PLUGIN / 'commands.lua').read_text(encoding='utf-8').split('M.subcommands = {', 1)[1]
-    keys.update(f':Lsg {name}' for name in re.findall(r'^  ([a-z_]+) = \{', commands, re.M))
-    return keys
+    `:Lsg status`. `mise run nvim:keymaps` reads them from the plugin in Neovim. LazyVim's `<leader>` is Space,
+    and its `<localleader>` is a backslash."""
+    task = Path('.mise/tasks/nvim/keymaps').resolve()
+    keys = json.loads(subprocess.run([str(task)], check=True, capture_output=True, text=True).stdout)
+    return {key.replace('<localleader>', '\\').replace('<leader>', '<Space>') for key in keys}
 
 
 def plan_sections():
