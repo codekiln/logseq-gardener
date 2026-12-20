@@ -121,7 +121,7 @@ These rules apply inside the page shape from [Logseq/Entity/Diataxis/Tutorial](h
 
 ### Help the reader learn knowledge gardening; the keymaps are the means
 
-The book helps a reader learn knowledge gardening in Logseq's format, using logseq-gardener in LazyVim. The reader knows Vim, and ideally Neovim or LazyVim, but may be new to Logseq or to keeping a knowledge garden. codekiln set this goal on 2026-12-18 in [Issue #1201](https://github.com/codekiln/logseq-gardener/issues/1201): learning logseq-gardener's keymaps is a means to that end, not the goal.
+The book helps a reader learn knowledge gardening in Logseq's format, using logseq-gardener in LazyVim. The reader knows Vim, and ideally Neovim or LazyVim, but may be new to Logseq or to keeping a knowledge garden. codekiln set this goal on 2026-12-18 in [Issue #1201 · Open the docs site with the LazyVim Logseq book, and open the book with why Logseq and Neovim](https://github.com/codekiln/logseq-gardener/issues/1201): learning logseq-gardener's keymaps is a means to that end, not the goal.
 
 So each lesson is built around a gardening practice, such as capturing a thought in today's journal, nesting one thought under another, or linking a page and following the link, and its keymaps come in as the way to do that practice in LazyVim. Name the practice in the lesson's title and learning goals, and introduce each keymap when the practice needs it. The book's landing page opens with what logseq-gardener is, why Logseq is worth keeping a garden in, why that matters to the reader and why Neovim makes it possible, so every lesson can build on those reasons.
 
