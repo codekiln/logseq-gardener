@@ -99,6 +99,45 @@ if not vim.deep_equal(after, { "- Apple", "  id:: 1", "- Quince", "- Plum", "  i
   fail(". after o in LazyVim left\n" .. table.concat(after, "\n"))
 end
 say(". after o on - Apple opens the new block after the id:: line of - Plum")
+-- lsg's `ir` text object works beside mini.ai, whose `i` reads the next key as its own object,
+-- and mini.ai's `i(` still works after lsg's `ir`.
+if (require("mini.ai").config.custom_textobjects or {}).r then
+  fail("mini.ai defines an r text object, which lsg's ir and ar would hide")
+end
+vim.api.nvim_buf_set_lines(0, 0, -1, false, { "- See [[Fruit/Apple]] (soon)" })
+vim.wait(1000)
+vim.api.nvim_win_set_cursor(0, { 1, 9 })
+vim.fn.setreg('"', "")
+vim.api.nvim_feedkeys(vim.keycode("yir"), "mtx", false)
+if vim.fn.getreg('"') ~= "Fruit/Apple" then
+  fail("yir in LazyVim copied " .. vim.inspect(vim.fn.getreg('"')))
+end
+vim.api.nvim_win_set_cursor(0, { 1, 24 })
+vim.api.nvim_feedkeys(vim.keycode("yi("), "mtx", false)
+if vim.fn.getreg('"') ~= "soon" then
+  fail("yi( in LazyVim copied " .. vim.inspect(vim.fn.getreg('"')))
+end
+say("yir copies Fruit/Apple from [[Fruit/Apple]] beside mini.ai, and mini.ai's yi( still copies soon")
+-- In LazyVim, `\l` shows LazyVim's LSP keys, not Neovim's defaults.
+local items
+local original_select = vim.ui.select
+vim.ui.select = function(entries, opts, on_choice)
+  items = {}
+  for _, entry in ipairs(entries) do
+    items[#items + 1] = opts.format_item(entry)
+  end
+  on_choice(nil)
+end
+vim.api.nvim_win_set_cursor(0, { 1, 9 })
+vim.api.nvim_feedkeys(vim.keycode("\\l"), "mtx", false)
+vim.ui.select = original_select
+local menu = table.concat(items or {}, "\n")
+for _, want in ipairs({ "Open the page  gd", "List its references  gr", "Rename the page  <leader>cr" }) do
+  if not menu:find(want, 1, true) then
+    fail("\\l in LazyVim lacks " .. want .. ":\n" .. menu)
+  end
+end
+say("\\l in LazyVim shows gd, gr and <leader>cr")
 vim.cmd("bwipeout!")
 
 -- Marksman and markdownlint stay out of the Logseq graph. Marksman is a stand-in that answers
