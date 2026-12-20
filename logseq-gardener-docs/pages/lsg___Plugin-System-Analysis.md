@@ -4,7 +4,7 @@ see-also:: [[lsg/Ref/First-Party Plugins]], [[lsg/Ref/Plugin Host API]], [[lsg/L
 - # Plugin System Analysis
 	- Logseq's plugins let a person change how Logseq behaves, and people who keep their garden with `lsg` will want the same: in LazyVim through `lsg`'s language server and Neovim plugin, on the site `lsg publish` builds, and in the live web view that [Issue #1306 · Epic: grow lsg into a live LazyVim and web editor with a plugin system like Logseq's](https://github.com/codekiln/logseq-gardener/issues/1306) plans to keep in sync with LazyVim. The sections below compare how Logseq 0.10.15, Obsidian, and Neovim with LazyVim let a plugin change the app with what `lsg`'s `:lsg/plugins` does today, and end with a first design for `lsg` and the questions it leaves open.
 	- In short: a choice about how one person likes to see their garden, such as finished tasks without a line through them, becomes an option of the part of `lsg` that draws it, such as `require("lsg").setup()` in Neovim. A feature the garden's pages rely on, such as the `:podcast-episode` plugin, stays turned on by `:lsg/plugins` in the garden's `logseq/config.edn`, and that one entry should turn on the feature's code in the language server, the Neovim plugin and the published site together. The language server stays the only part of `lsg` that decides what Logseq syntax means.
-	- ## The four models
+	- ## How Logseq, Obsidian, LazyVim and lsg let a plugin change the app
 		- ### Logseq 0.10.15
 			- **What a plugin can change.** A plugin calls the app through the `logseq` object of [`@logseq/libs`](https://github.com/logseq/logseq/blob/0.10.15/libs/src/LSPlugin.ts): `logseq.Editor` reads and writes blocks and adds slash commands and block menu items, `logseq.DB` queries the graph and listens for changed blocks, `logseq.App` adds commands, toolbar items and macro renderers, and `provideStyle` and `provideUI` add CSS and HTML to the app. A theme is a plugin that only adds CSS.
 			- **Where it runs.** In the desktop app, each plugin runs in its own iframe, or in a shadow DOM, and reaches the graph by messages to the app ([`LSPlugin.caller.ts`](https://github.com/logseq/logseq/blob/0.10.15/libs/src/LSPlugin.caller.ts)). Nothing runs in Logseq's published site.
@@ -25,11 +25,11 @@ see-also:: [[lsg/Ref/First-Party Plugins]], [[lsg/Ref/Plugin Host API]], [[lsg/L
 			- **Where it runs.** A first-party build step runs inside `lsg publish`. A `--plugin` build command runs as a separate program on the publishing machine. A browser module runs in the reader's browser.
 			- **How it is turned on.** First-party plugins by `:lsg/plugins` in the garden's `logseq/config.edn`; other plugins by `--plugin` on the command line. Neovim settings by lazy.nvim `opts`.
 			- **How it stays safe.** First-party code ships in the `lsg` binary, so every garden runs the same reviewed code at the same version. A plugin receives only the page properties readers can already see, and the build checks every manifest and contribution. Neither the browser module nor the build command is isolated.
-	- ## What the models have in common
+	- ## What lsg keeps from Logseq, Obsidian and Neovim
 		- `lsg` should keep what a garden means in the garden, where everyone who opens it shares it, and keep how one person likes to see it in that person's own settings. Logseq mostly splits it this way: each person turns plugins on in their own app, though a graph's `logseq/custom.css` lets its owner share a look with everyone who opens the graph. LazyVim keeps every choice in the person's own Neovim configuration.
 		- Logseq, Obsidian and Neovim each ask a person to install only plugins they trust, because a plugin's code can reach more than the app means to give it. `lsg` builds its first-party plugins into the `lsg` binary, where they are reviewed and released with the rest of `lsg`, and that is safer than what Logseq, Obsidian or Neovim offer. `lsg` can keep plugins written by others to the published site until the language server, the Neovim plugin or the live web view needs them.
 		- Logseq, Obsidian and Neovim each let a person change how text looks without changing what the app knows about it: Logseq with CSS, Obsidian with CSS snippets and Markdown post processors, Neovim with highlight groups. `lsg` already works this way: the language server marks the first line of a finished task, and Neovim's highlight groups decide whether that line is struck through.
-	- ## What each lsg layer would need
+	- ## What plugins would need from the language server, the Neovim plugin, the publisher and the live web view
 		- **The language server.** It decides what Logseq syntax means for every editor, so a plugin that changes meaning, such as a new task marker, would need a part here. The first such parts can be Rust compiled into `lsg`, turned on by `:lsg/plugins` as the publisher's are. Anything only about looks stays out of the server.
 		- **The Neovim plugin.** Personal display choices are `setup()` options, the LazyVim way. A plugin with a Neovim part would ship a lazy.nvim spec beside `lsg`'s, as `lazy.lua` already does for blink.cmp and nvim-lint.
 		- **The publisher.** It already has plugins. It needs the same switch as the other layers, and class names that match Logseq's, so a garden's `logseq/custom.css` applies to its site as it does in Logseq.
@@ -46,7 +46,11 @@ see-also:: [[lsg/Ref/First-Party Plugins]], [[lsg/Ref/Plugin Host API]], [[lsg/L
 				  .done, .canceled, .cancelled { text-decoration: none; }
 				  ~~~
 			- **Obsidian**: a CSS snippet that sets `--checklist-done-decoration`, the variable for a checked item's text decoration, to `none`.
-			- **Neovim and LazyVim**: a highlight group. The server already says which text is finished, so only the look changes; no Neovim plugin is needed beyond an option.
+			- **Neovim and LazyVim**: one line in the person's Neovim configuration clears the highlight group that draws the line in Markdown buffers, and finished tasks keep their normal colour. Deprecated code in other languages keeps its line.
+				- ~~~lua
+				  vim.api.nvim_set_hl(0, "@lsp.mod.deprecated.markdown", {})
+				  ~~~
+				- The language server still marks which tasks are finished; only the look changes.
 			- **lsg's site**: a `--stylesheet` rule on `.task-done`. Because the site's class is not Logseq's `.done`, the Logseq rule above does not carry over today.
 		- ### What lsg will do
 			- This is a display preference, so it is a setting of the Neovim plugin, not a plugin. [Issue #1310 · Add a Neovim option to show finished tasks without a line through](https://github.com/codekiln/logseq-gardener/issues/1310) adds an option to `require("lsg").setup()` that leaves the line off finished tasks. The option is off by default, so `lsg` keeps Logseq's look until a person turns it on.
