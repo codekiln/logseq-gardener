@@ -5,7 +5,7 @@ The book is the landing page [LazyVim Logseq for Ambitious Developers](https://c
 - [PR #1195 · start the LazyVim Logseq book in the reader's own setup](https://github.com/codekiln/logseq-gardener/pull/1195) answers most of codekiln's notes in [#1191](https://github.com/codekiln/logseq-gardener/issues/1191): term pages, hidden recall answers, source labels on keys, "Where you are", and the style rules in `experiments/neovim-tutorial/book-style.md`.
 - [PR #1202 · open the docs site with the book, and the book with why Logseq and Neovim](https://github.com/codekiln/logseq-gardener/pull/1202) opens the docs site with the book and the book with why Logseq and why Neovim, using real example pages under `Foods/Fruits`.
 
-Both have merged. Those pull requests fix sentences. They don't decide the shape of the book, so the same problems come back: the standalone tutorial repeats the lessons, pages are named in backticks, claims about Vim have no source, and a sentence codekiln flagged on 2026-12-18 ("The indent is a tab, as Logseq writes it") was still there on 2026-12-19. This design decides the shape once.
+Those pull requests fixed sentences and left the shape of the book undecided, so the same problems came back: the standalone tutorial repeats the lessons, pages are named in backticks, claims about Vim have no source, and a sentence codekiln flagged on 2026-12-18 ("The indent is a tab, as Logseq writes it") was still there on 2026-12-19. This design decides the shape once.
 
 The book's goal, from [#1201](https://github.com/codekiln/logseq-gardener/issues/1201): help a reader who knows Vim, and preferably LazyVim, learn knowledge gardening in Logseq's format. The keymaps are the means. Its model and voice are in `.claude/rules/goals.md`: Dusty Phillips's [LazyVim for Ambitious Developers](https://lazyvim-ambitious-devs.phillips.codes/), first person, candid, a Diátaxis tutorial.
 
@@ -92,7 +92,7 @@ What a lesson says the screen shows is what `nvim:first-session` checks. When a 
 
 codekiln flagged "The indent is a tab, as Logseq writes it" in #1191 on 2026-12-18 and found it unchanged on 2026-12-19. Two things stop that from happening again:
 
-- **A feedback ledger.** The book plan page gets a section that lists every comment codekiln has made on the book, with its link and the lesson and rule that answer it. Before a book pull request merges, the author reads each ledger entry against the new text and records the check in the pull request. The `codekiln-review` skill lives in codekiln's dotfiles, not in this repository, so the repository's priorities rule, which every agent reads before it writes a lesson, points at the ledger, and the author gives the ledger's link to the skill's reviewer.
+- **A feedback ledger.** The book plan page gets a section that lists every comment codekiln has made on the book, with its link and the lesson and rule that answer it. Before a book pull request merges, the author reads each ledger entry against the new text and records the check in the pull request. `.rulesync/rules/priorities.md`, which every agent reads before it writes a lesson, links the ledger. An author who runs the `codekiln-review` skill on a book pull request passes the ledger's link to the agent doing the review, because the skill comes from codekiln's dotfiles and can't find the ledger by itself.
 - **Rejected phrases.** `book-style.md` gets a list of phrases codekiln rejected, each with the rewrite rule. `scripts/docs.py` fails a book page that contains one. A rule that can't be matched as a phrase, such as "never refer to earlier work by description alone", stays in the ledger and the style guide.
 
 ### 10. Answers to codekiln's comments
@@ -168,11 +168,11 @@ Numbers match the ledger. "#1191" means a note in [Issue #1191 · Collect codeki
 
 ### 11. One lesson per pull request, merged as it is ready
 
-codekiln asked on 2026-12-19 to get "full drafts, fully merged and released" and to give feedback on released work (`.rulesync/rules/priorities.md`). So the book lands in small pull requests, in reading order, each merged once its review is done and CI passes:
+codekiln asked on 2026-12-19 for "full drafts, fully merged and released", so they can give feedback on released lessons; [.rulesync/rules/priorities.md](https://github.com/codekiln/logseq-gardener/blob/main/.rulesync/rules/priorities.md) records that request. Each step below is its own pull request. The worker writing the book opens them in reading order and merges each one once its review threads are closed and CI passes:
 
 1. This plan.
-2. The foundations: the plan page with its table and ledger, the new rules in `book-style.md`, the priorities rule's pointer to the ledger, and the `docs.py` checks. The landing page lists the lessons by part, with each unwritten lesson marked "planned".
-3. Lesson 02, Follow a Link and Come Back, made from Follow Links Between Pages, together with lesson 01's new ending that opens it. The same pull request moves the existing lessons 02 and 03 to their Write numbers, 05 and 06, each keeping its old name as an `alias::`, so no two lessons share a number.
+2. The plan page, its ledger and the book's checks: the plan page with its table and ledger, the new rules in `book-style.md`, the priorities rule's pointer to the ledger, and the `docs.py` checks. The landing page lists the lessons by part, with each unwritten lesson marked "planned".
+3. Lesson 02, Follow a Link and Come Back, made from Follow Links Between Pages, together with lesson 01's new ending that opens it. The same pull request moves the existing lessons 02 and 03 to their Write numbers, 05 and 06, each keeping its old name as an `alias::`, so no two lessons share a number. Until lesson 06's own pull request rewrites it, the moved lesson 06 still teaches `K`, `gd`, `Ctrl-o` and `gr`. In the pull request that moves it, those steps are replaced with one line that links lessons 02 and 03, and the landing page marks lessons 05 and 06 "being rewritten". The coverage check reads ownership from the plan page's table, so the moved lesson doesn't fail it.
 4. Lesson 03, See What Links Here.
 5. Lesson 04, Find a Page, a Keymap and a Fold.
 6. Lesson 05, Capture and Nest a Thought, rewritten to the new rules.
@@ -181,7 +181,7 @@ codekiln asked on 2026-12-19 to get "full drafts, fully merged and released" and
 9. Lesson 08, Track Tasks.
 10. Lesson 09, Tend the Garden.
 
-Each lesson's pull request extends `mise run nvim:first-session` to rehearse it after the lessons before it, adds its ledger check, and refers to [#1199](https://github.com/codekiln/logseq-gardener/issues/1199); the last one closes it. Lessons 07 to 09 need no separate sub-issues under #839, because the plan page's rows and this change track them.
+Each lesson's pull request extends `mise run nvim:first-session` so that it rehearses the new lesson after the lessons before it. The pull request also records its ledger check and refers to [Issue #1199 · Restructure the LazyVim Logseq book](https://github.com/codekiln/logseq-gardener/issues/1199). Lesson 09's pull request closes that issue. Lessons 07 to 09 need no separate sub-issues under #839, because the plan page's rows and this change track them.
 
 ### Logseq parity
 
@@ -195,4 +195,4 @@ These requirements decide how the book is written and checked, not which pages `
 - **The plugin's copy of the docs graph is at the release tag, not `main`.** A reader on an older plugin reads older lessons. → That is intended: the lessons match the installed plugin. The landing page says so.
 - **Reading in one window during Navigate hides the instructions when the reader leaves the lesson.** → Each step says everything before the key that leaves the page, and the way back, so the reader never needs the text while away.
 - **The rejected-phrase check can block a sentence that uses a phrase well.** → Each entry is a whole phrase codekiln rejected, not a single word, and the list is short.
-- **The rest of the docs graph is renamed later.** #1170's renames of pages outside the book, such as `lsg/How To/Install with mise`, haven't landed. → Lessons link those pages by their current names; `lsg rename` from [Issue #1207 · Add lsg rename](https://github.com/codekiln/logseq-gardener/issues/1207) rewrites the links when they move.
+- **The rest of the docs graph is renamed later.** #1170's renames of pages outside the book, such as `lsg/How To/Install with mise`, haven't landed. → Lessons link those pages by their current names. The pull request that renames them under [Issue #1062 · Rename the docs site's pages to hyphenated names](https://github.com/codekiln/logseq-gardener/issues/1062) also updates the lessons' links, with `lsg rename` once [Issue #1207 · Add lsg rename](https://github.com/codekiln/logseq-gardener/issues/1207) adds that command, and `mise run docs:check` fails on any link it misses.
