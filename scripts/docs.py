@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Check the docs graph and the remaining Markdown files, run README examples, and check README web links."""
 import argparse
+import json
 import os
 import re
 from pathlib import Path
@@ -14,10 +15,10 @@ DOCS = Path('logseq-gardener-docs')
 OTHER_DOCS = Path('docs')
 CONFIG = DOCS / 'logseq' / 'config.edn'
 # The kind index pages, which carry no kind tag of their own.
-KIND_PAGES = {'diataxis', 'diataxis/how to', 'diataxis/tutorial', 'diataxis/reference', 'diataxis/explanation'}
+KIND_PAGES = {'diataxis', 'diataxis/how-to', 'diataxis/tutorial', 'diataxis/reference', 'diataxis/explanation'}
 KIND_TAGS = KIND_PAGES - {'diataxis'} | {'diataxis/concept'}
 PROPERTY = re.compile(r'^([A-Za-z0-9_/-]+)::\s?(.*)$')
-# The documentation site, where each page is published at its title, as in SITE + 'lsg/Ref/Command%20Line/'.
+# The documentation site, where each page is published at its title, as in SITE + 'lsg/Ref/Command-Line/'.
 SITE = 'https://codekiln.github.io/logseq-gardener/'
 HOMEPAGE = 'lsg'
 # README commands that install software or change the reader's configuration go in ```bash blocks, which
@@ -75,7 +76,7 @@ def page_properties(text):
 
 
 def tag_name(tag):
-    """The page a tag names, lower-cased: `[[Diataxis/How To]]`, `#tag` and plain names."""
+    """The page a tag names, lower-cased: `[[Diataxis/How-To]]`, `#tag` and plain names."""
     tag = tag.strip().lstrip('#')
     if tag.startswith('[[') and tag.endswith(']]'):
         tag = tag[2:-2]
@@ -83,7 +84,7 @@ def tag_name(tag):
 
 
 def expected_tag(title):
-    for prefix, tag in (('lsg/How To/', 'Diataxis/How To'), ('lsg/Tutorial/', 'Diataxis/Tutorial'),
+    for prefix, tag in (('lsg/How-To/', 'Diataxis/How-To'), ('lsg/Tutorial/', 'Diataxis/Tutorial'),
                         ('lsg/Ref/', 'Diataxis/Reference')):
         if title.startswith(prefix):
             return tag
@@ -134,7 +135,7 @@ def check_kind_tags():
             continue
         expected = expected_tag(title)
         if expected is None:
-            errors.append(f'{page}: {title} needs a title that names its kind: lsg/How To/..., lsg/Tutorial/..., '
+            errors.append(f'{page}: {title} needs a title that names its kind: lsg/How-To/..., lsg/Tutorial/..., '
                           f'lsg/Ref/... or lsg/..., or the tag [[lsg/Example]] if it is an example page of the book')
             continue
         tags = page_tags(properties)
@@ -237,7 +238,6 @@ def check_where_you_are():
 # The book plan page says which lesson covers each keymap and command, and lists what is outside the book.
 BOOK_PLAN = DOCS / 'pages' / 'lsg___LazyVim-Logseq-Book-Plan.md'
 BOOK_STYLE = Path('experiments/neovim-tutorial/book-style.md')
-PLUGIN = Path('lua/lsg')
 # Page names that are also what a reader types, such as the program `lsg`, which stay in code formatting.
 TYPED_PAGE_NAMES = {'lsg'}
 
@@ -300,17 +300,12 @@ def check_rejected_phrases():
 
 
 def plugin_keymaps():
-    """The keymaps and commands the plugin adds, written as the book writes them: `\\jj`, `zc`, `:Lsg status`."""
-    init = (PLUGIN / 'init.lua').read_text(encoding='utf-8')
-    table = init.split('keys = {', 1)[1].split('}', 1)[0]
-    keys = {key.replace('<localleader>', '\\') for key in re.findall(r'=\s*"([^"]+)"', table)}
-    fold = (PLUGIN / 'fold.lua').read_text(encoding='utf-8')
-    # `M.keys` lists each fold key with its description, as `{ "zc", "Close fold (writes collapsed::)" }`.
-    table = re.search(r'^M\.keys = \{\n(.*?)^\}', fold, re.M | re.S).group(1)
-    keys.update(re.findall(r'\{\s*"([^"]+)"\s*,', table))
-    commands = (PLUGIN / 'commands.lua').read_text(encoding='utf-8').split('M.subcommands = {', 1)[1]
-    keys.update(f':Lsg {name}' for name in re.findall(r'^  ([a-z_]+) = \{', commands, re.M))
-    return keys
+    """The keymaps and commands the plugin adds, written as the book writes them: `\\jj`, `<Space>uX`, `zc`,
+    `:Lsg status`. `mise run nvim:keymaps` reads them from the plugin in Neovim. LazyVim's `<leader>` is Space,
+    and its `<localleader>` is a backslash."""
+    task = Path('.mise/tasks/nvim/keymaps').resolve()
+    keys = json.loads(subprocess.run([str(task)], check=True, capture_output=True, text=True).stdout)
+    return {key.replace('<localleader>', '\\').replace('<leader>', '<Space>') for key in keys}
 
 
 def plan_sections():
@@ -379,7 +374,7 @@ def check_site_links(file):
         path = urllib.parse.unquote(link[len(SITE):].split('#')[0]).removesuffix('index.html').strip('/')
         if (path or HOMEPAGE) not in titles:
             errors.append(f'{file}: {link} names no page in {DOCS}/pages; a page is published at its title, '
-                          f'such as {SITE}lsg/Ref/Command%20Line/')
+                          f'such as {SITE}lsg/Ref/Command-Line/')
     return errors
 
 

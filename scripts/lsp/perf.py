@@ -499,7 +499,7 @@ def page(data):
     facts = data["facts"]
     lines = [
         "tags:: [[Diataxis/Reference]]",
-        "see-also:: [[lsg/Ref/Command Line]], [[lsg/How To/Edit a Logseq Graph in Neovim]], [[lsg/Ref/Logseq Compatibility/Performance]]",
+        "see-also:: [[lsg/Ref/Command-Line]], [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Ref/Logseq-Compatibility/Performance]]",
         "",
         "- # Language Server Performance",
         "\t- How long `lsg lsp` takes to load the encode garden, to answer completion, definition, hover and references, to reindex after an edit and to rename a page or a property key, on a release build. `mise run lsp:perf --record <garden>` writes this page.",

@@ -153,12 +153,12 @@ An installable site opened from disk SHALL render and navigate as it does withou
 
 ### Requirement: Publishing help and documentation
 
-Publishing help SHALL describe `:lsg/install`, give one example and name the `lsg/Ref/Install Options` page with its documentation site URL. The documentation graph SHALL hold `lsg/How To/Install a Published Garden as an App`, which tells a reader how to install on iPhone, iPad, macOS Safari, Chrome and Edge on desktop and Chrome on Android, and says that Safari and Firefox show no in-page control and that offline reading is not part of installation; `lsg/Ref/Install Options`, which describes the key, every check, every generated file and the limits; and a pointer from `lsg/How To/Publish a Garden to GitHub Pages`. Both new pages SHALL use plain language and state which browser versions each claim covers.
+Publishing help SHALL describe `:lsg/install`, give one example and name the `lsg/Ref/Install-Options` page with its documentation site URL. The documentation graph SHALL hold `lsg/How-To/Install-a-Published-Garden-as-an-App`, which tells a reader how to install on iPhone, iPad, macOS Safari, Chrome and Edge on desktop and Chrome on Android, and says that Safari and Firefox show no in-page control and that offline reading is not part of installation; `lsg/Ref/Install-Options`, which describes the key, every check, every generated file and the limits; and a pointer from `lsg/How-To/Publish-a-Garden-to-GitHub-Pages`. Both new pages SHALL use plain language and state which browser versions each claim covers.
 
 #### Scenario: Discover offline
 
 - **WHEN** a caller reads publishing help without a garden
-- **THEN** the help describes `:lsg/install`, shows an example and names the `lsg/Ref/Install Options` page with its documentation site URL
+- **THEN** the help describes `:lsg/install`, shows an example and names the `lsg/Ref/Install-Options` page with its documentation site URL
 
 #### Scenario: Documentation checks
 
