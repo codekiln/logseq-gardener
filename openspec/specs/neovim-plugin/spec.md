@@ -556,4 +556,3 @@ The check SHALL change no LazyVim key and no blink.cmp option. It SHALL report, 
 
 - **WHEN** a change makes `lsg lsp` leave out a block of the buffer being typed into
 - **THEN** `mise run nvim:lazyvim-check` fails and names the block
-
