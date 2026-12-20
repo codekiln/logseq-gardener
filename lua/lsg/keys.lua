@@ -70,6 +70,7 @@ M.actions = {
     end,
     "Link actions",
   },
+  image = { "n", cmd("Lsg image"), "Paste clipboard image", "lsg.assetLink" },
 }
 
 ---@param client vim.lsp.Client

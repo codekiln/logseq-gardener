@@ -36,6 +36,7 @@ local expected = {
   ["\\c"] = "Priority C",
   ["\\yl"] = "Copy link reference",
   ["\\l"] = "Link actions",
+  ["\\i"] = "Paste clipboard image",
 }
 for lhs, desc in pairs(expected) do
   local map = vim.fn.maparg(lhs, "n", false, true)
@@ -48,10 +49,10 @@ for _, lhs in ipairs({ "\\t", "\\a" }) do
     fail(lhs .. " has no visual-mode key")
   end
 end
-say("a Logseq graph buffer maps \\jj, \\jt, \\jy, ]j, [j, \\p, \\P, \\h, \\u, \\yr, \\ye, \\yl, \\l, \\t, \\a, \\b and \\c, with their descriptions")
+say("a Logseq graph buffer maps \\jj, \\jt, \\jy, ]j, [j, \\p, \\P, \\h, \\u, \\yr, \\ye, \\yl, \\l, \\t, \\a, \\b, \\c and \\i, with their descriptions")
 
 local names = vim.fn.getcompletion("Lsg ", "cmdline")
-local want = { "journal", "page", "hierarchy", "unlinked", "status", "ref", "embed", "task", "priority" }
+local want = { "journal", "page", "hierarchy", "unlinked", "status", "ref", "embed", "task", "priority", "image" }
 if not vim.deep_equal(names, want) then
   fail(":Lsg completes to " .. vim.inspect(names))
 end
@@ -78,6 +79,11 @@ if hl.bg ~= 0xfef3ac or hl.fg ~= 0x262626 then
   fail("LsgHighlight is " .. vim.inspect(hl))
 end
 say("a Logseq graph buffer folds with the server, shows inlay hints and code lenses, skips autoformat, and LsgHighlight is defined")
+local root = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":h")
+if not dofile(root .. "/done_line.lua")(garden_buf, fail) then
+  fail("with the defaults, a DONE block's first line has no line through it")
+end
+say("a DONE block's first line has a line through it, as in Logseq")
 
 -- The health check, run from the Logseq graph buffer.
 vim.cmd("checkhealth lsg")

@@ -98,3 +98,19 @@ The book plan page SHALL keep a ledger of every comment codekiln has made on the
 
 - **WHEN** codekiln comments on a book page
 - **THEN** the comment is added to the ledger with its link before the pull request that answers it is opened
+
+## MODIFIED Requirements
+
+### Requirement: Home page leads with the LazyVim Logseq book
+
+The docs graph's home page, `lsg`, SHALL say in its first block that `lsg` helps a reader keep a knowledge garden in the format of Logseq before 1.0, as a Neovim plugin for LazyVim and as a command-line tool. Its first section SHALL link `lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers` and say who the book is for. The page SHALL keep its `Get started` section with the embedded install block, so a reader who arrives at the site's home page can install `lsg` from there.
+
+#### Scenario: Reader opens the docs site
+
+- **WHEN** `mise run docs:site` publishes the docs graph and a reader opens the site's home page
+- **THEN** the first section after the opening paragraph links the LazyVim Logseq book, before any section about the command line
+
+#### Scenario: Home page shows how to install
+
+- **WHEN** a reader opens `lsg.md`
+- **THEN** `lsg.md` has a `Get started` heading with the link `[[lsg/How To/Install with mise]]` and the embed of its install block

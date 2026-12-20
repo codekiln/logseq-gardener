@@ -10,6 +10,8 @@
 //! `lsg.namespacePages` answers with the pages under a page, as its code lens counts them.
 //! `lsg.openPage` shows a page by its name, an alias or the file Logseq would create for
 //! it, and `lsg.pageNames` answers with the names that complete a typed page name.
+//! `lsg.assetLink` answers with the file in `assets/` and the link Logseq would write for a
+//! file pasted into a page.
 
 use std::collections::HashMap;
 use std::fs;
@@ -20,6 +22,7 @@ use logseq_gardener_sdk::index::{
     RelativeDay, Replacement, SourceRange, Target, TaskStep, id_line_edit,
 };
 use logseq_gardener_sdk::journals::{JournalDate, parse_journal_reference};
+use logseq_gardener_sdk::pasted_assets::{pasted_file_name, pasted_link};
 use logseq_gardener_sdk::url_safe_names::{unsafe_parts, url_safe_name};
 use lsp_types::request::{ApplyWorkspaceEdit, ShowDocument};
 use lsp_types::{
@@ -47,6 +50,7 @@ pub(crate) const UNLINKED_REFERENCES: &str = "lsg.unlinkedReferences";
 pub(crate) const NAMESPACE_PAGES: &str = "lsg.namespacePages";
 pub(crate) const OPEN_PAGE: &str = "lsg.openPage";
 pub(crate) const PAGE_NAMES: &str = "lsg.pageNames";
+pub(crate) const ASSET_LINK: &str = "lsg.assetLink";
 
 pub(crate) fn options() -> ExecuteCommandOptions {
     ExecuteCommandOptions {
@@ -60,6 +64,7 @@ pub(crate) fn options() -> ExecuteCommandOptions {
             NAMESPACE_PAGES.to_owned(),
             OPEN_PAGE.to_owned(),
             PAGE_NAMES.to_owned(),
+            ASSET_LINK.to_owned(),
         ],
         ..ExecuteCommandOptions::default()
     }
@@ -105,6 +110,7 @@ pub(crate) fn execute_command(
         NAMESPACE_PAGES => namespace_pages(server, params.arguments),
         OPEN_PAGE => open_page(server, params.arguments),
         PAGE_NAMES => page_names(server, params.arguments),
+        ASSET_LINK => asset_link(server, params.arguments),
         command => Err(invalid(format!("lsg lsp has no command {command}"))),
     }
 }
@@ -364,6 +370,49 @@ fn open_page(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>
         "uri": uri,
         "title": title,
         "exists": destination.exists,
+    })))
+}
+
+/// The argument of `lsg.assetLink`.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct AssetLink {
+    text_document: TextDocumentIdentifier,
+    file_name: Value,
+}
+
+/// Answer with the file in `assets/` that Logseq would write for a file pasted into a
+/// document, as its `path` from the garden root and its `uri`, and with the `link` Logseq
+/// would insert in that document. Writes nothing; the client saves the file.
+fn asset_link(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>> {
+    let argument: AssetLink = arguments
+        .into_iter()
+        .next()
+        .and_then(|value| serde_json::from_value(value).ok())
+        .ok_or_else(|| {
+            invalid(format!(
+                "{ASSET_LINK} takes one argument with textDocument and fileName"
+            ))
+        })?;
+    let file_name = match &argument.file_name {
+        Value::String(name) if !name.trim().is_empty() => name.as_str(),
+        _ => {
+            return Err(invalid(format!(
+                "{ASSET_LINK} takes a fileName that is a non-empty string"
+            )));
+        }
+    };
+    let uri = argument.text_document.uri.as_str();
+    let document = server
+        .paths
+        .relative_uri(uri)
+        .ok_or_else(|| failed(format!("{uri} is not a file of the garden")))?;
+    let name = pasted_file_name(file_name, clock::unix_millis(), 0);
+    let path = Path::new("assets").join(name);
+    Ok(Some(json!({
+        "path": path.to_string_lossy().replace('\\', "/"),
+        "uri": server.paths.uri(&path),
+        "link": pasted_link(file_name, &document, &path),
     })))
 }
 
