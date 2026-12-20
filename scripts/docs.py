@@ -300,10 +300,12 @@ def check_rejected_phrases():
 
 
 def plugin_keymaps():
-    """The keymaps and commands the plugin adds, written as the book writes them: `\\jj`, `zc`, `:Lsg status`."""
+    """The keymaps and commands the plugin adds, written as the book writes them: `\\jj`, `<Space>uX`, `zc`,
+    `:Lsg status`. LazyVim's `<leader>` is Space, and its `<localleader>` is a backslash."""
     init = (PLUGIN / 'init.lua').read_text(encoding='utf-8')
     table = init.split('keys = {', 1)[1].split('}', 1)[0]
-    keys = {key.replace('<localleader>', '\\') for key in re.findall(r'=\s*"([^"]+)"', table)}
+    keys = {key.replace('<localleader>', '\\').replace('<leader>', '<Space>')
+            for key in re.findall(r'=\s*"([^"]+)"', table)}
     fold = (PLUGIN / 'fold.lua').read_text(encoding='utf-8')
     keys.update(re.findall(r'"([^"]+)"', re.search(r'M\.keys = \{([^}]*)\}', fold).group(1)))
     commands = (PLUGIN / 'commands.lua').read_text(encoding='utf-8').split('M.subcommands = {', 1)[1]

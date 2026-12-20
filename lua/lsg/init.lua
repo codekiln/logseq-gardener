@@ -27,6 +27,11 @@ M.defaults = {
     link_around = "ar",
     copy_link = "<localleader>yl",
     link_menu = "<localleader>l",
+    -- Switches beside LazyVim's own under `<leader>u`. X crosses out: the line through finished
+    -- tasks. H: Logseq's highlights. The page counts on namespace pages have no key by default.
+    toggle_strikethrough = "<leader>uX",
+    toggle_highlight = "<leader>uH",
+    toggle_codelens = false,
   },
   -- Fold by block, and close the blocks that write `collapsed:: true` when a page opens.
   fold = true,
@@ -71,6 +76,7 @@ function M.setup(opts)
     require("lsg.exclude").marksman()
   end
   require("lsg.display").setup(M.config)
+  require("lsg.toggle").register()
   if M.config.editing then
     local server = require("lsg.server")
     local function edit(buf)
@@ -98,6 +104,7 @@ function M.setup(opts)
       local client = vim.lsp.get_client_by_id(args.data.client_id)
       if client and client.name == require("lsg.server").name then
         require("lsg.keys").attach(client, args.buf, M.config.keys)
+        require("lsg.toggle").attach(args.buf, M.config.keys)
         require("lsg.display").attach(client, args.buf, M.config)
       end
     end,
