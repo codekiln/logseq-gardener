@@ -33,7 +33,7 @@ M.defaults = {
   -- Draw Logseq's highlighted text in the colours Logseq uses.
   highlight = true,
   -- Draw a line through the first line of a DONE, CANCELED or CANCELLED block, as Logseq does.
-  -- `false` shows finished tasks without the line, in Logseq graph buffers only.
+  -- `false` removes the line in every Markdown buffer. Deprecated code in other languages keeps it.
   strikethrough = true,
   -- Save a Logseq page without LazyVim's Markdown formatter.
   keep_format = true,
