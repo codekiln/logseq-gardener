@@ -30,9 +30,12 @@ class AliasSpellingReferenceFixture(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_check_passes_when_the_graph_sits_in_a_folder_named_journals(self):
-        # Logseq reads a file whose path holds journals/ as a journal, and reads journals in
-        # reverse order. The check gives Logseq paths relative to the graph, so a checkout
-        # folder such as ghi-955-audit-tags-journals/ leaves Notes.md read first (issue #1397).
+        # Logseq's filter-files treats any path that contains journals/ as a journal and reads
+        # journals in reverse order. With absolute paths under audit-journals/, Logseq would read
+        # Run.md before Notes.md and spell the alias Runtime. The check gives Logseq paths relative
+        # to the graph, so Notes.md is read first and the alias stays runtime.
+        # Issue #1397, Make the alias-spelling-reference parser test pass whatever order the files
+        # are read in: https://github.com/codekiln/logseq-gardener/issues/1397
         with tempfile.TemporaryDirectory() as work:
             graph = Path(work) / 'audit-journals' / 'alias-spelling-reference'
             shutil.copytree(HERE / 'fixtures' / 'alias-spelling-reference', graph)
