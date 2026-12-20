@@ -7,7 +7,7 @@ A person who writes in Logseq presses Tab and Shift+Tab to indent and outdent a 
 - `<Tab>` and `<S-Tab>` in normal mode indent and outdent the cursor's block with its children, as in insert mode. A count repeats the move, one `u` undoes it, and `.` repeats it on another block.
 - On a line in a code fence or above the first block, `<Tab>` keeps Neovim's jump forward.
 - `<C-i>` stays Neovim's jump forward in a terminal that tells it apart from `<Tab>`.
-- When sidekick.nvim, from LazyVim's `ai.sidekick` extra, has a next edit to show, normal-mode `<Tab>` goes to that edit first, as LazyVim sets it.
+- When sidekick.nvim, which LazyVim's `ai.sidekick` extra adds, shows an edit suggestion, normal-mode `<Tab>` jumps to or applies the suggestion, as the extra's own `<Tab>` does, and moves the block when sidekick.nvim shows none.
 - `>>` and `<<` keep Neovim's one-line shift.
 
 ## Capabilities

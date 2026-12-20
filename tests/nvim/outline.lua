@@ -71,8 +71,8 @@ expect({ "- Apple", "\t- Kiwi", "\t\t- Gold", "\t- Plum" }, "2<S-Tab> on - Plum"
 type_keys("u")
 expect({ "- Apple", "\t- Kiwi", "\t\t- Gold", "\t\t\t- Plum" }, "u after 2<S-Tab>")
 io.stdout:write(". and a count repeat normal-mode <Tab> and <S-Tab>\n")
--- Above the first block, and wherever lsg moves no block, <Tab> keeps Neovim's jump forward, and
--- <C-i> is always the jump forward.
+-- On the page's properties, above the first block, <Tab> keeps Neovim's jump forward, and lsg maps
+-- <C-i> to the jump forward.
 reset({ "title:: Outline scratch", "", "- Apple", "- Pear" })
 vim.api.nvim_win_set_cursor(0, { 1, 0 })
 vim.cmd("normal! m'")
