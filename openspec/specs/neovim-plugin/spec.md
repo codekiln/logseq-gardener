@@ -39,7 +39,7 @@ The repository root SHALL be a Neovim plugin: `lua/lsg/` holds its modules, `plu
 
 ### Requirement: The Lsg command
 
-`:Lsg` SHALL take the subcommands `journal`, `page`, `hierarchy`, `unlinked`, `status`, `ref`, `embed`, `task` and `priority`, and `:Lsg <Tab>` SHALL list them. `:Lsg` SHALL take a line range, which only `task` and `priority` use. Each SHALL run its server command in the current buffer's `logseq_gardener` client:
+`:Lsg` SHALL take the subcommands `journal`, `page`, `hierarchy`, `unlinked`, `status`, `ref`, `embed`, `task`, `priority` and `image`, and `:Lsg <Tab>` SHALL list them. `:Lsg` SHALL take a line range, which only `task` and `priority` use. Each SHALL run its server command in the current buffer's `logseq_gardener` client:
 
 - `journal [day]` runs `lsg.openJournal` with the day, `today` when none is given, and the current buffer's URI. The day is `today`, `tomorrow`, `yesterday`, `next`, `previous` or a date.
 - `page [name]` runs `lsg.openPage` with the name. With no name, it types `:Lsg page ` on the command line, as `<localleader>p` does, and the person types the name there. The command line completes names with the server's `lsg.pageNames` answer for the text typed so far.
@@ -49,6 +49,7 @@ The repository root SHALL be a Neovim plugin: `lua/lsg/` holds its modules, `plu
 - `ref` and `embed` run `lsg.blockReference` at the cursor and put the reference, or the embed, in the unnamed register and the system clipboard.
 - `task` runs `lsg.cycleTask` at the cursor, or with a line range from the start of its first line to the start of the line after its last.
 - `priority {A,B,C}` runs `lsg.setPriority` with the letter, at the cursor or with a line range.
+- `image` runs `lsg.assetLink` and pastes the clipboard's image, as `Paste the clipboard's image into the page` says.
 
 A subcommand in a buffer with no `logseq_gardener` client SHALL say so and do nothing. A subcommand whose server command the client's `executeCommandProvider` lacks SHALL say that the running `lsg` is too old for it.
 
@@ -65,7 +66,7 @@ A subcommand in a buffer with no `logseq_gardener` client SHALL say so and do no
 #### Scenario: Complete the subcommands
 
 - **WHEN** a user types `:Lsg ` and presses Tab
-- **THEN** the completion lists `journal`, `page`, `hierarchy`, `unlinked`, `status`, `ref`, `embed`, `task` and `priority`
+- **THEN** the completion lists `journal`, `page`, `hierarchy`, `unlinked`, `status`, `ref`, `embed`, `task`, `priority` and `image`
 
 #### Scenario: Outside a Logseq graph
 
@@ -99,13 +100,14 @@ When the `logseq_gardener` client attaches to a buffer, the plugin SHALL set the
 | `ir`, `ar` | operator-pending, visual | select the link under the cursor |
 | `<localleader>t` | normal, visual | `:Lsg task` |
 | `<localleader>a`, `<localleader>b`, `<localleader>c` | normal, visual | `:Lsg priority A`, `B`, `C` |
+| `<localleader>i` | normal | `:Lsg image` |
 
 When which-key is installed, the plugin SHALL name the group at `<localleader>` `logseq` and the group at `<localleader>j` `journal` and the group at `<localleader>y` `copy` in that buffer. The description of `<localleader>t` SHALL name the task markers of both of Logseq's workflows, `TODO` or `LATER`, `DOING` or `NOW`, and `DONE`, so it is true whichever workflow `:preferred-workflow` sets and a search for "todo" or "task" in LazyVim's keymap picker finds the key. The option `keys` SHALL map each action name to a key, and `false` SHALL leave that key unset. A buffer without the client SHALL have none of these keys.
 
 #### Scenario: Keys in a Logseq page
 
 - **WHEN** the client attaches to `pages/Recipes.md` in LazyVim, whose `maplocalleader` is `\`
-- **THEN** `\jj`, `\t` and `]j` are mapped in that buffer, with the descriptions `Today's journal`, `Next task state (TODO/LATER, DOING/NOW, DONE)` and `Next journal`
+- **THEN** `\jj`, `\t`, `]j` and `\i` are mapped in that buffer, with the descriptions `Today's journal`, `Next task state (TODO/LATER, DOING/NOW, DONE)`, `Next journal` and `Paste clipboard image`
 
 #### Scenario: Change and remove keys
 
@@ -635,6 +637,34 @@ Logseq has no text object or key for the link under the cursor, so these keys ha
 - **WHEN** the cursor is on `due_date` in `due_date:: [[Fruit/Apple]]` and the user presses `<localleader>yl`
 - **THEN** the unnamed register holds `[[due-date]]`, the page that go to definition opens
 
+### Requirement: Paste the clipboard's image into the page
+
+`:Lsg image` SHALL paste the image on the system clipboard into the current Logseq graph buffer as Logseq 0.10.15 pastes one. It SHALL run `lsg.assetLink` with the buffer's URI and the file name `image.png`, save the clipboard's PNG image to the answer's `uri`, creating the `assets/` folder when it is missing, and then put the answer's `link` after the cursor, as `p` puts text, leaving the cursor on the link's last character. The text change SHALL be one undo step.
+
+The plugin SHALL read the clipboard with the first tool that applies, as img-clip.nvim does ([clipboard.lua at 99848da](https://github.com/HakonHarnes/img-clip.nvim/blob/99848daf80/lua/img-clip/clipboard.lua)): `wl-paste --type image/png` when `WAYLAND_DISPLAY` is set, `xclip -selection clipboard -t image/png -o` when `DISPLAY` is set, `pngpaste -` on macOS, and `powershell.exe` on Windows. Before it asks the server, it SHALL check that the clipboard holds an image: `wl-paste --list-types` or `xclip -selection clipboard -t TARGETS -o` lists `image/png`, or `pngpaste -` or PowerShell's `Clipboard::GetImage()` succeeds.
+
+When no tool applies, the plugin SHALL warn with the tools it looks for and change nothing. When the clipboard holds no image, it SHALL warn that the clipboard holds no image and change nothing. When saving fails, it SHALL warn with the tool's error, remove any partial file and leave the buffer unchanged.
+
+#### Scenario: Paste a screenshot into a journal
+
+- **WHEN** a stand-in `wl-paste` offers a PNG image, `WAYLAND_DISPLAY` is set, and the person presses `\i` in `journals/2026_12_20.md` of a copy of the LSP fixture garden
+- **THEN** `assets/image_<ms>_0.png` holds the image the stand-in offered, and the line holds `![image.png](../assets/image_<ms>_0.png)` after the cursor
+
+#### Scenario: A garden without an assets folder
+
+- **WHEN** the garden has no `assets/` folder and the person runs `:Lsg image` with an image on the clipboard
+- **THEN** the plugin creates `assets/` and saves the image there
+
+#### Scenario: Text on the clipboard
+
+- **WHEN** the stand-in `wl-paste --list-types` lists only `text/plain`
+- **THEN** the plugin warns that the clipboard holds no image, the buffer is unchanged and `assets/` holds no new file
+
+#### Scenario: No clipboard tool
+
+- **WHEN** neither `WAYLAND_DISPLAY` nor `DISPLAY` is set on Linux
+- **THEN** the plugin warns, naming `wl-paste`, `xclip`, `pngpaste` and `powershell.exe`, and the buffer is unchanged
+
 ### Requirement: Continue a block on a new line with Shift+Enter
 
 Unless the option `editing` is `false`, `<S-CR>` and `<M-CR>` in insert mode in a Logseq graph buffer SHALL write a new line that continues the block under the cursor, indented two spaces further than the line that holds the block's bullet, with no bullet. With the completion menu open, in a code fence, or above the first block, the keys SHALL keep their own meaning.
@@ -658,3 +688,40 @@ Unless the option `editing` is `false`, `<S-CR>` and `<M-CR>` in insert mode in 
 
 - **WHEN** the cursor is at the end of `- Apple` and the user presses Enter and types `Pear`
 - **THEN** the buffer holds `- Apple` and `- Pear`
+
+### Requirement: The `strikethrough` option turns the line through finished tasks on or off
+
+Logseq 0.10.15 draws a line through the first line of a `DONE`, `CANCELED` or `CANCELLED` block ([`common.css`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/common.css#L216-L221)). `lsg lsp` marks the tokens on that line with the `deprecated` modifier, and Neovim draws that modifier with a line through it. When `strikethrough` is `true`, the default, the plugin SHALL leave `@lsp.mod.deprecated.markdown` as Neovim defines it, so Neovim draws the line. When `strikethrough` is `false`, the plugin SHALL define `@lsp.mod.deprecated.markdown` as an empty group with `default = true`, and define it again after each `ColorScheme` event, so Neovim draws the finished task's first line without the line through it. The `@lsp.mod.deprecated` groups of other file types SHALL keep the line.
+
+#### Scenario: A finished task with the defaults
+
+- **WHEN** Neovim opens `pages/Recipes.md` in the fixture Logseq graph with the plugin's defaults, and the test adds the line `- DONE Weigh the flour`
+- **THEN** the server marks the line's tokens `deprecated`, and `@lsp.mod.deprecated.markdown` resolves to a group with strikethrough
+
+#### Scenario: A finished task with the option off
+
+- **WHEN** Neovim opens `pages/Recipes.md` in the fixture Logseq graph after `setup` runs with `strikethrough = false`, and the test adds the line `- DONE Weigh the flour`
+- **THEN** the server marks the line's tokens `deprecated`, `@lsp.mod.deprecated.markdown` resolves to a group without strikethrough, and `@lsp.mod.deprecated.rust` still resolves to a group with strikethrough
+
+### Requirement: Switch display settings while Neovim runs
+
+The plugin SHALL let a person switch the line through finished tasks, Logseq's highlights and the page counts on namespace pages while Neovim runs:
+
+- When `require("snacks")` succeeds, `setup` SHALL register a `Snacks.toggle` for each, with the ids `lsg_strikethrough`, `lsg_highlight` and `lsg_codelens`. Without snacks.nvim, `setup` SHALL register no toggle, and each key below SHALL flip its setting directly and report the new state in a notification.
+- In a Logseq graph buffer, the plugin SHALL map the key actions `toggle_strikethrough` to `<leader>uX` and `toggle_highlight` to `<leader>uH` by default, and `toggle_codelens` to no key. Each key SHALL flip its switch, through `Snacks.toggle` when snacks.nvim is installed.
+- `lsg_strikethrough` and `lsg_highlight` SHALL change the setting for every buffer and keep it after a `ColorScheme` event. When a person turns `lsg_strikethrough` back on, the plugin SHALL restore `@lsp.mod.deprecated.markdown` as it was before the switch went off, and turning `lsg_highlight` back on SHALL do the same for `LsgHighlight`. `lsg_codelens` SHALL switch the page counts on namespace pages in the current buffer.
+
+#### Scenario: Toggle ids with snacks.nvim
+
+- **WHEN** LazyVim with snacks.nvim opens `pages/Recipes.md` in the fixture Logseq graph
+- **THEN** `Snacks.toggle.get` returns a toggle for `lsg_codelens`, `lsg_highlight` and `lsg_strikethrough`
+
+#### Scenario: `<leader>uX` and `<leader>uH` turn the strikethrough and the highlight off and back on
+
+- **WHEN** a person presses `<leader>uX` twice and then `<leader>uH` twice in that buffer
+- **THEN** `@lsp.mod.deprecated.markdown` has no strikethrough after the first `<leader>uX` and has it again after the second, and `LsgHighlight` is empty after the first `<leader>uH` and has Logseq's pale yellow background again after the second
+
+#### Scenario: Zen switches settings while it is open
+
+- **WHEN** `Snacks.zen` opens with `toggles = { lsg_codelens = false, lsg_strikethrough = false }` and then closes
+- **THEN** the page counts are off and finished tasks show no line while Zen is open, and both are on again after it closes
