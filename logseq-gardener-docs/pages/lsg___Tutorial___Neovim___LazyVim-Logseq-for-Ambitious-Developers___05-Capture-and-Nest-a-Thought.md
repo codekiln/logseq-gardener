@@ -91,11 +91,11 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			- The text is still one block: a line that starts two spaces right of a bullet continues that block, as [[lsg/Logseq-Markdown]] shows. logseq-gardener never breaks a line inside a `[[link]]`, so a wrapped link still works.
 			- In my own garden I leave most blocks on one line. LazyVim already wraps a long line on screen in a Markdown file ([LazyVim's autocmds](https://github.com/LazyVim/LazyVim/blob/main/lua/lazyvim/config/autocmds.lua)), and a block on one line keeps `git diff` to the words I changed.
 		- ### 7. Save the journal
-			- Type `:wall` (Vim) and press Enter to save all your changes at once ([`:help :wall`](https://vimhelp.org/editing.txt.html#%3Awall)). Vim calls saving "writing", so `:wall` is **w**rite **all**. The bottom line names the file:
+			- Type `:wall` (Vim) and press Enter to save all your changes at once ([`:help :wall`](https://vimhelp.org/editing.txt.html#%3Awall)). Vim calls saving "writing", so `:wall` is **w**rite **all**. The bottom right of the screen names the file by its full path:
 				- ```text
-				  "journals/2026_12_17.md" [New] 5L, 136B
+				  "~/path/to/your-graph/journals/2026_12_17.md" [New] 4L, 132B
 				  ```
-			- The file's name is today's date in your time zone, and the counts will differ. `[New]` appears only when today's journal had no file before.
+			- The path starts with your graph's folder, and the file's name is today's date in your time zone. When today's journal already had blocks, the counts are larger and `[New]` doesn't appear.
 			- That file is the whole journal. It's plain Markdown in your graph's `journals/` folder, so you can read it in any editor, search it with `grep` and keep it in Git, and Logseq shows the same blocks when it opens the graph.
 			- Keep these blocks; in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/06-Link-a-Page-Follow-It-and-Come-Back]] you link them to the pages they're about.
 	- ## What You've Learned

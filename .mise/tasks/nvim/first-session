@@ -326,6 +326,11 @@ type_text 'gqq'; sleep 1
 [ "$(expr 'getline(4)')" = "  the window" ] || fail "gqq's second line is: $(expr 'getline(4)')"
 type_text ':wall'; send Enter
 sleep 1
+# Lesson 05 quotes this message; LazyVim's shortmess leaves out Neovim's "written".
+case "$(expr 'execute("messages")')" in
+  *"/journals/$today.md\" [New] 4L, 132B"*) echo ":wall says: [New] 4L, 132B" ;;
+  *) fail ":wall's message isn't the one lesson 05 quotes: $(expr 'execute("messages")' | tail -1)" ;;
+esac
 [ -e "$graph/journals/$tomorrow.md" ] && fail "stepping to tomorrow with ]j and then :wall saved a file for tomorrow"
 echo "lesson 05: \\jj, [j and ]j, Enter, Tab, Shift-Tab, Alt-k and Alt-j, gqq and :wall all work"
 # The end of lesson 05: move to the lesson's window and open lesson 06 there with :edit!.
