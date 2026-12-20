@@ -19,9 +19,9 @@
 
 ## 4. Redirects from old page names
 
-- [ ] 4.1 Read `:lsg/redirects` with the other garden settings and refuse a malformed entry before output
-- [ ] 4.2 Write a redirect at each old name's readable route and accept old names in the `#/page/<name>` script, extending `old_urls.rs`
-- [ ] 4.3 Describe the key on `lsg/Ref/Publish Options` and in publishing help
+- [x] 4.1 Read `:lsg/redirects` with the other garden settings and refuse a malformed entry before output
+- [x] 4.2 Write a redirect at each old name's readable route and accept old names in the `#/page/<name>` script, extending `old_urls.rs`
+- [x] 4.3 Describe the key on `lsg/Ref/Publish Options` and in publishing help
 
 ## 5. Rename the docs pages ([Issue #1062 · Rename the docs site's pages to hyphenated names, so each URL matches its page name](https://github.com/codekiln/logseq-gardener/issues/1062))
 
