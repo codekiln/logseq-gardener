@@ -14,7 +14,7 @@ The journey's own check was wrong. For a block in the journal being typed into, 
 **Non-Goals:**
 
 - A fix for a `((` menu in LazyVim that, after `<C-n>` presses, can leave `((id))` in the line with an id that no block holds. `mise run nvim:lazyvim-check` reports it without failing, and [#1277 · A `((` menu in LazyVim can leave `((id))` with an id no block holds after `<C-n>` presses](https://github.com/codekiln/logseq-gardener/issues/1277) tracks the fix.
-- A fix for blocks that look the same in the first sixty columns of the menu.
+- A fix for two blocks that look the same in the `((` menu because their text differs only after the sixty characters blink.cmp draws of a label. `mise run nvim:lazyvim-check` reports it without failing, and [#1281 · Two blocks that differ only past about sixty columns draw as the same line in the (( menu](https://github.com/codekiln/logseq-gardener/issues/1281) tracks the fix.
 
 ## Decisions
 
