@@ -343,6 +343,105 @@ def check_keymap_coverage():
     return errors
 
 
+# The user guide's map: one page per area of Logseq Desktop, each row a feature with its status in Neovim and a
+# link to where a reader learns it. See lsg/Ref/Logseq-Desktop-in-Neovim and issue #1356.
+GUIDE_PAGES = 'lsg___Ref___Logseq-Desktop-in-Neovim___*.md'
+GUIDE_STATUSES = {'Works', 'Partly', 'Not yet', "Won't do"}
+ISSUE_LINK = re.compile(r'https://github\.com/codekiln/logseq-gardener/issues/\d+')
+PAGE_LINK = re.compile(r'\[\[([^\]]+)\]\]')
+# Keys and commands the plugin adds that no guide row names yet, because the page for their area of Logseq is still
+# to come. The list only shrinks: docs:check fails when a key on it gains a row, and when a new key has no row.
+GUIDE_KNOWN_GAPS = {
+    # Journals: the page is still to come.
+    '\\jj', '\\jt', '\\jy', ']j', '[j', ':Lsg journal',
+    # Namespaces: no row compares Logseq's hierarchy list yet.
+    '\\h', ':Lsg hierarchy',
+    # Tasks and priorities: PR #1341 adds their page.
+    ':Lsg task', ':Lsg priority',
+}
+# Keys and commands with no Logseq Desktop feature to compare, and the reason.
+GUIDE_NEOVIM_ONLY = {':Lsg status': 'reports on the language server, which Logseq has no counterpart for'}
+
+
+def table_cells(line):
+    """The cells of a Markdown table row, split at each | outside code spans, or None for a line that is not a row."""
+    row = re.sub(r'^\t*(?:- )?\s*', '', line)
+    if not row.startswith('|'):
+        return None
+    cells, cell, tick = [], '', None
+    for part in re.split(r'(`+)', row.strip()[1:]):
+        if part.startswith('`'):
+            tick = None if tick == part else (tick or part)
+            cell += part
+        elif tick:
+            cell += part
+        else:
+            pieces = part.split('|')
+            cell += pieces[0]
+            for piece in pieces[1:]:
+                cells.append(cell.strip())
+                cell = piece
+    return cells
+
+
+def guide_rows():
+    """Each feature row of the guide's pages, as (page, line number, {column name: cell}); a table with a Status
+    column is a feature table."""
+    for page in sorted((DOCS / 'pages').glob(GUIDE_PAGES)):
+        header = None
+        for number, line in lines_outside_code_blocks(page):
+            cells = table_cells(line)
+            if cells is None:
+                header = None
+            elif header is None:
+                header = cells if 'Status' in cells else []
+            elif header and not set(''.join(cells)) <= set('-: '):
+                yield page, number, dict(zip(header, cells))
+
+
+def check_guide_map():
+    """Each row of the guide has a status, and a Learn it cell that says where the reader learns the feature: a
+    [[page]] for Works and Partly, the issue for Not yet, the decision and the reason for Won't do. Each key and
+    command the plugin adds appears in the Neovim column of a row that works."""
+    names, errors, named = page_names(), [], set()
+    for page, number, row in guide_rows():
+        where = f'{page}:{number}'
+        status, learn = row.get('Status', ''), row.get('Learn it')
+        if learn is None:
+            errors.append(f'{where}: the feature table has no Learn it column')
+            continue
+        if status not in GUIDE_STATUSES:
+            errors.append(f'{where}: status "{status}" is not one of {", ".join(sorted(GUIDE_STATUSES))}')
+            continue
+        links = PAGE_LINK.findall(learn)
+        for link in links:
+            if link.strip().lower() not in names:
+                errors.append(f'{where}: Learn it links [[{link}]], which is no page of the docs graph')
+        if status in {'Works', 'Partly'}:
+            nothing = learn.startswith('Nothing to learn')
+            if not links and not nothing:
+                errors.append(f'{where}: a {status} row links where the reader learns it: a lesson, a How To or '
+                              f'the cheat sheet, as [[page]], or says "Nothing to learn" and why')
+            if nothing and status == 'Partly' and not ISSUE_LINK.search(learn):
+                errors.append(f'{where}: a Partly row with nothing to learn links the issue for what is missing')
+            for _, span in code_spans(row.get('Neovim with lsg', '')):
+                named.add(span)
+        elif status == 'Not yet' and not ISSUE_LINK.search(learn):
+            errors.append(f'{where}: a Not yet row links the issue that plans it in Learn it')
+        elif status == "Won't do":
+            reason = re.sub(r'\[[^\]]*\]\([^)]*\)|\[\[[^\]]*\]\]', '', learn).strip(' .,;:')
+            if not (ISSUE_LINK.search(learn) or links) or len(reason.split()) < 3:
+                errors.append(f'{where}: a Won\'t do row links the decision and gives the reason in Learn it')
+    keys = plugin_keymaps()
+    errors.extend(f'{DOCS}/pages/{GUIDE_PAGES}: no Works or Partly row names `{key}` in its Neovim with lsg column; '
+                  f'add it to the row of the Logseq feature it does'
+                  for key in sorted(keys - named - GUIDE_KNOWN_GAPS - GUIDE_NEOVIM_ONLY.keys()))
+    # A known gap that gains a row only warns, so the pull request that adds the row needn't touch this script.
+    for key in sorted(GUIDE_KNOWN_GAPS & named):
+        print(f'scripts/docs.py: `{key}` now has a guide row; remove it from GUIDE_KNOWN_GAPS')
+    return errors
+
+
 def without_code(text):
     """Markdown text with its fenced code blocks and code spans removed, so example syntax is not a link."""
     text = re.sub(r'(?ms)^[ \t]*(`{3,}|~{3,}).*?^[ \t]*\1[ \t]*$', '', text)
@@ -423,7 +522,7 @@ errors = [*check_relative_links([readme, Path('CONTRIBUTING.md'), Path('THIRD_PA
                                 *other_documents]),
           *check_site_links(readme), *check_hidden(documents), *check_kind_tags(), *check_example_pages(), *check_practice_copy_collapsed(),
           *check_recall_answers_collapsed(), *check_where_you_are(), *check_page_names_linked(),
-          *check_rejected_phrases(), *check_keymap_coverage()]
+          *check_rejected_phrases(), *check_keymap_coverage(), *check_guide_map()]
 if errors:
     raise SystemExit('\n'.join(errors))
 run_commands(readme)
