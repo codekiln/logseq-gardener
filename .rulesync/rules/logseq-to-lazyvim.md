@@ -17,12 +17,10 @@ Use this rule when you design how a Logseq Desktop feature works in Neovim with 
 | an operating-system integration, such as the clipboard | the approach of the plugin LazyVim users already use for it, credited, before code of `lsg`'s own |
 | a setting in `config.edn` | the same setting, read from `config.edn` |
 
-Build the feature to do what Logseq 0.10.15 does, as codekiln asks in [My/Pref/Dev/Tool/logseq-gardener/Parity-With-Logseq](https://github.com/codekiln/logseq-encode-garden/blob/main/pages/My___Pref___Dev___Tool___logseq-gardener___Parity-With-Logseq.md), and use this table to choose how a LazyVim user reaches it. For a feature that decides which pages `lsg` knows, also follow [Logseq parity](logseq-parity.md).
+Build the feature to do what Logseq 0.10.15 does, as codekiln asks in [My/Pref/Dev/Tool/logseq-gardener/Parity-With-Logseq](https://github.com/codekiln/logseq-encode-garden/blob/main/pages/My___Pref___Dev___Tool___logseq-gardener___Parity-With-Logseq.md), and use this table to choose how a LazyVim user reaches it. For a feature that decides which pages `lsg` knows, also follow [Logseq parity](logseq-parity.md). When codekiln wants a feature to work differently from Logseq, build the difference as a setting that is off by default, and record codekiln's choice under a `# Decision:` heading on Parity-With-Logseq.
 
 ## Grow the table
 
 When a feature fits no row, add a row in the same pull request as the feature, so the next agent finds the answer here.
-
-When codekiln wants something different from Logseq, record it as an option that is off by default, in the Decision sections of [My/Pref/Dev/Tool/logseq-gardener/Parity-With-Logseq](https://github.com/codekiln/logseq-encode-garden/blob/main/pages/My___Pref___Dev___Tool___logseq-gardener___Parity-With-Logseq.md).
 
 codekiln asked for this rule on 2026-12-20, in [Issue #1301 · Add a rule for turning a Logseq feature into idiomatic LazyVim](https://github.com/codekiln/logseq-gardener/issues/1301), so agents can converge on a feature without codekiln specifying each translation.
