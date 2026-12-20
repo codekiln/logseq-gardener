@@ -3,8 +3,19 @@
 -- fold change, so the fold keys are wrapped in the buffer; a click in the fold column is not seen.
 local M = {}
 
--- The keys that open or close folds, each run as Neovim's own command with its count.
-M.keys = { "zc", "zo", "za", "zC", "zO", "zA", "zM", "zR" }
+-- The keys that open or close folds, each run as Neovim's own command with its count. Each
+-- description leads with what Neovim's command does, in the words of `:help fold-commands`, so
+-- which-key's `z` popup and the keymaps picker tell the keys apart even when they cut the text.
+M.keys = {
+  { "zc", "Close fold (writes collapsed::)" },
+  { "zo", "Open fold (writes collapsed::)" },
+  { "za", "Toggle fold (writes collapsed::)" },
+  { "zC", "Close folds recursively (writes collapsed::)" },
+  { "zO", "Open folds recursively (writes collapsed::)" },
+  { "zA", "Toggle folds recursively (writes collapsed::)" },
+  { "zM", "Close all folds (writes collapsed::)" },
+  { "zR", "Open all folds (writes collapsed::)" },
+}
 
 local function is_property(line)
   return line:match("^%s*[^%s:]+::%s") ~= nil or line:match("^%s*[^%s:]+::$") ~= nil
@@ -111,7 +122,8 @@ function M.attach(client, buf)
       end
     end,
   })
-  for _, key in ipairs(M.keys) do
+  for _, spec in ipairs(M.keys) do
+    local key, desc = spec[1], spec[2]
     vim.keymap.set("n", key, function()
       local count = vim.v.count > 0 and tostring(vim.v.count) or ""
       wait_for_folds(buf)
@@ -121,7 +133,7 @@ function M.attach(client, buf)
         return
       end
       M.reconcile(buf)
-    end, { buffer = buf, desc = "Fold, and write collapsed:: to the page as Logseq does" })
+    end, { buffer = buf, desc = desc })
   end
 end
 

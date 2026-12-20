@@ -37,6 +37,24 @@ end
 if vim.fn.maparg("zc", "n", false, true).buffer ~= 1 then
   fail("zc is not mapped in a Logseq graph buffer")
 end
+-- Each fold key has its own description, which leads with what the key does.
+local descs = {
+  zc = "Close fold (writes collapsed::)",
+  zo = "Open fold (writes collapsed::)",
+  za = "Toggle fold (writes collapsed::)",
+  zC = "Close folds recursively (writes collapsed::)",
+  zO = "Open folds recursively (writes collapsed::)",
+  zA = "Toggle folds recursively (writes collapsed::)",
+  zM = "Close all folds (writes collapsed::)",
+  zR = "Open all folds (writes collapsed::)",
+}
+for key, want in pairs(descs) do
+  local desc = vim.fn.maparg(key, "n", false, true).desc
+  if desc ~= want then
+    fail(("%s is described as %s, expected %s"):format(key, vim.inspect(desc), want))
+  end
+end
+io.stdout:write("each fold key has its own description\n")
 if not vim.wait(20000, function()
   return vim.fn.foldlevel(4) > 0
 end, 50) then
