@@ -80,7 +80,7 @@ for _, sample in ipairs(samples) do
       end
       -- No command: the block is in the open buffer, and the item writes the id line itself.
       return item.additionalTextEdits ~= nil and #item.additionalTextEdits > 0
-        and vim.trim(item.filterText or ""):find(sample.text, 1, true) ~= nil
+        and vim.startswith(sample.text, vim.trim((item.label or ""):gsub("…$", "")))
         and vim.api.nvim_buf_get_name(journal):find(sample.path, 1, true) ~= nil
     end
     local function ask(typed)

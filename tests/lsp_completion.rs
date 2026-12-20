@@ -910,7 +910,12 @@ fn a_long_block_with_no_id_is_offered_while_its_opening_words_are_typed() {
                 .as_array()
                 .unwrap()
                 .iter()
-                .any(|item| item["filterText"].as_str() == Some(long));
+                // The label holds the block's text, cut short and marked with "…" when the text is
+                // longer than the menu.
+                .any(|item| {
+                    let label = item["label"].as_str().unwrap();
+                    long.starts_with(label.trim_end_matches('…').trim_end())
+                });
             // Typing three words or more narrows the menu to the blocks that hold them.
             if count >= 3 {
                 assert!(

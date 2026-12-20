@@ -131,8 +131,10 @@ local function current_line()
   return vim.api.nvim_get_current_line()
 end
 
+-- The block's text as the menu shows it: cut short and marked with "…" when the text is longer
+-- than the menu.
 local function item_text(item)
-  return item.filterText or item.label
+  return vim.trim((item.label or ""):gsub("…$", ""))
 end
 
 -- Whether `item` is the block `target` describes.
@@ -141,7 +143,7 @@ local function is_target(item, target)
     return (item.textEdit and item.textEdit.newText or ""):lower():find(target.id, 1, true) ~= nil
   end
   local description = item.labelDetails and item.labelDetails.description
-  return plain(item_text(item)) == plain(target.text) and (description == "Fruit") == (target.page == "Fruit")
+  return item_text(item) ~= "" and vim.startswith(plain(target.text), plain(item_text(item))) and (description == "Fruit") == (target.page == "Fruit")
 end
 
 local results = {}
