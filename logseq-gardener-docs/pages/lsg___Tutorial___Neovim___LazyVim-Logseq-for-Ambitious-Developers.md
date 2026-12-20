@@ -61,12 +61,12 @@ see-also:: [[lsg/How To/Edit a Logseq Graph in Neovim]], [[lsg/Ref/Neovim Cheat 
 	- ## The Lessons
 		- Each lesson ends with a result you can see and a few questions to answer from memory. [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/01-Install-lsg-in-a-Scratch-LazyVim]] adds the plugin to your LazyVim and checks that it reads your graph. After it, the book has two parts.
 		- ### Navigate
-			- In this part you move around pages that already exist, starting with these lessons, and you save nothing. Each lesson ends with the cursor on the link to the next one.
+			- In this part you move around the pages of this documentation graph, starting with the lesson pages themselves, and you save nothing. Each lesson ends with the cursor on the link to the next one.
 			- 02 Follow a Link and Come Back, planned. Until it's written, [[lsg/Tutorial/Neovim/Follow Links Between Pages]] covers following links through this graph.
 			- 03 See What Links Here, planned.
 			- 04 Find a Page, a Keymap and a Fold, planned.
 		- ### Write
-			- In this part you write in your own graph, with the lesson beside it, as Read the Lessons Beside Your Editor shows.
+			- In this part you write in your own graph, with the lesson open beside it, as the section Read the Lessons Beside Your Editor above describes.
 			- [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/02-Capture-and-Nest-a-Thought]]: open today's journal, write a thought, and nest a second thought under it. It becomes lesson 05.
 			- [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/03-Link-a-Page-Follow-It-and-Come-Back]]: complete a link to an existing page, link a page that does not exist yet, and follow it. It becomes lesson 06.
 			- 07 Tag and Reference Blocks, planned.

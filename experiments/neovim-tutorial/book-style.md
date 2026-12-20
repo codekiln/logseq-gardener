@@ -333,11 +333,11 @@ A step that sends the reader to another page says, in the same step, what to loo
 
 ### Start each lesson where the last one ended
 
-A lesson's "Where you are" is the state the previous lesson ends in: the same program, page and mode. A Navigate lesson ends with the cursor on the link to the next lesson, and its last step is `gd`. The book plan page, [[lsg/LazyVim-Logseq-Book-Plan]], says which lesson owns each keymap and command; a later lesson uses it by name, with a link to the lesson that owns it. `mise run docs:check` fails when a keymap or `:Lsg` command of the plugin has no lesson, or has two.
+A lesson's "Where you are" is the state the previous lesson ends in: the same program, page and mode. A Navigate lesson ends with the cursor on the link to the next lesson, and its last step is `gd`. The book plan page, [[lsg/LazyVim-Logseq-Book-Plan]], says which lesson covers each keymap and command; a later lesson uses it by name, with a link to the lesson that covers it. `mise run docs:check` fails when a keymap or `:Lsg` command of the plugin has no lesson, or has two.
 
 ### Make the text match the screen
 
-Describe only what `mise run nvim:first-session` sees for the step. When a known bug can change the screen, say what the reader may see instead and what to do, and link the issue.
+Describe only what the screen shows when `mise run nvim:first-session` plays the step in LazyVim. When a known bug can change the screen, say what the reader may see instead and what to do, and link the issue.
 
 ### Check new text against the feedback ledger
 
