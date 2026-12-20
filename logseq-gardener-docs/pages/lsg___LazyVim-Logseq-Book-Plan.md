@@ -11,7 +11,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]]
 		- 01 Install lsg and Open the Book: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/01-Install-lsg-in-a-Scratch-LazyVim]]
 			- Practice: get the tools and open the first page.
 			- Owns: the plugin file, `:Lazy`, `:Lsg status`, `<Space>snl`
-		- 02 Follow a Link and Come Back (planned; today in [[lsg/Tutorial/Neovim/Follow Links Between Pages]])
+		- 02 Follow a Link and Come Back: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/02-Follow-a-Link-and-Come-Back]]
 			- Practice: read a garden by its links.
 			- Owns: `K`, `gd`, `<C-o>`, `<C-i>`
 		- 03 See What Links Here (planned)
@@ -20,10 +20,10 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]]
 		- 04 Find a Page, a Keymap and a Fold (planned)
 			- Practice: find your way around a large garden.
 			- Owns: `<Space>sk`, `\p`, `\P`, `:Lsg page`, `<Space>ss`, `<Space>sS`, `za`, `zc`, `zo`, `zA`, `zC`, `zO`, `zM`, `zR`
-		- 05 Capture and Nest a Thought (today lesson 02: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/02-Capture-and-Nest-a-Thought]])
+		- 05 Capture and Nest a Thought, being rewritten: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/05-Capture-and-Nest-a-Thought]]
 			- Practice: write today's note.
 			- Owns: `\jj`, `\jy`, `\jt`, `]j`, `[j`, `:Lsg journal`, `<CR>`, `o`, `<Tab>`, `<S-Tab>`, `<A-j>`, `<A-k>`, `gq`, `:wall`
-		- 06 Link the Things You Keep (today lesson 03: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/03-Link-a-Page-Follow-It-and-Come-Back]])
+		- 06 Link the Things You Keep, being rewritten: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/06-Link-a-Page-Follow-It-and-Come-Back]]
 			- Practice: connect a note to a project or a person.
 			- Owns: `[[`
 		- 07 Tag and Reference Blocks (planned)

@@ -1,5 +1,5 @@
 tags:: [[Diataxis/Reference]]
-see-also:: [[lsg/How To/Edit a Logseq Graph in Neovim]], [[lsg/Tutorial/Neovim/Follow Links Between Pages]], [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]]
+see-also:: [[lsg/How To/Edit a Logseq Graph in Neovim]], [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/02-Follow-a-Link-and-Come-Back]], [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]]
 
 - # Neovim Cheat Sheet
 	- ## Overview
