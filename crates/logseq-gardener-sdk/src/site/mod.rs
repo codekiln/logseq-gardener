@@ -27,6 +27,7 @@ mod sequence;
 pub use crate::page_urls::PageUrls;
 pub use crate::search::SearchOptions;
 mod shell;
+mod url_safe_titles;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error;
@@ -526,6 +527,13 @@ pub fn publish_site_with_options(
         folders,
         ..
     } = publication;
+    if settings.url_safe_page_names {
+        report.diagnostics.extend(url_safe_titles::diagnostics(
+            &selected,
+            &generated,
+            &reference_only,
+        ));
+    }
     let hierarchy = hierarchy::Hierarchy::new(
         &routes,
         &withheld_titles,
