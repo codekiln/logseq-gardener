@@ -739,7 +739,7 @@ for test in defaults options outline fold page url_safe exclude link; do
     perl -0pi -e 's/^\{/{:lsg\/url-safe-page-names true\n /' "$dir/logseq/config.edn"
   fi
   if [ "$test" = options ]; then
-    setup='{ keys = { journal_today = "<localleader>d", task = false }, fold = false, inlay_hints = false, editing = false }'
+    setup='{ keys = { journal_today = "<localleader>d", task = false }, fold = false, inlay_hints = false, editing = false, strikethrough = false }'
   else
     setup=''
   fi

@@ -36,6 +36,9 @@ M.defaults = {
   codelens = true,
   -- Draw Logseq's highlighted text in the colours Logseq uses.
   highlight = true,
+  -- Draw a line through the first line of a DONE, CANCELED or CANCELLED block, as Logseq does.
+  -- `false` removes the line in every Markdown buffer. Deprecated code in other languages keeps it.
+  strikethrough = true,
   -- Save a Logseq page without LazyVim's Markdown formatter.
   keep_format = true,
   -- Logseq's outline keys: new blocks from Enter, Tab and Shift+Tab, Alt+j and Alt+k, and `gq`.
