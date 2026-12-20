@@ -7,7 +7,7 @@
 ## 2. LazyVim check
 
 - [x] 2.1 Add `tests/nvim/block_completion.lua` and run it from `.mise/tasks/nvim/lazyvim-check`
-- [x] 2.2 Run the check with the main build and with the shipped v0.0.132 binary
+- [x] 2.2 Run the check with the main build and with the released v0.0.132 binary
 
 ## 3. Server test and docs
 
