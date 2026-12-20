@@ -14,7 +14,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]]
 		- 02 Follow a Link and Come Back: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/02-Follow-a-Link-and-Come-Back]]
 			- Practice: read a garden by its links.
 			- Covers: `K`, `gd`, `<C-o>`, `<C-i>`
-		- 03 See What Links Here (planned)
+		- 03 See What Links Here: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/03-See-What-Links-Here]]
 			- Practice: find the pages that mention this one.
 			- Covers: `gr`, `\u`, `:Lsg unlinked`, `\h`, `:Lsg hierarchy`
 		- 04 Find a Page, a Keymap and a Fold (planned)
@@ -31,7 +31,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]]
 			- Covers: `tags::`, `\yr`, `:Lsg ref`, `\ye`, `:Lsg embed`, `\i`, `:Lsg image`
 		- 08 Track Tasks (planned)
 			- Practice: keep track of what to do.
-			- Covers: `\t`, `:Lsg task`, `\a`, `\b`, `\c`, `:Lsg priority`
+			- Covers: `\t`, `:Lsg task`, `\a`, `\b`, `\c`, `:Lsg priority`, `<Space>uX`
 		- 09 Tend the Garden (planned)
 			- Practice: rename, merge and split pages as the garden grows.
 			- Covers: `<Space>cr`
@@ -42,6 +42,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]]
 		- A command that opens the first lesson: until `:Lsg tutorial` exists, lesson 01 gives the path to the first lesson. See [Issue #1200 · Open the LazyVim Logseq book from the plugin's own copy with :Lsg tutorial](https://github.com/codekiln/logseq-gardener/issues/1200).
 		- Renaming a page and its links from the command line: lesson 09 will cover `lsg rename` once it is released. See [Issue #1207 · Add lsg rename, so a page and its links can be renamed from the command line](https://github.com/codekiln/logseq-gardener/issues/1207).
 		- Showing an embedded page's blocks in place in Neovim, the way Logseq shows them. See [Issue #1205 · Show a page embed's blocks in place in LazyVim, as Logseq does](https://github.com/codekiln/logseq-gardener/issues/1205).
+		- Switching Logseq's highlights off with `<Space>uH`: a reader needs it only when the yellow distracts, so [lsg/How-To/Edit-a-Logseq-Graph-in-Neovim](https://codekiln.github.io/logseq-gardener/lsg/How-To/Edit-a-Logseq-Graph-in-Neovim/) documents it beside the setting. See [Issue #1363 · Register lsg's display settings as Snacks toggles, so Zen mode can switch them](https://github.com/codekiln/logseq-gardener/issues/1363).
 		- Opening a page link by clicking it in Neovim. See [Issue #1206 · Open a linked page by clicking its link in Neovim](https://github.com/codekiln/logseq-gardener/issues/1206).
 	- ## How The Lessons Are Written
 		- Each lesson starts in the LazyVim the reader uses every day, with the plugin installed. Navigate lessons use this graph; Write lessons use the reader's own [[lsg/Graph]]. A reader who wants a practice copy of this graph opens a collapsed section in the first Write lesson, which says why a reader would choose it.

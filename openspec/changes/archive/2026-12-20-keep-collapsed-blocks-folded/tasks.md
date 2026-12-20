@@ -12,4 +12,4 @@
 
 ## 3. Document it
 
-- [x] 3.1 Say on `lsg/How To/Edit a Logseq Graph in Neovim` that a page opens with its collapsed blocks folded and folds them again after another program saves it
+- [x] 3.1 Say on `lsg/How-To/Edit-a-Logseq-Graph-in-Neovim` that a page opens with its collapsed blocks folded and folds them again after another program saves it

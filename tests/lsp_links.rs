@@ -109,3 +109,21 @@ fn a_page_without_youtube_timestamps_has_no_links() {
     assert!(links(&mut client, &uri).is_empty());
     assert_eq!(client.shutdown().code(), Some(0));
 }
+
+#[test]
+fn a_link_to_a_file_in_assets_links_to_that_file() {
+    let garden = Garden::copy();
+    garden.write("assets/report.pdf", "pdf");
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri("pages/Files.md");
+    let text = "- Read [the report](../assets/report.pdf) and ![](../assets/report.pdf)\n- Missing [file](../assets/gone.pdf)\n";
+    client.open(&uri, text);
+    let found = links(&mut client, &uri);
+    let targets: Vec<&str> = found.iter().map(|(_, target, _)| target.as_str()).collect();
+    let want = garden.uri("assets/report.pdf");
+    assert_eq!(targets, [want.as_str(), want.as_str()]);
+    assert_eq!(found[0].2, "Open assets/report.pdf");
+    let start = client.at(&uri, text, "[the report]", 0)["position"].clone();
+    assert_eq!(found[0].0["start"], start);
+    assert_eq!(client.shutdown().code(), Some(0));
+}
