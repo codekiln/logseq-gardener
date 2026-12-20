@@ -25,7 +25,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				- ```text
 				  assets  journals  logseq  pages
 				  ```
-			- The documentation keeps a project log in `journals/`, so today's journal may already have an entry. The `rm` line removes it from your copy, so the journal you open in the next lesson starts empty.
+			- The documentation keeps a project log in `journals/`, so today's journal may already have an entry. The `rm` line deletes today's journal from your copy, so `\jj` in step 1 opens an empty one.
 			- Run `nvim pages/lsg.md`, then `:Lsg status` as in step 4 of [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/01-Install-lsg-in-a-Scratch-LazyVim]]. The path ends in `lsg-practice/logseq-gardener-docs`. In this lesson and the next, `cd ~/lsg-practice/logseq-gardener-docs` before you start `nvim`.
 			- When you're done with the book, delete the copy:
 				- ```sh
