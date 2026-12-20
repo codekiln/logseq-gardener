@@ -10,7 +10,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 	- ## Learning Goals
 		- You'll see everywhere your graph links to the page you're reading, and open any of those places without losing your own.
 		- You'll find the places that name a page without linking it, the mentions you'd turn into links.
-		- You'll see the pages under a [[lsg/Namespace]] and open one of them.
+		- You'll open a page under a [[lsg/Namespace]] when you remember the namespace but not the page's name.
 	- ## Steps
 		- ### Where you are
 			- In Neovim, on this page, in Normal mode: the bottom left shows `NORMAL`. The tab bar shows `lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___03-See-What-Links-Here.md`. You came here with `gd` from the end of lesson 02.
