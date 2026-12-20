@@ -5,7 +5,7 @@ see-also:: [[lsg/Ref/Neovim Cheat Sheet]], [[lsg/How To/Edit a Logseq Graph in N
 	- Find the Logseq Desktop 0.10.15 feature you use, and this page shows how to do the same thing in LazyVim with `lsg`'s Neovim plugin, or says that Neovim can't do it yet. Each feature's page links Logseq's source for what Logseq does, names the key or command in Neovim, and gives the plan for each gap: an issue, or a decision not to support it and the reason. The keys assume the setup in [[lsg/How To/Edit a Logseq Graph in Neovim]].
 	- ## Features
 		- The features codekiln's journals use most come first.
-		- **Works** means Neovim does what Logseq does. **Partly** means the common action works and the feature's page lists what is missing. **Not yet** means Neovim has no way to do it, and an issue plans it. **Won't do** means `lsg` leaves the feature out on purpose. **Page to come** means nobody has compared the feature yet.
+		- **Works** means Neovim does what Logseq does. **Partly** means the common action works and the feature's page lists what is missing. **Not yet** means Neovim has no way to do it yet, and the feature's row links the issue for adding it. **Won't do** means `lsg` leaves the feature out on purpose. **Page to come** means nobody has compared the feature yet.
 		- On each feature's page, the **Learn it** column links where you learn the Neovim way: a lesson of [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], a How To, or [[lsg/Ref/Neovim Cheat Sheet]]. A feature that isn't there yet links its issue, and one `lsg` won't do links the decision and gives the reason.
 		- | Feature | Status | Page |
 		  | --- | --- | --- |
