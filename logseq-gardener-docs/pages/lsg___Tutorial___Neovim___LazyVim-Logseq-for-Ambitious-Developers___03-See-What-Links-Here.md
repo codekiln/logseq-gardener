@@ -33,7 +33,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			- In my own graph I'd type `[[` and `]]` around the name now, so the mention becomes a link and `gr` finds it too. Here you'd change the plugin's copy, so leave it.
 		- ### 4. See the pages under a namespace
 			- The pages about fruit sit under [[Foods/Fruits]] in a namespace. Type `/Fruits]` and press Enter. The cursor lands inside that link. Press `gd`.
-			- On the first line of [[Foods/Fruits]], grey text reads `3 pages under Foods/Fruits`. logseq-gardener adds that note, which Neovim calls a code lens ([`:help lsp-codelens`](https://neovim.io/doc/user/lsp.html#lsp-codelens)), and it counts the pages Logseq lists under Hierarchy at the bottom of the page.
+			- On the first line of [[Foods/Fruits]], grey text reads `3 pages under Foods/Fruits`. logseq-gardener draws that grey text, which Neovim calls a code lens ([`:help lsp-codelens`](https://neovim.io/doc/user/lsp.html#lsp-codelens)). The number is how many pages Logseq lists under Hierarchy at the bottom of the page.
 			- Press `\h`, for **h**ierarchy. A picker titled `Pages under this page` lists the three fruit pages. `:Lsg hierarchy` does the same. Type `Cherry` and press Enter to open [[Foods/Fruits/Cherry]].
 			- Press `Ctrl-o` twice: once back to [[Foods/Fruits]], and once back here.
 			- These pages also sit next to each other in the graph's folder, which the landing page shows under Why Logseq: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]].
