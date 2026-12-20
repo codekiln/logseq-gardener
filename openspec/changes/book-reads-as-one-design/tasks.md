@@ -18,11 +18,11 @@
 
 ## 3. Lesson 02, Follow a Link and Come Back
 
-- [ ] 3.1 Lesson 01: install, `:Lsg status`, and a last step that opens lesson 02 in the plugin's copy of the docs graph; move the practice copy out
-- [ ] 3.2 Renumber lessons 02 and 03 as 05 and 06, keep each old name as an `alias::`, and list the changed URLs in the pull request. In lesson 06, keep each step that presses `K`, `gd`, `Ctrl-o` or `gr`, and replace the sentences that explain `K`, `gd` and `Ctrl-o` with a link to lesson 02. Mark lessons 05 and 06 "being rewritten" on the landing page
-- [ ] 3.3 Lesson 02 from Follow Links Between Pages: real links in the lesson page, cited `K`, "there and back" through `see-also::`, ending on `gd` to lesson 03; delete the old page and make its name an alias of lesson 02
-- [ ] 3.4 List the old names of Follow Links Between Pages and of lessons 02 and 03 under `:lsg/redirects` in `logseq-gardener-docs/logseq/config.edn`, add `--redirect-old-urls` to `mise run docs:site`, check in the built site that each old URL opens its new page, and list the changed URLs in the pull request
-- [ ] 3.5 Rehearse lessons 01 and 02 in order with `mise run nvim:first-session`
+- [x] 3.1 Lesson 01: install, `:Lsg status`, and a last step that opens lesson 02 in the plugin's copy of the docs graph; move the practice copy out
+- [x] 3.2 Renumber lessons 02 and 03 as 05 and 06, keep each old name as an `alias::`, and list the changed URLs in the pull request. In lesson 06, keep each step that presses `K`, `gd`, `Ctrl-o` or `gr`, and replace the sentences that explain `K`, `gd` and `Ctrl-o` with a link to lesson 02. Mark lessons 05 and 06 "being rewritten" on the landing page
+- [x] 3.3 Lesson 02 from Follow Links Between Pages: real links in the lesson page, cited `K`, "there and back" through `see-also::`, ending on `gd` to lesson 03; delete the old page and make its name an alias of lesson 02. Until lesson 03 merges, lesson 02 ends on lesson 05, the next written lesson; task 4.1 moves the ending to lesson 03
+- [x] 3.4 List the old names of Follow Links Between Pages and of lessons 02 and 03 under `:lsg/redirects` in `logseq-gardener-docs/logseq/config.edn`, add `--redirect-old-urls` to `mise run docs:site`, check in the built site that each old URL opens its new page, and list the changed URLs in the pull request
+- [x] 3.5 Rehearse lessons 01 and 02 in order with `mise run nvim:first-session`
 
 ## 4. Lessons 03 and 04, one pull request each
 

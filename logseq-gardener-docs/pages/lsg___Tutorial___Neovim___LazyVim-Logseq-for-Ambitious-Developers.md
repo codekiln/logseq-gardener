@@ -1,5 +1,5 @@
 tags:: [[Diataxis/Tutorial]]
-see-also:: [[lsg/How To/Edit a Logseq Graph in Neovim]], [[lsg/Ref/Neovim Cheat Sheet]], [[lsg/Tutorial/Neovim/Follow Links Between Pages]]
+see-also:: [[lsg/How To/Edit a Logseq Graph in Neovim]], [[lsg/Ref/Neovim Cheat Sheet]]
 
 - # LazyVim Logseq for Ambitious Developers
 	- ## What This Is
@@ -47,7 +47,7 @@ see-also:: [[lsg/How To/Edit a Logseq Graph in Neovim]], [[lsg/Ref/Neovim Cheat 
 			  ```
 		- When lazy.nvim installed the plugin, it downloaded the whole logseq-gardener repository, lessons included, to `~/.local/share/nvim/lazy/logseq-gardener`. With a page of your graph open, open a lesson from there on the right and keep it there:
 			- ```text
-			  :vsplit ~/.local/share/nvim/lazy/logseq-gardener/logseq-gardener-docs/pages/lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___02-Capture-and-Nest-a-Thought.md
+			  :vsplit ~/.local/share/nvim/lazy/logseq-gardener/logseq-gardener-docs/pages/lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___05-Capture-and-Nest-a-Thought.md
 			  :setlocal winfixbuf
 			  ```
 		- If Neovim says the file doesn't exist, run `:echo stdpath('data')` (Neovim) to see where Neovim keeps its data on your computer; lazy.nvim puts each plugin in the `lazy` folder inside it ([lazy.nvim's default `root`](https://github.com/folke/lazy.nvim/blob/main/lua/lazy/core/config.lua)).
@@ -55,20 +55,20 @@ see-also:: [[lsg/How To/Edit a Logseq Graph in Neovim]], [[lsg/Ref/Neovim Cheat 
 		- Do the steps with the cursor in your page's window. I tried the lessons' keymaps from the lesson window: `\jj` failed there with `E1513`, because it would have replaced the lesson, and `gd`, `Ctrl-o` and `<Space><Space>` changed nothing. From your page's window, all of them work as the lessons describe. In the lesson window, `za` (Vim) opens a collapsed answer.
 		- If you'd rather not split, read the lessons on this site in a browser window beside the terminal, and switch windows with your desktop's keys. Click a collapsed answer to open it. Lesson 01 has to be read that way, because it installs the plugin.
 	- ## Start Here
-		- If `lsg`'s plugin is already in your LazyVim, open a page in your graph, run `:Lsg status`, and press `<Space>snl` to read the whole answer. If it names your graph's folder, start at [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/02-Capture-and-Nest-a-Thought]].
+		- If `lsg`'s plugin is already in your LazyVim, open a page in your graph, run `:Lsg status`, and press `<Space>snl` to read the whole answer. If it names your graph's folder, run the `:edit` command in the last step of [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/01-Install-lsg-in-a-Scratch-LazyVim]]; it opens [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/02-Follow-a-Link-and-Come-Back]] in Neovim.
 		- Otherwise, start at the first lesson.
-		- If you have no Logseq graph yet, or you'd rather keep the lessons' blocks out of yours, the first lesson ends with an optional section that sets up a practice copy of this documentation graph.
+		- If you have no Logseq graph yet, or you'd rather keep the lessons' blocks out of yours, the first Write lesson, [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/05-Capture-and-Nest-a-Thought]], has an optional section that sets up a practice copy of this documentation graph.
 	- ## The Lessons
 		- Each lesson ends with a result you can see and a few questions to answer from memory. In [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/01-Install-lsg-in-a-Scratch-LazyVim]] you add the plugin to your LazyVim and check that the plugin reads your graph. The rest of the book has two parts.
 		- ### Navigate
 			- In this part you move around the pages of this documentation graph, starting with the lesson pages themselves, and you save nothing. Each lesson ends with the cursor on the link to the next one.
-			- 02 Follow a Link and Come Back, planned. Until it's written, [[lsg/Tutorial/Neovim/Follow Links Between Pages]] covers following links through this graph.
+			- [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/02-Follow-a-Link-and-Come-Back]]: peek at a page with `K`, follow links with `gd`, and come back with `Ctrl-o`.
 			- 03 See What Links Here, planned.
 			- 04 Find a Page, a Keymap and a Fold, planned.
 		- ### Write
 			- In this part you write in your own graph, with the lesson open beside it, as the section Read the Lessons Beside Your Editor above describes.
-			- [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/02-Capture-and-Nest-a-Thought]]: open today's journal, write a thought, and nest a second thought under it. It becomes lesson 05.
-			- [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/03-Link-a-Page-Follow-It-and-Come-Back]]: complete a link to an existing page, link a page that does not exist yet, and follow it. It becomes lesson 06.
+			- [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/05-Capture-and-Nest-a-Thought]]: open today's journal, write a thought, and nest a second thought under it. Its steps work as written, and I'm rewriting it to match lessons 01 and 02.
+			- [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/06-Link-a-Page-Follow-It-and-Come-Back]]: complete a link to an existing page, link a page that does not exist yet, and follow it. Its steps work as written, and I'm rewriting it to match lessons 01 and 02.
 			- 07 Tag and Reference Blocks, planned.
 			- 08 Track Tasks, planned.
 			- 09 Tend the Garden, planned.
@@ -83,7 +83,7 @@ see-also:: [[lsg/How To/Edit a Logseq Graph in Neovim]], [[lsg/Ref/Neovim Cheat 
 		- We pressed each lesson's keymaps in LazyVim in a terminal, in a profile and graph made for the purpose, and compared the screen with the lesson. `mise run nvim:lazyvim-check` plays the first session's steps headless and fails when a step stops working.
 	- ## Clean Up
 		- The notes you write are in your graph, to keep or delete like any other. To take the plugin out of LazyVim, delete `lua/plugins/logseq-gardener.lua` and run `:Lazy clean`.
-		- If you made the practice graph in the first lesson, delete it when you finish:
+		- If you made the practice graph in lesson 05, delete it when you finish:
 		  collapsed:: true
 			- ```sh
 			  rm -rf ~/lsg-practice

@@ -13,4 +13,8 @@
  :hidden []
  :lsg/install {:name "Logseq Gardener" :short-name "lsg" :icon "assets/app-icon.png"}
  :lsg/offline true
- :lsg/hierarchy-rows :with-files}
+ :lsg/hierarchy-rows :with-files
+ ;; Old names of the book's lessons, so their old addresses open the lesson that replaced them.
+ :lsg/redirects {"lsg/Tutorial/Neovim/Follow Links Between Pages" "lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/02-Follow-a-Link-and-Come-Back"
+                 "lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/02-Capture-and-Nest-a-Thought" "lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/05-Capture-and-Nest-a-Thought"
+                 "lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/03-Link-a-Page-Follow-It-and-Come-Back" "lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/06-Link-a-Page-Follow-It-and-Come-Back"}}
