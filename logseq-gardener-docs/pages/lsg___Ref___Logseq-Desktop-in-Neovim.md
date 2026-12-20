@@ -15,7 +15,7 @@ see-also:: [[lsg/Ref/Neovim-Cheat-Sheet]], [[lsg/How-To/Edit-a-Logseq-Graph-in-N
 		  | Tasks: markers, time tracking, priorities, and scheduled and deadline dates | Partly | [[lsg/Ref/Logseq-Desktop-in-Neovim/Tasks]] |
 		  | External links: open, write and paste links to web pages and files | Partly | [[lsg/Ref/Logseq-Desktop-in-Neovim/External-Links]] |
 		  | Block references and embeds: copy, search, follow, preview, count, and embed blocks and pages | Partly | [[lsg/Ref/Logseq-Desktop-in-Neovim/Block-References-and-Embeds]] |
-		  | Tags: write, complete, follow and rename tags, and list what a tag tags | Partly | [[lsg/Ref/Logseq-Desktop-in-Neovim/Tags]] |
+		  | Tags: write, complete, follow and rename tags, and list the blocks and pages that have a tag | Partly | [[lsg/Ref/Logseq-Desktop-in-Neovim/Tags]] |
 		  | Journals: open today's journal, step between days, link dates, journal formats and templates | Partly | [[lsg/Ref/Logseq-Desktop-in-Neovim/Journals]] |
 		  | Search | Page to come | |
 		  | The right sidebar | Page to come | |
