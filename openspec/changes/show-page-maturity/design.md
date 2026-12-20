@@ -9,19 +9,19 @@
 **Goals:**
 
 - A garden author sets `maturity:: seedling`, `budding` or `evergreen` on a page in Logseq or LazyVim, turns on the plugin once, and readers see the stage on the published page.
-- Gardens without the plugin, and pages without the property, publish exactly as before.
+- A garden that leaves the plugin off publishes the same site as before. On a garden that turns it on, a page with no `maturity::` property looks the same to a reader as before.
 
 **Non-Goals:**
 
 - Show when a page was planted and last tended, and an optional era, beside the stage.
-- Hand-label the Encode Garden's older Cursor notes as a pilot.
+- Add `maturity::` by hand to the older `CursorAI/…` pages, the notes about the Cursor editor in [codekiln/logseq-encode-garden](https://github.com/codekiln/logseq-encode-garden), to try the labels on a real garden.
 - Let a reader filter the All Pages list or search results by stage.
 
 ## Decisions
 
 ### Ship the label as a first-party plugin
 
-The plugin system already gives opt-in through `:lsg/plugins`, page selection by authored property, on-demand loading and budget rows. A built-in feature would need a new setting to stay opt-in. Alternative considered: render the label in the server-side page header for every garden. Rejected because the issue asks for opt-in and because a garden that uses `maturity::` for another meaning would get a wrong label.
+A first-party plugin stays off until a garden names it in `:lsg/plugins`, which is the opt-in that [Issue #1178 · Support opt-in Seedling, Budding, and Evergreen page maturity](https://github.com/codekiln/logseq-gardener/issues/1178) asks for. The plugin also gets what every first-party plugin already has: it picks pages by their properties, the browser loads its code only on those pages, and `mise run parity:budgets` holds it to a size limit. Drawing the label in the page header for every garden would need a new setting to keep it off, and would put a wrong label on a garden that already uses `maturity::` for something else.
 
 ### Read a single `maturity::` page property
 
@@ -29,7 +29,7 @@ No existing convention competes, so the property is `maturity::`, as the issue s
 
 ### Show nothing for a missing, unknown or hidden value
 
-A wrong badge misleads readers more than a missing one, so an unrecognised value gives no entry and no error. A garden that hides `maturity` with `:block-hidden-properties` has asked that readers not see the value, so the plugin gives no entry for it either. The property row itself keeps its existing behaviour: shown when visible, hidden when hidden.
+The plugin shows no label for a value it does not recognise, and the build still succeeds, because a wrong label misleads a reader more than a missing one. A garden that hides `maturity` with `:block-hidden-properties` has asked that readers not see the value, so the plugin gives no entry for it either. The property row itself keeps its existing behaviour: shown when visible, hidden when hidden.
 
 ### Describe each stage in the label
 
@@ -41,7 +41,7 @@ The label shows the stage name and carries a one-line description as accessible 
 
 ## Risks / Trade-offs
 
-- [The page `budding` appears in Logseq's graph because the property value is a page reference] → This is Logseq's normal behaviour for any property value and is unchanged by the plugin. The reference-only page rules already decide whether that page is published.
+- [The page `budding` appears in Logseq's graph because the property value is a page reference] → Logseq does this for any property value, with or without the plugin. `lsg publish` treats `budding` like any page that exists only because something links to it, and the [published-reference-only-pages spec](https://github.com/codekiln/logseq-gardener/blob/main/openspec/specs/published-reference-only-pages/spec.md) says when such a page is published.
 - [Authors misspell a stage and see no label] → The First-Party Plugins page lists the exact values. A warning at build time can come later if authors ask for it.
 
 ## Migration Plan
