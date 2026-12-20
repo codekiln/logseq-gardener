@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-#MISE description="Play the first session of the LazyVim Logseq book in a real terminal: run LazyVim inside tmux on a copy of the docs graph, press the keys of lessons 02, 03, 05 and 06, and check what the screen shows and what the saved files hold"
+#MISE description="Play the first session of the LazyVim Logseq book in a real terminal: run LazyVim inside tmux on a copy of the docs graph, press the keys of lessons 02 to 06, and check what the screen shows and what the saved files hold"
 #USAGE flag "-h --help" help="Show task help"
 #USAGE flag "--keep" help="Leave the tmux session and the graph copy in place"
 set -euo pipefail
+shopt -s extglob
 
 root=$(git rev-parse --show-toplevel)
 command -v tmux >/dev/null || { echo "error: tmux is not installed" >&2; exit 1; }
@@ -77,7 +78,7 @@ lesson=lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___02-Fo
 type_text ":edit pages/$lesson"; send Enter
 await "02-Follow-a-Link-and-Come-Back"
 sleep 3
-type_text '/with mise'; send Enter
+type_text '/with-mise'; send Enter
 sleep 0.5
 send K
 await "from the archives"
@@ -163,6 +164,122 @@ on_page "Foods___Fruits.md"
 send C-o
 on_page "$lesson03"
 echo "lesson 03: gr from a link and from plain text, \\u and \\h all work"
+
+# Lesson 04: \p, \P, <Space>sk, <Space>ss, and the fold keys on the folded recall answers.
+lesson04=lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___04-Find-a-Page-a-Keymap-and-a-Fold.md
+send G
+type_text '/04-Find'; send Enter
+sleep 0.5
+send g d
+on_page "$lesson04"
+sleep 3
+send Space; sleep 0.3; send s k
+await "Keymaps"
+sleep 1
+type_text 'unlinked'
+await "Unlinked references"
+send Escape; sleep 0.5; send Escape; sleep 0.5
+type_text '\p'
+await "Lsg page"
+type_text 'Cherry'; sleep 1.5; send Tab; sleep 0.5; send Enter
+on_page "Foods___Fruits___Cherry.md"
+type_text '\P'
+await "Lsg page Foods/Fruits/"
+type_text 'Ap'; sleep 1; send Tab; sleep 0.5; send Enter
+on_page "Foods___Fruits___Apple.md"
+send C-o
+on_page "Foods___Fruits___Cherry.md"
+send C-o
+on_page "$lesson04"
+send Space; sleep 0.3; send s s
+await "Lsp Symbols"
+sleep 1
+type_text 'Learned'; sleep 1; send Enter
+on_line "## What You've Learned"
+sleep 0.5
+send C-o
+on_page "$lesson04"
+sleep 1
+echo "lesson 04: \\p, \\P, <Space>sk and <Space>ss all work"
+# Lesson 04's folds: the recall answers open folded, zo and zc write collapsed::, :edit! puts the page back.
+expr() { nvim --server "$nvim_sock" --remote-expr "$1" 2>/dev/null; }
+# Wait up to 10 seconds for the line under the cursor's line to match the extended glob `pattern`:
+# logseq-gardener writes collapsed:: a moment after the fold key.
+next_line_matches() {
+  for _ in $(seq 1 50); do
+    # shellcheck disable=SC2254
+    case "$(expr 'getline(line(".") + 1)')" in $1) return 0;; esac
+    sleep 0.2
+  done
+  return 1
+}
+# Wait up to 10 seconds for the Vim expression `e` to be 1.
+expr_true() {
+  for _ in $(seq 1 50); do
+    [ "$(expr "$1")" = 1 ] && return 0
+    sleep 0.2
+  done
+  return 1
+}
+send G; sleep 0.5
+[ "$(expr 'line(".") == line("$")')" = 1 ] || fail "G didn't go to the last line"
+send k; sleep 0.5
+on_line "- Answer"
+[ "$(expr 'getline(line(".") - 1)')" = $'\t\t\t- What does `zc` change besides the window?' ] || fail "G and k didn't land on the Answer under the zc question"
+[ "$(expr 'foldclosed(".") == line(".")')" = 1 ] || fail "the recall answer under the cursor isn't folded when the page opens"
+send z o; sleep 1
+[ "$(expr 'foldclosed(".")')" = -1 ] || fail "zo left the answer folded"
+next_line_matches '!(*([[:space:]])collapsed::*)' || fail "zo left collapsed:: true under Answer"
+send z c; sleep 1
+next_line_matches '*([[:space:]])collapsed:: true' || fail "zc wrote no collapsed:: true under Answer"
+send z M; sleep 1
+# zM folds every block into the page's title line, folds the properties into the tags:: line, and writes collapsed:: under the title.
+expr_true "foldclosed(4) == 4 && foldclosedend(4) == line('\$')" || fail "zM didn't fold the page into its title line"
+[ "$(expr 'getline(4)')" = '- # Tutorial: Find a Page, a Keymap and a Fold' ] || fail "the line zM leaves isn't the lesson's title"
+[ "$(expr 'foldclosed(1) == 1 && foldclosedend(1) == 2')" = 1 ] || fail "zM didn't fold the page's properties into the tags:: line"
+expr_true "getline(5) =~# '^\\s*collapsed:: true\$'" || fail "zM wrote no collapsed:: true under the title line"
+send z R; sleep 1
+[ "$(expr 'foldclosed(".")')" = -1 ] || fail "zR left the cursor's block folded"
+type_text ':edit!'; send Enter
+sleep 2
+[ "$(expr '&modified')" = 0 ] || fail ":edit! left the page modified"
+# :edit! keeps the cursor's line number, which may now sit in another answer, so check every answer.
+expr_true "empty(filter(range(1, line('\$')), {_, l -> getline(l) =~# '^\\s*- Answer\$' && foldclosed(l) != l}))" || fail "after :edit! a recall answer isn't folded again"
+echo "lesson 04: the recall answers open folded, zo and zc write collapsed::, and :edit! puts the page back"
+# The recall answers: za opens one and changes the page; :edit! puts it back so :qa doesn't stop.
+send z a; sleep 1
+[ "$(expr 'foldclosed(".")')" = -1 ] || fail "za left the answer folded"
+[ "$(expr '&modified')" = 1 ] || fail "za didn't change the page"
+type_text ':edit!'; send Enter
+sleep 2
+[ "$(expr '&modified')" = 0 ] || fail ":edit! after the recall answers left the page modified"
+# The end of lesson 04: quit, open a page of the graph, and open lesson 05 in a split on the right.
+type_text ':qa'; send Enter
+for _ in $(seq 1 50); do [ -S "$nvim_sock" ] || break; sleep 0.2; done
+[ -S "$nvim_sock" ] && fail ":qa didn't quit Neovim"
+send "nvim --listen '$nvim_sock' pages/lsg.md" Enter
+on_page "lsg.md"
+for _ in $(seq 1 150); do
+  send Escape
+  type_text ":Lsg status"; send Enter
+  if screen | grep -q "pages and .* journals"; then break; fi
+  sleep 0.4
+done
+await "pages and"
+lesson05=lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___05-Capture-and-Nest-a-Thought.md
+# The reader opens lesson 05 from the plugin's copy under LazyVim's lazy folder, which this run has no path to.
+type_text ":vsplit pages/$lesson05"; send Enter
+on_page "$lesson05"
+type_text ':setlocal winfixbuf'; send Enter
+send C-w h
+on_page "lsg.md"
+# With lesson 05 visible, the completion menu lists words from lesson 05, and Enter picks one instead
+# of starting a block. Lesson 05 doesn't cover that yet: issue #1387, Lesson 05: Enter accepts a
+# completion instead of starting a block when the lesson is open beside the journal. Close the split
+# until lesson 05 does.
+type_text ':only'; send Enter
+sleep 0.5
+echo "lesson 04: za and :edit! on the recall answers, then :qa and lesson 05 in a split beside a page of the graph"
 
 # Lesson 05: today's journal, a thought, a nested thought.
 send Escape
