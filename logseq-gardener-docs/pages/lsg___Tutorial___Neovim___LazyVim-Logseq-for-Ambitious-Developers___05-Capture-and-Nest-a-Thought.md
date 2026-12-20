@@ -45,7 +45,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				  ```
 				- In Neovim, run `:vsplit ~/.local/share/nvim/lazy/logseq-gardener/logseq-gardener-docs/pages/lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___05-Capture-and-Nest-a-Thought.md`, then `:setlocal winfixbuf`, then press `Ctrl-w h`.
 		- ### 1. Open today's journal
-			- Press `\jj` (logseq-gardener), for **j**ournal, **j**ust today. The left window shows today's journal, and the tab bar names it for today's date. If you haven't written in it yet, it shows one empty bullet:
+			- Press `\jj` (logseq-gardener), for **j**ournal, **j**ust today. `\` is LazyVim's [[lsg/Local-Leader]], as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/04-Find-a-Page-a-Keymap-and-a-Fold]]. The left window shows today's journal, and the tab bar shows its file name, today's date. If you haven't written in it yet, it shows one empty bullet:
 				- ```text
 				  1   -
 				  ```
