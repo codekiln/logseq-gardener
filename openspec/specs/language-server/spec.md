@@ -2401,7 +2401,7 @@ lsg's Neovim plugin SHALL give `:Lsg page`, which runs `lsg.openPage` with its a
 
 ### Requirement: Warn about a page name that is not URL-safe
 
-When the garden's `logseq/config.edn` sets the top-level key `:lsg/url-safe-page-names` to `true`, the index SHALL list a `url-unsafe-page-name` warning for each page, not journal, whose name holds white space, or a character that Logseq's `:triple-lowbar` file name writes as a `%` escape: `: * ? " < > | # \`, a `%` before two hexadecimal digits, a leading `.`, or an `_` that Logseq escapes beside a namespace `/`. The warning's range SHALL be the value of the page's leading `title::` property, or the page's first line when it has none. Its message SHALL name the page and what makes the name unsafe. Without the key, or with `false`, the index SHALL list no such warning. The server SHALL publish the warning for an open document only, and SHALL publish it again when the setting or the page's name changes.
+A page name is URL-safe when each segment between `/` contains only letters, digits, `-`, `.`, `_` and `~`, does not start with `.`, and has no `_` next to a `/`. Logseq writes such a `_` as `%5F` in a `:triple-lowbar` file name, so that it cannot be read as part of the `___` that stands for `/`. A letter outside ASCII SHALL count as safe. When the garden's `logseq/config.edn` sets the top-level key `:lsg/url-safe-page-names` to `true`, the index SHALL list a `url-unsafe-page-name` warning for each page whose name is not URL-safe. A journal SHALL get no such warning. The warning's range SHALL be the value of the page's leading `title::` property, or the page's first line when it has none. Its message SHALL name the page and what makes the name unsafe. Without the key, or with `false`, the index SHALL list no such warning. The server SHALL publish the warning for an open document only, and SHALL publish it again when the setting or the page's name changes.
 
 #### Scenario: A page with a space
 
@@ -2428,9 +2428,19 @@ When the garden's `logseq/config.edn` sets the top-level key `:lsg/url-safe-page
 - **WHEN** the garden is the folder `docs/` of a git repository, the client's workspace folder is that garden, and the key is `true`
 - **THEN** a page with a space gets the warning and its quick fix works as in a garden at the repository's root
 
+#### Scenario: A comma that the URL encodes
+
+- **WHEN** the key is `true` and a client opens the page `Link a Page, Follow It`
+- **THEN** its warning's message ends `it has a space and ,`
+
+#### Scenario: A letter outside ASCII
+
+- **WHEN** the key is `true` and a client opens the page `Person/Grégory-Pakosz`
+- **THEN** it receives no `url-unsafe-page-name` warning
+
 ### Requirement: Offer a rename to a URL-safe name as a quick fix
 
-For `textDocument/codeAction`, the server SHALL answer for a `url-unsafe-page-name` warning when the requested range touches the warning's range or the start of the warning's line, so a cursor on `title::` finds the warning. The server SHALL suggest a name built from each segment of the page's name between `/`: `#` after a letter `A` to `G` that starts a word and ends it becomes `-sharp`, `?` and `"` are dropped, a `:` before white space or the segment's end is dropped, and the remaining words, split at white space and without words made only of hyphens, are joined with `-`. When the suggestion is not URL-safe or leaves a segment empty, the server SHALL offer no action for the warning.
+For `textDocument/codeAction`, the server SHALL answer for a `url-unsafe-page-name` warning when the requested range touches the warning's range or the start of the warning's line, so a cursor on `title::` finds the warning. The server SHALL suggest a name built from each segment of the page's name between `/`. In each segment, the server SHALL write a word made of a letter `A` to `G` and `#`, such as `G#`, as `G-sharp`; drop every `?`, `"`, `,`, `'`, `!`, `(` and `)`; drop a `:` that comes before white space or the end of the segment; and join the remaining words with `-`, after splitting at white space and leaving out words made only of hyphens. When the suggestion is not URL-safe or leaves a segment empty, the server SHALL offer no action for the warning.
 
 Otherwise the server SHALL answer with one preferred action of the kind `quickfix`, titled `Rename page to <name>`, or `Merge page into <name>` when the rename merges the page into another page, whose `edit` is the workspace edit `textDocument/rename` gives for that page and name. When the rename is refused, or the client lacks a resource operation the edit needs, the server SHALL send the action with `disabled.reason` set to the rename's error message to a client that lists `codeAction.disabledSupport`, and SHALL leave it out for any other client. After a merge from the page's own document, the server SHALL show the page that received the blocks, as it does after a rename.
 
@@ -2463,6 +2473,11 @@ Otherwise the server SHALL answer with one preferred action of the kind `quickfi
 
 - **WHEN** another page writes `alias:: Pear-tart` and a client that lists `codeAction.disabledSupport` asks for code actions on the warning of `Pear tart`
 - **THEN** the answer holds `Rename page to Pear-tart` with a `disabled.reason` that starts `cannot rename:`, and a client without `disabledSupport` gets no action for the warning
+
+#### Scenario: Drop a comma
+
+- **WHEN** a client asks for code actions on the warning of the page `Link a Page, Follow It`
+- **THEN** the answer holds `Rename page to Link-a-Page-Follow-It`
 
 ### Requirement: Open a page by a name that is not URL-safe
 
@@ -2519,3 +2534,37 @@ The words that `mise run lsp:replay` and `mise run lsp:journeys` type for a bloc
 
 - **WHEN** the journey samples the block `Widen Grid [CTRL][2] [CMD][2]`
 - **THEN** it types `Widen Grid CTRL 2 CMD 2`, one word at a time, and the menu lists the block
+
+### Requirement: Name a pasted file and its link as Logseq does
+
+The `initialize` response SHALL list `lsg.assetLink` in `executeCommandProvider.commands`. For `workspace/executeCommand` with that command and an argument object holding `textDocument` with the URI of a file of the garden and `fileName`, the name of the file being pasted, the server SHALL answer with:
+
+- `path`: `assets/<name>` relative to the garden root, where `<name>` is the name Logseq 0.10.15's `save-assets!` gives the first file of a paste ([editor.cljs#L1405-L1419](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L1405-L1419)): the file name's stem with each space, `%` and `/` replaced by `_`, then `_`, the current time in milliseconds since the Unix epoch and `_0`, with each run of `_` collapsed into one, then the extension;
+- `uri`: the URI of that file;
+- `link`: the link Logseq's `upload-asset` inserts ([editor.cljs#L1515-L1559](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L1515-L1559), [assets.cljs#L117-L127](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/assets.cljs#L117-L127)): `[<fileName>](<path>)`, where `<path>` runs from the document's folder to the file and is not percent-encoded.
+
+The link SHALL start with `!` when the file's extension, in any letter case, is `pdf` or one of Logseq 0.10.15's image, audio or video formats. Logseq's link test leaves out `mkv`, `wma` and `ogg`, so their links start without `!`.
+
+The extension SHALL be the part of the name from its last `.` when that part is one of the formats Logseq lists in `extname-of-supported?` ([config.cljs#L112-L147](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/config.cljs#L112-L147), with the text formats of [graph_parser/config.cljs#L61-L64](https://github.com/logseq/logseq/blob/0.10.15/deps/graph-parser/src/logseq/graph_parser/config.cljs#L61-L64)), and otherwise the part from the first `.` after the name's first character. The server SHALL write no file and create no folder. It SHALL answer with an error when `fileName` is missing, empty or not a string, and when the URI is outside the garden.
+
+The command creates no page: it names a file in `assets/`, and Logseq reads no page from that folder. The command always names a file in `assets/`, even when `:assets/alias-dirs` in `logseq/config.edn` sends that extension to another folder.
+
+#### Scenario: A screenshot pasted into a journal
+
+- **WHEN** a client runs `lsg.assetLink` with `{"textDocument": {"uri": <journals/2026_01_02.md>}, "fileName": "image.png"}` in the LSP fixture garden at a time `<ms>` milliseconds since the Unix epoch
+- **THEN** the answer holds `path` `assets/image_<ms>_0.png`, the URI of that file, and `link` `![image.png](../assets/image_<ms>_0.png)`, and the garden has no new file
+
+#### Scenario: A name with spaces and a non-image file
+
+- **WHEN** a client runs `lsg.assetLink` from `pages/Recipes.md` with `fileName` `My  notes%2.txt`
+- **THEN** `path` is `assets/My_notes_2_<ms>_0.txt` and `link` is `[My  notes%2.txt](../assets/My_notes_2_<ms>_0.txt)`, with no `!`
+
+#### Scenario: A page in a subfolder of pages
+
+- **WHEN** a client runs `lsg.assetLink` from `pages/archive/Old.md` with `fileName` `image.png`
+- **THEN** `link` is `![image.png](../../assets/image_<ms>_0.png)`
+
+#### Scenario: A missing file name
+
+- **WHEN** a client runs `lsg.assetLink` with `{"textDocument": {"uri": <pages/Recipes.md>}, "fileName": ""}`
+- **THEN** the server answers with an error
