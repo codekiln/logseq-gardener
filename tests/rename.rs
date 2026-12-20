@@ -64,7 +64,10 @@ fn a_rename_rewrites_the_garden_as_the_expected_copy() {
 #[test]
 fn a_dry_run_lists_the_same_files_and_writes_nothing() {
     let garden = Garden::copy_of(&fixture("before"));
-    let dry = lsg(&garden.root, &["rename", "--dry-run", "Fruit", "Sweet Produce"]);
+    let dry = lsg(
+        &garden.root,
+        &["rename", "--dry-run", "Fruit", "Sweet Produce"],
+    );
     assert!(dry.status.success(), "{dry:?}");
     garden.assert_same_as(&fixture("before"));
     assert!(text(&dry.stderr).contains("Nothing was written."));
@@ -117,8 +120,14 @@ fn a_namespace_parent_with_no_file_renames_its_children() {
 fn a_second_rename_keeps_redirects_direct() {
     let garden = namespace_garden();
     for (old, new) in [
-        ("lsg/How To/Install with mise", "lsg/How-To/Install-with-mise"),
-        ("lsg/How-To/Install-with-mise", "lsg/Guide/Install-with-mise"),
+        (
+            "lsg/How To/Install with mise",
+            "lsg/How-To/Install-with-mise",
+        ),
+        (
+            "lsg/How-To/Install-with-mise",
+            "lsg/Guide/Install-with-mise",
+        ),
     ] {
         let result = lsg(&garden.path("pages"), &["rename", old, new]);
         assert!(result.status.success(), "{result:?}");
@@ -128,7 +137,10 @@ fn a_second_rename_keeps_redirects_direct() {
         config.contains("{\"Old Install\" \"lsg/Guide/Install-with-mise\"\n                 \"Elsewhere\" \"Home\"}"),
         "{config}"
     );
-    assert!(config.contains("\"lsg/Guide/Install-with-mise\"]"), "{config}");
+    assert!(
+        config.contains("\"lsg/Guide/Install-with-mise\"]"),
+        "{config}"
+    );
     assert!(
         garden
             .path("pages/lsg___Guide___Install-with-mise.md")

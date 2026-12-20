@@ -21,7 +21,7 @@ Each new name is the old name with a hyphen in place of each space and every let
 
 Each place below links a docs page by its title, its file name or its URL, so each one changes with the rename or keeps working through a redirect.
 
-- **Docs garden.** Page links, `tags::` values (every page carries a `Diataxis/...` kind tag), `alias::` values, embeds, and `:favorites` and `:default-home` in `logseq/config.edn`. `lsg rename` rewrites all of these except `:favorites`, which `lsg`'s rename does not update yet.
+- **Docs garden.** Page links, `tags::` values (every page carries a `Diataxis/...` kind tag), `alias::` values, embeds, and `:favorites` and `:default-home` in `logseq/config.edn`. `lsg rename` rewrites all of these, `:favorites` included.
 - **Help text.** `src/help.rs` links pages through `docs::page_link`, and `tests/publish.rs`, `tests/docs_links.rs` and `src/docs.rs` assert the `%20` URLs. Released `lsg` binaries print these URLs and cannot be changed, which is the main reason for redirects.
 - **Repository text.** `README.md`, `CONTRIBUTING.md`, `THIRD_PARTY_NOTICES.md`, `fnox.toml`, `.github/workflows/ci.yml`, `.rulesync/rules/` and `.rulesync/skills/` (and the files RuleSync generates from them, including `CLAUDE.md`, which names `lsg/How To/Finish an OpenSpec Change After Merge`), `.mise/tasks/`, `scripts/`, `docs/`, `experiments/`, and comments in `crates/logseq-gardener-sdk/`. Current specs under `openspec/specs/` and the open change `cut-ci-minutes` name pages too.
 - **Archived OpenSpec changes.** They name pages in many files. They record what was true when each change merged, so they keep the old names.
@@ -75,6 +75,10 @@ A worker renames the docs pages with `lsg rename`, namespace parents first. Rena
 
 Alternatives considered: driving `lsg lsp` from headless Neovim, as `mise run lsp:nvim-check` does, needs no new command but makes Neovim a requirement for a batch rename; a one-off script that edits files would repeat the rename rules outside `lsg`, which codekiln asked to avoid in [Issue #1062 · Rename the docs site's pages to hyphenated names, so each URL matches its page name](https://github.com/codekiln/logseq-gardener/issues/1062). A command also gives codekiln's later conversion of the encode garden a tool that agents and scheduled tasks can run.
 
+### `lsg rename` updates `:favorites` in place
+
+Logseq 0.10.15 updates `:favorites` when it renames a page: [`rename-page-aux` in `page.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/page.cljs#L507-L510) removes the old name and puts the new name, in lower case, at the front of the list. `lsg rename` gives the entry the page's new name, as written, in the entry's own place, and renames the entries for pages under a renamed namespace too. Keeping the place keeps the order a person chose, which a batch rename of many pages would otherwise reverse, and keeping the case matches how the name is written everywhere else. A merge leaves `:favorites` alone, as Logseq's `merge-pages!` does.
+
 ### `lsg publish` reports page names that are not URL-safe when `:lsg/url-safe-page-names` is on
 
 With `:lsg/url-safe-page-names true`, `lsg publish` reports one diagnostic for each page it publishes whose name is not URL-safe, naming the page and the name `url_safe_name` suggests. The docs site build already fails on any diagnostic, so CI enforces the rule with no new task, and any garden that sets the key gets the same check from the same line that turns on the editor warning.
@@ -117,7 +121,6 @@ If the `lsg rename` pull request is late, the docs rename can use the editor's r
 ## Risks / Trade-offs
 
 - [A rename misses a reference written as plain text, such as a page name in a code block or a URL in prose] → after the rename, search the repository for each old title, file name and `%20` URL outside the archive, and `tests/docs_links.rs` checks every help link against the built site.
-- [`:favorites` keeps old names] → The `lsg rename` pull request checks whether Logseq 0.10.15's `rename!` updates `:favorites`. If it does, `lsg rename` updates `:favorites` too; otherwise the docs rename edits `:favorites` by hand.
 - [Two pull requests rename or add docs pages at the same time] → The docs rename lands in one pull request, and the publisher check fails CI for any page with a space that merges after it.
 - [The redirect list grows] → entries cost one small file each, and an entry can be removed once nothing links the old URL.
 

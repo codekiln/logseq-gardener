@@ -122,7 +122,9 @@ fn document(path: &[&str], programmatic: bool) -> Vec<Section> {
             .iter_mut()
             .find(|s| s.section == "permissions")
             .unwrap()
-            .content = "Requires read and write access to the garden; --dry-run requires read access only.".into();
+            .content =
+            "Requires read and write access to the garden; --dry-run requires read access only."
+                .into();
         sections.iter_mut().find(|s| s.section == "output").unwrap().content = "Prints each file the rename changes, one per line and relative to the garden: a file it edits as its path, a file it renames as OLD-PATH -> NEW-PATH, and a file a merge deletes with (deleted) after it. Stderr then says how many files changed. JSON reports format_version 1, command_path [rename], from, to, graph, dry_run, files (each with path, new_path, replacements, renamed and deleted), pages (each page file that gets a new title, with path, from and to) and merges. Exit 1 means the rename was refused or failed, with the reason on stderr: OLD matches no page, NEW is empty, holds a line break, spells a journal date or belongs to another page through an alias, a file is in the way, a journal without a file was named, or a file changed after the garden was read. A refused rename changes no file. Exit 2 means invalid arguments or no garden found.".into();
         sections.push(Section { level: 2, title: "Limitations", section: "limitations", content: "A name written in plain text, a code block or a URL keeps the old name, and so do queries and settings in logseq/config.edn other than :default-home, :favorites and :lsg/redirects. A name written with one of the page's aliases stays as written. Logseq moves a renamed favorite to the front of :favorites in lower case; lsg rename keeps its place and letter case. If writing fails part way, the files written so far keep their changes; run the command from a clean git checkout to undo with git.".into() });
     } else if !version && !lsp {

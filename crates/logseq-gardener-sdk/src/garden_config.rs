@@ -471,7 +471,9 @@ impl Reader<'_> {
             };
             self.whitespace();
             match &key {
-                Form::Atom(key) if key == ":favorites" && self.input.get(self.pos) == Some(&b'[') => {
+                Form::Atom(key)
+                    if key == ":favorites" && self.input.get(self.pos) == Some(&b'[') =>
+                {
                     self.pos += 1;
                     loop {
                         self.whitespace();
@@ -486,7 +488,9 @@ impl Reader<'_> {
                         self.string_item(ConfigSetting::Favorites, found)?;
                     }
                 }
-                Form::Atom(key) if key == ":lsg/redirects" && self.input.get(self.pos) == Some(&b'{') => {
+                Form::Atom(key)
+                    if key == ":lsg/redirects" && self.input.get(self.pos) == Some(&b'{') =>
+                {
                     self.pos += 1;
                     while self.map_key().is_some() {
                         self.whitespace();
@@ -759,14 +763,24 @@ mod tests {
         let found = renamable_names(text);
         let names: Vec<(ConfigSetting, &str, &str)> = found
             .iter()
-            .map(|name| (name.setting, name.name.as_str(), &text[name.start..name.end]))
+            .map(|name| {
+                (
+                    name.setting,
+                    name.name.as_str(),
+                    &text[name.start..name.end],
+                )
+            })
             .collect();
         assert_eq!(
             names,
             [
                 (ConfigSetting::Favorites, "Fruit", "\"Fruit\""),
                 (ConfigSetting::Favorites, "Fruit/Apple", "\"Fruit/Apple\""),
-                (ConfigSetting::Redirects, "New \"One\"", "\"New \\\"One\\\"\""),
+                (
+                    ConfigSetting::Redirects,
+                    "New \"One\"",
+                    "\"New \\\"One\\\"\""
+                ),
             ]
         );
         assert!(renamable_names("{:favorites [\"a\"").is_empty());

@@ -82,7 +82,14 @@ pub fn run(request: Request, format: Format) -> Result<Response, Failure> {
         plan.apply(&root)
             .map_err(|error| failure(format!("the rename stopped: {error}"), 1))?;
     }
-    Ok(report(&request.old, &request.new, request.dry_run, &root, &plan, format))
+    Ok(report(
+        &request.old,
+        &request.new,
+        request.dry_run,
+        &root,
+        &plan,
+        format,
+    ))
 }
 
 fn report(
