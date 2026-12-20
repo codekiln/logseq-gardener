@@ -17,7 +17,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			- Look at the end of this page, under What You've Learned. Each answer is folded: you see the line `Answer` and not the answer under it. You'll unfold one in step 5.
 		- ### 1. Find a keymap by what it does
 			- Press `<Space>sk`, for **s**earch **k**eymaps ([LazyVim's keymaps](https://www.lazyvim.org/keymaps#general)). A picker lists every keymap with its description.
-			- Type `unlinked`. The first keymap in the list is `\u`, Unlinked references, from [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/03-See-What-Links-Here]], and the window on the right shows its details. Press `Esc` to close the picker without running it.
+			- Type `unlinked`. The first keymap in the list is `\u`, Unlinked references, from [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/03-See-What-Links-Here]], and the window on the right shows its details:
 				- ```text
 				  ╭───────────────── Keymaps ──────────────────╮╭────────────────────────────────────╮
 				  │ unlinked                                   ││ {                                  │
@@ -28,6 +28,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				  │ …                                          ││ }                                  │
 				  ╰────────────────────────────────────────────╯╰────────────────────────────────────╯
 				  ```
+			- Press `Esc` to close the picker without running `\u`.
 			- I use `<Space>sk` more than any cheat sheet. When I forget a key, I type what it does, and the picker lists the keymaps whose description matches.
 		- ### 2. Open a page by its name
 			- Press `\p`, for **p**age. `\` is LazyVim's [[lsg/Local-Leader]], as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/03-See-What-Links-Here]]. The command line opens in a box in the middle of the screen with `Lsg page ` already typed, and a menu lists the graph's page names as you type.
@@ -42,7 +43,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			- Type `Learned` and press Enter. The cursor is on `## What You've Learned`, near the end of the page. Press `Ctrl-o` to come back.
 			- `<Space>sS`, with a capital `S`, searches the names of every page and journal of the graph instead, in a picker with a preview. I use it when I want to read a page before I open it, and `\p` when I know where I'm going.
 		- ### 5. Fold and unfold blocks
-			- Press `G` to go to the last line of this page, then `k`. The cursor is on the folded `Answer` under the question What does `zc` change besides the window?
+			- Press `G`, then `k`. The cursor is on the folded `Answer` under the last recall question, which asks what `zc` changes besides the window.
 			- Press `zo`, for fold **o**pen. The answer appears, and the line `collapsed:: true` under `Answer` is gone: logseq-gardener removed it from the page. Press `zc`, for fold **c**lose, and the answer folds again. logseq-gardener has written `collapsed:: true` back inside the fold, so the next time the page opens, in Logseq or in Neovim, the answer is folded.
 			- `za` opens a closed fold and closes an open one. I know no mnemonic for its `a`; it's the fold key I use most, because I don't have to check which state the fold is in. In Vim, `z` starts every fold command; I picture a sheet of paper folded into a z ([`:help fold-commands`](https://vimhelp.org/fold.txt.html#fold-commands)).
 			- Press `zM`, for fold **m**ore. Every block folds into the line `- # Tutorial: Find a Page, a Keymap and a Fold`, the page's properties fold into the `tags::` line above it, and logseq-gardener writes `collapsed:: true` under the title line. Press `zR`, for fold **r**educe, and every fold in the window opens.
