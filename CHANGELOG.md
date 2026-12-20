@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.150](https://github.com/codekiln/logseq-gardener/compare/v0.0.149...v0.0.150) - 2026-12-20
+
+- Added `Tab` and `Shift-Tab` in normal mode to indent and outdent the block under the cursor with its children, as Logseq does on a selected block, and `.` to repeat the move on another block (#1299)
+- Added `lsg rename OLD NEW`, which renames a page and every link, tag, embed and property value that names it on disk, with `--dry-run` to preview (#1274)
+- Added a diagnostic in `lsg publish` for each page name that is not URL-safe, with a suggested name, when `logseq/config.edn` sets `:lsg/url-safe-page-names true` (#1275)
+- Added `:lsg/redirects` in `logseq/config.edn`: with `--readable-urls --redirect-old-urls`, `lsg publish` writes a page at each listed old page name's address that opens the current page (#1276)
+- Changed `Ctrl-i` in a Logseq page to indent the block in a terminal that sends `Ctrl-i` and `Tab` as the same key; in Ghostty, kitty, or tmux with `extended-keys on`, `Ctrl-i` still jumps forward (#1299)
+- Changed the URL-safe rule in `lsg lsp` and `lsg publish` to flag every ASCII character a readable URL percent-encodes, such as `,`, `'` and `(` (#1275)
+
 ## [0.0.149](https://github.com/codekiln/logseq-gardener/compare/v0.0.148...v0.0.149) - 2026-12-20
 
 - No changes for people who use `lsg`; the developers changed only how `lsg` is built and tested

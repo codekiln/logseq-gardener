@@ -92,7 +92,8 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				  │ - Nest this under it
 				  ```
 			- `Tab` nests a block under the block above it, together with the block's children. `Shift-Tab` lifts it back out. Try both and end with the block nested. Keep these two blocks; lesson 03 adds links to them.
-			- Both keys work in Insert mode, as in Logseq, where you press them while you edit a block.
+			- Both keys work in Insert mode, as in Logseq, where you press them while you edit a block. They also work in Normal mode, like Logseq's Tab on a block you selected with `Esc`. Press `Esc`, then `Shift-Tab` and `Tab`, and the block comes out and goes back in with your cursor still on its text.
+			- In Normal mode, `.` (Vim) repeats the last `Tab` on the block under the cursor, the way it repeats any change. I nest a run of blocks with `Tab`, `j`, `.`, `j`, `.`.
 		- ### 5. Save the journal
 			- Press `Esc` to go back to Normal mode, then type `:wall` (Vim) and press Enter to save all your changes at once. Vim calls saving "writing", so `:wall` is **w**rite **all**. The bottom line names the file:
 				- ```text
@@ -113,5 +114,5 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			- Which key nests a block under the one above it?
 				- Answer
 				  collapsed:: true
-					- `Tab` (logseq-gardener), while you type in the block.
+					- `Tab` (logseq-gardener), while you type in the block or in Normal mode.
 		- Next: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/06-Link-a-Page-Follow-It-and-Come-Back]].

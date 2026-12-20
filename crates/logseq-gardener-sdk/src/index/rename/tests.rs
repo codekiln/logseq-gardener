@@ -305,6 +305,37 @@ fn the_home_page_in_the_config_follows_the_rename() {
 }
 
 #[test]
+fn favorites_and_redirect_targets_in_the_config_follow_the_rename() {
+    let config = "{:file/name-format :triple-lowbar\n :favorites [\"Other\" \"fruit\" \"Fruit/Apple\" :fruit]\n :lsg/redirects {\"Fruit\" \"Other\" \"Old Apple\" \"Fruit/Apple\" \"Old\" \"FRUIT\"}}\n";
+    let garden = Garden::with_config(
+        config,
+        &[
+            ("pages/Fruit.md", "- hi\n"),
+            ("pages/Fruit___Apple.md", "- An apple.\n"),
+            ("pages/Other.md", "- other\n"),
+        ],
+    );
+    let index = garden.load();
+    let plan = index.rename_page(&page("pages/Fruit.md"), "Crop").unwrap();
+    assert_eq!(
+        outcome(&plan).get(CONFIG_PATH).map(String::as_str),
+        Some(
+            "{:file/name-format :triple-lowbar\n :favorites [\"Other\" \"Crop\" \"Crop/Apple\" :fruit]\n :lsg/redirects {\"Fruit\" \"Other\" \"Old Apple\" \"Crop/Apple\" \"Old\" \"Crop\"}}\n"
+        )
+    );
+
+    // A merge leaves :favorites as it is, as Logseq's merge-pages! does, and still points
+    // a redirect at the page that remains.
+    let plan = index.rename_page(&page("pages/Fruit.md"), "other").unwrap();
+    assert_eq!(
+        outcome(&plan).get(CONFIG_PATH).map(String::as_str),
+        Some(
+            "{:file/name-format :triple-lowbar\n :favorites [\"Other\" \"fruit\" \"Fruit/Apple\" :fruit]\n :lsg/redirects {\"Fruit\" \"Other\" \"Old Apple\" \"Fruit/Apple\" \"Old\" \"Other\"}}\n"
+        )
+    );
+}
+
+#[test]
 fn refuses_names_that_cannot_be_given() {
     let garden = Garden::new(&[
         ("pages/A.md", "alias:: Ay\n\n- [[B]] [[ghost]] [[A/x]]\n"),

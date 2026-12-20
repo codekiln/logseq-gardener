@@ -6,16 +6,16 @@
 
 ## 2. `lsg rename`
 
-- [ ] 2.1 Add the `rename` command with `--graph`, `--dry-run` and `--format json`, applying the plan of `GardenIndex::rename_page` to disk, with help text and a section on the command-line reference page
-- [ ] 2.2 Test the fixture rename, a namespace parent with no file, a refusal and a dry run in `tests/`
-- [ ] 2.3 Rewrite `:lsg/redirects` targets that name the renamed page or a page under its namespace, with a test that renames a page a second time
-- [ ] 2.4 Check whether Logseq 0.10.15's `rename!` updates `:favorites`; if it does, make the rename plan update `:favorites`, otherwise record the answer in the design
+- [x] 2.1 Add the `rename` command with `--graph`, `--dry-run` and `--format json`, applying the plan of `GardenIndex::rename_page` to disk, with help text and a section on the command-line reference page
+- [x] 2.2 Test the fixture rename, a namespace parent with no file, a refusal and a dry run in `tests/`
+- [x] 2.3 Rewrite `:lsg/redirects` targets that name the renamed page or a page under its namespace, with a test that renames a page a second time
+- [x] 2.4 Check whether Logseq 0.10.15's `rename!` updates `:favorites`; if it does, make the rename plan update `:favorites`, otherwise record the answer in the design
 
 ## 3. Publisher check and wider URL-safe rule
 
-- [ ] 3.1 Widen `unsafe_parts` and `url_safe_name` to the ASCII characters the readable URL encodes, with the language-server scenarios
-- [ ] 3.2 Report the URL-safe diagnostic from `lsg publish` when the key is `true`, with a test for each page case in the `local-static-publishing` delta
-- [ ] 3.3 Run the check on a copy of the docs garden with the key set and confirm it lists the pages in `rename-map.tsv`
+- [x] 3.1 Widen `unsafe_parts` and `url_safe_name` to the ASCII characters the readable URL encodes, with the language-server scenarios
+- [x] 3.2 Report the URL-safe diagnostic from `lsg publish` when the key is `true`, with a test for each page case in the `local-static-publishing` delta
+- [x] 3.3 Run the check on a copy of the docs garden with the key set and confirm it lists the pages in `rename-map.tsv`
 
 ## 4. Redirects from old page names
 
@@ -26,7 +26,7 @@
 ## 5. Rename the docs pages ([Issue #1062 · Rename the docs site's pages to hyphenated names, so each URL matches its page name](https://github.com/codekiln/logseq-gardener/issues/1062))
 
 - [ ] 5.1 Run `lsg rename` on each namespace parent in `rename-map.tsv`, then on each page under it by the title it has after the parent's rename, and check each file name against the map
-- [ ] 5.2 Set `:lsg/url-safe-page-names true` and `:lsg/redirects` with every old title and `lsg/How To/Edit a Garden in Neovim`, remove that alias, and update `:favorites`
+- [ ] 5.2 Set `:lsg/url-safe-page-names true` and `:lsg/redirects` with every old title and `lsg/How To/Edit a Garden in Neovim`, and remove that alias
 - [ ] 5.3 Set `:journal/page-title-format "yyyy-MM-dd"`, add each journal's earlier title, such as `Dec 18th, 2026`, to `:lsg/redirects`, and confirm the built site publishes each journal at its `yyyy-MM-dd` URL
 - [ ] 5.4 Pass `--redirect-old-urls` in `.mise/tasks/docs/site`
 - [ ] 5.5 Update page names and URLs in `src/help.rs`, `src/docs.rs`, `tests/`, `README.md`, `CONTRIBUTING.md`, `THIRD_PARTY_NOTICES.md`, `fnox.toml`, `.github/`, `.rulesync/` (then `rulesync generate`), `.mise/tasks/`, `scripts/`, `docs/`, `experiments/`, crate comments, `openspec/specs/` and open changes, leaving `openspec/changes/archive/` as written
