@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+#MISE description="Check the Changelog section of a pull request description"
+#USAGE flag "--title <title>" required=#true help="Pull request title, which says whether the section is required"
+#USAGE flag "--body-file <path>" required=#true help="File holding the pull request description"
+set -euo pipefail
+
+# .rulesync/rules/changelog.md says how to write the section.
+exec python3 scripts/release/changelog.py check --title "${usage_title:?}" --body-file "${usage_body_file:?}"
