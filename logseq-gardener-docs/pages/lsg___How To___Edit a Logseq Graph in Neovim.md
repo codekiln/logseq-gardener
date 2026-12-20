@@ -76,7 +76,7 @@ see-also:: [[lsg/Ref/Command Line]], [[lsg/Ref/Language Server/Performance]], [[
 				    },
 				  }
 				  ```
-			- The keys take the names `journal_today`, `journal_tomorrow`, `journal_yesterday`, `journal_next`, `journal_previous`, `page`, `page_beside`, `hierarchy`, `unlinked`, `ref`, `embed`, `copy_link`, `link_menu`, `link_inside`, `link_around`, `task`, `priority_a`, `priority_b`, `priority_c` and `image`. These options are on unless you turn them off:
+			- The keys take the names `journal_today`, `journal_tomorrow`, `journal_yesterday`, `journal_next`, `journal_previous`, `page`, `page_beside`, `hierarchy`, `unlinked`, `ref`, `embed`, `copy_link`, `link_menu`, `link_inside`, `link_around`, `task`, `priority_a`, `priority_b`, `priority_c`, `image`, `toggle_strikethrough`, `toggle_highlight` and `toggle_codelens`. These options are on unless you turn them off:
 				- `fold`: fold by block, close the blocks that write `collapsed:: true` when a page opens, and write or remove that line when a fold key closes or opens a block;
 				- `inlay_hints`: show a referenced block's text after the reference;
 				- `codelens`: show the count of pages under a namespace page on its first line;
@@ -87,6 +87,16 @@ see-also:: [[lsg/Ref/Command Line]], [[lsg/Ref/Language Server/Performance]], [[
 				- `hide_path_source`: turn off blink.cmp's file path completion in a graph, where the server completes links to asset files;
 				- `hide_snippets_source`: turn off blink.cmp's snippets in a graph, where LazyVim's Markdown snippets, such as `strikethrough` for the word `thought`, would take the Enter that starts a new block.
 				- `exclude_markdown_tools`: keep Marksman and LazyVim's markdownlint linter out of a Logseq graph, a folder that holds `logseq/config.edn`, where they report Logseq's own Markdown as errors. Markdown files outside a Logseq graph, such as an Obsidian vault, keep both.
+			- Turn the line through finished tasks, Logseq's highlights and the page counts on namespace pages off and on while you work, the way LazyVim's `<leader>u` keys turn spelling or wrapping off and on. In a Logseq graph buffer, `<leader>uX` turns the line through finished tasks off and on, and `<leader>uH` does the same for Logseq's highlights. The page counts have no key until you set `toggle_codelens` in `keys`. With snacks.nvim, which LazyVim installs, which-key shows whether each switch is on.
+				- snacks.nvim names these switches `lsg_strikethrough`, `lsg_highlight` and `lsg_codelens`. Zen mode, `<leader>uz` in LazyVim, sets each switch you list in its `toggles` table while Zen is open, and puts it back when Zen closes. For a quieter page while you write:
+				- ```lua
+				  {
+				    "folke/snacks.nvim",
+				    opts = {
+				      zen = { toggles = { lsg_codelens = false, lsg_strikethrough = false } },
+				    },
+				  }
+				  ```
 			- When your own config sets a `root_dir` for Marksman, it replaces the plugin's. Start it with the plugin's test for a Logseq graph, so Marksman stays out of Logseq graphs:
 				- ```lua
 				  vim.lsp.config("marksman", {

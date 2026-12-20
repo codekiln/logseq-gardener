@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+#MISE description="Print, as a JSON list, the keys and :Lsg commands lsg's Neovim plugin adds with its defaults, read from the plugin in headless Neovim"
+#USAGE flag "-h --help" help="Show task help"
+set -euo pipefail
+root=$(git rev-parse --show-toplevel)
+# Ask the plugin itself, so the list follows its Lua tables, whatever their layout.
+nvim --clean -l /dev/stdin <<LUA
+vim.opt.runtimepath:prepend("$root")
+local keys = {}
+for _, lhs in pairs(require("lsg").defaults.keys) do
+  if lhs then
+    table.insert(keys, lhs)
+  end
+end
+vim.list_extend(keys, require("lsg.fold").keys)
+for name in pairs(require("lsg.commands").subcommands) do
+  table.insert(keys, ":Lsg " .. name)
+end
+table.sort(keys)
+io.stdout:write(vim.json.encode(keys) .. "\n")
+LUA
