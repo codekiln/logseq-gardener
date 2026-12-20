@@ -162,8 +162,8 @@ fn page_maturity_entries_hold_the_stage_the_property_names() {
     ] {
         assert_eq!(entry(&site, title), json!({"stage": stage}), "{title}");
     }
-    // No property, an unknown value, several values and a block's property give no entry, so the
-    // browser imports no plugin code there.
+    // The plugin writes no entry for a page with no property, an unknown value, several values
+    // or a property on a later block, so the browser imports no plugin code there.
     for title in [
         "Notes/Plain",
         "Notes/Ripe",
