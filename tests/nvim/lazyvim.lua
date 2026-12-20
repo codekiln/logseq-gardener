@@ -81,6 +81,15 @@ if not vim.deep_equal(after, { "- Apple", "  id:: 1234", "- Quince", "- Pear" })
   fail("Enter in LazyVim left\n" .. table.concat(after, "\n"))
 end
 say("Enter at the end of - Apple opens the new block after its id:: line")
+-- Shift+Enter adds a line to the block, with blink.cmp's Enter mapping in place.
+vim.api.nvim_buf_set_lines(0, 0, -1, false, { "- Apple", "- Pear" })
+vim.api.nvim_win_set_cursor(0, { 1, 0 })
+vim.api.nvim_feedkeys(vim.keycode("A<S-CR>more<Esc>"), "mtx", false)
+after = vim.api.nvim_buf_get_lines(0, 0, -1, false)
+if not vim.deep_equal(after, { "- Apple", "  more", "- Pear" }) then
+  fail("Shift+Enter in LazyVim left\n" .. table.concat(after, "\n"))
+end
+say("Shift+Enter at the end of - Apple adds a line to the block")
 -- `.` after `o` opens the new block after the properties of the block it runs on.
 vim.api.nvim_buf_set_lines(0, 0, -1, false, { "- Apple", "  id:: 1", "- Plum", "  id:: 2" })
 vim.api.nvim_win_set_cursor(0, { 1, 0 })

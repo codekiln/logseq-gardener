@@ -72,6 +72,7 @@ see-also:: [[lsg/How To/Edit a Logseq Graph in Neovim]], [[lsg/Tutorial/Neovim/F
 		- | Task | LazyVim | In Logseq |
 		  | --- | --- | --- |
 		  | Start a new block | `o`, or Enter in insert mode | Enter |
+		  | Add a line to the current block | `Shift-Enter` in insert mode, or `Alt-Enter` | Shift+Enter |
 		  | Indent or outdent a block with its children | `Tab`, `Shift-Tab` in insert mode | `Tab`, `Shift-Tab` |
 		  | Move a block with its children down or up | `Alt-j`, `Alt-k` | `Mod-Shift-Down`, `Mod-Shift-Up` |
 	- ## Fold the outline
