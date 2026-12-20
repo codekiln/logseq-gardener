@@ -22,7 +22,7 @@ None.
 
 - `crates/logseq-gardener-sdk/src/site/render.rs` and `outline.css`, and their tests.
 - `.mise/tasks/task-classes/browser-test` and `.github/workflows/ci.yml`.
-- `logseq-gardener-docs`: `lsg/How To/Customize a Published Site`, `lsg/Plugin-System-Analysis` and a journal entry.
+- `logseq-gardener-docs`: `lsg/How-To/Customize-a-Published-Site`, `lsg/Plugin-System-Analysis` and a journal entry.
 
 ## Citations
 

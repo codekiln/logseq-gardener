@@ -25,4 +25,4 @@ Alternatives considered:
 
 ## Risks / Trade-offs
 
-- [A garden's stylesheet that targeted `.task-done` stops matching] → Only lsg's site used `task-done`, so no Logseq stylesheet targets it. A person who wrote a rule for it changes the selector to `.done, .canceled, .cancelled`, which [lsg/How To/Customize a Published Site](https://codekiln.github.io/logseq-gardener/lsg/How%20To/Customize%20a%20Published%20Site/) and the changelog name.
+- [A garden's stylesheet that targeted `.task-done` stops matching] → Only lsg's site used `task-done`, so no Logseq stylesheet targets it. A person who wrote a rule for it changes the selector to `.done, .canceled, .cancelled`, which [lsg/How-To/Customize-a-Published-Site](https://codekiln.github.io/logseq-gardener/lsg/How%20To/Customize%20a%20Published%20Site/) and the changelog name.

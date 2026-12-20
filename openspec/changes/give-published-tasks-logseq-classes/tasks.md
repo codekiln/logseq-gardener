@@ -11,6 +11,6 @@
 
 ## 3. Documentation
 
-- [x] 3.1 Name Logseq's task classes in `lsg/How To/Customize a Published Site`
+- [x] 3.1 Name Logseq's task classes in `lsg/How-To/Customize-a-Published-Site`
 - [x] 3.2 Update `lsg/Plugin-System-Analysis`, which says the site's class is not Logseq's
 - [x] 3.3 Add a journal entry for the day
