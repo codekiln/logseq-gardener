@@ -112,7 +112,7 @@ sleep 0.5
 send g d
 on_page "$lesson03"
 sleep 2
-type_text '/Fruits\/Banana'; send Enter
+type_text '/Banana]'; send Enter
 sleep 0.5
 send g r
 await "Lsp References"
@@ -125,7 +125,7 @@ on_page "Foods___Fruits___Apple.md"
 on_line "in a smoothie"
 send C-o
 on_page "$lesson03"
-type_text '/Put the cursor on a word'; send Enter
+type_text '/Put the cursor on any word'; send Enter
 sleep 0.5
 send g r
 await "Lsp References"
@@ -137,7 +137,7 @@ on_page "$lesson"
 on_line "03-See-What-Links-Here"
 send C-o
 on_page "$lesson03"
-type_text '/Cherry\]'; send Enter
+type_text '/Cherry]'; send Enter
 sleep 0.5
 send g d
 on_page "Foods___Fruits___Cherry.md"
@@ -148,7 +148,7 @@ send Enter
 on_page "$lesson03"
 on_line "This sentence names Foods/Fruits/Cherry"
 type_text ':cclose'; send Enter
-type_text '/Fruits\]'; send Enter
+type_text '/Fruits]'; send Enter
 sleep 0.5
 send g d
 on_page "Foods___Fruits.md"
