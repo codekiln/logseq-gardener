@@ -19,7 +19,7 @@
 ## 3. Lesson 02, Follow a Link and Come Back
 
 - [ ] 3.1 Lesson 01: install, `:Lsg status`, and a last step that opens lesson 02 in the plugin's copy of the docs graph; move the practice copy out
-- [ ] 3.2 Move lessons 02 and 03 to 05 and 06, keeping each old name as an `alias::`, and list the changed URLs in the pull request. Lessons 05 and 06 link lessons 02 and 03 for `K`, `gd`, `Ctrl-o` and `gr` instead of teaching them: replace the moved lesson 06's steps for those keys with one line that links lessons 02 and 03, and mark lessons 05 and 06 "being rewritten" on the landing page
+- [ ] 3.2 Renumber lessons 02 and 03 as 05 and 06, keep each old name as an `alias::`, and list the changed URLs in the pull request. In lesson 06, keep each step that presses `K`, `gd`, `Ctrl-o` or `gr`, and replace the sentences that explain the key with a link to lesson 02 or 03. Mark lessons 05 and 06 "being rewritten" on the landing page
 - [ ] 3.3 Lesson 02 from Follow Links Between Pages: real links in the lesson page, cited `K`, "there and back" through `see-also::`, ending on `gd` to lesson 03; delete the old page and make its name an alias of lesson 02
 - [ ] 3.4 Check that `lsg publish` keeps the old Follow Links URL working through the alias; if not, file an `lsg` issue and list the changed URL in the pull request
 - [ ] 3.5 Rehearse lessons 01 and 02 in order with `mise run nvim:first-session`
