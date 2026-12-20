@@ -9,10 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.153](https://github.com/codekiln/logseq-gardener/compare/v0.0.152...v0.0.153) - 2026-12-20
 
-### Added
-
-- *(lsp)* link a file in assets/ so gx opens it from any folder (#1385)
-- *(nvim)* switch lsg's display settings with Snacks toggles and <leader>u keys (#1370)
+- Added `<leader>uX` to turn the line through finished tasks off and on, and `<leader>uH` to turn Logseq's highlights off and on, in a Logseq graph buffer (#1370)
+- Added the snacks.nvim toggles `lsg_strikethrough`, `lsg_highlight` and `lsg_codelens`: list them in Zen mode's `toggles` table, and Zen sets each while you write and puts it back when Zen closes (#1370)
+- Fixed `gx` on a link or image to a file in `assets/`, such as `[report](../assets/report.pdf)`, failing from the graph's folder; it now opens the file from any folder you started Neovim in (#1385)
 
 ## [0.0.152](https://github.com/codekiln/logseq-gardener/compare/v0.0.151...v0.0.152) - 2026-12-20
 
