@@ -1,6 +1,6 @@
 {
-  "request_id": "sha256:a5db65093b09c7ccbab95d5091667b186cb2142bfa368a2c597e27822d0c2f78",
-  "evidence_digest": "sha256:0de69454c78beecaf8e81a5ede2a29eeccf9577223daf6f6c1285e000067d032",
+  "request_id": "sha256:cfe01e7a41ff128c7e8657668c91c5a69821ae7e23e5bf76761cd4db3bd16d68",
+  "evidence_digest": "sha256:f12ccf0dd7cdeecce092b51f22d72588f3f8e671e9e3cc193164ee7dfaa8cab4",
   "skill": {
     "name": "assess-cli-help",
     "version": "1.0.0"
@@ -9,6 +9,6 @@
   "check": "clilint/help/useful-example",
   "score": 4.0,
   "messages": [],
-  "explanation": "The captured root help identifies the Markdown garden audience and its lookup, language server, publishing and version commands, then provides concrete outline and recursive-section invocations. Adjacent text explains the headings and permissions those commands return and directs readers to each command's help, including lsg lsp help for the server an editor starts. The output section names the lookup exit for an unmatched page and says where the language server's exits are listed. The examples teach an offline documentation task with an explicit result.",
+  "explanation": "The captured root help identifies the Markdown garden audience and its lookup, language server, publishing, rename and version commands, then provides concrete outline and recursive-section invocations. Adjacent text explains the headings and permissions those commands return, says that rename is the only command that writes to a garden, and directs readers to each command's help, including lsg lsp help for the server an editor starts. The output section names the lookup exit for an unmatched page and says where the language server's exits are listed. The examples teach an offline documentation task with an explicit result.",
   "assessor": "Claude"
 }
