@@ -13,7 +13,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			  ```
 		- Practice in a copy of this documentation graph
 		  collapsed:: true
-			- Choose this if you don't have a Logseq graph yet, or you'd rather type the next lessons' journal blocks and new page somewhere other than your own notes. When you delete the copy, everything you saved during the lessons goes with it.
+			- Choose this if you don't have a Logseq graph yet, or you'd rather type this lesson's journal blocks and lesson 06's new page somewhere other than your own notes. When you delete the copy, you delete everything you saved in it.
 			- This repository's `logseq-gardener-docs` folder is a Logseq graph. Clone a copy you can change freely:
 				- ```sh
 				  git clone --depth 1 https://github.com/codekiln/logseq-gardener ~/lsg-practice
