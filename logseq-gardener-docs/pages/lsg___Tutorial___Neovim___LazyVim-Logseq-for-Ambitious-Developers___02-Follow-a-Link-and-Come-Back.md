@@ -5,7 +5,6 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 - # Tutorial: Follow a Link and Come Back
 	- ## What You'll Create
 		- You'll leave this page by its links, the way you'd click through a [[lsg/Graph]] in Logseq, and come back to the line you left each time. You only read in this lesson, so the copy of the docs that lazy.nvim downloaded with the plugin stays as it came.
-		- I read a garden this way most days: I follow a link that looks interesting, read a little, and come back to where I was.
 	- ## Prerequisites
 		- [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/01-Install-lsg-in-a-Scratch-LazyVim]] is done, and its last step opened this page in Neovim.
 	- ## Learning Goals
