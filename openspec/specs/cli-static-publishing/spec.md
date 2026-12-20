@@ -59,7 +59,7 @@ The root help SHALL discover publish, and publish SHALL provide equivalent help,
 
 ### Requirement: Plugin selection from the CLI
 
-`lsg publish` SHALL accept a repeatable native-path `--plugin PATH` naming a plugin manifest and pass the manifests to the SDK's site options. A manifest error, a failing build plugin or a rejected build contribution SHALL exit one with empty stdout, a message on stderr naming the manifest or plugin and the problem, and no output directory. Publishing help SHALL describe the option, the manifest fields including the `build` section and the `plugins/<id>/` output folder, and SHALL name the `lsg/Ref/Plugin Host API` and `lsg/Ref/Build Plugin Protocol` pages with their documentation site URLs for the lifecycle and the build protocol.
+`lsg publish` SHALL accept a repeatable native-path `--plugin PATH` naming a plugin manifest and pass the manifests to the SDK's site options. A manifest error, a failing build plugin or a rejected build contribution SHALL exit one with empty stdout, a message on stderr naming the manifest or plugin and the problem, and no output directory. Publishing help SHALL describe the option, the manifest fields including the `build` section and the `plugins/<id>/` output folder, and SHALL name the `lsg/Ref/Plugin-Host-API` and `lsg/Ref/Build-Plugin-Protocol` pages with their documentation site URLs for the lifecycle and the build protocol.
 
 #### Scenario: Publish with a plugin
 
@@ -79,7 +79,7 @@ The root help SHALL discover publish, and publish SHALL provide equivalent help,
 #### Scenario: Discover plugins offline
 
 - **WHEN** a caller reads publishing help without a garden
-- **THEN** the help describes `--plugin` and its `build` section and names the `lsg/Ref/Plugin Host API` and `lsg/Ref/Build Plugin Protocol` pages with their documentation site URLs
+- **THEN** the help describes `--plugin` and its `build` section and names the `lsg/Ref/Plugin-Host-API` and `lsg/Ref/Build-Plugin-Protocol` pages with their documentation site URLs
 
 ### Requirement: Optional publication timings
 
@@ -99,7 +99,7 @@ lsg publish SHALL accept an optional --timings flag. With it, human output SHALL
 
 ### Requirement: Readable URL option
 
-`lsg publish` SHALL accept an optional `--readable-urls` flag and pass the readable layout to the SDK's site options. An unsafe or colliding title SHALL exit one with empty stdout, a message naming the pages on stderr and no output directory. Publishing help SHALL describe the flag, the folder layout, what stays at the output root and how unsafe and colliding titles fail, and SHALL name the `lsg/Ref/Publish Options` page with its documentation site URL for the layout.
+`lsg publish` SHALL accept an optional `--readable-urls` flag and pass the readable layout to the SDK's site options. An unsafe or colliding title SHALL exit one with empty stdout, a message naming the pages on stderr and no output directory. Publishing help SHALL describe the flag, the folder layout, what stays at the output root and how unsafe and colliding titles fail, and SHALL name the `lsg/Ref/Publish-Options` page with its documentation site URL for the layout.
 
 #### Scenario: Publish readable URLs
 
@@ -114,11 +114,11 @@ lsg publish SHALL accept an optional --timings flag. With it, human output SHALL
 #### Scenario: Discover readable URLs offline
 
 - **WHEN** a caller reads publishing help without a garden
-- **THEN** the help describes `--readable-urls` and the layout it writes and names the `lsg/Ref/Publish Options` page with its documentation site URL
+- **THEN** the help describes `--readable-urls` and the layout it writes and names the `lsg/Ref/Publish-Options` page with its documentation site URL
 
 ### Requirement: Old URL redirect option
 
-`lsg publish` SHALL accept an optional `--redirect-old-urls` flag and pass it to the SDK's site options. A redirect that would replace another generated file SHALL exit one with empty stdout, a message naming the page and the file on stderr and no output directory. Publishing help SHALL describe the flag, the old addresses it redirects, and SHALL name the `lsg/Ref/Publish Options` page with its documentation site URL.
+`lsg publish` SHALL accept an optional `--redirect-old-urls` flag and pass it to the SDK's site options. A redirect that would replace another generated file SHALL exit one with empty stdout, a message naming the page and the file on stderr and no output directory. Publishing help SHALL describe the flag, the old addresses it redirects, and SHALL name the `lsg/Ref/Publish-Options` page with its documentation site URL.
 
 #### Scenario: Publish with redirects
 
@@ -128,11 +128,11 @@ lsg publish SHALL accept an optional --timings flag. With it, human output SHALL
 #### Scenario: Discover redirects offline
 
 - **WHEN** a caller reads publishing help without a garden
-- **THEN** the help describes `--redirect-old-urls` and names the `lsg/Ref/Publish Options` page with its documentation site URL
+- **THEN** the help describes `--redirect-old-urls` and names the `lsg/Ref/Publish-Options` page with its documentation site URL
 
 ### Requirement: First-party plugins from the garden's configuration
 
-`lsg publish` SHALL turn on the first-party plugins the garden's `:lsg/plugins` key names, together with any `--plugin` manifests. An unknown or malformed entry, or an id shared with a manifest, SHALL exit one with empty stdout, a message on stderr naming `logseq/config.edn` and the entry, and no output directory. Publishing help SHALL describe the key, list each first-party plugin with one line on what it does, and name the `lsg/Ref/First-Party Plugins` page with its documentation site URL.
+`lsg publish` SHALL turn on the first-party plugins the garden's `:lsg/plugins` key names, together with any `--plugin` manifests. An unknown or malformed entry, or an id shared with a manifest, SHALL exit one with empty stdout, a message on stderr naming `logseq/config.edn` and the entry, and no output directory. Publishing help SHALL describe the key, list each first-party plugin with one line on what it does, and name the `lsg/Ref/First-Party-Plugins` page with its documentation site URL.
 
 #### Scenario: Turned on in config.edn
 
@@ -147,7 +147,7 @@ lsg publish SHALL accept an optional --timings flag. With it, human output SHALL
 #### Scenario: Discover first-party plugins offline
 
 - **WHEN** a caller reads publishing help without a garden
-- **THEN** the help describes `:lsg/plugins`, lists `ableton-set`, `podcast-episode` and `sequence-header`, and names the `lsg/Ref/First-Party Plugins` page with its documentation site URL
+- **THEN** the help describes `:lsg/plugins`, lists `ableton-set`, `podcast-episode` and `sequence-header`, and names the `lsg/Ref/First-Party-Plugins` page with its documentation site URL
 
 ### Requirement: Publish every page and journal
 

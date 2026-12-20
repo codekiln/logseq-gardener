@@ -24,7 +24,7 @@ None.
 - `lua/lsg/toggle.lua`, `lua/lsg/display.lua` and `lua/lsg/init.lua`.
 - `tests/nvim/zen.lua`, run by `mise run nvim:lazyvim-check`.
 - `.rulesync/rules/logseq-to-lazyvim.md`.
-- `logseq-gardener-docs`: `lsg/How To/Edit a Logseq Graph in Neovim` and a journal entry.
+- `logseq-gardener-docs`: `lsg/How-To/Edit-a-Logseq-Graph-in-Neovim` and a journal entry.
 
 ## Citations
 
