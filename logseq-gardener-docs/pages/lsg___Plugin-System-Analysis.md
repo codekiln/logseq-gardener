@@ -39,7 +39,7 @@ see-also:: [[lsg/Ref/First-Party Plugins]], [[lsg/Ref/Plugin Host API]], [[lsg/L
 		- ### Where the line comes from
 			- **Logseq**: [`block.css`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/block.css#L216-L220) gives `.done`, `.canceled` and `.cancelled` `text-decoration: line-through`.
 			- **lsg in Neovim**: the language server gives every token on the first line of a finished task the `deprecated` modifier ([`features/tokens.rs`](https://github.com/codekiln/logseq-gardener/blob/main/crates/logseq-gardener-lsp/src/features/tokens.rs)). Neovim colours that modifier with `@lsp.mod.deprecated`, which links to `DiagnosticDeprecated`, which is struck through.
-			- **lsg's site**: `outline.css` gives `.task-done` a line through and lower opacity.
+			- **lsg's site**: `outline.css` gives `.done`, `.canceled` and `.cancelled` a line through and lower opacity, as Logseq does.
 		- ### How each model would turn it off
 			- **Logseq**: one rule in the graph's `logseq/custom.css`, or a theme plugin that calls `provideStyle` with the same rule:
 				- ~~~css
@@ -51,7 +51,7 @@ see-also:: [[lsg/Ref/First-Party Plugins]], [[lsg/Ref/Plugin Host API]], [[lsg/L
 				  vim.api.nvim_set_hl(0, "@lsp.mod.deprecated.markdown", {})
 				  ~~~
 				- The language server still marks which tasks are finished; only the look changes.
-			- **lsg's site**: a `--stylesheet` rule on `.task-done`. Because the site's class is not Logseq's `.done`, the Logseq rule above does not carry over today.
+			- **lsg's site**: the same Logseq rule, passed with `--stylesheet`. Published tasks carry Logseq's classes, such as `.done`, since [Issue #1311 · Give published tasks Logseq's done and canceled classes](https://github.com/codekiln/logseq-gardener/issues/1311).
 		- ### What lsg will do
 			- This is a display preference, so it is a setting of the Neovim plugin, not a plugin. [Issue #1310 · Add a Neovim option to show finished tasks without a line through](https://github.com/codekiln/logseq-gardener/issues/1310) adds an option to `require("lsg").setup()` that leaves the line off finished tasks. The option is off by default, so `lsg` keeps Logseq's look until a person turns it on.
 			- [Issue #1311 · Give published tasks Logseq's done and canceled classes](https://github.com/codekiln/logseq-gardener/issues/1311) makes the site use Logseq's class names, so one rule in `logseq/custom.css` changes both Logseq and the site.

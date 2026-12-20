@@ -93,6 +93,10 @@ jobs:
       - run: mise run offline:browser-test
         env:
           MISE_AUTO_INSTALL: "false"
+      # Published tasks carry Logseq's classes, so a garden's custom.css styles them.
+      - run: mise run tasks:browser-test
+        env:
+          MISE_AUTO_INSTALL: "false"
 
   # Publication speed (publication-speed): cold and warm builds of the generated Gitpa-sized
   # garden and of a pinned encode garden commit, with phase times, against the rows recorded in
