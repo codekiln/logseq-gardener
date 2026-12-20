@@ -5,7 +5,6 @@ tags:: [[Diataxis/Explanation]]
 	- Logseq Gardener (`lsg`) helps you keep a knowledge garden in the format of Logseq before 1.0: Markdown pages, made of nested blocks, that you write and link over years. It comes as a Neovim plugin that works with LazyVim, and as a command-line tool that publishes your garden as a website.
 	- ## Learn knowledge gardening in LazyVim
 		- [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]] is a short book for someone who knows Vim and may be new to Logseq. It starts with why Logseq's format is worth keeping a garden in, then has you write, nest and link blocks in your own graph, in the LazyVim you use every day.
-		- [[lsg/Ref/Neovim Cheat Sheet]] lists the keymaps the book uses, to keep open beside Neovim.
 	- ## Publish and look up pages from the command line
 		- The `lsg` command publishes chosen namespaces of a garden as a static website that reads like a site Logseq 0.10 publishes, and prints the source file of a page named by its title, alias or journal date. It reads the garden and leaves every file in it unchanged.
 	- ## Get started
