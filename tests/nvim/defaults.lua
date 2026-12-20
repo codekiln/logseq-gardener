@@ -84,6 +84,25 @@ if not dofile(root .. "/done_line.lua")(garden_buf, fail) then
   fail("with the defaults, a DONE block's first line has no line through it")
 end
 say("a DONE block's first line has a line through it, as in Logseq")
+-- Without snacks.nvim, <leader>uX still switches the line, with a plain message.
+local messages = {}
+local notify = vim.notify
+vim.notify = function(message)
+  table.insert(messages, message)
+end
+vim.api.nvim_feedkeys(vim.keycode("<leader>uX"), "mx", false)
+vim.notify = notify
+if require("lsg").config.strikethrough or messages[1] ~= "Disabled Line Through Finished Tasks" then
+  fail("without snacks.nvim, <leader>uX left strikethrough on or said " .. vim.inspect(messages))
+end
+if dofile(root .. "/done_line.lua")(garden_buf, fail) then
+  fail("after <leader>uX, a DONE block's first line still has a line through it")
+end
+vim.api.nvim_feedkeys(vim.keycode("<leader>uX"), "mx", false)
+if not dofile(root .. "/done_line.lua")(garden_buf, fail) then
+  fail("a second <leader>uX did not bring the line back")
+end
+say("without snacks.nvim, <leader>uX takes the line off finished tasks and puts it back")
 
 -- The health check, run from the Logseq graph buffer.
 vim.cmd("checkhealth lsg")

@@ -88,30 +88,71 @@ function M.attach(client, buf, config)
   end
 end
 
+-- The definition `LsgHighlight` had before the highlight was turned off, such as a colour
+-- scheme's, so turning it on again puts that definition back.
+local saved_highlight
+
+-- Show or hide Logseq's highlighted text. Off, `LsgHighlight` is empty, so the server's `string`
+-- tokens keep their group and show no colour.
+---@param on boolean
+function M.set_highlight(on)
+  require("lsg").config.highlight = on
+  if on then
+    if saved_highlight and next(saved_highlight) then
+      vim.api.nvim_set_hl(0, "LsgHighlight", saved_highlight)
+    elseif saved_highlight then
+      -- Nothing defined the group before it was turned off, so replace the empty group.
+      vim.cmd("highlight clear LsgHighlight")
+    end
+    set_highlight_group()
+    saved_highlight = nil
+  else
+    saved_highlight = saved_highlight or vim.api.nvim_get_hl(0, { name = "LsgHighlight" })
+    vim.api.nvim_set_hl(0, "LsgHighlight", {})
+  end
+end
+
+-- Draw or remove the line through finished tasks. On, the plugin clears only the empty group it
+-- defined, so a colour scheme's or the person's own definition stays.
+---@param on boolean
+function M.set_strikethrough(on)
+  require("lsg").config.strikethrough = on
+  local name = "@lsp.mod.deprecated.markdown"
+  if not on then
+    set_strikethrough_group()
+  elseif vim.deep_equal(vim.api.nvim_get_hl(0, { name = name }), { default = true }) then
+    vim.cmd("highlight clear " .. name)
+  end
+end
+
 ---@param config lsg.Config
 function M.setup(config)
   local group = require("lsg").group
-  if not config.strikethrough then
-    set_strikethrough_group()
-    vim.api.nvim_create_autocmd("ColorScheme", { group = group, callback = set_strikethrough_group })
-  end
-  if config.highlight then
-    set_highlight_group()
-    vim.api.nvim_create_autocmd("ColorScheme", { group = group, callback = set_highlight_group })
-    vim.api.nvim_create_autocmd("LspTokenUpdate", {
-      group = group,
-      callback = function(args)
-        local token = args.data.token
-        if token.type ~= "string" then
-          return
-        end
-        local client = vim.lsp.get_client_by_id(args.data.client_id)
-        if client and client.name == server.name then
-          vim.lsp.semantic_tokens.highlight_token(token, args.buf, args.data.client_id, "LsgHighlight")
-        end
-      end,
-    })
-  end
+  saved_highlight = nil
+  M.set_strikethrough(config.strikethrough)
+  M.set_highlight(config.highlight)
+  -- A colour scheme clears both groups when it loads, so define them again for the current state.
+  vim.api.nvim_create_autocmd("ColorScheme", {
+    group = group,
+    callback = function()
+      saved_highlight = nil
+      M.set_strikethrough(require("lsg").config.strikethrough)
+      M.set_highlight(require("lsg").config.highlight)
+    end,
+  })
+  vim.api.nvim_create_autocmd("LspTokenUpdate", {
+    group = group,
+    callback = function(args)
+      local token = args.data.token
+      if token.type ~= "string" then
+        return
+      end
+      local client = vim.lsp.get_client_by_id(args.data.client_id)
+      if client and client.name == server.name then
+        vim.lsp.semantic_tokens.highlight_token(token, args.buf, args.data.client_id, "LsgHighlight")
+      end
+    end,
+  })
 end
 
 return M
