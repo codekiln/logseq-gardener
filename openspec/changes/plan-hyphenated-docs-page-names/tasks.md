@@ -13,15 +13,15 @@
 
 ## 3. Publisher check and wider URL-safe rule
 
-- [ ] 3.1 Widen `unsafe_parts` and `url_safe_name` to the ASCII characters the readable URL encodes, with the language-server scenarios
-- [ ] 3.2 Report the URL-safe diagnostic from `lsg publish` when the key is `true`, with a test for each page case in the `local-static-publishing` delta
-- [ ] 3.3 Run the check on a copy of the docs garden with the key set and confirm it lists the pages in `rename-map.tsv`
+- [x] 3.1 Widen `unsafe_parts` and `url_safe_name` to the ASCII characters the readable URL encodes, with the language-server scenarios
+- [x] 3.2 Report the URL-safe diagnostic from `lsg publish` when the key is `true`, with a test for each page case in the `local-static-publishing` delta
+- [x] 3.3 Run the check on a copy of the docs garden with the key set and confirm it lists the pages in `rename-map.tsv`
 
 ## 4. Redirects from old page names
 
-- [ ] 4.1 Read `:lsg/redirects` with the other garden settings and refuse a malformed entry before output
-- [ ] 4.2 Write a redirect at each old name's readable route and accept old names in the `#/page/<name>` script, extending `old_urls.rs`
-- [ ] 4.3 Describe the key on `lsg/Ref/Publish Options` and in publishing help
+- [x] 4.1 Read `:lsg/redirects` with the other garden settings and refuse a malformed entry before output
+- [x] 4.2 Write a redirect at each old name's readable route and accept old names in the `#/page/<name>` script, extending `old_urls.rs`
+- [x] 4.3 Describe the key on `lsg/Ref/Publish Options` and in publishing help
 
 ## 5. Rename the docs pages ([Issue #1062 · Rename the docs site's pages to hyphenated names, so each URL matches its page name](https://github.com/codekiln/logseq-gardener/issues/1062))
 

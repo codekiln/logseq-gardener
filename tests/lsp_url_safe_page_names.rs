@@ -18,6 +18,8 @@ const SHARP: &str = "pages/Music___Note___4___G%23.md";
 const QUESTION: &str = "pages/Q___Can I record here%3F.md";
 const DRAFT: &str = "pages/Plan %2Adraft%2A.md";
 const JOURNAL: &str = "journals/2026_12_05.md";
+const COMMA: &str = "pages/Link a Page, Follow It.md";
+const PERSON: &str = "pages/Person___Grégory-Pakosz.md";
 
 const ON: &str = "{:file/name-format :triple-lowbar :lsg/url-safe-page-names true}\n";
 const OFF: &str = "{:file/name-format :triple-lowbar}\n";
@@ -32,6 +34,8 @@ fn write_garden(root: &Path, config: &str) {
         (QUESTION, "- Ask the studio\n"),
         (DRAFT, "- Outline\n"),
         ("pages/Fruit___Pear-Tart.md", "- Safe\n"),
+        (COMMA, "- Steps\n"),
+        (PERSON, "- A person\n"),
         (JOURNAL, "- Today\n"),
     ];
     for (path, text) in files {
@@ -147,6 +151,24 @@ fn a_page_with_a_space_or_a_percent_escape_gets_a_warning() {
         Vec::<Value>::new()
     );
     assert_eq!(open(&mut client, &garden, JOURNAL), Vec::<Value>::new());
+    assert_eq!(client.shutdown().code(), Some(0));
+}
+
+#[test]
+fn a_comma_gets_a_warning_and_a_letter_outside_ascii_does_not() {
+    let garden = garden(ON);
+    let mut client = Client::start(&garden, Options::default());
+    let warnings = open(&mut client, &garden, COMMA);
+    assert_eq!(warnings.len(), 1, "{warnings:?}");
+    assert_eq!(
+        warnings[0]["message"],
+        "The page name Link a Page, Follow It is not URL-safe: it has a space and ,"
+    );
+    assert_eq!(
+        titles(&actions(&mut client, &garden, COMMA)),
+        ["Rename page to Link-a-Page-Follow-It"]
+    );
+    assert_eq!(open(&mut client, &garden, PERSON), Vec::<Value>::new());
     assert_eq!(client.shutdown().code(), Some(0));
 }
 
