@@ -28,7 +28,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			- The first lines of this page are its properties. The `see-also::` line names [[lsg/Ref/Neovim Cheat Sheet]], a page that lists the keymaps in tables.
 			- Press `gg` (Vim, [`:help gg`](https://vimhelp.org/motion.txt.html#gg)) to go to the first line, type `/Cheat` and press Enter. The cursor lands inside `[[lsg/Ref/Neovim Cheat Sheet]]` on the `see-also::` line. Press `gd`. A page name in a property is a link like any other.
 			- On the cheat sheet, find the heading `## Move between pages` and its first row, `Read a page or block in a hover window`, which is `K` from step 1. Then press `Ctrl-o` to come back to the `see-also::` line.
-			- Type `/4\. Follow` and press Enter to come back to the next step.
+			- Type `/Follow an embedded` and press Enter to reach step 4.
 		- ### 4. Follow an embedded block
 			- The next block embeds a block of the install page, the one that holds the install command. In Neovim it shows the embed's id, and after the closing braces, in grey, the first line of the block it embeds. On the site, the block itself shows in its place.
 				- {{embed ((23ecf0c0-bef8-45bf-8fa8-26a273de5901))}}
