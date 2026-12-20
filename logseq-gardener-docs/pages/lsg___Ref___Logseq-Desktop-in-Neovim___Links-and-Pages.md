@@ -2,7 +2,7 @@ tags:: [[Diataxis/Reference]]
 see-also:: [[lsg/Ref/Logseq-Desktop-in-Neovim]], [[lsg/Ref/Neovim Cheat Sheet]], [[lsg/How To/Edit a Logseq Graph in Neovim]]
 
 - # Links and Pages
-	- How to link, follow, find and change pages in LazyVim with `lsg`, next to what Logseq Desktop 0.10.15 does. The keys assume the setup in [[lsg/How To/Edit a Logseq Graph in Neovim]], with `\` as the local leader.
+	- How to link, follow, find and change pages in LazyVim with `lsg`, next to what Logseq Desktop 0.10.15 does. The keys assume the setup in [[lsg/How To/Edit a Logseq Graph in Neovim]], with `\` as the local leader. Logseq's keys below are the Windows and Linux ones; `mod` is `Ctrl`, or `Cmd` on macOS.
 	- ## Features
 		- | Feature | Logseq Desktop | Neovim with lsg | Status |
 		  | --- | --- | --- | --- |
@@ -14,7 +14,7 @@ see-also:: [[lsg/Ref/Logseq-Desktop-in-Neovim]], [[lsg/Ref/Neovim Cheat Sheet]],
 		  | Aliases | A link that names one of a page's `alias::` names leads to that page ([`block.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/block.cljs#L609-L612)). | `[[` offers aliases, and `gd`, `K`, `gr` and `<Space>sS` treat an alias as its page. | Works |
 		  | Create a page | Clicking a link to a page that doesn't exist creates it ([`block.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/block.cljs#L522-L524), [`page.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/page.cljs#L125-L178)). | `gd` on the link opens a buffer at the file Logseq would create. `\p` opens or creates a page by name. `<Space>ca` offers `Create the page …` on a link. | Works |
 		  | Rename and merge | Renaming a page rewrites its links and renames its namespace children. Renaming it to another page's title merges the two ([`page.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/page.cljs#L618-L643), [merge](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/page.cljs#L568-L616)). | `<Space>cr` on a link or in the page, then `:wall`. | Works |
-		  | Open a page in the right sidebar | Shift-click a link, or press `mod+shift+o` with the cursor in it ([`block.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/block.cljs#L507-L513), [`config.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/modules/shortcut/config.cljs#L217-L218)). | `Ctrl-w ]` opens the page in a split above, through Neovim's language server tag function. On a link to a page with no file it fails with `E429`. | Partly |
+		  | Open a page in the right sidebar | Shift-click a link, or press `mod+shift+o` with the cursor in it ([`block.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/block.cljs#L507-L513), [`config.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/modules/shortcut/config.cljs#L217-L218)). | `Ctrl-w ]` opens the page in a split above. On a link to a page with no file, it fails with `E429`. | Partly |
 	- ## Gaps and plans
 		- | Gap | Plan |
 		  | --- | --- |
