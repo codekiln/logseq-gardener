@@ -340,6 +340,124 @@ def check_keymap_coverage():
     return errors
 
 
+# The Logseq Desktop audit: each page under lsg/Ref/Logseq-Desktop-in-Neovim compares Logseq Desktop features with
+# the way to do each one in Neovim, gives its status and links where a reader learns it. docs:check fails when a row
+# has no valid status or no Learn it link, and when the plugin adds a key that no Works or Partly row names. codekiln
+# asked for that check in Issue #1356,
+# "Run a regular Logseq-to-LazyVim parity loop, and keep every feature in the user guide"
+# (https://github.com/codekiln/logseq-gardener/issues/1356).
+AUDIT_PAGES = 'lsg___Ref___Logseq-Desktop-in-Neovim___*.md'
+AUDIT_STATUSES = {'Works', 'Partly', 'Not yet', "Won't do"}
+ISSUE_LINK = re.compile(r'https://github\.com/codekiln/logseq-gardener/issues/\d+')
+PAGE_LINK = re.compile(r'\[\[([^\]]+)\]\]')
+# Keys and commands the plugin adds that no audit row names yet, because the page for their area of Logseq is still
+# to come. When a row names a key on this list, docs:check prints a reminder to take the key off the list and still
+# passes. docs:check fails when the plugin adds a key that is on neither this list nor a row.
+KEYS_AWAITING_AUDIT_PAGE = {
+    # Journals: the page is still to come.
+    '\\jj', '\\jt', '\\jy', ']j', '[j', ':Lsg journal',
+    # Namespaces: no row compares Logseq's hierarchy list yet.
+    '\\h', ':Lsg hierarchy',
+    # Tasks and priorities: PR #1341, "docs(audit): add properties and tasks to the Logseq Desktop audit"
+    # (https://github.com/codekiln/logseq-gardener/pull/1341), adds their page. Remove these once it merges.
+    ':Lsg task', ':Lsg priority',
+    # Assets: the page is still to come.
+    '\\i', ':Lsg image',
+    # The link under the cursor: the Links and Pages page has no row yet for selecting, copying or acting on a link.
+    'ar', 'ir', '\\yl', '\\l',
+}
+# Keys and commands with no Logseq Desktop feature to compare, and the reason.
+KEYS_ONLY_IN_NEOVIM = {
+    ':Lsg status': 'reports on the language server, which Logseq has no counterpart for',
+    '<Space>uX': 'turns off the line through finished tasks, which Logseq always draws',
+    '<Space>uH': 'turns off ==highlight== colors, which Logseq always shows',
+}
+
+
+def table_cells(line):
+    """The cells of a Markdown table row, split at each | outside code spans, or None for a line that is not a row."""
+    row = re.sub(r'^\t*(?:- )?\s*', '', line)
+    if not row.startswith('|'):
+        return None
+    cells, cell, tick = [], '', None
+    for part in re.split(r'(`+)', row.strip()[1:]):
+        if part.startswith('`'):
+            tick = None if tick == part else (tick or part)
+            cell += part
+        elif tick:
+            cell += part
+        else:
+            pieces = part.split('|')
+            cell += pieces[0]
+            for piece in pieces[1:]:
+                cells.append(cell.strip())
+                cell = piece
+    return cells
+
+
+def audit_rows():
+    """Each feature row of the audit's pages, as (page, line number, {column name: cell}); a table with a Status
+    column is a feature table."""
+    for page in sorted((DOCS / 'pages').glob(AUDIT_PAGES)):
+        header = None
+        for number, line in lines_outside_code_blocks(page):
+            cells = table_cells(line)
+            if cells is None:
+                header = None
+            elif header is None:
+                header = cells if 'Status' in cells else []
+            elif header and not set(''.join(cells)) <= set('-: '):
+                yield page, number, dict(zip(header, cells))
+
+
+def check_audit_rows():
+    """Each row of the audit has a status, and a Learn it cell that says where the reader learns the feature: a
+    [[page]] for Works and Partly, the issue for Not yet, the decision and the reason for Won't do. Each key and
+    command the plugin adds appears in the Neovim with lsg column of a Works or Partly row."""
+    names, errors, named = page_names(), [], set()
+    for page, number, row in audit_rows():
+        where = f'{page}:{number}'
+        status, learn = row.get('Status', ''), row.get('Learn it')
+        if learn is None:
+            errors.append(f'{where}: the feature table has no Learn it column')
+            continue
+        if status not in AUDIT_STATUSES:
+            errors.append(f'{where}: status "{status}" is not one of {", ".join(sorted(AUDIT_STATUSES))}')
+            continue
+        links = PAGE_LINK.findall(learn)
+        for link in links:
+            if link.strip().lower() not in names:
+                errors.append(f'{where}: Learn it links [[{link}]], which is no page of the docs graph')
+        if status in {'Works', 'Partly'}:
+            nothing = learn.startswith('Nothing to learn')
+            if not links and not nothing:
+                errors.append(f'{where}: this {status} row links no page where the reader learns the feature. In its '
+                              f'Learn it cell, link a lesson, a How To or the cheat sheet as [[page]], or start the '
+                              f'cell with "Nothing to learn" and say why')
+            if nothing and status == 'Partly' and not ISSUE_LINK.search(learn):
+                errors.append(f'{where}: this Partly row says "Nothing to learn" and links no issue. Link the issue '
+                              f'for what is missing')
+            for _, span in code_spans(row.get('Neovim with lsg', '')):
+                named.add(span)
+        elif status == 'Not yet' and not ISSUE_LINK.search(learn):
+            errors.append(f'{where}: this Not yet row links no issue. Put the link to the issue that plans the '
+                          f'feature in its Learn it cell')
+        elif status == "Won't do":
+            reason = re.sub(r'\[[^\]]*\]\([^)]*\)|\[\[[^\]]*\]\]', '', learn).strip(' .,;:')
+            if not (ISSUE_LINK.search(learn) or links) or len(reason.split()) < 3:
+                errors.append(f'{where}: this Won\'t do row needs a link to the decision and a sentence giving the '
+                              f'reason in its Learn it cell')
+    keys = plugin_keymaps()
+    errors.extend(f'{DOCS}/pages/{AUDIT_PAGES}: no Works or Partly row names `{key}` in its Neovim with lsg column; '
+                  f'add it to the row of the Logseq feature it does'
+                  for key in sorted(keys - named - KEYS_AWAITING_AUDIT_PAGE - KEYS_ONLY_IN_NEOVIM.keys()))
+    # docs:check prints a reminder for a key on KEYS_AWAITING_AUDIT_PAGE that now has a row, and still passes, so the
+    # pull request that adds the row needs no change to this script.
+    for key in sorted(KEYS_AWAITING_AUDIT_PAGE & named):
+        print(f'scripts/docs.py: `{key}` now has an audit row; remove it from KEYS_AWAITING_AUDIT_PAGE')
+    return errors
+
+
 def without_code(text):
     """Markdown text with its fenced code blocks and code spans removed, so example syntax is not a link."""
     text = re.sub(r'(?ms)^[ \t]*(`{3,}|~{3,}).*?^[ \t]*\1[ \t]*$', '', text)
@@ -420,7 +538,7 @@ errors = [*check_relative_links([readme, Path('CONTRIBUTING.md'), Path('THIRD_PA
                                 *other_documents]),
           *check_site_links(readme), *check_hidden(documents), *check_kind_tags(), *check_example_pages(), *check_practice_copy_collapsed(),
           *check_recall_answers_collapsed(), *check_where_you_are(), *check_page_names_linked(),
-          *check_rejected_phrases(), *check_keymap_coverage()]
+          *check_rejected_phrases(), *check_keymap_coverage(), *check_audit_rows()]
 if errors:
     raise SystemExit('\n'.join(errors))
 run_commands(readme)
