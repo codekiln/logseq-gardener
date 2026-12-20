@@ -94,7 +94,7 @@ jobs:
         env:
           MISE_AUTO_INSTALL: "false"
       # Published tasks carry Logseq's classes, so a garden's custom.css styles them.
-      - run: mise run tasks:browser-test
+      - run: mise run task-classes:browser-test
         env:
           MISE_AUTO_INSTALL: "false"
 

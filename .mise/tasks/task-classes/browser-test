@@ -4,4 +4,4 @@
 set -euo pipefail
 cargo build --locked
 uv run --quiet --with playwright==1.60.0 --no-project playwright install chromium-headless-shell
-uv run --quiet --script scripts/tasks/browser.py --binary target/debug/lsg
+uv run --quiet --script scripts/task-classes/browser.py --binary target/debug/lsg

@@ -6,7 +6,7 @@ A person who keeps a Logseq garden styles it with `logseq/custom.css`, and passe
 
 - A published task's first line sits in a `span` whose class is the marker word in lower case: `todo`, `doing`, `now`, `later`, `wait`, `waiting`, `in-progress`, `done`, `canceled` or `cancelled`, spelled as the block writes it. The span holds the checkbox, the marker label, the priority and the text, as Logseq's title element does.
 - The built-in stylesheet strikes `.done`, `.canceled` and `.cancelled` through, in place of `.task-done`, which no page carries any longer.
-- `mise run tasks:browser-test` publishes a page with and without Logseq's rule in `--stylesheet` and checks the line in Chromium. CI runs it beside the offline browser check.
+- `mise run task-classes:browser-test` publishes a page with and without Logseq's rule in `--stylesheet` and checks the line in Chromium. CI runs it beside the offline browser check.
 
 ## Capabilities
 
@@ -21,7 +21,7 @@ None.
 ## Impact
 
 - `crates/logseq-gardener-sdk/src/site/render.rs` and `outline.css`, and their tests.
-- `scripts/tasks/browser.py`, `.mise/tasks/tasks/browser-test` and `.github/workflows/ci.yml`.
+- `scripts/task-classes/browser.py`, `.mise/tasks/task-classes/browser-test` and `.github/workflows/ci.yml`.
 - `logseq-gardener-docs`: `lsg/How To/Customize a Published Site`, `lsg/Plugin-System-Analysis` and a journal entry.
 
 ## Citations

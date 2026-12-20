@@ -6,7 +6,7 @@
 
 ## 2. Browser check
 
-- [x] 2.1 Add `scripts/tasks/browser.py` and `mise run tasks:browser-test`, which check the line with and without Logseq's rule in `--stylesheet`
+- [x] 2.1 Add `scripts/task-classes/browser.py` and `mise run task-classes:browser-test`, which check the line with and without Logseq's rule in `--stylesheet`
 - [x] 2.2 Run it in CI beside the offline browser check
 
 ## 3. Documentation
