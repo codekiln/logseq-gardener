@@ -32,9 +32,10 @@ end
 local client = vim.lsp.get_clients({ name = "logseq_gardener" })[1]
 client:request_sync("lsg/status", vim.NIL, 120000, 0)
 
--- Text as a person reads it, without the marks the sample's words leave out.
+-- Text as a person reads it, without the marks the sample's words leave out, and with a
+-- space where one bracketed group meets the next, as the sample's words have.
 local function plain(text)
-  return (text:gsub("[%[%]#*_~^=`]", ""):gsub("%s+", " ")):lower()
+  return (text:gsub("%]%[", "] ["):gsub("[%[%]#*_~^=`]", ""):gsub("%s+", " ")):lower()
 end
 
 -- Text with each run of spaces collapsed to one, as the sample's text is.

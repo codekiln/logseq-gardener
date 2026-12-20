@@ -42,6 +42,7 @@ use crate::ast::{Block, Inline, Url};
 use crate::garden::GardenDocument;
 use crate::inline_references::tag_page_name;
 use crate::page_names::{PageNameIndex, lookup_key, page_alias_spellings};
+use crate::page_search::{self, PageSearch};
 use crate::page_urls::PageUrls;
 use crate::transclusion::{ReferenceTargets, page_targets};
 
@@ -448,7 +449,10 @@ pub struct QueryResults {
 #[derive(Debug, Clone, Default)]
 pub struct SearchIndex {
     pages: Vec<PageRecord>,
-    keys: Vec<(String, Vec<String>)>,
+    /// Every title and alias, in page order, each page's title before its aliases.
+    names: PageSearch,
+    /// The page number of each of `names`, and the alias for an alias.
+    owners: Vec<(usize, Option<String>)>,
     blocks: Vec<BlockRecord>,
     words: WordIndex,
 }
@@ -710,19 +714,27 @@ impl SearchIndex {
             .filter(|b| order.contains_key(&b.page))
             .collect();
         blocks.sort_by_key(|b| (order[&b.page], b.position));
-        let keys = pages
+        let owners: Vec<(usize, Option<String>)> = pages
             .iter()
-            .map(|p| {
-                (
-                    normalize(&p.title),
-                    p.aliases.iter().map(|a| normalize(a)).collect(),
+            .enumerate()
+            .flat_map(|(number, page)| {
+                std::iter::once((number, None)).chain(
+                    page.aliases
+                        .iter()
+                        .map(move |alias| (number, Some(alias.clone()))),
                 )
             })
             .collect();
+        let names = PageSearch::new(
+            owners
+                .iter()
+                .map(|(number, alias)| alias.as_deref().unwrap_or(pages[*number].title.as_str())),
+        );
         let words = WordIndex::build(blocks.iter().map(|b| b.text.as_str()));
         Self {
             pages,
-            keys,
+            names,
+            owners,
             blocks,
             words,
         }
@@ -745,9 +757,8 @@ impl SearchIndex {
 
     /// Answer `input` as the browser engine does.
     ///
-    /// Pages match when the query's characters appear in order in a normalized title or
-    /// alias, ranked as exact title, exact alias, prefix, then the higher fuzzy score,
-    /// ties in title order. Blocks match when every query word starts a word of the
+    /// Pages are those Logseq 0.10.15's search dialog lists for the query, in its order
+    /// ([`crate::page_search`]), each title and alias searched as a page of its own. Blocks match when every query word starts a word of the
     /// block, ranked by how many query words equal a whole word, ties in record order.
     /// A one-character word matches only that whole word, and a query of one-character
     /// words searches titles alone.
@@ -772,41 +783,21 @@ impl SearchIndex {
         if query.is_empty() {
             return Ok(results);
         }
-        let mut pages = Vec::new();
-        for (page, (title, aliases)) in self.keys.iter().enumerate() {
-            let candidates = std::iter::once((title, None)).chain(
-                aliases
-                    .iter()
-                    .zip(&self.pages[page].aliases)
-                    .map(|(k, a)| (k, Some(a))),
-            );
-            let mut best: Option<(u8, f64, Option<&String>)> = None;
-            for (key, alias) in candidates {
-                let score = fuzzy_score(&query, key);
-                let bucket = if key == &query {
-                    if alias.is_none() { 0 } else { 1 }
-                } else if key.starts_with(&query) {
-                    2
-                } else if score > 0.0 {
-                    3
-                } else {
-                    continue;
-                };
-                if best.is_none_or(|(b, s, _)| bucket < b || (bucket == b && score > s)) {
-                    best = Some((bucket, score, alias));
-                }
-            }
-            if let Some((bucket, score, alias)) = best {
-                pages.push((bucket, score, page, alias.cloned()));
-            }
-        }
-        pages.sort_by(|a, b| a.0.cmp(&b.0).then(b.1.total_cmp(&a.1)).then(a.2.cmp(&b.2)));
+        // Logseq's page search over every title and alias, in its order: a page can appear
+        // by its title and again by an alias, as in Logseq's search dialog.
+        let pages = self.names.search(input, page_search::LIMIT, |_| false);
         results.pages = Group {
             count: pages.len(),
             hits: pages
                 .into_iter()
                 .take(options.limit)
-                .map(|(_, _, page, alias)| PageHit { page, alias })
+                .map(|at| {
+                    let (page, alias) = &self.owners[at];
+                    PageHit {
+                        page: *page,
+                        alias: alias.clone(),
+                    }
+                })
                 .collect(),
         };
         if terms.iter().all(|t| t.chars().count() == 1) {
@@ -1188,12 +1179,19 @@ mod tests {
     }
 
     #[test]
-    fn tmux_ranks_exact_title_then_prefixes() {
+    fn tmux_lists_pages_as_logseqs_search_dialog_does() {
         let index = garden();
         let results = index.query("tmux", &QueryOptions::default()).unwrap();
+        // Logseq lists an alias as a page of its own, and breaks ties between equal scores by
+        // its index's order.
         assert_eq!(
             titles(&index, &results),
-            ["tmux", "tmux/Config", "tmux/Config/local"]
+            [
+                "tmux",
+                "tmux/Config/local ← tmux.conf.local",
+                "tmux/Config/local",
+                "tmux/Config"
+            ]
         );
         assert_eq!(results.blocks.count, 3);
         // Whole-word matches first, then record order.
@@ -1211,7 +1209,12 @@ mod tests {
     fn tmx_finds_tmux_first() {
         let index = garden();
         let results = index.query("tmx", &QueryOptions::default()).unwrap();
-        assert_eq!(titles(&index, &results)[0], "tmux");
+        // `tmux` and the alias `tmux.conf.local` score the same, and Logseq's index lists the
+        // alias first.
+        assert_eq!(
+            titles(&index, &results)[..2],
+            ["tmux/Config/local ← tmux.conf.local", "tmux"]
+        );
         assert_eq!(results.blocks.count, 0);
     }
 
@@ -1221,7 +1224,11 @@ mod tests {
         let results = index
             .query("logseq query", &QueryOptions::default())
             .unwrap();
-        assert_eq!(titles(&index, &results)[0], "Logseq/Query ← logseq query");
+        // Logseq drops the space from the query, and a one-word name scores better.
+        assert_eq!(
+            titles(&index, &results)[..2],
+            ["Logseq/Query", "Logseq/Query ← logseq query"]
+        );
         assert_eq!(
             texts(&index, &results.blocks.hits),
             ["Logseq query results find blocks", "a query in logseq"]

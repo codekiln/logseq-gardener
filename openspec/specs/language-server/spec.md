@@ -334,16 +334,16 @@ Each item SHALL carry:
 
 - a `label`: the page name, alias, block text, property key or property value;
 - a `textEdit` whose range is the context's replaced range in the negotiated position encoding and whose text is the candidate's inserted text;
-- a `filterText` that the typed text matches: the name for a page, alias, key or value, the block's text for a block, and the typed text itself for a journal offered because the typed text spells its date or starts the word for its day;
+- a `filterText` that is the typed text, the text from the start of the context's replaced range to the cursor, so that a client that ranks or filters the items again finds every item an equal match and keeps the order of `sortText`;
 - a `sortText` that orders the items by rank;
 - a `kind`, a description naming the page for an alias and for a block, and the `detail` `today`, `tomorrow` or `yesterday` for a journal offered for that day.
 
-The server SHALL return at most 100 items for one request and SHALL set `isIncomplete` when the index reports a partial list.
+The server SHALL return at most 100 items for one request and SHALL set `isIncomplete` to true on every answer with items, so that a client asks again after each keystroke instead of filtering a kept list against an old `filterText`.
 
 #### Scenario: A page link with an auto-inserted closing pair
 
 - **WHEN** a buffer holds `- [[Fru]]` with the cursor after `Fru` and the client asks for completion
-- **THEN** the item `Fruit/Apple` has a text edit that replaces `Fru]]` with `Fruit/Apple]]`
+- **THEN** the item `Fruit/Apple` has a text edit that replaces `Fru]]` with `Fruit/Apple]]`, and its `filterText` is `Fru`
 
 #### Scenario: Each trigger
 
@@ -353,7 +353,7 @@ The server SHALL return at most 100 items for one request and SHALL set `isIncom
 #### Scenario: An alias item
 
 - **WHEN** a client asks for completion after `[[Pom`
-- **THEN** the item `Pomme` names `Fruit/Apple` in its description and inserts `Pomme]]`
+- **THEN** the item `Pomme` names `Fruit/Apple` in its description, inserts `Pomme]]` and has the `filterText` `Pom`
 
 #### Scenario: A buffer the garden has no file for
 
@@ -369,6 +369,21 @@ The server SHALL return at most 100 items for one request and SHALL set `isIncom
 
 - **WHEN** a client asks for completion after `[[today`
 - **THEN** the first item's label is the title of the local date's journal, its `detail` is `today`, its `filterText` is `today` and it inserts the title and `]]`
+
+#### Scenario: Every answer is incomplete
+
+- **WHEN** a client asks for completion after `[[Fru`, after `((apart pear` and after `- <`
+- **THEN** each answer sets `isIncomplete` to true, and the block item's `filterText` is `apart pear`
+
+#### Scenario: LazyVim keeps the server's order
+
+- **WHEN** `mise run nvim:lazyvim-check` types `- [[mise file task`, `- #[[mise file task`, `tags:: [[mise file task` and `- ((executable file task` one character at a time in a headless LazyVim, on the LSP fixture garden with a page `mise/Task/File` whose alias is `mise File Tasks`, and reads blink.cmp's menu
+- **THEN** the menu lists the server's items in the order of their `sortText`, and after `[[`, `#[[` and `tags::` the first item is `mise File Tasks`
+
+#### Scenario: A time budget for each keystroke
+
+- **WHEN** `mise run lsp:typing` types after `[[`, `#[[`, `#`, `tags::` and `((` in an unsaved page of the encode garden at the commit CI pins, one character at a time, and times the completion request after each keystroke
+- **THEN** the task fails when the 95th percentile of page name requests is over 20 ms or one is over 50 ms, or when the 95th percentile of block requests is over 50 ms or one is over 100 ms
 
 ### Requirement: Shut down while other messages arrive
 
@@ -980,12 +995,12 @@ The page `lsg/How To/Edit a Logseq Graph in Neovim` SHALL list the warning for a
 
 ### Requirement: Answer completion in a link to an asset file
 
-For `textDocument/completion` in an asset file context, the server SHALL answer with the index's asset file candidates, read from `assets/` for that request. Each item SHALL carry the path as its `label`, the kind `File`, the `detail` `asset file`, the candidate's filter text as `filterText`, and a `textEdit` that replaces the context's range with the candidate's inserted text. The limit, `sortText` and `isIncomplete` SHALL be those of every completion answer.
+For `textDocument/completion` in an asset file context, the server SHALL answer with the index's asset file candidates, read from `assets/` for that request. Each item SHALL carry the path as its `label`, the kind `File`, the `detail` `asset file`, the typed text as `filterText`, and a `textEdit` that replaces the context's range with the candidate's inserted text. The limit, `sortText` and `isIncomplete` SHALL be those of every completion answer.
 
 #### Scenario: The files after the folder
 
 - **WHEN** `assets/` holds `photo.png`, `Papers/paper one.pdf`, `Papers/paper one.pdf.dvc` and `.gitignore`, and a client asks for completion at the end of `- ![photo](../assets/`
-- **THEN** the items are `Papers/paper one.pdf` and `photo.png`, and `isIncomplete` is false
+- **THEN** the items are `Papers/paper one.pdf` and `photo.png`, and `isIncomplete` is true
 
 #### Scenario: A chosen file closes the link
 
@@ -1317,7 +1332,7 @@ For `textDocument/inlayHint` the server SHALL also answer one hint for each cloc
 
 ### Requirement: Answer completion of a planning date
 
-For `textDocument/completion` in a planning date context, the server SHALL answer with the index's planning date candidates by the local date of the computer it runs on. Each item SHALL carry the date and weekday as its `label`, the kind `Event`, the `detail` `today`, `tomorrow` or `yesterday` for that day, the candidate's filter text as `filterText`, and a `textEdit` that replaces the context's range with the candidate's inserted text. `isIncomplete` SHALL be true.
+For `textDocument/completion` in a planning date context, the server SHALL answer with the index's planning date candidates by the local date of the computer it runs on. Each item SHALL carry the date and weekday as its `label`, the kind `Event`, the `detail` `today`, `tomorrow` or `yesterday` for that day, the typed text as `filterText`, and a `textEdit` that replaces the context's range with the candidate's inserted text. `isIncomplete` SHALL be true.
 
 #### Scenario: The days from today
 
@@ -1674,7 +1689,7 @@ For `textDocument/completion` after a `<` that starts the text of a line, after 
 #### Scenario: Every command after a bare `<`
 
 - **WHEN** a buffer holds `- <` with the cursor at its end and the client asks for completion
-- **THEN** the items start with `Quote`, `Src` and `Query`, and `isIncomplete` is false
+- **THEN** the items start with `Quote`, `Src` and `Query`, and `isIncomplete` is true
 
 #### Scenario: A query block in a nested bullet
 
@@ -1698,7 +1713,7 @@ For `textDocument/completion` after a `/` that starts a line's text or follows w
 #### Scenario: Every command after a bare `/`
 
 - **WHEN** a buffer holds `- /` with the cursor at its end and the client asks for completion
-- **THEN** the items start with `Page reference` and `Page embed`, and `isIncomplete` is false
+- **THEN** the items start with `Page reference` and `Page embed`, and `isIncomplete` is true
 
 #### Scenario: Underline inside a line
 
@@ -2057,25 +2072,29 @@ A completion item for a page that only links, tags or page-valued property value
 
 ### Requirement: Offer the pages Logseq makes for property keys in completion
 
-Completion after `[[`, `#` and in a `tags::` value SHALL offer each page in the garden index's list of pages for property keys, after page titles, aliases, namespace parents and link-only pages, as an item of kind File with the `detail` `property, no file yet`.
+Completion after `[[` and `#` SHALL offer each page in the garden index's list of pages for property keys, after page titles, aliases, namespace parents and link-only pages, as an item of kind File with the `detail` `property, no file yet`.
 
 #### Scenario: Link a property key's page
+
 - **WHEN** a block writes `rating:: 5`, no file is named `rating`, and the user types `[[rat`
 - **THEN** completion offers `rating` with the `detail` `property, no file yet`
 
 #### Scenario: Property pages off
+
 - **WHEN** `logseq/config.edn` sets `:property-pages/enabled? false`
 - **THEN** completion offers no page for a property key
 
 ### Requirement: Offer Logseq's built-in pages in completion
 
-Completion after `[[`, `#` and in a `tags::` value SHALL offer each page Logseq 0.10.15 creates in every graph (the task markers, the priorities `A`, `B` and `C`, `Favorites`, `Contents` and `card`) in Logseq's spelling, as an item of kind File with the `detail` `built-in page`. A page file with the same name SHALL take its place.
+Completion after `[[` and `#` SHALL offer each page Logseq 0.10.15 creates in every graph (the task markers, the priorities `A`, `B` and `C`, `Favorites`, `Contents` and `card`) in Logseq's spelling, as an item of kind File with the `detail` `built-in page`. A page file with the same name SHALL take its place.
 
 #### Scenario: A task marker nothing links to
+
 - **WHEN** no file or link names `WAITING` and the user types `[[wait`
 - **THEN** completion offers `WAIT` and `WAITING` with the `detail` `built-in page`
 
 #### Scenario: A page file with a built-in name
+
 - **WHEN** the garden has `pages/todo.md` and the user types `[[tod`
 - **THEN** completion offers that page as a page with a file, once
 
@@ -2341,10 +2360,10 @@ When the client supports `window/showDocument`, the server SHALL send that reque
 
 The `initialize` response SHALL list `lsg.pageNames` in `executeCommandProvider.commands`. For that command with an argument object holding `typed`, the server SHALL answer with `names`, the names that completion after `[[` offers for the same typed text, in the same order, at most 100 of them. When the object also holds `textDocument` with the URI of a page of the garden, the answer SHALL hold `namespace`, the part of that page's title up to and including its last `/`, or an empty string for a title without `/`.
 
-#### Scenario: Names beneath a namespace
+#### Scenario: A namespace and a slash
 
 - **WHEN** a client runs `lsg.pageNames` with `{"typed": "Fruit/"}` in the LSP fixture garden
-- **THEN** `names` starts with `Fruit/Apple` and `Fruit/Pear`
+- **THEN** `names` starts with `Fruit`, `Fruit/Pear` and `Fruit/Apple`, as Logseq's `[[` menu lists them
 
 #### Scenario: An alias and a namespace parent
 
@@ -2354,7 +2373,7 @@ The `initialize` response SHALL list `lsg.pageNames` in `executeCommandProvider.
 #### Scenario: The namespace of the current page
 
 - **WHEN** a client runs `lsg.pageNames` with `{"typed": "", "textDocument": {"uri": <pages/Fruit___Apple.md>}}`, and then with the URI of `pages/Recipes.md`
-- **THEN** the first answer holds the namespace `Fruit/`, and the second the namespace `""`
+- **THEN** the first answer holds the namespace `Fruit/` and no names, as Logseq's menu offers none for blank typed text, and the second holds the namespace `""`
 
 ### Requirement: Neovim opens a page by its name
 
@@ -2486,3 +2505,12 @@ The block reference journey of `mise run lsp:journeys` SHALL compare a block's t
 
 - **WHEN** the journey samples a block written as `ensure the [[Page]]  for [[Other]]`, with two spaces before `for`
 - **THEN** it finds the block's completion item, finds the block's `id::` line in its file, and checks that go to definition opens the block
+
+### Requirement: Block journey types bracket-joined words apart
+
+The words that `mise run lsp:replay` and `mise run lsp:journeys` type for a block SHALL split where one bracketed group meets the next before the brackets are removed, because a person types `[CTRL][2]` as `CTRL 2`. Logseq 0.10.15's `((` menu, read headless, shows nothing for `Widen Grid CTRL2` and shows the block `Widen Grid [CTRL][2] [CMD][2]` for `Widen Grid CTRL 2`.
+
+#### Scenario: A block with bracketed key names
+
+- **WHEN** the journey samples the block `Widen Grid [CTRL][2] [CMD][2]`
+- **THEN** it types `Widen Grid CTRL 2 CMD 2`, one word at a time, and the menu lists the block

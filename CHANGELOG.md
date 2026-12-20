@@ -7,6 +7,73 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.146](https://github.com/codekiln/logseq-gardener/compare/v0.0.145...v0.0.146) - 2026-12-19
+
+### Fixed
+
+- *(nvim)* make . repeat the o that opens a block after its properties (#1262)
+
+## [0.0.145](https://github.com/codekiln/logseq-gardener/compare/v0.0.144...v0.0.145) - 2026-12-19
+
+### Fixed
+
+- *(completion)* offer the values already written after tags:: and alias::, as Logseq does (#1257)
+
+## [0.0.144](https://github.com/codekiln/logseq-gardener/compare/v0.0.143...v0.0.144) - 2026-12-19
+
+### Fixed
+
+- *(parity)* measure no-op build plugins by the median of per-round differences (#1259)
+
+## [0.0.143](https://github.com/codekiln/logseq-gardener/compare/v0.0.142...v0.0.143) - 2026-12-19
+
+### Fixed
+
+- *(nvim)* name TODO in the task key's description so <leader>sk finds it (#1250)
+- *(nvim)* o and Enter open the new block below a block's properties (#1243)
+
+## [0.0.142](https://github.com/codekiln/logseq-gardener/compare/v0.0.141...v0.0.142) - 2026-12-19
+
+### Fixed
+
+- *(work)* claim without comments and honor assignees and issue branches (#1236)
+
+## [0.0.141](https://github.com/codekiln/logseq-gardener/compare/v0.0.140...v0.0.141) - 2026-12-19
+
+### Fixed
+
+- *(nvim)* start :Lsg page on the command line when no name is given (#1228)
+
+## [0.0.140](https://github.com/codekiln/logseq-gardener/compare/v0.0.139...v0.0.140) - 2026-12-19
+
+### Fixed
+
+- *(nvim)* start a block's first child from o and Enter (#1226)
+
+## [0.0.139](https://github.com/codekiln/logseq-gardener/compare/v0.0.138...v0.0.139) - 2026-12-19
+
+### Fixed
+
+- *(nvim)* list :Lsg page names for the whole typed name in blink.cmp (#1218)
+
+## [0.0.138](https://github.com/codekiln/logseq-gardener/compare/v0.0.137...v0.0.138) - 2026-12-19
+
+### Added
+
+- *(work)* claim an issue before working on it (#1232)
+
+## [0.0.137](https://github.com/codekiln/logseq-gardener/compare/v0.0.136...v0.0.137) - 2026-12-19
+
+### Fixed
+
+- *(completion)* list page names as Logseq's [[ menu does (#1215)
+
+## [0.0.136](https://github.com/codekiln/logseq-gardener/compare/v0.0.135...v0.0.136) - 2026-12-18
+
+### Fixed
+
+- *(journeys)* type bracket-joined block words as separate words (#1186)
+
 ## [0.0.135](https://github.com/codekiln/logseq-gardener/compare/v0.0.134...v0.0.135) - 2026-12-18
 
 ### Fixed
