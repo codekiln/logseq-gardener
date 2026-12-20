@@ -4,8 +4,8 @@
 local M = {}
 
 -- The keys that open or close folds, each run as Neovim's own command with its count. Each
--- description leads with what Neovim's command does, in the words of `:help fold-commands`, so
--- which-key's `z` popup and the keymaps picker tell the keys apart even when they cut the text.
+-- description starts with what the key does, so a person can tell the keys apart in which-key's
+-- `z` popup and the keymaps picker, even when the popup or the picker cuts the description short.
 M.keys = {
   { "zc", "Close fold (writes collapsed::)" },
   { "zo", "Open fold (writes collapsed::)" },
