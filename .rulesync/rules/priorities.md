@@ -15,7 +15,7 @@ When you choose work on `lsg`, choose the LazyVim Logseq book first:
 
 A new session does not see codekiln's earlier comments on the book, so read every one before you write or revise a lesson, and act on each one that still holds. They are on [Issue #839 · Help people learn lsg in LazyVim with a tutorial series on the docs site](https://github.com/codekiln/logseq-gardener/issues/839), on [Issue #1199 · Restructure the LazyVim Logseq book: navigate existing pages first, then write your own](https://github.com/codekiln/logseq-gardener/issues/1199), and on the book's pull requests, merged ones included: `gh pr list --state all --search 'book in:title'` lists them.
 
-Claim each piece of work with `mise run work:claim` before you start it, and keep the name and details of your computer out of what you write, as [Claim work before starting it](work-claims.md) says.
+Before you start a new issue, claim it with `mise run work:claim`, as [Claim work before starting it](work-claims.md) says. A worker that a manager sends to an open pull request needs no claim, because the open pull request already holds the issue. Keep the name and details of your computer out of everything you write.
 
 codekiln set this priority on 2026-12-19, after asking agent sessions on more than one computer to keep the book moving.
 
