@@ -26,7 +26,7 @@ The README SHALL explain, in words that assume no knowledge of Logseq, what Logs
 #### Scenario: Install with mise
 
 - **WHEN** a reader reaches the README's installation section
-- **THEN** it shows the global mise command before any other install method, shows the Neovim plugin's lazy.nvim spec, and links the `lsg/How To/Install with mise` page on the site
+- **THEN** it shows the global mise command before any other install method, shows the Neovim plugin's lazy.nvim spec, and links the `lsg/How-To/Install-with-mise` page on the site
 
 #### Scenario: Commands that change the machine
 
@@ -49,5 +49,5 @@ README commands and links SHALL be checked. Every README link to the documentati
 
 #### Scenario: Site link to a missing page
 
-- **WHEN** the README links `https://codekiln.github.io/logseq-gardener/lsg/How%20To/Missing%20Page/` and no page in `logseq-gardener-docs/pages/` is titled `lsg/How To/Missing Page`
+- **WHEN** the README links `https://codekiln.github.io/logseq-gardener/lsg/How-To/Missing%20Page/` and no page in `logseq-gardener-docs/pages/` is titled `lsg/How-To/Missing Page`
 - **THEN** `mise run docs:check` fails and names the link

@@ -17,7 +17,7 @@ Evaluate the root `README.md` as a first-time visitor's path from discovery to f
    - Who is it for, and who is it not for?
    - Why would someone choose Logseq Gardener over the tools they use now?
    - Does the README show the global mise install command and the Neovim plugin's lazy.nvim spec before any other installation method?
-   - Does it link directly and descriptively to the site's install pages, starting with [lsg/How To/Install with mise](https://codekiln.github.io/logseq-gardener/lsg/How%20To/Install%20with%20mise/), for pinning a project, checksums, other platforms and building from source?
+   - Does it link directly and descriptively to the site's install pages, starting with [lsg/How-To/Install-with-mise](https://codekiln.github.io/logseq-gardener/lsg/How-To/Install-with-mise/), for pinning a project, checksums, other platforms and building from source?
    - Can a reader check the install with `lsg --version`?
    - Is each use clear: what it does, a short example, and a link to its page on the documentation site?
    - Can a reader find the documentation site at <https://codekiln.github.io/logseq-gardener/>, contribution guidance, help and the license?
@@ -57,10 +57,10 @@ Excessive installation section:
 
 > Download these files and follow these separate extraction procedures for macOS, Linux, and Windows.
 
-Expected finding: organization and progressive disclosure. Keep the mise install commands in the README and link to [lsg/How To/Install with mise](https://codekiln.github.io/logseq-gardener/lsg/How%20To/Install%20with%20mise/) for complete system-specific instructions.
+Expected finding: organization and progressive disclosure. Keep the mise install commands in the README and link to [lsg/How-To/Install-with-mise](https://codekiln.github.io/logseq-gardener/lsg/How-To/Install-with-mise/) for complete system-specific instructions.
 
 Complete first-use path:
 
-> Install with `mise use -g github:codekiln/logseq-gardener`, then run `lsg --version`. For checksums, other platforms and building from source, see [Install with mise](https://codekiln.github.io/logseq-gardener/lsg/How%20To/Install%20with%20mise/).
+> Install with `mise use -g github:codekiln/logseq-gardener`, then run `lsg --version`. For checksums, other platforms and building from source, see [Install with mise](https://codekiln.github.io/logseq-gardener/lsg/How-To/Install-with-mise/).
 
 Expected result: the installation structure passes if the commands work, the linked pages cover every supported download, and the use sections link their pages on the site.

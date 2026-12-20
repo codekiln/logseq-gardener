@@ -45,12 +45,12 @@ The SDK SHALL provide a reference index over selected visible documents that the
 The index SHALL return each referring block's path references (the block, its ancestors and its page) and, for a set of blocks, the related pages with counts, most frequent first and ties by title, leaving out the viewed page: each block whose parent is not in the set adds its path references once and each descendant's references, and a block whose parent is in the set adds nothing. It SHALL return a page's starting filter from its `filters::` property: names mapped to `true` are includes, names mapped to `false` are excludes, and names that do not resolve to a published page are dropped.
 
 #### Scenario: Related pages follow the blocks
-- **WHEN** the related pages are requested for the `mise` blocks that refer to `Diataxis/How To`
+- **WHEN** the related pages are requested for the `mise` blocks that refer to `Diataxis/How-To`
 - **THEN** `Diataxis` with 4 and `AWS` with 2 lead the list
 
 #### Scenario: Starting filter
 - **WHEN** a page has `filters:: {"diataxis/how to" true}`
-- **THEN** its starting filter includes `Diataxis/How To` and excludes nothing
+- **THEN** its starting filter includes `Diataxis/How-To` and excludes nothing
 
 ### Requirement: Answer tagged pages and unlinked mentions
 

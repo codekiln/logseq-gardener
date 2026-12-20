@@ -1,5 +1,5 @@
 tags:: [[Diataxis/Tutorial]]
-see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[lsg/How To/Edit a Logseq Graph in Neovim]]
+see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]]
 
 - # Tutorial: Install lsg in Your LazyVim
 	- ## What You'll Create
@@ -8,7 +8,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 		- I wanted it because I write everything else in LazyVim, and switching to the Logseq app to follow one link broke my flow.
 	- ## Prerequisites
 		- LazyVim on Neovim 0.12 or later, and enough Vim to move around and edit: Normal and Insert mode, `A`, `o`, `G` and `Esc`. This book uses those keys without explaining them. If they're new to you, [LazyVim for Ambitious Developers](https://lazyvim-ambitious-devs.phillips.codes/) helps you learn them first.
-		- `lsg` on your `PATH`, as [[lsg/How To/Install with mise]] shows. Check with `lsg --version`. The plugin runs `lsg` in the background to read your graph.
+		- `lsg` on your `PATH`, as [[lsg/How-To/Install-with-mise]] shows. Check with `lsg --version`. The plugin runs `lsg` in the background to read your graph.
 		- A Logseq [[lsg/Graph]]. If you've never used Logseq: a graph is a folder of notes, called a graph because its pages link to each other. It looks like this:
 			- ```text
 			  your-graph/

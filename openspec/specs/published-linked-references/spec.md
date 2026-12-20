@@ -69,7 +69,7 @@ A block SHALL match when its path references include every included page and non
 - **THEN** the heading reads `4 of 589 Linked References` and the funnel is green
 
 #### Scenario: Options follow the filter
-- **WHEN** a reader opens the filter dialog on `mise` with `Diataxis/How To` included
+- **WHEN** a reader opens the filter dialog on `mise` with `Diataxis/How-To` included
 - **THEN** the chips start with `Diataxis` 4 and `AWS` 2, and after removing the include they start with `mise/Config` 106
 
 #### Scenario: Combined inclusion and exclusion
