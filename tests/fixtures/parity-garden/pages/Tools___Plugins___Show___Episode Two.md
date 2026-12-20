@@ -1,5 +1,6 @@
 prev:: [[Tools/Plugins/Show/Episode One]]
 logseq-entity:: [[Logseq/Entity/Podcast/Episode]]
+maturity:: budding
 
 - # Episode Two of the fixture show
 	- The second fixture episode, with its own recording.
