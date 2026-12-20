@@ -1,10 +1,12 @@
 ---
 root: false
 targets: ["*"]
-description: "The standing priority for work on lsg: the LazyVim Logseq book"
+description: "The standing priorities for work on lsg: the LazyVim Logseq book, and open pull requests that must not go stale"
 ---
 
-# Standing priority: the LazyVim Logseq book
+# Standing priorities for work on lsg
+
+## Write the LazyVim Logseq book
 
 When you choose work on `lsg`, choose the LazyVim Logseq book first:
 
@@ -16,3 +18,13 @@ A new session does not see codekiln's earlier comments on the book, so read ever
 Claim each piece of work with `mise run work:claim` before you start it, and keep the name and details of your computer out of what you write, as [Claim work before starting it](work-claims.md) says.
 
 codekiln set this priority on 2026-12-19, after asking agent sessions on more than one computer to keep the book moving.
+
+## Finish open pull requests before starting new issues
+
+Merge or close the open pull requests before anyone starts a new issue. Among them, the book's pull requests come first.
+
+- Before a manager starts a worker on a new issue, the manager runs `gh pr list` and gives each open pull request a worker that will merge it or close it.
+- A pull request with no commit, review or comment for eight hours is stale, the same age at which a claim expires in [Claim work before starting it](work-claims.md). Give it a worker, or close it with a comment that says where the work went.
+- A session that stops before its pull request merges writes in its manager's work log which pull request is open and what it still needs.
+
+codekiln set this priority on 2026-12-19, after seeing how many pull requests were open and unmerged.
