@@ -59,6 +59,9 @@ function M.at_cursor()
   -- A block's own `id::` value: the server marks it as the block's declaration (kind 3, Write).
   found.block_id = found.text:match(UUID) ~= nil
     and (found.kind == vim.lsp.protocol.DocumentHighlightKind.Write or line:match("^%s*id::%s") ~= nil)
+  -- A property key, such as `due_date` in `due_date:: …`. Logseq makes the key's page with `-`
+  -- for `_`, so `due_date` names the page `due-date`.
+  found.property_key = line:sub(found.last + 1, found.last + 2) == "::"
   return found
 end
 
@@ -89,6 +92,8 @@ function M.reference(link)
     return "((" .. text .. "))"
   elseif text:match("^%(%(.*%)%)$") or text:match("^%[%[.*%]%]$") then
     return text
+  elseif link.property_key then
+    return "[[" .. (text:gsub("_", "-")) .. "]]"
   elseif text:match("^<") then
     return nil
   end

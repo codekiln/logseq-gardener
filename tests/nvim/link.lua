@@ -45,6 +45,7 @@ for lnum, line in ipairs(vim.api.nvim_buf_get_lines(buf, 0, -1, false)) do
   if line == "- Ideas" then
     vim.api.nvim_buf_set_lines(buf, lnum, lnum, false, {
       "  id:: 66f1a2b0-0000-4000-8000-000000000005",
+      "  due_date:: [[Fruit/Apple]]",
       "\t- TODO Plant a quince",
       "\t  SCHEDULED: <2026-01-03 Sat>",
     })
@@ -94,6 +95,8 @@ local cases = {
   },
   -- A property key names the page Logseq makes for the key.
   { "type:: recipe", 1, "type", "type", "[[type]]" },
+  -- A property key written with `_` names the page Logseq makes with `-`.
+  { "due_date::", 1, "due_date", "due_date", "[[due-date]]" },
   -- A planning date names its day's journal, but has no reference to paste.
   { "<2026-01-03 Sat>", 3, "<2026-01-03 Sat>", "<2026-01-03 Sat>", "" },
 }
@@ -116,7 +119,7 @@ for _, case in ipairs(cases) do
     fail(("\\yl on %s copied %q, expected %q"):format(needle, vim.fn.getreg('"'), reference))
   end
 end
-say("yir, yar and \\yl copy the name, the whole link and the reference of [[Malus]], #[[multi word]], #sweet, a ((block ref)), [label]([[Page]]), an id:: value, a property key and a planning date")
+say("yir, yar and \\yl copy the name, the whole link and the reference of [[Malus]], #[[multi word]], #sweet, a ((block ref)), [label]([[Page]]), an id:: value, a property key, a key written with _ and a planning date")
 
 -- `var` selects the link in visual mode, and `cir` changes the page name inside the brackets.
 cursor_on("[[Fruit/Apple]]", 3)
