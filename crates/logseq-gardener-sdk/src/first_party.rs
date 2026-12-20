@@ -484,8 +484,9 @@ fn maturity_stage(value: &str) -> Option<&'static str> {
 }
 
 /// `page-maturity`: each published page whose page properties hold a `maturity::` value that
-/// [`maturity_stage`] recognises gets `stage`. A garden that hides `maturity` with
-/// `:block-hidden-properties` gives no page an entry. The stage comes only from the property.
+/// [`maturity_stage`] recognises gets `stage`. When a garden hides `maturity` with
+/// `:block-hidden-properties`, the plugin writes no entry for any page. The stage comes only
+/// from the property.
 fn page_maturity(inputs: &FirstPartyInputs<'_>) -> FirstPartyStep {
     let hidden = inputs.hidden_properties.iter().any(|key| key == "maturity");
     let entries = if hidden {

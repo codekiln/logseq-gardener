@@ -99,8 +99,8 @@ see-also:: [[lsg/Ref/Plugin Host API]], [[lsg/Ref/Build Plugin Protocol]], [[lsg
 			  - The note itself.
 			  ~~~
 			- Letter case and surrounding spaces do not matter, and a page link such as `maturity:: [[budding]]` counts the same as the plain word. Logseq makes the value a page reference either way.
-			- Any other value, such as a misspelling or `seedling, budding`, gives no label and no build diagnostic. Neither does a `maturity::` property on a block further down the page.
-			- A garden that hides the property with `:block-hidden-properties #{:maturity}` gives no page a label, and the value reaches no generated file through the plugin.
+			- The plugin shows no label for any other value, such as a misspelling or `seedling, budding`, or for a `maturity::` property on a later block of the page. The build reports neither case.
+			- When a garden hides the property with `:block-hidden-properties #{:maturity}`, the plugin labels no page and writes the stage into no generated file.
 			- The plugin reads the stage only from the property. It never guesses one from file dates, Git history or how often a page changed.
 		- ### Entry
 			- | Key | Value |
