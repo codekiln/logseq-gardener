@@ -18,7 +18,7 @@ The journey's own check was wrong. For a block in the journal being typed into, 
 
 ## Decisions
 
-The journey matches the open-buffer item by its `filterText` and its `additionalTextEdits`, applies the additional edits as blink.cmp does, and moves its line number down by the id lines inserted above it. Matching the command stays for blocks of other files.
+For a block of the journal being typed into, the journey picks the completion item that carries `additionalTextEdits` and whose label, without its trailing "…", begins the block's text. The journey matches the label, not `filterText`, because since [#1215 · fix(completion): list page names as Logseq's `[[` menu does](https://github.com/codekiln/logseq-gardener/pull/1215) every item's `filterText` is the typed text. The journey applies those edits as blink.cmp does, and moves its own line number down by each id line the edits insert above the typed line. For a block of another file, the journey still picks the item whose `lsg.writeBlockId` command names the block.
 
 The LazyVim check writes its own graph, so it does not change the fixture whose item counts other tests assert. It runs in a coroutine, because typed keys and blink.cmp's requests need Neovim's main loop. It selects with `<C-n>` only when the block is not preselected, which happens for two blocks with the same text.
 
