@@ -11,7 +11,7 @@ cargo build --locked --release --bin lsg
 # lsg prints each diagnostic on stderr as it publishes; the JSON report goes to stdout.
 report="$("${CARGO_TARGET_DIR:-target}/release/lsg" publish --graph logseq-gardener-docs --output "$output" \
   --filename-format triple-lowbar --include lsg --include Diataxis --include Foods \
-  --homepage lsg --journals --search --readable-urls --format json)"
+  --homepage lsg --journals --search --readable-urls --redirect-old-urls --format json)"
 printf '%s\n' "$report"
 count="$(printf '%s' "$report" | python3 -c 'import json, sys; print(json.load(sys.stdin)["diagnostic_count"])')"
 if [ "$count" -ne 0 ]; then

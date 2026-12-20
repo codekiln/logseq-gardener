@@ -1,6 +1,6 @@
 -- The plugin with changed options, on pages/Recipes.md of a copy of the LSP fixture garden:
 -- `keys = { journal_today = "<localleader>d", task = false }`, `fold = false`,
--- `inlay_hints = false` and `editing = false`. Run by `mise run lsp:nvim-check`.
+-- `inlay_hints = false`, `editing = false` and `strikethrough = false`. Run by `mise run lsp:nvim-check`.
 local function fail(message)
   io.stderr:write("error: " .. message .. "\n")
   vim.cmd("cquit 1")
@@ -27,5 +27,13 @@ end
 if vim.fn.maparg("<Tab>", "i", false, true).buffer == 1 then
   fail("with editing = false, the Logseq graph buffer maps <Tab> in insert mode")
 end
+local root = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":h")
+if dofile(root .. "/done_line.lua")(buf, fail) then
+  fail("with strikethrough = false, a DONE block's first line has a line through it")
+end
+if vim.fn.synIDattr(vim.fn.synIDtrans(vim.fn.hlID("@lsp.mod.deprecated.rust")), "strikethrough") ~= "1" then
+  fail("with strikethrough = false, Rust's deprecated tokens lost their line")
+end
+io.stdout:write("with strikethrough = false, a DONE block's first line has no line through it and Rust's deprecated tokens keep theirs\n")
 io.stdout:write("with changed options, \\d opens today's journal, \\jj and \\t are unmapped, folds come from Tree-sitter, inlay hints are off and <Tab> keeps its meaning\n")
 vim.cmd("qall!")
