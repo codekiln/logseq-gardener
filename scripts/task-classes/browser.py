@@ -3,7 +3,7 @@
 # requires-python = ">=3.12"
 # dependencies = ["playwright==1.60.0"]
 # ///
-"""Published tasks carry Logseq's classes, so a garden's custom.css styles them as in Logseq."""
+"""Publish a page of tasks with and without Logseq's rule for finished tasks in --stylesheet, and check in Chromium that DONE, CANCELED and CANCELLED tasks are struck through only without the rule."""
 import argparse
 from pathlib import Path
 import subprocess

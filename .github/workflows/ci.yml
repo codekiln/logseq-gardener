@@ -93,7 +93,7 @@ jobs:
       - run: mise run offline:browser-test
         env:
           MISE_AUTO_INSTALL: "false"
-      # Published tasks carry Logseq's classes, so a garden's custom.css styles them.
+      # Check in Chromium that Logseq's rule for .done in --stylesheet removes the line through a finished task.
       - run: mise run task-classes:browser-test
         env:
           MISE_AUTO_INSTALL: "false"
