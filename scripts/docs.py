@@ -406,7 +406,7 @@ def audit_rows():
 def check_audit_rows():
     """Each row of the audit has a status, and a Learn it cell that says where the reader learns the feature: a
     [[page]] for Works and Partly, the issue for Not yet, the decision and the reason for Won't do. Each key and
-    command the plugin adds appears in the Neovim column of a row that works."""
+    command the plugin adds appears in the Neovim with lsg column of a Works or Partly row."""
     names, errors, named = page_names(), [], set()
     for page, number, row in audit_rows():
         where = f'{page}:{number}'
