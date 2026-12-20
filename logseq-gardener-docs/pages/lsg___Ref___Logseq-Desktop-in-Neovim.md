@@ -10,7 +10,7 @@ see-also:: [[lsg/Ref/Neovim Cheat Sheet]], [[lsg/How To/Edit a Logseq Graph in N
 		  | --- | --- | --- |
 		  | Links and pages: link, follow, hover, references, aliases, create, rename and merge | Partly | [[lsg/Ref/Logseq-Desktop-in-Neovim/Links-and-Pages]] |
 		  | Outline editing: blocks, indent, move, fold, zoom in, headings | Partly | [[lsg/Ref/Logseq-Desktop-in-Neovim/Outline-Editing]] |
-		  | Properties: write, complete, hide and rename them, tags and aliases | Partly | [[lsg/Ref/Logseq-Desktop-in-Neovim/Properties]] |
+		  | Properties: write, complete, hide and rename, tags and aliases | Partly | [[lsg/Ref/Logseq-Desktop-in-Neovim/Properties]] |
 		  | Tasks: markers, time tracking, priorities, and scheduled and deadline dates | Partly | [[lsg/Ref/Logseq-Desktop-in-Neovim/Tasks]] |
 		  | External links | Page to come | |
 		  | Block references and embeds | Page to come | |
