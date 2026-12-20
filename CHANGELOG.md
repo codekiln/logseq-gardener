@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.149](https://github.com/codekiln/logseq-gardener/compare/v0.0.148...v0.0.149) - 2026-12-20
+
+### Fixed
+
+- *(release)* end the Changelog section before the attribution line (#1292)
+
 ## [0.0.148](https://github.com/codekiln/logseq-gardener/compare/v0.0.147...v0.0.148) - 2026-12-20
 
 - Added the `page-maturity` plugin: turn it on with `:lsg/plugins [:page-maturity]` in `logseq/config.edn`, and a page with `maturity:: seedling`, `budding` or `evergreen` shows a Seedling, Budding or Evergreen label under its title on the published site (#1179)
