@@ -6,10 +6,10 @@ Logseq 0.10.15 draws a line through the first line of a `DONE`, `CANCELED` or `C
 
 #### Scenario: A finished task with the defaults
 
-- **WHEN** the plugin opens `pages/Recipes.md` with its defaults and the line `- DONE Weigh the flour` is added
+- **WHEN** Neovim opens `pages/Recipes.md` in the fixture Logseq graph with the plugin's defaults, and the test adds the line `- DONE Weigh the flour`
 - **THEN** the server marks the line's tokens `deprecated`, and `@lsp.mod.deprecated.markdown` resolves to a group with strikethrough
 
 #### Scenario: A finished task with the option off
 
-- **WHEN** `setup` runs with `strikethrough = false`, the plugin opens `pages/Recipes.md` and the line `- DONE Weigh the flour` is added
+- **WHEN** Neovim opens `pages/Recipes.md` in the fixture Logseq graph after `setup` runs with `strikethrough = false`, and the test adds the line `- DONE Weigh the flour`
 - **THEN** the server marks the line's tokens `deprecated`, `@lsp.mod.deprecated.markdown` resolves to a group without strikethrough, and `@lsp.mod.deprecated.rust` still resolves to a group with strikethrough
