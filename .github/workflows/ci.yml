@@ -4,12 +4,15 @@ on:
   push:
     branches: [main]
   pull_request:
+  # GitHub runs the required `ci` check on each merge group when a merge queue is on. A merge
+  # queue needs an organization to own this repository, and a personal account owns it today.
+  merge_group:
 
 permissions:
   contents: read
 
 # When a newer push to a pull request starts a run, GitHub cancels the older push's run. Every
-# other run is grouped by its own commit, so every push to main runs to the end.
+# other run, a push to main or a merge group, is grouped by its own commit and runs to the end.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}

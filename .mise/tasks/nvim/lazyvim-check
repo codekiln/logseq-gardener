@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Run lsg's Neovim plugin inside LazyVim, with its Markdown extra and a second spec that gives nvim-lspconfig an init, and check that lsg lsp attaches to a fixture page, that the garden keys exist and open today's journal, that the window folds with the server and that LazyVim will not format the page on save, that blink.cmp's Path source is off, that Tab indents a block with its children, that Marksman and markdownlint stay out of the Logseq graph, that no default key meets a LazyVim key, that blink.cmp lists completion items in the server's order after `[[`, `#[[`, `tags::` and `((`, that blink.cmp's menu after `:Lsg page ` lists the server's best name for the whole typed name first, that LazyVim's keymap picker finds the task key by \"todo\" and \"task\", and that `/todo` and `/t` list and write TODO, and that typing (( and a block's words in a small Logseq graph shows the block in blink.cmp's menu, writes a reference and the block's id, and that gd and <C-o> go to the block and back"
+#MISE description="Run lsg's Neovim plugin inside LazyVim, with its Markdown extra and a second spec that gives nvim-lspconfig an init, and check that lsg lsp attaches to a fixture page, that the garden keys exist and open today's journal, that the window folds with the server and that LazyVim will not format the page on save, that blink.cmp's Path source is off, that Tab indents a block with its children, that Marksman and markdownlint stay out of the Logseq graph, that no default key meets a LazyVim key, that blink.cmp lists completion items in the server's order after `[[`, `#[[`, `tags::` and `((`, that blink.cmp's menu after `:Lsg page ` lists the server's best name for the whole typed name first, that LazyVim's keymap picker finds the task key by \"todo\" and \"task\", and that `/todo` and `/t` list and write TODO, and that typing (( and a block's words in a small Logseq graph shows the block in blink.cmp's menu, writes a reference and the block's id, and that gd and <C-o> go to the block and back, and that a page opens with its collapsed block folded and folds it again after :checktime reads it again"
 #USAGE flag "-h --help" help="Show task help"
 set -euo pipefail
 
@@ -43,6 +43,18 @@ require("lazy").setup({
   install = { missing = true },
   checker = { enabled = false },
   change_detection = { enabled = false },
+})
+-- When a Markdown Tree-sitter parser is installed, LazyVim's FileType autocommand sets each
+-- Markdown window's foldexpr to Tree-sitter's, also when Neovim reads a page again. The check
+-- installs no parsers, so this autocommand sets it in their place
+-- (lazyvim/plugins/treesitter.lua, "folds").
+vim.api.nvim_create_autocmd("FileType", {
+  pattern = "markdown",
+  callback = function()
+    if LazyVim.set_default("foldmethod", "expr") then
+      LazyVim.set_default("foldexpr", "v:lua.LazyVim.treesitter.foldexpr()")
+    end
+  end,
 })
 LUA
 

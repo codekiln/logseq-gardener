@@ -1,11 +1,12 @@
 tags:: [[Diataxis/Tutorial]]
+alias:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/03-Link-a-Page-Follow-It-and-Come-Back]]
 see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[lsg/Ref/Neovim Cheat Sheet]]
 
 - # Tutorial: Link a Page, Follow It and Come Back
 	- ## What You'll Create
 		- A link from today's journal to a page that exists and to a page you make, a new page with a [[lsg/Block]] of its own, and a check from your shell that the files contain what you wrote.
 	- ## Prerequisites
-		- [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/02-Capture-and-Nest-a-Thought]] is done, and you saved today's journal at its end. Open a page of your graph and press `\jj` (logseq-gardener) to open today's journal.
+		- [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/05-Capture-and-Nest-a-Thought]] is done, and you saved today's journal at its end. Open a page of your graph and press `\jj` (logseq-gardener) to open today's journal.
 	- ## Learning Goals
 		- You'll link your thoughts to pages you already have, picking the name from a list as you type, so you never mistype a page.
 		- You'll start a new page just by naming it in a link, the moment the idea comes up.
@@ -43,16 +44,16 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				                                                                              ^
 				  ```
 			- If a link is missing, press `A` at the end of the line and type it again: ` and read [[` and a page name for the first, ` and plan [[Weekend Plan` for the second.
-			- In Normal mode, with the cursor inside `Weekend Plan`, press `K` (LazyVim). In Insert mode, `K` would just type a K. A window opens. It shows that the page has no file yet, where `gd` would create it, and how many places link to it.
+			- In Normal mode, with the cursor inside `Weekend Plan`, press `K`, which [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/02-Follow-a-Link-and-Come-Back]] covers. In Insert mode, `K` would just type a K. A window opens. It shows that the page has no file yet, where `gd` would create it, and how many places link to it.
 			- Move the cursor inside the first link's name, the page you picked in step 1, and press `K` again:
 				- ```text
 				  - Nest this under it and read [[lsg/How To/Install with mise]] and plan [[Weekend Plan]]
 				                                      ^
 				  ```
-			- You'll see the page's first lines. `K` has no mnemonic; in LazyVim it shows what the thing under the cursor is, and in a graph that thing is a page.
+			- You'll see the page's first lines.
 		- ### 4. Follow the link
-			- Put the cursor back inside `Weekend Plan` and press `gd` (LazyVim), for **g**o to **d**efinition. A link is defined by its page. A new tab opens on `Weekend Plan`, with one empty bullet. Press `A` and type `Find a quiet hour`.
-			- Press `Esc` to go back to Normal mode, then `Ctrl-o` (Vim) to return to the journal.
+			- Put the cursor back inside `Weekend Plan` and press `gd`, as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/02-Follow-a-Link-and-Come-Back]]. A new tab opens on `Weekend Plan`, with one empty bullet. Press `A` and type `Find a quiet hour`.
+			- Press `Esc` to go back to Normal mode, then `Ctrl-o` to return to the journal.
 		- ### 5. See what links to a page
 			- Press `gd` on `Weekend Plan` again, then `gr` (LazyVim), for **g**o to **r**eferences. It jumps to the line `- Nest this under it and read … [[Weekend Plan]]` in today's journal, because that's the only place that links to `Weekend Plan`. With more links, a list opens and you choose.
 		- ### 6. Copy the link and see what else you can do with it
@@ -96,4 +97,4 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				- Answer
 				  collapsed:: true
 					- Following the link with `gd`, typing in the new page, and saving with `:wall`.
-		- Next: [[lsg/Tutorial/Neovim/Follow Links Between Pages]] goes further, using the documentation graph's own links.
+		- Next is lesson 07, Tag and Reference Blocks, which isn't written yet. [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]] lists the lessons as they're written.
