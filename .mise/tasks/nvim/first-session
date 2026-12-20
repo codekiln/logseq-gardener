@@ -198,6 +198,24 @@ on_line "## What You've Learned"
 send C-o
 sleep 0.5
 echo "lesson 04: \\p, \\P, <Space>sk and <Space>ss all work"
+# Lesson 04's folds: the recall answers open folded, zo and zc write collapsed::, :edit! puts the page back.
+expr() { nvim --server "$nvim_sock" --remote-expr "$1" 2>/dev/null; }
+type_text '/Answer$'; send Enter
+sleep 0.5
+on_line "- Answer"
+[ "$(expr 'foldclosed(".") == line(".")')" = 1 ] || fail "the recall answer under the cursor isn't folded when the page opens"
+send z o; sleep 1
+[ "$(expr 'foldclosed(".")')" = -1 ] || fail "zo left the answer folded"
+case "$(expr 'getline(line(".") + 1)')" in *collapsed::*) fail "zo left collapsed:: true under Answer";; esac
+send z c; sleep 1
+case "$(expr 'getline(line(".") + 1)')" in *"collapsed:: true"*) ;; *) fail "zc wrote no collapsed:: true under Answer";; esac
+send z M; sleep 1
+send z R; sleep 1
+type_text ':edit!'; send Enter
+sleep 2
+[ "$(expr '&modified')" = 0 ] || fail ":edit! left the page modified"
+[ "$(expr 'foldclosed(".") == line(".")')" = 1 ] || fail "after :edit! the recall answer isn't folded again"
+echo "lesson 04: the recall answers open folded, zo and zc write collapsed::, and :edit! puts the page back"
 
 # Lesson 05: today's journal, a thought, a nested thought.
 send Escape
