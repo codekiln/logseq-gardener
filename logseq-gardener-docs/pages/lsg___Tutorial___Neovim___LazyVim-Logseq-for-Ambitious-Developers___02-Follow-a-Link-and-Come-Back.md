@@ -14,7 +14,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 		- ### Where you are
 			- In Neovim, on this page, in Normal mode: the bottom left shows `NORMAL`. The tab bar shows `lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___02-Follow-a-Link-and-Come-Back.md`. That's where lesson 01 left you.
 			- When you press `gd`, Neovim replaces this lesson with the page you follow. Read each step to its end before you press `gd`, so you know what to look at on the other page and which key brings you back here.
-			- If you're reading this in a browser, open this page in Neovim with step 5, Open the next lesson in Neovim, of [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/01-Install-lsg-in-a-Scratch-LazyVim]], and carry on from here in Neovim.
+			- If you're reading this in a browser, open [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/01-Install-lsg-in-a-Scratch-LazyVim]] and follow its last step, Open the next lesson in Neovim. Then carry on from here in Neovim.
 		- ### 1. Peek at a page without leaving
 			- This sentence ends with a link to the page that shows how to install `lsg` with mise: [[lsg/How To/Install with mise]]
 			- Type `/with mise` and press Enter (Vim's search, [`:help /`](https://vimhelp.org/pattern.txt.html#%2F)). The cursor lands inside that link. Press `n` if it lands anywhere else in the page first.
