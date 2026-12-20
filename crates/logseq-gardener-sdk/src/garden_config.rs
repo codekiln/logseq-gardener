@@ -422,6 +422,115 @@ impl Reader<'_> {
     }
 }
 
+/// The string literals in `logseq/config.edn` that name pages a rename may change: each
+/// string in the top-level `:favorites` vector and each target of the top-level
+/// `:lsg/redirects` map, with the start and end of its literal in `text`, quotes included.
+/// A redirect's old name, a form other than a string and a string after a discarded form
+/// `#_` are left out. Empty when the config does not parse.
+pub(crate) fn renamable_names(text: &str) -> Vec<ConfigName> {
+    if text.len() > MAX_BYTES {
+        return Vec::new();
+    }
+    let mut reader = Reader {
+        input: text.as_bytes(),
+        pos: 0,
+        work: 0,
+    };
+    let mut found = Vec::new();
+    if reader.renamable_names(&mut found).is_none() {
+        return Vec::new();
+    }
+    found
+}
+
+/// Which setting of `logseq/config.edn` a [`ConfigName`] comes from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ConfigSetting {
+    Favorites,
+    Redirects,
+}
+
+/// A page name written as a string in `logseq/config.edn`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct ConfigName {
+    pub setting: ConfigSetting,
+    pub name: String,
+    /// The literal's start and end in the text, quotes included.
+    pub start: usize,
+    pub end: usize,
+}
+
+impl Reader<'_> {
+    fn renamable_names(&mut self, found: &mut Vec<ConfigName>) -> Option<()> {
+        self.whitespace();
+        self.open_map()?;
+        loop {
+            let Some(key) = self.map_key() else {
+                self.whitespace();
+                return (self.input.get(self.pos) == Some(&b'}')).then_some(());
+            };
+            self.whitespace();
+            match &key {
+                Form::Atom(key) if key == ":favorites" && self.input.get(self.pos) == Some(&b'[') => {
+                    self.pos += 1;
+                    loop {
+                        self.whitespace();
+                        match self.input.get(self.pos) {
+                            Some(b']') => {
+                                self.pos += 1;
+                                break;
+                            }
+                            None => return None,
+                            _ => {}
+                        }
+                        self.string_item(ConfigSetting::Favorites, found)?;
+                    }
+                }
+                Form::Atom(key) if key == ":lsg/redirects" && self.input.get(self.pos) == Some(&b'{') => {
+                    self.pos += 1;
+                    while self.map_key().is_some() {
+                        self.whitespace();
+                        self.string_item(ConfigSetting::Redirects, found)?;
+                    }
+                    self.whitespace();
+                    (self.input.get(self.pos) == Some(&b'}')).then(|| self.pos += 1)?;
+                }
+                _ => {
+                    self.form(1).ok()??;
+                }
+            }
+        }
+    }
+
+    /// Read one form at depth 2, after any discarded forms, recording it when it is a string
+    /// literal.
+    fn string_item(&mut self, setting: ConfigSetting, found: &mut Vec<ConfigName>) -> Option<()> {
+        self.whitespace();
+        while self.input.get(self.pos..self.pos + 2) == Some(b"#_") {
+            self.pos += 2;
+            self.form(3).ok()??;
+            self.whitespace();
+        }
+        if matches!(self.input.get(self.pos), Some(b']' | b'}')) {
+            // A discarded form was the collection's last.
+            return Some(());
+        }
+        let start = self.pos;
+        let value = self.form(2).ok()??;
+        if let Form::Str(name) = value
+            && self.input.get(start) == Some(&b'"')
+        {
+            found.push(ConfigName {
+                setting,
+                name,
+                start,
+                end: self.pos,
+            });
+        }
+        Some(())
+    }
+}
+
 pub(crate) fn read(root: &Path) -> (ReferenceConfig, Vec<String>) {
     match read_text(root) {
         Ok(None) => (ReferenceConfig::default(), Vec::new()),
@@ -642,5 +751,26 @@ mod tests {
         );
         assert_eq!(default_home_page("{:a {:page \"x\"}}"), None);
         assert_eq!(default_home_page("{:default-home"), None);
+    }
+
+    #[test]
+    fn finds_favorites_and_redirect_targets_with_their_ranges() {
+        let text = "{:hidden [\"a\"]\n :favorites [\"Fruit\" :x #_ \"skip\" \"Fruit/Apple\"]\n :nested {:favorites [\"no\"]}\n :lsg/redirects {\"Old\" \"New \\\"One\\\"\" \"Old2\" :kw}}";
+        let found = renamable_names(text);
+        let names: Vec<(ConfigSetting, &str, &str)> = found
+            .iter()
+            .map(|name| (name.setting, name.name.as_str(), &text[name.start..name.end]))
+            .collect();
+        assert_eq!(
+            names,
+            [
+                (ConfigSetting::Favorites, "Fruit", "\"Fruit\""),
+                (ConfigSetting::Favorites, "Fruit/Apple", "\"Fruit/Apple\""),
+                (ConfigSetting::Redirects, "New \"One\"", "\"New \\\"One\\\"\""),
+            ]
+        );
+        assert!(renamable_names("{:favorites [\"a\"").is_empty());
+        assert!(renamable_names("{:lsg/redirects {\"a\"}}").is_empty());
+        assert!(renamable_names("{:a 1}").is_empty());
     }
 }

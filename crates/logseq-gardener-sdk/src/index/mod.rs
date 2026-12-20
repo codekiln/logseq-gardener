@@ -114,7 +114,7 @@ pub use queries::{
 };
 pub use references::{NamedBy, PageReference, Reference, Subject};
 pub use rename::{
-    DocumentChange, FileMove, PageMerge, PageRename, RenamePlan, RenameRefusal, RenameTarget,
+    ApplyError, DocumentChange, FileMove, PageMerge, PageRename, RenamePlan, RenameRefusal, RenameTarget,
     Replacement,
 };
 pub use task_markers::{TaskRefusal, TaskStep, TaskSteps};

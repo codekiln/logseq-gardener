@@ -3,7 +3,7 @@ see-also:: [[lsg/How To/Look Up a Page File]], [[lsg/How To/Edit a Logseq Graph 
 
 - # Command Line Reference
 	- ## Overview
-		- `lsg` has four commands, `lookup`, `lsp`, `publish` and `version`, and embedded help for each of them.
+		- `lsg` has five commands, `lookup`, `lsp`, `publish`, `rename` and `version`, and embedded help for each of them.
 		- Help works offline with closed standard input, without a pager or prompts. `--no-input` makes that default explicit.
 	- ## Commands
 		- ### help
@@ -17,6 +17,9 @@ see-also:: [[lsg/How To/Look Up a Page File]], [[lsg/How To/Edit a Logseq Graph 
 		- ### publish
 			- `lsg publish` generates a static site from selected namespaces of a garden. [[lsg/Ref/Publish Options]] lists its options and its JSON report, and [[lsg/How To/Publish Selected Namespaces]] walks through a first site.
 			- `lsg publish help`, `lsg publish --help` and `lsg publish -h` show its documentation without garden arguments.
+		- ### rename
+			- `lsg rename OLD NEW [--graph PATH] [--dry-run]` renames the page that `OLD` names and every link, tag, embed and property value that names it, by changing the files on disk. It is the only command that writes to a garden. Rename command below gives its rules.
+			- `lsg rename help`, `lsg rename --help` and `lsg rename -h` show its documentation.
 		- ### version
 			- `lsg version` identifies the build. `lsg version help`, `lsg version --help` and `lsg version -h` show its documentation.
 			- `lsg --version` and `lsg -V` report the same version as `lsg version`.
@@ -44,6 +47,8 @@ see-also:: [[lsg/How To/Look Up a Page File]], [[lsg/How To/Edit a Logseq Graph 
 			- `lsg version --format json` returns `program: "lsg"`, the Cargo package `version`, `sdk_version` for the linked SDK, and `command_path: ["version"]`.
 		- ### Lookup
 			- `lsg lookup --format json` returns `command_path: ["lookup"]`, `query`, `diagnostic_count` and `pages`. Each page has `title`, `path`, `relative_path`, `kind` (`page` or `journal`) and `matched_by` (`title`, `alias` or `journal-date`).
+		- ### Rename
+			- `lsg rename --format json` returns `command_path: ["rename"]`, `from`, `to`, `graph`, `dry_run`, `files`, `pages` and `merges`. Each file has `path` and `new_path` relative to the garden, `replacements`, the number of text ranges it changes, and `renamed` and `deleted`. Each page has the `path` of its file and the title it goes `from` and `to`. Each merge has `path`, `from`, `into_path` and `into`.
 		- ### Publish
 			- [[lsg/Ref/Publish Options]] lists the fields of `lsg publish --format json`.
 		- ### Compatibility
@@ -170,13 +175,22 @@ see-also:: [[lsg/How To/Look Up a Page File]], [[lsg/How To/Edit a Logseq Graph 
 			- `target` has a `type` of `page` with the `name` as written, `block` with the `id`, or `property` with the `key`.
 			- `resolved` has a `type` of `document` with the page's `uri` and `title`; `journalWithoutFile` with the `date`; `pageWithoutFile` with the `name`; `ambiguous` with the `uris` of the pages that share the name; `block` with the `uri` and `range` of the block's first line; `blockNotFound`; or `property` with the `count` of lines that write the key.
 			- A block id that several blocks write resolves to the block Logseq keeps: the one in the file Logseq reads first.
+	- ## Rename command
+		- `lsg rename` reads the garden at `--graph PATH`, or else the nearest folder at or above the working directory that holds `logseq/config.edn`. It plans the same rename as `textDocument/rename` in the language server, described under Language server below, and then writes it: the same text edits, file renames, merges and refusals.
+		- `OLD` is a page's title or alias, or the name of a page with no file, such as a namespace parent: `lsg rename "lsg/How To" lsg/How-To` renames `pages/lsg___How To___Install with mise.md` to `pages/lsg___How-To___Install with mise.md` and rewrites every link to `lsg/How To/Install with mise`.
+		- In `logseq/config.edn` the rename also changes `:default-home`, each `:favorites` entry that names a renamed page, and each `:lsg/redirects` target that names a renamed page, so every old name keeps leading straight to the page's newest name. A favorite keeps its place in the list; Logseq moves a renamed favorite to the front in lower case. A merge leaves `:favorites` as it is, as Logseq does.
+		- Stdout lists each file the rename changes, relative to the garden: a file it edits as its path, a file it renames as `old path -> new path`, and a file a merge deletes followed by `(deleted)`. Stderr says how many files changed.
+		- `--dry-run` prints the same list and writes nothing.
+		- Before it writes, the command checks that each file still holds the text it read and that no file is in the way of a rename. A refused rename, or a name that matches no page, exits 1 and changes no file. When writing fails part way, the files already written keep their changes, so run it in a garden with no uncommitted changes and undo with git if needed.
+		- Text outside links, tags, embeds and property values keeps the old name: plain text, code, URLs and queries.
 	- ## Streams and exit codes
 		- | Code | Meaning |
 		  | --- | --- |
 		  | 0 | Success, including early termination when a downstream pipe closes |
-		  | 1 | Generation failed, a lookup matched no page or could not read the garden, output could not be written, or an `lsg lsp` session ended without `shutdown` |
+		  | 1 | Generation failed, a lookup or rename matched no page or could not read the garden, a rename was refused or failed, output could not be written, or an `lsg lsp` session ended without `shutdown` |
 		  | 2 | Invalid arguments, an unknown command, or an unknown section |
 		- Successful results go to stdout and diagnostics go to stderr. `lsg lsp` writes only LSP messages to stdout. Invalid invocations leave stdout empty, including with `--format json`, and an error writes no JSON document.
 		- Output contains no terminal control sequences and never depends on a TTY.
+		- `lsg rename` without `--dry-run` is the only command that changes garden files.
 		- Help and version never read stdin, garden files, configuration files or network resources.
 		- Paths in arguments accept the operating system's native form. Paths in JSON output are display strings.
