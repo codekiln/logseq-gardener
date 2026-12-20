@@ -25,13 +25,13 @@
 
 ## 5. Rename the docs pages ([Issue #1062 · Rename the docs site's pages to hyphenated names, so each URL matches its page name](https://github.com/codekiln/logseq-gardener/issues/1062))
 
-- [ ] 5.1 Run `lsg rename` on each namespace parent in `rename-map.tsv`, then on each page under it by the title it has after the parent's rename, and check each file name against the map
-- [ ] 5.2 Set `:lsg/url-safe-page-names true` and `:lsg/redirects` with every old title and `lsg/How To/Edit a Garden in Neovim`, and remove that alias
-- [ ] 5.3 Set `:journal/page-title-format "yyyy-MM-dd"`, add each journal's earlier title, such as `Dec 18th, 2026`, to `:lsg/redirects`, and confirm the built site publishes each journal at its `yyyy-MM-dd` URL
-- [ ] 5.4 Pass `--redirect-old-urls` in `.mise/tasks/docs/site`
-- [ ] 5.5 Update page names and URLs in `src/help.rs`, `src/docs.rs`, `tests/`, `README.md`, `CONTRIBUTING.md`, `THIRD_PARTY_NOTICES.md`, `fnox.toml`, `.github/`, `.rulesync/` (then `rulesync generate`), `.mise/tasks/`, `scripts/`, `docs/`, `experiments/`, crate comments, `openspec/specs/` and open changes, leaving `openspec/changes/archive/` as written
-- [ ] 5.6 Search the repository outside the archive for every old title, file name and `%20` URL and fix what remains
-- [ ] 5.7 Run `mise run docs:check` and `mise run ci`, open a few old URLs on the built site, and add the docs journal entry
+- [x] 5.1 Run `lsg rename` on each namespace parent in `rename-map.tsv`, then on each page under it by the title it has after the parent's rename, and check each file name against the map
+- [x] 5.2 Set `:lsg/url-safe-page-names true` and `:lsg/redirects` with every old title and `lsg/How To/Edit a Garden in Neovim`, and remove that alias
+- [x] 5.3 Set `:journal/page-title-format "yyyy-MM-dd"`, add each journal's earlier title, such as `Dec 18th, 2026`, to `:lsg/redirects`, and confirm the built site publishes each journal at its `yyyy-MM-dd` URL
+- [x] 5.4 Pass `--redirect-old-urls` in `.mise/tasks/docs/site`
+- [x] 5.5 Update page names and URLs in `src/help.rs`, `src/docs.rs`, `tests/`, `README.md`, `CONTRIBUTING.md`, `THIRD_PARTY_NOTICES.md`, `fnox.toml`, `.github/`, `.rulesync/` (then `rulesync generate`), `.mise/tasks/`, `scripts/`, `docs/`, `experiments/`, crate comments, `openspec/specs/` and open changes, leaving `openspec/changes/archive/` as written
+- [x] 5.6 Search the repository outside the archive for every old title, file name and `%20` URL and fix what remains
+- [x] 5.7 Run `mise run docs:check` and `mise run ci`, open a few old URLs on the built site, and add the docs journal entry
 
 ## 6. Links from codekiln's gardens
 

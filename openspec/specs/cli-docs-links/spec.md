@@ -20,7 +20,7 @@ Help text SHALL point a reader at documentation by naming the page's title and p
 #### Scenario: Link to the search data page
 
 - **WHEN** a caller reads `lsg publish help section behavior`
-- **THEN** the section names `lsg/Ref/Static Search Data` and prints `https://codekiln.github.io/logseq-gardener/lsg/Ref/Static%20Search%20Data/`
+- **THEN** the section names `lsg/Ref/Static-Search-Data` and prints `https://codekiln.github.io/logseq-gardener/lsg/Ref/Static-Search-Data/`
 
 #### Scenario: No repository file paths
 

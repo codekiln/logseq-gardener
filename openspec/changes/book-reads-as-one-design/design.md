@@ -1,6 +1,6 @@
 ## Context
 
-The book is the landing page [LazyVim Logseq for Ambitious Developers](https://codekiln.github.io/logseq-gardener/lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/), three lessons under it, and a separate older tutorial, [Follow Links Between Pages](https://codekiln.github.io/logseq-gardener/lsg/Tutorial/Neovim/Follow%20Links%20Between%20Pages/). Two pull requests changed it on 2026-12-19 and 2026-12-20, and this design builds on both:
+The book is the landing page [LazyVim Logseq for Ambitious Developers](https://codekiln.github.io/logseq-gardener/lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/), three lessons under it, and a separate older tutorial, [Follow Links Between Pages](https://codekiln.github.io/logseq-gardener/lsg/Tutorial/Neovim/Follow-Links-Between-Pages/). Two pull requests changed it on 2026-12-19 and 2026-12-20, and this design builds on both:
 
 - [PR #1195 · start the LazyVim Logseq book in the reader's own setup](https://github.com/codekiln/logseq-gardener/pull/1195) answers most of codekiln's notes in [#1191](https://github.com/codekiln/logseq-gardener/issues/1191): term pages, hidden recall answers, source labels on keys, "Where you are", and the style rules in `experiments/neovim-tutorial/book-style.md`.
 - [PR #1202 · open the docs site with the book, and the book with why Logseq and Neovim](https://github.com/codekiln/logseq-gardener/pull/1202) opens the docs site with the book and the book with why Logseq and why Neovim, using real example pages under `Foods/Fruits`.
@@ -62,9 +62,9 @@ A keymap, command or setup step is explained in exactly one lesson. A later less
 
 The standalone tutorial already practises on real links in the docs graph: a `[[link]]`, a `see-also::` property and a block embed, with the `Ctrl-o` and `Ctrl-i` drawing. That is lesson 02's content. Its setup steps (clone, worktree, `<Space>cl`) go, because lesson 01 owns setup and `:Lsg status` already shows that the server reads the graph.
 
-Lesson 02's links move into the lesson page itself, so the reader practises on the page they are reading: the lesson links [lsg](https://codekiln.github.io/logseq-gardener/lsg/) (the docs home page), [lsg/How To/Install with mise](https://codekiln.github.io/logseq-gardener/lsg/How%20To/Install%20with%20mise/), and a block embed. The detour through `see-also::` stays, written as "there and back": the step says to follow the link, look at one named thing, and press `Ctrl-o` to return to the quoted line.
+Lesson 02's links move into the lesson page itself, so the reader practises on the page they are reading: the lesson links [lsg](https://codekiln.github.io/logseq-gardener/lsg/) (the docs home page), [lsg/How-To/Install-with-mise](https://codekiln.github.io/logseq-gardener/lsg/How-To/Install-with-mise/), and a block embed. The detour through `see-also::` stays, written as "there and back": the step says to follow the link, look at one named thing, and press `Ctrl-o` to return to the quoted line.
 
-The old page is deleted, and its name becomes an `alias::` of lesson 02, so `[[lsg/Tutorial/Neovim/Follow Links Between Pages]]` links elsewhere in the graph still land on the lesson. The implementer checks that `lsg publish` keeps the old URL working through the alias; if it doesn't, that is filed as an `lsg` issue and the old URL is listed in the pull request as changed.
+The old page is deleted, and its name becomes an `alias::` of lesson 02, so `[[lsg/Tutorial/Neovim/Follow-Links-Between-Pages]]` links elsewhere in the graph still land on the lesson. The implementer checks that `lsg publish` keeps the old URL working through the alias; if it doesn't, that is filed as an `lsg` issue and the old URL is listed in the pull request as changed.
 
 ### 4. Pages are links; backticks are for what the reader types
 
@@ -76,7 +76,7 @@ Every statement about how Vim, Neovim, LazyVim or a LazyVim plugin behaves, or w
 
 ### 6. Every step names its target exactly, and every detour comes back
 
-- A step names what the cursor goes on by quoting the exact text, such as "put the cursor on `[[lsg/How To/Install with mise]]` under the heading Get Started". "The same link" and "the nested block" are not allowed.
+- A step names what the cursor goes on by quoting the exact text, such as "put the cursor on `[[lsg/How-To/Install-with-mise]]` under the heading Get Started". "The same link" and "the nested block" are not allowed.
 - A step that sends the reader to another page says in the same step how to return. The next step starts where the reader returns.
 - A step that leaves the reader in a different mode says so, and the next key's step names the mode it needs (from #1195).
 
@@ -195,4 +195,4 @@ These requirements decide how the book is written and checked, not which pages `
 - **The plugin's copy of the docs graph is at the release tag, not `main`.** A reader on an older plugin reads older lessons. → That is intended: the lessons match the installed plugin. The landing page says so.
 - **Reading in one window during Navigate hides the instructions when the reader leaves the lesson.** → Each step says everything before the key that leaves the page, and the way back, so the reader never needs the text while away.
 - **The rejected-phrase check can block a sentence that uses a phrase well.** → Each entry is a whole phrase codekiln rejected, not a single word, and the list is short.
-- **Lessons link pages that will be renamed later.** Pages outside the book, such as `lsg/How To/Install with mise`, keep their current names until the pull request for [Issue #1062 · Rename the docs site's pages to hyphenated names](https://github.com/codekiln/logseq-gardener/issues/1062) renames them. → That pull request also updates the lessons' links, with `lsg rename` once [Issue #1207 · Add lsg rename](https://github.com/codekiln/logseq-gardener/issues/1207) adds that command, and `mise run docs:check` fails on any link it misses.
+- **Lessons link pages that will be renamed later.** Pages outside the book, such as `lsg/How-To/Install-with-mise`, keep their current names until the pull request for [Issue #1062 · Rename the docs site's pages to hyphenated names](https://github.com/codekiln/logseq-gardener/issues/1062) renames them. → That pull request also updates the lessons' links, with `lsg rename` once [Issue #1207 · Add lsg rename](https://github.com/codekiln/logseq-gardener/issues/1207) adds that command, and `mise run docs:check` fails on any link it misses.

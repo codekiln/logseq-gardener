@@ -1,5 +1,5 @@
 tags:: [[Diataxis/Explanation]]
-see-also:: [[lsg/Local-Leader]], [[lsg/Ref/Neovim Cheat Sheet]]
+see-also:: [[lsg/Local-Leader]], [[lsg/Ref/Neovim-Cheat-Sheet]]
 
 - # Keymap
 	- A keymap is a key, or a short sequence of keys, that runs an action in Neovim. `gd` is a keymap: press `g`, then `d`, and Neovim goes to the definition of the thing under the cursor. `\jj` is a keymap of three keys that opens today's journal.
