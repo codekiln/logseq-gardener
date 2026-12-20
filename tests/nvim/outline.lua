@@ -107,6 +107,18 @@ vim.api.nvim_win_set_cursor(0, { 1, 0 })
 type_keys("A<CR>Quince<Esc>")
 expect({ "\t- Apple", "\t  id:: 1234", "\t- Quince" }, "Enter at the end of - Apple with id::")
 io.stdout:write("o and Enter on a block with properties write the new block after them\n")
+-- `:Lsg task` writes a logbook under a block that moves to DOING. `o` and Enter open the new block
+-- after the logbook's `:END:` line, not on the line after the clock.
+local doing = { "- DOING Write", "  :LOGBOOK:", "  CLOCK: [2026-12-19 Sat 18:44:27]", "  :END:", "- Next" }
+reset(doing)
+vim.api.nvim_win_set_cursor(0, { 1, 0 })
+type_keys("oQuince<Esc>")
+expect({ "- DOING Write", "  :LOGBOOK:", "  CLOCK: [2026-12-19 Sat 18:44:27]", "  :END:", "- Quince", "- Next" }, "o on - DOING with a logbook")
+reset(doing)
+vim.api.nvim_win_set_cursor(0, { 1, 0 })
+type_keys("A<CR>Quince<Esc>")
+expect({ "- DOING Write", "  :LOGBOOK:", "  CLOCK: [2026-12-19 Sat 18:44:27]", "  :END:", "- Quince", "- Next" }, "Enter at the end of - DOING with a logbook")
+io.stdout:write("o and Enter on a block with a logbook write the new block after it\n")
 -- `.` after `o` opens the new block after the properties of the block it runs on, a count opens
 -- that many blocks, and `u` undoes each in one step.
 reset({ "- Apple", "  id:: 1", "- Plum", "  id:: 2", "\t- Kid" })
