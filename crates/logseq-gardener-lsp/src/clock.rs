@@ -22,6 +22,14 @@ pub(crate) fn now() -> ClockTime {
         .unwrap_or_else(|| ClockTime::new(date, 0, 0, 0).expect("midnight is a time of day"))
 }
 
+/// The milliseconds since the Unix epoch, as JavaScript's `Date.now()` gives them, which
+/// Logseq writes into the name of a pasted file.
+pub(crate) fn unix_millis() -> u128 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |since| since.as_millis())
+}
+
 /// The date and time of day in UTC.
 fn utc() -> (JournalDate, u8, u8, u8) {
     let seconds = SystemTime::now()
