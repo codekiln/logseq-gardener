@@ -670,10 +670,10 @@ function M.attach(buf)
   -- Tab and Shift+Tab move the block and its children one level in or out, as Logseq does while
   -- editing a block and on a selected block, which is where Escape leaves a Logseq user; in
   -- visual mode they move the selected blocks, the selection follows them, and a count repeats
-  -- the move. In normal mode `.` repeats the move. An active snippet keeps Tab for its next
-  -- field, a next edit that sidekick.nvim suggests keeps normal-mode Tab, and a line in a code
-  -- fence or above the first block keeps the key's own meaning. blink.cmp calls this key when it
-  -- has nothing to do with Tab.
+  -- the move. In normal mode `.` repeats the move. While a snippet is active, insert-mode Tab
+  -- jumps to the snippet's next field; while sidekick.nvim shows an edit suggestion, normal-mode
+  -- Tab jumps to or applies it. On a line in a code fence or above the first block, the key keeps
+  -- its LazyVim meaning. blink.cmp calls this key when it has nothing to do with Tab.
   -- https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L2816-L2847
   --
   -- Neovim reads `<C-i>` as `<Tab>` unless the terminal tells them apart and both keys are mapped
