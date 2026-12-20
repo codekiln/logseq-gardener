@@ -22,6 +22,8 @@ commit_parsers = [
   { message = '^feat', group = "Added" },
   { message = '^fix', group = "Fixed" },
   { message = '^perf', group = "Performance" },
+  # Release pull requests touch every crate's files; they are not changes to list.
+  { message = '^release', skip = true },
   { message = '^(?:docs|test|ci|style|refactor|build|chore|revert)', skip = true },
   { message = '^.*', group = "Changed" },
 ]

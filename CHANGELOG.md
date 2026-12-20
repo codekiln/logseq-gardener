@@ -9,64 +9,45 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.146](https://github.com/codekiln/logseq-gardener/compare/v0.0.145...v0.0.146) - 2026-12-19
 
-### Fixed
-
-- *(nvim)* make . repeat the o that opens a block after its properties (#1262)
+- Fixed `.` after `o` on a block with properties: the repeated block now opens after the properties, as `o` does (#1262)
+- Fixed `2o` on a block with properties putting the second new block one level too deep (#1262)
 
 ## [0.0.145](https://github.com/codekiln/logseq-gardener/compare/v0.0.144...v0.0.145) - 2026-12-19
 
-### Fixed
-
-- *(completion)* offer the values already written after tags:: and alias::, as Logseq does (#1257)
+- Changed completion after `tags::` and `alias::` to list the values your garden already writes for that key, as Logseq does; type `#` or `[[` in the value to choose from every page (#1257)
 
 ## [0.0.144](https://github.com/codekiln/logseq-gardener/compare/v0.0.143...v0.0.144) - 2026-12-19
 
-### Fixed
-
-- *(parity)* measure no-op build plugins by the median of per-round differences (#1259)
+- Changed nothing you would notice; this release changes only how `lsg` is developed and tested
 
 ## [0.0.143](https://github.com/codekiln/logseq-gardener/compare/v0.0.142...v0.0.143) - 2026-12-19
 
-### Fixed
-
-- *(nvim)* name TODO in the task key's description so <leader>sk finds it (#1250)
-- *(nvim)* o and Enter open the new block below a block's properties (#1243)
+- Added TODO to the description of the `\t` task key, so a search for `todo` in LazyVim's keymap picker, `<leader>sk`, finds it (#1250)
+- Fixed `o` and Enter on a block with `id::` or other properties opening the new block above those properties, which moved them to the new block and broke references to the old one (#1243)
 
 ## [0.0.142](https://github.com/codekiln/logseq-gardener/compare/v0.0.141...v0.0.142) - 2026-12-19
 
-### Fixed
-
-- *(work)* claim without comments and honor assignees and issue branches (#1236)
+- Changed nothing you would notice; this release changes only how `lsg` is developed and tested
 
 ## [0.0.141](https://github.com/codekiln/logseq-gardener/compare/v0.0.140...v0.0.141) - 2026-12-19
 
-### Fixed
-
-- *(nvim)* start :Lsg page on the command line when no name is given (#1228)
+- Changed `:Lsg page` with no name to start `:Lsg page ` on the command line, where blink.cmp lists page names as you type (#1228)
 
 ## [0.0.140](https://github.com/codekiln/logseq-gardener/compare/v0.0.139...v0.0.140) - 2026-12-19
 
-### Fixed
-
-- *(nvim)* start a block's first child from o and Enter (#1226)
+- Fixed `o`, `O` and Enter on a block with children putting the new block between the block and its children; the new block is now the first child, as in Logseq (#1226)
 
 ## [0.0.139](https://github.com/codekiln/logseq-gardener/compare/v0.0.138...v0.0.139) - 2026-12-19
 
-### Fixed
-
-- *(nvim)* list :Lsg page names for the whole typed name in blink.cmp (#1218)
+- Fixed `:Lsg page` completion in blink.cmp leaving out pages that match the whole typed name, such as `Person/Tiago Forte` for `Person/Tiago` (#1218)
 
 ## [0.0.138](https://github.com/codekiln/logseq-gardener/compare/v0.0.137...v0.0.138) - 2026-12-19
 
-### Added
-
-- *(work)* claim an issue before working on it (#1232)
+- Changed nothing you would notice; this release changes only how `lsg` is developed and tested
 
 ## [0.0.137](https://github.com/codekiln/logseq-gardener/compare/v0.0.136...v0.0.137) - 2026-12-19
 
-### Fixed
-
-- *(completion)* list page names as Logseq's [[ menu does (#1215)
+- Changed `[[` completion, `lsg search` and the published site's search to rank page names as Logseq's `[[` menu does, so the alias `mise File Tasks` comes first for `[[mise file task` (#1215)
 
 ## [0.0.136](https://github.com/codekiln/logseq-gardener/compare/v0.0.135...v0.0.136) - 2026-12-18
 
