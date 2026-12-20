@@ -231,6 +231,23 @@ end
 closed_after("after the page is read again")
 say("after the page is read again, it still folds by block and - Fruit is folded")
 
+-- An agent saves the page again and reloads it as `mise run nvim:reload` does in codekiln's
+-- dotfiles: 'autoread' on for the check, and `:checktime` for that buffer.
+folded_page[#folded_page + 1] = "- Saved and reloaded by an agent"
+write_page(folded_page)
+later = later + 5
+vim.uv.fs_utime(folded, later, later)
+local folded_buf = vim.api.nvim_get_current_buf()
+local autoread = vim.bo[folded_buf].autoread
+vim.bo[folded_buf].autoread = true
+vim.cmd.checktime(folded_buf)
+vim.bo[folded_buf].autoread = autoread
+if vim.api.nvim_buf_get_lines(0, -2, -1, false)[1] ~= "- Saved and reloaded by an agent" then
+  fail(":checktime for the buffer did not read pages/Folded.md again")
+end
+closed_after("after an agent reloads the page")
+say("after an agent saves and reloads the page with :checktime for its buffer, - Fruit is folded")
+
 -- Coming back to the page in the same window keeps the fold the reader opened. Neovim's own `zo`
 -- opens it without removing the line, so only the window remembers it.
 vim.cmd("normal! zo")
