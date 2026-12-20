@@ -1,7 +1,7 @@
 ---
 root: false
 targets: ["*"]
-description: "The standing priorities for work on lsg: the LazyVim Logseq book, open pull requests that must not go stale, and merging without waiting on codekiln"
+description: "The standing priorities for work on lsg: the LazyVim Logseq book, open pull requests that must not go stale, merging without waiting on codekiln, and choosing the next work when nothing else is asked"
 ---
 
 # Standing priorities for work on lsg
@@ -39,3 +39,14 @@ codekiln gives feedback on merged, released work, so a pull request keeps moving
 - A pull request waits on codekiln only for a decision that is always theirs: credentials, production, an outward action in their name, or anything auto mode guards.
 
 codekiln set this priority on 2026-12-19: "i would prefer to get full drafts, fully merged and released, and then provide feedback on those, rather than hold up the pr process. i want things to move along at a good clip."
+
+## Keep improving lsg when nothing else is asked
+
+When codekiln has asked for nothing else, a manager keeps work on `lsg` going and chooses what comes next.
+
+- The manager keeps two or three workers going. Whenever a worker finishes, the manager picks the next best item and gives it a worker.
+- The manager picks in this order: the book and the open pull requests, as the sections above say; then the epics, such as [Issue #1306 · Epic: grow lsg into a live LazyVim and web editor with a plugin system like Logseq's](https://github.com/codekiln/logseq-gardener/issues/1306), [Issue #1301 · Add a rule for turning a Logseq feature into idiomatic LazyVim](https://github.com/codekiln/logseq-gardener/issues/1301) and [Issue #955 · Audit what Logseq Desktop can do that Neovim with lsg can't](https://github.com/codekiln/logseq-gardener/issues/955); then the rest of the open issues.
+- Before a worker starts an issue, the issue is claimed as [Claim work before starting it](work-claims.md) says, so sessions on other computers don't take the same work.
+- When an idle timer nudges the manager, or the manager has no workers, the manager treats that as a request to pick the next best item.
+
+codekiln set this priority on 2026-12-20: "make sure that this computer is regularly working on logseq gardener stuff, trying to improve it periodically. I don't want to specify exactly what, but you know, like, it should try to pick the next best thing, and it should keep sequencing it."
