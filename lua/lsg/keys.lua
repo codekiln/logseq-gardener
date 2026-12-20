@@ -40,6 +40,8 @@ M.actions = {
   priority_a = { { "n", "x" }, ":Lsg priority A<cr>", "Priority A", "lsg.setPriority" },
   priority_b = { { "n", "x" }, ":Lsg priority B<cr>", "Priority B", "lsg.setPriority" },
   priority_c = { { "n", "x" }, ":Lsg priority C<cr>", "Priority C", "lsg.setPriority" },
+  -- `lsg preview` serves the page, so the key needs no server command.
+  view = { "n", cmd("Lsg preview"), "View page in browser" },
 }
 
 ---@param client vim.lsp.Client
@@ -48,7 +50,7 @@ M.actions = {
 function M.attach(client, bufnr, keys)
   for action, lhs in pairs(keys) do
     local spec = M.actions[action]
-    if spec and lhs and server.offers(client, spec[4]) then
+    if spec and lhs and (spec[4] == nil or server.offers(client, spec[4])) then
       vim.keymap.set(spec[1], lhs, spec[2], { buffer = bufnr, desc = spec[3], silent = true })
     end
   end

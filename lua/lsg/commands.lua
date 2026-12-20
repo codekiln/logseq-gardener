@@ -315,6 +315,7 @@ M.subcommands = {
   hierarchy = { run = function() M.hierarchy() end },
   unlinked = { run = function() M.unlinked() end },
   status = { run = function() M.status() end },
+  preview = { run = function() require("lsg.preview").open() end },
   ref = { run = function() M.copy(false) end },
   embed = { run = function() M.copy(true) end },
   task = {
@@ -332,7 +333,7 @@ M.subcommands = {
   },
 }
 
-M.order = { "journal", "page", "hierarchy", "unlinked", "status", "ref", "embed", "task", "priority" }
+M.order = { "journal", "page", "hierarchy", "unlinked", "status", "ref", "embed", "task", "priority", "preview" }
 
 -- Runs `:Lsg`.
 function M.run(opts)
