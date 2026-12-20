@@ -2,7 +2,7 @@
 
 - [x] 1.1 Add `scripts/release/changelog.py` with functions that parse a description's `## Changelog` section and check its bullets, with unit tests
 - [x] 1.2 Add the `pr:changelog` task, and run its tests from `mise run test`
-- [x] 1.3 Move the `title` job into a pull request text workflow that runs on edits and also runs `pr:changelog`
+- [x] 1.3 Move the `title` job into `.github/workflows/pull-request-text.yml`, which runs on edits and also runs `pr:changelog`
 - [x] 1.4 Add `.github/pull_request_template.md` with the section
 
 ## 2. Release entries

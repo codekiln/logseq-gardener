@@ -23,7 +23,7 @@ None.
 
 ## Impact
 
-- `.github/workflows/ci.yml`, a new pull request text workflow, and `.github/workflows/prepare-release.yml`.
+- `.github/workflows/ci.yml`, which loses its `title` job; `.github/workflows/pull-request-text.yml`, a new workflow that runs the `title` job whenever a pull request's title or description changes; and `.github/workflows/prepare-release.yml`.
 - New `pr:changelog` and `release:reader-entries` mise tasks, with a Python module and tests under `scripts/release/`.
 - `release-plz.toml` and `release-plz-post-1.toml`.
 - `.github/pull_request_template.md`, `.rulesync/rules/`, `CHANGELOG.md` and the GitHub releases of the recent versions.
