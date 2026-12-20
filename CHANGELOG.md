@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.146](https://github.com/codekiln/logseq-gardener/compare/v0.0.145...v0.0.146) - 2026-12-19
+
+### Fixed
+
+- *(nvim)* make . repeat the o that opens a block after its properties (#1262)
+
 ## [0.0.145](https://github.com/codekiln/logseq-gardener/compare/v0.0.144...v0.0.145) - 2026-12-19
 
 ### Fixed
