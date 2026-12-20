@@ -929,7 +929,7 @@ fn block_references_render_tasks_quotes_and_nesting_like_logseq() {
     .unwrap();
     let start = html(&fixture.output(), "Notes/Start");
     assert!(start.contains(&format!(
-        "<a class=\"block-ref-link\" href=\"{}#block-{done}\"><span class=\"block-ref\"><input class=\"task-checkbox\" type=\"checkbox\" checked disabled> <span class=\"task-done\">figure out <span class=\"page-reference\"><span>Notes/Start</span></span> <span class=\"tag\">#tag</span></span></span></a>",
+        "<a class=\"block-ref-link\" href=\"{}#block-{done}\"><span class=\"block-ref\"><span class=\"done\"><input class=\"task-checkbox\" type=\"checkbox\" checked disabled> figure out <span class=\"page-reference\"><span>Notes/Start</span></span> <span class=\"tag\">#tag</span></span></span></a>",
         route("Notes/Target")
     )), "{start}");
     let outline = start

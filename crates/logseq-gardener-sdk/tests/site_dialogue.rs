@@ -195,7 +195,7 @@ fn outline_heading_properties_and_task_presentation_remain_literal() {
     assert_eq!(html.matches(" data-lsg-dialogue-time=").count(), 1);
     assert!(html.contains("<h2><strong>Ada</strong> · 0:20 — Property heading</h2>"));
     assert!(html.contains("class=\"task-checkbox\""));
-    assert!(html.contains("class=\"task-done\""));
+    assert!(html.contains("class=\"done\""));
     assert!(html.contains("class=\"priority\""));
     assert!(html.contains("class=\"outline\""));
     assert!(html.contains("class=\"bullet\""));
