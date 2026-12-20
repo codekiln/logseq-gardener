@@ -6,7 +6,7 @@
 
 ## 2. Tests
 
-- [x] 2.1 Add `tests/nvim/zen.lua` to `mise run nvim:lazyvim-check`: the toggle ids, both keys, and Zen switching code lenses and the line
+- [x] 2.1 Add `tests/nvim/zen.lua` to `mise run nvim:lazyvim-check`: the toggle ids, both keys, and Zen switching the page counts and the line
 - [x] 2.2 Run `mise run lsp:nvim-check` to confirm the plugin without snacks.nvim is unchanged
 
 ## 3. Documentation
