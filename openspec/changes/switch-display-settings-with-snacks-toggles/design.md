@@ -6,7 +6,7 @@ lsg reads its display settings once, when `setup()` runs, so neither a key nor s
 
 **Goals:**
 
-- Each switch works from a key, from Zen and from `setup()`, and a colour scheme loaded later keeps its state.
+- A person can set each switch from a key, from Zen or in `setup()`, and the switch stays as they set it when a colour scheme loads.
 - A person without snacks.nvim keeps every key.
 
 **Non-Goals:**
