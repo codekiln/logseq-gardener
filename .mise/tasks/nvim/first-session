@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Play the first session of the LazyVim Logseq book in a real terminal: run LazyVim inside tmux on a copy of the docs graph, press the keys of chapters 2 and 3, and check what the screen shows and what the saved files hold"
+#MISE description="Play the first session of the LazyVim Logseq book in a real terminal: run LazyVim inside tmux on a copy of the docs graph, press the keys of lessons 02, 05 and 06, and check what the screen shows and what the saved files hold"
 #USAGE flag "-h --help" help="Show task help"
 #USAGE flag "--keep" help="Leave the tmux session and the graph copy in place"
 set -euo pipefail
@@ -41,7 +41,7 @@ await() {
 send "export $env_prefix; cd '$graph'; nvim pages/lsg.md" Enter
 await "lsg.md"
 
-# Chapter 1: the server reads the graph.
+# Lesson 01: the server reads the graph.
 for _ in $(seq 1 150); do
   send Escape
   type_text ":Lsg status"; send Enter
@@ -50,7 +50,41 @@ for _ in $(seq 1 150); do
 done
 await "pages and"
 
-# Chapter 2: today's journal, a thought, a nested thought.
+# Lesson 02: open the lesson in Neovim, peek with K, follow links with gd and come back with Ctrl-o.
+lesson=lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___02-Follow-a-Link-and-Come-Back.md
+type_text ":edit pages/$lesson"; send Enter
+await "02-Follow-a-Link-and-Come-Back"
+sleep 3
+type_text '/with mise'; send Enter
+sleep 0.5
+send K
+await "from the archives"
+send Escape
+sleep 0.5
+send g d
+await "Install with mise.md"
+send C-o
+await "02-Follow-a-Link-and-Come-Back.md"
+sleep 1
+send g g
+type_text '/Cheat'; send Enter
+sleep 0.5
+send g d
+await "Neovim Cheat Sheet.md"
+send C-o
+sleep 1
+type_text '/((23ecf0c0'; send Enter
+sleep 0.5
+send l l l
+send g d
+await "Install with mise.md"
+send C-o
+await "02-Follow-a-Link-and-Come-Back.md"
+echo "lesson 02: K, gd on a link, a property and an embed, and Ctrl-o back, all work"
+
+# Lesson 05: today's journal, a thought, a nested thought.
+send Escape
+sleep 1
 type_text '\jj'
 await "$(date +%Y_%m_%d).md"
 # A new buffer gets its language server a moment after it opens.
@@ -65,7 +99,7 @@ sleep 1
 type_text 'Nest this under it'
 sleep 1
 
-# Chapter 3: complete a link, link a new page, follow it and come back.
+# Lesson 06: complete a link, link a new page, follow it and come back.
 # The menu follows each letter, so type the name at a person's pace; a script's burst can outrun it.
 type_text ' and read [['
 for letter in I n s t a l l ' ' w i t h; do type_text "$letter"; sleep 0.2; done
