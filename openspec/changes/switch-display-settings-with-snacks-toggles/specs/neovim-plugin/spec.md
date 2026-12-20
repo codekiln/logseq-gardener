@@ -15,8 +15,8 @@ The plugin SHALL let a person switch the line through finished tasks, Logseq's h
 
 #### Scenario: Keys switch the line and the highlight
 
-- **WHEN** a person presses `<leader>uX` and then `<leader>uX` again in that buffer
-- **THEN** `@lsp.mod.deprecated.markdown` resolves without strikethrough after the first press and with it after the second, and `<leader>uH` does the same for `LsgHighlight`, which comes back with Logseq's colours
+- **WHEN** a person presses `<leader>uX` twice and then `<leader>uH` twice in that buffer
+- **THEN** `@lsp.mod.deprecated.markdown` has no strikethrough after the first `<leader>uX` and has it again after the second, and `LsgHighlight` is empty after the first `<leader>uH` and has Logseq's pale yellow background again after the second
 
 #### Scenario: Zen switches settings while it is open
 
