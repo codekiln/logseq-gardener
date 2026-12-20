@@ -161,6 +161,9 @@ pub enum SiteError {
     Favicon(crate::favicon::FaviconError),
     /// The garden's `:lsg/offline` key is not `true` or `false`, or sits in the wrong place.
     Offline(crate::offline::OfflineError),
+    /// The garden's `:lsg/redirects` key is malformed, or an entry names a page the build does
+    /// not publish or an old name whose URL the build cannot redirect from.
+    Redirects(crate::garden_settings::RedirectsError),
     /// A build plugin failed, repeated another plugin's id or returned a rejected contribution.
     BuildPlugin(crate::contributions::ContributionError),
     /// With readable URLs, a page's path collides with another page's or with a file the build
@@ -185,6 +188,7 @@ impl fmt::Display for SiteError {
             Self::Install(error) => error.fmt(f),
             Self::Favicon(error) => error.fmt(f),
             Self::Offline(error) => error.fmt(f),
+            Self::Redirects(error) => error.fmt(f),
             Self::BuildPlugin(error) => error.fmt(f),
             Self::PageUrl(error) => error.fmt(f),
             Self::Io { path, source } => write!(f, "{}: {source}", path.display()),
@@ -202,6 +206,7 @@ impl Error for SiteError {
             Self::Install(error) => Some(error),
             Self::Favicon(error) => Some(error),
             Self::Offline(error) => Some(error),
+            Self::Redirects(error) => Some(error),
             Self::BuildPlugin(error) => Some(error),
             Self::PageUrl(error) => Some(error),
             Self::Io { source, .. } => Some(source),
@@ -454,6 +459,8 @@ pub fn publish_site_with_options(
         crate::garden_settings::read_favicon(root.as_ref()).map_err(SiteError::Favicon)?;
     let offline =
         crate::garden_settings::read_offline(root.as_ref()).map_err(SiteError::Offline)?;
+    let listed_redirects =
+        crate::garden_settings::read_redirects(root.as_ref()).map_err(SiteError::Redirects)?;
     let plugin_manifests = crate::plugins::read_plugins(&options.plugins, &first_party)
         .map_err(SiteError::InvalidPlugin)?;
     let mut build_plugins = build_plugins(&plugin_manifests, &options.build_plugins)?;
@@ -1413,6 +1420,27 @@ pub fn publish_site_with_options(
         documents.insert(derived::STYLES_ROUTE.to_owned(), derived::STYLES.to_owned());
     }
     if options.old_url_redirects {
+        let listed = if readable {
+            old_urls::check_listed(
+                &listed_redirects,
+                routes
+                    .iter()
+                    .map(|(route, title)| (title.as_str(), route.as_str()))
+                    .chain(
+                        generated
+                            .values()
+                            .map(|(title, route)| (title.as_str(), route.as_str())),
+                    )
+                    .chain(
+                        reference_only
+                            .values()
+                            .map(|page| (page.title.as_str(), page.route.as_str())),
+                    ),
+            )
+            .map_err(SiteError::Redirects)?
+        } else {
+            Vec::new()
+        };
         let redirects = old_urls::plan(
             routes
                 .iter()
@@ -1428,6 +1456,7 @@ pub fn publish_site_with_options(
             alias_keys
                 .iter()
                 .map(|alias| (alias.clone(), names.candidates(alias))),
+            &listed,
             readable,
             index_route,
             graph::PAGE_ROUTE,
