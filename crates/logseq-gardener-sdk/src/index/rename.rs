@@ -11,6 +11,7 @@ use std::borrow::Cow;
 use std::collections::BTreeSet;
 use std::fmt;
 use std::fs;
+use std::io;
 use std::path::{Path, PathBuf};
 
 use unicode_normalization::UnicodeNormalization;
@@ -21,7 +22,7 @@ use super::{
 };
 use crate::ast::{Block, Inline};
 use crate::file_names::{page_file_name, title_needs_property};
-use crate::garden_config;
+use crate::garden_config::{self, ConfigSetting};
 use crate::inline_references::tag_page_name;
 use crate::journals::parse_journal_reference;
 use crate::page_names::{has_outer_space, lookup_key, reference_key, remove_boundary_slashes};
@@ -143,6 +144,75 @@ impl RenamePlan<'_> {
             .iter()
             .filter(|document| document.delete)
             .count()
+    }
+
+    /// Carry out the plan on the files beneath `root`, the garden the plan was made for:
+    /// write each file's new text, then rename the files, then delete the files a merge
+    /// empties. Before it writes anything, it checks that every file still holds the text
+    /// the plan was made from and that no file is in the way of a rename, so a garden that
+    /// changed since it was read is left as it is. A failure part way leaves the files
+    /// written so far.
+    pub fn apply(&self, root: &Path) -> Result<(), ApplyError> {
+        let error = |path: &Path, source: io::Error| ApplyError {
+            path: path.to_path_buf(),
+            source,
+        };
+        for document in &self.documents {
+            let path = root.join(&document.path);
+            let text = fs::read_to_string(&path).map_err(|source| error(&path, source))?;
+            if text != document.source {
+                return Err(error(
+                    &path,
+                    io::Error::other("the file changed after the garden was read"),
+                ));
+            }
+            for file in &document.moves {
+                let to = root.join(&file.to);
+                if fs::symlink_metadata(&to).is_ok() {
+                    return Err(error(
+                        &to,
+                        io::Error::new(io::ErrorKind::AlreadyExists, "a file is in the way"),
+                    ));
+                }
+            }
+        }
+        for document in self.documents.iter().filter(|document| !document.delete) {
+            if !document.replacements.is_empty() {
+                let path = root.join(&document.path);
+                fs::write(&path, document.text()).map_err(|source| error(&path, source))?;
+            }
+        }
+        for document in &self.documents {
+            for file in &document.moves {
+                let from = root.join(&file.from);
+                fs::rename(&from, root.join(&file.to)).map_err(|source| error(&from, source))?;
+            }
+        }
+        for document in self.documents.iter().filter(|document| document.delete) {
+            let path = root.join(&document.path);
+            fs::remove_file(&path).map_err(|source| error(&path, source))?;
+        }
+        Ok(())
+    }
+}
+
+/// A file that [`RenamePlan::apply`] could not read, write, rename or delete.
+#[derive(Debug)]
+pub struct ApplyError {
+    /// The file's path, beneath the garden root.
+    pub path: PathBuf,
+    pub source: io::Error,
+}
+
+impl fmt::Display for ApplyError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}: {}", self.path.display(), self.source)
+    }
+}
+
+impl std::error::Error for ApplyError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        Some(&self.source)
     }
 }
 
@@ -361,6 +431,39 @@ fn edn_string(text: &str) -> String {
     }
     literal.push('"');
     literal
+}
+
+/// The replacements that give the page names in `logseq/config.edn` their new names.
+///
+/// - `:default-home {:page "old"}` follows the rename, as in Logseq's `rename-page-aux`,
+///   and so do the pages under it: `old/x` becomes `new/x`.
+/// - An entry of `:favorites` that names a renamed page gets the page's new name, in its
+///   place. Logseq's `rename-page-aux` also drops the old entry and adds the new name, but
+///   at the front of the list and in lower case; keeping the entry's place keeps the order
+///   a person chose when many pages are renamed. A merge leaves `:favorites` alone, as
+///   Logseq's `merge-pages!` does.
+/// - A target of `:lsg/redirects` that names a renamed page gets the page's new name, so an
+///   old name keeps leading straight to the page. Logseq has no such setting.
+fn config_replacements(text: &str, names: &Names) -> Vec<Replacement> {
+    let mut found: Vec<(String, usize, usize)> = garden_config::renamable_names(text)
+        .into_iter()
+        .filter(|name| names.children || name.setting != ConfigSetting::Favorites)
+        .map(|name| (name.name, name.start, name.end))
+        .collect();
+    found.extend(garden_config::default_home_page(text));
+    let mut replacements: Vec<Replacement> = found
+        .into_iter()
+        .filter_map(|(name, start, end)| {
+            let literal = edn_string(&names.renamed(&name)?);
+            (text[start..end] != literal).then(|| Replacement {
+                range: SourceRange::new(start, end),
+                text: literal,
+            })
+        })
+        .collect();
+    replacements.sort_by_key(|replacement| replacement.range.start);
+    replacements.dedup_by_key(|replacement| replacement.range.start);
+    replacements
 }
 
 /// The `title::` line of a document's leading properties, when it has one.
@@ -598,6 +701,22 @@ impl GardenIndex {
             subject: Subject::Page(page),
             range: occurrence.name_range,
             name,
+        })
+    }
+
+    /// Whether a page with no file answers to `key`, a [`reference_key`]: a page link, tag,
+    /// embed or property value names it, or a page's title has it as a namespace parent,
+    /// such as `lsg/How To` for `lsg/How To/Install with mise`.
+    pub fn has_page_without_file(&self, key: &str) -> bool {
+        if self.page_links.contains_key(key) {
+            return true;
+        }
+        let prefix = format!("{key}/");
+        self.documents.values().any(|document| {
+            document
+                .title
+                .as_deref()
+                .is_some_and(|title| lookup_key(title).starts_with(&prefix))
         })
     }
 
@@ -923,19 +1042,12 @@ impl GardenIndex {
             }
         }
 
-        // `:default-home {:page "old"}` follows the rename, as in Logseq.
-        if let Some(text) = config
-            && let Some((home, start, end)) = garden_config::default_home_page(&text)
-            && let Some(to) = names.renamed(&home)
-        {
-            let literal = edn_string(&to);
-            if text[start..end] != literal {
+        if let Some(text) = config {
+            let replacements = config_replacements(&text, &names);
+            if !replacements.is_empty() {
                 documents.push(DocumentChange {
                     path: PathBuf::from(CONFIG_PATH),
-                    replacements: vec![Replacement {
-                        range: SourceRange::new(start, end),
-                        text: literal,
-                    }],
+                    replacements,
                     source: Cow::Owned(text),
                     moves: Vec::new(),
                     delete: false,
