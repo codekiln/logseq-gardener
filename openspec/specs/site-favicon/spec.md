@@ -55,10 +55,10 @@ Every full page, including the home page, journals feed, All pages, graph view, 
 
 ### Requirement: Publishing help and documentation
 
-`lsg publish help` SHALL describe the key, its entries, the checks, the output names and the link order, and SHALL name the reference page `lsg/Ref/Favicon Options`. The documentation graph SHALL hold that page.
+`lsg publish help` SHALL describe the key, its entries, the checks, the output names and the link order, and SHALL name the reference page `lsg/Ref/Favicon-Options`. The documentation graph SHALL hold that page.
 
 #### Scenario: Help section
 
 - **WHEN** a reader runs `lsg publish help section favicons`
-- **THEN** the output shows an example key and names `lsg/Ref/Favicon Options` with its link
+- **THEN** the output shows an example key and names `lsg/Ref/Favicon-Options` with its link
 

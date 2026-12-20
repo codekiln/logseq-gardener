@@ -5,8 +5,8 @@
 // episode with another recording, a button takes the player over only when the reader starts
 // it. The timestamp of each chapter (a heading, or a bullet under `## Chapters`) and each dialogue
 // timestamp (`lsg:media-seek`) seek the player, which shows the current chapter and the chapters
-// that enclose it, a link to the full recording, and whether the recording is playing. lsg/Ref/First-Party Plugins, in
-// logseq-gardener-docs/pages/lsg___Ref___First-Party Plugins.md, documents the plugin.
+// that enclose it, a link to the full recording, and whether the recording is playing. lsg/Ref/First-Party-Plugins, in
+// logseq-gardener-docs/pages/lsg___Ref___First-Party-Plugins.md, documents the plugin.
 
 /** `value` as an absolute URL without its fragment, or null. */
 export function recordingURL(value, base) {

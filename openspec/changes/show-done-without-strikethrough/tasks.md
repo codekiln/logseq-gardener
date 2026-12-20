@@ -11,5 +11,5 @@
 
 ## 3. Documentation
 
-- [x] 3.1 Document `strikethrough` in `lsg/How To/Edit a Logseq Graph in Neovim`
+- [x] 3.1 Document `strikethrough` in `lsg/How-To/Edit-a-Logseq-Graph-in-Neovim`
 - [x] 3.2 Add a journal entry for the day

@@ -751,11 +751,11 @@ fn cli_plugin_adds_files_and_invalid_manifests_fail_without_output() {
     assert!(help.contains("--plugin PATH"), "{help}");
     assert!(help.contains("plugins/<id>/"), "{help}");
     assert!(
-        help.contains("lsg/Ref/Plugin Host API (https://codekiln.github.io/logseq-gardener/lsg/Ref/Plugin%20Host%20API/)"),
+        help.contains("lsg/Ref/Plugin-Host-API (https://codekiln.github.io/logseq-gardener/lsg/Ref/Plugin-Host-API/)"),
         "{help}"
     );
     assert!(
-        help.contains("lsg/Ref/Build Plugin Protocol (https://codekiln.github.io/logseq-gardener/lsg/Ref/Build%20Plugin%20Protocol/)"),
+        help.contains("lsg/Ref/Build-Plugin-Protocol (https://codekiln.github.io/logseq-gardener/lsg/Ref/Build-Plugin-Protocol/)"),
         "{help}"
     );
     assert!(help.contains("optional build"), "{help}");
@@ -879,7 +879,7 @@ fn cli_first_party_plugins_come_from_config_edn_and_key_errors_fail_without_outp
         ":page-maturity shows",
         ":podcast-episode keeps",
         ":sequence-header shows",
-        "lsg/Ref/First-Party Plugins (https://codekiln.github.io/logseq-gardener/lsg/Ref/First-Party%20Plugins/)",
+        "lsg/Ref/First-Party-Plugins (https://codekiln.github.io/logseq-gardener/lsg/Ref/First-Party-Plugins/)",
     ] {
         assert!(help.contains(part), "{part} in {help}");
     }
@@ -1088,7 +1088,7 @@ fn publish_help_describes_the_install_key_and_names_its_reference_page() {
         ":lsg/install {:name \"Ghost in the Patch\" :short-name \"GitP\" :icon \"assets/app-icon.png\"}",
         "lsg.webmanifest",
         "no service worker",
-        "lsg/Ref/Install Options (https://codekiln.github.io/logseq-gardener/lsg/Ref/Install%20Options/)",
+        "lsg/Ref/Install-Options (https://codekiln.github.io/logseq-gardener/lsg/Ref/Install-Options/)",
     ] {
         assert!(help.contains(part), "{part} in {help}");
     }
@@ -1105,7 +1105,7 @@ fn publish_help_describes_the_favicon_key_and_names_its_reference_page() {
     for part in [
         ":lsg/favicon {:svg \"assets/favicon.svg\"",
         "favicon.ico, lsg-favicon.png, lsg-favicon.svg and lsg-apple-touch-icon.png",
-        "lsg/Ref/Favicon Options (https://codekiln.github.io/logseq-gardener/lsg/Ref/Favicon%20Options/)",
+        "lsg/Ref/Favicon-Options (https://codekiln.github.io/logseq-gardener/lsg/Ref/Favicon-Options/)",
     ] {
         assert!(help.contains(part), "{part} in {help}");
     }
@@ -1203,7 +1203,7 @@ fn publish_help_describes_the_offline_key_and_names_its_reference_page() {
         "lsg-sw.js",
         "Nothing is registered or stored until a reader chooses Save",
         ":lsg/offline false",
-        "lsg/Ref/Offline Options (https://codekiln.github.io/logseq-gardener/lsg/Ref/Offline%20Options/)",
+        "lsg/Ref/Offline-Options (https://codekiln.github.io/logseq-gardener/lsg/Ref/Offline-Options/)",
     ] {
         assert!(help.contains(part), "{part} in {help}");
     }

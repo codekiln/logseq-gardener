@@ -31,13 +31,13 @@ import publish_bench  # noqa: E402
 import serve  # noqa: E402
 
 QUERIES = Path(__file__).resolve().parent / 'search-queries.txt'
-# The lsg/Ref/Logseq Compatibility/Performance page, Logseq outline Markdown that --record writes:
+# The lsg/Ref/Logseq-Compatibility/Performance page, Logseq outline Markdown that --record writes:
 # page properties, the title block, its summary block, then one heading block per section.
-PERFORMANCE_PAGE = common.REPO / 'logseq-gardener-docs' / 'pages' / 'lsg___Ref___Logseq Compatibility___Performance.md'
+PERFORMANCE_PAGE = common.REPO / 'logseq-gardener-docs' / 'pages' / 'lsg___Ref___Logseq-Compatibility___Performance.md'
 PAGE_HEAD = [
     'tags:: [[Diataxis/Reference]]',
-    'see-also:: [[lsg/Ref/Logseq Compatibility]], [[lsg/How To/Measure Performance]], '
-    '[[lsg/Ref/Logseq Compatibility/Search Performance]], [[lsg/Ref/Publication Speed]]',
+    'see-also:: [[lsg/Ref/Logseq-Compatibility]], [[lsg/How-To/Measure-Performance]], '
+    '[[lsg/Ref/Logseq-Compatibility/Search-Performance]], [[lsg/Ref/Publication-Speed]]',
     '',
     '- # Performance',
     '\t- How long the fixture pages of the encode garden take to show their titles in `lsg`\'s build and in '
@@ -2116,7 +2116,7 @@ def graph_markdown(report, budgets):
              'From navigating to `graph.html` (Logseq: `#/graph`) to the first frame with every node of the default '
              'view drawn; the 95th-percentile frame time while dragging the background; and the peak JS heap after '
              'the first frame, the drag and five wheel zooms. Logseq\'s desktop row comes from the '
-             '[[lsg/Ref/Logseq Compatibility/Graph View]], which measured 38 minutes to its first frame; `parity:perf` '
+             '[[lsg/Ref/Logseq-Compatibility/Graph-View]], which measured 38 minutes to its first frame; `parity:perf` '
              'does not wait that long. **Bold** marks an `lsg` value over its `[graph]` budget.', '',
              '| Profile | Build | First frame (ms) | Pan frame time, 95th percentile (ms) | Peak JS heap (MB) '
              '| Graph data (KB, gzip) | Worker loaded |',
@@ -2624,8 +2624,8 @@ def main():
     parser.add_argument('--search-output', type=Path, help='JSON destination for standalone search measurements')
     parser.add_argument('--search-queries', type=Path, default=QUERIES, help='Query fixture list for search measurements')
     parser.add_argument('--record', action='store_true',
-                        help='rewrite the lsg/Ref/Logseq Compatibility/Performance page, '
-                             'logseq-gardener-docs/pages/lsg___Ref___Logseq Compatibility___Performance.md; with --search-site, '
+                        help='rewrite the lsg/Ref/Logseq-Compatibility/Performance page, '
+                             'logseq-gardener-docs/pages/lsg___Ref___Logseq-Compatibility___Performance.md; with --search-site, '
                              'its search sections and docs/parity/search-performance.json')
     parser.add_argument('--graph', action='store_true',
                         help="measure only the graph view and Page graph in the run's site; with --record, "
