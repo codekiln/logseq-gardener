@@ -11,8 +11,8 @@
 
 #### Scenario: Readable page URLs
 
-- **WHEN** `mise run docs:site` publishes the page `lsg/How To/Install with mise`
-- **THEN** the page's URL relative to the site root is `lsg/How%20To/Install%20with%20mise/`, and `lsg-site.json` gives that URL as the page's `url`
+- **WHEN** `mise run docs:site` publishes the page `lsg/How-To/Install-with-mise`
+- **THEN** the page's URL relative to the site root is `lsg/How-To/Install-with-mise/`, and `lsg-site.json` gives that URL as the page's `url`
 
 #### Scenario: Example pages published
 
@@ -21,5 +21,5 @@
 
 #### Scenario: A renumbered lesson keeps its old URL
 
-- **WHEN** `logseq-gardener-docs/logseq/config.edn` lists `lsg/Tutorial/Neovim/Follow Links Between Pages` under `:lsg/redirects`, pointing at lesson 02, and `mise run docs:site` publishes the docs graph
-- **THEN** the site's `lsg/Tutorial/Neovim/Follow%20Links%20Between%20Pages/` opens lesson 02
+- **WHEN** `logseq-gardener-docs/logseq/config.edn` lists `lsg/Tutorial/Neovim/Follow-Links-Between-Pages` under `:lsg/redirects`, pointing at lesson 02, and `mise run docs:site` publishes the docs graph
+- **THEN** the site's `lsg/Tutorial/Neovim/Follow-Links-Between-Pages/` opens lesson 02
