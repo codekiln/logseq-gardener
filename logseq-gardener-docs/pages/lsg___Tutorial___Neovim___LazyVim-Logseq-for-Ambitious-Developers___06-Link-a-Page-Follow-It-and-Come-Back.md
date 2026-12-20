@@ -13,11 +13,13 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 		- You'll peek at a linked page without losing your place, jump into it, come back, and see every page that mentions it.
 	- ## Steps
 		- ### Where you are
-			- In Neovim, in your graph's folder, with today's journal open, in Normal mode: the bottom left shows `NORMAL`. If it shows `INSERT`, press `Esc`. The tab bar shows today's date, and the journal ends with the two blocks you wrote in lesson 02:
+			- In Neovim, in your graph's folder, with today's journal open, in Normal mode: the bottom left shows `NORMAL`. If it shows `INSERT`, press `Esc`. The tab bar shows today's date, and the journal ends with the blocks you wrote in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/05-Capture-and-Nest-a-Thought]]:
 				- ```text
 				    2026_12_17.md
 				  - Capture a thought
 				  │ - Nest this under it
+				  - Keep a long thought in one block, even when it runs past the right edge of
+				    the window
 				  ```
 			- If you read the lessons in a LazyVim split, this lesson is in the right window, and your cursor is in the left one. Press `Ctrl-w h` (Vim) if it isn't.
 			- If your screen shows something else, open Neovim in your graph and press `\jj` (logseq-gardener) to open today's journal:
