@@ -8,7 +8,7 @@ In normal mode, Neovim reads `<Tab>` as `<C-i>`, jump forward in the jumplist (`
 
 **Goals:**
 
-- `<Tab>` and `<S-Tab>` in normal mode move the cursor's block with its children, so Logseq's muscle memory works right after Escape, per [the goals for work on lsg](https://github.com/codekiln/logseq-gardener/blob/main/.rulesync/rules/goals.md).
+- `<Tab>` and `<S-Tab>` in normal mode move the cursor's block with its children, so a person who presses Escape and then Tab out of Logseq habit indents the block, per [the goals for work on lsg](https://github.com/codekiln/logseq-gardener/blob/main/.rulesync/rules/goals.md).
 - Keep `<C-i>` as jump forward wherever Neovim can tell it from `<Tab>`, and keep the jump forward on a line that is in no block.
 - A count, `u` and `.` behave as a Vim user expects.
 
