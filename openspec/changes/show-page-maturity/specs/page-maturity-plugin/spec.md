@@ -2,17 +2,17 @@
 
 ### Requirement: Stage label from the maturity property
 
-When a garden turns on `page-maturity`, the plugin SHALL give an entry to each published page whose first property block holds a `maturity::` value of `seedling`, `budding` or `evergreen`, matched without regard to letter case or surrounding spaces, written either as plain text or as a single page link such as `[[budding]]`. The module SHALL show the stage in the page header as a label reading Seedling, Budding or Evergreen, with accessible text that describes the stage: Seedling as an early, rough note; Budding as a note that has been revised and clarified; Evergreen as a reasonably complete note that may still change. The plugin SHALL take the stage only from the property, never from file dates, Git history, edit counts or page age.
+When a garden turns on `page-maturity`, the plugin SHALL give an entry to each published page whose first property block holds a `maturity::` value of `seedling`, `budding` or `evergreen`, matched without regard to letter case or surrounding spaces, written either as plain text or as a single page link such as `[[budding]]`. The module SHALL show the stage as a label right under the page title, reading Seedling, Budding or Evergreen, with accessible text that describes the stage: Seedling as an early, rough note; Budding as a note that has been revised and clarified; Evergreen as a reasonably complete note that may still change. The plugin SHALL take the stage only from the property, never from file dates, Git history, edit counts or page age.
 
 #### Scenario: Each stage
 
 - **WHEN** the fixture garden publishes pages carrying `maturity:: seedling`, `maturity:: Budding` and `maturity:: [[evergreen]]`
-- **THEN** each page's header shows the Seedling, Budding or Evergreen label with that stage's description
+- **THEN** each page shows the Seedling, Budding or Evergreen label under its title with that stage's description
 
 #### Scenario: Journal page
 
 - **WHEN** a published journal page carries `maturity:: seedling`
-- **THEN** its header shows the Seedling label as any other page's would
+- **THEN** the page shows the Seedling label under its title as any other page would
 
 ### Requirement: Label a page only for a recognised stage
 
@@ -21,7 +21,7 @@ The plugin SHALL give no entry to a page with no `maturity::` property, with a v
 #### Scenario: Unlabelled page
 
 - **WHEN** a reader opens a fixture page without `maturity::` on a site with the plugin on
-- **THEN** the header shows no stage label, the browser requests no file under `plugins/page-maturity/`, and the page's `<main>` is identical to the same build with the plugin off. The page's head holds the plugin host loader, as it does on every page of a site with any plugin turned on
+- **THEN** the page shows no stage label under its title, the browser requests no file under `plugins/page-maturity/`, and the page's `<main>` is identical to the same build with the plugin off. The page's head holds the plugin host loader, as it does on every page of a site with any plugin turned on
 
 #### Scenario: Unknown value
 
@@ -40,9 +40,9 @@ The plugin SHALL give no entry to a page with no `maturity::` property, with a v
 
 ### Requirement: Label follows navigation
 
-After a same-document navigation, the header SHALL show the label of the adopted page, or none when that page has no entry.
+After a same-document navigation, the page SHALL show the label of the adopted page under its title, or none when that page has no entry.
 
 #### Scenario: Navigate to an unlabelled page
 
 - **WHEN** a reader opens a Budding page and follows a link to a page without `maturity::`
-- **THEN** the header shows no stage label, and Back shows the Budding label again
+- **THEN** the page shows no stage label under its title, and Back shows the Budding label again

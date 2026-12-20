@@ -21,7 +21,7 @@
 
 ### Ship the label as a first-party plugin
 
-A first-party plugin stays off until a garden names it in `:lsg/plugins`, which is the opt-in that [Issue #1178 · Support opt-in Seedling, Budding, and Evergreen page maturity](https://github.com/codekiln/logseq-gardener/issues/1178) asks for. The plugin also gets what every first-party plugin already has: it picks pages by their properties, the browser loads its code only on those pages, and `mise run parity:budgets` holds it to a size limit. Drawing the label in the page header for every garden would need a new setting to keep it off, and would put a wrong label on a garden that already uses `maturity::` for something else.
+A first-party plugin stays off until a garden names it in `:lsg/plugins`, which is the opt-in that [Issue #1178 · Support opt-in Seedling, Budding, and Evergreen page maturity](https://github.com/codekiln/logseq-gardener/issues/1178) asks for. The plugin also gets what every first-party plugin already has: it picks pages by their properties, the browser loads its code only on those pages, and `mise run parity:budgets` holds it to a size limit. Drawing the label on every garden's pages would need a new setting to keep it off, and would put a wrong label on a garden that already uses `maturity::` for something else.
 
 ### Read a single `maturity::` page property
 

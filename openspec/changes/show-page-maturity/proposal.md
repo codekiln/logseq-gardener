@@ -5,7 +5,7 @@ A digital garden mixes rough notes with finished ones, and a reader of a publish
 ## What Changes
 
 - Add a first-party plugin, `page-maturity`, that a garden turns on with `:lsg/plugins [:page-maturity]` in `logseq/config.edn`.
-- When the plugin is on, a published page whose `maturity::` property is `seedling`, `budding` or `evergreen` shows the stage as a label in the page header, with a short description of what the stage means.
+- When the plugin is on, a published page whose `maturity::` property is `seedling`, `budding` or `evergreen` shows the stage as a label right under the page title, with a short description of what the stage means.
 - A page with no `maturity::` property, an unrecognised value or a hidden `maturity` property shows no label, and the build still succeeds.
 - A garden that leaves the plugin off publishes the same site as before.
 - Document the property, an example and the source of the stages on the First-Party Plugins reference page.

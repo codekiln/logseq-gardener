@@ -7,7 +7,7 @@
 ## 2. Plugin
 
 - [x] 2.1 Add `page-maturity` to `first_party.rs`: id, manifest, page selection by `maturity::`, value matching and the entry `{stage}`
-- [x] 2.2 Add `plugins/page-maturity/` with `lsg-plugin.json`, a module that draws the header label with accessible description and follows navigation, and a stylesheet
+- [x] 2.2 Add `plugins/page-maturity/` with `lsg-plugin.json`, a module that draws the label under the page title with accessible description and follows navigation, and a stylesheet
 - [x] 2.3 Add budget rows for the module and the build step
 - [x] 2.4 Add a browser test like `tests/sequence-header.test.cjs` for the label, the description and navigation
 
