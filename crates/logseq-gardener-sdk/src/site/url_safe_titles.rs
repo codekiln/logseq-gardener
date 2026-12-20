@@ -1,10 +1,11 @@
 //! Diagnostics for published page titles that are not URL-safe, in a garden whose
 //! `logseq/config.edn` sets `:lsg/url-safe-page-names true`.
 //!
-//! The check covers each page the build gives a route: a page with a file, a namespace page
-//! the build generates, and a page that exists only because published blocks name it.
-//! Journals are skipped, because the journal title format names them, and aliases get no
-//! route. The check changes no route and no output file.
+//! The check covers each page the build writes at its own address: a page with a file, a
+//! namespace page the build generates, and a page that exists only because published blocks
+//! name it. It skips journals, whose names come from `:journal/page-title-format`, and
+//! aliases, because the build links an alias to the page it belongs to. The check only
+//! reports: every route and every output file stays as it was.
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
