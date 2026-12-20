@@ -352,7 +352,8 @@ AUDIT_STATUSES = {'Works', 'Partly', 'Not yet', "Won't do"}
 ISSUE_LINK = re.compile(r'https://github\.com/codekiln/logseq-gardener/issues/\d+')
 PAGE_LINK = re.compile(r'\[\[([^\]]+)\]\]')
 # Keys and commands the plugin adds that no audit row names yet, because the page for their area of Logseq is still
-# to come. The list only shrinks: docs:check fails when a key on it gains a row, and when a new key has no row.
+# to come. When a row names a key on this list, docs:check prints a reminder to take the key off the list and still
+# passes. docs:check fails when the plugin adds a key that is on neither this list nor a row.
 KEYS_AWAITING_AUDIT_PAGE = {
     # Journals: the page is still to come.
     '\\jj', '\\jt', '\\jy', ']j', '[j', ':Lsg journal',
