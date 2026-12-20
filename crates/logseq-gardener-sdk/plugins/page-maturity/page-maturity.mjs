@@ -16,19 +16,19 @@ export function maturityStage(metadata) {
   return { stage, name, description };
 }
 
-/** Add the label for `found` after the title in `main` and return it, or null. */
-export function drawLabel(doc, main, found) {
+/** Add the label for `maturity` after the title in `main` and return it, or null. */
+export function drawLabel(doc, main, maturity) {
   const heading = main?.querySelector(':scope > h1');
-  if (!found || !heading) return null;
+  if (!maturity || !heading) return null;
   const label = doc.createElement('p');
-  label.className = `lsg-maturity lsg-maturity-${found.stage}`;
-  label.title = found.description;
+  label.className = `lsg-maturity lsg-maturity-${maturity.stage}`;
+  label.title = maturity.description;
   const name = doc.createElement('span');
   name.className = 'lsg-maturity-stage';
-  name.textContent = found.name;
+  name.textContent = maturity.name;
   const description = doc.createElement('span');
   description.className = 'lsg-maturity-description';
-  description.textContent = `: ${found.description}`;
+  description.textContent = `: ${maturity.description}`;
   label.append(name, description);
   heading.after(label);
   return label;
