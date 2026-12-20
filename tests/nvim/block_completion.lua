@@ -289,7 +289,7 @@ end
 
 -- Reported, not checked: blocks whose first words are the same and that differ only past the
 -- width of blink.cmp's label column are drawn as the same line.
-local function probe_twins()
+local function report_blocks_drawn_as_one_line()
   vim.api.nvim_set_current_buf(journal)
   vim.api.nvim_win_set_cursor(0, { vim.api.nvim_buf_line_count(journal), 0 })
   press("<Esc>")
@@ -325,7 +325,7 @@ end
 -- Reported, not checked: a person who moves down the menu with <C-n> past its second item.
 -- blink.cmp previews each item's text in the line, and here the menu can close after the second
 -- preview, which leaves an id in the line that no block writes.
-local function probe_arrows()
+local function report_menu_after_ctrl_n_presses()
   vim.api.nvim_set_current_buf(journal)
   press("<Esc>")
   pause(50)
@@ -374,8 +374,8 @@ local co = coroutine.create(function()
     end
     ::continue::
   end
-  pcall(probe_twins)
-  pcall(probe_arrows)
+  pcall(report_blocks_drawn_as_one_line)
+  pcall(report_menu_after_ctrl_n_presses)
   for _, row in ipairs(results) do
     say(("latency: %s: %.0f ms from the last key to the menu"):format(row.name, row.latency))
   end
