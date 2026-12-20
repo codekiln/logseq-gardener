@@ -1,0 +1,39 @@
+name: Pull request text
+
+# Checks the title and the Changelog section of the description. It runs on edits too, so fixing
+# either reruns the check without a push. The job is named `title` because branch protection
+# requires a check by that name.
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  title:
+    runs-on: ubuntu-latest
+    env:
+      # Only the tools these checks use.
+      MISE_AUTO_INSTALL: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jdx/mise-action@e6a8b3978addb5a52f2b4cd9d91eafa7f0ab959d # v4
+        with:
+          version: 2026.12.4
+          install_args: usage python
+      - name: Validate pull request title
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: mise run pr:title "$PR_TITLE"
+      - name: Validate the Changelog section
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          printf '%s' "$PR_BODY" > "$RUNNER_TEMP/body.md"
+          mise run pr:changelog --title "$PR_TITLE" --body-file "$RUNNER_TEMP/body.md"
