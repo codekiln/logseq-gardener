@@ -658,3 +658,40 @@ Unless the option `editing` is `false`, `<S-CR>` and `<M-CR>` in insert mode in 
 
 - **WHEN** the cursor is at the end of `- Apple` and the user presses Enter and types `Pear`
 - **THEN** the buffer holds `- Apple` and `- Pear`
+
+### Requirement: The `strikethrough` option turns the line through finished tasks on or off
+
+Logseq 0.10.15 draws a line through the first line of a `DONE`, `CANCELED` or `CANCELLED` block ([`common.css`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/common.css#L216-L221)). `lsg lsp` marks the tokens on that line with the `deprecated` modifier, and Neovim draws that modifier with a line through it. When `strikethrough` is `true`, the default, the plugin SHALL leave `@lsp.mod.deprecated.markdown` as Neovim defines it, so Neovim draws the line. When `strikethrough` is `false`, the plugin SHALL define `@lsp.mod.deprecated.markdown` as an empty group with `default = true`, and define it again after each `ColorScheme` event, so Neovim draws the finished task's first line without the line through it. The `@lsp.mod.deprecated` groups of other file types SHALL keep the line.
+
+#### Scenario: A finished task with the defaults
+
+- **WHEN** Neovim opens `pages/Recipes.md` in the fixture Logseq graph with the plugin's defaults, and the test adds the line `- DONE Weigh the flour`
+- **THEN** the server marks the line's tokens `deprecated`, and `@lsp.mod.deprecated.markdown` resolves to a group with strikethrough
+
+#### Scenario: A finished task with the option off
+
+- **WHEN** Neovim opens `pages/Recipes.md` in the fixture Logseq graph after `setup` runs with `strikethrough = false`, and the test adds the line `- DONE Weigh the flour`
+- **THEN** the server marks the line's tokens `deprecated`, `@lsp.mod.deprecated.markdown` resolves to a group without strikethrough, and `@lsp.mod.deprecated.rust` still resolves to a group with strikethrough
+
+### Requirement: Switch display settings while Neovim runs
+
+The plugin SHALL let a person switch the line through finished tasks, Logseq's highlights and the page counts on namespace pages while Neovim runs:
+
+- When `require("snacks")` succeeds, `setup` SHALL register a `Snacks.toggle` for each, with the ids `lsg_strikethrough`, `lsg_highlight` and `lsg_codelens`. Without snacks.nvim, `setup` SHALL register no toggle, and each key below SHALL flip its setting directly and report the new state in a notification.
+- In a Logseq graph buffer, the plugin SHALL map the key actions `toggle_strikethrough` to `<leader>uX` and `toggle_highlight` to `<leader>uH` by default, and `toggle_codelens` to no key. Each key SHALL flip its switch, through `Snacks.toggle` when snacks.nvim is installed.
+- `lsg_strikethrough` and `lsg_highlight` SHALL change the setting for every buffer and keep it after a `ColorScheme` event. When a person turns `lsg_strikethrough` back on, the plugin SHALL restore `@lsp.mod.deprecated.markdown` as it was before the switch went off, and turning `lsg_highlight` back on SHALL do the same for `LsgHighlight`. `lsg_codelens` SHALL switch the page counts on namespace pages in the current buffer.
+
+#### Scenario: Toggle ids with snacks.nvim
+
+- **WHEN** LazyVim with snacks.nvim opens `pages/Recipes.md` in the fixture Logseq graph
+- **THEN** `Snacks.toggle.get` returns a toggle for `lsg_codelens`, `lsg_highlight` and `lsg_strikethrough`
+
+#### Scenario: `<leader>uX` and `<leader>uH` turn the strikethrough and the highlight off and back on
+
+- **WHEN** a person presses `<leader>uX` twice and then `<leader>uH` twice in that buffer
+- **THEN** `@lsp.mod.deprecated.markdown` has no strikethrough after the first `<leader>uX` and has it again after the second, and `LsgHighlight` is empty after the first `<leader>uH` and has Logseq's pale yellow background again after the second
+
+#### Scenario: Zen switches settings while it is open
+
+- **WHEN** `Snacks.zen` opens with `toggles = { lsg_codelens = false, lsg_strikethrough = false }` and then closes
+- **THEN** the page counts are off and finished tasks show no line while Zen is open, and both are on again after it closes
