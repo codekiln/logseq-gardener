@@ -24,4 +24,4 @@ Each pull request description has a `## Changelog` section. When a release is pr
 - Leave out the type, the scope, emoji and the pull request number. The release step adds the number.
 - When a reader won't notice the change, write the single line `None` under the heading.
 
-To fix an entry after merge, edit the pull request description before its release pull request merges; the next run of the Prepare release workflow copies it again. After a release, edit `CHANGELOG.md` in a pull request and the release notes with `gh release edit`.
+Get the entry right before the pull request merges, because the `title` check reads it then. The Prepare release workflow copies entries only when it runs, on a push to `main` or by hand, and it turns on auto-merge right after. To change an entry after merge but before the release pull request merges, edit the description and run `gh workflow run prepare-release.yml`. After a release, fix `CHANGELOG.md` in a pull request and the release notes with `gh release edit`.
