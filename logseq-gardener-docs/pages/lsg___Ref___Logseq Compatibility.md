@@ -1,5 +1,5 @@
 tags:: [[Diataxis/Reference]]
-see-also:: [[lsg/Ref/Logseq Published Site]], [[lsg/How To/Compare a Build with Logseq]], [[lsg/Ref/Published Pages]], [[lsg/Ref/Site Navigation]]
+see-also:: [[lsg/Ref/Logseq Published Site]], [[lsg/How To/Compare a Build with Logseq]], [[lsg/Ref/Published Pages]], [[lsg/Ref/Site Navigation]], [[lsg/Ref/Logseq-Desktop-in-Neovim]]
 
 - # Logseq Compatibility
 	- `lsg` publishes a Logseq garden as a site that reads like the site Logseq 0.10 publishes with `logseq/publish-spa`: the same page frame, outline, references, search, graph and other features, with Logseq's sizes, colours and keys. The target is a real published garden: Logseq's own build of codekiln's encode garden, the `gh-pages` branch of `codekiln/logseq-encode-garden`, which the parity tasks compare page by page with an `lsg` build of the same garden.

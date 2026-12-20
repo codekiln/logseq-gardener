@@ -1,0 +1,26 @@
+---
+root: false
+targets: ["*"]
+description: "What each kind of Logseq Desktop feature becomes in LazyVim with lsg"
+---
+
+# Turn a Logseq feature into idiomatic LazyVim
+
+Use this rule when you design how a Logseq Desktop feature works in Neovim with `lsg`. Find the row for the kind of feature, and build what the right column says. The result should feel native to a LazyVim user, the kind of reader Dusty Phillips writes for in [LazyVim for Ambitious Developers](https://lazyvim-ambitious-devs.phillips.codes/).
+
+| Logseq has | LazyVim gets |
+|---|---|
+| a keyboard shortcut | Vim's own key when Vim already does it, such as `>>` or `zc`; otherwise a buffer-local key under `<localleader>` with a which-key name and a mnemonic, plus a `:Lsg` subcommand |
+| a menu, dialog or search box | a snacks picker through `vim.ui.select`, or a command line with completion |
+| the right sidebar or a references panel | a split or the quickfix list |
+| an action that writes to the file, such as `collapsed::` or `id::` | a server command in `lsg lsp`, so the edit lives in Rust and every editor gets it |
+| an operating-system integration, such as the clipboard | the approach of the plugin LazyVim users already use for it, credited, before code of `lsg`'s own |
+| a setting in `config.edn` | the same setting, read from `config.edn` |
+
+Build the feature to do what Logseq 0.10.15 does, as codekiln asks in [My/Pref/Dev/Tool/logseq-gardener/Parity-With-Logseq](https://github.com/codekiln/logseq-encode-garden/blob/main/pages/My___Pref___Dev___Tool___logseq-gardener___Parity-With-Logseq.md), and use this table to choose how a LazyVim user reaches it. For a feature that decides which pages `lsg` knows, also follow [Logseq parity](logseq-parity.md). When codekiln wants a feature to work differently from Logseq, build the difference as a setting that is off by default, and record codekiln's choice under a `# Decision:` heading on Parity-With-Logseq.
+
+## Grow the table
+
+When a feature fits no row, add a row in the same pull request as the feature, so the next agent finds the answer here.
+
+codekiln asked for this rule on 2026-12-20, in [Issue #1301 · Add a rule for turning a Logseq feature into idiomatic LazyVim](https://github.com/codekiln/logseq-gardener/issues/1301), so agents can converge on a feature without codekiln specifying each translation.
