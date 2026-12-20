@@ -5,7 +5,7 @@ A person who types `((` and the first words of a block in LazyVim expects the bl
 ## What Changes
 
 - The block reference journey recognises, accepts and verifies a block of the journal it types into, as well as a block of another file.
-- The journey cuts hover text at a character, not a byte, so its result file stays valid UTF-8.
+- The journey cuts hover text between characters, so its results file stays valid UTF-8.
 - `mise run nvim:lazyvim-check` also types `((` and a block's words into LazyVim's blink.cmp menu, picks the block, checks the reference and the block's id, then follows the reference with `gd` and returns with `<C-o>`.
 - A server test types a long block, with the opening words of other blocks, in its own journal and on another page.
 
