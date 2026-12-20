@@ -144,7 +144,7 @@ The SDK SHALL accept an optional homepage page selector resolved through selecte
 
 ### Requirement: Report page names that are not URL-safe
 
-When the garden's `logseq/config.edn` sets `:lsg/url-safe-page-names true`, the publisher SHALL report one diagnostic for each page that the build gives a URL and whose title is not URL-safe, as [Warn about a page name that is not URL-safe](../language-server/spec.md#requirement-warn-about-a-page-name-that-is-not-url-safe) defines URL-safe. The diagnostic SHALL name the page, what makes the name unsafe and the name `url_safe_name` suggests, or say that no name is suggested. Without the key, or with `false`, the publisher SHALL report no such diagnostic. The check SHALL change no route and no output file.
+When the garden's `logseq/config.edn` sets `:lsg/url-safe-page-names true`, the publisher SHALL report one diagnostic for each page that the build gives a URL and whose title is not URL-safe, as [Warn about a page name that is not URL-safe](../language-server/spec.md#requirement-warn-about-a-page-name-that-is-not-url-safe) defines URL-safe. The diagnostic SHALL name the page, what makes the name unsafe, and the URL-safe name that [Offer a rename to a URL-safe name as a quick fix](../language-server/spec.md#requirement-offer-a-rename-to-a-url-safe-name-as-a-quick-fix) builds, or say that no name can be built. Without the key, or with `false`, the publisher SHALL report no such diagnostic. The check SHALL change no route and no output file.
 
 Logseq 0.10.15 has no URL-safe check, so this requirement matches no Logseq behaviour. It covers each page that the build gives a URL, because the URL is what the check protects.
 
