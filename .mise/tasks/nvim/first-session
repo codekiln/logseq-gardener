@@ -314,10 +314,17 @@ sleep 1
 send Escape
 sleep 0.5
 on_line "- $long"
-send M-k; sleep 1
-[ "$(expr 'getline(1)')" = "- $long" ] || fail "Alt-k didn't move the long thought to the top: $(expr 'getline(1)')"
+send g g; sleep 0.5
+on_line "- Capture a thought"
 send M-j; sleep 1
-[ "$(expr 'getline(1)')" = "- Capture a thought" ] || fail "Alt-j didn't move the long thought back down: $(expr 'getline(1)')"
+[ "$(expr 'getline(1)')" = "- $long" ] || fail "Alt-j didn't move - Capture a thought below the long thought: $(expr 'getline(1)')"
+[ "$(expr 'getline(2)')" = "- Capture a thought" ] || fail "after Alt-j line 2 is: $(expr 'getline(2)')"
+[ "$(expr 'getline(3)')" = $'\t- Nest this under it' ] || fail "Alt-j didn't move - Nest this under it with its parent: $(expr 'getline(3)')"
+send M-k; sleep 1
+[ "$(expr 'getline(1)')" = "- Capture a thought" ] || fail "Alt-k didn't move - Capture a thought back to the top: $(expr 'getline(1)')"
+[ "$(expr 'getline(2)')" = $'\t- Nest this under it' ] || fail "after Alt-k line 2 is: $(expr 'getline(2)')"
+[ "$(expr 'getline(3)')" = "- $long" ] || fail "after Alt-k line 3 is: $(expr 'getline(3)')"
+send G; sleep 0.5
 on_line "- $long"
 type_text 'gqq'; sleep 1
 [ "$(expr 'getline(3)')" = "- Keep a long thought in one block, even when it runs past the right edge of" ] \

@@ -75,8 +75,8 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				- ```text
 				  Keep a long thought in one block, even when it runs past the right edge of the window
 				  ```
-			- Press `Esc` to go back to Normal mode, then press `Alt-k` (logseq-gardener). The long thought moves above `- Capture a thought`, past the block and the block nested under it. Press `Alt-j` (logseq-gardener), and it moves back below them. `k` and `j` are Vim's up and down; LazyVim's `Alt-k` and `Alt-j` move a line ([LazyVim's keymaps](https://www.lazyvim.org/keymaps#general)), and in a page of a graph they move a block with its children, as Logseq's `mod+shift+up` and `mod+shift+down` do ([Logseq's keyboard shortcuts](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/modules/shortcut/config.cljs#L285-L289)).
-			- Put `- Capture a thought` back on top before you go on: the journal reads
+			- Press `Esc` to go back to Normal mode, then `gg` to put the cursor on `- Capture a thought`. Press `Alt-j` (logseq-gardener): `- Capture a thought` moves below the long thought, and `- Nest this under it` moves with it. Press `Alt-k` (logseq-gardener), and both move back above the long thought. `k` and `j` are Vim's up and down; LazyVim's `Alt-k` and `Alt-j` move a line ([LazyVim's keymaps](https://www.lazyvim.org/keymaps#general)), and in a page of a graph they move a block with its children, as Logseq's `mod+shift+up` and `mod+shift+down` do ([Logseq's keyboard shortcuts](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/modules/shortcut/config.cljs#L285-L289)).
+			- The journal reads:
 				- ```text
 				  - Capture a thought
 				  │ - Nest this under it
