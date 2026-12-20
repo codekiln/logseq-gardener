@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.152](https://github.com/codekiln/logseq-gardener/compare/v0.0.151...v0.0.152) - 2026-12-20
+
+- Fixed a page in LazyVim showing a block with `collapsed:: true` open, both when the page opens and after an agent or another program saves it (#1365)
+- Fixed a Logseq page folding by Markdown headings instead of by block after Neovim reads the file again in LazyVim (#1365)
+- Fixed coming back to a page in the same window opening every fold (#1365)
+
 ## [0.0.151](https://github.com/codekiln/logseq-gardener/compare/v0.0.150...v0.0.151) - 2026-12-20
 
 - Added `\i` and `:Lsg image` to paste the clipboard's image into `assets/` with the same file name and link Logseq writes (#1305)
