@@ -16,6 +16,7 @@ Use this rule when you design how a Logseq Desktop feature works in Neovim with 
 | an action that writes to the file, such as `collapsed::` or `id::` | a server command in `lsg lsp`, so the edit lives in Rust and every editor gets it |
 | an operating-system integration, such as the clipboard | the approach of the plugin LazyVim users already use for it, credited, before code of `lsg`'s own |
 | a setting in `config.edn` | the same setting, read from `config.edn` |
+| a display switch, such as `t w` for wide mode or `t d` for document mode | an option in `require("lsg").setup()`, plus a `Snacks.toggle` with an `lsg_` id and a buffer-local `<leader>u` key, as LazyVim's own switches have |
 
 Build the feature to do what Logseq 0.10.15 does, as codekiln asks in [My/Pref/Dev/Tool/logseq-gardener/Parity-With-Logseq](https://github.com/codekiln/logseq-encode-garden/blob/main/pages/My___Pref___Dev___Tool___logseq-gardener___Parity-With-Logseq.md), and use this table to choose how a LazyVim user reaches it. For a feature that decides which pages `lsg` knows, also follow [Logseq parity](logseq-parity.md). When codekiln wants a feature to work differently from Logseq, build the difference as a setting that is off by default, and record codekiln's choice under a `# Decision:` heading on Parity-With-Logseq.
 
