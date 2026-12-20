@@ -117,7 +117,7 @@ For our tutorials, this structure suggests:
 
 ## Style guide for our tutorials
 
-These rules apply inside the page shape from [Logseq/Entity/Diataxis/Tutorial](https://github.com/codekiln/logseq-encode-garden/blob/main/pages/Logseq___Entity___Diataxis___Tutorial.md). Each example rewrites a passage of [lsg/Tutorial/Neovim/Follow-Links-Between-Pages](../../logseq-gardener-docs/pages/lsg___Tutorial___Neovim___Follow-Links-Between-Pages.md).
+These rules apply inside the page shape from [Logseq/Entity/Diataxis/Tutorial](https://github.com/codekiln/logseq-encode-garden/blob/main/pages/Logseq___Entity___Diataxis___Tutorial.md). Each example rewrites a passage of [lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/02-Follow-a-Link-and-Come-Back](../../logseq-gardener-docs/pages/lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___02-Follow-a-Link-and-Come-Back.md).
 
 ### Help the reader learn knowledge gardening; the keymaps are the means
 
@@ -269,7 +269,7 @@ Before (a sentence a later lesson might write):
 
 After:
 
-> Press `Ctrl-o` to go back, as you did in [[lsg/Tutorial/Neovim/Follow-Links-Between-Pages]].
+> Press `Ctrl-o` to go back, as you did in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/02-Follow-a-Link-and-Come-Back]].
 
 ### Give a short recipe for anything the lesson doesn't teach yet
 
