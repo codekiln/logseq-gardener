@@ -2,7 +2,11 @@
 
 ### Requirement: Check block references in LazyVim's completion menu
 
-`mise run nvim:lazyvim-check` SHALL also write a small Logseq graph, open its journal in the LazyVim of the same check, type `- See ((` and a block's words one key at a time, and read the menu that blink.cmp shows. For a block of the open journal with no id whose first words other blocks share, a block of another page with the same first words, a block with an id, and a block whose words hold punctuation, it SHALL fail unless the menu holds the block within the block's first three words, the block is selected after typing further words or `<C-n>`, `<CR>` writes `((id))` with the block's own id when it has one, the block's buffer or file holds that `id::`, `gd` on the reference moves to the block, and `<C-o>` returns to the reference. The check SHALL change no LazyVim key and no blink.cmp option. It SHALL report, without failing, whether the menu draws one line for two blocks that differ only past the label's width and whether the menu stays open through three `<C-n>` presses.
+`mise run nvim:lazyvim-check` SHALL also write a small Logseq graph, open its journal in LazyVim, type `- See ((` and a block's words one key at a time, and read the menu that blink.cmp shows. It SHALL do this for a block of the open journal that has no id and shares its first words with other blocks, a block of another page with the same first words, a block with an id, and a block whose words hold punctuation.
+
+The check SHALL pass for a block when the menu shows the block within its first three words, typing more words or pressing `<C-n>` selects it, `<CR>` writes `((id))` with the block's own id when it has one, the block's buffer or file holds that `id::`, `gd` on the reference moves to the block, and `<C-o>` returns to the reference. Otherwise the check SHALL fail and name the block.
+
+The check SHALL change no LazyVim key and no blink.cmp option. It SHALL report, without failing, whether the menu draws one line for two blocks that differ only past the label's width, and whether the menu stays open through three `<C-n>` presses.
 
 #### Scenario: A long block in the journal being typed into
 
