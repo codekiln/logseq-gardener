@@ -21,7 +21,7 @@ Each pull request description has a `## Changelog` section. When a release is pr
 - Say what the reader can do or sees, not what the code does. Name the key, command, setting or file in backticks.
 - For a fix, describe the problem the reader had, as Claude Code does: "Fixed `lsg build` failing when a page title has a colon".
 - Write one bullet for each change a reader would notice. Leave out tests, refactoring and CI.
-- Leave out the type, the scope, emoji and the pull request number. The release step adds the number.
+- Leave out the type, the scope, emoji and the pull request number. `mise run release:reader-entries` adds the number when it copies the bullet into `CHANGELOG.md`.
 - When a reader won't notice the change, write the single line `None` under the heading.
 
 Get the entry right before the pull request merges, because the `title` check reads it then. The Prepare release workflow copies entries only when it runs, on a push to `main` or by hand, and it turns on auto-merge right after. To change an entry after merge but before the release pull request merges, edit the description and run `gh workflow run prepare-release.yml`. After a release, fix `CHANGELOG.md` in a pull request and the release notes with `gh release edit`.
