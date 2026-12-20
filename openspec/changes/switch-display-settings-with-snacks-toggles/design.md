@@ -1,6 +1,6 @@
 ## Context
 
-LazyVim maps its display switches under `<leader>u` with `Snacks.toggle`, which shows each switch's state in which-key. snacks.nvim's Zen mode reads a `toggles` table of toggle ids, sets each when Zen opens and restores each when it closes. lsg's display settings were read once in `setup()`: the line through finished tasks was an empty highlight group defined at start-up, and Logseq's highlight colour was only defined when `highlight` was on.
+lsg reads its display settings once, when `setup()` runs, so neither a key nor snacks.nvim's Zen mode can switch them while Neovim runs. LazyVim switches its own display settings with `Snacks.toggle` keys under `<leader>u`, and which-key shows whether each is on. Zen mode sets each toggle id listed in its `toggles` table when Zen opens and puts it back when Zen closes.
 
 ## Goals / Non-Goals
 
