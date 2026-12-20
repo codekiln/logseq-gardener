@@ -41,6 +41,56 @@ type_keys("i<S-Tab><Esc>")
 expect({ "- Apple", "- Pear", "\t- Asian" }, "<S-Tab> on - Pear")
 io.stdout:write("<Tab> and <S-Tab> in insert mode indent and outdent - Pear with its child\n")
 
+-- In normal mode, as on a block selected in Logseq, Tab and Shift+Tab move the block with its
+-- children, the cursor stays on the same text, and `u` undoes the move.
+reset({ "- Apple", "- Pear", "\t- Asian" })
+vim.api.nvim_win_set_cursor(0, { 2, 3 })
+type_keys("<Tab>")
+expect({ "- Apple", "\t- Pear", "\t\t- Asian" }, "normal-mode <Tab> on - Pear")
+if vim.api.nvim_win_get_cursor(0)[2] ~= 4 then
+  fail("normal-mode <Tab> left the cursor at column " .. vim.api.nvim_win_get_cursor(0)[2])
+end
+type_keys("<S-Tab>")
+expect({ "- Apple", "- Pear", "\t- Asian" }, "normal-mode <S-Tab> on - Pear")
+type_keys("<Tab>u")
+expect({ "- Apple", "- Pear", "\t- Asian" }, "u after normal-mode <Tab>")
+io.stdout:write("<Tab> and <S-Tab> in normal mode indent and outdent - Pear with its child\n")
+-- `.` repeats the move on another block, a count repeats it, and one `u` undoes a count.
+reset({ "- Apple", "\t- Kiwi", "- Pear", "- Plum" })
+vim.api.nvim_win_set_cursor(0, { 3, 0 })
+type_keys("<Tab>")
+vim.api.nvim_win_set_cursor(0, { 4, 0 })
+type_keys(".")
+expect({ "- Apple", "\t- Kiwi", "\t- Pear", "\t- Plum" }, ". after normal-mode <Tab>")
+type_keys("2<Tab>")
+expect({ "- Apple", "\t- Kiwi", "\t- Pear", "\t\t- Plum" }, "2<Tab> on - Plum under - Pear")
+reset({ "- Apple", "\t- Kiwi", "\t\t- Gold", "\t\t\t- Plum" })
+vim.api.nvim_win_set_cursor(0, { 4, 0 })
+type_keys("2<S-Tab>")
+expect({ "- Apple", "\t- Kiwi", "\t\t- Gold", "\t- Plum" }, "2<S-Tab> on - Plum")
+type_keys("u")
+expect({ "- Apple", "\t- Kiwi", "\t\t- Gold", "\t\t\t- Plum" }, "u after 2<S-Tab>")
+io.stdout:write(". and a count repeat normal-mode <Tab> and <S-Tab>\n")
+-- Above the first block, and wherever lsg moves no block, <Tab> keeps Neovim's jump forward, and
+-- <C-i> is always the jump forward.
+reset({ "title:: Outline scratch", "", "- Apple", "- Pear" })
+vim.api.nvim_win_set_cursor(0, { 1, 0 })
+vim.cmd("normal! m'")
+vim.api.nvim_win_set_cursor(0, { 4, 0 })
+type_keys("<C-o>")
+if vim.fn.line(".") ~= 1 then
+  fail("<C-o> went to line " .. vim.fn.line("."))
+end
+type_keys("<Tab>")
+if vim.fn.line(".") ~= 4 then
+  fail("<Tab> on the page's properties did not jump forward; the cursor is on line " .. vim.fn.line("."))
+end
+expect({ "title:: Outline scratch", "", "- Apple", "- Pear" }, "<Tab> on the page's properties")
+if vim.fn.maparg("<C-i>", "n", false, true).rhs ~= "<C-i>" then
+  fail("<C-i> is not Neovim's jump forward in a Logseq graph buffer")
+end
+io.stdout:write("<Tab> above the first block and <C-i> jump forward in the jumplist\n")
+
 -- Alt+k moves a block with its children past the block before it.
 reset({ "- Apple", "- Pear", "\t- Asian" })
 vim.api.nvim_win_set_cursor(0, { 2, 0 })
