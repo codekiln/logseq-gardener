@@ -444,7 +444,8 @@ def check_audit_rows():
     errors.extend(f'{DOCS}/pages/{AUDIT_PAGES}: no Works or Partly row names `{key}` in its Neovim with lsg column; '
                   f'add it to the row of the Logseq feature it does'
                   for key in sorted(keys - named - KEYS_AWAITING_AUDIT_PAGE - KEYS_ONLY_IN_NEOVIM.keys()))
-    # A known gap that gains a row only warns, so the pull request that adds the row needn't touch this script.
+    # docs:check prints a reminder for a key on KEYS_AWAITING_AUDIT_PAGE that now has a row, and still passes, so the
+    # pull request that adds the row needs no change to this script.
     for key in sorted(KEYS_AWAITING_AUDIT_PAGE & named):
         print(f'scripts/docs.py: `{key}` now has an audit row; remove it from KEYS_AWAITING_AUDIT_PAGE')
     return errors
