@@ -50,7 +50,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			- Which key shows a linked page without leaving yours?
 				- Answer
 				  collapsed:: true
-					- `K`, Vim's lookup key, which Neovim gives to the language server's hover.
+					- `K`, the key Vim uses to look up the word under the cursor; in a graph it shows the linked page.
 			- Where does `gd` take you from a page name in `see-also::`?
 				- Answer
 				  collapsed:: true
