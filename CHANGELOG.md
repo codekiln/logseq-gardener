@@ -9,9 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.147](https://github.com/codekiln/logseq-gardener/compare/v0.0.146...v0.0.147) - 2026-12-20
 
-### Added
-
-- *(release)* write changelog entries for readers from pull request descriptions (#1282)
+- Changed the changelog and the GitHub release notes to one list of plain bullets, each saying what changed for you and naming the key or command, in place of pull request titles (#1282)
 
 ## [0.0.146](https://github.com/codekiln/logseq-gardener/compare/v0.0.145...v0.0.146) - 2026-12-19
 
