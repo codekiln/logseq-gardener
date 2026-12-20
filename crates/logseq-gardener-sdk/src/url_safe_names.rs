@@ -66,11 +66,12 @@ pub fn describe_parts(parts: &[String]) -> String {
 /// A URL-safe name for a page, or `None` when the change is not obvious or the name is
 /// safe already.
 ///
-/// Each segment between `/` changes on its own: `#` after a letter `A` to `G` that starts a
-/// word and ends it becomes `-sharp`, `?`, `"`, `,`, `'`, `!`, `(` and `)` are dropped, and a
-/// `:` before white space or the segment's end is dropped. The words, split at white space and
-/// without words made only of hyphens, are joined with `-`. A suggestion that is still unsafe, or that leaves a
-/// segment empty, gives `None`.
+/// Each segment between `/` changes on its own. A `#` that ends a word made of one letter
+/// from `A` to `G`, as in `G#`, becomes `-sharp`. The characters `?`, `"`, `,`, `'`, `!`,
+/// `(` and `)` are dropped, and so is a `:` before white space or at the end of the segment.
+/// The segment is then split into words at white space, words made only of hyphens are
+/// dropped, and the rest are joined with `-`. When the suggestion is still unsafe or leaves
+/// a segment empty, the function returns `None`.
 pub fn url_safe_name(name: &str) -> Option<String> {
     if unsafe_parts(name).is_empty() {
         return None;
