@@ -78,7 +78,9 @@ pr() { jq -n --arg body "$1" --arg head "$2" --argjson closes "$3" \
   '[{number: 9, url: "https://example.test/pull/9", body: $body, headRefName: $head,
      closingIssuesReferences: [$closes[] | {number: .}]}]'; }
 
-# A plan that names #7 as background, as PR #1271 named #1062, leaves the issue free.
+# work:claim claims #7 when the only open pull request mentions #7 in passing. PR #1271, the plan for the
+# LazyVim Logseq book, mentioned issue #1062 (rename the docs pages to hyphenated names) this way, and
+# work:claim refused #1062 to every session: https://github.com/codekiln/logseq-gardener/issues/1308
 claim_with_pr "$(pr 'The renames are still in progress under #7 and #70.' 'ghi-12-plan' '[]')" || {
   echo "work:claim refused #7 because a pull request only mentions it" >&2; cat "$dir/stderr" >&2; exit 1; }
 
@@ -95,7 +97,7 @@ for linked in \
   grep -q "already has an open pull request" "$dir/stderr" || { cat "$dir/stderr" >&2; exit 1; }
 done
 
-# Closes #70 is another issue.
+# work:claim claims #7 when the open pull request closes #70, because the number after Closes must match the whole issue number.
 claim_with_pr "$(pr 'Closes #70' 'ghi-70-fix' '[70]')" || {
   echo "work:claim took Closes #70 as a link to #7" >&2; cat "$dir/stderr" >&2; exit 1; }
 
