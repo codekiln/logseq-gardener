@@ -333,7 +333,7 @@ A step that sends the reader to another page says, in the same step, what to loo
 
 ### Start each lesson where the last one ended
 
-A lesson's "Where you are" is the state the previous lesson ends in: the same program, page and mode. A Navigate lesson ends with the cursor on the link to the next lesson, and its last step is `gd`. The book plan page, [[lsg/LazyVim-Logseq-Book-Plan]], says which lesson covers each keymap and command; a later lesson uses it by name, with a link to the lesson that covers it. `mise run docs:check` fails when a keymap or `:Lsg` command of the plugin has no lesson, or has two.
+A lesson's "Where you are" is the state the previous lesson ends in: the same program, page and mode. A Navigate lesson ends with the cursor on the link to the next lesson, and its last step is `gd`. [Plan for the LazyVim Logseq Book](https://codekiln.github.io/logseq-gardener/lsg/LazyVim-Logseq-Book-Plan/) says which lesson covers each keymap and command. A later lesson that uses a keymap or command names it and links the lesson that covers it. `mise run docs:check` fails when a keymap or `:Lsg` command of the plugin has no lesson, or has two.
 
 ### Make the text match the screen
 
