@@ -2,7 +2,7 @@
 
 [Issue #1178 · Support opt-in Seedling, Budding, and Evergreen page maturity](https://github.com/codekiln/logseq-gardener/issues/1178) asks for an opt-in, file-backed page maturity label that uses the three growth stages Maggie Appleton describes in [A Brief History & Ethos of the Digital Garden](https://maggieappleton.com/garden-history): Seedling, Budding and Evergreen. A stage describes how much tending a page has had. It does not describe the page's age, freshness, truth or authority.
 
-`lsg` has no maturity convention today: no code, spec or docs page reads a `maturity`, `stage` or `growth` property. `lsg` already has first-party plugins (`ableton-set`, `podcast-episode`, `sequence-header`) that a garden turns on with `:lsg/plugins` in `logseq/config.edn`, that choose pages by their authored page properties, and that load their module only on pages that have an entry. `sequence-header` already draws links in the page header.
+Nothing in `lsg` reads a `maturity`, `stage` or `growth` property today. `lsg` already has first-party plugins (`ableton-set`, `podcast-episode`, `sequence-header`) that a garden turns on with `:lsg/plugins` in `logseq/config.edn`. Each one picks pages by their page properties, and the browser loads its code only on those pages.
 
 ## Goals / Non-Goals
 
@@ -25,7 +25,7 @@ A first-party plugin stays off until a garden names it in `:lsg/plugins`, which 
 
 ### Read a single `maturity::` page property
 
-No existing convention competes, so the property is `maturity::`, as the issue suggests. The plugin reads the page's first property block only, like other page properties. Values match case-insensitively after trimming, and a value written as a page link, such as `maturity:: [[budding]]`, counts the same as the plain word, because Logseq turns property text into page references by default. Any other value, including several values, gives no label.
+The plugin reads `maturity::`, the property name the issue suggests, from the page's first block, where Logseq keeps a page's properties. The plugin matches the value in any letter case and with spaces around it, and counts a page link such as `maturity:: [[budding]]` the same as the plain word, because Logseq turns property text into page references by default. For any other value, including several values, the plugin shows no label.
 
 ### Show nothing for a missing, unknown or hidden value
 
