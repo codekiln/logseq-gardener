@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.151](https://github.com/codekiln/logseq-gardener/compare/v0.0.150...v0.0.151) - 2026-12-20
+
+### Added
+
+- *(nvim)* paste a clipboard image into assets/ with a link, as Logseq does (#1305)
+- *(nvim)* add a strikethrough option to show finished tasks without a line through (#1346)
+- *(nvim)* continue a block on a new line with Shift+Enter (#1342)
+- *(nvim)* select, copy and act on the Logseq link under the cursor (#1316)
+
 ## [0.0.150](https://github.com/codekiln/logseq-gardener/compare/v0.0.149...v0.0.150) - 2026-12-20
 
 - Added `Tab` and `Shift-Tab` in normal mode to indent and outdent the block under the cursor with its children, as Logseq does on a selected block, and `.` to repeat the move on another block (#1299)
