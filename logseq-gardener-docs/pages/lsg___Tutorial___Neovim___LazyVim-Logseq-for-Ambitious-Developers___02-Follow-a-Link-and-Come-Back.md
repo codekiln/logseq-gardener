@@ -45,7 +45,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				  ```
 			- `Ctrl-o` is the key I press most in a garden. I follow any link that looks interesting, because I know `Ctrl-o` brings me back.
 	- ## What You've Learned
-		- You can move through a garden by its links. `K` reads a page from its link, `gd` follows a link, a page name in a property or an embedded block, and `Ctrl-o` and `Ctrl-i` carry you back and forward along the way you came.
+		- You can move through a garden by its links: `K` shows the start of a linked page, `gd` opens the page or block that a link, a property or an embed names, and `Ctrl-o` and `Ctrl-i` carry you back and forward along the way you came.
 		- Answer from memory, then open the answer to check:
 			- Which key shows a linked page without leaving yours?
 				- Answer
