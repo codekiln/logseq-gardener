@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+#MISE description="Type into an unsaved page of a garden one character at a time after [[, #[[, #, tags:: and ((, with a release build of lsg lsp, and fail when a completion request after a keystroke is over its time budget. Reads the garden and changes none of its files"
+#USAGE arg "<garden>" help="Garden root, the folder that holds logseq/config.edn"
+#USAGE flag "--repeats <count>" help="Times to type each text (default: 5)"
+#USAGE flag "--json <path>" help="Also write the results as JSON"
+#USAGE flag "-h --help" help="Show task help"
+set -euo pipefail
+
+root=$(git rev-parse --show-toplevel)
+garden=$(cd "${usage_garden:?garden path is required}" && pwd)
+cd "$root"
+
+cargo build --locked --release --bin lsg
+
+args=(--lsg "$root/target/release/lsg")
+if [ -n "${usage_repeats:-}" ]; then args+=(--repeats "$usage_repeats"); fi
+if [ -n "${usage_json:-}" ]; then args+=(--json "$usage_json"); fi
+python3 scripts/lsp/typing.py "${args[@]}" "$garden"

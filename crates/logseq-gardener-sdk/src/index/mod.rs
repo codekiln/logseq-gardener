@@ -308,6 +308,8 @@ pub struct GardenIndex {
     /// [`GardenIndex::link_only_pages`], kept until a document's titles or written names
     /// change.
     link_only: written_names::LinkOnlyCache,
+    /// The page names completion searches, kept until a name may change.
+    page_names: completion::PageNamesCache,
     /// The documents that refer to or embed each block id.
     block_links: BTreeMap<String, BTreeSet<PathBuf>>,
     /// The blocks that write each id, in the order Logseq reads them.
@@ -349,6 +351,7 @@ impl GardenIndex {
             namespaces: NamespaceIndex::default(),
             page_links: BTreeMap::new(),
             link_only: Default::default(),
+            page_names: Default::default(),
             block_links: BTreeMap::new(),
             block_ids: BTreeMap::new(),
             property_keys: BTreeMap::new(),
@@ -578,6 +581,10 @@ impl GardenIndex {
             self.rebuild_names();
         } else if written_before != written_after {
             self.link_only.clear();
+            // Completion adds the names an open buffer writes to its list on each request.
+            if !self.buffers.contains(path) {
+                self.page_names.clear();
+            }
         }
     }
 
@@ -713,7 +720,12 @@ impl GardenIndex {
         }
         for line in &document.properties {
             if add {
-                *self.property_keys.entry(line.key.clone()).or_default() += 1;
+                let count = self.property_keys.entry(line.key.clone()).or_default();
+                if *count == 0 {
+                    // A new key can name a new page.
+                    self.page_names.clear();
+                }
+                *count += 1;
                 *self
                     .property_values
                     .entry(line.key.clone())
@@ -726,6 +738,7 @@ impl GardenIndex {
                 *count -= 1;
                 if *count == 0 {
                     self.property_keys.remove(&line.key);
+                    self.page_names.clear();
                 }
             }
             if let Some(values) = self.property_values.get_mut(&line.key) {
@@ -764,6 +777,7 @@ impl GardenIndex {
         self.names = names;
         self.namespaces = NamespaceIndex::build(entries, []);
         self.link_only.clear();
+        self.page_names.clear();
     }
 
     /// The garden root this index was loaded from.

@@ -121,11 +121,9 @@ function M.page(name)
   if name and vim.trim(name) ~= "" then
     open_page(client, name)
   else
-    vim.ui.input({ prompt = "Page: ", completion = "customlist,v:lua.require'lsg.commands'.complete_page" }, function(chosen)
-      if chosen and vim.trim(chosen) ~= "" then
-        open_page(client, chosen)
-      end
-    end)
+    -- With no name, start `:Lsg page ` on the command line, as the `page` key does, where the
+    -- command line's completion lists the page names.
+    vim.api.nvim_feedkeys(":Lsg page ", "n", false)
   end
 end
 
@@ -164,10 +162,6 @@ local function complete_name(word, typed)
     end
   end
   return items
-end
-
-function M.complete_page(word, line)
-  return complete_name(word, line)
 end
 
 -- Starts `:Lsg page ` on the command line with the current page's namespace typed.

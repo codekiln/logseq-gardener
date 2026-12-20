@@ -1,6 +1,6 @@
 -- Logseq's outline keys from the plugin's `editing` option, on a scratch page of a copy of the
--- LSP fixture garden. Run by `mise run lsp:nvim-check`; `nvim:lazyvim-check` runs the Tab step
--- inside LazyVim, where blink.cmp sets its own Tab.
+-- LSP fixture garden. Run by `mise run lsp:nvim-check`; `nvim:lazyvim-check` runs the Tab and
+-- Enter steps inside LazyVim, where blink.cmp sets its own Tab and Enter.
 local function fail(message)
   io.stderr:write("error: " .. message .. "\n")
   vim.cmd("cquit 1")
@@ -65,6 +65,96 @@ vim.api.nvim_win_set_cursor(0, { 2, 0 })
 type_keys("oQuince<Esc>")
 expect({ "- Apple", "\t- Pear", "\t- Quince" }, "o on - Pear")
 io.stdout:write("o after - Pear writes a new block at its level\n")
+
+-- `o` and Enter on a block with children start its first child, as Logseq's Enter does.
+reset({ "- Apple", "-", "\t- Pear", "\t\t- Asian" })
+vim.api.nvim_win_set_cursor(0, { 2, 0 })
+type_keys("oQuince<Esc>")
+expect({ "- Apple", "-", "\t- Quince", "\t- Pear", "\t\t- Asian" }, "o on a block with children")
+reset({ "- Apple", "\t- Pear" })
+vim.api.nvim_win_set_cursor(0, { 1, 0 })
+type_keys("A<CR>Quince<Esc>")
+expect({ "- Apple", "\t- Quince", "\t- Pear" }, "Enter at the end of - Apple")
+io.stdout:write("o and Enter on a block with children write its first child\n")
+-- <C-d> right after `o` outdents the new first child to the block's level.
+reset({ "- Apple", "\t- Pear" })
+vim.api.nvim_win_set_cursor(0, { 1, 0 })
+type_keys("oQuince<C-d><Esc>")
+expect({ "- Apple", "- Quince", "\t- Pear" }, "<C-d> after o on - Apple")
+-- `o` on a closed fold opens the new block after the fold, at the block's level.
+reset({ "- Apple", "\t- Pear", "- Plum" })
+vim.wo.foldmethod = "manual"
+vim.cmd("1,2fold")
+vim.api.nvim_win_set_cursor(0, { 1, 0 })
+type_keys("oQuince<Esc>")
+vim.cmd("normal! zE")
+expect({ "- Apple", "\t- Pear", "- Quince", "- Plum" }, "o on a closed fold")
+io.stdout:write("o on a closed fold writes a new block after it\n")
+-- `o` on any line of a block with properties, and Enter at the end of its first line, open the new
+-- block after the properties, so they stay on the block, as Logseq keeps them.
+reset({ "- Apple", "  id:: 1234", "\t- Pear" })
+vim.api.nvim_win_set_cursor(0, { 1, 0 })
+type_keys("oQuince<Esc>")
+expect({ "- Apple", "  id:: 1234", "\t- Quince", "\t- Pear" }, "o on - Apple with id::")
+type_keys("u")
+expect({ "- Apple", "  id:: 1234", "\t- Pear" }, "u after o on - Apple with id::")
+reset({ "- Apple", "  id:: 1234", "  collapsed:: false", "- Plum" })
+vim.api.nvim_win_set_cursor(0, { 2, 0 })
+type_keys("oQuince<Esc>")
+expect({ "- Apple", "  id:: 1234", "  collapsed:: false", "- Quince", "- Plum" }, "o on the id:: line of - Apple")
+reset({ "\t- Apple", "\t  id:: 1234" })
+vim.api.nvim_win_set_cursor(0, { 1, 0 })
+type_keys("A<CR>Quince<Esc>")
+expect({ "\t- Apple", "\t  id:: 1234", "\t- Quince" }, "Enter at the end of - Apple with id::")
+io.stdout:write("o and Enter on a block with properties write the new block after them\n")
+-- `:Lsg task` writes a logbook under a block that moves to DOING. `o` and Enter open the new block
+-- after the logbook's `:END:` line, not on the line after the clock.
+local doing = { "- DOING Write", "  :LOGBOOK:", "  CLOCK: [2026-12-19 Sat 18:44:27]", "  :END:", "- Next" }
+reset(doing)
+vim.api.nvim_win_set_cursor(0, { 1, 0 })
+type_keys("oQuince<Esc>")
+expect({ "- DOING Write", "  :LOGBOOK:", "  CLOCK: [2026-12-19 Sat 18:44:27]", "  :END:", "- Quince", "- Next" }, "o on - DOING with a logbook")
+reset(doing)
+vim.api.nvim_win_set_cursor(0, { 1, 0 })
+type_keys("A<CR>Quince<Esc>")
+expect({ "- DOING Write", "  :LOGBOOK:", "  CLOCK: [2026-12-19 Sat 18:44:27]", "  :END:", "- Quince", "- Next" }, "Enter at the end of - DOING with a logbook")
+io.stdout:write("o and Enter on a block with a logbook write the new block after it\n")
+-- `.` after `o` opens the new block after the properties of the block it runs on, a count opens
+-- that many blocks, and `u` undoes each in one step.
+reset({ "- Apple", "  id:: 1", "- Plum", "  id:: 2", "\t- Kid" })
+vim.api.nvim_win_set_cursor(0, { 1, 0 })
+type_keys("oQuince<Esc>")
+vim.api.nvim_win_set_cursor(0, { 4, 0 })
+type_keys(".")
+expect({ "- Apple", "  id:: 1", "- Quince", "- Plum", "  id:: 2", "\t- Quince", "\t- Kid" }, ". on - Plum with id::")
+type_keys("u")
+expect({ "- Apple", "  id:: 1", "- Quince", "- Plum", "  id:: 2", "\t- Kid" }, "u after . on - Plum")
+reset({ "- Apple", "  id:: 1", "\t- Pear" })
+vim.api.nvim_win_set_cursor(0, { 1, 0 })
+type_keys("2oQuince<Esc>")
+expect({ "- Apple", "  id:: 1", "\t- Quince", "\t- Quince", "\t- Pear" }, "2o on - Apple with id::")
+type_keys("u")
+expect({ "- Apple", "  id:: 1", "\t- Pear" }, "u after 2o on - Apple with id::")
+reset({ "- Apple", "- Plum", "  id:: 2" })
+vim.api.nvim_win_set_cursor(0, { 1, 0 })
+type_keys("oQuince<Esc>3G2.")
+expect({ "- Apple", "- Quince", "- Plum", "  id:: 2", "- Quince", "- Quince" }, "2. on - Plum after o on - Apple")
+io.stdout:write(". after o writes the new block after the properties of the block it runs on\n")
+-- Enter inside the first line still splits the block, and Enter after a property adds a line to
+-- the block.
+reset({ "- Apple", "  id:: 1234" })
+vim.api.nvim_win_set_cursor(0, { 1, 4 })
+type_keys("i<CR><Esc>")
+expect({ "- Ap", "- ple", "  id:: 1234" }, "Enter inside - Apple")
+reset({ "- Apple", "  id:: 1234" })
+vim.api.nvim_win_set_cursor(0, { 2, 0 })
+type_keys("A<CR>tags:: fruit<Esc>")
+expect({ "- Apple", "  id:: 1234", "  tags:: fruit" }, "Enter at the end of id::")
+-- `=` leaves an empty block with children as it is.
+reset({ "- Apple", "-", "\t- Pear" })
+vim.api.nvim_win_set_cursor(0, { 1, 0 })
+type_keys("gg=G")
+expect({ "- Apple", "-", "\t- Pear" }, "= over an empty block with children")
 
 -- `gq` wraps a long block at spaces outside links.
 reset({ "- one two three four five six seven [[a long page name]] eight nine ten eleven twelve" })
