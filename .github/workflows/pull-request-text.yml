@@ -2,7 +2,7 @@ name: Pull request text
 
 # Checks the title and the Changelog section of the description. It runs on edits too, so fixing
 # either reruns the check without a push. The job is named `title` because branch protection
-# requires a check by that name. In the merge queue the job passes without checking: the pull
+# requires a check by that name. On a merge group the job passes without checking: the pull
 # request's own run already checked its text, and a merge group has no title or description.
 on:
   pull_request:

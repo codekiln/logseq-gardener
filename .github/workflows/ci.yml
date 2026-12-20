@@ -4,7 +4,8 @@ on:
   push:
     branches: [main]
   pull_request:
-  # The merge queue runs the required `ci` check on each merge group before it merges.
+  # GitHub runs the required `ci` check on each merge group when a merge queue is on. A merge
+  # queue needs an organization to own this repository, and a personal account owns it today.
   merge_group:
 
 permissions:
