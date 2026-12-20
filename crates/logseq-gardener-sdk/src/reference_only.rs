@@ -67,6 +67,8 @@ pub struct ReferenceOnlyPage {
     pub route: String,
     /// The date, for a reference-only journal.
     pub journal: Option<JournalDate>,
+    /// The first published file, in Logseq's parse order, that writes the name.
+    pub source: PathBuf,
 }
 
 /// The names that the `published` documents write as page references, tags or page-valued
