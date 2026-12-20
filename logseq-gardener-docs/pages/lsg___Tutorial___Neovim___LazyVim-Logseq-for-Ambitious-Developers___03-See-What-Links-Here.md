@@ -53,4 +53,4 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				  collapsed:: true
 					- `\h`, for **h**ierarchy, on the namespace page, or `:Lsg hierarchy`, and choose the page in the picker.
 		- Before you go on, try it on your own: press `gr` on [[lsg/Graph]] and look at where this graph uses the word.
-		- Next in the Navigate part is lesson 04, Find a Page, a Keymap and a Fold, which isn't written yet. The next written lesson starts the Write part in your own graph: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/05-Capture-and-Nest-a-Thought]]. Read it beside your editor, as [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]] shows under Read the Lessons Beside Your Editor.
+		- Next you'll write in your own graph. In [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/05-Capture-and-Nest-a-Thought]] you open today's journal and capture a thought, with the lesson open beside your editor as [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]] shows under Read the Lessons Beside Your Editor. When it's written, lesson 04 (Find a Page, a Keymap and a Fold) will come before lesson 05.

@@ -55,7 +55,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			- Put the cursor back inside `Weekend Plan` and press `gd`, as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/02-Follow-a-Link-and-Come-Back]]. A new tab opens on `Weekend Plan`, with one empty bullet. Press `A` and type `Find a quiet hour`.
 			- Press `Esc` to go back to Normal mode, then `Ctrl-o` to return to the journal.
 		- ### 5. See what links to a page
-			- Press `gd` on `Weekend Plan` again, then `gr` (LazyVim), for **g**o to **r**eferences. It jumps to the line `- Nest this under it and read … [[Weekend Plan]]` in today's journal, because that's the only place that links to `Weekend Plan`. With more links, a list opens and you choose.
+			- Press `gd` on `Weekend Plan` again, then `gr`, which [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/03-See-What-Links-Here]] covers. It jumps to the line `- Nest this under it and read … [[Weekend Plan]]` in today's journal, because that's the only place that links to `Weekend Plan`. With more links, a list opens and you choose.
 		- ### 6. Save and check the files
 			- Save all your changes at once with `:wall` (Vim), the journal and the new page together. Quit with `:qa` (Vim), then run this in your shell:
 				- ```sh
@@ -75,12 +75,8 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			- In your own graph, `git status` also lists anything else you had changed, today's journal shows ` M` if it had a file before, and the journal keeps the blocks you wrote earlier. If your graph isn't a git repository, the two `cat` lines show the same thing.
 			- The blocks and the new page are ordinary parts of your graph now. Keep them, or delete the blocks and run `rm "pages/Weekend Plan.md"`.
 	- ## What You've Learned
-		- Typing `[[` brings up your graph's page names as you type a link. To make a new page, link to a name no page has, follow the link with `gd`, type a block and save. `K` previews, `gd` follows, `Ctrl-o` returns, `gr` lists who links here, and `:wall` saves everything.
+		- Typing `[[` brings up your graph's page names as you type a link. To make a new page, link to a name no page has, follow the link with `gd`, type a block and save. `K` previews, `gd` follows, `Ctrl-o` returns, and `:wall` saves everything.
 		- Answer from memory, then open the answer to check:
-			- Which keymap lists the places that link to this page?
-				- Answer
-				  collapsed:: true
-					- `gr` (LazyVim), for **g**o to **r**eferences.
 			- What does `K` do on a link?
 				- Answer
 				  collapsed:: true
