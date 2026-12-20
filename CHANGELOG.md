@@ -9,13 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.154](https://github.com/codekiln/logseq-gardener/compare/v0.0.153...v0.0.154) - 2026-12-20
 
-### Added
-
-- *(publish)* give published tasks Logseq's task classes, such as done and cancelled (#1360)
-
-### Fixed
-
-- *(parser-check)* pass Logseq's parser paths relative to the graph, so the check passes in a folder whose name ends in journals (#1399)
+- Changed published tasks to carry Logseq's classes, such as `done` and `cancelled`, so a garden's `logseq/custom.css` passed to `lsg publish --stylesheet` styles tasks on the site as it does in Logseq (#1360)
+- Removed the site's `task-done` class; a stylesheet that targets it should target `.done`, `.canceled` and `.cancelled` (#1360)
 
 ## [0.0.153](https://github.com/codekiln/logseq-gardener/compare/v0.0.152...v0.0.153) - 2026-12-20
 
