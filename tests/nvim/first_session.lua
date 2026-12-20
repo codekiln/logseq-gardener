@@ -43,11 +43,22 @@ expect({ "-" }, ":Lsg journal today")
 if vim.uv.fs_stat(garden .. "/journals/" .. today .. ".md") then
   fail(":Lsg journal today wrote a file")
 end
+-- The bullet is no edit, so `:wall` after a visit leaves no file, as in Logseq.
+if vim.bo.modified then
+  fail(":Lsg journal today left the buffer modified")
+end
+vim.cmd("silent wall")
+if vim.uv.fs_stat(garden .. "/journals/" .. today .. ".md") then
+  fail(":wall after :Lsg journal today wrote a file")
+end
 say(":Lsg journal today opened journals/" .. today .. ".md holding -, with no file on disk")
 
 -- `A` and the text make a block, and Enter starts the next one.
 vim.api.nvim_feedkeys("ACapture a thought\rNest it\27", "x", false)
 expect({ "- Capture a thought", "- Nest it" }, "typing on the empty bullet")
+if not vim.bo.modified then
+  fail("typing on the empty bullet left the buffer unmodified")
+end
 say("A, a line of text and Enter gave the blocks - Capture a thought and - Nest it")
 
 -- A second `-` after a lone `-` stays as typed.

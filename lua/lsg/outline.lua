@@ -594,6 +594,9 @@ function M.seed_bullet(buf)
     return
   end
   vim.api.nvim_buf_set_lines(buf, 0, -1, false, { "-" })
+  -- The bullet is what Logseq shows for an empty page, not an edit: Logseq makes the file only
+  -- once you type, so `:wall` after a visit leaves no file behind.
+  vim.bo[buf].modified = false
 end
 
 -- Set the editing options and keys in a Logseq graph buffer.
