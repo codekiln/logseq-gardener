@@ -2,7 +2,7 @@ tags:: [[Diataxis/Reference]]
 see-also:: [[lsg/Ref/Logseq-Desktop-in-Neovim]], [[lsg/Ref/Neovim Cheat Sheet]], [[lsg/How To/Edit a Logseq Graph in Neovim]]
 
 - # Links and Pages
-	- How to link, follow, find and change pages in LazyVim with `lsg`, next to what Logseq Desktop 0.10.15 does. The keys assume the setup in [[lsg/How To/Edit a Logseq Graph in Neovim]], with `\` as the local leader. Logseq's keys below are the Windows and Linux ones; `mod` is `Ctrl`, or `Cmd` on macOS.
+	- Each row below takes something you do with links and pages in Logseq Desktop 0.10.15 and gives the key that does it in LazyVim with `lsg`. The keys assume the setup in [[lsg/How To/Edit a Logseq Graph in Neovim]], with `\` as the local leader. Logseq's keys below are the Windows and Linux ones; `mod` is `Ctrl`, or `Cmd` on macOS.
 	- ## Features
 		- | Feature | Logseq Desktop | Neovim with lsg | Status |
 		  | --- | --- | --- | --- |
@@ -19,6 +19,6 @@ see-also:: [[lsg/Ref/Logseq-Desktop-in-Neovim]], [[lsg/Ref/Neovim Cheat Sheet]],
 		- | Gap | Plan |
 		  | --- | --- |
 		  | A mouse click on a link moves the cursor and opens nothing. | [Issue #1206 · Open a linked page by clicking its link in Neovim](https://github.com/codekiln/logseq-gardener/issues/1206) |
-		  | Linked references show one line each, without the block's children, and can't be edited in the list. | Not planned. In Neovim a block is edited in its own page, which `Enter` in the list opens at the block. |
+		  | Linked references show one line each, without the block's children, and can't be edited in the list. | Not planned. `Enter` in the list opens the page that holds the block, with the cursor on the block, and you edit the block there. |
 		  | Logseq's filter that keeps or hides linked references by the pages they link. | Not planned. The picker filters by any text in a line, including the names of the pages it links. |
 		  | No key opens a page beside the current one, where Logseq's right sidebar sits, and `Ctrl-w ]` fails on a page with no file. | [Issue #1323 · Open the page or block under the cursor in a split, as Logseq's Shift-click opens it in the right sidebar](https://github.com/codekiln/logseq-gardener/issues/1323) |
