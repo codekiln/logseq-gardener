@@ -5,16 +5,17 @@ set -euo pipefail
 
 # GitHub ignores the union merge in .gitattributes, so it reports a conflict when two pull
 # requests both add a block to the same day's journal. Git applies the union merge, so a local
-# merge of main goes through; pushing it lets the pull request back into the merge queue.
-# GitHub also reports some conflicts that Git's own merge resolves; those get the same merge.
+# merge of main goes through, and pushing it lets the pull request merge again.
+# The task also merges main into a pull request whose conflict GitHub reports and Git's ordinary
+# merge resolves.
 # A pull request with any other conflict is left for its author. Needs GH_TOKEN, and a checkout
 # whose origin accepts pushes to pull request branches.
 dry_run="${usage_dry_run:-false}"
 git fetch --quiet origin main
 
-# Merge in a worktree of its own, so the checkout this runs from stays as it was, and with no
-# hooks. The union merge comes from a file of its own, because a branch made before main's
-# .gitattributes had the line doesn't have it.
+# Merge in a worktree of its own with no hooks, so the checkout this task runs from stays as it was.
+# Git reads merge=union for the journals from a temporary attributes file, because a branch made
+# before this change has no merge=union line in its .gitattributes.
 work=$(mktemp -d)
 attributes=$(mktemp)
 echo 'logseq-gardener-docs/journals/*.md merge=union' > "$attributes"

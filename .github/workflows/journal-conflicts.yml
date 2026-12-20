@@ -1,9 +1,9 @@
 name: Journal conflicts
 
-# Most pull requests add a block to the day's docs journal, so after one merges, the others
-# conflict with main on that journal. GitHub ignores the union merge in .gitattributes; this
-# job merges main into each such pull request with Git, which applies it, so the pull request
-# goes back into the merge queue without anyone updating it:
+# Most pull requests add a block to the day's docs journal, so when one merges, GitHub reports
+# the others as conflicting with main. GitHub ignores merge=union in .gitattributes, and Git
+# applies it. This workflow merges main into each of those pull requests with Git and pushes the
+# result, so the pull request can merge without its author bringing it up to date:
 # https://github.com/codekiln/logseq-gardener/issues/1335
 on:
   push:
@@ -19,7 +19,8 @@ concurrency:
 
 jobs:
   merge-main:
-    # The same switch as Prepare release, which uses the same app.
+    # Runs only when the RELEASE_ENABLED repository variable is true, as Prepare release does,
+    # because both workflows push with the release GitHub App.
     if: vars.RELEASE_ENABLED == 'true'
     runs-on: ubuntu-latest
     env:
