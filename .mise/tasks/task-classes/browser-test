@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Check in Chromium that published tasks carry Logseq's classes, such as done, so a rule from a garden's custom.css passed with --stylesheet removes the line through a finished task"
+#MISE description="Publish a page of tasks with and without Logseq's rule for .done in --stylesheet, and check in Chromium that the rule removes the line through a finished task"
 #USAGE flag "-h --help" help="Show task help"
 set -euo pipefail
 cargo build --locked
