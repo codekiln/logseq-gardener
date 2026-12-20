@@ -899,6 +899,107 @@ pub fn parse_offline(text: &str) -> Result<OfflineSetting, OfflineError> {
     }
 }
 
+/// The `:lsg/redirects` key, which maps old page names to current page titles so that
+/// `lsg publish --redirect-old-urls` keeps the old names' readable URLs working.
+pub const REDIRECTS_KEY: &str = ":lsg/redirects";
+
+/// A `:lsg/redirects` value that cannot be used, or an entry the build cannot publish. The
+/// build stops before it writes output.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RedirectsError {
+    /// What is wrong, naming the entry when one is at fault.
+    pub problem: String,
+}
+
+impl fmt::Display for RedirectsError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "logseq/config.edn: {REDIRECTS_KEY} {}", self.problem)
+    }
+}
+
+impl std::error::Error for RedirectsError {}
+
+/// The `(old name, current title)` entries of a garden's top-level `:lsg/redirects` map, in
+/// config order. Logseq ignores the key.
+///
+/// A garden without `config.edn`, a config without the key and `:lsg/redirects {}` list none.
+/// A config that cannot be read or parsed also lists none; [`GardenSettings::read`] reports it.
+///
+/// # Errors
+///
+/// Returns an error when the value is not a map, an old name or a title is not a string, an
+/// old name repeats, the key repeats, or the key sits inside another entry.
+pub fn read_redirects(root: impl AsRef<Path>) -> Result<Vec<(String, String)>, RedirectsError> {
+    match garden_config::read_text(root.as_ref()) {
+        Ok(Some(text)) => parse_redirects(&text),
+        Ok(None) | Err(_) => Ok(Vec::new()),
+    }
+}
+
+/// [`read_redirects`] from `config.edn` text.
+///
+/// ```
+/// use logseq_gardener_sdk::garden_settings::parse_redirects;
+///
+/// let entries = parse_redirects(r#"{:lsg/redirects {"Pear tart" "Pear-Tart"}}"#).unwrap();
+/// assert_eq!(entries, [("Pear tart".to_owned(), "Pear-Tart".to_owned())]);
+/// assert!(parse_redirects(r#"{:lsg/redirects {"Pear tart" :Pear-Tart}}"#).is_err());
+/// ```
+///
+/// # Errors
+///
+/// As [`read_redirects`].
+pub fn parse_redirects(text: &str) -> Result<Vec<(String, String)>, RedirectsError> {
+    let Ok(pairs) = garden_config::top_level(text) else {
+        return Ok(Vec::new());
+    };
+    let fail = |problem: String| RedirectsError { problem };
+    let is_key = |form: &Form| matches!(form, Form::Atom(k) if k == REDIRECTS_KEY);
+    let mut values = Vec::new();
+    for (key, value) in pairs {
+        if is_key(&key) {
+            values.push(value);
+        } else if let Form::Map(inner) = &value
+            && inner.iter().any(|(key, _)| is_key(key))
+        {
+            let owner = match &key {
+                Form::Atom(owner) => owner.clone(),
+                other => describe(other),
+            };
+            return Err(fail(format!(
+                "is a top-level key; it cannot sit inside {owner}"
+            )));
+        }
+    }
+    let value = match values.len() {
+        0 => return Ok(Vec::new()),
+        1 => values.remove(0),
+        _ => return Err(fail("appears more than once".into())),
+    };
+    let example = r#"{"Old name" "Current-Title"}"#;
+    let Form::Map(entries) = value else {
+        return Err(fail(format!(
+            "must be a map of old page names to current titles, such as {example}, not {}",
+            describe(&value)
+        )));
+    };
+    let mut redirects: Vec<(String, String)> = Vec::with_capacity(entries.len());
+    for (old, current) in entries {
+        let (Form::Str(old), Form::Str(current)) = (&old, &current) else {
+            return Err(fail(format!(
+                "entry {} {} must map a string to a string, such as {example}",
+                describe(&old),
+                describe(&current)
+            )));
+        };
+        if redirects.iter().any(|(earlier, _)| earlier == old) {
+            return Err(fail(format!("lists {old:?} more than once")));
+        }
+        redirects.push((old.clone(), current.clone()));
+    }
+    Ok(redirects)
+}
+
 /// `:a`, `:a and :b` or `:a, :b and :c`.
 fn shipped_names() -> String {
     let names: Vec<String> = FirstParty::ALL
@@ -1124,7 +1225,7 @@ mod tests {
         assert_eq!(
             unknown,
             format!(
-                "logseq/config.edn: :lsg/plugins names :podcast-epsiode, which {version} does not ship. It ships :ableton-set, :podcast-episode and :sequence-header."
+                "logseq/config.edn: :lsg/plugins names :podcast-epsiode, which {version} does not ship. It ships :ableton-set, :page-maturity, :podcast-episode and :sequence-header."
             )
         );
         let string = error(r#"{:lsg/plugins ["podcast-episode"]}"#);
@@ -1559,6 +1660,59 @@ mod tests {
             assert_eq!(
                 error,
                 format!("logseq/config.edn: :lsg/offline {problem}"),
+                "{text}"
+            );
+        }
+    }
+
+    #[test]
+    fn redirects_key_reads_a_map_of_strings_in_config_order() {
+        assert_eq!(parse_redirects("{}"), Ok(Vec::new()));
+        assert_eq!(parse_redirects("{:lsg/redirects {}}"), Ok(Vec::new()));
+        assert_eq!(
+            parse_redirects(
+                r#"{:lsg/redirects {"Pear tart" "Pear-Tart" "Dec 18th, 2026" "2026-12-18"}}"#
+            ),
+            Ok(vec![
+                ("Pear tart".to_owned(), "Pear-Tart".to_owned()),
+                ("Dec 18th, 2026".to_owned(), "2026-12-18".to_owned()),
+            ])
+        );
+    }
+
+    #[test]
+    fn redirects_key_errors_name_the_file_the_key_and_the_entry() {
+        let cases = [
+            (
+                r#"{:lsg/redirects ["Old" "New"]}"#,
+                r#"must be a map of old page names to current titles, such as {"Old name" "Current-Title"}, not a vector"#,
+            ),
+            (
+                r#"{:lsg/redirects {"Old" :New}}"#,
+                r#"entry "Old" :New must map a string to a string, such as {"Old name" "Current-Title"}"#,
+            ),
+            (
+                r#"{:lsg/redirects {:Old "New"}}"#,
+                r#"entry :Old "New" must map a string to a string, such as {"Old name" "Current-Title"}"#,
+            ),
+            (
+                r#"{:lsg/redirects {"Old" "New" "Old" "Newer"}}"#,
+                r#"lists "Old" more than once"#,
+            ),
+            (
+                r#"{:default-home {:lsg/redirects {"Old" "New"}}}"#,
+                "is a top-level key; it cannot sit inside :default-home",
+            ),
+            (
+                "{:lsg/redirects {} :lsg/redirects {}}",
+                "appears more than once",
+            ),
+        ];
+        for (text, problem) in cases {
+            let error = parse_redirects(text).unwrap_err().to_string();
+            assert_eq!(
+                error,
+                format!("logseq/config.edn: :lsg/redirects {problem}"),
                 "{text}"
             );
         }

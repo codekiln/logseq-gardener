@@ -1,0 +1,7 @@
+{
+  "id": "page-maturity",
+  "apiVersion": 1,
+  "module": "page-maturity.mjs",
+  "styles": ["page-maturity.css"],
+  "activation": "on-demand"
+}

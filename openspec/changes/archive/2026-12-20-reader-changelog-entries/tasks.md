@@ -16,5 +16,5 @@
 
 - [x] 3.1 Add a RuleSync rule on writing changelog entries and run `rulesync generate`
 - [x] 3.2 Rewrite the recent releases' `CHANGELOG.md` sections in the new style
-- [ ] 3.3 After merge, rewrite the matching GitHub release notes with `gh release edit`
+- [x] 3.3 After merge, rewrite the matching GitHub release notes with `gh release edit`
 - [x] 3.4 Add the journal entry
