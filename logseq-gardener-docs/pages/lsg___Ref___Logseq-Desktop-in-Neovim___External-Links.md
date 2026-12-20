@@ -2,7 +2,7 @@ tags:: [[Diataxis/Reference]]
 see-also:: [[lsg/Ref/Logseq-Desktop-in-Neovim]], [[lsg/Ref/Neovim-Cheat-Sheet]], [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]]
 
 - # External Links
-	- Find something you do with links to web pages and files in Logseq Desktop 0.10.15, such as `[label](https://example.com)` or a URL written in the text, and its row gives the key that does it in LazyVim with `lsg`. The keys assume the setup in [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]]. Logseq's keys below are the Windows and Linux ones; `mod` is `Ctrl`, or `Cmd` on macOS.
+	- Find what you do with links to web pages and files in Logseq Desktop 0.10.15 in the table below, and that row gives the key that does the same in LazyVim with `lsg`. Such a link is written `[label](https://example.com)` or as a URL in the text. The keys assume the setup in [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]]. Logseq's keys below are the Windows and Linux ones; `mod` is `Ctrl`, or `Cmd` on macOS.
 	- ## Features
 		- | Feature | Logseq Desktop | Neovim with lsg | Status | Learn it |
 		  | --- | --- | --- | --- | --- |
