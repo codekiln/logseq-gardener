@@ -3,7 +3,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 
 - # Tutorial: See What Links Here
 	- ## What You'll Create
-		- Nothing new, again. In lesson 02 you went out from a page along its links. In this lesson you go the other way, from a page to the pages that mention it, which Logseq shows at the bottom of a page as Linked References and Unlinked References. You save nothing, so the copy of this documentation [[lsg/Graph]] that came with the plugin stays as it was.
+		- You'll start from a page and find what connects to it: the places that link to it, the places that name it without a link, and the pages under it in a [[lsg/Namespace]]. Logseq shows these at the bottom of a page as Linked References, Unlinked References and Hierarchy. You only read in this lesson, so the copy of the docs that lazy.nvim downloaded with the plugin stays as it came.
 		- When I come back to a page after a few weeks, the pages that mention it often tell me more than the page itself. This is how I find them.
 	- ## Prerequisites
 		- [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/02-Follow-a-Link-and-Come-Back]] is done, and its last step opened this page in Neovim.
