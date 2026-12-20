@@ -14,8 +14,8 @@ The command names files, not pages, so it adds no page and the page cases of `.r
 
 #### Scenario: A screenshot pasted into a journal
 
-- **WHEN** a client runs `lsg.assetLink` with `{"textDocument": {"uri": <journals/2026_12_20.md>}, "fileName": "image.png"}` in the LSP fixture garden at the time 1766246400000
-- **THEN** the answer holds `path` `assets/image_1766246400000_0.png`, the URI of that file, and `link` `![image.png](../assets/image_1766246400000_0.png)`, and the garden has no new file
+- **WHEN** a client runs `lsg.assetLink` with `{"textDocument": {"uri": <journals/2026_01_02.md>}, "fileName": "image.png"}` in the LSP fixture garden at a time `<ms>` milliseconds since the Unix epoch
+- **THEN** the answer holds `path` `assets/image_<ms>_0.png`, the URI of that file, and `link` `![image.png](../assets/image_<ms>_0.png)`, and the garden has no new file
 
 #### Scenario: A name with spaces and a non-image file
 
@@ -24,7 +24,7 @@ The command names files, not pages, so it adds no page and the page cases of `.r
 
 #### Scenario: A page in a subfolder of pages
 
-- **WHEN** a client runs `lsg.assetLink` from `pages/sub/Note.md` with `fileName` `image.png`
+- **WHEN** a client runs `lsg.assetLink` from `pages/archive/Old.md` with `fileName` `image.png`
 - **THEN** `link` is `![image.png](../../assets/image_<ms>_0.png)`
 
 #### Scenario: A missing file name

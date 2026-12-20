@@ -42,6 +42,7 @@ see-also:: [[lsg/Ref/Command Line]], [[lsg/Ref/Language Server/Performance]], [[
 				  | `\yr`, `\ye` | Copy a reference to the block, or an embed | **y**ank, as Vim calls copying: **r**eference, **e**mbed |
 				  | `\t` | Move the block to its next task state | **t**ask |
 				  | `\a`, `\b`, `\c` | Set the block's priority | the priority's letter |
+				  | `\i` | Paste the clipboard's image into `assets/` with a link | **i**mage |
 			- `\t`, `\a`, `\b` and `\c` also work on a visual selection, for every block it touches.
 			- In a Logseq graph buffer the plugin also adds Logseq's outline keys. `o` and Enter start a new block, `Tab` and `Shift-Tab` in insert mode indent and outdent the block with its children, as Logseq does, and `Alt-j` and `Alt-k` move the block with its children down and up. `gq` wraps a long block and keeps the wrapped lines in the block.
 			- Each key runs a subcommand of `:Lsg`. `:Lsg <Tab>` lists them, so you can find one without this page:
@@ -54,6 +55,7 @@ see-also:: [[lsg/Ref/Command Line]], [[lsg/Ref/Language Server/Performance]], [[
 				  | `:Lsg ref`, `:Lsg embed` | Copy a reference to the block, or an embed |
 				  | `:Lsg task` | Move the block, or each block of a range, to its next task state |
 				  | `:Lsg priority A` | Set the priority of the block, or of each block of a range |
+				  | `:Lsg image` | Paste the clipboard's image into `assets/` and link it after the cursor |
 				  | `:Lsg status` | Show the graph the server read and the server's version |
 			- LazyVim's own LSP keys, such as `gd`, `gr`, `K` and `<leader>cr`, work in a graph as in any other language. The steps below say what each one does on a Logseq page.
 		- ### 4. Change the defaults
@@ -70,7 +72,7 @@ see-also:: [[lsg/Ref/Command Line]], [[lsg/Ref/Language Server/Performance]], [[
 				    },
 				  }
 				  ```
-			- The keys take the names `journal_today`, `journal_tomorrow`, `journal_yesterday`, `journal_next`, `journal_previous`, `page`, `page_beside`, `hierarchy`, `unlinked`, `ref`, `embed`, `task`, `priority_a`, `priority_b` and `priority_c`. These options are on unless you turn them off:
+			- The keys take the names `journal_today`, `journal_tomorrow`, `journal_yesterday`, `journal_next`, `journal_previous`, `page`, `page_beside`, `hierarchy`, `unlinked`, `ref`, `embed`, `task`, `priority_a`, `priority_b`, `priority_c` and `image`. These options are on unless you turn them off:
 				- `fold`: fold by block, close the blocks that write `collapsed:: true` when a page opens, and write or remove that line when a fold key closes or opens a block;
 				- `inlay_hints`: show a referenced block's text after the reference;
 				- `codelens`: show the count of pages under a namespace page on its first line;
@@ -247,6 +249,9 @@ see-also:: [[lsg/Ref/Command Line]], [[lsg/Ref/Language Server/Performance]], [[
 			- Open `pages/Fruit.md` and press `\h`, for "hierarchy", or run `:Lsg hierarchy`. The list holds each page under `Fruit` at any depth, such as `Fruit/Apple`, `Fruit/Apple/Red Delicious` and `Fruit/Pear`. Pick one to open its file. A page that has no file yet shows `(no file)`, and picking it opens a new buffer at the path the server would give it; save the buffer to create the page.
 			- With the cursor on the first line, `<leader>cc` in LazyVim runs the code lens, which opens the same list.
 			- A page with no pages under it, and a journal, gets no lens, and `\h` says there are none.
+		- ### 22. Paste an image from the clipboard
+			- In Logseq, pasting a screenshot into a block saves it in the graph's `assets/` folder and links it. Take a screenshot to the clipboard, put the cursor where the image belongs, and press `\i`, for "image", or run `:Lsg image`. The plugin saves the image as `assets/image_1766246400000_0.png`, where the number is the time of the paste in milliseconds, and puts `![image.png](../assets/image_1766246400000_0.png)` after the cursor, as `p` puts text. These are the file name and the link Logseq writes, so Logseq shows the image and a later paste in Logseq looks the same. The plugin creates `assets/` when the graph has none, and `u` takes the link back but leaves the file.
+			- The plugin reads the clipboard with the tool img-clip.nvim uses: `wl-paste` on Wayland, `xclip` on X11, `pngpaste` on macOS and PowerShell on Windows. When none is installed, or the clipboard holds text, it says so and changes nothing. Install `wl-clipboard`, `xclip` or `pngpaste` with your package manager if the warning names none you have.
 	- ## What the server reads
 		- The server reads `:file/name-format`, `:journal/page-title-format`, `:journal/file-name-format`, `:preferred-workflow`, `:feature/enable-timetracking?`, `:logbook/settings`, `:default-templates` and `:hidden` from `logseq/config.edn`, then every Markdown file beneath `pages/` and `journals/`. It skips names that start with a dot, `node_modules` and the paths `:hidden` lists. On the encode garden, about 9,300 pages and 525 journals, reading takes a little over a second, and Neovim shows the progress. [[lsg/Ref/Language Server/Performance]] records how long the server takes to load that graph and to answer each request.
 		- The text in an open buffer takes the place of its file until you close the buffer, so the server sees edits you have not saved.

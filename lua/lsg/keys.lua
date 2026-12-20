@@ -40,6 +40,7 @@ M.actions = {
   priority_a = { { "n", "x" }, ":Lsg priority A<cr>", "Priority A", "lsg.setPriority" },
   priority_b = { { "n", "x" }, ":Lsg priority B<cr>", "Priority B", "lsg.setPriority" },
   priority_c = { { "n", "x" }, ":Lsg priority C<cr>", "Priority C", "lsg.setPriority" },
+  image = { "n", cmd("Lsg image"), "Paste clipboard image", "lsg.assetLink" },
 }
 
 ---@param client vim.lsp.Client

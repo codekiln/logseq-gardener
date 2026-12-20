@@ -14,6 +14,7 @@ see-also:: [[lsg/Ref/Logseq Compatibility]], [[lsg/Ref/Parity Tasks]], [[lsg/Ref
 		  | Write a task in today's journal, then finish it | Passes, run on the encode garden on 2026-12-15 | `mise run lsp:journeys` |
 		  | Rename a page from a link, and see its links follow | Passes, run on the encode garden on 2026-12-15 | `mise run lsp:journeys` |
 		  | See the pages under a namespace, then go to one | Passes in a page link's hover and in the code lens on the namespace's own page, run on the encode garden on 2026-12-15 | `mise run lsp:journeys` |
+		  | Paste a screenshot into today's journal | Checked by `mise run lsp:nvim-check` with a stand-in `wl-paste`, not a journey: the paste uses no names from the garden, so a garden's journals add nothing to the check | `tests/nvim/paste_image.lua` |
 	- ## Link a page I already link to, then follow the link
 		- For each sampled name, the journey takes these steps:
 			- **Open today's journal** with `:LsgJournal`. The buffer must be today's journal file.
