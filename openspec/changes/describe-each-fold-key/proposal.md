@@ -4,7 +4,7 @@ Every fold key in a Logseq page had the same description, "Fold, and write colla
 
 ## What Changes
 
-- Each of `zc`, `zo`, `za`, `zC`, `zO`, `zA`, `zM` and `zR` gets its own description. The description starts with what the key does, in the words of Neovim's `:help fold-commands`, and ends with `(writes collapsed::)`. A cut-off description in the picker or the popup still shows what the key does.
+- Each of `zc`, `zo`, `za`, `zC`, `zO`, `zA`, `zM` and `zR` gets its own description. The description starts with what the key does, such as `Close fold` or `Toggle folds recursively`, and ends with `(writes collapsed::)`. When the picker or the popup cuts a description short, a person still sees what the key does.
 
 ## Capabilities
 
