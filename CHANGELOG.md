@@ -9,12 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.151](https://github.com/codekiln/logseq-gardener/compare/v0.0.150...v0.0.151) - 2026-12-20
 
-### Added
-
-- *(nvim)* paste a clipboard image into assets/ with a link, as Logseq does (#1305)
-- *(nvim)* add a strikethrough option to show finished tasks without a line through (#1346)
-- *(nvim)* continue a block on a new line with Shift+Enter (#1342)
-- *(nvim)* select, copy and act on the Logseq link under the cursor (#1316)
+- Added `\i` and `:Lsg image` to paste the clipboard's image into `assets/` with the same file name and link Logseq writes (#1305)
+- Added the Neovim option `strikethrough`: `require("lsg").setup({ strikethrough = false })` shows a `DONE`, `CANCELED` or `CANCELLED` task without a line through it (#1346)
+- Added `Shift-Enter` in insert mode to add a line to the block you are typing in, lined up with its text, as Logseq does; `Alt-Enter` does the same in terminals that send Shift-Enter as Enter (#1342)
+- Added the `ir` and `ar` text objects for the Logseq link under the cursor, so `yar` copies `[[Page]]`, `#tag` or `((id))` and `yir` copies the page name or block id inside it (#1316)
+- Added `\yl` to copy the link under the cursor as a reference to paste in another block, `[[Page]]` for a page or tag and `((id))` for a block (#1316)
+- Added `\l` to list what you can do with the link under the cursor, each entry with its own key, including creating a page that has no file (#1316)
+- Renamed the which-key group at `\y` from `copy block` to `copy` (#1316)
 
 ## [0.0.150](https://github.com/codekiln/logseq-gardener/compare/v0.0.149...v0.0.150) - 2026-12-20
 
