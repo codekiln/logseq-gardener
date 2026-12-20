@@ -23,9 +23,11 @@
       config-file (path/join graph "logseq/config.edn")
       config (if (fs/existsSync config-file) (edn/read-string (str (fs/readFileSync config-file))) {})
       files (->> (common-graph/get-files graph)
-                 (map #(hash-map :file/path %))
+                 ;; filter-files counts any path with journals/ in it as a journal, so it gets
+                 ;; paths relative to the graph, as Logseq desktop stores them, and a checkout
+                 ;; folder such as ...-journals/ can't change the order files are read in.
+                 (map #(hash-map :file/path (path/relative graph %)))
                  graph-parser/filter-files
-                 (map #(update % :file/path (fn [file] (path/relative graph file))))
                  (#(common-config/remove-hidden-files % config :file/path))
                  (mapv #(assoc % :file/content (str (fs/readFileSync (path/join graph (:file/path %)))))))
       {:keys [conn]} (gp/parse-graph graph {:files files :verbose false})
