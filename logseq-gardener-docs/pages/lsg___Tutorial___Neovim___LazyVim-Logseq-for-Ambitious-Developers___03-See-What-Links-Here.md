@@ -28,7 +28,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 		- ### 3. Find the mentions that aren't links yet
 			- This sentence names Foods/Fruits/Cherry without brackets, so it mentions the page without linking it.
 			- The cherry page is [[Foods/Fruits/Cherry]]. Type `/Cherry]` and press Enter. The cursor lands inside the link. Press `gd` to open the page.
-			- On the cherry page, press `\u`, for **u**nlinked. `\` is LazyVim's [[lsg/Local-Leader]], which starts logseq-gardener's keymaps. The [quickfix list](https://neovim.io/doc/user/quickfix.html) opens at the bottom of the window with one line: the sentence at the start of this step. `:Lsg unlinked` does the same.
+			- On the cherry page, press `\u`, for **u**nlinked. `\` is LazyVim's [[lsg/Local-Leader]], which starts logseq-gardener's keymaps. The [quickfix list](https://neovim.io/doc/user/quickfix.html) opens at the bottom of the window with one line, from this lesson: the sentence that begins `This sentence names`. `:Lsg unlinked` does the same.
 			- The cursor is in the quickfix list, on that line. Press Enter. You're back in this lesson, on the cherry page's name in that sentence. Close the quickfix list with `:cclose` (Vim, [`:help :cclose`](https://vimhelp.org/quickfix.txt.html#%3Acclose)).
 			- In my own graph I'd type `[[` and `]]` around the name now, so the mention becomes a link and `gr` finds it too. Here you'd change the plugin's copy, so leave it.
 		- ### 4. See the pages under a namespace
