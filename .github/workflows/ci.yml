@@ -96,6 +96,10 @@ jobs:
       - run: mise run offline:browser-test
         env:
           MISE_AUTO_INSTALL: "false"
+      # Check in Chromium that Logseq's rule for .done in --stylesheet removes the line through a finished task.
+      - run: mise run task-classes:browser-test
+        env:
+          MISE_AUTO_INSTALL: "false"
 
   # Publication speed (publication-speed): cold and warm builds of the generated Gitpa-sized
   # garden and of a pinned encode garden commit, with phase times, against the rows recorded in
