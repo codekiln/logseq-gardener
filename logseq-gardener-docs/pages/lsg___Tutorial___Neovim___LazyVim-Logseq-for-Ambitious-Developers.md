@@ -2,12 +2,26 @@ tags:: [[Diataxis/Tutorial]]
 see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Ref/Neovim-Cheat-Sheet]]
 
 - # LazyVim Logseq for Ambitious Developers
-	- ## What This Is
-		- logseq-gardener is a Neovim plugin that works with LazyVim. It lets you keep a knowledge garden, notes you write, link and rearrange over years, in the format of Logseq before 1.0, the file-based 0.10 versions.
-		- This short book helps you learn knowledge gardening in Logseq's format, in the LazyVim you use every day and in your own [[lsg/Graph]]. I wrote it for someone who knows Vim, and ideally Neovim or LazyVim, but may be new to Logseq or to keeping a garden. Each lesson takes one thing people do in a garden, such as writing today's journal or linking one page to another, and shows the keymaps that do it in LazyVim. You finish the first session in an afternoon.
-	- ## Why Logseq
-		- I like Logseq because it's opinionated and still flexible. Every page has the same shape, and what goes in it is up to you. The shape is a hierarchy, and hierarchies are excellent for organizing what you know.
-		- The first hierarchy is in page names. A [[lsg/Namespace]] puts pages under a parent with slashes, as in [[Foods/Fruits/Apple]] and [[Foods/Fruits/Banana]]. Logseq saves those pages as `pages/Foods___Fruits___{Apple,Banana}.md`, so when you list the folder, they sort next to each other, with the parent page [[Foods/Fruits]] right above them and a sibling such as [[Foods/Fruits/Cherry]] beside them. This graph has those pages, so you can open each one:
+	- ## What is Logseq?
+		- The original [Logseq](https://logseq.com/) was a Desktop and phone application for manipulating a knoweldge garden of Logseq-Flavored Markdown files in a particular folder combination. I loved it, and used it since it was in its infancy. Similar to https://obsidian.md/, before version 1.0, Logseq used text files on your computer. As of 1.0, Logseq now uses a database version; they no longer are oriented at the flat-file model. That's what prompted me to start this project. 
+	- ## Why is Logseq awesome?
+		- For me, the single most unique part of Logseq is its conceptual model. Logseq is inspired by https://roamresearch.com/, which pioneered the type of knowledge garden that allows one to infinitely indent thoughts. This has changed the way I write and think.
+		- The other compelling thing about Logseq for me was that it was implemented in a local-first and open-source way. It had a great plugin system; people could extend the rendering and behavior of the system by using typescript. There's a lot I could say about it.
+	- ## Why make a new tool?
+		- The performance of Logseq's desktop and mobile applications didn't scale to the size of the knowledge gardens I had. I've created many logseq graphs, and some of them are so large that opening them in the web on a phone took 2+ minutes. Sometimes, the desktop app on my relatively powerful computer required an unacceptable latency for typing or completing Logseq links.
+			I thought that the computational model wasn't one that I needed. In their model, the entire graph needed to be processed by the system before any action could be taken. The original application was an Electron web application, and I thought that by focusing on a slimmer UI surface like NeoVim, and using rust to only parse important parts of the graph at a time, caching intermediate representations, I could improve the performance while making it more fun to use for me.
+	- ## Why `logseq-gardener`?
+		- I live my life in git, and very few databases store their contents in a way that's amenable to a source version control system like git. I also live my life in the command line and in NeoVim, so this project aims to make it possible for me to continue using Logseq, publishing my various graphs to the web (such as https://codekiln.github.io/logseq-encode-garden/), and continue using Logseq-centric features from NeoVim. I hope it's relevant to others as well.
+	- ## What is `logseq-gardener`?
+		- logseq-gardener is a set of tools for working with a particular type of knowledge garden, which is a wiki of files that link to each other and convey information with those links. 
+			- Part of it is a command-line tool, `lsg`, for handling Logseq graphs. 
+			- Part of it is a static site generator which lets you view a Logseq graph on the web. If you visit this tutorial on the web at https://codekiln.github.io/logseq-gardener/lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/, then you're viewing a static site produced by logseq-gardener.
+			- Part of it is a Neovim plugin that works with LazyVim and which lets you keep a knowledge garden, notes you write, link and rearrange over years, in the format of Logseq before 1.0, the file-based 0.10 versions.
+	- ## What is this document?
+		- This short book helps you learn knowledge gardening in Logseq's format, in LazyVim. I wrote it for someone who knows Vim, and ideally Neovim or LazyVim, but may be new to Logseq or to keeping a garden. Each lesson takes one thing people do in a garden, such as writing today's journal or linking one page to another, and shows the keymaps that do it in LazyVim. You finish the first session in an afternoon.
+	- ## Taxonomies for Knowledge
+		- I like Logseq because it's opinionated and still flexible. It's a flavor of markdown that has two separate levels of hierarchies. Hierarchies are good for organizing taxonomies of knowledge. 
+		- The highest level of hierarchy is _in the page names_. Each logseq page is part of a [[Namespace]]. A slash separates namespace components. If you use Logseq to create pages at [[Foods/Fruits/Apple]] and [[Foods/Fruits/Banana]], then on the filesystem, those pages will be at `./pages/Foods___Fruits___{Apple,Banana}.md`, so when you list the folder, they sort next to each other, with the parent page [[Foods/Fruits]] right above them and a sibling such as [[Foods/Fruits/Cherry]] beside them. This graph has those pages, so you can open each one:
 			- ```text
 			  pages/
 			    Foods___Fruits.md
@@ -15,8 +29,9 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Ref/Neovim-Cheat-
 			    Foods___Fruits___Banana.md
 			    Foods___Fruits___Cherry.md
 			  ```
-		- The second hierarchy is inside each page. At the heart of Logseq is the [[lsg/Block]]: a Markdown list item that can contain any Markdown and can have child blocks. A page can have several top-level blocks, each with children, grandchildren and so on.
-		- What I love most is how [[lsg/Logseq-Markdown]] reads as plain text. Markdown looks like tidy, readable web content in a browser, and unlike raw HTML, it reads just as well as a text file. In Logseq's Markdown, a thought I nest under another is indented under it in the file, so I see at a glance which thought belongs to which, in Neovim as much as in Logseq. Here is [[Foods/Fruits/Apple]] as text. Each variety is nested under "Varieties I've tried", and each note about a variety is nested under that variety:
+		- The second level of hierarchy is _inside of each page's bullets_. At the heart of Logseq is the [[lsg/Block]]: a Markdown list item that can contain any Markdown and can have child blocks. A page can have several top-level blocks, each with children, grandchildren and so on.
+		- Markdown was originally created to solve a problem: how can we make a text file syntax that is very understandable and readable in a file viewer, and yet have it represent the accessible content of a webpage's HTML?  Markdown was designed to make HTML documents more beautiful to read from a command line. 
+		- Like markdown, [[lsg/Logseq-Markdown]] is easy to read as plain text. But Logseq Flavored Markdown enables one to or even encourages one to "nest" thoughts. In Logseq's Markdown, a thought I nest under another is indented under it in the file, so one can see at a glance the contextual proximity of each thought, in Neovim as much as in Logseq. Here is [[Foods/Fruits/Apple]] as text. Each variety is nested under "Varieties I've tried", and each note about a variety is nested under that variety:
 			- ```text
 			  tags:: [[lsg/Example]]
 
@@ -28,7 +43,7 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Ref/Neovim-Cheat-
 			  		- Tart, for baking
 			  - Goes well with [[Foods/Fruits/Banana]] in a smoothie
 			  ```
-	- ## Why You'd Care
+	- ## Files are ownership
 		- Your garden is a folder of Markdown files that read well wherever you open them: as text in your editor, in Logseq's app, or as a website that `lsg publish` makes from it. You can search them with `grep`, track them with Git, and read them without Logseq.
 	- ## Why Neovim
 		- Because Logseq saves plain text, you can read and change every page directly, with the Vim editing you already know. logseq-gardener adds what you'd miss from Logseq's app. [LazyVim's usual LSP keymaps](https://www.lazyvim.org/keymaps#lsp) work on links: `gd` opens the linked page, `K` previews it in a pop-up window, and `gr` lists the pages that link to it. When you type `[[`, the completion menu lists the names of the pages in your graph. A [[lsg/Language-Server]] makes all of this work: it reads every page of your graph, as a language server for a programming language reads the files of a program.
