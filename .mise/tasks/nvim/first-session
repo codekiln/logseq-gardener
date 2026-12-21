@@ -308,7 +308,7 @@ sleep 1
 send Escape
 sleep 0.5
 on_line "- $long"
-send g g; sleep 0.5
+type_text '2k'; sleep 0.5
 on_line "- Capture a thought"
 send M-j; sleep 1
 [ "$(expr 'getline(1)')" = "- $long" ] || fail "Alt-j didn't move - Capture a thought below the long thought: $(expr 'getline(1)')"
@@ -333,10 +333,19 @@ case "$(expr 'execute("messages")')" in
 esac
 [ -e "$graph/journals/$tomorrow.md" ] && fail "stepping to tomorrow with ]j and then :wall saved a file for tomorrow"
 echo "lesson 05: \\jj, [j and ]j, Enter, Tab, Shift-Tab, Alt-k and Alt-j, gqq and :wall all work"
-# The end of lesson 05: move to the lesson's window and open lesson 06 there with :edit!.
+# The end of lesson 05: move to the lesson's window, check a recall answer with za and put the page back
+# with :edit!, then open lesson 06 there with :edit!.
 lesson06=lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___06-Link-a-Page-Follow-It-and-Come-Back.md
 send C-w l
 on_page "$lesson05"
+type_text '/Which keymap opens tomorrow'; send Enter
+sleep 0.5
+send j; send z a
+sleep 0.5
+[ "$(expr '&modified')" = 1 ] || fail "za on a lesson 05 recall answer didn't change the page"
+type_text ':edit!'; send Enter
+sleep 0.5
+[ "$(expr '&modified')" = 0 ] || fail ":edit! after lesson 05's recall answers left the page modified"
 type_text ":edit! %:h/$lesson06"; send Enter
 on_page "$lesson06"
 [ "$(expr "fnamemodify(bufname(winbufnr(winnr('h'))), ':t')")" = "$today.md" ] || fail "after :edit! the left window shows $(expr "bufname(winbufnr(winnr('h')))"), not today's journal"
