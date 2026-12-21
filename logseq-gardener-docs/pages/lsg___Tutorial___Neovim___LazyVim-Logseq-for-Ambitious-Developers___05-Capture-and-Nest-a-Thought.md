@@ -62,14 +62,14 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				  ```
 			- logseq-gardener typed the space after the dash: when you type a character right after a lone `-`, the plugin puts a space before it. Each bullet is a block, and a page's file is a list of blocks.
 		- ### 4. Start the next block and nest it
-			- Still in Insert mode, press Enter (logseq-gardener). The next line starts with `- `, as Enter does in Logseq. Press `Tab` (logseq-gardener), and the new block moves under `- Capture a thought`, one level in. Type `Nest this under it`:
+			- Still in Insert mode, press Enter (logseq-gardener). The next line starts with `- `, as Enter does in Logseq ([Logseq's keyboard shortcuts](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/modules/shortcut/config.cljs#L205)). Press `Tab` (logseq-gardener), and the new block moves under `- Capture a thought`, one level in. Type `Nest this under it`:
 				- ```text
 				  - Capture a thought
 				  │ - Nest this under it
 				  ```
 			- `Tab` nests a block under the block above it, together with the block's children. `Shift-Tab` lifts it back out. Try both, and end with `- Nest this under it` nested under `- Capture a thought`. In the file, each level of nesting is one tab, as [[lsg/Logseq-Markdown]] shows.
 			- In a Logseq garden you nest a detail under the thought it belongs to, and the detail stays with that thought. `- Nest this under it` now folds away with `- Capture a thought`, as the recall answers folded in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/04-Find-a-Page-a-Keymap-and-a-Fold]], and in step 5 it moves with `- Capture a thought`.
-			- Both keys work in Insert mode, as in Logseq, where you press them while you edit a block. They also work in Normal mode, like Logseq's Tab on a block you selected with `Esc`. In Normal mode, `.` repeats the last `Tab` on the block under the cursor, the way it repeats any change ([`:help .`](https://vimhelp.org/repeat.txt.html#.)). I nest a run of blocks with `Tab`, `j`, `.`, `j`, `.`.
+			- Both keys work in Insert mode, as in Logseq, where you press them while you edit a block ([Logseq's keyboard shortcuts](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/modules/shortcut/config.cljs#L319-L323)). They also work in Normal mode, like Logseq's Tab on a block you selected with `Esc`. In Normal mode, `.` repeats the last `Tab` on the block under the cursor, the way it repeats any change ([`:help .`](https://vimhelp.org/repeat.txt.html#.)). I nest a run of blocks with `Tab`, `j`, `.`, `j`, `.`.
 		- ### 5. Move a thought with what's under it
 			- Still in Insert mode on `- Nest this under it`, press Enter, then `Shift-Tab`, so the new block starts at the left edge. Type this long thought, all on one line:
 				- ```text
