@@ -1,5 +1,6 @@
 tags:: [[Diataxis/Explanation]]
 see-also:: [[lsg/Graph]], [[lsg/Block]]
+alias:: [[Namespace]]
 
 - # Namespace
 	- A namespace groups pages under a parent page by putting slashes in their names. [[Foods/Fruits/Apple]] is a page in the namespace [[Foods/Fruits]], which is itself in the namespace [[Foods]]. Logseq shows a namespace's pages as a tree on the parent's page.

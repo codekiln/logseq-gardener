@@ -38,6 +38,56 @@ function M.snippets_enabled()
   return not require("lsg.server").garden_root(0)
 end
 
+-- The blink.cmp sources that list plain words, by module: blink.cmp's own Buffer source, which takes
+-- words from every visible window, and the plugins that list words from ripgrep, a dictionary or
+-- Neovim's spell list. Logseq completes only pages, tags and properties, so in a Logseq page their
+-- words would fill the menu, and Enter would accept one where a new block should start.
+M.word_modules = {
+  "blink.cmp.sources.buffer",
+  "blink-ripgrep",
+  "blink-cmp-dictionary",
+  "blink-cmp-words",
+  "blink-cmp-spell",
+}
+
+-- Whether a source that lists plain words runs in the current buffer: off in a Markdown page of a
+-- Logseq graph, on in a file of another type under the graph and outside a graph.
+function M.words_enabled()
+  local ok, lsg = pcall(require, "lsg")
+  if not ok or not lsg.config.hide_word_sources then
+    return true
+  end
+  if vim.bo.filetype ~= "markdown" or vim.api.nvim_buf_get_name(0) == "" then
+    return true
+  end
+  return not require("lsg.server").garden_root(0)
+end
+
+-- Wraps the `enabled` setting of each configured source that lists plain words, so the source stays
+-- on wherever `M.words_enabled()` and its own setting both allow it. `lazy.lua` calls this on
+-- blink.cmp's options.
+---@param providers table<string, blink.cmp.SourceProviderConfig>
+function M.hide_word_sources(providers)
+  for name, provider in pairs(providers) do
+    local module = provider.module or (name == "buffer" and "blink.cmp.sources.buffer") or ""
+    local listed = vim.iter(M.word_modules):any(function(word_module)
+      return module == word_module or vim.startswith(module, word_module .. ".")
+    end)
+    if listed then
+      local enabled = provider.enabled
+      provider.enabled = function(...)
+        if not M.words_enabled() then
+          return false
+        end
+        if type(enabled) == "function" then
+          return enabled(...)
+        end
+        return enabled ~= false
+      end
+    end
+  end
+end
+
 -- Returns the page name typed before the cursor and the column where that name starts, counted
 -- from 1. Returns nothing unless the command line holds `:Lsg page `.
 ---@param context blink.cmp.Context
