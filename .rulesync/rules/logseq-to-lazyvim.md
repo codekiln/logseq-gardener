@@ -24,4 +24,8 @@ Build the feature to do what Logseq 0.10.15 does, as codekiln asks in [My/Pref/D
 
 When a feature fits no row, add a row in the same pull request as the feature, so the next agent finds the answer here.
 
+## Update the audit
+
+[lsg/Ref/Logseq-Desktop-in-Neovim](https://codekiln.github.io/logseq-gardener/lsg/Ref/Logseq-Desktop-in-Neovim/) has a page for each kind of feature, with a row for each thing a person does in Logseq and how to do it in LazyVim. In the pull request that changes what Neovim can do, update the feature's row on that page: its Neovim cell, its status, and its Learn it link. Do this whether the change adds a key, changes what a key does, or closes a gap without a new key. When the pull request closes a gap, remove the gap's row from the page's Gaps table too. `mise run docs:check` catches only a new key or `:Lsg` command that no row names, so the rest is yours to do.
+
 codekiln asked for this rule on 2026-12-20, in [Issue #1301 · Add a rule for turning a Logseq feature into idiomatic LazyVim](https://github.com/codekiln/logseq-gardener/issues/1301), so agents can converge on a feature without codekiln specifying each translation.
