@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.158](https://github.com/codekiln/logseq-gardener/compare/v0.0.157...v0.0.158) - 2026-12-21
+
+### Added
+
+- *(nvim)* step between the Logseq links in a buffer with ]r and [r (#1395)
+
 ## [0.0.157](https://github.com/codekiln/logseq-gardener/compare/v0.0.156...v0.0.157) - 2026-12-21
 
 - No changes for people who use `lsg`; the developers changed only how `lsg` is built and tested
