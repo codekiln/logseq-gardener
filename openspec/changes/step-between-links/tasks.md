@@ -5,9 +5,9 @@
 
 ## 2. Plugin
 
-- [ ] 2.1 Add `link_next = "]r"` and `link_previous = "[r"` to `keys` in `lua/lsg/init.lua`, set in normal and visual mode with which-key descriptions
-- [ ] 2.2 In `lua/lsg/link.lua`, ask for `lsg.links`, pick the next or previous link from the cursor or the selection start with a count, follow `'wrapscan'`, and select through the code `ar` uses
-- [ ] 2.3 Add Neovim tests in `tests/nvim/link.lua` for each scenario in the delta spec
+- [x] 2.1 Add `link_next = "]r"` and `link_previous = "[r"` to `keys` in `lua/lsg/init.lua`, set in normal and visual mode with which-key descriptions
+- [x] 2.2 In `lua/lsg/link.lua`, ask for `lsg.links`, pick the next or previous link from the cursor or the selection start with a count, follow `'wrapscan'`, and select through the code `ar` uses
+- [x] 2.3 Add Neovim tests in `tests/nvim/link_step.lua` for each scenario in the delta spec
 
 ## 3. Acceptance and docs
 
