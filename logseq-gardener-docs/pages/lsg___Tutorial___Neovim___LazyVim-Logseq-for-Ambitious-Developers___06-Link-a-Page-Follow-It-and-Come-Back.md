@@ -27,7 +27,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				  cd ~/path/to/your-graph
 				  nvim pages/your-page.md
 				  ```
-			- If the two blocks are gone, write them again at the end of the journal: `- Capture a thought`, and `- Nest this under it` nested under it with `Tab`.
+			- If the blocks from lesson 05 are gone, write `- Capture a thought` and `- Nest this under it` again at the end of the journal, with `- Nest this under it` nested under it with `Tab`.
 		- ### 1. Link a page that exists
 			- Think of a page you know is in your graph. Put the cursor on the line `- Nest this under it`, press `A`, and type ` and read [[` and the first few letters of that page's name. As you type, a menu lists the pages whose names match:
 				- ```text
