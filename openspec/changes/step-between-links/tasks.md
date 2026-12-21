@@ -13,4 +13,4 @@
 
 - [ ] 3.1 Launch real Neovim with LazyVim and the branch's plugin on a disposable graph, drive `]r`, `[r` and `var` through RPC, and record the input and the selected text in the pull request
 - [ ] 3.2 Add a short section to the LazyVim Logseq book that helps the learner use `]r`, `[r` and `var`, with the "next reference" mnemonic
-- [ ] 3.3 Add the keys to the Neovim plugin's key list in the docs and an entry to the day's docs journal
+- [x] 3.3 Add the keys to the Neovim plugin's key list in the docs and an entry to the day's docs journal
