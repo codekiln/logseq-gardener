@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.156](https://github.com/codekiln/logseq-gardener/compare/v0.0.155...v0.0.156) - 2026-12-21
+
+### Changed
+
+- a few introductory remarks
+- side-note
+- more human editing
+- namespaces
+- human edits to the intro tutorial
+
+### Fixed
+
+- *(docs)* link the book in the first block of the Banana example page (#1406)
+
 ## [0.0.155](https://github.com/codekiln/logseq-gardener/compare/v0.0.154...v0.0.155) - 2026-12-20
 
 - Added the `hide_word_sources` option, on by default, which keeps blink.cmp's Buffer source and other word sources out of Logseq pages (#1400)
