@@ -354,8 +354,6 @@ PAGE_LINK = re.compile(r'\[\[([^\]]+)\]\]')
 # to come. When a row names a key on this list, docs:check prints a reminder to take the key off the list and still
 # passes. docs:check fails when the plugin adds a key that is on neither this list nor a row.
 KEYS_AWAITING_AUDIT_PAGE = {
-    # Journals: the page is still to come.
-    '\\jj', '\\jt', '\\jy', ']j', '[j', ':Lsg journal',
     # Namespaces: no row compares Logseq's hierarchy list yet.
     '\\h', ':Lsg hierarchy',
     # Tasks and priorities: PR #1341, "docs(audit): add properties and tasks to the Logseq Desktop audit"
