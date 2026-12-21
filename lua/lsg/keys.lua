@@ -56,6 +56,23 @@ M.actions = {
     end,
     "Logseq link",
   },
+  -- `]r` and `[r`: the next and previous reference, as `]d` steps to the next diagnostic.
+  link_next = {
+    { "n", "x" },
+    function()
+      require("lsg.link").step(true)
+    end,
+    "Next Logseq link",
+    "lsg.links",
+  },
+  link_previous = {
+    { "n", "x" },
+    function()
+      require("lsg.link").step(false)
+    end,
+    "Previous Logseq link",
+    "lsg.links",
+  },
   copy_link = {
     "n",
     function()
