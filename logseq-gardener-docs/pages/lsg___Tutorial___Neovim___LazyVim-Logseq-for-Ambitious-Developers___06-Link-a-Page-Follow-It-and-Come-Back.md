@@ -13,11 +13,13 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 		- You'll peek at a linked page without losing your place, jump into it, come back, and see every page that mentions it.
 	- ## Steps
 		- ### Where you are
-			- In Neovim, in your graph's folder, with today's journal open, in Normal mode: the bottom left shows `NORMAL`. If it shows `INSERT`, press `Esc`. The tab bar shows today's date, and the journal ends with the two blocks you wrote in lesson 02:
+			- In Neovim, in your graph's folder, with today's journal open, in Normal mode: the bottom left shows `NORMAL`. If it shows `INSERT`, press `Esc`. The tab bar shows today's date, and the journal ends with the blocks you wrote in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/05-Capture-and-Nest-a-Thought]]:
 				- ```text
 				    2026_12_17.md
 				  - Capture a thought
 				  │ - Nest this under it
+				  - Keep a long thought in one block, even when it runs past the right edge of
+				    the window
 				  ```
 			- If you read the lessons in a LazyVim split, this lesson is in the right window, and your cursor is in the left one. Press `Ctrl-w h` (Vim) if it isn't.
 			- If your screen shows something else, open Neovim in your graph and press `\jj` (logseq-gardener) to open today's journal:
@@ -25,7 +27,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				  cd ~/path/to/your-graph
 				  nvim pages/your-page.md
 				  ```
-			- If the two blocks are gone, write them again at the end of the journal: `- Capture a thought`, and `- Nest this under it` nested under it with `Tab`.
+			- If the blocks from lesson 05 are gone, write `- Capture a thought` and `- Nest this under it` again at the end of the journal, with `- Nest this under it` nested under it with `Tab`.
 		- ### 1. Link a page that exists
 			- Think of a page you know is in your graph. Put the cursor on the line `- Nest this under it`, press `A`, and type ` and read [[` and the first few letters of that page's name. As you type, a menu lists the pages whose names match:
 				- ```text

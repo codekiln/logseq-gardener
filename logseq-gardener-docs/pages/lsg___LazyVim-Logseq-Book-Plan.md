@@ -20,7 +20,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]]
 		- 04 Find a Page, a Keymap and a Fold: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/04-Find-a-Page-a-Keymap-and-a-Fold]]
 			- Practice: find your way around a large garden.
 			- Covers: `<Space>sk`, `\p`, `\P`, `:Lsg page`, `<Space>ss`, `<Space>sS`, `za`, `zc`, `zo`, `zA`, `zC`, `zO`, `zM`, `zR`
-		- 05 Capture and Nest a Thought, being rewritten: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/05-Capture-and-Nest-a-Thought]]
+		- 05 Capture and Nest a Thought: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/05-Capture-and-Nest-a-Thought]]
 			- Practice: write today's note.
 			- Covers: `\jj`, `\jy`, `\jt`, `]j`, `[j`, `:Lsg journal`, `<CR>`, `o`, `<Tab>`, `<S-Tab>`, `<A-j>`, `<A-k>`, `gq`, `:wall`
 		- 06 Link the Things You Keep, being rewritten: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/06-Link-a-Page-Follow-It-and-Come-Back]]
@@ -75,7 +75,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]]
 		- 10. Heading "Make a LazyVim that reads its own folders"
 			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: [PR #1195 · start the LazyVim Logseq book in the reader's own setup](https://github.com/codekiln/logseq-gardener/pull/1195) rewrote the heading, and `mise run docs:check` now fails when a lesson uses the phrase.
 		- 11. Why a second LazyVim?
-			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: [PR #1195 · start the LazyVim Logseq book in the reader's own setup](https://github.com/codekiln/logseq-gardener/pull/1195) dropped the second LazyVim. The optional practice copy is at the end of lesson 01 today; the plan moves it to lesson 05, the first Write lesson.
+			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: [PR #1195 · start the LazyVim Logseq book in the reader's own setup](https://github.com/codekiln/logseq-gardener/pull/1195) dropped the second LazyVim. Lesson 05, the first Write lesson, offers the optional practice copy, collapsed, in its Prerequisites.
 		- 12. `opts = {}` wording; say what the plugin does first
 			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: lesson 01 opens with what the plugin does; the landing page says why.
 		- 13. "Start Neovim once to install everything"
@@ -83,7 +83,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]]
 		- 14. The definition of a graph is wrong
 			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: the term page [lsg/Graph](https://codekiln.github.io/logseq-gardener/lsg/Graph/) explains it; lessons link it.
 		- 15. The practice copy is a pain
-			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: the book's two parts, Navigate and Write, at the top of this page. The plan offers the practice copy once, collapsed, in lesson 05, the first Write lesson; today it is at the end of lesson 01.
+			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: the book's two parts, Navigate and Write, at the top of this page. Lesson 05, the first Write lesson, offers the practice copy once, collapsed, in its Prerequisites.
 		- 16. "one key" for a key sequence
 			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: "keymap" everywhere, term page [lsg/Keymap](https://codekiln.github.io/logseq-gardener/lsg/Keymap/).
 		- 17. Local leader is undefined
