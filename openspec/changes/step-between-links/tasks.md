@@ -1,7 +1,7 @@
 ## 1. Server
 
-- [ ] 1.1 Add the `lsg.links` command to `crates/logseq-gardener-lsp`: given a document URI, return each link range in document order, from the occurrences that answer `documentHighlight`, with nested links once, embeds and labelled links at their inner reference, and no `id::` value, property key or planning date
-- [ ] 1.2 Add a Rust test covering each kind of link, a nested link, Unicode, code blocks and inline code
+- [x] 1.1 Add the `lsg.links` command to `crates/logseq-gardener-lsp`: given a document URI, return each link range in document order, from the occurrences that answer `documentHighlight`, with nested links once, embeds and labelled links at their inner reference, and no `id::` value, property key or planning date
+- [x] 1.2 Add a Rust test covering each kind of link, a nested link, Unicode, code blocks and inline code
 
 ## 2. Plugin
 
