@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.157](https://github.com/codekiln/logseq-gardener/compare/v0.0.156...v0.0.157) - 2026-12-21
+
+- No changes for people who use `lsg`; the developers changed only how `lsg` is built and tested
+
+## [0.0.156](https://github.com/codekiln/logseq-gardener/compare/v0.0.155...v0.0.156) - 2026-12-21
+
+- A few introductory remarks
+- Side-note
+- More human editing
+- Namespaces
+- Human edits to the intro tutorial
+
+## [0.0.155](https://github.com/codekiln/logseq-gardener/compare/v0.0.154...v0.0.155) - 2026-12-20
+
+- Added the `hide_word_sources` option, on by default, which keeps blink.cmp's Buffer source and other word sources out of Logseq pages (#1400)
+- Fixed `:wall` saving a file holding only `-` for every journal day or page you opened without typing in it (#1391)
+- Fixed Enter accepting a word from the completion menu instead of starting a new block in a Logseq page, when another file was open beside it (#1400)
+- Fixed `[[` listing words from open files instead of page names in a Logseq page (#1400)
+
+## [0.0.154](https://github.com/codekiln/logseq-gardener/compare/v0.0.153...v0.0.154) - 2026-12-20
+
+- Changed published tasks to carry Logseq's classes, such as `done` and `cancelled`, so a garden's `logseq/custom.css` passed to `lsg publish --stylesheet` styles tasks on the site as it does in Logseq (#1360)
+- Removed the site's `task-done` class; a stylesheet that targets it should target `.done`, `.canceled` and `.cancelled` (#1360)
+
 ## [0.0.153](https://github.com/codekiln/logseq-gardener/compare/v0.0.152...v0.0.153) - 2026-12-20
 
 - Added `<leader>uX` to turn the line through finished tasks off and on, and `<leader>uH` to turn Logseq's highlights off and on, in a Logseq graph buffer (#1370)

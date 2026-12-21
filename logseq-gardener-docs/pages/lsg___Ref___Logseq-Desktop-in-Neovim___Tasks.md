@@ -2,7 +2,7 @@ tags:: [[Diataxis/Reference]]
 see-also:: [[lsg/Ref/Logseq-Desktop-in-Neovim]], [[lsg/Ref/Neovim-Cheat-Sheet]], [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]]
 
 - # Tasks
-	- Each row below takes something you do with tasks in Logseq Desktop 0.10.15, such as marking, timing, scheduling or finding one, and gives the key that does it in LazyVim with `lsg`. The keys assume the setup in [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], with `\` as the local leader. Logseq's keys below are the Windows and Linux ones; `mod` is `Ctrl`, or `Cmd` on macOS.
+	- Find what you do with tasks in Logseq Desktop 0.10.15 in the table below, and that row gives the key that does the same in LazyVim with `lsg`. The table covers marking, timing, scheduling and finding a task. The keys assume the setup in [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], with `\` as the local leader. Logseq's keys below are the Windows and Linux ones; `mod` is `Ctrl`, or `Cmd` on macOS.
 	- ## Features
 		- | Feature | Logseq Desktop | Neovim with lsg | Status | Learn it |
 		  | --- | --- | --- | --- | --- |
