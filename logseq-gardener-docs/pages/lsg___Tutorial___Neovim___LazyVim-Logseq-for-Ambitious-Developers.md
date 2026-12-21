@@ -21,7 +21,7 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Ref/Neovim-Cheat-
 		- This short book helps you learn knowledge gardening in Logseq's format, in LazyVim. I wrote it for someone who knows Vim, and ideally Neovim or LazyVim, but may be new to Logseq or to keeping a garden. Each lesson takes one thing people do in a garden, such as writing today's journal or linking one page to another, and shows the keymaps that do it in LazyVim. You finish the first session in an afternoon.
 	- ## Taxonomies for Knowledge
 		- I like Logseq because it's opinionated and still flexible. It's a flavor of markdown that has two separate levels of hierarchies. Hierarchies are good for organizing taxonomies of knowledge. 
-		- The first hierarchy is _in the page names_. Each logseq page is part of a [[Namespace]]. A slash separates namespace components. If you use Logseq to create pages at [[Foods/Fruits/Apple]] and [[Foods/Fruits/Banana]], then on the filesystem, those pages will be at `./pages/Foods___Fruits___{Apple,Banana}.md`, so when you list the folder, they sort next to each other, with the parent page [[Foods/Fruits]] right above them and a sibling such as [[Foods/Fruits/Cherry]] beside them. This graph has those pages, so you can open each one:
+		- The highest level of hierarchy is _in the page names_. Each logseq page is part of a [[Namespace]]. A slash separates namespace components. If you use Logseq to create pages at [[Foods/Fruits/Apple]] and [[Foods/Fruits/Banana]], then on the filesystem, those pages will be at `./pages/Foods___Fruits___{Apple,Banana}.md`, so when you list the folder, they sort next to each other, with the parent page [[Foods/Fruits]] right above them and a sibling such as [[Foods/Fruits/Cherry]] beside them. This graph has those pages, so you can open each one:
 			- ```text
 			  pages/
 			    Foods___Fruits.md
@@ -29,7 +29,7 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Ref/Neovim-Cheat-
 			    Foods___Fruits___Banana.md
 			    Foods___Fruits___Cherry.md
 			  ```
-		- The second hierarchy is _inside of each page's bullets_. At the heart of Logseq is the [[lsg/Block]]: a Markdown list item that can contain any Markdown and can have child blocks. A page can have several top-level blocks, each with children, grandchildren and so on.
+		- The second level of hierarchy is _inside of each page's bullets_. At the heart of Logseq is the [[lsg/Block]]: a Markdown list item that can contain any Markdown and can have child blocks. A page can have several top-level blocks, each with children, grandchildren and so on.
 		- Markdown was originally created to solve a problem: how can we make a text file syntax that is very understandable and readable in a file viewer, and yet have it represent the accessible content of a webpage's HTML?  Markdown was designed to make HTML documents more beautiful to read from a command line. 
 		- Like markdown, [[lsg/Logseq-Markdown]] is easy to read as plain text. But Logseq Flavored Markdown enables one to or even encourages one to "nest" thoughts. In Logseq's Markdown, a thought I nest under another is indented under it in the file, so one can see at a glance the contextual proximity of each thought, in Neovim as much as in Logseq. Here is [[Foods/Fruits/Apple]] as text. Each variety is nested under "Varieties I've tried", and each note about a variety is nested under that variety:
 			- ```text
