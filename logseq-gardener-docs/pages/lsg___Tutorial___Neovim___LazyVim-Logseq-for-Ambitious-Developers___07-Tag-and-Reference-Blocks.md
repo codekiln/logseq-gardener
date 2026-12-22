@@ -95,7 +95,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			- What does the block get the first time you copy its reference or embed, and why do you keep it?
 				- Answer
 				  collapsed:: true
-					- An `id::` line under its first line. Every reference and embed finds the block by that id.
+					- An `id::` line under its first line. Logseq and logseq-gardener look up the block by that id, so every reference and embed of the block needs it.
 			- When do you reference a block, and when do you embed it?
 				- Answer
 				  collapsed:: true
