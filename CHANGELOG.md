@@ -9,9 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.169](https://github.com/codekiln/logseq-gardener/compare/v0.0.168...v0.0.169) - 2026-12-22
 
-### Added
-
-- *(nvim)* write a page property on the first block without deleting its dash (#1473)
+- Made typing `key:: ` on a page's first block drop the `- `, so `gg`, `O` and `tags:: ` write a page property without `Ctrl-u`, as in Logseq (#1473)
 
 ## [0.0.168](https://github.com/codekiln/logseq-gardener/compare/v0.0.167...v0.0.168) - 2026-12-22
 
