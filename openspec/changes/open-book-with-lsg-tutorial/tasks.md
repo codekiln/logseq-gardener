@@ -1,0 +1,21 @@
+## 1. Command
+
+- [x] 1.1 Add `lua/lsg/tutorial.lua`: find the plugin's documentation graph, sync the copy and the release folder with the three-way merge, and open the front page or a lesson
+- [x] 1.2 Add the `tutorial` subcommand to `lua/lsg/commands.lua`, with lesson-number completion and command modifiers, and list it in `plugin/lsg.lua`'s description
+- [x] 1.3 Add `tests/nvim/tutorial.lua`, run by the existing Neovim test task, covering each scenario of the delta spec
+
+## 2. Book and reference pages
+
+- [x] 2.1 Replace each lesson's long path into the plugin's clone with `:Lsg tutorial`, on the book's front page and in lessons 01 to 09
+- [x] 2.2 Add `:Lsg tutorial` to the Neovim Cheat Sheet and to a row of the Logseq Desktop in Neovim audit, on a new Help page for Logseq's help menu, marked Works, with its Learn it link
+- [x] 2.3 Add the docs journal entry for #1200
+
+## 3. Related issues
+
+- [x] 3.1 Comment on #1197 that `:Lsg tutorial` is the one entry point and narrow it to `:help lsg`
+- [x] 3.2 Close #1532 with lesson 09's review step and a check in `tests/nvim/tutorial.lua` that a review of the book's deck leaves the plugin's folder unchanged
+
+## 4. Check
+
+- [x] 4.1 `mise run build:release`, then try `:Lsg tutorial` in `mise run nvim:try`
+- [x] 4.2 `mise run docs:check` and the Neovim tests pass
