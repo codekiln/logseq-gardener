@@ -1,0 +1,327 @@
+-- Review a Logseq flashcard deck: pick a deck, then review its due cards in a floating window
+-- with Logseq's own keys. `lsg lsp` computes each schedule as Logseq 0.10.15 does and sends the
+-- edit of the card's `card-*` lines, so Logseq Desktop agrees with every score given here.
+local server = require("lsg.server")
+
+local M = {}
+
+M.finished = "Congrats, you've reviewed all the cards for this query, see you next time! 💯"
+
+-- The phases of a card, as Logseq's review dialog has them.
+local FRONT, ANSWERS, CLOZES = 1, 2, 3
+
+local scores = {
+  f = { 1, "Forgotten" },
+  t = { 3, "Took a while to recall" },
+  r = { 5, "Remembered" },
+}
+
+---@param bufnr integer
+---@return vim.lsp.Client?
+local function client_for(bufnr)
+  local client = server.client(bufnr)
+  if not client then
+    vim.notify("lsg lsp is not attached to this buffer. Open a page of a Logseq graph.", vim.log.levels.WARN)
+    return nil
+  end
+  if not server.offers(client, "lsg.cardDecks") then
+    vim.notify("The running lsg lacks lsg.cardDecks. Update lsg to review flashcards.", vim.log.levels.WARN)
+    return nil
+  end
+  return client
+end
+
+-- The text with each `{{cloze …}}` hidden as Logseq shows it, `[...]` or `(cue)`, or revealed
+-- as `[answer]`.
+---@param text string
+---@param reveal boolean
+function M.cloze(text, reveal)
+  return (text:gsub("{{cloze%s+(.-)}}", function(inner)
+    local answer, cue = inner:match("^(.-)%s*\\\\%s*(.-)%s*$")
+    answer = vim.trim(answer or inner)
+    if reveal then
+      return "[" .. answer .. "]"
+    end
+    if cue and cue ~= "" then
+      return "(" .. cue .. ")"
+    end
+    return "[...]"
+  end))
+end
+
+-- The phase after `phase`, as Logseq's `Sided-Cloze-Card` steps: the answers, then the clozes
+-- when the card has any, then back to the front, which means the card can be scored. A card
+-- with a cloze and no children goes from the front straight to its clozes.
+local function next_phase(card, phase)
+  local children = card.back ~= ""
+  if phase == FRONT then
+    return (children or not card.cloze) and ANSWERS or CLOZES
+  elseif phase == ANSWERS then
+    return card.cloze and CLOZES or FRONT
+  end
+  return FRONT
+end
+
+local function lines_of(text)
+  return vim.split(text, "\n", { plain = true })
+end
+
+-- The window's lines for the review's current state.
+local function render(review)
+  local lines = {}
+  local card = review.cards[review.index]
+  if review.empty then
+    lines = {
+      ("No cards due in %s."):format(review.deck),
+      "",
+      ("The deck holds %d %s."):format(review.total, review.total == 1 and "card" or "cards"),
+    }
+    if review.next_due then
+      table.insert(lines, ("The next card is due %s."):format(review.next_due))
+    end
+  elseif not card then
+    lines = { M.finished }
+  else
+    table.insert(lines, table.concat(card.breadcrumb or {}, " › "))
+    table.insert(lines, "")
+    local reveal = review.phase == CLOZES
+    vim.list_extend(lines, lines_of(M.cloze(card.front, reveal)))
+    if review.phase ~= FRONT and card.back ~= "" then
+      table.insert(lines, "")
+      vim.list_extend(lines, lines_of(M.cloze(card.back, reveal)))
+    end
+    if review.notice then
+      table.insert(lines, "")
+      table.insert(lines, review.notice)
+    end
+  end
+  return lines
+end
+
+-- The keys the current phase accepts, for the window's footer.
+local function footer(review)
+  local card = review.cards[review.index]
+  if review.empty or not card then
+    return " q Close "
+  end
+  local after = next_phase(card, review.phase)
+  if after == FRONT then
+    return " f Forgotten   t Took a while to recall   r Remembered   q Close "
+  end
+  return (" s %s   q Close "):format(after == CLOZES and "Show clozes" or "Show answers")
+end
+
+local function title(review)
+  local left = math.max(#review.cards - review.index + 1, 0)
+  return (" Flashcards: %s · %d due "):format(review.deck, review.empty and 0 or left)
+end
+
+local function draw(review)
+  if not vim.api.nvim_win_is_valid(review.win) then
+    return
+  end
+  vim.bo[review.buf].modifiable = true
+  vim.api.nvim_buf_set_lines(review.buf, 0, -1, false, render(review))
+  vim.bo[review.buf].modifiable = false
+  vim.api.nvim_win_set_config(review.win, {
+    title = title(review),
+    title_pos = "center",
+    footer = footer(review),
+    footer_pos = "center",
+  })
+  vim.api.nvim_win_set_cursor(review.win, { 1, 0 })
+end
+
+local function close(review)
+  if vim.api.nvim_win_is_valid(review.win) then
+    vim.api.nvim_win_close(review.win, true)
+  end
+end
+
+-- After the server's edit reached the card's buffer: save a buffer that had no unsaved
+-- changes, unload one the edit loaded, and leave one with unsaved changes as it is. Saving
+-- skips autocommands, so a format-on-save leaves the rest of the page alone.
+local function save_card_page(review, card, before)
+  local fname = vim.uri_to_fname(card.uri)
+  local buf = vim.fn.bufnr(fname)
+  review.notice = nil
+  if buf ~= -1 and vim.api.nvim_buf_is_loaded(buf) then
+    if before.modified then
+      review.notice = ("%s has unsaved changes, so the schedule is saved when you save that page."):format(
+        vim.fn.fnamemodify(fname, ":t")
+      )
+    else
+      vim.api.nvim_buf_call(buf, function()
+        vim.cmd("silent lockmarks noautocmd update")
+      end)
+      if not before.loaded then
+        pcall(vim.api.nvim_buf_delete, buf, {})
+      end
+    end
+  end
+  local matrix = vim.fn.bufnr(review.root .. "/logseq/srs-of-matrix.edn")
+  if matrix ~= -1 and vim.api.nvim_buf_is_loaded(matrix) then
+    vim.cmd("checktime " .. matrix)
+  end
+end
+
+local function score(review, key)
+  local card = review.cards[review.index]
+  if review.busy or not card or next_phase(card, review.phase) ~= FRONT then
+    return
+  end
+  local fname = vim.uri_to_fname(card.uri)
+  local buf = vim.fn.bufnr(fname)
+  local loaded = buf ~= -1 and vim.api.nvim_buf_is_loaded(buf)
+  local before = { loaded = loaded, modified = loaded and vim.bo[buf].modified }
+  review.busy = true
+  review.client:request("workspace/executeCommand", {
+    command = "lsg.scoreCard",
+    arguments = {
+      { path = card.path, blockStart = card.blockStart, firstLine = card.firstLine, score = scores[key][1] },
+    },
+  }, function(err)
+    vim.schedule(function()
+      review.busy = false
+      if err then
+        review.notice = err.message
+        draw(review)
+        return
+      end
+      save_card_page(review, card, before)
+      review.index = review.index + 1
+      review.phase = FRONT
+      draw(review)
+    end)
+  end)
+end
+
+-- Opens the review window for a deck's due cards.
+---@param client vim.lsp.Client
+---@param deck string a `{{cards}}` query, or `All`
+function M.review(client, deck)
+  client:request("workspace/executeCommand", { command = "lsg.deckCards", arguments = { { deck = deck } } }, function(err, answer)
+    vim.schedule(function()
+      if err then
+        vim.notify(err.message, vim.log.levels.WARN)
+        return
+      end
+      local review = {
+        client = client,
+        root = client.root_dir or client.config.root_dir,
+        deck = deck,
+        cards = answer.cards or {},
+        total = answer.total or 0,
+        next_due = answer.nextDue ~= vim.NIL and answer.nextDue or nil,
+        index = 1,
+        phase = FRONT,
+      }
+      review.empty = #review.cards == 0
+      review.buf = vim.api.nvim_create_buf(false, true)
+      vim.bo[review.buf].bufhidden = "wipe"
+      vim.bo[review.buf].filetype = "markdown"
+      local width = math.min(80, math.floor(vim.o.columns * 0.8))
+      local height = math.min(20, math.floor(vim.o.lines * 0.6))
+      review.win = vim.api.nvim_open_win(review.buf, true, {
+        relative = "editor",
+        width = width,
+        height = height,
+        row = math.floor((vim.o.lines - height) / 2) - 1,
+        col = math.floor((vim.o.columns - width) / 2),
+        style = "minimal",
+        border = "rounded",
+        title = title(review),
+        title_pos = "center",
+      })
+      vim.wo[review.win].wrap = true
+      vim.wo[review.win].linebreak = true
+      M.current = review
+      local function map(lhs, fn, desc)
+        vim.keymap.set("n", lhs, fn, { buffer = review.buf, nowait = true, silent = true, desc = desc })
+      end
+      map("s", function()
+        local card = review.cards[review.index]
+        if card and not review.busy and next_phase(card, review.phase) ~= FRONT then
+          review.phase = next_phase(card, review.phase)
+          draw(review)
+        end
+      end, "Show answers")
+      for key, spec in pairs(scores) do
+        map(key, function()
+          score(review, key)
+        end, spec[2])
+      end
+      map("q", function()
+        close(review)
+      end, "Close")
+      map("<Esc>", function()
+        close(review)
+      end, "Close")
+      draw(review)
+    end)
+  end)
+end
+
+-- The deck queries and `All`, with their counts, from the buffer's server.
+---@param client vim.lsp.Client
+---@param callback fun(decks: {query: string, due: integer, total: integer}[])
+local function decks(client, callback)
+  client:request("workspace/executeCommand", { command = "lsg.cardDecks", arguments = { {} } }, function(err, answer)
+    vim.schedule(function()
+      if err then
+        vim.notify(err.message, vim.log.levels.WARN)
+        return
+      end
+      callback(answer.decks or {})
+    end)
+  end)
+end
+
+-- `:Lsg cards [deck]` and `<localleader>f`: review the named deck, or pick one first.
+---@param deck? string
+function M.open(deck)
+  local client = client_for(vim.api.nvim_get_current_buf())
+  if not client then
+    return
+  end
+  if deck and deck ~= "" then
+    M.review(client, deck)
+    return
+  end
+  decks(client, function(list)
+    vim.ui.select(list, {
+      prompt = "Review flashcards",
+      format_item = function(item)
+        return ("%s  %d/%d"):format(item.query, item.due, item.total)
+      end,
+    }, function(choice)
+      if choice then
+        M.review(client, choice.query)
+      end
+    end)
+  end)
+end
+
+-- The deck queries for `:Lsg cards` completion.
+---@return string[]
+function M.complete()
+  local client = server.client()
+  if not client or not server.offers(client, "lsg.cardDecks") then
+    return {}
+  end
+  local answer = client:request_sync(
+    "workspace/executeCommand",
+    { command = "lsg.cardDecks", arguments = { {} } },
+    1000,
+    vim.api.nvim_get_current_buf()
+  )
+  local result = answer and answer.result
+  if not result then
+    return {}
+  end
+  return vim.tbl_map(function(item)
+    return item.query
+  end, result.decks or {})
+end
+
+return M

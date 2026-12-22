@@ -37,6 +37,7 @@ M.defaults = {
     -- P for page: format the Logseq page on save, which today aligns its tables.
     toggle_format = "<leader>uP",
     image = "<localleader>i",
+    cards = "<localleader>f",
   },
   -- Fold by block, and close the blocks that write `collapsed:: true` when a page opens.
   fold = true,

@@ -62,7 +62,10 @@ fn the_server_advertises_the_block_id_command() {
             "lsg.openPage",
             "lsg.pageNames",
             "lsg.assetLink",
-            "lsg.links"
+            "lsg.links",
+            "lsg.cardDecks",
+            "lsg.deckCards",
+            "lsg.scoreCard"
         ])
     );
     assert_eq!(client.shutdown().code(), Some(0));

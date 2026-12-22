@@ -30,6 +30,49 @@ pub(crate) fn unix_millis() -> u128 {
         .map_or(0, |since| since.as_millis())
 }
 
+/// The Unix milliseconds of the start of the next local day after `now_ms`, the time Logseq
+/// schedules a Forgotten flashcard for. On Unix, `mktime` applies the operating system's time
+/// zone rules, so a day that starts or ends daylight saving time gets its own offset. Elsewhere
+/// this function adds a day using today's offset from UTC.
+pub(crate) fn next_local_midnight_millis(now_ms: i64) -> i64 {
+    #[cfg(unix)]
+    if let Some(ms) = unix_next_midnight(now_ms) {
+        return ms;
+    }
+    // Elsewhere, tomorrow's date at midnight with today's offset from UTC.
+    let (date, hour, minute, second) = local().unwrap_or_else(utc);
+    let local_seconds = date.unix_days() * 86_400
+        + i64::from(hour) * 3_600
+        + i64::from(minute) * 60
+        + i64::from(second);
+    let offset = local_seconds - now_ms.div_euclid(1_000);
+    ((date.unix_days() + 1) * 86_400 - offset) * 1_000
+}
+
+#[cfg(unix)]
+// `time_t` is narrower than `i64` on some platforms.
+#[allow(clippy::useless_conversion)]
+fn unix_next_midnight(now_ms: i64) -> Option<i64> {
+    let seconds = libc::time_t::try_from(now_ms.div_euclid(1_000)).ok()?;
+    let mut parts = std::mem::MaybeUninit::<libc::tm>::uninit();
+    // SAFETY: `localtime_r` reads `seconds` and writes `parts`, and both pointers are valid
+    // for the call. It returns null when it wrote nothing.
+    let mut parts = unsafe {
+        if libc::localtime_r(&seconds, parts.as_mut_ptr()).is_null() {
+            return None;
+        }
+        parts.assume_init()
+    };
+    parts.tm_mday += 1;
+    parts.tm_hour = 0;
+    parts.tm_min = 0;
+    parts.tm_sec = 0;
+    parts.tm_isdst = -1;
+    // SAFETY: `mktime` reads and normalizes the `tm` it is given, which is valid for the call.
+    let midnight = unsafe { libc::mktime(&mut parts) };
+    (midnight != -1).then(|| i64::from(midnight) * 1_000)
+}
+
 /// The date and time of day in UTC.
 fn utc() -> (JournalDate, u8, u8, u8) {
     let seconds = SystemTime::now()
@@ -114,6 +157,41 @@ fn local() -> Option<(JournalDate, u8, u8, u8)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_next_midnight_is_within_a_day() {
+        let now = unix_millis() as i64;
+        let midnight = next_local_midnight_millis(now);
+        assert!(midnight > now && midnight - now <= 25 * 3_600_000);
+    }
+
+    /// New York moves to daylight saving time on 2026-03-08, so that day is 23 hours long.
+    /// The test runs itself again with `TZ` set, because the time zone is process-wide.
+    #[cfg(unix)]
+    #[test]
+    fn the_next_midnight_follows_daylight_saving() {
+        if std::env::var_os("LSG_CLOCK_TEST_CHILD").is_some() {
+            assert_eq!(
+                next_local_midnight_millis(1_772_913_600_000),
+                1_772_946_000_000
+            );
+            assert_eq!(
+                next_local_midnight_millis(1_772_971_200_000),
+                1_773_028_800_000
+            );
+            return;
+        }
+        let status = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "clock::tests::the_next_midnight_follows_daylight_saving",
+            ])
+            .env("TZ", "America/New_York")
+            .env("LSG_CLOCK_TEST_CHILD", "1")
+            .status()
+            .unwrap();
+        assert!(status.success());
+    }
 
     #[test]
     fn the_local_date_is_within_a_day_of_the_utc_date() {
