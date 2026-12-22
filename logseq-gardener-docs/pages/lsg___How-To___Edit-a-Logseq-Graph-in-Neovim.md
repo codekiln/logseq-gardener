@@ -44,6 +44,7 @@ see-also:: [[lsg/Ref/Command-Line]], [[lsg/Ref/Language-Server/Performance]], [[
 				  | `\t` | Move the block to its next task state | **t**ask |
 				  | `\a`, `\b`, `\c` | Set the block's priority | the priority's letter |
 				  | `\i` | Paste the clipboard's image into `assets/` with a link | **i**mage |
+				  | `\v` | View this page in a browser, as the published site shows it | **v**iew |
 			- `\t`, `\a`, `\b` and `\c` also work on a visual selection, for every block it touches.
 			- In a Logseq graph buffer the plugin also adds Logseq's outline keys. `o` and Enter start a new block. `Shift-Enter` in insert mode adds a line to the block you are typing in, lined up with its text, as Logseq's Shift+Enter does. Neovim can tell `Shift-Enter` from Enter only when the terminal reports it, which kitty, WezTerm and Ghostty do and tmux does when you set `extended-keys on`; where it cannot, use `Alt-Enter`, which does the same. `Tab` and `Shift-Tab` indent and outdent a block with its children, as in Logseq: in insert mode they move the block you are typing in, in normal mode the block under the cursor, and in visual mode every block you selected. `Alt-j` and `Alt-k` move the block with its children down and up. `gq` wraps a long block and keeps the wrapped lines in the block.
 				- In normal mode, `2 Tab` moves the block two levels, `u` undoes the move, and `.` repeats it on another block. `>>` and `<<` still shift one line, for a line in a code block or a property.
@@ -59,6 +60,7 @@ see-also:: [[lsg/Ref/Command-Line]], [[lsg/Ref/Language-Server/Performance]], [[
 				  | `:Lsg task` | Move the block, or each block of a range, to its next task state |
 				  | `:Lsg priority A` | Set the priority of the block, or of each block of a range |
 				  | `:Lsg image` | Paste the clipboard's image into `assets/` and link it after the cursor |
+				  | `:Lsg preview` | Open this page in a browser, rendered as `lsg publish` renders it; see [[lsg/How-To/Preview-a-Page-in-a-Browser]] |
 				  | `:Lsg status` | Show the graph the server read and the server's version |
 			- LazyVim's own LSP keys, such as `gd`, `gr`, `K` and `<leader>cr`, work in a graph as in any other language. The steps below say what each one does on a Logseq page.
 		- ### 4. Change the defaults
@@ -75,7 +77,7 @@ see-also:: [[lsg/Ref/Command-Line]], [[lsg/Ref/Language-Server/Performance]], [[
 				    },
 				  }
 				  ```
-			- The keys take the names `journal_today`, `journal_tomorrow`, `journal_yesterday`, `journal_next`, `journal_previous`, `page`, `page_beside`, `hierarchy`, `unlinked`, `ref`, `embed`, `copy_link`, `link_menu`, `link_click`, `link_inside`, `link_around`, `task`, `priority_a`, `priority_b`, `priority_c`, `image`, `toggle_strikethrough`, `toggle_highlight`, `toggle_format` and `toggle_codelens`. These options are on unless you turn them off:
+			- The keys take the names `journal_today`, `journal_tomorrow`, `journal_yesterday`, `journal_next`, `journal_previous`, `page`, `page_beside`, `hierarchy`, `unlinked`, `ref`, `embed`, `copy_link`, `link_menu`, `link_click`, `link_inside`, `link_around`, `task`, `priority_a`, `priority_b`, `priority_c`, `image`, `preview`, `toggle_strikethrough`, `toggle_highlight`, `toggle_format` and `toggle_codelens`. These options are on unless you turn them off:
 				- `fold`: fold by block, close the blocks that write `collapsed:: true` when a page opens, and write or remove that line when a fold key closes or opens a block;
 				- `inlay_hints`: show a referenced block's text after the reference;
 				- `codelens`: show the count of pages under a namespace page on its first line;

@@ -1,6 +1,6 @@
 {
-  "request_id": "sha256:127c84bf8c493eb014106385fdb6012119b37881143ed81944afa25247ea0b09",
-  "evidence_digest": "sha256:f6f50bb2abfe6590b1c641b355f87623d827a2270cc0d6d08affaed2c379580e",
+  "request_id": "sha256:e1c3eaf559a867a3e5988a03da7d6a245a7098fc64165c71c690de43e944ad4c",
+  "evidence_digest": "sha256:81109b7cc977b401342980a08a6678a4f338875d603ae58b9933963b5750cb82",
   "skill": {
     "name": "assess-cli-help",
     "version": "1.0.0"
@@ -9,6 +9,6 @@
   "check": "clilint/help/useful-example",
   "score": 4.0,
   "messages": [],
-  "explanation": "The captured root help identifies the Markdown garden audience and its fmt, lookup, language server, publishing, rename and version commands, then provides concrete outline and recursive-section invocations. Adjacent text explains the headings and permissions those commands return, says that rename and fmt are the only commands that write to a garden, and directs readers to each command's help, including lsg fmt help and lsg lsp help. The output section names the lookup exit for an unmatched page, the fmt --check exit for an unaligned table, and where the language server's exits are listed. The examples teach an offline documentation task with an explicit result.",
+  "explanation": "The captured root help identifies the Markdown garden audience and its fmt, lookup, language server, preview, publishing, rename and version commands, then provides concrete outline and recursive-section invocations. Adjacent text explains the headings and permissions those commands return, says that rename and fmt are the only commands that write to a garden, and directs readers to each command's help. The output section names the lookup exit for an unmatched page, the fmt --check exit for an unaligned table, and where the language server's exits are listed. The examples teach an offline documentation task with an explicit result.",
   "assessor": "Claude"
 }

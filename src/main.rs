@@ -3,6 +3,7 @@ mod docs;
 mod fmt;
 mod help;
 mod output;
+mod preview;
 mod rename;
 
 fn main() -> std::process::ExitCode {

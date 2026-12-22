@@ -9,7 +9,7 @@ use logseq_gardener_sdk::{
 use serde_json::json;
 use std::path::PathBuf;
 
-use crate::{fmt, help, output, rename};
+use crate::{fmt, help, output, preview, rename};
 
 #[derive(Clone, Copy, Default, ValueEnum)]
 pub enum Format {
@@ -44,6 +44,7 @@ enum Command {
     Lsp(LspArgs),
     Rename(RenameArgs),
     Fmt(FmtArgs),
+    Preview(PreviewArgs),
 }
 
 #[derive(Args, Default)]
@@ -189,6 +190,26 @@ enum FmtCommand {
     Help(HelpArgs),
 }
 
+#[derive(Args)]
+#[command(
+    disable_help_flag = true,
+    disable_help_subcommand = true,
+    args_conflicts_with_subcommands = true
+)]
+struct PreviewArgs {
+    #[arg(long)]
+    graph: Option<PathBuf>,
+    #[arg(long, default_value_t = 0)]
+    port: u16,
+    #[command(subcommand)]
+    command: Option<PreviewCommand>,
+}
+
+#[derive(Subcommand)]
+enum PreviewCommand {
+    Help(HelpArgs),
+}
+
 #[derive(Clone, Copy, ValueEnum)]
 enum PublishFilenameFormat {
     Legacy,
@@ -240,6 +261,7 @@ pub fn run() -> Result<Response, Failure> {
         Some(Command::Lsp(_)) => &["lsp"],
         Some(Command::Rename(_)) => &["rename"],
         Some(Command::Fmt(_)) => &["fmt"],
+        Some(Command::Preview(_)) => &["preview"],
         _ => &[],
     };
     if cli.help {
@@ -268,6 +290,16 @@ pub fn run() -> Result<Response, Failure> {
             command: Some(LspCommand::Help(args)),
         })) => help::render(path, &args, cli.format, cli.programmatic),
         Some(Command::Lsp(LspArgs { command: None })) => return lsp(),
+        Some(Command::Preview(PreviewArgs {
+            command: Some(PreviewCommand::Help(args)),
+            ..
+        })) => help::render(path, &args, cli.format, cli.programmatic),
+        Some(Command::Preview(args)) => {
+            return preview::run(preview::Request {
+                graph: args.graph,
+                port: args.port,
+            });
+        }
         Some(Command::Rename(RenameArgs {
             command: Some(RenameCommand::Help(args)),
             ..
@@ -436,6 +468,7 @@ fn publish(args: PublishArgs, format: Format) -> Result<Response, Failure> {
                 PageUrls::Digest
             },
             old_url_redirects: args.redirect_old_urls,
+            every_page: false,
         },
     )
     .map_err(|error| Failure {

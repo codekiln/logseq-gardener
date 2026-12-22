@@ -19,6 +19,7 @@ fn document(path: &[&str], programmatic: bool) -> Vec<Section> {
     let lsp = path == ["lsp"];
     let rename = path == ["rename"];
     let fmt = path == ["fmt"];
+    let preview = path == ["preview"];
     let command = if version {
         "lsg version"
     } else if publish {
@@ -31,12 +32,16 @@ fn document(path: &[&str], programmatic: bool) -> Vec<Section> {
         "lsg rename"
     } else if fmt {
         "lsg fmt"
+    } else if preview {
+        "lsg preview"
     } else {
         "lsg"
     };
     let mut sections = vec![
         Section { level: 1, title: "Purpose", section: "purpose", content: if fmt {
             "Align the columns of the Markdown tables in Logseq pages and change nothing else, or check that they are aligned. lsg lsp formats a page the same way in an editor.".into()
+        } else if preview {
+            "Serve a Logseq garden's pages to a browser on this computer, rendered as lsg publish renders them, from the files on disk, so an editor can show the page being edited as the published site would show it.".into()
         } else if rename {
             "Rename a page of a Logseq garden, and every link, tag, embed and property value that names it, by changing the files on disk, as Logseq renames a page.".into()
         } else if lookup {
@@ -48,21 +53,23 @@ fn document(path: &[&str], programmatic: bool) -> Vec<Section> {
         } else if version {
             "Report the installed Logseq Gardener version. Use this when reporting a bug or identifying a build.".into()
         } else {
-            "Logseq Gardener provides a terminal interface for people and coding agents working with Logseq Markdown gardens. Use lookup to find a page's source file, lsp to serve an editor, rename to rename a page and its links, fmt to align the tables in pages, publish to generate selected local HTML pages, or version to identify the installed build.".into()
+            "Logseq Gardener provides a terminal interface for people and coding agents working with Logseq Markdown gardens. Use lookup to find a page's source file, lsp to serve an editor, preview to see a page in a browser as it would be published, rename to rename a page and its links, fmt to align the tables in pages, publish to generate selected local HTML pages, or version to identify the installed build.".into()
         }},
         Section { level: 2, title: "Usage", section: "usage", content: format!(
             "Usage: {command}{}\n       {command} help [outline | section <section> [--recursive]]\n       {command} --help\n\nOptions:\n  -h, --help          Show this documentation\n  -V, --version       Report the installed version\n  --format human|json Select output format (default: human)\n  --programmatic     Add guidance for scripts and agents\n  --no-input         Explicit noninteractive mode (the default)\n\nOutline options: --level N or --max-level N (1 through 6).\nSection option: --recursive includes descendant sections.",
-            if lookup { " NAME --graph PATH --filename-format legacy|triple-lowbar" } else if publish { " --graph PATH --output PATH --filename-format legacy|triple-lowbar [--include NAMESPACE]... [--include-all] [--exclude NAMESPACE]... [--stylesheet PATH] [--homepage TITLE] [--search] [--journals] [--readable-urls] [--redirect-old-urls] [--plugin PATH]... [--timings]" } else if version { " [--format human|json]" } else if lsp { "" } else if rename { " OLD NEW [--graph PATH] [--dry-run]" } else if fmt { " [--check] [FILE]..." } else { " [fmt | lookup | lsp | publish | rename | version]" }
+            if lookup { " NAME --graph PATH --filename-format legacy|triple-lowbar" } else if publish { " --graph PATH --output PATH --filename-format legacy|triple-lowbar [--include NAMESPACE]... [--include-all] [--exclude NAMESPACE]... [--stylesheet PATH] [--homepage TITLE] [--search] [--journals] [--readable-urls] [--redirect-old-urls] [--plugin PATH]... [--timings]" } else if version { " [--format human|json]" } else if lsp { "" } else if rename { " OLD NEW [--graph PATH] [--dry-run]" } else if preview { " [--graph PATH] [--port N]" } else if fmt { " [--check] [FILE]..." } else { " [fmt | lookup | lsp | preview | publish | rename | version]" }
         )},
-        Section { level: 2, title: "Commands", section: "commands", content: if version || publish || lookup || lsp || rename || fmt {
+        Section { level: 2, title: "Commands", section: "commands", content: if version || publish || lookup || lsp || rename || preview || fmt {
             "No child commands. Use help to read this document, help outline to list headings, or help section <section> to retrieve a heading.".into()
         } else {
-            "fmt      Align the tables in Logseq pages.\nlookup   Print the source file of a named page.\nlsp      Serve an editor over the Language Server Protocol.\npublish  Generate selected local HTML pages.\nrename   Rename a page and every link to it.\nversion  Report the installed version.\n\nUse lsg fmt help, lsg lookup help, lsg lsp help, lsg publish help, lsg rename help or lsg version help for each command's documentation. Use lsg help outline to discover headings and lsg help section <section> to read a section.".into()
+            "fmt      Align the tables in Logseq pages.\nlookup   Print the source file of a named page.\nlsp      Serve an editor over the Language Server Protocol.\npreview  Serve pages to a browser as they would be published.\npublish  Generate selected local HTML pages.\nrename   Rename a page and every link to it.\nversion  Report the installed version.\n\nUse lsg fmt help, lsg lookup help, lsg lsp help, lsg preview help, lsg publish help, lsg rename help or lsg version help for each command's documentation. Use lsg help outline to discover headings and lsg help section <section> to read a section.".into()
         }},
         Section { level: 2, title: "Behavior", section: "behavior", content: "Help displays documentation included in lsg; version reports the installed build. Both work offline and finish without prompts, a pager, or reading standard input. They leave garden files unchanged.".into() },
         Section { level: 3, title: "Permissions", section: "permissions", content: "You only need permission to run lsg.".into() },
         Section { level: 2, title: "Examples", section: "examples", content: if fmt {
             "lsg fmt --check\n\nRun inside the garden, this prints each table that is not aligned, such as pages/Fruit.md:3: table not aligned, writes nothing and exits 1. Run lsg fmt to align them; it prints each file it changes.".into()
+        } else if preview {
+            "lsg preview --graph ~/garden\n\nPrints an address such as http://127.0.0.1:40123/ on its first line and serves the garden until stopped. Open http://127.0.0.1:40123/_lsg/open?file=pages/Recipes.md in a browser to see that page; the address leads to the page's own URL, such as /Recipes/. In Neovim, the plugin's :Lsg preview and \\v start the server and open the current page.".into()
         } else if rename {
             "lsg rename --dry-run \"lsg/How To\" lsg/How-To\n\nRun inside the garden, this lists the files that renaming the namespace lsg/How To would change, and writes nothing. Run it again without --dry-run to rename the files: pages/lsg___How To___Install with mise.md becomes pages/lsg___How-To___Install with mise.md, and every [[lsg/How To/Install with mise]] becomes [[lsg/How-To/Install with mise]].".into()
         } else if lookup {
@@ -79,8 +86,8 @@ fn document(path: &[&str], programmatic: bool) -> Vec<Section> {
         Section { level: 2, title: "Output and exits", section: "output", content: "Results go to stdout and diagnostics go to stderr. JSON responses include format_version 1 and command_path. Invalid commands leave stdout empty. Exit 0 means success (including a closed downstream pipe), 2 means invalid arguments or an unknown section, and 1 means output could not be written. Redirected output contains no terminal control sequences.".into() },
     ];
     if path.is_empty() {
-        sections.iter_mut().find(|s| s.section == "behavior").unwrap().content = "Help and version work offline without prompts, a pager, or reading stdin. Lookup reads a garden and prints a page's source path. Lsp reads a garden and answers an editor's requests on stdin and stdout until the editor ends the session. Rename reads a garden and changes its files to rename a page and every link to it. Fmt aligns the tables in a garden's pages, or with --check reports the ones that are not aligned. Rename and fmt are the only commands that write to a garden. Publish reads a garden and creates a fresh HTML directory outside it, leaving source files unchanged; use lsg publish help for selectors, destination protection and rendering limitations.".into();
-        sections.iter_mut().find(|s| s.section == "permissions").unwrap().content = "Help and version only require permission to run lsg. Lookup and lsp require read access to the garden; rename and fmt also require write access. Publishing requires read access to the garden, referenced assets and any selected stylesheet, plus write access to the destination parent.".into();
+        sections.iter_mut().find(|s| s.section == "behavior").unwrap().content = "Help and version work offline without prompts, a pager, or reading stdin. Lookup reads a garden and prints a page's source path. Lsp reads a garden and answers an editor's requests on stdin and stdout until the editor ends the session. Preview reads a garden and serves its pages to a browser on 127.0.0.1 until it is stopped, writing no file. Rename reads a garden and changes its files to rename a page and every link to it. Fmt aligns the tables in a garden's pages, or with --check reports the ones that are not aligned. Rename and fmt are the only commands that write to a garden. Publish reads a garden and creates a fresh HTML directory outside it, leaving source files unchanged; use lsg publish help for selectors, destination protection and rendering limitations.".into();
+        sections.iter_mut().find(|s| s.section == "permissions").unwrap().content = "Help and version only require permission to run lsg. Lookup, lsp and preview require read access to the garden; rename and fmt also require write access. Publishing requires read access to the garden, referenced assets and any selected stylesheet, plus write access to the destination parent.".into();
     }
     if publish {
         sections
@@ -144,6 +151,24 @@ fn document(path: &[&str], programmatic: bool) -> Vec<Section> {
                 .into();
         sections.iter_mut().find(|s| s.section == "output").unwrap().content = "Prints each file the rename changes, one per line and relative to the garden: a file it edits as its path, a file it renames as OLD-PATH -> NEW-PATH, and a file a merge deletes with (deleted) after it. Then it writes the number of changed files to stderr. JSON reports format_version 1, command_path [rename], from, to, graph, dry_run, files (each with path, new_path, replacements, renamed and deleted), pages (each page file that gets a new title, with path, from and to) and merges. Exit 1 means the rename was refused or failed, with the reason on stderr: OLD matches no page, NEW is empty, holds a line break, spells a journal date or belongs to another page through an alias, a file is in the way, a journal without a file was named, or a file changed after the garden was read. A refused rename changes no file. Exit 2 means invalid arguments or no garden found.".into();
         sections.push(Section { level: 2, title: "Limitations", section: "limitations", content: "A name written in plain text, a code block or a URL keeps the old name, and so do queries and settings in logseq/config.edn other than :default-home, :favorites and :lsg/redirects. A name written with one of the page's aliases stays as written. Logseq moves a renamed favorite to the front of :favorites in lower case; lsg rename keeps its place and letter case. If writing fails part way, the files written so far keep their changes; run the command from a clean git checkout to undo with git.".into() });
+    } else if preview {
+        sections
+            .iter_mut()
+            .find(|s| s.section == "behavior")
+            .unwrap()
+            .content = format!(
+            "Serves one garden on 127.0.0.1. The garden is --graph PATH, or, without --graph, the nearest folder at or above the working directory that holds logseq/config.edn. The server listens on --port N; with --port 0, the default, the operating system picks a free port. It prepares the garden as lsg publish --include-all --journals --readable-urls would with the garden's :file/name-format, and then renders a page the first time a browser asks for it and keeps it for later requests. Every page is shown, also one that public:: false or the all-pages-public rule would withhold, because only the person who runs the preview sees it. When two files have the same page title, as when two files outside pages/ are both titled README, it leaves out every page with that title and the pages under it, prints the title on stderr, and serves every other page. GET /_lsg/open?file=PATH, with PATH absolute or relative to the garden, answers with a redirect to the page published from that file, or with a page that says why there is none. Each page loads a script that reloads it after the garden is prepared again. lsg preview watches pages/, journals/, assets/ and logseq/config.edn, and after a change, once no file has changed for 150 ms, prepares the garden again; until that finishes, pages already shown are served as they were. It writes no file. See {}.",
+            docs::page_link("lsg/How-To/Preview-a-Page-in-a-Browser")
+        );
+        sections
+            .iter_mut()
+            .find(|s| s.section == "permissions")
+            .unwrap()
+            .content =
+            "Requires read access to the garden and permission to listen on a port of 127.0.0.1."
+                .into();
+        sections.iter_mut().find(|s| s.section == "output").unwrap().content = "Prints the server's address, such as http://127.0.0.1:40123/, as the first line on stdout once it listens, then runs until stopped. Stderr reports how long each preparation of the garden took, by phase. Exit 1 means the server could not listen or watch the garden, or the garden could not be prepared; exit 2 means invalid arguments or no garden found.".into();
+        sections.push(Section { level: 2, title: "Limitations", section: "limitations", content: "Only pages that have a file are served: namespace pages, pages that only links name, All pages, the journals feed and the graph view are not yet. Search, plugins, flashcards and offline reading are left out. A change prepares the whole garden again, which takes a few seconds on a garden of about 10,000 pages; a change to a Markdown file outside pages/ and journals/ is not seen. The server listens only on 127.0.0.1 and serves anyone on this computer who knows its port.".into() });
     } else if !version && !lsp && !fmt {
         sections.iter_mut().find(|s| s.section == "output").unwrap().content = "Results go to stdout and diagnostics go to stderr. JSON responses include format_version 1 and command_path. Publish reports pages, journals, assets, withheld_pages, skipped_journals, diagnostic_count, output_directory and index_path (paths are display strings). With --timings, publish also reports how long each phase took: one stderr line in milliseconds, or timings (a list of phase and ms) and total_ms in JSON. Unsupported content with a completed site exits 0. Fatal generation failures leave stdout empty and exit 1. Exit 2 means invalid arguments or an unknown section. Output write failure exits 1; a closed downstream pipe exits 0. Redirected output contains no terminal control sequences.".into();
     }
@@ -227,6 +252,7 @@ pub fn render(
                     json!({"name": "fmt"}),
                     json!({"name": "lookup"}),
                     json!({"name": "lsp"}),
+                    json!({"name": "preview"}),
                     json!({"name": "publish"}),
                     json!({"name": "rename"}),
                     json!({"name": "version"}),
