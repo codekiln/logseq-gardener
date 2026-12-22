@@ -9,9 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.174](https://github.com/codekiln/logseq-gardener/compare/v0.0.173...v0.0.174) - 2026-12-22
 
-### Added
-
-- *(nvim)* check and uncheck a task with \d, as Logseq's checkbox does (#1498)
+- Added `\d` and `:Lsg done` to mark the task under the cursor `DONE` and open it again, as a click on Logseq's checkbox does; on a selection, `\d` finishes every open task (#1498)
+- Changed the How-To's sample custom key for today's journal from `\d` to `\T`, since `\d` is now a default (#1498)
 
 ## [0.0.173](https://github.com/codekiln/logseq-gardener/compare/v0.0.172...v0.0.173) - 2026-12-22
 
