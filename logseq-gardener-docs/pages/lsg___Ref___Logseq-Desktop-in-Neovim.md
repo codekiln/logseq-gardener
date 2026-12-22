@@ -22,4 +22,4 @@ see-also:: [[lsg/Ref/Neovim-Cheat-Sheet]], [[lsg/How-To/Edit-a-Logseq-Graph-in-N
 		  | Keyboard shortcuts | Page to come | |
 		  | Queries | Page to come | |
 		  | Assets | Page to come | |
-		  | Flashcards | Page to come | |
+		  | Flashcards: choose a deck, review and schedule cards, clozes | Partly | [[lsg/Ref/Logseq-Desktop-in-Neovim/Flashcards]] |
