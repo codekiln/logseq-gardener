@@ -1,5 +1,8 @@
-//! Replays the scores in `fixtures/logseq-srs-0.10.15.json`, which Logseq 0.10.15's own
-//! scheduling functions computed, and checks that `lsg` computes the same.
+//! Checks that `lsg` schedules a card the way Logseq 0.10.15 does. Each case in
+//! `fixtures/logseq-srs-0.10.15.json` holds the learning settings, a card's state, the
+//! optimal-factor matrix and a score, with the next state and matrix that Logseq
+//! 0.10.15's own scheduling functions computed from them. The test asks `lsg` for the
+//! next state and matrix from the same inputs.
 //! The script that recorded the fixture is
 //! `openspec/changes/archive/2026-12-21-review-flashcards-in-lazyvim/experiments/replay-logseq-srs/`.
 
