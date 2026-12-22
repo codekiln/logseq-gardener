@@ -9,9 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.168](https://github.com/codekiln/logseq-gardener/compare/v0.0.167...v0.0.168) - 2026-12-22
 
-### Fixed
-
-- *(nvim)* keep the cursor on the link when the \s split closes, and cover \s in lesson 02 (#1468)
+- Fixed the cursor leaving the link you split from when you close the split that `\s` opened (#1468)
 
 ## [0.0.167](https://github.com/codekiln/logseq-gardener/compare/v0.0.166...v0.0.167) - 2026-12-22
 
