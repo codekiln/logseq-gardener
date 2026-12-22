@@ -23,6 +23,8 @@ M.defaults = {
     replace_text = "<localleader>rt",
     replace_embed = "<localleader>re",
     task = "<localleader>t",
+    -- d for done: a click on Logseq's checkbox, which marks an open task DONE and opens a DONE one.
+    done = "<localleader>d",
     priority_a = "<localleader>a",
     priority_b = "<localleader>b",
     priority_c = "<localleader>c",

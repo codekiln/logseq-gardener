@@ -43,11 +43,12 @@ see-also:: [[lsg/Ref/Command-Line]], [[lsg/Ref/Language-Server/Performance]], [[
 				  | `\yl` | Copy the link under the cursor as a reference | **y**ank **l**ink |
 				  | `\l` | Show what you can do with the link under the cursor | **l**ink |
 				  | `\t` | Move the block to its next task state | **t**ask |
+				  | `\d` | Mark the task done, or open a done task again | **d**one |
 				  | `\a`, `\b`, `\c` | Set the block's priority | the priority's letter |
 				  | `\H` | Set the block's heading; `2\H` sets heading 2 | **H**eading, capital because `\h` is hierarchy |
 				  | `\i` | Paste the clipboard's image into `assets/` with a link | **i**mage |
 				  | `\v` | View this page in a browser, as the published site shows it | **v**iew |
-			- `\t`, `\a`, `\b`, `\c`, `\H`, `\yr` and `\ye` also work on a visual selection, for every block it touches.
+			- `\t`, `\d`, `\a`, `\b`, `\c`, `\H`, `\yr` and `\ye` also work on a visual selection, for every block it touches.
 			- In a Logseq graph buffer the plugin also adds Logseq's outline keys. `o` and Enter start a new block. `Shift-Enter` in insert mode adds a line to the block you are typing in, lined up with its text, as Logseq's Shift+Enter does. Neovim can tell `Shift-Enter` from Enter only when the terminal reports it, which kitty, WezTerm and Ghostty do and tmux does when you set `extended-keys on`; where it cannot, use `Alt-Enter`, which does the same. `Tab` and `Shift-Tab` indent and outdent a block with its children, as in Logseq: in insert mode they move the block you are typing in, in normal mode the block under the cursor, and in visual mode every block you selected. `Alt-j` and `Alt-k` move the block with its children down and up. `aO` is a text object for the block under the cursor with its children, O for outline, and `iO` for the block alone, its first line and property lines: `daO` deletes a block and its children, `yaO` copies them, and `vaO` selects them as whole lines. `diO` deletes the block alone and moves its children up into its place. `gq` wraps a long block and keeps the wrapped lines in the block.
 				- In normal mode, `2 Tab` moves the block two levels, `u` undoes the move, and `.` repeats it on another block. `>>` and `<<` still shift one line, for a line in a code block or a property.
 				- `Ctrl-o` and `Ctrl-i` still walk back and forward through the places you jumped to, as long as your terminal sends `Ctrl-i` as a key of its own. Ghostty and kitty do. Inside tmux, also add `set -g extended-keys on` to `tmux.conf`. In a terminal that sends `Ctrl-i` and `Tab` as the same key, `Ctrl-i` indents the block, as `Tab` does. On the page's properties, above the first block, `Tab` jumps forward in every terminal.
@@ -60,6 +61,7 @@ see-also:: [[lsg/Ref/Command-Line]], [[lsg/Ref/Language-Server/Performance]], [[
 				  | `:Lsg unlinked` | List this page's unlinked references in the quickfix list |
 				  | `:Lsg ref`, `:Lsg embed` | Copy a reference to the block, or an embed, or one for each block of a range |
 				  | `:Lsg task` | Move the block, or each block of a range, to its next task state |
+				  | `:Lsg done` | Mark the task done, or open a done task again, as Logseq's checkbox does |
 				  | `:Lsg priority A` | Set the priority of the block, or of each block of a range |
 				  | `:Lsg heading [1-6,auto,none]` | Set the heading of the block, or of each block of a range |
 				  | `:Lsg image` | Paste the clipboard's image into `assets/` and link it after the cursor |
@@ -74,13 +76,13 @@ see-also:: [[lsg/Ref/Command-Line]], [[lsg/Ref/Language-Server/Performance]], [[
 				      "codekiln/logseq-gardener",
 				      version = "*",
 				      opts = {
-				        keys = { journal_today = "<localleader>d", task = false },
+				        keys = { journal_today = "<localleader>T", task = false },
 				        inlay_hints = false,
 				      },
 				    },
 				  }
 				  ```
-			- The keys take the names `journal_today`, `journal_tomorrow`, `journal_yesterday`, `journal_next`, `journal_previous`, `page`, `page_beside`, `hierarchy`, `unlinked`, `ref`, `embed`, `copy_link`, `link_menu`, `link_click`, `link_split`, `link_shift_click`, `link_inside`, `link_around`, `task`, `priority_a`, `priority_b`, `priority_c`, `heading`, `image`, `preview`, `toggle_strikethrough`, `toggle_highlight`, `toggle_format` and `toggle_codelens`. These options are on unless you turn them off:
+			- The keys take the names `journal_today`, `journal_tomorrow`, `journal_yesterday`, `journal_next`, `journal_previous`, `page`, `page_beside`, `hierarchy`, `unlinked`, `ref`, `embed`, `copy_link`, `link_menu`, `link_click`, `link_split`, `link_shift_click`, `link_inside`, `link_around`, `task`, `done`, `priority_a`, `priority_b`, `priority_c`, `heading`, `image`, `preview`, `toggle_strikethrough`, `toggle_highlight`, `toggle_format` and `toggle_codelens`. These options are on unless you turn them off:
 				- `fold`: fold by block, close the blocks that write `collapsed:: true` when a page opens, and write or remove that line when a fold key closes or opens a block;
 				- `inlay_hints`: show a referenced block's text after the reference;
 				- `codelens`: show the count of pages under a namespace page on its first line;
@@ -265,6 +267,8 @@ see-also:: [[lsg/Ref/Command-Line]], [[lsg/Ref/Language-Server/Performance]], [[
 			- The step to `DONE` closes that line with the time it ended and how long it ran, `CLOCK: [2026-12-03 Thu 15:20:11]--[2026-12-03 Thu 15:45:00] =>  00:24:49`. The time comes from your computer's clock. When `:logbook/settings` sets `:with-second-support? false`, the times leave out the seconds.
 			- The server changes nothing and says why when the cursor is in the page properties above the first block, and when the block's first line is empty, a property, or the start of a code block, a quote or a table.
 			- In a range, the server leaves those blocks as they are and changes the others.
+			- To finish a task in one press, as a click on Logseq's checkbox does, press `\d`, for "done", or run `:Lsg done`. `- TODO Pear tart` becomes `- DONE Pear tart`, and a second `\d` puts back `TODO`, or `LATER` unless the graph sets `:preferred-workflow :todo`. `\d` marks `TODO`, `LATER`, `DOING`, `NOW`, `IN-PROGRESS`, `WAIT` and `WAITING` done, and on a running task it closes the clock line, as the step to `DONE` above does. Logseq shows no checkbox on a block without a marker or on a `CANCELED` task, so there the server changes nothing and says why; press `\t` to make the block a task first.
+			- Select lines with `V` and press `\d` to finish every open task among them in one change. When every task in the selection is `DONE` already, `\d` opens them all again.
 		- ### 19. Set a block's priority
 			- Logseq's `/A`, `/B` and `/C` commands write the priority `[#A]`, `[#B]` or `[#C]` into a block. Put the cursor anywhere in a block's own lines and press `\a`, `\b` or `\c`, the priority's letter, or run `:Lsg priority A`. `- TODO Pear tart` becomes `- TODO [#A] Pear tart`: the priority goes after the task marker, and after the `#` marks of a heading block. `\c` then writes `[#C]` in place of `[#A]`. Neovim leaves the buffer unsaved, and `u` takes the change back.
 			- To set the priority of several blocks at once, select their lines with `V` and press `\b`, or run `:'<,'>Lsg priority B`. Each block that has a line in the selection gets the priority, and one `u` takes the whole change back.

@@ -73,6 +73,7 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Tutorial/Neovim/L
 		  | Replace the block reference under the cursor with the block's text | `\rt` | `Ctrl-Shift-r`, or Replace with text |
 		  | Replace the block reference under the cursor with an embed | `\re` | Replace with embed |
 		  | Move a block, or each block of a selection, to its next task state | `\t` | `Ctrl-Enter` |
+		  | Mark a task done, or open a done task again | `\d` | A click on the checkbox |
 		  | Set a block's priority | `\a`, `\b`, `\c` | `/A` |
 		  | Set a block's heading, or each selected block's | `\H`, or `2\H` for heading 2 | The bullet's heading menu |
 		  | Paste the clipboard's image into `assets/` with a link | `\i` | `Ctrl-v` |

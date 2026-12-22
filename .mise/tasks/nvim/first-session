@@ -793,6 +793,15 @@ echo "screen shows the time the task ran"
 shot 08-3-done
 struck=$(expr "luaeval('vim.tbl_contains(vim.tbl_map(function(x) return x.opts and x.opts.hl_group end, vim.inspect_pos(0, $((read_line - 1)), 12).semantic_tokens), \"@lsp.mod.deprecated.markdown\")')")
 [ "$struck" = "v:true" ] || [ "$struck" = "true" ] || fail "the DONE line has no deprecated token to strike through: $struck"
+# \d, the checkbox, puts back LATER and keeps the logbook, and a second \d writes DONE again.
+type_text '\d'
+said "Mark as LATER"
+line_is "$read_line" $'\t- LATER Read [[lsg/How-To/Install-with-mise]] first'
+line_is "$((read_line + 1))" $'\t  :LOGBOOK:'
+sleep 1
+type_text '\d'
+line_is "$read_line" $'\t- DONE Read [[lsg/How-To/Install-with-mise]] first'
+case "$(expr "getline($((read_line + 2)))")" in $'\t  CLOCK: ['*']--['*'] =>  '*) ;; *) fail "\\d changed the clock line: $(expr "getline($((read_line + 2)))")";; esac
 # Step 4: <Space>uX switches the line off and on.
 strikethrough_is() {
   for _ in $(seq 1 50); do
@@ -876,4 +885,4 @@ want_end=$'\t- DONE Read [[lsg/How-To/Install-with-mise]] first\n\t  :LOGBOOK:'
 [ "$(head -n 2 "$work/journal-end")" = "$want_end" ] || fail "the journal's DONE task reads: $(cat "$work/journal-end")"
 want_tail=$'- Sketch of the plan: ![image.png](../assets/'"$asset)"$'\n- LATER [#A] Ask Sam which page to read next\n- LATER [#B] Write the first page of the project log\n- {{query (task LATER NOW)}}'
 [ "$(tail -n 4 "$journal")" = "$want_tail" ] || fail "the journal ends with: $(tail -n 4 "$journal")"
-echo "lesson 08: \\t through LATER, NOW and DONE with the logbook, <Space>uX, \\t on a selection, \\a, \\c, :Lsg priority, gr on a query and :wall all work"
+echo "lesson 08: \\t through LATER, NOW and DONE with the logbook, \\d off and on again, <Space>uX, \\t on a selection, \\a, \\c, :Lsg priority, gr on a query and :wall all work"

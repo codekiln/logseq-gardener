@@ -1,5 +1,5 @@
 -- The plugin with changed options, on pages/Recipes.md of a copy of the LSP fixture garden:
--- `keys = { journal_today = "<localleader>d", task = false, link_next = false, link_previous = false }`, `fold = false`,
+-- `keys = { journal_today = "<localleader>T", task = false, link_next = false, link_previous = false }`, `fold = false`,
 -- `inlay_hints = false`, `editing = false` and `strikethrough = false`. Run by `mise run lsp:nvim-check`.
 local function fail(message)
   io.stderr:write("error: " .. message .. "\n")
@@ -12,8 +12,8 @@ if not vim.wait(20000, function()
 end, 50) then
   fail("no logseq_gardener client attached")
 end
-if vim.fn.maparg("\\d", "n", false, true).desc ~= "Today's journal" then
-  fail("\\d is not today's journal")
+if vim.fn.maparg("\\T", "n", false, true).desc ~= "Today's journal" then
+  fail("\\T is not today's journal")
 end
 if vim.fn.maparg("\\jj", "n") ~= "" or vim.fn.maparg("\\t", "n") ~= "" then
   fail("\\jj or \\t is still mapped")
@@ -40,5 +40,5 @@ if vim.fn.synIDattr(vim.fn.synIDtrans(vim.fn.hlID("@lsp.mod.deprecated.rust")), 
   fail("with strikethrough = false, Rust's deprecated tokens lost their line")
 end
 io.stdout:write("with strikethrough = false, a DONE block's first line has no line through it and Rust's deprecated tokens keep theirs\n")
-io.stdout:write("with changed options, \\d opens today's journal, \\jj, \\t, ]r and [r are unmapped, folds come from Tree-sitter, inlay hints are off and <Tab> keeps its meaning\n")
+io.stdout:write("with changed options, \\T opens today's journal, \\jj, \\t, ]r and [r are unmapped, folds come from Tree-sitter, inlay hints are off and <Tab> keeps its meaning\n")
 vim.cmd("qall!")
