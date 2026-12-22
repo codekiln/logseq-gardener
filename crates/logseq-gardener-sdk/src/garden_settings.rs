@@ -102,6 +102,9 @@ pub struct GardenSettings {
     /// `:lsg/url-safe-page-names`: the language server warns about a page name that is not
     /// URL-safe. Off unless the key is `true`.
     pub url_safe_page_names: bool,
+    /// `:srs/learning-fraction` and `:srs/initial-interval`, which Logseq's flashcard
+    /// scheduler reads, checked as Logseq checks them.
+    pub srs: crate::card_schedule::SrsSettings,
 }
 
 /// The rows a page's Hierarchy lists, read from `:lsg/hierarchy-rows`.
@@ -156,6 +159,7 @@ impl Default for GardenSettings {
             journal_template: None,
             hierarchy_rows: HierarchyRows::Logseq,
             url_safe_page_names: false,
+            srs: crate::card_schedule::SrsSettings::default(),
         }
     }
 }
@@ -231,6 +235,7 @@ impl GardenSettings {
             }
         };
         let mut diagnostics = Vec::new();
+        let (mut learning_fraction, mut initial_interval) = (None, None);
         for (key, value) in pairs {
             let Form::Atom(key) = key else {
                 continue;
@@ -310,6 +315,18 @@ impl GardenSettings {
                         _ => diagnostics.push(format!(
                             "Language server setting {key} is not a boolean; using false"
                         )),
+                    }
+                    continue;
+                }
+                ":srs/learning-fraction" | ":srs/initial-interval" => {
+                    let number = match value {
+                        Form::Atom(ref v) => v.parse::<f64>().ok().filter(|n| n.is_finite()),
+                        _ => None,
+                    };
+                    if key == ":srs/learning-fraction" {
+                        learning_fraction = number;
+                    } else {
+                        initial_interval = number;
                     }
                     continue;
                 }
@@ -462,6 +479,8 @@ impl GardenSettings {
                 }
             }
         }
+        settings.srs =
+            crate::card_schedule::SrsSettings::from_values(learning_fraction, initial_interval);
         (settings, diagnostics)
     }
 }
@@ -1362,6 +1381,10 @@ mod tests {
 
     #[test]
     fn reads_graph_settings_forces_and_the_graph_shortcut() {
+        let (srs, _) =
+            GardenSettings::parse("{:srs/initial-interval 2 :srs/learning-fraction 1.5}");
+        assert_eq!(srs.srs.initial_interval, 2.0);
+        assert_eq!(srs.srs.learning_fraction, 0.5);
         let (settings, diagnostics) = GardenSettings::parse("{}");
         assert_eq!(settings.graph, GraphSettings::default());
         assert!(!settings.graph.journals && !settings.graph.orphan_pages);
