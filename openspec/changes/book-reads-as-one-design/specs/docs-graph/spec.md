@@ -91,7 +91,7 @@ A reader reads a lesson in a LazyVim window half as wide as the screen, about 86
 
 #### Scenario: A picker drawing wider than the window
 
-- **WHEN** lesson 04 draws the Keymaps picker and its preview side by side in a code block 94 columns wide
+- **WHEN** lesson 04 has a code block with a drawing of the Keymaps picker and its preview side by side, 94 columns wide
 - **THEN** `mise run docs:check` fails and names the page, each line of the drawing and its width
 
 #### Scenario: A long command
