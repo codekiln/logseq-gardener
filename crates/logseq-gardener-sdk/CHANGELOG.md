@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.161](https://github.com/codekiln/logseq-gardener/compare/v0.0.160...v0.0.161) - 2026-12-22
+
+### Added
+
+- *(nvim)* review a Logseq flashcard deck from LazyVim (#1428)
+
 ## [0.0.154](https://github.com/codekiln/logseq-gardener/compare/v0.0.153...v0.0.154) - 2026-12-20
 
 ### Added
