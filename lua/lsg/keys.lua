@@ -33,6 +33,15 @@ M.actions = {
     "lsg.pageNames",
   },
   hierarchy = { "n", cmd("Lsg hierarchy"), "Pages under this page", "lsg.namespacePages" },
+  -- With a count, searches the namespace that many levels above the page.
+  search = {
+    "n",
+    function()
+      require("lsg.commands").search(nil, vim.v.count)
+    end,
+    "Search this namespace",
+    "lsg.namespaceFiles",
+  },
   unlinked = { "n", cmd("Lsg unlinked"), "Unlinked references", "lsg.unlinkedReferences" },
   -- In visual mode, one reference or embed for each selected block.
   ref = { { "n", "x" }, ":Lsg ref<cr>", "Copy block reference", "lsg.blockReference" },
@@ -123,6 +132,8 @@ M.actions = {
     end,
     "Open the clicked Logseq link",
   },
+  -- Writes a Markdown link from the selection, as Logseq's `mod+l` does. `:` adds the `'<,'>`.
+  link_selection = { "x", ":Lsg link<cr>", "Link the selection" },
   link_split = { "n", cmd("Lsg split"), "Open link in a split beside" },
   -- The `<LeftMouse>` first puts the cursor where the Shift-click landed, in place of Neovim's own
   -- Shift-click, which extends a selection.

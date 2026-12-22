@@ -19,13 +19,13 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]]
 			- Covers: `gr`, `\u`, `:Lsg unlinked`, `\h`, `:Lsg hierarchy`
 		- 04 Find a Page, a Keymap and a Fold: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/04-Find-a-Page-a-Keymap-and-a-Fold]]
 			- Practice: find your way around a large garden.
-			- Covers: `<Space>sk`, `\p`, `\P`, `:Lsg page`, `<Space>ss`, `<Space>sS`, `za`, `zc`, `zo`, `zA`, `zC`, `zO`, `zM`, `zR`, `\z`, `\Z`, `:Lsg zoom`
+			- Covers: `<Space>sk`, `\p`, `\P`, `:Lsg page`, `<Space>ss`, `<Space>sS`, `\/`, `:Lsg search`, `za`, `zc`, `zo`, `zA`, `zC`, `zO`, `zM`, `zR`, `\z`, `\Z`, `:Lsg zoom`
 		- 05 Capture and Nest a Thought: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/05-Capture-and-Nest-a-Thought]]
 			- Practice: write today's note.
 			- Covers: `\jj`, `\jy`, `\jt`, `]j`, `[j`, `:Lsg journal`, `<CR>`, `o`, `<Tab>`, `<S-Tab>`, `<A-j>`, `<A-k>`, `aO`, `iO`, `\H`, `:Lsg heading`, `gq`, `:wall`
 		- 06 Link the Things You Keep: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/06-Link-the-Things-You-Keep]]
 			- Practice: connect a note to a project or a person.
-			- Covers: `[[`, `ar`, `ir`, `]r`, `[r`, `\yl`, `\l`
+			- Covers: `[[`, `ar`, `ir`, `]r`, `[r`, `\yl`, `\l`, `:Lsg link`
 		- 07 Tag and Reference Blocks: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/07-Tag-and-Reference-Blocks]]
 			- Practice: reuse a thought in another place.
 			- Covers: `tags::`, `\yr`, `:Lsg ref`, `\rt`, `\re`, `:Lsg replace`, `\ye`, `:Lsg embed`, `\i`, `:Lsg image`
@@ -103,7 +103,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]]
 		- 22. Say where each feature comes from
 			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: source labels from [PR #1195 · start the LazyVim Logseq book in the reader's own setup](https://github.com/codekiln/logseq-gardener/pull/1195), now with a link, as the style rule [Link the source of every claim about an editor](https://github.com/codekiln/logseq-gardener/blob/main/experiments/neovim-tutorial/book-style.md#link-the-source-of-every-claim-about-an-editor) asks.
 		- 23. `<Space>sk` deserves its own heading and drawing
-			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/04-Find-a-Page-a-Keymap-and-a-Fold]], whose step 1 gives `<Space>sk` its own heading and a drawing of the picker.
+			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/04-Find-a-Page-a-Keymap-and-a-Fold]], whose step 1 gives `<Space>sk` its own heading and says what to look for in the picker. The drawing of the picker came out of step 1 because it wrapped and fell apart in a half-width window, where codekiln found it hard to read (entry 69).
 		- 24. Nobody cares about "a server"
 			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: the style rule [Use the reader's words](https://github.com/codekiln/logseq-gardener/blob/main/experiments/neovim-tutorial/book-style.md#use-the-readers-words): a writer names the language server in a lesson only where the reader has to act on it, such as when it isn't running.
 		- 25. "read a page" isn't a learning goal
@@ -186,3 +186,5 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]]
 			- codekiln said this to an agent session on 2026-12-18. Answered by: Follow Links Between Pages becomes lesson 02, Follow a Link and Come Back, and the style rule [Write a page of the graph as a link](https://github.com/codekiln/logseq-gardener/blob/main/experiments/neovim-tutorial/book-style.md#write-a-page-of-the-graph-as-a-link): the lessons live in the docs graph with real links, so no step asks the reader to copy it.
 		- 64. "oh yeah, and if I click on a logseq page link, .. should that open a new buffer? i think that could be pretty cool."
 			- codekiln said this to an agent session on 2026-12-18. Answered by: Follow Links Between Pages, which becomes lesson 02, has the reader press `gd` on a link to open the page in the same window and `Ctrl-o` to come back. Opening a link by clicking it is outside the book, in [Issue #1206 · Open a linked page by clicking its link in Neovim](https://github.com/codekiln/logseq-gardener/issues/1206).
+		- 69. Lesson 04's drawing of the Keymaps picker, read in a half-width Neovim window: "hard to read."
+			- codekiln said this to an agent session on 2026-12-22; see [Issue #1519 · Book: replace screen drawings that wrap in a half-width window, and check line width in lessons](https://github.com/codekiln/logseq-gardener/issues/1519). Answered by: lesson 04 step 1 says what to look for in the real picker in place of the drawing, and the style rule [Fit every drawing in a half-width window](https://github.com/codekiln/logseq-gardener/blob/main/experiments/neovim-tutorial/book-style.md#fit-every-drawing-in-a-half-width-window), which `mise run docs:check` enforces: each line of a drawing in a lesson's code block fits in 80 columns, counting a tab as 2.

@@ -11,6 +11,8 @@
 //! answers with the blocks of other pages that name a page without linking it.
 //! `lsg.namespacePages` answers with the pages under a page, as its code lens counts them,
 //! and `lsg.namespace` with a page's parent and the pages one level under it.
+//! `lsg.namespaceFiles` answers with the files of a page and every page under it, for a
+//! search of one namespace's text.
 //! `lsg.openPage` shows a page by its name, an alias or the file Logseq would create for
 //! it, and `lsg.pageNames` answers with the names that complete a typed page name.
 //! `lsg.assetLink` answers with the file in `assets/` and the link Logseq would write for a
@@ -22,9 +24,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use logseq_gardener_sdk::index::{
-    BlockIdWrite, CompletionContext, CompletionKind, Heading, HeadingStep, LineIndex, Occurrence,
-    OccurrenceKind, PlacedPage, Priority, PriorityStep, RelativeDay, Replacement, SourceRange,
-    Target, TaskStep, id_line_edit,
+    BlockIdWrite, CompletionContext, CompletionKind, Heading, HeadingStep, LineIndex,
+    NamespaceStart, Occurrence, OccurrenceKind, PlacedPage, Priority, PriorityStep, RelativeDay,
+    Replacement, SourceRange, Target, TaskStep, id_line_edit,
 };
 use logseq_gardener_sdk::journals::{JournalDate, parse_journal_reference};
 use logseq_gardener_sdk::pasted_assets::{pasted_file_name, pasted_link};
@@ -55,6 +57,7 @@ pub(crate) const SET_HEADING: &str = "lsg.setHeading";
 pub(crate) const UNLINKED_REFERENCES: &str = "lsg.unlinkedReferences";
 pub(crate) const NAMESPACE_PAGES: &str = "lsg.namespacePages";
 pub(crate) const NAMESPACE: &str = "lsg.namespace";
+pub(crate) const NAMESPACE_FILES: &str = "lsg.namespaceFiles";
 pub(crate) const OPEN_PAGE: &str = "lsg.openPage";
 pub(crate) const PAGE_NAMES: &str = "lsg.pageNames";
 pub(crate) const ASSET_LINK: &str = "lsg.assetLink";
@@ -73,6 +76,7 @@ pub(crate) fn options() -> ExecuteCommandOptions {
             UNLINKED_REFERENCES.to_owned(),
             NAMESPACE_PAGES.to_owned(),
             NAMESPACE.to_owned(),
+            NAMESPACE_FILES.to_owned(),
             OPEN_PAGE.to_owned(),
             PAGE_NAMES.to_owned(),
             ASSET_LINK.to_owned(),
@@ -126,6 +130,7 @@ pub(crate) fn execute_command(
         UNLINKED_REFERENCES => unlinked_references(server, params.arguments),
         NAMESPACE_PAGES => namespace_pages(server, params.arguments),
         NAMESPACE => namespace(server, params.arguments),
+        NAMESPACE_FILES => namespace_files(server, params.arguments),
         OPEN_PAGE => open_page(server, params.arguments),
         PAGE_NAMES => page_names(server, params.arguments),
         ASSET_LINK => asset_link(server, params.arguments),
@@ -301,6 +306,53 @@ fn namespace(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>
         "parent": place.parent.as_ref().map(page),
         "children": children,
     })))
+}
+
+/// The argument of `lsg.namespaceFiles`.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct NamespaceFilesArgument {
+    name: Option<String>,
+    text_document: Option<TextDocumentIdentifier>,
+    #[serde(default)]
+    up: usize,
+}
+
+/// Find the page from `name`, or the page `textDocument` holds, go `up` levels above it,
+/// and answer with that namespace's files: the namespace page's own file, then each file
+/// under it. Null for a journal, a document with no title, or a document outside the garden.
+fn namespace_files(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>> {
+    let argument: NamespaceFilesArgument = arguments
+        .into_iter()
+        .next()
+        .and_then(|value| serde_json::from_value(value).ok())
+        .ok_or_else(|| {
+            invalid(format!(
+                "{NAMESPACE_FILES} takes one argument with a name or a textDocument"
+            ))
+        })?;
+    let path = match (&argument.name, &argument.text_document) {
+        (Some(_), _) => None,
+        (None, Some(document)) => match server.paths.relative_uri(document.uri.as_str()) {
+            Some(path) => Some(path),
+            None => return Ok(Some(Value::Null)),
+        },
+        (None, None) => return Ok(Some(Value::Null)),
+    };
+    let start = match (&argument.name, &path) {
+        (Some(name), _) => NamespaceStart::Name(name),
+        (None, Some(path)) => NamespaceStart::Document(path),
+        (None, None) => return Ok(Some(Value::Null)),
+    };
+    let Some(found) = server.index.namespace_files(start, argument.up) else {
+        return Ok(Some(Value::Null));
+    };
+    let files: Vec<String> = found
+        .paths
+        .iter()
+        .map(|path| server.paths.uri(path).to_string())
+        .collect();
+    Ok(Some(json!({ "name": found.name, "files": files })))
 }
 
 /// The location of the first mention in each block of another page that names the page at a

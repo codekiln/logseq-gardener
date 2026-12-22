@@ -260,10 +260,11 @@ for action, key in pairs(require("lsg").defaults.keys) do
     if found ~= "" then
       fail(("the default key for %s, %s, meets a LazyVim key: %s"):format(action, key, found))
     end
-    -- The `<localleader>` keys that also act on a visual selection, such as `\t`, `\yr` and `\H`.
+    -- The `<localleader>` keys that also act on a visual selection, such as `\t`, `\yr`, `\H` and `\l`.
     local spec = require("lsg.keys").actions[action]
     local modes = spec and spec[1]
-    if type(modes) == "table" and vim.list_contains(modes, "x") and vim.startswith(key, "<localleader>") then
+    modes = type(modes) == "table" and modes or { modes }
+    if vim.list_contains(modes, "x") and vim.startswith(key, "<localleader>") then
       found = vim.fn.mapcheck(lhs, "x")
       if found ~= "" then
         fail(("the default visual key for %s, %s, meets a LazyVim key: %s"):format(action, key, found))

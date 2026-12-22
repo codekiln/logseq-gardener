@@ -46,6 +46,7 @@ mod hints;
 mod hover;
 mod lines;
 mod logbook;
+mod namespace_files;
 mod namespace_lens;
 mod namespace_macros;
 mod namespace_place;
@@ -105,6 +106,7 @@ pub use hover::{
 };
 pub use lines::{LineIndex, LinePosition};
 pub use logbook::{ClockSummary, ClockTime, SUMMARY_CLOCK_LINES};
+pub use namespace_files::{NamespaceFiles, NamespaceStart};
 pub use namespace_lens::{LensPage, NamespaceLens};
 pub use namespace_macros::{NamespaceMacro, NamespacePage, NamespaceTree, namespace_macro_at};
 pub use namespace_place::{NamespacePlace, PlacedChild, PlacedPage};

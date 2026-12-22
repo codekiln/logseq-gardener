@@ -339,6 +339,16 @@ A lesson's "Where you are" is the state the previous lesson ends in: the same pr
 
 Describe only what the screen shows when `mise run nvim:first-session` plays the step in LazyVim. When a known bug can change the screen, say what the reader may see instead and what to do, and link the issue.
 
+### Fit every drawing in a half-width window
+
+The reader reads a lesson in a LazyVim window half as wide as the screen, often beside the page they edit, with about 86 columns for text. A drawing in a code block that is wider than that wraps, its boxes fall apart, and the text inside them is lost. codekiln, reading lesson 04's drawing of the Keymaps picker that way: "hard to read."
+
+- When the reader has the real screen in front of them at that step, such as an open picker, leave the drawing out and say in a sentence or two what to look for on it: "The first row of the list is the keymap `\u`, Unlinked references."
+- Keep a drawing only when it shows something the reader can't see yet, such as the reading layout before they set it up. Make each line of the drawing fit in 80 columns, the width `gqq` wraps a block to in a graph. Count the outline indent in front of the line too, with each tab as 2 columns, LazyVim's `tabstop`.
+- A long line of plain text, such as a command or a block's text, can wrap; its meaning survives.
+
+`mise run docs:check` fails when a line of a drawing in a Neovim tutorial's code block is wider than 80 columns. The check counts a line as part of a drawing when the line holds a box-drawing character, an arrow or a geometric shape, or lines up words in columns with three or more spaces. It ignores the `│` indent guides at the start of a line, which LazyVim draws for a nested block.
+
 ### Check new text against the feedback ledger
 
 The book plan page keeps a ledger of every comment codekiln has made on the book, with the lesson or rule that answers it. Before a book pull request merges, read each entry against the new text and record the check in the pull request, so a problem codekiln flagged once doesn't come back.

@@ -12,11 +12,12 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 		- A Logseq [[lsg/Graph]]. If you've never used Logseq: a graph is a folder of notes, called a graph because its pages link to each other. It looks like this:
 			- ```text
 			  your-graph/
-			    logseq/config.edn   the graph's settings; its presence marks the folder as a graph
+			    logseq/config.edn   the graph's settings
 			    pages/              one Markdown file per page
 			    journals/           one Markdown file per day
 			  ```
-		- Each file is an outline: every line starts with `- `, and a line indented under another belongs to it. Logseq calls each of those lines a [[lsg/Block]].
+		- logseq-gardener treats a folder as a graph when the folder holds `logseq/config.edn`.
+		- Each Markdown file is an outline: every line starts with `- `, and a line indented under another belongs to it. Logseq calls each of those lines a [[lsg/Block]].
 		- If you don't have a graph yet, you can still install the plugin and read the Navigate lessons, which use this documentation graph. When you reach [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/05-Capture-and-Nest-a-Thought]], the first lesson where you write in a graph, it shows how to set up a practice copy.
 	- ## Learning Goals
 		- You'll have your Logseq notes open in the editor you already live in, so you never have to switch apps to follow a thought.
