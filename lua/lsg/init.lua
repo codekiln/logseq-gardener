@@ -16,6 +16,7 @@ M.defaults = {
     page = "<localleader>p",
     page_beside = "<localleader>P",
     hierarchy = "<localleader>h",
+    search = "<localleader>/",
     unlinked = "<localleader>u",
     ref = "<localleader>yr",
     embed = "<localleader>ye",
