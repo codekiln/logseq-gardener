@@ -25,6 +25,10 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Tutorial/Neovim/L
 		  | Jump to the next or previous mention in this page | `]]` and `[[` | |
 		  | Find a page or journal by part of its name | `<Space>sS` | Search |
 		  | List this page's blocks as a tree | `<Space>ss` | |
+		  | Find text in every page and journal | `<Space>/` | Search, then Blocks |
+		  | Find text in this page | `/`, then `n` and `N`, or `<Space>sb` for a picker | Search in page |
+		  | Open a page you opened recently | `<Space>fR` | Recent |
+		  | Open a picker's choice in a split beside the page | `Ctrl-v` in the picker | Shift-Enter in search |
 		  | Open a Markdown link or a URL in your browser | `gx` | Click the link |
 		  | Open the YouTube video of a `{{youtube-timestamp}}` at its time | `gx` | Click the timestamp |
 		  | Open a file in `assets/` that a link or image names | `gx` | Click the link |

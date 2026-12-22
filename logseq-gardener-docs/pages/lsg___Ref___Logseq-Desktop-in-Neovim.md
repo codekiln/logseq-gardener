@@ -17,9 +17,9 @@ see-also:: [[lsg/Ref/Neovim-Cheat-Sheet]], [[lsg/How-To/Edit-a-Logseq-Graph-in-N
 		  | Block references and embeds: copy, search, follow, preview, count, and embed blocks and pages | Partly | [[lsg/Ref/Logseq-Desktop-in-Neovim/Block-References-and-Embeds]] |
 		  | Tags: write, complete, follow and rename tags, and list the blocks and pages that have a tag | Partly | [[lsg/Ref/Logseq-Desktop-in-Neovim/Tags]] |
 		  | Journals: open today's journal, step between days, link dates, journal formats and templates | Partly | [[lsg/Ref/Logseq-Desktop-in-Neovim/Journals]] |
-		  | Search | Page to come | |
-		  | The right sidebar | Page to come | |
+		  | Search: find a page or block, search this page, create a page and go back to a recent page | Partly | [[lsg/Ref/Logseq-Desktop-in-Neovim/Search]] |
+		  | The right sidebar: open a page, block or search result beside the page, and the Contents, Page graph and Help panels | Partly | [[lsg/Ref/Logseq-Desktop-in-Neovim/Right-Sidebar]] |
 		  | Keyboard shortcuts | Page to come | |
 		  | Queries | Page to come | |
-		  | Assets | Page to come | |
+		  | Assets: paste an image, show, open and link a file, add any file, and read a PDF | Partly | [[lsg/Ref/Logseq-Desktop-in-Neovim/Assets]] |
 		  | Flashcards | Page to come | |
