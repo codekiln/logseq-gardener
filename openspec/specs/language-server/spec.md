@@ -48,12 +48,12 @@ The server SHALL answer `initialize` before it reads any page, and SHALL load th
 
 ### Requirement: Advertised capabilities
 
-The `initialize` response SHALL advertise incremental text document synchronization with open and close notifications, the negotiated position encoding, and the definition, references, hover, folding range, document symbol and workspace symbol providers. It SHALL advertise no document formatting, range formatting or on-type formatting.
+The `initialize` response SHALL advertise incremental text document synchronization with open and close notifications, the negotiated position encoding, and the definition, references, hover, folding range, document symbol, workspace symbol, document formatting and range formatting providers. It SHALL advertise no on-type formatting.
 
 #### Scenario: Read the capabilities
 
 - **WHEN** a client reads the `initialize` response
-- **THEN** `textDocumentSync` asks for incremental changes, `definitionProvider`, `referencesProvider`, `hoverProvider`, `foldingRangeProvider`, `documentSymbolProvider` and `workspaceSymbolProvider` are true, and no formatting provider is present
+- **THEN** `textDocumentSync` asks for incremental changes, `definitionProvider`, `referencesProvider`, `hoverProvider`, `foldingRangeProvider`, `documentSymbolProvider`, `workspaceSymbolProvider`, `documentFormattingProvider` and `documentRangeFormattingProvider` are true, and no on-type formatting provider is present
 
 ### Requirement: Position encoding
 
@@ -2726,3 +2726,17 @@ The server SHALL offer neither action for a `((id))` inside an embed or a labell
 
 - **WHEN** a client asks on plain text, on the `((id))` of `{{embed ((id))}}` or `[label](((id)))`, or on a reference to an id no block writes
 - **THEN** the answer holds neither action
+
+### Requirement: Format a page
+
+The server SHALL answer `textDocument/formatting` with the edits of the SDK's `format` module for the document's current text, in the negotiated position encoding, and with an empty list when nothing changes. It SHALL answer `textDocument/rangeFormatting` with the edits for each table that has a line in the range. The server SHALL ignore the request's formatting options, such as `tabSize` and `insertSpaces`, because a Logseq page keeps the indentation it was written with.
+
+#### Scenario: Format an open page
+
+- **WHEN** a client opens a page holding a ragged table inside a bullet and sends `textDocument/formatting` with `insertSpaces: true`
+- **THEN** the server answers with one edit that replaces the table's lines with the aligned table, and the bullet's tab stays
+
+#### Scenario: Format a range
+
+- **WHEN** a page holds two ragged tables and the client sends `textDocument/rangeFormatting` for a range inside the second
+- **THEN** the server answers with one edit, for the second table
