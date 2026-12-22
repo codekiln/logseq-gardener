@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-#MISE description="Test when work:claim takes over an existing claim/<issue> branch"
+#MISE description="Test when work:claim takes over an existing claim/<issue> branch, and which pull requests count as a claim"
 #USAGE flag "-h --help" help="Show task help"
 set -euo pipefail
 
 # Runs work:claim against a stand-in for gh that answers from fixed GitHub data and records every
-# call, so the test needs no network and changes nothing on GitHub. In each case issue #7 is open
-# and unassigned, has no pull request, and already has a claim/7 branch, and its history holds a
-# "status: in progress" label event from long ago.
+# call, so the test needs no network and changes nothing on GitHub. In the takeover cases, issue #7
+# is open and unassigned, has no pull request, and already has a claim/7 branch, and its history
+# holds a "status: in progress" label event from long ago.
 
 task="$(git rev-parse --show-toplevel)/.mise/tasks/work/claim"
 dir=$(mktemp -d)
@@ -26,12 +26,13 @@ case "$*" in
   "issue view 7 "*"--json state "*) answer '{"state":"OPEN"}' ;;
   "issue view 7 "*"--json assignees "*) answer '{"assignees":[]}' ;;
   "issue view 7 "*"--json labels "*) answer "{\"labels\":$STUB_LABELS}" ;;
-  "pr list "*) answer '[]' ;;
+  "pr list "*) answer "${STUB_PRS:-[]}" ;;
   "api repos/"*"/git/matching-refs/heads/ "*) answer '[{"ref":"refs/heads/main"},{"ref":"refs/heads/claim/7"}]' ;;
   "api repos/"*"/git/ref/heads/main "*) answer '{"object":{"sha":"abc123"}}' ;;
   "api repos/"*"/issues/7/events "*)
     answer '[{"event":"labeled","label":{"name":"status: in progress"},"created_at":"2020-01-01T00:00:00Z"},{"event":"unlabeled","label":{"name":"status: in progress"},"created_at":"2020-01-02T00:00:00Z"}]' ;;
   "api -X POST "*)
+    [ -n "${STUB_CREATE_OK:-}" ] && exit 0
     # The first create fails because claim/7 exists; a create after a takeover succeeds.
     if [ -e "$STUB_DIR/created-once" ]; then exit 0; fi
     touch "$STUB_DIR/created-once"
@@ -66,3 +67,39 @@ grep -q -- "-X DELETE repos/codekiln/logseq-gardener/git/refs/heads/claim/7" "$d
   echo "work:claim did not take over an abandoned claim/7 branch" >&2
   exit 1
 }
+
+# work:claim counts an open pull request as a claim only when the pull request links the issue. In
+# each case below, the stand-in for gh reports one open pull request and lets work:claim create
+# claim/7, so when work:claim refuses #7, that pull request is the reason.
+claim_with_pr() {
+  rm -f "$dir/calls"
+  STUB_DIR="$dir" STUB_LABELS='[]' STUB_CREATE_OK=1 STUB_PRS="$1" PATH="$dir:$PATH" "$task" 7 >/dev/null 2>"$dir/stderr"
+}
+pr() { jq -n --arg body "$1" --arg head "$2" --argjson closes "$3" \
+  '[{number: 9, url: "https://example.test/pull/9", body: $body, headRefName: $head,
+     closingIssuesReferences: [$closes[] | {number: .}]}]'; }
+
+# work:claim claims #7 when the only open pull request mentions #7 in passing. PR #1271, the plan for the
+# LazyVim Logseq book, mentioned issue #1062 (rename the docs pages to hyphenated names) this way, and
+# work:claim refused #1062 to every session: https://github.com/codekiln/logseq-gardener/issues/1308
+claim_with_pr "$(pr 'The renames are still in progress under #7 and #70.' 'ghi-12-plan' '[]')" || {
+  echo "work:claim refused #7 because a pull request only mentions it" >&2; cat "$dir/stderr" >&2; exit 1; }
+
+for linked in \
+  "$(pr 'Closes #7' 'ghi-12-fix' '[]')" \
+  "$(pr $'Some work.\n\n- Refs #7' 'ghi-12-fix' '[]')" \
+  "$(pr 'fixes #7.' 'ghi-12-fix' '[]')" \
+  "$(pr 'No keyword here.' 'ghi-12-fix' '[7]')" \
+  "$(pr 'No keyword here.' 'ghi-7-fix' '[]')"; do
+  if claim_with_pr "$linked"; then
+    echo "work:claim claimed #7 although an open pull request links it: $linked" >&2
+    exit 1
+  fi
+  grep -q "already has an open pull request" "$dir/stderr" || { cat "$dir/stderr" >&2; exit 1; }
+done
+
+# work:claim claims #7 when the open pull request closes #70, because the number after Closes must match the whole issue number.
+claim_with_pr "$(pr 'Closes #70' 'ghi-70-fix' '[70]')" || {
+  echo "work:claim took Closes #70 as a link to #7" >&2; cat "$dir/stderr" >&2; exit 1; }
+
+echo "work:claim-test passed"

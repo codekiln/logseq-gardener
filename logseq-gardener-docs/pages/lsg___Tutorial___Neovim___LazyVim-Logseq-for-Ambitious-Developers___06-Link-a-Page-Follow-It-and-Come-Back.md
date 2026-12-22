@@ -13,11 +13,13 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 		- You'll peek at a linked page without losing your place, jump into it, come back, and see every page that mentions it.
 	- ## Steps
 		- ### Where you are
-			- In Neovim, in your graph's folder, with today's journal open, in Normal mode: the bottom left shows `NORMAL`. If it shows `INSERT`, press `Esc`. The tab bar shows today's date, and the journal ends with the two blocks you wrote in lesson 02:
+			- In Neovim, in your graph's folder, with today's journal open, in Normal mode: the bottom left shows `NORMAL`. If it shows `INSERT`, press `Esc`. The tab bar shows today's date, and the journal ends with the blocks you wrote in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/05-Capture-and-Nest-a-Thought]]:
 				- ```text
 				    2026_12_17.md
 				  - Capture a thought
 				  │ - Nest this under it
+				  - Keep a long thought in one block, even when it runs past the right edge of
+				    the window
 				  ```
 			- If you read the lessons in a LazyVim split, this lesson is in the right window, and your cursor is in the left one. Press `Ctrl-w h` (Vim) if it isn't.
 			- If your screen shows something else, open Neovim in your graph and press `\jj` (logseq-gardener) to open today's journal:
@@ -25,7 +27,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				  cd ~/path/to/your-graph
 				  nvim pages/your-page.md
 				  ```
-			- If the two blocks are gone, write them again at the end of the journal: `- Capture a thought`, and `- Nest this under it` nested under it with `Tab`.
+			- If the blocks from lesson 05 are gone, write `- Capture a thought` and `- Nest this under it` again at the end of the journal, with `- Nest this under it` nested under it with `Tab`.
 		- ### 1. Link a page that exists
 			- Think of a page you know is in your graph. Put the cursor on the line `- Nest this under it`, press `A`, and type ` and read [[` and the first few letters of that page's name. As you type, a menu lists the pages whose names match:
 				- ```text
@@ -58,6 +60,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			- Press `gd` on `Weekend Plan` again, then `gr`, which [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/03-See-What-Links-Here]] covers. It jumps to the line `- Nest this under it and read … [[Weekend Plan]]` in today's journal, because that's the only place that links to `Weekend Plan`. With more links, a list opens and you choose.
 		- ### 6. Copy the link and see what else you can do with it
 			- Put the cursor inside `Weekend Plan` again and type `yar` (logseq-gardener). Vim reads it as **y**ank **a**round **r**eference: `a` takes the whole object, and `r` is the object lsg adds for a link, named for what Logseq calls a link, a page reference. LazyVim flashes `[[Weekend Plan]]` to show what it copied, and `p` would paste it, as with any yank. `yir`, **i**nside, copies only `Weekend Plan`.
+			- To reach a link without aiming the cursor, press `gg` to go to the top of the journal, then `]r` (logseq-gardener), next **r**eference, the same `r` as in `yar`. The cursor jumps to the first link and selects all of it, as `var` would. Press `]r` again for the following link, or `[r` to go back one. Past the last link it wraps to the first and says so, as `n` does after a search. The selection is ready for an operator, so `y` copies the link, and `Esc` leaves the cursor on it, where `gd` follows it.
 			- Press `\yl` (logseq-gardener), **y**ank **l**ink. `\` is LazyVim's [[lsg/Local-Leader]], where logseq-gardener's keys start. A message at the top right says `Copied [[Weekend Plan]]`. On a tag such as `#weekend`, `\yl` copies `[[weekend]]`, so the text you paste links the page instead of tagging the block.
 			- Now press `\l` (logseq-gardener), for **l**ink. A menu lists what you can do with this link, and each entry ends with its own key: `gd` to open it, `gr` for references, `K` for the hover, `<leader>cr` to rename the page, `\yl` to copy it. Press `Esc` to close it. I open this menu when I've forgotten a key, read the key, and press the key itself the next time.
 		- ### 7. Save and check the files
@@ -79,7 +82,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			- In your own graph, `git status` also lists anything else you had changed, today's journal shows ` M` if it had a file before, and the journal keeps the blocks you wrote earlier. If your graph isn't a git repository, the two `cat` lines show the same thing.
 			- The blocks and the new page are ordinary parts of your graph now. Keep them, or delete the blocks and run `rm "pages/Weekend Plan.md"`.
 	- ## What You've Learned
-		- Typing `[[` brings up your graph's page names as you type a link. To make a new page, link to a name no page has, follow the link with `gd`, type a block and save. `K` previews, `gd` follows, `Ctrl-o` returns, `yar` copies the link, `\l` lists everything you can do with it, and `:wall` saves everything.
+		- Typing `[[` brings up your graph's page names as you type a link. To make a new page, link to a name no page has, follow the link with `gd`, type a block and save. `K` previews, `gd` follows, `Ctrl-o` returns, `yar` copies the link, `]r` and `[r` step between links, `\l` lists everything you can do with it, and `:wall` saves everything.
 		- Answer from memory, then open the answer to check:
 			- What does `K` do on a link?
 				- Answer

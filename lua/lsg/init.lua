@@ -25,6 +25,8 @@ M.defaults = {
     priority_c = "<localleader>c",
     link_inside = "ir",
     link_around = "ar",
+    link_next = "]r",
+    link_previous = "[r",
     copy_link = "<localleader>yl",
     link_menu = "<localleader>l",
     -- Switches beside LazyVim's own under `<leader>u`. X crosses out: the line through finished

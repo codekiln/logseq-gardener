@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.159](https://github.com/codekiln/logseq-gardener/compare/v0.0.158...v0.0.159) - 2026-12-21
+
+- Fixed Neovim stopping at "Press ENTER" with an E490 error when a page with a collapsed block was read again (#1425)
+
+## [0.0.158](https://github.com/codekiln/logseq-gardener/compare/v0.0.157...v0.0.158) - 2026-12-21
+
+- Added `]r` and `[r` to step to the next or previous Logseq link in a page, landing with the whole link selected as `var` selects it (#1395)
+
+## [0.0.157](https://github.com/codekiln/logseq-gardener/compare/v0.0.156...v0.0.157) - 2026-12-21
+
+- No changes for people who use `lsg`; the developers changed only how `lsg` is built and tested
+
 ## [0.0.156](https://github.com/codekiln/logseq-gardener/compare/v0.0.155...v0.0.156) - 2026-12-21
 
 - A few introductory remarks

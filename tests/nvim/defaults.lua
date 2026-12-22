@@ -37,6 +37,8 @@ local expected = {
   ["\\yl"] = "Copy link reference",
   ["\\l"] = "Link actions",
   ["\\i"] = "Paste clipboard image",
+  ["]r"] = "Next Logseq link",
+  ["[r"] = "Previous Logseq link",
 }
 for lhs, desc in pairs(expected) do
   local map = vim.fn.maparg(lhs, "n", false, true)
@@ -44,12 +46,12 @@ for lhs, desc in pairs(expected) do
     fail(("%s in a Logseq graph buffer is %s, expected a buffer key %q"):format(lhs, vim.inspect(map), desc))
   end
 end
-for _, lhs in ipairs({ "\\t", "\\a" }) do
+for _, lhs in ipairs({ "\\t", "\\a", "]r", "[r" }) do
   if vim.fn.maparg(lhs, "x") == "" then
     fail(lhs .. " has no visual-mode key")
   end
 end
-say("a Logseq graph buffer maps \\jj, \\jt, \\jy, ]j, [j, \\p, \\P, \\h, \\u, \\yr, \\ye, \\yl, \\l, \\t, \\a, \\b, \\c and \\i, with their descriptions")
+say("a Logseq graph buffer maps \\jj, \\jt, \\jy, ]j, [j, \\p, \\P, \\h, \\u, \\yr, \\ye, \\yl, \\l, \\t, \\a, \\b, \\c, \\i, ]r and [r, with their descriptions")
 
 local names = vim.fn.getcompletion("Lsg ", "cmdline")
 local want = { "journal", "page", "hierarchy", "unlinked", "status", "ref", "embed", "task", "priority", "image" }

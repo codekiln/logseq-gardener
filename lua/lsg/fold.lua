@@ -3,8 +3,19 @@
 -- fold change, so the fold keys are wrapped in the buffer; a click in the fold column is not seen.
 local M = {}
 
--- The keys that open or close folds, each run as Neovim's own command with its count.
-M.keys = { "zc", "zo", "za", "zC", "zO", "zA", "zM", "zR" }
+-- The keys that open or close folds, each run as Neovim's own command with its count. Each
+-- description starts with what the key does, so a person can tell the keys apart in which-key's
+-- `z` popup and the keymaps picker, even when the popup or the picker cuts the description short.
+M.keys = {
+  { "zc", "Close fold (writes collapsed::)" },
+  { "zo", "Open fold (writes collapsed::)" },
+  { "za", "Toggle fold (writes collapsed::)" },
+  { "zC", "Close folds recursively (writes collapsed::)" },
+  { "zO", "Open folds recursively (writes collapsed::)" },
+  { "zA", "Toggle folds recursively (writes collapsed::)" },
+  { "zM", "Close all folds (writes collapsed::)" },
+  { "zR", "Open all folds (writes collapsed::)" },
+}
 
 local function is_property(line)
   return line:match("^%s*[^%s:]+::%s") ~= nil or line:match("^%s*[^%s:]+::$") ~= nil
@@ -107,6 +118,13 @@ local function has_folds(win, buf)
   end)
 end
 
+-- Whether the window takes its folds from the server's ranges. LazyVim sets Tree-sitter's
+-- `foldexpr` on `FileType`, and until the plugin's own setting follows, `foldclose` has no fold
+-- to close.
+local function folds_with_server(win)
+  return vim.wo[win].foldmethod == "expr" and vim.wo[win].foldexpr:find("vim.lsp.foldexpr", 1, true) ~= nil
+end
+
 -- Once the last folding answer is for the buffer as it is now, close the server's `region`
 -- folds in each window on the list. The server marks the fold of each block that has a
 -- `collapsed:: true` line with the kind `region`.
@@ -117,9 +135,13 @@ local function close_collapsed(buf)
   for win, shown in pairs(to_close) do
     if not vim.api.nvim_win_is_valid(win) or vim.api.nvim_win_get_buf(win) ~= shown then
       to_close[win] = nil
-    elseif shown == buf and has_folds(win, buf) then
-      to_close[win] = nil
-      vim.lsp.foldclose("region", win)
+    elseif shown == buf and folds_with_server(win) and has_folds(win, buf) then
+      -- `foldclose` raises E490 on a line that has no fold yet, so keep the window on the list
+      -- when it fails and try again on the next answer. An error in a scheduled callback would
+      -- stop Neovim at the hit-enter prompt.
+      if pcall(vim.lsp.foldclose, "region", win) then
+        to_close[win] = nil
+      end
     end
   end
 end
@@ -193,7 +215,8 @@ function M.attach(client, buf)
     vim.w[win].lsg_folded = shown
   end
   queue_close_collapsed(buf, vim.fn.win_findbuf(buf))
-  for _, key in ipairs(M.keys) do
+  for _, spec in ipairs(M.keys) do
+    local key, desc = spec[1], spec[2]
     vim.keymap.set("n", key, function()
       local count = vim.v.count > 0 and tostring(vim.v.count) or ""
       wait_for_folds(buf)
@@ -203,7 +226,7 @@ function M.attach(client, buf)
         return
       end
       M.reconcile(buf)
-    end, { buffer = buf, desc = "Fold, and write collapsed:: to the page as Logseq does" })
+    end, { buffer = buf, desc = desc })
   end
 end
 
