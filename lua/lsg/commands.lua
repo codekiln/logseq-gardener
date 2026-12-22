@@ -649,6 +649,14 @@ M.subcommands = {
       return { "in", "out" }
     end,
   },
+  tutorial = {
+    run = function(args, opts)
+      require("lsg.tutorial").open(args[1], opts.mods)
+    end,
+    complete = function()
+      return require("lsg.tutorial").lessons()
+    end,
+  },
   priority = {
     run = function(args, opts)
       M.priority(args[1], opts.range, opts.line1, opts.line2)
@@ -659,7 +667,7 @@ M.subcommands = {
   },
 }
 
-M.order = { "journal", "page", "hierarchy", "search", "unlinked", "status", "ref", "embed", "replace", "task", "done", "priority", "heading", "split", "link", "image", "cards", "preview", "zoom" }
+M.order = { "journal", "page", "hierarchy", "search", "unlinked", "status", "ref", "embed", "replace", "task", "done", "priority", "heading", "split", "link", "image", "cards", "preview", "zoom", "tutorial" }
 
 -- Runs `:Lsg`.
 function M.run(opts)
