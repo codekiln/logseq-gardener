@@ -733,7 +733,8 @@ sleep 0.5
 to_left_edge
 type_text 'Sketch of the plan: '
 send Escape
-sleep 0.3
+# Give Neovim time to leave Insert mode, or \i arrives as text.
+sleep 1
 # Step 6 first presses \i while the clipboard still holds the embed copied in step 5, and waits
 # for the warning the lesson quotes. Then the script puts sketch.png on the clipboard, as a
 # screenshot would, and presses \i again.
@@ -1126,6 +1127,9 @@ slowly 'Keymaps to remember are on [[LazyVim/Keymaps'
 sleep 0.5
 send Escape; sleep 0.5
 line_here_is '- Keymaps to remember are on [[LazyVim/Keymaps]]'
+send K
+await "This page has no file."
+send Escape; sleep 0.3
 send g d
 on_page "LazyVim___Keymaps.md"
 [ "$(expr 'line("$")')" = 1 ] || fail "the new page has more than its one empty bullet"

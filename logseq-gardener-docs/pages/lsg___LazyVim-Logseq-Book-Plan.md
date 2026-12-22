@@ -36,8 +36,8 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]]
 			- Practice: keep what you want to remember as flashcards, and review each card when it's due.
 			- Covers: `#card`, `{{cloze}}`, `{{cards}}`, `\f`, `:Lsg cards`
 		- 10 Tend the Garden: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/10-Tend-the-Garden]]
-			- Practice: rename, merge and split pages as the garden grows.
-			- Covers: `<Space>cr`, `lsg rename`, `Ctrl-/`
+			- Practice: rename, merge and split pages as the garden grows, and check a rename with `lsg rename --dry-run` from the command line.
+			- Covers: `<Space>cr`, `Ctrl-/`
 	- ## Outside the Book
 		- The book leaves these out for now. Each one links the issue that tracks the work.
 		- `:help lsg`, a help page that lists the commands and keymaps and points to `:Lsg tutorial`. `:Tutor lsg` won't be built: `:Lsg tutorial` opens the lessons as Logseq pages, where the keymaps they practice work. See [Issue #1197 · Take the lsg tutorial inside Neovim with :Tutor lsg, and find it from :help lsg](https://github.com/codekiln/logseq-gardener/issues/1197).
