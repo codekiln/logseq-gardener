@@ -10,6 +10,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 	- ## Learning Goals
 		- You'll read the start of a linked page from where you are, and decide whether to open it.
 		- You'll follow links as far as you like, through text, page properties and an embedded [[lsg/Block]], and always find your way back to the line you left.
+		- You'll read a linked page beside the one you're on, the way Logseq's right sidebar shows it, and close it when you're done.
 	- ## Steps
 		- ### Where you are
 			- In Neovim, on this page, in Normal mode: the bottom left shows `NORMAL`. The tab bar shows `lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___02-Follow-a-Link-and-Come-Back.md`. That's where lesson 01 left you.
@@ -45,8 +46,14 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				  this lesson ──Ctrl-i─▶ the embedded block  ──Ctrl-o──▶ this lesson
 				  ```
 			- `Ctrl-o` is the key I press most in a garden. I follow any link that looks interesting, because I know `Ctrl-o` brings me back.
+		- ### 6. Read a linked page beside this one
+			- In Logseq, a Shift-click on a link opens the page in the right sidebar, so you can read it next to the page you're on. In Neovim, a split to the right takes the sidebar's place.
+			- This sentence ends with a link to the cheat sheet from step 3, which is handy to keep beside a page: [[lsg/Ref/Neovim-Cheat-Sheet]]
+			- Type `/Sheet]` and press Enter. The cursor lands inside that link. Press `\s`. `\` is LazyVim's [[lsg/Local-Leader]], which starts logseq-gardener's keymaps. The window splits in two: the cheat sheet opens on the right with the cursor in it, and this lesson stays on the left. `s` is for Logseq's right **s**idebar, and for the **s**plit that takes its place. `:Lsg split` does the same.
+			- On the right, under `## Move between pages`, find the row `Open the page or block in a split beside this one`, which is `\s`. Then press `Ctrl-w c` to close the split ([`:help CTRL-W_c`](https://vimhelp.org/windows.txt.html#CTRL-W_c)). I think of it as **c**lose. The cursor is back in this lesson, inside the link you left. `Ctrl-o` works in the split too, but it brings this lesson into the right-hand window, so you'd see it twice; I close the split instead.
+			- logseq-gardener maps Shift-click on a link to `\s`, as in Logseq, but most terminals keep Shift-click for selecting text and never pass it to Neovim. If your Shift-click selects text, that's your terminal; [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]] says how to pass it on in Ghostty. I press `\s`.
 	- ## What You've Learned
-		- You can move through a garden by its links: `K` shows the start of a linked page, `gd` opens the page or block that a link, a property or an embed names, and `Ctrl-o` and `Ctrl-i` carry you back and forward along the way you came.
+		- You can move through a garden by its links: `K` shows the start of a linked page, `gd` opens the page or block that a link, a property or an embed names, `Ctrl-o` and `Ctrl-i` carry you back and forward along the way you came, and `\s` opens a linked page in a split beside yours.
 		- Answer from memory, then open the answer to check:
 			- Which key shows a linked page without leaving yours?
 				- Answer
@@ -60,5 +67,9 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				- Answer
 				  collapsed:: true
 					- `Ctrl-o`, back along Vim's jump list; `Ctrl-i` goes forward again.
+			- Which keymap opens a linked page beside yours, as Logseq's right sidebar does, and how do you close it?
+				- Answer
+				  collapsed:: true
+					- `\s`, for **s**idebar and **s**plit, or `:Lsg split`; `Ctrl-w c` closes the split.
 		- Before you go on, try it on your own: follow links outward from this page for a while, and get back here using only `Ctrl-o`.
 		- Next, in the Navigate part, you'll see which pages link to the one you're on: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/03-See-What-Links-Here]]. Put the cursor inside that link and press `gd`, as in step 2.
