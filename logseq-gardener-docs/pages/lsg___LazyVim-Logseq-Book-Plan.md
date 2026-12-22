@@ -13,7 +13,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]]
 			- Covers: the plugin file, `:Lazy`, `:Lsg status`, `<Space>snl`
 		- 02 Follow a Link and Come Back: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/02-Follow-a-Link-and-Come-Back]]
 			- Practice: read a garden by its links.
-			- Covers: `K`, `gd`, `<C-o>`, `<C-i>`
+			- Covers: `K`, `gd`, `<LeftRelease>`, `<C-o>`, `<C-i>`
 		- 03 See What Links Here: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/03-See-What-Links-Here]]
 			- Practice: find the pages that mention this one.
 			- Covers: `gr`, `\u`, `:Lsg unlinked`, `\h`, `:Lsg hierarchy`
