@@ -9,9 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.164](https://github.com/codekiln/logseq-gardener/compare/v0.0.163...v0.0.164) - 2026-12-22
 
-### Added
-
-- *(nvim)* open a Logseq link in a split beside the page (#1452)
+- Added `\s` and `:Lsg split` to open the page or block under the cursor in a split to the right, as Logseq's right sidebar does, including a page with no file (#1452)
+- Added Shift-click on a link to open it in a split, when the terminal passes Shift-click to Neovim (#1452)
 
 ## [0.0.163](https://github.com/codekiln/logseq-gardener/compare/v0.0.162...v0.0.163) - 2026-12-22
 
