@@ -17,5 +17,5 @@
 
 ## 4. Check
 
-- [ ] 4.1 `mise run build:release`, then try `:Lsg tutorial` in `mise run nvim:try`
-- [ ] 4.2 `mise run docs:check` and the Neovim tests pass
+- [x] 4.1 `mise run build:release`, then try `:Lsg tutorial` in `mise run nvim:try`
+- [x] 4.2 `mise run docs:check` and the Neovim tests pass
