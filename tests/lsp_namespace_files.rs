@@ -130,3 +130,15 @@ fn a_journal_gets_null() {
         None
     );
 }
+
+#[test]
+fn a_page_whose_alias_is_namespaced_is_found_under_the_alias() {
+    let garden = garden();
+    garden.write(
+        "pages/Granny.md",
+        "alias:: Fruit/Apple/Granny Smith\n\n- Tart.\n",
+    );
+    let mut client = Client::start(&garden, Options::default());
+    let (_, found) = files(&mut client, &garden, json!({"name": "Fruit/Apple"})).unwrap();
+    assert!(found.contains(&"pages/Granny.md".to_owned()), "{found:?}");
+}

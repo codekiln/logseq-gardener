@@ -248,9 +248,9 @@ struct NamespaceFilesArgument {
     up: usize,
 }
 
-/// Answer with the files of the namespace a page name or a document starts, `up` levels
-/// above it: the namespace page's own file, then each file under it. Null for a journal, a
-/// document with no title, or a document outside the garden.
+/// Find the page from `name`, or the page `textDocument` holds, go `up` levels above it,
+/// and answer with that namespace's files: the namespace page's own file, then each file
+/// under it. Null for a journal, a document with no title, or a document outside the garden.
 fn namespace_files(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>> {
     let argument: NamespaceFilesArgument = arguments
         .into_iter()

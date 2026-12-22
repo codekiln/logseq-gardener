@@ -25,8 +25,8 @@ pub struct NamespaceFiles {
 }
 
 impl GardenIndex {
-    /// The files of the namespace that starts at `start`, `up` levels above it. An alias
-    /// answers for the page it names. `None` for a journal, a document with no title, or an
+    /// Find the page `start` names or holds, go `up` levels above it, and list that
+    /// namespace's files. An alias answers for the page it names. `None` for a journal, a document with no title, or an
     /// empty name.
     pub fn namespace_files(&self, start: NamespaceStart<'_>, up: usize) -> Option<NamespaceFiles> {
         let title = match start {

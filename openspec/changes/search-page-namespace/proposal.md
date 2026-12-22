@@ -1,6 +1,6 @@
 ## Why
 
-codekiln asked on 2026-12-21 for "some way to easily search within a Logseq namespace" from LazyVim ([Issue #1434](https://github.com/codekiln/logseq-gardener/issues/1434)). A namespace such as `tuicr` groups a topic's pages, and a reader often wants a word in that topic alone. Logseq 0.10.15's search cannot be limited to a namespace, so this is a LazyVim addition. Today the reader can grep with a file glob, but must know how Logseq turns page names into file names, and the glob still misses the namespace's own page and pages whose file name differs from their title. Only `lsg` knows which files belong to a namespace, so `lsg` should hand the exact list to LazyVim's grep picker. The design's Context compares the options weighed.
+codekiln asked on 2026-12-21 for "some way to easily search within a Logseq namespace" from LazyVim ([Issue #1434](https://github.com/codekiln/logseq-gardener/issues/1434)). A namespace such as `tuicr` groups a topic's pages, and a reader often wants a word in that topic alone. Logseq 0.10.15's search cannot be limited to a namespace, so this is a LazyVim addition. Today the reader can grep with a file glob, but must know how Logseq turns page names into file names, and the glob still misses the namespace's own page and pages whose file name differs from their title. Only `lsg` knows which files belong to a namespace, so `lsg` should hand the list to LazyVim's grep picker. The design's Context compares the options weighed.
 
 ## What Changes
 

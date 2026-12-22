@@ -6,12 +6,12 @@ Logseq 0.10.15 cannot do this. Its search box offers the filters commands, pages
 
 Today a LazyVim user can run the snacks.nvim grep picker with a glob such as `-- -g pages/tuicr___*`. That needs the reader to know that `/` becomes `___` in file names, and that `:file/name-format` and escaped characters change the mapping. The glob also misses the namespace's own page, `tuicr.md`, and every page whose file name differs from its title through `title::`.
 
-`lsg` already knows which pages sit under a page: the hover's Hierarchy, the code lens and `lsg.namespacePages` all read `GardenIndex::namespace_tree`, which also finds pages that only links name, and the file of each page that has one. The snacks.nvim grep picker takes a list of paths in its `dirs` option and passes them to `rg`, which searches a file named on its command line even when the file is ignored.
+`lsg` already knows which pages sit under a page. `GardenIndex::namespace_tree` lists them, including pages that only links name, and gives the file of each page that has one. The hover's Hierarchy, the code lens and `lsg.namespacePages` all read that list. The snacks.nvim grep picker takes a list of paths in its `dirs` option and passes them to `rg`, which searches a file named on its command line even when the file is ignored.
 
 Options weighed, from the issue:
 
 - **A glob the plugin builds from the page name.** No server change, but it repeats the file-name rules in Lua and still misses `title::` pages.
-- **The server answers with the exact files, and the plugin hands them to the grep picker.** One place knows the rules, and every editor can use the command. Chosen.
+- **The server answers with the namespace's files, and the plugin hands them to the grep picker.** One place knows the rules, and every editor can use the command. Chosen.
 - **An action in `\h`'s picker that greps the pages it lists.** Useful, but [PR #1511](https://github.com/codekiln/logseq-gardener/pull/1511) is rewriting `\h` for [Issue #1374](https://github.com/codekiln/logseq-gardener/issues/1374), so it waits for that change.
 - **Journal date ranges**, such as one month of journals. The issue names them as a later step.
 
@@ -21,11 +21,11 @@ Options weighed, from the issue:
 
 - From any page, one key searches the text of that page and every page under it, with no setup.
 - The reader can widen the search to a namespace higher up, or name any namespace, with page-name completion.
-- The files searched are exactly the namespace's pages with files, including the namespace's own page and pages whose file name differs from their title.
+- The search reads the file of every page in the namespace, including the namespace's own page and pages whose file name differs from their title.
 
 **Non-Goals:**
 
-- Grep the pages listed in `\h`'s picker, once PR #1511 lands its new picker.
+- Search the pages that `\h`, the picker of pages under this page, lists. [PR #1511 · plan navigate-page-namespace for the page name and its namespace](https://github.com/codekiln/logseq-gardener/pull/1511) rewrites that picker, and searching from it can come after that pull request merges.
 - Search a range of journals, such as one month.
 
 ## Decisions
@@ -34,27 +34,27 @@ Options weighed, from the issue:
 
 The command takes `{ name }` or `{ textDocument }`, with an optional `up`, and answers with `{ name, files }`, where `files` are URIs. It resolves the name to a page, follows an alias to its page, takes that page's title, drops `up` parts from its end, and lists the title's own file followed by the file of each row of `namespace_tree` that has one, each once.
 
-It reads `namespace_tree` directly, not the `:lsg/hierarchy-rows` view, because `:with-files` only drops rows without files, and the search skips those anyway.
+The command reads `namespace_tree`, the full list of pages under a page, whatever the garden sets `:lsg/hierarchy-rows` to. That setting's `:with-files` value only hides pages that have no file, and the search reads only files, so the setting cannot change what the search finds.
 
-Alternative: extend `lsg.namespacePages`, which takes a URI string. Rejected because a namespace parent with no file has no URI, its answer leaves out the page itself, and the code lens depends on its shape. PR #1511 adds `lsg.namespace`, which answers one level of children for a picker; a search needs every level and only files, so the two commands stay apart and touch different lines.
+Alternative: extend `lsg.namespacePages`, which takes a URI string. Rejected, because a namespace parent with no file has no URI to pass, `lsg.namespacePages` leaves the page itself out of its answer, and the code lens reads that answer, so changing it would change the code lens. [PR #1511 · plan navigate-page-namespace for the page name and its namespace](https://github.com/codekiln/logseq-gardener/pull/1511) adds `lsg.namespace`, which lists one level of pages under a page for `\h`'s picker. A search needs every level, and only the pages that have files, so it gets its own command.
 
-### `\/` and `:Lsg search`
+### Search the current page's namespace with `\/`, and any namespace with `:Lsg search`
 
 `<localleader>/` runs the search on the current page. The mnemonic is double: `/` starts a search in Vim, and `/` joins the parts of a namespaced name. Nothing in LazyVim or its extras maps `\/`. LazyVim's own `<leader>/` greps the whole project, so `\/` reads as its narrower neighbour.
 
-A count climbs: `1\/` on `tuicr/How-To/Review` searches `tuicr/How-To`, and `2\/` searches `tuicr`. This keeps one key for the common case and needs no second key for the top of the namespace. `:Lsg search <name>` searches any namespace, completing the name as `:Lsg page` does.
+A count before the key widens the search by that many levels: `1\/` on `tuicr/How-To/Review` searches `tuicr/How-To`, and `2\/` searches `tuicr`. One key covers the current page and every namespace above it. `:Lsg search <name>` searches any namespace, completing the name as `:Lsg page` does.
 
 Alternative: always search from the top part of the name. Rejected because a large namespace such as `My` would flood the picker when the reader is deep inside it, and the count gives the wider search in one keystroke.
 
-### The snacks.nvim grep picker, with a quickfix fallback
+### Show the matches in LazyVim's grep picker, or in the quickfix list without snacks.nvim
 
-Following the table in `.claude/rules/logseq-to-lazyvim.md`, a search box becomes a snacks picker. The plugin calls `Snacks.picker.grep` with `dirs` set to the files and a title naming the namespace, so the reader gets LazyVim's usual live grep, preview and keys. Without snacks.nvim, the plugin asks for the text with `vim.ui.input`, runs `vimgrep` over the files and opens the quickfix list, so the command still works in a plain Neovim.
+The plugin calls `Snacks.picker.grep` with `dirs` set to the namespace's files and a title naming the namespace, so the reader gets the live grep, preview and keys they already use with `<Space>/`. Without snacks.nvim, the plugin asks for the text with `vim.ui.input`, runs `vimgrep` over the files and opens the quickfix list, so the command still works in a plain Neovim.
 
 ## Risks / Trade-offs
 
-- [A namespace with thousands of files makes a long `rg` command line.] → Linux allows command lines far longer than the largest namespace in the gardens codekiln keeps; if a garden reaches the limit, a later change can pass the namespace's folder with a glob for each file name instead.
+- [snacks.nvim passes every file to `rg` on its command line, and Windows, which `lsg` releases for, limits a command line to 32,767 characters. The file paths of the `My` namespace in codekiln's public garden add up to more than that.] → On Windows, when the files would not fit, the plugin searches them with `vimgrep` and the quickfix list instead of the picker. Linux and macOS allow command lines far longer than any namespace in codekiln's gardens.
 - [The file list is taken when the picker opens, so a page created while it is open is not searched.] → Reopening the picker takes the new list.
-- [An alias spelled as a namespaced name places a page in two namespaces in Logseq.] → The command follows the page's title, as the code lens does, and the scenario for aliases records that.
+- [When a page has an alias with a `/` in it, such as `alias:: Fruit/Apple/Granny Smith` on the page `Granny`, Logseq lists the page under the alias's namespace as well as under its title.] → `namespace_tree` lists it under both, as the hover's Hierarchy does, so `:Lsg search Fruit/Apple` reads `pages/Granny.md`. A test in `tests/lsp_namespace_files.rs` checks this.
 
 ## Open Questions
 

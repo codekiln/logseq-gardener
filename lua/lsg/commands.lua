@@ -198,13 +198,31 @@ function M.hierarchy(bufnr)
   end, bufnr)
 end
 
+-- The longest command line Windows runs is 32,767 characters. snacks.nvim's grep picker puts
+-- every file on `rg`'s command line, so a long list of files goes to `vimgrep` instead.
+local WINDOWS_COMMAND_LINE = 32000
+
+-- Whether `rg` with `files` on its command line fits what the operating system runs.
+---@param files string[]
+local function fits_command_line(files)
+  if vim.fn.has("win32") == 0 then
+    return true
+  end
+  local length = 0
+  for _, file in ipairs(files) do
+    length = length + #file + 3
+  end
+  return length < WINDOWS_COMMAND_LINE
+end
+
 -- Searches the files of one namespace for text the reader types: with snacks.nvim, in its grep
--- picker; without it, with `vimgrep` into the quickfix list.
+-- picker; without it, or when the files would not fit on `rg`'s command line, with `vimgrep`
+-- into the quickfix list.
 ---@param title string
 ---@param files string[]
 local function grep_files(title, files)
   local ok, snacks = pcall(require, "snacks")
-  if ok and type(snacks) == "table" and snacks.picker and snacks.picker.grep then
+  if ok and type(snacks) == "table" and snacks.picker and snacks.picker.grep and fits_command_line(files) then
     snacks.picker.grep({ title = title, dirs = files })
     return
   end
