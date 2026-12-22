@@ -46,7 +46,7 @@ Use mise to manage project tools, environment settings, and tasks. Prefer execut
 tasks under `.mise/tasks/` to inline TOML tasks. Give each file task a `#MISE description`
 and use `#USAGE` metadata for arguments and flags.
 
-To test a change to `lsg`, run `mise run build:release` and then `./target/release/lsg`. A bare `lsg` can run a globally installed release instead, because mise shims ignore the checkout's `_.path` entry. `command -v lsg` shows which binary a bare `lsg` runs.
+To test a change to `lsg`, run `mise run build:release` and then `./target/release/lsg`, in place: never copy the build out of the worktree. To try it in LazyVim, run `mise run nvim:try`. When you are unsure or blocked, run `mise run try:doctor`; `.paved/build-and-try/` has the commands, the guards and the lessons from earlier agents, and you add a lesson there when a try surprises you. A bare `lsg` can run a globally installed release instead, because mise shims ignore the checkout's `_.path` entry.
 
 ## ghq
 

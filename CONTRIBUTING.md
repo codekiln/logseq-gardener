@@ -2,7 +2,7 @@
 
 First-time setup: `mise run setup`, once in a fresh clone. It installs the pinned tools, the Git hooks, the generated AI configuration and the Rust dependencies, and it is safe to run again. A new worktree of a set-up clone needs nothing: the clone's Git hooks are shared, and the post-checkout hook generates the AI configuration. Then run `mise run ci`, which runs the same checks as GitHub Actions. List tasks with `mise tasks`; use `mise run <task> --help` for arguments.
 
-To test a change, run `mise run build:release` and then `./target/release/lsg`. In a shell with `mise activate`, under `mise exec` and in mise tasks, a bare `lsg` also runs this checkout's build once it exists. Before then it runs the build of the checkout that contains this worktree, if that checkout has one, and otherwise a globally installed `lsg`. A shell that reaches tools through mise shims always runs the installed `lsg`. `command -v lsg` shows which binary a bare `lsg` runs.
+To test a change, run `mise run build:release` and then `./target/release/lsg`. In a shell with `mise activate`, under `mise exec` and in mise tasks, a bare `lsg` also runs this checkout's build once it exists. Before then it runs the build of the checkout that contains this worktree, if that checkout has one, and otherwise a globally installed `lsg`. A shell that reaches tools through mise shims always runs the installed `lsg`. `command -v lsg` shows which binary a bare `lsg` runs. To try the build and the Neovim plugin together in LazyVim, run `mise run nvim:try`; [Build and try a change to lsg](.paved/build-and-try/README.md) lists the other commands.
 
 The contributor guides are pages in the documentation graph:
 

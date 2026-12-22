@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+#MISE description="Try this checkout's lsg and Neovim plugin in LazyVim on a copy of a garden: build lsg, copy the garden into .try/ in this checkout, and start LazyVim there with target/release first on PATH, or run a Lua script against a page with --lua. Nothing is copied out of the checkout"
+#USAGE arg "[page]" help="The page to open, relative to the garden, such as journals/2026_12_22.md"
+#USAGE flag "--garden <path>" help="The garden to copy and try, a folder with logseq/config.edn. Defaults to $LSG_TRY_GARDEN, then to this checkout's logseq-gardener-docs"
+#USAGE flag "--fresh" help="Copy the garden again, dropping edits made in an earlier try"
+#USAGE flag "--lua <file>" help="Run this Lua file in headless LazyVim on the page and exit with its result, instead of opening LazyVim in the terminal"
+#USAGE flag "-h --help" help="Show task help"
+set -euo pipefail
+
+# .paved/build-and-try/README.md says when to use this task and what each step is for.
+root=$(git rev-parse --show-toplevel)
+if [ -n "${usage_help:-}" ]; then
+  mise tasks info nvim:try
+  echo
+  echo "More in .paved/build-and-try/README.md; mise run try:doctor checks the build."
+  exit 0
+fi
+page="${usage_page:-}"
+src="${usage_garden:-${LSG_TRY_GARDEN:-$root/logseq-gardener-docs}}"
+lua="${usage_lua:-}"
+
+[ -f "$src/logseq/config.edn" ] || { echo "error: $src has no logseq/config.edn, so it is not a Logseq garden; pass --garden <path>" >&2; exit 2; }
+src=$(cd "$src" && pwd -P)
+if [ -n "$lua" ]; then
+  [ -f "$lua" ] || { echo "error: no Lua file at $lua" >&2; exit 2; }
+  lua=$(cd "$(dirname "$lua")" && pwd -P)/$(basename "$lua")
+fi
+
+# Build lsg, and LazyVim at the commit nvim:lazyvim-check pins, with the plugin loaded from this
+# checkout. The profile lives in target/lazyvim-check.
+mise run nvim:lazyvim-check --profile-only >&2
+[ -x "$root/target/release/lsg" ] || { echo "error: the build left no target/release/lsg; run mise run try:doctor" >&2; exit 1; }
+state="$root/target/lazyvim-check"
+
+# The copy stays inside this checkout, in .try/, which Git ignores. A garden that is a Git
+# repository is cloned with --shared, which reads its objects in place and copies none.
+dest="$root/.try/gardens/$(basename "$src")"
+if [ -n "${usage_fresh:-}" ]; then rm -rf "$dest"; fi
+if [ ! -d "$dest" ]; then
+  mkdir -p "$(dirname "$dest")"
+  if [ -e "$src/.git" ] && [ "$(git -C "$src" rev-parse --show-toplevel)" = "$src" ]; then
+    git clone --quiet --shared "$src" "$dest"
+  else
+    cp -R "$src" "$dest"
+  fi
+  echo "nvim:try: copied $src to $dest" >&2
+else
+  echo "nvim:try: reusing $dest; pass --fresh for a new copy" >&2
+fi
+
+# LazyVim reads its folders from XDG_*, and mise would read them too: keep mise on its real
+# folders, so mise finds its installs and the configs you trusted and asks nothing.
+export MISE_DATA_DIR="${MISE_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/mise}"
+export MISE_CACHE_DIR="$(mise cache path)"
+export MISE_STATE_DIR="${MISE_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/mise}"
+export MISE_CONFIG_DIR="${MISE_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/mise}"
+export XDG_CONFIG_HOME="$state/config" XDG_DATA_HOME="$state/data" XDG_CACHE_HOME="$state/cache" XDG_STATE_HOME="$state/state"
+export PATH="$root/target/release:$PATH"
+echo "nvim:try: lsg is $(command -v lsg) ($(lsg version 2>/dev/null || echo 'no version'))" >&2
+
+cd "$dest"
+if [ -n "$lua" ]; then
+  exec nvim --headless ${page:+"$page"} \
+    -c "lua local ok, err = pcall(dofile, '$lua') if not ok then io.stderr:write('error: ' .. tostring(err) .. '\\n') vim.cmd('cquit 1') end" \
+    -c "qa!"
+fi
+# An agent's shell has no terminal, and Neovim would wait there for keys that never come.
+if [ ! -t 0 ] || [ ! -t 1 ]; then
+  echo "error: no terminal to show LazyVim in. Run a Lua script with --lua <file>, or start the task in a tmux window, as .paved/build-and-try/README.md shows" >&2
+  exit 2
+fi
+exec nvim ${page:+"$page"}
