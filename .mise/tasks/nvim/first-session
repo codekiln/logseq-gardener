@@ -735,7 +735,8 @@ said() {
 }
 # Lesson 08, step 1: make the Read block a task with \t. The docs graph uses Logseq's default
 # workflow, so the marker is LATER.
-type_text 'Gk'
+# LazyVim maps k to gk, which stays on the image link when it wraps, so the lesson presses -.
+type_text 'G-'
 sleep 0.5
 on_line "- Read [[lsg/How-To/Install-with-mise]] first"
 read_line=$(expr 'line(".")')
