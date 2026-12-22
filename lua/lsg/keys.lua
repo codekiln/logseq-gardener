@@ -95,6 +95,14 @@ M.actions = {
     end,
     "Open the clicked Logseq link",
   },
+  link_split = { "n", cmd("Lsg split"), "Open link in a split beside" },
+  -- The `<LeftMouse>` first puts the cursor where the Shift-click landed, in place of Neovim's own
+  -- Shift-click, which extends a selection.
+  link_shift_click = {
+    "n",
+    "<LeftMouse><cmd>lua require('lsg.link').shift_click()<cr>",
+    "Open the Shift-clicked Logseq link in a split",
+  },
   image = { "n", cmd("Lsg image"), "Paste clipboard image", "lsg.assetLink" },
   -- f: flashcards, as Logseq's own `g f` goes to the flashcards.
   cards = { "n", cmd("Lsg cards"), "Review flashcards", "lsg.cardDecks" },
