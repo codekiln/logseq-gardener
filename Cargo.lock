@@ -236,6 +236,7 @@ dependencies = [
  "clap",
  "logseq-gardener-lsp",
  "logseq-gardener-sdk",
+ "notify",
  "serde",
  "serde_json",
 ]

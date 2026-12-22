@@ -97,6 +97,9 @@ pub struct SiteOptions {
     /// gets a file at its old `p-<digest>.html` name that opens its readable URL. A redirect
     /// file whose name another generated file has fails before output is created.
     pub old_url_redirects: bool,
+    /// Publish every selected page, as if each were marked `public:: true`: a page that
+    /// `public:: false` or the garden's all-pages-public rule would withhold is published.
+    pub every_page: bool,
 }
 
 /// A selected-source construct that could not be published faithfully.
@@ -445,6 +448,169 @@ pub fn publish_site_with_options(
     selection: &NamespaceSelection,
     options: &SiteOptions,
 ) -> Result<SiteReport, SiteError> {
+    build_site(
+        root.as_ref(),
+        format,
+        selection,
+        options,
+        Mode::Publish(output.as_ref()),
+    )
+}
+
+/// Prepare the garden as [`publish_site_with_options`] does, then hand `serve` a
+/// [`PreviewSite`] that renders each page when it is asked for, instead of writing the site.
+///
+/// The preview selects and renders pages exactly as publishing does with the same options, so
+/// a page it returns is the page publishing writes, with these differences: it leaves out the
+/// offline service worker, plugin modules, search and the flashcard widget, and it serves no
+/// list, journals feed, graph view, namespace page or page that has no file. Nothing is
+/// written. When `serve` returns, so does this function, with the report of the preparation.
+pub fn preview_site(
+    root: impl AsRef<Path>,
+    format: FilenameFormat,
+    selection: &NamespaceSelection,
+    options: &SiteOptions,
+    serve: &mut dyn FnMut(&mut PreviewSite<'_>),
+) -> Result<SiteReport, SiteError> {
+    let options = SiteOptions {
+        search: None,
+        ..options.clone()
+    };
+    build_site(
+        root.as_ref(),
+        format,
+        selection,
+        &options,
+        Mode::Preview(serve),
+    )
+}
+
+/// Where a build's pages go.
+enum Mode<'a> {
+    /// Write every page into this new directory.
+    Publish(&'a Path),
+    /// Render a page when the caller asks for it.
+    Preview(&'a mut dyn FnMut(&mut PreviewSite<'_>)),
+}
+
+/// A prepared garden that renders one page of its site at a time, from
+/// [`preview_site`].
+pub struct PreviewSite<'a> {
+    sources: BTreeMap<PathBuf, String>,
+    notices: BTreeMap<PathBuf, String>,
+    report: &'a SiteReport,
+    render: &'a mut dyn FnMut(&str) -> Option<Vec<u8>>,
+}
+
+impl PreviewSite<'_> {
+    /// The route of the page published from `source`, a path relative to the garden root,
+    /// such as `pages/Recipes.md`. The route is a relative URL, such as `Recipes/`.
+    pub fn route(&self, source: &Path) -> Option<&str> {
+        self.sources.get(source).map(String::as_str)
+    }
+
+    /// Why the file at `source` is not published, when the preparation said why.
+    pub fn notice(&self, source: &Path) -> Option<&str> {
+        self.notices.get(source).map(String::as_str)
+    }
+
+    /// The preparation's report: the number of pages, the diagnostics and the timings.
+    pub fn report(&self) -> &SiteReport {
+        self.report
+    }
+
+    /// The bytes of the file at `route`, a page or a file that a rendered page names, such as
+    /// a script, a stylesheet, a reference fragment or a copied asset; `None` when the
+    /// preview has no such file. A route a page names becomes available once that page has
+    /// been rendered.
+    pub fn get(&mut self, route: &str) -> Option<Vec<u8>> {
+        (self.render)(route)
+    }
+}
+
+/// The body of one selected page and the files it needs.
+struct PageBody {
+    /// The page properties and the outline: what the journals feed shows of the page.
+    top: String,
+    /// Everything inside `<main>` after the title.
+    body: String,
+    /// Reference fragments, query results and hierarchy files the page loads.
+    files: Vec<(String, String)>,
+    /// The outline blocks that carry their source position.
+    source_anchors: BTreeSet<usize>,
+    diagnostics: Vec<String>,
+}
+
+/// Copy a local asset that rendered content requests, and answer with its route.
+fn copy_asset(
+    root: &Path,
+    copied: &mut BTreeMap<String, (PathBuf, Vec<u8>)>,
+    source: &Path,
+    url: &str,
+) -> Result<String, String> {
+    let resolved = assets::resolve_asset(root, source, url)?;
+    let route = assets::asset_route(&resolved.relative_path, &resolved.extension)?;
+    if let Some((previous, _)) = copied.get(&route) {
+        if previous != &resolved.relative_path {
+            return Err("asset route collision".to_owned());
+        }
+    } else {
+        copied.insert(route.clone(), (resolved.relative_path, resolved.contents));
+    }
+    Ok(route)
+}
+
+/// The scripts and stylesheets a previewed page may load, which publishing writes when a
+/// page needs them.
+fn preview_files(readable: bool, properties: bool) -> Vec<(String, String)> {
+    let mut files: Vec<(String, String)> = shared_files()
+        .into_iter()
+        .map(|(route, contents)| (route.to_owned(), contents))
+        .collect();
+    files.extend([
+        (shell::SCRIPT_ROUTE.to_owned(), shell::script()),
+        (
+            outline::SCRIPT_ROUTE.to_owned(),
+            if readable {
+                readable::outline(outline::SCRIPT)
+            } else {
+                outline::SCRIPT.to_owned()
+            },
+        ),
+        (shell::SIDEBAR_ROUTE.to_owned(), shell::sidebar_script()),
+        (shell::SLIDES_ROUTE.to_owned(), shell::slides_script()),
+        (
+            shell::SIDEBAR_STYLES_ROUTE.to_owned(),
+            shell::SIDEBAR_STYLES.to_owned(),
+        ),
+        (references::SCRIPT_ROUTE.to_owned(), references::script()),
+        (queries::SCRIPT_ROUTE.to_owned(), queries::script()),
+        (queries::STYLES_ROUTE.to_owned(), queries::STYLES.to_owned()),
+        (media::SCRIPT_ROUTE.to_owned(), media::SCRIPT.to_owned()),
+        (media::STYLES_ROUTE.to_owned(), media::STYLES.to_owned()),
+        (
+            dialogue::SCRIPT_ROUTE.to_owned(),
+            dialogue::SCRIPT.to_owned(),
+        ),
+        (derived::STYLES_ROUTE.to_owned(), derived::STYLES.to_owned()),
+    ]);
+    if properties {
+        files.push((
+            format!("lsg-properties-{}.mjs", digest(properties::SCRIPT)),
+            properties::SCRIPT.to_owned(),
+        ));
+    }
+    files
+}
+
+/// Prepare the garden, then publish it or hand it to a preview.
+fn build_site(
+    root: &Path,
+    format: FilenameFormat,
+    selection: &NamespaceSelection,
+    options: &SiteOptions,
+    mode: Mode<'_>,
+) -> Result<SiteReport, SiteError> {
     let mut stopwatch = Stopwatch::start();
     let stylesheet = options
         .stylesheet
@@ -453,21 +619,21 @@ pub fn publish_site_with_options(
         .transpose()?;
     let stylesheet_route = stylesheet.as_ref().map(|_| "custom.css");
     let first_party =
-        crate::garden_settings::read_first_party(root.as_ref()).map_err(SiteError::PluginKey)?;
-    let install =
-        crate::garden_settings::read_install(root.as_ref()).map_err(SiteError::Install)?;
-    let favicons =
-        crate::garden_settings::read_favicon(root.as_ref()).map_err(SiteError::Favicon)?;
-    let offline =
-        crate::garden_settings::read_offline(root.as_ref()).map_err(SiteError::Offline)?;
+        crate::garden_settings::read_first_party(root).map_err(SiteError::PluginKey)?;
+    let install = crate::garden_settings::read_install(root).map_err(SiteError::Install)?;
+    let favicons = crate::garden_settings::read_favicon(root).map_err(SiteError::Favicon)?;
+    let offline = crate::garden_settings::read_offline(root).map_err(SiteError::Offline)?;
     let listed_redirects =
-        crate::garden_settings::read_redirects(root.as_ref()).map_err(SiteError::Redirects)?;
+        crate::garden_settings::read_redirects(root).map_err(SiteError::Redirects)?;
     let plugin_manifests = crate::plugins::read_plugins(&options.plugins, &first_party)
         .map_err(SiteError::InvalidPlugin)?;
     let mut build_plugins = build_plugins(&plugin_manifests, &options.build_plugins)?;
-    let source_root = root.as_ref();
+    let source_root = root;
     let root = fs::canonicalize(source_root).map_err(|error| io_error(source_root, error))?;
-    let output = fresh_destination(&root, output.as_ref())?;
+    let output = match &mode {
+        Mode::Publish(output) => Some(fresh_destination(&root, output)?),
+        Mode::Preview(_) => None,
+    };
     let mut garden = load_garden_timed(source_root, &mut stopwatch).map_err(SiteError::Garden)?;
     // Reading the git history takes seconds on a large garden; it runs while pages render.
     let git_root = root.clone();
@@ -485,13 +651,14 @@ pub fn publish_site_with_options(
     let (settings, settings_diagnostics) = GardenSettings::read(&root);
     let shadowed = crate::publication::remove_shadowed(&mut garden, format, &settings);
     let readable = options.page_urls == PageUrls::Readable;
-    let publication = crate::publication::select_with_urls(
+    let publication = crate::publication::select_pages(
         &garden,
         format,
         selection,
         &settings,
         options.journals,
         options.page_urls,
+        !options.every_page,
     )
     .map_err(|error| match error {
         SelectError::Title(error) => SiteError::Title(error),
@@ -735,7 +902,8 @@ pub fn publish_site_with_options(
     )
     .with_one_unlinked_file(reference_only.keys().cloned().collect());
     // The graph's layouts and neighbourhood files are computed while pages render.
-    let mut graph_files = {
+    // The preview renders no graph view, so it lays out no graph.
+    let graph_files = matches!(mode, Mode::Publish(_)).then(|| {
         let mut published: BTreeSet<String> = pages.keys().cloned().collect();
         published.extend(hierarchy.entries().map(|node| lookup_key(&node.title)));
         let hidden = graph::hidden_names(&garden_titles, &published);
@@ -766,7 +934,7 @@ pub fn publish_site_with_options(
             settings.forces,
             options.layout_cache.clone(),
         )
-    };
+    });
     // Embeds show page titles while `selected` is still sorted and consumed below.
     let embed_pages: Vec<(String, String, &crate::garden::GardenDocument)> = selected.clone();
     let selected_documents = embed_pages
@@ -870,18 +1038,7 @@ pub fn publish_site_with_options(
     stopwatch.lap("plugins");
     selected.sort_by(|left, right| left.0.cmp(&right.0));
     code::prepare(selected.iter().map(|(_, _, document)| *document));
-    let mut asset = |source: &Path, url: &str| {
-        let resolved = assets::resolve_asset(&root, source, url)?;
-        let route = assets::asset_route(&resolved.relative_path, &resolved.extension)?;
-        if let Some((previous, _)) = copied.get(&route) {
-            if previous != &resolved.relative_path {
-                return Err("asset route collision".to_owned());
-            }
-        } else {
-            copied.insert(route.clone(), (resolved.relative_path, resolved.contents));
-        }
-        Ok(route)
-    };
+    let mut asset = |source: &Path, url: &str| copy_asset(&root, &mut copied, source, url);
     // Releases before lsg spelled a page's title as Logseq does named its digest file after
     // the title its file name or `title::` gives.
     let earlier_titles: Vec<(String, String)> = if options.old_url_redirects && readable {
@@ -898,108 +1055,211 @@ pub fn publish_site_with_options(
     } else {
         Vec::new()
     };
+    // The body of one selected page, which publishing and the preview render alike.
+    let page_body =
+        |title: &str,
+         route: &str,
+         document: &crate::garden::GardenDocument,
+         search_anchors: Option<&BTreeSet<usize>>,
+         asset: &mut dyn FnMut(&Path, &str) -> Result<String, String>| {
+            let properties = &property_views[route];
+            let mut omitted = properties.sequence_keys.clone();
+            omitted.extend(reference_config.hidden_properties.iter().cloned());
+            let sequence = if reference_config.sequence {
+                sequence::navigation(document, route, &names, &routes, &omitted)
+            } else {
+                String::new()
+            };
+            let mut source_anchors = reference_index.source_anchors(route);
+            source_anchors.extend(search_anchors.into_iter().flatten().copied());
+            let page_rows = contributions
+                .rows
+                .get(route)
+                .map(|placed| derived::page_rows(placed))
+                .unwrap_or_default();
+            source_anchors.extend(
+                contributions
+                    .anchors
+                    .get(route)
+                    .into_iter()
+                    .flatten()
+                    .copied(),
+            );
+            let mut rendered = render::render_document_with_source_anchors(
+                document,
+                &names,
+                &targets,
+                route,
+                &selected_documents,
+                render::PageRender {
+                    source_anchors,
+                    show_brackets: settings.show_brackets,
+                    queries: Some(&boxes),
+                    derived: page_rows.blocks,
+                },
+                asset,
+            );
+            if journal_dates.get(route) == Some(&build_date) && !default_queries.is_empty() {
+                let mut boxes = String::new();
+                for text in &default_queries {
+                    let query = queries.default_query(route, text, asset);
+                    boxes.push_str(&query.html);
+                    rendered.diagnostics.extend(query.diagnostics);
+                }
+                if !boxes.is_empty() {
+                    rendered
+                        .html
+                        .push_str(&format!("<div class=\"lsg-default-queries\">{boxes}</div>"));
+                }
+            }
+            rendered.html.push_str(&page_rows.end);
+            let mut files = queries.take_files();
+            let sections = reference_index.render(
+                route,
+                &references::Context {
+                    config: &reference_config,
+                    names: &names,
+                    targets: &targets,
+                    documents: &selected_documents,
+                },
+                asset,
+            );
+            let hierarchy_section = if journal_dates.contains_key(route) {
+                hierarchy::Section::default()
+            } else {
+                hierarchy.bottom_view(title, route, settings.show_brackets)
+            };
+            let top = properties.html.clone() + &rendered.html;
+            let body = top.clone()
+                + &sequence
+                + &sections.tagged
+                + &sections.linked
+                + &hierarchy_section.html
+                + &sections.unlinked;
+            files.extend(sections.files);
+            files.extend(hierarchy_section.files);
+            PageBody {
+                top,
+                body,
+                files,
+                source_anchors: rendered.source_anchors,
+                diagnostics: rendered
+                    .diagnostics
+                    .into_iter()
+                    .chain(sections.diagnostics)
+                    .collect(),
+            }
+        };
+    if let Mode::Preview(serve) = mode {
+        // A service worker would keep serving pages from before a change.
+        shell.offline = false;
+        let readable_script = readable.then(readable::script);
+        let mut files: BTreeMap<String, Vec<u8>> =
+            preview_files(readable, reference_config.properties)
+                .into_iter()
+                .map(|(route, text)| (route, text.into_bytes()))
+                .collect();
+        if let Some(contents) = &stylesheet {
+            files.insert("custom.css".to_owned(), contents.clone());
+        }
+        let pages: BTreeMap<&str, (&str, &crate::garden::GardenDocument)> = selected
+            .iter()
+            .map(|(title, route, document)| (route.as_str(), (title.as_str(), *document)))
+            .collect();
+        let sources = selected
+            .iter()
+            .map(|(_, route, document)| (document.relative_path.clone(), route.clone()))
+            .collect();
+        let mut notices = BTreeMap::new();
+        for diagnostic in &report.diagnostics {
+            notices
+                .entry(diagnostic.source.clone())
+                .or_insert_with(|| diagnostic.message.clone());
+        }
+        let mut render_route = |route: &str| -> Option<Vec<u8>> {
+            if let Some(bytes) = files.get(route) {
+                return Some(bytes.clone());
+            }
+            let (title, document) = *pages.get(route)?;
+            let mut copied = BTreeMap::new();
+            let mut asset = |source: &Path, url: &str| copy_asset(&root, &mut copied, source, url);
+            let page = page_body(title, route, document, None, &mut asset);
+            let mut html = html_document(title, &page.body, stylesheet_route, &shell, route, false);
+            if html.contains(queries::MARKER) {
+                html = html.replacen("</head>", &(queries::head() + "</head>"), 1);
+            }
+            if !contributions.rows.is_empty() && html.contains(derived::MARKER) {
+                html = html.replacen("</head>", &(derived::head() + "</head>"), 1);
+            }
+            if let Some(script) = &readable_script
+                && is_readable(route)
+            {
+                html = html.replacen(
+                    "<meta charset=\"utf-8\">",
+                    &format!(
+                        "<meta charset=\"utf-8\">{}",
+                        readable::head(route, Some(route), script)
+                    ),
+                    1,
+                );
+            }
+            // Publishing writes a `.gz` route compressed, and the page's scripts decompress it.
+            files.extend(page.files.into_iter().map(|(route, text)| {
+                let bytes = if route.ends_with(".gz") {
+                    gzip(text.as_bytes())
+                } else {
+                    text.into_bytes()
+                };
+                (route, bytes)
+            }));
+            files.extend(
+                copied
+                    .into_iter()
+                    .map(|(route, (_, contents))| (route, contents)),
+            );
+            Some(html.into_bytes())
+        };
+        stopwatch.lap("render");
+        report.pages = pages.len();
+        report.timings = stopwatch.finish();
+        serve(&mut PreviewSite {
+            sources,
+            notices,
+            report: &report,
+            render: &mut render_route,
+        });
+        return Ok(report);
+    }
     let mut page_diagnostics = page_diagnostics::PageDiagnostics::new(
         selected
             .iter()
             .map(|(_, _, document)| document.relative_path.as_path()),
     );
     for (title, route, document) in selected {
-        let properties = &property_views[&route];
-        let mut omitted = properties.sequence_keys.clone();
-        omitted.extend(reference_config.hidden_properties.iter().cloned());
-        let sequence = if reference_config.sequence {
-            sequence::navigation(document, &route, &names, &routes, &omitted)
-        } else {
-            String::new()
-        };
-        let mut source_anchors = reference_index.source_anchors(&route);
-        if let Some(search) = &search {
-            source_anchors.extend(search.anchors.get(&route).into_iter().flatten().copied());
-        }
-        let page_rows = contributions
-            .rows
-            .get(&route)
-            .map(|placed| derived::page_rows(placed))
-            .unwrap_or_default();
-        source_anchors.extend(
-            contributions
-                .anchors
-                .get(&route)
-                .into_iter()
-                .flatten()
-                .copied(),
-        );
-        let rendered = render::render_document_with_source_anchors(
+        let page = page_body(
+            &title,
+            &route,
             document,
-            &names,
-            &targets,
-            &route,
-            &selected_documents,
-            render::PageRender {
-                source_anchors,
-                show_brackets: settings.show_brackets,
-                queries: Some(&boxes),
-                derived: page_rows.blocks,
-            },
+            search
+                .as_ref()
+                .and_then(|search| search.anchors.get(&route)),
             &mut asset,
         );
-        let mut rendered = rendered;
-        if journal_dates.get(&route) == Some(&build_date) && !default_queries.is_empty() {
-            let mut boxes = String::new();
-            for text in &default_queries {
-                let query = queries.default_query(&route, text, &mut asset);
-                boxes.push_str(&query.html);
-                rendered.diagnostics.extend(query.diagnostics);
-            }
-            if !boxes.is_empty() {
-                rendered
-                    .html
-                    .push_str(&format!("<div class=\"lsg-default-queries\">{boxes}</div>"));
-            }
-        }
-        rendered.html.push_str(&page_rows.end);
-        documents.extend(queries.take_files());
+        documents.extend(page.files);
         if let Some(search) = &mut search {
-            search.admit(&route, &rendered.source_anchors);
+            search.admit(&route, &page.source_anchors);
         }
-        let sections = reference_index.render(
-            &route,
-            &references::Context {
-                config: &reference_config,
-                names: &names,
-                targets: &targets,
-                documents: &selected_documents,
-            },
-            &mut asset,
-        );
-        for message in rendered.diagnostics.into_iter().chain(sections.diagnostics) {
+        for message in page.diagnostics {
             page_diagnostics.push(&document.relative_path, message);
         }
         let is_journal = journal_dates.contains_key(&route);
         if feed.lists(&route) {
             feed_bodies.insert(
                 route.clone(),
-                (
-                    title.clone(),
-                    properties.html.clone() + &rendered.html,
-                    reference_index.page_count(&route),
-                ),
+                (title.clone(), page.top, reference_index.page_count(&route)),
             );
         }
-        let hierarchy_section = if is_journal {
-            hierarchy::Section::default()
-        } else {
-            hierarchy.bottom_view(&title, &route, settings.show_brackets)
-        };
-        let body = properties.html.clone()
-            + &rendered.html
-            + &sequence
-            + &sections.tagged
-            + &sections.linked
-            + &hierarchy_section.html
-            + &sections.unlinked;
-        documents.extend(sections.files);
-        documents.extend(hierarchy_section.files);
+        let body = page.body;
         let id = Some(lookup_key(&title));
         if homepage_route.as_ref() == Some(&route) {
             site_pages.push(plugins::SitePage {
@@ -1223,6 +1483,7 @@ pub fn publish_site_with_options(
     if let Some(document) = homepage_document {
         documents.insert("index.html".to_owned(), document);
     }
+    let mut graph_files = graph_files.expect("publishing lays out the graph");
     let has_journals_graph = graph_files.journals;
     documents.insert(
         graph::PAGE_ROUTE.to_owned(),
@@ -1624,6 +1885,7 @@ pub fn publish_site_with_options(
             .collect();
         check_reserved(titles.iter().map(String::as_str), generated).map_err(SiteError::PageUrl)?;
     }
+    let output = output.expect("publishing has an output directory");
     fs::create_dir(&output).map_err(|error| io_error(&output, error))?;
     if documents
         .keys()
