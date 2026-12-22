@@ -10,7 +10,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 		- [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/02-Follow-a-Link-and-Come-Back]] is done, and its last step opened this page in Neovim.
 	- ## Learning Goals
 		- You'll see every place that links to the page you're reading, and open one of them without losing your place.
-		- You'll find the places that name a page without linking it, the mentions you'd turn into links.
+		- You'll find the blocks that name a page in plain text, often written before the page existed, so you can turn them into links and see them with the rest.
 		- You'll open a page under a [[lsg/Namespace]] when you remember the namespace but not the page's name.
 	- ## Steps
 		- ### Where you are
@@ -27,18 +27,25 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			- Type `02-Follow` and press Enter. You're on the last line of lesson 02, the one that sent you here. Press `Ctrl-o` to come back.
 			- Logseq lists the same places under Linked References at the bottom of the page. In Neovim they're one keymap away from any line, so I press `gr` whenever I wonder where else a page comes up.
 		- ### 3. Find the mentions that aren't links yet
+			- `gr`, which you pressed in steps 1 and 2, finds only links: a page's name between `[[` and `]]`. A name written as plain text doesn't count, and my journals are full of those. For weeks I wrote "kitchen renovation" in journal blocks, a plumber's quote here and a tile I liked there, before I made a page called Kitchen Renovation. None of those blocks had brackets, so the new page's Linked References in Logseq were empty, and so was `gr`'s list.
+			- Logseq lists those blocks under Unlinked References, below Linked References: the blocks that write a page's name, or one of its aliases, without a link. When I come to a new page, I look there first and turn each mention into a link, and from then on it shows up with the other links.
+			- Here are two such mentions of the cherry page, one in each of the next two blocks:
 			- This sentence names Foods/Fruits/Cherry without brackets, so it mentions the page without linking it.
+			- This one writes it in lower case, foods/fruits/cherry, and still counts, because Logseq ignores letter case when it matches a page's name.
 			- The cherry page is [[Foods/Fruits/Cherry]]. Type `/Cherry]` and press Enter. The cursor lands inside the link. Press `gd` to open the page.
-			- On the cherry page, press `\u`, for **u**nlinked. `\` is LazyVim's [[lsg/Local-Leader]], which starts logseq-gardener's keymaps. The [quickfix list](https://neovim.io/doc/user/quickfix.html) opens at the bottom of the window with one line, from this lesson: the sentence that begins `This sentence names`. `:Lsg unlinked` does the same.
-			- The cursor is in the quickfix list, on that line. Press Enter. You're back in this lesson, on the cherry page's name in that sentence. Close the quickfix list with `:cclose` (Vim, [`:help :cclose`](https://vimhelp.org/quickfix.txt.html#%3Acclose)).
-			- In my own graph I'd type `[[` and `]]` around the name now, so the mention becomes a link and `gr` finds it too. Here, leave the name as it is, because adding the brackets would change the plugin's copy of the docs.
+			- On the cherry page, press `\u`, for **u**nlinked. `\` is LazyVim's [[lsg/Local-Leader]], which starts logseq-gardener's keymaps. A list opens across the bottom of the window with two lines from this lesson, each starting with this lesson's file name: the sentence that begins `This sentence names` and the one that begins `This one writes it`. `:Lsg unlinked` does the same.
+			- That list is Vim's quickfix list, a list of places in your files to visit one by one. The name comes from Vim's edit, compile and fix loop: a compiler's error messages fill the list, and you jump to each error in turn to fix it ([`:help quickfix`](https://neovim.io/doc/user/quickfix.html)). logseq-gardener fills it with places instead, so here it holds mentions, and nothing needs fixing.
+			- The cursor is in the quickfix list, on its first line. Press Enter. You're back in this lesson, on the cherry page's name in the sentence that begins `This sentence names`.
+			- Press `]q` (LazyVim), for the next place in the **q**uickfix list. The cursor moves to the name in lower case in the sentence that begins `This one writes it`. Press `[q` (LazyVim) to go back to the previous place. In LazyVim, `]` moves forward and `[` moves back, and the letter after the bracket names what you move through ([LazyVim's keymaps](https://www.lazyvim.org/keymaps)). These two work from any window while the list is filled, so I keep the list open, fix up one mention, and press `]q` for the next.
+			- Press `<Space>xq` (LazyVim) to close the quickfix list. `<Space>x` is LazyVim's group of lists, which which-key names `diagnostics/quickfix`, and `q` is for **q**uickfix. Press `<Space>xq` again and the same list opens; press it once more to close it. Vim's own command for closing it is `:cclose` ([`:help :cclose`](https://neovim.io/doc/user/quickfix.html#%3Acclose)).
+			- If this were your own graph, you'd now make each mention a link: type `[[` before the name and `]]` after it, as [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/06-Link-the-Things-You-Keep]] shows. The block would then show up in `gr`'s list and under Linked References, and leave `\u`'s list. Here, leave both sentences as they are. This graph is the copy of the docs that lazy.nvim downloaded with the plugin, and in the Navigate part of the book you save nothing in it.
 		- ### 4. See the pages under a namespace
 			- The pages about fruit sit under [[Foods/Fruits]] in a namespace. Type `/Fruits]` and press Enter. The cursor lands inside that link. Press `gd`.
 			- On the first line of [[Foods/Fruits]], grey text reads `3 pages under Foods/Fruits`. logseq-gardener draws that grey text, which Neovim calls a code lens ([`:help lsp-codelens`](https://neovim.io/doc/user/lsp.html#lsp-codelens)). The number is how many pages Logseq lists under Hierarchy at the bottom of the page.
 			- Press `\h`, for **h**ierarchy. A picker titled `Pages under this page` lists the three fruit pages. `:Lsg hierarchy` does the same. Type `Cherry` and press Enter to open [[Foods/Fruits/Cherry]].
 			- Press `Ctrl-o` twice: once back to [[Foods/Fruits]], and once back here.
 	- ## What You've Learned
-		- `gr` lists the places that link to a page, from its link or from anywhere on the page itself; `\u` lists the places that name it without a link; and `\h` lists the pages under a namespace.
+		- `gr` lists the places that link to a page, from its link or from anywhere on the page itself; `\u` lists the places that name it without a link, in the quickfix list, where `]q` and `[q` step through them; and `\h` lists the pages under a namespace.
 		- Answer from memory, then open the answer to check:
 			- Which keymap lists the places that link to the page you're on?
 				- Answer
@@ -48,6 +55,10 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				- Answer
 				  collapsed:: true
 					- `\u`, for **u**nlinked, or `:Lsg unlinked`. The places open in the quickfix list.
+			- How do you step to the next place in the quickfix list, and back again?
+				- Answer
+				  collapsed:: true
+					- `]q` for the next place and `[q` for the previous one, **q** for **q**uickfix. `<Space>xq` closes the list and opens it again.
 			- How do you open a page under a namespace when you don't remember its name?
 				- Answer
 				  collapsed:: true
