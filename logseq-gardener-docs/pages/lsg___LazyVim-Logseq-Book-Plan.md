@@ -22,7 +22,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]]
 			- Covers: `<Space>sk`, `\p`, `\P`, `:Lsg page`, `<Space>ss`, `<Space>sS`, `za`, `zc`, `zo`, `zA`, `zC`, `zO`, `zM`, `zR`
 		- 05 Capture and Nest a Thought: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/05-Capture-and-Nest-a-Thought]]
 			- Practice: write today's note.
-			- Covers: `\jj`, `\jy`, `\jt`, `]j`, `[j`, `:Lsg journal`, `<CR>`, `o`, `<Tab>`, `<S-Tab>`, `<A-j>`, `<A-k>`, `gq`, `:wall`
+			- Covers: `\jj`, `\jy`, `\jt`, `]j`, `[j`, `:Lsg journal`, `<CR>`, `o`, `<Tab>`, `<S-Tab>`, `<A-j>`, `<A-k>`, `aO`, `iO`, `gq`, `:wall`
 		- 06 Link the Things You Keep: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/06-Link-the-Things-You-Keep]]
 			- Practice: connect a note to a project or a person.
 			- Covers: `[[`, `ar`, `ir`, `]r`, `[r`, `\yl`, `\l`

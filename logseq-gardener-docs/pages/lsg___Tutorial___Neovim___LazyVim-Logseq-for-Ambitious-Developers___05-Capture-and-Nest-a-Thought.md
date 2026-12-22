@@ -76,6 +76,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				  Keep a long thought in one block, even when it runs past the right edge of the window
 				  ```
 			- Press `Esc` to go back to Normal mode, then `2k` (Vim) to put the cursor on `- Capture a thought`, two lines up. Press `Alt-j` (logseq-gardener): `- Capture a thought` moves below the long thought, and `- Nest this under it` moves with it. Press `Alt-k` (logseq-gardener), and both move back above the long thought. Remember `Alt-k` and `Alt-j` by Vim's `k` and `j`, which move up and down. LazyVim maps `Alt-k` and `Alt-j` to move a line ([LazyVim's keymaps](https://www.lazyvim.org/keymaps#general)). In a page of a graph, logseq-gardener makes them move a block with its children, as Logseq's `mod+shift+up` and `mod+shift+down` do ([Logseq's keyboard shortcuts](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/modules/shortcut/config.cljs#L285-L289)). In Logseq, `mod` is `Ctrl`, or `Cmd` on a Mac.
+			- With the cursor still on `- Capture a thought`, type `yaO` (logseq-gardener): **y**ank **a**round the **O**utline block. `aO` is a text object for the block under the cursor with its children, the way Vim's `ap` is one for a paragraph ([`:help text-objects`](https://vimhelp.org/motion.txt.html#text-objects)). That copies the thought and `- Nest this under it` together, as Logseq copies a selected block with its children. `iO`, **i**nside, takes the block without its children. Both work with every operator: `daO` deletes a thought and everything under it, and `vaO` selects it so you can see what `aO` takes. LazyVim's lowercase `ao` and `io` take a block of code ([LazyVim's mini.ai text objects](https://www.lazyvim.org/plugins/coding#miniai)), so the capital O is the outline's block.
 			- Your journal now ends with:
 				- ```text
 				  - Capture a thought
@@ -99,7 +100,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			- That file is the whole journal. It's plain Markdown in your graph's `journals/` folder, so you can read it in any editor, search it with `grep` and keep it in Git, and Logseq shows the same blocks when it opens the graph.
 			- Keep this journal open; in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/06-Link-the-Things-You-Keep]] you add blocks to it that link a project and a person.
 	- ## What You've Learned
-		- You can now get to any day's journal and write in it as an outline. `\jj` opens today's journal, and `[j` and `]j` step through the days. Enter starts the next block, `Tab` and `Shift-Tab` nest and lift it, `Alt-k` and `Alt-j` move it with its children, `gqq` wraps it, and `:wall` saves.
+		- You can now get to any day's journal and write in it as an outline. `\jj` opens today's journal, and `[j` and `]j` step through the days. Enter starts the next block, `Tab` and `Shift-Tab` nest and lift it, `Alt-k` and `Alt-j` move it with its children, `yaO` and `daO` copy and delete it with its children, `gqq` wraps it, and `:wall` saves.
 		- Press `Ctrl-w l` (Vim) to move to this lesson's window. Answer from memory, then press `za` (Vim) on an `Answer` to check, as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/04-Find-a-Page-a-Keymap-and-a-Fold]]. `za` changes this page, so run `:edit!` (Vim) when you've checked them.
 			- Which keymap opens tomorrow's journal?
 				- Answer
@@ -117,4 +118,8 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				- Answer
 				  collapsed:: true
 					- `Alt-k` (logseq-gardener). `Alt-j` moves it down.
+			- How do you delete a block together with the blocks nested under it?
+				- Answer
+				  collapsed:: true
+					- `daO` (logseq-gardener), **d**elete **a**round the **O**utline block. `diO` deletes the block alone and moves its children up into its place.
 		- Next you'll link a thought to a project you keep and to a person you work with, and start the person's page by naming it. In this lesson's window, run `:edit! %:h/lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___06-Link-the-Things-You-Keep.md` to open [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/06-Link-the-Things-You-Keep]] in this window. You set `winfixbuf` on this window, so a plain `:edit` stops with `E1513: Cannot switch buffer. 'winfixbuf' is enabled`, and `:edit!` switches the page anyway ([`:help 'winfixbuf'`](https://neovim.io/doc/user/options.html#'winfixbuf')).
