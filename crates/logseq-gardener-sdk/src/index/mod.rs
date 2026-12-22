@@ -56,6 +56,7 @@ mod planning_dates;
 mod priorities;
 mod problems;
 mod queries;
+mod reference_replacements;
 mod references;
 mod rename;
 mod slash_commands;
@@ -119,6 +120,7 @@ pub use problems::{Problem, ProblemKind, RelatedLocation, Severity};
 pub use queries::{
     QueryBlock, QueryFailure, QueryIndex, QueryMacro, QueryMatches, query_block_at, query_macro_at,
 };
+pub use reference_replacements::ReferenceReplacements;
 pub use references::{NamedBy, PageReference, Reference, Subject};
 pub use rename::{
     ApplyError, DocumentChange, FileMove, PageMerge, PageRename, RenamePlan, RenameRefusal,
