@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+#MISE description="Review flashcards in the Logseq 0.10.15 desktop app and in lsg's Neovim review, headless, on a throwaway garden, and check that each schedule either one writes is the one lsg's scheduler computes"
+#USAGE flag "--app <path>" help="A Logseq 0.10.15 executable (default: Logseq.app, else the official Linux release, downloaded once)"
+set -euo pipefail
+args=()
+if [ -n "${usage_app:-}" ]; then args+=(--app "$usage_app"); fi
+python3 scripts/parity/logseq_flashcards.py "${args[@]}"
