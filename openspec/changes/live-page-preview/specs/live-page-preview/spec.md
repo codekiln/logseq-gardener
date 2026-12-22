@@ -1,0 +1,91 @@
+## ADDED Requirements
+
+### Requirement: Serve a garden's pages as publishing renders them
+
+`lsg preview [--graph PATH] [--port N]` SHALL serve one garden on `127.0.0.1`. The garden SHALL be the folder `PATH`, or, without `--graph`, the nearest folder at or above the working directory that holds `logseq/config.edn`. The server SHALL listen on port `N`; with `--port 0`, the default, the operating system picks a free port. Once it listens, `lsg preview` SHALL print its address, such as `http://127.0.0.1:40123/`, as the first line on stdout. It SHALL prepare the garden as `lsg publish --include-all --journals --readable-urls` does with the garden's `:file/name-format`. For the route of a page that has a file, `GET /ROUTE` SHALL answer with the HTML `lsg publish` writes for that route, plus a script that reloads the page after a change. It SHALL serve each script, stylesheet, reference fragment and asset such a page loads with the content `lsg publish` writes for it, and SHALL write no file.
+
+`lsg preview` SHALL serve a page only when the page has a file. Among those pages it SHALL serve each page that `lsg publish --include-all` would publish, which are the pages the Logseq 0.10.15 app shows (see the [local-static-publishing](https://github.com/codekiln/logseq-gardener/tree/main/openspec/specs/local-static-publishing) and [published-reference-only-pages](https://github.com/codekiln/logseq-gardener/tree/main/openspec/specs/published-reference-only-pages) specifications), and each page that publishing withholds, as the requirement `Show every page to the person who runs the preview` says. For the cases Logseq parity names:
+
+- a page with a file, a journal with a file, and a page whose name is written in a different letter case from its title are served at their route;
+- a page that only links, tags or a property value name, a journal without a file, a namespace parent with no file, the pages Logseq makes for property keys and the pages it creates in every graph, such as `TODO` and `Contents` when it has no file, have no file to open from the editor; [Issue #1330 · Preview: follow a link from the previewed page to any page](https://github.com/codekiln/logseq-gardener/issues/1330) serves them;
+- an alias leads to its page's route, as it does in a published page's links, and has no route of its own;
+- a page hidden by `:hidden` in `logseq/config.edn` is not read, as publishing does not read it.
+
+#### Scenario: The page matches the published page
+
+- **WHEN** `lsg preview` serves a garden whose `logseq/config.edn` sets `:publishing/all-pages-public? true`, and a client requests the route of `pages/Fruit___Apple.md`
+- **THEN** the answer, less the reload script, is the file `Fruit/Apple/index.html` that `lsg publish --include-all --journals --readable-urls` writes for the same garden
+
+#### Scenario: The files the page loads
+
+- **WHEN** a client requests each script, stylesheet, reference fragment and asset the page names
+- **THEN** each answer is `200` with the bytes `lsg publish` writes for that route
+
+#### Scenario: A route with no page
+
+- **WHEN** a client requests `/No/Such/Page/`
+- **THEN** the answer is `404` with a page that says what the preview serves
+
+### Requirement: Open the page of a file
+
+`GET /_lsg/open?file=PATH` SHALL answer with a `302` redirect to the route of the page published from `PATH`, which is absolute or relative to the garden root. When no page is published from `PATH`, it SHALL answer `404` with a page that names the file and the reason the preparation gave, or says that the file is not a page of the garden.
+
+#### Scenario: An absolute path
+
+- **WHEN** a client requests `/_lsg/open?file=` followed by the absolute path of `pages/Fruit___Apple.md`
+- **THEN** the answer redirects to `/Fruit/Apple/`
+
+#### Scenario: A path relative to the garden
+
+- **WHEN** a client requests `/_lsg/open?file=pages/Pear.md`
+- **THEN** the answer redirects to `/Pear/`
+
+#### Scenario: A file that is no page
+
+- **WHEN** a client requests `/_lsg/open?file=README.md` in a garden with no `README.md`
+- **THEN** the answer is `404` with a page that names `README.md`
+
+### Requirement: Show every page to the person who runs the preview
+
+The preview SHALL show a page that `public:: false`, the private-property check or the garden's all-pages-public rule would withhold from `lsg publish`, as if it were marked `public:: true`, because only the person who runs the preview sees it. `lsg publish` SHALL keep withholding those pages.
+
+#### Scenario: A page marked public:: false
+
+- **WHEN** a garden holds `pages/Secret.md` with `public:: false`, and a client opens it through `/_lsg/open`
+- **THEN** the answer is the page `/Secret/` with its blocks
+
+### Requirement: Render a page once, when it is asked for
+
+The preview SHALL read and index the garden once per preparation, render a page the first time a client asks for it, and answer later requests for that route from memory until the garden is prepared again. It SHALL report on stderr how long each preparation took, by phase.
+
+#### Scenario: A second page
+
+- **WHEN** a client has opened one page of a prepared garden and then opens another
+- **THEN** the second page is rendered without reading the garden again
+
+### Requirement: Follow changes on disk
+
+The preview SHALL watch `pages/`, `journals/` and `assets/` and their subfolders and `logseq/config.edn`, ignoring hidden files and folders and Logseq's `bak` folder. After a change, once no further change has come for 150 ms, it SHALL prepare the garden again, empty its cache and count a new revision, which `GET /_lsg/revision` answers. Until the new preparation finishes it SHALL answer a request it has already answered from memory. A served page's reload script SHALL reload the page when the revision changes.
+
+#### Scenario: A change to the open page
+
+- **WHEN** a client has opened `/Pear/`, and another program writes `- A ripe pear.` to `pages/Pear.md`
+- **THEN** `/_lsg/revision` changes, and `/Pear/` then shows `A ripe pear.`
+
+### Requirement: Leave out pages that share a title, and serve the rest
+
+When two files have the same page title, such as two files outside `pages/` titled `README`, the preview SHALL leave out every page with that title and the pages under it, print the title on stderr, and serve every other page of the garden.
+
+#### Scenario: Two files titled README
+
+- **WHEN** a garden holds `notes/a/README.md` and `notes/b/README.md`
+- **THEN** `lsg preview` serves the garden's other pages and stderr names `README`
+
+### Requirement: Open the current page from Neovim
+
+`:Lsg preview` SHALL start `lsg preview --graph ROOT` for the current buffer's Logseq graph root, with the plugin's `cmd` option's program, the first time it runs for that graph in this Neovim, and SHALL open `ADDRESS_lsg/open?file=FILE` for the buffer's file with `vim.ui.open` once the server prints its address. Later runs for the same graph SHALL use the same server. Neovim SHALL stop every server it started when it exits. In a buffer outside a Logseq graph it SHALL warn and start nothing. When the buffer has unsaved changes it SHALL say that the preview shows the file on disk.
+
+#### Scenario: Preview a page
+
+- **WHEN** `:Lsg preview` runs in `pages/Recipes.md` of the fixture Logseq graph
+- **THEN** `vim.ui.open` receives an address on `127.0.0.1` that ends in the file's path, and that address leads to `/Recipes/`, which holds `<h1>Recipes</h1>`
