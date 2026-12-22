@@ -1,16 +1,16 @@
-## 1. Regression vectors from Logseq's source
+## 1. Test cases recorded from Logseq's code
 
-- [x] 1.1 Add `experiments/replay-logseq-srs/` with a README and a script that fetches `srs.cljs` at the `0.10.15` tag, runs its `fix-2f`, `get-of`, `set-of`, `interval`, `next-ef`, `next-of-matrix` and `next-interval` word for word under nbb, and prints vectors for a fixed set of card histories and settings
-- [x] 1.2 Commit the vectors as an SDK test fixture, with the commit of `srs.cljs` they came from
+- [x] 1.1 Add `experiments/replay-logseq-srs/` with a README and a script that fetches `srs.cljs` at the `0.10.15` tag, runs its `fix-2f`, `get-of`, `set-of`, `interval`, `next-ef`, `next-of-matrix` and `next-interval` word for word under nbb, and prints test cases for a fixed set of card histories and settings
+- [x] 1.2 Commit the test cases as an SDK test fixture, with the commit of `srs.cljs` they came from
 
 ## 2. Scheduler in the SDK
 
-- [x] 2.1 Add the SM-5 scheduler to `cards.rs` (or a `cards/schedule.rs` module): exact arithmetic order, JavaScript rounding, exact `f64` matrix keys, the score-below-3 rule and the Forgotten next-midnight rule
+- [x] 2.1 Add the SM-5 scheduler in a new `card_schedule.rs` module: exact arithmetic order, JavaScript rounding, exact `f64` matrix keys, the score-below-3 rule and the Forgotten next-midnight rule
 - [x] 2.2 Format times as `YYYY-MM-DDTHH:MM:SS.mmmZ` and numbers as JavaScript prints them
 - [x] 2.3 Read `:srs/learning-fraction` and `:srs/initial-interval` from `logseq/config.edn` with Logseq's checks
 - [x] 2.4 Read and write `logseq/srs-of-matrix.edn`, keeping entry order, and refuse a file that does not parse
 - [x] 2.5 Add `card_property_edit` that writes the six lines as `insert-properties` does and finds a moved card by its first line
-- [x] 2.6 Unit tests for each scenario in the `garden-card-decks` delta, the replayed vectors, and the encode garden's recorded schedules
+- [x] 2.6 Unit tests for each scenario in the `garden-card-decks` delta, the test cases recorded from Logseq's code, and the encode garden's recorded schedules
 
 ## 3. Language server commands
 

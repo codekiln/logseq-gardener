@@ -2,9 +2,9 @@
 
 ### Requirement: List decks with their counts
 
-`lsg lsp` SHALL answer `lsg.cardDecks` with each `{{cards}}` deck query of the garden, in the order the SDK lists them, then `All`, each with its due and total counts at the server's current time. The cards, decks and due rule SHALL be the SDK's (`garden-card-decks`), so the page cases of the Logseq parity rule are decided there; this requirement adds no new choice of which pages hold cards.
+`lsg lsp` SHALL answer `lsg.cardDecks` with each `{{cards}}` deck query of the garden, in the order the SDK lists them, then `All`, each with its due and total counts at the server's current time. It SHALL find cards, decks and due cards with the SDK's rules from `garden-card-decks`.
 
-#### Scenario: Synthetic garden
+#### Scenario: One deck, and cards outside it
 - **WHEN** the fixture garden has a `{{cards [[vim]]}}` deck with 3 cards, 2 of them due, and 5 cards in all, 4 of them due
 - **THEN** `lsg.cardDecks` answers `[[vim]]` with `2/3`, then `All` with `4/5`
 
@@ -62,7 +62,7 @@ The review SHALL open a floating window titled with the deck and its count of du
 
 ### Requirement: Protect the reader's buffers while scoring
 
-Before each score, the plugin SHALL note whether the card's file has a loaded buffer and whether it has unsaved changes. After the edit arrives, a buffer that had none SHALL be written, and a buffer the edit loaded SHALL be written and unloaded. A buffer with unsaved changes SHALL keep the edit unsaved beside the reader's changes, and the review SHALL say that the schedule is saved only when the reader saves that file. The plugin SHALL run `:checktime` on `logseq/srs-of-matrix.edn` when it is loaded.
+Before each score, the plugin SHALL note whether the card's file has a loaded buffer and whether it has unsaved changes. After the edit arrives, a buffer that had none SHALL be written, and a buffer the edit loaded SHALL be written and unloaded. A buffer with unsaved changes SHALL keep the edit unsaved beside the reader's changes, and the review window SHALL show a message that the schedule is saved only when the reader saves that file. The plugin SHALL run `:checktime` on `logseq/srs-of-matrix.edn` when it is loaded.
 
 #### Scenario: Unsaved buffer
 - **WHEN** the reader has unsaved changes in the card's page and scores the card

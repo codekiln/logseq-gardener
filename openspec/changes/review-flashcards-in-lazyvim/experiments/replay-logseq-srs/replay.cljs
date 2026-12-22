@@ -1,7 +1,8 @@
-;; Print regression vectors for lsg's flashcard scheduler by running Logseq 0.10.15's own
-;; scheduling functions. The functions are read word for word from srs.cljs (the path is the
-;; first argument) and evaluated here; only the two settings readers are replaced, because
-;; Logseq's read the app's config.
+;; Print test cases for lsg's flashcard scheduler by running Logseq 0.10.15's own scheduling
+;; functions. The script reads them word for word from srs.cljs, whose path is the first
+;; argument, and evaluates them here. It replaces only `learning-fraction` and
+;; `initial-interval`, which in Logseq read the running app's config, with versions that read
+;; `settings` below.
 (ns replay
   (:require ["fs" :as fs]
             [clojure.string :as string]

@@ -15,14 +15,14 @@ Everything below about Logseq comes from [`src/main/frontend/extensions/srs.cljs
 - **The property edit.** `insert-properties` writes the six keys in the order interval, repeats, ease factor, next schedule, last reviewed, last score. It replaces a key's value in place when the block has the key. Otherwise it appends the key to the block's property lines, or puts it directly after the title line when the block has no properties.
 - **The matrix file.** The matrix lives in memory and is written to `logseq/srs-of-matrix.edn` when a review reaches its last card. It is a map from repeats to a map from ease factor to optimal factor, such as `{1 {2.5 4.4}, 2 {2.6 2.55}}`.
 - **The summary block.** At the end of a review opened from a `{{cards}}` block, Logseq inserts a `Summary: …` block after that block.
-- **Due cards.** A card is due when it has no repeats, fewer than one, no parseable schedule, or a schedule before now. Due cards are sorted by the schedule text. The SDK already does this.
+- **Due cards.** A card is due when its `card-repeats` is missing or below 1, when its `card-next-schedule` is missing or does not parse, or when its `card-next-schedule` is earlier than now. Logseq sorts due cards by the text of `card-next-schedule`, and the SDK already does the same.
 - **Card identity.** A card has no id in the file. Logseq finds it by its database id, which the file does not hold.
 
-### What was weighed
+### Why lsg copies Logseq's scheduler
 
 - **Read-only preview.** Safe, but every real review still happens in Logseq.
 - **A scheduler of lsg's own,** such as FSRS. Logseq would schedule the same card differently, so the garden would hold two disagreeing schedules.
-- **A copy of Logseq's scheduler.** This fits the garden codekiln already has. Its risk is a copying mistake, which tests replayed from Logseq's own code catch. It also cannot see a Logseq Desktop that is open at the same time, which keeps the matrix in memory.
+- **A copy of Logseq's scheduler.** This fits the garden codekiln already has. Its risk is a copying mistake, which tests replayed from Logseq's own code catch. When Logseq Desktop has the same graph open, Logseq keeps its own copy of the matrix in memory, and lsg cannot read that copy.
 
 ## Goals / Non-Goals
 
@@ -35,15 +35,15 @@ Everything below about Logseq comes from [`src/main/frontend/extensions/srs.cljs
 
 **Non-Goals:**
 
-- Logseq's preview mode and random mode, which show all cards or shuffle them. They come next, after the scored review proves out.
-- The `Summary: …` block Logseq inserts after a review from a `{{cards}}` block. It is a gap to close later, tracked by a follow-up issue.
-- A full book lesson that rewrites each lesson's recall questions as cards, as #1171's comment asks. The audit row, the cheat sheet and a short How To come with this change; the lesson is a follow-up issue.
+- Logseq's preview mode and random mode, which show every card of a deck or shuffle them: [Issue #1430 · Preview and random mode in the Neovim flashcard review](https://github.com/codekiln/logseq-gardener/issues/1430).
+- The `Summary: …` block Logseq inserts after a review opened from a `{{cards}}` block: [Issue #1431 · Write Logseq's review summary block after a deck review in Neovim](https://github.com/codekiln/logseq-gardener/issues/1431).
+- A book lesson that turns each lesson's recall questions into cards, as [codekiln asked on Issue #1171](https://github.com/codekiln/logseq-gardener/issues/1171#issuecomment-7856937317): [Issue #1433 · Book lesson: review flashcards in LazyVim, and turn recall questions into cards](https://github.com/codekiln/logseq-gardener/issues/1433).
 
 ## Decisions
 
 ### Copy the scheduler arithmetic exactly, in the SDK
 
-`logseq_gardener_sdk::cards` gains a scheduler that performs the same floating-point operations in the same order as `srs.cljs`. Rust's `f64` follows the same IEEE 754 rules as JavaScript numbers, so the same operations give the same bits. Rounding uses `(100 x + 0.5).floor() / 100`, which is how JavaScript defines `Math.round`, rather than Rust's `round`, which rounds halves away from zero. The matrix is keyed by exact `f64` values, as ClojureScript compares numbers. Rust's `Display` for `f64` prints the shortest text that reads back as the same number, which matches JavaScript for every value a schedule holds, including `3` for 3.0.
+The new module `logseq_gardener_sdk::card_schedule` performs the same floating-point operations in the same order as `srs.cljs`. Rust's `f64` follows the same IEEE 754 rules as JavaScript numbers, so the same operations give the same bits. Rounding uses `(100 x + 0.5).floor() / 100`, which is how JavaScript defines `Math.round`, rather than Rust's `round`, which rounds halves away from zero. The matrix is keyed by exact `f64` values, as ClojureScript compares numbers. Rust's `Display` for `f64` prints the shortest text that reads back as the same number, which matches JavaScript for every value a schedule holds, including `3` for 3.0.
 
 The scheduler takes the moment of review in milliseconds and tomorrow's local midnight as inputs, so tests fix both. The language server's clock supplies them; `clock.rs` gains milliseconds and the UTC time of the next local midnight, found with `mktime` on Unix and the current UTC offset on Windows.
 
@@ -55,7 +55,7 @@ Alternative: put the scheduler in Lua. Rejected by [Turn a Logseq feature into i
 
 ### Write the matrix after every score
 
-Logseq writes the matrix when a review reaches its last card, so closing its dialog early loses that review's matrix changes. lsg writes `logseq/srs-of-matrix.edn` after each score, which leaves the matrix that a finished Logseq review would have left. Existing entries keep their order in the file, and new entries go at the end of their inner map, so a reviewed garden's diff shows only the changed numbers. A matrix file that does not parse stops the score with a message instead of being replaced. A missing file is an empty matrix.
+Logseq writes the matrix when a review reaches its last card, so closing its dialog early loses that review's matrix changes. lsg writes `logseq/srs-of-matrix.edn` after each score, which leaves the matrix that a finished Logseq review would have left. Existing entries keep their order in the file, and new entries go at the end of their inner map, so a reviewed garden's diff shows only the changed numbers. When `logseq/srs-of-matrix.edn` does not parse, `lsg.scoreCard` changes neither the file nor the card and shows a message naming the file. A missing file is an empty matrix.
 
 ### Edit the block the way `insert-properties` does
 
@@ -71,7 +71,7 @@ The block edit goes through `workspace/applyEdit` with the buffer's version, lik
 
 - A buffer that had no unsaved changes is written with `:update`.
 - A buffer that the edit loaded is written and then unloaded.
-- A buffer with unsaved changes keeps the edit unsaved, beside the reader's own changes, and the review says so.
+- A buffer with unsaved changes keeps the edit unsaved, beside the reader's own changes, and the review window shows a message naming the page.
 
 The language server writes `logseq/srs-of-matrix.edn` itself, because it is not a page the reader edits. The plugin runs `:checktime` on it if it is loaded.
 
@@ -92,9 +92,9 @@ The scoring keys work only once the answer shows, as in Logseq. The window's foo
 ## Risks / Trade-offs
 
 - [Logseq Desktop open at the same time keeps its matrix in memory and writes it at the end of its next review, replacing what lsg wrote] → The How To and the audit row say to review in one app at a time. Block properties are not affected, because Logseq reloads a changed file.
-- [A copying mistake in the arithmetic] → Regression vectors generated by running the functions copied word for word from `srs.cljs` at `0.10.15`, plus the schedules already in the public garden, are replayed in Rust tests.
-- [The replayed vectors test the arithmetic, not the app] → `mise run parity:flashcards` drives Logseq Desktop 0.10.15 headless on a throwaway graph with an isolated home folder, the way `parity:menu` already does: Logseq reviews cards, Neovim reviews a card, and Logseq reviews it again, and a test checks every schedule and matrix file against lsg's scheduler. It needs the app, so it runs on demand rather than in CI.
-- [Daylight saving time on the Forgotten rule] → Local midnight comes from the operating system's time zone rules, as Logseq's does, and a test pins a zone with a transition.
+- [A copying mistake in the arithmetic] → Rust tests replay the test cases recorded from Logseq's code, made by running the functions copied word for word from `srs.cljs` at `0.10.15`, plus the schedules already in the public garden.
+- [The test cases recorded from Logseq's code test the arithmetic, not the app] → `mise run parity:flashcards` drives Logseq Desktop 0.10.15 headless on a throwaway graph with an isolated home folder, the way `parity:menu` already does: Logseq reviews cards, Neovim reviews a card, and Logseq reviews it again, and a test checks every schedule and matrix file against lsg's scheduler. It needs the app, so it runs on demand rather than in CI.
+- [Daylight saving time on the Forgotten rule] → On Unix, `mktime` applies the operating system's time zone rules, as Logseq does, and a test pins `America/New_York` across its 2026-03-08 clock change. On Windows, lsg adds a day using today's offset from UTC, so a card forgotten on the evening before a clock change comes due an hour early or late. Reading Windows' own time zone rules would close that gap.
 
 ## Migration Plan
 

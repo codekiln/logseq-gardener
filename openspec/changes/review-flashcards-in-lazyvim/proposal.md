@@ -4,7 +4,7 @@ codekiln keeps hundreds of flashcards in a Logseq garden and edits that garden i
 
 ## What Changes
 
-- The SDK gains Logseq 0.10.15's flashcard scheduler: SM-5 with Logseq's optimal-factor matrix, its `srs/learning-fraction` and `srs/initial-interval` settings, the next-day rule for Forgotten, and the `card-*` property text Logseq writes.
+- lsg computes a card's next review date the way Logseq 0.10.15 does: the same SuperMemo SM-5 arithmetic, the same two settings from `logseq/config.edn`, the same rule that a forgotten card comes back at the next midnight, and the same text in the six `card-*` properties. The code lives in lsg's Rust library, so the language server and any later tool compute the same date.
 - The SDK gains an edit that writes those properties into a card block the way Logseq's `insert-properties` does, changing no other text of the block.
 - `lsg lsp` gains `lsg.cardDecks`, which lists the garden's `{{cards}}` decks and `All` with due and total counts; `lsg.deckCards`, which lists a deck's due cards in Logseq's order; and `lsg.scoreCard`, which scores one card, sends the property edit to the editor and updates `logseq/srs-of-matrix.edn`.
 - The Neovim plugin gains `<localleader>f` and `:Lsg cards [deck]`: a snacks picker of decks with their counts, then a floating review window that shows the front, reveals the answer and clozes with `s`, and scores with `f`, `t` and `r`, as Logseq's review dialog does. The window shows the due count and an empty state.
@@ -22,11 +22,11 @@ codekiln keeps hundreds of flashcards in a Logseq garden and edits that garden i
 
 ## Impact
 
-- `crates/logseq-gardener-sdk/src/cards.rs` and a new scheduler module, with regression tests replayed from Logseq 0.10.15's source.
+- `crates/logseq-gardener-sdk/src/card_schedule.rs`, the new scheduler, and `src/index/card_writes.rs`, the property edit, with tests replayed from Logseq 0.10.15's source.
 - `crates/logseq-gardener-lsp/src/features/commands.rs`, `clock.rs` and the garden index's query code.
 - `lua/lsg/`: a new review module, a key, a `:Lsg` subcommand and its completion.
 - `logseq-gardener-docs/pages/`: the Flashcards audit row, the Neovim cheat sheet and a journal entry.
-- No new runtime dependency. The regression vectors are generated once from Logseq's source by a script kept in this change's `experiments/` folder.
+- lsg needs no new library. A script in this change's `experiments/replay-logseq-srs/` folder ran Logseq 0.10.15's own scheduling code once and saved each score's input and result as test cases in `crates/logseq-gardener-sdk/tests/fixtures/logseq-srs-0.10.15.json`.
 
 ## Citations
 
