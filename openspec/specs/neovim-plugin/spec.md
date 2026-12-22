@@ -142,7 +142,7 @@ With LazyVim's `mapleader`, Space, and LazyVim's `maplocalleader`, `\`, no key i
 
 In a buffer with the `logseq_gardener` client, the plugin SHALL turn on each of these when its option is `true`, the default, and turn it off in that buffer when its option is `false`, including where LazyVim would turn it on:
 
-- `fold`: set the buffer's windows to fold with `vim.lsp.foldexpr()`, and close the folds of blocks that write `collapsed:: true` after the server's first folding answer. Off, the windows fold with Tree-sitter's `foldexpr`.
+- `fold`: fold the buffer's windows with `vim.lsp.foldexpr()`. When Neovim reads the file again and LazyVim's `FileType` autocommand switches the windows to Tree-sitter's `foldexpr`, switch them back to `vim.lsp.foldexpr()`. Set `foldlevel` to 99 only the first time a window shows the buffer, so the folds the user opened or closed stay that way when they come back to the page. Close the fold of each block that has a `collapsed:: true` line whenever Neovim has the server's folds for the buffer's current text: when the client attaches, after Neovim reads the file again, and when a window shows the buffer for the first time. Logseq 0.10.15 does the same: it reads `collapsed:: true` each time it parses the file ([graph_parser/block.cljs#L587-L591](https://github.com/logseq/logseq/blob/0.10.15/deps/graph-parser/src/logseq/graph_parser/block.cljs#L587-L591)) and hides the children of a collapsed block ([components/block.cljs#L1706-L1714](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/block.cljs#L1706-L1714)). Off, the windows fold with Tree-sitter's `foldexpr`.
 - `inlay_hints`: enable inlay hints for the buffer; off, disable them for the buffer.
 - `codelens`: enable code lenses for the buffer with `vim.lsp.codelens.enable` and answer the lens command `lsg.namespacePages` with the `:Lsg hierarchy` picker.
 - `keep_format`: set `vim.b.autoformat` to `false` for the buffer, so saving leaves the file as written.
@@ -154,6 +154,21 @@ Each setting SHALL be local to the buffer or its windows.
 
 - **WHEN** the plugin opens `pages/Recipes.md` with its defaults and the fold on `- Apple cake #[[multi word]] #sweet` is closed
 - **THEN** the lines of that block's children are inside the closed fold and the line `- Pear tart` is not
+
+#### Scenario: A page opens with its collapsed block folded
+
+- **WHEN** LazyVim opens a page whose block `- Fruit` has a `collapsed:: true` line and children, and whose block `- Open` has a child and no `collapsed::` line
+- **THEN** the children of `- Fruit` are inside a closed fold and the child of `- Open` is not
+
+#### Scenario: A collapsed block folds again after another program changes the page
+
+- **WHEN** LazyVim shows a page whose block `- Fruit` has a `collapsed:: true` line and children, another program saves the page, and `:checktime` reads it again with LazyVim's `FileType` autocommand setting Tree-sitter's `foldexpr`
+- **THEN** the window folds with `vim.lsp.foldexpr()` and the children of `- Fruit` are inside a closed fold
+
+#### Scenario: A fold the user opened stays open when the user comes back to the page
+
+- **WHEN** LazyVim shows a page whose block `- Fruit` has a `collapsed:: true` line and children, the user opens the fold of `- Fruit` with Neovim's own `zo`, which leaves the line in the file, then opens another page in the same window and goes back to the first page
+- **THEN** the fold of `- Fruit` is still open
 
 #### Scenario: A block reference's text
 
@@ -513,11 +528,34 @@ Unless the option `editing` is `false`, the first character typed at the end of 
 - **WHEN** the user types in a Markdown file with no `logseq/config.edn` at or above it
 - **THEN** the Snippets source is on as LazyVim sets it
 
+### Requirement: Turn off blink.cmp's word sources in a Logseq graph buffer
+
+In a Markdown buffer of a Logseq graph, `lazy.lua`'s optional spec for `saghen/blink.cmp` SHALL disable each configured source that lists plain words: blink.cmp's Buffer source, and the sources whose module is `blink-ripgrep`, `blink-cmp-dictionary`, `blink-cmp-words` or `blink-cmp-spell`. Each source SHALL keep its own `enabled` setting everywhere else: in a buffer of another type under the graph, in a buffer with no file, and outside a Logseq graph. With `hide_word_sources = false`, the plugin SHALL leave every source's `enabled` setting unchanged. Logseq 0.10.15 opens a completion menu only after `/`, `<`, `::`, `#`, `[[` or `((`, and never for a plain word ([editor.cljs#L1875-L1935](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L1875-L1935), [editor.cljs#L1605-L1610](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L1605-L1610)).
+
+lsg's language server chooses which page names blink.cmp's completion menu lists, and the requirements in `openspec/specs/language-server/spec.md` cover each kind of page Logseq shows, from aliases to journals with no file. The plugin decides only which blink.cmp sources run in a buffer, so these scenarios vary the buffer: a journal beside another Markdown file, a journal opened with `\jj`, and a Markdown file outside a graph.
+
+#### Scenario: Enter after `thought` with a Markdown file open beside the journal
+
+- **WHEN** blink.cmp is installed, a Markdown file that holds `thought` and `thoughts` is open in a split beside today's journal, and the user types `- Capture a thought` in the journal
+- **THEN** the completion menu offers no item from the Buffer source
+- **AND** Enter at the end of the line starts a new block
+
+#### Scenario: Page names after `[[` in a journal that `\jj` opened
+
+- **WHEN** the user opens today's journal with `\jj` and types `[[Rec`
+- **THEN** the completion menu lists `Recipes`
+- **AND** every item in the menu comes from the language server
+
+#### Scenario: A Markdown file outside a Logseq graph
+
+- **WHEN** the user types in a Markdown file with no `logseq/config.edn` at or above it
+- **THEN** the Buffer source is on as LazyVim sets it
+
 ### Requirement: Complete page names in blink.cmp's command line
 
 `lazy.lua`'s optional spec for `saghen/blink.cmp` SHALL override the completion request of blink.cmp's command-line source. The plugin SHALL answer that request itself on a command line that holds `:Lsg page`, a space and a name. On that line, when the current buffer's `logseq_gardener` client offers `lsg.pageNames`, the plugin SHALL ask `lsg.pageNames` for the whole name typed before the cursor, list each name the server returns in the server's order, replace the whole typed name with the chosen one, and mark the list incomplete so blink.cmp asks again on the next keystroke. Any other command line, or a buffer without such a client, SHALL get blink.cmp's own completion.
 
-lsg's language server chooses which page names to return for `lsg.pageNames`, and in what order, following Logseq 0.10.15's page search, and the language server's requirements cover each kind of page Logseq shows, such as aliases, journals and pages that only a link names. The plugin changes only how blink.cmp asks for those names and shows them, so the cases here are the ones the editor affects: a namespace with more names than the server returns, a name with a space, and a name typed in another letter case.
+lsg's language server chooses which page names it returns for `lsg.pageNames`, and in what order, following Logseq 0.10.15's page search. The requirements in `openspec/specs/language-server/spec.md` cover each kind of page Logseq shows, such as aliases, journals and pages that only a link names. The plugin changes only how blink.cmp asks for those names and shows them, so the cases here are the ones the editor affects: a namespace with more names than the server returns, a name with a space, and a name typed in another letter case.
 
 #### Scenario: A name past the first 100 in its namespace
 
