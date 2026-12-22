@@ -26,7 +26,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			- Put the cursor on any word of this sentence and press `gr`. With the cursor in plain text, logseq-gardener lists the places that link to the page you're on, this lesson.
 			- Type `02-Follow` and press Enter. You're on the last line of lesson 02, the one that sent you here. Press `Ctrl-o` to come back.
 			- Logseq lists the same places under Linked References at the bottom of the page. In Neovim they're one keymap away from any line, so I press `gr` whenever I wonder where else a page comes up.
-		- ### 3. Find the mentions that aren't links yet
+		- ### 3. Find where a page's name is written in plain text
 			- `gr`, which you pressed in steps 1 and 2, finds only links: a page's name between `[[` and `]]`. A name written as plain text doesn't count, and my journals are full of those. For weeks I wrote "kitchen renovation" in journal blocks, a plumber's quote here and a tile I liked there, before I made a page called Kitchen Renovation. None of those blocks had brackets, so the new page's Linked References in Logseq were empty, and so was `gr`'s list.
 			- Logseq lists those blocks under Unlinked References, below Linked References: the blocks that write a page's name, or one of its aliases, without a link ([`reference.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/reference.cljs#L256-L292)). When I come to a new page, I look there first and turn each mention into a link, and from then on it shows up with the other links.
 			- Here are two such mentions of the cherry page, one in each of the next two blocks:
