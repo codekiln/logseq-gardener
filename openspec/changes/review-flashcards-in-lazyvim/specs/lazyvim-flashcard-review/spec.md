@@ -46,7 +46,7 @@ The plugin SHALL map `<localleader>f`, with the which-key name `Review flashcard
 
 ### Requirement: Review cards in a floating window
 
-The review SHALL open a floating window titled with the deck and its count of due cards left. For each card it SHALL show the page and parent blocks as a breadcrumb and the card's front, with each cloze shown as `[...]`, or as `(cue)` when written `{{cloze answer \\ cue}}`. `s` SHALL show the children, and when the card has a cloze, `s` again SHALL reveal each cloze's answer. `f`, `t` and `r` SHALL score 1, 3 and 5, available only once the answer shows, then show the next card and lower the count. `q` and `Esc` SHALL close the window. The footer SHALL list the keys the current phase accepts. After the last card the window SHALL show `Congrats, you've reviewed all the cards for this query, see you next time! 💯`, Logseq's finished message. A deck with no due card SHALL show `No cards due in <deck>`, its total, and the earliest next schedule.
+The review SHALL open a floating window titled with the deck and its count of due cards left. For each card it SHALL show the page and parent blocks as a breadcrumb and the card's front, with each cloze shown as `[...]`, or as `(cue)` when written `{{cloze answer \\ cue}}`. `s` SHALL show the children, and when the card has a cloze, `s` again SHALL reveal each cloze's answer. `f`, `t` and `r` SHALL score 1, 3 and 5, available only once the answer shows, then show the next card and lower the count. `q` and `Esc` SHALL close the window. The footer SHALL list the keys the current phase accepts. After the last card the window SHALL show `Congrats, you've reviewed all the cards for this query, see you next time! 💯`, Logseq's finished message. When the deck has no due card, the window SHALL show `No cards due in <deck>`, the deck's total, and the earliest next schedule.
 
 #### Scenario: Review one card
 - **WHEN** the reader opens `[[vim]]`, presses `s`, then `r`
@@ -66,7 +66,7 @@ Before each score, the plugin SHALL note whether the card's file has a loaded bu
 
 #### Scenario: Unsaved buffer
 - **WHEN** the reader has unsaved changes in the card's page and scores the card
-- **THEN** the buffer holds both the reader's changes and the new `card-*` lines, the file on disk is unchanged, and the review shows a message naming the page
+- **THEN** the buffer holds both the reader's changes and the new `card-*` lines, the file on disk is unchanged, and the review window shows a message naming the page
 
 #### Scenario: Clean buffer
 - **WHEN** the card's page is open with no unsaved changes and the reader scores the card

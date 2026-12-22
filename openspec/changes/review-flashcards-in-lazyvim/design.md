@@ -20,9 +20,10 @@ Everything below about Logseq comes from [`src/main/frontend/extensions/srs.cljs
 
 ### Why lsg copies Logseq's scheduler
 
-- **Read-only preview.** Safe, but every real review still happens in Logseq.
-- **A scheduler of lsg's own,** such as FSRS. Logseq would schedule the same card differently, so the garden would hold two disagreeing schedules.
-- **A copy of Logseq's scheduler.** This fits the garden codekiln already has. Its risk is a copying mistake, which tests replayed from Logseq's own code catch. When Logseq Desktop has the same graph open, Logseq keeps its own copy of the matrix in memory, and lsg cannot read that copy.
+- A copy of Logseq's scheduler gives each card the same next review date whether codekiln scores it in Neovim or in Logseq Desktop, so the cards already in the garden keep one schedule. A copying mistake would give a card a different date, and the tests replayed from Logseq's own code catch such a mistake.
+- A read-only preview would leave every scored review to Logseq.
+- A scheduler of lsg's own, such as FSRS, would give a card a different date from the one Logseq gives it, so the garden would hold two disagreeing schedules.
+- When Logseq Desktop has the same graph open, it keeps its own copy of the matrix in memory, and lsg cannot read that copy.
 
 ## Goals / Non-Goals
 
@@ -87,13 +88,13 @@ The keys are Logseq's own review keys:
 - `f`, `t` and `r` score the card and move to the next one.
 - `q` and `Esc` close the window.
 
-The scoring keys work only once the answer shows, as in Logseq. The window's footer lists the keys available in the current phase. A deck with no due cards opens the window with `No cards due in <deck>`, the deck's total, and the earliest next schedule, so the reader knows when to come back. After the last card it shows Logseq's finished message.
+The scoring keys work only once the answer shows, as in Logseq. The window's footer lists the keys available in the current phase. When the chosen deck has no due cards, the plugin opens the window with `No cards due in <deck>`, the deck's total and the earliest next schedule, so the reader knows when to come back. After the last card, the window shows Logseq's finished message.
 
 ## Risks / Trade-offs
 
 - [Logseq Desktop open at the same time keeps its matrix in memory and writes it at the end of its next review, replacing what lsg wrote] → The How To and the audit row say to review in one app at a time. Block properties are not affected, because Logseq reloads a changed file.
-- [A copying mistake in the arithmetic] → Rust tests replay the test cases recorded from Logseq's code, made by running the functions copied word for word from `srs.cljs` at `0.10.15`, plus the schedules already in the public garden.
-- [The test cases recorded from Logseq's code test the arithmetic, not the app] → `mise run parity:flashcards` drives Logseq Desktop 0.10.15 headless on a throwaway graph with an isolated home folder, the way `parity:menu` already does: Logseq reviews cards, Neovim reviews a card, and Logseq reviews it again, and a test checks every schedule and matrix file against lsg's scheduler. It needs the app, so it runs on demand rather than in CI.
+- [A copying mistake in the arithmetic] → `tests/card_schedule_replay.rs` scores every card history in `crates/logseq-gardener-sdk/tests/fixtures/logseq-srs-0.10.15.json` with lsg's scheduler and compares each result with the one Logseq 0.10.15's own `srs.cljs` functions computed when `experiments/replay-logseq-srs/replay.cljs` ran them. The unit tests in `card_schedule.rs` also score cards from codekiln's public garden and expect the dates Logseq wrote.
+- [Logseq Desktop could read or write a schedule differently from the `srs.cljs` functions the script ran] → `mise run parity:flashcards` drives Logseq Desktop 0.10.15 headless on a throwaway graph with an isolated home folder, the way `parity:menu` already does: Logseq reviews cards, Neovim reviews a card, and Logseq reviews it again, and a test checks every schedule and matrix file against lsg's scheduler. It needs the app, so it runs on demand rather than in CI.
 - [Daylight saving time on the Forgotten rule] → On Unix, `mktime` applies the operating system's time zone rules, as Logseq does, and a test pins `America/New_York` across its 2026-03-08 clock change. On Windows, lsg adds a day using today's offset from UTC, so a card forgotten on the evening before a clock change comes due an hour early or late. Reading Windows' own time zone rules would close that gap.
 
 ## Migration Plan

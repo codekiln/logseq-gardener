@@ -17,7 +17,7 @@ Given a card's schedule, a score of 1, 3 or 5, the moment of review, the UTC tim
 - **THEN** the values are interval `-1`, repeats `1`, ease factor `2.36`, next schedule `2026-04-13T04:00:00.000Z`, last reviewed `2026-04-12T08:33:28.864Z` and last score `1`
 
 #### Scenario: Replayed from Logseq's source
-- **WHEN** the SDK replays every test case recorded from Logseq's code by running the functions copied from `srs.cljs` at `0.10.15`
+- **WHEN** the SDK scores each card history in `logseq-srs-0.10.15.json`, the test cases `replay.cljs` recorded from Logseq 0.10.15's `srs.cljs`
 - **THEN** each interval, repeats count, ease factor and matrix equals the test case's
 
 #### Scenario: Settings from config.edn
