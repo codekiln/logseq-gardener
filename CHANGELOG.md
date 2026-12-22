@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.164](https://github.com/codekiln/logseq-gardener/compare/v0.0.163...v0.0.164) - 2026-12-22
+
+- Added `\s` and `:Lsg split` to open the page or block under the cursor in a split to the right, as Logseq's right sidebar does, including a page with no file (#1452)
+- Added Shift-click on a link to open it in a split, when the terminal passes Shift-click to Neovim (#1452)
+
+## [0.0.163](https://github.com/codekiln/logseq-gardener/compare/v0.0.162...v0.0.163) - 2026-12-22
+
+- Added `lsg preview`, which serves your garden's pages to a browser on this computer as `lsg publish` renders them, from the files on disk, and reloads an open page after a file changes (#1332)
+- Added `\v` and `:Lsg preview` in Neovim, which open the current page in a browser as the published site shows it (#1332)
+
 ## [0.0.162](https://github.com/codekiln/logseq-gardener/compare/v0.0.161...v0.0.162) - 2026-12-22
 
 - Added opening a `[[link]]`, tag, page in a property or `((block reference))` in Neovim by clicking it, as `gd` opens it. A click on plain text still only moves the cursor, a drag still selects text, and `keys = { link_click = false }` turns the click off (#1446)
