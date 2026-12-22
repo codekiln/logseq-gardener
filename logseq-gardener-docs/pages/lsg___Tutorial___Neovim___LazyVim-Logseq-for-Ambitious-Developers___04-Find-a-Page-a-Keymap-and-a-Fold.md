@@ -3,14 +3,14 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 
 - # Tutorial: Find a Page, a Keymap and a Fold
 	- ## What You'll Create
-		- You'll make nothing in this lesson; it ends the Navigate part. You'll open a page by its name, find a keymap by what it does, jump to a heading of a long page, and fold the blocks you don't need right now.
+		- You'll make nothing in this lesson; it ends the Navigate part. You'll open a page by its name, find a keymap by what it does, jump to a heading of a long page, fold the blocks you don't need right now, and zoom into the one you do.
 		- My journal grows every day, and folds are how I keep it readable. I fold what I'm done with, and Logseq and Neovim both open the page with those blocks still folded.
 	- ## Prerequisites
 		- [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/03-See-What-Links-Here]] is done, and its last step opened this page in Neovim.
 	- ## Learning Goals
 		- You'll open any page of the graph by typing part of its name, or another page in the same namespace as the one you're on.
 		- You'll find a keymap when you remember what it does but not its keys.
-		- You'll jump to a heading of a long page, and fold and unfold [[lsg/Block]]s the way Logseq does.
+		- You'll jump to a heading of a long page, fold and unfold [[lsg/Block]]s the way Logseq does, and zoom into one block.
 	- ## Steps
 		- ### Where you are
 			- In Neovim, on this page, in Normal mode: the bottom left shows `NORMAL`. The tab bar shows `lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___04-Find-a-Page-a-Keymap-and-a-Fold.md`. You came here with `gd` from the end of lesson 03.
@@ -49,8 +49,13 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			- Press `zM`, for fold **m**ore. Every block folds into the line `- # Tutorial: Find a Page, a Keymap and a Fold`, the page's properties fold into the `tags::` line above it, and logseq-gardener writes `collapsed:: true` under the title line. Press `zR`, for fold **r**educe, and every fold in the window opens.
 			- A capital letter makes a fold key work on every level at once: `zO` opens the block under the cursor and every block inside it, and `zC` and `zA` close or toggle every fold around the cursor, up to the block at the top of the page ([`:help zO`](https://vimhelp.org/fold.txt.html#zO)). I rarely want that much folded at once.
 			- You're in the plugin's copy of the docs, so put this page back as it came before you go on: run `:edit!`, which reads the file again and drops your changes ([`:help :edit!`](https://vimhelp.org/editing.txt.html#%3Aedit%21)). The recall answers under What You've Learned are folded again.
+		- ### 6. Zoom into one block
+			- Press `<Space>ss`, type `Learned` and press Enter, as in step 4. The cursor is on `## What You've Learned`.
+			- Press `\z`, for **z**oom. The window shows only What You've Learned and the blocks under it. One line above it shows the page's name, then `› # Tutorial: Find a Page, a Keymap and a Fold`, the block it sits in, as Logseq's breadcrumb does after you click a bullet or press `Alt-Right` ([Logseq's zoom keys](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/modules/shortcut/config.cljs#L349-L353)). The rest of the page is folded away, and the file hasn't changed. The `z` is the letter every Vim fold key starts with, and a zoom is a fold around everything but one block.
+			- Press `\Z`, the capital, to zoom out one level, as Logseq's `Alt-Left` does. You're zoomed into `# Tutorial: Find a Page, a Keymap and a Fold`, which holds the whole lesson. Press `\Z` again, and the window shows the whole page, properties and all. `:Lsg zoom` and `:Lsg zoom out` do the same from the command line.
+			- I zoom into one heading of a long journal when I want to work on it without the rest scrolling past. Edits in a zoom go straight to the page, and the fold keys work inside it as before. The zoom belongs to the window, so a split beside it can show the whole page.
 	- ## What You've Learned
-		- You can find your way around a garden too big to read from the top. `\p` and `\P` open a page by name, `<Space>sk` finds a keymap by what it does, `<Space>ss` jumps to a heading of the page, and the `z` keys fold blocks, keeping Logseq's `collapsed::` up to date.
+		- You can find your way around a garden too big to read from the top. `\p` and `\P` open a page by name, `<Space>sk` finds a keymap by what it does, `<Space>ss` jumps to a heading of the page, the `z` keys fold blocks, keeping Logseq's `collapsed::` up to date, and `\z` and `\Z` zoom into one block and out again.
 		- Answer from memory, then press `za` on an `Answer` to check. `za` changes this page the way `zo` does, so run `:edit!` again when you've checked them.
 			- How do you open another page in the same namespace as the one you're on?
 				- Answer

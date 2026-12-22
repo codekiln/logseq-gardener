@@ -81,6 +81,10 @@ on_line() {
 # A terminal reads at most 1024 characters of a typed line on macOS, so the shell reads the long
 # environment from a file.
 echo "export $env_prefix" > "$work/env.sh"
+# Run Neovim itself, not mise's nvim shim: the shim puts the lsg that mise installed globally
+# ahead of target/release on PATH, and the session would test that release instead of this build.
+nvim_bin=$(mise which nvim 2>/dev/null || command -v nvim)
+echo "nvim() { '$nvim_bin' \"\$@\"; }" >> "$work/env.sh"
 send ". '$work/env.sh'; cd '$graph'; nvim --listen '$nvim_sock' pages/lsg.md" Enter
 await "lsg.md"
 
@@ -276,6 +280,25 @@ sleep 2
 # :edit! keeps the cursor's line number, which may now sit in another answer, so check every answer.
 expr_true "empty(filter(range(1, line('\$')), {_, l -> getline(l) =~# '^\\s*- Answer\$' && foldclosed(l) != l}))" || fail "after :edit! a recall answer isn't folded again"
 echo "lesson 04: the recall answers open folded, zo and zc write collapsed::, and :edit! puts the page back"
+# Lesson 04's zoom: \z shows only What You've Learned below a breadcrumb fold, and \Z twice zooms out to the whole page.
+send Space; sleep 0.3; send s s
+await "Lsp Symbols"
+sleep 1
+type_text 'Learned'; sleep 1; send Enter
+on_line "## What You've Learned"
+learned=$(expr 'line(".")')
+type_text '\z'
+expr_true "foldclosed(1) == 1 && foldclosedend(1) == $learned - 1" || fail "\\z didn't fold the lines above What You've Learned"
+await "04-Find-a-Page-a-Keymap-and-a-Fold › # Tutorial: Find a Page, a Keymap and a Fold"
+[ "$(expr '&modified')" = 0 ] || fail "\\z changed the page"
+type_text '\Z'
+expr_true "foldclosed(1) == 1 && foldclosedend(1) == 3 && foldclosed(4) == -1" || fail "\\Z didn't zoom out to the lesson's title block"
+type_text '\Z'
+expr_true "&foldexpr ==# 'v:lua.vim.lsp.foldexpr()'" || fail "the second \\Z didn't zoom out to the whole page"
+[ "$(expr '&modified')" = 0 ] || fail "\\z and \\Z changed the page"
+send G; sleep 0.5; send k; sleep 0.5
+on_line "- Answer"
+echo "lesson 04: \\z zooms into What You've Learned below a breadcrumb, and \\Z twice zooms out to the whole page"
 # The recall answers: za opens one and changes the page; :edit! puts it back so :qa doesn't stop.
 send z a; sleep 1
 [ "$(expr 'foldclosed(".")')" = -1 ] || fail "za left the answer folded"
@@ -348,6 +371,19 @@ send M-k; sleep 1
 [ "$(expr 'getline(1)')" = "- Capture a thought" ] || fail "Alt-k didn't move - Capture a thought back to the top: $(expr 'getline(1)')"
 [ "$(expr 'getline(2)')" = $'\t- Nest this under it' ] || fail "after Alt-k line 2 is: $(expr 'getline(2)')"
 [ "$(expr 'getline(3)')" = "- $long" ] || fail "after Alt-k line 3 is: $(expr 'getline(3)')"
+# Lesson 05, step 6: \H and H3 set heading 3, 2\H sets heading 2 without the menu, and \H and None remove the heading.
+type_text '\H'
+await "H6"
+type_text 'H3'; sleep 0.5; send Enter; sleep 1
+[ "$(expr 'getline(1)')" = "- ### Capture a thought" ] || fail "\\H and H3 wrote: $(expr 'getline(1)')"
+[ "$(expr 'getline(2)')" = $'\t- Nest this under it' ] || fail "after \\H line 2 is: $(expr 'getline(2)')"
+type_text '2\H'; sleep 1
+[ "$(expr 'getline(1)')" = "- ## Capture a thought" ] || fail "2\\H wrote: $(expr 'getline(1)')"
+type_text '\H'
+await "None"
+type_text 'None'; sleep 0.5; send Enter; sleep 1
+[ "$(expr 'getline(1)')" = "- Capture a thought" ] || fail "\\H and None left: $(expr 'getline(1)')"
+echo "lesson 05: \\H with H3, 2\\H and \\H with None set and take away the heading"
 send G; sleep 0.5
 on_line "- $long"
 type_text 'gqq'; sleep 1
@@ -718,7 +754,8 @@ said() {
 }
 # Lesson 08, step 1: make the Read block a task with \t. The docs graph uses Logseq's default
 # workflow, so the marker is LATER.
-type_text 'Gk'
+# LazyVim maps k to gk, which stays on the image link when it wraps, so the lesson presses -.
+type_text 'G-'
 sleep 0.5
 on_line "- Read [[lsg/How-To/Install-with-mise]] first"
 read_line=$(expr 'line(".")')

@@ -1,6 +1,7 @@
 -- A click in the fold column writes `collapsed:: true` to the page and removes it, on a copy of the
 -- LSP fixture garden's pages/Recipes.md, both in Neovim's own fold column and in a status column
--- whose click handler toggles the fold, as LazyVim's does. A click in the text writes nothing.
+-- whose click handler toggles the fold, as LazyVim's does. A click in the text writes nothing, and
+-- a click on a fold outside a zoom leaves it closed.
 -- Run by `mise run lsp:nvim-check`.
 local function fail(message)
   io.stderr:write("error: " .. message .. "\n")
@@ -103,6 +104,23 @@ local function check()
   click(3, 0)
   expect({}, "a second click in the status column at - Apple cake")
   say("a click in a status column that toggles folds writes and removes collapsed:: true")
+  vim.wait(1000)
+
+  -- In a zoom, a click on the fold below the zoomed block opens it, and the zoom closes it again
+  -- and writes nothing, as after a fold key.
+  vim.api.nvim_win_set_cursor(0, { 6, 0 })
+  vim.cmd("Lsg zoom")
+  if vim.fn.foldclosed(8) ~= 8 then
+    fail(":Lsg zoom on - Peel four left the lines below it open")
+  end
+  click(8, 0)
+  if vim.fn.foldclosed(8) ~= 8 then
+    fail("a click on the fold below a zoomed block left it open")
+  end
+  expect({}, "a click on the fold below a zoomed block")
+  vim.cmd("Lsg zoom out")
+  vim.cmd("Lsg zoom out")
+  say("a click on a fold outside a zoom leaves it closed and writes nothing")
   vim.wait(1000)
 
   -- A click in the text only places the cursor, even when a fold disagrees with the page.

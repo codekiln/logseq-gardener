@@ -17,9 +17,11 @@ end
 local function set_folds(buf, on)
   for _, win in ipairs(vim.fn.win_findbuf(buf)) do
     set_option(win, "foldmethod", "expr")
-    set_option(win, "foldexpr", on and "v:lua.vim.lsp.foldexpr()" or "v:lua.vim.treesitter.foldexpr()")
+    -- A window zoomed into a block keeps the zoom's fold options.
+    local expr, text = require("lsg.zoom").options(win)
+    set_option(win, "foldexpr", expr)
     if on then
-      set_option(win, "foldtext", "v:lua.vim.lsp.foldtext()")
+      set_option(win, "foldtext", text)
       -- Level 99 opens every fold, as Logseq opens every block without a `collapsed:: true` line.
       -- `zM` and `zR` change the level, so the plugin sets `foldlevel` only the first time a window
       -- shows the buffer.
