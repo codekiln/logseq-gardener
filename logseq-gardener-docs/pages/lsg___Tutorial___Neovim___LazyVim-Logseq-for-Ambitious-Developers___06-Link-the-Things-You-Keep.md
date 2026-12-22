@@ -103,7 +103,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 		- ### 6. Copy a link with `ar` and `ir`
 			- With the cursor inside the person's link, type `yar` (logseq-gardener): **y**ank **a**round **r**eference. `y` is Vim's copy, and `ar` is a text object that logseq-gardener adds for a link, the way Vim has `aw` for a word ([`:help text-objects`](https://vimhelp.org/motion.txt.html#text-objects)). LazyVim flashes `[[Person/Sam Rivera]]` to show what it copied ([LazyVim's autocmds](https://github.com/LazyVim/LazyVim/blob/main/lua/lazyvim/config/autocmds.lua)), and `p` (Vim) would paste it, as with any yank.
 			- Type `yir`, **y**ank **i**nside **r**eference, to copy only `Person/Sam Rivera`, without the brackets. `ar` and `ir` work with every operator: `dar` deletes the whole link, and `cir` replaces the name inside the brackets.
-		- ### 7. Copy a link to paste anywhere, and see what else a link can do
+		- ### 7. Copy a link for another block, and list what you can do with a link
 			- Press `\yl` (logseq-gardener), **y**ank **l**ink, with `\`, LazyVim's [[lsg/Local-Leader]], as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/04-Find-a-Page-a-Keymap-and-a-Fold]]. A notification at the top right shows `Copied [[Person/Sam Rivera]]`. `\yl` always copies a link you can paste into another block: on a tag such as `#project`, it copies `[[project]]`, so the text you paste links the page instead of tagging the block.
 			- Press `\l` (logseq-gardener), for **l**ink. A menu titled with the link lists what you can do with it, each entry with the key that does it directly:
 				- ```text
