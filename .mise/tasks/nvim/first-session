@@ -389,12 +389,12 @@ type_text ' with '
 slowly '[[Person/'
 sleep 1
 shot 06-2-person-prefix
-slowly 'Sam Rivera'
+slowly 'Sam-Rivera'
 sleep 1
 shot 06-2-person-name
 send Escape
 sleep 0.5
-on_line "- Plan the next step for [[lsg]] with [[Person/Sam Rivera]]"
+on_line "- Plan the next step for [[lsg]] with [[Person/Sam-Rivera]]"
 # Step 3: complete a name part by part.
 type_text 'A'
 sleep 0.3
@@ -427,7 +427,7 @@ shot 06-4-hover
 send Escape
 sleep 0.5
 send g d
-on_page "Person___Sam Rivera.md"
+on_page "Person___Sam-Rivera.md"
 sleep 2
 shot 06-4-new-page
 type_text 'AWorks with me on '
@@ -444,7 +444,7 @@ send Escape
 sleep 0.5
 send C-o
 on_page "$today.md"
-on_line "[[Person/Sam Rivera]]"
+on_line "[[Person/Sam-Rivera]]"
 # Step 5: step between the links.
 send 0
 sleep 0.3
@@ -455,27 +455,27 @@ shot 06-5-next
 [ "$(expr 'getline("v")[col("v")-1:col(".")-1]')" = "[[lsg]]" ] || fail "]r selected $(expr 'getline("v")[col("v")-1:col(".")-1]')"
 type_text ']r'
 sleep 1
-[ "$(expr 'getline("v")[col("v")-1:col(".")-1]')" = "[[Person/Sam Rivera]]" ] || fail "the second ]r selected $(expr 'getline("v")[col("v")-1:col(".")-1]')"
+[ "$(expr 'getline("v")[col("v")-1:col(".")-1]')" = "[[Person/Sam-Rivera]]" ] || fail "the second ]r selected $(expr 'getline("v")[col("v")-1:col(".")-1]')"
 type_text ']r'
 sleep 1
 [ "$(expr 'getline("v")[col("v")-1:col(".")-1]')" = "[[lsg/How-To/Install-with-mise]]" ] || fail "the third ]r selected $(expr 'getline("v")[col("v")-1:col(".")-1]')"
 type_text '[r'
 sleep 1
-[ "$(expr 'getline("v")[col("v")-1:col(".")-1]')" = "[[Person/Sam Rivera]]" ] || fail "[r selected $(expr 'getline("v")[col("v")-1:col(".")-1]')"
+[ "$(expr 'getline("v")[col("v")-1:col(".")-1]')" = "[[Person/Sam-Rivera]]" ] || fail "[r selected $(expr 'getline("v")[col("v")-1:col(".")-1]')"
 send Escape
 sleep 0.5
 # Step 6: yar and yir.
 type_text 'yar'
 sleep 1
-[ "$(expr 'getreg("\"")')" = "[[Person/Sam Rivera]]" ] || fail "yar copied $(expr 'getreg("\"")')"
+[ "$(expr 'getreg("\"")')" = "[[Person/Sam-Rivera]]" ] || fail "yar copied $(expr 'getreg("\"")')"
 type_text 'yir'
 sleep 1
-[ "$(expr 'getreg("\"")')" = "Person/Sam Rivera" ] || fail "yir copied $(expr 'getreg("\"")')"
+[ "$(expr 'getreg("\"")')" = "Person/Sam-Rivera" ] || fail "yir copied $(expr 'getreg("\"")')"
 # Step 7: \yl and \l.
 type_text '\yl'
 sleep 1
 shot 06-7-copied
-[ "$(expr 'getreg("\"")')" = "[[Person/Sam Rivera]]" ] || fail "\\yl copied $(expr 'getreg("\"")')"
+[ "$(expr 'getreg("\"")')" = "[[Person/Sam-Rivera]]" ] || fail "\\yl copied $(expr 'getreg("\"")')"
 # A notification at the top right says what \yl copied.
 await "Copied"
 sleep 1
@@ -492,15 +492,15 @@ type_text ':wall'; send Enter
 sleep 1
 shot 06-8-wall
 case "$(expr 'execute("messages")')" in
-  *"/pages/Person___Sam Rivera.md\" [New]"*) echo ":wall says: pages/Person___Sam Rivera.md [New]" ;;
+  *"/pages/Person___Sam-Rivera.md\" [New]"*) echo ":wall says: pages/Person___Sam-Rivera.md [New]" ;;
   *) fail ":wall's message isn't the one lesson 06 quotes: $(expr 'execute("messages")' | tail -1)" ;;
 esac
 type_text ':qa'; send Enter
 sleep 1
 
 journal=$(ls "$graph"/journals/"$(date +%Y_%m_%d)".md)
-want_journal=$'- Capture a thought\n\t- Nest this under it\n- Keep a long thought in one block, even when it runs past the right edge of\n  the window\n- Plan the next step for [[lsg]] with [[Person/Sam Rivera]]\n\t- Read [[lsg/How-To/Install-with-mise]] first'
+want_journal=$'- Capture a thought\n\t- Nest this under it\n- Keep a long thought in one block, even when it runs past the right edge of\n  the window\n- Plan the next step for [[lsg]] with [[Person/Sam-Rivera]]\n\t- Read [[lsg/How-To/Install-with-mise]] first'
 [ "$(cat "$journal")" = "$want_journal" ] || fail "the journal holds: $(cat -A "$journal")"
 echo "the journal holds the project, the person and the page completed part by part"
-[ "$(cat "$graph/pages/Person___Sam Rivera.md")" = "- Works with me on [[lsg]]" ] || fail "Person___Sam Rivera.md holds: $(cat "$graph/pages/Person___Sam Rivera.md")"
+[ "$(cat "$graph/pages/Person___Sam-Rivera.md")" = "- Works with me on [[lsg]]" ] || fail "Person___Sam-Rivera.md holds: $(cat "$graph/pages/Person___Sam-Rivera.md")"
 echo "lesson 06: [[ completion part by part, K and gd on a new page, ]r and [r, yar and yir, \\yl, \\l and :wall all work"
