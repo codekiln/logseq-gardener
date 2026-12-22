@@ -60,3 +60,6 @@ logseq-gardener-docs/logseq/.recycle/
 
 # fnox cache of the release App credentials, encrypted to one maintainer key
 /fnox.local.toml
+
+# Gardens that `mise run nvim:try` copies to try a build
+/.try/
