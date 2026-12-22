@@ -286,9 +286,9 @@ function M.split()
   vim.cmd("rightbelow vsplit")
   local split = vim.api.nvim_get_current_win()
   vim.lsp.util.show_document(result, client.offset_encoding, { focus = true })
-  -- Closing the split gives this window its width back, and with LazyVim's `splitkeep=screen` the
-  -- wrapped lines can move its cursor away from the link. Put the cursor back where it was just
-  -- before the split closed, as the cursor comes back to this window.
+  -- When the split closes, this window gets its width back. With LazyVim's `splitkeep=screen`,
+  -- Neovim rewraps the long lines and can move this window's cursor away from the link. Put the
+  -- cursor back where it was just before the split closed, as the cursor comes back to this window.
   vim.api.nvim_create_autocmd("WinClosed", {
     pattern = tostring(split),
     once = true,
