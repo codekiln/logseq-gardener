@@ -7,7 +7,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 	- ## Prerequisites
 		- [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/06-Link-the-Things-You-Keep]] is done, and it ended with today's journal in the left window and this lesson in the right one.
 	- ## Learning Goals
-		- You'll write a thought once and show it wherever it matters, so a plan you make in today's journal also appears on the pages of the person and the project it's about, and every copy stays up to date when you change the plan.
+		- You'll write a plan once, in today's journal, and show it on the pages of the person and the project it's about. When you change the plan, both pages show the change.
 		- You'll tag a page with the kind of thing it's about, so you can find all your people, or all your projects, from one page.
 		- You'll keep a screenshot with the block it belongs to, in a file Logseq shows as a picture.
 	- ## Steps
