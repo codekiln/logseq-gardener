@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.179](https://github.com/codekiln/logseq-gardener/compare/v0.0.178...v0.0.179) - 2026-12-22
+
+### Added
+
+- *(nvim)* open the LazyVim Logseq book with :Lsg tutorial (#1200) (#1537)
+
 ## [0.0.178](https://github.com/codekiln/logseq-gardener/compare/v0.0.177...v0.0.178) - 2026-12-22
 
 - Added `\/` and `:Lsg search` to search the text of the current page and every page under it, or of any namespace you name; a count such as `1\/` searches one level up (#1516)
