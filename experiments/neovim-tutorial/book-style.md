@@ -353,6 +353,12 @@ The reader reads a lesson in a LazyVim window half as wide as the screen, often 
 
 The book plan page keeps a ledger of every comment codekiln has made on the book, with the lesson or rule that answers it. Before a book pull request merges, read each entry against the new text and record the check in the pull request, so a problem codekiln flagged once doesn't come back.
 
+### Keep the words codekiln wrote by hand
+
+When codekiln has written or rewritten a passage of the book by hand, keep codekiln's wording. Fix only typos and the capitalization of a product's name, such as `Neovim`, and add a link where the passage names a page of the graph without one. Keep codekiln's page links as they wrote them. Propose any other change in the pull request description, and leave the passage as codekiln wrote it.
+
+To find codekiln's passages, run `git log --format='%h %s' origin/main -- <page>`: on main, a commit whose subject has no pull request number is one codekiln pushed by hand. Then `git blame origin/main -- <page>` shows which lines are still theirs.
+
 ### Phrases codekiln rejected
 
 `mise run docs:check` fails when a Neovim tutorial contains one of these phrases, and prints its rewrite rule. Each line is a phrase codekiln rejected word for word; add a phrase here when codekiln rejects one.
