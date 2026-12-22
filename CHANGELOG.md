@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.168](https://github.com/codekiln/logseq-gardener/compare/v0.0.167...v0.0.168) - 2026-12-22
+
+- Fixed the cursor leaving the link you split from when you close the split that `\s` opened (#1468)
+
 ## [0.0.167](https://github.com/codekiln/logseq-gardener/compare/v0.0.166...v0.0.167) - 2026-12-22
 
 - Added `aO` and `iO` text objects for the Logseq block under the cursor, so `daO`, `yaO` and `vaO` delete, copy and select a block with its children, and `diO` deletes a block while keeping its children (#1461)
