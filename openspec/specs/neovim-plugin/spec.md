@@ -39,16 +39,17 @@ The repository root SHALL be a Neovim plugin: `lua/lsg/` holds its modules, `plu
 
 ### Requirement: The Lsg command
 
-`:Lsg` SHALL take the subcommands `journal`, `page`, `hierarchy`, `unlinked`, `status`, `ref`, `embed`, `task`, `priority`, `image` and `preview`, and `:Lsg <Tab>` SHALL list them. `:Lsg` SHALL take a line range, which only `task` and `priority` use. Each SHALL run its server command in the current buffer's `logseq_gardener` client:
+`:Lsg` SHALL take the subcommands `journal`, `page`, `hierarchy`, `unlinked`, `status`, `ref`, `embed`, `task`, `priority`, `heading`, `image` and `preview`, and `:Lsg <Tab>` SHALL list them. `:Lsg` SHALL take a line range, which only `ref`, `embed`, `task`, `priority` and `heading` use. Each SHALL run its server command in the current buffer's `logseq_gardener` client:
 
 - `journal [day]` runs `lsg.openJournal` with the day, `today` when none is given, and the current buffer's URI. The day is `today`, `tomorrow`, `yesterday`, `next`, `previous` or a date.
 - `page [name]` runs `lsg.openPage` with the name. With no name, it types `:Lsg page ` on the command line, as `<localleader>p` does, and the person types the name there. The command line completes names with the server's `lsg.pageNames` answer for the text typed so far.
 - `hierarchy` runs `lsg.namespacePages` with the current buffer's URI, offers the answer with `vim.ui.select`, marking a page without a file `(no file)`, and opens the page picked.
 - `status` sends `lsg/status` and shows the Logseq graph root, the number of pages and the server's version.
 - `unlinked` runs `lsg.unlinkedReferences` with the current buffer's URI and puts the answer in the quickfix list, or says there are none.
-- `ref` and `embed` run `lsg.blockReference` at the cursor and put the reference, or the embed, in the unnamed register and the system clipboard.
+- `ref` and `embed` run `lsg.blockReference` at the cursor, or with a line range, and put the reference, or the embed, in the unnamed register and the system clipboard. For a range, the unnamed register holds the references as whole lines and the embeds as characters.
 - `task` runs `lsg.cycleTask` at the cursor, or with a line range from the start of its first line to the start of the line after its last.
 - `priority {A,B,C}` runs `lsg.setPriority` with the letter, at the cursor or with a line range.
+- `heading [1-6|auto|none]` runs `lsg.setHeading` with the heading, at the cursor or with a line range. With no heading, it asks for one with `vim.ui.select`, which lists `H1` to `H6`, `Auto` and `None`, as Logseq's heading menu does.
 - `image` runs `lsg.assetLink` and pastes the clipboard's image, as `Paste the clipboard's image into the page` says.
 - `preview` needs no server command: it opens the current page in a browser with `lsg preview`, as the requirement `Open the current page from Neovim` of `live-page-preview` says.
 
@@ -67,7 +68,7 @@ Any other subcommand in a buffer with no `logseq_gardener` client SHALL say so a
 #### Scenario: Complete the subcommands
 
 - **WHEN** a user types `:Lsg ` and presses Tab
-- **THEN** the completion lists `journal`, `page`, `hierarchy`, `unlinked`, `status`, `ref`, `embed`, `task`, `priority`, `image` and `preview`
+- **THEN** the completion lists `journal`, `page`, `hierarchy`, `unlinked`, `status`, `ref`, `embed`, `task`, `priority`, `heading`, `image` and `preview`
 
 #### Scenario: Outside a Logseq graph
 
@@ -94,18 +95,21 @@ When the `logseq_gardener` client attaches to a buffer, the plugin SHALL set the
 | `<localleader>P` | normal | types `:Lsg page ` and the current page's namespace |
 | `<localleader>h` | normal | `:Lsg hierarchy` |
 | `<localleader>u` | normal | `:Lsg unlinked` |
-| `<localleader>yr` | normal | `:Lsg ref` |
-| `<localleader>ye` | normal | `:Lsg embed` |
+| `<localleader>yr` | normal, visual | `:Lsg ref` |
+| `<localleader>ye` | normal, visual | `:Lsg embed` |
 | `<localleader>yl` | normal | copies the link under the cursor as a reference |
 | `<localleader>l` | normal | shows the menu of actions on the link under the cursor |
 | `ir`, `ar` | operator-pending, visual | select the link under the cursor |
 | `iO`, `aO` | operator-pending, visual | select the Logseq block under the cursor alone, or with its children |
 | `<localleader>t` | normal, visual | `:Lsg task` |
 | `<localleader>a`, `<localleader>b`, `<localleader>c` | normal, visual | `:Lsg priority A`, `B`, `C` |
+| `<localleader>H` | normal, visual | `:Lsg heading`, which asks for the heading; with a count from 1 to 6, `:Lsg heading` with that level |
 | `<localleader>i` | normal | `:Lsg image` |
 | `<localleader>v` | normal | `:Lsg preview` |
 
 When which-key is installed, the plugin SHALL name the group at `<localleader>` `logseq` and the group at `<localleader>j` `journal` and the group at `<localleader>y` `copy` in that buffer. The description of `<localleader>t` SHALL name the task markers of both of Logseq's workflows, `TODO` or `LATER`, `DOING` or `NOW`, and `DONE`, so it is true whichever workflow `:preferred-workflow` sets and a search for "todo" or "task" in LazyVim's keymap picker finds the key. The option `keys` SHALL map each action name to a key, and `false` SHALL leave that key unset. A buffer without the client SHALL have none of these keys.
+
+In visual mode, `<localleader>yr`, `<localleader>ye` and `<localleader>H` SHALL act on the lines of the selection, as `<localleader>t` does.
 
 #### Scenario: Keys in a Logseq page
 
@@ -122,6 +126,11 @@ When which-key is installed, the plugin SHALL name the group at `<localleader>` 
 - **WHEN** Neovim opens a Markdown file outside a Logseq graph
 - **THEN** `\jj` is unmapped in that buffer
 
+#### Scenario: Set a heading on a selection
+
+- **WHEN** the user selects `- Ideas` and the block under it with `Vj` and types `3\H`
+- **THEN** both blocks start with `### `, in one undo step
+
 ### Requirement: Default keys meet no LazyVim key
 
 With LazyVim's `mapleader`, Space, and LazyVim's `maplocalleader`, `\`, no key in the table of `Default keys in a Logseq graph buffer` SHALL equal a key that LazyVim or its `lang.markdown` extra maps in a Markdown buffer, start one, or extend one. The text objects `ir`, `ar`, `iO` and `aO` SHALL be the exception: they extend the `i` and `a` that LazyVim's mini.ai maps in operator-pending and visual mode, as every text object does. mini.ai defines no `r` or `O` text object, so these keys hide none of mini.ai's objects.
@@ -129,7 +138,7 @@ With LazyVim's `mapleader`, Space, and LazyVim's `maplocalleader`, `\`, no key i
 #### Scenario: The default keys
 
 - **WHEN** LazyVim with the `lang.markdown` extra opens a Markdown file outside a Logseq graph
-- **THEN** `mapcheck` returns nothing for each default key in normal mode, and for the task and priority keys in visual mode
+- **THEN** `mapcheck` returns nothing for each default key in normal mode, and in visual mode for each `<localleader>` key that also takes a selection: the task, priority, heading, reference and embed keys
 
 #### Scenario: A new default lands on a LazyVim key
 
