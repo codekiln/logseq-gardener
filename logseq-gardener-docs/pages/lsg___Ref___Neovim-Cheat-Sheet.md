@@ -18,7 +18,7 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Tutorial/Neovim/L
 		- | Task | LazyVim | In Logseq |
 		  | --- | --- | --- |
 		  | Read a page or block in a hover window | `K` | Hover a link |
-		  | Open the page or block | `gd` | Click a link |
+		  | Open the page or block | `gd`, or click the link | Click a link |
 		  | Move to the next or previous link and select it | `]r`, `[r` | Click a link |
 		  | Go back | `Ctrl-o` | Back button |
 		  | Go forward | `Ctrl-i` | Forward button |
@@ -86,6 +86,15 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Tutorial/Neovim/L
 		  | Close, open or toggle the block under the cursor | `zc`, `zo`, `za` | Click the bullet's arrow |
 		  | Close or open every block | `zM`, `zR` | `t o` |
 		- A fold key writes `collapsed:: true` on a block with children that it closes, and removes it from one it opens, so Logseq shows the same folds after you save.
+	- ## Review flashcards
+		- | Task | LazyVim | In Logseq |
+		  | --- | --- | --- |
+		  | Pick a deck and review its due cards | `\f` | `g f` |
+		  | Review one deck, or every card | `:Lsg cards [[deck]]`, `:Lsg cards All` | Switch to |
+		  | Show the answer, then the clozes | `s` | `s` |
+		  | Score Forgotten, Took a while, Remembered | `f`, `t`, `r` | `f`, `t`, `r` |
+		  | Close the review | `q` | `Esc` |
+		- Each score writes the same `card-*` lines Logseq writes. [[lsg/How-To/Review-Flashcards-in-Neovim]] shows how to check them.
 	- ## Find problems
 		- | Task | LazyVim | Notes |
 		  | --- | --- | --- |

@@ -114,6 +114,9 @@ pub mod namespaces;
 /// Flashcards: card blocks, `{{cards}}` decks and which cards are due.
 pub mod cards;
 
+/// Scheduling a scored flashcard as Logseq 0.10.15 does.
+pub mod card_schedule;
+
 /// Site plugin manifests: reading, checking and the page values a plugin may read.
 pub mod plugins;
 

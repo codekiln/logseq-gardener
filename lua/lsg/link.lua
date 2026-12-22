@@ -233,6 +233,28 @@ function M.menu()
   end)
 end
 
+-- Open the page or block of the link that was clicked, as go to definition does, so `Ctrl-o`
+-- comes back. Set on the release of the left mouse button in normal mode: by then the press has
+-- put the cursor where the click landed, and a drag has started visual mode, so dragging across a
+-- link still selects text. A click on plain text, past the end of a line, on a block's own `id::`
+-- value, or in a window with 'winfixbuf' only places the cursor.
+function M.click()
+  local mouse = vim.fn.getmousepos()
+  local win = vim.api.nvim_get_current_win()
+  if mouse.winid ~= win or mouse.line == 0 or vim.wo[win].winfixbuf then
+    return
+  end
+  local row = vim.api.nvim_win_get_cursor(win)[1]
+  local text = vim.api.nvim_buf_get_lines(0, mouse.line - 1, mouse.line, false)[1] or ""
+  if row ~= mouse.line or mouse.column > #text then
+    return
+  end
+  local link = server.client(0) and M.at_cursor()
+  if link and not link.block_id then
+    vim.lsp.buf.definition()
+  end
+end
+
 -- The Logseq links in the buffer, in order, as `lsg.links` lists them: each with its first line
 -- (1-based) and byte column, and the line and byte column after its end. Nil when the server
 -- doesn't answer.
