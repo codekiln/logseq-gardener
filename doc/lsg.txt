@@ -1,0 +1,564 @@
+*lsg.txt*	Edit a Logseq graph in Neovim with lsg
+
+==============================================================================
+CONTENTS                                                        *lsg-contents*
+
+  1. Introduction .......... |lsg|
+  2. Commands .............. |lsg-commands|
+  3. Keys .................. |lsg-keys|
+  4. Options ............... |lsg-options|
+
+==============================================================================
+1. INTRODUCTION                                                          *lsg*
+
+lsg's Neovim plugin starts `lsg lsp` in each Logseq graph you open, a folder
+that holds `logseq/config.edn`. It adds the |:Lsg| command, and in the
+graph's buffers it sets the keys in |lsg-keys|.
+
+To learn lsg, run |:Lsg-tutorial|. It opens the LazyVim Logseq book in Neovim,
+where each lesson practises its keys on real pages. The documentation site
+has the book, a page for each key and the rest of lsg's documentation:
+https://codekiln.github.io/logseq-gardener/
+
+When the server does not start, `:checkhealth lsg` says what is missing.
+
+Keys are written as LazyVim sets its leaders: `<Space>` is the leader and `\`
+is the local leader.
+
+==============================================================================
+2. COMMANDS                                                     *lsg-commands*
+
+                                                                        *:Lsg*
+:Lsg {subcommand} [arguments]
+	Runs a subcommand in the current buffer. `:Lsg <Tab>` lists the
+	subcommands, and Tab completes their arguments.
+
+                                                                *:Lsg-journal*
+:Lsg journal [day]
+	Open the journal of `today`, `tomorrow`, `yesterday`, `next`,
+	`previous` or a date.
+
+                                                                   *:Lsg-page*
+:Lsg page [name]
+	Open or create a page by its name.
+
+                                                              *:Lsg-hierarchy*
+:Lsg hierarchy
+	Pick a page under this page.
+
+                                                                 *:Lsg-search*
+:Lsg search [text]
+	Search the text of the pages in this page's namespace; a count before
+	`\/` searches the namespace that many levels up.
+
+                                                               *:Lsg-unlinked*
+:Lsg unlinked
+	List this page's unlinked references in the quickfix list.
+
+                                                       *:Lsg-ref* *:Lsg-embed*
+:Lsg ref, :Lsg embed
+	Copy a reference to the block, or an embed, or one for each block of a
+	range.
+
+                                                                *:Lsg-replace*
+:Lsg replace text, :Lsg replace embed
+	Replace the block reference under the cursor with the block's text, or
+	with an embed.
+
+                                                                   *:Lsg-task*
+:Lsg task
+	Move the block, or each block of a range, to its next task state.
+
+                                                                   *:Lsg-done*
+:Lsg done
+	Mark the task done, or open a done task again, as Logseq's checkbox
+	does.
+
+                                                               *:Lsg-priority*
+:Lsg priority A
+	Set the priority of the block, or of each block of a range.
+
+                                                                *:Lsg-heading*
+:Lsg heading [1-6,auto,none]
+	Set the heading of the block, or of each block of a range.
+
+                                                                  *:Lsg-split*
+:Lsg split
+	Open the page or block under the cursor in a split to the right, where
+	Logseq's right sidebar sits.
+
+                                                                   *:Lsg-link*
+:Lsg link
+	Make the selected text a Markdown link to a web page, as `Ctrl-l` does
+	in Logseq.
+
+                                                                  *:Lsg-image*
+:Lsg image
+	Paste the clipboard's image into `assets/` and link it after the
+	cursor.
+
+                                                                  *:Lsg-cards*
+:Lsg cards [deck]
+	Pick a flashcard deck and review its due cards; see
+	lsg/How-To/Review-Flashcards-in-Neovim.
+
+                                                                *:Lsg-preview*
+:Lsg preview
+	Open this page in a browser, rendered as `lsg publish` renders it; see
+	lsg/How-To/Preview-a-Page-in-a-Browser.
+
+                                                                   *:Lsg-zoom*
+:Lsg zoom [in,out]
+	Show only the block under the cursor and its children, or step back
+	out.
+
+                                                                 *:Lsg-status*
+:Lsg status
+	Show the graph the server read and the server's version.
+
+                                                               *:Lsg-tutorial*
+:Lsg tutorial [lesson]
+	Open the LazyVim Logseq book, or a lesson by its number, such as
+	`:Lsg tutorial 05`; works in any buffer.
+
+==============================================================================
+3. KEYS                                                             *lsg-keys*
+
+The plugin sets these keys in each buffer of a Logseq graph. Change a
+key, or turn it off with `false`, by its name in |lsg-option-keys|,
+such as `journal_today`. Each key has a page under lsg/Keymap on the
+documentation site:
+https://codekiln.github.io/logseq-gardener/lsg/Keymap/
+
+                                     *lsg-<LeftRelease>* *lsg-keys.link_click*
+<LeftRelease>
+	A click on a link opens its page, as `gd` does. A click on plain text
+	only moves the cursor.
+	Remember it: A click has no key to remember. `<LeftRelease>` is Vim's
+	name for letting go of the left mouse button (`:help <LeftRelease>`).
+	Name in |lsg-option-keys|: `link_click`.
+
+                               *lsg-<S-LeftMouse>* *lsg-keys.link_shift_click*
+<S-LeftMouse>
+	A Shift-click on a link opens its page in a split to the right, as
+	`\s` does.
+	Remember it: The same Shift-click that opens Logseq's right sidebar.
+	Many terminals keep Shift-click for selecting text;
+	lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/02-Follow-a-Link-and-Come-Back
+	says how to let it through in Ghostty.
+	Name in |lsg-option-keys|: `link_shift_click`.
+
+                                   *lsg-<Space>uH* *lsg-keys.toggle_highlight*
+<Space>uH
+	Turns Logseq's `==highlight==` colours off, or on again.
+	Remember it: H for Highlights, in LazyVim's `<Space>u` group of
+	switches for what the screen shows.
+	Name in |lsg-option-keys|: `toggle_highlight`.
+
+                                      *lsg-<Space>uP* *lsg-keys.toggle_format*
+<Space>uP
+	Turns off, or back on, lining up a page's tables each time you save.
+	Remember it: P for Page, in LazyVim's `<Space>u` group of switches.
+	Name in |lsg-option-keys|: `toggle_format`.
+
+                               *lsg-<Space>uX* *lsg-keys.toggle_strikethrough*
+<Space>uX
+	Turns the line through finished tasks off, or on again.
+	Remember it: X for crossing a task out, in LazyVim's `<Space>u` group
+	of switches for what the screen shows.
+	Name in |lsg-option-keys|: `toggle_strikethrough`.
+
+                                          *lsg-[j* *lsg-keys.journal_previous*
+[j
+	Opens the journal of the day before the one you're on.
+	Remember it: j for journal; in LazyVim, `[` moves back.
+	Name in |lsg-option-keys|: `journal_previous`.
+
+                                             *lsg-[r* *lsg-keys.link_previous*
+[r
+	Moves to the previous link in the page and selects it.
+	Remember it: previous reference.
+	Name in |lsg-option-keys|: `link_previous`.
+
+                                                    *lsg-\/* *lsg-keys.search*
+\/
+	Searches the text of the page you're on and of every page under it in
+	its namespace. With a count, `\/` drops that many parts from the end
+	of the page's name, so `1\/` searches the page one level up and every
+	page under it. `:Lsg search` does the same.
+	Remember it: `/` starts a search in Vim, and `/` joins the parts of a
+	namespaced name.
+	Name in |lsg-option-keys|: `search`.
+
+                                                *lsg-\a* *lsg-keys.priority_a*
+\a
+	Gives the block under the cursor the priority `[#A]`, the highest.
+	`:Lsg priority A` does the same.
+	Remember it: The priority's letter, A.
+	Name in |lsg-option-keys|: `priority_a`.
+
+                                                *lsg-\b* *lsg-keys.priority_b*
+\b
+	Gives the block under the cursor the priority `[#B]`.
+	`:Lsg priority B` does the same.
+	Remember it: The priority's letter, B.
+	Name in |lsg-option-keys|: `priority_b`.
+
+                                                *lsg-\c* *lsg-keys.priority_c*
+\c
+	Gives the block under the cursor the priority `[#C]`, the lowest.
+	`:Lsg priority C` does the same.
+	Remember it: The priority's letter, C.
+	Name in |lsg-option-keys|: `priority_c`.
+
+                                                      *lsg-\d* *lsg-keys.done*
+\d
+	Marks a task `DONE`. On a `DONE` task, it puts back `LATER`, or `TODO`
+	in a graph that uses `TODO`. `:Lsg done` does the same.
+	Remember it: done.
+	Name in |lsg-option-keys|: `done`.
+
+                                                     *lsg-\f* *lsg-keys.cards*
+\f
+	Lists the graph's flashcard decks, and reviews the due cards of the
+	one you pick. `:Lsg cards` does the same.
+	Remember it: f for flashcards, the same letter as Logseq's `g f`.
+	Name in |lsg-option-keys|: `cards`.
+
+                                                   *lsg-\H* *lsg-keys.heading*
+\H
+	Sets the heading of the block under the cursor, or of each selected
+	block, from a menu of `H1` to `H6`, `Auto` and `None`. A count skips
+	the menu: `2\H` makes a heading 2. `:Lsg heading` does the same.
+	Remember it: Heading. It's a capital because `\h` lists the pages
+	under a page.
+	Name in |lsg-option-keys|: `heading`.
+
+                                                 *lsg-\h* *lsg-keys.hierarchy*
+\h
+	Lists the pages under the page you're on, in its namespace, as
+	Logseq's Hierarchy does, and opens the one you pick. `:Lsg hierarchy`
+	does the same.
+	Remember it: hierarchy.
+	Name in |lsg-option-keys|: `hierarchy`.
+
+                                                     *lsg-\i* *lsg-keys.image*
+\i
+	Saves the picture on the clipboard in the graph's `assets/` folder and
+	puts a link to it after the cursor. `:Lsg image` does the same.
+	Remember it: image.
+	Name in |lsg-option-keys|: `image`.
+
+                                            *lsg-\jj* *lsg-keys.journal_today*
+\jj
+	Opens today's journal. `:Lsg journal today` does the same.
+	Remember it: journal, just today.
+	Name in |lsg-option-keys|: `journal_today`.
+
+                                         *lsg-\jt* *lsg-keys.journal_tomorrow*
+\jt
+	Opens tomorrow's journal. `:Lsg journal tomorrow` does the same.
+	Remember it: journal tomorrow.
+	Name in |lsg-option-keys|: `journal_tomorrow`.
+
+                                        *lsg-\jy* *lsg-keys.journal_yesterday*
+\jy
+	Opens yesterday's journal. `:Lsg journal yesterday` does the same.
+	Remember it: journal yesterday.
+	Name in |lsg-option-keys|: `journal_yesterday`.
+
+                       *lsg-\l* *lsg-keys.link_menu* *lsg-keys.link_selection*
+\l
+	Lists what you can do with the link under the cursor, each with its
+	keymap. In Visual mode, `\l` makes the selected text a link to a web
+	page, as `Ctrl-l` does in Logseq; `:Lsg link` does the same on a
+	selection.
+	Remember it: link.
+	Name in |lsg-option-keys|: `link_menu`, `link_selection`.
+
+                                               *lsg-\P* *lsg-keys.page_beside*
+\P
+	Opens a page in the same namespace as the page you're on: it types
+	`:Lsg page ` and the page's namespace for you.
+	Remember it: The capital of `\p`, for a Page with the same Parent.
+	Name in |lsg-option-keys|: `page_beside`.
+
+                                                      *lsg-\p* *lsg-keys.page*
+\p
+	Opens a page by its name, with the graph's page names to complete, or
+	makes a page that doesn't exist yet. It types `:Lsg page ` for you.
+	Remember it: page.
+	Name in |lsg-option-keys|: `page`.
+
+                                            *lsg-\re* *lsg-keys.replace_embed*
+\re
+	Replaces the block reference under the cursor with an embed of the
+	block. `:Lsg replace embed` does the same.
+	Remember it: replace with embed.
+	Name in |lsg-option-keys|: `replace_embed`.
+
+                                             *lsg-\rt* *lsg-keys.replace_text*
+\rt
+	Replaces the block reference under the cursor with the block's text.
+	`:Lsg replace text` does the same.
+	Remember it: replace with text.
+	Name in |lsg-option-keys|: `replace_text`.
+
+                                                *lsg-\s* *lsg-keys.link_split*
+\s
+	Opens the page a link names in a split to the right, as a Shift-click
+	opens Logseq's right sidebar. `:Lsg split` does the same.
+	Remember it: s for Logseq's right sidebar, and for the split that
+	takes its place.
+	Name in |lsg-option-keys|: `link_split`.
+
+                                                      *lsg-\t* *lsg-keys.task*
+\t
+	Moves the block under the cursor, or each selected block, to its next
+	task state: `LATER`, then `NOW`, then `DONE`, then no marker. A graph
+	that sets `:preferred-workflow :todo` gets `TODO` and `DOING` in place
+	of `LATER` and `NOW`. `:Lsg task` does the same.
+	Remember it: task.
+	Name in |lsg-option-keys|: `task`.
+
+                                                  *lsg-\u* *lsg-keys.unlinked*
+\u
+	Finds each block where the page's name, or one of its aliases, appears
+	without a link, and lists those blocks in the quickfix list, as
+	Logseq's Unlinked References does. `:Lsg unlinked` does the same.
+	Remember it: unlinked.
+	Name in |lsg-option-keys|: `unlinked`.
+
+                                                   *lsg-\v* *lsg-keys.preview*
+\v
+	Opens the page you're on in a browser, as the published site shows it.
+	`:Lsg preview` does the same.
+	Remember it: view.
+	Name in |lsg-option-keys|: `preview`.
+
+                                                    *lsg-\ye* *lsg-keys.embed*
+\ye
+	Copies an embed of the block under the cursor, or of each selected
+	block. `:Lsg embed` does the same.
+	Remember it: yank embed.
+	Name in |lsg-option-keys|: `embed`.
+
+                                                *lsg-\yl* *lsg-keys.copy_link*
+\yl
+	Copies the link under the cursor as `[[page]]`, ready to paste into
+	another block.
+	Remember it: yank link.
+	Name in |lsg-option-keys|: `copy_link`.
+
+                                                      *lsg-\yr* *lsg-keys.ref*
+\yr
+	Copies a reference to the block under the cursor, or to each selected
+	block, and gives the block an `id::` when it has none. `:Lsg ref` does
+	the same.
+	Remember it: yank reference.
+	Name in |lsg-option-keys|: `ref`.
+
+                                                  *lsg-\Z* *lsg-keys.zoom_out*
+\Z
+	Each press zooms out one level, to the parent block, until the window
+	shows the whole page, as `Alt-Left` does in Logseq. `:Lsg zoom out`
+	does the same.
+	Remember it: The capital of `\z`.
+	Name in |lsg-option-keys|: `zoom_out`.
+
+                                                   *lsg-\z* *lsg-keys.zoom_in*
+\z
+	Shows only the block under the cursor and its children, as clicking a
+	bullet does in Logseq. `:Lsg zoom` does the same.
+	Remember it: zoom.
+	Name in |lsg-option-keys|: `zoom_in`.
+
+                                              *lsg-]j* *lsg-keys.journal_next*
+]j
+	Opens the journal of the day after the one you're on.
+	Remember it: j for journal; in LazyVim, `]` moves forward.
+	Name in |lsg-option-keys|: `journal_next`.
+
+                                                 *lsg-]r* *lsg-keys.link_next*
+]r
+	Moves to the next link in the page and selects it.
+	Remember it: next reference; Logseq calls a link a reference.
+	Name in |lsg-option-keys|: `link_next`.
+
+                                              *lsg-aO* *lsg-keys.block_around*
+aO
+	A text object for the block under the cursor with its children: `yaO`
+	copies them, `daO` deletes them and `vaO` selects them.
+	Remember it: around the Outline block, as Vim's `ap` is around a
+	paragraph.
+	Name in |lsg-option-keys|: `block_around`.
+
+                                               *lsg-ar* *lsg-keys.link_around*
+ar
+	A text object for the whole link under the cursor, such as
+	`[[Person/Sam-Rivera]]`: `yar` copies it and `dar` deletes it.
+	Remember it: around reference; Logseq calls a link a reference.
+	Name in |lsg-option-keys|: `link_around`.
+
+                                              *lsg-iO* *lsg-keys.block_inside*
+iO
+	A text object for the block under the cursor without its children:
+	`diO` deletes the block and moves its children up into its place.
+	Remember it: inside the Outline block.
+	Name in |lsg-option-keys|: `block_inside`.
+
+                                               *lsg-ir* *lsg-keys.link_inside*
+ir
+	A text object for the name inside the link under the cursor, without
+	the brackets: `cir` changes it.
+	Remember it: inside reference.
+	Name in |lsg-option-keys|: `link_inside`.
+
+                                                                      *lsg-zA*
+zA
+	Opens or closes every fold around the cursor at once, up to the block
+	at the top of the page, and writes or removes `collapsed:: true` to
+	match.
+	Remember it: The capital of `za`: a capital makes a fold key work on
+	every level.
+	Comes with |lsg-option-fold|.
+
+                                                                      *lsg-za*
+za
+	Opens the fold of the block under the cursor when it's closed, and
+	closes it when it's open. logseq-gardener writes or removes
+	`collapsed:: true`, so Logseq shows the same fold.
+	Remember it: There's no mnemonic for its `a`. `z` starts every fold
+	command in Vim.
+	Comes with |lsg-option-fold|.
+
+                                                                      *lsg-zC*
+zC
+	Closes every fold around the cursor, up to the block at the top of the
+	page, and writes `collapsed:: true` on each block it closes.
+	Remember it: The capital of `zc`: a capital makes a fold key work on
+	every level.
+	Comes with |lsg-option-fold|.
+
+                                                                      *lsg-zc*
+zc
+	Closes the fold of the block under the cursor, and writes
+	`collapsed:: true` on the block.
+	Remember it: fold close.
+	Comes with |lsg-option-fold|.
+
+                                                                      *lsg-zM*
+zM
+	Closes every fold in the window, and writes `collapsed:: true` on each
+	block it closes.
+	Remember it: fold more.
+	Comes with |lsg-option-fold|.
+
+                                                                      *lsg-zO*
+zO
+	Opens the block under the cursor and every block inside it, and
+	removes their `collapsed:: true`.
+	Remember it: The capital of `zo`: a capital makes a fold key work on
+	every level.
+	Comes with |lsg-option-fold|.
+
+                                                                      *lsg-zo*
+zo
+	Opens the fold of the block under the cursor, and removes its
+	`collapsed:: true`.
+	Remember it: fold open.
+	Comes with |lsg-option-fold|.
+
+                                                                      *lsg-zR*
+zR
+	Opens every fold in the window, and removes `collapsed:: true` from
+	each block it opens.
+	Remember it: fold reduce.
+	Comes with |lsg-option-fold|.
+
+==============================================================================
+4. OPTIONS                                                       *lsg-options*
+
+Pass options to `require("lsg").setup()`, or in `opts` of the plugin's
+lazy.nvim spec. An option set to `false` stays off.
+
+                                                              *lsg-option-cmd*
+cmd
+	The command that starts the server, `{ "lsg", "lsp" }` by default.
+
+                                                         *lsg-option-codelens*
+codelens
+	Show the count of pages under a namespace page on its first line.
+
+                                                          *lsg-option-editing*
+editing
+	Logseq's outline keys: `o` and Enter start a new block, `Tab` and
+	`Shift-Tab` indent and outdent a block, `Alt-j` and `Alt-k` move it
+	down and up, and `gq` wraps it.
+
+                                           *lsg-option-exclude_markdown_tools*
+exclude_markdown_tools
+	Keep Marksman and LazyVim's markdownlint linter out of a Logseq graph,
+	a folder that holds `logseq/config.edn`, where they report Logseq's
+	own Markdown as errors. Markdown files outside a Logseq graph, such as
+	an Obsidian vault, keep both.
+
+                                                             *lsg-option-fold*
+fold
+	Fold by block, close the blocks that write `collapsed:: true` when a
+	page opens, and write or remove that line when a fold key closes or
+	opens a block.
+
+                                                           *lsg-option-format*
+format
+	Line up the columns of each Markdown table when you save a page, and
+	leave every other line as written. It works even when your config sets
+	`vim.b.autoformat = false` for Markdown.
+
+                                                 *lsg-option-hide_path_source*
+hide_path_source
+	Turn off blink.cmp's file path completion in a graph, where the server
+	completes links to asset files.
+
+                                             *lsg-option-hide_snippets_source*
+hide_snippets_source
+	Turn off blink.cmp's snippets in a graph, where LazyVim's Markdown
+	snippets, such as `strikethrough` for the word `thought`, would take
+	the Enter that starts a new block.
+
+                                                *lsg-option-hide_word_sources*
+hide_word_sources
+	Turn off blink.cmp's Buffer source in a graph, and any ripgrep,
+	dictionary or spelling source you add, so the menu lists only pages,
+	tags and properties, as Logseq's does. Without it, a word from a file
+	open beside the page can take the Enter that starts a new block.
+
+                                                        *lsg-option-highlight*
+highlight
+	Give highlighted text, `^^text^^` or `==text==`, Logseq's yellow
+	background.
+
+                                                      *lsg-option-inlay_hints*
+inlay_hints
+	Show a referenced block's text after the reference.
+
+                                                      *lsg-option-keep_format*
+keep_format
+	Save a Logseq page without LazyVim's Markdown formatters, so your tabs
+	and bullets stay as Logseq writes them, and make `<leader>cf` format
+	the page with `lsg lsp` alone.
+
+                                                             *lsg-option-keys*
+keys
+	The keys set in a Logseq graph buffer, by name. A key set to `false`
+	stays unset. |lsg-keys| lists each key with its name.
+
+                                                    *lsg-option-strikethrough*
+strikethrough
+	Draw a line through the first line of a `DONE`, `CANCELED` or
+	`CANCELLED` block, as Logseq does. Set it to `false` if the line makes
+	finished tasks hard to read. `false` reaches every Markdown file you
+	open, inside a graph or not. Code files keep the line Neovim draws
+	through a deprecated function.
+
+ vim:tw=78:ts=8:noet:ft=help:norl:

@@ -63,3 +63,6 @@ logseq-gardener-docs/logseq/.recycle/
 
 # Gardens that `mise run nvim:try` copies to try a build
 /.try/
+
+# Written by :helptags beside the plugin help file
+/doc/tags
