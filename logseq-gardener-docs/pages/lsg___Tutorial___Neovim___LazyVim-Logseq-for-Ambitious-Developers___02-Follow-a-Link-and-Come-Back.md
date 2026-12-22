@@ -10,7 +10,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 	- ## Learning Goals
 		- You'll read the start of a linked page from where you are, and decide whether to open it.
 		- You'll follow links as far as you like, through text, page properties and an embedded [[lsg/Block]], and always find your way back to the line you left.
-		- You'll read a linked page beside the one you're on, the way Logseq's right sidebar shows it, and close it when you're done.
+		- You'll keep a linked page open beside the one you're reading, as Logseq's right sidebar does, so you can look something up without losing your place.
 	- ## Steps
 		- ### Where you are
 			- In Neovim, on this page, in Normal mode: the bottom left shows `NORMAL`. The tab bar shows `lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___02-Follow-a-Link-and-Come-Back.md`. That's where lesson 01 left you.
