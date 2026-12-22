@@ -132,6 +132,7 @@ fn report(
             Response {
                 stdout: output::clean(&stdout),
                 stderr: output::clean(&stderr),
+                code: 0,
             }
         }
         Format::Json => {
@@ -174,6 +175,7 @@ fn report(
                     "merges": merges,
                 })),
                 stderr: String::new(),
+                code: 0,
             }
         }
     }
