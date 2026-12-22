@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.160](https://github.com/codekiln/logseq-gardener/compare/v0.0.159...v0.0.160) - 2026-12-22
+
+### Fixed
+
+- *(nvim)* give each fold key its own description (#1367)
+
 ## [0.0.159](https://github.com/codekiln/logseq-gardener/compare/v0.0.158...v0.0.159) - 2026-12-21
 
 - Fixed Neovim stopping at "Press ENTER" with an E490 error when a page with a collapsed block was read again (#1425)
