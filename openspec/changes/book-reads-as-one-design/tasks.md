@@ -46,6 +46,6 @@
 ## 7. Drawings that fit a half-width window
 
 - [x] 7.1 `scripts/docs.py`: fail a drawing line in a book code block wider than 80 columns, counting a tab as 2, and name the page, line and width
-- [x] 7.2 Lesson 04: describe the Keymaps picker in prose in place of its drawing; lesson 01: fit the graph's folder listing
+- [x] 7.2 Lesson 04: describe the Keymaps picker in sentences in place of its drawing; lesson 01: fit the graph's folder listing
 - [x] 7.3 `book-style.md`: the rule that drawings fit a half-width window; the ledger entry for codekiln's "hard to read."
 - [x] 7.4 Rehearse each changed lesson in a half-width LazyVim window with `mise run nvim:try`

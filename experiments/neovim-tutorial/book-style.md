@@ -347,7 +347,7 @@ The reader reads a lesson in a LazyVim window half as wide as the screen, often 
 - Keep a drawing only when it shows something the reader can't see yet, such as the reading layout before they set it up. Make each line of the drawing fit in 80 columns, the width `gqq` wraps a block to in a graph. Count the outline indent in front of the line too, with each tab as 2 columns, LazyVim's `tabstop`.
 - A long line of plain text, such as a command or a block's text, can wrap; its meaning survives.
 
-`mise run docs:check` fails when a line of a drawing in a Neovim tutorial's code block is wider than 80 columns. The check counts a line as part of a drawing when the line holds a box-drawing character or an arrow, or lines up words in columns with three or more spaces. It ignores the `│` indent guides at the start of a line, which LazyVim draws for a nested block.
+`mise run docs:check` fails when a line of a drawing in a Neovim tutorial's code block is wider than 80 columns. The check counts a line as part of a drawing when the line holds a box-drawing character, an arrow or a geometric shape, or lines up words in columns with three or more spaces. It ignores the `│` indent guides at the start of a line, which LazyVim draws for a nested block.
 
 ### Check new text against the feedback ledger
 
