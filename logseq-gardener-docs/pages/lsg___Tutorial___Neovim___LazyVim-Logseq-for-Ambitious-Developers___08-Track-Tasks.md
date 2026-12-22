@@ -8,7 +8,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 		- [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/07-Tag-and-Reference-Blocks]] is done, and it ended with today's journal in the left window and this lesson in the right one.
 	- ## Learning Goals
 		- You'll turn any block into a task where you wrote it, in the middle of a day's thoughts, and mark it started and done without leaving the keyboard.
-		- You'll see how long a task took, because the journal keeps the time you started and the time you finished.
+		- You'll see how long each task took, from the start and finish times saved beside it in your journal.
 		- You'll mark which tasks matter most, and list every task you haven't finished from one block.
 	- ## Steps
 		- ### Where you are
@@ -33,7 +33,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				  │ id:: 6b2a05b3-c427-4233-9159-00c6e3ac4aae
 				  │ - LATER Read [[lsg/How-To/Install-with-mise]] first
 				  ```
-			- That word is the task's marker. A block whose first word is a marker is a task, and Logseq draws it with a checkbox. Logseq has two pairs of markers, and you pick one with the setting `:preferred-workflow` in your graph's `logseq/config.edn`. With the default, `:now`, a task starts as `LATER` and becomes `NOW` when you start it. With `:todo`, it starts as `TODO` and becomes `DOING` ([`state.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/state.cljs#L493-L502), [`config.edn`](https://github.com/logseq/logseq/blob/0.10.15/src/resources/templates/config.edn#L9-L13)). logseq-gardener reads the same setting, so if your graph uses `:todo`, your block now starts with `TODO`, and the message says `Mark as TODO`. The rest of this lesson writes the default markers, with yours in parentheses.
+			- That word is the task's marker. A block whose first word is a marker is a task, and Logseq draws it with a checkbox. Logseq has two pairs of markers, and you pick one with the setting `:preferred-workflow` in your graph's `logseq/config.edn`. With the default, `:now`, a task starts as `LATER` and becomes `NOW` when you start it. With `:todo`, it starts as `TODO` and becomes `DOING` ([`state.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/state.cljs#L493-L502), [`config.edn`](https://github.com/logseq/logseq/blob/0.10.15/src/resources/templates/config.edn#L9-L13)). logseq-gardener reads the same setting, so if your graph uses `:todo`, your block now starts with `TODO`, and the message says `Mark as TODO`. From here on I show the default markers, with the `:todo` ones in parentheses.
 			- I make a task in the journal where the thought came up, next to the plan it belongs to. I don't keep a separate list: in step 7 you'll list the tasks from every page with a query and `gr`.
 			- `:Lsg task` (logseq-gardener) does what `\t` does.
 		- ### 2. Start the task
@@ -45,7 +45,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				  │ │ :END:
 				  ```
 			- The lines from `:LOGBOOK:` to `:END:` are the block's logbook, and the `CLOCK:` line holds the time you started, from your computer's clock. Logseq writes the same lines when you start a task in Logseq Desktop ([`editor.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L256-L284)). If your graph's `logseq/config.edn` sets `:feature/enable-timetracking? false`, the marker changes and no logbook appears, and in step 3 you'll see no time after `DONE`.
-			- Now read the page the task names. Press `0` (Vim) and `f[` (Vim) to put the cursor on the first `[` of `[[lsg/How-To/Install-with-mise]]`, and `K`, as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/02-Follow-a-Link-and-Come-Back]], to read its first lines. Press `Esc` to close the window.
+			- Now do the task: read [[lsg/How-To/Install-with-mise]]. Press `0` (Vim) and `f[` (Vim) to put the cursor on the first `[` of `[[lsg/How-To/Install-with-mise]]`, and `K`, as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/02-Follow-a-Link-and-Come-Back]], to read its first lines. Press `Esc` to close the window.
 		- ### 3. Finish the task
 			- Press `\t` a third time. `NOW` (or `DOING`) becomes `DONE`, and the `CLOCK:` line gets the time you finished and how long the task ran:
 				- ```text
@@ -54,7 +54,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				  │ │ CLOCK: [2026-12-22 Tue 09:14:05]--[2026-12-22 Tue 09:15:16] =>  00:01:11
 				  │ │ :END:
 				  ```
-			- A line now runs through the block's first line, from `DONE` to the end, as Logseq draws a finished task. After the text, in grey, Neovim shows how long the task ran, such as `1m`, as Logseq shows it at the end of the block ([`block.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/block.cljs#L2242-L2267)). The grey text isn't in the file. If you see no line through the text, your terminal may not draw struck-through text; the text after `DONE` is still dimmer than the rest of the page.
+			- Neovim now strikes through the text of the block's first line, from `DONE` to the end, as Logseq crosses out a finished task. After the text, in grey, Neovim shows how long the task ran, such as `1m`, as Logseq shows it at the end of the block ([`block.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/block.cljs#L2242-L2267)). The grey text isn't in the file. If the text isn't struck through, your terminal may not draw struck-through text; the text after `DONE` is still dimmer than the rest of the page.
 			- Pressing `\t` on a `DONE` task takes the marker away and leaves a plain block. `\t` is the keymap for Logseq's shortcut `Cmd-Enter` (`Ctrl-Enter` on Linux and Windows), which steps a block through no marker, `LATER`, `NOW` and `DONE` (or `TODO`, `DOING` and `DONE`), and round again ([`config.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/modules/shortcut/config.cljs#L270-L271), [`marker.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/util/marker.cljs#L40-L58)). Leave the task `DONE`.
 			- **Not yet:** Logseq marks a task done, or puts it back, with one click on its checkbox; Neovim takes up to three presses of `\t`. See [Issue #1337 · Mark a task done and undone with one key, as Logseq's checkbox does](https://github.com/codekiln/logseq-gardener/issues/1337).
 		- ### 4. Turn off the line through finished tasks
@@ -75,7 +75,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				  - LATER [#A] Ask Sam which page to read next
 				  - LATER [#C] Write the first page of the project log
 				  ```
-			- Each priority keymap is the priority's letter: `\a` for **A**, the highest, `\b` for **B** and `\c` for **C**. Logseq writes the same `[#A]`, `[#B]` and `[#C]` from its `/A`, `/B` and `/C` commands ([`commands.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/commands.cljs#L271-L274)), and a block keeps one priority. They work on a selection too, as `\t` does.
+			- Each priority keymap is the priority's letter: `\a` for **A**, the highest, `\b` for **B** and `\c` for **C**. Logseq writes the same `[#A]`, `[#B]` and `[#C]` from its `/A`, `/B` and `/C` commands ([`commands.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/commands.cljs#L271-L274)). A priority keymap on a block that already has a priority replaces it. The priority keymaps work on a selection too, as `\t` does.
 			- Writing the project log matters more than I thought. Type `:Lsg priority B` (logseq-gardener) and press Enter: `[#C]` becomes `[#B]`. `:Lsg priority` takes the letter, and pressing `Tab` after `priority ` completes it.
 			- To take a priority away, delete it, such as with `daW` (Vim) with the cursor on `[#B]`.
 		- ### 7. List the tasks you haven't finished
@@ -97,9 +97,9 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				  - LATER [#B] Write the first page of the project log
 				  - {{query (task LATER NOW)}}
 				  ```
-			- Keep these tasks. If you'd rather not keep them, delete the blocks you added with `dd` (Vim), put back the line `- Read [[lsg/How-To/Install-with-mise]] first` as it was, and run `:wall`. In the practice graph, they go when you delete the copy, as [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/05-Capture-and-Nest-a-Thought]] says.
+			- Keep these tasks. If you'd rather not keep them, delete the blocks you added with `dd` (Vim). Then, on `- DONE Read [[lsg/How-To/Install-with-mise]] first`, delete `DONE ` and the lines from `:LOGBOOK:` to `:END:` under it, and run `:wall`. In the practice graph, they go when you delete the copy, as [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/05-Capture-and-Nest-a-Thought]] says.
 	- ## What You've Learned
-		- You can now keep track of what to do where you write it. `\t` makes a block a task and moves it on, from `LATER` to `NOW` to `DONE`, or from `TODO` to `DOING` to `DONE`, whichever pair you picked with `:preferred-workflow` in your graph's `config.edn`, and the logbook records when you started and finished. On a selection, `\t` moves each block one step. `\a`, `\b` and `\c` give a task its priority, and `:Lsg priority` changes it. `<Space>uX` switches the line through finished tasks off and on. A `{{query (task LATER NOW)}}` block finds your unfinished tasks, and `gr` on it lists them.
+		- You can now keep track of what to do where you write it. `\t` makes a block a task and moves it on, from `LATER` to `NOW` to `DONE`, or from `TODO` to `DOING` to `DONE` if your graph sets `:preferred-workflow :todo`. When you start and finish a task, logseq-gardener writes both times in the block's logbook. On a selection, `\t` moves each block one step. `\a`, `\b` and `\c` give a task its priority, and `:Lsg priority` changes it. `<Space>uX` switches the line through finished tasks off and on. `gr` on a `{{query (task LATER NOW)}}` block lists your unfinished tasks.
 		- Press `Ctrl-w l` (Vim) to move to this lesson's window. Answer from memory, then press `za` (Vim) on an `Answer` to check, as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/04-Find-a-Page-a-Keymap-and-a-Fold]]. `za` changes this page, so run `:edit!` (Vim) when you've checked them.
 			- Which keymap makes a block a task, and what does each further press do?
 				- Answer
