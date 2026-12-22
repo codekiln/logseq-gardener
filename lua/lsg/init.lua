@@ -35,6 +35,7 @@ M.defaults = {
     toggle_highlight = "<leader>uH",
     toggle_codelens = false,
     image = "<localleader>i",
+    cards = "<localleader>f",
   },
   -- Fold by block, and close the blocks that write `collapsed:: true` when a page opens.
   fold = true,

@@ -885,7 +885,8 @@ pub(crate) fn send_edits(
         }
     };
     server.request::<ApplyWorkspaceEdit>(ApplyWorkspaceEditParams {
-        label: Some(label.to_owned()),
+        // An empty label asks for no message: Neovim prints the label of each edit.
+        label: (!label.is_empty()).then(|| label.to_owned()),
         edit: workspace_edit,
     });
     Ok(())

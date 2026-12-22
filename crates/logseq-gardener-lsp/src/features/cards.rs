@@ -186,7 +186,8 @@ pub(crate) fn score_card_command(
             new_text: replacement.text.clone(),
         })
         .collect();
-    send_edits(server, &uri, version, edits, "Score the card")?;
+    // No label: a review scores card after card, and the window shows each result.
+    send_edits(server, &uri, version, edits, "")?;
     if let Err(error) = write_matrix(&matrix_path, &next_matrix) {
         let message =
             format!("lsg lsp scheduled the card but could not write {MATRIX_FILE}: {error}");
