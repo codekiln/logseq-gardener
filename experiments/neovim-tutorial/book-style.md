@@ -355,7 +355,9 @@ The book plan page keeps a ledger of every comment codekiln has made on the book
 
 ### Keep the words codekiln wrote by hand
 
-When codekiln has written or rewritten a passage of the book by hand, keep codekiln's wording. Fix only spelling and the way a name is written, such as `Neovim`, and add a link where a page of the graph is named. Propose any other change in the pull request description, and leave the passage as codekiln wrote it. `git log -p` on the page shows which passages are codekiln's: codekiln's own commits have no pull request number in their subject.
+When codekiln has written or rewritten a passage of the book by hand, keep codekiln's wording. Fix only typos and the capitalization of a product's name, such as `Neovim`, and add a link where the passage names a page of the graph without one. Keep codekiln's page links as they wrote them. Propose any other change in the pull request description, and leave the passage as codekiln wrote it.
+
+To find codekiln's passages, run `git log --format='%h %s' origin/main -- <page>`: on main, a commit whose subject has no pull request number is one codekiln pushed by hand. Then `git blame origin/main -- <page>` shows which lines are still theirs.
 
 ### Phrases codekiln rejected
 
