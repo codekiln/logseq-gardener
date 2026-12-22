@@ -9,9 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.180](https://github.com/codekiln/logseq-gardener/compare/v0.0.179...v0.0.180) - 2026-12-22
 
-### Added
-
-- *(nvim)* open lsg's help with :help lsg (#1197) (#1541)
+- Added `:help lsg`, with an entry for each `:Lsg` subcommand, key and setup option, such as `:help :Lsg-tutorial`, `:help lsg-\jj` and `:help lsg-option-fold` (#1541)
 
 ## [0.0.179](https://github.com/codekiln/logseq-gardener/compare/v0.0.178...v0.0.179) - 2026-12-22
 
