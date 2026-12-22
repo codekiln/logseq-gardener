@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.180](https://github.com/codekiln/logseq-gardener/compare/v0.0.179...v0.0.180) - 2026-12-22
+
+### Added
+
+- *(nvim)* open lsg's help with :help lsg (#1197) (#1541)
+
 ## [0.0.179](https://github.com/codekiln/logseq-gardener/compare/v0.0.178...v0.0.179) - 2026-12-22
 
 - Added `:Lsg tutorial` to open the LazyVim Logseq book, or `:Lsg tutorial 05` for a lesson, from a copy you can fold and take notes in without blocking `:Lazy update` (#1537)
