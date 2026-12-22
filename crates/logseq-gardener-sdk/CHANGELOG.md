@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.165](https://github.com/codekiln/logseq-gardener/compare/v0.0.164...v0.0.165) - 2026-12-22
+
+### Added
+
+- align Markdown tables in Logseq pages on save (#1438)
+
 ## [0.0.163](https://github.com/codekiln/logseq-gardener/compare/v0.0.162...v0.0.163) - 2026-12-22
 
 ### Added
