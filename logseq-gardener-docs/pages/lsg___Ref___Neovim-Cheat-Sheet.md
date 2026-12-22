@@ -18,7 +18,7 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Tutorial/Neovim/L
 		- | Task | LazyVim | In Logseq |
 		  | --- | --- | --- |
 		  | Read a page or block in a hover window | `K` | Hover a link |
-		  | Open the page or block | `gd` | Click a link |
+		  | Open the page or block | `gd`, or click the link | Click a link |
 		  | Move to the next or previous link and select it | `]r`, `[r` | Click a link |
 		  | Go back | `Ctrl-o` | Back button |
 		  | Go forward | `Ctrl-i` | Forward button |

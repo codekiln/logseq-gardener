@@ -87,6 +87,14 @@ M.actions = {
     end,
     "Link actions",
   },
+  -- A click on a link opens it. A mouse key, so it has no which-key group.
+  link_click = {
+    "n",
+    function()
+      require("lsg.link").click()
+    end,
+    "Open the clicked Logseq link",
+  },
   image = { "n", cmd("Lsg image"), "Paste clipboard image", "lsg.assetLink" },
   -- f: flashcards, as Logseq's own `g f` goes to the flashcards.
   cards = { "n", cmd("Lsg cards"), "Review flashcards", "lsg.cardDecks" },
