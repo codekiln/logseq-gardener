@@ -88,9 +88,9 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Tutorial/Neovim/L
 	- ## Fold the outline
 		- | Task | LazyVim | In Logseq |
 		  | --- | --- | --- |
-		  | Close, open or toggle the block under the cursor | `zc`, `zo`, `za` | Click the bullet's arrow |
+		  | Close, open or toggle the block under the cursor | `zc`, `zo`, `za`, or click the line number | Click the bullet's arrow |
 		  | Close or open every block | `zM`, `zR` | `t o` |
-		- A fold key writes `collapsed:: true` on a block with children that it closes, and removes it from one it opens, so Logseq shows the same folds after you save.
+		- A fold key or a click writes `collapsed:: true` on a block with children that it closes, and removes it from one it opens, so Logseq shows the same folds after you save.
 	- ## Review flashcards
 		- | Task | LazyVim | In Logseq |
 		  | --- | --- | --- |
