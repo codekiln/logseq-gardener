@@ -29,7 +29,6 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 		- ### 3. Find where a page's name is written in plain text
 			- `gr`, which you pressed in steps 1 and 2, finds only links: a page's name between `[[` and `]]`. A name written as plain text doesn't count, and my journals are full of those. On many days this December, my journal has a block that says only logseq-gardener, with that day's notes on this tool under it, and I never put brackets around the name. If I made a page called logseq-gardener today, its Linked References in Logseq would be empty, and so would `gr`'s list.
 			- Logseq lists those blocks under Unlinked References, below Linked References: each block where the page's name, or one of its aliases, appears without brackets ([Logseq 0.10.15's code for Unlinked References](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/reference.cljs#L256-L292)). When I make a page, I open its Unlinked References first and turn each block's mention into a link, so the block moves up into Linked References.
-			- Here are two such mentions of the cherry page, one in each of the next two blocks:
 			- This sentence names Foods/Fruits/Cherry without brackets, so it mentions the page without linking it.
 			- This one has the name in lower case, foods/fruits/cherry, and `\u` finds it too, because `\u` matches a page's name in any letter case.
 			- The cherry page is [[Foods/Fruits/Cherry]]. Type `/Cherry]` and press Enter. The cursor lands inside the link. Press `gd` to open the page.
