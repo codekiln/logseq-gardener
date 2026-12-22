@@ -1,6 +1,7 @@
 //! Replays the scores in `fixtures/logseq-srs-0.10.15.json`, which Logseq 0.10.15's own
-//! scheduling functions computed (see
-//! `openspec/changes/archive/2026-12-21-review-flashcards-in-lazyvim/experiments/replay-logseq-srs`), and checks that `lsg` computes the same.
+//! scheduling functions computed, and checks that `lsg` computes the same.
+//! The script that recorded the fixture is
+//! `openspec/changes/archive/2026-12-21-review-flashcards-in-lazyvim/experiments/replay-logseq-srs/`.
 
 use logseq_gardener_sdk::card_schedule::{Matrix, SrsSettings, next_interval};
 use serde_json::Value;
