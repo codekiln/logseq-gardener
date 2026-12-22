@@ -9,9 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.175](https://github.com/codekiln/logseq-gardener/compare/v0.0.174...v0.0.175) - 2026-12-22
 
-### Added
-
-- *(mise)* add a paved way to build and try lsg, with a diagnostic and lessons (#1505)
+- No changes for people who use `lsg`; the developers changed only how `lsg` is built and tested
 
 ## [0.0.174](https://github.com/codekiln/logseq-gardener/compare/v0.0.173...v0.0.174) - 2026-12-22
 
