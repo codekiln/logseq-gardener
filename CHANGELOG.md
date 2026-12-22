@@ -9,9 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.166](https://github.com/codekiln/logseq-gardener/compare/v0.0.165...v0.0.166) - 2026-12-22
 
-### Added
-
-- *(nvim)* write collapsed:: when a click in the fold column folds a block (#1456)
+- Fixed a click in the fold column, or on a line number in LazyVim, folding a block without writing `collapsed:: true`, so Logseq now shows the same folds (#1456)
 
 ## [0.0.165](https://github.com/codekiln/logseq-gardener/compare/v0.0.164...v0.0.165) - 2026-12-22
 
