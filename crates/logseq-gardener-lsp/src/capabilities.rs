@@ -11,8 +11,8 @@ use crate::positions::Encoding;
 
 /// The capabilities in the `initialize` response. A feature adds its provider here.
 ///
-/// The server advertises no formatting provider: a Markdown formatter breaks the tab
-/// indentation Logseq's outline depends on.
+/// Formatting changes only what the SDK's page formatter changes, such as the columns of a
+/// table, so the tab indentation Logseq's outline depends on stays as written.
 pub(crate) fn server_capabilities(encoding: Encoding) -> ServerCapabilities {
     ServerCapabilities {
         position_encoding: Some(encoding.kind()),
@@ -34,6 +34,8 @@ pub(crate) fn server_capabilities(encoding: Encoding) -> ServerCapabilities {
         }),
         folding_range_provider: Some(FoldingRangeProviderCapability::Simple(true)),
         document_symbol_provider: Some(OneOf::Left(true)),
+        document_formatting_provider: Some(OneOf::Left(true)),
+        document_range_formatting_provider: Some(OneOf::Left(true)),
         workspace_symbol_provider: Some(OneOf::Left(true)),
         semantic_tokens_provider: Some(tokens::options()),
         code_action_provider: Some(code_actions::options()),
