@@ -152,7 +152,7 @@ fn document(path: &[&str], programmatic: bool) -> Vec<Section> {
             .iter_mut()
             .find(|s| s.section == "output")
             .unwrap()
-            .content += " A lookup that matches no page also exits 1 with empty stdout; lsg lookup help lists its JSON fields. Lsp writes only Language Server Protocol messages to stdout; lsg lsp help lists its exits.";
+            .content += " A lookup that matches no page also exits 1 with empty stdout; lsg lookup help lists its JSON fields. Fmt --check exits 1 when a table is not aligned; lsg fmt help lists its output. Lsp writes only Language Server Protocol messages to stdout; lsg lsp help lists its exits.";
     }
     if programmatic {
         sections.push(Section { level: 2, title: "Programmatic use", section: "programmatic", content: format!(
