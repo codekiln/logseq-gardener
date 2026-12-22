@@ -67,7 +67,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				- Answer
 				  collapsed:: true
 					- `Ctrl-o`, back along Vim's jump list; `Ctrl-i` goes forward again.
-			- Which keymap opens a linked page beside yours, as Logseq's right sidebar does, and how do you close it?
+			- Which keymap opens a linked page in a split beside yours, as Logseq's right sidebar does, and which key closes the split?
 				- Answer
 				  collapsed:: true
 					- `\s`, for **s**idebar and **s**plit, or `:Lsg split`; `Ctrl-w c` closes the split.
