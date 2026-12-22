@@ -34,8 +34,9 @@ M.actions = {
   },
   hierarchy = { "n", cmd("Lsg hierarchy"), "Pages under this page", "lsg.namespacePages" },
   unlinked = { "n", cmd("Lsg unlinked"), "Unlinked references", "lsg.unlinkedReferences" },
-  ref = { "n", cmd("Lsg ref"), "Copy block reference", "lsg.blockReference" },
-  embed = { "n", cmd("Lsg embed"), "Copy block embed", "lsg.blockReference" },
+  -- In visual mode, one reference or embed for each selected block.
+  ref = { { "n", "x" }, ":Lsg ref<cr>", "Copy block reference", "lsg.blockReference" },
+  embed = { { "n", "x" }, ":Lsg embed<cr>", "Copy block embed", "lsg.blockReference" },
   -- The server plans these as code actions, so they need no server command.
   replace_text = { "n", cmd("Lsg replace text"), "Replace block reference with its text" },
   replace_embed = { "n", cmd("Lsg replace embed"), "Replace block reference with an embed" },
@@ -43,6 +44,14 @@ M.actions = {
   priority_a = { { "n", "x" }, ":Lsg priority A<cr>", "Priority A", "lsg.setPriority" },
   priority_b = { { "n", "x" }, ":Lsg priority B<cr>", "Priority B", "lsg.setPriority" },
   priority_c = { { "n", "x" }, ":Lsg priority C<cr>", "Priority C", "lsg.setPriority" },
+  heading = {
+    { "n", "x" },
+    function()
+      require("lsg.commands").heading_key()
+    end,
+    "Set heading (a count of 1-6 sets that level)",
+    "lsg.setHeading",
+  },
   -- The Logseq link under the cursor. These use the server's standard requests, so they need no
   -- server command.
   link_inside = {
