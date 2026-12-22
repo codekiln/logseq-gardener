@@ -533,9 +533,8 @@ slowly '[[lsg'
 await "lsg/Tutorial"
 sleep 1
 shot 06-4-menu
-# blink.cmp put the page picked last, in step 3, at the top; Ctrl-n moves down to lsg.
-send C-n
-sleep 0.5
+# The menu's first entry is lsg, as lesson 06 says: the row right under the typed line.
+screen | grep -A1 -F 'Works with me on [[lsg]]' | tail -n 1 | cut -c1-70 | grep -qE '^ *[^ ]* +lsg *$' || fail "the [[ menu's first entry isn't lsg"
 send Enter
 sleep 0.5
 send Escape
@@ -996,7 +995,7 @@ type_text '\f'
 await "Review flashcards"
 await "[[LazyVim]]  2/2"
 shot 09-4-picker
-type_text 'Lazy'; sleep 0.5; send Enter
+slowly '[[LazyVim]]'; sleep 0.5; send Enter
 await "Flashcards: [[LazyVim]] · 2 due"
 await "› Keymaps to remember in [[LazyVim]]"
 await "s Show answers"
@@ -1006,12 +1005,13 @@ await "r Remembered"
 shot 09-4-answer
 send r
 await "Flashcards: [[LazyVim]] · 1 due"
-await "makes a block a [...]"
+# LazyVim's Markdown rendering hides the brackets of the [...] that lsg writes for a gap.
+await "makes a block a ..."
 await "s Show clozes"
 shot 09-4-cloze
 send s
 await "f Forgotten"
-screen | grep -qF "makes a block a [...]" && fail "s left the cloze hidden"
+await "makes a block a task"
 shot 09-4-cloze-shown
 send f
 await "Congrats, you've reviewed all the cards for this query, see you next time!"
