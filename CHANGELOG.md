@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.178](https://github.com/codekiln/logseq-gardener/compare/v0.0.177...v0.0.178) - 2026-12-22
+
+- Added `\/` and `:Lsg search` to search the text of the current page and every page under it, or of any namespace you name; a count such as `1\/` searches one level up (#1516)
+
 ## [0.0.177](https://github.com/codekiln/logseq-gardener/compare/v0.0.176...v0.0.177) - 2026-12-22
 
 - Added `\l` in visual mode to turn the selected text into a Markdown link, as Logseq's `mod+l` does: the text becomes the label, or a selected URL becomes the target (#1520)
