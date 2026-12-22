@@ -64,6 +64,13 @@ if not vim.deep_equal(after, { "- Apple", "\t- Pear", "\t\t- Asian" }) then
   fail("<Tab> in LazyVim left\n" .. table.concat(after, "\n"))
 end
 say("<Tab> in insert mode indents - Pear with its child, with tabs")
+-- Shift+Tab in normal mode outdents it again.
+vim.api.nvim_feedkeys(vim.keycode("<S-Tab>"), "mtx", false)
+after = vim.api.nvim_buf_get_lines(0, 0, -1, false)
+if not vim.deep_equal(after, { "- Apple", "- Pear", "\t- Asian" }) then
+  fail("normal-mode <S-Tab> in LazyVim left\n" .. table.concat(after, "\n"))
+end
+say("<S-Tab> in normal mode outdents - Pear with its child")
 -- Enter at the end of a block's first line opens the new block after its properties, through
 -- blink.cmp's own Enter.
 vim.api.nvim_buf_set_lines(0, 0, -1, false, { "- Apple", "  id:: 1234", "- Pear" })
@@ -74,6 +81,15 @@ if not vim.deep_equal(after, { "- Apple", "  id:: 1234", "- Quince", "- Pear" })
   fail("Enter in LazyVim left\n" .. table.concat(after, "\n"))
 end
 say("Enter at the end of - Apple opens the new block after its id:: line")
+-- Shift+Enter adds a line to the block, with blink.cmp's Enter mapping in place.
+vim.api.nvim_buf_set_lines(0, 0, -1, false, { "- Apple", "- Pear" })
+vim.api.nvim_win_set_cursor(0, { 1, 0 })
+vim.api.nvim_feedkeys(vim.keycode("A<S-CR>more<Esc>"), "mtx", false)
+after = vim.api.nvim_buf_get_lines(0, 0, -1, false)
+if not vim.deep_equal(after, { "- Apple", "  more", "- Pear" }) then
+  fail("Shift+Enter in LazyVim left\n" .. table.concat(after, "\n"))
+end
+say("Shift+Enter at the end of - Apple adds a line to the block")
 -- `.` after `o` opens the new block after the properties of the block it runs on.
 vim.api.nvim_buf_set_lines(0, 0, -1, false, { "- Apple", "  id:: 1", "- Plum", "  id:: 2" })
 vim.api.nvim_win_set_cursor(0, { 1, 0 })
@@ -83,6 +99,45 @@ if not vim.deep_equal(after, { "- Apple", "  id:: 1", "- Quince", "- Plum", "  i
   fail(". after o in LazyVim left\n" .. table.concat(after, "\n"))
 end
 say(". after o on - Apple opens the new block after the id:: line of - Plum")
+-- lsg's `ir` text object works beside mini.ai, whose `i` reads the next key as its own object,
+-- and mini.ai's `i(` still works after lsg's `ir`.
+if (require("mini.ai").config.custom_textobjects or {}).r then
+  fail("mini.ai defines an r text object, which lsg's ir and ar would hide")
+end
+vim.api.nvim_buf_set_lines(0, 0, -1, false, { "- See [[Fruit/Apple]] (soon)" })
+vim.wait(1000)
+vim.api.nvim_win_set_cursor(0, { 1, 9 })
+vim.fn.setreg('"', "")
+vim.api.nvim_feedkeys(vim.keycode("yir"), "mtx", false)
+if vim.fn.getreg('"') ~= "Fruit/Apple" then
+  fail("yir in LazyVim copied " .. vim.inspect(vim.fn.getreg('"')))
+end
+vim.api.nvim_win_set_cursor(0, { 1, 24 })
+vim.api.nvim_feedkeys(vim.keycode("yi("), "mtx", false)
+if vim.fn.getreg('"') ~= "soon" then
+  fail("yi( in LazyVim copied " .. vim.inspect(vim.fn.getreg('"')))
+end
+say("yir copies Fruit/Apple from [[Fruit/Apple]] beside mini.ai, and mini.ai's yi( still copies soon")
+-- In LazyVim, `\l` shows LazyVim's LSP keys, not Neovim's defaults.
+local items
+local original_select = vim.ui.select
+vim.ui.select = function(entries, opts, on_choice)
+  items = {}
+  for _, entry in ipairs(entries) do
+    items[#items + 1] = opts.format_item(entry)
+  end
+  on_choice(nil)
+end
+vim.api.nvim_win_set_cursor(0, { 1, 9 })
+vim.api.nvim_feedkeys(vim.keycode("\\l"), "mtx", false)
+vim.ui.select = original_select
+local menu = table.concat(items or {}, "\n")
+for _, want in ipairs({ "Open the page  gd", "List its references  gr", "Rename the page  <leader>cr" }) do
+  if not menu:find(want, 1, true) then
+    fail("\\l in LazyVim lacks " .. want .. ":\n" .. menu)
+  end
+end
+say("\\l in LazyVim shows gd, gr and <leader>cr")
 vim.cmd("bwipeout!")
 
 -- Marksman and markdownlint stay out of the Logseq graph. Marksman is a stand-in that answers
@@ -176,4 +231,151 @@ end, 50) then
   fail("\\jj opened " .. vim.api.nvim_buf_get_name(0))
 end
 say("\\jj opened journals/" .. today .. ".md")
+
+-- The plugin folds the block that has a `collapsed:: true` line when the page opens, as Logseq
+-- shows it, and folds it again after another program saves the page and Neovim reads it again,
+-- which also runs LazyVim's FileType autocommand that sets Tree-sitter's `foldexpr`.
+local folded = vim.fn.getcwd() .. "/pages/Folded.md"
+local function write_page(lines)
+  local file = assert(io.open(folded, "w"))
+  file:write(table.concat(lines, "\n") .. "\n")
+  file:close()
+end
+local folded_page = { "- Fruit", "  collapsed:: true", "\t- Apple", "\t- Pear", "- Open", "\t- Quince" }
+write_page(folded_page)
+vim.cmd.edit(folded)
+local function closed_after(what)
+  if not vim.wait(20000, function()
+    return vim.fn.foldclosed(3) == 1 and vim.fn.foldclosedend(3) == 4
+  end, 50) then
+    fail(
+      ("- Fruit is not folded %s: foldclosed(3) is %d, foldexpr is %s"):format(
+        what,
+        vim.fn.foldclosed(3),
+        vim.wo.foldexpr
+      )
+    )
+  end
+  if vim.fn.foldclosed(6) ~= -1 then
+    fail("- Open, which has no collapsed:: line, is folded " .. what)
+  end
+end
+closed_after("when the page opens")
+say("pages/Folded.md opens with - Fruit, which has a collapsed:: true line, folded")
+folded_page[#folded_page + 1] = "- Saved by another program"
+write_page(folded_page)
+-- Another program saves the page, and `:checktime` reads it again, as 'autoread' does when
+-- Neovim notices the change. The test sets the file's modification time ahead, because the write
+-- can fall in the same second as the read, and `:checktime` would then see no change.
+local later = os.time() + 5
+vim.uv.fs_utime(folded, later, later)
+vim.cmd.checktime()
+if vim.api.nvim_buf_get_lines(0, -2, -1, false)[1] ~= "- Saved by another program" then
+  fail(":checktime did not read pages/Folded.md again")
+end
+if vim.wo.foldexpr ~= "v:lua.vim.lsp.foldexpr()" then
+  fail("after the page is read again the window's foldexpr is " .. vim.wo.foldexpr)
+end
+closed_after("after the page is read again")
+say("after the page is read again, it still folds by block and - Fruit is folded")
+
+-- An agent saves the page again and reloads it as `mise run nvim:reload` does in codekiln's
+-- dotfiles: 'autoread' on for the check, and `:checktime` for that buffer.
+folded_page[#folded_page + 1] = "- Saved and reloaded by an agent"
+write_page(folded_page)
+later = later + 5
+vim.uv.fs_utime(folded, later, later)
+local folded_buf = vim.api.nvim_get_current_buf()
+local autoread = vim.bo[folded_buf].autoread
+vim.bo[folded_buf].autoread = true
+vim.cmd.checktime(folded_buf)
+vim.bo[folded_buf].autoread = autoread
+if vim.api.nvim_buf_get_lines(0, -2, -1, false)[1] ~= "- Saved and reloaded by an agent" then
+  fail(":checktime for the buffer did not read pages/Folded.md again")
+end
+closed_after("after an agent reloads the page")
+say("after an agent saves and reloads the page with :checktime for its buffer, - Fruit is folded")
+
+-- Coming back to the page in the same window keeps the fold the reader opened. Neovim's own `zo`
+-- opens it without removing the line, so only the window remembers it.
+vim.cmd("normal! zo")
+if vim.fn.foldclosed(3) ~= -1 then
+  fail("zo left - Fruit folded")
+end
+vim.cmd.edit(vim.fn.fnameescape(page))
+vim.cmd.edit(folded)
+vim.wait(1000)
+if vim.fn.foldclosed(3) ~= -1 then
+  fail("- Fruit folded again when the window came back to pages/Folded.md")
+end
+say("coming back to pages/Folded.md in the same window keeps - Fruit open")
+
+-- With a Markdown file of plain words open beside the journal, as a reader keeps a lesson open, blink.cmp
+-- lists no word from either window in a Logseq graph buffer. Logseq completes only pages, tags and
+-- properties, so Enter after a word starts a new block, and `[[` lists only the server's names.
+local beside = vim.fn.tempname() .. ".md"
+vim.fn.writefile({ "- Capture a thought, then nest your thoughts under it.", "- Capture-and-Nest-a-Thought" }, beside)
+vim.cmd("normal \\jj")
+if not vim.wait(20000, function()
+  return vim.api.nvim_buf_get_name(0):find("/journals/" .. today, 1, true) ~= nil
+end, 50) then
+  fail("\\jj from pages/Folded.md opened " .. vim.api.nvim_buf_get_name(0))
+end
+local journal = vim.api.nvim_get_current_win()
+vim.cmd.vsplit(vim.fn.fnameescape(beside))
+local beside_win = vim.api.nvim_get_current_win()
+vim.api.nvim_set_current_win(journal)
+vim.api.nvim_buf_set_lines(0, 0, -1, false, { "- " })
+vim.api.nvim_win_set_cursor(0, { 1, 0 })
+local blink = require("blink.cmp")
+-- Appends `text` to the journal's current line one key every 200 milliseconds, as a reader types,
+-- waits up to 3 seconds for blink.cmp's menu, then types `finish`, which ends insert mode. Returns
+-- the menu's items as they stood before `finish`.
+local function type_and_wait(text, finish)
+  local keys, typed, waited, items = vim.split(text, ""), 0, 0, {}
+  local timer = assert(vim.uv.new_timer())
+  timer:start(200, 200, vim.schedule_wrap(function()
+    if typed < #keys then
+      typed = typed + 1
+      vim.api.nvim_feedkeys(keys[typed], "t", false)
+      return
+    end
+    waited = waited + 200
+    if timer:is_active() and (blink.is_menu_visible() or waited >= 3000) then
+      timer:stop()
+      items = blink.is_menu_visible() and blink.get_items() or {}
+      vim.api.nvim_input(finish)
+    end
+  end))
+  vim.api.nvim_feedkeys("A", "ntx!", false)
+  timer:close()
+  return items
+end
+local words = {}
+for _, item in ipairs(type_and_wait("Capture a thought", "<CR>Nest it<Esc>")) do
+  words[#words + 1] = ("%s from %s"):format(item.label, item.source_id)
+end
+if #words > 0 then
+  fail("after `thought` in the journal, blink.cmp's menu lists " .. table.concat(words, ", "))
+end
+after = vim.api.nvim_buf_get_lines(0, 0, -1, false)
+if not vim.deep_equal(after, { "- Capture a thought", "- Nest it" }) then
+  fail("Enter after `thought`, with a Markdown file of words beside the journal, left\n" .. table.concat(after, "\n"))
+end
+say("with a Markdown file of words beside the journal, Enter after `thought` starts a new block")
+local labels, from_lsp = {}, true
+for _, item in ipairs(type_and_wait(" and read [[Rec", "<C-e><Esc>")) do
+  labels[#labels + 1] = item.label
+  from_lsp = from_lsp and item.source_id == "lsp"
+end
+if not vim.list_contains(labels, "Recipes") or not from_lsp then
+  fail("after `[[Rec` in the journal, blink.cmp's menu lists " .. vim.inspect(labels))
+end
+say("after `[[Rec` in the journal, the menu lists only the server's page names, Recipes among them")
+-- The Markdown file beside the journal is outside the graph, so it keeps blink.cmp's Buffer source.
+vim.api.nvim_set_current_win(beside_win)
+if require("blink.cmp.config").sources.providers.buffer.enabled() ~= true then
+  fail("blink.cmp's Buffer source is off in a Markdown file outside a Logseq graph")
+end
+say("blink.cmp's Buffer source is on in a Markdown file outside a Logseq graph")
 vim.cmd("qall!")

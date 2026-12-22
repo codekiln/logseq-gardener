@@ -117,7 +117,7 @@ For our tutorials, this structure suggests:
 
 ## Style guide for our tutorials
 
-These rules apply inside the page shape from [Logseq/Entity/Diataxis/Tutorial](https://github.com/codekiln/logseq-encode-garden/blob/main/pages/Logseq___Entity___Diataxis___Tutorial.md). Each example rewrites a passage of [lsg/Tutorial/Neovim/Follow Links Between Pages](../../logseq-gardener-docs/pages/lsg___Tutorial___Neovim___Follow%20Links%20Between%20Pages.md).
+These rules apply inside the page shape from [Logseq/Entity/Diataxis/Tutorial](https://github.com/codekiln/logseq-encode-garden/blob/main/pages/Logseq___Entity___Diataxis___Tutorial.md). Each example rewrites a passage of [lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/02-Follow-a-Link-and-Come-Back](../../logseq-gardener-docs/pages/lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___02-Follow-a-Link-and-Come-Back.md).
 
 ### Help the reader learn knowledge gardening; the keymaps are the means
 
@@ -205,11 +205,11 @@ A mnemonic goes right after the key's first use, with the letter in bold. This a
 
 Before:
 
-> Find the heading `Get started`. Put your cursor anywhere inside `[[lsg/How To/Install with mise]]` and press `K`.
+> Find the heading `Get started`. Put your cursor anywhere inside `[[lsg/How-To/Install-with-mise]]` and press `K`.
 
 After:
 
-> Find the heading `Get started`. Put your cursor anywhere inside `[[lsg/How To/Install with mise]]` and press `K` (that's `Shift+k`). There's no good mnemonic for `K`; it's the key Vim has always used to look up the word under the cursor, and in a garden the word under the cursor is a page.
+> Find the heading `Get started`. Put your cursor anywhere inside `[[lsg/How-To/Install-with-mise]]` and press `K` (that's `Shift+k`). There's no good mnemonic for `K`; it's the key Vim has always used to look up the word under the cursor, and in a garden the word under the cursor is a page.
 
 Before:
 
@@ -269,7 +269,7 @@ Before (a sentence a later lesson might write):
 
 After:
 
-> Press `Ctrl-o` to go back, as you did in [[lsg/Tutorial/Neovim/Follow Links Between Pages]].
+> Press `Ctrl-o` to go back, as you did in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/02-Follow-a-Link-and-Come-Back]].
 
 ### Give a short recipe for anything the lesson doesn't teach yet
 
@@ -277,7 +277,7 @@ When a step needs something taught later, give the minimum commands and a link t
 
 Before:
 
-> Neovim with `lsg lsp` set up, as [[lsg/How To/Edit a Logseq Graph in Neovim]] shows. I'll give you LazyVim's keys; the how-to has the plain Neovim ones if you need them.
+> Neovim with `lsg lsp` set up, as [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]] shows. I'll give you LazyVim's keys; the how-to has the plain Neovim ones if you need them.
 
 After: this passage already follows the rule. Keep it.
 
@@ -299,6 +299,62 @@ After:
 - Spell out a shifted letter the first time: `K` (that's `Shift+k`).
 - Use the names Neovim and LazyVim show on screen for windows and menus. Leave modes and features unnamed when the screen gives them no name.
 
+### Write a page of the graph as a link
+
+Write a page of the docs graph as `[[Page]]`, so the reader can follow it with `gd` in Neovim and click it on the site. Keep code formatting for what the reader types, for keys, and for a file path in a step about the file on disk. codekiln, on a page named in backticks: "the tutorial needs to lean into logseq more, not describe it with backticks." `mise run docs:check` fails when a Neovim tutorial puts a page name of the graph in backticks outside a code block.
+
+### Link the source of every claim about an editor
+
+When a sentence says how Vim, Neovim, LazyVim or one of LazyVim's plugins behaves, or where a key comes from, link the documentation that says so: Vim's or Neovim's help, [LazyVim's keymap list](https://www.lazyvim.org/keymaps), or the plugin's own documentation. Cut a claim you can't find a source for.
+
+Before:
+
+> `K` has no mnemonic; in LazyVim it shows what the thing under the cursor is.
+
+After:
+
+> `K` comes from Vim, where it looks up the word under the cursor ([`:help K`](https://vimhelp.org/various.txt.html#K)); Neovim maps it to the language server's hover ([`K-lsp-default`](https://neovim.io/doc/user/lsp.html#K-lsp-default)), which in a garden shows the page a link names.
+
+### Quote the exact text the cursor goes on
+
+Name the target of a step by quoting the text the cursor goes on, and say where it is on the page. "The same link", "that page" and "the nested block" make the reader search for what you meant.
+
+Before:
+
+> Keep your cursor on the same link and press `gd`.
+
+After:
+
+> Keep your cursor inside `[[lsg/How-To/Install-with-mise]]`, under the heading Get Started, and press `gd`.
+
+### Bring the reader back from every detour
+
+A step that sends the reader to another page says, in the same step, what to look at there and how to come back, usually `Ctrl-o`. The next step starts on the line the reader left from.
+
+### Start each lesson where the last one ended
+
+A lesson's "Where you are" is the state the previous lesson ends in: the same program, page and mode. A Navigate lesson ends with the cursor on the link to the next lesson, and its last step is `gd`. [Plan for the LazyVim Logseq Book](https://codekiln.github.io/logseq-gardener/lsg/LazyVim-Logseq-Book-Plan/) says which lesson covers each keymap and command. A later lesson that uses a keymap or command names it and links the lesson that covers it. `mise run docs:check` fails when a keymap or `:Lsg` command of the plugin has no lesson, or has two.
+
+### Make the text match the screen
+
+Describe only what the screen shows when `mise run nvim:first-session` plays the step in LazyVim. When a known bug can change the screen, say what the reader may see instead and what to do, and link the issue.
+
+### Check new text against the feedback ledger
+
+The book plan page keeps a ledger of every comment codekiln has made on the book, with the lesson or rule that answers it. Before a book pull request merges, read each entry against the new text and record the check in the pull request, so a problem codekiln flagged once doesn't come back.
+
+### Phrases codekiln rejected
+
+`mise run docs:check` fails when a Neovim tutorial contains one of these phrases, and prints its rewrite rule. Each line is a phrase codekiln rejected word for word; add a phrase here when codekiln rejects one.
+
+- "Make a LazyVim that reads its own folders": say what the reader gets and in which LazyVim, such as "Install lsg in the LazyVim you use every day".
+- "Start Neovim once to install everything": say what installs and what the reader sees while it does.
+- "The indent is a tab, as Logseq writes it": link [[lsg/Logseq-Markdown]], which says how Logseq indents blocks, and say which key to press.
+- "nothing to offer": a menu offers nothing; say what the menu lists, or that it is empty.
+- "the defaults feel sensible": telling the reader a default feels sensible tells them nothing; ask for feedback on a default, or leave it out.
+- "the same link": quote the link the cursor goes on.
+- "the nested block": quote the text of the block.
+
 ### Keep humour to the tools
 
 A light remark about an odd key or a strange file name is welcome. Aim it at the software, and keep it occasional.
@@ -319,8 +375,8 @@ Store each image in `logseq-gardener-docs/assets/` with a `tutorial-neovim-` pre
 | --- | --- | --- |
 | 1. Make a practice copy | Text listing in a code block, no image | The practice folder with `logseq/config.edn`, `pages/` and `assets/`, so the learner knows what "a folder like this one" looks like. Produce it with `ls` or `tree -L 2` output pasted as text. |
 | 2. Open the home page and check the server | `tutorial-neovim-lspinfo.png` | The LSP report with the `logseq_gardener` client line and the root directory line visible. Crop to those lines. |
-| 3. Read a page in a hover window | `tutorial-neovim-hover.png` | `lsg.md` with the cursor on `[[lsg/How To/Install with mise]]` and the hover window open, showing the title, the count of linking places and the first lines. |
-| 4. Follow a link | `tutorial-neovim-gd-landing.png` | The install page after `gd`, with the file name `lsg___How To___Install with mise.md` visible in the window's title or status line, and the `see-also::` line visible at the top. |
+| 3. Read a page in a hover window | `tutorial-neovim-hover.png` | `lsg.md` with the cursor on `[[lsg/How-To/Install-with-mise]]` and the hover window open, showing the title, the count of linking places and the first lines. |
+| 4. Follow a link | `tutorial-neovim-gd-landing.png` | The install page after `gd`, with the file name `lsg___How-To___Install-with-mise.md` visible in the window's title or status line, and the `see-also::` line visible at the top. |
 | 5. Find your way back | `tutorial-neovim-jump-path.svg` | A diagram of the path taken: `lsg.md` → Install with mise → Install a Release Archive, with `gd` arrows forward, `Ctrl-o` arrows back and `Ctrl-i` arrows forward again. A text listing in the style of the book's Listing 10 works too. |
 | 6. Follow an embedded block | `tutorial-neovim-embed-hint.png` | The `{{embed ((…))}}` line with the grey inline text after it. |
 | 6. Follow an embedded block | `tutorial-neovim-embed-landing.png` | The install page after `gd` on the id, with the cursor on the block that carries `id:: 23ecf0c0-…`. |

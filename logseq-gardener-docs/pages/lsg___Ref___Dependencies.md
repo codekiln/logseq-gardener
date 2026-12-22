@@ -1,5 +1,5 @@
 tags:: [[Diataxis/Reference]]
-see-also:: [[lsg/How To/Update Dependencies]], [[lsg/Licensing]], [[lsg/Architecture]]
+see-also:: [[lsg/How-To/Update-Dependencies]], [[lsg/Licensing]], [[lsg/Architecture]]
 
 - # Dependencies Reference
 	- ## Overview
@@ -25,7 +25,7 @@ see-also:: [[lsg/How To/Update Dependencies]], [[lsg/Licensing]], [[lsg/Architec
 	- ## SDK
 		- | Package | Use |
 		  | --- | --- |
-		  | [lsdoc at its tested revision](https://github.com/martinkoutecky/lsdoc/tree/32e63ef095c711d6d9947257bf5fd07d540fa59d) | Parses Markdown source and extracts references. [[lsg/Ref/Garden Loading]] gives its supported scope, and [[lsg/Parser Adoption]] records the decision to use it. |
+		  | [lsdoc at its tested revision](https://github.com/martinkoutecky/lsdoc/tree/32e63ef095c711d6d9947257bf5fd07d540fa59d) | Parses Markdown source and extracts references. [[lsg/Ref/Garden-Loading]] gives its supported scope, and [[lsg/Parser-Adoption]] records the decision to use it. |
 		  | Serde and serde_json | Serialize the versioned selected-source search artifacts. They reuse the serialization packages the CLI already locks. |
 		  | [flate2](https://github.com/rust-lang/flate2-rs) | Measures each search word shard's gzip size, so a shard splits before it exceeds its download budget. The package was already locked through syntect's grammar dumps. |
 		  | [syntect](https://github.com/trishume/syntect) | Colours fenced code during the build, so published pages carry coloured HTML instead of an editor script. It reads TextMate grammars, with only its parsing, pure-Rust `fancy-regex` engine and grammar-dump features enabled, so the build needs no C compiler. |
@@ -35,4 +35,4 @@ see-also:: [[lsg/How To/Update Dependencies]], [[lsg/Licensing]], [[lsg/Architec
 	- ## Locked packages
 		- `Cargo.lock` records the packages that the direct dependencies bring in, including packages used only on some platforms. To trace why a locked package is present, run `cargo tree -i <package>` from the repository root.
 		- The dependency source inventory, [docs/dependency-sources.json](https://github.com/codekiln/logseq-gardener/blob/main/docs/dependency-sources.json), records the exact version, source, checksum and declared license of every locked package used in distribution, transitive and platform-specific packages included.
-		- [[lsg/Licensing]] explains the inventory and the license files, and [[lsg/How To/Update Dependencies]] keeps them current.
+		- [[lsg/Licensing]] explains the inventory and the license files, and [[lsg/How-To/Update-Dependencies]] keeps them current.

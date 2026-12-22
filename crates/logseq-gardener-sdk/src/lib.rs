@@ -29,6 +29,9 @@ pub mod file_names;
 /// Page names that are URL-safe, and a suggested name for one that is not.
 pub mod url_safe_names;
 
+/// The file name and link Logseq writes for a file pasted into a page.
+pub mod pasted_assets;
+
 /// Video macros, YouTube timestamps, and which video each timestamp seeks.
 pub mod media;
 
@@ -110,6 +113,9 @@ pub mod namespaces;
 
 /// Flashcards: card blocks, `{{cards}}` decks and which cards are due.
 pub mod cards;
+
+/// Scheduling a scored flashcard as Logseq 0.10.15 does.
+pub mod card_schedule;
 
 /// Site plugin manifests: reading, checking and the page values a plugin may read.
 pub mod plugins;

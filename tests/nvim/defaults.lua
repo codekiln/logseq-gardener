@@ -34,6 +34,11 @@ local expected = {
   ["\\a"] = "Priority A",
   ["\\b"] = "Priority B",
   ["\\c"] = "Priority C",
+  ["\\yl"] = "Copy link reference",
+  ["\\l"] = "Link actions",
+  ["\\i"] = "Paste clipboard image",
+  ["]r"] = "Next Logseq link",
+  ["[r"] = "Previous Logseq link",
   ["\\v"] = "View page in browser",
 }
 for lhs, desc in pairs(expected) do
@@ -42,15 +47,15 @@ for lhs, desc in pairs(expected) do
     fail(("%s in a Logseq graph buffer is %s, expected a buffer key %q"):format(lhs, vim.inspect(map), desc))
   end
 end
-for _, lhs in ipairs({ "\\t", "\\a" }) do
+for _, lhs in ipairs({ "\\t", "\\a", "]r", "[r" }) do
   if vim.fn.maparg(lhs, "x") == "" then
     fail(lhs .. " has no visual-mode key")
   end
 end
-say("a Logseq graph buffer maps \\jj, \\jt, \\jy, ]j, [j, \\p, \\P, \\h, \\u, \\yr, \\ye, \\t, \\a, \\b, \\c and \\v, with their descriptions")
+say("a Logseq graph buffer maps \\jj, \\jt, \\jy, ]j, [j, \\p, \\P, \\h, \\u, \\yr, \\ye, \\yl, \\l, \\t, \\a, \\b, \\c, \\i, \\v, ]r and [r, with their descriptions")
 
 local names = vim.fn.getcompletion("Lsg ", "cmdline")
-local want = { "journal", "page", "hierarchy", "unlinked", "status", "ref", "embed", "task", "priority", "preview" }
+local want = { "journal", "page", "hierarchy", "unlinked", "status", "ref", "embed", "task", "priority", "image", "cards", "preview" }
 if not vim.deep_equal(names, want) then
   fail(":Lsg completes to " .. vim.inspect(names))
 end
@@ -77,6 +82,30 @@ if hl.bg ~= 0xfef3ac or hl.fg ~= 0x262626 then
   fail("LsgHighlight is " .. vim.inspect(hl))
 end
 say("a Logseq graph buffer folds with the server, shows inlay hints and code lenses, skips autoformat, and LsgHighlight is defined")
+local root = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":h")
+if not dofile(root .. "/done_line.lua")(garden_buf, fail) then
+  fail("with the defaults, a DONE block's first line has no line through it")
+end
+say("a DONE block's first line has a line through it, as in Logseq")
+-- Without snacks.nvim, <leader>uX still switches the line, with a plain message.
+local messages = {}
+local notify = vim.notify
+vim.notify = function(message)
+  table.insert(messages, message)
+end
+vim.api.nvim_feedkeys(vim.keycode("<leader>uX"), "mx", false)
+vim.notify = notify
+if require("lsg").config.strikethrough or messages[1] ~= "Disabled Line Through Finished Tasks" then
+  fail("without snacks.nvim, <leader>uX left strikethrough on or said " .. vim.inspect(messages))
+end
+if dofile(root .. "/done_line.lua")(garden_buf, fail) then
+  fail("after <leader>uX, a DONE block's first line still has a line through it")
+end
+vim.api.nvim_feedkeys(vim.keycode("<leader>uX"), "mx", false)
+if not dofile(root .. "/done_line.lua")(garden_buf, fail) then
+  fail("a second <leader>uX did not bring the line back")
+end
+say("without snacks.nvim, <leader>uX takes the line off finished tasks and puts it back")
 
 -- The health check, run from the Logseq graph buffer.
 vim.cmd("checkhealth lsg")

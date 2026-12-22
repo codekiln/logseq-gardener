@@ -3,8 +3,19 @@
 -- fold change, so the fold keys are wrapped in the buffer; a click in the fold column is not seen.
 local M = {}
 
--- The keys that open or close folds, each run as Neovim's own command with its count.
-M.keys = { "zc", "zo", "za", "zC", "zO", "zA", "zM", "zR" }
+-- The keys that open or close folds, each run as Neovim's own command with its count. Each
+-- description starts with what the key does, so a person can tell the keys apart in which-key's
+-- `z` popup and the keymaps picker, even when the popup or the picker cuts the description short.
+M.keys = {
+  { "zc", "Close fold (writes collapsed::)" },
+  { "zo", "Open fold (writes collapsed::)" },
+  { "za", "Toggle fold (writes collapsed::)" },
+  { "zC", "Close folds recursively (writes collapsed::)" },
+  { "zO", "Open folds recursively (writes collapsed::)" },
+  { "zA", "Toggle folds recursively (writes collapsed::)" },
+  { "zM", "Close all folds (writes collapsed::)" },
+  { "zR", "Open all folds (writes collapsed::)" },
+}
 
 local function is_property(line)
   return line:match("^%s*[^%s:]+::%s") ~= nil or line:match("^%s*[^%s:]+::$") ~= nil
@@ -88,12 +99,70 @@ local function wait_for_folds(buf)
   end, 10)
 end
 
+-- Each window where the plugin still has to close the collapsed blocks, mapped to the buffer the
+-- window showed when the plugin added it to the list.
+local to_close = {}
+
+-- Whether Neovim holds folds from the server's ranges for `buf`. `vim.lsp.foldclose()`
+-- does nothing until then: Neovim makes that fold state on the first evaluation of
+-- `vim.lsp.foldexpr()`, a moment after the server's first folding answer, and drops it whenever
+-- `foldexpr` changes, as LazyVim's FileType autocommand changes it when a file is read again.
+local function has_folds(win, buf)
+  return vim.api.nvim_win_call(win, function()
+    for lnum = 1, vim.api.nvim_buf_line_count(buf) do
+      if vim.lsp.foldexpr(lnum) ~= "0" then
+        return true
+      end
+    end
+    return false
+  end)
+end
+
+-- Whether the window takes its folds from the server's ranges. LazyVim sets Tree-sitter's
+-- `foldexpr` on `FileType`, and until the plugin's own setting follows, `foldclose` has no fold
+-- to close.
+local function folds_with_server(win)
+  return vim.wo[win].foldmethod == "expr" and vim.wo[win].foldexpr:find("vim.lsp.foldexpr", 1, true) ~= nil
+end
+
+-- Once the last folding answer is for the buffer as it is now, close the server's `region`
+-- folds in each window on the list. The server marks the fold of each block that has a
+-- `collapsed:: true` line with the kind `region`.
+local function close_collapsed(buf)
+  if answered[buf] ~= vim.lsp.util.buf_versions[buf] or vim.api.nvim_get_mode().mode:match("^i") then
+    return
+  end
+  for win, shown in pairs(to_close) do
+    if not vim.api.nvim_win_is_valid(win) or vim.api.nvim_win_get_buf(win) ~= shown then
+      to_close[win] = nil
+    elseif shown == buf and folds_with_server(win) and has_folds(win, buf) then
+      -- `foldclose` raises E490 on a line that has no fold yet, so keep the window on the list
+      -- when it fails and try again on the next answer. An error in a scheduled callback would
+      -- stop Neovim at the hit-enter prompt.
+      if pcall(vim.lsp.foldclose, "region", win) then
+        to_close[win] = nil
+      end
+    end
+  end
+end
+
+-- Add `wins` to the windows where the plugin closes the collapsed blocks of `buf`, and close them
+-- now if Neovim already has the server's folds. Neovim opens every fold when it reads the file
+-- again, and a window that shows the buffer for the first time starts with every fold open.
+local function queue_close_collapsed(buf, wins)
+  for _, win in ipairs(wins) do
+    to_close[win] = buf
+  end
+  close_collapsed(buf)
+end
+
 ---@param client vim.lsp.Client
 ---@param buf integer
 function M.attach(client, buf)
   answered[buf] = nil
+  local group = require("lsg").group
   vim.api.nvim_create_autocmd("LspRequest", {
-    group = require("lsg").group,
+    group = group,
     buffer = buf,
     callback = function(event)
       local request = event.data.request
@@ -106,12 +175,48 @@ function M.attach(client, buf)
       elseif request.type == "complete" or request.type == "cancel" then
         if request.type == "complete" then
           answered[buf] = asked[id]
+          -- Neovim's handler for the answer runs after this event, so look on the next loop.
+          vim.schedule(function()
+            if vim.api.nvim_buf_is_valid(buf) then
+              close_collapsed(buf)
+            end
+          end)
         end
         asked[id] = nil
       end
     end,
   })
-  for _, key in ipairs(M.keys) do
+  vim.api.nvim_create_autocmd("BufReadPost", {
+    group = group,
+    buffer = buf,
+    callback = function()
+      -- Reading the file again sets the buffer's version back to 0, so the last answer no longer
+      -- says whether the folds match the text.
+      answered[buf] = nil
+      queue_close_collapsed(buf, vim.fn.win_findbuf(buf))
+    end,
+  })
+  vim.api.nvim_create_autocmd("BufWinEnter", {
+    group = group,
+    buffer = buf,
+    callback = function()
+      local win = vim.api.nvim_get_current_win()
+      local shown = vim.w[win].lsg_folded or {}
+      if not shown[tostring(buf)] then
+        shown[tostring(buf)] = true
+        vim.w[win].lsg_folded = shown
+        queue_close_collapsed(buf, { win })
+      end
+    end,
+  })
+  for _, win in ipairs(vim.fn.win_findbuf(buf)) do
+    local shown = vim.w[win].lsg_folded or {}
+    shown[tostring(buf)] = true
+    vim.w[win].lsg_folded = shown
+  end
+  queue_close_collapsed(buf, vim.fn.win_findbuf(buf))
+  for _, spec in ipairs(M.keys) do
+    local key, desc = spec[1], spec[2]
     vim.keymap.set("n", key, function()
       local count = vim.v.count > 0 and tostring(vim.v.count) or ""
       wait_for_folds(buf)
@@ -121,7 +226,7 @@ function M.attach(client, buf)
         return
       end
       M.reconcile(buf)
-    end, { buffer = buf, desc = "Fold, and write collapsed:: to the page as Logseq does" })
+    end, { buffer = buf, desc = desc })
   end
 end
 

@@ -39,7 +39,7 @@ The repository root SHALL be a Neovim plugin: `lua/lsg/` holds its modules, `plu
 
 ### Requirement: The Lsg command
 
-`:Lsg` SHALL take the subcommands `journal`, `page`, `hierarchy`, `unlinked`, `status`, `ref`, `embed`, `task` and `priority`, and `:Lsg <Tab>` SHALL list them. `:Lsg` SHALL take a line range, which only `task` and `priority` use. Each SHALL run its server command in the current buffer's `logseq_gardener` client:
+`:Lsg` SHALL take the subcommands `journal`, `page`, `hierarchy`, `unlinked`, `status`, `ref`, `embed`, `task`, `priority` and `image`, and `:Lsg <Tab>` SHALL list them. `:Lsg` SHALL take a line range, which only `task` and `priority` use. Each SHALL run its server command in the current buffer's `logseq_gardener` client:
 
 - `journal [day]` runs `lsg.openJournal` with the day, `today` when none is given, and the current buffer's URI. The day is `today`, `tomorrow`, `yesterday`, `next`, `previous` or a date.
 - `page [name]` runs `lsg.openPage` with the name. With no name, it types `:Lsg page ` on the command line, as `<localleader>p` does, and the person types the name there. The command line completes names with the server's `lsg.pageNames` answer for the text typed so far.
@@ -49,6 +49,7 @@ The repository root SHALL be a Neovim plugin: `lua/lsg/` holds its modules, `plu
 - `ref` and `embed` run `lsg.blockReference` at the cursor and put the reference, or the embed, in the unnamed register and the system clipboard.
 - `task` runs `lsg.cycleTask` at the cursor, or with a line range from the start of its first line to the start of the line after its last.
 - `priority {A,B,C}` runs `lsg.setPriority` with the letter, at the cursor or with a line range.
+- `image` runs `lsg.assetLink` and pastes the clipboard's image, as `Paste the clipboard's image into the page` says.
 
 A subcommand in a buffer with no `logseq_gardener` client SHALL say so and do nothing. A subcommand whose server command the client's `executeCommandProvider` lacks SHALL say that the running `lsg` is too old for it.
 
@@ -65,7 +66,7 @@ A subcommand in a buffer with no `logseq_gardener` client SHALL say so and do no
 #### Scenario: Complete the subcommands
 
 - **WHEN** a user types `:Lsg ` and presses Tab
-- **THEN** the completion lists `journal`, `page`, `hierarchy`, `unlinked`, `status`, `ref`, `embed`, `task` and `priority`
+- **THEN** the completion lists `journal`, `page`, `hierarchy`, `unlinked`, `status`, `ref`, `embed`, `task`, `priority` and `image`
 
 #### Scenario: Outside a Logseq graph
 
@@ -94,15 +95,19 @@ When the `logseq_gardener` client attaches to a buffer, the plugin SHALL set the
 | `<localleader>u` | normal | `:Lsg unlinked` |
 | `<localleader>yr` | normal | `:Lsg ref` |
 | `<localleader>ye` | normal | `:Lsg embed` |
+| `<localleader>yl` | normal | copies the link under the cursor as a reference |
+| `<localleader>l` | normal | shows the menu of actions on the link under the cursor |
+| `ir`, `ar` | operator-pending, visual | select the link under the cursor |
 | `<localleader>t` | normal, visual | `:Lsg task` |
 | `<localleader>a`, `<localleader>b`, `<localleader>c` | normal, visual | `:Lsg priority A`, `B`, `C` |
+| `<localleader>i` | normal | `:Lsg image` |
 
-When which-key is installed, the plugin SHALL name the group at `<localleader>` `logseq` and the group at `<localleader>j` `journal` and the group at `<localleader>y` `copy block` in that buffer. The description of `<localleader>t` SHALL name the task markers of both of Logseq's workflows, `TODO` or `LATER`, `DOING` or `NOW`, and `DONE`, so it is true whichever workflow `:preferred-workflow` sets and a search for "todo" or "task" in LazyVim's keymap picker finds the key. The option `keys` SHALL map each action name to a key, and `false` SHALL leave that key unset. A buffer without the client SHALL have none of these keys.
+When which-key is installed, the plugin SHALL name the group at `<localleader>` `logseq` and the group at `<localleader>j` `journal` and the group at `<localleader>y` `copy` in that buffer. The description of `<localleader>t` SHALL name the task markers of both of Logseq's workflows, `TODO` or `LATER`, `DOING` or `NOW`, and `DONE`, so it is true whichever workflow `:preferred-workflow` sets and a search for "todo" or "task" in LazyVim's keymap picker finds the key. The option `keys` SHALL map each action name to a key, and `false` SHALL leave that key unset. A buffer without the client SHALL have none of these keys.
 
 #### Scenario: Keys in a Logseq page
 
 - **WHEN** the client attaches to `pages/Recipes.md` in LazyVim, whose `maplocalleader` is `\`
-- **THEN** `\jj`, `\t` and `]j` are mapped in that buffer, with the descriptions `Today's journal`, `Next task state (TODO/LATER, DOING/NOW, DONE)` and `Next journal`
+- **THEN** `\jj`, `\t`, `]j` and `\i` are mapped in that buffer, with the descriptions `Today's journal`, `Next task state (TODO/LATER, DOING/NOW, DONE)`, `Next journal` and `Paste clipboard image`
 
 #### Scenario: Change and remove keys
 
@@ -116,7 +121,7 @@ When which-key is installed, the plugin SHALL name the group at `<localleader>` 
 
 ### Requirement: Default keys meet no LazyVim key
 
-With LazyVim's `mapleader`, Space, and LazyVim's `maplocalleader`, `\`, no key in the table of `Default keys in a Logseq graph buffer` SHALL equal a key that LazyVim or its `lang.markdown` extra maps in a Markdown buffer, start one, or extend one.
+With LazyVim's `mapleader`, Space, and LazyVim's `maplocalleader`, `\`, no key in the table of `Default keys in a Logseq graph buffer` SHALL equal a key that LazyVim or its `lang.markdown` extra maps in a Markdown buffer, start one, or extend one. The text objects `ir` and `ar` SHALL be the exception: they extend the `i` and `a` that LazyVim's mini.ai maps in operator-pending and visual mode, as every text object does. mini.ai defines no `r` text object, so `ir` and `ar` hide none of mini.ai's objects.
 
 #### Scenario: The default keys
 
@@ -128,11 +133,16 @@ With LazyVim's `mapleader`, Space, and LazyVim's `maplocalleader`, `\`, no key i
 - **WHEN** a change makes `<leader>ca`, LazyVim's code action key, the default key of an action
 - **THEN** `mise run nvim:lazyvim-check` fails and names the key
 
+#### Scenario: The link text object beside mini.ai
+
+- **WHEN** LazyVim opens a page of a Logseq graph holding `- See [[Fruit/Apple]] (soon)`, the user types `yir` with the cursor on `Fruit`, then `yi(` with the cursor on `soon`
+- **THEN** `yir` copies `Fruit/Apple` and `yi(` copies `soon`
+
 ### Requirement: Display defaults in a Logseq graph buffer
 
 In a buffer with the `logseq_gardener` client, the plugin SHALL turn on each of these when its option is `true`, the default, and turn it off in that buffer when its option is `false`, including where LazyVim would turn it on:
 
-- `fold`: set the buffer's windows to fold with `vim.lsp.foldexpr()`, and close the folds of blocks that write `collapsed:: true` after the server's first folding answer. Off, the windows fold with Tree-sitter's `foldexpr`.
+- `fold`: fold the buffer's windows with `vim.lsp.foldexpr()`. When Neovim reads the file again and LazyVim's `FileType` autocommand switches the windows to Tree-sitter's `foldexpr`, switch them back to `vim.lsp.foldexpr()`. Set `foldlevel` to 99 only the first time a window shows the buffer, so the folds the user opened or closed stay that way when they come back to the page. Close the fold of each block that has a `collapsed:: true` line whenever Neovim has the server's folds for the buffer's current text: when the client attaches, after Neovim reads the file again, and when a window shows the buffer for the first time. Logseq 0.10.15 does the same: it reads `collapsed:: true` each time it parses the file ([graph_parser/block.cljs#L587-L591](https://github.com/logseq/logseq/blob/0.10.15/deps/graph-parser/src/logseq/graph_parser/block.cljs#L587-L591)) and hides the children of a collapsed block ([components/block.cljs#L1706-L1714](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/block.cljs#L1706-L1714)). Off, the windows fold with Tree-sitter's `foldexpr`.
 - `inlay_hints`: enable inlay hints for the buffer; off, disable them for the buffer.
 - `codelens`: enable code lenses for the buffer with `vim.lsp.codelens.enable` and answer the lens command `lsg.namespacePages` with the `:Lsg hierarchy` picker.
 - `keep_format`: set `vim.b.autoformat` to `false` for the buffer, so saving leaves the file as written.
@@ -144,6 +154,21 @@ Each setting SHALL be local to the buffer or its windows.
 
 - **WHEN** the plugin opens `pages/Recipes.md` with its defaults and the fold on `- Apple cake #[[multi word]] #sweet` is closed
 - **THEN** the lines of that block's children are inside the closed fold and the line `- Pear tart` is not
+
+#### Scenario: A page opens with its collapsed block folded
+
+- **WHEN** LazyVim opens a page whose block `- Fruit` has a `collapsed:: true` line and children, and whose block `- Open` has a child and no `collapsed::` line
+- **THEN** the children of `- Fruit` are inside a closed fold and the child of `- Open` is not
+
+#### Scenario: A collapsed block folds again after another program changes the page
+
+- **WHEN** LazyVim shows a page whose block `- Fruit` has a `collapsed:: true` line and children, another program saves the page, and `:checktime` reads it again with LazyVim's `FileType` autocommand setting Tree-sitter's `foldexpr`
+- **THEN** the window folds with `vim.lsp.foldexpr()` and the children of `- Fruit` are inside a closed fold
+
+#### Scenario: A fold the user opened stays open when the user comes back to the page
+
+- **WHEN** LazyVim shows a page whose block `- Fruit` has a `collapsed:: true` line and children, the user opens the fold of `- Fruit` with Neovim's own `zo`, which leaves the line in the file, then opens another page in the same window and goes back to the first page
+- **THEN** the fold of `- Fruit` is still open
 
 #### Scenario: A block reference's text
 
@@ -174,7 +199,10 @@ Unless the option `editing` is `false`, a `markdown` buffer in a Logseq graph SH
 - open `count` new blocks after the block's last line for `o` with a count, one below the other at the first new block's level, and undo them with one `u`;
 - split the block at the cursor on Enter inside a line, and add a line to the block on Enter at the end of a later line;
 - indent with tabs, as Logseq writes blocks, through `noexpandtab` and `shiftwidth=0`;
-- indent with `<Tab>` and outdent with `<S-Tab>` the cursor's block with its children in insert mode, and the selected blocks in visual mode, as Logseq's Tab and Shift+Tab do; an active snippet keeps `<Tab>` for its next field;
+- indent with `<Tab>` and outdent with `<S-Tab>` the cursor's block with its children in insert and normal mode, and the selected blocks in visual mode, as Logseq 0.10.15's Tab and Shift+Tab do on the block being edited and on a selected block ([editor.cljs#L2834-L2847](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L2834-L2847)); while a snippet is active, insert-mode `<Tab>` jumps to the snippet's next field, and while sidekick.nvim shows an edit suggestion, normal-mode `<Tab>` jumps to or applies that suggestion;
+- in normal mode, repeat `<Tab>` or `<S-Tab>` for a count, undo the moves with one `u`, and repeat them with `.` on another block, without a repeat plugin; a count on `.` replaces the count of the key;
+- map normal-mode `<C-i>` to Neovim's jump forward, so `<C-i>` jumps forward in a terminal that sends `<C-i>` and `<Tab>` as different keys;
+- leave `>>` and `<<` as Neovim's one-line shift;
 - move the cursor's block with its children past the block before it with `<A-k>` and past the block after it with `<A-j>`, in normal, insert and visual mode, as Logseq's `mod+shift+up` and `mod+shift+down` do;
 - leave Vim's insert-mode `<C-d>` and `<C-u>` as they are, so after Enter `<C-d>` outdents the new block and `<C-u>` deletes its `- `;
 - wrap a block with `gq` at spaces outside links, block references, macros and inline code.
@@ -235,6 +263,27 @@ A line in a code fence or above the first block SHALL keep the key's LazyVim mea
 
 - **WHEN** the cursor is on a line inside a code fence and the user presses `<A-j>`
 - **THEN** the line moves down one line, as LazyVim's `<A-j>` does
+
+#### Scenario: Indent a block in normal mode
+
+- **WHEN** the cursor is in normal mode on a top-level block with one child, after a sibling block, and the user presses `<Tab>`
+- **THEN** the block and its child are each one tab deeper, under the sibling, and the cursor stays on the same text
+- **AND** `u` puts both lines back
+
+#### Scenario: Repeat a normal-mode indent on another block
+
+- **WHEN** the user presses `<Tab>` in normal mode on a block, moves to the next top-level block and presses `.`
+- **THEN** that block also moves one tab deeper, under the block above it
+
+#### Scenario: Outdent a block two levels
+
+- **WHEN** the cursor is in normal mode on a block three tabs deep, the last child of its parent and of its grandparent, and the user presses `2<S-Tab>`
+- **THEN** the block is one tab deep, and one `u` puts it back three tabs deep
+
+#### Scenario: Tab on the page's properties
+
+- **WHEN** the cursor is in normal mode on a page property above the first block, the jumplist has a newer position, and the user presses `<Tab>`
+- **THEN** the cursor jumps to the newer position and the buffer is unchanged
 
 ### Requirement: Turn off blink.cmp's Path source in a Logseq graph buffer
 
@@ -395,11 +444,16 @@ In a Logseq page, `mise run nvim:lazyvim-check` SHALL check that LazyVim's keyma
 
 ### Requirement: Fold keys write the fold to the page
 
-With `fold` on, in a buffer with the `logseq_gardener` client, the plugin SHALL map `zc`, `zo`, `za`, `zC`, `zO`, `zA`, `zM` and `zR` in normal mode for that buffer. Each key SHALL run Neovim's own command with its count. After it, for each block with children whose own fold is visible in the current window, the plugin SHALL write `collapsed:: true` when that fold is closed and remove the block's `collapsed::` line when it is open. A block inside its parent's closed fold, and a block with no fold yet, SHALL keep its line as it is.
+With `fold` on, in a buffer with the `logseq_gardener` client, the plugin SHALL map `zc`, `zo`, `za`, `zC`, `zO`, `zA`, `zM` and `zR` in normal mode for that buffer. Each key SHALL run Neovim's own command with its count. After Neovim's command runs, for each block with children whose own fold is visible in the current window, the plugin SHALL write `collapsed:: true` when that fold is closed and remove the block's `collapsed::` line when it is open. A block inside its parent's closed fold, and a block with no fold yet, SHALL keep its line as it is. Each key SHALL have its own description, which is what the key does followed by `(writes collapsed::)`: `zc` is `Close fold`, `zo` is `Open fold`, `za` is `Toggle fold`, `zC` is `Close folds recursively`, `zO` is `Open folds recursively`, `zA` is `Toggle folds recursively`, `zM` is `Close all folds` and `zR` is `Open all folds`.
 
 The plugin SHALL write the line after the block's first line and the property lines that follow it, indented by the block's indentation plus two spaces, where Logseq 0.10.15 writes it. A block without children SHALL get no line. The edit SHALL be an ordinary buffer edit with its own undo step. Before it runs a key, the plugin SHALL wait up to one second for the server's folding answer to the buffer's current version, so a key pressed right after an edit acts on folds that match the text.
 
-The page `lsg/How To/Edit a Logseq Graph in Neovim` SHALL say which keys write the fold, where the line goes, and that a click in the fold column writes nothing. `mise run lsp:nvim-check` SHALL check each scenario below.
+The page `lsg/How-To/Edit-a-Logseq-Graph-in-Neovim` SHALL say which keys write the fold, where the line goes, and that a click in the fold column writes nothing. `mise run lsp:nvim-check` SHALL check each scenario below.
+
+#### Scenario: Each fold key says what it does
+
+- **WHEN** the plugin opens `pages/Recipes.md` with its defaults
+- **THEN** `zA` is described as `Toggle folds recursively (writes collapsed::)`, and no two fold keys share a description
 
 #### Scenario: Close a block with children
 
@@ -479,11 +533,34 @@ Unless the option `editing` is `false`, the first character typed at the end of 
 - **WHEN** the user types in a Markdown file with no `logseq/config.edn` at or above it
 - **THEN** the Snippets source is on as LazyVim sets it
 
+### Requirement: Turn off blink.cmp's word sources in a Logseq graph buffer
+
+In a Markdown buffer of a Logseq graph, `lazy.lua`'s optional spec for `saghen/blink.cmp` SHALL disable each configured source that lists plain words: blink.cmp's Buffer source, and the sources whose module is `blink-ripgrep`, `blink-cmp-dictionary`, `blink-cmp-words` or `blink-cmp-spell`. Each source SHALL keep its own `enabled` setting everywhere else: in a buffer of another type under the graph, in a buffer with no file, and outside a Logseq graph. With `hide_word_sources = false`, the plugin SHALL leave every source's `enabled` setting unchanged. Logseq 0.10.15 opens a completion menu only after `/`, `<`, `::`, `#`, `[[` or `((`, and never for a plain word ([editor.cljs#L1875-L1935](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L1875-L1935), [editor.cljs#L1605-L1610](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L1605-L1610)).
+
+lsg's language server chooses which page names blink.cmp's completion menu lists, and the requirements in `openspec/specs/language-server/spec.md` cover each kind of page Logseq shows, from aliases to journals with no file. The plugin decides only which blink.cmp sources run in a buffer, so these scenarios vary the buffer: a journal beside another Markdown file, a journal opened with `\jj`, and a Markdown file outside a graph.
+
+#### Scenario: Enter after `thought` with a Markdown file open beside the journal
+
+- **WHEN** blink.cmp is installed, a Markdown file that holds `thought` and `thoughts` is open in a split beside today's journal, and the user types `- Capture a thought` in the journal
+- **THEN** the completion menu offers no item from the Buffer source
+- **AND** Enter at the end of the line starts a new block
+
+#### Scenario: Page names after `[[` in a journal that `\jj` opened
+
+- **WHEN** the user opens today's journal with `\jj` and types `[[Rec`
+- **THEN** the completion menu lists `Recipes`
+- **AND** every item in the menu comes from the language server
+
+#### Scenario: A Markdown file outside a Logseq graph
+
+- **WHEN** the user types in a Markdown file with no `logseq/config.edn` at or above it
+- **THEN** the Buffer source is on as LazyVim sets it
+
 ### Requirement: Complete page names in blink.cmp's command line
 
 `lazy.lua`'s optional spec for `saghen/blink.cmp` SHALL override the completion request of blink.cmp's command-line source. The plugin SHALL answer that request itself on a command line that holds `:Lsg page`, a space and a name. On that line, when the current buffer's `logseq_gardener` client offers `lsg.pageNames`, the plugin SHALL ask `lsg.pageNames` for the whole name typed before the cursor, list each name the server returns in the server's order, replace the whole typed name with the chosen one, and mark the list incomplete so blink.cmp asks again on the next keystroke. Any other command line, or a buffer without such a client, SHALL get blink.cmp's own completion.
 
-lsg's language server chooses which page names to return for `lsg.pageNames`, and in what order, following Logseq 0.10.15's page search, and the language server's requirements cover each kind of page Logseq shows, such as aliases, journals and pages that only a link names. The plugin changes only how blink.cmp asks for those names and shows them, so the cases here are the ones the editor affects: a namespace with more names than the server returns, a name with a space, and a name typed in another letter case.
+lsg's language server chooses which page names it returns for `lsg.pageNames`, and in what order, following Logseq 0.10.15's page search. The requirements in `openspec/specs/language-server/spec.md` cover each kind of page Logseq shows, such as aliases, journals and pages that only a link names. The plugin changes only how blink.cmp asks for those names and shows them, so the cases here are the ones the editor affects: a namespace with more names than the server returns, a name with a space, and a name typed in another letter case.
 
 #### Scenario: A name past the first 100 in its namespace
 
@@ -532,3 +609,222 @@ The check SHALL change no LazyVim key and no blink.cmp option. It SHALL report, 
 
 - **WHEN** a change makes `lsg lsp` leave out a block of the buffer being typed into
 - **THEN** `mise run nvim:lazyvim-check` fails and names the block
+
+### Requirement: Act on the Logseq link under the cursor
+
+In a buffer the `logseq_gardener` client is attached to, the plugin SHALL find the link under the cursor by asking the server for `textDocument/documentHighlight` and taking the shortest range it returns that holds the cursor. A link SHALL be any place the server highlights for the cursor: a page reference `[[Page]]` or `[label]([[Page]])`, a tag `#tag` or `#[[Page]]`, a block reference `((id))` or a block's own `id::` value, a page that a property value names, a property key, which names the page Logseq makes for that key, or the date of a `SCHEDULED:` or `DEADLINE:` line, which names that day's journal; inside `{{embed ((id))}}` or `{{embed [[Page]]}}`, and inside the parentheses of `[label]([[Page]])` or `[label](((id)))`, the link SHALL be the reference inside. The plugin SHALL tell a block's own `id::` value by the highlight's kind, Write, which the server gives a declaration. The plugin SHALL offer, with the default keys:
+
+- the text objects `ar` and `ir`, so `yar`, `var`, `cir` and every other operator work on a link. `ar` SHALL select the whole link. `ir` SHALL select the page name inside `[[` and `]]` or after `#`, and the id inside `((` and `))`. On a link written without brackets or `#`, such as a block's own `id::` value, a property key or a planning date, `ir` SHALL select the same text as `ar`. When the cursor is on no link, the text object SHALL select nothing, end the operator, and say that no Logseq link is under the cursor;
+- `<localleader>yl`, which copies the link as a reference to paste elsewhere, to the unnamed register and the clipboard: `((id))` for a block reference or a block's own `id::` value, and `[[Page]]` for a page however the buffer names it, as `#tag` copies `[[tag]]` and a property key `due_date` copies `[[due-date]]`, the page Logseq makes for the key. On the date of a `SCHEDULED:` or `DEADLINE:` line, which has no reference to paste, `<localleader>yl` SHALL say that no Logseq link is under the cursor;
+- `<localleader>l`, which shows a menu of what can be done with the link, each entry with the key that does it directly: open it, list its references, show its hover with the page's hierarchy, rename the page, copy its reference, and each code action the server offers on it, such as `Create the page Fruit/Quince` for a page with no file. Each entry SHALL run a request the server already answers. When LazyVim is loaded, the menu SHALL show LazyVim's keys for the LSP requests, `gd`, `gr`, `K`, `<leader>cr` and `<leader>ca`; otherwise it SHALL show Neovim's default LSP keys from `:help lsp-defaults`, `CTRL-]`, `grr`, `K`, `grn` and `gra`. The copy entry SHALL show the key set for `copy_link`, with a leading `<localleader>` written as `maplocalleader`, or `\` when it is unset, and no key when `copy_link` is `false`. On a block reference or a block's own `id::` value, the menu SHALL open the block and offer no rename.
+
+Logseq has no text object or key for the link under the cursor, so these keys have no Logseq behavior to match. The keys act on the page or block that the server already finds for go to definition, so they add no page to what lsg knows, offers, shows or publishes.
+
+#### Scenario: Copy the name and the whole link
+
+- **WHEN** the cursor is on `Malus` in `[[Malus]]` and the user types `yir`, then `yar`
+- **THEN** `yir` copies `Malus` and `yar` copies `[[Malus]]`
+
+#### Scenario: A tag and a tag with spaces
+
+- **WHEN** the cursor is on `#sweet` or on `#[[multi word]]` and the user types `yir`
+- **THEN** `yir` copies `sweet` or `multi word`
+
+#### Scenario: Copy a tag as a page reference
+
+- **WHEN** the cursor is on `#sweet` and the user presses `<localleader>yl`
+- **THEN** the unnamed register and the clipboard hold `[[sweet]]`
+
+#### Scenario: A block reference inside an embed
+
+- **WHEN** the cursor is on the id in `{{embed ((66f1a2b0-0000-4000-8000-000000000002))}}` and the user presses `<localleader>yl`
+- **THEN** the unnamed register holds `((66f1a2b0-0000-4000-8000-000000000002))`
+
+#### Scenario: A labelled link
+
+- **WHEN** the cursor is on `Fruit/Pear` in `[the pear page]([[Fruit/Pear]])` and the user types `yir`, then presses `<localleader>yl`
+- **THEN** `yir` copies `Fruit/Pear` and the unnamed register then holds `[[Fruit/Pear]]`
+
+#### Scenario: A block's own id
+
+- **WHEN** the cursor is on the value of `id:: 66f1a2b0-0000-4000-8000-000000000005` and the user presses `<localleader>yl`, then `<localleader>l`
+- **THEN** the unnamed register holds `((66f1a2b0-0000-4000-8000-000000000005))`, and the menu offers to open the block and offers no rename
+
+#### Scenario: A planning date
+
+- **WHEN** the cursor is on `<2026-01-03 Sat>` in `SCHEDULED: <2026-01-03 Sat>` and the user presses `<localleader>yl`
+- **THEN** the unnamed register is unchanged and lsg says that no Logseq link is under the cursor
+
+#### Scenario: Plain text
+
+- **WHEN** the cursor is on plain text and the user types `dar`
+- **THEN** the buffer is unchanged and lsg says that no Logseq link is under the cursor
+
+#### Scenario: The menu on a page with no file
+
+- **WHEN** the cursor is on `[[Fruit/Quince]]`, which names a page with no file, in Neovim without LazyVim, and the user presses `<localleader>l`
+- **THEN** the menu lists opening the page with `CTRL-]`, its references with `grr`, its hover with `K`, renaming it with `grn`, copying its reference with `\yl`, and `Create the page Fruit/Quince` with `gra`
+
+#### Scenario: The menu shows the copy key that is set
+
+- **WHEN** `setup` runs with `keys = { copy_link = "gy" }` and the user presses `<localleader>l` on `[[Fruit/Quince]]`
+- **THEN** the menu lists copying its reference with `gy`; with `copy_link = false` the entry shows no key
+
+#### Scenario: The menu in LazyVim
+
+- **WHEN** the cursor is on `[[Fruit/Apple]]` in LazyVim and the user presses `<localleader>l`
+- **THEN** the menu lists opening the page with `gd`, its references with `gr` and renaming it with `<leader>cr`
+
+#### Scenario: Copy a property key written with `_`
+
+- **WHEN** the cursor is on `due_date` in `due_date:: [[Fruit/Apple]]` and the user presses `<localleader>yl`
+- **THEN** the unnamed register holds `[[due-date]]`, the page that go to definition opens
+
+### Requirement: Paste the clipboard's image into the page
+
+`:Lsg image` SHALL paste the image on the system clipboard into the current Logseq graph buffer as Logseq 0.10.15 pastes one. It SHALL run `lsg.assetLink` with the buffer's URI and the file name `image.png`, save the clipboard's PNG image to the answer's `uri`, creating the `assets/` folder when it is missing, and then put the answer's `link` after the cursor, as `p` puts text, leaving the cursor on the link's last character. The text change SHALL be one undo step.
+
+The plugin SHALL read the clipboard with the first tool that applies, as img-clip.nvim does ([clipboard.lua at 99848da](https://github.com/HakonHarnes/img-clip.nvim/blob/99848daf80/lua/img-clip/clipboard.lua)): `wl-paste --type image/png` when `WAYLAND_DISPLAY` is set, `xclip -selection clipboard -t image/png -o` when `DISPLAY` is set, `pngpaste -` on macOS, and `powershell.exe` on Windows. Before it asks the server, it SHALL check that the clipboard holds an image: `wl-paste --list-types` or `xclip -selection clipboard -t TARGETS -o` lists `image/png`, or `pngpaste -` or PowerShell's `Clipboard::GetImage()` succeeds.
+
+When no tool applies, the plugin SHALL warn with the tools it looks for and change nothing. When the clipboard holds no image, it SHALL warn that the clipboard holds no image and change nothing. When saving fails, it SHALL warn with the tool's error, remove any partial file and leave the buffer unchanged.
+
+#### Scenario: Paste a screenshot into a journal
+
+- **WHEN** a stand-in `wl-paste` offers a PNG image, `WAYLAND_DISPLAY` is set, and the person presses `\i` in `journals/2026_12_20.md` of a copy of the LSP fixture garden
+- **THEN** `assets/image_<ms>_0.png` holds the image the stand-in offered, and the line holds `![image.png](../assets/image_<ms>_0.png)` after the cursor
+
+#### Scenario: A garden without an assets folder
+
+- **WHEN** the garden has no `assets/` folder and the person runs `:Lsg image` with an image on the clipboard
+- **THEN** the plugin creates `assets/` and saves the image there
+
+#### Scenario: Text on the clipboard
+
+- **WHEN** the stand-in `wl-paste --list-types` lists only `text/plain`
+- **THEN** the plugin warns that the clipboard holds no image, the buffer is unchanged and `assets/` holds no new file
+
+#### Scenario: No clipboard tool
+
+- **WHEN** neither `WAYLAND_DISPLAY` nor `DISPLAY` is set on Linux
+- **THEN** the plugin warns, naming `wl-paste`, `xclip`, `pngpaste` and `powershell.exe`, and the buffer is unchanged
+
+### Requirement: Continue a block on a new line with Shift+Enter
+
+Unless the option `editing` is `false`, `<S-CR>` and `<M-CR>` in insert mode in a Logseq graph buffer SHALL write a new line that continues the block under the cursor, indented two spaces further than the line that holds the block's bullet, with no bullet. With the completion menu open, in a code fence, or above the first block, the keys SHALL keep their own meaning.
+
+#### Scenario: A block at the top level
+
+- **WHEN** the buffer holds `- Apple`, the cursor is at the end of the line, and the user presses `<S-CR>` and types `more`
+- **THEN** the buffer holds `- Apple` and `  more`
+
+#### Scenario: A nested block
+
+- **WHEN** the cursor is at the end of `\t- Pear` and the user presses `<M-CR>` and types `more`
+- **THEN** the buffer holds `\t- Pear` and `\t  more`
+
+#### Scenario: A line that already continues a block
+
+- **WHEN** the cursor is at the end of `  more` under `- Apple` and the user presses `<S-CR>` and types `again`
+- **THEN** the new line is `  again`
+
+#### Scenario: Enter still starts a block
+
+- **WHEN** the cursor is at the end of `- Apple` and the user presses Enter and types `Pear`
+- **THEN** the buffer holds `- Apple` and `- Pear`
+
+### Requirement: The `strikethrough` option turns the line through finished tasks on or off
+
+Logseq 0.10.15 draws a line through the first line of a `DONE`, `CANCELED` or `CANCELLED` block ([`common.css`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/common.css#L216-L221)). `lsg lsp` marks the tokens on that line with the `deprecated` modifier, and Neovim draws that modifier with a line through it. When `strikethrough` is `true`, the default, the plugin SHALL leave `@lsp.mod.deprecated.markdown` as Neovim defines it, so Neovim draws the line. When `strikethrough` is `false`, the plugin SHALL define `@lsp.mod.deprecated.markdown` as an empty group with `default = true`, and define it again after each `ColorScheme` event, so Neovim draws the finished task's first line without the line through it. The `@lsp.mod.deprecated` groups of other file types SHALL keep the line.
+
+#### Scenario: A finished task with the defaults
+
+- **WHEN** Neovim opens `pages/Recipes.md` in the fixture Logseq graph with the plugin's defaults, and the test adds the line `- DONE Weigh the flour`
+- **THEN** the server marks the line's tokens `deprecated`, and `@lsp.mod.deprecated.markdown` resolves to a group with strikethrough
+
+#### Scenario: A finished task with the option off
+
+- **WHEN** Neovim opens `pages/Recipes.md` in the fixture Logseq graph after `setup` runs with `strikethrough = false`, and the test adds the line `- DONE Weigh the flour`
+- **THEN** the server marks the line's tokens `deprecated`, `@lsp.mod.deprecated.markdown` resolves to a group without strikethrough, and `@lsp.mod.deprecated.rust` still resolves to a group with strikethrough
+
+### Requirement: Switch display settings while Neovim runs
+
+The plugin SHALL let a person switch the line through finished tasks, Logseq's highlights and the page counts on namespace pages while Neovim runs:
+
+- When `require("snacks")` succeeds, `setup` SHALL register a `Snacks.toggle` for each, with the ids `lsg_strikethrough`, `lsg_highlight` and `lsg_codelens`. Without snacks.nvim, `setup` SHALL register no toggle, and each key below SHALL flip its setting directly and report the new state in a notification.
+- In a Logseq graph buffer, the plugin SHALL map the key actions `toggle_strikethrough` to `<leader>uX` and `toggle_highlight` to `<leader>uH` by default, and `toggle_codelens` to no key. Each key SHALL flip its switch, through `Snacks.toggle` when snacks.nvim is installed.
+- `lsg_strikethrough` and `lsg_highlight` SHALL change the setting for every buffer and keep it after a `ColorScheme` event. When a person turns `lsg_strikethrough` back on, the plugin SHALL restore `@lsp.mod.deprecated.markdown` as it was before the switch went off, and turning `lsg_highlight` back on SHALL do the same for `LsgHighlight`. `lsg_codelens` SHALL switch the page counts on namespace pages in the current buffer.
+
+#### Scenario: Toggle ids with snacks.nvim
+
+- **WHEN** LazyVim with snacks.nvim opens `pages/Recipes.md` in the fixture Logseq graph
+- **THEN** `Snacks.toggle.get` returns a toggle for `lsg_codelens`, `lsg_highlight` and `lsg_strikethrough`
+
+#### Scenario: `<leader>uX` and `<leader>uH` turn the strikethrough and the highlight off and back on
+
+- **WHEN** a person presses `<leader>uX` twice and then `<leader>uH` twice in that buffer
+- **THEN** `@lsp.mod.deprecated.markdown` has no strikethrough after the first `<leader>uX` and has it again after the second, and `LsgHighlight` is empty after the first `<leader>uH` and has Logseq's pale yellow background again after the second
+
+#### Scenario: Zen switches settings while it is open
+
+- **WHEN** `Snacks.zen` opens with `toggles = { lsg_codelens = false, lsg_strikethrough = false }` and then closes
+- **THEN** the page counts are off and finished tasks show no line while Zen is open, and both are on again after it closes
+
+### Requirement: Step between the Logseq links in a buffer
+
+In a buffer the `logseq_gardener` client is attached to, the plugin SHALL set `]r` and `[r` in normal and visual mode. `]r` SHALL move to the next Logseq link and `[r` to the previous one, and each SHALL select the whole link in characterwise visual mode, the same text `ar` selects. The plugin SHALL get the links from the server's `lsg.links` command, which SHALL list in document order each page reference, tag, block reference, page that a property value names, and the reference inside `{{embed …}}` and inside the parentheses of `[label](…)`. A nested reference SHALL be listed once, at the outer link. The list SHALL leave out a block's own `id::` value, property keys, planning dates and anything in a code block or inline code.
+
+In visual mode the step SHALL start from the start of the selection, and in normal mode from the cursor. Next SHALL be the first link that starts after that column and previous the last link that starts before it. A count SHALL step that many links. Past the last or first link, the key SHALL wrap around and say so when `'wrapscan'` is set, and otherwise stay where it is and say there is no next or previous link. In a buffer with no link, the key SHALL say that the buffer has no Logseq link and change nothing. Stepping SHALL never change the buffer or open a page.
+
+`setup()` SHALL accept `keys.link_next` and `keys.link_previous`, where `false` leaves the key unset, and each key SHALL have a which-key description.
+
+Logseq has no key for stepping between links, so the keys have no Logseq behavior to match. The keys visit links the server already finds, so they add no page to what lsg knows, offers, shows or publishes.
+
+#### Scenario: Step forward and back with the link selected
+
+- **GIVEN** the line `Eat [[Apple]] with #sweet and ((66f1a2b0-0000-4000-8000-000000000002))` and the cursor on `Eat`
+- **WHEN** the user presses `]r`, `]r`, `]r`, then `[r`
+- **THEN** the selection is `[[Apple]]`, then `#sweet`, then `((66f1a2b0-0000-4000-8000-000000000002))`, then `#sweet`, and the buffer is unchanged
+
+#### Scenario: A labelled link and an embed are visited at their reference
+
+- **WHEN** the user presses `]r` before `[the pear page]([[Fruit/Pear]])` and then before `{{embed [[Fruit]]}}`
+- **THEN** the selection is `[[Fruit/Pear]]`, then `[[Fruit]]`
+
+#### Scenario: A nested link is visited once
+
+- **WHEN** the user presses `]r` before `[[Fruit [[Apple]]]]` and then again
+- **THEN** the first selection is `[[Fruit [[Apple]]]]` and the second is the next link after it
+
+#### Scenario: Unicode and concealed links
+
+- **GIVEN** `conceallevel=2` and the line `Café [[Crème brûlée]] [[Ünïcode]]`
+- **WHEN** the user presses `]r` twice
+- **THEN** the selection is `[[Crème brûlée]]`, then `[[Ünïcode]]`
+
+#### Scenario: Code is not a link
+
+- **GIVEN** a fenced code block holding `[[Not a link]]` and the inline code `` `#nope` ``
+- **WHEN** the user presses `]r` from above them
+- **THEN** neither is selected
+
+#### Scenario: Wrap at the last link
+
+- **GIVEN** `'wrapscan'` is set and the last link is selected
+- **WHEN** the user presses `]r`
+- **THEN** the first link in the buffer is selected and lsg says it wrapped to the first link
+
+#### Scenario: No wrap
+
+- **GIVEN** `'nowrapscan'` and the last link is selected
+- **WHEN** the user presses `]r`
+- **THEN** the selection is unchanged and lsg says there is no next Logseq link
+
+#### Scenario: A buffer with no link
+
+- **WHEN** the user presses `]r` in a page with no link
+- **THEN** the mode and cursor are unchanged and lsg says the buffer has no Logseq link
+
+#### Scenario: Keys set to false
+
+- **WHEN** `setup` runs with `keys = { link_next = false, link_previous = false }`
+- **THEN** `]r` and `[r` are not mapped in a Logseq buffer, and Neovim's own keys keep working

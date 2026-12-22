@@ -544,11 +544,43 @@ local function finish_after_insert(buf, count, prefix, copies)
   })
 end
 
+-- What `.` repeats after normal-mode `<Tab>` or `<S-Tab>`: the direction (`indent`) and the
+-- `count`. lsg clears it before the `g@l` that records the key for `.`, so that `g@l` moves no
+-- block, as `repeat_state` does for `o`.
+local indent_outdent_repeat
+
+-- Move the cursor's block with its children `count` levels in or out, in one undo step, and make
+-- `.` repeat the move. Returns false when the cursor is in no block or in a code fence.
+local function indent_outdent_in_normal_mode(indent, count)
+  if not indent_outdent_block(indent) then
+    return false
+  end
+  for _ = 2, count do
+    pcall(vim.cmd.undojoin)
+    indent_outdent_block(indent)
+  end
+  indent_outdent_repeat = nil
+  vim.go.operatorfunc = "v:lua.require'lsg.outline'.repeat_indent_outdent"
+  vim.cmd("normal! g@l")
+  indent_outdent_repeat = { indent = indent, count = count }
+  return true
+end
+
+-- The `operatorfunc` that `.` calls after normal-mode `<Tab>` or `<S-Tab>`. A count given to `.`
+-- replaces the count of the key.
+function M.repeat_indent_outdent()
+  local state = indent_outdent_repeat
+  if not state then
+    return
+  end
+  indent_outdent_in_normal_mode(state.indent, vim.v.count > 0 and vim.v.count or state.count)
+end
+
 M.indent_outdent_block = indent_outdent_block
 M.move_block = move_block
 
--- Give a new, empty buffer of a page with no file one empty bullet, as Logseq saves an empty block.
--- The file appears when the person saves the buffer.
+-- Give a new, empty buffer of a page with no file one empty bullet, as Logseq shows an empty page.
+-- The buffer stays unmodified, so the file appears only once the person types and saves.
 ---@param buf integer
 function M.seed_bullet(buf)
   if not vim.api.nvim_buf_is_valid(buf) or vim.bo[buf].modified then
@@ -562,6 +594,8 @@ function M.seed_bullet(buf)
     return
   end
   vim.api.nvim_buf_set_lines(buf, 0, -1, false, { "-" })
+  -- Logseq writes a page's file only once you type, so `:wall` skips a page you only opened.
+  vim.bo[buf].modified = false
 end
 
 -- Set the editing options and keys in a Logseq graph buffer.
@@ -635,13 +669,56 @@ function M.attach(buf)
     return "<CR>"
   end, { buffer = buf, expr = true, desc = "New block" })
 
+  -- Shift+Enter adds a line to the block under the cursor, as Logseq does, aligned with the
+  -- block's text, which sits two spaces right of its bullet. Neovim reads Shift+Enter apart from
+  -- Enter when the terminal reports it; Alt+Enter is the key for a terminal that does not. With the
+  -- completion menu open, in a code fence or above the first block, the key acts as Enter.
+  for _, key in ipairs({ "<S-CR>", "<M-CR>" }) do
+    vim.keymap.set("i", key, function()
+      local lnum, col = vim.fn.line("."), vim.fn.col(".") - 1
+      local lines = vim.api.nvim_buf_get_lines(0, 0, -1, false)
+      local starts, in_code = outline(lines)
+      local block
+      for _, start in ipairs(starts) do
+        if start.lnum > lnum then
+          break
+        end
+        block = start
+      end
+      if vim.fn.pumvisible() == 1 or in_code[lnum] or not block then
+        vim.api.nvim_feedkeys(vim.keycode("<CR>"), "m", false)
+        return
+      end
+      local indent = lines[block.lnum]:match("^%s*") .. "  "
+      local line = lines[lnum]
+      vim.api.nvim_buf_set_lines(0, lnum - 1, lnum, false, { line:sub(1, col), indent .. line:sub(col + 1) })
+      vim.api.nvim_win_set_cursor(0, { lnum + 1, #indent })
+    end, { buffer = buf, desc = "Continue block" })
+  end
+
   -- Tab and Shift+Tab move the block and its children one level in or out, as Logseq does while
-  -- editing a block; in visual mode they move the selected blocks, the selection follows them,
-  -- and a count repeats the move. An active snippet keeps Tab for its next field, and a line in
-  -- a code fence or above the first block keeps the key's own meaning. blink.cmp calls this key
-  -- when it has nothing to do with Tab.
+  -- editing a block and on a selected block, which is where Escape leaves a Logseq user; in
+  -- visual mode they move the selected blocks, the selection follows them, and a count repeats
+  -- the move. In normal mode `.` repeats the move. While a snippet is active, insert-mode Tab
+  -- jumps to the snippet's next field; while sidekick.nvim shows an edit suggestion, normal-mode
+  -- Tab jumps to or applies it. On a line in a code fence or above the first block, the key keeps
+  -- its LazyVim meaning. blink.cmp calls this key when it has nothing to do with Tab.
   -- https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L2816-L2847
+  --
+  -- Neovim reads `<C-i>` as `<Tab>` unless the terminal tells them apart and both keys are mapped
+  -- (`:h CTRL-I`), so lsg maps `<C-i>` to Neovim's own jump forward.
+  vim.keymap.set("n", "<C-i>", "<C-i>", { buffer = buf, desc = "Jump forward" })
   for key, indent in pairs({ ["<Tab>"] = true, ["<S-Tab>"] = false }) do
+    vim.keymap.set("n", key, function()
+      local count = vim.v.count1
+      local nes = package.loaded["sidekick.nes"]
+      if indent and nes and nes.have() and (nes.jump() or nes.apply()) then
+        return
+      end
+      if not indent_outdent_in_normal_mode(indent, count) and indent then
+        vim.cmd("normal! " .. count .. "\t")
+      end
+    end, { buffer = buf, desc = indent and "Indent block" or "Outdent block" })
     vim.keymap.set("i", key, function()
       local direction = indent and 1 or -1
       if vim.snippet.active({ direction = direction }) then

@@ -10,16 +10,20 @@
 //! `lsg.namespacePages` answers with the pages under a page, as its code lens counts them.
 //! `lsg.openPage` shows a page by its name, an alias or the file Logseq would create for
 //! it, and `lsg.pageNames` answers with the names that complete a typed page name.
+//! `lsg.assetLink` answers with the file in `assets/` and the link Logseq would write for a
+//! file pasted into a page. `lsg.links` answers with the range of each Logseq link in a
+//! document, in order, for the keys that step between links.
 
 use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use logseq_gardener_sdk::index::{
-    BlockIdWrite, CompletionContext, CompletionKind, LineIndex, Priority, PriorityStep,
-    RelativeDay, Replacement, SourceRange, Target, TaskStep, id_line_edit,
+    BlockIdWrite, CompletionContext, CompletionKind, LineIndex, Occurrence, OccurrenceKind,
+    Priority, PriorityStep, RelativeDay, Replacement, SourceRange, Target, TaskStep, id_line_edit,
 };
 use logseq_gardener_sdk::journals::{JournalDate, parse_journal_reference};
+use logseq_gardener_sdk::pasted_assets::{pasted_file_name, pasted_link};
 use logseq_gardener_sdk::url_safe_names::{unsafe_parts, url_safe_name};
 use lsp_types::request::{ApplyWorkspaceEdit, ShowDocument};
 use lsp_types::{
@@ -34,8 +38,8 @@ use serde_json::{Value, json};
 
 use crate::clock;
 use crate::dispatch::{Answer, failed, invalid};
-use crate::features::completion;
 use crate::features::definition::location;
+use crate::features::{cards, completion};
 use crate::server::Server;
 
 pub(crate) const WRITE_BLOCK_ID: &str = "lsg.writeBlockId";
@@ -47,6 +51,8 @@ pub(crate) const UNLINKED_REFERENCES: &str = "lsg.unlinkedReferences";
 pub(crate) const NAMESPACE_PAGES: &str = "lsg.namespacePages";
 pub(crate) const OPEN_PAGE: &str = "lsg.openPage";
 pub(crate) const PAGE_NAMES: &str = "lsg.pageNames";
+pub(crate) const ASSET_LINK: &str = "lsg.assetLink";
+pub(crate) const LINKS: &str = "lsg.links";
 
 pub(crate) fn options() -> ExecuteCommandOptions {
     ExecuteCommandOptions {
@@ -60,6 +66,11 @@ pub(crate) fn options() -> ExecuteCommandOptions {
             NAMESPACE_PAGES.to_owned(),
             OPEN_PAGE.to_owned(),
             PAGE_NAMES.to_owned(),
+            ASSET_LINK.to_owned(),
+            LINKS.to_owned(),
+            cards::CARD_DECKS.to_owned(),
+            cards::DECK_CARDS.to_owned(),
+            cards::SCORE_CARD.to_owned(),
         ],
         ..ExecuteCommandOptions::default()
     }
@@ -105,7 +116,80 @@ pub(crate) fn execute_command(
         NAMESPACE_PAGES => namespace_pages(server, params.arguments),
         OPEN_PAGE => open_page(server, params.arguments),
         PAGE_NAMES => page_names(server, params.arguments),
+        ASSET_LINK => asset_link(server, params.arguments),
+        LINKS => links(server, params.arguments),
+        cards::CARD_DECKS => cards::card_decks(server, params.arguments),
+        cards::DECK_CARDS => cards::deck_cards(server, params.arguments),
+        cards::SCORE_CARD => cards::score_card_command(server, params.arguments),
         command => Err(invalid(format!("lsg lsp has no command {command}"))),
+    }
+}
+
+/// The range of each Logseq link in the document at a URI, in document order: each page
+/// reference, tag, block reference and page a property value names, and the reference
+/// inside `{{embed …}}` and inside the parentheses of `[label](…)`, the same text the `ar`
+/// text object selects. A link inside another link is left out, so `[[Fruit [[Apple]]]]`
+/// is one link. A block's own `id::` value, property keys and planning dates are not links
+/// on the page, and the parse already leaves out code. A URI outside the garden gets an
+/// empty list.
+fn links(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>> {
+    let Some(Value::String(uri)) = arguments.first() else {
+        return Err(invalid(format!(
+            "{LINKS} takes the URI of a document as its argument"
+        )));
+    };
+    let Some(path) = server.paths.relative_uri(uri) else {
+        return Ok(Some(json!([])));
+    };
+    let Some(document) = server.index.document(&path) else {
+        return Ok(Some(json!([])));
+    };
+    let source = document.source();
+    let mut found: Vec<SourceRange> = document
+        .occurrences
+        .iter()
+        .filter_map(|occurrence| match occurrence.kind {
+            OccurrenceKind::PropertyKey | OccurrenceKind::BlockId => None,
+            OccurrenceKind::Tag | OccurrenceKind::PropertyValue => Some(occurrence.range),
+            OccurrenceKind::PageLink
+            | OccurrenceKind::BlockReference
+            | OccurrenceKind::PageEmbed
+            | OccurrenceKind::BlockEmbed => Some(reference_inside(source, occurrence)),
+        })
+        .collect();
+    found.sort_by_key(|range| (range.start, std::cmp::Reverse(range.end)));
+    let mut outer: Vec<SourceRange> = Vec::with_capacity(found.len());
+    for range in found {
+        if outer.last().is_none_or(|last| range.start >= last.end) {
+            outer.push(range);
+        }
+    }
+    let ranges: Vec<Range> = outer
+        .into_iter()
+        .map(|range| server.encoding.range(document, range))
+        .collect();
+    Ok(Some(json!(ranges)))
+}
+
+/// The `[[Page]]` or `((id))` of an occurrence: its whole range for a plain reference, and
+/// the brackets around its name for an embed or a labelled link.
+fn reference_inside(source: &str, occurrence: &Occurrence) -> SourceRange {
+    let whole = occurrence.range;
+    let name = occurrence.name_range;
+    let text = &source[whole.start..whole.end];
+    if text.starts_with("[[") || text.starts_with("((") {
+        return whole;
+    }
+    let (Some(start), Some(end)) = (name.start.checked_sub(2), name.end.checked_add(2)) else {
+        return whole;
+    };
+    let inside = source.get(start..end).unwrap_or_default();
+    let bracketed = (inside.starts_with("[[") && inside.ends_with("]]"))
+        || (inside.starts_with("((") && inside.ends_with("))"));
+    if bracketed && whole.start <= start && end <= whole.end {
+        SourceRange { start, end }
+    } else {
+        whole
     }
 }
 
@@ -364,6 +448,49 @@ fn open_page(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>
         "uri": uri,
         "title": title,
         "exists": destination.exists,
+    })))
+}
+
+/// The argument of `lsg.assetLink`.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct AssetLink {
+    text_document: TextDocumentIdentifier,
+    file_name: Value,
+}
+
+/// Answer with the file in `assets/` that Logseq would write for a file pasted into a
+/// document, as its `path` from the garden root and its `uri`, and with the `link` Logseq
+/// would insert in that document. Writes nothing; the client saves the file.
+fn asset_link(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>> {
+    let argument: AssetLink = arguments
+        .into_iter()
+        .next()
+        .and_then(|value| serde_json::from_value(value).ok())
+        .ok_or_else(|| {
+            invalid(format!(
+                "{ASSET_LINK} takes one argument with textDocument and fileName"
+            ))
+        })?;
+    let file_name = match &argument.file_name {
+        Value::String(name) if !name.trim().is_empty() => name.as_str(),
+        _ => {
+            return Err(invalid(format!(
+                "{ASSET_LINK} takes a fileName that is a non-empty string"
+            )));
+        }
+    };
+    let uri = argument.text_document.uri.as_str();
+    let document = server
+        .paths
+        .relative_uri(uri)
+        .ok_or_else(|| failed(format!("{uri} is not a file of the garden")))?;
+    let name = pasted_file_name(file_name, clock::unix_millis(), 0);
+    let path = Path::new("assets").join(name);
+    Ok(Some(json!({
+        "path": path.to_string_lossy().replace('\\', "/"),
+        "uri": server.paths.uri(&path),
+        "link": pasted_link(file_name, &document, &path),
     })))
 }
 
@@ -638,7 +765,7 @@ fn step_answer(step: &TaskStep) -> Value {
 }
 
 /// The URI and version of the buffer the client has open for a file of the garden.
-fn open_buffer(server: &Server, path: &Path) -> Option<(String, i32)> {
+pub(crate) fn open_buffer(server: &Server, path: &Path) -> Option<(String, i32)> {
     server.versions.iter().find_map(|(open_uri, version)| {
         (server.paths.relative_uri(open_uri).as_deref() == Some(path))
             .then(|| (open_uri.clone(), *version))
@@ -724,7 +851,7 @@ fn send_edit(
 
 /// Ask the client to apply edits to one document in one step. The edits carry the buffer's
 /// version when the client has the document open.
-fn send_edits(
+pub(crate) fn send_edits(
     server: &mut Server,
     uri: &str,
     version: Option<i32>,
@@ -758,7 +885,8 @@ fn send_edits(
         }
     };
     server.request::<ApplyWorkspaceEdit>(ApplyWorkspaceEditParams {
-        label: Some(label.to_owned()),
+        // An empty label asks for no message: Neovim prints the label of each edit.
+        label: (!label.is_empty()).then(|| label.to_owned()),
         edit: workspace_edit,
     });
     Ok(())

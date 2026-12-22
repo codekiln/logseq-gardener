@@ -1,6 +1,6 @@
 ## Purpose
 
-`lsg publish --redirect-old-urls` keeps links to a garden's earlier page addresses working after the garden moves to readable URLs. It redirects the `p-<digest>.html` files of earlier lsg builds and the `#/page/<name>` links of Logseq's own published site to the pages the build publishes.
+`lsg publish --redirect-old-urls` keeps links to a garden's earlier page addresses working after the garden moves to readable URLs. It redirects the `p-<digest>.html` files of earlier lsg builds and the `#/page/<name>` links of Logseq's own published site to the pages the build publishes. It also redirects the old page names a garden lists in `:lsg/redirects`, so a page keeps its old address after it is renamed.
 
 ## Requirements
 
@@ -96,3 +96,36 @@ The publisher SHALL fail before it creates the output directory when a digest fi
 
 - **WHEN** a redirect's `p-<digest>.html` name is already the route of a page that keeps its digest file
 - **THEN** publication fails, names the page and the file, and no output directory exists
+
+### Requirement: Redirects from listed old page names
+
+A garden's `logseq/config.edn` MAY set `:lsg/redirects` to a map from an old page name to a current page title, both strings. When `lsg publish` runs with readable URLs and `--redirect-old-urls`, the publisher SHALL write a redirect at the readable URL of each old name. Each redirect SHALL open the current page with the URL's fragment kept, and SHALL have the same contents as the redirect for a `p-<digest>.html` file. The `#/page/<name>` script SHALL also accept each old name. Logseq ignores the key. Without `--redirect-old-urls`, the key SHALL change no output.
+
+#### Scenario: A renamed page
+
+- **WHEN** `:lsg/redirects {"lsg/How To/Install with mise" "lsg/How-To/Install-with-mise"}` is set and the garden is published with readable URLs and the option
+- **THEN** opening `lsg/How%20To/Install%20with%20mise/#ls-block-1` takes the browser to `lsg/How-To/Install-with-mise/#ls-block-1`
+
+#### Scenario: Without readable URLs
+
+- **WHEN** the key is set and the garden is published with the option and without readable URLs
+- **THEN** the output has no redirect for the listed names
+
+### Requirement: Redirect list checked before output
+
+The publisher SHALL fail before it creates the output directory, with an error naming `logseq/config.edn`, the key and the entry, when `:lsg/redirects` is not a map of strings to strings, when an entry's target is not a title the build publishes, when an old name's route is the route of a published page, or when two old names share one route.
+
+#### Scenario: A target that is not published
+
+- **WHEN** `:lsg/redirects {"Old" "Missing"}` is set and no published page is titled `Missing`
+- **THEN** publication fails, the error names the entry, and no output directory exists
+
+#### Scenario: An old name that is still a page
+
+- **WHEN** `:lsg/redirects {"Pear-tart" "Plum-cake"}` is set and `Pear-tart` is a published page
+- **THEN** publication fails and the error names the entry
+
+#### Scenario: A chained entry
+
+- **WHEN** `:lsg/redirects {"Pear tart" "Pear-tart" "Pear-tart" "Pear-Tart"}` is set and only `Pear-Tart` is published
+- **THEN** publication fails and the error names the entry `"Pear tart" "Pear-tart"`, whose target is not published

@@ -23,7 +23,21 @@ M.defaults = {
     priority_a = "<localleader>a",
     priority_b = "<localleader>b",
     priority_c = "<localleader>c",
-    view = "<localleader>v",
+    link_inside = "ir",
+    link_around = "ar",
+    link_next = "]r",
+    link_previous = "[r",
+    copy_link = "<localleader>yl",
+    link_menu = "<localleader>l",
+    -- Switches beside LazyVim's own under `<leader>u`. X crosses out: the line through finished
+    -- tasks. H: Logseq's highlights. The page counts on namespace pages have no key by default.
+    toggle_strikethrough = "<leader>uX",
+    toggle_highlight = "<leader>uH",
+    toggle_codelens = false,
+    image = "<localleader>i",
+    cards = "<localleader>f",
+    -- v: view the page in a browser.
+    preview = "<localleader>v",
   },
   -- Fold by block, and close the blocks that write `collapsed:: true` when a page opens.
   fold = true,
@@ -33,6 +47,9 @@ M.defaults = {
   codelens = true,
   -- Draw Logseq's highlighted text in the colours Logseq uses.
   highlight = true,
+  -- Draw a line through the first line of a DONE, CANCELED or CANCELLED block, as Logseq does.
+  -- `false` removes the line in every Markdown buffer. Deprecated code in other languages keeps it.
+  strikethrough = true,
   -- Save a Logseq page without LazyVim's Markdown formatter.
   keep_format = true,
   -- Logseq's outline keys: new blocks from Enter, Tab and Shift+Tab, Alt+j and Alt+k, and `gq`.
@@ -42,6 +59,10 @@ M.defaults = {
   -- Turn off blink.cmp's Snippets source in a Logseq graph buffer, where Markdown snippets would
   -- take the Enter that starts a new block.
   hide_snippets_source = true,
+  -- Turn off blink.cmp's Buffer source, and other sources that list plain words, in a Logseq graph
+  -- buffer. Logseq completes only pages, tags and properties, and a word in the menu would take the
+  -- Enter that starts a new block.
+  hide_word_sources = true,
   -- Keep Marksman and LazyVim's markdownlint linter out of Logseq graph buffers, where they
   -- report Logseq's own Markdown as errors. Markdown outside a Logseq graph keeps both.
   exclude_markdown_tools = true,
@@ -65,6 +86,7 @@ function M.setup(opts)
     require("lsg.exclude").marksman()
   end
   require("lsg.display").setup(M.config)
+  require("lsg.toggle").register()
   if M.config.editing then
     local server = require("lsg.server")
     local function edit(buf)
@@ -98,6 +120,7 @@ function M.setup(opts)
       local client = vim.lsp.get_client_by_id(args.data.client_id)
       if client and client.name == require("lsg.server").name then
         require("lsg.keys").attach(client, args.buf, M.config.keys)
+        require("lsg.toggle").attach(args.buf, M.config.keys)
         require("lsg.display").attach(client, args.buf, M.config)
       end
     end,

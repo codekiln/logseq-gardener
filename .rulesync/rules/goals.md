@@ -22,6 +22,7 @@ codekiln uses `lsg`'s defaults and avoids customizing the tools codekiln uses, f
 - Installing `lsg` in Neovim should take a few lines.
 - Choose the better design over keeping an existing key, command or name. As of December 2026 codekiln has not started using `lsg` day to day and has learned none of `lsg`'s keys, so no key or name needs to stay for codekiln's sake.
 - In Neovim, follow LazyVim's conventions. Standard LSP features use LazyVim's keys. A key `lsg` adds must clash with nothing in LazyVim or LazyVim's extras, must make sense next to LazyVim's keys, and must have a which-key name.
+- To decide what a Logseq Desktop feature becomes in LazyVim, such as a key, a picker or a split, follow [Turn a Logseq feature into idiomatic LazyVim](logseq-to-lazyvim.md).
 
 ## Design what a person can learn and remember
 
@@ -40,3 +41,5 @@ In a pull request that addresses an issue, add an entry to the journal of the da
 ```markdown
 - Today we sketched a tutorial series that helps people learn `lsg` in LazyVim, with an AI agent guiding the learner from a tmux pane. See [Issue #839 · Help people learn lsg in LazyVim with a tutorial series on the docs site](https://github.com/codekiln/logseq-gardener/issues/839).
 ```
+
+Add the entry as a new top-level block at the end of the journal, and leave the other entries as they are. Git merges a journal by keeping the lines from both sides, so when your branch and main both change the same entry, the journal ends up with both versions of it. GitHub still reports a conflict when two branches add to the same journal, so after each merge into main, the Journal conflicts workflow (`.github/workflows/journal-conflicts.yml`) may merge main into your branch and push. Pull before you push to your branch again.

@@ -7,6 +7,73 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.160](https://github.com/codekiln/logseq-gardener/compare/v0.0.159...v0.0.160) - 2026-12-22
+
+- Fixed the fold keys `zc`, `zo`, `za`, `zC`, `zO`, `zA`, `zM` and `zR` all showing the same description in `<leader>sk` and which-key's `z` popup. Each now says what it does, such as `Toggle folds recursively (writes collapsed::)` (#1367)
+
+## [0.0.159](https://github.com/codekiln/logseq-gardener/compare/v0.0.158...v0.0.159) - 2026-12-21
+
+- Fixed Neovim stopping at "Press ENTER" with an E490 error when a page with a collapsed block was read again (#1425)
+
+## [0.0.158](https://github.com/codekiln/logseq-gardener/compare/v0.0.157...v0.0.158) - 2026-12-21
+
+- Added `]r` and `[r` to step to the next or previous Logseq link in a page, landing with the whole link selected as `var` selects it (#1395)
+
+## [0.0.157](https://github.com/codekiln/logseq-gardener/compare/v0.0.156...v0.0.157) - 2026-12-21
+
+- No changes for people who use `lsg`; the developers changed only how `lsg` is built and tested
+
+## [0.0.156](https://github.com/codekiln/logseq-gardener/compare/v0.0.155...v0.0.156) - 2026-12-21
+
+- A few introductory remarks
+- Side-note
+- More human editing
+- Namespaces
+- Human edits to the intro tutorial
+
+## [0.0.155](https://github.com/codekiln/logseq-gardener/compare/v0.0.154...v0.0.155) - 2026-12-20
+
+- Added the `hide_word_sources` option, on by default, which keeps blink.cmp's Buffer source and other word sources out of Logseq pages (#1400)
+- Fixed `:wall` saving a file holding only `-` for every journal day or page you opened without typing in it (#1391)
+- Fixed Enter accepting a word from the completion menu instead of starting a new block in a Logseq page, when another file was open beside it (#1400)
+- Fixed `[[` listing words from open files instead of page names in a Logseq page (#1400)
+
+## [0.0.154](https://github.com/codekiln/logseq-gardener/compare/v0.0.153...v0.0.154) - 2026-12-20
+
+- Changed published tasks to carry Logseq's classes, such as `done` and `cancelled`, so a garden's `logseq/custom.css` passed to `lsg publish --stylesheet` styles tasks on the site as it does in Logseq (#1360)
+- Removed the site's `task-done` class; a stylesheet that targets it should target `.done`, `.canceled` and `.cancelled` (#1360)
+
+## [0.0.153](https://github.com/codekiln/logseq-gardener/compare/v0.0.152...v0.0.153) - 2026-12-20
+
+- Added `<leader>uX` to turn the line through finished tasks off and on, and `<leader>uH` to turn Logseq's highlights off and on, in a Logseq graph buffer (#1370)
+- Added the snacks.nvim toggles `lsg_strikethrough`, `lsg_highlight` and `lsg_codelens`: list them in Zen mode's `toggles` table, and Zen sets each while you write and puts it back when Zen closes (#1370)
+- Fixed `gx` on a link or image to a file in `assets/`, such as `[report](../assets/report.pdf)`, failing from the graph's folder; it now opens the file from any folder you started Neovim in (#1385)
+
+## [0.0.152](https://github.com/codekiln/logseq-gardener/compare/v0.0.151...v0.0.152) - 2026-12-20
+
+- Fixed a page in LazyVim showing a block with `collapsed:: true` open, both when the page opens and after an agent or another program saves it (#1365)
+- Fixed a Logseq page folding by Markdown headings instead of by block after Neovim reads the file again in LazyVim (#1365)
+- Fixed coming back to a page in the same window opening every fold (#1365)
+
+## [0.0.151](https://github.com/codekiln/logseq-gardener/compare/v0.0.150...v0.0.151) - 2026-12-20
+
+- Added `\i` and `:Lsg image` to paste the clipboard's image into `assets/` with the same file name and link Logseq writes (#1305)
+- Added the Neovim option `strikethrough`: `require("lsg").setup({ strikethrough = false })` shows a `DONE`, `CANCELED` or `CANCELLED` task without a line through it (#1346)
+- Added `Shift-Enter` in insert mode to add a line to the block you are typing in, lined up with its text, as Logseq does; `Alt-Enter` does the same in terminals that send Shift-Enter as Enter (#1342)
+- Added the `ir` and `ar` text objects for the Logseq link under the cursor, so `yar` copies `[[Page]]`, `#tag` or `((id))` and `yir` copies the page name or block id inside it (#1316)
+- Added `\yl` to copy the link under the cursor as a reference to paste in another block, `[[Page]]` for a page or tag and `((id))` for a block (#1316)
+- Added `\l` to list what you can do with the link under the cursor, each entry with its own key, including creating a page that has no file (#1316)
+- Renamed the which-key group at `\y` from `copy block` to `copy` (#1316)
+
+## [0.0.150](https://github.com/codekiln/logseq-gardener/compare/v0.0.149...v0.0.150) - 2026-12-20
+
+- Added `Tab` and `Shift-Tab` in normal mode to indent and outdent the block under the cursor with its children, as Logseq does on a selected block, and `.` to repeat the move on another block (#1299)
+- Added `lsg rename OLD NEW`, which renames a page and every link, tag, embed and property value that names it on disk, with `--dry-run` to preview (#1274)
+- Added a diagnostic in `lsg publish` for each page name that is not URL-safe, with a suggested name, when `logseq/config.edn` sets `:lsg/url-safe-page-names true` (#1275)
+- Added `:lsg/redirects` in `logseq/config.edn`: with `--readable-urls --redirect-old-urls`, `lsg publish` writes a page at each listed old page name's address that opens the current page (#1276)
+- Changed `Ctrl-i` in a Logseq page to indent the block in a terminal that sends `Ctrl-i` and `Tab` as the same key; in Ghostty, kitty, or tmux with `extended-keys on`, `Ctrl-i` still jumps forward (#1299)
+- Changed the URL-safe rule in `lsg lsp` and `lsg publish` to flag every ASCII character a readable URL percent-encodes, such as `,`, `'` and `(` (#1275)
+
 ## [0.0.149](https://github.com/codekiln/logseq-gardener/compare/v0.0.148...v0.0.149) - 2026-12-20
 
 - No changes for people who use `lsg`; the developers changed only how `lsg` is built and tested

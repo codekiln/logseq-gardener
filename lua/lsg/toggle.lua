@@ -1,0 +1,84 @@
+-- lsg's display settings as switches that can change while Neovim runs. With snacks.nvim, each is
+-- a `Snacks.toggle` with a stable id, so snacks.nvim's Zen mode can set it from its `toggles`
+-- table, and its key shows the switch's state in which-key, as LazyVim's `<leader>u` keys do.
+local M = {}
+
+-- By id: the which-key name, the key action in `keys`, and how to read and set the switch.
+M.toggles = {
+  lsg_codelens = {
+    name = "Namespace Page Counts",
+    action = "toggle_codelens",
+    get = function()
+      return vim.lsp.codelens.is_enabled({ bufnr = 0 })
+    end,
+    set = function(on)
+      vim.lsp.codelens.enable(on, { bufnr = 0 })
+    end,
+  },
+  lsg_highlight = {
+    name = "Logseq Highlights",
+    action = "toggle_highlight",
+    get = function()
+      return require("lsg").config.highlight
+    end,
+    set = function(on)
+      require("lsg.display").set_highlight(on)
+    end,
+  },
+  lsg_strikethrough = {
+    name = "Line Through Finished Tasks",
+    action = "toggle_strikethrough",
+    get = function()
+      return require("lsg").config.strikethrough
+    end,
+    set = function(on)
+      require("lsg.display").set_strikethrough(on)
+    end,
+  },
+}
+
+-- The `Snacks.toggle` for an id, or nil without snacks.nvim.
+---@param id string
+local function snacks_toggle(id)
+  local ok, snacks = pcall(require, "snacks")
+  if not ok or type(snacks) ~= "table" or not snacks.toggle then
+    return nil
+  end
+  local existing = snacks.toggle.get(id)
+  if existing then
+    return existing
+  end
+  local spec = M.toggles[id]
+  return snacks.toggle.new({ id = id, name = spec.name, get = spec.get, set = spec.set })
+end
+
+-- Register every switch with snacks.nvim when it is installed. Without it, this does nothing.
+function M.register()
+  for id in pairs(M.toggles) do
+    snacks_toggle(id)
+  end
+end
+
+-- Map each switch's key in a Logseq graph buffer: through `Snacks.toggle` when snacks.nvim is
+-- installed, otherwise a key that flips the switch and says what it did.
+---@param bufnr integer
+---@param keys table<string, string|false>
+function M.attach(bufnr, keys)
+  for id, spec in pairs(M.toggles) do
+    local lhs = keys[spec.action]
+    if lhs then
+      local toggle = snacks_toggle(id)
+      if toggle then
+        toggle:map(lhs, { buffer = bufnr })
+      else
+        vim.keymap.set("n", lhs, function()
+          local on = not spec.get()
+          spec.set(on)
+          vim.notify((on and "Enabled " or "Disabled ") .. spec.name, vim.log.levels.INFO)
+        end, { buffer = bufnr, desc = "Toggle " .. spec.name, silent = true })
+      end
+    end
+  end
+end
+
+return M

@@ -295,6 +295,60 @@ function M.priority(letter, range, line1, line2)
   client:request("workspace/executeCommand", { command = "lsg.setPriority", arguments = { argument } }, function() end, bufnr)
 end
 
+-- Puts `text` after the cursor, as `p` puts text, and leaves the cursor on its last character.
+local function put_after_cursor(text)
+  local row, col = unpack(vim.api.nvim_win_get_cursor(0))
+  local line = vim.api.nvim_get_current_line()
+  local at = 0
+  if line ~= "" then
+    at = col + #vim.fn.matchstr(line:sub(col + 1), ".")
+  end
+  vim.api.nvim_buf_set_text(0, row - 1, at, row - 1, at, { text })
+  vim.api.nvim_win_set_cursor(0, { row, at + #text - 1 })
+end
+
+-- Pastes the clipboard's image as Logseq does: saves it where `lsg.assetLink` says, in the
+-- graph's `assets/` folder, and puts the link after the cursor.
+function M.image()
+  local bufnr = vim.api.nvim_get_current_buf()
+  local client = client_for(bufnr, "lsg.assetLink")
+  if not client then
+    return
+  end
+  local clipboard = require("lsg.clipboard")
+  local tool = clipboard.tool()
+  if not tool then
+    vim.notify(
+      "No clipboard tool found. Install one of " .. table.concat(clipboard.tools, ", ") .. " to paste an image.",
+      vim.log.levels.WARN
+    )
+    return
+  end
+  if not clipboard.has_image(tool) then
+    vim.notify("The clipboard holds no image.", vim.log.levels.WARN)
+    return
+  end
+  client:request("workspace/executeCommand", {
+    command = "lsg.assetLink",
+    arguments = { { textDocument = { uri = vim.uri_from_bufnr(bufnr) }, fileName = "image.png" } },
+  }, function(err, asset)
+    if err or not asset then
+      vim.notify(err and err.message or "lsg lsp gave no file for the image.", vim.log.levels.WARN)
+      return
+    end
+    local path = vim.uri_to_fname(asset.uri)
+    vim.fn.mkdir(vim.fs.dirname(path), "p")
+    local failure = clipboard.save(tool, path)
+    if failure then
+      vim.notify("Could not save the clipboard's image: " .. failure, vim.log.levels.WARN)
+      return
+    end
+    if vim.api.nvim_get_current_buf() == bufnr then
+      put_after_cursor(asset.link)
+    end
+  end, bufnr)
+end
+
 local days = { "today", "tomorrow", "yesterday", "next", "previous" }
 
 -- Each subcommand: what it runs with the command's arguments, and what completes its argument.
@@ -318,9 +372,18 @@ M.subcommands = {
   preview = { run = function() require("lsg.preview").open() end },
   ref = { run = function() M.copy(false) end },
   embed = { run = function() M.copy(true) end },
+  image = { run = function() M.image() end },
   task = {
     run = function(_, opts)
       M.task(opts.range, opts.line1, opts.line2)
+    end,
+  },
+  cards = {
+    run = function(args)
+      require("lsg.cards").open(table.concat(args, " "))
+    end,
+    complete = function()
+      return require("lsg.cards").complete()
     end,
   },
   priority = {
@@ -333,7 +396,7 @@ M.subcommands = {
   },
 }
 
-M.order = { "journal", "page", "hierarchy", "unlinked", "status", "ref", "embed", "task", "priority", "preview" }
+M.order = { "journal", "page", "hierarchy", "unlinked", "status", "ref", "embed", "task", "priority", "image", "cards", "preview" }
 
 -- Runs `:Lsg`.
 function M.run(opts)

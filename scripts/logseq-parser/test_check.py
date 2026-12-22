@@ -1,6 +1,8 @@
 """The parser check fails on a graph where Logseq and the SDK read the pages differently."""
+import shutil
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -25,6 +27,19 @@ class AliasSpellingReferenceFixture(unittest.TestCase):
         # alias with the reference, runtime, because Notes.md is read first (issue #515).
         result = subprocess.run([sys.executable, HERE / 'check.py', HERE / 'fixtures' / 'alias-spelling-reference'],
                                 capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_check_passes_when_the_folder_above_the_graph_ends_in_journals(self):
+        # Logseq's filter-files treats any path that contains journals/ as a journal and reads
+        # journals in reverse order. With absolute paths under audit-journals/, Logseq would read
+        # Run.md before Notes.md and spell the alias Runtime. The check gives Logseq paths relative
+        # to the graph, so Notes.md is read first and the alias stays runtime.
+        # Issue #1397, Make the alias-spelling-reference parser test pass whatever order the files
+        # are read in: https://github.com/codekiln/logseq-gardener/issues/1397
+        with tempfile.TemporaryDirectory() as work:
+            graph = Path(work) / 'audit-journals' / 'alias-spelling-reference'
+            shutil.copytree(HERE / 'fixtures' / 'alias-spelling-reference', graph)
+            result = subprocess.run([sys.executable, HERE / 'check.py', graph], capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
 

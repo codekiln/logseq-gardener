@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Check the docs graph and the remaining Markdown files, run README examples, and check README web links."""
 import argparse
+import json
 import os
 import re
 from pathlib import Path
@@ -14,10 +15,10 @@ DOCS = Path('logseq-gardener-docs')
 OTHER_DOCS = Path('docs')
 CONFIG = DOCS / 'logseq' / 'config.edn'
 # The kind index pages, which carry no kind tag of their own.
-KIND_PAGES = {'diataxis', 'diataxis/how to', 'diataxis/tutorial', 'diataxis/reference', 'diataxis/explanation'}
+KIND_PAGES = {'diataxis', 'diataxis/how-to', 'diataxis/tutorial', 'diataxis/reference', 'diataxis/explanation'}
 KIND_TAGS = KIND_PAGES - {'diataxis'} | {'diataxis/concept'}
 PROPERTY = re.compile(r'^([A-Za-z0-9_/-]+)::\s?(.*)$')
-# The documentation site, where each page is published at its title, as in SITE + 'lsg/Ref/Command%20Line/'.
+# The documentation site, where each page is published at its title, as in SITE + 'lsg/Ref/Command-Line/'.
 SITE = 'https://codekiln.github.io/logseq-gardener/'
 HOMEPAGE = 'lsg'
 # README commands that install software or change the reader's configuration go in ```bash blocks, which
@@ -75,7 +76,7 @@ def page_properties(text):
 
 
 def tag_name(tag):
-    """The page a tag names, lower-cased: `[[Diataxis/How To]]`, `#tag` and plain names."""
+    """The page a tag names, lower-cased: `[[Diataxis/How-To]]`, `#tag` and plain names."""
     tag = tag.strip().lstrip('#')
     if tag.startswith('[[') and tag.endswith(']]'):
         tag = tag[2:-2]
@@ -83,7 +84,7 @@ def tag_name(tag):
 
 
 def expected_tag(title):
-    for prefix, tag in (('lsg/How To/', 'Diataxis/How To'), ('lsg/Tutorial/', 'Diataxis/Tutorial'),
+    for prefix, tag in (('lsg/How-To/', 'Diataxis/How-To'), ('lsg/Tutorial/', 'Diataxis/Tutorial'),
                         ('lsg/Ref/', 'Diataxis/Reference')):
         if title.startswith(prefix):
             return tag
@@ -134,7 +135,7 @@ def check_kind_tags():
             continue
         expected = expected_tag(title)
         if expected is None:
-            errors.append(f'{page}: {title} needs a title that names its kind: lsg/How To/..., lsg/Tutorial/..., '
+            errors.append(f'{page}: {title} needs a title that names its kind: lsg/How-To/..., lsg/Tutorial/..., '
                           f'lsg/Ref/... or lsg/..., or the tag [[lsg/Example]] if it is an example page of the book')
             continue
         tags = page_tags(properties)
@@ -234,6 +235,227 @@ def check_where_you_are():
     return errors
 
 
+# The book plan page says which lesson covers each keymap and command, and lists what is outside the book.
+BOOK_PLAN = DOCS / 'pages' / 'lsg___LazyVim-Logseq-Book-Plan.md'
+BOOK_STYLE = Path('experiments/neovim-tutorial/book-style.md')
+# Page names that are also what a reader types, such as the program `lsg`, which stay in code formatting.
+TYPED_PAGE_NAMES = {'lsg'}
+
+
+def code_spans(line):
+    return re.findall(r'(`+)(.+?)\1', line)
+
+
+def lines_outside_code_blocks(page):
+    """The page's lines outside fenced code blocks, as (line number, text)."""
+    fence = None
+    for number, line in enumerate(page.read_text(encoding='utf-8').splitlines(), 1):
+        mark = re.match(r'^[\t ]*(?:- )?(`{3,}|~{3,})', line)
+        if mark:
+            fence = None if fence and mark.group(1).startswith(fence) else (fence or mark.group(1))
+            continue
+        if fence is None:
+            yield number, line
+
+
+def page_names():
+    """Every page title and alias of the docs graph, lower-cased."""
+    names = set()
+    for page in (DOCS / 'pages').glob('*.md'):
+        properties = page_properties(page.read_text(encoding='utf-8'))
+        names.add(page_title(page, properties).lower())
+        names.update(tag_name(alias) for alias in properties.get('alias', '').split(',') if alias.strip())
+    return names - TYPED_PAGE_NAMES
+
+
+def check_page_names_linked():
+    """A Neovim tutorial writes a page of the graph as [[Page]], so the reader can follow it with gd and click it
+    on the site; code formatting is for what the reader types."""
+    names, errors = page_names(), []
+    for page, _ in neovim_tutorials():
+        for number, line in lines_outside_code_blocks(page):
+            for _, span in code_spans(line):
+                if span.strip().lower() in names:
+                    errors.append(f'{page}:{number}: write the page `{span}` as the link [[{span}]], not in '
+                                  f'code formatting')
+    return errors
+
+
+def rejected_phrases():
+    """The phrases codekiln rejected, from the book style guide: (phrase, rewrite rule)."""
+    text = BOOK_STYLE.read_text(encoding='utf-8')
+    section = text.split('### Phrases codekiln rejected', 1)[1].split('\n#', 1)[0]
+    return re.findall(r'^- "([^"]+)": (.+)$', section, re.M)
+
+
+def check_rejected_phrases():
+    """A Neovim tutorial uses none of the phrases codekiln rejected in review."""
+    phrases, errors = rejected_phrases(), []
+    for page, _ in neovim_tutorials():
+        for number, line in lines_outside_code_blocks(page):
+            for phrase, rule in phrases:
+                if phrase.lower() in line.lower():
+                    errors.append(f'{page}:{number}: codekiln rejected "{phrase}": {rule}')
+    return errors
+
+
+def plugin_keymaps():
+    """The keymaps and commands the plugin adds, written as the book writes them: `\\jj`, `<Space>uX`, `zc`,
+    `:Lsg status`. `mise run nvim:keymaps` reads them from the plugin in Neovim. LazyVim's `<leader>` is Space,
+    and its `<localleader>` is a backslash."""
+    task = Path('.mise/tasks/nvim/keymaps').resolve()
+    keys = json.loads(subprocess.run([str(task)], check=True, capture_output=True, text=True).stdout)
+    return {key.replace('<localleader>', '\\').replace('<leader>', '<Space>') for key in keys}
+
+
+def plan_sections():
+    """The plan page's blocks under "What Each Lesson Covers" and "Outside the Book"."""
+    blocks = outline_blocks(BOOK_PLAN.read_text(encoding='utf-8'))
+    def under(heading):
+        for block in blocks:
+            if re.match(rf'^\t*- #+ {heading}\s*$', block['lines'][0][1]):
+                return [blocks[i] for i in block['children']]
+        return []
+    return blocks, under('What Each Lesson Covers'), under('Outside the Book')
+
+
+def check_keymap_coverage():
+    """Each keymap and command the plugin adds is covered by one lesson on the book plan page, or listed there as
+    outside the book; no item is covered by two lessons."""
+    blocks, lessons, outside = plan_sections()
+    covered_by = {}
+    for lesson in lessons:
+        name = re.split(r'[:(]', re.sub(r'^\t*- ', '', lesson['lines'][0][1]))[0].strip()
+        for child in (blocks[i] for i in lesson['children']):
+            number, line = child['lines'][0]
+            if re.match(r'^\t*- Covers:', line):
+                for _, span in code_spans(line):
+                    covered_by.setdefault(span, []).append(name)
+    outside_items = {span for block in outside for _, span in code_spans(block['lines'][0][1])[:1]}
+    errors = [f'{BOOK_PLAN}: `{item}` is covered by more than one lesson: {"; ".join(names)}'
+              for item, names in sorted(covered_by.items()) if len(names) > 1]
+    errors.extend(f'{BOOK_PLAN}: no lesson covers `{item}`; add it to one lesson\'s Covers: line, or list it under '
+                  f'Outside the Book with the reason'
+                  for item in sorted(plugin_keymaps() - covered_by.keys() - outside_items))
+    return errors
+
+
+# The Logseq Desktop audit: each page under lsg/Ref/Logseq-Desktop-in-Neovim compares Logseq Desktop features with
+# the way to do each one in Neovim, gives its status and links where a reader learns it. docs:check fails when a row
+# has no valid status or no Learn it link, and when the plugin adds a key that no Works or Partly row names. codekiln
+# asked for that check in Issue #1356,
+# "Run a regular Logseq-to-LazyVim parity loop, and keep every feature in the user guide"
+# (https://github.com/codekiln/logseq-gardener/issues/1356).
+AUDIT_PAGES = 'lsg___Ref___Logseq-Desktop-in-Neovim___*.md'
+AUDIT_STATUSES = {'Works', 'Partly', 'Not yet', "Won't do"}
+ISSUE_LINK = re.compile(r'https://github\.com/codekiln/logseq-gardener/issues/\d+')
+PAGE_LINK = re.compile(r'\[\[([^\]]+)\]\]')
+# Keys and commands the plugin adds that no audit row names yet, because the page for their area of Logseq is still
+# to come. When a row names a key on this list, docs:check prints a reminder to take the key off the list and still
+# passes. docs:check fails when the plugin adds a key that is on neither this list nor a row.
+KEYS_AWAITING_AUDIT_PAGE = {
+    # Namespaces: no row compares Logseq's hierarchy list yet.
+    '\\h', ':Lsg hierarchy',
+    # Tasks and priorities: PR #1341, "docs(audit): add properties and tasks to the Logseq Desktop audit"
+    # (https://github.com/codekiln/logseq-gardener/pull/1341), adds their page. Remove these once it merges.
+    ':Lsg task', ':Lsg priority',
+    # Assets: the page is still to come.
+    '\\i', ':Lsg image',
+    # The link under the cursor: the Links and Pages page has no row yet for selecting, copying or acting on a link.
+    'ar', 'ir', '\\yl', '\\l',
+}
+# Keys and commands with no Logseq Desktop feature to compare, and the reason.
+KEYS_ONLY_IN_NEOVIM = {
+    ':Lsg status': 'reports on the language server, which Logseq has no counterpart for',
+    '<Space>uX': 'turns off the line through finished tasks, which Logseq always draws',
+    '<Space>uH': 'turns off ==highlight== colors, which Logseq always shows',
+}
+
+
+def table_cells(line):
+    """The cells of a Markdown table row, split at each | outside code spans, or None for a line that is not a row."""
+    row = re.sub(r'^\t*(?:- )?\s*', '', line)
+    if not row.startswith('|'):
+        return None
+    cells, cell, tick = [], '', None
+    for part in re.split(r'(`+)', row.strip()[1:]):
+        if part.startswith('`'):
+            tick = None if tick == part else (tick or part)
+            cell += part
+        elif tick:
+            cell += part
+        else:
+            pieces = part.split('|')
+            cell += pieces[0]
+            for piece in pieces[1:]:
+                cells.append(cell.strip())
+                cell = piece
+    return cells
+
+
+def audit_rows():
+    """Each feature row of the audit's pages, as (page, line number, {column name: cell}); a table with a Status
+    column is a feature table."""
+    for page in sorted((DOCS / 'pages').glob(AUDIT_PAGES)):
+        header = None
+        for number, line in lines_outside_code_blocks(page):
+            cells = table_cells(line)
+            if cells is None:
+                header = None
+            elif header is None:
+                header = cells if 'Status' in cells else []
+            elif header and not set(''.join(cells)) <= set('-: '):
+                yield page, number, dict(zip(header, cells))
+
+
+def check_audit_rows():
+    """Each row of the audit has a status, and a Learn it cell that says where the reader learns the feature: a
+    [[page]] for Works and Partly, the issue for Not yet, the decision and the reason for Won't do. Each key and
+    command the plugin adds appears in the Neovim with lsg column of a Works or Partly row."""
+    names, errors, named = page_names(), [], set()
+    for page, number, row in audit_rows():
+        where = f'{page}:{number}'
+        status, learn = row.get('Status', ''), row.get('Learn it')
+        if learn is None:
+            errors.append(f'{where}: the feature table has no Learn it column')
+            continue
+        if status not in AUDIT_STATUSES:
+            errors.append(f'{where}: status "{status}" is not one of {", ".join(sorted(AUDIT_STATUSES))}')
+            continue
+        links = PAGE_LINK.findall(learn)
+        for link in links:
+            if link.strip().lower() not in names:
+                errors.append(f'{where}: Learn it links [[{link}]], which is no page of the docs graph')
+        if status in {'Works', 'Partly'}:
+            nothing = learn.startswith('Nothing to learn')
+            if not links and not nothing:
+                errors.append(f'{where}: this {status} row links no page where the reader learns the feature. In its '
+                              f'Learn it cell, link a lesson, a How To or the cheat sheet as [[page]], or start the '
+                              f'cell with "Nothing to learn" and say why')
+            if nothing and status == 'Partly' and not ISSUE_LINK.search(learn):
+                errors.append(f'{where}: this Partly row says "Nothing to learn" and links no issue. Link the issue '
+                              f'for what is missing')
+            for _, span in code_spans(row.get('Neovim with lsg', '')):
+                named.add(span)
+        elif status == 'Not yet' and not ISSUE_LINK.search(learn):
+            errors.append(f'{where}: this Not yet row links no issue. Put the link to the issue that plans the '
+                          f'feature in its Learn it cell')
+        elif status == "Won't do":
+            reason = re.sub(r'\[[^\]]*\]\([^)]*\)|\[\[[^\]]*\]\]', '', learn).strip(' .,;:')
+            if not (ISSUE_LINK.search(learn) or links) or len(reason.split()) < 3:
+                errors.append(f'{where}: this Won\'t do row needs a link to the decision and a sentence giving the '
+                              f'reason in its Learn it cell')
+    keys = plugin_keymaps()
+    errors.extend(f'{DOCS}/pages/{AUDIT_PAGES}: no Works or Partly row names `{key}` in its Neovim with lsg column; '
+                  f'add it to the row of the Logseq feature it does'
+                  for key in sorted(keys - named - KEYS_AWAITING_AUDIT_PAGE - KEYS_ONLY_IN_NEOVIM.keys()))
+    # docs:check prints a reminder for a key on KEYS_AWAITING_AUDIT_PAGE that now has a row, and still passes, so the
+    # pull request that adds the row needs no change to this script.
+    for key in sorted(KEYS_AWAITING_AUDIT_PAGE & named):
+        print(f'scripts/docs.py: `{key}` now has an audit row; remove it from KEYS_AWAITING_AUDIT_PAGE')
+    return errors
+
+
 def without_code(text):
     """Markdown text with its fenced code blocks and code spans removed, so example syntax is not a link."""
     text = re.sub(r'(?ms)^[ \t]*(`{3,}|~{3,}).*?^[ \t]*\1[ \t]*$', '', text)
@@ -268,7 +490,7 @@ def check_site_links(file):
         path = urllib.parse.unquote(link[len(SITE):].split('#')[0]).removesuffix('index.html').strip('/')
         if (path or HOMEPAGE) not in titles:
             errors.append(f'{file}: {link} names no page in {DOCS}/pages; a page is published at its title, '
-                          f'such as {SITE}lsg/Ref/Command%20Line/')
+                          f'such as {SITE}lsg/Ref/Command-Line/')
     return errors
 
 
@@ -313,7 +535,8 @@ other_documents = sorted(OTHER_DOCS.rglob('*.md'))
 errors = [*check_relative_links([readme, Path('CONTRIBUTING.md'), Path('THIRD_PARTY_NOTICES.md'), *documents,
                                 *other_documents]),
           *check_site_links(readme), *check_hidden(documents), *check_kind_tags(), *check_example_pages(), *check_practice_copy_collapsed(),
-          *check_recall_answers_collapsed(), *check_where_you_are()]
+          *check_recall_answers_collapsed(), *check_where_you_are(), *check_page_names_linked(),
+          *check_rejected_phrases(), *check_keymap_coverage(), *check_audit_rows()]
 if errors:
     raise SystemExit('\n'.join(errors))
 run_commands(readme)

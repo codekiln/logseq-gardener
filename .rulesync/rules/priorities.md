@@ -1,7 +1,7 @@
 ---
 root: false
 targets: ["*"]
-description: "The standing priorities for work on lsg: the LazyVim Logseq book, open pull requests that must not go stale, and merging without waiting on codekiln"
+description: "The standing priorities for work on lsg: the LazyVim Logseq book, open pull requests that must not go stale, merging without waiting on codekiln, and choosing the next work when nothing else is asked"
 ---
 
 # Standing priorities for work on lsg
@@ -13,7 +13,7 @@ When you choose work on `lsg`, choose the LazyVim Logseq book first:
 1. List the book's open pull requests with `gh pr list --search 'book in:title'`, and move each one toward merge: answer its review comments, fix its failing checks and resolve its conflicts.
 2. Once every open pull request has a worker, as the next section says, write the next lesson from the plan in [PR #1271 · docs(openspec): plan the LazyVim Logseq book as one design](https://github.com/codekiln/logseq-gardener/pull/1271), which carries out [Issue #1199 · Restructure the LazyVim Logseq book: navigate existing pages first, then write your own](https://github.com/codekiln/logseq-gardener/issues/1199).
 
-A new session does not see codekiln's earlier comments on the book, so read every one before you write or revise a lesson, and act on each one that still holds. They are on [Issue #839 · Help people learn lsg in LazyVim with a tutorial series on the docs site](https://github.com/codekiln/logseq-gardener/issues/839), on [Issue #1199 · Restructure the LazyVim Logseq book: navigate existing pages first, then write your own](https://github.com/codekiln/logseq-gardener/issues/1199), and on the book's pull requests, merged ones included: `gh pr list --state all --search 'book in:title'` lists them.
+A new session does not see codekiln's earlier comments on the book, so read every one before you write or revise a lesson, and act on each one that still holds. They are on [Issue #839 · Help people learn lsg in LazyVim with a tutorial series on the docs site](https://github.com/codekiln/logseq-gardener/issues/839), on [Issue #1199 · Restructure the LazyVim Logseq book: navigate existing pages first, then write your own](https://github.com/codekiln/logseq-gardener/issues/1199), and on the book's pull requests, merged ones included: `gh pr list --state all --search 'book in:title'` lists them. The Feedback Ledger section of [Plan for the LazyVim Logseq Book](../../logseq-gardener-docs/pages/lsg___LazyVim-Logseq-Book-Plan.md) lists each comment codekiln has made on the book with the lesson or rule that answers it: start there, add any newer comment to it, and before a book pull request merges, check its text against every entry and record the check in the pull request. Give the ledger's link to the agent that runs the `codekiln-review` skill's review.
 
 Before you start a new issue, claim it with `mise run work:claim`, as [Claim work before starting it](work-claims.md) says. A worker that a manager sends to an open pull request needs no claim, because the open pull request already holds the issue. Keep the name and details of your computer out of everything you write.
 
@@ -39,3 +39,29 @@ codekiln gives feedback on merged, released work, so a pull request keeps moving
 - A pull request waits on codekiln only for a decision that is always theirs: credentials, production, an outward action in their name, or anything auto mode guards.
 
 codekiln set this priority on 2026-12-19: "i would prefer to get full drafts, fully merged and released, and then provide feedback on those, rather than hold up the pr process. i want things to move along at a good clip."
+
+## Keep improving lsg when nothing else is asked
+
+When codekiln has asked for nothing else, a manager keeps work on `lsg` going and chooses what comes next.
+
+- The manager keeps two or three workers going. Whenever a worker finishes, the manager picks the next best item and gives it a worker.
+- The manager picks in this order: the book and the open pull requests, as the sections above say; then the next Logseq Desktop feature that LazyVim can't do yet, as "Close the gaps between Logseq Desktop and LazyVim, one at a time" below says; then [Issue #1306 · Epic: grow lsg into a live LazyVim and web editor with a plugin system like Logseq's](https://github.com/codekiln/logseq-gardener/issues/1306); then the rest of the open issues.
+- The manager skips any issue that another session has claimed, and the worker claims its issue with `mise run work:claim <issue>` before it starts, as [Claim work before starting it](work-claims.md) says, so each computer works on its own issues.
+- When a message arrives saying the manager's session has sat idle, the manager picks the next best item and gives it a worker, the same as when a worker finishes.
+
+codekiln set this priority on 2026-12-20: "make sure that this computer is regularly working on logseq gardener stuff, trying to improve it periodically. I don't want to specify exactly what, but you know, like, it should try to pick the next best thing, and it should keep sequencing it."
+
+## Close the gaps between Logseq Desktop and LazyVim, one at a time
+
+When the book and the open pull requests each have a worker, the manager gives a worker the next Logseq Desktop feature that LazyVim with `lsg`'s plugin can't do yet, so codekiln never has to list the features. The worker finds that feature in the audit at [lsg/Ref/Logseq-Desktop-in-Neovim](../../logseq-gardener-docs/pages/lsg___Ref___Logseq-Desktop-in-Neovim.md): each row gives a Logseq feature, its status in Neovim and a **Learn it** link to where a reader learns it. Each feature is one worker and one pull request:
+
+1. **Take the next gap.** Open the audit's index. It lists feature areas in order of how often codekiln uses each one in their journals. Go down the list to the first area marked Partly, Not yet or Page to come. For a Partly or Not yet area, open its page and take the first issue in its Gaps and plans table that no session has claimed, and claim it with `mise run work:claim <issue>`. For a Page to come area, write the area's page in the shape of the [Outline editing page](../../logseq-gardener-docs/pages/lsg___Ref___Logseq-Desktop-in-Neovim___Outline-Editing.md), and open an issue for each gap you list in its Gaps and plans table. [Issue #955 · Audit what Logseq Desktop can do that Neovim with lsg can't](https://github.com/codekiln/logseq-gardener/issues/955) tracks the pages still to write.
+2. **Build it the LazyVim way.** Follow [Turn a Logseq feature into idiomatic LazyVim](logseq-to-lazyvim.md), and [Logseq parity](logseq-parity.md) when the feature decides which pages `lsg` knows.
+3. **Try it on a real garden.** Open a worktree of a garden codekiln keeps, such as `logseq-encode-garden`, in LazyVim with your build of the plugin, and use the feature on pages like the ones codekiln writes in their journals. Never try it in codekiln's own checkout.
+4. **Update the audit and the user guide in the same pull request.** Set the row's status and its Learn it link. Add the feature where a reader would look to learn it: the book lesson that covers its area, a How To, or the Neovim Cheat Sheet. In a book lesson, mark a feature that isn't built yet with one paragraph that starts `**Not yet:**` and spells keys the way the book spells them, such as `` **Not yet:** Logseq zooms into a block with `Alt-Right`; Neovim can't yet. See [Issue #1326 · Zoom into a block and out again](https://github.com/codekiln/logseq-gardener/issues/1326). ``
+
+`mise run docs:check` fails when an audit row has no status or no Learn it link, and when a key or `:Lsg` command the plugin adds appears in no row marked Works or Partly. A pull request that adds a key therefore adds the key to the audit.
+
+When the Logseq way doesn't fit Neovim, mark the row Won't do and link the decision with its reason, such as the issue closed as not planned. When codekiln wants a feature to work differently from Logseq, [Turn a Logseq feature into idiomatic LazyVim](logseq-to-lazyvim.md) says how to build the difference.
+
+codekiln set this priority on 2026-12-20, in [Issue #1356 · Run a regular Logseq-to-LazyVim parity loop, and keep every feature in the user guide](https://github.com/codekiln/logseq-gardener/issues/1356): "I want there to be a regular process that converges on feature parity between logseq desktop and LazyVim with the LSG NeoVim plugin installed, without me having to specify every last little thing."

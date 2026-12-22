@@ -113,7 +113,7 @@ The server SHALL answer `lsg/status` with the garden root, the filename format, 
 
 ### Requirement: Documented Neovim setup
 
-The docs graph SHALL hold the page `lsg/How To/Edit a Logseq Graph in Neovim`, which SHALL begin with the lazy.nvim spec that installs the Neovim plugin, then give the plugin's default keys and options, a setup for Neovim without lazy.nvim, and LazyVim's keys that follow a link, list references and show a hover. `lsg/Ref/Command Line` SHALL link to the page. In this spec, the documented configuration is the plugin with its default options. `mise run lsp:nvim-check` SHALL run `nvim --headless --clean` with the checkout added to `runtimepath` and `require("lsg").setup()` against a copy of the fixture garden, and fail unless the client attaches to a page buffer, answers `lsg/status`, and `vim.lsp.buf.definition()` opens the file a fixture link leads to, for a page with a file and for a page without one. `mise run ci` SHALL run the task, with Neovim pinned in `mise.toml`.
+The docs graph SHALL hold the page `lsg/How-To/Edit-a-Logseq-Graph-in-Neovim`, which SHALL begin with the lazy.nvim spec that installs the Neovim plugin, then give the plugin's default keys and options, a setup for Neovim without lazy.nvim, and LazyVim's keys that follow a link, list references and show a hover. `lsg/Ref/Command-Line` SHALL link to the page. In this spec, the documented configuration is the plugin with its default options. `mise run lsp:nvim-check` SHALL run `nvim --headless --clean` with the checkout added to `runtimepath` and `require("lsg").setup()` against a copy of the fixture garden, and fail unless the client attaches to a page buffer, answers `lsg/status`, and `vim.lsp.buf.definition()` opens the file a fixture link leads to, for a page with a file and for a page without one. `mise run ci` SHALL run the task, with Neovim pinned in `mise.toml`.
 
 #### Scenario: Run the documented configuration
 
@@ -495,7 +495,7 @@ The server SHALL answer `textDocument/rename` on a property key with one `Worksp
 
 ### Requirement: Measure the server on a garden
 
-`mise run lsp:perf <garden>` SHALL build the release binary, start `lsg lsp` on the garden and report: the time to load the garden; the median and 95th percentile response times of completion, definition, hover and references; the time from a `textDocument/didChange` to the answer to the next request; and the time, text edit count and file rename count of renaming the most-linked pages and the most-written property key. It SHALL state for each of the targets of [Issue #638 — Edit a Logseq garden in Neovim through a language server, lsg lsp](https://github.com/codekiln/logseq-gardener/issues/638) whether the measurement meets it. It SHALL change no file of the garden. With `--record` it SHALL write the results to the docs page `lsg/Ref/Language Server/Performance`. `mise run ci` SHALL NOT run the task.
+`mise run lsp:perf <garden>` SHALL build the release binary, start `lsg lsp` on the garden and report: the time to load the garden; the median and 95th percentile response times of completion, definition, hover and references; the time from a `textDocument/didChange` to the answer to the next request; and the time, text edit count and file rename count of renaming the most-linked pages and the most-written property key. It SHALL state for each of the targets of [Issue #638 — Edit a Logseq garden in Neovim through a language server, lsg lsp](https://github.com/codekiln/logseq-gardener/issues/638) whether the measurement meets it. It SHALL change no file of the garden. With `--record` it SHALL write the results to the docs page `lsg/Ref/Language-Server/Performance`. `mise run ci` SHALL NOT run the task.
 
 #### Scenario: Measure the fixture garden
 
@@ -504,7 +504,7 @@ The server SHALL answer `textDocument/rename` on a property key with one `Worksp
 
 ### Requirement: Fold the outline in Neovim
 
-The page `lsg/How To/Edit a Logseq Graph in Neovim` SHALL say that the plugin folds a page's outline by block and closes the blocks Logseq shows collapsed when a page opens, and how to turn that off. `mise run lsp:nvim-check` SHALL fail unless, with the plugin's defaults, closing the fold at a block's bullet hides that block's children and leaves the next top-level block visible.
+The page `lsg/How-To/Edit-a-Logseq-Graph-in-Neovim` SHALL say that the plugin folds a page's outline by block and closes the blocks Logseq shows collapsed when a page opens, and how to turn that off. `mise run lsp:nvim-check` SHALL fail unless, with the plugin's defaults, closing the fold at a block's bullet hides that block's children and leaves the next top-level block visible.
 
 #### Scenario: Fold a block in Neovim
 
@@ -653,7 +653,7 @@ When the client supports `window/showDocument`, the server SHALL send that reque
 
 ### Requirement: Neovim opens a day's journal
 
-The page `lsg/How To/Edit a Logseq Graph in Neovim` SHALL give `:Lsg journal` and its keys. `mise run lsp:nvim-check` SHALL run `:Lsg journal` with the plugin and fail unless Neovim shows the journal of a date with a file, of a date without one, of today and of tomorrow, and creates no file.
+The page `lsg/How-To/Edit-a-Logseq-Graph-in-Neovim` SHALL give `:Lsg journal` and its keys. `mise run lsp:nvim-check` SHALL run `:Lsg journal` with the plugin and fail unless Neovim shows the journal of a date with a file, of a date without one, of today and of tomorrow, and creates no file.
 
 #### Scenario: The check opens journals
 
@@ -691,7 +691,7 @@ The `initialize` response SHALL advertise `inlayHintProvider`. For `textDocument
 
 ### Requirement: Neovim shows a block reference's text
 
-The page `lsg/How To/Edit a Logseq Graph in Neovim` SHALL say that the plugin shows a referenced block's text after the reference, and how to turn that off. `mise run lsp:nvim-check` SHALL fail unless, with the plugin's defaults, Neovim holds the hint of the referenced block's first line for the block embed in `pages/Recipes.md`.
+The page `lsg/How-To/Edit-a-Logseq-Graph-in-Neovim` SHALL say that the plugin shows a referenced block's text after the reference, and how to turn that off. `mise run lsp:nvim-check` SHALL fail unless, with the plugin's defaults, Neovim holds the hint of the referenced block's first line for the block embed in `pages/Recipes.md`.
 
 #### Scenario: A hint in Neovim
 
@@ -742,7 +742,7 @@ For a position the index refuses, a document outside the garden or a missing arg
 
 ### Requirement: Neovim copies a block reference
 
-The page `lsg/How To/Edit a Logseq Graph in Neovim` SHALL give `:Lsg ref` and `:Lsg embed` and their keys, which run `lsg.blockReference` at the cursor and put the reference, or the embed, in the unnamed register and the system clipboard. `mise run lsp:nvim-check` SHALL run them with the plugin and fail unless `:Lsg ref` copies a reference, the buffer gains the id line, a second run copies the same reference and `:Lsg embed` copies the embed.
+The page `lsg/How-To/Edit-a-Logseq-Graph-in-Neovim` SHALL give `:Lsg ref` and `:Lsg embed` and their keys, which run `lsg.blockReference` at the cursor and put the reference, or the embed, in the unnamed register and the system clipboard. `mise run lsp:nvim-check` SHALL run them with the plugin and fail unless `:Lsg ref` copies a reference, the buffer gains the id line, a second run copies the same reference and `:Lsg embed` copies the embed.
 
 #### Scenario: A block without an id in Neovim
 
@@ -825,7 +825,7 @@ The server SHALL answer `textDocument/codeAction` with no action that creates a 
 
 ### Requirement: Neovim creates the file of a linked page
 
-The page `lsg/How To/Edit a Logseq Graph in Neovim` SHALL say how to open the code action menu on a link to a page without a file and that `:wall` writes the new file. `mise run lsp:nvim-check` SHALL run `vim.lsp.buf.code_action` with the documented configuration and fail unless the new file's buffer holds `-`, the cursor's buffer stays the same, `:wall` writes the file and the server then offers no action on the link.
+The page `lsg/How-To/Edit-a-Logseq-Graph-in-Neovim` SHALL say how to open the code action menu on a link to a page without a file and that `:wall` writes the new file. `mise run lsp:nvim-check` SHALL run `vim.lsp.buf.code_action` with the documented configuration and fail unless the new file's buffer holds `-`, the cursor's buffer stays the same, `:wall` writes the file and the server then offers no action on the link.
 
 #### Scenario: A link in Neovim
 
@@ -896,7 +896,7 @@ The server SHALL answer with no action that turns a block into a page for a clie
 
 ### Requirement: Neovim turns a block into a page
 
-The page `lsg/How To/Edit a Logseq Graph in Neovim` SHALL say how to open the code action menu on a block with nested blocks, what the action changes and that `:wall` writes both files. `mise run lsp:nvim-check` SHALL run `vim.lsp.buf.code_action` with the documented configuration on `- Pear tart` and fail unless the new file's buffer holds the nested blocks, the block's line reads `- [[Pear tart]]`, the nested blocks are gone from the page and `:wall` writes the new file.
+The page `lsg/How-To/Edit-a-Logseq-Graph-in-Neovim` SHALL say how to open the code action menu on a block with nested blocks, what the action changes and that `:wall` writes both files. `mise run lsp:nvim-check` SHALL run `vim.lsp.buf.code_action` with the documented configuration on `- Pear tart` and fail unless the new file's buffer holds the nested blocks, the block's line reads `- [[Pear tart]]`, the nested blocks are gone from the page and `:wall` writes the new file.
 
 #### Scenario: A block in Neovim
 
@@ -986,7 +986,7 @@ When a path beneath `assets/` is created, changed or deleted, the server SHALL c
 
 ### Requirement: Show the asset warning in the documented Neovim setup
 
-The page `lsg/How To/Edit a Logseq Graph in Neovim` SHALL list the warning for a link to an asset file that does not exist among the problems the server marks. `mise run lsp:nvim-check` SHALL add an image whose file is missing to a fixture page with the documented configuration, and SHALL fail unless Neovim holds a warning with the code `missing-asset` on that line and the warning goes away after the file is written.
+The page `lsg/How-To/Edit-a-Logseq-Graph-in-Neovim` SHALL list the warning for a link to an asset file that does not exist among the problems the server marks. `mise run lsp:nvim-check` SHALL add an image whose file is missing to a fixture page with the documented configuration, and SHALL fail unless Neovim holds a warning with the code `missing-asset` on that line and the warning goes away after the file is written.
 
 #### Scenario: Run the Neovim check
 
@@ -1024,7 +1024,7 @@ For `textDocument/completion` in an asset file context, the server SHALL answer 
 
 ### Requirement: Show asset file completion in the documented Neovim setup
 
-The page `lsg/How To/Edit a Logseq Graph in Neovim` SHALL list `](../assets/` among the texts that open the completion menu. `mise run lsp:nvim-check` SHALL ask for completion after `- ![photo](../assets/pho` in a fixture page with the documented configuration, and SHALL fail unless the first item is a file of the garden's `assets/` folder and its text edit completes the link.
+The page `lsg/How-To/Edit-a-Logseq-Graph-in-Neovim` SHALL list `](../assets/` among the texts that open the completion menu. `mise run lsp:nvim-check` SHALL ask for completion after `- ![photo](../assets/pho` in a fixture page with the documented configuration, and SHALL fail unless the first item is a file of the garden's `assets/` folder and its text edit completes the link.
 
 #### Scenario: Run the Neovim check
 
@@ -1117,7 +1117,7 @@ The action SHALL carry a workspace edit with two document changes in this order:
 
 ### Requirement: Neovim adds nested blocks to a page that has a file
 
-The page `lsg/How To/Edit a Logseq Graph in Neovim` SHALL say that the code action menu offers `Add to the page <title>` on a block named after a page that has a file, and where the nested blocks go. `mise run lsp:nvim-check` SHALL run `vim.lsp.buf.code_action` with the documented configuration on `- [[Fruit/Pear]]` in `pages/Fruit.md` and check the result.
+The page `lsg/How-To/Edit-a-Logseq-Graph-in-Neovim` SHALL say that the code action menu offers `Add to the page <title>` on a block named after a page that has a file, and where the nested blocks go. `mise run lsp:nvim-check` SHALL run `vim.lsp.buf.code_action` with the documented configuration on `- [[Fruit/Pear]]` in `pages/Fruit.md` and check the result.
 
 #### Scenario: Run the check
 
@@ -1163,7 +1163,7 @@ For a position the index refuses, a document outside the garden or a missing arg
 
 ### Requirement: Neovim moves a block to its next task state
 
-The page `lsg/How To/Edit a Logseq Graph in Neovim` SHALL give `:Lsg task` and its key, which run `lsg.cycleTask` at the cursor, and SHALL say which markers the cycle writes, which clock lines it writes, and when the server changes nothing. `mise run lsp:nvim-check` SHALL run `:Lsg task` with the plugin on `- Ideas` in the fixture garden, which tracks time, and fail unless the line reads `- LATER Ideas`, a second run writes `- NOW Ideas` with a logbook that holds an open clock line, and a third run writes `- DONE Ideas` and closes that line.
+The page `lsg/How-To/Edit-a-Logseq-Graph-in-Neovim` SHALL give `:Lsg task` and its key, which run `lsg.cycleTask` at the cursor, and SHALL say which markers the cycle writes, which clock lines it writes, and when the server changes nothing. `mise run lsp:nvim-check` SHALL run `:Lsg task` with the plugin on `- Ideas` in the fixture garden, which tracks time, and fail unless the line reads `- LATER Ideas`, a second run writes `- NOW Ideas` with a logbook that holds an open clock line, and a third run writes `- DONE Ideas` and closes that line.
 
 #### Scenario: Run the check
 
@@ -1247,7 +1247,7 @@ For a position or range the index refuses, the server SHALL answer `lsg.setPrior
 
 ### Requirement: Neovim sets a block's priority
 
-The page `lsg/How To/Edit a Logseq Graph in Neovim` SHALL give `:Lsg priority` and its keys, which take the letter and an optional line range and run `lsg.setPriority`. `mise run lsp:nvim-check` SHALL run `:Lsg priority` with the plugin and fail unless `- Ideas` reads `- [#B] Ideas` after `:Lsg priority B`, and a range of three lines gets `[#A]` on each block after `:Lsg priority A`.
+The page `lsg/How-To/Edit-a-Logseq-Graph-in-Neovim` SHALL give `:Lsg priority` and its keys, which take the letter and an optional line range and run `lsg.setPriority`. `mise run lsp:nvim-check` SHALL run `:Lsg priority` with the plugin and fail unless `- Ideas` reads `- [#B] Ideas` after `:Lsg priority B`, and a range of three lines gets `[#A]` on each block after `:Lsg priority A`.
 
 #### Scenario: Run the check
 
@@ -2029,7 +2029,7 @@ The plugin SHALL map `]j` and `[j` in a Logseq graph buffer to `:Lsg journal nex
 
 ### Requirement: Neovim lists unlinked references in the quickfix list
 
-The page `lsg/How To/Edit a Logseq Graph in Neovim` SHALL give `:Lsg unlinked` and its key, which run `lsg.unlinkedReferences` with the current buffer's URI and put the answer in the quickfix list. `mise run lsp:nvim-check` SHALL fail unless `:Lsg unlinked` lists a block that writes the page's title as plain text in an unsaved buffer and leaves out a block that links the page.
+The page `lsg/How-To/Edit-a-Logseq-Graph-in-Neovim` SHALL give `:Lsg unlinked` and its key, which run `lsg.unlinkedReferences` with the current buffer's URI and put the answer in the quickfix list. `mise run lsp:nvim-check` SHALL fail unless `:Lsg unlinked` lists a block that writes the page's title as plain text in an unsaved buffer and leaves out a block that links the page.
 
 #### Scenario: An unsaved buffer
 
@@ -2401,7 +2401,7 @@ lsg's Neovim plugin SHALL give `:Lsg page`, which runs `lsg.openPage` with its a
 
 ### Requirement: Warn about a page name that is not URL-safe
 
-When the garden's `logseq/config.edn` sets the top-level key `:lsg/url-safe-page-names` to `true`, the index SHALL list a `url-unsafe-page-name` warning for each page, not journal, whose name holds white space, or a character that Logseq's `:triple-lowbar` file name writes as a `%` escape: `: * ? " < > | # \`, a `%` before two hexadecimal digits, a leading `.`, or an `_` that Logseq escapes beside a namespace `/`. The warning's range SHALL be the value of the page's leading `title::` property, or the page's first line when it has none. Its message SHALL name the page and what makes the name unsafe. Without the key, or with `false`, the index SHALL list no such warning. The server SHALL publish the warning for an open document only, and SHALL publish it again when the setting or the page's name changes.
+A page name is URL-safe when each segment between `/` contains only letters, digits, `-`, `.`, `_` and `~`, does not start with `.`, and has no `_` next to a `/`. Logseq writes such a `_` as `%5F` in a `:triple-lowbar` file name, so that it cannot be read as part of the `___` that stands for `/`. A letter outside ASCII SHALL count as safe. When the garden's `logseq/config.edn` sets the top-level key `:lsg/url-safe-page-names` to `true`, the index SHALL list a `url-unsafe-page-name` warning for each page whose name is not URL-safe. A journal SHALL get no such warning. The warning's range SHALL be the value of the page's leading `title::` property, or the page's first line when it has none. Its message SHALL name the page and what makes the name unsafe. Without the key, or with `false`, the index SHALL list no such warning. The server SHALL publish the warning for an open document only, and SHALL publish it again when the setting or the page's name changes.
 
 #### Scenario: A page with a space
 
@@ -2428,9 +2428,19 @@ When the garden's `logseq/config.edn` sets the top-level key `:lsg/url-safe-page
 - **WHEN** the garden is the folder `docs/` of a git repository, the client's workspace folder is that garden, and the key is `true`
 - **THEN** a page with a space gets the warning and its quick fix works as in a garden at the repository's root
 
+#### Scenario: A comma that the URL encodes
+
+- **WHEN** the key is `true` and a client opens the page `Link a Page, Follow It`
+- **THEN** its warning's message ends `it has a space and ,`
+
+#### Scenario: A letter outside ASCII
+
+- **WHEN** the key is `true` and a client opens the page `Person/Grégory-Pakosz`
+- **THEN** it receives no `url-unsafe-page-name` warning
+
 ### Requirement: Offer a rename to a URL-safe name as a quick fix
 
-For `textDocument/codeAction`, the server SHALL answer for a `url-unsafe-page-name` warning when the requested range touches the warning's range or the start of the warning's line, so a cursor on `title::` finds the warning. The server SHALL suggest a name built from each segment of the page's name between `/`: `#` after a letter `A` to `G` that starts a word and ends it becomes `-sharp`, `?` and `"` are dropped, a `:` before white space or the segment's end is dropped, and the remaining words, split at white space and without words made only of hyphens, are joined with `-`. When the suggestion is not URL-safe or leaves a segment empty, the server SHALL offer no action for the warning.
+For `textDocument/codeAction`, the server SHALL answer for a `url-unsafe-page-name` warning when the requested range touches the warning's range or the start of the warning's line, so a cursor on `title::` finds the warning. The server SHALL suggest a name built from each segment of the page's name between `/`. In each segment, the server SHALL write a word made of a letter `A` to `G` and `#`, such as `G#`, as `G-sharp`; drop every `?`, `"`, `,`, `'`, `!`, `(` and `)`; drop a `:` that comes before white space or the end of the segment; and join the remaining words with `-`, after splitting at white space and leaving out words made only of hyphens. When the suggestion is not URL-safe or leaves a segment empty, the server SHALL offer no action for the warning.
 
 Otherwise the server SHALL answer with one preferred action of the kind `quickfix`, titled `Rename page to <name>`, or `Merge page into <name>` when the rename merges the page into another page, whose `edit` is the workspace edit `textDocument/rename` gives for that page and name. When the rename is refused, or the client lacks a resource operation the edit needs, the server SHALL send the action with `disabled.reason` set to the rename's error message to a client that lists `codeAction.disabledSupport`, and SHALL leave it out for any other client. After a merge from the page's own document, the server SHALL show the page that received the blocks, as it does after a rename.
 
@@ -2463,6 +2473,11 @@ Otherwise the server SHALL answer with one preferred action of the kind `quickfi
 
 - **WHEN** another page writes `alias:: Pear-tart` and a client that lists `codeAction.disabledSupport` asks for code actions on the warning of `Pear tart`
 - **THEN** the answer holds `Rename page to Pear-tart` with a `disabled.reason` that starts `cannot rename:`, and a client without `disabledSupport` gets no action for the warning
+
+#### Scenario: Drop a comma
+
+- **WHEN** a client asks for code actions on the warning of the page `Link a Page, Follow It`
+- **THEN** the answer holds `Rename page to Link-a-Page-Follow-It`
 
 ### Requirement: Open a page by a name that is not URL-safe
 
@@ -2519,3 +2534,51 @@ The words that `mise run lsp:replay` and `mise run lsp:journeys` type for a bloc
 
 - **WHEN** the journey samples the block `Widen Grid [CTRL][2] [CMD][2]`
 - **THEN** it types `Widen Grid CTRL 2 CMD 2`, one word at a time, and the menu lists the block
+
+### Requirement: Name a pasted file and its link as Logseq does
+
+The `initialize` response SHALL list `lsg.assetLink` in `executeCommandProvider.commands`. For `workspace/executeCommand` with that command and an argument object holding `textDocument` with the URI of a file of the garden and `fileName`, the name of the file being pasted, the server SHALL answer with:
+
+- `path`: `assets/<name>` relative to the garden root, where `<name>` is the name Logseq 0.10.15's `save-assets!` gives the first file of a paste ([editor.cljs#L1405-L1419](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L1405-L1419)): the file name's stem with each space, `%` and `/` replaced by `_`, then `_`, the current time in milliseconds since the Unix epoch and `_0`, with each run of `_` collapsed into one, then the extension;
+- `uri`: the URI of that file;
+- `link`: the link Logseq's `upload-asset` inserts ([editor.cljs#L1515-L1559](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L1515-L1559), [assets.cljs#L117-L127](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/assets.cljs#L117-L127)): `[<fileName>](<path>)`, where `<path>` runs from the document's folder to the file and is not percent-encoded.
+
+The link SHALL start with `!` when the file's extension, in any letter case, is `pdf` or one of Logseq 0.10.15's image, audio or video formats. Logseq's link test leaves out `mkv`, `wma` and `ogg`, so their links start without `!`.
+
+The extension SHALL be the part of the name from its last `.` when that part is one of the formats Logseq lists in `extname-of-supported?` ([config.cljs#L112-L147](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/config.cljs#L112-L147), with the text formats of [graph_parser/config.cljs#L61-L64](https://github.com/logseq/logseq/blob/0.10.15/deps/graph-parser/src/logseq/graph_parser/config.cljs#L61-L64)), and otherwise the part from the first `.` after the name's first character. The server SHALL write no file and create no folder. It SHALL answer with an error when `fileName` is missing, empty or not a string, and when the URI is outside the garden.
+
+The command creates no page: it names a file in `assets/`, and Logseq reads no page from that folder. The command always names a file in `assets/`, even when `:assets/alias-dirs` in `logseq/config.edn` sends that extension to another folder.
+
+#### Scenario: A screenshot pasted into a journal
+
+- **WHEN** a client runs `lsg.assetLink` with `{"textDocument": {"uri": <journals/2026_01_02.md>}, "fileName": "image.png"}` in the LSP fixture garden at a time `<ms>` milliseconds since the Unix epoch
+- **THEN** the answer holds `path` `assets/image_<ms>_0.png`, the URI of that file, and `link` `![image.png](../assets/image_<ms>_0.png)`, and the garden has no new file
+
+#### Scenario: A name with spaces and a non-image file
+
+- **WHEN** a client runs `lsg.assetLink` from `pages/Recipes.md` with `fileName` `My  notes%2.txt`
+- **THEN** `path` is `assets/My_notes_2_<ms>_0.txt` and `link` is `[My  notes%2.txt](../assets/My_notes_2_<ms>_0.txt)`, with no `!`
+
+#### Scenario: A page in a subfolder of pages
+
+- **WHEN** a client runs `lsg.assetLink` from `pages/archive/Old.md` with `fileName` `image.png`
+- **THEN** `link` is `![image.png](../../assets/image_<ms>_0.png)`
+
+#### Scenario: A missing file name
+
+- **WHEN** a client runs `lsg.assetLink` with `{"textDocument": {"uri": <pages/Recipes.md>}, "fileName": ""}`
+- **THEN** the server answers with an error
+
+### Requirement: Link a file in assets/ for gx
+
+For `textDocument/documentLink`, the server SHALL also answer one link for each link or image whose destination Logseq reads as a file of the garden's `assets/` folder and whose file exists. The link SHALL cover the whole link or image, target the file's `file:` URI and have the tooltip `Open assets/<path>`. A link whose file does not exist SHALL get no document link.
+
+#### Scenario: A link and an image to the same file
+
+- **WHEN** a page holds `[the report](../assets/report.pdf)` and `![](../assets/report.pdf)`, the file `assets/report.pdf` exists, and a client asks for document links
+- **THEN** the answer holds one link for each, both targeting the URI of `assets/report.pdf`, the first with the tooltip `Open assets/report.pdf`
+
+#### Scenario: A file that does not exist
+
+- **WHEN** a page holds `[file](../assets/gone.pdf)` and `assets/gone.pdf` does not exist
+- **THEN** the answer holds no link for it
