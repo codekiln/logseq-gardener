@@ -309,4 +309,73 @@ if vim.fn.foldclosed(3) ~= -1 then
   fail("- Fruit folded again when the window came back to pages/Folded.md")
 end
 say("coming back to pages/Folded.md in the same window keeps - Fruit open")
+
+-- With a Markdown file of plain words open beside the journal, as a reader keeps a lesson open, blink.cmp
+-- lists no word from either window in a Logseq graph buffer. Logseq completes only pages, tags and
+-- properties, so Enter after a word starts a new block, and `[[` lists only the server's names.
+local beside = vim.fn.tempname() .. ".md"
+vim.fn.writefile({ "- Capture a thought, then nest your thoughts under it.", "- Capture-and-Nest-a-Thought" }, beside)
+vim.cmd("normal \\jj")
+if not vim.wait(20000, function()
+  return vim.api.nvim_buf_get_name(0):find("/journals/" .. today, 1, true) ~= nil
+end, 50) then
+  fail("\\jj from pages/Folded.md opened " .. vim.api.nvim_buf_get_name(0))
+end
+local journal = vim.api.nvim_get_current_win()
+vim.cmd.vsplit(vim.fn.fnameescape(beside))
+local beside_win = vim.api.nvim_get_current_win()
+vim.api.nvim_set_current_win(journal)
+vim.api.nvim_buf_set_lines(0, 0, -1, false, { "- " })
+vim.api.nvim_win_set_cursor(0, { 1, 0 })
+local blink = require("blink.cmp")
+-- Appends `text` to the journal's current line one key every 200 milliseconds, as a reader types,
+-- waits up to 3 seconds for blink.cmp's menu, then types `finish`, which ends insert mode. Returns
+-- the menu's items as they stood before `finish`.
+local function type_and_wait(text, finish)
+  local keys, typed, waited, items = vim.split(text, ""), 0, 0, {}
+  local timer = assert(vim.uv.new_timer())
+  timer:start(200, 200, vim.schedule_wrap(function()
+    if typed < #keys then
+      typed = typed + 1
+      vim.api.nvim_feedkeys(keys[typed], "t", false)
+      return
+    end
+    waited = waited + 200
+    if timer:is_active() and (blink.is_menu_visible() or waited >= 3000) then
+      timer:stop()
+      items = blink.is_menu_visible() and blink.get_items() or {}
+      vim.api.nvim_input(finish)
+    end
+  end))
+  vim.api.nvim_feedkeys("A", "ntx!", false)
+  timer:close()
+  return items
+end
+local words = {}
+for _, item in ipairs(type_and_wait("Capture a thought", "<CR>Nest it<Esc>")) do
+  words[#words + 1] = ("%s from %s"):format(item.label, item.source_id)
+end
+if #words > 0 then
+  fail("after `thought` in the journal, blink.cmp's menu lists " .. table.concat(words, ", "))
+end
+after = vim.api.nvim_buf_get_lines(0, 0, -1, false)
+if not vim.deep_equal(after, { "- Capture a thought", "- Nest it" }) then
+  fail("Enter after `thought`, with a Markdown file of words beside the journal, left\n" .. table.concat(after, "\n"))
+end
+say("with a Markdown file of words beside the journal, Enter after `thought` starts a new block")
+local labels, from_lsp = {}, true
+for _, item in ipairs(type_and_wait(" and read [[Rec", "<C-e><Esc>")) do
+  labels[#labels + 1] = item.label
+  from_lsp = from_lsp and item.source_id == "lsp"
+end
+if not vim.list_contains(labels, "Recipes") or not from_lsp then
+  fail("after `[[Rec` in the journal, blink.cmp's menu lists " .. vim.inspect(labels))
+end
+say("after `[[Rec` in the journal, the menu lists only the server's page names, Recipes among them")
+-- The Markdown file beside the journal is outside the graph, so it keeps blink.cmp's Buffer source.
+vim.api.nvim_set_current_win(beside_win)
+if require("blink.cmp.config").sources.providers.buffer.enabled() ~= true then
+  fail("blink.cmp's Buffer source is off in a Markdown file outside a Logseq graph")
+end
+say("blink.cmp's Buffer source is on in a Markdown file outside a Logseq graph")
 vim.cmd("qall!")

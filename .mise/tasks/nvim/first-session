@@ -273,21 +273,22 @@ on_page "$lesson05"
 type_text ':setlocal winfixbuf'; send Enter
 send C-w h
 on_page "lsg.md"
-# With lesson 05 visible, the completion menu lists words from lesson 05, and Enter picks one instead
-# of starting a block. Lesson 05 doesn't cover that yet: issue #1387, Lesson 05: Enter accepts a
-# completion instead of starting a block when the lesson is open beside the journal. Close the split
-# until lesson 05 does.
-type_text ':only'; send Enter
-sleep 0.5
 echo "lesson 04: za and :edit! on the recall answers, then :qa and lesson 05 in a split beside a page of the graph"
 
-# Lesson 05: today's journal, a thought, a nested thought.
+# Lesson 05: today's journal, the days around it, an outline, a wrapped block and :wall.
 send Escape
 sleep 1
+today=$(date +%Y_%m_%d)
+tomorrow=$(date -d tomorrow +%Y_%m_%d)
 type_text '\jj'
-await "$(date +%Y_%m_%d).md"
+on_page "$today.md"
 # A new buffer gets its language server a moment after it opens.
 sleep 4
+type_text ']j'
+on_page "$tomorrow.md"
+type_text '[j'
+on_page "$today.md"
+sleep 1
 type_text 'ACapture a thought'
 sleep 1
 await "- Capture a thought"
@@ -297,6 +298,66 @@ send Tab
 sleep 1
 type_text 'Nest this under it'
 sleep 1
+send Enter
+sleep 1
+send S-Tab
+sleep 1
+long='Keep a long thought in one block, even when it runs past the right edge of the window'
+type_text "$long"
+sleep 1
+send Escape
+sleep 0.5
+on_line "- $long"
+type_text '2k'; sleep 0.5
+on_line "- Capture a thought"
+send M-j; sleep 1
+[ "$(expr 'getline(1)')" = "- $long" ] || fail "Alt-j didn't move - Capture a thought below the long thought: $(expr 'getline(1)')"
+[ "$(expr 'getline(2)')" = "- Capture a thought" ] || fail "after Alt-j line 2 is: $(expr 'getline(2)')"
+[ "$(expr 'getline(3)')" = $'\t- Nest this under it' ] || fail "Alt-j didn't move - Nest this under it with its parent: $(expr 'getline(3)')"
+send M-k; sleep 1
+[ "$(expr 'getline(1)')" = "- Capture a thought" ] || fail "Alt-k didn't move - Capture a thought back to the top: $(expr 'getline(1)')"
+[ "$(expr 'getline(2)')" = $'\t- Nest this under it' ] || fail "after Alt-k line 2 is: $(expr 'getline(2)')"
+[ "$(expr 'getline(3)')" = "- $long" ] || fail "after Alt-k line 3 is: $(expr 'getline(3)')"
+send G; sleep 0.5
+on_line "- $long"
+type_text 'gqq'; sleep 1
+[ "$(expr 'getline(3)')" = "- Keep a long thought in one block, even when it runs past the right edge of" ] \
+  || fail "gqq broke the long thought as: $(expr 'getline(3)') / $(expr 'getline(4)')"
+[ "$(expr 'getline(4)')" = "  the window" ] || fail "gqq's second line is: $(expr 'getline(4)')"
+type_text ':wall'; send Enter
+sleep 1
+# Lesson 05 quotes this message; LazyVim's shortmess leaves out Neovim's "written".
+case "$(expr 'execute("messages")')" in
+  *"/journals/$today.md\" [New] 4L, 132B"*) echo ":wall says: [New] 4L, 132B" ;;
+  *) fail ":wall's message isn't the one lesson 05 quotes: $(expr 'execute("messages")' | tail -1)" ;;
+esac
+[ -e "$graph/journals/$tomorrow.md" ] && fail "stepping to tomorrow with ]j and then :wall saved a file for tomorrow"
+echo "lesson 05: \\jj, [j and ]j, Enter, Tab, Shift-Tab, Alt-k and Alt-j, gqq and :wall all work"
+# The end of lesson 05: move to the lesson's window, check a recall answer with za and put the page back
+# with :edit!, then open lesson 06 there with :edit!.
+lesson06=lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___06-Link-a-Page-Follow-It-and-Come-Back.md
+send C-w l
+on_page "$lesson05"
+type_text '/Which keymap opens tomorrow'; send Enter
+sleep 0.5
+send j; send z a
+sleep 0.5
+[ "$(expr '&modified')" = 1 ] || fail "za on a lesson 05 recall answer didn't change the page"
+type_text ':edit!'; send Enter
+sleep 0.5
+[ "$(expr '&modified')" = 0 ] || fail ":edit! after lesson 05's recall answers left the page modified"
+type_text ":edit! %:h/$lesson06"; send Enter
+on_page "$lesson06"
+[ "$(expr "fnamemodify(bufname(winbufnr(winnr('h'))), ':t')")" = "$today.md" ] || fail "after :edit! the left window shows $(expr "bufname(winbufnr(winnr('h')))"), not today's journal"
+send C-w h
+on_page "$today.md"
+echo "lesson 05's ending: Ctrl-w l and :edit! open lesson 06 in the lesson's window, beside today's journal"
+# Lesson 06 starts on - Nest this under it, as its step 1 says.
+type_text '/Nest this under it$'; send Enter
+sleep 0.5
+on_line "	- Nest this under it"
+type_text 'A'
+sleep 0.5
 
 # Lesson 06: complete a link, link a new page, follow it and come back.
 # The menu follows each letter, so type the name at a person's pace; a script's burst can outrun it.
@@ -326,7 +387,7 @@ type_text ':qa'; send Enter
 sleep 1
 
 journal=$(ls "$graph"/journals/"$(date +%Y_%m_%d)".md)
-want_journal=$'- Capture a thought\n\t- Nest this under it and read [[lsg/How-To/Install-with-mise]] and plan [[Weekend Plan]]'
+want_journal=$'- Capture a thought\n\t- Nest this under it and read [[lsg/How-To/Install-with-mise]] and plan [[Weekend Plan]]\n- Keep a long thought in one block, even when it runs past the right edge of\n  the window'
 [ "$(cat "$journal")" = "$want_journal" ] || fail "the journal holds: $(cat -A "$journal")"
 echo "the journal holds the nested thought and both links"
 [ "$(cat "$graph/pages/Weekend Plan.md")" = "- Find a quiet hour" ] || fail "Weekend Plan.md holds: $(cat -A "$graph/pages/Weekend Plan.md")"

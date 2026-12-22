@@ -118,6 +118,13 @@ local function has_folds(win, buf)
   end)
 end
 
+-- Whether the window takes its folds from the server's ranges. LazyVim sets Tree-sitter's
+-- `foldexpr` on `FileType`, and until the plugin's own setting follows, `foldclose` has no fold
+-- to close.
+local function folds_with_server(win)
+  return vim.wo[win].foldmethod == "expr" and vim.wo[win].foldexpr:find("vim.lsp.foldexpr", 1, true) ~= nil
+end
+
 -- Once the last folding answer is for the buffer as it is now, close the server's `region`
 -- folds in each window on the list. The server marks the fold of each block that has a
 -- `collapsed:: true` line with the kind `region`.
@@ -128,9 +135,13 @@ local function close_collapsed(buf)
   for win, shown in pairs(to_close) do
     if not vim.api.nvim_win_is_valid(win) or vim.api.nvim_win_get_buf(win) ~= shown then
       to_close[win] = nil
-    elseif shown == buf and has_folds(win, buf) then
-      to_close[win] = nil
-      vim.lsp.foldclose("region", win)
+    elseif shown == buf and folds_with_server(win) and has_folds(win, buf) then
+      -- `foldclose` raises E490 on a line that has no fold yet, so keep the window on the list
+      -- when it fails and try again on the next answer. An error in a scheduled callback would
+      -- stop Neovim at the hit-enter prompt.
+      if pcall(vim.lsp.foldclose, "region", win) then
+        to_close[win] = nil
+      end
     end
   end
 end

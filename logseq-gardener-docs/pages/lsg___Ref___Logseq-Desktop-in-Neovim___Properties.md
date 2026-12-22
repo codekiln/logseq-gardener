@@ -2,7 +2,7 @@ tags:: [[Diataxis/Reference]]
 see-also:: [[lsg/Ref/Logseq-Desktop-in-Neovim]], [[lsg/Ref/Neovim-Cheat-Sheet]], [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]]
 
 - # Properties
-	- Each row below takes something you do with properties in Logseq Desktop 0.10.15 and gives the key that does it in LazyVim with `lsg`. A property is a `key:: value` line under a block's first line or at the top of a page. The keys assume the setup in [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], with `\` as the local leader.
+	- Find what you do with properties in Logseq Desktop 0.10.15 in the table below, and that row gives the key that does the same in LazyVim with `lsg`. A property is a `key:: value` line under a block's first line or at the top of a page. The keys assume the setup in [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], with `\` as the local leader.
 	- ## Features
 		- | Feature | Logseq Desktop | Neovim with lsg | Status | Learn it |
 		  | --- | --- | --- | --- | --- |
