@@ -23,7 +23,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]]
 		- 05 Capture and Nest a Thought: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/05-Capture-and-Nest-a-Thought]]
 			- Practice: write today's note.
 			- Covers: `\jj`, `\jy`, `\jt`, `]j`, `[j`, `:Lsg journal`, `<CR>`, `o`, `<Tab>`, `<S-Tab>`, `<A-j>`, `<A-k>`, `gq`, `:wall`
-		- 06 Link the Things You Keep, being rewritten: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/06-Link-a-Page-Follow-It-and-Come-Back]]
+		- 06 Link the Things You Keep: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/06-Link-the-Things-You-Keep]]
 			- Practice: connect a note to a project or a person.
 			- Covers: `[[`, `ar`, `ir`, `]r`, `[r`, `\yl`, `\l`
 		- 07 Tag and Reference Blocks (planned)
@@ -127,13 +127,13 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]]
 		- 33. Where does the reader read the lesson?
 			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: the book's two parts, Navigate and Write, at the top of this page, with one reading layout for each part on the landing page.
 		- 34. "Weekend Plan" means nothing to a reader
-			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: lesson 06, planned as the rewrite of today's lesson 03, which will link a project and a person a reader would keep, with the reason. Today's lesson 03 still links Weekend Plan.
+			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/06-Link-the-Things-You-Keep]], which links a project and a person from today's journal and says why: `gr` on either page leads back to the day.
 		- 35. Navigation depends on a made-up page
 			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: the book's two parts, Navigate and Write, at the top of this page: Navigate moves around the lesson pages themselves.
 		- 36. "The indent is a tab, as Logseq writes it"
 			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: the term page [lsg/Logseq-Markdown](https://codekiln.github.io/logseq-gardener/lsg/Logseq-Markdown/) states the rule, and the phrase is in the list [Phrases codekiln rejected](https://github.com/codekiln/logseq-gardener/blob/main/experiments/neovim-tutorial/book-style.md#phrases-codekiln-rejected), which `mise run docs:check` enforces.
 		- 37. Show namespace completion part by part
-			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: lesson 06, planned as the rewrite of today's lesson 03, which will show namespace completion part by part.
+			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/06-Link-the-Things-You-Keep]], whose step 3 types `[[lsg/`, then `How`, then `-To/Ins`, and shows the menu after each part.
 		- 38. Logseq pages first, Tutor later, one source, phases
 			- From [Issue #1197 · Take the lsg tutorial inside Neovim with :Tutor lsg](https://github.com/codekiln/logseq-gardener/issues/1197). Answered by: the book's two parts, Navigate and Write, at the top of this page; `:Tutor lsg` is listed under Outside the Book.
 		- 39. Recall questions should become flashcards
@@ -183,7 +183,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]]
 		- 61. "Telling a person that the defaults feel sensible is pointless."
 			- codekiln said this to an agent session on 2026-12-18. Answered by: lesson 01 mentions defaults only to ask for feedback on them, and the phrase is in the list [Phrases codekiln rejected](https://github.com/codekiln/logseq-gardener/blob/main/experiments/neovim-tutorial/book-style.md#phrases-codekiln-rejected), which `mise run docs:check` enforces.
 		- 62. "do menus as things in the universe "make offerings?" then don't use a verb phrase like "nothing to offer" on a menu."
-			- codekiln said this to an agent session on 2026-12-18. Answered by: "nothing to offer" is in the list [Phrases codekiln rejected](https://github.com/codekiln/logseq-gardener/blob/main/experiments/neovim-tutorial/book-style.md#phrases-codekiln-rejected), which `mise run docs:check` enforces, with the rule in entry 30, give each sentence a subject that can do its verb; lesson 06 says what the menu lists.
+			- codekiln said this to an agent session on 2026-12-18. Answered by: "nothing to offer" is in the list [Phrases codekiln rejected](https://github.com/codekiln/logseq-gardener/blob/main/experiments/neovim-tutorial/book-style.md#phrases-codekiln-rejected), which `mise run docs:check` enforces, with the rule in entry 30, give each sentence a subject that can do its verb; [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/06-Link-the-Things-You-Keep]] says what the menu lists, and that it shows no entries for a name no page has.
 		- 63. "it seems like most of this could happen directly in the docs site that's not a clone and then you could have actual links, not fake links that are confusing non-formatted text"
 			- codekiln said this to an agent session on 2026-12-18. Answered by: Follow Links Between Pages becomes lesson 02, Follow a Link and Come Back, and the style rule [Write a page of the graph as a link](https://github.com/codekiln/logseq-gardener/blob/main/experiments/neovim-tutorial/book-style.md#write-a-page-of-the-graph-as-a-link): the lessons live in the docs graph with real links, so no step asks the reader to copy it.
 		- 64. "oh yeah, and if I click on a logseq page link, .. should that open a new buffer? i think that could be pretty cool."

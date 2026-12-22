@@ -83,7 +83,7 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Ref/Neovim-Cheat-
 		- ### Write
 			- In this part you write in your own graph, with the lesson open beside it, as the section Read the Lessons Beside Your Editor above describes.
 			- [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/05-Capture-and-Nest-a-Thought]]: open today's journal or any day's, write a thought, nest a second thought under it, move a thought with what's under it, and keep a long thought in one block.
-			- [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/06-Link-a-Page-Follow-It-and-Come-Back]]: complete a link to an existing page, link a page that does not exist yet, and follow it. Its steps work as written, and I'm rewriting it to match lessons 01 and 02.
+			- [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/06-Link-the-Things-You-Keep]]: link a project and a person from today's journal, pick a page's name a part at a time with `[[`, start a page by naming it, and step between links with `]r` and `[r`.
 			- 07 Tag and Reference Blocks, planned.
 			- 08 Track Tasks, planned.
 			- 09 Tend the Garden, planned.

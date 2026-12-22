@@ -11,7 +11,12 @@ command -v tmux >/dev/null || { echo "error: tmux is not installed" >&2; exit 1;
 # The LazyVim profile that `nvim:lazyvim-check` builds and keeps in target/.
 mise run nvim:lazyvim-check >/dev/null
 state="$root/target/lazyvim-check"
-work=$(mktemp -d "${TMPDIR:-/tmp}/lsg-first-session.XXXXXX")
+# blink.cmp moves a page up its menu after a person picks it, so start each run without the
+# picks of the last one, and the menu shows the order lesson 06 describes.
+rm -f "$state/state/nvim/blink/cmp/frecency.dat"
+# Under the cache folder, not /tmp, which can be held in memory.
+mkdir -p "${XDG_CACHE_HOME:-$HOME/.cache}/lsg-first-session"
+work=$(mktemp -d "${XDG_CACHE_HOME:-$HOME/.cache}/lsg-first-session/run.XXXXXX")
 graph="$work/graph"
 cp -R "$root/logseq-gardener-docs" "$graph"
 # The docs graph keeps a project log in journals/, which may already hold today.
@@ -24,8 +29,11 @@ cleanup() {
 trap cleanup EXIT
 keep="${usage_keep:-}"
 
-env_prefix="PATH='$root/target/release':\$PATH XDG_CONFIG_HOME='$state/config' XDG_DATA_HOME='$state/data' XDG_CACHE_HOME='$state/cache' XDG_STATE_HOME='$state/state'"
-tmux -L "$sock" new-session -d -s t -x 150 -y 45 -c "$graph" "bash --noprofile --norc"
+# LazyVim reads its own folders from XDG_*, and mise would read them too: keep mise on its real
+# folders, so the nvim shim finds its installs and the configs you trusted, and asks nothing.
+mise_dirs="MISE_DATA_DIR='${MISE_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/mise}' MISE_CACHE_DIR='$(mise cache path)' MISE_STATE_DIR='${MISE_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/mise}' MISE_CONFIG_DIR='${MISE_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/mise}'"
+env_prefix="$mise_dirs PATH='$root/target/release':\$PATH XDG_CONFIG_HOME='$state/config' XDG_DATA_HOME='$state/data' XDG_CACHE_HOME='$state/cache' XDG_STATE_HOME='$state/state'"
+tmux -L "$sock" -f /dev/null new-session -d -s t -x 150 -y 45 -c "$graph" "bash --noprofile --norc"
 send() { tmux -L "$sock" send-keys -t t "$@"; }
 type_text() { tmux -L "$sock" send-keys -t t -l "$1"; }
 screen() { tmux -L "$sock" capture-pane -t t -p; }
@@ -279,7 +287,7 @@ echo "lesson 04: za and :edit! on the recall answers, then :qa and lesson 05 in 
 send Escape
 sleep 1
 today=$(date +%Y_%m_%d)
-tomorrow=$(date -d tomorrow +%Y_%m_%d)
+tomorrow=$(date -d tomorrow +%Y_%m_%d 2>/dev/null || date -v+1d +%Y_%m_%d)
 type_text '\jj'
 on_page "$today.md"
 # A new buffer gets its language server a moment after it opens.
@@ -300,7 +308,7 @@ type_text 'Nest this under it'
 sleep 1
 send Enter
 sleep 1
-send S-Tab
+send BTab
 sleep 1
 long='Keep a long thought in one block, even when it runs past the right edge of the window'
 type_text "$long"
@@ -335,7 +343,7 @@ esac
 echo "lesson 05: \\jj, [j and ]j, Enter, Tab, Shift-Tab, Alt-k and Alt-j, gqq and :wall all work"
 # The end of lesson 05: move to the lesson's window, check a recall answer with za and put the page back
 # with :edit!, then open lesson 06 there with :edit!.
-lesson06=lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___06-Link-a-Page-Follow-It-and-Come-Back.md
+lesson06=lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___06-Link-the-Things-You-Keep.md
 send C-w l
 on_page "$lesson05"
 type_text '/Which keymap opens tomorrow'; send Enter
@@ -352,43 +360,147 @@ on_page "$lesson06"
 send C-w h
 on_page "$today.md"
 echo "lesson 05's ending: Ctrl-w l and :edit! open lesson 06 in the lesson's window, beside today's journal"
-# Lesson 06 starts on - Nest this under it, as its step 1 says.
-type_text '/Nest this under it$'; send Enter
+# Lesson 06 starts at the end of today's journal, as its step 1 says.
+send G
 sleep 0.5
-on_line "	- Nest this under it"
-type_text 'A'
-sleep 0.5
+on_line "  the window"
+# Save the screen as `name` when FIRST_SESSION_SHOTS names a folder, so a writer can compare the
+# lesson's text with the screen.
+shot() { if [ -n "${FIRST_SESSION_SHOTS:-}" ]; then mkdir -p "$FIRST_SESSION_SHOTS"; screen > "$FIRST_SESSION_SHOTS/$1.txt"; fi; }
+# The menu follows each letter, so type at a person's pace; a script's burst can outrun it.
+slowly() {
+  local i
+  for ((i = 0; i < ${#1}; i++)); do type_text "${1:i:1}"; sleep 0.2; done
+}
 
-# Lesson 06: complete a link, link a new page, follow it and come back.
-# The menu follows each letter, so type the name at a person's pace; a script's burst can outrun it.
-type_text ' and read [['
-for letter in I n s t a l l ' ' w i t h; do type_text "$letter"; sleep 0.2; done
-await "lsg/How-To/Install-with-mise"
+# Lesson 06, step 1: link a project with the [[ menu.
+type_text 'o'
+sleep 0.5
+[ "$(expr 'getline(".")')" = '- ' ] || send BTab
+sleep 0.5
+type_text 'Plan the next step for '
+slowly '[[lsg'
+await "lsg/Tutorial"
+shot 06-1-menu
 send Enter
 sleep 0.5
-type_text ' and plan [[Weekend Plan'
+# Step 2: a person no page names yet.
+type_text ' with '
+slowly '[[Person/'
 sleep 1
+shot 06-2-person-prefix
+slowly 'Sam-Rivera'
+sleep 1
+shot 06-2-person-name
 send Escape
+sleep 0.5
+on_line "- Plan the next step for [[lsg]] with [[Person/Sam-Rivera]]"
+# Step 3: complete a name part by part.
+type_text 'A'
+sleep 0.3
+send Enter
+sleep 0.5
+send Tab
+sleep 0.3
+type_text 'Read '
+slowly '[[lsg/'
+await "lsg/Block"
+shot 06-3-lsg
+slowly 'How'
+await "lsg/How-To/Run-a-Release"
+shot 06-3-how
+slowly '-To/Ins'
+await "lsg/How-To/Install-a-Release-Archive"
+shot 06-3-ins
+send Enter
+sleep 0.5
+type_text ' first'
+send Escape
+sleep 0.5
+on_line $'\t- Read [[lsg/How-To/Install-with-mise]] first'
+# Step 4: peek at the person's page, make it, and come back.
+type_text 'k$F/'
 sleep 0.5
 send K
 await "This page has no file"
+shot 06-4-hover
 send Escape
 sleep 0.5
 send g d
-sleep 1.5
-type_text 'AFind a quiet hour'
+on_page "Person___Sam-Rivera.md"
+sleep 2
+shot 06-4-new-page
+type_text 'AWorks with me on '
+slowly '[[lsg'
+await "lsg/Tutorial"
+sleep 1
+shot 06-4-menu
+# blink.cmp put the page picked last, in step 3, at the top; Ctrl-n moves down to lsg.
+send C-n
+sleep 0.5
+send Enter
 sleep 0.5
 send Escape
+sleep 0.5
 send C-o
+on_page "$today.md"
+on_line "[[Person/Sam-Rivera]]"
+# Step 5: step between the links.
+send 0
+sleep 0.3
+type_text ']r'
 sleep 1
+shot 06-5-next
+[ "$(expr 'mode()')" = v ] || fail "]r left the mode at $(expr 'mode()'), not visual"
+[ "$(expr 'getline("v")[col("v")-1:col(".")-1]')" = "[[lsg]]" ] || fail "]r selected $(expr 'getline("v")[col("v")-1:col(".")-1]')"
+type_text ']r'
+sleep 1
+[ "$(expr 'getline("v")[col("v")-1:col(".")-1]')" = "[[Person/Sam-Rivera]]" ] || fail "the second ]r selected $(expr 'getline("v")[col("v")-1:col(".")-1]')"
+type_text ']r'
+sleep 1
+[ "$(expr 'getline("v")[col("v")-1:col(".")-1]')" = "[[lsg/How-To/Install-with-mise]]" ] || fail "the third ]r selected $(expr 'getline("v")[col("v")-1:col(".")-1]')"
+type_text '[r'
+sleep 1
+[ "$(expr 'getline("v")[col("v")-1:col(".")-1]')" = "[[Person/Sam-Rivera]]" ] || fail "[r selected $(expr 'getline("v")[col("v")-1:col(".")-1]')"
+send Escape
+sleep 0.5
+# Step 6: yar and yir.
+type_text 'yar'
+sleep 1
+[ "$(expr 'getreg("\"")')" = "[[Person/Sam-Rivera]]" ] || fail "yar copied $(expr 'getreg("\"")')"
+type_text 'yir'
+sleep 1
+[ "$(expr 'getreg("\"")')" = "Person/Sam-Rivera" ] || fail "yir copied $(expr 'getreg("\"")')"
+# Step 7: \yl and \l.
+type_text '\yl'
+sleep 1
+shot 06-7-copied
+[ "$(expr 'getreg("\"")')" = "[[Person/Sam-Rivera]]" ] || fail "\\yl copied $(expr 'getreg("\"")')"
+# A notification at the top right says what \yl copied.
+await "Copied"
+sleep 1
+type_text '\l'
+await "Copy its reference"
+sleep 1
+shot 06-7-menu
+send Escape
+sleep 0.5
+send Escape
+sleep 0.5
+# Step 8: save both files; the last message names the new page's file.
 type_text ':wall'; send Enter
 sleep 1
+shot 06-8-wall
+case "$(expr 'execute("messages")')" in
+  *"/pages/Person___Sam-Rivera.md\" [New]"*) echo ":wall says: pages/Person___Sam-Rivera.md [New]" ;;
+  *) fail ":wall's message isn't the one lesson 06 quotes: $(expr 'execute("messages")' | tail -1)" ;;
+esac
 type_text ':qa'; send Enter
 sleep 1
 
 journal=$(ls "$graph"/journals/"$(date +%Y_%m_%d)".md)
-want_journal=$'- Capture a thought\n\t- Nest this under it and read [[lsg/How-To/Install-with-mise]] and plan [[Weekend Plan]]\n- Keep a long thought in one block, even when it runs past the right edge of\n  the window'
+want_journal=$'- Capture a thought\n\t- Nest this under it\n- Keep a long thought in one block, even when it runs past the right edge of\n  the window\n- Plan the next step for [[lsg]] with [[Person/Sam-Rivera]]\n\t- Read [[lsg/How-To/Install-with-mise]] first'
 [ "$(cat "$journal")" = "$want_journal" ] || fail "the journal holds: $(cat -A "$journal")"
-echo "the journal holds the nested thought and both links"
-[ "$(cat "$graph/pages/Weekend Plan.md")" = "- Find a quiet hour" ] || fail "Weekend Plan.md holds: $(cat -A "$graph/pages/Weekend Plan.md")"
-echo "pages/Weekend Plan.md holds the new line"
+echo "the journal holds the project, the person and the page completed part by part"
+[ "$(cat "$graph/pages/Person___Sam-Rivera.md")" = "- Works with me on [[lsg]]" ] || fail "Person___Sam-Rivera.md holds: $(cat "$graph/pages/Person___Sam-Rivera.md")"
+echo "lesson 06: [[ completion part by part, K and gd on a new page, ]r and [r, yar and yir, \\yl, \\l and :wall all work"
