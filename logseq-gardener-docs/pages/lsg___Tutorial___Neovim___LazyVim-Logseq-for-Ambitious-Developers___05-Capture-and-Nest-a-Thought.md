@@ -97,7 +97,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				  ```
 			- The path starts with your graph's folder, and the file's name is today's date in your time zone. When today's journal already had blocks, the counts are larger and `[New]` doesn't appear.
 			- That file is the whole journal. It's plain Markdown in your graph's `journals/` folder, so you can read it in any editor, search it with `grep` and keep it in Git, and Logseq shows the same blocks when it opens the graph.
-			- Keep these blocks; in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/06-Link-a-Page-Follow-It-and-Come-Back]] you link them to the pages they're about.
+			- Keep this journal open; in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/06-Link-the-Things-You-Keep]] you add blocks to it that link a project and a person.
 	- ## What You've Learned
 		- You can now get to any day's journal and write in it as an outline. `\jj` opens today's journal, and `[j` and `]j` step through the days. Enter starts the next block, `Tab` and `Shift-Tab` nest and lift it, `Alt-k` and `Alt-j` move it with its children, `gqq` wraps it, and `:wall` saves.
 		- Press `Ctrl-w l` (Vim) to move to this lesson's window. Answer from memory, then press `za` (Vim) on an `Answer` to check, as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/04-Find-a-Page-a-Keymap-and-a-Fold]]. `za` changes this page, so run `:edit!` (Vim) when you've checked them.
@@ -117,4 +117,4 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				- Answer
 				  collapsed:: true
 					- `Alt-k` (logseq-gardener). `Alt-j` moves it down.
-		- Next you'll link these thoughts to a page you already have and to a new page you make by naming it, then follow a link and come back. In this lesson's window, run `:edit! %:h/lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___06-Link-a-Page-Follow-It-and-Come-Back.md` to open [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/06-Link-a-Page-Follow-It-and-Come-Back]] in this window. You set `winfixbuf` on this window, so a plain `:edit` stops with `E1513: Cannot switch buffer. 'winfixbuf' is enabled`, and `:edit!` switches the page anyway ([`:help 'winfixbuf'`](https://neovim.io/doc/user/options.html#'winfixbuf')).
+		- Next you'll link a thought to a project you keep and to a person you work with, and start the person's page by naming it. In this lesson's window, run `:edit! %:h/lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___06-Link-the-Things-You-Keep.md` to open [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/06-Link-the-Things-You-Keep]] in this window. You set `winfixbuf` on this window, so a plain `:edit` stops with `E1513: Cannot switch buffer. 'winfixbuf' is enabled`, and `:edit!` switches the page anyway ([`:help 'winfixbuf'`](https://neovim.io/doc/user/options.html#'winfixbuf')).
