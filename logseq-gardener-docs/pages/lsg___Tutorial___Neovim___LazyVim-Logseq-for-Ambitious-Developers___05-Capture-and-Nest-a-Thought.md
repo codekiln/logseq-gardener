@@ -102,7 +102,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				  ```
 			- A heading block starts with `#` marks, one for each level, as a Markdown heading does, and Logseq shows its text in larger type.
 			- To skip the menu, type the level before the keymap, the way a count goes before a Vim command ([`:help count`](https://vimhelp.org/intro.txt.html#count)). Press `2\H`, and the line reads `- ## Capture a thought`. `\H` runs `:Lsg heading` (logseq-gardener), so `:Lsg heading 2` does the same. To set the heading of several blocks at once, select their lines with `V` (Vim) and press `\H`.
-			- After links, headings are what I write most in my own garden. I make the first block of each part of my day a heading and nest that part's blocks under it, so the day reads in sections and folds by them.
+			- After links, headings are what I write most in my own garden. I start each part of my day with a heading block and nest that part's blocks under it, so I can read the day section by section and close a section with `za` (Vim), as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/04-Find-a-Page-a-Keymap-and-a-Fold]].
 			- This thought doesn't start a section, so take the heading off: press `\H` again, type `None` and press Enter. The line reads `- Capture a thought` again.
 		- ### 7. Wrap a long thought
 			- Press `G` to put the cursor on `- Keep a long thought in one block`, then press `gqq` (Vim). `gq` is Vim's operator for formatting lines, and `gqq` formats the line under the cursor ([`:help gq`](https://vimhelp.org/change.txt.html#gq)); I know no mnemonic for its `q`. In a page of a graph, logseq-gardener breaks the line so it fits in 80 columns, and the next line starts two spaces right of the bullet:
