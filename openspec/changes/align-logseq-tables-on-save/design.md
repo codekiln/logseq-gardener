@@ -17,15 +17,13 @@ Each failure comes from a tool that doesn't read Logseq's Markdown: fences that 
 
 ### What Logseq does
 
-Logseq 0.10.15 saves a table as typed. It has no command that aligns a table's columns, so this formatter is a LazyVim addition, and the audit row says so.
+Logseq 0.10.15 saves a table as typed. It has no command that aligns a table's columns, so this formatter is a LazyVim addition, and the Tables row of [lsg/Ref/Logseq-Desktop-in-Neovim/Outline-Editing](../../../logseq-gardener-docs/pages/lsg___Ref___Logseq-Desktop-in-Neovim___Outline-Editing.md) marks it as one.
 
 Logseq reads a table row as cells between pipes, and splits on every `|`, including one inside `[[...]]`, inside inline code and after a backslash. lsdoc does the same in `build_table_from_rows`, which calls `split('|')` on the row. A data row starts and ends with `|`.
 
 ### LazyVim's formatting convention
 
 LazyVim formats through conform.nvim, by way of `LazyVim.format`. `<leader>cf` formats the buffer or a selection. Format on save is on by default and follows `vim.g.autoformat` and the buffer's `vim.b.autoformat`, which `<leader>uf` and `<leader>uF` switch. conform reads its formatters for a filetype from `formatters_by_ft`. When an entry lists no formatter, conform falls back to the language server's `textDocument/formatting`, and an entry may name the one client to use. LazyVim's `lang.markdown` extra lists prettier, `markdownlint-cli2` and `markdown-toc` for Markdown. `markdownlint-cli2 --fix` replaces Logseq's tabs with spaces, which is why the plugin's `keep_format` sets `vim.b.autoformat = false` in graph buffers today, and why `lsg lsp` advertises no formatting.
-
-So in LazyVim, a language server that advertises formatting is what conform runs when a filetype lists no formatter, and conform's `formatters_by_ft` decides which formatters run for a buffer.
 
 ## Goals / Non-Goals
 
@@ -55,7 +53,7 @@ The formatter parses the page with lsdoc and takes the source lines of each tabl
 
 Alternative: the prototype's regular expressions. They were written against one garden, so a table in a shape that garden lacks could be read differently from Logseq, while lsdoc is tested against Logseq's own parser.
 
-### Split cells as Logseq does, and leave a table alone where that would change its text
+### Split cells at every `|` as Logseq does, and leave a table as written when padding would change what Logseq shows
 
 A cell is the text between two pipes, trimmed of spaces, as Logseq reads it. When a row holds a `|` inside `[[...]]`, inside inline code or after a backslash, Logseq splits the cell there, while the writer meant one cell. Padding the split cells would put spaces inside the link or the code and change what it says. The formatter leaves such a table as written. The formatter also leaves a table as written when a row has no closing `|`, as a separator row sometimes has, or when the separator row holds a `+`. Rewriting either would change what Logseq shows.
 
@@ -75,7 +73,7 @@ In a buffer with the `lsg` client, the plugin adds a `BufWritePre` autocommand t
 
 `<leader>uP` sits under `<leader>u` beside LazyVim's own switches, as [Turn a Logseq feature into idiomatic LazyVim](../../../.rulesync/rules/logseq-to-lazyvim.md) asks for a display switch, and LazyVim and its extras map no `<leader>uP`; `mise run nvim:lazyvim-check` checks that. LazyVim's `<leader>uf` and `<leader>uF` already switch LazyVim's own format on save, which the plugin keeps off in graph buffers, so reusing either would make one key mean two things. P for page names what gets formatted, and still fits when a later formatter uses the same switch.
 
-The hook doesn't read `vim.b.autoformat`. That variable stays `false` in graph buffers under `keep_format`, so LazyVim's own save hook runs no Markdown formatter there, and a user's `FileType` autocommand that sets `vim.b.autoformat = false` for Markdown changes nothing for gardens. The issue's acceptance tests ask for both cases.
+The hook runs whatever `vim.b.autoformat` says, so tables line up in a garden page even where LazyVim's format on save is off: under `keep_format`, which turns it off to keep Logseq's tabs, and under a user's `FileType` autocommand that turns it off for all Markdown. The issue's acceptance tests ask for both cases.
 
 Alternative: set `vim.b.autoformat = true` when the client attaches and let LazyVim's save hook run conform, routed to `lsg`. It overrides a setting the user made on purpose, and it breaks again whenever Neovim reads the file afresh, because `FileType` runs again after the client attached. It also does nothing in Neovim without LazyVim.
 
