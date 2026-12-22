@@ -199,7 +199,7 @@ send C-o
 on_page "$lesson03"
 echo "lesson 03: gr from a link and from plain text, \\u and \\h all work"
 
-# Lesson 04: \p, \P, <Space>sk, <Space>ss, and the fold keys on the folded recall answers.
+# Lesson 04: \p, \P, <Space>sk, <Space>ss, \/, 1\/, and the fold keys on the folded recall answers.
 lesson04=lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___04-Find-a-Page-a-Keymap-and-a-Fold.md
 send G
 type_text '/04-Find'; send Enter
@@ -234,7 +234,28 @@ sleep 0.5
 send C-o
 on_page "$lesson04"
 sleep 1
-echo "lesson 04: \\p, \\P, <Space>sk and <Space>ss all work"
+# Lesson 04, step 5: \/ searches this page alone, and 1\/ searches the book's namespace.
+type_text '\/'
+# The picker's title is cut short at the left, so wait for its match count, 0/0, which shows before any text is typed.
+await "0/0"
+type_text 'Ctrl-o'
+await "Keymap-and-a-Fold.md:"
+screen | grep -qF "Links-Here.md:" && fail "\\/ on lesson 04 matched lesson 03, outside its namespace"
+send Escape; sleep 0.5; send Escape; sleep 0.5
+type_text '1\/'
+await "0/0"
+type_text 'Ctrl-o'
+await "Links-Here.md:"
+send Enter
+for _ in $(seq 1 50); do
+  [ "$(nvim --server "$nvim_sock" --remote-expr 'expand("%:t")' 2>/dev/null)" != "$lesson04" ] && break
+  sleep 0.2
+done
+[ "$(nvim --server "$nvim_sock" --remote-expr 'expand("%:t")' 2>/dev/null)" != "$lesson04" ] || fail "Enter in the 1\\/ picker stayed on lesson 04"
+send C-o
+on_page "$lesson04"
+sleep 1
+echo "lesson 04: \\p, \\P, <Space>sk, <Space>ss, \\/ and 1\\/ all work"
 # Lesson 04's folds: the recall answers open folded, zo and zc write collapsed::, :edit! puts the page back.
 expr() { nvim --server "$nvim_sock" --remote-expr "$1" 2>/dev/null; }
 # Wait up to 10 seconds for the line under the cursor's line to match the extended glob `pattern`:
