@@ -34,9 +34,15 @@ local expected = {
   ["\\a"] = "Priority A",
   ["\\b"] = "Priority B",
   ["\\c"] = "Priority C",
+  ["\\H"] = "Set heading (a count of 1-6 sets that level)",
   ["\\yl"] = "Copy link reference",
   ["\\l"] = "Link actions",
+  ["\\s"] = "Open link in a split beside",
+  ["<S-LeftMouse>"] = "Open the Shift-clicked Logseq link in a split",
   ["\\i"] = "Paste clipboard image",
+  ["]r"] = "Next Logseq link",
+  ["[r"] = "Previous Logseq link",
+  ["\\v"] = "View page in browser",
 }
 for lhs, desc in pairs(expected) do
   local map = vim.fn.maparg(lhs, "n", false, true)
@@ -44,15 +50,15 @@ for lhs, desc in pairs(expected) do
     fail(("%s in a Logseq graph buffer is %s, expected a buffer key %q"):format(lhs, vim.inspect(map), desc))
   end
 end
-for _, lhs in ipairs({ "\\t", "\\a" }) do
+for _, lhs in ipairs({ "\\t", "\\a", "\\H", "\\yr", "\\ye", "]r", "[r" }) do
   if vim.fn.maparg(lhs, "x") == "" then
     fail(lhs .. " has no visual-mode key")
   end
 end
-say("a Logseq graph buffer maps \\jj, \\jt, \\jy, ]j, [j, \\p, \\P, \\h, \\u, \\yr, \\ye, \\yl, \\l, \\t, \\a, \\b, \\c and \\i, with their descriptions")
+say("a Logseq graph buffer maps \\jj, \\jt, \\jy, ]j, [j, \\p, \\P, \\h, \\u, \\yr, \\ye, \\yl, \\l, \\s, Shift-click, \\t, \\a, \\b, \\c, \\H, \\i, \\v, ]r and [r, with their descriptions")
 
 local names = vim.fn.getcompletion("Lsg ", "cmdline")
-local want = { "journal", "page", "hierarchy", "unlinked", "status", "ref", "embed", "task", "priority", "image", "zoom" }
+local want = { "journal", "page", "hierarchy", "unlinked", "status", "ref", "embed", "task", "priority", "heading", "split", "image", "cards", "preview", "zoom" }
 if not vim.deep_equal(names, want) then
   fail(":Lsg completes to " .. vim.inspect(names))
 end
@@ -160,4 +166,30 @@ if #warnings ~= 1 or not warnings[1].message:find("lsg.unlinkedReferences", 1, t
   fail(":Lsg unlinked with an older lsg notified " .. vim.inspect(warnings))
 end
 say("with an lsg that lacks lsg.unlinkedReferences, :Lsg unlinked warns: " .. warnings[1].message)
+
+-- :Lsg preview starts `lsg preview` and opens the page's address, which leads to the page.
+local opened = {}
+local ui_open = vim.ui.open
+vim.ui.open = function(url)
+  table.insert(opened, url)
+  return nil, nil
+end
+vim.cmd.buffer(garden_buf)
+vim.cmd("Lsg preview")
+if not vim.wait(20000, function()
+  return #opened > 0
+end, 50) then
+  fail(":Lsg preview opened no address; the server said " .. vim.inspect(require("lsg.preview").servers))
+end
+vim.ui.open = ui_open
+local url = opened[1]
+if not url:find("^http://127%.0%.0%.1:%d+/_lsg/open%?file=") or not url:find("Recipes.md", 1, true) then
+  fail(":Lsg preview opened " .. url)
+end
+local page = vim.system({ "curl", "-sS", "-L", "-w", "\n%{url_effective}", url }, { text = true }):wait()
+if page.code ~= 0 or not page.stdout:find("<h1>Recipes</h1>", 1, true) or not page.stdout:find("/Recipes/\n?$") then
+  fail("the preview address answered " .. vim.inspect(page))
+end
+require("lsg.preview").stop()
+say(":Lsg preview opened " .. url .. ", which leads to the page Recipes/ rendered as lsg publish renders it")
 vim.cmd("qall!")

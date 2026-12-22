@@ -23,16 +23,36 @@ M.defaults = {
     priority_a = "<localleader>a",
     priority_b = "<localleader>b",
     priority_c = "<localleader>c",
+    -- H for heading; `h` opens the pages under this page. `2\H` sets heading 2.
+    heading = "<localleader>H",
     link_inside = "ir",
     link_around = "ar",
+    -- O for outline: a Logseq block, beside LazyVim's `io` and `ao` for a code block. `iO` takes
+    -- the block alone and `aO` the block with its children.
+    block_inside = "iO",
+    block_around = "aO",
+    link_next = "]r",
+    link_previous = "[r",
     copy_link = "<localleader>yl",
     link_menu = "<localleader>l",
+    -- A click on a link opens it, as Logseq does. Set on the button's release, so a drag that
+    -- starts on a link still selects text.
+    link_click = "<LeftRelease>",
+    -- s: Logseq's right sidebar, and the split that takes its place. Opens the link under the
+    -- cursor beside the page. Shift-click does the same, as it does in Logseq.
+    link_split = "<localleader>s",
+    link_shift_click = "<S-LeftMouse>",
     -- Switches beside LazyVim's own under `<leader>u`. X crosses out: the line through finished
     -- tasks. H: Logseq's highlights. The page counts on namespace pages have no key by default.
     toggle_strikethrough = "<leader>uX",
     toggle_highlight = "<leader>uH",
     toggle_codelens = false,
+    -- P for page: format the Logseq page on save, which today aligns its tables.
+    toggle_format = "<leader>uP",
     image = "<localleader>i",
+    cards = "<localleader>f",
+    -- v: view the page in a browser.
+    preview = "<localleader>v",
     -- z zooms, as Vim's z keys fold: show only the block under the cursor, then Z to step back out.
     zoom_in = "<localleader>z",
     zoom_out = "<localleader>Z",
@@ -48,8 +68,12 @@ M.defaults = {
   -- Draw a line through the first line of a DONE, CANCELED or CANCELLED block, as Logseq does.
   -- `false` removes the line in every Markdown buffer. Deprecated code in other languages keeps it.
   strikethrough = true,
-  -- Save a Logseq page without LazyVim's Markdown formatter.
+  -- Save a Logseq page without LazyVim's Markdown formatters, which replace Logseq's tabs with
+  -- spaces, and make LazyVim's `<leader>cf` format the page with `lsg lsp` alone.
   keep_format = true,
+  -- Format a Logseq page with `lsg lsp` before each save: line up the columns of its tables and
+  -- leave every other line as written. Works whatever `vim.b.autoformat` says.
+  format = true,
   -- Logseq's outline keys: new blocks from Enter, Tab and Shift+Tab, Alt+j and Alt+k, and `gq`.
   editing = true,
   -- Turn off blink.cmp's Path source in a Logseq graph buffer, where the server completes asset links.
@@ -106,6 +130,12 @@ function M.setup(opts)
       end
     end
   end
+  vim.api.nvim_create_autocmd("VimLeavePre", {
+    group = M.group,
+    callback = function()
+      require("lsg.preview").stop()
+    end,
+  })
   vim.api.nvim_create_autocmd("LspAttach", {
     group = M.group,
     callback = function(args)
@@ -114,6 +144,7 @@ function M.setup(opts)
         require("lsg.keys").attach(client, args.buf, M.config.keys)
         require("lsg.toggle").attach(args.buf, M.config.keys)
         require("lsg.display").attach(client, args.buf, M.config)
+        require("lsg.format").attach(client, args.buf, M.config)
       end
     end,
   })

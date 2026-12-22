@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.171](https://github.com/codekiln/logseq-gardener/compare/v0.0.170...v0.0.171) - 2026-12-22
+
+### Added
+
+- *(nvim)* copy references and embeds and set headings for every block of a visual selection (#1480)
+
+## [0.0.165](https://github.com/codekiln/logseq-gardener/compare/v0.0.164...v0.0.165) - 2026-12-22
+
+### Added
+
+- align Markdown tables in Logseq pages on save (#1438)
+
+## [0.0.161](https://github.com/codekiln/logseq-gardener/compare/v0.0.160...v0.0.161) - 2026-12-22
+
+### Added
+
+- *(nvim)* review a Logseq flashcard deck from LazyVim (#1428)
+
+## [0.0.158](https://github.com/codekiln/logseq-gardener/compare/v0.0.157...v0.0.158) - 2026-12-21
+
+### Added
+
+- *(nvim)* step between the Logseq links in a buffer with ]r and [r (#1395)
+
 ## [0.0.153](https://github.com/codekiln/logseq-gardener/compare/v0.0.152...v0.0.153) - 2026-12-20
 
 ### Added

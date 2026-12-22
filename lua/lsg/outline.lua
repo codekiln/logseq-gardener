@@ -256,6 +256,96 @@ local function block_range(lines, starts, k)
   return starts[k].lnum, last
 end
 
+-- After `diO` deletes a block's own lines, its children take its place: each line of the
+-- children's lines, from `first` to `last`, loses `width` characters of indent, so the first
+-- child sits at the deleted block's level. Joined to the delete's undo step, so one `u` brings
+-- back the block and the children's indent together.
+local function promote_children(buf, child, first, last, width)
+  if vim.api.nvim_buf_get_lines(buf, first - 1, first, false)[1] ~= child then
+    return
+  end
+  local lines = vim.api.nvim_buf_get_lines(buf, first - 1, last, false)
+  for i, line in ipairs(lines) do
+    local indent = #line:match("^%s*")
+    lines[i] = line:sub(math.min(indent, width) + 1)
+  end
+  pcall(vim.cmd, "undojoin")
+  vim.api.nvim_buf_set_lines(buf, first - 1, last, false, lines)
+end
+
+-- Select the Logseq block under the cursor linewise, as Logseq's Shift+Up and Shift+Down select
+-- whole blocks: for `aO`, the block with its children, and with a count the blocks after it at
+-- the same level as well, as `3dd` takes three lines; for `iO`, the block alone, its first line
+-- with its property and other lines down to its first child. Blank lines after the block stay out.
+-- A `d` of the block alone moves its children up one level into its place, so the outline keeps
+-- each child one level below its parent. On a line above the first block, end the operator or
+-- the visual mode and say so, as Neovim's own `i(` does outside parentheses.
+---@param around boolean
+function M.select_block(around)
+  local count = vim.v.count1
+  local deleting = vim.v.operator == "d" and vim.api.nvim_get_mode().mode:match("^no") ~= nil
+  local buf = vim.api.nvim_get_current_buf()
+  local lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
+  local starts = outline(lines)
+  local row = vim.api.nvim_win_get_cursor(0)[1]
+  local k
+  for i, start in ipairs(starts) do
+    if start.lnum > row then
+      break
+    end
+    k = i
+  end
+  local first, last
+  if k then
+    first, last = block_range(lines, starts, k)
+  end
+  if not k or row > last then
+    vim.notify("No Logseq block under the cursor", vim.log.levels.INFO)
+    vim.cmd("normal! \27")
+    return
+  end
+  local children
+  if around then
+    local j = k
+    for _ = 2, count do
+      -- The next block after this one's children, when it is a sibling.
+      local next_k
+      for i = j + 1, #starts do
+        if starts[i].lnum > last then
+          next_k = i
+          break
+        end
+      end
+      if not next_k or starts[next_k].width ~= starts[k].width then
+        break
+      end
+      j = next_k
+      last = select(2, block_range(lines, starts, j))
+    end
+  elseif starts[k + 1] and starts[k + 1].lnum <= last then
+    children = { first = starts[k + 1].lnum, last = last, width = starts[k + 1].width - starts[k].width }
+    last = children.first - 1
+    while last > first and lines[last] == "" do
+      last = last - 1
+    end
+  end
+  if vim.api.nvim_get_mode().mode:match("^[vV\22]") then
+    vim.cmd("normal! \27")
+  end
+  vim.api.nvim_win_set_cursor(0, { first, 0 })
+  vim.cmd("normal! V")
+  vim.api.nvim_win_set_cursor(0, { last, 0 })
+  if deleting and children then
+    -- The delete runs after this function returns and moves the children's lines up by the
+    -- deleted lines. A delete that didn't happen leaves another line there, and nothing changes.
+    local deleted = last - first + 1
+    local child = lines[children.first]
+    vim.schedule(function()
+      promote_children(buf, child, children.first - deleted, children.last - deleted, children.width)
+    end)
+  end
+end
+
 -- Move the block at line `top`, with its children, above the block before it or below the
 -- block after it, as Logseq 0.10.15's `move-blocks-up-down` does. With `bottom`, the move
 -- takes as well each following block at the same level whose first line is at or above
@@ -576,6 +666,55 @@ function M.repeat_indent_outdent()
   indent_outdent_in_normal_mode(state.indent, vim.v.count > 0 and vim.v.count or state.count)
 end
 
+-- What `.` repeats after `p` or `P` on a lone `-`: the register and the count. lsg clears it before
+-- the `g@l` that records the put for `.`, as `repeat_state` does for `o`.
+local put_repeat
+
+-- Put `count` copies of register `reg` as the text of the cursor's block. On a lone `-` the text
+-- goes after a space, as typing does, so `-` with `[[Page]]` becomes `- [[Page]]`. `.` repeats the
+-- put on the next block.
+function M.put_on_bullet(reg, count)
+  local line = vim.api.nvim_get_current_line()
+  if line:match("^%s*%-$") then
+    vim.api.nvim_set_current_line(line .. " ")
+    vim.fn.cursor(vim.fn.line("."), #line + 1)
+  end
+  vim.cmd(("normal! \"%s%sp"):format(reg, count > 0 and count or ""))
+  put_repeat = nil
+  vim.go.operatorfunc = "v:lua.require'lsg.outline'.repeat_put"
+  vim.cmd("normal! g@l")
+  put_repeat = { reg = reg, count = count }
+end
+
+-- The `operatorfunc` that `.` calls after `p` or `P` on a lone `-`. A count given to `.` replaces
+-- the count of the put.
+function M.repeat_put()
+  local state = put_repeat
+  if not state then
+    return
+  end
+  M.put_on_bullet(state.reg, vim.v.count > 0 and vim.v.count or state.count)
+end
+
+-- Returns the keys that run `key`'s global mapping, such as the one LazyVim's yanky.nvim extra
+-- adds, or `key` itself when there is none, so the buffer's `p` and `P` change nothing off a lone
+-- `-`.
+local function global_put(key)
+  for _, map in ipairs(vim.api.nvim_get_keymap("n")) do
+    if map.lhs == key then
+      if map.callback and map.expr == 1 then
+        return map.callback() or ""
+      elseif map.callback then
+        M.global_put_callback = map.callback
+        return "<Cmd>lua require('lsg.outline').global_put_callback()<CR>"
+      elseif map.rhs and map.rhs ~= "" then
+        return map.rhs
+      end
+    end
+  end
+  return key
+end
+
 M.indent_outdent_block = indent_outdent_block
 M.outline = outline
 M.block_range = block_range
@@ -621,6 +760,63 @@ function M.attach(buf)
       local line = vim.api.nvim_get_current_line()
       if vim.v.char ~= " " and vim.v.char ~= "-" and line:match("^%s*%-$") and vim.fn.col(".") == #line + 1 then
         vim.v.char = " " .. vim.v.char
+      end
+    end,
+  })
+  -- `p` and `P` on a lone `-` put the text after a space, as typing does. Escape after `o` leaves
+  -- `-` without the space that `o` wrote, and Neovim's own `p` would put `-[[Page]]`, which Logseq
+  -- doesn't read as a block. Logseq pastes into an empty block's text. Elsewhere, and for a register
+  -- that holds whole lines, the keys do what they do without lsg, yanky.nvim's put included.
+  for _, key in ipairs({ "p", "P" }) do
+    vim.keymap.set("n", key, function()
+      if vim.api.nvim_get_current_line():match("^%s*%-$") and vim.fn.getregtype(vim.v.register) == "v" then
+        return ("<Cmd>lua require('lsg.outline').put_on_bullet(%q, %d)<CR>"):format(vim.v.register, vim.v.count)
+      end
+      return global_put(key)
+    end, { buffer = buf, expr = true, remap = true, desc = key == "p" and "Put after" or "Put before" })
+  end
+  -- A property typed on the page's first block makes it the page's properties, so `key:: ` at the
+  -- start of that block's line drops the line's `- `. Logseq 0.10.15 writes the first block of a
+  -- page without its `-` when the block's first line holds `:: `, and reads the lines before the
+  -- first `-` as the page's properties:
+  -- https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/modules/file/core.cljs#L34-L46
+  -- lsg acts only when the line starts with a key, so `:: ` typed later in a block's text stays.
+  -- The dash goes as the person types the space after `::`. Neovim skips `TextChangedI` while keys
+  -- are still waiting, as in a macro or `.`, so leaving insert mode checks the lines it changed.
+  local group = vim.api.nvim_create_augroup("lsg-page-property-" .. buf, { clear = true })
+  local function drop_dash(top, bottom)
+    local lines = vim.api.nvim_buf_get_lines(buf, 0, bottom, false)
+    local first
+    for i, line in ipairs(lines) do
+      if line:match("%S") then
+        first = i
+        break
+      end
+    end
+    if not first or first < top or not lines[first]:match("^%- [^%s:]+:: ") then
+      return
+    end
+    local cursor = vim.api.nvim_win_get_cursor(0)
+    vim.api.nvim_buf_set_lines(buf, first - 1, first, false, { lines[first]:sub(3) })
+    if cursor[1] == first then
+      vim.api.nvim_win_set_cursor(0, { first, math.max(cursor[2] - 2, 0) })
+    end
+  end
+  vim.api.nvim_create_autocmd("TextChangedI", {
+    group = group,
+    buffer = buf,
+    callback = function()
+      local lnum = vim.fn.line(".")
+      drop_dash(lnum, lnum)
+    end,
+  })
+  vim.api.nvim_create_autocmd("InsertLeave", {
+    group = group,
+    buffer = buf,
+    callback = function()
+      local top, bottom = vim.fn.line("'["), vim.fn.line("']")
+      if top > 0 and bottom >= top then
+        drop_dash(top, bottom)
       end
     end,
   })

@@ -101,13 +101,28 @@ function M.reference(link)
   return "[[" .. text:sub(first + 1, #text - last) .. "]]"
 end
 
+-- Select from byte column `first` on line `row` to the byte before column `last` on line
+-- `last_row`, in characterwise visual mode, leaving any visual mode the window is in first.
+local function select_span(row, first, last_row, last)
+  if vim.api.nvim_get_mode().mode:match("^[vV\22]") then
+    vim.cmd("normal! \27")
+  end
+  vim.api.nvim_win_set_cursor(0, { row, first })
+  vim.cmd("normal! v")
+  if last_row == row then
+    last = math.max(last - 1, first)
+  else
+    last = math.max(last - 1, 0)
+  end
+  vim.api.nvim_win_set_cursor(0, { last_row, last })
+end
+
 -- Select the link under the cursor in visual mode, the whole link for `ar` and the part inside
 -- its brackets for `ir`. With no link under the cursor, end the operator or the visual mode and
 -- say so, as Neovim's own `i(` ends them when the cursor is in no parentheses.
 ---@param around boolean
 function M.select(around)
   local link = M.at_cursor()
-  local mode = vim.api.nvim_get_mode().mode
   if not link then
     vim.notify("No Logseq link under the cursor", vim.log.levels.INFO)
     vim.cmd("normal! \27")
@@ -118,12 +133,7 @@ function M.select(around)
     local skip_start, skip_end = inner_margins(link.text)
     first, last = first + skip_start, last - skip_end
   end
-  if mode:match("^[vV\22]") then
-    vim.cmd("normal! \27")
-  end
-  vim.api.nvim_win_set_cursor(0, { link.row, first })
-  vim.cmd("normal! v")
-  vim.api.nvim_win_set_cursor(0, { link.row, math.max(last - 1, first) })
+  select_span(link.row, first, link.row, last)
 end
 
 -- Copy the link under the cursor as a reference, to the unnamed register and the clipboard, as
@@ -166,6 +176,16 @@ local function lsp_keys()
   return { definition = "CTRL-]", references = "grr", hover = "K", rename = "grn", code_action = "gra" }
 end
 
+-- The key the person set for an action, as they would type it, and none when it is unset.
+local function typed_key(action)
+  local key = require("lsg").config.keys[action]
+  return key
+      and (key:gsub("^<[Ll]ocal[Ll]eader>", function()
+        return vim.g.maplocalleader or "\\"
+      end))
+    or ""
+end
+
 -- Show what can be done with the link under the cursor, each entry with the key that does it
 -- directly, so the menu also helps a person learn those keys. Each entry runs a request the
 -- server already answers.
@@ -181,6 +201,7 @@ function M.menu()
   local keys = lsp_keys()
   local entries = {
     { "Open the " .. (block and "block" or "page"), keys.definition, vim.lsp.buf.definition },
+    { "Open it in a split beside this page", typed_key("link_split"), M.split },
     { "List its references", keys.references, vim.lsp.buf.references },
     { "Show its hover" .. (block and "" or " and hierarchy"), keys.hover, vim.lsp.buf.hover },
   }
@@ -188,14 +209,7 @@ function M.menu()
     entries[#entries + 1] = { "Rename the page", keys.rename, vim.lsp.buf.rename }
   end
   if M.reference(link) then
-    -- The key the person set for `copy_link`, as they would type it, and none when it is unset.
-    local key = require("lsg").config.keys.copy_link
-    key = key
-      and key:gsub("^<[Ll]ocal[Ll]eader>", function()
-        return vim.g.maplocalleader or "\\"
-      end)
-      or ""
-    entries[#entries + 1] = { "Copy its reference", key, M.copy }
+    entries[#entries + 1] = { "Copy its reference", typed_key("copy_link"), M.copy }
   end
   for _, title in ipairs(code_actions(client, bufnr, link)) do
     entries[#entries + 1] = {
@@ -221,6 +235,190 @@ function M.menu()
       entry[3]()
     end
   end)
+end
+
+-- Open the page or block of the link that was clicked, as go to definition does, so `Ctrl-o`
+-- comes back. Set on the release of the left mouse button in normal mode: by then the press has
+-- put the cursor where the click landed, and a drag has started visual mode, so dragging across a
+-- link still selects text. A click on plain text, past the end of a line, on a block's own `id::`
+-- value, or in a window with 'winfixbuf' only places the cursor.
+function M.click()
+  local mouse = vim.fn.getmousepos()
+  local win = vim.api.nvim_get_current_win()
+  if mouse.winid ~= win or mouse.line == 0 or vim.wo[win].winfixbuf then
+    return
+  end
+  local row = vim.api.nvim_win_get_cursor(win)[1]
+  local text = vim.api.nvim_buf_get_lines(0, mouse.line - 1, mouse.line, false)[1] or ""
+  if row ~= mouse.line or mouse.column > #text then
+    return
+  end
+  local link = server.client(0) and M.at_cursor()
+  if link and not link.block_id then
+    vim.lsp.buf.definition()
+  end
+end
+
+-- Open the page or block of the link under the cursor in a new window to the right, where Logseq's
+-- right sidebar sits, and leave the cursor there. A page with no file opens as a new buffer, as go
+-- to definition opens it, where `Ctrl-w ]` stops with E429. With no link under the cursor, or when
+-- the server finds no target, no window opens.
+function M.split()
+  local bufnr = vim.api.nvim_get_current_buf()
+  local client = server.client(bufnr)
+  local link = client and M.at_cursor()
+  if not link then
+    vim.notify("No Logseq link under the cursor", vim.log.levels.INFO)
+    return
+  end
+  local params = vim.lsp.util.make_position_params(0, client.offset_encoding)
+  local answer = client:request_sync("textDocument/definition", params, TIMEOUT, bufnr)
+  local result = answer and not answer.err and answer.result
+  if type(result) == "table" and result.uri == nil and result.targetUri == nil then
+    result = result[1]
+  end
+  if type(result) ~= "table" then
+    vim.notify("lsg lsp found nothing for " .. link.text, vim.log.levels.INFO)
+    return
+  end
+  -- The jump list of the new window starts with this place, so `Ctrl-o` there comes back to it.
+  local origin = vim.api.nvim_get_current_win()
+  vim.cmd("rightbelow vsplit")
+  local split = vim.api.nvim_get_current_win()
+  vim.lsp.util.show_document(result, client.offset_encoding, { focus = true })
+  -- When the split closes, this window gets its width back. With LazyVim's `splitkeep=screen`,
+  -- Neovim rewraps the long lines and can move this window's cursor away from the link. Put the
+  -- cursor back where it was just before the split closed, as the cursor comes back to this window.
+  vim.api.nvim_create_autocmd("WinClosed", {
+    pattern = tostring(split),
+    once = true,
+    callback = function()
+      if not vim.api.nvim_win_is_valid(origin) then
+        return
+      end
+      local buf = vim.api.nvim_win_get_buf(origin)
+      local cursor = vim.api.nvim_win_get_cursor(origin)
+      local enter = vim.api.nvim_create_autocmd("WinEnter", {
+        once = true,
+        callback = function()
+          if vim.api.nvim_get_current_win() == origin and vim.api.nvim_win_get_buf(origin) == buf then
+            pcall(vim.api.nvim_win_set_cursor, origin, cursor)
+          end
+        end,
+      })
+      -- When the split closes from another window, the cursor doesn't come back here.
+      vim.schedule(function()
+        pcall(vim.api.nvim_del_autocmd, enter)
+      end)
+    end,
+  })
+end
+
+-- Open the link that was Shift-clicked in a split, as Logseq's Shift-click opens it in the right
+-- sidebar. The mapping's `<LeftMouse>` has already put the cursor where the click landed. A
+-- Shift-click on plain text or past the end of a line only places the cursor.
+function M.shift_click()
+  local mouse = vim.fn.getmousepos()
+  local win = vim.api.nvim_get_current_win()
+  if mouse.winid ~= win or mouse.line == 0 then
+    return
+  end
+  local text = vim.api.nvim_buf_get_lines(0, mouse.line - 1, mouse.line, false)[1] or ""
+  if vim.api.nvim_win_get_cursor(win)[1] ~= mouse.line or mouse.column > #text then
+    return
+  end
+  if server.client(0) and M.at_cursor() then
+    M.split()
+  end
+end
+
+-- The Logseq links in the buffer, in order, as `lsg.links` lists them: each with its first line
+-- (1-based) and byte column, and the line and byte column after its end. Nil when the server
+-- doesn't answer.
+local function links(client, bufnr)
+  local answer = client:request_sync("workspace/executeCommand", {
+    command = "lsg.links",
+    arguments = { vim.uri_from_bufnr(bufnr) },
+  }, TIMEOUT, bufnr)
+  if not answer or answer.err or type(answer.result) ~= "table" then
+    return nil
+  end
+  local function byte(line, character)
+    local text = vim.api.nvim_buf_get_lines(bufnr, line, line + 1, false)[1] or ""
+    return vim.str_byteindex(text, client.offset_encoding, character, false)
+  end
+  local found = {}
+  for _, range in ipairs(answer.result) do
+    local s, e = range.start, range["end"]
+    found[#found + 1] = {
+      row = s.line + 1,
+      first = byte(s.line, s.character),
+      last_row = e.line + 1,
+      last = byte(e.line, e.character),
+    }
+  end
+  return found
+end
+
+-- Whether position `a` comes before position `b`, each a line and a byte column.
+local function before(a_row, a_col, b_row, b_col)
+  return a_row < b_row or (a_row == b_row and a_col < b_col)
+end
+
+-- Move to the next Logseq link for `]r`, or the previous one for `[r`, and select the whole link,
+-- the text `ar` selects. A count steps that many links. The step starts from the cursor, or in
+-- visual mode from the start of the selection. Past the last or first link it wraps around when
+-- `'wrapscan'` is set, as `n` does, and otherwise stays put.
+---@param forward boolean
+function M.step(forward)
+  local bufnr = vim.api.nvim_get_current_buf()
+  local client = server.client(bufnr)
+  local count = vim.v.count1
+  local found = client and links(client, bufnr)
+  if not found then
+    return
+  end
+  if #found == 0 then
+    vim.notify("This buffer has no Logseq link", vim.log.levels.INFO)
+    return
+  end
+  local row, col = unpack(vim.api.nvim_win_get_cursor(0))
+  if vim.api.nvim_get_mode().mode:match("^[vV\22]") then
+    local other = vim.fn.getpos("v")
+    if before(other[2], other[3] - 1, row, col) then
+      row, col = other[2], other[3] - 1
+    end
+  end
+  -- The index of the first link after the start, or of the last link before it.
+  local index
+  if forward then
+    index = #found + 1
+    for i, link in ipairs(found) do
+      if before(row, col, link.row, link.first) then
+        index = i
+        break
+      end
+    end
+    index = index + count - 1
+  else
+    index = 0
+    for i, link in ipairs(found) do
+      if before(link.row, link.first, row, col) then
+        index = i
+      end
+    end
+    index = index - count + 1
+  end
+  if index < 1 or index > #found then
+    if not vim.o.wrapscan then
+      vim.notify(forward and "No next Logseq link" or "No previous Logseq link", vim.log.levels.INFO)
+      return
+    end
+    index = (index - 1) % #found + 1
+    vim.notify(forward and "Wrapped to the first Logseq link" or "Wrapped to the last Logseq link", vim.log.levels.INFO)
+  end
+  local link = found[index]
+  select_span(link.row, link.first, link.last_row, link.last)
 end
 
 return M

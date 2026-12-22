@@ -57,11 +57,16 @@ fn the_server_advertises_the_block_id_command() {
             "lsg.blockReference",
             "lsg.cycleTask",
             "lsg.setPriority",
+            "lsg.setHeading",
             "lsg.unlinkedReferences",
             "lsg.namespacePages",
             "lsg.openPage",
             "lsg.pageNames",
-            "lsg.assetLink"
+            "lsg.assetLink",
+            "lsg.links",
+            "lsg.cardDecks",
+            "lsg.deckCards",
+            "lsg.scoreCard"
         ])
     );
     assert_eq!(client.shutdown().code(), Some(0));

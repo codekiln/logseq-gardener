@@ -4,13 +4,9 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 
 - # Tutorial: Capture and Nest a Thought
 	- ## What You'll Create
-		- Today's [[lsg/Journal]] in your graph, with a thought written as a [[lsg/Block]] and a second thought nested under it.
+		- Today's [[lsg/Journal]] in your graph, with a thought written as a [[lsg/Block]], a second thought nested under it, and a long thought kept in one block, saved as a Markdown file.
 	- ## Prerequisites
-		- [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/02-Follow-a-Link-and-Come-Back]] is done. From here on you write in your own graph, so quit Neovim with `:qa` and open a page of your graph:
-			- ```sh
-			  cd ~/path/to/your-graph
-			  nvim pages/your-page.md
-			  ```
+		- [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/04-Find-a-Page-a-Keymap-and-a-Fold]] is done, and it ended with a page of your [[lsg/Graph]] on the left and this lesson on the right.
 		- Practice in a copy of this documentation graph
 		  collapsed:: true
 			- Choose this if you don't have a Logseq graph yet, or you'd rather type this lesson's journal blocks and lesson 06's new page somewhere other than your own notes. When you delete the copy, you delete everything you saved in it.
@@ -25,94 +21,105 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				- ```text
 				  assets  journals  logseq  pages
 				  ```
-			- The documentation keeps a project log in `journals/`, so today's journal may already have an entry. The `rm` line deletes today's journal from your copy, so `\jj` in step 1 opens an empty one.
-			- Run `nvim pages/lsg.md`, then `:Lsg status`. The graph folder it names ends in `lsg-practice/logseq-gardener-docs`. In this lesson and the next, `cd ~/lsg-practice/logseq-gardener-docs` before you start `nvim`.
+			- The docs graph's `journals/` folder holds the project's daily log, so today's journal in your copy may already have entries. The `rm` line deletes today's journal from your copy, so `\jj` in step 1 opens an empty one.
+			- Run `nvim pages/lsg.md`, then `:Lsg status` (logseq-gardener). Its message is too narrow for the whole path, so press `<Space>snl` (LazyVim, Noice) to read the message again in full, as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/01-Install-lsg-in-a-Scratch-LazyVim]]. The graph folder in that message ends in `lsg-practice/logseq-gardener-docs`. Then run `:vsplit ~/.local/share/nvim/lazy/logseq-gardener/logseq-gardener-docs/pages/lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___05-Capture-and-Nest-a-Thought.md` (Vim) and `:setlocal winfixbuf` (Neovim), and press `Ctrl-w h` (Vim). In this lesson and the next, use `~/lsg-practice/logseq-gardener-docs` wherever a step says `~/path/to/your-graph`.
 			- When you're done with the book, delete the copy:
 				- ```sh
 				  rm -rf ~/lsg-practice
 				  ```
 	- ## Learning Goals
-		- You'll jump to today's journal from anywhere in your graph, so a passing thought gets written down before it's gone.
-		- You'll find any keymap you've forgotten by describing what you want to do, so you never have to memorize a list.
-		- You'll shape your thoughts into an outline as you type, nesting one idea under another the way Logseq does.
+		- You'll reach today's journal, or the day before or after, from anywhere in your garden, so a passing thought gets written down before it's gone.
+		- You'll shape your thoughts into an outline as you type, nesting one idea under another and moving an idea along with everything under it.
+		- You'll see that your garden is plain text: each day's journal is a Markdown file you can read in any editor.
 	- ## Steps
 		- ### Where you are
-			- In a terminal, in your graph's folder, with Neovim open on a page of your graph, in Normal mode: the bottom left of the screen shows `NORMAL`. If it shows `INSERT`, press `Esc` (Vim). The screen shows the page's outline, a bullet on each block, and the page's file name in the tab bar at the top:
+			- In Neovim, in your graph's folder, with a page of your graph in the left window and this lesson in the right one. Press `Ctrl-w h` (Vim) to move to the left window, in Normal mode: the bottom left of the screen shows `NORMAL`. If it shows `INSERT`, press `Esc`. The left window shows the page's outline, a bullet on each block:
 				- ```text
-				    your-page.md
 				  1   - A block of the page
 				  2   │ - A block nested under it
 				  ```
-			- If you read the lessons in a LazyVim split, this lesson is in the right window, and your cursor is in the left one. Press `Ctrl-w h` (Vim) if it isn't.
-			- If your screen shows something else, quit with `:qa` (Vim) and open the page again:
+			- If your screen shows something else, quit with `:qa` (Vim) and open the two windows again:
 				- ```sh
 				  cd ~/path/to/your-graph
 				  nvim pages/your-page.md
 				  ```
+				- In Neovim, run `:vsplit ~/.local/share/nvim/lazy/logseq-gardener/logseq-gardener-docs/pages/lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___05-Capture-and-Nest-a-Thought.md` (Vim), then `:setlocal winfixbuf` (Neovim), then press `Ctrl-w h` (Vim).
 		- ### 1. Open today's journal
-			- logseq-gardener's [[lsg/Keymap]]s start with `\`, LazyVim's [[lsg/Local-Leader]], and work only in a page of a Logseq graph. Many of LazyVim's own keymaps start with `<Space>` and work in every file.
-			- Press `\` and wait a moment. A menu named `logseq` lists logseq-gardener's keymaps, such as `j` for journal and `p` for page. Pressing `j` shows the journal keymaps. Press `Esc` to close it. The menu comes from which-key (LazyVim, which-key.nvim), which shows the keys that can follow the ones you've pressed.
-			- Now press `\jj` (logseq-gardener). The tab bar gets a second tab, named for today's date. If you haven't written in today's journal yet, the page shows one empty bullet:
+			- Press `\jj` (logseq-gardener), for **j**ournal, **j**ust today. `\` is LazyVim's [[lsg/Local-Leader]], as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/04-Find-a-Page-a-Keymap-and-a-Fold]]. The left window shows today's journal, and the tab bar shows its file name, today's date. If you haven't written in it yet, it shows one empty bullet:
 				- ```text
 				  1   -
 				  ```
 			- If you have, it shows your blocks.
-			- The mnemonic is **j**ournal, **j**ust today. `\jt` and `\jy` (logseq-gardener) open tomorrow's and yesterday's.
-			- A journal with nothing written has no file yet. The file appears when you save, so a day you never write in leaves nothing behind.
-		- ### 2. Find a keymap you forgot
-			- In Normal mode, press `<Space>sk` (LazyVim, snacks.nvim), for **s**earch **k**eymaps. A picker opens with every keymap defined in Neovim, and a box to type in. Type `Lsg`, and the list narrows to logseq-gardener's keymaps, because their actions run `:Lsg` commands. On my screen it looked like this, cut to fit:
-				- ```text
-				  ╭──────────────────── Keymaps ─────────────────────╮
-				  │ Lsg                                       51/464 │
-				  │──────────────────────────────────────────────────│
-				  │ n \t      :Lsg task<CR>              Next task   │
-				  │ n \a      :Lsg priority A<CR>        Priority A  │
-				  │ n \ye     <Cmd>Lsg embed<CR>         Copy block  │
-				  │ n ]j      <Cmd>Lsg journal next<CR>              │
-				  │ n \jj     <Cmd>Lsg journal today<CR>             │
-				  │ n \jt     <Cmd>Lsg journal tomorrow<CR>          │
-				  │ n <Space>cl   callback               Lsp Info    │
-				  │ n <Space>snl  callback               Noice Last  │
-				  ╰──────────────────────────────────────────────────╯
-				  ```
-			- Each row shows the mode (`n` for Normal, `x` for Visual), the keys, what they run and a short description. The picker matches letters in order rather than whole words, so a few of LazyVim's keymaps, such as `Lsp Info`, slip in at the bottom. `Tab` and `Shift-Tab`, the outline keys you'll use in the next steps, run Lua functions instead of an `:Lsg` command, so typing `Lsg` leaves them out. Type `block` and you'll find them by their descriptions, `Indent block` and `Outdent block`.
-			- Keep typing to narrow it to one task. `Lsg journal` leaves the journal keymaps: `\jj`, `\jt`, `\jy`, `[j` and `]j`. Press `Esc` to close the picker and go back to Normal mode.
-			- I use `<Space>sk` more than any list of keymaps, because I usually remember what I want to do and not the keys.
+			- `\jy` and `\jt` (logseq-gardener) open yesterday's and tomorrow's journal, for **j**ournal **y**esterday and **j**ournal **t**omorrow. Each of these keymaps runs a command you can also type: `\jj` runs `:Lsg journal today` (logseq-gardener), `\jy` runs `:Lsg journal yesterday` and `\jt` runs `:Lsg journal tomorrow`.
+		- ### 2. Step to the next day and back
+			- Press `]j` (logseq-gardener). The left window shows tomorrow's journal, with one empty bullet unless you've already written in it. Press `[j` (logseq-gardener), and it shows today's again. From any journal, `]j` opens the day after it and `[j` the day before it, as Logseq's `g n` and `g p` do ([Logseq's keyboard shortcuts](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/modules/shortcut/config.cljs)). logseq-gardener uses `]` and `[` for next and previous, as LazyVim does: in LazyVim, `]b` and `[b` go to the next and previous buffer ([LazyVim's keymaps](https://www.lazyvim.org/keymaps#general)). The `j` is for **j**ournal.
+			- A day you haven't written in has no file yet. `:wall` saves a file for that day only after you type in it, so stepping through the days leaves no empty journals in your graph's `journals/` folder.
 		- ### 3. Write a thought
-			- If today's journal shows one empty bullet, press `A` (Vim). If it already has blocks, press `G` (Vim), then `o` (Vim) to start a new block below the last one. When that new bullet is indented under another block, press `Shift-Tab` (logseq-gardener) until it reaches the left edge.
+			- If today's journal shows one empty bullet, press `A` (Vim). If it already has blocks, press `G` (Vim), then `o` (logseq-gardener) to start a new block below the last one. When that new bullet is indented under another block, press `Shift-Tab` (logseq-gardener) until it reaches the left edge.
 			- You're in Insert mode now. Type `Capture a thought`. The line reads:
 				- ```text
 				  - Capture a thought
 				  ```
 			- logseq-gardener typed the space after the dash: when you type a character right after a lone `-`, the plugin puts a space before it. Each bullet is a block, and a page's file is a list of blocks.
 		- ### 4. Start the next block and nest it
-			- Still in Insert mode, press Enter (logseq-gardener). The next line starts with `- `, as Enter does in Logseq. Press `Tab` (logseq-gardener), and the new block moves under `Capture a thought`, with the one level of indent that Logseq uses. Type `Nest this under it`:
+			- Still in Insert mode, press Enter (logseq-gardener). The next line starts with `- `, as Enter does in Logseq ([Logseq's keyboard shortcuts](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/modules/shortcut/config.cljs#L205)). Press `Tab` (logseq-gardener), and the new block moves under `- Capture a thought`, one level in. Type `Nest this under it`:
 				- ```text
 				  - Capture a thought
 				  │ - Nest this under it
 				  ```
-			- `Tab` nests a block under the block above it, together with the block's children. `Shift-Tab` lifts it back out. Try both and end with the block nested. Keep these two blocks; lesson 03 adds links to them.
-			- Both keys work in Insert mode, as in Logseq, where you press them while you edit a block. They also work in Normal mode, like Logseq's Tab on a block you selected with `Esc`. Press `Esc`, then `Shift-Tab` and `Tab`, and the block comes out and goes back in with your cursor still on its text.
-			- In Normal mode, `.` (Vim) repeats the last `Tab` on the block under the cursor, the way it repeats any change. I nest a run of blocks with `Tab`, `j`, `.`, `j`, `.`.
-		- ### 5. Save the journal
-			- Press `Esc` to go back to Normal mode, then type `:wall` (Vim) and press Enter to save all your changes at once. Vim calls saving "writing", so `:wall` is **w**rite **all**. The bottom line names the file:
+			- `Tab` nests a block under the block above it, together with the block's children. `Shift-Tab` lifts it back out. Try both, and end with `- Nest this under it` nested under `- Capture a thought`. In the file, each level of nesting is one tab, as [[lsg/Logseq-Markdown]] shows.
+			- In a Logseq garden you nest a detail under the thought it belongs to, and the detail stays with that thought. `- Nest this under it` now folds away with `- Capture a thought`, as the recall answers folded in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/04-Find-a-Page-a-Keymap-and-a-Fold]], and in step 5 it moves with `- Capture a thought`.
+			- Both keys work in Insert mode, as in Logseq, where you press them while you edit a block ([Logseq's keyboard shortcuts](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/modules/shortcut/config.cljs#L319-L323)). They also work in Normal mode, like Logseq's Tab on a block you selected with `Esc`. In Normal mode, `.` repeats the last `Tab` on the block under the cursor, the way it repeats any change ([`:help .`](https://vimhelp.org/repeat.txt.html#.)). I nest a run of blocks with `Tab`, `j`, `.`, `j`, `.`.
+		- ### 5. Move a thought with what's under it
+			- Still in Insert mode on `- Nest this under it`, press Enter, then `Shift-Tab`, so the new block starts at the left edge. Type this long thought, all on one line:
 				- ```text
-				  "journals/2026_12_17.md" [New] 2L, 49B
+				  Keep a long thought in one block, even when it runs past the right edge of the window
 				  ```
-			- The file's name is today's date in your time zone, and the counts will differ. `[New]` appears only when today's journal had no file before.
+			- Press `Esc` to go back to Normal mode, then `2k` (Vim) to put the cursor on `- Capture a thought`, two lines up. Press `Alt-j` (logseq-gardener): `- Capture a thought` moves below the long thought, and `- Nest this under it` moves with it. Press `Alt-k` (logseq-gardener), and both move back above the long thought. Remember `Alt-k` and `Alt-j` by Vim's `k` and `j`, which move up and down. LazyVim maps `Alt-k` and `Alt-j` to move a line ([LazyVim's keymaps](https://www.lazyvim.org/keymaps#general)). In a page of a graph, logseq-gardener makes them move a block with its children, as Logseq's `mod+shift+up` and `mod+shift+down` do ([Logseq's keyboard shortcuts](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/modules/shortcut/config.cljs#L285-L289)). In Logseq, `mod` is `Ctrl`, or `Cmd` on a Mac.
+			- With the cursor still on `- Capture a thought`, type `yaO` (logseq-gardener): **y**ank **a**round the **O**utline block. `aO` is a text object for the block under the cursor with its children, the way Vim's `ap` is one for a paragraph ([`:help text-objects`](https://vimhelp.org/motion.txt.html#text-objects)). `yaO` copies the thought and `- Nest this under it` together, as Logseq copies a selected block with its children ([Logseq's copy of selected blocks](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L1001-L1014)). `iO`, **i**nside, takes the block without its children. Both work with every operator: `daO` deletes a thought and everything under it, and `vaO` selects it so you can see what `aO` takes. LazyVim's lowercase `ao` and `io` take a block of code ([LazyVim's mini.ai text objects](https://www.lazyvim.org/plugins/coding#miniai)), so the capital O is the outline's block.
+			- Your journal now ends with:
+				- ```text
+				  - Capture a thought
+				  │ - Nest this under it
+				  - Keep a long thought in one block, even when it runs past the right edge of the window
+				  ```
+		- ### 6. Wrap a long thought
+			- Press `G` to put the cursor on `- Keep a long thought in one block`, then press `gqq` (Vim). `gq` is Vim's operator for formatting lines, and `gqq` formats the line under the cursor ([`:help gq`](https://vimhelp.org/change.txt.html#gq)); I know no mnemonic for its `q`. In a page of a graph, logseq-gardener breaks the line so it fits in 80 columns, and the next line starts two spaces right of the bullet:
+				- ```text
+				  - Keep a long thought in one block, even when it runs past the right edge of
+				    the window
+				  ```
+			- The text is still one block: a line that starts two spaces right of a bullet continues that block, as [[lsg/Logseq-Markdown]] shows. logseq-gardener never breaks a line inside a `[[link]]`, so a wrapped link still works.
+			- In my own garden I leave most blocks on one line. LazyVim already wraps a long line on screen in a Markdown file ([LazyVim's autocmds](https://github.com/LazyVim/LazyVim/blob/main/lua/lazyvim/config/autocmds.lua)), and a block on one line keeps `git diff` to the words I changed.
+		- ### 7. Save the journal
+			- Type `:wall` (Vim) and press Enter to save all your changes at once ([`:help :wall`](https://vimhelp.org/editing.txt.html#%3Awall)). Vim calls saving "writing", so `:wall` is **w**rite **all**. At the bottom right of the screen, Neovim shows the message it prints after a save, with the file's full path:
+				- ```text
+				  "~/path/to/your-graph/journals/2026_12_17.md" [New] 4L, 132B
+				  ```
+			- The path starts with your graph's folder, and the file's name is today's date in your time zone. When today's journal already had blocks, the counts are larger and `[New]` doesn't appear.
+			- That file is the whole journal. It's plain Markdown in your graph's `journals/` folder, so you can read it in any editor, search it with `grep` and keep it in Git, and Logseq shows the same blocks when it opens the graph.
+			- Keep this journal open; in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/06-Link-the-Things-You-Keep]] you add blocks to it that link a project and a person.
 	- ## What You've Learned
-		- `\jj` opens today's journal, `<Space>sk` finds a keymap by what it does, Enter makes the next block, and `Tab` and `Shift-Tab` nest and lift.
-		- Answer from memory, then open the answer to check:
+		- You can now get to any day's journal and write in it as an outline. `\jj` opens today's journal, and `[j` and `]j` step through the days. Enter starts the next block, `Tab` and `Shift-Tab` nest and lift it, `Alt-k` and `Alt-j` move it with its children, `yaO` and `daO` copy and delete it with its children, `gqq` wraps it, and `:wall` saves.
+		- Press `Ctrl-w l` (Vim) to move to this lesson's window. Answer from memory, then press `za` (Vim) on an `Answer` to check, as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/04-Find-a-Page-a-Keymap-and-a-Fold]]. `za` changes this page, so run `:edit!` (Vim) when you've checked them.
 			- Which keymap opens tomorrow's journal?
 				- Answer
 				  collapsed:: true
 					- `\jt` (logseq-gardener), for **j**ournal **t**omorrow.
-			- How do you find a keymap you forgot?
+			- You're on a journal. Which keymap opens the day before it?
 				- Answer
 				  collapsed:: true
-					- `<Space>sk` (LazyVim, snacks.nvim), then type part of what it does, such as `Lsg journal`. Or press `\` and read the `logseq` menu.
+					- `[j` (logseq-gardener). `]j` opens the day after.
 			- Which key nests a block under the one above it?
 				- Answer
 				  collapsed:: true
 					- `Tab` (logseq-gardener), while you type in the block or in Normal mode.
-		- Next: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/06-Link-a-Page-Follow-It-and-Come-Back]].
+			- How do you move a block up past the block above it, children and all?
+				- Answer
+				  collapsed:: true
+					- `Alt-k` (logseq-gardener). `Alt-j` moves it down.
+			- How do you delete a block together with the blocks nested under it?
+				- Answer
+				  collapsed:: true
+					- `daO` (logseq-gardener), **d**elete **a**round the **O**utline block. `diO` deletes the block alone and moves its children up into its place.
+		- Next you'll link a thought to a project you keep and to a person you work with, and start the person's page by naming it. In this lesson's window, run `:edit! %:h/lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___06-Link-the-Things-You-Keep.md` to open [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/06-Link-the-Things-You-Keep]] in this window. You set `winfixbuf` on this window, so a plain `:edit` stops with `E1513: Cannot switch buffer. 'winfixbuf' is enabled`, and `:edit!` switches the page anyway ([`:help 'winfixbuf'`](https://neovim.io/doc/user/options.html#'winfixbuf')).

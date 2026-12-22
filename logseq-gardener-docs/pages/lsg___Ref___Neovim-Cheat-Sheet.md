@@ -18,7 +18,9 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Tutorial/Neovim/L
 		- | Task | LazyVim | In Logseq |
 		  | --- | --- | --- |
 		  | Read a page or block in a hover window | `K` | Hover a link |
-		  | Open the page or block | `gd` | Click a link |
+		  | Open the page or block | `gd`, or click the link | Click a link |
+		  | Open the page or block in a split beside this one | `\s`, or Shift-click the link | Shift-click a link |
+		  | Move to the next or previous link and select it | `]r`, `[r` | Click a link |
 		  | Go back | `Ctrl-o` | Back button |
 		  | Go forward | `Ctrl-i` | Forward button |
 		  | List every place that names it | `gr` | Linked references |
@@ -33,6 +35,7 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Tutorial/Neovim/L
 		  | Pick a page under this page | `\h` | Hierarchy |
 		  | List this page's unlinked references | `\u`, then `]q` and `[q` | Unlinked references |
 		  | Open the linked page under the cursor in a split | `Ctrl-w ]` | Shift-click a link |
+		  | View this page in a browser, as the published site shows it | `\v` | |
 		- `gd` on a link to a page with no file opens a new buffer at the path Logseq would create. The file appears when you save it.
 		- `gr` on a journal also lists the tasks scheduled or due that day. On a `{{query …}}` it lists the blocks the query matches.
 	- ## Open journals
@@ -64,10 +67,12 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Tutorial/Neovim/L
 		  | Create the file of a linked page | `<Space>ca`, then `Create the page …` | Click a link to a new page |
 		  | Move a block's children to a page of their own | `<Space>ca`, then `Turn into the page …` | |
 		  | Fix a scheduled date's weekday | `<Space>ca` on the weekday | |
-		  | Copy a reference to the block under the cursor | `\yr` | Copy block ref |
-		  | Copy an embed of the block under the cursor | `\ye` | Copy block embed |
+		  | Copy a reference to the block under the cursor, or to each selected block | `\yr` | Copy block ref, Copy block refs |
+		  | Copy an embed of the block under the cursor, or of each selected block | `\ye` | Copy block embed, Copy block embeds |
+		  | Copy the references of a block and its children | `vaO\yr` | Select the block, then Copy block refs |
 		  | Move a block, or each block of a selection, to its next task state | `\t` | `Ctrl-Enter` |
 		  | Set a block's priority | `\a`, `\b`, `\c` | `/A` |
+		  | Set a block's heading, or each selected block's | `\H`, or `2\H` for heading 2 | The bullet's heading menu |
 		  | Paste the clipboard's image into `assets/` with a link | `\i` | `Ctrl-v` |
 		  | Undo the last change in this buffer | `u` | `Ctrl-z` |
 		- A rename writes the renamed files at once and leaves the other changed files unsaved, so run `:wall` after it. A merge deletes a file that `u` cannot bring back; commit the garden before you merge.
@@ -79,15 +84,29 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Tutorial/Neovim/L
 		  | Indent or outdent a block with its children | `Tab`, `Shift-Tab` in insert mode | `Tab`, `Shift-Tab` |
 		  | Move a block with its children down or up | `Alt-j`, `Alt-k` | `Mod-Shift-Down`, `Mod-Shift-Up` |
 		  | Continue the block on a new line | Enter, then `Ctrl-u`, in insert mode | `Shift+Enter` |
+		  | Delete, copy or select a block with its children | `daO`, `yaO`, `vaO`, O for outline | `Esc`, then `Backspace`, `Mod-c` or `Shift-Up` |
+		  | Delete, copy or select a block without its children | `diO`, `yiO`, `viO` | |
+		  | Line up a table's columns | Save with `:w`, or `<Space>cf` | |
+		  | Turn lining up tables on save off or on | `<Space>uP`, P for page | |
+		- Saving a page lines up the columns of each Markdown table and leaves every other line as you wrote it, tabs included. Logseq saves a table as you typed it, so this is a LazyVim addition. Outside Neovim, `lsg fmt` lines up the tables of a whole garden, and `lsg fmt --check` lists the ones that need it, for a pre-commit hook or CI.
 	- ## Fold the outline
 		- | Task | LazyVim | In Logseq |
 		  | --- | --- | --- |
-		  | Close, open or toggle the block under the cursor | `zc`, `zo`, `za` | Click the bullet's arrow |
+		  | Close, open or toggle the block under the cursor | `zc`, `zo`, `za`, or click the line number | Click the bullet's arrow |
 		  | Close or open every block | `zM`, `zR` | `t o` |
 		  | Show only the block under the cursor and its children | `\z` (zoom) | Click the bullet, or `Alt+Right` |
 		  | Zoom out to the parent block, or to the whole page | `\Z` | `Alt+Left` |
-		- A fold key writes `collapsed:: true` on a block with children that it closes, and removes it from one it opens, so Logseq shows the same folds after you save.
+		- A fold key or a click writes `collapsed:: true` on a block with children that it closes, and removes it from one it opens, so Logseq shows the same folds after you save.
 		- A zoom hides the lines above and below the block in folds, and the fold above shows the page and the block's parents, as Logseq's breadcrumb does. Edits go straight to the page, and the zoom belongs to the window, so a split can show the whole page beside it.
+	- ## Review flashcards
+		- | Task | LazyVim | In Logseq |
+		  | --- | --- | --- |
+		  | Pick a deck and review its due cards | `\f` | `g f` |
+		  | Review one deck, or every card | `:Lsg cards [[deck]]`, `:Lsg cards All` | Switch to |
+		  | Show the answer, then the clozes | `s` | `s` |
+		  | Score Forgotten, Took a while, Remembered | `f`, `t`, `r` | `f`, `t`, `r` |
+		  | Close the review | `q` | `Esc` |
+		- Each score writes the same `card-*` lines Logseq writes. [[lsg/How-To/Review-Flashcards-in-Neovim]] shows how to check them.
 	- ## Find problems
 		- | Task | LazyVim | Notes |
 		  | --- | --- | --- |

@@ -28,7 +28,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				  │ …                                          ││ }                                  │
 				  ╰────────────────────────────────────────────╯╰────────────────────────────────────╯
 				  ```
-			- Press `Esc` to close the picker without running `\u`.
+			- Press `Esc` twice to close the picker without running `\u`: the first press leaves Insert mode in the picker's search line, and the second closes the picker.
 			- I use `<Space>sk` more than any cheat sheet. When I forget a key, I type what it does, and the picker lists the keymaps whose description matches.
 		- ### 2. Open a page by its name
 			- Press `\p`, for **p**age. `\` is LazyVim's [[lsg/Local-Leader]], as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/03-See-What-Links-Here]]. The command line opens in a box in the middle of the screen with `Lsg page ` already typed, and a menu lists the graph's page names as you type.
@@ -45,7 +45,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 		- ### 5. Fold and unfold blocks
 			- Press `G`, then `k`. The cursor is on the folded `Answer` under the last recall question, which asks what `zc` changes besides the window.
 			- Press `zo`, for fold **o**pen. The answer appears, and the line `collapsed:: true` under `Answer` is gone: logseq-gardener removed it from the page. Press `zc`, for fold **c**lose, and the answer folds again. logseq-gardener has written `collapsed:: true` back inside the fold, so the next time the page opens, in Logseq or in Neovim, the answer is folded.
-			- `za` opens a closed fold and closes an open one. I know no mnemonic for its `a`; it's the fold key I use most, because I don't have to check which state the fold is in. In Vim, `z` starts every fold command; I picture a sheet of paper folded into a z ([`:help fold-commands`](https://vimhelp.org/fold.txt.html#fold-commands)).
+			- `za` opens a closed fold and closes an open one. I know no mnemonic for its `a`; it's the fold key I use most, because I don't have to check which state the fold is in. A click on the line number beside the block does the same as `za` in LazyVim, and logseq-gardener writes or removes `collapsed:: true` for a click as it does for a key. In Vim, `z` starts every fold command; I picture a sheet of paper folded into a z ([`:help fold-commands`](https://vimhelp.org/fold.txt.html#fold-commands)).
 			- Press `zM`, for fold **m**ore. Every block folds into the line `- # Tutorial: Find a Page, a Keymap and a Fold`, the page's properties fold into the `tags::` line above it, and logseq-gardener writes `collapsed:: true` under the title line. Press `zR`, for fold **r**educe, and every fold in the window opens.
 			- A capital letter makes a fold key work on every level at once: `zO` opens the block under the cursor and every block inside it, and `zC` and `zA` close or toggle every fold around the cursor, up to the block at the top of the page ([`:help zO`](https://vimhelp.org/fold.txt.html#zO)). I rarely want that much folded at once.
 			- You're in the plugin's copy of the docs, so put this page back as it came before you go on: run `:edit!`, which reads the file again and drops your changes ([`:help :edit!`](https://vimhelp.org/editing.txt.html#%3Aedit%21)). The recall answers under What You've Learned are folded again.

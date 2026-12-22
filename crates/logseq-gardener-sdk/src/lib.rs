@@ -23,6 +23,9 @@ pub use lsdoc::ast;
 /// Display titles for loaded Markdown page documents.
 pub mod page_titles;
 
+/// Format a page: align the columns of its Markdown tables.
+pub mod format;
+
 /// The file Logseq writes a page or journal to.
 pub mod file_names;
 
@@ -113,6 +116,9 @@ pub mod namespaces;
 
 /// Flashcards: card blocks, `{{cards}}` decks and which cards are due.
 pub mod cards;
+
+/// Scheduling a scored flashcard as Logseq 0.10.15 does.
+pub mod card_schedule;
 
 /// Site plugin manifests: reading, checking and the page values a plugin may read.
 pub mod plugins;

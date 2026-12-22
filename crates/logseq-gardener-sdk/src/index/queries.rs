@@ -175,7 +175,7 @@ pub fn query_block_at(source: &str, offset: usize) -> Option<QueryBlock> {
 /// Every document's references as a query reads them, kept between queries.
 #[derive(Default)]
 pub struct QueryIndex {
-    index: Option<ReferenceIndex<PageId>>,
+    pub(super) index: Option<ReferenceIndex<PageId>>,
     /// Each document's title and aliases when the index was built. A change to them can
     /// change what any link names, so it builds the index again.
     names: BTreeMap<PathBuf, (Option<String>, Vec<String>)>,
@@ -195,13 +195,13 @@ impl QueryIndex {
     }
 }
 
-fn page_of(path: &Path) -> PageId {
+pub(super) fn page_of(path: &Path) -> PageId {
     PageId::Document(path.to_path_buf())
 }
 
 impl GardenIndex {
     /// The page a written name or alias names, or `None` for an ambiguous name.
-    fn query_page(&self, name: &str) -> Option<PageId> {
+    pub(super) fn query_page(&self, name: &str) -> Option<PageId> {
         match self.page_id(name) {
             PageId::Ambiguous(_) => None,
             page => Some(page),
@@ -232,7 +232,7 @@ impl GardenIndex {
     }
 
     /// Bring `queries` up to date with the documents marked as changed.
-    fn refresh_queries(&self, queries: &mut QueryIndex) {
+    pub(super) fn refresh_queries(&self, queries: &mut QueryIndex) {
         let changed = std::mem::take(&mut queries.changed);
         let renamed = changed.iter().any(|path| {
             let now = self

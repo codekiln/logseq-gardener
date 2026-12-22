@@ -13,23 +13,23 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]]
 			- Covers: the plugin file, `:Lazy`, `:Lsg status`, `<Space>snl`
 		- 02 Follow a Link and Come Back: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/02-Follow-a-Link-and-Come-Back]]
 			- Practice: read a garden by its links.
-			- Covers: `K`, `gd`, `<C-o>`, `<C-i>`
+			- Covers: `K`, `gd`, `<LeftRelease>`, `<C-o>`, `<C-i>`, `\s`, `:Lsg split`, `<S-LeftMouse>`
 		- 03 See What Links Here: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/03-See-What-Links-Here]]
 			- Practice: find the pages that mention this one.
 			- Covers: `gr`, `\u`, `:Lsg unlinked`, `\h`, `:Lsg hierarchy`
 		- 04 Find a Page, a Keymap and a Fold: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/04-Find-a-Page-a-Keymap-and-a-Fold]]
 			- Practice: find your way around a large garden.
 			- Covers: `<Space>sk`, `\p`, `\P`, `:Lsg page`, `<Space>ss`, `<Space>sS`, `za`, `zc`, `zo`, `zA`, `zC`, `zO`, `zM`, `zR`
-		- 05 Capture and Nest a Thought, being rewritten: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/05-Capture-and-Nest-a-Thought]]
+		- 05 Capture and Nest a Thought: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/05-Capture-and-Nest-a-Thought]]
 			- Practice: write today's note.
-			- Covers: `\jj`, `\jy`, `\jt`, `]j`, `[j`, `:Lsg journal`, `<CR>`, `o`, `<Tab>`, `<S-Tab>`, `<A-j>`, `<A-k>`, `gq`, `:wall`
-		- 06 Link the Things You Keep, being rewritten: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/06-Link-a-Page-Follow-It-and-Come-Back]]
+			- Covers: `\jj`, `\jy`, `\jt`, `]j`, `[j`, `:Lsg journal`, `<CR>`, `o`, `<Tab>`, `<S-Tab>`, `<A-j>`, `<A-k>`, `aO`, `iO`, `gq`, `:wall`
+		- 06 Link the Things You Keep: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/06-Link-the-Things-You-Keep]]
 			- Practice: connect a note to a project or a person.
-			- Covers: `[[`, `ar`, `ir`, `\yl`, `\l`
-		- 07 Tag and Reference Blocks (planned)
+			- Covers: `[[`, `ar`, `ir`, `]r`, `[r`, `\yl`, `\l`
+		- 07 Tag and Reference Blocks: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/07-Tag-and-Reference-Blocks]]
 			- Practice: reuse a thought in another place.
 			- Covers: `tags::`, `\yr`, `:Lsg ref`, `\ye`, `:Lsg embed`, `\i`, `:Lsg image`
-		- 08 Track Tasks (planned)
+		- 08 Track Tasks: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/08-Track-Tasks]]
 			- Practice: keep track of what to do.
 			- Covers: `\t`, `:Lsg task`, `\a`, `\b`, `\c`, `:Lsg priority`, `<Space>uX`
 		- 09 Tend the Garden (planned)
@@ -38,12 +38,18 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]]
 	- ## Outside the Book
 		- The book leaves these out for now. Each one links the issue that tracks the work.
 		- Lessons inside Neovim with `:Tutor lsg`: the lessons are Logseq pages now, and `:Tutor lsg` would come later, built from the same pages. See [Issue #1197 · Take the lsg tutorial inside Neovim with :Tutor lsg, and find it from :help lsg](https://github.com/codekiln/logseq-gardener/issues/1197).
-		- Recall questions as flashcards: until LazyVim can show a Logseq flashcard deck, each recall answer is a collapsed block. See [Issue #1171 · Review a Logseq flashcard deck from LazyVim](https://github.com/codekiln/logseq-gardener/issues/1171).
+		- `\f`, which opens the review of a Logseq flashcard deck: in [Issue #1433 · Book lesson: review flashcards in LazyVim, and turn recall questions into cards](https://github.com/codekiln/logseq-gardener/issues/1433), we'll write a lesson on the review and rewrite each lesson's recall answers as `#card` blocks. Until then each recall answer is a collapsed block, and [lsg/How-To/Review-Flashcards-in-Neovim](https://codekiln.github.io/logseq-gardener/lsg/How-To/Review-Flashcards-in-Neovim/) shows the review.
+		- `:Lsg cards`, which opens one deck's review when you name the deck, such as `:Lsg cards [[vim]]`: the lesson in [Issue #1433 · Book lesson: review flashcards in LazyVim, and turn recall questions into cards](https://github.com/codekiln/logseq-gardener/issues/1433) will cover it.
 		- A command that opens the first lesson: until `:Lsg tutorial` exists, lesson 01 gives the path to the first lesson. See [Issue #1200 · Open the LazyVim Logseq book from the plugin's own copy with :Lsg tutorial](https://github.com/codekiln/logseq-gardener/issues/1200).
 		- Renaming a page and its links from the command line: lesson 09 will cover `lsg rename` once it is released. See [Issue #1207 · Add lsg rename, so a page and its links can be renamed from the command line](https://github.com/codekiln/logseq-gardener/issues/1207).
 		- Showing an embedded page's blocks in place in Neovim, the way Logseq shows them. See [Issue #1205 · Show a page embed's blocks in place in LazyVim, as Logseq does](https://github.com/codekiln/logseq-gardener/issues/1205).
 		- Switching Logseq's highlights off with `<Space>uH`: a reader needs it only when the yellow distracts, so [lsg/How-To/Edit-a-Logseq-Graph-in-Neovim](https://codekiln.github.io/logseq-gardener/lsg/How-To/Edit-a-Logseq-Graph-in-Neovim/) documents it beside the setting. See [Issue #1363 · Register lsg's display settings as Snacks toggles, so Zen mode can switch them](https://github.com/codekiln/logseq-gardener/issues/1363).
+		- Turning off lining up tables on save with `<Space>uP`: tables line up whenever the reader saves, with no key to learn, so a reader needs the key only to save a table as typed. [lsg/Ref/Neovim-Cheat-Sheet](https://codekiln.github.io/logseq-gardener/lsg/Ref/Neovim-Cheat-Sheet/) documents it. See [Issue #1435 · Align Markdown tables in Logseq pages on save, through lsg lsp formatting](https://github.com/codekiln/logseq-gardener/issues/1435).
 		- Opening a page link by clicking it in Neovim. See [Issue #1206 · Open a linked page by clicking its link in Neovim](https://github.com/codekiln/logseq-gardener/issues/1206).
+		- `\v`, which opens the page in a browser as the published site draws it: a link in the preview reaches only pages that have a file, so a lesson would stop at the first namespace page. The lesson waits for [Issue #1330 · Preview: follow a link from the previewed page to any page](https://github.com/codekiln/logseq-gardener/issues/1330); until then [lsg/How-To/Preview-a-Page-in-a-Browser](https://codekiln.github.io/logseq-gardener/lsg/How-To/Preview-a-Page-in-a-Browser/) shows how.
+		- `:Lsg preview`, which does what `\v` does: the lesson for `\v` will cover it.
+		- `\H`, which sets a block's heading, or each selected block's: the key is new, and a lesson will cover it beside `aO`. Until then [lsg/How-To/Edit-a-Logseq-Graph-in-Neovim](https://codekiln.github.io/logseq-gardener/lsg/How-To/Edit-a-Logseq-Graph-in-Neovim/) shows it. See [Issue #1481 · Book: cover setting a heading with \H in a lesson](https://github.com/codekiln/logseq-gardener/issues/1481).
+		- `:Lsg heading`, which does what `\H` does: the lesson for `\H` will cover it.
 	- ## How The Lessons Are Written
 		- Each lesson starts in the LazyVim the reader uses every day, with the plugin installed. Navigate lessons use this graph; Write lessons use the reader's own [[lsg/Graph]]. A reader who wants a practice copy of this graph opens a collapsed section in the first Write lesson, which says why a reader would choose it.
 		- Each lesson opens its steps with where the reader should be, which is where the previous lesson ended, and what the screen shows.
@@ -75,7 +81,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]]
 		- 10. Heading "Make a LazyVim that reads its own folders"
 			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: [PR #1195 · start the LazyVim Logseq book in the reader's own setup](https://github.com/codekiln/logseq-gardener/pull/1195) rewrote the heading, and `mise run docs:check` now fails when a lesson uses the phrase.
 		- 11. Why a second LazyVim?
-			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: [PR #1195 · start the LazyVim Logseq book in the reader's own setup](https://github.com/codekiln/logseq-gardener/pull/1195) dropped the second LazyVim. The optional practice copy is at the end of lesson 01 today; the plan moves it to lesson 05, the first Write lesson.
+			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: [PR #1195 · start the LazyVim Logseq book in the reader's own setup](https://github.com/codekiln/logseq-gardener/pull/1195) dropped the second LazyVim. Lesson 05, the first Write lesson, offers the optional practice copy, collapsed, in its Prerequisites.
 		- 12. `opts = {}` wording; say what the plugin does first
 			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: lesson 01 opens with what the plugin does; the landing page says why.
 		- 13. "Start Neovim once to install everything"
@@ -83,7 +89,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]]
 		- 14. The definition of a graph is wrong
 			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: the term page [lsg/Graph](https://codekiln.github.io/logseq-gardener/lsg/Graph/) explains it; lessons link it.
 		- 15. The practice copy is a pain
-			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: the book's two parts, Navigate and Write, at the top of this page. The plan offers the practice copy once, collapsed, in lesson 05, the first Write lesson; today it is at the end of lesson 01.
+			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: the book's two parts, Navigate and Write, at the top of this page. Lesson 05, the first Write lesson, offers the practice copy once, collapsed, in its Prerequisites.
 		- 16. "one key" for a key sequence
 			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: "keymap" everywhere, term page [lsg/Keymap](https://codekiln.github.io/logseq-gardener/lsg/Keymap/).
 		- 17. Local leader is undefined
@@ -121,17 +127,17 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]]
 		- 33. Where does the reader read the lesson?
 			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: the book's two parts, Navigate and Write, at the top of this page, with one reading layout for each part on the landing page.
 		- 34. "Weekend Plan" means nothing to a reader
-			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: lesson 06, planned as the rewrite of today's lesson 03, which will link a project and a person a reader would keep, with the reason. Today's lesson 03 still links Weekend Plan.
+			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/06-Link-the-Things-You-Keep]], which links a project and a person from today's journal and says why: `gr` on either page leads back to the day.
 		- 35. Navigation depends on a made-up page
 			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: the book's two parts, Navigate and Write, at the top of this page: Navigate moves around the lesson pages themselves.
 		- 36. "The indent is a tab, as Logseq writes it"
 			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: the term page [lsg/Logseq-Markdown](https://codekiln.github.io/logseq-gardener/lsg/Logseq-Markdown/) states the rule, and the phrase is in the list [Phrases codekiln rejected](https://github.com/codekiln/logseq-gardener/blob/main/experiments/neovim-tutorial/book-style.md#phrases-codekiln-rejected), which `mise run docs:check` enforces.
 		- 37. Show namespace completion part by part
-			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: lesson 06, planned as the rewrite of today's lesson 03, which will show namespace completion part by part.
+			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/06-Link-the-Things-You-Keep]], whose step 3 types `[[lsg/`, then `How`, then `-To/Ins`, and shows the menu after each part.
 		- 38. Logseq pages first, Tutor later, one source, phases
 			- From [Issue #1197 · Take the lsg tutorial inside Neovim with :Tutor lsg](https://github.com/codekiln/logseq-gardener/issues/1197). Answered by: the book's two parts, Navigate and Write, at the top of this page; `:Tutor lsg` is listed under Outside the Book.
 		- 39. Recall questions should become flashcards
-			- From [Issue #1199 · Restructure the LazyVim Logseq book: navigate existing pages first, then write your own](https://github.com/codekiln/logseq-gardener/issues/1199). Answered by: left outside the book until [Issue #1171 · Review a Logseq flashcard deck from LazyVim](https://github.com/codekiln/logseq-gardener/issues/1171).
+			- From [Issue #1199 · Restructure the LazyVim Logseq book: navigate existing pages first, then write your own](https://github.com/codekiln/logseq-gardener/issues/1199). Answered by: left outside the book until [Issue #1171 · Review a Logseq flashcard deck from LazyVim](https://github.com/codekiln/logseq-gardener/issues/1171), which added the review; the lesson that turns recall questions into cards is [Issue #1433 · Book lesson: review flashcards in LazyVim, and turn recall questions into cards](https://github.com/codekiln/logseq-gardener/issues/1433).
 		- 40. Follow Links repeats the book; start Navigate from it
 			- From [Issue #1199 · Restructure the LazyVim Logseq book: navigate existing pages first, then write your own](https://github.com/codekiln/logseq-gardener/issues/1199). Answered by: Follow Links Between Pages becomes lesson 02, Follow a Link and Come Back.
 		- 41. "where's the rest of the tutorial?"
@@ -177,7 +183,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]]
 		- 61. "Telling a person that the defaults feel sensible is pointless."
 			- codekiln said this to an agent session on 2026-12-18. Answered by: lesson 01 mentions defaults only to ask for feedback on them, and the phrase is in the list [Phrases codekiln rejected](https://github.com/codekiln/logseq-gardener/blob/main/experiments/neovim-tutorial/book-style.md#phrases-codekiln-rejected), which `mise run docs:check` enforces.
 		- 62. "do menus as things in the universe "make offerings?" then don't use a verb phrase like "nothing to offer" on a menu."
-			- codekiln said this to an agent session on 2026-12-18. Answered by: "nothing to offer" is in the list [Phrases codekiln rejected](https://github.com/codekiln/logseq-gardener/blob/main/experiments/neovim-tutorial/book-style.md#phrases-codekiln-rejected), which `mise run docs:check` enforces, with the rule in entry 30, give each sentence a subject that can do its verb; lesson 06 says what the menu lists.
+			- codekiln said this to an agent session on 2026-12-18. Answered by: "nothing to offer" is in the list [Phrases codekiln rejected](https://github.com/codekiln/logseq-gardener/blob/main/experiments/neovim-tutorial/book-style.md#phrases-codekiln-rejected), which `mise run docs:check` enforces, with the rule in entry 30, give each sentence a subject that can do its verb; [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/06-Link-the-Things-You-Keep]] says what the menu lists, and that it shows no entries for a name no page has.
 		- 63. "it seems like most of this could happen directly in the docs site that's not a clone and then you could have actual links, not fake links that are confusing non-formatted text"
 			- codekiln said this to an agent session on 2026-12-18. Answered by: Follow Links Between Pages becomes lesson 02, Follow a Link and Come Back, and the style rule [Write a page of the graph as a link](https://github.com/codekiln/logseq-gardener/blob/main/experiments/neovim-tutorial/book-style.md#write-a-page-of-the-graph-as-a-link): the lessons live in the docs graph with real links, so no step asks the reader to copy it.
 		- 64. "oh yeah, and if I click on a logseq page link, .. should that open a new buffer? i think that could be pretty cool."

@@ -7,6 +7,72 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.171](https://github.com/codekiln/logseq-gardener/compare/v0.0.170...v0.0.171) - 2026-12-22
+
+- Added `\H` to set a block's heading, or the heading of each block in a visual selection, with `2\H` for heading 2 and `:Lsg heading` from the command line (#1480)
+- Added `\yr` and `\ye` in visual mode, which copy a reference or an embed for each selected block, as Logseq's "Copy block refs" does, so `vaO\yr` copies a block and its children (#1480)
+
+## [0.0.170](https://github.com/codekiln/logseq-gardener/compare/v0.0.169...v0.0.170) - 2026-12-22
+
+- Fixed `p` and `P` on a new empty block putting the text against the dash, which Logseq doesn't read as a block (#1474)
+
+## [0.0.169](https://github.com/codekiln/logseq-gardener/compare/v0.0.168...v0.0.169) - 2026-12-22
+
+- Made typing `key:: ` on a page's first block drop the `- `, so `gg`, `O` and `tags:: ` write a page property without `Ctrl-u`, as in Logseq (#1473)
+
+## [0.0.168](https://github.com/codekiln/logseq-gardener/compare/v0.0.167...v0.0.168) - 2026-12-22
+
+- Fixed the cursor leaving the link you split from when you close the split that `\s` opened (#1468)
+
+## [0.0.167](https://github.com/codekiln/logseq-gardener/compare/v0.0.166...v0.0.167) - 2026-12-22
+
+- Added `aO` and `iO` text objects for the Logseq block under the cursor, so `daO`, `yaO` and `vaO` delete, copy and select a block with its children, and `diO` deletes a block while keeping its children (#1461)
+
+## [0.0.166](https://github.com/codekiln/logseq-gardener/compare/v0.0.165...v0.0.166) - 2026-12-22
+
+- Fixed a click in the fold column, or on a line number in LazyVim, folding a block without writing `collapsed:: true`, so Logseq now shows the same folds (#1456)
+
+## [0.0.165](https://github.com/codekiln/logseq-gardener/compare/v0.0.164...v0.0.165) - 2026-12-22
+
+- Added table alignment on save in Logseq pages: ragged columns line up, and every other line stays as written, tabs included (#1438)
+- Added `lsg fmt` to align the tables of a garden from the command line, and `lsg fmt --check` to list unaligned tables in a pre-commit hook or CI (#1438)
+- Added `<leader>uP` to turn table alignment on save off and on in Logseq pages (#1438)
+- Changed `<leader>cf` in a Logseq page to format with `lsg lsp` alone, so LazyVim's Markdown formatters no longer replace the page's tabs (#1438)
+
+## [0.0.164](https://github.com/codekiln/logseq-gardener/compare/v0.0.163...v0.0.164) - 2026-12-22
+
+- Added `\s` and `:Lsg split` to open the page or block under the cursor in a split to the right, as Logseq's right sidebar does, including a page with no file (#1452)
+- Added Shift-click on a link to open it in a split, when the terminal passes Shift-click to Neovim (#1452)
+
+## [0.0.163](https://github.com/codekiln/logseq-gardener/compare/v0.0.162...v0.0.163) - 2026-12-22
+
+- Added `lsg preview`, which serves your garden's pages to a browser on this computer as `lsg publish` renders them, from the files on disk, and reloads an open page after a file changes (#1332)
+- Added `\v` and `:Lsg preview` in Neovim, which open the current page in a browser as the published site shows it (#1332)
+
+## [0.0.162](https://github.com/codekiln/logseq-gardener/compare/v0.0.161...v0.0.162) - 2026-12-22
+
+- Added opening a `[[link]]`, tag, page in a property or `((block reference))` in Neovim by clicking it, as `gd` opens it. A click on plain text still only moves the cursor, a drag still selects text, and `keys = { link_click = false }` turns the click off (#1446)
+
+## [0.0.161](https://github.com/codekiln/logseq-gardener/compare/v0.0.160...v0.0.161) - 2026-12-22
+
+- Added `<localleader>f` and `:Lsg cards` to review a Logseq flashcard deck in Neovim, writing the same schedule Logseq Desktop writes (#1428)
+
+## [0.0.160](https://github.com/codekiln/logseq-gardener/compare/v0.0.159...v0.0.160) - 2026-12-22
+
+- Fixed the fold keys `zc`, `zo`, `za`, `zC`, `zO`, `zA`, `zM` and `zR` all showing the same description in `<leader>sk` and which-key's `z` popup. Each now says what it does, such as `Toggle folds recursively (writes collapsed::)` (#1367)
+
+## [0.0.159](https://github.com/codekiln/logseq-gardener/compare/v0.0.158...v0.0.159) - 2026-12-21
+
+- Fixed Neovim stopping at "Press ENTER" with an E490 error when a page with a collapsed block was read again (#1425)
+
+## [0.0.158](https://github.com/codekiln/logseq-gardener/compare/v0.0.157...v0.0.158) - 2026-12-21
+
+- Added `]r` and `[r` to step to the next or previous Logseq link in a page, landing with the whole link selected as `var` selects it (#1395)
+
+## [0.0.157](https://github.com/codekiln/logseq-gardener/compare/v0.0.156...v0.0.157) - 2026-12-21
+
+- No changes for people who use `lsg`; the developers changed only how `lsg` is built and tested
+
 ## [0.0.156](https://github.com/codekiln/logseq-gardener/compare/v0.0.155...v0.0.156) - 2026-12-21
 
 - A few introductory remarks

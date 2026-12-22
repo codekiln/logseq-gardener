@@ -2,24 +2,27 @@
 //! completion item referenced with a new id, when the block is in another file than the one
 //! being completed. `lsg.openJournal` shows the journal of today, tomorrow, yesterday, a
 //! date, or the day after or before a document's journal in the editor.
-//! `lsg.blockReference` answers with the reference to the block at a position, and writes
-//! the block's `id::` line when it has none. `lsg.cycleTask` moves the block at a position,
+//! `lsg.blockReference` answers with the reference to the block at a position, or to every
+//! block of a range, and writes each block's `id::` line when it has none. `lsg.cycleTask` moves the block at a position,
 //! or every block of a range, to its next task state. `lsg.setPriority` writes a priority
-//! into the block at a position, or into every block of a range. `lsg.unlinkedReferences`
+//! into the block at a position, or into every block of a range, and `lsg.setHeading` sets
+//! or takes away their heading. `lsg.unlinkedReferences`
 //! answers with the blocks of other pages that name a page without linking it.
 //! `lsg.namespacePages` answers with the pages under a page, as its code lens counts them.
 //! `lsg.openPage` shows a page by its name, an alias or the file Logseq would create for
 //! it, and `lsg.pageNames` answers with the names that complete a typed page name.
 //! `lsg.assetLink` answers with the file in `assets/` and the link Logseq would write for a
-//! file pasted into a page.
+//! file pasted into a page. `lsg.links` answers with the range of each Logseq link in a
+//! document, in order, for the keys that step between links.
 
 use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use logseq_gardener_sdk::index::{
-    BlockIdWrite, CompletionContext, CompletionKind, LineIndex, Priority, PriorityStep,
-    RelativeDay, Replacement, SourceRange, Target, TaskStep, id_line_edit,
+    BlockIdWrite, CompletionContext, CompletionKind, Heading, HeadingStep, LineIndex, Occurrence,
+    OccurrenceKind, Priority, PriorityStep, RelativeDay, Replacement, SourceRange, Target,
+    TaskStep, id_line_edit,
 };
 use logseq_gardener_sdk::journals::{JournalDate, parse_journal_reference};
 use logseq_gardener_sdk::pasted_assets::{pasted_file_name, pasted_link};
@@ -29,16 +32,15 @@ use lsp_types::{
     ApplyWorkspaceEditParams, Command, CreateFile, CreateFileOptions, DocumentChangeOperation,
     DocumentChanges, ExecuteCommandOptions, ExecuteCommandParams, Location, MessageType, OneOf,
     OptionalVersionedTextDocumentIdentifier, Position, Range, ResourceOp, ShowDocumentParams,
-    TextDocumentEdit, TextDocumentIdentifier, TextDocumentPositionParams, TextEdit, Uri,
-    WorkspaceEdit,
+    TextDocumentEdit, TextDocumentIdentifier, TextEdit, Uri, WorkspaceEdit,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::clock;
 use crate::dispatch::{Answer, failed, invalid};
-use crate::features::completion;
 use crate::features::definition::location;
+use crate::features::{cards, completion};
 use crate::server::Server;
 
 pub(crate) const WRITE_BLOCK_ID: &str = "lsg.writeBlockId";
@@ -46,11 +48,13 @@ pub(crate) const OPEN_JOURNAL: &str = "lsg.openJournal";
 pub(crate) const BLOCK_REFERENCE: &str = "lsg.blockReference";
 pub(crate) const CYCLE_TASK: &str = "lsg.cycleTask";
 pub(crate) const SET_PRIORITY: &str = "lsg.setPriority";
+pub(crate) const SET_HEADING: &str = "lsg.setHeading";
 pub(crate) const UNLINKED_REFERENCES: &str = "lsg.unlinkedReferences";
 pub(crate) const NAMESPACE_PAGES: &str = "lsg.namespacePages";
 pub(crate) const OPEN_PAGE: &str = "lsg.openPage";
 pub(crate) const PAGE_NAMES: &str = "lsg.pageNames";
 pub(crate) const ASSET_LINK: &str = "lsg.assetLink";
+pub(crate) const LINKS: &str = "lsg.links";
 
 pub(crate) fn options() -> ExecuteCommandOptions {
     ExecuteCommandOptions {
@@ -60,11 +64,16 @@ pub(crate) fn options() -> ExecuteCommandOptions {
             BLOCK_REFERENCE.to_owned(),
             CYCLE_TASK.to_owned(),
             SET_PRIORITY.to_owned(),
+            SET_HEADING.to_owned(),
             UNLINKED_REFERENCES.to_owned(),
             NAMESPACE_PAGES.to_owned(),
             OPEN_PAGE.to_owned(),
             PAGE_NAMES.to_owned(),
             ASSET_LINK.to_owned(),
+            LINKS.to_owned(),
+            cards::CARD_DECKS.to_owned(),
+            cards::DECK_CARDS.to_owned(),
+            cards::SCORE_CARD.to_owned(),
         ],
         ..ExecuteCommandOptions::default()
     }
@@ -106,12 +115,85 @@ pub(crate) fn execute_command(
         BLOCK_REFERENCE => block_reference(server, params.arguments),
         CYCLE_TASK => cycle_task(server, params.arguments),
         SET_PRIORITY => set_priority(server, params.arguments),
+        SET_HEADING => set_heading(server, params.arguments),
         UNLINKED_REFERENCES => unlinked_references(server, params.arguments),
         NAMESPACE_PAGES => namespace_pages(server, params.arguments),
         OPEN_PAGE => open_page(server, params.arguments),
         PAGE_NAMES => page_names(server, params.arguments),
         ASSET_LINK => asset_link(server, params.arguments),
+        LINKS => links(server, params.arguments),
+        cards::CARD_DECKS => cards::card_decks(server, params.arguments),
+        cards::DECK_CARDS => cards::deck_cards(server, params.arguments),
+        cards::SCORE_CARD => cards::score_card_command(server, params.arguments),
         command => Err(invalid(format!("lsg lsp has no command {command}"))),
+    }
+}
+
+/// The range of each Logseq link in the document at a URI, in document order: each page
+/// reference, tag, block reference and page a property value names, and the reference
+/// inside `{{embed …}}` and inside the parentheses of `[label](…)`, the same text the `ar`
+/// text object selects. A link inside another link is left out, so `[[Fruit [[Apple]]]]`
+/// is one link. A block's own `id::` value, property keys and planning dates are not links
+/// on the page, and the parse already leaves out code. A URI outside the garden gets an
+/// empty list.
+fn links(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>> {
+    let Some(Value::String(uri)) = arguments.first() else {
+        return Err(invalid(format!(
+            "{LINKS} takes the URI of a document as its argument"
+        )));
+    };
+    let Some(path) = server.paths.relative_uri(uri) else {
+        return Ok(Some(json!([])));
+    };
+    let Some(document) = server.index.document(&path) else {
+        return Ok(Some(json!([])));
+    };
+    let source = document.source();
+    let mut found: Vec<SourceRange> = document
+        .occurrences
+        .iter()
+        .filter_map(|occurrence| match occurrence.kind {
+            OccurrenceKind::PropertyKey | OccurrenceKind::BlockId => None,
+            OccurrenceKind::Tag | OccurrenceKind::PropertyValue => Some(occurrence.range),
+            OccurrenceKind::PageLink
+            | OccurrenceKind::BlockReference
+            | OccurrenceKind::PageEmbed
+            | OccurrenceKind::BlockEmbed => Some(reference_inside(source, occurrence)),
+        })
+        .collect();
+    found.sort_by_key(|range| (range.start, std::cmp::Reverse(range.end)));
+    let mut outer: Vec<SourceRange> = Vec::with_capacity(found.len());
+    for range in found {
+        if outer.last().is_none_or(|last| range.start >= last.end) {
+            outer.push(range);
+        }
+    }
+    let ranges: Vec<Range> = outer
+        .into_iter()
+        .map(|range| server.encoding.range(document, range))
+        .collect();
+    Ok(Some(json!(ranges)))
+}
+
+/// The `[[Page]]` or `((id))` of an occurrence: its whole range for a plain reference, and
+/// the brackets around its name for an embed or a labelled link.
+fn reference_inside(source: &str, occurrence: &Occurrence) -> SourceRange {
+    let whole = occurrence.range;
+    let name = occurrence.name_range;
+    let text = &source[whole.start..whole.end];
+    if text.starts_with("[[") || text.starts_with("((") {
+        return whole;
+    }
+    let (Some(start), Some(end)) = (name.start.checked_sub(2), name.end.checked_add(2)) else {
+        return whole;
+    };
+    let inside = source.get(start..end).unwrap_or_default();
+    let bracketed = (inside.starts_with("[[") && inside.ends_with("]]"))
+        || (inside.starts_with("((") && inside.ends_with("))"));
+    if bracketed && whole.start <= start && end <= whole.end {
+        SourceRange { start, end }
+    } else {
+        whole
     }
 }
 
@@ -465,46 +547,94 @@ fn namespace_of(title: &str) -> &str {
     title.rfind('/').map_or("", |slash| &title[..=slash])
 }
 
+/// The argument of `lsg.blockReference`: a text document with a position or a range.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct BlockReferenceArgument {
+    text_document: TextDocumentIdentifier,
+    position: Option<Position>,
+    range: Option<Range>,
+}
+
 /// Answer with the reference to the block that holds a position, as Logseq's "Copy block
-/// ref" gives it, and write the block's `id::` line when it has none. The argument is a
-/// text document and a position.
+/// ref" gives it, and write the block's `id::` line when it has none. With a range in place
+/// of the position, answer with the references to every block that has a line of its own
+/// in the range, as Logseq's "Copy block refs" and "Copy block embeds" give them for a
+/// selection, and write each missing `id::` line in one edit.
 fn block_reference(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>> {
-    let at: TextDocumentPositionParams = arguments
+    let takes = || {
+        invalid(format!(
+            "{BLOCK_REFERENCE} takes one argument with textDocument and position or range"
+        ))
+    };
+    let argument: BlockReferenceArgument = arguments
         .into_iter()
         .next()
         .and_then(|value| serde_json::from_value(value).ok())
-        .ok_or_else(|| {
-            invalid(format!(
-                "{BLOCK_REFERENCE} takes one argument with textDocument and position"
-            ))
-        })?;
-    let uri = at.text_document.uri.as_str();
+        .ok_or_else(takes)?;
+    let uri = argument.text_document.uri.as_str();
     let (Some(path), Some(document)) = (server.paths.relative_uri(uri), server.document(uri))
     else {
         return Err(failed(format!("{uri} is not a page of the garden")));
     };
-    let offset = server.encoding.document_offset(document, at.position);
-    let found = match server.index.block_reference_at(&path, offset) {
-        Ok(found) => found,
-        Err(refusal) => {
-            let message = format!("lsg lsp has no block reference to copy: {refusal}.");
-            server.show(MessageType::WARNING, &message);
-            return Err(failed(message));
-        }
+    let refused = |server: &mut Server, refusal: &dyn std::fmt::Display| {
+        let message = format!("lsg lsp has no block reference to copy: {refusal}.");
+        server.show(MessageType::WARNING, &message);
+        failed(message)
     };
-    if let Some(write) = &found.write {
-        let text = document.source().to_owned();
-        let (uri, version) = match open_buffer(server, &path) {
-            Some((uri, version)) => (uri, Some(version)),
-            None => (server.paths.uri(&path), None),
+    let range = match (argument.range, argument.position) {
+        (Some(range), _) => range,
+        (None, Some(position)) => {
+            let offset = server.encoding.document_offset(document, position);
+            let found = match server.index.block_reference_at(&path, offset) {
+                Ok(found) => found,
+                Err(refusal) => return Err(refused(server, &refusal)),
+            };
+            if let Some(write) = &found.write {
+                let text = document.source().to_owned();
+                let (uri, version) = match open_buffer(server, &path) {
+                    Some((uri, version)) => (uri, Some(version)),
+                    None => (server.paths.uri(&path), None),
+                };
+                send_id_line(server, &uri, version, &text, write.insert_at, &write.text)?;
+            }
+            return Ok(Some(json!({
+                "id": found.id,
+                "reference": found.reference(),
+                "embed": found.embed(),
+                "wroteId": found.write.is_some(),
+            })));
+        }
+        (None, None) => return Err(takes()),
+    };
+    let (start, end) = (
+        server.encoding.document_offset(document, range.start),
+        server.encoding.document_offset(document, range.end),
+    );
+    let range = SourceRange::new(start.min(end), start.max(end));
+    let found = match server.index.block_references_in(&path, range) {
+        Ok(found) => found,
+        Err(refusal) => return Err(refused(server, &refusal)),
+    };
+    let writes: Vec<Replacement> = found
+        .writes()
+        .map(|write| Replacement {
+            range: SourceRange::new(write.insert_at, write.insert_at),
+            text: write.text.clone(),
+        })
+        .collect();
+    if !writes.is_empty() {
+        let label = match writes.len() {
+            1 => "Write the block id".to_owned(),
+            ids => format!("Write {ids} block ids"),
         };
-        send_id_line(server, &uri, version, &text, write.insert_at, &write.text)?;
+        send_replacements(server, &path, &writes.iter().collect::<Vec<_>>(), &label)?;
     }
     Ok(Some(json!({
-        "id": found.id,
-        "reference": found.reference(),
-        "embed": found.embed(),
-        "wroteId": found.write.is_some(),
+        "ids": found.blocks.iter().map(|(reference, _)| &reference.id).collect::<Vec<_>>(),
+        "reference": found.references(),
+        "embed": found.embeds(),
+        "wroteIds": writes.len(),
     })))
 }
 
@@ -668,6 +798,92 @@ fn set_priority(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Val
     Ok(Some(answer))
 }
 
+/// The argument of `lsg.setHeading`: a text document with a position or a range, and the
+/// heading: `1` to `6`, `auto`, or `none`.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SetHeading {
+    text_document: TextDocumentIdentifier,
+    position: Option<Position>,
+    range: Option<Range>,
+    heading: String,
+}
+
+/// Set the heading of the block that holds a position, as Logseq's heading menu does: `1`
+/// to `6` write `#` marks, `auto` writes `heading:: true`, and `none` takes the heading
+/// away. With a range in place of the position, set it on every block that has a line of
+/// its own in the range, in one edit, and answer with one step for each block that changed.
+fn set_heading(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>> {
+    let takes = || {
+        invalid(format!(
+            "{SET_HEADING} takes one argument with textDocument, position or range, and heading 1 to 6, auto or none"
+        ))
+    };
+    let argument: SetHeading = arguments
+        .into_iter()
+        .next()
+        .and_then(|value| serde_json::from_value(value).ok())
+        .ok_or_else(takes)?;
+    let to = match argument.heading.to_ascii_lowercase().as_str() {
+        "none" => None,
+        word => Some(Heading::from_word(word).ok_or_else(takes)?),
+    };
+    let uri = argument.text_document.uri.as_str();
+    let (Some(path), Some(document)) = (server.paths.relative_uri(uri), server.document(uri))
+    else {
+        return Err(failed(format!("{uri} is not a page of the garden")));
+    };
+    let offset = |position| server.encoding.document_offset(document, position);
+    let planned = match (argument.range, argument.position) {
+        (Some(range), _) => {
+            let (start, end) = (offset(range.start), offset(range.end));
+            let range = SourceRange::new(start.min(end), start.max(end));
+            server.index.set_headings(&path, range, to).map(|planned| {
+                let title = planned.title();
+                let answer = json!({
+                    "steps": planned.steps.iter().map(heading_answer).collect::<Vec<_>>(),
+                    "title": title,
+                });
+                (title, planned.steps, answer)
+            })
+        }
+        (None, Some(position)) => server
+            .index
+            .set_heading(&path, offset(position), to)
+            .map(|step| (step.title(), vec![step.clone()], heading_answer(&step))),
+        (None, None) => return Err(takes()),
+    };
+    let (title, steps, answer) = match planned {
+        Ok(planned) => planned,
+        Err(refusal) => {
+            let message = format!("lsg lsp set no heading: {refusal}.");
+            server.show(MessageType::WARNING, &message);
+            return Err(failed(message));
+        }
+    };
+    let replacements: Vec<&Replacement> = steps.iter().flat_map(|step| &step.edits).collect();
+    send_replacements(server, &path, &replacements, &title)?;
+    Ok(Some(answer))
+}
+
+/// A heading as `lsg.setHeading` answers it: `1` to `6`, `auto`, or `none`.
+fn heading_word(heading: Option<Heading>) -> String {
+    match heading {
+        Some(Heading::Level(level)) => level.to_string(),
+        Some(Heading::Auto) => "auto".to_owned(),
+        None => "none".to_owned(),
+    }
+}
+
+/// One step as `lsg.setHeading` answers it.
+fn heading_answer(step: &HeadingStep) -> Value {
+    json!({
+        "from": heading_word(step.from),
+        "to": heading_word(step.to),
+        "title": step.title(),
+    })
+}
+
 /// One step as `lsg.setPriority` answers it.
 fn priority_answer(step: &PriorityStep) -> Value {
     json!({
@@ -687,7 +903,7 @@ fn step_answer(step: &TaskStep) -> Value {
 }
 
 /// The URI and version of the buffer the client has open for a file of the garden.
-fn open_buffer(server: &Server, path: &Path) -> Option<(String, i32)> {
+pub(crate) fn open_buffer(server: &Server, path: &Path) -> Option<(String, i32)> {
     server.versions.iter().find_map(|(open_uri, version)| {
         (server.paths.relative_uri(open_uri).as_deref() == Some(path))
             .then(|| (open_uri.clone(), *version))
@@ -773,7 +989,7 @@ fn send_edit(
 
 /// Ask the client to apply edits to one document in one step. The edits carry the buffer's
 /// version when the client has the document open.
-fn send_edits(
+pub(crate) fn send_edits(
     server: &mut Server,
     uri: &str,
     version: Option<i32>,
@@ -807,7 +1023,8 @@ fn send_edits(
         }
     };
     server.request::<ApplyWorkspaceEdit>(ApplyWorkspaceEditParams {
-        label: Some(label.to_owned()),
+        // An empty label asks for no message: Neovim prints the label of each edit.
+        label: (!label.is_empty()).then(|| label.to_owned()),
         edit: workspace_edit,
     });
     Ok(())

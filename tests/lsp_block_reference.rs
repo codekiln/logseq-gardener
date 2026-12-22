@@ -185,3 +185,86 @@ fn a_position_outside_a_block_is_refused_with_a_message() {
     assert!(no_argument.is_err(), "{no_argument:?}");
     assert_eq!(client.shutdown().code(), Some(0));
 }
+
+#[test]
+fn a_range_gives_every_block_as_logseq_copies_a_selection_and_writes_missing_ids_in_one_edit() {
+    let garden = Garden::copy();
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(APPLE);
+    let text = garden.read(APPLE);
+    let answer = client
+        .request_raw(
+            "workspace/executeCommand",
+            json!({
+                "command": "lsg.blockReference",
+                "arguments": [{
+                    "textDocument": {"uri": uri},
+                    "range": {
+                        "start": client::position_of(&text, "- An apple", 0, client.utf8),
+                        "end": client::position_of(&text, "\t  id:: ", 0, client.utf8),
+                    },
+                }],
+            }),
+        )
+        .unwrap();
+    let ids = answer["ids"].as_array().unwrap();
+    assert_eq!(ids.len(), 3, "{answer}");
+    let keeps = ids[1].as_str().unwrap();
+    let store = "66f1a2b0-0000-4000-8000-000000000002";
+    assert_eq!(ids[0], RED);
+    assert_eq!(ids[2], store);
+    assert_eq!(
+        answer["reference"],
+        format!("- (({RED}))\n\n- (({keeps}))\n\n\t- (({store}))")
+    );
+    assert_eq!(
+        answer["embed"],
+        format!(
+            "{{{{embed (({RED}))}}}}\n\n{{{{embed (({keeps}))}}}}\n\n{{{{embed (({store}))}}}}"
+        )
+    );
+    assert_eq!(answer["wroteIds"], 1);
+    let params = client
+        .server_requests
+        .iter()
+        .find(|request| request["method"] == "workspace/applyEdit")
+        .expect("the server asked for no edit")["params"]
+        .clone();
+    assert_eq!(params["label"], "Write the block id");
+    client.apply_edit(&params["edit"]);
+    let written = garden.read(APPLE);
+    assert!(
+        written.contains(&format!("{KEEPS}  id:: {keeps}\n\t- Store")),
+        "{written}"
+    );
+    assert_eq!(client.shutdown().code(), Some(0));
+}
+
+#[test]
+fn a_range_without_a_block_is_refused() {
+    let garden = Garden::copy();
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(APPLE);
+    let text = garden.read(APPLE);
+    let error = client
+        .request_raw(
+            "workspace/executeCommand",
+            json!({
+                "command": "lsg.blockReference",
+                "arguments": [{
+                    "textDocument": {"uri": uri},
+                    "range": {
+                        "start": client::position_of(&text, "alias::", 0, client.utf8),
+                        "end": client::position_of(&text, "tags::", 0, client.utf8),
+                    },
+                }],
+            }),
+        )
+        .expect_err("the page properties hold no block");
+    assert!(
+        error["message"].as_str().unwrap().contains("no block"),
+        "{error}"
+    );
+    assert!(!asked_for_an_edit(&client));
+    assert_eq!(client.shutdown().code(), Some(0));
+}
