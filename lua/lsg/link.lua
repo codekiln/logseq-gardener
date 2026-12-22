@@ -101,13 +101,28 @@ function M.reference(link)
   return "[[" .. text:sub(first + 1, #text - last) .. "]]"
 end
 
+-- Select from byte column `first` on line `row` to the byte before column `last` on line
+-- `last_row`, in characterwise visual mode, leaving any visual mode the window is in first.
+local function select_span(row, first, last_row, last)
+  if vim.api.nvim_get_mode().mode:match("^[vV\22]") then
+    vim.cmd("normal! \27")
+  end
+  vim.api.nvim_win_set_cursor(0, { row, first })
+  vim.cmd("normal! v")
+  if last_row == row then
+    last = math.max(last - 1, first)
+  else
+    last = math.max(last - 1, 0)
+  end
+  vim.api.nvim_win_set_cursor(0, { last_row, last })
+end
+
 -- Select the link under the cursor in visual mode, the whole link for `ar` and the part inside
 -- its brackets for `ir`. With no link under the cursor, end the operator or the visual mode and
 -- say so, as Neovim's own `i(` ends them when the cursor is in no parentheses.
 ---@param around boolean
 function M.select(around)
   local link = M.at_cursor()
-  local mode = vim.api.nvim_get_mode().mode
   if not link then
     vim.notify("No Logseq link under the cursor", vim.log.levels.INFO)
     vim.cmd("normal! \27")
@@ -118,12 +133,7 @@ function M.select(around)
     local skip_start, skip_end = inner_margins(link.text)
     first, last = first + skip_start, last - skip_end
   end
-  if mode:match("^[vV\22]") then
-    vim.cmd("normal! \27")
-  end
-  vim.api.nvim_win_set_cursor(0, { link.row, first })
-  vim.cmd("normal! v")
-  vim.api.nvim_win_set_cursor(0, { link.row, math.max(last - 1, first) })
+  select_span(link.row, first, link.row, last)
 end
 
 -- Copy the link under the cursor as a reference, to the unnamed register and the clipboard, as
@@ -221,6 +231,95 @@ function M.menu()
       entry[3]()
     end
   end)
+end
+
+-- The Logseq links in the buffer, in order, as `lsg.links` lists them: each with its first line
+-- (1-based) and byte column, and the line and byte column after its end. Nil when the server
+-- doesn't answer.
+local function links(client, bufnr)
+  local answer = client:request_sync("workspace/executeCommand", {
+    command = "lsg.links",
+    arguments = { vim.uri_from_bufnr(bufnr) },
+  }, TIMEOUT, bufnr)
+  if not answer or answer.err or type(answer.result) ~= "table" then
+    return nil
+  end
+  local function byte(line, character)
+    local text = vim.api.nvim_buf_get_lines(bufnr, line, line + 1, false)[1] or ""
+    return vim.str_byteindex(text, client.offset_encoding, character, false)
+  end
+  local found = {}
+  for _, range in ipairs(answer.result) do
+    local s, e = range.start, range["end"]
+    found[#found + 1] = {
+      row = s.line + 1,
+      first = byte(s.line, s.character),
+      last_row = e.line + 1,
+      last = byte(e.line, e.character),
+    }
+  end
+  return found
+end
+
+-- Whether position `a` comes before position `b`, each a line and a byte column.
+local function before(a_row, a_col, b_row, b_col)
+  return a_row < b_row or (a_row == b_row and a_col < b_col)
+end
+
+-- Move to the next Logseq link for `]r`, or the previous one for `[r`, and select the whole link,
+-- the text `ar` selects. A count steps that many links. The step starts from the cursor, or in
+-- visual mode from the start of the selection. Past the last or first link it wraps around when
+-- `'wrapscan'` is set, as `n` does, and otherwise stays put.
+---@param forward boolean
+function M.step(forward)
+  local bufnr = vim.api.nvim_get_current_buf()
+  local client = server.client(bufnr)
+  local count = vim.v.count1
+  local found = client and links(client, bufnr)
+  if not found then
+    return
+  end
+  if #found == 0 then
+    vim.notify("This buffer has no Logseq link", vim.log.levels.INFO)
+    return
+  end
+  local row, col = unpack(vim.api.nvim_win_get_cursor(0))
+  if vim.api.nvim_get_mode().mode:match("^[vV\22]") then
+    local other = vim.fn.getpos("v")
+    if before(other[2], other[3] - 1, row, col) then
+      row, col = other[2], other[3] - 1
+    end
+  end
+  -- The index of the first link after the start, or of the last link before it.
+  local index
+  if forward then
+    index = #found + 1
+    for i, link in ipairs(found) do
+      if before(row, col, link.row, link.first) then
+        index = i
+        break
+      end
+    end
+    index = index + count - 1
+  else
+    index = 0
+    for i, link in ipairs(found) do
+      if before(link.row, link.first, row, col) then
+        index = i
+      end
+    end
+    index = index - count + 1
+  end
+  if index < 1 or index > #found then
+    if not vim.o.wrapscan then
+      vim.notify(forward and "No next Logseq link" or "No previous Logseq link", vim.log.levels.INFO)
+      return
+    end
+    index = (index - 1) % #found + 1
+    vim.notify(forward and "Wrapped to the first Logseq link" or "Wrapped to the last Logseq link", vim.log.levels.INFO)
+  end
+  local link = found[index]
+  select_span(link.row, link.first, link.last_row, link.last)
 end
 
 return M

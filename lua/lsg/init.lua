@@ -25,6 +25,8 @@ M.defaults = {
     priority_c = "<localleader>c",
     link_inside = "ir",
     link_around = "ar",
+    link_next = "]r",
+    link_previous = "[r",
     copy_link = "<localleader>yl",
     link_menu = "<localleader>l",
     -- Switches beside LazyVim's own under `<leader>u`. X crosses out: the line through finished
@@ -54,6 +56,10 @@ M.defaults = {
   -- Turn off blink.cmp's Snippets source in a Logseq graph buffer, where Markdown snippets would
   -- take the Enter that starts a new block.
   hide_snippets_source = true,
+  -- Turn off blink.cmp's Buffer source, and other sources that list plain words, in a Logseq graph
+  -- buffer. Logseq completes only pages, tags and properties, and a word in the menu would take the
+  -- Enter that starts a new block.
+  hide_word_sources = true,
   -- Keep Marksman and LazyVim's markdownlint linter out of Logseq graph buffers, where they
   -- report Logseq's own Markdown as errors. Markdown outside a Logseq graph keeps both.
   exclude_markdown_tools = true,

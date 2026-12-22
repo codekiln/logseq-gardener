@@ -61,7 +61,8 @@ fn the_server_advertises_the_block_id_command() {
             "lsg.namespacePages",
             "lsg.openPage",
             "lsg.pageNames",
-            "lsg.assetLink"
+            "lsg.assetLink",
+            "lsg.links"
         ])
     );
     assert_eq!(client.shutdown().code(), Some(0));
