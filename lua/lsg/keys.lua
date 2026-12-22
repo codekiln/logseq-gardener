@@ -56,6 +56,21 @@ M.actions = {
     end,
     "Logseq link",
   },
+  -- The Logseq block under the cursor, linewise. The outline needs no server command.
+  block_inside = {
+    { "o", "x" },
+    function()
+      require("lsg.outline").select_block(false)
+    end,
+    "Logseq block",
+  },
+  block_around = {
+    { "o", "x" },
+    function()
+      require("lsg.outline").select_block(true)
+    end,
+    "Logseq block with children",
+  },
   -- `]r` and `[r`: the next and previous reference, as `]d` steps to the next diagnostic.
   link_next = {
     { "n", "x" },

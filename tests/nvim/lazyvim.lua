@@ -121,6 +121,20 @@ if not vim.deep_equal(after, { "- Apple", "  id:: 1", "- Quince", "- Plum", "  i
   fail(". after o in LazyVim left\n" .. table.concat(after, "\n"))
 end
 say(". after o on - Apple opens the new block after the id:: line of - Plum")
+-- lsg's `aO` block object works beside mini.ai, whose own `o` is a code block.
+if (require("mini.ai").config.custom_textobjects or {}).O then
+  fail("mini.ai defines an O text object, which lsg's iO and aO would hide")
+end
+vim.api.nvim_buf_set_lines(0, 0, -1, false, { "- Apple", "\t- Pear", "- Plum" })
+-- Let the work that `.` after `o` scheduled finish first, as the `ir` check below does.
+vim.wait(1000)
+vim.api.nvim_win_set_cursor(0, { 1, 2 })
+vim.api.nvim_feedkeys(vim.keycode("daO"), "mtx", false)
+after = vim.api.nvim_buf_get_lines(0, 0, -1, false)
+if not vim.deep_equal(after, { "- Plum" }) then
+  fail("daO in LazyVim left\n" .. table.concat(after, "\n"))
+end
+say("daO on - Apple deletes it with its child beside mini.ai")
 -- lsg's `ir` text object works beside mini.ai, whose `i` reads the next key as its own object,
 -- and mini.ai's `i(` still works after lsg's `ir`.
 if (require("mini.ai").config.custom_textobjects or {}).r then
