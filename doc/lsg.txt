@@ -47,9 +47,9 @@ is the local leader.
 	Pick a page under this page.
 
                                                                  *:Lsg-search*
-:Lsg search [text]
-	Search the text of the pages in this page's namespace; a count before
-	`\/` searches the namespace that many levels up.
+:Lsg search [namespace]
+	Search the text of this page and every page under it, or of the
+	namespace you name.
 
                                                                *:Lsg-unlinked*
 :Lsg unlinked
@@ -75,7 +75,7 @@ is the local leader.
 	does.
 
                                                                *:Lsg-priority*
-:Lsg priority A
+:Lsg priority {A,B,C}
 	Set the priority of the block, or of each block of a range.
 
                                                                 *:Lsg-heading*
@@ -84,8 +84,8 @@ is the local leader.
 
                                                                   *:Lsg-split*
 :Lsg split
-	Open the page or block under the cursor in a split to the right, where
-	Logseq's right sidebar sits.
+	Open the page or block that the link under the cursor names in a split
+	to the right, where Logseq's right sidebar sits.
 
                                                                    *:Lsg-link*
 :Lsg link
@@ -100,12 +100,12 @@ is the local leader.
                                                                   *:Lsg-cards*
 :Lsg cards [deck]
 	Pick a flashcard deck and review its due cards; see
-	lsg/How-To/Review-Flashcards-in-Neovim.
+	https://codekiln.github.io/logseq-gardener/lsg/How-To/Review-Flashcards-in-Neovim/.
 
                                                                 *:Lsg-preview*
 :Lsg preview
 	Open this page in a browser, rendered as `lsg publish` renders it; see
-	lsg/How-To/Preview-a-Page-in-a-Browser.
+	https://codekiln.github.io/logseq-gardener/lsg/How-To/Preview-a-Page-in-a-Browser/.
 
                                                                    *:Lsg-zoom*
 :Lsg zoom [in,out]
@@ -143,8 +143,7 @@ https://codekiln.github.io/logseq-gardener/lsg/Keymap/
 	A Shift-click on a link opens its page in a split to the right, as
 	`\s` does.
 	Remember it: The same Shift-click that opens Logseq's right sidebar.
-	Many terminals keep Shift-click for selecting text;
-	lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/02-Follow-a-Link-and-Come-Back
+	Many terminals keep Shift-click for selecting text; `:Lsg tutorial 02`
 	says how to let it through in Ghostty.
 	Name in |lsg-option-keys|: `link_shift_click`.
 
@@ -421,7 +420,7 @@ zA
 	match.
 	Remember it: The capital of `za`: a capital makes a fold key work on
 	every level.
-	Comes with |lsg-option-fold|.
+	Set when |lsg-option-fold| is on; it has no name in |lsg-option-keys|.
 
                                                                       *lsg-za*
 za
@@ -430,7 +429,7 @@ za
 	`collapsed:: true`, so Logseq shows the same fold.
 	Remember it: There's no mnemonic for its `a`. `z` starts every fold
 	command in Vim.
-	Comes with |lsg-option-fold|.
+	Set when |lsg-option-fold| is on; it has no name in |lsg-option-keys|.
 
                                                                       *lsg-zC*
 zC
@@ -438,21 +437,21 @@ zC
 	page, and writes `collapsed:: true` on each block it closes.
 	Remember it: The capital of `zc`: a capital makes a fold key work on
 	every level.
-	Comes with |lsg-option-fold|.
+	Set when |lsg-option-fold| is on; it has no name in |lsg-option-keys|.
 
                                                                       *lsg-zc*
 zc
 	Closes the fold of the block under the cursor, and writes
 	`collapsed:: true` on the block.
 	Remember it: fold close.
-	Comes with |lsg-option-fold|.
+	Set when |lsg-option-fold| is on; it has no name in |lsg-option-keys|.
 
                                                                       *lsg-zM*
 zM
 	Closes every fold in the window, and writes `collapsed:: true` on each
 	block it closes.
 	Remember it: fold more.
-	Comes with |lsg-option-fold|.
+	Set when |lsg-option-fold| is on; it has no name in |lsg-option-keys|.
 
                                                                       *lsg-zO*
 zO
@@ -460,27 +459,28 @@ zO
 	removes their `collapsed:: true`.
 	Remember it: The capital of `zo`: a capital makes a fold key work on
 	every level.
-	Comes with |lsg-option-fold|.
+	Set when |lsg-option-fold| is on; it has no name in |lsg-option-keys|.
 
                                                                       *lsg-zo*
 zo
 	Opens the fold of the block under the cursor, and removes its
 	`collapsed:: true`.
 	Remember it: fold open.
-	Comes with |lsg-option-fold|.
+	Set when |lsg-option-fold| is on; it has no name in |lsg-option-keys|.
 
                                                                       *lsg-zR*
 zR
 	Opens every fold in the window, and removes `collapsed:: true` from
 	each block it opens.
 	Remember it: fold reduce.
-	Comes with |lsg-option-fold|.
+	Set when |lsg-option-fold| is on; it has no name in |lsg-option-keys|.
 
 ==============================================================================
 4. OPTIONS                                                       *lsg-options*
 
 Pass options to `require("lsg").setup()`, or in `opts` of the plugin's
-lazy.nvim spec. An option set to `false` stays off.
+lazy.nvim spec. Each option is on by default, except `cmd`, and an
+option set to `false` stays off.
 
                                                               *lsg-option-cmd*
 cmd
@@ -548,10 +548,11 @@ keep_format
 	and bullets stay as Logseq writes them, and make `<leader>cf` format
 	the page with `lsg lsp` alone.
 
-                                                             *lsg-option-keys*
+                                  *lsg-option-keys* *lsg-keys.toggle_codelens*
 keys
 	The keys set in a Logseq graph buffer, by name. A key set to `false`
-	stays unset. |lsg-keys| lists each key with its name.
+	stays unset. |lsg-keys| lists each key with its name. These names have
+	no key until you set one: `toggle_codelens`.
 
                                                     *lsg-option-strikethrough*
 strikethrough

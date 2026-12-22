@@ -608,8 +608,18 @@ end
 io.stdout:write(vim.json.encode({{ keys = lsg.defaults.keys, fold = fold,
   commands = require("lsg.commands").order, options = options }}) .. "\\n")
 """
-    out = subprocess.run(['nvim', '--clean', '-l', '-'], input=script, check=True, capture_output=True, text=True)
-    return json.loads(out.stdout)
+    return json.loads(run_nvim(script))
+
+
+def run_nvim(script):
+    """The output of a Lua script run in headless Neovim, which docs:check needs for the plugin's help file."""
+    try:
+        out = subprocess.run(['nvim', '--clean', '-l', '-'], input=script, capture_output=True, text=True)
+    except FileNotFoundError:
+        raise SystemExit('scripts/docs.py needs Neovim on PATH; run it with `mise run docs:check`')
+    if out.returncode:
+        raise SystemExit(f'scripts/docs.py: headless Neovim failed:\n{out.stderr}')
+    return out.stdout
 
 
 def book_key(lhs):
@@ -619,15 +629,24 @@ def book_key(lhs):
 
 def help_markdown(text):
     """Markdown from the docs graph as help text: link labels and page names in place of links, no bold."""
+    def page(match):
+        # A lesson of the book opens with `:Lsg tutorial NN`; any other page by its address on the site.
+        name = match[1].strip()
+        lesson = re.fullmatch(re.escape(BOOK) + r'/(\d+)-.*', name)
+        return f'`:Lsg tutorial {lesson[1]}`' if lesson else SITE + name + '/'
+
     def plain(part):
-        part = re.sub(r'\[([^\]]*)\]\((?:\[\[[^\]]*\]\]|[^)]*)\)', r'\1', part)
-        return PAGE_LINK.sub(r'\1', part).replace('**', '')
+        part = re.sub(r'\[([^\]]*)\]\(\[\[[^\]]*\]\]\)', r'\1', part)
+        part = re.sub(r'\[([^\]]*)\]\([^)]*\)', r'\1', part)
+        part = PAGE_LINK.sub(page, part).replace('**', '')
+        # Vim's help reads *word* as a tag and |word| as a link, so Markdown's emphasis and a table's | stay plain.
+        return re.sub(r'\*([^*\s][^*]*)\*', r'\1', part).replace('\\|', '`|`')
     # A code span keeps its text, such as `[[Page]]`; a link label that is a code span, [`gr`](...), loses only its
     # link.
     text = re.sub(r'\[(`[^`]*`)\]\((?:\[\[[^\]]*\]\]|[^)]*)\)', r'\1', text)
     parts = re.split(r'(`[^`]*`)', text)
     text = ''.join(part if part.startswith('`') else plain(part) for part in parts)
-    return text.replace('\\|', '|').strip()
+    return text.strip()
 
 
 def help_paragraph(text, indent='\t'):
@@ -730,21 +749,25 @@ def render_help():
         for paragraph in text:
             out += help_paragraph(paragraph)
         setting = (f'Name in |lsg-option-keys|: {", ".join(f"`{name}`" for name in names)}.' if names
-                   else 'Comes with |lsg-option-fold|.')
+                   else 'Set when |lsg-option-fold| is on; it has no name in |lsg-option-keys|.')
         out += help_paragraph(setting) + ['']
 
     out += help_heading('4. OPTIONS', 'lsg-options')
     out += help_paragraph('Pass options to `require("lsg").setup()`, or in `opts` of the plugin\'s lazy.nvim spec. '
-                          'An option set to `false` stays off.', '') + ['']
+                          'Each option is on by default, except `cmd`, and an option set to `false` stays off.', '') + ['']
     options = how_to_options()
+    unset = sorted(name for name, lhs in plugin['keys'].items() if not lhs)
     options['keys'] = ('The keys set in a Logseq graph buffer, by name. A key set to `false` stays unset. '
-                       '|lsg-keys| lists each key with its name.')
+                       '|lsg-keys| lists each key with its name.' +
+                       (f' These names have no key until you set one: {", ".join(f"`{n}`" for n in unset)}.'
+                        if unset else ''))
     for name in sorted(plugin['options']):
         if name not in options:
             errors.append(f'{HELP_HOW_TO}: the option list has no bullet for `{name}`; add one, so '
                           f'`:help lsg-option-{name}` has text')
             continue
-        out += [help_tags(f'lsg-option-{name}'), name, *help_paragraph(options[name]), '']
+        tags = [f'lsg-option-{name}'] + ([f'lsg-keys.{n}' for n in unset] if name == 'keys' else [])
+        out += [help_tags(*tags), name, *help_paragraph(options[name]), '']
     out.append(' vim:tw=78:ts=8:noet:ft=help:norl:')
     return '\n'.join(out) + '\n', errors
 
@@ -778,9 +801,8 @@ for _, tag in ipairs(vim.json.decode([==[{json.dumps(help_file_tags(text))}]==])
   end
 end
 """
-        out = subprocess.run(['nvim', '--clean', '-l', '-'], input=script, check=True, capture_output=True,
-                             text=True)
-    return [f'{HELP}: {line}' for line in out.stdout.splitlines() if line.strip()]
+        out = run_nvim(script)
+    return [f'{HELP}: {line}' for line in out.splitlines() if line.strip()]
 
 
 def without_code(text):

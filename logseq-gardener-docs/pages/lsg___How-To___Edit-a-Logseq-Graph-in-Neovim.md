@@ -58,15 +58,15 @@ see-also:: [[lsg/Ref/Command-Line]], [[lsg/Ref/Language-Server/Performance]], [[
 				  | `:Lsg journal [day]` | Open the journal of `today`, `tomorrow`, `yesterday`, `next`, `previous` or a date |
 				  | `:Lsg page [name]` | Open or create a page by its name |
 				  | `:Lsg hierarchy` | Pick a page under this page |
-				  | `:Lsg search [text]` | Search the text of the pages in this page's namespace; a count before `\/` searches the namespace that many levels up |
+				  | `:Lsg search [namespace]` | Search the text of this page and every page under it, or of the namespace you name |
 				  | `:Lsg unlinked` | List this page's unlinked references in the quickfix list |
 				  | `:Lsg ref`, `:Lsg embed` | Copy a reference to the block, or an embed, or one for each block of a range |
 				  | `:Lsg replace text`, `:Lsg replace embed` | Replace the block reference under the cursor with the block's text, or with an embed |
 				  | `:Lsg task` | Move the block, or each block of a range, to its next task state |
 				  | `:Lsg done` | Mark the task done, or open a done task again, as Logseq's checkbox does |
-				  | `:Lsg priority A` | Set the priority of the block, or of each block of a range |
+				  | `:Lsg priority {A,B,C}` | Set the priority of the block, or of each block of a range |
 				  | `:Lsg heading [1-6,auto,none]` | Set the heading of the block, or of each block of a range |
-				  | `:Lsg split` | Open the page or block under the cursor in a split to the right, where Logseq's right sidebar sits |
+				  | `:Lsg split` | Open the page or block that the link under the cursor names in a split to the right, where Logseq's right sidebar sits |
 				  | `:Lsg link` | Make the selected text a Markdown link to a web page, as `Ctrl-l` does in Logseq |
 				  | `:Lsg image` | Paste the clipboard's image into `assets/` and link it after the cursor |
 				  | `:Lsg cards [deck]` | Pick a flashcard deck and review its due cards; see [[lsg/How-To/Review-Flashcards-in-Neovim]] |

@@ -34,7 +34,7 @@ The plugin decides what the file lists, and the docs graph gives the words:
 | subcommand | each name in `require("lsg.commands").order` | the row of the How-To's `:Lsg` table whose first cell names it |
 | option | each key of `require("lsg").defaults` other than `keys` | the How-To's bullet that starts with the option's name |
 
-Only the short introduction, the section headings and the `keys` option's entry are written in the generator. The generator turns the Markdown of the docs graph into help text: a `[[page]]` becomes the page name, a `[label](url)` becomes its label, bold marks go, and code spans keep their backticks, which Vim's help syntax shows as code.
+Only the short introduction, the section headings and the `keys` option's entry are written in the generator. The generator turns the Markdown of the docs graph into help text: a `[[page]]` to a lesson of the book becomes `:Lsg tutorial NN`, which opens it, and any other `[[page]]` becomes the page's address on the documentation site; a `[label](url)` becomes its label; emphasis marks go, so that Vim does not read `*word*` as a tag; and code spans keep their text and backticks, which Vim's help syntax shows as code. A key that is off by default, such as `toggle_codelens`, has no key to look up, so the entry for the `keys` option names it and carries its tag.
 
 The alternative of taking the text from the plugin's which-key descriptions would need no docs graph, but those descriptions are a few words each and carry no mnemonic, which [goals.md](../../../.claude/rules/goals.md) asks every key to have.
 
