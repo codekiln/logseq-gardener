@@ -1,6 +1,7 @@
 -- Write a fold changed in Neovim back to the page, as Logseq does: a block with children whose fold
 -- is closed gets `collapsed:: true`, and one whose fold is open loses it. Neovim has no event for a
--- fold change, so the fold keys are wrapped in the buffer; a click in the fold column is not seen.
+-- fold change, so the fold keys are wrapped in the buffer, and a click in the fold column is
+-- noticed when the mouse button comes up.
 local M = {}
 
 -- The keys that open or close folds, each run as Neovim's own command with its count. Each
@@ -156,10 +157,62 @@ local function queue_close_collapsed(buf, wins)
   close_collapsed(buf)
 end
 
+-- The buffers whose fold-column clicks write `collapsed::`.
+local clicked_buffers = {}
+local release = vim.keycode("<LeftRelease>")
+
+-- After a click in the column left of the text, make the clicked window's blocks agree with their
+-- folds. Neovim's own fold column and LazyVim's status column each change the fold when the button
+-- goes down, so by the time it comes up the fold has its new state. `vim.on_key` sees the release
+-- before any mapping does, so the `<LeftRelease>` mapping that opens a clicked link still runs.
+local function on_release()
+  local mouse = vim.fn.getmousepos()
+  local win = mouse.winid
+  if win == 0 or not vim.api.nvim_win_is_valid(win) then
+    return
+  end
+  local buf = vim.api.nvim_win_get_buf(win)
+  if not clicked_buffers[buf] or not vim.api.nvim_buf_is_valid(buf) then
+    return
+  end
+  local info = vim.fn.getwininfo(win)[1]
+  if not info or mouse.wincol < 1 or mouse.wincol > info.textoff then
+    return
+  end
+  vim.api.nvim_win_call(win, function()
+    M.reconcile(buf)
+  end)
+end
+
+local watching = false
+local function watch_clicks()
+  if watching then
+    return
+  end
+  watching = true
+  -- Compare the key as typed: the `<LeftRelease>` mapping turns `key` into the mapping's command.
+  vim.on_key(function(key, typed)
+    if typed == release or key == release then
+      -- Run after Neovim has handled the click, outside the key handler, where edits are allowed.
+      vim.schedule(on_release)
+    end
+  end, vim.api.nvim_create_namespace("lsg.fold.click"))
+end
+
 ---@param client vim.lsp.Client
 ---@param buf integer
 function M.attach(client, buf)
   answered[buf] = nil
+  clicked_buffers[buf] = true
+  watch_clicks()
+  vim.api.nvim_create_autocmd("BufWipeout", {
+    group = require("lsg").group,
+    buffer = buf,
+    once = true,
+    callback = function()
+      clicked_buffers[buf] = nil
+    end,
+  })
   local group = require("lsg").group
   vim.api.nvim_create_autocmd("LspRequest", {
     group = group,

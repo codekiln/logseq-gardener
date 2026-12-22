@@ -25,6 +25,10 @@ M.defaults = {
     priority_c = "<localleader>c",
     link_inside = "ir",
     link_around = "ar",
+    -- O for outline: a Logseq block, beside LazyVim's `io` and `ao` for a code block. `iO` takes
+    -- the block alone and `aO` the block with its children.
+    block_inside = "iO",
+    block_around = "aO",
     link_next = "]r",
     link_previous = "[r",
     copy_link = "<localleader>yl",

@@ -82,15 +82,17 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Tutorial/Neovim/L
 		  | Indent or outdent a block with its children | `Tab`, `Shift-Tab` in insert mode | `Tab`, `Shift-Tab` |
 		  | Move a block with its children down or up | `Alt-j`, `Alt-k` | `Mod-Shift-Down`, `Mod-Shift-Up` |
 		  | Continue the block on a new line | Enter, then `Ctrl-u`, in insert mode | `Shift+Enter` |
+		  | Delete, copy or select a block with its children | `daO`, `yaO`, `vaO`, O for outline | `Esc`, then `Backspace`, `Mod-c` or `Shift-Up` |
+		  | Delete, copy or select a block without its children | `diO`, `yiO`, `viO` | |
 		  | Line up a table's columns | Save with `:w`, or `<Space>cf` | |
 		  | Turn lining up tables on save off or on | `<Space>uP`, P for page | |
 		- Saving a page lines up the columns of each Markdown table and leaves every other line as you wrote it, tabs included. Logseq saves a table as you typed it, so this is a LazyVim addition. Outside Neovim, `lsg fmt` lines up the tables of a whole garden, and `lsg fmt --check` lists the ones that need it, for a pre-commit hook or CI.
 	- ## Fold the outline
 		- | Task | LazyVim | In Logseq |
 		  | --- | --- | --- |
-		  | Close, open or toggle the block under the cursor | `zc`, `zo`, `za` | Click the bullet's arrow |
+		  | Close, open or toggle the block under the cursor | `zc`, `zo`, `za`, or click the line number | Click the bullet's arrow |
 		  | Close or open every block | `zM`, `zR` | `t o` |
-		- A fold key writes `collapsed:: true` on a block with children that it closes, and removes it from one it opens, so Logseq shows the same folds after you save.
+		- A fold key or a click writes `collapsed:: true` on a block with children that it closes, and removes it from one it opens, so Logseq shows the same folds after you save.
 	- ## Review flashcards
 		- | Task | LazyVim | In Logseq |
 		  | --- | --- | --- |
