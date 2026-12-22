@@ -29,13 +29,13 @@ fn a_session_initializes_reports_progress_and_exits_cleanly() {
     assert_eq!(capabilities["textDocumentSync"]["openClose"], true);
     // Incremental changes.
     assert_eq!(capabilities["textDocumentSync"]["change"], 2);
-    for formatting in [
-        "documentFormattingProvider",
-        "documentRangeFormattingProvider",
-        "documentOnTypeFormattingProvider",
-    ] {
-        assert!(capabilities.get(formatting).is_none(), "{formatting}");
-    }
+    assert_eq!(capabilities["documentFormattingProvider"], true);
+    assert_eq!(capabilities["documentRangeFormattingProvider"], true);
+    assert!(
+        capabilities
+            .get("documentOnTypeFormattingProvider")
+            .is_none()
+    );
     assert_eq!(client.initialize_result["serverInfo"]["name"], "lsg");
 
     // A request sent right after `initialized` gets its answer once the garden is loaded.
@@ -82,7 +82,7 @@ fn a_session_initializes_reports_progress_and_exits_cleanly() {
 
     assert_eq!(
         client
-            .request_raw("textDocument/formatting", json!({}))
+            .request_raw("textDocument/onTypeFormatting", json!({}))
             .unwrap_err()["code"],
         -32601
     );
