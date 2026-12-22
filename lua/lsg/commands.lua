@@ -198,6 +198,87 @@ function M.hierarchy(bufnr)
   end, bufnr)
 end
 
+-- Windows runs a command line of at most 32,767 characters, and snacks.nvim's grep picker puts
+-- every file on `rg`'s command line. On Windows, `grep_files` searches a longer list of files
+-- with `vimgrep` instead. The limit below leaves room for `rg`'s own arguments.
+local WINDOWS_COMMAND_LINE = 32000
+
+-- Whether `rg` with `files` on its command line fits what the operating system runs.
+---@param files string[]
+local function fits_command_line(files)
+  if vim.fn.has("win32") == 0 then
+    return true
+  end
+  local length = 0
+  for _, file in ipairs(files) do
+    length = length + #file + 3
+  end
+  return length < WINDOWS_COMMAND_LINE
+end
+
+-- Searches the files of one namespace for text the reader types: with snacks.nvim, in its grep
+-- picker; without it, or when the files would not fit on `rg`'s command line, with `vimgrep`
+-- into the quickfix list.
+---@param title string
+---@param files string[]
+local function grep_files(title, files)
+  local ok, snacks = pcall(require, "snacks")
+  if ok and type(snacks) == "table" and snacks.picker and snacks.picker.grep and fits_command_line(files) then
+    snacks.picker.grep({ title = title, dirs = files })
+    return
+  end
+  vim.ui.input({ prompt = title .. ": " }, function(text)
+    if not text or text == "" then
+      return
+    end
+    local pattern = "/\\V" .. vim.fn.escape(text, "/\\") .. "/j"
+    local escaped = vim.tbl_map(vim.fn.fnameescape, files)
+    vim.fn.setqflist({}, " ", { title = title })
+    local done = pcall(vim.cmd, "silent noautocmd vimgrep " .. pattern .. " " .. table.concat(escaped, " "))
+    if not done then
+      vim.notify(("No match for %s"):format(text), vim.log.levels.INFO)
+      return
+    end
+    vim.cmd("copen")
+  end)
+end
+
+-- Searches the text of the namespace `name`, or of the current page and every page under it.
+-- With `up`, searches the namespace that many levels above the current page instead.
+---@param name? string
+---@param up? integer
+function M.search(name, up)
+  local bufnr = vim.api.nvim_get_current_buf()
+  local client = client_for(bufnr, "lsg.namespaceFiles")
+  if not client then
+    return
+  end
+  local argument = { up = up or 0 }
+  if name and name ~= "" then
+    argument.name = name
+  else
+    argument.textDocument = { uri = vim.uri_from_bufnr(bufnr) }
+  end
+  client:request("workspace/executeCommand", {
+    command = "lsg.namespaceFiles",
+    arguments = { argument },
+  }, function(err, found)
+    if err then
+      vim.notify(err.message, vim.log.levels.WARN)
+      return
+    end
+    if not found or found == vim.NIL then
+      vim.notify("This page has no namespace to search", vim.log.levels.INFO)
+      return
+    end
+    if #found.files == 0 then
+      vim.notify(("No page in %s has a file"):format(found.name), vim.log.levels.INFO)
+      return
+    end
+    grep_files("Search " .. found.name, vim.tbl_map(vim.uri_to_fname, found.files))
+  end, bufnr)
+end
+
 function M.unlinked()
   local bufnr = vim.api.nvim_get_current_buf()
   local client = client_for(bufnr, "lsg.unlinkedReferences")
@@ -493,6 +574,11 @@ M.subcommands = {
     end,
   },
   hierarchy = { run = function() M.hierarchy() end },
+  search = {
+    run = function(args)
+      M.search(table.concat(args, " "))
+    end,
+  },
   unlinked = { run = function() M.unlinked() end },
   status = { run = function() M.status() end },
   preview = { run = function() require("lsg.preview").open() end },
@@ -573,7 +659,7 @@ M.subcommands = {
   },
 }
 
-M.order = { "journal", "page", "hierarchy", "unlinked", "status", "ref", "embed", "replace", "task", "done", "priority", "heading", "split", "link", "image", "cards", "preview", "zoom" }
+M.order = { "journal", "page", "hierarchy", "search", "unlinked", "status", "ref", "embed", "replace", "task", "done", "priority", "heading", "split", "link", "image", "cards", "preview", "zoom" }
 
 -- Runs `:Lsg`.
 function M.run(opts)
@@ -594,8 +680,8 @@ function M.complete(arg_lead, cmdline)
       return vim.startswith(name, arg_lead)
     end, M.order)
   end
-  if words[1] == "page" then
-    return complete_name(arg_lead, cmdline:match("^%S*Lsg!?%s+page%s+(.*)$") or "")
+  if words[1] == "page" or words[1] == "search" then
+    return complete_name(arg_lead, cmdline:match("^%S*Lsg!?%s+%a+%s+(.*)$") or "")
   end
   local sub = M.subcommands[words[1]]
   if not sub or not sub.complete then
