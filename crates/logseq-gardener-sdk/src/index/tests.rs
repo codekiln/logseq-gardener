@@ -796,6 +796,8 @@ fn summaries_show_a_page_and_a_block() {
             page: Some("Jan 2nd, 2026".into()),
             parents: Vec::new(),
             text: vec!["Ate an [[fruit/apple]]".into(), "type:: meal".into()],
+            children: Vec::new(),
+            more_children: 0,
             references: 1,
         })
     );
@@ -953,6 +955,83 @@ fn a_block_summary_names_its_parents_and_shortens_a_long_block() {
             assert_eq!(block.parents, ["Top", "Middle"]);
             assert_eq!(block.text, ["one", "two", "three", "four", "five", "…"]);
         }
+        other => panic!("{other:?}"),
+    }
+}
+
+#[test]
+fn a_block_summary_lists_its_children_as_logseqs_preview_does() {
+    let garden = Garden::new(&[(
+        "pages/Outline.md",
+        &format!(
+            "- Plan\n  id:: {FIRST}\n\t- Buy\n\t  second line\n\t\t- apples\n\t- Folded\n\t  collapsed:: true\n\t\t- hidden\n\t- Cook\n- Next\n"
+        ),
+    )]);
+    let index = garden.load();
+    let summary = index.block_summary(FIRST);
+    match &summary {
+        Summary::Block(block) => {
+            assert_eq!(block.text, ["Plan"]);
+            assert_eq!(
+                block.children,
+                [
+                    (0, "Buy".to_owned()),
+                    (1, "apples".to_owned()),
+                    (0, "Folded".to_owned()),
+                    (0, "Cook".to_owned()),
+                ]
+            );
+            assert_eq!(block.more_children, 0);
+        }
+        other => panic!("{other:?}"),
+    }
+    assert_eq!(
+        summary.markdown(),
+        "**Outline**\n\nPlan\n\n- Buy\n  - apples\n- Folded\n- Cook\n\nNo references"
+    );
+}
+
+#[test]
+fn a_block_summary_shortens_a_long_list_of_children() {
+    let mut text = format!("- Plan\n  id:: {FIRST}\n");
+    for n in 0..SUMMARY_CHILD_ROWS + 3 {
+        text.push_str(&format!("\t- step {n}\n"));
+    }
+    let garden = Garden::new(&[("pages/Outline.md", &text)]);
+    let index = garden.load();
+    let summary = index.block_summary(FIRST);
+    match &summary {
+        Summary::Block(block) => {
+            assert_eq!(block.children.len(), SUMMARY_CHILD_ROWS);
+            assert_eq!(block.more_children, 3);
+        }
+        other => panic!("{other:?}"),
+    }
+    assert!(
+        summary
+            .markdown()
+            .contains("\n\n3 more blocks\n\nNo references")
+    );
+}
+
+#[test]
+fn a_block_summary_shows_a_childs_code_fence_as_written() {
+    let garden = Garden::new(&[(
+        "pages/Outline.md",
+        &format!("- Plan\n  id:: {FIRST}\n\t- ```sh\n\t  ls\n\t  ```\n\t- Cook\n"),
+    )]);
+    let markdown = garden.load().block_summary(FIRST).markdown();
+    assert!(markdown.contains("- \\`\\`\\`sh\n- Cook\n"), "{markdown}");
+}
+
+#[test]
+fn a_collapsed_block_summary_hides_its_children() {
+    let garden = Garden::new(&[(
+        "pages/Outline.md",
+        &format!("- Plan\n  id:: {FIRST}\n  collapsed:: true\n\t- Buy\n"),
+    )]);
+    match garden.load().block_summary(FIRST) {
+        Summary::Block(block) => assert!(block.children.is_empty()),
         other => panic!("{other:?}"),
     }
 }
