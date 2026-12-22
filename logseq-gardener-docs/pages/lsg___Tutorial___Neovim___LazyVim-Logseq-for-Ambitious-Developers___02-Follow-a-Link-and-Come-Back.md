@@ -54,7 +54,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			- logseq-gardener also opens the split when you Shift-click a link. Many terminals keep Shift-click for selecting text and never send it to Neovim; if your Shift-click selects text, your terminal kept the click. In Ghostty, add `mouse-shift-capture = true` to its config ([Ghostty's `mouse-shift-capture`](https://ghostty.org/docs/config/reference#mouse-shift-capture)). I press `\s`, because my hands are already on the keyboard when I find a link I want beside me.
 	- ## What You've Learned
 		- You can move through a garden by its links: `K` shows the start of a linked page, `gd` opens the page or block that a link, a property or an embed names, `Ctrl-o` and `Ctrl-i` carry you back and forward along the way you came, and `\s` opens a linked page in a split beside yours.
-		- Answer from memory, then open the answer to check. Each question is a flashcard in the deck of [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], and [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/09-Remember-What-You-Learn]] shows how to review cards.
+		- Answer from memory, then open the answer to check. Each question is a flashcard in the deck of [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], and [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/09-Remember-What-You-Learn]] shows how to write and review cards in your own graph.
 			- Which key shows a linked page without leaving yours? #card
 			  collapsed:: true
 				- `K`, the key Vim uses to look up the word under the cursor; in a graph it shows the linked page.

@@ -55,7 +55,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			- I zoom into one heading of a long journal when I want to work on it without the rest scrolling past. Edits in a zoom go straight to the page, and the fold keys work inside it as before. The zoom belongs to the window, so a split beside it can show the whole page.
 	- ## What You've Learned
 		- You can find your way around a garden too big to read from the top. `\p` and `\P` open a page by name, `<Space>sk` finds a keymap by what it does, `<Space>ss` jumps to a heading of the page, `\/` searches the text of one namespace, the `z` keys fold blocks, keeping Logseq's `collapsed::` up to date, and `\z` and `\Z` zoom into one block and out again.
-		- Answer from memory, then press `za` on a question to check. Each question is a flashcard in the deck of [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], and [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/09-Remember-What-You-Learn]] shows how to review cards. `za` changes this page the way `zo` does, so run `:edit!` again when you've checked them.
+		- Answer from memory, then press `za` on a question to check. Each question is a flashcard in the deck of [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], and [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/09-Remember-What-You-Learn]] shows how to write and review cards in your own graph. `za` changes this page the way `zo` does, so run `:edit!` again when you've checked them.
 			- How do you open another page in the same namespace as the one you're on? #card
 			  collapsed:: true
 				- `\P`, which types the page's namespace after `:Lsg page `.

@@ -181,7 +181,7 @@ When a sentence points back to something earlier, such as "the nested block", na
 
 ### Hide each recall answer until the reader asks for it
 
-Under "Answer from memory", put each question in its own block, and its answer in a child block named `Answer` that carries `collapsed:: true`. An answer the reader can see next to the question can't test their memory. `mise run docs:check` fails when a Neovim tutorial's recall question has no collapsed answer of its own.
+Under "Answer from memory", write each question as a flashcard: a block ending in `? #card`, with `collapsed:: true` under its first line and the answer in the blocks under it. An answer the reader can see next to the question can't test their memory, and a card lets the reader review the question later with Logseq's flashcards. `mise run docs:check` fails when a Neovim tutorial's recall question isn't such a card.
 
 ### Say what to press, then what the screen does
 
