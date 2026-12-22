@@ -19,7 +19,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]]
 			- Covers: `gr`, `\u`, `:Lsg unlinked`, `\h`, `:Lsg hierarchy`
 		- 04 Find a Page, a Keymap and a Fold: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/04-Find-a-Page-a-Keymap-and-a-Fold]]
 			- Practice: find your way around a large garden.
-			- Covers: `<Space>sk`, `\p`, `\P`, `:Lsg page`, `<Space>ss`, `<Space>sS`, `za`, `zc`, `zo`, `zA`, `zC`, `zO`, `zM`, `zR`
+			- Covers: `<Space>sk`, `\p`, `\P`, `:Lsg page`, `<Space>ss`, `<Space>sS`, `za`, `zc`, `zo`, `zA`, `zC`, `zO`, `zM`, `zR`, `\z`, `\Z`, `:Lsg zoom`
 		- 05 Capture and Nest a Thought: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/05-Capture-and-Nest-a-Thought]]
 			- Practice: write today's note.
 			- Covers: `\jj`, `\jy`, `\jt`, `]j`, `[j`, `:Lsg journal`, `<CR>`, `o`, `<Tab>`, `<S-Tab>`, `<A-j>`, `<A-k>`, `aO`, `iO`, `gq`, `:wall`

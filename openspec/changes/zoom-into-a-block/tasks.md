@@ -15,3 +15,4 @@
 
 - [x] 3.1 Mark zoom Works on `lsg/Ref/Logseq-Desktop-in-Neovim/Outline-Editing`, and update the block-reference gap on `lsg/Ref/Logseq-Desktop-in-Neovim/Block-References-and-Embeds`
 - [x] 3.2 List `\z` and `\Z` on `lsg/Ref/Neovim-Cheat-Sheet`
+- [x] 3.3 Add a zoom step to book lesson 04, list `\z`, `\Z` and `:Lsg zoom` on its Covers: line, and press the keys in `mise run nvim:first-session`

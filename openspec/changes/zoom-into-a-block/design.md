@@ -32,11 +32,11 @@ Vim has no key that zooms into part of a buffer, so `Turn a Logseq feature into 
 
 ### The fold keys skip the lines outside the zoom and the zoomed block itself
 
-`fold.lua` writes `collapsed:: true` on a block whose fold closes. The fold below a zoomed block can start on a block with children, so the fold keys skip every block outside the zoom, and close the outside folds again after a key such as `zR` opens them. They also skip the zoomed block: Logseq shows a zoomed block's children even when it writes `collapsed:: true`, and folding it there changes only what the window shows ([`block.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/block.cljs#L2774-L2836)).
+`fold.lua` writes `collapsed:: true` on a block whose fold closes. The fold below a zoomed block can start on a block with children, so the fold keys skip every block outside the zoom, and close the outside folds again after a key such as `zR` opens them. A click in the fold column writes `collapsed::` through the same code as the keys, so a click on a fold outside the zoom writes nothing and the zoom closes that fold again. They also skip the zoomed block: Logseq shows a zoomed block's children even when it writes `collapsed:: true`, and folding it there changes only what the window shows ([`block.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/block.cljs#L2774-L2836)).
 
 ## Risks / Trade-offs
 
-- [Zooming builds the window's folds again, and Neovim forgets a fold closed with a click in the fold column without writing `collapsed::`] → After the rebuild, the zoom closes each block that has `collapsed:: true`, so the folds match the page, as they do when the page opens.
+- [Zooming builds the window's folds again, which forgets any fold that disagrees with the page's `collapsed::` lines] → After the rebuild, the zoom closes each block that has `collapsed:: true`, so the folds match the page, as they do when the page opens.
 - [The fold above the block shows the title from the page's `title::` line or its file name, and a journal's date as `2026-11-26`, where Logseq shows the journal's title in the graph's date format] → The plugin reads no `config.edn` setting. A journal's date is still clear, and the server could later answer with the page's title if the difference matters.
 
 ## Open Questions

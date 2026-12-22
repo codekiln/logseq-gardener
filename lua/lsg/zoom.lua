@@ -155,7 +155,10 @@ function M.foldtext()
     table.insert(crumbs, 1, block_text(outline_of.lines[outline_of.starts[k].lnum]))
     k = parent_of(outline_of.starts, k)
   end
-  local chunks = { { page_title(zoomed[win].buf, outline_of.lines), "Title" } }
+  -- When the page's first line is a block, render-markdown draws its bullet over the first
+  -- character of the fold's text, so the breadcrumb starts after the bullet.
+  local pad = (outline_of.lines[1]:match("^%s*%-%s") or ""):gsub("%S", " ")
+  local chunks = { { pad .. page_title(zoomed[win].buf, outline_of.lines), "Title" } }
   for _, crumb in ipairs(crumbs) do
     chunks[#chunks + 1] = { " › ", "NonText" }
     chunks[#chunks + 1] = { crumb, "Comment" }
