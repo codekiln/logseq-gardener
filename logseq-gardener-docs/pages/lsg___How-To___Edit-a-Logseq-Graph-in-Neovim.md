@@ -43,9 +43,10 @@ see-also:: [[lsg/Ref/Command-Line]], [[lsg/Ref/Language-Server/Performance]], [[
 				  | `\l` | Show what you can do with the link under the cursor | **l**ink |
 				  | `\t` | Move the block to its next task state | **t**ask |
 				  | `\a`, `\b`, `\c` | Set the block's priority | the priority's letter |
+				  | `\H` | Set the block's heading; `2\H` sets heading 2 | **H**eading, capital because `\h` is hierarchy |
 				  | `\i` | Paste the clipboard's image into `assets/` with a link | **i**mage |
 				  | `\v` | View this page in a browser, as the published site shows it | **v**iew |
-			- `\t`, `\a`, `\b` and `\c` also work on a visual selection, for every block it touches.
+			- `\t`, `\a`, `\b`, `\c`, `\H`, `\yr` and `\ye` also work on a visual selection, for every block it touches.
 			- In a Logseq graph buffer the plugin also adds Logseq's outline keys. `o` and Enter start a new block. `Shift-Enter` in insert mode adds a line to the block you are typing in, lined up with its text, as Logseq's Shift+Enter does. Neovim can tell `Shift-Enter` from Enter only when the terminal reports it, which kitty, WezTerm and Ghostty do and tmux does when you set `extended-keys on`; where it cannot, use `Alt-Enter`, which does the same. `Tab` and `Shift-Tab` indent and outdent a block with its children, as in Logseq: in insert mode they move the block you are typing in, in normal mode the block under the cursor, and in visual mode every block you selected. `Alt-j` and `Alt-k` move the block with its children down and up. `aO` is a text object for the block under the cursor with its children, O for outline, and `iO` for the block alone, its first line and property lines: `daO` deletes a block and its children, `yaO` copies them, and `vaO` selects them as whole lines. `diO` deletes the block alone and moves its children up into its place. `gq` wraps a long block and keeps the wrapped lines in the block.
 				- In normal mode, `2 Tab` moves the block two levels, `u` undoes the move, and `.` repeats it on another block. `>>` and `<<` still shift one line, for a line in a code block or a property.
 				- `Ctrl-o` and `Ctrl-i` still walk back and forward through the places you jumped to, as long as your terminal sends `Ctrl-i` as a key of its own. Ghostty and kitty do. Inside tmux, also add `set -g extended-keys on` to `tmux.conf`. In a terminal that sends `Ctrl-i` and `Tab` as the same key, `Ctrl-i` indents the block, as `Tab` does. On the page's properties, above the first block, `Tab` jumps forward in every terminal.
@@ -56,9 +57,10 @@ see-also:: [[lsg/Ref/Command-Line]], [[lsg/Ref/Language-Server/Performance]], [[
 				  | `:Lsg page [name]` | Open or create a page by its name |
 				  | `:Lsg hierarchy` | Pick a page under this page |
 				  | `:Lsg unlinked` | List this page's unlinked references in the quickfix list |
-				  | `:Lsg ref`, `:Lsg embed` | Copy a reference to the block, or an embed |
+				  | `:Lsg ref`, `:Lsg embed` | Copy a reference to the block, or an embed, or one for each block of a range |
 				  | `:Lsg task` | Move the block, or each block of a range, to its next task state |
 				  | `:Lsg priority A` | Set the priority of the block, or of each block of a range |
+				  | `:Lsg heading [1-6,auto,none]` | Set the heading of the block, or of each block of a range |
 				  | `:Lsg image` | Paste the clipboard's image into `assets/` and link it after the cursor |
 				  | `:Lsg preview` | Open this page in a browser, rendered as `lsg publish` renders it; see [[lsg/How-To/Preview-a-Page-in-a-Browser]] |
 				  | `:Lsg status` | Show the graph the server read and the server's version |
@@ -77,7 +79,7 @@ see-also:: [[lsg/Ref/Command-Line]], [[lsg/Ref/Language-Server/Performance]], [[
 				    },
 				  }
 				  ```
-			- The keys take the names `journal_today`, `journal_tomorrow`, `journal_yesterday`, `journal_next`, `journal_previous`, `page`, `page_beside`, `hierarchy`, `unlinked`, `ref`, `embed`, `copy_link`, `link_menu`, `link_click`, `link_split`, `link_shift_click`, `link_inside`, `link_around`, `task`, `priority_a`, `priority_b`, `priority_c`, `image`, `preview`, `toggle_strikethrough`, `toggle_highlight`, `toggle_format` and `toggle_codelens`. These options are on unless you turn them off:
+			- The keys take the names `journal_today`, `journal_tomorrow`, `journal_yesterday`, `journal_next`, `journal_previous`, `page`, `page_beside`, `hierarchy`, `unlinked`, `ref`, `embed`, `copy_link`, `link_menu`, `link_click`, `link_split`, `link_shift_click`, `link_inside`, `link_around`, `task`, `priority_a`, `priority_b`, `priority_c`, `heading`, `image`, `preview`, `toggle_strikethrough`, `toggle_highlight`, `toggle_format` and `toggle_codelens`. These options are on unless you turn them off:
 				- `fold`: fold by block, close the blocks that write `collapsed:: true` when a page opens, and write or remove that line when a fold key closes or opens a block;
 				- `inlay_hints`: show a referenced block's text after the reference;
 				- `codelens`: show the count of pages under a namespace page on its first line;
@@ -232,6 +234,7 @@ see-also:: [[lsg/Ref/Command-Line]], [[lsg/Ref/Language-Server/Performance]], [[
 		- ### 15. Copy a reference to a block
 			- Logseq's "Copy block ref" gives a block an id and copies `((id))`. Put the cursor anywhere in a block and press `\yr`, for "yank reference", or run `:Lsg ref`. The reference, such as `((66f1a2b0-0000-4000-8000-000000000001))`, goes to the unnamed register and to the system clipboard, so `p` pastes it. `\ye`, or `:Lsg embed`, copies `{{embed ((id))}}`.
 			- A block without an `id::` gets one where Logseq writes it: under the block's first line, after any properties it already has. Neovim changes the buffer and leaves it unsaved, so write it with `:w`.
+			- To copy the references of several blocks, as Logseq's "Copy block refs" does for selected blocks, select their lines and press `\yr`, or run `:'<,'>Lsg ref`. `vaO\yr` copies a block and each of its children: `aO` selects the block with its children, and `\yr` copies one `- ((id))` line for each, indented by level, with a blank line between them, the same text Logseq copies. `p` puts them below the cursor as new blocks. `\ye` copies one `{{embed ((id))}}` for each block in the same way. Each block without an `id::` gets one, in one change that one `u` takes back.
 			- The server copies nothing and says why when the cursor is in the page properties above the first block, or when another block writes the same id and Logseq keeps the id on that block.
 		- ### 16. Create the file of a linked page
 			- Put the cursor on a link, a tag, an embed or a page name in a property such as `tags::` whose page has no file, and press `gra`, or `<leader>ca` in LazyVim, or run `:lua vim.lsp.buf.code_action()`. The menu offers `Create the page Fruit/Quince`, or `Create the journal Jan 4th, 2026` for a date.
@@ -265,6 +268,7 @@ see-also:: [[lsg/Ref/Command-Line]], [[lsg/Ref/Language-Server/Performance]], [[
 			- To set the priority of several blocks at once, select their lines with `V` and press `\b`, or run `:'<,'>Lsg priority B`. Each block that has a line in the selection gets the priority, and one `u` takes the whole change back.
 			- The server changes nothing and says why when the block has the priority already, when the cursor is in the page properties above the first block, and when the block's first line is empty, a property, or the start of a code block, a quote or a table. In a range, it leaves those blocks as they are and changes the others.
 			- To take a priority away, delete it, for example with `daW` on `[#A]`.
+			- Logseq's block menu also sets a heading. Press `\H`, H for heading, and pick `H1` to `H6`, `Auto` or `None`, or run `:Lsg heading 2`. A count picks the level without asking: `2\H` turns `- Pear tart` into `- ## Pear tart`. `Auto` writes `heading:: true`, which Logseq shows at the size of the block's depth, and `None` takes the heading away. Select several blocks with `V` and press `\H` to set the heading of each, as Logseq does for selected blocks.
 		- ### 20. List a page's unlinked references
 			- Below each page, Logseq lists its unlinked references: blocks on other pages that write the page's title or one of its aliases as plain text, without `[[ ]]` or `#`. Open a page, such as `Fruit/Pear`, and press `\u`, for "unlinked", or run `:Lsg unlinked`. The quickfix list opens with one line for each block that writes `fruit/pear` in any letter case, with the cursor on the name. Press `Enter` on a line to go there, and `]q` and `[q` to step through the list. To turn a mention into a link, put `[[` and `]]` around it.
 			- A name counts only as a whole word: `fruit/pears` does not mention `fruit/pear`. A name inside a `:LOGBOOK:` drawer and the page's own blocks do not count, as in Logseq.

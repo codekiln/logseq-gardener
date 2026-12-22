@@ -25,8 +25,9 @@ use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use super::GardenIndex;
 use super::completion::{block_text, is_property_line};
+use super::task_markers::leveled_blocks_in_range;
+use super::{GardenIndex, IndexedDocument, SourceRange, block_tree};
 
 /// A new block id: a lower-case hyphenated UUID whose first eight hex digits are the Unix
 /// time in seconds and whose other digits are random, with the version 4 and variant bits
@@ -219,41 +220,135 @@ impl GardenIndex {
             .checked_sub(1)
             .map(|at| &document.bullets[at])
             .ok_or(ReferenceRefusal::NoBlock)?;
-        if let Some(site) = document
-            .block_ids
-            .iter()
-            .find(|site| site.block_start == bullet.start)
-        {
-            let kept_here = self.block(&site.id).is_some_and(|kept| {
-                kept.document.path() == path && kept.site.block_start == bullet.start
-            });
-            return if kept_here {
-                Ok(BlockReference {
-                    id: site.id.clone(),
-                    write: None,
-                })
-            } else {
-                Err(ReferenceRefusal::IdOfAnotherBlock {
-                    id: site.id.clone(),
-                })
-            };
+        reference_of(self, path, document, bullet.start)
+    }
+
+    /// The references to every block that has a line of its own in `range`, in the order
+    /// of the document, as Logseq's "Copy block refs" and "Copy block embeds" take the blocks
+    /// of a selection. Each block that writes no id gets a new one, as in
+    /// [`GardenIndex::block_reference_at`].
+    pub fn block_references_in(
+        &self,
+        path: &Path,
+        range: SourceRange,
+    ) -> Result<BlockReferences, ReferenceRefusal> {
+        let document = self.documents.get(path).ok_or(ReferenceRefusal::NoBlock)?;
+        let tree = block_tree(document.source());
+        let blocks = leveled_blocks_in_range(document.source(), &tree.blocks, range)
+            .into_iter()
+            .map(|(block, level)| {
+                reference_of(self, path, document, block.range.start)
+                    .map(|reference| (reference, level))
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        if blocks.is_empty() {
+            return Err(ReferenceRefusal::NoBlock);
         }
-        let source = document.source();
-        let first_line = block_text(source, bullet.start);
-        let id = new_block_id();
-        let (insert_at, text) = id_line_edit(source, bullet.start, &first_line, &id)
-            .map_err(|_| ReferenceRefusal::UnreadableId)?;
-        Ok(BlockReference {
-            id: id.clone(),
-            write: Some(BlockIdWrite {
-                path: path.to_path_buf(),
-                block_start: bullet.start,
-                first_line,
-                id,
-                insert_at,
-                text,
-            }),
-        })
+        Ok(BlockReferences { blocks })
+    }
+}
+
+/// The reference to the block whose bullet's line starts at `block_start`.
+fn reference_of(
+    index: &GardenIndex,
+    path: &Path,
+    document: &IndexedDocument,
+    block_start: usize,
+) -> Result<BlockReference, ReferenceRefusal> {
+    if let Some(site) = document
+        .block_ids
+        .iter()
+        .find(|site| site.block_start == block_start)
+    {
+        let kept_here = index.block(&site.id).is_some_and(|kept| {
+            kept.document.path() == path && kept.site.block_start == block_start
+        });
+        return if kept_here {
+            Ok(BlockReference {
+                id: site.id.clone(),
+                write: None,
+            })
+        } else {
+            Err(ReferenceRefusal::IdOfAnotherBlock {
+                id: site.id.clone(),
+            })
+        };
+    }
+    let source = document.source();
+    let first_line = block_text(source, block_start);
+    let id = new_block_id();
+    let (insert_at, text) = id_line_edit(source, block_start, &first_line, &id)
+        .map_err(|_| ReferenceRefusal::UnreadableId)?;
+    Ok(BlockReference {
+        id: id.clone(),
+        write: Some(BlockIdWrite {
+            path: path.to_path_buf(),
+            block_start,
+            first_line,
+            id,
+            insert_at,
+            text,
+        }),
+    })
+}
+
+/// The references to the blocks of a selection, each with its level: `1` for a top-level
+/// block.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BlockReferences {
+    pub blocks: Vec<(BlockReference, usize)>,
+}
+
+impl BlockReferences {
+    /// The references as Logseq's "Copy block refs" copies them from a Markdown page: one
+    /// `- ((id))` line for each block, indented with a tab for each level below the first,
+    /// and a blank line between them
+    /// ([`copy-block-refs` in `editor.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L1016-L1051)).
+    ///
+    /// Logseq counts the levels as it does: the blocks before the first top-level block of
+    /// the selection are counted from the first block's level, which drops to the level of
+    /// any shallower block among them; from the first top-level block on, and in a selection
+    /// with no top-level block, each block keeps its own level.
+    pub fn references(&self) -> String {
+        let first_top = self.blocks.iter().position(|(_, level)| *level == 1);
+        let mut root = self.blocks.first().map_or(1, |(_, level)| *level);
+        self.blocks
+            .iter()
+            .enumerate()
+            .map(|(index, (reference, level))| {
+                let level = match first_top {
+                    Some(top) if index < top => {
+                        if *level < root {
+                            root = *level;
+                            1
+                        } else {
+                            level - root + 1
+                        }
+                    }
+                    _ => *level,
+                };
+                format!("{}- {}", "\t".repeat(level - 1), reference.reference())
+            })
+            .collect::<Vec<_>>()
+            .join("\n\n")
+    }
+
+    /// The embeds as Logseq's "Copy block embeds" copies them: one `{{embed ((id))}}` line
+    /// for each block, with a blank line between them
+    /// ([`copy-block-embeds` in `editor.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L1053-L1064)).
+    pub fn embeds(&self) -> String {
+        self.blocks
+            .iter()
+            .map(|(reference, _)| reference.embed())
+            .collect::<Vec<_>>()
+            .join("\n\n")
+    }
+
+    /// The `id::` lines to write, for the blocks that write no id.
+    pub fn writes(&self) -> impl Iterator<Item = &BlockIdWrite> {
+        self.blocks
+            .iter()
+            .filter_map(|(reference, _)| reference.write.as_ref())
     }
 }
 
@@ -271,6 +366,39 @@ fn written_id(line: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// References with the given levels and ids `a`, `b` and so on.
+    fn leveled(levels: &[usize]) -> BlockReferences {
+        BlockReferences {
+            blocks: levels
+                .iter()
+                .enumerate()
+                .map(|(at, level)| {
+                    let id = char::from(b'a' + at as u8).to_string();
+                    (BlockReference { id, write: None }, *level)
+                })
+                .collect(),
+        }
+    }
+
+    #[test]
+    fn selected_references_follow_logseq() {
+        assert_eq!(
+            leveled(&[1, 2, 1]).references(),
+            "- ((a))\n\n\t- ((b))\n\n- ((c))"
+        );
+        // Before the first top-level block, levels count from the first block.
+        assert_eq!(
+            leveled(&[3, 4, 2, 1]).references(),
+            "- ((a))\n\n\t- ((b))\n\n- ((c))\n\n- ((d))"
+        );
+        // With no top-level block, each block keeps its level, as Logseq copies it.
+        assert_eq!(leveled(&[2, 2]).references(), "\t- ((a))\n\n\t- ((b))");
+        assert_eq!(
+            leveled(&[1, 2]).embeds(),
+            "{{embed ((a))}}\n\n{{embed ((b))}}"
+        );
+    }
 
     fn written(text: &str, block_start: usize, first: &str) -> String {
         let (at, line) = id_line_edit(text, block_start, first, "ID").unwrap();
