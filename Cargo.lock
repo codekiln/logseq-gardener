@@ -231,7 +231,7 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
 name = "logseq-gardener"
-version = "0.0.164"
+version = "0.0.166"
 dependencies = [
  "clap",
  "logseq-gardener-lsp",
@@ -243,7 +243,7 @@ dependencies = [
 
 [[package]]
 name = "logseq-gardener-lsp"
-version = "0.0.164"
+version = "0.0.166"
 dependencies = [
  "crossbeam-channel",
  "libc",
@@ -257,7 +257,7 @@ dependencies = [
 
 [[package]]
 name = "logseq-gardener-sdk"
-version = "0.0.164"
+version = "0.0.166"
 dependencies = [
  "aho-corasick",
  "flate2",
@@ -267,6 +267,7 @@ dependencies = [
  "syntect",
  "two-face",
  "unicode-normalization",
+ "unicode-width",
 ]
 
 [[package]]
@@ -630,6 +631,12 @@ checksum = "5fd4f6878c9cb28d874b009da9e8d183b5abc80117c40bbd187a1fde336be6e8"
 dependencies = [
  "tinyvec",
 ]
+
+[[package]]
+name = "unicode-width"
+version = "0.2.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ca718471876992059f251e33aafc334346ada08042b7661dd1fe313a9bced557"
 
 [[package]]
 name = "walkdir"

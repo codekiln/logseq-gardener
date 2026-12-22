@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.166](https://github.com/codekiln/logseq-gardener/compare/v0.0.165...v0.0.166) - 2026-12-22
+
+- Fixed a click in the fold column, or on a line number in LazyVim, folding a block without writing `collapsed:: true`, so Logseq now shows the same folds (#1456)
+
+## [0.0.165](https://github.com/codekiln/logseq-gardener/compare/v0.0.164...v0.0.165) - 2026-12-22
+
+- Added table alignment on save in Logseq pages: ragged columns line up, and every other line stays as written, tabs included (#1438)
+- Added `lsg fmt` to align the tables of a garden from the command line, and `lsg fmt --check` to list unaligned tables in a pre-commit hook or CI (#1438)
+- Added `<leader>uP` to turn table alignment on save off and on in Logseq pages (#1438)
+- Changed `<leader>cf` in a Logseq page to format with `lsg lsp` alone, so LazyVim's Markdown formatters no longer replace the page's tabs (#1438)
+
 ## [0.0.164](https://github.com/codekiln/logseq-gardener/compare/v0.0.163...v0.0.164) - 2026-12-22
 
 - Added `\s` and `:Lsg split` to open the page or block under the cursor in a split to the right, as Logseq's right sidebar does, including a page with no file (#1452)

@@ -256,6 +256,96 @@ local function block_range(lines, starts, k)
   return starts[k].lnum, last
 end
 
+-- After `diO` deletes a block's own lines, its children take its place: each line of the
+-- children's lines, from `first` to `last`, loses `width` characters of indent, so the first
+-- child sits at the deleted block's level. Joined to the delete's undo step, so one `u` brings
+-- back the block and the children's indent together.
+local function promote_children(buf, child, first, last, width)
+  if vim.api.nvim_buf_get_lines(buf, first - 1, first, false)[1] ~= child then
+    return
+  end
+  local lines = vim.api.nvim_buf_get_lines(buf, first - 1, last, false)
+  for i, line in ipairs(lines) do
+    local indent = #line:match("^%s*")
+    lines[i] = line:sub(math.min(indent, width) + 1)
+  end
+  pcall(vim.cmd, "undojoin")
+  vim.api.nvim_buf_set_lines(buf, first - 1, last, false, lines)
+end
+
+-- Select the Logseq block under the cursor linewise, as Logseq's Shift+Up and Shift+Down select
+-- whole blocks: for `aO`, the block with its children, and with a count the blocks after it at
+-- the same level as well, as `3dd` takes three lines; for `iO`, the block alone, its first line
+-- with its property and other lines down to its first child. Blank lines after the block stay out.
+-- A `d` of the block alone moves its children up one level into its place, so the outline keeps
+-- each child one level below its parent. On a line above the first block, end the operator or
+-- the visual mode and say so, as Neovim's own `i(` does outside parentheses.
+---@param around boolean
+function M.select_block(around)
+  local count = vim.v.count1
+  local deleting = vim.v.operator == "d" and vim.api.nvim_get_mode().mode:match("^no") ~= nil
+  local buf = vim.api.nvim_get_current_buf()
+  local lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
+  local starts = outline(lines)
+  local row = vim.api.nvim_win_get_cursor(0)[1]
+  local k
+  for i, start in ipairs(starts) do
+    if start.lnum > row then
+      break
+    end
+    k = i
+  end
+  local first, last
+  if k then
+    first, last = block_range(lines, starts, k)
+  end
+  if not k or row > last then
+    vim.notify("No Logseq block under the cursor", vim.log.levels.INFO)
+    vim.cmd("normal! \27")
+    return
+  end
+  local children
+  if around then
+    local j = k
+    for _ = 2, count do
+      -- The next block after this one's children, when it is a sibling.
+      local next_k
+      for i = j + 1, #starts do
+        if starts[i].lnum > last then
+          next_k = i
+          break
+        end
+      end
+      if not next_k or starts[next_k].width ~= starts[k].width then
+        break
+      end
+      j = next_k
+      last = select(2, block_range(lines, starts, j))
+    end
+  elseif starts[k + 1] and starts[k + 1].lnum <= last then
+    children = { first = starts[k + 1].lnum, last = last, width = starts[k + 1].width - starts[k].width }
+    last = children.first - 1
+    while last > first and lines[last] == "" do
+      last = last - 1
+    end
+  end
+  if vim.api.nvim_get_mode().mode:match("^[vV\22]") then
+    vim.cmd("normal! \27")
+  end
+  vim.api.nvim_win_set_cursor(0, { first, 0 })
+  vim.cmd("normal! V")
+  vim.api.nvim_win_set_cursor(0, { last, 0 })
+  if deleting and children then
+    -- The delete runs after this function returns and moves the children's lines up by the
+    -- deleted lines. A delete that didn't happen leaves another line there, and nothing changes.
+    local deleted = last - first + 1
+    local child = lines[children.first]
+    vim.schedule(function()
+      promote_children(buf, child, children.first - deleted, children.last - deleted, children.width)
+    end)
+  end
+end
+
 -- Move the block at line `top`, with its children, above the block before it or below the
 -- block after it, as Logseq 0.10.15's `move-blocks-up-down` does. With `bottom`, the move
 -- takes as well each following block at the same level whose first line is at or above

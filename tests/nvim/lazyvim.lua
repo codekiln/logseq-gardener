@@ -46,6 +46,28 @@ if LazyVim.format.enabled(buf) then
 end
 say("LazyVim will not format pages/Recipes.md on save")
 
+-- `<leader>cf` formats with LazyVim.format({ force = true }), which ignores vim.b.autoformat. In the
+-- Logseq graph conform runs no Markdown formatter and asks the lsg client alone, which aligns a
+-- table and keeps the tabs.
+local conform_formatters, conform_lsp = require("conform").list_formatters_to_run(buf)
+if #conform_formatters ~= 0 or not conform_lsp then
+  fail("conform would run " .. vim.inspect(conform_formatters) .. " in pages/Recipes.md, lsp: " .. tostring(conform_lsp))
+end
+local before = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
+local count = #before
+vim.api.nvim_buf_set_lines(buf, count, count, false, { "- Table", "\t- | a | bb |", "\t  | ccc | d |" })
+LazyVim.format({ force = true })
+local formatted = vim.api.nvim_buf_get_lines(buf, count, count + 3, false)
+if not vim.deep_equal(formatted, { "- Table", "\t- | a   | bb  |", "\t  | ccc | d   |" }) then
+  fail("<leader>cf gave " .. vim.inspect(formatted))
+end
+if not vim.deep_equal(vim.api.nvim_buf_get_lines(buf, 0, count, false), before) then
+  fail("<leader>cf changed lines outside the table")
+end
+vim.api.nvim_buf_set_lines(buf, count, -1, false, {})
+vim.bo[buf].modified = false
+say("<leader>cf in the Logseq graph runs only lsg lsp, which aligned a table and kept its tabs")
+
 -- blink.cmp's Path source is off where the server completes asset links.
 local path = require("blink.cmp.config").sources.providers.path
 if type(path.enabled) ~= "function" or path.enabled() ~= false then
@@ -99,6 +121,20 @@ if not vim.deep_equal(after, { "- Apple", "  id:: 1", "- Quince", "- Plum", "  i
   fail(". after o in LazyVim left\n" .. table.concat(after, "\n"))
 end
 say(". after o on - Apple opens the new block after the id:: line of - Plum")
+-- lsg's `aO` block object works beside mini.ai, whose own `o` is a code block.
+if (require("mini.ai").config.custom_textobjects or {}).O then
+  fail("mini.ai defines an O text object, which lsg's iO and aO would hide")
+end
+vim.api.nvim_buf_set_lines(0, 0, -1, false, { "- Apple", "\t- Pear", "- Plum" })
+-- Let the work that `.` after `o` scheduled finish first, as the `ir` check below does.
+vim.wait(1000)
+vim.api.nvim_win_set_cursor(0, { 1, 2 })
+vim.api.nvim_feedkeys(vim.keycode("daO"), "mtx", false)
+after = vim.api.nvim_buf_get_lines(0, 0, -1, false)
+if not vim.deep_equal(after, { "- Plum" }) then
+  fail("daO in LazyVim left\n" .. table.concat(after, "\n"))
+end
+say("daO on - Apple deletes it with its child beside mini.ai")
 -- lsg's `ir` text object works beside mini.ai, whose `i` reads the next key as its own object,
 -- and mini.ai's `i(` still works after lsg's `ir`.
 if (require("mini.ai").config.custom_textobjects or {}).r then
@@ -200,6 +236,12 @@ if condition({ filename = page }) ~= false or condition({ filename = outside }) 
   fail("markdownlint's condition is not false in the Logseq graph and true outside it")
 end
 say("LazyVim runs markdownlint outside the Logseq graph and not in it")
+
+local outside_formatters = require("conform").list_formatters_for_buffer(vim.fn.bufnr(outside))
+if not vim.tbl_contains(outside_formatters, "markdownlint-cli2") then
+  fail("conform lists " .. vim.inspect(outside_formatters) .. " for the Markdown file outside the Logseq graph")
+end
+say("conform keeps LazyVim's Markdown formatters for the Markdown file outside the Logseq graph")
 
 -- No default key meets a LazyVim key. The check runs in the Markdown file outside the Logseq graph,
 -- where the plugin sets no key and the stand-in Marksman gives LazyVim's LSP keys; the outline

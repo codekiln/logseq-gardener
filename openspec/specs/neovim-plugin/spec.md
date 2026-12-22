@@ -99,6 +99,7 @@ When the `logseq_gardener` client attaches to a buffer, the plugin SHALL set the
 | `<localleader>yl` | normal | copies the link under the cursor as a reference |
 | `<localleader>l` | normal | shows the menu of actions on the link under the cursor |
 | `ir`, `ar` | operator-pending, visual | select the link under the cursor |
+| `iO`, `aO` | operator-pending, visual | select the Logseq block under the cursor alone, or with its children |
 | `<localleader>t` | normal, visual | `:Lsg task` |
 | `<localleader>a`, `<localleader>b`, `<localleader>c` | normal, visual | `:Lsg priority A`, `B`, `C` |
 | `<localleader>i` | normal | `:Lsg image` |
@@ -123,7 +124,7 @@ When which-key is installed, the plugin SHALL name the group at `<localleader>` 
 
 ### Requirement: Default keys meet no LazyVim key
 
-With LazyVim's `mapleader`, Space, and LazyVim's `maplocalleader`, `\`, no key in the table of `Default keys in a Logseq graph buffer` SHALL equal a key that LazyVim or its `lang.markdown` extra maps in a Markdown buffer, start one, or extend one. The text objects `ir` and `ar` SHALL be the exception: they extend the `i` and `a` that LazyVim's mini.ai maps in operator-pending and visual mode, as every text object does. mini.ai defines no `r` text object, so `ir` and `ar` hide none of mini.ai's objects.
+With LazyVim's `mapleader`, Space, and LazyVim's `maplocalleader`, `\`, no key in the table of `Default keys in a Logseq graph buffer` SHALL equal a key that LazyVim or its `lang.markdown` extra maps in a Markdown buffer, start one, or extend one. The text objects `ir`, `ar`, `iO` and `aO` SHALL be the exception: they extend the `i` and `a` that LazyVim's mini.ai maps in operator-pending and visual mode, as every text object does. mini.ai defines no `r` or `O` text object, so these keys hide none of mini.ai's objects.
 
 #### Scenario: The default keys
 
@@ -139,6 +140,11 @@ With LazyVim's `mapleader`, Space, and LazyVim's `maplocalleader`, `\`, no key i
 
 - **WHEN** LazyVim opens a page of a Logseq graph holding `- See [[Fruit/Apple]] (soon)`, the user types `yir` with the cursor on `Fruit`, then `yi(` with the cursor on `soon`
 - **THEN** `yir` copies `Fruit/Apple` and `yi(` copies `soon`
+
+#### Scenario: The block text object beside mini.ai
+
+- **WHEN** LazyVim opens a page of a Logseq graph holding `- Apple`, a child `- Pear` and `- Plum`, and the user types `daO` on `- Apple`
+- **THEN** the page holds only `- Plum`
 
 ### Requirement: Display defaults in a Logseq graph buffer
 
@@ -682,6 +688,37 @@ Logseq has no text object or key for the link under the cursor, so these keys ha
 - **WHEN** the cursor is on `due_date` in `due_date:: [[Fruit/Apple]]` and the user presses `<localleader>yl`
 - **THEN** the unnamed register holds `[[due-date]]`, the page that go to definition opens
 
+### Requirement: Select the Logseq block under the cursor
+
+In a buffer the `logseq_gardener` client is attached to, the plugin SHALL set the text objects `aO` and `iO` in operator-pending and visual mode, so `d`, `y`, `c`, `v` and every other operator act on a block. Both SHALL select whole lines. `aO` SHALL select the block under the cursor with its children: from the block's first line to the line before the next block at the same or a lower level, leaving out blank lines at the end. With a count, `aO` SHALL add each following block at the same level, up to the count, and stop at the end of the parent. `iO` SHALL select the block alone: its first line and the lines below it down to the line before its first child. A `- ` line inside a code fence SHALL start no block. When the cursor is above the first block, the text object SHALL select nothing, end the operator and say that no Logseq block is under the cursor. When `d` deletes with `iO` a block that has children, the plugin SHALL then remove one level of indent from each line of the children, in the same undo step, so the first child takes the deleted block's level.
+
+Logseq 0.10.15 selects whole blocks with `Esc`, `shift+up` and `shift+down`, and its copy and cut take each selected block with its children ([shortcuts](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/modules/shortcut/config.cljs#L295-L308), [copy](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L1001-L1014), [cut](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L1079-L1095)). `aO` matches that; `iO` is a LazyVim addition. The text object reads only the buffer's lines and decides no page that lsg knows, offers, shows or publishes, so the page cases of the Logseq parity rule do not apply.
+
+#### Scenario: Copy a block with its children
+
+- **WHEN** a page holds `- Fruit`, its child `- Apple` with an `id::` line and the children `- Cox` and `- Gala`, and the user types `yaO` on the `id::` line
+- **THEN** the unnamed register holds the lines from `- Apple` to `- Gala`, linewise
+
+#### Scenario: Copy a block alone
+
+- **WHEN** the user types `yiO` on `- Apple`
+- **THEN** the unnamed register holds `- Apple` and its `id::` line
+
+#### Scenario: Delete several sibling blocks
+
+- **WHEN** `- Fruit` has the children `- Apple`, with its own children, and `- Pear`, and the user types `3daO` on `- Apple`
+- **THEN** `- Apple`, its children and `- Pear` are deleted, and `- Fruit` and the block after it stay
+
+#### Scenario: Delete a block and keep its children
+
+- **WHEN** the user types `diO` on `- Apple`, whose children are `- Cox` and `- Gala` one level below it
+- **THEN** `- Cox` and `- Gala` sit at the level `- Apple` had, and one `u` brings back `- Apple` and their indent
+
+#### Scenario: No block under the cursor
+
+- **WHEN** the user types `daO` on a page property line above the first block
+- **THEN** no line is deleted and Neovim says `No Logseq block under the cursor`
+
 ### Requirement: Paste the clipboard's image into the page
 
 `:Lsg image` SHALL paste the image on the system clipboard into the current Logseq graph buffer as Logseq 0.10.15 pastes one. It SHALL run `lsg.assetLink` with the buffer's URI and the file name `image.png`, save the clipboard's PNG image to the answer's `uri`, creating the `assets/` folder when it is missing, and then put the answer's `link` after the cursor, as `p` puts text, leaving the cursor on the link's last character. The text change SHALL be one undo step.
@@ -864,3 +901,37 @@ In a buffer the `lsg lsp` client is attached to, the plugin SHALL set the `link_
 
 - **WHEN** the window has `'winfixbuf'` set and the person clicks `[[Malus]]`
 - **THEN** the cursor moves to the link, no error shows, and the window still shows pages/Recipes.md
+
+### Requirement: Open a link in a split
+
+In a buffer the `lsg lsp` client is attached to, the plugin SHALL set the `link_split` key, `<localleader>s` by default, and `:Lsg split`. Each SHALL open the target of the page link, tag, page-valued property or block reference under the cursor, as go to definition finds it, in a new window to the right of the current one, and put the cursor in that window. A link to a page with no file SHALL open a new buffer at the path Logseq would create. `Ctrl-o` in the new window SHALL return to the link. With no link under the cursor, or when the server finds no target, no window SHALL open. The plugin SHALL also set the `link_shift_click` key, `<S-LeftMouse>` by default, which places the cursor where the click landed and does the same when the click lands on a link. The link menu SHALL offer the split with its key.
+
+#### Scenario: The key on a page link
+
+- **WHEN** the cursor is on `[[Malus]]`, an alias of `Fruit/Apple`, on pages/Recipes.md and the person presses `\s`
+- **THEN** a window to the right shows pages/Fruit___Apple.md with the cursor in it, the first window still shows pages/Recipes.md, and `Ctrl-o` in the new window returns to pages/Recipes.md
+
+#### Scenario: A page with no file
+
+- **WHEN** the cursor is on `[[Fruit/Quince]]`, which has no file, and the person presses `\s`
+- **THEN** a window to the right shows a new buffer for pages/Fruit___Quince.md
+
+#### Scenario: A block reference
+
+- **WHEN** the cursor is on `((66f1a2b0-0000-4000-8000-000000000002))` and the person runs `:Lsg split`
+- **THEN** a window to the right shows the page that holds the block
+
+#### Scenario: Plain text
+
+- **WHEN** the cursor is on plain text and the person presses `\s`
+- **THEN** no window opens
+
+#### Scenario: A Shift-click
+
+- **WHEN** the person Shift-clicks `#[[multi word]]`
+- **THEN** a window to the right shows pages/multi word.md
+
+#### Scenario: A Shift-click on plain text
+
+- **WHEN** the person Shift-clicks plain text
+- **THEN** the cursor moves there and no window opens
