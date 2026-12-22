@@ -31,8 +31,9 @@ pub(crate) fn unix_millis() -> u128 {
 }
 
 /// The Unix milliseconds of the start of the next local day after `now_ms`, which Logseq
-/// schedules a Forgotten flashcard for. The operating system's time zone rules decide it, so a
-/// day that starts or ends a daylight saving period gets its own offset.
+/// schedules a Forgotten flashcard for. On Unix the operating system's time zone rules decide
+/// it, so a day that starts or ends daylight saving time gets its own offset. Elsewhere it uses
+/// today's offset from UTC.
 pub(crate) fn next_local_midnight_millis(now_ms: i64) -> i64 {
     #[cfg(unix)]
     if let Some(ms) = unix_next_midnight(now_ms) {

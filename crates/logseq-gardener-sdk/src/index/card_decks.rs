@@ -15,7 +15,7 @@ use crate::journals::JournalDate;
 use crate::query::QueryGraph;
 use crate::references::ReferenceIndex;
 
-/// The name the deck of every card goes by, as Logseq's `Switch to` menu lists it.
+/// `All`, the deck of every card, as Logseq's `Switch to` menu names it.
 pub const ALL_CARDS: &str = "All";
 
 /// One deck and its counts.

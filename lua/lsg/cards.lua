@@ -138,10 +138,10 @@ local function close(review)
   end
 end
 
--- After the server's edit reached the card's buffer: write a buffer that had no unsaved
--- changes, unload one the edit loaded, and leave one with unsaved changes as it is. Writing
+-- After the server's edit reached the card's buffer: save a buffer that had no unsaved
+-- changes, unload one the edit loaded, and leave one with unsaved changes as it is. Saving
 -- skips autocommands, so a format-on-save leaves the rest of the page alone.
-local function settle(review, card, before)
+local function save_card_page(review, card, before)
   local fname = vim.uri_to_fname(card.uri)
   local buf = vim.fn.bufnr(fname)
   review.notice = nil
@@ -188,7 +188,7 @@ local function score(review, key)
         draw(review)
         return
       end
-      settle(review, card, before)
+      save_card_page(review, card, before)
       review.index = review.index + 1
       review.phase = FRONT
       draw(review)
