@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Play the first session of the LazyVim Logseq book in a real terminal: run LazyVim inside tmux on a copy of the docs graph, press the keys of lessons 02 to 06, and check what the screen shows and what the saved files hold"
+#MISE description="Play the first session of the LazyVim Logseq book in a real terminal: run LazyVim inside tmux on a copy of the docs graph, press the keys of lessons 02 to 07, and check what the screen shows and what the saved files hold"
 #USAGE flag "-h --help" help="Show task help"
 #USAGE flag "--keep" help="Leave the tmux session and the graph copy in place"
 set -euo pipefail
@@ -32,7 +32,16 @@ keep="${usage_keep:-}"
 # LazyVim reads its own folders from XDG_*, and mise would read them too: keep mise on its real
 # folders, so the nvim shim finds its installs and the configs you trusted, and asks nothing.
 mise_dirs="MISE_DATA_DIR='${MISE_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/mise}' MISE_CACHE_DIR='$(mise cache path)' MISE_STATE_DIR='${MISE_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/mise}' MISE_CONFIG_DIR='${MISE_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/mise}'"
-env_prefix="$mise_dirs PATH='$root/target/release':\$PATH XDG_CONFIG_HOME='$state/config' XDG_DATA_HOME='$state/data' XDG_CACHE_HOME='$state/cache' XDG_STATE_HOME='$state/state'"
+# Lesson 07 pastes an image with \i, which reads the clipboard with pngpaste on macOS and
+# wl-paste on Wayland. A script can't put a picture on the clipboard, so these stand-ins hand
+# the plugin a small PNG, as either tool would after a screenshot.
+mkdir -p "$work/bin"
+printf '%s' 'iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAEElEQVR42mP4z8AARwzEcQCukw/xOF6MEQAAAABJRU5ErkJggg==' \
+  | base64 --decode > "$work/bin/sketch.png"
+printf '#!/bin/sh\ncat "%s"\n' "$work/bin/sketch.png" > "$work/bin/pngpaste"
+printf '#!/bin/sh\nif [ "$1" = --list-types ]; then echo image/png; else cat "%s"; fi\n' "$work/bin/sketch.png" > "$work/bin/wl-paste"
+chmod +x "$work/bin/pngpaste" "$work/bin/wl-paste"
+env_prefix="$mise_dirs WAYLAND_DISPLAY=lsg-first-session PATH='$work/bin':'$root/target/release':\$PATH XDG_CONFIG_HOME='$state/config' XDG_DATA_HOME='$state/data' XDG_CACHE_HOME='$state/cache' XDG_STATE_HOME='$state/state'"
 tmux -L "$sock" -f /dev/null new-session -d -s t -x 150 -y 45 -c "$graph" "bash --noprofile --norc"
 send() { tmux -L "$sock" send-keys -t t "$@"; }
 type_text() { tmux -L "$sock" send-keys -t t -l "$1"; }
@@ -69,7 +78,10 @@ on_line() {
   fail "the cursor's line is: $line"
 }
 
-send "export $env_prefix; cd '$graph'; nvim --listen '$nvim_sock' pages/lsg.md" Enter
+# A terminal reads at most 1024 characters of a typed line on macOS, so the shell reads the long
+# environment from a file.
+echo "export $env_prefix" > "$work/env.sh"
+send ". '$work/env.sh'; cd '$graph'; nvim --listen '$nvim_sock' pages/lsg.md" Enter
 await "lsg.md"
 
 # Lesson 01: the server reads the graph.
@@ -505,12 +517,166 @@ case "$(expr 'execute("messages")')" in
   *"/pages/Person___Sam-Rivera.md\" [New]"*) echo ":wall says: pages/Person___Sam-Rivera.md [New]" ;;
   *) fail ":wall's message isn't the one lesson 06 quotes: $(expr 'execute("messages")' | tail -1)" ;;
 esac
-type_text ':qa'; send Enter
-sleep 1
-
 journal=$(ls "$graph"/journals/"$(date +%Y_%m_%d)".md)
 want_journal=$'- Capture a thought\n\t- Nest this under it\n- Keep a long thought in one block, even when it runs past the right edge of\n  the window\n- Plan the next step for [[lsg]] with [[Person/Sam-Rivera]]\n\t- Read [[lsg/How-To/Install-with-mise]] first'
 [ "$(cat "$journal")" = "$want_journal" ] || fail "the journal holds: $(cat -A "$journal")"
 echo "the journal holds the project, the person and the page completed part by part"
 [ "$(cat "$graph/pages/Person___Sam-Rivera.md")" = "- Works with me on [[lsg]]" ] || fail "Person___Sam-Rivera.md holds: $(cat "$graph/pages/Person___Sam-Rivera.md")"
 echo "lesson 06: [[ completion part by part, K and gd on a new page, ]r and [r, yar and yir, \\yl, \\l and :wall all work"
+
+# The end of lesson 06: check a recall answer, put the page back with :edit!, and open lesson 07
+# in the lesson's window.
+lesson07=lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___07-Tag-and-Reference-Blocks.md
+send C-w l
+on_page "$lesson06"
+type_text '/How do you make a page for someone new'; send Enter
+sleep 0.5
+send j; send z a
+sleep 0.5
+[ "$(expr '&modified')" = 1 ] || fail "za on a lesson 06 recall answer didn't change the page"
+type_text ':edit!'; send Enter
+sleep 0.5
+type_text ":edit! %:h/$lesson07"; send Enter
+on_page "$lesson07"
+send C-w h
+on_page "$today.md"
+echo "lesson 06's ending: Ctrl-w l and :edit! open lesson 07 in the lesson's window, beside today's journal"
+
+# Press Shift-Tab until the new block reaches the left edge, as lessons 06 and 07 say.
+to_left_edge() {
+  local _
+  for _ in 1 2 3 4 5 6; do
+    [ "$(expr 'getline(".")')" = "- " ] && return 0
+    send BTab
+    sleep 0.3
+  done
+  fail "Shift-Tab didn't bring the new block to the left edge: $(expr 'getline(".")')"
+}
+# Lesson 07, step 1: copy the plan block's reference with \yr.
+type_text 'Gk'
+sleep 0.5
+on_line "- Plan the next step for [[lsg]] with [[Person/Sam-Rivera]]"
+type_text '\yr'
+await "Copied"
+sleep 1
+shot 07-1-copied
+id=$(expr 'matchstr(getline(line(".") + 1), "^  id:: \\zs\\S\\+$")')
+[ -n "$id" ] || fail "\\yr wrote no id:: line under the plan block; the next line is: $(expr 'getline(line(".") + 1)')"
+[ "$(expr 'getreg("\"")')" = "(($id))" ] || fail "\\yr copied $(expr 'getreg("\"")')"
+# Step 2: paste the reference on the person's page with Ctrl-r ".
+type_text '$F/'
+sleep 0.3
+send g d
+on_page "Person___Sam-Rivera.md"
+sleep 1
+type_text 'Go'
+sleep 0.5
+type_text 'Next step: '
+send C-r
+type_text '"'
+sleep 0.5
+send Escape
+sleep 1
+on_line "- Next step: (($id))"
+await "(($id)) Plan the next"
+shot 07-2-reference
+# Step 3: read the block with K, open it with gd, and come back with Ctrl-o.
+send K
+await "1 reference"
+sleep 0.5
+shot 07-3-hover
+send Escape
+sleep 0.5
+send g d
+on_page "$today.md"
+on_line "- Plan the next step for [[lsg]]"
+send C-o
+on_page "Person___Sam-Rivera.md"
+on_line "- Next step: (($id))"
+# Step 4: tag the page with tags:: above its first block, and list what's tagged with gr.
+type_text 'ggO'
+sleep 0.5
+send C-u
+sleep 0.3
+slowly 'tags'
+await "uses"
+sleep 0.5
+shot 07-4-key
+send Enter
+sleep 0.5
+[ "$(expr 'getline(1)')" = "tags:: " ] || fail "picking tags wrote: $(expr 'getline(1)')"
+slowly '[[Pers'
+sleep 1
+shot 07-4-value
+send Enter
+sleep 0.5
+send Escape
+sleep 0.5
+[ "$(expr 'getline(1)')" = "tags:: [[Person]]" ] || fail "the tags:: line is: $(expr 'getline(1)')"
+type_text '0fP'
+sleep 0.3
+send g d
+on_page "Person.md"
+sleep 1
+send g r
+on_page "Person___Sam-Rivera.md"
+on_line "tags:: [[Person]]"
+# Step 5: copy an embed of the plan block with \ye and paste it on the project's page.
+type_text '\jj'
+on_page "$today.md"
+on_line "- Plan the next step for [[lsg]]"
+type_text '\ye'
+await "Copied"
+[ "$(expr 'getreg("\"")')" = "{{embed (($id))}}" ] || fail "\\ye copied $(expr 'getreg("\"")')"
+type_text '0]r'
+sleep 0.5
+send Escape
+sleep 0.3
+send g d
+on_page "lsg.md"
+sleep 2
+type_text 'G'
+sleep 0.5
+[ "$(expr 'line(".") == line("$")')" = 1 ] || fail "G left the cursor on line $(expr 'line(".")') of lsg.md, mode $(expr 'mode()')"
+type_text 'o'
+sleep 0.5
+to_left_edge
+send C-r
+type_text '"'
+sleep 0.5
+send Escape
+sleep 1
+on_line "- {{embed (($id))}}"
+await "{{embed (($id))}} Plan"
+shot 07-5-embed
+# G was a jump too, so \jj comes back to the journal in one keymap where Ctrl-o would take two.
+type_text '\jj'
+on_page "$today.md"
+sleep 1
+# Step 6: paste an image with \i after the text of a new block.
+type_text 'Go'
+sleep 0.5
+to_left_edge
+type_text 'Sketch of the plan: '
+send Escape
+sleep 0.3
+type_text '\i'
+on_line "- Sketch of the plan: ![image.png](../assets/image_"
+sleep 0.5
+shot 07-6-image
+asset=$(expr 'matchstr(getline("."), "](../assets/\\zs[^)]\\+")')
+cmp -s "$work/bin/sketch.png" "$graph/assets/$asset" || fail "\\i saved no copy of the clipboard's image as assets/$asset"
+# Step 7: save the journal, the person's page and the project's page.
+type_text ':wall'; send Enter
+sleep 1
+shot 07-7-wall
+type_text ':qa'; send Enter
+sleep 1
+
+want_journal=$'- Capture a thought\n\t- Nest this under it\n- Keep a long thought in one block, even when it runs past the right edge of\n  the window\n- Plan the next step for [[lsg]] with [[Person/Sam-Rivera]]\n  id:: '"$id"$'\n\t- Read [[lsg/How-To/Install-with-mise]] first\n- Sketch of the plan: ![image.png](../assets/'"$asset)"
+[ "$(cat "$journal")" = "$want_journal" ] || fail "the journal holds: $(cat "$journal")"
+want_person=$'tags:: [[Person]]\n- Works with me on [[lsg]]\n- Next step: (('"$id))"
+[ "$(cat "$graph/pages/Person___Sam-Rivera.md")" = "$want_person" ] || fail "Person___Sam-Rivera.md holds: $(cat "$graph/pages/Person___Sam-Rivera.md")"
+[ "$(tail -n 1 "$graph/pages/lsg.md")" = "- {{embed (($id))}}" ] || fail "lsg.md ends with: $(tail -n 1 "$graph/pages/lsg.md")"
+[ -e "$graph/pages/Person.md" ] && fail ":wall saved an empty Person.md"
+echo "lesson 07: tags:: completion, \\yr, \\ye, Ctrl-r \" pastes, K, gd and gr on a reference and a tag, \\i and :wall all work"

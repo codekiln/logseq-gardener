@@ -32,8 +32,8 @@
 ## 5. Lessons 05 to 09, one pull request each
 
 - [x] 5.1 Lesson 05, Capture and Nest a Thought, in the reader's garden, with the optional practice copy, and the indent rule linked to [lsg/Logseq-Markdown](https://codekiln.github.io/logseq-gardener/lsg/Logseq-Markdown/)
-- [ ] 5.2 Lesson 06, Link the Things You Keep: a project and a person in place of "Weekend Plan", namespace completion part by part, and a note that the `[[` menu may also list words from open buffers, linking [Issue #1194 · `[[` completion lists buffer words and no page names after \jj on a small graph](https://github.com/codekiln/logseq-gardener/issues/1194)
-- [ ] 5.3 Lesson 07, Tag and Reference Blocks
+- [x] 5.2 Lesson 06, Link the Things You Keep: a project and a person in place of "Weekend Plan", namespace completion part by part, and a note that the `[[` menu may also list words from open buffers, linking [Issue #1194 · `[[` completion lists buffer words and no page names after \jj on a small graph](https://github.com/codekiln/logseq-gardener/issues/1194)
+- [x] 5.3 Lesson 07, Tag and Reference Blocks
 - [ ] 5.4 Lesson 08, Track Tasks
 - [ ] 5.5 Lesson 09, Tend the Garden, with what the plugin can't do yet listed on the plan page with its issue
 
