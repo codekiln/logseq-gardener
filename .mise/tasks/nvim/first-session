@@ -352,7 +352,7 @@ send M-k; sleep 1
 [ "$(expr 'getline(1)')" = "- Capture a thought" ] || fail "Alt-k didn't move - Capture a thought back to the top: $(expr 'getline(1)')"
 [ "$(expr 'getline(2)')" = $'\t- Nest this under it' ] || fail "after Alt-k line 2 is: $(expr 'getline(2)')"
 [ "$(expr 'getline(3)')" = "- $long" ] || fail "after Alt-k line 3 is: $(expr 'getline(3)')"
-# Step 6: \H opens the heading menu, a count sets the level without it, and None takes it away.
+# Lesson 05, step 6: \H and H3 set heading 3, 2\H sets heading 2 without the menu, and \H and None remove the heading.
 type_text '\H'
 await "H6"
 type_text 'H3'; sleep 0.5; send Enter; sleep 1
