@@ -822,8 +822,8 @@ await "Write the first page"
 sleep 0.5
 shot 08-7-query
 # The picker's preview shows the whole journal, so look only at its list lines, which name the file.
-screen | grep -E '\.md:[0-9]+ ' | grep -q "DONE" && fail "the query's picker lists the DONE task"
-send Escape
+screen | grep -oE '\.md:[0-9]+ [^│]*' | grep -q "DONE" && fail "the query's picker lists the DONE task"
+send Escape; sleep 0.5; send Escape
 sleep 0.5
 on_page "$today.md"
 [ "$(expr 'line(".")')" = "$query_line" ] || fail "closing the picker left the cursor on line $(expr 'line(".")')"
