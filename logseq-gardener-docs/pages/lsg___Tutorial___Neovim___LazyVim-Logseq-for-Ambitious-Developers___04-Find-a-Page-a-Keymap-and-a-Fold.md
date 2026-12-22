@@ -10,7 +10,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 	- ## Learning Goals
 		- You'll open any page of the graph by typing part of its name, or another page in the same namespace as the one you're on.
 		- You'll find a keymap when you remember what it does but not its keys.
-		- You'll find every place a word appears in one part of the garden, such as the lessons of this book, without matches from the rest of the graph.
+		- You'll find every place a word appears in one namespace, such as the lessons of this book, without matches from the rest of the graph.
 		- You'll jump to a heading of a long page, fold and unfold [[lsg/Block]]s the way Logseq does, and zoom into one block.
 	- ## Steps
 		- ### Where you are
@@ -35,9 +35,9 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			- Type `Learned` and press Enter. The cursor is on `## What You've Learned`, near the end of the page. Press `Ctrl-o` to come back.
 			- `<Space>sS`, with a capital `S`, searches the names of every page and journal of the graph instead, in a picker with a preview. I use it when I want to read a page before I open it, and `\p` when I know where I'm going.
 		- ### 5. Search the text of a namespace
-			- `\p` and `<Space>sS` search the names of pages. When I remember that a lesson explained `Ctrl-o` but not which lesson, I search the text of the pages instead.
+			- When I remember that a lesson explained `Ctrl-o` but not which lesson, I search the text of the lessons, because `\p` and `<Space>sS` search only the names of pages.
 			- Press `\/` (logseq-gardener). `\/` searches the text of this page and of every page under it in its [[lsg/Namespace]]. To remember it: `/` starts a search in Vim ([`:help /`](https://vimhelp.org/pattern.txt.html#%2F)), and `/` joins the parts of a namespaced name, such as [[lsg/Tutorial]]. A picker opens, titled `Search` and this page's name; in a narrow window the title shows only the end of the name, `04-Find-a-Page-a-Keymap-and-a-Fold`. Type the text `Ctrl-o`, one letter at a time. Each row of the list is a match: the end of the file's name, the line and the column, then the text of the line. Every match is on this page, because no page sits under this one. Press `Esc` twice to close the picker, as in step 1.
-			- Now press `1\/`: `1`, then `\/`. A count before `\/` searches that many levels up the page's name, so `1\/` searches [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], the book's landing page, and every lesson under it. The picker's title now ends with `LazyVim-Logseq-for-Ambitious-Developers`. Type the text `Ctrl-o` again. The list now holds matches from the other lessons too, and none from pages outside the book. The search updates as you type, in LazyVim's grep picker ([snacks.nvim's grep](https://github.com/folke/snacks.nvim/blob/c3c86b1f7bd0b5da81f04d6a36b137ae50f2f44e/docs/picker.md#grep)).
+			- Now press `1\/`: `1`, then `\/`. With a count, `\/` drops that many parts from the end of this page's name and searches the page that's left and every page under it, so `1\/` drops `04-Find-a-Page-a-Keymap-and-a-Fold` and searches [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], the book's landing page, and every lesson under it. The picker's title now ends with `LazyVim-Logseq-for-Ambitious-Developers`. Type the text `Ctrl-o` again. The list now holds matches from the other lessons too, and none from pages outside the book. The search updates as you type, in LazyVim's grep picker ([snacks.nvim's grep](https://github.com/folke/snacks.nvim/blob/c3c86b1f7bd0b5da81f04d6a36b137ae50f2f44e/docs/picker.md#grep)).
 			- Press Enter. Neovim opens the lesson whose name starts the first row, with the cursor on the line that mentions `Ctrl-o`, and the tab bar shows that lesson's file name. Press `Ctrl-o` to come back here.
 			- `:Lsg search` does what `\/` does from the command line, and `:Lsg search Foods` searches the namespace you name, with page names completed as `\p` completes them.
 			- I press `\/` on a project's page when I remember writing something about the project but not on which of its pages. `<Space>/`, LazyVim's grep of the whole graph ([LazyVim's snacks.nvim picker keymaps](https://www.lazyvim.org/extras/editor/snacks_picker)), finds those lines too, but among matches from every journal and page I've written; `\/` lists only the project's pages.
@@ -67,7 +67,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			- How do you search the text of every page in the namespace one level above the page you're on?
 				- Answer
 				  collapsed:: true
-					- `1\/`: `\/` searches this page and the pages under it, and the count `1` starts one level up.
+					- `1\/`. With a count, `\/` drops that many parts from the end of the page's name, so `1\/` searches the page one level up and every page under it.
 			- What does `zc` change besides the window?
 				- Answer
 				  collapsed:: true
