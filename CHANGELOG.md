@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.169](https://github.com/codekiln/logseq-gardener/compare/v0.0.168...v0.0.169) - 2026-12-22
+
+### Added
+
+- *(nvim)* write a page property on the first block without deleting its dash (#1473)
+
 ## [0.0.168](https://github.com/codekiln/logseq-gardener/compare/v0.0.167...v0.0.168) - 2026-12-22
 
 - Fixed the cursor leaving the link you split from when you close the split that `\s` opened (#1468)
