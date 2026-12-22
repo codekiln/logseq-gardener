@@ -2,7 +2,7 @@
 
 ### Requirement: The Lsg command
 
-`:Lsg` SHALL take the subcommands `journal`, `page`, `hierarchy`, `unlinked`, `status`, `ref`, `embed`, `task`, `priority` and `preview`, and `:Lsg <Tab>` SHALL list them. `:Lsg` SHALL take a line range, which only `task` and `priority` use. Each SHALL run its server command in the current buffer's `logseq_gardener` client:
+`:Lsg` SHALL take the subcommands `journal`, `page`, `hierarchy`, `unlinked`, `status`, `ref`, `embed`, `task`, `priority`, `image` and `preview`, and `:Lsg <Tab>` SHALL list them. `:Lsg` SHALL take a line range, which only `task` and `priority` use. Each SHALL run its server command in the current buffer's `logseq_gardener` client:
 
 - `journal [day]` runs `lsg.openJournal` with the day, `today` when none is given, and the current buffer's URI. The day is `today`, `tomorrow`, `yesterday`, `next`, `previous` or a date.
 - `page [name]` runs `lsg.openPage` with the name. With no name, it types `:Lsg page ` on the command line, as `<localleader>p` does, and the person types the name there. The command line completes names with the server's `lsg.pageNames` answer for the text typed so far.
@@ -12,6 +12,7 @@
 - `ref` and `embed` run `lsg.blockReference` at the cursor and put the reference, or the embed, in the unnamed register and the system clipboard.
 - `task` runs `lsg.cycleTask` at the cursor, or with a line range from the start of its first line to the start of the line after its last.
 - `priority {A,B,C}` runs `lsg.setPriority` with the letter, at the cursor or with a line range.
+- `image` runs `lsg.assetLink` and pastes the clipboard's image, as `Paste the clipboard's image into the page` says.
 - `preview` needs no server command: it opens the current page in a browser with `lsg preview`, as the requirement `Open the current page from Neovim` of `live-page-preview` says.
 
 Any other subcommand in a buffer with no `logseq_gardener` client SHALL say so and do nothing. A subcommand whose server command the client's `executeCommandProvider` lacks SHALL say that the running `lsg` is too old for it.
@@ -29,7 +30,7 @@ Any other subcommand in a buffer with no `logseq_gardener` client SHALL say so a
 #### Scenario: Complete the subcommands
 
 - **WHEN** a user types `:Lsg ` and presses Tab
-- **THEN** the completion lists `journal`, `page`, `hierarchy`, `unlinked`, `status`, `ref`, `embed`, `task`, `priority` and `preview`
+- **THEN** the completion lists `journal`, `page`, `hierarchy`, `unlinked`, `status`, `ref`, `embed`, `task`, `priority`, `image` and `preview`
 
 #### Scenario: Outside a Logseq graph
 
@@ -58,16 +59,20 @@ When the `logseq_gardener` client attaches to a buffer, the plugin SHALL set the
 | `<localleader>u` | normal | `:Lsg unlinked` |
 | `<localleader>yr` | normal | `:Lsg ref` |
 | `<localleader>ye` | normal | `:Lsg embed` |
+| `<localleader>yl` | normal | copies the link under the cursor as a reference |
+| `<localleader>l` | normal | shows the menu of actions on the link under the cursor |
+| `ir`, `ar` | operator-pending, visual | select the link under the cursor |
 | `<localleader>t` | normal, visual | `:Lsg task` |
 | `<localleader>a`, `<localleader>b`, `<localleader>c` | normal, visual | `:Lsg priority A`, `B`, `C` |
+| `<localleader>i` | normal | `:Lsg image` |
 | `<localleader>v` | normal | `:Lsg preview` |
 
-When which-key is installed, the plugin SHALL name the group at `<localleader>` `logseq` and the group at `<localleader>j` `journal` and the group at `<localleader>y` `copy block` in that buffer. The description of `<localleader>t` SHALL name the task markers of both of Logseq's workflows, `TODO` or `LATER`, `DOING` or `NOW`, and `DONE`, so it is true whichever workflow `:preferred-workflow` sets and a search for "todo" or "task" in LazyVim's keymap picker finds the key. The option `keys` SHALL map each action name to a key, and `false` SHALL leave that key unset. A buffer without the client SHALL have none of these keys.
+When which-key is installed, the plugin SHALL name the group at `<localleader>` `logseq` and the group at `<localleader>j` `journal` and the group at `<localleader>y` `copy` in that buffer. The description of `<localleader>t` SHALL name the task markers of both of Logseq's workflows, `TODO` or `LATER`, `DOING` or `NOW`, and `DONE`, so it is true whichever workflow `:preferred-workflow` sets and a search for "todo" or "task" in LazyVim's keymap picker finds the key. The option `keys` SHALL map each action name to a key, and `false` SHALL leave that key unset. A buffer without the client SHALL have none of these keys.
 
 #### Scenario: Keys in a Logseq page
 
 - **WHEN** the client attaches to `pages/Recipes.md` in LazyVim, whose `maplocalleader` is `\`
-- **THEN** `\jj`, `\t`, `]j` and `\v` are mapped in that buffer, with the descriptions `Today's journal`, `Next task state (TODO/LATER, DOING/NOW, DONE)`, `Next journal` and `View page in browser`
+- **THEN** `\jj`, `\t`, `]j`, `\i` and `\v` are mapped in that buffer, with the descriptions `Today's journal`, `Next task state (TODO/LATER, DOING/NOW, DONE)`, `Next journal`, `Paste clipboard image` and `View page in browser`
 
 #### Scenario: Change and remove keys
 

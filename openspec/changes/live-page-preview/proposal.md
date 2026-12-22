@@ -1,13 +1,13 @@
 ## Why
 
-codekiln wants to see the page they are editing as the published site shows it, from the current worktree, as fast as possible ([#1319](https://github.com/codekiln/logseq-gardener/issues/1319)). Today the only way is `lsg publish`, which renders every page: a full build of the encode garden took about 20 seconds on an Apple M2 Pro (`docs/parity/publication-speed.json`), most of it rendering and writing pages nobody asked for. Reading, parsing and indexing the garden took about 3.4 of those seconds; rendering one page takes milliseconds. So a preview server that keeps the indexed garden in memory and renders a page only when the browser asks for it gives the published look at the cost of one index build. The design weighs WebAssembly and a shared server per garden, and starts native, with one server per editor.
+codekiln wants to see the page they are editing as the published site shows it, from the current worktree, as fast as possible ([Epic #1319 · Live preview of the current page in a browser](https://github.com/codekiln/logseq-gardener/issues/1319)). Today the only way is `lsg publish`, which renders every page: a full build of the encode garden took about 20 seconds on an Apple M2 Pro ([docs/parity/publication-speed.json](https://github.com/codekiln/logseq-gardener/blob/main/docs/parity/publication-speed.json)), most of it rendering and writing pages nobody asked for. Reading, parsing and indexing the garden took about 3.4 of those seconds; rendering one page takes milliseconds. So a preview server that keeps the indexed garden in memory and renders a page only when the browser asks for it gives the published look at the cost of one index build. The design weighs WebAssembly and a shared server per garden, and starts native, with one server per editor.
 
 ## What Changes
 
 - Add `lsg preview`, a local web server for one garden. It reads and indexes the garden once, renders a page with the publisher's own code when the browser asks for it, keeps the rendered page until a file in the garden changes, and reads the garden again after a change.
 - `GET /_lsg/open?file=FILE` on the server leads to that file's page, so an editor can open the page before the garden is ready, and each page reloads itself after a change.
 - The preview shows every page, also one that publishing would withhold, since only the person who runs it sees it.
-- Split the publisher so the code that prepares the garden and renders one page is shared by `lsg publish` and `lsg preview`; published files stay byte-for-byte the same.
+- Split the publisher so `lsg publish` and `lsg preview` share the code that prepares the garden and renders one page; the files `lsg publish` writes are unchanged.
 - Add `:Lsg preview` and the buffer-local key `<localleader>v` (view) to the Neovim plugin. They start one `lsg preview` per Neovim and garden, and open the current page in the browser.
 
 ## Capabilities

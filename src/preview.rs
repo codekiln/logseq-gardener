@@ -133,7 +133,7 @@ pub fn run(request: Request) -> Result<Response, Failure> {
 }
 
 /// Prepare the garden and answer requests, again after every change, until preparing fails
-/// for a reason other than pages that cannot share one site.
+/// for a reason other than two pages that share a title or a URL.
 fn serve(root: &Path, shared: &Shared, events: &Receiver<Event>) -> Result<Response, Failure> {
     let mut left_out: BTreeSet<String> = BTreeSet::new();
     loop {
@@ -190,7 +190,7 @@ fn serve(root: &Path, shared: &Shared, events: &Receiver<Event>) -> Result<Respo
     }
 }
 
-/// The title to leave out when two pages cannot share one site.
+/// The title to leave out when two pages share a title or a URL: every page with it goes.
 fn clashing_title(error: &SiteError) -> Option<String> {
     match error {
         SiteError::Collision { title } => Some(title.clone()),

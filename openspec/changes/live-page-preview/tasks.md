@@ -9,7 +9,7 @@
 
 - [x] 2.1 Add `lsg preview [--graph PATH] [--port N]` with a standard-library HTTP server on `127.0.0.1`, `/_lsg/open` and `/_lsg/revision`
 - [x] 2.2 Cache answers per revision, watch the garden with `notify`, and prepare it again after 150 ms without a change
-- [x] 2.3 Leave out a title that cannot share the site, and prepare again
+- [x] 2.3 Leave out pages that share a title, and prepare again
 - [x] 2.4 Add `lsg preview help`
 - [x] 2.5 Test that a page matches the published page, that the files it loads are served, that a withheld page shows, and that a change on disk shows
 
@@ -20,6 +20,6 @@
 
 ## 4. Document and measure
 
-- [x] 4.1 Add `lsg/How To/Preview a page in a browser` and the key to the Neovim pages
+- [x] 4.1 Add `lsg/How-To/Preview-a-Page-in-a-Browser` and the key to the Neovim pages
 - [x] 4.2 Measure the first and later pages on the encode garden and record the numbers in the design and the pull request
 - [x] 4.3 Add a journal entry

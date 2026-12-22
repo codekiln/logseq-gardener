@@ -2,12 +2,12 @@
 
 ### Requirement: Serve a garden's pages as publishing renders them
 
-`lsg preview [--graph PATH] [--port N]` SHALL read the garden at `PATH`, or else the nearest folder at or above the working directory that holds `logseq/config.edn`, listen on `127.0.0.1` at port `N`, or at a free port when `N` is `0`, the default, and print its address, such as `http://127.0.0.1:40123/`, as the first line on stdout once it listens. It SHALL prepare the garden as `lsg publish --include-all --journals --readable-urls` does with the garden's `:file/name-format`, and SHALL answer `GET /ROUTE` for the route of a page that has a file with the HTML `lsg publish` writes for that route, plus one script that reloads the page after a change. It SHALL serve each script, stylesheet, reference fragment and asset such a page loads, with the bytes `lsg publish` writes for it. It SHALL write no file.
+`lsg preview [--graph PATH] [--port N]` SHALL serve one garden on `127.0.0.1`. The garden SHALL be the folder `PATH`, or, without `--graph`, the nearest folder at or above the working directory that holds `logseq/config.edn`. The server SHALL listen on port `N`; with `--port 0`, the default, the operating system picks a free port. Once it listens, `lsg preview` SHALL print its address, such as `http://127.0.0.1:40123/`, as the first line on stdout. It SHALL prepare the garden as `lsg publish --include-all --journals --readable-urls` does with the garden's `:file/name-format`. For the route of a page that has a file, `GET /ROUTE` SHALL answer with the HTML `lsg publish` writes for that route, plus a script that reloads the page after a change. It SHALL serve each script, stylesheet, reference fragment and asset such a page loads with the content `lsg publish` writes for it, and SHALL write no file.
 
-Which pages it shows follows `lsg publish`, which follows what the Logseq 0.10.15 app shows, as `local-static-publishing` and `published-reference-only-pages` describe. This milestone serves only pages that have a file:
+`lsg preview` SHALL serve a page only when the page has a file. Among those pages it SHALL serve each page that `lsg publish --include-all` would publish, which are the pages the Logseq 0.10.15 app shows (see the [local-static-publishing](https://github.com/codekiln/logseq-gardener/tree/main/openspec/specs/local-static-publishing) and [published-reference-only-pages](https://github.com/codekiln/logseq-gardener/tree/main/openspec/specs/published-reference-only-pages) specifications), and each page that publishing withholds, as the requirement `Show every page to the person who runs the preview` says. For the cases Logseq parity names:
 
 - a page with a file, a journal with a file, and a page whose name is written in a different letter case from its title are served at their route;
-- a page that only links, tags or a property value name, a journal without a file, a namespace parent with no file, the pages Logseq makes for property keys and the pages it creates in every graph, such as `TODO` and `Contents` when it has no file, have no file to open from the editor, and are milestone 2 of [#1319](https://github.com/codekiln/logseq-gardener/issues/1319);
+- a page that only links, tags or a property value name, a journal without a file, a namespace parent with no file, the pages Logseq makes for property keys and the pages it creates in every graph, such as `TODO` and `Contents` when it has no file, have no file to open from the editor; [Issue #1330 · Preview: follow a link from the previewed page to any page](https://github.com/codekiln/logseq-gardener/issues/1330) serves them;
 - an alias leads to its page's route, as it does in a published page's links, and has no route of its own;
 - a page hidden by `:hidden` in `logseq/config.edn` is not read, as publishing does not read it.
 
@@ -72,9 +72,9 @@ The preview SHALL watch `pages/`, `journals/` and `assets/` and their subfolders
 - **WHEN** a client has opened `/Pear/`, and another program writes `- A ripe pear.` to `pages/Pear.md`
 - **THEN** `/_lsg/revision` changes, and `/Pear/` then shows `A ripe pear.`
 
-### Requirement: Leave out a page that cannot share the site
+### Requirement: Leave out pages that share a title, and serve the rest
 
-When two pages cannot share one site, such as two files outside `pages/` titled `README`, the preview SHALL leave out the later title, say so on stderr, and serve the rest of the garden.
+When two files have the same page title, such as two files outside `pages/` titled `README`, the preview SHALL leave out every page with that title and the pages under it, print the title on stderr, and serve every other page of the garden.
 
 #### Scenario: Two files titled README
 
