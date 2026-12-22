@@ -1,5 +1,5 @@
 -- The plugin with changed options, on pages/Recipes.md of a copy of the LSP fixture garden:
--- `keys = { journal_today = "<localleader>d", task = false }`, `fold = false`,
+-- `keys = { journal_today = "<localleader>d", task = false, link_next = false, link_previous = false }`, `fold = false`,
 -- `inlay_hints = false`, `editing = false` and `strikethrough = false`. Run by `mise run lsp:nvim-check`.
 local function fail(message)
   io.stderr:write("error: " .. message .. "\n")
@@ -18,6 +18,11 @@ end
 if vim.fn.maparg("\\jj", "n") ~= "" or vim.fn.maparg("\\t", "n") ~= "" then
   fail("\\jj or \\t is still mapped")
 end
+for _, mode in ipairs({ "n", "x" }) do
+  if vim.fn.maparg("]r", mode) ~= "" or vim.fn.maparg("[r", mode) ~= "" then
+    fail("with link_next = false and link_previous = false, ]r or [r is still mapped in mode " .. mode)
+  end
+end
 if vim.wo.foldexpr ~= "v:lua.vim.treesitter.foldexpr()" then
   fail("with fold = false, foldexpr is " .. vim.wo.foldexpr)
 end
@@ -35,5 +40,5 @@ if vim.fn.synIDattr(vim.fn.synIDtrans(vim.fn.hlID("@lsp.mod.deprecated.rust")), 
   fail("with strikethrough = false, Rust's deprecated tokens lost their line")
 end
 io.stdout:write("with strikethrough = false, a DONE block's first line has no line through it and Rust's deprecated tokens keep theirs\n")
-io.stdout:write("with changed options, \\d opens today's journal, \\jj and \\t are unmapped, folds come from Tree-sitter, inlay hints are off and <Tab> keeps its meaning\n")
+io.stdout:write("with changed options, \\d opens today's journal, \\jj, \\t, ]r and [r are unmapped, folds come from Tree-sitter, inlay hints are off and <Tab> keeps its meaning\n")
 vim.cmd("qall!")
