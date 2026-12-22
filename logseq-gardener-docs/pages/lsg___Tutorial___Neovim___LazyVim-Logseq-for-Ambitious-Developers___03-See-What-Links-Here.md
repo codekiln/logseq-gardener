@@ -10,7 +10,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 		- [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/02-Follow-a-Link-and-Come-Back]] is done, and its last step opened this page in Neovim.
 	- ## Learning Goals
 		- You'll see every place that links to the page you're reading, and open one of them without losing your place.
-		- You'll find the blocks that name a page in plain text, often written before the page existed, so you can turn them into links and see them with the rest.
+		- You'll find where you wrote a page's name in plain text, often before the page existed, so you can turn each one into a link and see it under the page's Linked References.
 		- You'll open a page under a [[lsg/Namespace]] when you remember the namespace but not the page's name.
 	- ## Steps
 		- ### Where you are
