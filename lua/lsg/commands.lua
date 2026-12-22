@@ -516,6 +516,13 @@ M.subcommands = {
   },
   image = { run = function() M.image() end },
   split = { run = function() require("lsg.link").split() end },
+  link = {
+    run = function(_, opts)
+      if client_for(vim.api.nvim_get_current_buf()) then
+        require("lsg.link").from_selection(opts.range, opts.line1, opts.line2)
+      end
+    end,
+  },
   task = {
     run = function(_, opts)
       M.task(opts.range, opts.line1, opts.line2)
@@ -566,7 +573,7 @@ M.subcommands = {
   },
 }
 
-M.order = { "journal", "page", "hierarchy", "unlinked", "status", "ref", "embed", "replace", "task", "done", "priority", "heading", "split", "image", "cards", "preview", "zoom" }
+M.order = { "journal", "page", "hierarchy", "unlinked", "status", "ref", "embed", "replace", "task", "done", "priority", "heading", "split", "link", "image", "cards", "preview", "zoom" }
 
 -- Runs `:Lsg`.
 function M.run(opts)
