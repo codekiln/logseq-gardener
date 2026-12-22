@@ -71,6 +71,8 @@ M.actions = {
     "Link actions",
   },
   image = { "n", cmd("Lsg image"), "Paste clipboard image", "lsg.assetLink" },
+  zoom_in = { "n", cmd("Lsg zoom"), "Zoom into block" },
+  zoom_out = { "n", cmd("Lsg zoom out"), "Zoom out of block" },
 }
 
 ---@param client vim.lsp.Client

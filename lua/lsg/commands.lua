@@ -377,6 +377,20 @@ M.subcommands = {
       M.task(opts.range, opts.line1, opts.line2)
     end,
   },
+  zoom = {
+    run = function(args)
+      if args[1] == "out" then
+        require("lsg.zoom").zoom_out()
+      elseif args[1] == nil or args[1] == "in" then
+        require("lsg.zoom").zoom_in()
+      else
+        vim.notify("Lsg zoom: give in or out", vim.log.levels.WARN)
+      end
+    end,
+    complete = function()
+      return { "in", "out" }
+    end,
+  },
   priority = {
     run = function(args, opts)
       M.priority(args[1], opts.range, opts.line1, opts.line2)
@@ -387,7 +401,7 @@ M.subcommands = {
   },
 }
 
-M.order = { "journal", "page", "hierarchy", "unlinked", "status", "ref", "embed", "task", "priority", "image" }
+M.order = { "journal", "page", "hierarchy", "unlinked", "status", "ref", "embed", "task", "priority", "image", "zoom" }
 
 -- Runs `:Lsg`.
 function M.run(opts)

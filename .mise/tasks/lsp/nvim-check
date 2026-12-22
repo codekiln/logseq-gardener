@@ -726,7 +726,7 @@ vim.cmd("qall!")
 LUA
 
 # The plugin's own keys, completion, warnings, health check and options, each on a fresh copy.
-for test in defaults options outline fold page url_safe exclude link paste_image; do
+for test in defaults options outline fold zoom page url_safe exclude link paste_image; do
   rm -rf "$work/plugin"
   dir="$work/plugin"
   if [ "$test" = page ]; then

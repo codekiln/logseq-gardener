@@ -84,7 +84,10 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Tutorial/Neovim/L
 		  | --- | --- | --- |
 		  | Close, open or toggle the block under the cursor | `zc`, `zo`, `za` | Click the bullet's arrow |
 		  | Close or open every block | `zM`, `zR` | `t o` |
+		  | Show only the block under the cursor and its children | `\z` (zoom) | Click the bullet, or `Alt+Right` |
+		  | Zoom out to the parent block, or to the whole page | `\Z` | `Alt+Left` |
 		- A fold key writes `collapsed:: true` on a block with children that it closes, and removes it from one it opens, so Logseq shows the same folds after you save.
+		- A zoom hides the lines above and below the block in folds, and the fold above shows the page and the block's parents, as Logseq's breadcrumb does. Edits go straight to the page, and the zoom belongs to the window, so a split can show the whole page beside it.
 	- ## Find problems
 		- | Task | LazyVim | Notes |
 		  | --- | --- | --- |

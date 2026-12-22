@@ -49,10 +49,13 @@ function M.reconcile(buf)
   end
   local lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
   local blocks = parents(lines)
+  local zoom, win = require("lsg.zoom"), vim.api.nvim_get_current_win()
   for k = #blocks, 1, -1 do
     local block = blocks[k]
     local closed = vim.fn.foldclosed(block.lnum)
-    if vim.fn.foldlevel(block.lnum) > 0 and (closed == block.lnum or closed == -1) then
+    -- In a zoomed window, the folds around the zoomed block and its own fold are the zoom's.
+    local mine = not zoom.owns(win, block.lnum)
+    if mine and vim.fn.foldlevel(block.lnum) > 0 and (closed == block.lnum or closed == -1) then
       local line
       for i = block.lnum + 1, block.properties_end do
         if lines[i]:match("^%s*collapsed::") then
@@ -203,6 +206,7 @@ function M.attach(client, buf)
         return
       end
       M.reconcile(buf)
+      require("lsg.zoom").close_outside(vim.api.nvim_get_current_win())
     end, { buffer = buf, desc = "Fold, and write collapsed:: to the page as Logseq does" })
   end
 end

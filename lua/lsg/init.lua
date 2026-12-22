@@ -33,6 +33,9 @@ M.defaults = {
     toggle_highlight = "<leader>uH",
     toggle_codelens = false,
     image = "<localleader>i",
+    -- z zooms, as Vim's z keys fold: show only the block under the cursor, then Z to step back out.
+    zoom_in = "<localleader>z",
+    zoom_out = "<localleader>Z",
   },
   -- Fold by block, and close the blocks that write `collapsed:: true` when a page opens.
   fold = true,
