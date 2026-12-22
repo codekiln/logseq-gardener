@@ -9,9 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.161](https://github.com/codekiln/logseq-gardener/compare/v0.0.160...v0.0.161) - 2026-12-22
 
-### Added
-
-- *(nvim)* review a Logseq flashcard deck from LazyVim (#1428)
+- Added `<localleader>f` and `:Lsg cards` to review a Logseq flashcard deck in Neovim, writing the same schedule Logseq Desktop writes (#1428)
 
 ## [0.0.160](https://github.com/codekiln/logseq-gardener/compare/v0.0.159...v0.0.160) - 2026-12-22
 
