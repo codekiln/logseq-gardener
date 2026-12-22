@@ -68,6 +68,43 @@ impl TaskSteps {
             steps => format!("Move {} blocks to their next task state", steps.len()),
         }
     }
+
+    /// What the edits of a checkbox click do, as an editor names them: the title of the
+    /// one step, or `Mark 3 blocks as DONE`.
+    pub fn checkbox_title(&self) -> String {
+        match self.steps.as_slice() {
+            [step] => step.title(),
+            steps => format!(
+                "Mark {} blocks as {}",
+                steps.len(),
+                steps.first().and_then(|step| step.to).unwrap_or_default()
+            ),
+        }
+    }
+}
+
+/// The markers Logseq draws an empty checkbox for, as `block-checkbox` lists them.
+const OPEN_TASKS: [&str; 7] = [
+    "TODO",
+    "LATER",
+    "DOING",
+    "NOW",
+    "IN-PROGRESS",
+    "WAIT",
+    "WAITING",
+];
+
+/// The marker a click on the block's checkbox writes: `DONE` for an open task, and the
+/// garden's first marker for a `DONE` one. A block without a checkbox gets `None`.
+fn checked(marker: Option<&str>, workflow: TaskWorkflow) -> Option<&'static str> {
+    match marker {
+        Some("DONE") => Some(match workflow {
+            TaskWorkflow::Now => "LATER",
+            TaskWorkflow::Todo => "TODO",
+        }),
+        Some(marker) if OPEN_TASKS.contains(&marker) => Some("DONE"),
+        _ => None,
+    }
 }
 
 /// Why a position has no next task state.
@@ -82,6 +119,11 @@ pub enum TaskRefusal {
     NoText,
     /// No block of the range holds text to mark.
     NoBlockWithText,
+    /// The block is no task that Logseq draws a checkbox for: it has no marker, or it is
+    /// `CANCELED`.
+    NoCheckbox,
+    /// No block of the range is a task that Logseq draws a checkbox for.
+    NoBlockWithCheckbox,
 }
 
 impl fmt::Display for TaskRefusal {
@@ -91,6 +133,13 @@ impl fmt::Display for TaskRefusal {
             Self::NoBlock => write!(f, "the cursor is in no block"),
             Self::NoText => write!(f, "the block's first line holds no text to mark"),
             Self::NoBlockWithText => write!(f, "no block in the range holds text to mark"),
+            Self::NoCheckbox => write!(
+                f,
+                "the block is no task with a checkbox: it has no marker, or it is CANCELED"
+            ),
+            Self::NoBlockWithCheckbox => {
+                write!(f, "no block in the range is a task with a checkbox")
+            }
         }
     }
 }
@@ -302,6 +351,33 @@ impl GardenIndex {
         let (start, rest) = title_of(source, block)?;
         let from = marker_of(rest);
         let to = next(from, self.settings.task_workflow);
+        Ok(self.step_to(source, block, (start, rest), from, to, now))
+    }
+
+    /// The edit that a click on `block`'s checkbox makes.
+    fn checkbox_step(
+        &self,
+        source: &str,
+        block: &TreeBlock,
+        now: ClockTime,
+    ) -> Result<TaskStep, TaskRefusal> {
+        let (start, rest) = title_of(source, block)?;
+        let from = marker_of(rest);
+        let to = checked(from, self.settings.task_workflow).ok_or(TaskRefusal::NoCheckbox)?;
+        Ok(self.step_to(source, block, (start, rest), from, Some(to), now))
+    }
+
+    /// The edit that writes `to` in place of `from` in `block`'s first line, whose text
+    /// starts at `title`, with the block's logbook edit while the garden tracks time.
+    fn step_to(
+        &self,
+        source: &str,
+        block: &TreeBlock,
+        (start, rest): (usize, &str),
+        from: Option<&'static str>,
+        to: Option<&'static str>,
+        now: ClockTime,
+    ) -> TaskStep {
         let clock = if self.settings.timetracking {
             marker_clock(from, to)
         } else {
@@ -311,7 +387,55 @@ impl GardenIndex {
         edits.extend(clock.and_then(|clock| {
             logbook_edit(source, block, clock, now, self.settings.clock_seconds)
         }));
-        Ok(TaskStep { from, to, edits })
+        TaskStep { from, to, edits }
+    }
+
+    /// The edit that a click on the checkbox of the block that holds `offset` makes, as
+    /// Logseq's `check` and `uncheck` do: an open task, one of `TODO`, `LATER`, `DOING`,
+    /// `NOW`, `IN-PROGRESS`, `WAIT` and `WAITING`, gets `DONE`, and a `DONE` task gets
+    /// `LATER`, or `TODO` when `logseq/config.edn` sets `:preferred-workflow` to a name
+    /// without `now`. A block without a marker and a `CANCELED` one have no checkbox and
+    /// are refused. While the garden tracks time, `DOING` or `NOW` to `DONE` closes the
+    /// open `CLOCK:` line, as the next task state does.
+    pub fn toggle_task_done(
+        &self,
+        path: &Path,
+        offset: usize,
+        now: ClockTime,
+    ) -> Result<TaskStep, TaskRefusal> {
+        let document = self.documents.get(path).ok_or(TaskRefusal::NoDocument)?;
+        let source = document.source();
+        let tree = block_tree(source);
+        let block = block_at(&tree.blocks, offset).ok_or(TaskRefusal::NoBlock)?;
+        self.checkbox_step(source, block, now)
+    }
+
+    /// The edits that check or uncheck the tasks of `range`, which takes its blocks as
+    /// [`GardenIndex::next_task_states`] does. When any task of the range is open, each
+    /// open task gets `DONE`; otherwise each `DONE` task gets the garden's first marker.
+    /// Blocks without a checkbox stay as they are, and a range without one is refused.
+    pub fn toggle_tasks_done(
+        &self,
+        path: &Path,
+        range: SourceRange,
+        now: ClockTime,
+    ) -> Result<TaskSteps, TaskRefusal> {
+        let document = self.documents.get(path).ok_or(TaskRefusal::NoDocument)?;
+        let source = document.source();
+        let tree = block_tree(source);
+        let steps: Vec<TaskStep> = blocks_in_range(source, &tree.blocks, range)
+            .into_iter()
+            .filter_map(|block| self.checkbox_step(source, block, now).ok())
+            .collect();
+        let any_open = steps.iter().any(|step| step.to == Some("DONE"));
+        let steps: Vec<TaskStep> = steps
+            .into_iter()
+            .filter(|step| (step.to == Some("DONE")) == any_open)
+            .collect();
+        if steps.is_empty() {
+            return Err(TaskRefusal::NoBlockWithCheckbox);
+        }
+        Ok(TaskSteps { steps })
     }
 }
 
@@ -331,6 +455,27 @@ mod tests {
         assert_eq!(next(Some("NOW"), todo), Some("DONE"));
         assert_eq!(next(Some("WAITING"), todo), Some("TODO"));
         assert_eq!(next(Some("CANCELED"), TaskWorkflow::Now), Some("LATER"));
+    }
+
+    #[test]
+    fn the_checkbox_follows_logseq() {
+        let todo = TaskWorkflow::Todo;
+        for open in [
+            "TODO",
+            "LATER",
+            "DOING",
+            "NOW",
+            "IN-PROGRESS",
+            "WAIT",
+            "WAITING",
+        ] {
+            assert_eq!(checked(Some(open), todo), Some("DONE"), "{open}");
+        }
+        assert_eq!(checked(Some("DONE"), todo), Some("TODO"));
+        assert_eq!(checked(Some("DONE"), TaskWorkflow::Now), Some("LATER"));
+        assert_eq!(checked(None, todo), None);
+        assert_eq!(checked(Some("CANCELED"), todo), None);
+        assert_eq!(checked(Some("CANCELLED"), todo), None);
     }
 
     #[test]

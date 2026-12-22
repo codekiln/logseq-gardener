@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Run lsg's Neovim plugin from the checkout in headless Neovim and check that lsg lsp attaches to a fixture page, that a link to a missing asset file shows a warning until the file appears, that completion after ](../assets/ offers that file, that a block folds with its children, that the fold keys and a click in the fold column write and remove collapsed:: true, that an inlay hint shows a referenced block's text and follows a change to that block in another buffer, that completion writes a new block id in another file, that go to definition and a click on a link open the linked file, that \\s, :Lsg split and a Shift-click open it in a split to the right, that :Lsg journal opens a day's journal and ]j and [j the day after and before, that :Lsg ref copies a block reference and writes its id, that :Lsg task moves a block to its next task state, writing a CLOCK line as a task starts and ends, and with a range every block of the range, that :Lsg priority sets a block's priority and with a range every block's, that :Lsg heading and \\H set a heading on a block and on each block of a visual selection, that \\yr in visual mode copies a reference for each selected block, that :Lsg unlinked lists a page's unlinked references in the quickfix list, that :Lsg page completes page names and opens a page by its title, by an alias and as a new buffer with no file, and asks which name to use for a name that is not URL-safe where the garden asks for URL-safe names, that :Lsg hierarchy offers the pages under a page and opens the one picked, that :Lsg image saves the clipboard's image in assets/ and puts in the link Logseq writes, that a code action creates the file of a linked page, that a code action turns a block into a page, that a rename rewrites links and file names, and that a rename to the title of another page merges the two pages and shows the page that received the blocks, and that <localleader>f and :Lsg cards pick a flashcard deck, review its due cards and write the schedule Logseq writes, and that saving a page aligns its table even with vim.b.autoformat = false, that <leader>uP turns that off, and that a Markdown file outside the graph is saved as typed"
+#MISE description="Run lsg's Neovim plugin from the checkout in headless Neovim and check that lsg lsp attaches to a fixture page, that a link to a missing asset file shows a warning until the file appears, that completion after ](../assets/ offers that file, that a block folds with its children, that the fold keys and a click in the fold column write and remove collapsed:: true, that an inlay hint shows a referenced block's text and follows a change to that block in another buffer, that completion writes a new block id in another file, that go to definition and a click on a link open the linked file, that \\s, :Lsg split and a Shift-click open it in a split to the right, that :Lsg journal opens a day's journal and ]j and [j the day after and before, that :Lsg ref copies a block reference and writes its id, that :Lsg task moves a block to its next task state, writing a CLOCK line as a task starts and ends, and with a range every block of the range, that :Lsg done checks and unchecks a task, that :Lsg priority sets a block's priority and with a range every block's, that :Lsg heading and \\H set a heading on a block and on each block of a visual selection, that \\yr in visual mode copies a reference for each selected block, that :Lsg unlinked lists a page's unlinked references in the quickfix list, that :Lsg page completes page names and opens a page by its title, by an alias and as a new buffer with no file, and asks which name to use for a name that is not URL-safe where the garden asks for URL-safe names, that :Lsg hierarchy offers the pages under a page and opens the one picked, that :Lsg image saves the clipboard's image in assets/ and puts in the link Logseq writes, that a code action creates the file of a linked page, that a code action turns a block into a page, that a rename rewrites links and file names, and that a rename to the title of another page merges the two pages and shows the page that received the blocks, and that <localleader>f and :Lsg cards pick a flashcard deck, review its due cards and write the schedule Logseq writes, and that saving a page aligns its table even with vim.b.autoformat = false, that <leader>uP turns that off, and that a Markdown file outside the graph is saved as typed"
 #USAGE flag "-h --help" help="Show task help"
 set -euo pipefail
 
@@ -500,6 +500,25 @@ end
 vim.api.nvim_buf_set_lines(recipes, ideas - 1, ideas + 3, false, { "- Ideas" })
 io.stdout:write(":Lsg task wrote - LATER Ideas, then NOW with an open CLOCK line, then DONE with the line " .. vim.trim(closed) .. "\n")
 
+-- :Lsg done checks a TODO, as a click on Logseq's checkbox does, and unchecks it again with the
+-- first marker of the garden's workflow, LATER.
+vim.api.nvim_buf_set_lines(recipes, ideas - 1, ideas, false, { "- TODO Ideas" })
+vim.api.nvim_win_set_cursor(0, { ideas, 3 })
+vim.cmd("Lsg done")
+if not vim.wait(20000, function()
+  return vim.api.nvim_get_current_line() == "- DONE Ideas"
+end, 50) then
+  fail(":Lsg done on - TODO Ideas left the line " .. vim.api.nvim_get_current_line())
+end
+vim.cmd("Lsg done")
+if not vim.wait(20000, function()
+  return vim.api.nvim_get_current_line() == "- LATER Ideas"
+end, 50) then
+  fail("a second :Lsg done left the line " .. vim.api.nvim_get_current_line())
+end
+vim.api.nvim_buf_set_lines(recipes, ideas - 1, ideas, false, { "- Ideas" })
+io.stdout:write(":Lsg done wrote - DONE Ideas, then - LATER Ideas\n")
+
 -- With a range, :Lsg task moves every block that has a line in the range, each from its own
 -- marker: the block without a marker gets LATER, DONE loses its marker, and LATER becomes
 -- NOW with a logbook.
@@ -792,7 +811,7 @@ for test in defaults options outline block_object fold fold_click zoom page url_
     perl -0pi -e 's/^\{/{:lsg\/url-safe-page-names true\n /' "$dir/logseq/config.edn"
   fi
   if [ "$test" = options ]; then
-    setup='{ keys = { journal_today = "<localleader>d", task = false, link_next = false, link_previous = false }, fold = false, inlay_hints = false, editing = false, strikethrough = false }'
+    setup='{ keys = { journal_today = "<localleader>T", task = false, link_next = false, link_previous = false }, fold = false, inlay_hints = false, editing = false, strikethrough = false }'
   else
     setup=''
   fi

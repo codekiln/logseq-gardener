@@ -323,9 +323,11 @@ function M.replace(how)
   end, bufnr)
 end
 
-function M.task(range, line1, line2)
+-- `command` is `lsg.cycleTask` for the next task state, or `lsg.toggleTaskDone` for a click on
+-- Logseq's checkbox.
+local function task_command(command, range, line1, line2)
   local bufnr = vim.api.nvim_get_current_buf()
-  local client = client_for(bufnr, "lsg.cycleTask")
+  local client = client_for(bufnr, command)
   if not client then
     return
   end
@@ -333,7 +335,16 @@ function M.task(range, line1, line2)
   if argument.range then
     argument = { textDocument = argument.textDocument, range = argument.range }
   end
-  client:request("workspace/executeCommand", { command = "lsg.cycleTask", arguments = { argument } }, function() end, bufnr)
+  client:request("workspace/executeCommand", { command = command, arguments = { argument } }, function() end, bufnr)
+end
+
+function M.task(range, line1, line2)
+  task_command("lsg.cycleTask", range, line1, line2)
+end
+
+-- Checks the task under the cursor, or unchecks a DONE one, as a click on Logseq's checkbox does.
+function M.done(range, line1, line2)
+  task_command("lsg.toggleTaskDone", range, line1, line2)
 end
 
 function M.priority(letter, range, line1, line2)
@@ -510,6 +521,11 @@ M.subcommands = {
       M.task(opts.range, opts.line1, opts.line2)
     end,
   },
+  done = {
+    run = function(_, opts)
+      M.done(opts.range, opts.line1, opts.line2)
+    end,
+  },
   cards = {
     run = function(args)
       require("lsg.cards").open(table.concat(args, " "))
@@ -550,7 +566,7 @@ M.subcommands = {
   },
 }
 
-M.order = { "journal", "page", "hierarchy", "unlinked", "status", "ref", "embed", "replace", "task", "priority", "heading", "split", "image", "cards", "preview", "zoom" }
+M.order = { "journal", "page", "hierarchy", "unlinked", "status", "ref", "embed", "replace", "task", "done", "priority", "heading", "split", "image", "cards", "preview", "zoom" }
 
 -- Runs `:Lsg`.
 function M.run(opts)
