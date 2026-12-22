@@ -10,16 +10,16 @@ see-also:: [[lsg/Ref/Logseq-Desktop-in-Neovim/Flashcards]], [[lsg/Ref/Neovim-Che
 		- To make a deck, write a block such as `{{cards [[vim]]}}` on any page. The deck holds the cards that the query after `cards` matches, here the cards that link to `[[vim]]`.
 	- ## Steps
 		- ### 1. Choose a deck
-			- Press `\f` (**f** for flashcards, as Logseq's own `g f`). A picker lists each `{{cards}}` deck of the graph as its query and `due/total`, then `All`. Pick one.
+			- Press `\f`, **f** for flashcards, the same letter as Logseq's own `g f`. `\` is LazyVim's [[lsg/Local-Leader]], which starts lsg's keymaps. A picker lists each `{{cards}}` deck of the graph as its query and `due/total`, then `All`. Pick one.
 			- To skip the picker, type `:Lsg cards [[deck]]` or `:Lsg cards All`. `Tab` completes the deck names.
 		- ### 2. Review each card
 			- A floating window shows the card's page and parent blocks, then its front. Its title counts the cards still due, and its footer lists the keys you can press now.
 			- Recall the answer, then press `s` to show it. A card with `{{cloze}}` hides each cloze as `[...]` until `s` reveals it.
 			- Score the card: `r` when you remembered it, `t` when it took a while, `f` when you forgot it. The next due card appears. `q` closes the window.
 		- ### 3. Check the schedule
-			- Open the card's page. Under the card, six `card-*` lines hold the new schedule, such as `card-next-schedule:: 2026-12-25T15:00:00.000Z` four days after a first Remembered. A Forgotten card is due at your next midnight. `logseq/srs-of-matrix.edn` holds the table Logseq's scheduler learns from.
-			- When the page was open in Neovim with unsaved changes, the review puts the new lines in that buffer beside your changes and says so. Save the page to keep the schedule.
+			- Open the card's page. Under the card, six `card-*` lines hold the new schedule, such as `card-next-schedule:: 2026-12-25T15:00:00.000Z` four days after a first Remembered. A Forgotten card is due at your next midnight. Each score also updates `logseq/srs-of-matrix.edn`, the file where Logseq keeps the numbers it adjusts after every review to space out your cards. Logseq Desktop reads the same file.
+			- When the page is open in Neovim with unsaved changes, lsg adds the new lines to that buffer beside your changes and the review window shows a message naming the page. Save the page to keep the schedule.
 	- ## Troubleshooting
 		- `No cards due in` the deck means every card is scheduled for later. The window says when the next one is due.
-		- Review in one app at a time. Logseq Desktop keeps `logseq/srs-of-matrix.edn` in memory while the graph is open and writes it when its own review ends, replacing what Neovim wrote. Each card's schedule is safe either way.
+		- Review in one app at a time. Logseq Desktop keeps `logseq/srs-of-matrix.edn` in memory while the graph is open and writes it when its own review ends, replacing what Neovim wrote. Logseq reads a changed page again, so each card keeps the `card-*` lines of its last review, whichever app wrote them.
 		- Preview mode, random mode and the summary block Logseq writes after a deck review are not in Neovim yet. [[lsg/Ref/Logseq-Desktop-in-Neovim/Flashcards]] lists each gap with its issue.
