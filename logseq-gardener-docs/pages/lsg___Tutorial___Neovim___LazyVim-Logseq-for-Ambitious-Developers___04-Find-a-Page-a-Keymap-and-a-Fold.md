@@ -28,7 +28,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				  │ …                                          ││ }                                  │
 				  ╰────────────────────────────────────────────╯╰────────────────────────────────────╯
 				  ```
-			- Press `Esc` to close the picker without running `\u`.
+			- Press `Esc` twice to close the picker without running `\u`: the first press leaves Insert mode in the picker's search line, and the second closes the picker.
 			- I use `<Space>sk` more than any cheat sheet. When I forget a key, I type what it does, and the picker lists the keymaps whose description matches.
 		- ### 2. Open a page by its name
 			- Press `\p`, for **p**age. `\` is LazyVim's [[lsg/Local-Leader]], as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/03-See-What-Links-Here]]. The command line opens in a box in the middle of the screen with `Lsg page ` already typed, and a menu lists the graph's page names as you type.
