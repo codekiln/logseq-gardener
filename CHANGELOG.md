@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.173](https://github.com/codekiln/logseq-gardener/compare/v0.0.172...v0.0.173) - 2026-12-22
+
+### Added
+
+- *(nvim)* zoom into a block and out again with \z and \Z (#1489)
+
 ## [0.0.172](https://github.com/codekiln/logseq-gardener/compare/v0.0.171...v0.0.172) - 2026-12-22
 
 - Added `\rt` to replace the block reference under the cursor with the block's text, and `\re` to replace it with an embed, as Logseq's `mod+shift+r` and its menu on a reference do, with `:Lsg replace text` and `:Lsg replace embed` from the command line (#1484)
