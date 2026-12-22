@@ -106,14 +106,23 @@ fn key_of(content: &str) -> Option<&str> {
         .flatten()
 }
 
-/// The replacements that write `values` (key, value) into the card whose bullet starts at
-/// `block_start` and whose first line, without its dash, is `first_line`.
-pub fn card_property_edit(
-    text: &str,
+/// A card block's property group as `card_property_edit` reads it.
+struct Group<'t> {
+    block_start: usize,
+    indent: &'t str,
+    content_start: usize,
+    first_end: usize,
+    first_content: &'t str,
+    titled: bool,
+    /// Each property line: (start of content, end of line, key).
+    lines: Vec<(usize, usize, &'t str)>,
+}
+
+fn read_group<'t>(
+    text: &'t str,
     block_start: usize,
     first_line: &str,
-    values: &[(&str, String)],
-) -> Result<CardEdit, CardRefusal> {
+) -> Result<Group<'t>, CardRefusal> {
     let block_start = find_card(text, block_start, first_line)?;
     let rest = &text[block_start..];
     let indent = &rest[..rest.len() - rest.trim_start_matches([' ', '\t']).len()];
@@ -124,7 +133,6 @@ pub fn card_property_edit(
         .find('\n')
         .map_or(text.len(), |end| block_start + end);
     let first_content = text[content_start..first_end].trim_end_matches('\r');
-    let continuation = format!("{indent}  ");
 
     // The lines of the block's property group: (start of content, end of line, key).
     let mut group: Vec<(usize, usize, &str)> = Vec::new();
@@ -156,6 +164,55 @@ pub fn card_property_edit(
             text.len()
         };
     }
+
+    Ok(Group {
+        block_start,
+        indent,
+        content_start,
+        first_end,
+        first_content,
+        titled,
+        lines: group,
+    })
+}
+
+/// The card's bullet start and its property lines as (key, value), after finding the card as
+/// [`card_property_edit`] does.
+pub fn card_properties(
+    text: &str,
+    block_start: usize,
+    first_line: &str,
+) -> Result<(usize, Vec<(String, String)>), CardRefusal> {
+    let group = read_group(text, block_start, first_line)?;
+    let properties = group
+        .lines
+        .iter()
+        .filter_map(|&(start, end, _)| {
+            let (key, value) = text[start..end].split_once("::")?;
+            Some((key.trim().to_owned(), value.trim().to_owned()))
+        })
+        .collect();
+    Ok((group.block_start, properties))
+}
+
+/// The replacements that write `values` (key, value) into the card whose bullet starts at
+/// `block_start` and whose first line, without its dash, is `first_line`.
+pub fn card_property_edit(
+    text: &str,
+    block_start: usize,
+    first_line: &str,
+    values: &[(&str, String)],
+) -> Result<CardEdit, CardRefusal> {
+    let Group {
+        block_start,
+        indent,
+        content_start,
+        first_end,
+        first_content,
+        titled,
+        lines: group,
+    } = read_group(text, block_start, first_line)?;
+    let continuation = format!("{indent}  ");
 
     let mut replacements = Vec::new();
     let mut missing = Vec::new();
