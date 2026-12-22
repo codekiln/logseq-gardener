@@ -23,7 +23,7 @@
 
 - [x] 4.1 Add `lua/lsg/cards.lua`: deck picker, floating review window, phases, keys, footer, empty and finished states
 - [x] 4.2 Note each card buffer's state before scoring; write, unload or leave it after the edit; `:checktime` the matrix file
-- [x] 4.3 Add the `review_cards` key `<localleader>f`, the `:Lsg cards` subcommand with completion, and the which-key name
+- [x] 4.3 Add the `cards` key `<localleader>f`, the `:Lsg cards` subcommand with completion, and the which-key name
 - [x] 4.4 Headless Neovim tests for picking a deck, reviewing a card, a cloze card, the empty state, and the unsaved-buffer case
 
 ## 5. Continuity with Logseq Desktop
