@@ -15,6 +15,16 @@ M.toggles = {
       vim.lsp.codelens.enable(on, { bufnr = 0 })
     end,
   },
+  lsg_format = {
+    name = "Format Logseq Page on Save",
+    action = "toggle_format",
+    get = function()
+      return require("lsg").config.format
+    end,
+    set = function(on)
+      require("lsg").config.format = on
+    end,
+  },
   lsg_highlight = {
     name = "Logseq Highlights",
     action = "toggle_highlight",

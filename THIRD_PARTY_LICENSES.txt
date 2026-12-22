@@ -818,6 +818,7 @@ once_cell 1.21.4: LICENSE-APACHE (MIT OR Apache-2.0)
 regex-automata 0.4.18: LICENSE-APACHE (MIT OR Apache-2.0)
 regex-syntax 0.8.11: LICENSE-APACHE (MIT OR Apache-2.0)
 unicode-normalization 0.1.25: LICENSE-APACHE (MIT OR Apache-2.0)
+unicode-width 0.2.3: LICENSE-APACHE (MIT OR Apache-2.0)
 wasi 0.11.1+wasi-snapshot-preview1: LICENSE-APACHE (Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT)
 
                               Apache License
@@ -1849,6 +1850,7 @@ DEALINGS IN THE SOFTWARE.
 === Applies to ===
 heck 0.5.0: LICENSE-MIT (MIT OR Apache-2.0)
 unicode-normalization 0.1.25: LICENSE-MIT (MIT OR Apache-2.0)
+unicode-width 0.2.3: LICENSE-MIT (MIT OR Apache-2.0)
 
 Copyright (c) 2015 The Rust Project Developers
 
@@ -4554,6 +4556,7 @@ authorization of the copyright holder.
 
 === Applies to ===
 unicode-normalization 0.1.25: COPYRIGHT (MIT OR Apache-2.0)
+unicode-width 0.2.3: COPYRIGHT (MIT OR Apache-2.0)
 
 Licensed under the Apache License, Version 2.0
 <LICENSE-APACHE or
