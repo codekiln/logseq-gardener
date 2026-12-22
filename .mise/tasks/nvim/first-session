@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Play the first session of the LazyVim Logseq book in a real terminal: run LazyVim inside tmux on a copy of the docs graph, press the keys of lessons 02 to 07, and check what the screen shows and what the saved files hold"
+#MISE description="Play the first session of the LazyVim Logseq book in a real terminal: run LazyVim inside tmux on a copy of the docs graph, press the keys of lessons 02 to 08, and check what the screen shows and what the saved files hold"
 #USAGE flag "-h --help" help="Show task help"
 #USAGE flag "--keep" help="Leave the tmux session and the graph copy in place"
 set -euo pipefail
@@ -669,7 +669,6 @@ cmp -s "$work/bin/sketch.png" "$graph/assets/$asset" || fail "\\i saved no copy 
 type_text ':wall'; send Enter
 sleep 1
 shot 07-7-wall
-type_text ':qa'; send Enter
 sleep 1
 
 want_journal=$'- Capture a thought\n\t- Nest this under it\n- Keep a long thought in one block, even when it runs past the right edge of\n  the window\n- Plan the next step for [[lsg]] with [[Person/Sam-Rivera]]\n  id:: '"$id"$'\n\t- Read [[lsg/How-To/Install-with-mise]] first\n- Sketch of the plan: ![image.png](../assets/'"$asset)"
@@ -679,3 +678,153 @@ want_person=$'tags:: [[Person]]\n- Works with me on [[lsg]]\n- Next step: (('"$i
 [ "$(tail -n 1 "$graph/pages/lsg.md")" = "- {{embed (($id))}}" ] || fail "lsg.md ends with: $(tail -n 1 "$graph/pages/lsg.md")"
 [ -e "$graph/pages/Person.md" ] && fail ":wall saved an empty Person.md"
 echo "lesson 07: tags:: completion, \\yr, \\ye, p puts, K, gd and gr on a reference and a tag, \\i and :wall all work"
+
+# The end of lesson 07: check a recall answer, put the page back with :edit!, and open lesson 08
+# in the lesson's window.
+lesson08=lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___08-Track-Tasks.md
+send C-w l
+on_page "$lesson07"
+type_text '/Which keymap copies a reference'; send Enter
+sleep 0.5
+send j; send z a
+sleep 0.5
+[ "$(expr '&modified')" = 1 ] || fail "za on a lesson 07 recall answer didn't change the page"
+type_text ':edit!'; send Enter
+sleep 0.5
+type_text ":edit! %:h/$lesson08"; send Enter
+on_page "$lesson08"
+send C-w h
+on_page "$today.md"
+echo "lesson 07's ending: Ctrl-w l and :edit! open lesson 08 in the lesson's window, beside today's journal"
+
+# Wait up to 10 seconds for line `n` of the current buffer to be `text`.
+line_is() {
+  local got=
+  for _ in $(seq 1 50); do
+    got=$(expr "getline($1)")
+    [ "$got" = "$2" ] && { echo "line $1 is: $2"; return 0; }
+    sleep 0.2
+  done
+  fail "line $1 is: $got, not: $2"
+}
+# Lesson 08, step 1: make the Read block a task with \t. The docs graph uses Logseq's default
+# workflow, so the marker is LATER.
+type_text 'Gk'
+sleep 0.5
+on_line "- Read [[lsg/How-To/Install-with-mise]] first"
+read_line=$(expr 'line(".")')
+type_text '\t'
+line_is "$read_line" $'\t- LATER Read [[lsg/How-To/Install-with-mise]] first'
+await "Mark as LATER"
+shot 08-1-later
+# Step 2: start it; the logbook gets an open clock line. Read the linked page with K.
+type_text '\t'
+line_is "$read_line" $'\t- NOW Read [[lsg/How-To/Install-with-mise]] first'
+line_is "$((read_line + 1))" $'\t  :LOGBOOK:'
+case "$(expr "getline($((read_line + 2)))")" in $'\t  CLOCK: ['*']') ;; *) fail "no open clock line: $(expr "getline($((read_line + 2)))")";; esac
+line_is "$((read_line + 3))" $'\t  :END:'
+shot 08-2-now
+type_text '0f['
+sleep 0.3
+send K
+for _ in $(seq 1 50); do
+  [ "$(expr 'len(filter(nvim_list_wins(), {_, w -> nvim_win_get_config(w).relative != ""}))')" -gt 0 ] && break
+  sleep 0.2
+done
+[ "$(expr 'len(filter(nvim_list_wins(), {_, w -> nvim_win_get_config(w).relative != ""}))')" -gt 0 ] || fail "K on the link opened no window"
+sleep 0.5
+shot 08-2-hover
+send Escape
+sleep 0.5
+# Step 3: finish it; the clock line closes, the time shows in grey, and the line is struck through.
+sleep 1
+type_text '\t'
+line_is "$read_line" $'\t- DONE Read [[lsg/How-To/Install-with-mise]] first'
+case "$(expr "getline($((read_line + 2)))")" in $'\t  CLOCK: ['*']--['*'] =>  '*) ;; *) fail "the clock line didn't close: $(expr "getline($((read_line + 2)))")";; esac
+for _ in $(seq 1 50); do screen | grep -qE 'first [0-9]+s' && break; sleep 0.2; done
+screen | grep -qE 'first [0-9]+s' || fail "the DONE line shows no time after its text"
+echo "screen shows the time the task ran"
+shot 08-3-done
+struck=$(expr "luaeval('vim.tbl_contains(vim.tbl_map(function(x) return x.opts and x.opts.hl_group end, vim.inspect_pos(0, $((read_line - 1)), 12).semantic_tokens), \"@lsp.mod.deprecated.markdown\")')")
+[ "$struck" = "v:true" ] || [ "$struck" = "true" ] || fail "the DONE line has no deprecated token to strike through: $struck"
+# Step 4: <Space>uX switches the line off and on.
+send Space; sleep 0.2; send u; sleep 0.2; send X
+await "Disabled Line Through Finished Tasks"
+[ "$(expr "luaeval('require(\"lsg\").config.strikethrough')")" = "v:false" ] || fail "<Space>uX left strikethrough on"
+sleep 1
+send Space; sleep 0.2; send u; sleep 1.5
+await "Enable Line Through Finished Tasks"
+shot 08-4-which-key
+send Escape
+sleep 0.5
+send Space; sleep 0.2; send u; sleep 0.2; send X
+await "Enabled Line Through Finished Tasks"
+sleep 0.5
+# Step 5: two new blocks, made tasks together with V, k and \t.
+type_text 'Go'
+sleep 0.5
+[ "$(expr 'getline(".")')" = "- " ] || fail "o after the Sketch block wrote: $(expr 'getline(".")')"
+type_text 'Ask Sam which page to read next'
+send Escape
+sleep 0.3
+type_text 'o'
+sleep 0.5
+type_text 'Write the first page of the project log'
+send Escape
+sleep 0.3
+type_text 'Vk'
+sleep 0.3
+type_text '\t'
+await "Move 2 blocks to their next task state"
+ask_line=$(expr 'line(".")')
+line_is "$ask_line" "- LATER Ask Sam which page to read next"
+line_is "$((ask_line + 1))" "- LATER Write the first page of the project log"
+[ "$(expr 'mode()')" = n ] || fail "\\t on a selection left Neovim in mode $(expr 'mode()')"
+shot 08-5-two-tasks
+# Step 6: priorities with \a, \c and :Lsg priority B, completed with Tab.
+type_text '\a'
+line_is "$ask_line" "- LATER [#A] Ask Sam which page to read next"
+type_text 'j\c'
+line_is "$((ask_line + 1))" "- LATER [#C] Write the first page of the project log"
+type_text ':Lsg priority '
+send Tab
+sleep 0.5
+shot 08-6-complete
+[ "$(expr 'getcmdline()')" = "" ] || true
+send C-u
+type_text 'Lsg priority B'; send Enter
+line_is "$((ask_line + 1))" "- LATER [#B] Write the first page of the project log"
+shot 08-6-priorities
+# Step 7: a query for the unfinished tasks, and gr on it.
+type_text 'Go'
+sleep 0.5
+slowly '{{query (task LATER NOW)}}'
+send Escape
+sleep 0.5
+on_line "- {{query (task LATER NOW)}}"
+[ "$(expr 'getline(".")')" = "- {{query (task LATER NOW)}}" ] || fail "the query line is: $(expr 'getline(".")')"
+query_line=$(expr 'line(".")')
+send g r
+await "Lsp References"
+await "Ask Sam which page"
+await "Write the first page"
+sleep 0.5
+shot 08-7-query
+screen | grep -q "DONE Read" && fail "the query's picker lists the DONE task"
+send Escape
+sleep 0.5
+on_page "$today.md"
+[ "$(expr 'line(".")')" = "$query_line" ] || fail "closing the picker left the cursor on line $(expr 'line(".")')"
+# Step 8: save.
+type_text ':wall'; send Enter
+sleep 1
+shot 08-8-wall
+type_text ':qa'; send Enter
+sleep 1
+
+tail -n 8 "$journal" > "$work/journal-end"
+want_end=$'\t- DONE Read [[lsg/How-To/Install-with-mise]] first\n\t  :LOGBOOK:'
+[ "$(head -n 2 "$work/journal-end")" = "$want_end" ] || fail "the journal's DONE task reads: $(cat "$work/journal-end")"
+want_tail=$'- Sketch of the plan: ![image.png](../assets/'"$asset)"$'\n- LATER [#A] Ask Sam which page to read next\n- LATER [#B] Write the first page of the project log\n- {{query (task LATER NOW)}}'
+[ "$(tail -n 4 "$journal")" = "$want_tail" ] || fail "the journal ends with: $(tail -n 4 "$journal")"
+echo "lesson 08: \\t through LATER, NOW and DONE with the logbook, <Space>uX, \\t on a selection, \\a, \\c, :Lsg priority, gr on a query and :wall all work"
