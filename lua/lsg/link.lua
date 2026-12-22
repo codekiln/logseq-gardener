@@ -282,8 +282,36 @@ function M.split()
     return
   end
   -- The jump list of the new window starts with this place, so `Ctrl-o` there comes back to it.
+  local origin = vim.api.nvim_get_current_win()
   vim.cmd("rightbelow vsplit")
+  local split = vim.api.nvim_get_current_win()
   vim.lsp.util.show_document(result, client.offset_encoding, { focus = true })
+  -- Closing the split gives this window its width back, and with LazyVim's `splitkeep=screen` the
+  -- wrapped lines can move its cursor away from the link. Put the cursor back where it was just
+  -- before the split closed, as the cursor comes back to this window.
+  vim.api.nvim_create_autocmd("WinClosed", {
+    pattern = tostring(split),
+    once = true,
+    callback = function()
+      if not vim.api.nvim_win_is_valid(origin) then
+        return
+      end
+      local buf = vim.api.nvim_win_get_buf(origin)
+      local cursor = vim.api.nvim_win_get_cursor(origin)
+      local enter = vim.api.nvim_create_autocmd("WinEnter", {
+        once = true,
+        callback = function()
+          if vim.api.nvim_get_current_win() == origin and vim.api.nvim_win_get_buf(origin) == buf then
+            pcall(vim.api.nvim_win_set_cursor, origin, cursor)
+          end
+        end,
+      })
+      -- When the split closes from another window, the cursor doesn't come back here.
+      vim.schedule(function()
+        pcall(vim.api.nvim_del_autocmd, enter)
+      end)
+    end,
+  })
 end
 
 -- Open the link that was Shift-clicked in a split, as Logseq's Shift-click opens it in the right

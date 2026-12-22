@@ -111,7 +111,17 @@ send g d
 on_page "lsg___How-To___Install-with-mise.md"
 send C-o
 on_page "$lesson"
-echo "lesson 02: K, gd on a link, a property and an embed, and Ctrl-o back, all work"
+# Step 6: \s opens the cheat sheet in a split to the right, and Ctrl-w c closes it.
+type_text '/Sheet]'; send Enter
+sleep 0.5
+type_text '\s'
+on_page "lsg___Ref___Neovim-Cheat-Sheet.md"
+[ "$(nvim --server "$nvim_sock" --remote-expr 'winnr("$")')" = 2 ] || fail "\\s opened no split"
+send C-w c
+on_page "$lesson"
+on_line "lsg/Ref/Neovim-Cheat-Sheet"
+[ "$(nvim --server "$nvim_sock" --remote-expr 'winnr("$")')" = 1 ] || fail "Ctrl-w c left the split open"
+echo "lesson 02: K, gd on a link, a property and an embed, Ctrl-o back, and \\s with Ctrl-w c, all work"
 
 # Lesson 03: lesson 02 ends on a link to it; gr from a link and from plain text, \u, \h.
 lesson03=lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___03-See-What-Links-Here.md
