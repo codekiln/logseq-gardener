@@ -40,6 +40,8 @@ M.defaults = {
     link_previous = "[r",
     copy_link = "<localleader>yl",
     link_menu = "<localleader>l",
+    -- l for link, as Logseq's `mod+l`: in visual mode, makes the selection a Markdown link.
+    link_selection = "<localleader>l",
     -- A click on a link opens it, as Logseq does. Set on the button's release, so a drag that
     -- starts on a link still selects text.
     link_click = "<LeftRelease>",
