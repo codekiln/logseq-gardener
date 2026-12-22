@@ -186,6 +186,20 @@ pub fn select_with_urls<'a>(
     journals: bool,
     urls: PageUrls,
 ) -> Result<Publication<'a>, SelectError> {
+    select_pages(garden, format, selection, settings, journals, urls, true)
+}
+
+/// [`select_with_urls`], or with `withhold` false, every selected page as if it were marked
+/// `public:: true`, `public:: false` included.
+pub(crate) fn select_pages<'a>(
+    garden: &'a Garden,
+    format: FilenameFormat,
+    selection: &NamespaceSelection,
+    settings: &GardenSettings,
+    journals: bool,
+    urls: PageUrls,
+    withhold: bool,
+) -> Result<Publication<'a>, SelectError> {
     let journal_formats = JournalFormats::from_settings(settings);
     let mut skipped_journals = 0;
     let mut withheld_pages = 0;
@@ -196,7 +210,7 @@ pub fn select_with_urls<'a>(
     let mut withheld = BTreeSet::new();
     let mut garden_titles = BTreeSet::new();
     let mut garden_names = BTreeSet::new();
-    let public = if settings.all_pages_public {
+    let public = if settings.all_pages_public || !withhold {
         PublicPages::all()
     } else {
         PublicPages::marked(garden.documents.iter().filter_map(|document| {
@@ -238,7 +252,7 @@ pub fn select_with_urls<'a>(
         garden_titles.insert(lookup_key(&title));
         garden_names.insert(lookup_key(&title));
         garden_names.extend(page_aliases(document, &title));
-        let private = has_private_properties(&document.parsed.blocks);
+        let private = withhold && has_private_properties(&document.parsed.blocks);
         let unmarked = !public.includes(&title);
         if private || unmarked {
             withheld.insert(lookup_key(&title));

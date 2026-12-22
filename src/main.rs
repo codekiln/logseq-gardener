@@ -2,6 +2,7 @@ mod cli;
 mod docs;
 mod help;
 mod output;
+mod preview;
 mod rename;
 
 fn main() -> std::process::ExitCode {

@@ -39,6 +39,8 @@ M.defaults = {
     toggle_codelens = false,
     image = "<localleader>i",
     cards = "<localleader>f",
+    -- v: view the page in a browser.
+    preview = "<localleader>v",
   },
   -- Fold by block, and close the blocks that write `collapsed:: true` when a page opens.
   fold = true,
@@ -109,6 +111,12 @@ function M.setup(opts)
       end
     end
   end
+  vim.api.nvim_create_autocmd("VimLeavePre", {
+    group = M.group,
+    callback = function()
+      require("lsg.preview").stop()
+    end,
+  })
   vim.api.nvim_create_autocmd("LspAttach", {
     group = M.group,
     callback = function(args)
