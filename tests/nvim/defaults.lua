@@ -30,6 +30,8 @@ local expected = {
   ["\\u"] = "Unlinked references",
   ["\\yr"] = "Copy block reference",
   ["\\ye"] = "Copy block embed",
+  ["\\rt"] = "Replace block reference with its text",
+  ["\\re"] = "Replace block reference with an embed",
   ["\\t"] = "Next task state (TODO/LATER, DOING/NOW, DONE)",
   ["\\a"] = "Priority A",
   ["\\b"] = "Priority B",
@@ -55,10 +57,10 @@ for _, lhs in ipairs({ "\\t", "\\a", "\\H", "\\yr", "\\ye", "]r", "[r" }) do
     fail(lhs .. " has no visual-mode key")
   end
 end
-say("a Logseq graph buffer maps \\jj, \\jt, \\jy, ]j, [j, \\p, \\P, \\h, \\u, \\yr, \\ye, \\yl, \\l, \\s, Shift-click, \\t, \\a, \\b, \\c, \\H, \\i, \\v, ]r and [r, with their descriptions")
+say("a Logseq graph buffer maps \\jj, \\jt, \\jy, ]j, [j, \\p, \\P, \\h, \\u, \\yr, \\ye, \\rt, \\re, \\yl, \\l, \\s, Shift-click, \\t, \\a, \\b, \\c, \\H, \\i, \\v, ]r and [r, with their descriptions")
 
 local names = vim.fn.getcompletion("Lsg ", "cmdline")
-local want = { "journal", "page", "hierarchy", "unlinked", "status", "ref", "embed", "task", "priority", "heading", "split", "image", "cards", "preview", "zoom" }
+local want = { "journal", "page", "hierarchy", "unlinked", "status", "ref", "embed", "replace", "task", "priority", "heading", "split", "image", "cards", "preview", "zoom" }
 if not vim.deep_equal(names, want) then
   fail(":Lsg completes to " .. vim.inspect(names))
 end

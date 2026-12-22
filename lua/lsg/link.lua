@@ -211,10 +211,16 @@ function M.menu()
   if M.reference(link) then
     entries[#entries + 1] = { "Copy its reference", typed_key("copy_link"), M.copy }
   end
+  -- The code actions that have a key of their own show that key.
+  local action_keys = {
+    ["Replace with text"] = typed_key("replace_text"),
+    ["Replace with embed"] = typed_key("replace_embed"),
+  }
   for _, title in ipairs(code_actions(client, bufnr, link)) do
+    local own = action_keys[title]
     entries[#entries + 1] = {
       title,
-      keys.code_action,
+      own and own ~= "" and own or keys.code_action,
       function()
         vim.lsp.buf.code_action({
           apply = true,

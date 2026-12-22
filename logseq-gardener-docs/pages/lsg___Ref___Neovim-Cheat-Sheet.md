@@ -70,6 +70,8 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Tutorial/Neovim/L
 		  | Copy a reference to the block under the cursor, or to each selected block | `\yr` | Copy block ref, Copy block refs |
 		  | Copy an embed of the block under the cursor, or of each selected block | `\ye` | Copy block embed, Copy block embeds |
 		  | Copy the references of a block and its children | `vaO\yr` | Select the block, then Copy block refs |
+		  | Replace the block reference under the cursor with the block's text | `\rt` | `Ctrl-Shift-r`, or Replace with text |
+		  | Replace the block reference under the cursor with an embed | `\re` | Replace with embed |
 		  | Move a block, or each block of a selection, to its next task state | `\t` | `Ctrl-Enter` |
 		  | Set a block's priority | `\a`, `\b`, `\c` | `/A` |
 		  | Set a block's heading, or each selected block's | `\H`, or `2\H` for heading 2 | The bullet's heading menu |

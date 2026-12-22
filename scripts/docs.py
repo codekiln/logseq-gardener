@@ -361,8 +361,8 @@ KEYS_AWAITING_AUDIT_PAGE = {
     ':Lsg task', ':Lsg priority',
     # Assets: the page is still to come.
     '\\i', ':Lsg image',
-    # The link under the cursor: the Links and Pages page has no row yet for selecting, copying or acting on a link.
-    'ar', 'ir', '\\yl', '\\l',
+    # The link under the cursor: the Links and Pages page has no row yet for selecting or copying a link.
+    'ar', 'ir', '\\yl',
 }
 # Keys and commands with no Logseq Desktop feature to compare, and the reason.
 KEYS_ONLY_IN_NEOVIM = {

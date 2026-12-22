@@ -19,6 +19,9 @@ M.defaults = {
     unlinked = "<localleader>u",
     ref = "<localleader>yr",
     embed = "<localleader>ye",
+    -- r: replace the block reference under the cursor, with the block's text or an embed.
+    replace_text = "<localleader>rt",
+    replace_embed = "<localleader>re",
     task = "<localleader>t",
     priority_a = "<localleader>a",
     priority_b = "<localleader>b",

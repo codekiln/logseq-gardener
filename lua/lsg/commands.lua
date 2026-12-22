@@ -284,6 +284,45 @@ function M.copy(embed, range, line1, line2)
   end, bufnr)
 end
 
+-- What `:Lsg replace` takes: the code action's kind and title for each way to replace a block
+-- reference, as Logseq's menu on a reference names them.
+M.replacements = {
+  text = { kind = "refactor.inline", title = "Replace with text" },
+  embed = { kind = "refactor.rewrite", title = "Replace with embed" },
+}
+
+-- Replaces the block reference under the cursor with the block's text or with an embed, as
+-- Logseq's `mod+shift+r` and its menu on a reference do. The server plans the edit as a code
+-- action, so every editor gets the same edit.
+---@param how? string text or embed
+function M.replace(how)
+  local replacement = M.replacements[how or ""]
+  if not replacement then
+    vim.notify("Give text or embed", vim.log.levels.WARN)
+    return
+  end
+  local bufnr = vim.api.nvim_get_current_buf()
+  local client = client_for(bufnr)
+  if not client then
+    return
+  end
+  local params = vim.lsp.util.make_range_params(0, client.offset_encoding)
+  params.context = {
+    diagnostics = {},
+    only = { replacement.kind },
+    triggerKind = vim.lsp.protocol.CodeActionTriggerKind.Invoked,
+  }
+  client:request("textDocument/codeAction", params, function(err, actions)
+    for _, action in ipairs(not err and actions or {}) do
+      if action.title == replacement.title and action.edit then
+        vim.lsp.util.apply_workspace_edit(action.edit, client.offset_encoding)
+        return
+      end
+    end
+    vim.notify("No block reference under the cursor", vim.log.levels.INFO)
+  end, bufnr)
+end
+
 function M.task(range, line1, line2)
   local bufnr = vim.api.nvim_get_current_buf()
   local client = client_for(bufnr, "lsg.cycleTask")
@@ -456,6 +495,14 @@ M.subcommands = {
       M.copy(true, opts.range, opts.line1, opts.line2)
     end,
   },
+  replace = {
+    run = function(args)
+      M.replace(args[1])
+    end,
+    complete = function()
+      return { "text", "embed" }
+    end,
+  },
   image = { run = function() M.image() end },
   split = { run = function() require("lsg.link").split() end },
   task = {
@@ -503,7 +550,7 @@ M.subcommands = {
   },
 }
 
-M.order = { "journal", "page", "hierarchy", "unlinked", "status", "ref", "embed", "task", "priority", "heading", "split", "image", "cards", "preview", "zoom" }
+M.order = { "journal", "page", "hierarchy", "unlinked", "status", "ref", "embed", "replace", "task", "priority", "heading", "split", "image", "cards", "preview", "zoom" }
 
 -- Runs `:Lsg`.
 function M.run(opts)
