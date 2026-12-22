@@ -716,6 +716,8 @@ local function global_put(key)
 end
 
 M.indent_outdent_block = indent_outdent_block
+M.outline = outline
+M.block_range = block_range
 M.move_block = move_block
 
 -- Give a new, empty buffer of a page with no file one empty bullet, as Logseq shows an empty page.

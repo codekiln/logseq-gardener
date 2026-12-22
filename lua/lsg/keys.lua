@@ -135,6 +135,8 @@ M.actions = {
   cards = { "n", cmd("Lsg cards"), "Review flashcards", "lsg.cardDecks" },
   -- `lsg preview` serves the page, so the key needs no server command.
   preview = { "n", cmd("Lsg preview"), "View page in browser" },
+  zoom_in = { "n", cmd("Lsg zoom"), "Zoom into block" },
+  zoom_out = { "n", cmd("Lsg zoom out"), "Zoom out of block" },
 }
 
 ---@param client vim.lsp.Client

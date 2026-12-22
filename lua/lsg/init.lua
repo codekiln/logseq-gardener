@@ -56,6 +56,9 @@ M.defaults = {
     cards = "<localleader>f",
     -- v: view the page in a browser.
     preview = "<localleader>v",
+    -- z zooms, as Vim's z keys fold: show only the block under the cursor, then Z to step back out.
+    zoom_in = "<localleader>z",
+    zoom_out = "<localleader>Z",
   },
   -- Fold by block, and close the blocks that write `collapsed:: true` when a page opens.
   fold = true,
