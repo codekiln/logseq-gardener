@@ -1,6 +1,6 @@
 ## Why
 
-A reader who installs `lsg`'s Neovim plugin already has the LazyVim Logseq book on disk, because lazy.nvim clones the whole repository, docs graph included. Today each lesson tells the reader to type a long path into that clone. Opening the clone also invites changes: a fold, or a flashcard score, writes into a lesson page, and lazy.nvim then refuses to update the plugin. One command should open the book in a place the reader may change. The choices were to open the clone read-only, which blocks the folds and flashcards the lessons use, or to open a copy that the command keeps in step with each release. The design's Context weighs them and the question of a second entry point, `:Tutor lsg`.
+A reader who installs `lsg`'s Neovim plugin already has the LazyVim Logseq book on disk, because lazy.nvim clones the whole repository, docs graph included. Today each lesson tells the reader to type a long path into that clone. Opening the clone also invites changes: a fold, or a flashcard score, writes into a lesson page, and lazy.nvim then refuses to update the plugin. The reader needs one command that opens the book, and lets them fold and review cards without blocking `:Lazy update`. The choices were to open the clone read-only, which blocks the folds and flashcards the lessons use, or to open a copy that the command keeps in step with each release. The design's Context weighs them and the question of a second entry point, `:Tutor lsg`.
 
 ## What Changes
 

@@ -88,8 +88,19 @@ local function merge(ours, base, theirs)
   return result.code == 0
 end
 
--- Brings the copy up to the plugin's documentation graph `source`. Returns how many files of the
--- reader's own changes the release could not merge, which then took the release's text.
+-- Whether a buffer holds `path` with changes not yet saved, which a write would put at risk.
+---@param path string
+local function unsaved(path)
+  local buf = vim.fn.bufnr(path)
+  return buf > 0 and vim.api.nvim_buf_is_loaded(buf) and vim.bo[buf].modified
+end
+
+-- Brings the copy up to the plugin's documentation graph `source`. Returns how many files the
+-- reader changed that the release could not merge, which then took the release's text.
+--
+-- A file with unsaved changes in a buffer is left for the next run. A file the reader made before
+-- the release shipped one with the same name, such as a journal, keeps the reader's text. A file
+-- missing from the copy comes back from the release.
 ---@param source string
 ---@param copy string
 ---@param release string
@@ -99,29 +110,37 @@ function M.sync(source, copy, release)
   local shipped = {}
   for _, name in ipairs(files(source)) do
     shipped[name] = true
-    local theirs = read(source .. "/" .. name)
-    local base = read(release .. "/" .. name)
-    if theirs ~= base then
-      local path = copy .. "/" .. name
+    local path = copy .. "/" .. name
+    if not unsaved(path) then
+      local theirs = read(source .. "/" .. name)
+      local base = read(release .. "/" .. name)
       local ours = read(path)
-      if ours == nil or ours == base or ours == theirs then
+      if ours == nil then
         write(path, theirs)
-      elseif not merge(path, base or "", theirs) then
+      elseif theirs ~= base and ours ~= base and ours ~= theirs then
+        if base ~= nil and not merge(path, base, theirs) then
+          write(path, theirs)
+          lost = lost + 1
+        end
+      elseif theirs ~= base then
         write(path, theirs)
-        lost = lost + 1
       end
-      write(release .. "/" .. name, theirs)
+      if theirs ~= base then
+        write(release .. "/" .. name, theirs)
+      end
     end
   end
   for _, name in ipairs(files(release)) do
     if not shipped[name] then
       local path = copy .. "/" .. name
-      if read(path) == read(release .. "/" .. name) then
+      if read(path) == read(release .. "/" .. name) and not unsaved(path) then
         os.remove(path)
       end
       os.remove(release .. "/" .. name)
     end
   end
+  -- Buffers that show a file the sync rewrote load the new text.
+  vim.cmd("silent! checktime")
   return lost
 end
 
@@ -166,8 +185,9 @@ end
 -- open it in a new window, as `:split` with those modifiers does; without them, the page replaces
 -- the current buffer.
 ---@param lesson? string a lesson's number, such as `05`
----@param mods? string
-function M.open(lesson, mods)
+---@param mods? string the command's modifiers, as `opts.mods` gives them
+---@param smods? table the same modifiers, as `opts.smods` gives them
+function M.open(lesson, mods, smods)
   local source = M.source()
   if not vim.uv.fs_stat(source .. "/logseq/config.edn") then
     vim.notify("The plugin has no logseq-gardener-docs folder at " .. source, vim.log.levels.ERROR)
@@ -180,7 +200,10 @@ function M.open(lesson, mods)
   local lost = M.sync(source, M.copy(), M.release())
   if lost > 0 then
     vim.notify(
-      ("%d pages you changed in the book now hold the new release's text, because your changes could not be merged."):format(lost),
+      ("%d %s you changed in the book now hold the new release's text, because your changes could not be merged."):format(
+        lost,
+        lost == 1 and "file" or "files"
+      ),
       vim.log.levels.WARN
     )
   end
@@ -189,8 +212,12 @@ function M.open(lesson, mods)
     vim.notify(("The book has no lesson %s. Give one of %s"):format(lesson, table.concat(M.lessons(), ", ")), vim.log.levels.WARN)
     return
   end
-  local command = (mods and mods ~= "") and (mods .. " split ") or "edit "
-  vim.cmd(command .. vim.fn.fnameescape(path))
+  -- A modifier that places a window, such as `:vertical` or `:tab`, opens a new one; any other,
+  -- such as `:silent`, applies to `:edit`.
+  smods = smods or {}
+  local split = smods.vertical or smods.horizontal or (smods.tab or -1) ~= -1 or (smods.split or "") ~= ""
+  local command = (split and "split " or "edit ") .. vim.fn.fnameescape(path)
+  vim.cmd(((mods and mods ~= "") and (mods .. " ") or "") .. command)
 end
 
 return M

@@ -50,11 +50,11 @@ Beside the copy, `stdpath("data")/lsg/docs-release` holds the files as the plugi
 - a file the reader changed is merged with `git merge-file --theirs`, the reader's file as ours, the last release as base and the new release as theirs, so the reader's lines stay and the release wins where both changed the same lines;
 - a file the release removed goes from the copy when the reader left it unchanged, and stays when they changed it.
 
-Then the release folder takes the new files. The first run copies everything. When nothing changed, the command only opens the page. A file whose merge fails, such as an image, takes the release's version.
+Then the release folder takes the new files. The first run copies everything. A file missing from the copy comes back from the release. A file the reader made before a release shipped one with the same name, such as today's journal, keeps the reader's text, since there is no earlier release to merge from. A file with unsaved changes in a buffer waits for the next run. When nothing changed, the command only opens the page. A file whose merge fails, such as an image, takes the release's version.
 
 ### Arguments and splits
 
-`:Lsg tutorial` opens the book's front page, whose lesson list links each lesson. `:Lsg tutorial 05` opens the lesson whose file name has `___05-`, and the command line completes the numbers of the lessons in the copy. A command modifier opens the page in a new window, as with `:help`: `:vertical Lsg tutorial 05` opens lesson 05 on the right, which the Write lessons ask for. Without one, the page replaces the current buffer, as `:edit` does.
+`:Lsg tutorial` opens the book's front page, whose lesson list links each lesson. `:Lsg tutorial 05` opens the lesson whose file name has `___05-`, and the command line completes the numbers of the lessons the plugin ships, even before the first copy. A modifier that places a window, such as `:vertical`, `:horizontal` or `:tab`, opens the page in a new window, as with `:help`; any other modifier, such as `:silent`, applies to `:edit`: `:vertical Lsg tutorial 05` opens lesson 05 on the right, which the Write lessons ask for. Without one, the page replaces the current buffer, as `:edit` does.
 
 ### #1532
 

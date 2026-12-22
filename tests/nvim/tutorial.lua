@@ -69,6 +69,10 @@ local numbers = commands.complete("", "Lsg tutorial ")
 if not vim.list_contains(numbers, "01") or not vim.list_contains(numbers, "05") then
   fail(":Lsg tutorial completes " .. vim.inspect(numbers))
 end
+local after_modifier = vim.fn.getcompletion("vertical Lsg tutorial ", "cmdline")
+if not vim.list_contains(after_modifier, "05") then
+  fail(":vertical Lsg tutorial completes " .. vim.inspect(after_modifier))
+end
 
 -- A modifier opens the lesson in a new window, and the page stays in the first.
 vim.cmd("silent only")
@@ -95,6 +99,9 @@ write(source .. "/pages/a.md", "- one\n- two\n- three\n")
 write(source .. "/pages/b.md", "- b\n")
 write(source .. "/pages/c.md", "- c\n")
 write(source .. "/pages/d.md", "- d\n")
+write(source .. "/pages/e.md", "- e\n")
+-- The reader wrote a journal before any release shipped one for that day.
+write(mine .. "/journals/2026_12_22.md", "- my day\n")
 tutorial.sync(source, mine, release)
 if read(mine .. "/pages/a.md") ~= "- one\n- two\n- three\n" then
   fail("the first sync did not copy a.md")
@@ -102,10 +109,13 @@ end
 -- The reader adds to a.md and changes d.md; the release changes a.md and b.md and drops c.md and d.md.
 write(mine .. "/pages/a.md", "- one\n- two\n- three\n- my line\n")
 write(mine .. "/pages/d.md", "- d, my way\n")
+-- The reader deleted e.md, which the release still ships unchanged.
+os.remove(mine .. "/pages/e.md")
 write(source .. "/pages/a.md", "- ONE\n- two\n- three\n")
 write(source .. "/pages/b.md", "- b, new\n")
 os.remove(source .. "/pages/c.md")
 os.remove(source .. "/pages/d.md")
+write(source .. "/journals/2026_12_22.md", "- the release's day\n")
 local lost = tutorial.sync(source, mine, release)
 local function expect(name, want)
   local got = read(mine .. "/pages/" .. name)
@@ -117,6 +127,11 @@ expect("a.md", "- ONE\n- two\n- three\n- my line\n")
 expect("b.md", "- b, new\n")
 expect("c.md", nil)
 expect("d.md", "- d, my way\n")
+expect("e.md", "- e\n")
+local journal = read(mine .. "/journals/2026_12_22.md")
+if journal ~= "- my day\n" then
+  fail("the release's journal replaced the reader's: " .. vim.inspect(journal))
+end
 if lost ~= 0 or read(release .. "/pages/c.md") or read(release .. "/pages/a.md") ~= "- ONE\n- two\n- three\n" then
   fail("the release folder does not match the new release")
 end

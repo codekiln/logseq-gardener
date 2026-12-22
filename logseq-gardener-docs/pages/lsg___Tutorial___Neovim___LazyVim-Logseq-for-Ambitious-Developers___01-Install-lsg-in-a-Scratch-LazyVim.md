@@ -65,8 +65,8 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				- ```text
 				  :Lsg tutorial 02
 				  ```
-			- The lesson's outline appears, and the tab bar shows its file name. `:Lsg tutorial` (logseq-gardener) opens the book, and with a lesson's number it opens that lesson. Tutor is the mnemonic: Neovim's own tutorial is `:Tutor`. Press Tab after `:Lsg tutorial ` to list the lesson numbers.
-			- The lessons match the release of the plugin you installed, so their keymaps match what your plugin does. `:Lsg tutorial` opens them from a copy in Neovim's data folder, so a fold you close or a note you add stays there, and `:Lazy update` (LazyVim, lazy.nvim) still updates the plugin. The next `:Lsg tutorial` after an update brings the new lessons into the copy and keeps your changes.
+			- The lesson's outline appears, and the tab bar shows its file name. `:Lsg tutorial` (logseq-gardener) opens the book, and with a lesson's number it opens that lesson. The name echoes Neovim's own tutorial, `:Tutor` (Neovim). Press Tab after `:Lsg tutorial ` to list the lesson numbers.
+			- The lessons match the release of the plugin you installed, so their keymaps match what your plugin does. `:Lsg tutorial` opens them from a copy in Neovim's data folder, so a fold you close or a note you add stays there, and `:Lazy update` (LazyVim, lazy.nvim) still updates the plugin. The next `:Lsg tutorial` after an update brings the new lessons into the copy and keeps your changes, except on lines the new release also changed, where the release's text wins.
 	- ## What You've Learned
 		- The plugin is one file in `lua/plugins`, `:Lsg status` shows whether logseq-gardener reads your graph, `<Space>snl` shows the whole message again, and `:Lsg tutorial` opens the book that came with the plugin.
 		- Answer from memory, then open the answer to check:
@@ -85,7 +85,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			- How do you open lesson 02 in Neovim?
 				- Answer
 				  collapsed:: true
-					- `:Lsg tutorial 02`, named like Neovim's own `:Tutor`.
+					- `:Lsg tutorial 02`, named like Neovim's own tutorial, `:Tutor`.
 			- Where would you look if `:Lsg status` said it isn't attached?
 				- Answer
 				  collapsed:: true
