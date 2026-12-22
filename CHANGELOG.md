@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.176](https://github.com/codekiln/logseq-gardener/compare/v0.0.175...v0.0.176) - 2026-12-22
+
+### Added
+
+- *(lsp)* show a referenced block's children in its hover (#1500)
+
 ## [0.0.175](https://github.com/codekiln/logseq-gardener/compare/v0.0.174...v0.0.175) - 2026-12-22
 
 - No changes for people who use `lsg`; the developers changed only how `lsg` is built and tested
