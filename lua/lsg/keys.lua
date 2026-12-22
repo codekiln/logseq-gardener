@@ -37,6 +37,9 @@ M.actions = {
   -- In visual mode, one reference or embed for each selected block.
   ref = { { "n", "x" }, ":Lsg ref<cr>", "Copy block reference", "lsg.blockReference" },
   embed = { { "n", "x" }, ":Lsg embed<cr>", "Copy block embed", "lsg.blockReference" },
+  -- The server plans these as code actions, so they need no server command.
+  replace_text = { "n", cmd("Lsg replace text"), "Replace block reference with its text" },
+  replace_embed = { "n", cmd("Lsg replace embed"), "Replace block reference with an embed" },
   task = { { "n", "x" }, ":Lsg task<cr>", "Next task state (TODO/LATER, DOING/NOW, DONE)", "lsg.cycleTask" },
   priority_a = { { "n", "x" }, ":Lsg priority A<cr>", "Priority A", "lsg.setPriority" },
   priority_b = { { "n", "x" }, ":Lsg priority B<cr>", "Priority B", "lsg.setPriority" },
@@ -150,6 +153,7 @@ function M.attach(client, bufnr, keys)
       { "<localleader>", group = "logseq", buffer = bufnr },
       { "<localleader>j", group = "journal", buffer = bufnr },
       { "<localleader>y", group = "copy", buffer = bufnr },
+      { "<localleader>r", group = "replace", buffer = bufnr },
     })
   end
 end
