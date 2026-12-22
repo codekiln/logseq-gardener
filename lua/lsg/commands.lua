@@ -245,24 +245,42 @@ function M.status()
   end, bufnr)
 end
 
+-- Copies the reference or the embed of the block at the cursor, as Logseq's "Copy block ref"
+-- does. With a line range, copies one for each block of the range, as Logseq's "Copy block refs"
+-- and "Copy block embeds" do for a selection: references as `- ((id))` lines, a whole line each,
+-- and embeds as `{{embed ((id))}}` lines, with a blank line between them.
 ---@param embed boolean
-function M.copy(embed)
+---@param range? integer
+---@param line1? integer
+---@param line2? integer
+function M.copy(embed, range, line1, line2)
   local bufnr = vim.api.nvim_get_current_buf()
   local client = client_for(bufnr, "lsg.blockReference")
   if not client then
     return
   end
+  local argument = block_argument(client, range, line1, line2)
+  if argument.range then
+    argument = { textDocument = argument.textDocument, range = argument.range }
+  end
   client:request("workspace/executeCommand", {
     command = "lsg.blockReference",
-    arguments = { vim.lsp.util.make_position_params(0, client.offset_encoding) },
+    arguments = { argument },
   }, function(err, result)
     if err or not result then
       return
     end
     local text = embed and result.embed or result.reference
-    vim.fn.setreg('"', text)
-    pcall(vim.fn.setreg, "+", text)
-    vim.notify("Copied " .. text)
+    local regtype = (argument.range and not embed) and "l" or "c"
+    vim.fn.setreg('"', text, regtype)
+    pcall(vim.fn.setreg, "+", text, regtype)
+    if result.ids then
+      local count = #result.ids
+      local what = embed and "embed" or "reference"
+      vim.notify(("Copied %d block %s%s"):format(count, what, count == 1 and "" or "s"))
+    else
+      vim.notify("Copied " .. text)
+    end
   end, bufnr)
 end
 
@@ -293,6 +311,64 @@ function M.priority(letter, range, line1, line2)
   local argument = block_argument(client, range, line1, line2)
   argument.priority = letter
   client:request("workspace/executeCommand", { command = "lsg.setPriority", arguments = { argument } }, function() end, bufnr)
+end
+
+M.headings = { "1", "2", "3", "4", "5", "6", "auto", "none" }
+
+local heading_labels = {
+  auto = "Auto: heading:: true, sized by the block's depth",
+  none = "None: no heading",
+}
+
+-- Sets the heading of the block at the cursor, or of each block of a line range, as Logseq's
+-- heading menu does: `1` to `6` write `#` marks, `auto` writes `heading:: true`, and `none` takes
+-- the heading away. Without a heading, asks for one with `vim.ui.select`.
+---@param heading? string
+function M.heading(heading, range, line1, line2)
+  local bufnr = vim.api.nvim_get_current_buf()
+  local client = client_for(bufnr, "lsg.setHeading")
+  if not client then
+    return
+  end
+  local argument = block_argument(client, range, line1, line2)
+  local function set(choice)
+    if not choice then
+      return
+    end
+    choice = choice:lower()
+    if not vim.list_contains(M.headings, choice) then
+      vim.notify("Give a heading: 1 to 6, auto or none", vim.log.levels.WARN)
+      return
+    end
+    argument.heading = choice
+    client:request("workspace/executeCommand", { command = "lsg.setHeading", arguments = { argument } }, function() end, bufnr)
+  end
+  if heading then
+    return set(heading)
+  end
+  vim.ui.select(M.headings, {
+    prompt = "Heading",
+    format_item = function(item)
+      return heading_labels[item] or ("H" .. item)
+    end,
+  }, set)
+end
+
+-- The heading key: in visual mode it takes the selected lines. A count from 1 to 6 sets that
+-- level, so `2\H` writes `## `; without one it asks for the heading.
+function M.heading_key()
+  local count = vim.v.count
+  local range, line1, line2 = 0, nil, nil
+  if vim.fn.mode():match("^[vV\22]") then
+    line1, line2 = vim.fn.line("v"), vim.fn.line(".")
+    if line1 > line2 then
+      line1, line2 = line2, line1
+    end
+    range = 2
+    vim.cmd("normal! \27")
+  end
+  local heading = (count >= 1 and count <= 6) and tostring(count) or nil
+  M.heading(heading, range, line1, line2)
 end
 
 -- Puts `text` after the cursor, as `p` puts text, and leaves the cursor on its last character.
@@ -370,8 +446,16 @@ M.subcommands = {
   unlinked = { run = function() M.unlinked() end },
   status = { run = function() M.status() end },
   preview = { run = function() require("lsg.preview").open() end },
-  ref = { run = function() M.copy(false) end },
-  embed = { run = function() M.copy(true) end },
+  ref = {
+    run = function(_, opts)
+      M.copy(false, opts.range, opts.line1, opts.line2)
+    end,
+  },
+  embed = {
+    run = function(_, opts)
+      M.copy(true, opts.range, opts.line1, opts.line2)
+    end,
+  },
   image = { run = function() M.image() end },
   split = { run = function() require("lsg.link").split() end },
   task = {
@@ -387,6 +471,14 @@ M.subcommands = {
       return require("lsg.cards").complete()
     end,
   },
+  heading = {
+    run = function(args, opts)
+      M.heading(args[1], opts.range, opts.line1, opts.line2)
+    end,
+    complete = function()
+      return M.headings
+    end,
+  },
   priority = {
     run = function(args, opts)
       M.priority(args[1], opts.range, opts.line1, opts.line2)
@@ -397,7 +489,7 @@ M.subcommands = {
   },
 }
 
-M.order = { "journal", "page", "hierarchy", "unlinked", "status", "ref", "embed", "task", "priority", "split", "image", "cards", "preview" }
+M.order = { "journal", "page", "hierarchy", "unlinked", "status", "ref", "embed", "task", "priority", "heading", "split", "image", "cards", "preview" }
 
 -- Runs `:Lsg`.
 function M.run(opts)

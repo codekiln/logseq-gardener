@@ -67,10 +67,12 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Tutorial/Neovim/L
 		  | Create the file of a linked page | `<Space>ca`, then `Create the page …` | Click a link to a new page |
 		  | Move a block's children to a page of their own | `<Space>ca`, then `Turn into the page …` | |
 		  | Fix a scheduled date's weekday | `<Space>ca` on the weekday | |
-		  | Copy a reference to the block under the cursor | `\yr` | Copy block ref |
-		  | Copy an embed of the block under the cursor | `\ye` | Copy block embed |
+		  | Copy a reference to the block under the cursor, or to each selected block | `\yr` | Copy block ref, Copy block refs |
+		  | Copy an embed of the block under the cursor, or of each selected block | `\ye` | Copy block embed, Copy block embeds |
+		  | Copy the references of a block and its children | `vaO\yr` | Select the block, then Copy block refs |
 		  | Move a block, or each block of a selection, to its next task state | `\t` | `Ctrl-Enter` |
 		  | Set a block's priority | `\a`, `\b`, `\c` | `/A` |
+		  | Set a block's heading, or each selected block's | `\H`, or `2\H` for heading 2 | The bullet's heading menu |
 		  | Paste the clipboard's image into `assets/` with a link | `\i` | `Ctrl-v` |
 		  | Undo the last change in this buffer | `u` | `Ctrl-z` |
 		- A rename writes the renamed files at once and leaves the other changed files unsaved, so run `:wall` after it. A merge deletes a file that `u` cannot bring back; commit the garden before you merge.
