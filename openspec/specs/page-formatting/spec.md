@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Define how `lsg` aligns the Markdown tables of a Logseq page: the SDK formatter, the tables it leaves as written, and the `lsg fmt` command.
+`lsg fmt` and the language server use one formatter to line up the columns of each Markdown table in a Logseq page, so a table typed with ragged columns reads as a grid in Neovim or any plain-text editor. The formatter leaves a table as written when lining it up would change its text, such as a table with a `|` inside a page link.
 
 ## Requirements
 
