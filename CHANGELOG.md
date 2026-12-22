@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.172](https://github.com/codekiln/logseq-gardener/compare/v0.0.171...v0.0.172) - 2026-12-22
+
+### Added
+
+- *(lsp)* replace a block reference with the block's text or an embed (#1484)
+
 ## [0.0.171](https://github.com/codekiln/logseq-gardener/compare/v0.0.170...v0.0.171) - 2026-12-22
 
 - Added `\H` to set a block's heading, or the heading of each block in a visual selection, with `2\H` for heading 2 and `:Lsg heading` from the command line (#1480)
