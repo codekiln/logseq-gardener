@@ -61,15 +61,14 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			- You can also press `<Space>cl` (LazyVim), for **c**ode **l**anguage servers, type `logseq` to filter the list, and look for `logseq_gardener` with the graph folder as its root. Press `Esc` to close it.
 			- I reach for `:Lsg status` first, because it prints everything I need in one line.
 		- ### 5. Open the next lesson in Neovim
-			- When lazy.nvim installed the plugin, it downloaded the whole logseq-gardener repository, this documentation graph included, to the `lazy/logseq-gardener` folder of Neovim's data folder. The Navigate lessons are pages of that graph, and you read them there, in Neovim. Open the next one:
+			- The plugin came with this book, and the Navigate lessons are pages of it that you read in Neovim. Open the next one:
 				- ```text
-				  :edit ~/.local/share/nvim/lazy/logseq-gardener/logseq-gardener-docs/pages/lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___02-Follow-a-Link-and-Come-Back.md
+				  :Lsg tutorial 02
 				  ```
-			- If Neovim says the file doesn't exist, run `:echo stdpath('data')` (Neovim) to see where Neovim keeps its data on your computer, and put that in place of `~/.local/share/nvim`.
-			- The page's outline appears, and the tab bar shows the lesson's file name. The lessons in that folder match the release of the plugin you installed, so their keymaps match what your plugin does. `:Lazy update` (LazyVim, lazy.nvim) brings both up to the latest release.
-			- For now you type the whole file path to open a lesson. [Issue #1200 · Open the book from Neovim with :Lsg tutorial](https://github.com/codekiln/logseq-gardener/issues/1200) proposes `:Lsg tutorial`, one command that opens the book.
+			- The lesson's outline appears, and the tab bar shows its file name. `:Lsg tutorial` (logseq-gardener) opens the book, and with a lesson's number it opens that lesson. Tutor is the mnemonic: Neovim's own tutorial is `:Tutor`. Press Tab after `:Lsg tutorial ` to list the lesson numbers.
+			- The lessons match the release of the plugin you installed, so their keymaps match what your plugin does. `:Lsg tutorial` opens them from a copy in Neovim's data folder, so a fold you close or a note you add stays there, and `:Lazy update` (LazyVim, lazy.nvim) still updates the plugin. The next `:Lsg tutorial` after an update brings the new lessons into the copy and keeps your changes.
 	- ## What You've Learned
-		- The plugin is one file in `lua/plugins`, `:Lsg status` shows whether logseq-gardener reads your graph, `<Space>snl` shows the whole message again, and the book's lessons came with the plugin.
+		- The plugin is one file in `lua/plugins`, `:Lsg status` shows whether logseq-gardener reads your graph, `<Space>snl` shows the whole message again, and `:Lsg tutorial` opens the book that came with the plugin.
 		- Answer from memory, then open the answer to check:
 			- Where does the plugin file go?
 				- Answer
@@ -83,6 +82,10 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				- Answer
 				  collapsed:: true
 					- `<Space>snl` (LazyVim, Noice), for **s**earch, **n**oice, **l**ast.
+			- How do you open lesson 02 in Neovim?
+				- Answer
+				  collapsed:: true
+					- `:Lsg tutorial 02`, named like Neovim's own `:Tutor`.
 			- Where would you look if `:Lsg status` said it isn't attached?
 				- Answer
 				  collapsed:: true
