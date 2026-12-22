@@ -2,7 +2,7 @@
 
 - [x] 1.1 Add `namespace_files` to the index, built on `namespace_tree`, with the page's own file first, aliases followed and `up` applied
 - [x] 1.2 Add `lsg.namespaceFiles` to the server's commands and its dispatch
-- [x] 1.3 Test each scenario of `The namespace files command`, with a fixture holding a namespace parent with no file, a `title::` page and an alias
+- [x] 1.3 Test each scenario of the requirement `lsg.namespaceFiles` lists the files of a page and every page under it, with a fixture holding a namespace parent with no file, a `title::` page and an alias
 
 ## 2. Plugin
 

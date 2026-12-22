@@ -243,7 +243,7 @@ local function grep_files(title, files)
 end
 
 -- Searches the text of the namespace `name`, or of the current page and every page under it.
--- `up` climbs that many levels of the current page's name first.
+-- With `up`, searches the namespace that many levels above the current page instead.
 ---@param name? string
 ---@param up? integer
 function M.search(name, up)

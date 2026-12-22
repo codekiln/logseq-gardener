@@ -2,7 +2,7 @@
 
 A Logseq namespace is the set of pages whose names start with the same parts, such as `tuicr`, `tuicr/How-To` and `tuicr/How-To/Review`. codekiln wants to search the text of one namespace from LazyVim ([Issue #1434](https://github.com/codekiln/logseq-gardener/issues/1434)).
 
-Logseq 0.10.15 cannot do this. Its search box offers the filters commands, pages, whiteboards, blocks, files, recents and the current page, and none narrows the search to a namespace ([`cmdk.cljs` at 0.10.15](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/cmdk.cljs)). The feature is a LazyVim addition, and the audit records it as one.
+Logseq 0.10.15 cannot do this. Its search box offers the filters commands, pages, whiteboards, blocks, files, recents and the current page, and none narrows the search to a namespace ([`cmdk.cljs` at 0.10.15](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/cmdk.cljs)). The feature is a LazyVim addition, and the new [Search page of the Logseq Desktop in Neovim audit](https://codekiln.github.io/logseq-gardener/lsg/Ref/Logseq-Desktop-in-Neovim/Search/) lists it as one.
 
 Today a LazyVim user can run the snacks.nvim grep picker with a glob such as `-- -g pages/tuicr___*`. That needs the reader to know that `/` becomes `___` in file names, and that `:file/name-format` and escaped characters change the mapping. The glob also misses the namespace's own page, `tuicr.md`, and every page whose file name differs from its title through `title::`.
 
@@ -11,9 +11,9 @@ Today a LazyVim user can run the snacks.nvim grep picker with a glob such as `--
 Options weighed, from the issue:
 
 - **A glob the plugin builds from the page name.** No server change, but it repeats the file-name rules in Lua and still misses `title::` pages.
-- **The server answers with the namespace's files, and the plugin hands them to the grep picker.** One place knows the rules, and every editor can use the command. Chosen.
+- **The server answers with the namespace's files, and the plugin hands them to the grep picker.** The Rust index already turns page names into file names, so the plugin repeats none of those rules, and any editor that talks to `lsg lsp` can run the command. Chosen.
 - **An action in `\h`'s picker that greps the pages it lists.** Useful, but [PR #1511](https://github.com/codekiln/logseq-gardener/pull/1511) is rewriting `\h` for [Issue #1374](https://github.com/codekiln/logseq-gardener/issues/1374), so it waits for that change.
-- **Journal date ranges**, such as one month of journals. The issue names them as a later step.
+- **Journal date ranges**, such as one month of journals. codekiln asked for them in the issue as a later step, and [Issue #1517 · Search the text of a range of journals from LazyVim](https://github.com/codekiln/logseq-gardener/issues/1517) tracks them.
 
 ## Goals / Non-Goals
 

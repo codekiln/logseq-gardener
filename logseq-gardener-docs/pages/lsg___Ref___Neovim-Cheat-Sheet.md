@@ -46,7 +46,7 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Tutorial/Neovim/L
 		  | Search this page and every page under it | `\/` | |
 		  | Search the namespace one or two levels up | `1\/`, `2\/` | |
 		  | Search a namespace by its name | `:Lsg search tuicr` | |
-		- `\/` searches the files of the page's [[lsg/Namespace]], as `lsg` knows them: the page itself, pages whose file name differs from their title, and pages under a parent that has no file. `/` starts a search in Vim, and `/` joins the parts of a namespaced name.
+		- `\/` searches the file of every page in this page's [[lsg/Namespace]]: the page itself and every page under it, including a page whose file name differs from its title and the pages under a parent that has no file. To remember `\/`: `/` starts a search in Vim, and `/` joins the parts of a namespaced name.
 	- ## Open journals
 		- | Task | LazyVim | In Logseq |
 		  | --- | --- | --- |
