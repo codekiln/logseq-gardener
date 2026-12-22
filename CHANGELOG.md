@@ -9,9 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.179](https://github.com/codekiln/logseq-gardener/compare/v0.0.178...v0.0.179) - 2026-12-22
 
-### Added
-
-- *(nvim)* open the LazyVim Logseq book with :Lsg tutorial (#1200) (#1537)
+- Added `:Lsg tutorial` to open the LazyVim Logseq book, or `:Lsg tutorial 05` for a lesson, from a copy you can fold and take notes in without blocking `:Lazy update` (#1537)
+- Added a step to lesson 09 of the LazyVim Logseq book that reviews the book's own flashcards in Neovim with `\f` (#1537)
 
 ## [0.0.178](https://github.com/codekiln/logseq-gardener/compare/v0.0.177...v0.0.178) - 2026-12-22
 
