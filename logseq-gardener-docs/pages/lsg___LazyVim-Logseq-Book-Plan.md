@@ -22,7 +22,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]]
 			- Covers: `<Space>sk`, `\p`, `\P`, `:Lsg page`, `<Space>ss`, `<Space>sS`, `za`, `zc`, `zo`, `zA`, `zC`, `zO`, `zM`, `zR`
 		- 05 Capture and Nest a Thought: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/05-Capture-and-Nest-a-Thought]]
 			- Practice: write today's note.
-			- Covers: `\jj`, `\jy`, `\jt`, `]j`, `[j`, `:Lsg journal`, `<CR>`, `o`, `<Tab>`, `<S-Tab>`, `<A-j>`, `<A-k>`, `aO`, `iO`, `gq`, `:wall`
+			- Covers: `\jj`, `\jy`, `\jt`, `]j`, `[j`, `:Lsg journal`, `<CR>`, `o`, `<Tab>`, `<S-Tab>`, `<A-j>`, `<A-k>`, `aO`, `iO`, `\H`, `:Lsg heading`, `gq`, `:wall`
 		- 06 Link the Things You Keep: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/06-Link-the-Things-You-Keep]]
 			- Practice: connect a note to a project or a person.
 			- Covers: `[[`, `ar`, `ir`, `]r`, `[r`, `\yl`, `\l`
@@ -48,8 +48,6 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]]
 		- Opening a page link by clicking it in Neovim. See [Issue #1206 · Open a linked page by clicking its link in Neovim](https://github.com/codekiln/logseq-gardener/issues/1206).
 		- `\v`, which opens the page in a browser as the published site draws it: a link in the preview reaches only pages that have a file, so a lesson would stop at the first namespace page. The lesson waits for [Issue #1330 · Preview: follow a link from the previewed page to any page](https://github.com/codekiln/logseq-gardener/issues/1330); until then [lsg/How-To/Preview-a-Page-in-a-Browser](https://codekiln.github.io/logseq-gardener/lsg/How-To/Preview-a-Page-in-a-Browser/) shows how.
 		- `:Lsg preview`, which does what `\v` does: the lesson for `\v` will cover it.
-		- `\H`, which sets a block's heading, or each selected block's: the key is new, and a lesson will cover it beside `aO`. Until then [lsg/How-To/Edit-a-Logseq-Graph-in-Neovim](https://codekiln.github.io/logseq-gardener/lsg/How-To/Edit-a-Logseq-Graph-in-Neovim/) shows it. See [Issue #1481 · Book: cover setting a heading with \H in a lesson](https://github.com/codekiln/logseq-gardener/issues/1481).
-		- `:Lsg heading`, which does what `\H` does: the lesson for `\H` will cover it.
 	- ## How The Lessons Are Written
 		- Each lesson starts in the LazyVim the reader uses every day, with the plugin installed. Navigate lessons use this graph; Write lessons use the reader's own [[lsg/Graph]]. A reader who wants a practice copy of this graph opens a collapsed section in the first Write lesson, which says why a reader would choose it.
 		- Each lesson opens its steps with where the reader should be, which is where the previous lesson ended, and what the screen shows.

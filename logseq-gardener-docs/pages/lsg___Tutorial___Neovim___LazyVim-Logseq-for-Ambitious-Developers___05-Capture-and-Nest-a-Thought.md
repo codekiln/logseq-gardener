@@ -83,7 +83,28 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				  │ - Nest this under it
 				  - Keep a long thought in one block, even when it runs past the right edge of the window
 				  ```
-		- ### 6. Wrap a long thought
+		- ### 6. Make a thought a heading
+			- With the cursor still on `- Capture a thought`, press `\H` (logseq-gardener), for **H**eading. The `H` is a capital because `\h` lists the pages under a page, as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/03-See-What-Links-Here]]. A menu titled `Heading` opens, with the choices of the menu Logseq opens when you right-click a block's bullet ([Logseq's block menu](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/content.cljs#L170-L180)):
+				- ```text
+				  1. H1
+				  2. H2
+				  3. H3
+				  4. H4
+				  5. H5
+				  6. H6
+				  7. Auto: heading:: true, sized by the block's depth
+				  8. None: no heading
+				  ```
+			- Type `H3` and press Enter. The block becomes a level 3 heading, and `- Nest this under it` stays nested under it:
+				- ```text
+				  - ### Capture a thought
+				  │ - Nest this under it
+				  ```
+			- A heading block starts with `#` marks, one for each level, as a Markdown heading does, and Logseq shows its text in larger type.
+			- To skip the menu, type the level before the keymap, the way a count goes before a Vim command ([`:help count`](https://vimhelp.org/intro.txt.html#count)). Press `2\H`, and the line reads `- ## Capture a thought`. `\H` runs `:Lsg heading` (logseq-gardener), so `:Lsg heading 2` does the same. To set the heading of several blocks at once, select their lines with `V` (Vim) and press `\H`.
+			- After links, headings are what I write most in my own garden. I make the first block of each part of my day a heading and nest that part's blocks under it, so the day reads in sections and folds by them.
+			- This thought doesn't start a section, so take the heading off: press `\H` again, type `None` and press Enter. The line reads `- Capture a thought` again.
+		- ### 7. Wrap a long thought
 			- Press `G` to put the cursor on `- Keep a long thought in one block`, then press `gqq` (Vim). `gq` is Vim's operator for formatting lines, and `gqq` formats the line under the cursor ([`:help gq`](https://vimhelp.org/change.txt.html#gq)); I know no mnemonic for its `q`. In a page of a graph, logseq-gardener breaks the line so it fits in 80 columns, and the next line starts two spaces right of the bullet:
 				- ```text
 				  - Keep a long thought in one block, even when it runs past the right edge of
@@ -91,7 +112,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				  ```
 			- The text is still one block: a line that starts two spaces right of a bullet continues that block, as [[lsg/Logseq-Markdown]] shows. logseq-gardener never breaks a line inside a `[[link]]`, so a wrapped link still works.
 			- In my own garden I leave most blocks on one line. LazyVim already wraps a long line on screen in a Markdown file ([LazyVim's autocmds](https://github.com/LazyVim/LazyVim/blob/main/lua/lazyvim/config/autocmds.lua)), and a block on one line keeps `git diff` to the words I changed.
-		- ### 7. Save the journal
+		- ### 8. Save the journal
 			- Type `:wall` (Vim) and press Enter to save all your changes at once ([`:help :wall`](https://vimhelp.org/editing.txt.html#%3Awall)). Vim calls saving "writing", so `:wall` is **w**rite **all**. At the bottom right of the screen, Neovim shows the message it prints after a save, with the file's full path:
 				- ```text
 				  "~/path/to/your-graph/journals/2026_12_17.md" [New] 4L, 132B
@@ -100,7 +121,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			- That file is the whole journal. It's plain Markdown in your graph's `journals/` folder, so you can read it in any editor, search it with `grep` and keep it in Git, and Logseq shows the same blocks when it opens the graph.
 			- Keep this journal open; in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/06-Link-the-Things-You-Keep]] you add blocks to it that link a project and a person.
 	- ## What You've Learned
-		- You can now get to any day's journal and write in it as an outline. `\jj` opens today's journal, and `[j` and `]j` step through the days. Enter starts the next block, `Tab` and `Shift-Tab` nest and lift it, `Alt-k` and `Alt-j` move it with its children, `yaO` and `daO` copy and delete it with its children, `gqq` wraps it, and `:wall` saves.
+		- You can now get to any day's journal and write in it as an outline. `\jj` opens today's journal, and `[j` and `]j` step through the days. Enter starts the next block, `Tab` and `Shift-Tab` nest and lift it, `Alt-k` and `Alt-j` move it with its children, `yaO` and `daO` copy and delete it with its children, `\H` makes it a heading, `gqq` wraps it, and `:wall` saves.
 		- Press `Ctrl-w l` (Vim) to move to this lesson's window. Answer from memory, then press `za` (Vim) on an `Answer` to check, as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/04-Find-a-Page-a-Keymap-and-a-Fold]]. `za` changes this page, so run `:edit!` (Vim) when you've checked them.
 			- Which keymap opens tomorrow's journal?
 				- Answer
@@ -122,4 +143,8 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				- Answer
 				  collapsed:: true
 					- `daO` (logseq-gardener), **d**elete **a**round the **O**utline block. `diO` deletes the block alone and moves its children up into its place.
+			- How do you make the block under the cursor a level 2 heading without opening a menu?
+				- Answer
+				  collapsed:: true
+					- `2\H` (logseq-gardener): the count picks the level. `\H` alone opens the `Heading` menu, where `None` takes the heading away.
 		- Next you'll link a thought to a project you keep and to a person you work with, and start the person's page by naming it. In this lesson's window, run `:edit! %:h/lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___06-Link-the-Things-You-Keep.md` to open [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/06-Link-the-Things-You-Keep]] in this window. You set `winfixbuf` on this window, so a plain `:edit` stops with `E1513: Cannot switch buffer. 'winfixbuf' is enabled`, and `:edit!` switches the page anyway ([`:help 'winfixbuf'`](https://neovim.io/doc/user/options.html#'winfixbuf')).
