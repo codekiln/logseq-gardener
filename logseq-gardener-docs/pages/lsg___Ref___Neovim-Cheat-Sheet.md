@@ -17,25 +17,25 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Tutorial/Neovim/L
 	- ## Move between pages
 		- | Task | LazyVim | In Logseq |
 		  | --- | --- | --- |
-		  | Read a page or block in a hover window | `K` | Hover a link |
-		  | Open the page or block | `gd`, or click the link | Click a link |
-		  | Open the page or block in a split beside this one | `\s`, or Shift-click the link | Shift-click a link |
-		  | Move to the next or previous link and select it | `]r`, `[r` | Click a link |
-		  | Go back | `Ctrl-o` | Back button |
-		  | Go forward | `Ctrl-i` | Forward button |
-		  | List every place that names it | `gr` | Linked references |
+		  | Read a page or block in a hover window | [`K`]([[lsg/Keymap/Shift-k]]) | Hover a link |
+		  | Open the page or block | [`gd`]([[lsg/Keymap/gd]]), or click the link | Click a link |
+		  | Open the page or block in a split beside this one | [`\s`]([[lsg/Keymap/Backslash-s]]), or Shift-click the link | Shift-click a link |
+		  | Move to the next or previous link and select it | [`]r`]([[lsg/Keymap/RightBracket-r]]), [`[r`]([[lsg/Keymap/LeftBracket-r]]) | Click a link |
+		  | Go back | [`Ctrl-o`]([[lsg/Keymap/Ctrl-o]]) | Back button |
+		  | Go forward | [`Ctrl-i`]([[lsg/Keymap/Ctrl-i]]) | Forward button |
+		  | List every place that names it | [`gr`]([[lsg/Keymap/gr]]) | Linked references |
 		  | Jump to the next or previous mention in this page | `]]` and `[[` | |
-		  | Find a page or journal by part of its name | `<Space>sS` | Search |
-		  | List this page's blocks as a tree | `<Space>ss` | |
+		  | Find a page or journal by part of its name | [`<Space>sS`]([[lsg/Keymap/Space-s-Shift-s]]) | Search |
+		  | List this page's blocks as a tree | [`<Space>ss`]([[lsg/Keymap/Space-ss]]) | |
 		  | Open a Markdown link or a URL in your browser | `gx` | Click the link |
 		  | Open the YouTube video of a `{{youtube-timestamp}}` at its time | `gx` | Click the timestamp |
 		  | Open a file in `assets/` that a link or image names | `gx` | Click the link |
-		  | Open or create a page by its name | `\p` | Search, then Create |
-		  | Open or create a page in this page's namespace | `\P` | |
-		  | Pick a page under this page | `\h` | Hierarchy |
-		  | List this page's unlinked references | `\u`, then `]q` and `[q` | Unlinked references |
+		  | Open or create a page by its name | [`\p`]([[lsg/Keymap/Backslash-p]]) | Search, then Create |
+		  | Open or create a page in this page's namespace | [`\P`]([[lsg/Keymap/Backslash-Shift-p]]) | |
+		  | Pick a page under this page | [`\h`]([[lsg/Keymap/Backslash-h]]) | Hierarchy |
+		  | List this page's unlinked references | [`\u`]([[lsg/Keymap/Backslash-u]]), then [`]q`]([[lsg/Keymap/RightBracket-q]]) and [`[q`]([[lsg/Keymap/LeftBracket-q]]) | Unlinked references |
 		  | Open the linked page under the cursor in a split | `Ctrl-w ]` | Shift-click a link |
-		  | View this page in a browser, as the published site shows it | `\v` | |
+		  | View this page in a browser, as the published site shows it | [`\v`]([[lsg/Keymap/Backslash-v]]) | |
 		- `gd` on a link to a page with no file opens a new buffer at the path Logseq would create. The file appears when you save it.
 		- `gr` on a journal also lists the tasks scheduled or due that day. On a `{{query …}}` it lists the blocks the query matches.
 	- ## Search text
@@ -43,22 +43,22 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Tutorial/Neovim/L
 		  | --- | --- | --- |
 		  | Search every page and journal for text | `<Space>/` | Search |
 		  | Search this page for text | `/` | Search, then Current page |
-		  | Search this page and every page under it | `\/` | |
+		  | Search this page and every page under it | [`\/`]([[lsg/Keymap/Backslash-Slash]]) | |
 		  | Search the namespace one or two levels up | `1\/`, `2\/` | |
 		  | Search a namespace by its name | `:Lsg search tuicr` | |
 		- `\/` searches the file of every page in this page's [[lsg/Namespace]]: the page itself and every page under it, including a page whose file name differs from its title and the pages under a parent that has no file. To remember `\/`: `/` starts a search in Vim, and `/` joins the parts of a namespaced name.
 	- ## Open journals
 		- | Task | LazyVim | In Logseq |
 		  | --- | --- | --- |
-		  | Open today's journal | `\jj` | Journals |
-		  | Open tomorrow's or yesterday's journal | `\jt`, `\jy` | |
+		  | Open today's journal | [`\jj`]([[lsg/Keymap/Backslash-jj]]) | Journals |
+		  | Open tomorrow's or yesterday's journal | [`\jt`]([[lsg/Keymap/Backslash-jt]]), [`\jy`]([[lsg/Keymap/Backslash-jy]]) | |
 		  | Open a date's journal | `:Lsg journal 2026-01-04` | |
-		  | Next or previous day | `]j` and `[j` | `g n` and `g p` |
+		  | Next or previous day | [`]j`]([[lsg/Keymap/RightBracket-j]]) and [`[j`]([[lsg/Keymap/LeftBracket-j]]) | `g n` and `g p` |
 	- ## Type links and blocks
 		- Type the trigger and pick from the completion menu.
 		- | You type | The menu offers | In Logseq |
 		  | --- | --- | --- |
-		  | `[[` | Pages, aliases and journals. `[[tod`, `[[tom` and `[[yes` give today, tomorrow and yesterday. | `[[` |
+		  | [`[[`]([[lsg/Keymap/LeftBracket-LeftBracket]]) | Pages, aliases and journals. `[[tod`, `[[tom` and `[[yes` give today, tomorrow and yesterday. | `[[` |
 		  | `#` | The same names. A name with a space becomes `#[[multi word]]`. | `#` |
 		  | `((` | Blocks, matched by words from their first line. A block without an `id::` gets one. | `((` |
 		  | `key::` | Values already written for that key. | |
@@ -66,55 +66,55 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Tutorial/Neovim/L
 		  | `SCHEDULED: <` or `DEADLINE: <` on the line under a block | Today and the days after it. | Date picker |
 		  | `<` at the start of a block | `Query`, `Src`, `Quote`, `Note` and the other block commands. | `<` |
 		  | `/` at the start of a block or after a space | `Today`, `TODO`, `DONE`, `A`, `Scheduled`, `Number list`, `Code block`, templates and the other `/` commands. | `/` |
-		- To turn text into a Markdown link, select it with `v` and press `\l`, l for link, as Logseq's `mod+l`. The text becomes `[text]()` and you type the URL between the parentheses. A selected URL becomes `[](url)` and you type the label. `:Lsg link` with nothing selected writes `[]()`.
+		- To turn text into a Markdown link, select it with `v` and press [`\l`]([[lsg/Keymap/Backslash-l]]), l for link, as Logseq's `mod+l`. The text becomes `[text]()` and you type the URL between the parentheses. A selected URL becomes `[](url)` and you type the label. `:Lsg link` with nothing selected writes `[]()`.
 	- ## Change the garden
 		- | Task | LazyVim | In Logseq |
 		  | --- | --- | --- |
-		  | Rename a page or tag, with its links, namespace children and file | `<Space>cr` | Rename page |
-		  | Merge two pages | `<Space>cr`, then type the other page's title | Rename to an existing title |
-		  | Rename a property key on every line that writes it | `<Space>cr` on the key | |
+		  | Rename a page or tag, with its links, namespace children and file | [`<Space>cr`]([[lsg/Keymap/Space-cr]]) | Rename page |
+		  | Merge two pages | [`<Space>cr`]([[lsg/Keymap/Space-cr]]), then type the other page's title | Rename to an existing title |
+		  | Rename a property key on every line that writes it | [`<Space>cr`]([[lsg/Keymap/Space-cr]]) on the key | |
 		  | Write every changed buffer | `:wall` | Saves on its own |
 		  | Create the file of a linked page | `<Space>ca`, then `Create the page …` | Click a link to a new page |
 		  | Move a block's children to a page of their own | `<Space>ca`, then `Turn into the page …` | |
 		  | Fix a scheduled date's weekday | `<Space>ca` on the weekday | |
-		  | Copy a reference to the block under the cursor, or to each selected block | `\yr` | Copy block ref, Copy block refs |
-		  | Copy an embed of the block under the cursor, or of each selected block | `\ye` | Copy block embed, Copy block embeds |
+		  | Copy a reference to the block under the cursor, or to each selected block | [`\yr`]([[lsg/Keymap/Backslash-yr]]) | Copy block ref, Copy block refs |
+		  | Copy an embed of the block under the cursor, or of each selected block | [`\ye`]([[lsg/Keymap/Backslash-ye]]) | Copy block embed, Copy block embeds |
 		  | Copy the references of a block and its children | `vaO\yr` | Select the block, then Copy block refs |
-		  | Replace the block reference under the cursor with the block's text | `\rt` | `Ctrl-Shift-r`, or Replace with text |
-		  | Replace the block reference under the cursor with an embed | `\re` | Replace with embed |
-		  | Move a block, or each block of a selection, to its next task state | `\t` | `Ctrl-Enter` |
-		  | Mark a task done, or open a done task again | `\d` | A click on the checkbox |
-		  | Set a block's priority | `\a`, `\b`, `\c` | `/A` |
-		  | Set a block's heading, or each selected block's | `\H`, or `2\H` for heading 2 | The bullet's heading menu |
-		  | Paste the clipboard's image into `assets/` with a link | `\i` | `Ctrl-v` |
+		  | Replace the block reference under the cursor with the block's text | [`\rt`]([[lsg/Keymap/Backslash-rt]]) | `Ctrl-Shift-r`, or Replace with text |
+		  | Replace the block reference under the cursor with an embed | [`\re`]([[lsg/Keymap/Backslash-re]]) | Replace with embed |
+		  | Move a block, or each block of a selection, to its next task state | [`\t`]([[lsg/Keymap/Backslash-t]]) | `Ctrl-Enter` |
+		  | Mark a task done, or open a done task again | [`\d`]([[lsg/Keymap/Backslash-d]]) | A click on the checkbox |
+		  | Set a block's priority | [`\a`]([[lsg/Keymap/Backslash-a]]), [`\b`]([[lsg/Keymap/Backslash-b]]), [`\c`]([[lsg/Keymap/Backslash-c]]) | `/A` |
+		  | Set a block's heading, or each selected block's | [`\H`]([[lsg/Keymap/Backslash-Shift-h]]), or `2\H` for heading 2 | The bullet's heading menu |
+		  | Paste the clipboard's image into `assets/` with a link | [`\i`]([[lsg/Keymap/Backslash-i]]) | `Ctrl-v` |
 		  | Undo the last change in this buffer | `u` | `Ctrl-z` |
 		- A rename writes the renamed files at once and leaves the other changed files unsaved, so run `:wall` after it. A merge deletes a file that `u` cannot bring back; commit the garden before you merge.
 	- ## Edit the outline
 		- | Task | LazyVim | In Logseq |
 		  | --- | --- | --- |
-		  | Start a new block | `o`, or Enter in insert mode | Enter |
+		  | Start a new block | [`o`]([[lsg/Keymap/o]]), or Enter in insert mode | Enter |
 		  | Add a line to the current block | `Shift-Enter` in insert mode, or `Alt-Enter` | Shift+Enter |
-		  | Indent or outdent a block with its children | `Tab`, `Shift-Tab` in insert mode | `Tab`, `Shift-Tab` |
-		  | Move a block with its children down or up | `Alt-j`, `Alt-k` | `Mod-Shift-Down`, `Mod-Shift-Up` |
+		  | Indent or outdent a block with its children | [`Tab`]([[lsg/Keymap/Tab]]), [`Shift-Tab`]([[lsg/Keymap/Shift-Tab]]) in insert mode | `Tab`, `Shift-Tab` |
+		  | Move a block with its children down or up | [`Alt-j`]([[lsg/Keymap/Alt-j]]), [`Alt-k`]([[lsg/Keymap/Alt-k]]) | `Mod-Shift-Down`, `Mod-Shift-Up` |
 		  | Continue the block on a new line | Enter, then `Ctrl-u`, in insert mode | `Shift+Enter` |
 		  | Delete, copy or select a block with its children | `daO`, `yaO`, `vaO`, O for outline | `Esc`, then `Backspace`, `Mod-c` or `Shift-Up` |
 		  | Delete, copy or select a block without its children | `diO`, `yiO`, `viO` | |
 		  | Line up a table's columns | Save with `:w`, or `<Space>cf` | |
-		  | Turn lining up tables on save off or on | `<Space>uP`, P for page | |
+		  | Turn lining up tables on save off or on | [`<Space>uP`]([[lsg/Keymap/Space-u-Shift-p]]), P for page | |
 		- Saving a page lines up the columns of each Markdown table and leaves every other line as you wrote it, tabs included. Logseq saves a table as you typed it, so this is a LazyVim addition. Outside Neovim, `lsg fmt` lines up the tables of a whole garden, and `lsg fmt --check` lists the ones that need it, for a pre-commit hook or CI.
 	- ## Fold the outline
 		- | Task | LazyVim | In Logseq |
 		  | --- | --- | --- |
-		  | Close, open or toggle the block under the cursor | `zc`, `zo`, `za`, or click the line number | Click the bullet's arrow |
-		  | Close or open every block | `zM`, `zR` | `t o` |
-		  | Show only the block under the cursor and its children | `\z` (zoom) | Click the bullet, or `Alt+Right` |
-		  | Zoom out to the parent block, or to the whole page | `\Z` | `Alt+Left` |
+		  | Close, open or toggle the block under the cursor | [`zc`]([[lsg/Keymap/zc]]), [`zo`]([[lsg/Keymap/zo]]), [`za`]([[lsg/Keymap/za]]), or click the line number | Click the bullet's arrow |
+		  | Close or open every block | [`zM`]([[lsg/Keymap/z-Shift-m]]), [`zR`]([[lsg/Keymap/z-Shift-r]]) | `t o` |
+		  | Show only the block under the cursor and its children | [`\z`]([[lsg/Keymap/Backslash-z]]) (zoom) | Click the bullet, or `Alt+Right` |
+		  | Zoom out to the parent block, or to the whole page | [`\Z`]([[lsg/Keymap/Backslash-Shift-z]]) | `Alt+Left` |
 		- A fold key or a click writes `collapsed:: true` on a block with children that it closes, and removes it from one it opens, so Logseq shows the same folds after you save.
 		- A zoom hides the lines above and below the block in folds, and the fold above shows the page and the block's parents, as Logseq's breadcrumb does. Edits go straight to the page, and the zoom belongs to the window, so a split can show the whole page beside it.
 	- ## Review flashcards
 		- | Task | LazyVim | In Logseq |
 		  | --- | --- | --- |
-		  | Pick a deck and review its due cards | `\f` | `g f` |
+		  | Pick a deck and review its due cards | [`\f`]([[lsg/Keymap/Backslash-f]]) | `g f` |
 		  | Review one deck, or every card | `:Lsg cards [[deck]]`, `:Lsg cards All` | Switch to |
 		  | Show the answer, then the clozes | `s` | `s` |
 		  | Score Forgotten, Took a while, Remembered | `f`, `t`, `r` | `f`, `t`, `r` |
