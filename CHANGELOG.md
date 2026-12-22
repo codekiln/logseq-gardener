@@ -9,9 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.172](https://github.com/codekiln/logseq-gardener/compare/v0.0.171...v0.0.172) - 2026-12-22
 
-### Added
-
-- *(lsp)* replace a block reference with the block's text or an embed (#1484)
+- Added `\rt` to replace the block reference under the cursor with the block's text, and `\re` to replace it with an embed, as Logseq's `mod+shift+r` and its menu on a reference do, with `:Lsg replace text` and `:Lsg replace embed` from the command line (#1484)
+- Added the code actions `Replace with text` and `Replace with embed` on a block reference to `lsg lsp`, so any editor's code action menu lists them (#1484)
 
 ## [0.0.171](https://github.com/codekiln/logseq-gardener/compare/v0.0.170...v0.0.171) - 2026-12-22
 
