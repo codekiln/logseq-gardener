@@ -42,7 +42,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				  ```
 			- The grey text isn't in the file: the file holds only the reference. Logseq draws the block's text in place of the reference ([`block.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/block.cljs#L877-L885)), so when you change the plan in the journal, the person's page shows the new plan. That's why I reference a block instead of copying its text: I write the plan once, in the journal of the day I made it, and every page that references it stays up to date.
 		- ### 3. Read the referenced block and go to it
-			- The cursor is on the last `)` of the reference. Press `K`, as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/02-Follow-a-Link-and-Come-Back]]. A window opens under the cursor with the block's page, today's journal, in your graph's date format, the block's text and how many places reference it:
+			- The cursor is on the last `)` of the reference. Press `K`, as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/02-Follow-a-Link-and-Come-Back]]. A window opens under the cursor. Its first line is the block's page, today's journal, written in your graph's date format. Under it are the block's text and how many places reference the block:
 				- ```text
 				  2026-12-22
 
