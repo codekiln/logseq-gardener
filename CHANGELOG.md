@@ -9,9 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.173](https://github.com/codekiln/logseq-gardener/compare/v0.0.172...v0.0.173) - 2026-12-22
 
-### Added
-
-- *(nvim)* zoom into a block and out again with \z and \Z (#1489)
+- Added `\z` and `:Lsg zoom` to show only the block under the cursor and its children, as Logseq's bullet click and `Alt-Right` do, and `\Z` and `:Lsg zoom out` to zoom back out (#1489)
 
 ## [0.0.172](https://github.com/codekiln/logseq-gardener/compare/v0.0.171...v0.0.172) - 2026-12-22
 
