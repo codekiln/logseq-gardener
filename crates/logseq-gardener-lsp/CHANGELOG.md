@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.174](https://github.com/codekiln/logseq-gardener/compare/v0.0.173...v0.0.174) - 2026-12-22
+
+### Added
+
+- *(nvim)* check and uncheck a task with \d, as Logseq's checkbox does (#1498)
+
 ## [0.0.172](https://github.com/codekiln/logseq-gardener/compare/v0.0.171...v0.0.172) - 2026-12-22
 
 ### Added

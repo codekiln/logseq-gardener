@@ -39,7 +39,7 @@ The repository root SHALL be a Neovim plugin: `lua/lsg/` holds its modules, `plu
 
 ### Requirement: The Lsg command
 
-`:Lsg` SHALL take the subcommands `journal`, `page`, `hierarchy`, `unlinked`, `status`, `ref`, `embed`, `task`, `priority`, `heading`, `image`, `preview` and `zoom`, and `:Lsg <Tab>` SHALL list them. `:Lsg` SHALL take a line range, which only `ref`, `embed`, `task`, `priority` and `heading` use. Each SHALL run its server command in the current buffer's `logseq_gardener` client:
+`:Lsg` SHALL take the subcommands `journal`, `page`, `hierarchy`, `unlinked`, `status`, `ref`, `embed`, `task`, `done`, `priority`, `heading`, `image`, `preview` and `zoom`, and `:Lsg <Tab>` SHALL list them. `:Lsg` SHALL take a line range, which only `ref`, `embed`, `task`, `done`, `priority` and `heading` use. Each SHALL run its server command in the current buffer's `logseq_gardener` client:
 
 - `journal [day]` runs `lsg.openJournal` with the day, `today` when none is given, and the current buffer's URI. The day is `today`, `tomorrow`, `yesterday`, `next`, `previous` or a date.
 - `page [name]` runs `lsg.openPage` with the name. With no name, it types `:Lsg page ` on the command line, as `<localleader>p` does, and the person types the name there. The command line completes names with the server's `lsg.pageNames` answer for the text typed so far.
@@ -48,6 +48,7 @@ The repository root SHALL be a Neovim plugin: `lua/lsg/` holds its modules, `plu
 - `unlinked` runs `lsg.unlinkedReferences` with the current buffer's URI and puts the answer in the quickfix list, or says there are none.
 - `ref` and `embed` run `lsg.blockReference` at the cursor, or with a line range, and put the reference, or the embed, in the unnamed register and the system clipboard. For a range, the unnamed register holds the references as whole lines and the embeds as characters.
 - `task` runs `lsg.cycleTask` at the cursor, or with a line range from the start of its first line to the start of the line after its last.
+- `done` runs `lsg.toggleTaskDone` at the cursor, or with a line range as `task` does.
 - `priority {A,B,C}` runs `lsg.setPriority` with the letter, at the cursor or with a line range.
 - `heading [1-6|auto|none]` runs `lsg.setHeading` with the heading, at the cursor or with a line range. With no heading, it asks for one with `vim.ui.select`, which lists `H1` to `H6`, `Auto` and `None`, as Logseq's heading menu does.
 - `image` runs `lsg.assetLink` and pastes the clipboard's image, as `Paste the clipboard's image into the page` says.
@@ -69,7 +70,7 @@ Any other subcommand in a buffer with no `logseq_gardener` client SHALL say so a
 #### Scenario: Complete the subcommands
 
 - **WHEN** a user types `:Lsg ` and presses Tab
-- **THEN** the completion lists `journal`, `page`, `hierarchy`, `unlinked`, `status`, `ref`, `embed`, `task`, `priority`, `heading`, `image`, `preview` and `zoom`
+- **THEN** the completion lists `journal`, `page`, `hierarchy`, `unlinked`, `status`, `ref`, `embed`, `task`, `done`, `priority`, `heading`, `image`, `preview` and `zoom`
 
 #### Scenario: Outside a Logseq graph
 
@@ -103,6 +104,7 @@ When the `logseq_gardener` client attaches to a buffer, the plugin SHALL set the
 | `ir`, `ar` | operator-pending, visual | select the link under the cursor |
 | `iO`, `aO` | operator-pending, visual | select the Logseq block under the cursor alone, or with its children |
 | `<localleader>t` | normal, visual | `:Lsg task` |
+| `<localleader>d` | normal, visual | `:Lsg done` |
 | `<localleader>a`, `<localleader>b`, `<localleader>c` | normal, visual | `:Lsg priority A`, `B`, `C` |
 | `<localleader>H` | normal, visual | `:Lsg heading`, which asks for the heading; with a count from 1 to 6, `:Lsg heading` with that level |
 | `<localleader>i` | normal | `:Lsg image` |
@@ -112,17 +114,17 @@ When the `logseq_gardener` client attaches to a buffer, the plugin SHALL set the
 
 When which-key is installed, the plugin SHALL name the group at `<localleader>` `logseq` and the group at `<localleader>j` `journal` and the group at `<localleader>y` `copy` in that buffer. The description of `<localleader>t` SHALL name the task markers of both of Logseq's workflows, `TODO` or `LATER`, `DOING` or `NOW`, and `DONE`, so it is true whichever workflow `:preferred-workflow` sets and a search for "todo" or "task" in LazyVim's keymap picker finds the key. The option `keys` SHALL map each action name to a key, and `false` SHALL leave that key unset. A buffer without the client SHALL have none of these keys.
 
-In visual mode, `<localleader>yr`, `<localleader>ye` and `<localleader>H` SHALL act on the lines of the selection, as `<localleader>t` does.
+In visual mode, `<localleader>yr`, `<localleader>ye`, `<localleader>d` and `<localleader>H` SHALL act on the lines of the selection, as `<localleader>t` does.
 
 #### Scenario: Keys in a Logseq page
 
 - **WHEN** the client attaches to `pages/Recipes.md` in LazyVim, whose `maplocalleader` is `\`
-- **THEN** `\jj`, `\t`, `]j`, `\i` and `\v` are mapped in that buffer, with the descriptions `Today's journal`, `Next task state (TODO/LATER, DOING/NOW, DONE)`, `Next journal`, `Paste clipboard image` and `View page in browser`
+- **THEN** `\jj`, `\t`, `\d`, `]j`, `\i` and `\v` are mapped in that buffer, with the descriptions `Today's journal`, `Next task state (TODO/LATER, DOING/NOW, DONE)`, `Check or uncheck task (DONE)`, `Next journal`, `Paste clipboard image` and `View page in browser`
 
 #### Scenario: Change and remove keys
 
-- **WHEN** `setup` runs with `keys = { journal_today = "<localleader>d", task = false }`
-- **THEN** a Logseq graph buffer maps `\d` to today's journal, and leaves `\jj` and `\t` unmapped
+- **WHEN** `setup` runs with `keys = { journal_today = "<localleader>T", task = false }`
+- **THEN** a Logseq graph buffer maps `\T` to today's journal, and leaves `\jj` and `\t` unmapped
 
 #### Scenario: A Markdown file outside a Logseq graph
 
@@ -461,6 +463,20 @@ In a Logseq page, `mise run nvim:lazyvim-check` SHALL check that LazyVim's keyma
 
 - **WHEN** the check types `/t` after the bullet of a new page and accepts the first item
 - **THEN** the first item was `TODO` and the line reads `- TODO `
+
+### Requirement: Neovim checks or unchecks a task
+
+`\d`, for done, and `:Lsg done` SHALL run `lsg.toggleTaskDone` on the block under the cursor, or on the lines of a visual selection, so one key does what a click on Logseq's checkbox does. The page `lsg/How-To/Edit-a-Logseq-Graph-in-Neovim` SHALL give `:Lsg done` and its key, and say which markers it writes and when the server changes nothing. `mise run lsp:nvim-check` SHALL run `:Lsg done` on `- TODO Ideas` in the fixture garden and fail unless the line reads `- DONE Ideas`, and a second run writes `- LATER Ideas`, the fixture garden's first marker.
+
+#### Scenario: Run the check
+
+- **WHEN** a contributor runs `mise run lsp:nvim-check`
+- **THEN** the output reports that `:Lsg done` wrote `- DONE Ideas` and then `- LATER Ideas`, and the task exits with status 0
+
+#### Scenario: Finish the tasks of a selection
+
+- **WHEN** the user selects three `TODO` blocks with `V2j` and types `\d`
+- **THEN** each of the three blocks reads `DONE`
 
 ### Requirement: Fold keys write the fold to the page
 
