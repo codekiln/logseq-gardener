@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.161](https://github.com/codekiln/logseq-gardener/compare/v0.0.160...v0.0.161) - 2026-12-22
+
+### Added
+
+- *(nvim)* review a Logseq flashcard deck from LazyVim (#1428)
+
 ## [0.0.160](https://github.com/codekiln/logseq-gardener/compare/v0.0.159...v0.0.160) - 2026-12-22
 
 - Fixed the fold keys `zc`, `zo`, `za`, `zC`, `zO`, `zA`, `zM` and `zR` all showing the same description in `<leader>sk` and which-key's `z` popup. Each now says what it does, such as `Toggle folds recursively (writes collapsed::)` (#1367)
