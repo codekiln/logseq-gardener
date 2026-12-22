@@ -13,7 +13,7 @@ A research session tried the existing tools on a copy of a real garden and wrote
 | rumdl, rule MD060 | Aligned plain CommonMark tables and found none of the garden's tables, because Logseq tables sit inside bullets |
 | A short prototype that reads Logseq's Markdown | Aligned every ragged table, left code untouched, and formatting twice changed nothing |
 
-Each failure comes from a tool that doesn't read Logseq's Markdown: fences that open on a bullet, `~~~` fences, `key:: value` lines and tables that start on a bullet. `lsg` already parses all of these with lsdoc, a Rust parser that reads Markdown the same way as mldoc, the parser inside Logseq. The prototype supports building the formatter on that parse.
+Each failure comes from a tool that doesn't read Logseq's Markdown: fences that open on a bullet, `~~~` fences, `key:: value` lines and tables that start on a bullet. `lsg` already parses all of these with lsdoc, a Rust parser that reads Markdown the same way as mldoc, the parser inside Logseq. The prototype avoided these failures by reading bullets and fences itself, with regular expressions written for one garden. lsdoc does the same reading for any page, so the formatter builds on lsdoc.
 
 ### What Logseq does
 
@@ -29,7 +29,7 @@ LazyVim formats through conform.nvim, by way of `LazyVim.format`. `<leader>cf` f
 
 **Goals:**
 
-- Typing a ragged table in a garden page and saving lines the columns up, with nothing in the user's config, in LazyVim and in plain Neovim.
+- A user types a ragged table in a garden page and saves, and the columns line up, with nothing added to their config, in LazyVim and in plain Neovim.
 - Every line outside an aligned table stays as written.
 - Markdown outside a garden keeps LazyVim's behavior.
 - To add a formatter, a developer adds a function to the SDK's `format` module, and `lsg lsp`, `lsg fmt` and the Neovim plugin use it with no other change.
