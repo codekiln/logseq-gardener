@@ -236,7 +236,7 @@ on_page "$lesson04"
 sleep 1
 # Lesson 04, step 5: \/ searches this page alone, and 1\/ searches the book's namespace.
 type_text '\/'
-# The title, Search and the page's long name, is cut short at the left; wait for the empty count.
+# The picker's title is cut short at the left, so wait for its match count, 0/0, which shows before any text is typed.
 await "0/0"
 type_text 'Ctrl-o'
 await "Keymap-and-a-Fold.md:"
