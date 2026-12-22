@@ -53,7 +53,7 @@ see-also:: [[lsg/How-To/Contribute-a-Change]], [[lsg/Ref/Publishing-Cleanup-Veri
 		- ### 5. Open the follow-up pull request
 			- Run `mise run openspec:validate`, `mise run rulesync:check` and `mise run ci`.
 			- Inspect the diff. It holds the selected change's archive move, the synced main specs, and any necessary links or verification records. Unrelated active changes stay as they are.
-			- Submit a separate pull request against `main`. Link the cleanup child with `Closes`, and include the implementation pull request, the exact change name, the starting `main` commit, the affected capabilities, the verification results and the archive path. Run the codekiln-review skill before you hand the pull request to the user.
+			- Submit a separate pull request against `main`. Link the cleanup child with `Closes`, and include the implementation pull request, the exact change name, the starting `main` commit, the affected capabilities, the verification results and the archive path. Before CI runs, review your own diff against the project's [communication style](https://github.com/codekiln/logseq-gardener/blob/main/.rulesync/rules/communication-style.md), with at most one adversarial subagent, and fix what the review finds.
 			- Fetch `origin` before the final review. If `main` has advanced, update the cleanup branch, repeat the comparison for every affected capability, resolve overlaps, and rerun the relevant validation. Reviewers approve the resulting specs and the archive together.
 		- ### 6. Check the result on main
 			- After the cleanup pull request merges, inspect current `main` for the resulting specs and archive before you close any remaining child.
