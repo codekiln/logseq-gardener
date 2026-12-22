@@ -124,7 +124,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]]
 		- 33. Where does the reader read the lesson?
 			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: the book's two parts, Navigate and Write, at the top of this page, with one reading layout for each part on the landing page.
 		- 34. "Weekend Plan" means nothing to a reader
-			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/06-Link-the-Things-You-Keep]], which links a project and a person from today's journal and says why: their pages gather every day that links them.
+			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/06-Link-the-Things-You-Keep]], which links a project and a person from today's journal and says why: `gr` on either page leads back to the day.
 		- 35. Navigation depends on a made-up page
 			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: the book's two parts, Navigate and Write, at the top of this page: Navigate moves around the lesson pages themselves.
 		- 36. "The indent is a tab, as Logseq writes it"

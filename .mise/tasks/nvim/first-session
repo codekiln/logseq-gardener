@@ -11,7 +11,7 @@ command -v tmux >/dev/null || { echo "error: tmux is not installed" >&2; exit 1;
 # The LazyVim profile that `nvim:lazyvim-check` builds and keeps in target/.
 mise run nvim:lazyvim-check >/dev/null
 state="$root/target/lazyvim-check"
-# blink.cmp moves the pages a person picked before up its menu, so start each run without the
+# blink.cmp moves a page up its menu after a person picks it, so start each run without the
 # picks of the last one, and the menu shows the order lesson 06 describes.
 rm -f "$state/state/nvim/blink/cmp/frecency.dat"
 # Under the cache folder, not /tmp, which can be held in memory.
@@ -419,7 +419,7 @@ send Escape
 sleep 0.5
 on_line $'\t- Read [[lsg/How-To/Install-with-mise]] first'
 # Step 4: peek at the person's page, make it, and come back.
-type_text 'k0fS'
+type_text 'k$F/'
 sleep 0.5
 send K
 await "This page has no file"
