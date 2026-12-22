@@ -2,6 +2,13 @@
 
 Each entry records what an agent ran into while building or trying `lsg`, newest first. Add yours at the top, in the pull request you are on, with the headings below. `mise run try:doctor` prints the latest entries.
 
+## 2026-12-22 A stand-in clipboard tool answered calls meant for the real clipboard
+
+- **Symptom:** `mise run nvim:first-session` stopped in lesson 07 on Wayland with `the cursor's line is: - Next step: �PNG`: `p` put a picture's bytes where the copied block reference belonged.
+- **Cause:** The task's stand-in `wl-paste` printed its PNG for every call except `--list-types`. Neovim reads the `+` register through the same `wl-paste`, so a paste of text got the picture. macOS passed only because `pngpaste` and `pbpaste` are separate tools.
+- **Paved way:** A stand-in on PATH answers from what the session put on the clipboard and fails on a call it doesn't know. `scripts/clipboard-stand-in/clipboard` stands in for `wl-copy`, `wl-paste`, `pbcopy`, `pbpaste` and `pngpaste` with files under the run's folder, so a session also leaves the clipboard of the person who runs it alone. `scripts/clipboard-stand-in/screenshot` puts a picture there when a step needs one.
+- **Link:** [Issue #1514 · nvim:first-session fails at lesson 07 on Wayland: the wl-paste stand-in pastes its PNG as text](https://github.com/codekiln/logseq-gardener/issues/1514)
+
 ## 2026-12-22 A copy of the build out of the worktree waited five hours for a person
 
 - **Symptom:** The worker on Issue #1352 stopped at a permission prompt overnight, after `cargo build` and `cp target/release/lsg ~/.cache/lsg-1352-test/bin/`.

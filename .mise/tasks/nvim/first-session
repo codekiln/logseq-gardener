@@ -32,16 +32,20 @@ keep="${usage_keep:-}"
 # LazyVim reads its own folders from XDG_*, and mise would read them too: keep mise on its real
 # folders, so the nvim shim finds its installs and the configs you trusted, and asks nothing.
 mise_dirs="MISE_DATA_DIR='${MISE_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/mise}' MISE_CACHE_DIR='$(mise cache path)' MISE_STATE_DIR='${MISE_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/mise}' MISE_CONFIG_DIR='${MISE_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/mise}'"
-# Lesson 07 pastes an image with \i, which reads the clipboard with pngpaste on macOS and
-# wl-paste on Wayland. A script can't put a picture on the clipboard, so these stand-ins hand
-# the plugin a small PNG, as either tool would after a screenshot.
+# The session copies and pastes text from lesson 06 on, and lesson 07 pastes a picture with \i.
+# Stand-ins for the clipboard tools keep both in files under $work, so the session neither reads
+# nor changes the clipboard of the person who runs it, on Linux and macOS alike, and each tool
+# answers from what the session last put there. scripts/clipboard-stand-in/clipboard says which
+# tools and calls it stands in for.
 mkdir -p "$work/bin"
+for tool in wl-copy wl-paste pbcopy pbpaste pngpaste; do
+  ln -s "$root/scripts/clipboard-stand-in/clipboard" "$work/bin/$tool"
+done
+clipboard="$work/clipboard"
+# A script can't take a screenshot, so lesson 07 puts this small PNG on the clipboard instead.
 printf '%s' 'iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAEElEQVR42mP4z8AARwzEcQCukw/xOF6MEQAAAABJRU5ErkJggg==' \
-  | base64 --decode > "$work/bin/sketch.png"
-printf '#!/bin/sh\ncat "%s"\n' "$work/bin/sketch.png" > "$work/bin/pngpaste"
-printf '#!/bin/sh\nif [ "$1" = --list-types ]; then echo image/png; else cat "%s"; fi\n' "$work/bin/sketch.png" > "$work/bin/wl-paste"
-chmod +x "$work/bin/pngpaste" "$work/bin/wl-paste"
-env_prefix="$mise_dirs WAYLAND_DISPLAY=lsg-first-session PATH='$work/bin':'$root/target/release':\$PATH XDG_CONFIG_HOME='$state/config' XDG_DATA_HOME='$state/data' XDG_CACHE_HOME='$state/cache' XDG_STATE_HOME='$state/state'"
+  | base64 --decode > "$work/sketch.png"
+env_prefix="$mise_dirs WAYLAND_DISPLAY=lsg-first-session LSG_CLIPBOARD_DIR='$clipboard' PATH='$work/bin':'$root/target/release':\$PATH XDG_CONFIG_HOME='$state/config' XDG_DATA_HOME='$state/data' XDG_CACHE_HOME='$state/cache' XDG_STATE_HOME='$state/state'"
 tmux -L "$sock" -f /dev/null new-session -d -s t -x 150 -y 45 -c "$graph" "bash --noprofile --norc"
 send() { tmux -L "$sock" send-keys -t t "$@"; }
 type_text() { tmux -L "$sock" send-keys -t t -l "$1"; }
@@ -716,12 +720,17 @@ to_left_edge
 type_text 'Sketch of the plan: '
 send Escape
 sleep 0.3
+# The clipboard still holds the embed from step 5, so \i warns as the lesson says, until the
+# reader takes a screenshot.
+type_text '\i'
+await "The clipboard holds no image."
+LSG_CLIPBOARD_DIR="$clipboard" "$root/scripts/clipboard-stand-in/screenshot" "$work/sketch.png"
 type_text '\i'
 on_line "- Sketch of the plan: ![image.png](../assets/image_"
 sleep 0.5
 shot 07-6-image
 asset=$(expr 'matchstr(getline("."), "](../assets/\\zs[^)]\\+")')
-cmp -s "$work/bin/sketch.png" "$graph/assets/$asset" || fail "\\i saved no copy of the clipboard's image as assets/$asset"
+cmp -s "$work/sketch.png" "$graph/assets/$asset" || fail "\\i saved no copy of the clipboard's image as assets/$asset"
 # Step 7: save the journal, the person's page and the project's page.
 type_text ':wall'; send Enter
 sleep 1
