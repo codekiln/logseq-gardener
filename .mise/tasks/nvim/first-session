@@ -179,10 +179,25 @@ on_page "Foods___Fruits___Cherry.md"
 sleep 2
 type_text '\u'
 await "03-See-What-Links-Here.md|"
+# Step 3 says the list has two lines, one for each plain-text mention in the lesson.
+await "This one has the name"
+[ "$(nvim --server "$nvim_sock" --remote-expr 'len(getqflist())')" = 2 ] \
+  || fail "the quickfix list should hold the lesson's two mentions of the cherry page"
 send Enter
 on_page "$lesson03"
 on_line "This sentence names Foods/Fruits/Cherry"
-type_text ':cclose'; send Enter
+type_text ']q'
+on_line "This one has the name in lower case"
+type_text '[q'
+on_line "This sentence names Foods/Fruits/Cherry"
+# <Space>xq closes the list, opens it again and closes it once more, as step 3 has the reader do.
+qf_open() { nvim --server "$nvim_sock" --remote-expr 'getqflist({"winid": 0}).winid' 2>/dev/null || echo 0; }
+send Space; type_text 'xq'; sleep 0.5
+[ "$(qf_open)" = 0 ] || fail "<Space>xq should close the quickfix list"
+send Space; type_text 'xq'; sleep 0.5
+[ "$(qf_open)" != 0 ] || fail "<Space>xq should open the quickfix list again"
+send Space; type_text 'xq'; sleep 0.5
+[ "$(qf_open)" = 0 ] || fail "<Space>xq should close the quickfix list"
 type_text '/Fruits]'; send Enter
 sleep 0.5
 send g d
