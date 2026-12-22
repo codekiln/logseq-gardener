@@ -9,9 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.171](https://github.com/codekiln/logseq-gardener/compare/v0.0.170...v0.0.171) - 2026-12-22
 
-### Added
-
-- *(nvim)* copy references and embeds and set headings for every block of a visual selection (#1480)
+- Added `\H` to set a block's heading, or the heading of each block in a visual selection, with `2\H` for heading 2 and `:Lsg heading` from the command line (#1480)
+- Added `\yr` and `\ye` in visual mode, which copy a reference or an embed for each selected block, as Logseq's "Copy block refs" does, so `vaO\yr` copies a block and its children (#1480)
 
 ## [0.0.170](https://github.com/codekiln/logseq-gardener/compare/v0.0.169...v0.0.170) - 2026-12-22
 
