@@ -1,5 +1,6 @@
 //! One module per feature area. Each handler is registered in [`crate::dispatch`].
 
+pub(crate) mod cards;
 pub(crate) mod code_actions;
 pub(crate) mod code_lens;
 pub(crate) mod commands;

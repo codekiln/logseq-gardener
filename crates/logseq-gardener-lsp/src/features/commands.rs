@@ -38,8 +38,8 @@ use serde_json::{Value, json};
 
 use crate::clock;
 use crate::dispatch::{Answer, failed, invalid};
-use crate::features::completion;
 use crate::features::definition::location;
+use crate::features::{cards, completion};
 use crate::server::Server;
 
 pub(crate) const WRITE_BLOCK_ID: &str = "lsg.writeBlockId";
@@ -68,6 +68,9 @@ pub(crate) fn options() -> ExecuteCommandOptions {
             PAGE_NAMES.to_owned(),
             ASSET_LINK.to_owned(),
             LINKS.to_owned(),
+            cards::CARD_DECKS.to_owned(),
+            cards::DECK_CARDS.to_owned(),
+            cards::SCORE_CARD.to_owned(),
         ],
         ..ExecuteCommandOptions::default()
     }
@@ -115,6 +118,9 @@ pub(crate) fn execute_command(
         PAGE_NAMES => page_names(server, params.arguments),
         ASSET_LINK => asset_link(server, params.arguments),
         LINKS => links(server, params.arguments),
+        cards::CARD_DECKS => cards::card_decks(server, params.arguments),
+        cards::DECK_CARDS => cards::deck_cards(server, params.arguments),
+        cards::SCORE_CARD => cards::score_card_command(server, params.arguments),
         command => Err(invalid(format!("lsg lsp has no command {command}"))),
     }
 }
@@ -759,7 +765,7 @@ fn step_answer(step: &TaskStep) -> Value {
 }
 
 /// The URI and version of the buffer the client has open for a file of the garden.
-fn open_buffer(server: &Server, path: &Path) -> Option<(String, i32)> {
+pub(crate) fn open_buffer(server: &Server, path: &Path) -> Option<(String, i32)> {
     server.versions.iter().find_map(|(open_uri, version)| {
         (server.paths.relative_uri(open_uri).as_deref() == Some(path))
             .then(|| (open_uri.clone(), *version))
@@ -845,7 +851,7 @@ fn send_edit(
 
 /// Ask the client to apply edits to one document in one step. The edits carry the buffer's
 /// version when the client has the document open.
-fn send_edits(
+pub(crate) fn send_edits(
     server: &mut Server,
     uri: &str,
     version: Option<i32>,
@@ -879,7 +885,8 @@ fn send_edits(
         }
     };
     server.request::<ApplyWorkspaceEdit>(ApplyWorkspaceEditParams {
-        label: Some(label.to_owned()),
+        // An empty label asks for no message: Neovim prints the label of each edit.
+        label: (!label.is_empty()).then(|| label.to_owned()),
         edit: workspace_edit,
     });
     Ok(())

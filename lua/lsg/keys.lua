@@ -96,6 +96,8 @@ M.actions = {
     "Open the clicked Logseq link",
   },
   image = { "n", cmd("Lsg image"), "Paste clipboard image", "lsg.assetLink" },
+  -- f: flashcards, as Logseq's own `g f` goes to the flashcards.
+  cards = { "n", cmd("Lsg cards"), "Review flashcards", "lsg.cardDecks" },
 }
 
 ---@param client vim.lsp.Client
