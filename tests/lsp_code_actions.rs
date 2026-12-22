@@ -1,6 +1,7 @@
 //! End-to-end tests of the code actions in `lsg lsp`: one creates the file of a page, one
 //! turns a block into a page, one adds a block's nested blocks to a page with a file, and
-//! one writes the right weekday of a planning date.
+//! one writes the right weekday of a planning date, and two replace a block reference with
+//! the block's text or with an embed.
 
 #[path = "lsp/client.rs"]
 mod client;
@@ -59,7 +60,13 @@ fn the_server_advertises_code_actions() {
     let client = Client::start(&garden, Options::default());
     assert_eq!(
         client.initialize_result["capabilities"]["codeActionProvider"],
-        json!({"codeActionKinds": ["quickfix", "refactor", "refactor.extract"]})
+        json!({"codeActionKinds": [
+            "quickfix",
+            "refactor",
+            "refactor.extract",
+            "refactor.inline",
+            "refactor.rewrite",
+        ]})
     );
     assert_eq!(client.shutdown().code(), Some(0));
 }
@@ -579,6 +586,48 @@ fn a_planning_date_with_another_weekday_offers_the_right_one() {
     assert_eq!(
         garden.read(CHORES),
         "- TODO Sow\n  SCHEDULED: <2026-12-04 Fri 10:00 .+1w>\n"
+    );
+    assert_eq!(client.shutdown().code(), Some(0));
+}
+
+#[test]
+fn a_block_reference_offers_to_replace_it_with_text_or_an_embed() {
+    let garden = Garden::copy();
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(PEAR);
+    let text = garden.read(PEAR);
+    let reference = "((66f1a2b0-0000-4000-8000-000000000001))";
+    let found = actions_at(&mut client, &uri, &text, reference, 5);
+    assert_eq!(titles(&found), ["Replace with text", "Replace with embed"]);
+    assert_eq!(found[0]["kind"], "refactor.inline");
+    assert_eq!(found[1]["kind"], "refactor.rewrite");
+    let new_text = |action: &Value| {
+        action["edit"]["documentChanges"][0]["edits"][0]["newText"]
+            .as_str()
+            .unwrap()
+            .to_owned()
+    };
+    // Logseq leaves out the block's properties, such as `id::` and `colour::`.
+    assert_eq!(new_text(&found[0]), "An apple is red or green.");
+    assert_eq!(
+        new_text(&found[1]),
+        "{{embed ((66f1a2b0-0000-4000-8000-000000000001))}}"
+    );
+
+    // The `only` list picks one of them, and plain text offers neither.
+    let at = position_of(&text, reference, 5, client.utf8);
+    let range = json!({"start": at, "end": at});
+    let inline = actions(&mut client, &uri, range.clone(), Some(&["refactor.inline"]));
+    assert_eq!(titles(&inline), ["Replace with text"]);
+    let rewrite = actions(&mut client, &uri, range, Some(&["refactor.rewrite"]));
+    assert_eq!(titles(&rewrite), ["Replace with embed"]);
+    assert!(actions_at(&mut client, &uri, &text, "Compare with", 2).is_empty());
+
+    client.apply_edit(&found[0]["edit"]);
+    assert!(
+        garden
+            .read(PEAR)
+            .contains("- Compare with An apple is red or green..\n")
     );
     assert_eq!(client.shutdown().code(), Some(0));
 }

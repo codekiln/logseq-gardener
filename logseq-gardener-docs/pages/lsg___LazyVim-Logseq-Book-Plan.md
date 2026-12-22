@@ -28,7 +28,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]]
 			- Covers: `[[`, `ar`, `ir`, `]r`, `[r`, `\yl`, `\l`
 		- 07 Tag and Reference Blocks: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/07-Tag-and-Reference-Blocks]]
 			- Practice: reuse a thought in another place.
-			- Covers: `tags::`, `\yr`, `:Lsg ref`, `\ye`, `:Lsg embed`, `\i`, `:Lsg image`
+			- Covers: `tags::`, `\yr`, `:Lsg ref`, `\rt`, `\re`, `:Lsg replace`, `\ye`, `:Lsg embed`, `\i`, `:Lsg image`
 		- 08 Track Tasks (planned)
 			- Practice: keep track of what to do.
 			- Covers: `\t`, `:Lsg task`, `\a`, `\b`, `\c`, `:Lsg priority`, `<Space>uX`

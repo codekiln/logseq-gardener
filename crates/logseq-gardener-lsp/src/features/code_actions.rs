@@ -4,13 +4,16 @@
 //! block with nested blocks, an action that turns the block into a page or adds its nested
 //! blocks to the end of a page that has a file, for a planning date whose weekday names
 //! another day, a quick fix that writes the date's weekday, and for a page name that is not
-//! URL-safe, a quick fix that renames the page to a suggested name.
+//! URL-safe, a quick fix that renames the page to a suggested name. On a block reference,
+//! `Replace with text` puts the block's text in place of `((id))` and `Replace with embed`
+//! writes `{{embed ((id))}}`, as Logseq's menu on a reference offers.
 
 use std::fs;
 use std::path::Path;
 
 use logseq_gardener_sdk::index::{
-    BlockPage, IndexedDocument, NEW_PAGE_TEXT, NewPage, PageId, Problem, ProblemKind, SourceRange,
+    BlockPage, IndexedDocument, NEW_PAGE_TEXT, NewPage, PageId, Problem, ProblemKind, Replacement,
+    SourceRange,
 };
 use logseq_gardener_sdk::url_safe_names::url_safe_name;
 use lsp_types::{
@@ -32,6 +35,8 @@ pub(crate) fn options() -> CodeActionProviderCapability {
             CodeActionKind::QUICKFIX,
             CodeActionKind::REFACTOR,
             CodeActionKind::REFACTOR_EXTRACT,
+            CodeActionKind::REFACTOR_INLINE,
+            CodeActionKind::REFACTOR_REWRITE,
         ]),
         ..CodeActionOptions::default()
     })
@@ -209,6 +214,42 @@ fn write_weekday(
     }))
 }
 
+/// The title of the action that puts a referenced block's text in place of the reference,
+/// as Logseq's menu names it.
+pub(crate) const REPLACE_WITH_TEXT: &str = "Replace with text";
+/// The title of the action that turns a block reference into an embed of the block.
+pub(crate) const REPLACE_WITH_EMBED: &str = "Replace with embed";
+
+/// An action that makes one edit to the request's document.
+fn replace(
+    server: &Server,
+    uri: &Uri,
+    document: &IndexedDocument,
+    title: &str,
+    kind: CodeActionKind,
+    replacement: &Replacement,
+) -> CodeActionOrCommand {
+    let edit = TextDocumentEdit {
+        text_document: OptionalVersionedTextDocumentIdentifier {
+            uri: uri.clone(),
+            version: None,
+        },
+        edits: vec![OneOf::Left(TextEdit {
+            range: server.encoding.range(document, replacement.range),
+            new_text: replacement.text.clone(),
+        })],
+    };
+    CodeActionOrCommand::CodeAction(CodeAction {
+        title: title.to_owned(),
+        kind: Some(kind),
+        edit: Some(WorkspaceEdit {
+            document_changes: Some(DocumentChanges::Edits(vec![edit])),
+            ..WorkspaceEdit::default()
+        }),
+        ..CodeAction::default()
+    })
+}
+
 /// Whether the editor shows an action that cannot run, with the reason.
 fn client_shows_disabled_actions(server: &Server) -> bool {
     server
@@ -283,7 +324,9 @@ pub(crate) fn code_action(
     let files = creates_files(server);
     let creates = files && wanted(only, &CodeActionKind::REFACTOR);
     let extracts = files && wanted(only, &CodeActionKind::REFACTOR_EXTRACT);
-    if !(fixes || creates || extracts) {
+    let inlines = wanted(only, &CodeActionKind::REFACTOR_INLINE);
+    let rewrites = wanted(only, &CodeActionKind::REFACTOR_REWRITE);
+    if !(fixes || creates || extracts || inlines || rewrites) {
         return Ok(Vec::new());
     }
     let uri = params.text_document.uri.as_str();
@@ -342,6 +385,31 @@ pub(crate) fn code_action(
                     turn_into_page(server, &params.text_document.uri, document, &page)
                 }),
         );
+    }
+    if (inlines || rewrites)
+        && let Some(found) = server.index.reference_replacements(&path, range)
+    {
+        let uri = &params.text_document.uri;
+        if inlines {
+            actions.push(replace(
+                server,
+                uri,
+                document,
+                REPLACE_WITH_TEXT,
+                CodeActionKind::REFACTOR_INLINE,
+                &found.text,
+            ));
+        }
+        if rewrites {
+            actions.push(replace(
+                server,
+                uri,
+                document,
+                REPLACE_WITH_EMBED,
+                CodeActionKind::REFACTOR_REWRITE,
+                &found.embed,
+            ));
+        }
     }
     // The page that receives the blocks shows once the editor has applied the merge and the
     // page's file is gone; a merge the person does not choose leaves the file, and nothing shows.
