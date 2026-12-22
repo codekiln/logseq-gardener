@@ -23,4 +23,4 @@ see-also:: [[lsg/Ref/Neovim-Cheat-Sheet]], [[lsg/How-To/Edit-a-Logseq-Graph-in-N
 		  | Queries | Page to come | |
 		  | Assets | Page to come | |
 		  | Flashcards: choose a deck, review and schedule cards, clozes | Partly | [[lsg/Ref/Logseq-Desktop-in-Neovim/Flashcards]] |
-		  | Help: open the handbook and the documentation | Works | [[lsg/Ref/Logseq-Desktop-in-Neovim/Help]] |
+		  | Help: open the handbook and the documentation, and look up a key | Works | [[lsg/Ref/Logseq-Desktop-in-Neovim/Help]] |
