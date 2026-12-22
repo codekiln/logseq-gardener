@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.170](https://github.com/codekiln/logseq-gardener/compare/v0.0.169...v0.0.170) - 2026-12-22
+
+- Fixed `p` and `P` on a new empty block putting the text against the dash, which Logseq doesn't read as a block (#1474)
+
 ## [0.0.169](https://github.com/codekiln/logseq-gardener/compare/v0.0.168...v0.0.169) - 2026-12-22
 
 - Made typing `key:: ` on a page's first block drop the `- `, so `gg`, `O` and `tags:: ` write a page property without `Ctrl-u`, as in Logseq (#1473)
