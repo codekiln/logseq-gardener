@@ -14,11 +14,11 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 		- You'll jump to a heading of a long page, fold and unfold [[lsg/Block]]s the way Logseq does, and zoom into one block.
 	- ## Steps
 		- ### Where you are
-			- In Neovim, on this page, in Normal mode: the bottom left shows `NORMAL`. The tab bar shows `lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___04-Find-a-Page-a-Keymap-and-a-Fold.md`. You came here with `gd` from the end of lesson 03.
+			- In Neovim, on this page, in Normal mode: the bottom left shows `NORMAL`. The tab bar shows `lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___04-Find-a-Page-a-Keymap-and-a-Fold.md`. You came here with [`gd`]([[lsg/Keymap/gd]]) from the end of lesson 03.
 			- Look at the end of this page, under What You've Learned. Each answer is folded: you see the line `Answer` and not the answer under it. You'll unfold one in step 6.
 		- ### 1. Find a keymap by what it does
 			- Press `<Space>sk`, for **s**earch **k**eymaps ([LazyVim's keymaps](https://www.lazyvim.org/keymaps#general)). A picker lists every keymap with its description.
-			- Type `unlinked`. The first row of the list is the keymap `\u`, Unlinked references, from [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/03-See-What-Links-Here]]. Read the row from left to right: `n` is the mode the keymap works in, `\u` is what you press, `<Cmd>Lsg unlinked<CR>` is the command `\u` runs, and `Unlinked references` is the keymap's description.
+			- Type `unlinked`. The first row of the list is the keymap [`\u`]([[lsg/Keymap/Backslash-u]]), Unlinked references, from [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/03-See-What-Links-Here]]. Read the row from left to right: `n` is the mode the keymap works in, `\u` is what you press, `<Cmd>Lsg unlinked<CR>` is the command `\u` runs, and `Unlinked references` is the keymap's description.
 			- Below the list is the preview, which shows the details of that row. In a Neovim at least 120 columns wide, the preview sits to the right of the list instead ([snacks.nvim's picker layouts](https://github.com/folke/snacks.nvim/blob/c3c86b1f7bd0b5da81f04d6a36b137ae50f2f44e/lua/snacks/picker/config/defaults.lua#L128)). In the preview, find `desc = "Unlinked references"`, the description you searched for, and `lhs = "\\u"`, the keys you press.
 			- Press `Esc` twice to close the picker without running `\u`: the first press leaves Insert mode in the picker's search line, and the second closes the picker.
 			- I use `<Space>sk` more than any cheat sheet. When I forget a key, I type what it does, and the picker lists the keymaps whose description matches.
@@ -29,7 +29,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 		- ### 3. Open another page in the same namespace
 			- On the cherry page, press `\P`, the capital of `\p`, for a **P**age with the same **P**arent. The command line opens with `Lsg page Foods/Fruits/`, the cherry page's [[lsg/Namespace]] already typed, and the menu lists the other pages in it.
 			- Type `Ap`, press `Tab` to complete the name of [[Foods/Fruits/Apple]], then Enter. You're on the apple page.
-			- Press `Ctrl-o` twice to come back here, as you did in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/02-Follow-a-Link-and-Come-Back]]: once to the cherry page, and once to this page.
+			- Press [`Ctrl-o`]([[lsg/Keymap/Ctrl-o]]) twice to come back here, as you did in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/02-Follow-a-Link-and-Come-Back]]: once to the cherry page, and once to this page.
 		- ### 4. Jump to a heading of this page
 			- Press `<Space>ss`, for **s**earch **s**ymbols ([LazyVim's LSP keymaps](https://www.lazyvim.org/keymaps#lsp)). A picker lists the blocks of this page, one line for each.
 			- Type `Learned` and press Enter. The cursor is on `## What You've Learned`, near the end of the page. Press `Ctrl-o` to come back.

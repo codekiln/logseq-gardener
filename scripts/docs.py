@@ -378,6 +378,78 @@ def check_keymap_coverage():
     return errors
 
 
+# Each keymap of the book and of the plugin has a page under lsg/Keymap, so a lesson can link a key to what it does
+# (https://github.com/codekiln/logseq-gardener/issues/1513, give each keymap a page under lsg/Keymap). The docs
+# graph keeps page names URL-safe, and Logseq reads `zc` and `zC` as one page name, so a key page spells out each
+# key that is not a lower-case letter or a digit: `<Space>` is Space, `\` is Backslash, `[` and `]` are LeftBracket
+# and RightBracket, `/` is Slash, `<CR>` is Enter, a capital is Shift- and its letter, and `<C-o>` is Ctrl-o.
+# Letters typed in a row stay together, and a hyphen joins the parts: `\jj` is Backslash-jj, `zC` is z-Shift-c.
+KEY_PAGE_PARENT = 'lsg/Keymap'
+KEY_NAMES = {'<space>': 'Space', '<cr>': 'Enter', '<tab>': 'Tab', '\\': 'Backslash', '[': 'LeftBracket',
+             ']': 'RightBracket', '/': 'Slash'}
+KEY_MODIFIERS = {'c': 'Ctrl', 's': 'Shift', 'a': 'Alt'}
+LABELLED_KEY_LINK = re.compile(r'\[`([^`]+)`\]\(\[\[(' + KEY_PAGE_PARENT + r'/[^\]]+)\]\]\)')
+
+
+def key_page(key):
+    """The page under lsg/Keymap for a key written as the book writes it: `gr`, `\\u`, `<Space>sk`, `<S-Tab>`, or
+    `Shift-Tab`, `Ctrl-o` and `Tab` in a sentence."""
+    prose = re.fullmatch(r'(Ctrl|Alt|Shift)-(\S+)', key)
+    if prose:
+        key = f'<{prose[1][0]}-{prose[2]}>'
+    key = {'Tab': '<Tab>', 'Enter': '<CR>'}.get(key, key)
+    parts = []
+    for token in re.findall(r'<[^>]+>|.', key):
+        lower = token.lower()
+        if lower in KEY_NAMES:
+            part = KEY_NAMES[lower]
+        elif re.fullmatch(r'<[csa]-.+>', lower):
+            name = token[3:-1]
+            part = f'{KEY_MODIFIERS[lower[1]]}-{KEY_NAMES.get(f"<{name.lower()}>", name)}'
+        elif token.startswith('<'):
+            part = token[1:-1]
+        elif token.isupper():
+            part = f'Shift-{lower}'
+        else:
+            part = token
+        if parts and re.fullmatch(r'[a-z0-9]+', part) and re.fullmatch(r'[a-z0-9]+', parts[-1]):
+            parts[-1] += part
+        else:
+            parts.append(part)
+    return f'{KEY_PAGE_PARENT}/' + '-'.join(parts)
+
+
+def book_keymaps():
+    """The keymaps on the Covers: lines of the book plan, leaving out commands such as `:Lsg status` and properties
+    such as `tags::`."""
+    blocks, lessons, _ = plan_sections()
+    keys = set()
+    for lesson in lessons:
+        for child in (blocks[i] for i in lesson['children']):
+            line = child['lines'][0][1]
+            if re.match(r'^\t*- Covers:', line):
+                keys.update(span for _, span in code_spans(line)
+                            if not span.startswith(':') and not span.endswith('::'))
+    return keys
+
+
+def check_key_pages():
+    """Each keymap of the book and of the plugin has its page under lsg/Keymap, and a labelled link such as
+    [`gr`]([[lsg/Keymap/gr]]) names the page of the key in its label."""
+    titles = {page_title(page, page_properties(page.read_text(encoding='utf-8'))).lower()
+              for page in (DOCS / 'pages').glob('*.md')}
+    keys = book_keymaps() | {key for key in plugin_keymaps() if not key.startswith(':')}
+    errors = [f'{DOCS}/pages: `{key}` has no key page; add [[{key_page(key)}]], as [[{KEY_PAGE_PARENT}]] says'
+              for key in sorted(keys) if key_page(key).lower() not in titles]
+    for page in sorted((DOCS / 'pages').glob('*.md')):
+        for number, line in lines_outside_code_blocks(page):
+            for key, target in LABELLED_KEY_LINK.findall(line):
+                if key_page(key).lower() != target.lower():
+                    errors.append(f'{page}:{number}: the link on `{key}` goes to [[{target}]]; the key\'s page is '
+                                  f'[[{key_page(key)}]]')
+    return errors
+
+
 # The Logseq Desktop audit: each page under lsg/Ref/Logseq-Desktop-in-Neovim compares Logseq Desktop features with
 # the way to do each one in Neovim, gives its status and links where a reader learns it. docs:check fails when a row
 # has no valid status or no Learn it link, and when the plugin adds a key that no Works or Partly row names. codekiln
@@ -574,7 +646,7 @@ errors = [*check_relative_links([readme, Path('CONTRIBUTING.md'), Path('THIRD_PA
                                 *other_documents]),
           *check_site_links(readme), *check_hidden(documents), *check_kind_tags(), *check_example_pages(), *check_practice_copy_collapsed(),
           *check_recall_answers_collapsed(), *check_where_you_are(), *check_page_names_linked(),
-          *check_rejected_phrases(), *check_drawing_width(), *check_keymap_coverage(), *check_audit_rows()]
+          *check_rejected_phrases(), *check_drawing_width(), *check_keymap_coverage(), *check_key_pages(), *check_audit_rows()]
 if errors:
     raise SystemExit('\n'.join(errors))
 run_commands(readme)
