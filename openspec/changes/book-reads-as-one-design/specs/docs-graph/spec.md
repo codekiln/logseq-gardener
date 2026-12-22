@@ -85,6 +85,20 @@ When a lesson describes what the screen shows, the description SHALL match what 
 - **WHEN** a Write lesson has the reader type `[[` and part of a page name, and [#1194](https://github.com/codekiln/logseq-gardener/issues/1194) is open
 - **THEN** the step says the menu may list words from the page instead of page names, says to type the rest of the name and close it with `]]`, and links #1194
 
+### Requirement: Book drawings fit a half-width window
+
+A reader reads a lesson in a LazyVim window half as wide as the screen, about 86 columns of text on a laptop. In a tutorial page whose title starts with `lsg/Tutorial/Neovim/`, each line of a drawing in a code block SHALL be at most 80 columns wide, counting the outline indent in front of it with a tab as LazyVim's `tabstop` of 2. A line is part of a drawing when, after the indent guides LazyVim shows for nested blocks, it holds a box-drawing character, an arrow or a geometric shape, or lines up words in columns with three or more spaces. `mise run docs:check` SHALL fail, naming the page, the line and its width, when a line of a drawing is wider. A long line of plain text, such as a command or a block's text, wraps without losing its meaning and is not checked.
+
+#### Scenario: A picker drawing wider than the window
+
+- **WHEN** lesson 04 has a code block with a drawing of the Keymaps picker and its preview side by side, 94 columns wide
+- **THEN** `mise run docs:check` fails and names the page, each line of the drawing and its width
+
+#### Scenario: A long command
+
+- **WHEN** a lesson's code block holds a `:vsplit` command with a long path and no drawing
+- **THEN** `mise run docs:check` passes, because the command wraps without losing its meaning
+
 ### Requirement: Book feedback stays answered
 
 The book plan page SHALL keep a ledger of every comment codekiln has made on the book, each with its link and the lesson or rule that answers it. `experiments/neovim-tutorial/book-style.md` SHALL list the phrases codekiln rejected, each with its rewrite rule, and `mise run docs:check` SHALL fail a book page that contains one. A pull request that changes the book SHALL record that its author checked the new text against each ledger entry before it merges.
