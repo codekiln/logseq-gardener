@@ -12,7 +12,10 @@ for _, lhs in pairs(require("lsg").defaults.keys) do
     table.insert(keys, lhs)
   end
 end
-vim.list_extend(keys, require("lsg.fold").keys)
+-- Each fold key comes with its description, as { "zc", "Close fold (writes collapsed::)" }.
+for _, spec in ipairs(require("lsg.fold").keys) do
+  table.insert(keys, spec[1])
+end
 for name in pairs(require("lsg.commands").subcommands) do
   table.insert(keys, ":Lsg " .. name)
 end
