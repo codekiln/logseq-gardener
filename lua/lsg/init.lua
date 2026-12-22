@@ -29,6 +29,9 @@ M.defaults = {
     link_previous = "[r",
     copy_link = "<localleader>yl",
     link_menu = "<localleader>l",
+    -- A click on a link opens it, as Logseq does. Set on the button's release, so a drag that
+    -- starts on a link still selects text.
+    link_click = "<LeftRelease>",
     -- Switches beside LazyVim's own under `<leader>u`. X crosses out: the line through finished
     -- tasks. H: Logseq's highlights. The page counts on namespace pages have no key by default.
     toggle_strikethrough = "<leader>uX",
