@@ -444,11 +444,16 @@ In a Logseq page, `mise run nvim:lazyvim-check` SHALL check that LazyVim's keyma
 
 ### Requirement: Fold keys write the fold to the page
 
-With `fold` on, in a buffer with the `logseq_gardener` client, the plugin SHALL map `zc`, `zo`, `za`, `zC`, `zO`, `zA`, `zM` and `zR` in normal mode for that buffer. Each key SHALL run Neovim's own command with its count. After it, for each block with children whose own fold is visible in the current window, the plugin SHALL write `collapsed:: true` when that fold is closed and remove the block's `collapsed::` line when it is open. A block inside its parent's closed fold, and a block with no fold yet, SHALL keep its line as it is.
+With `fold` on, in a buffer with the `logseq_gardener` client, the plugin SHALL map `zc`, `zo`, `za`, `zC`, `zO`, `zA`, `zM` and `zR` in normal mode for that buffer. Each key SHALL run Neovim's own command with its count. After Neovim's command runs, for each block with children whose own fold is visible in the current window, the plugin SHALL write `collapsed:: true` when that fold is closed and remove the block's `collapsed::` line when it is open. A block inside its parent's closed fold, and a block with no fold yet, SHALL keep its line as it is. Each key SHALL have its own description, which is what the key does followed by `(writes collapsed::)`: `zc` is `Close fold`, `zo` is `Open fold`, `za` is `Toggle fold`, `zC` is `Close folds recursively`, `zO` is `Open folds recursively`, `zA` is `Toggle folds recursively`, `zM` is `Close all folds` and `zR` is `Open all folds`.
 
 The plugin SHALL write the line after the block's first line and the property lines that follow it, indented by the block's indentation plus two spaces, where Logseq 0.10.15 writes it. A block without children SHALL get no line. The edit SHALL be an ordinary buffer edit with its own undo step. Before it runs a key, the plugin SHALL wait up to one second for the server's folding answer to the buffer's current version, so a key pressed right after an edit acts on folds that match the text.
 
 The page `lsg/How-To/Edit-a-Logseq-Graph-in-Neovim` SHALL say which keys write the fold, where the line goes, and that a click in the fold column writes nothing. `mise run lsp:nvim-check` SHALL check each scenario below.
+
+#### Scenario: Each fold key says what it does
+
+- **WHEN** the plugin opens `pages/Recipes.md` with its defaults
+- **THEN** `zA` is described as `Toggle folds recursively (writes collapsed::)`, and no two fold keys share a description
 
 #### Scenario: Close a block with children
 
