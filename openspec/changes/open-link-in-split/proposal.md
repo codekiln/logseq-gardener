@@ -4,7 +4,7 @@ In Logseq Desktop, Shift-click on a link, or `mod+shift+o` with the cursor in it
 
 ## What Changes
 
-- `\v`, a new key named `link_split`, and `:Lsg split` open the page or block of the link under the cursor in a new window to the right, with the cursor in it. A page with no file opens as a new buffer, as go to definition opens it.
+- `\s`, a new key named `link_split`, and `:Lsg split` open the page or block of the link under the cursor in a new window to the right, with the cursor in it. A page with no file opens as a new buffer, as go to definition opens it.
 - A Shift-click on a link, the new key `link_shift_click` on `<S-LeftMouse>`, does the same when the terminal passes Shift-click to Neovim.
 - `\l`, the link menu, offers "Open it in a split beside this page" with its key.
 - The Neovim guide, the cheat sheet and the Links and Pages audit page name the key.

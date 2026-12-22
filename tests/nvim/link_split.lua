@@ -1,4 +1,4 @@
--- `<localleader>v`, `:Lsg split` and a Shift-click open the page or block of the Logseq link under
+-- `<localleader>s`, `:Lsg split` and a Shift-click open the page or block of the Logseq link under
 -- the cursor in a new window to the right, as Logseq's Shift-click opens it in the right sidebar,
 -- on pages/Recipes.md of a copy of the LSP fixture garden. A page with no file opens as a new
 -- buffer. On plain text no window opens. Run by `mise run lsp:nvim-check`.
@@ -97,8 +97,8 @@ local function check()
     reset()
     local lnum, col = find(case[1])
     vim.api.nvim_win_set_cursor(0, { lnum, col + 3 })
-    vim.api.nvim_feedkeys(localleader .. "v", "mx", false)
-    expect_split(localleader .. "v on " .. case[1], case[2])
+    vim.api.nvim_feedkeys(localleader .. "s", "mx", false)
+    expect_split(localleader .. "s on " .. case[1], case[2])
   end
 
   -- `:Lsg split` on a block reference opens the page that holds the block.
@@ -115,11 +115,11 @@ local function check()
   reset()
   lnum, col = find("from the cellar")
   vim.api.nvim_win_set_cursor(0, { lnum, col + 3 })
-  vim.api.nvim_feedkeys(localleader .. "v", "mx", false)
+  vim.api.nvim_feedkeys(localleader .. "s", "mx", false)
   if #vim.api.nvim_tabpage_list_wins(0) ~= 1 then
-    fail(localleader .. "v on plain text opened a window")
+    fail(localleader .. "s on plain text opened a window")
   end
-  say(localleader .. "v on plain text opened no window")
+  say(localleader .. "s on plain text opened no window")
 
   -- A Shift-click on a tag opens its page in a split.
   reset()
