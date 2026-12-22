@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Play the first session of the LazyVim Logseq book in a real terminal: run LazyVim inside tmux on a copy of the docs graph, press the keys of lessons 02 to 09, and check what the screen shows and what the saved files hold"
+#MISE description="Play the first session of the LazyVim Logseq book in a real terminal: run LazyVim inside tmux on a copy of the docs graph, press the keys of lessons 02 to 10, and check what the screen shows and what the saved files hold"
 #USAGE flag "-h --help" help="Show task help"
 #USAGE flag "--keep" help="Leave the tmux session and the graph copy in place"
 set -euo pipefail
@@ -1042,9 +1042,135 @@ send G; sleep 0.5; send k; sleep 0.5
 on_line "? #card"
 send C-w h
 on_page "$today.md"
-type_text ':qa'; send Enter
-sleep 1
 tail -n 18 "$journal" | grep -v 'card-' > "$work/journal-end"
 want_end=$'- {{query (task LATER NOW)}}\n- Keymaps to remember in [[LazyVim]]\n\t- Which keymap marks a task done in one press? #card\n\t\t- `\\d`, for **d**one\n\t- `\\t` makes a block a {{cloze task}} #card\n- {{cards [[LazyVim]]}}'
 [ "$(tail -n 6 "$work/journal-end")" = "$want_end" ] || fail "the journal ends with: $(cat "$work/journal-end")"
 echo "lesson 09: #card, {{cloze}}, {{cards}}, \\f with s, r and f, the card- lines, :Lsg cards and the book's own cards all work"
+
+# The end of lesson 09: :edit! opens lesson 10 in the lesson's window, beside today's journal.
+lesson10=lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___10-Tend-the-Garden.md
+send C-w l
+on_page "$lesson09"
+type_text ":edit! %:h/$lesson10"; send Enter
+on_page "$lesson10"
+send C-w h
+on_page "$today.md"
+echo "lesson 09's ending: :edit! opens lesson 10 in the lesson's window, beside today's journal"
+
+# Lesson 10, step 1: /Person\/ finds the person's link, <Space>cr renames the page, :wall saves.
+send g g; sleep 0.3
+type_text '/Person\/'; send Enter
+sleep 0.5
+line_here_is '- Plan the next step for [[lsg]] with [[Person/Sam-Rivera]]'
+# The lesson draws the ^ under the P of Person, the 41st character.
+[ "$(expr 'col(".")')" = 41 ] || fail "the search left the cursor at column $(expr 'col(".")'), not under the P of Person"
+send Space; sleep 0.3; send c r
+await "New Name"
+await "Person/Sam-Rivera"
+shot 10-1-new-name
+type_text '-Diaz'; send Enter
+line_here_is '- Plan the next step for [[lsg]] with [[Person/Sam-Rivera-Diaz]]'
+[ -e "$graph/pages/Person___Sam-Rivera-Diaz.md" ] || fail "the rename left no pages/Person___Sam-Rivera-Diaz.md"
+[ ! -e "$graph/pages/Person___Sam-Rivera.md" ] || fail "the rename left pages/Person___Sam-Rivera.md in place"
+[ "$(expr '&modified')" = 1 ] || fail "the rename didn't leave the journal changed and unsaved"
+shot 10-1-renamed
+type_text ':wall'; send Enter
+sleep 1
+grep -qF -- '- Plan the next step for [[lsg]] with [[Person/Sam-Rivera-Diaz]]' "$journal" || fail ":wall didn't save the renamed link"
+# Step 2: a first-name page, K, gd, a block, :wall, Ctrl-o, then <Space>cr onto the person's name merges.
+send G; sleep 0.3
+type_text 'o'; sleep 0.5
+to_left_edge
+slowly 'Coffee with [[Sam'
+sleep 0.5
+send Escape; sleep 0.5
+line_here_is '- Coffee with [[Sam]]'
+send K
+await "This page has no file."
+await "1 reference"
+shot 10-2-hover-new
+send Escape; sleep 0.3
+send g d
+on_page "Sam.md"
+type_text 'A'; sleep 0.3
+type_text 'Prefers meetings in the morning'
+send Escape; sleep 0.3
+type_text ':wall'; send Enter
+sleep 1
+[ "$(cat "$graph/pages/Sam.md")" = '- Prefers meetings in the morning' ] || fail "pages/Sam.md holds: $(cat "$graph/pages/Sam.md")"
+send C-o
+on_page "$today.md"
+on_line '[[Sam]]'
+send Space; sleep 0.3; send c r
+await "New Name"
+send C-u; sleep 0.3
+type_text 'Person/Sam-Rivera-Diaz'; send Enter
+line_here_is '- Coffee with [[Person/Sam-Rivera-Diaz]]'
+[ ! -e "$graph/pages/Sam.md" ] || fail "the merge left pages/Sam.md in place"
+type_text ':wall'; send Enter
+sleep 1
+[ "$(tail -n 1 "$graph/pages/Person___Sam-Rivera-Diaz.md")" = '- Prefers meetings in the morning' ] || fail "the person's page ends with: $(tail -n 1 "$graph/pages/Person___Sam-Rivera-Diaz.md")"
+send K
+await "2 references"
+await "Prefers meetings in the morning"
+shot 10-2-merged
+send Escape; sleep 0.3
+# Step 3: daO, O and a link, gd, Vp, :wall, \jj, and :Lsg cards still counts the deck's cards.
+type_text '/^- Keymaps to'; send Enter
+sleep 0.5
+line_here_is '- Keymaps to remember in [[LazyVim]]'
+type_text 'daO'; sleep 0.5
+line_here_is '- {{cards [[LazyVim]]}}'
+type_text 'O'; sleep 0.5
+slowly 'Keymaps to remember are on [[LazyVim/Keymaps'
+sleep 0.5
+send Escape; sleep 0.5
+line_here_is '- Keymaps to remember are on [[LazyVim/Keymaps]]'
+send g d
+on_page "LazyVim___Keymaps.md"
+[ "$(expr 'line("$")')" = 1 ] || fail "the new page has more than its one empty bullet"
+type_text 'V'; sleep 0.3; type_text 'p'; sleep 0.5
+[ "$(expr 'getline(1)')" = '- Keymaps to remember in [[LazyVim]]' ] || fail "the new page starts with: $(expr 'getline(1)')"
+shot 10-3-new-page
+type_text ':wall'; send Enter
+sleep 1
+grep -qF $'\t- Which keymap marks a task done in one press? #card' "$graph/pages/LazyVim___Keymaps.md" || fail "the new page's file holds: $(cat "$graph/pages/LazyVim___Keymaps.md")"
+[ "$(grep -c 'card-next-schedule:: ' "$graph/pages/LazyVim___Keymaps.md")" = 2 ] || fail "the cards' card- lines didn't move to the new page"
+type_text '\jj'
+on_page "$today.md"
+line_here_is '- Keymaps to remember are on [[LazyVim/Keymaps]]'
+type_text ':Lsg cards [[LazyVim]]'; send Enter
+await "The deck holds 2 cards."
+shot 10-3-deck
+send q
+sleep 0.5
+on_page "$today.md"
+# Step 4: Ctrl-/ opens LazyVim's terminal in the graph's folder, lsg rename --dry-run lists the
+# files and writes nothing, and Ctrl-/ hides the terminal again. tmux sends Ctrl-/ as Ctrl-_,
+# which LazyVim maps too.
+send C-_
+await "TERMINAL"
+sleep 1
+type_text 'lsg rename --dry-run Person/Sam-Rivera-Diaz Person/Sam-Rivera'; send Enter
+await "Nothing was written."
+await "pages/Person___Sam-Rivera-Diaz.md -> pages/Person___Sam-Rivera.md"
+shot 10-4-dry-run
+[ -e "$graph/pages/Person___Sam-Rivera-Diaz.md" ] || fail "--dry-run renamed the person's file"
+send C-_
+sleep 1
+on_page "$today.md"
+[ "$(expr 'mode()')" = n ] || fail "Ctrl-/ left Neovim in mode $(expr 'mode()'), not Normal mode"
+# What You've Learned: the lesson's questions are cards.
+send C-w l
+on_page "$lesson10"
+send G; sleep 0.5
+type_text '?#card$'; send Enter
+sleep 0.5
+on_line "? #card"
+send C-w h
+on_page "$today.md"
+type_text ':qa'; send Enter
+sleep 1
+want_end=$'- {{query (task LATER NOW)}}\n- Keymaps to remember are on [[LazyVim/Keymaps]]\n- {{cards [[LazyVim]]}}\n- Coffee with [[Person/Sam-Rivera-Diaz]]'
+[ "$(tail -n 4 "$journal")" = "$want_end" ] || fail "the journal ends with: $(tail -n 4 "$journal")"
+echo "lesson 10: <Space>cr renames and merges, daO, gd and Vp move the cards to their own page, :Lsg cards still counts them, and lsg rename --dry-run writes nothing"

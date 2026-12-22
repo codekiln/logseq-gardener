@@ -99,4 +99,4 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			- Where does a card's next review date go? #card
 			  collapsed:: true
 				- In the `card-next-schedule` line, one of six `card-` lines logseq-gardener writes under the card's first line, as Logseq Desktop does.
-		- Next, in lesson 10, Tend the Garden, you'll rename, merge and split pages as your garden grows. That lesson isn't written yet; [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]] lists the lessons as they're written.
+		- Next you'll rename, merge and split pages as your garden grows. In this lesson's window, run `:edit! %:h/lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___10-Tend-the-Garden.md` to open [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/10-Tend-the-Garden]] in this window, as at the end of [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/08-Track-Tasks]].

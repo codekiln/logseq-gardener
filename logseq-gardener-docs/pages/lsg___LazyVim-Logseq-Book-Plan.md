@@ -35,13 +35,12 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]]
 		- 09 Remember What You Learn: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/09-Remember-What-You-Learn]]
 			- Practice: keep what you want to remember as flashcards, and review each card when it's due.
 			- Covers: `#card`, `{{cloze}}`, `{{cards}}`, `\f`, `:Lsg cards`
-		- 10 Tend the Garden (planned)
+		- 10 Tend the Garden: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/10-Tend-the-Garden]]
 			- Practice: rename, merge and split pages as the garden grows.
-			- Covers: `<Space>cr`
+			- Covers: `<Space>cr`, `lsg rename`, `Ctrl-/`
 	- ## Outside the Book
 		- The book leaves these out for now. Each one links the issue that tracks the work.
 		- `:help lsg`, a help page that lists the commands and keymaps and points to `:Lsg tutorial`. `:Tutor lsg` won't be built: `:Lsg tutorial` opens the lessons as Logseq pages, where the keymaps they practice work. See [Issue #1197 · Take the lsg tutorial inside Neovim with :Tutor lsg, and find it from :help lsg](https://github.com/codekiln/logseq-gardener/issues/1197).
-		- Renaming a page and its links from the command line: lesson 10 will cover `lsg rename` once it is released. See [Issue #1207 · Add lsg rename, so a page and its links can be renamed from the command line](https://github.com/codekiln/logseq-gardener/issues/1207).
 		- Showing an embedded page's blocks in place in Neovim, the way Logseq shows them. See [Issue #1205 · Show a page embed's blocks in place in LazyVim, as Logseq does](https://github.com/codekiln/logseq-gardener/issues/1205).
 		- Switching Logseq's highlights off with `<Space>uH`: a reader needs it only when the yellow distracts, so [lsg/How-To/Edit-a-Logseq-Graph-in-Neovim](https://codekiln.github.io/logseq-gardener/lsg/How-To/Edit-a-Logseq-Graph-in-Neovim/) documents it beside the setting. See [Issue #1363 · Register lsg's display settings as Snacks toggles, so Zen mode can switch them](https://github.com/codekiln/logseq-gardener/issues/1363).
 		- Turning off lining up tables on save with `<Space>uP`: tables line up whenever the reader saves, with no key to learn, so a reader needs the key only to save a table as typed. [lsg/Ref/Neovim-Cheat-Sheet](https://codekiln.github.io/logseq-gardener/lsg/Ref/Neovim-Cheat-Sheet/) documents it. See [Issue #1435 · Align Markdown tables in Logseq pages on save, through lsg lsp formatting](https://github.com/codekiln/logseq-gardener/issues/1435).

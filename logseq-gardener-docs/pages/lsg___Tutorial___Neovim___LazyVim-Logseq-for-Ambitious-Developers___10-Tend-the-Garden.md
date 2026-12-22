@@ -1,0 +1,90 @@
+tags:: [[Diataxis/Tutorial]]
+see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[lsg/Ref/Neovim-Cheat-Sheet]], [[lsg/Ref/Logseq-Desktop-in-Neovim/Links-and-Pages]]
+
+- # Tutorial: Tend the Garden
+	- ## What You'll Create
+		- The person's page from [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/06-Link-the-Things-You-Keep]] under a new name, with every link to it changed; a second page about the same person, merged into it; and the flashcards from [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/09-Remember-What-You-Learn]] moved out of today's [[lsg/Journal]] onto a page of their own, with a link left where they were.
+	- ## Prerequisites
+		- [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/09-Remember-What-You-Learn]] is done, and it ended with today's journal in the left window and this lesson in the right one.
+	- ## Learning Goals
+		- You'll change a page's name when the name stops fitting, and every link to the page follows, so nothing in your garden points at the old name.
+		- You'll fold two pages about the same thing into one when you find you've been writing in both.
+		- You'll give a topic a page of its own when it outgrows the page it started on, and leave a link where it was.
+	- ## Steps
+		- ### Where you are
+			- In Neovim, in your graph's folder, with today's journal in the left window and this lesson in the right one. Press `Ctrl-w h` (Vim) to move to the left window, in Normal mode: the bottom left of the screen shows `NORMAL`. If it shows `INSERT`, press `Esc`. The journal ends with the cards and the deck you wrote in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/09-Remember-What-You-Learn]]. Under each card, logseq-gardener wrote six `card-` lines, left out here:
+				- ```text
+				  - Keymaps to remember in [[LazyVim]]
+				  │ - Which keymap marks a task done in one press? #card
+				  │ │ - `\d`, for **d**one
+				  │ - `\t` makes a block a {{cloze task}} #card
+				  - {{cards [[LazyVim]]}}
+				  ```
+			- If your screen shows something else, quit with `:qa` (Vim) and open the two windows again:
+				- ```sh
+				  cd ~/path/to/your-graph
+				  nvim pages/your-page.md
+				  ```
+				- In Neovim, run `:vertical Lsg tutorial 10` (logseq-gardener), then `:setlocal winfixbuf` (Neovim), then press `Ctrl-w h` (Vim) and [`\jj`]([[lsg/Keymap/Backslash-jj]]) (logseq-gardener) to open today's journal.
+		- ### 1. Rename a page
+			- A page's name is the guess you made on the day you first linked it, and some guesses don't last. Rename the person's page you started in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/06-Link-the-Things-You-Keep]]: give it the person's full name, or fix a spelling. If the name is right as it is, add something to it anyway, such as a surname, and rename it back at the end of the lesson. In the practice graph, Sam has told you their full surname, so `Person/Sam-Rivera` becomes `Person/Sam-Rivera-Diaz`.
+			- Press `gg` (Vim) to go to the top of the journal, type `/Person\/` and press Enter, Vim's search ([`:help /`](https://vimhelp.org/pattern.txt.html#%2F)). The cursor goes to the first link to a page under `Person/`, in the block you wrote in lesson 06. If your journal links another person first, press `n` (Vim) until the cursor reaches the person whose page you made:
+				- ```text
+				  - Plan the next step for [[lsg]] with [[Person/Sam-Rivera]]
+				                                          ^
+				  ```
+			- Press [`<Space>cr`]([[lsg/Keymap/Space-cr]]) (LazyVim), for **c**ode **r**ename ([LazyVim's keymaps](https://www.lazyvim.org/keymaps#lsp)). In code, it renames a variable everywhere the code uses it; in a garden, it renames the page under the cursor. A box titled `New Name` opens in the middle of the screen, with the page's name in it and the cursor after the name, in Insert mode. Type the change, `-Diaz` in the practice graph, and press Enter.
+			- The link now reads `[[Person/Sam-Rivera-Diaz]]`. logseq-gardener changed every link to the page in your graph, along with tags, embeds and property values that name it, and renamed the page's file to `pages/Person___Sam-Rivera-Diaz.md`, the way Logseq renames a page ([`page.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/page.cljs#L618-L643)). It changed the open pages without saving them: in the tab bar, a dot after the journal's file name, such as `2026_12_22.md`, marks changes that aren't saved yet. Run `:wall` (Vim) to save every changed page, as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/05-Capture-and-Nest-a-Thought]].
+			- `<Space>cr` works on any link to the page, on a tag such as `#project`, and on the page's own text. A rename takes the pages under the name along, as Logseq's does: renaming `Person` to `People` would rename `Person/Sam-Rivera-Diaz` to `People/Sam-Rivera-Diaz`. The cursor is still inside the person's link; you'll use the new name in step 2.
+		- ### 2. Merge two pages about one thing
+			- On a busy day I link a person by their first name, such as `[[Sam]]`, and a week later the first-name page holds notes that belong on the person's page. Make such a page now, and then fold it into the person's page.
+			- Press `G` (Vim) to go to the last line, and [`o`]([[lsg/Keymap/o]]) (logseq-gardener) to start a new block below it. When the new bullet is indented, press [`Shift-Tab`]([[lsg/Keymap/Shift-Tab]]) (logseq-gardener) until it reaches the left edge. Type `Coffee with [[` and the person's first name, such as `Coffee with [[Sam`. mini.pairs types the closing `]]`, as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/06-Link-the-Things-You-Keep]], and the completion menu lists pages whose names contain those letters. Press `Esc` to close the menu and go back to Normal mode. The cursor is on the last letter of the name.
+			- Press [`K`]([[lsg/Keymap/Shift-k]]), as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/02-Follow-a-Link-and-Come-Back]]. The window says `This page has no file.` and `1 reference`: no page has this name yet but the link you just typed. If the window shows a page with blocks, your graph already uses the name for something else; press `Esc`, type `cir` to change the name inside the brackets, as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/06-Link-the-Things-You-Keep]], and try another, such as the first name and the first letter of the surname.
+			- Press `Esc` to close the window, then [`gd`]([[lsg/Keymap/gd]]) to open the new page. Press `A` (Vim) after its empty bullet and type `Prefers meetings in the morning`. Press `Esc`, and run `:wall` to save the new page to its file, `pages/Sam.md`. The merge moves the blocks it finds in that file, so save before you merge. Press [`Ctrl-o`]([[lsg/Keymap/Ctrl-o]]) to come back to the journal, with the cursor inside `[[Sam]]`.
+			- Press `<Space>cr`. In the `New Name` box, press `Ctrl-u` (Vim) to delete the name ([`:help i_CTRL-U`](https://vimhelp.org/insert.txt.html#i_CTRL-U)), type the person's page name as step 1 left it, `Person/Sam-Rivera-Diaz` in the practice graph, and press Enter.
+			- Another page already has that name, so logseq-gardener merges the two, as Logseq does when you rename a page to a name in use ([`page.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/page.cljs#L568-L616)). The block `Prefers meetings in the morning` moved to the end of the person's page, the file `pages/Sam.md` is gone, and the line in the journal reads `- Coffee with [[Person/Sam-Rivera-Diaz]]`. Run `:wall` to save the journal and the person's page.
+			- Press `K` to see the result. The window shows `2 references`, for the two journal blocks that link the person, and under a line, the blocks of the person's page, which end with `- Prefers meetings in the morning`. Press `Esc` to close the window.
+		- ### 3. Give a topic a page of its own
+			- The cards from [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/09-Remember-What-You-Learn]] are a topic that grows: each day I learn a keymap, I add a card. A journal is the place for the day, so I move a topic that keeps growing to a page of its own, and leave a link in the journal where it started. That's how I split a page.
+			- Type `/^- Keymaps to` and press Enter. The cursor goes to the line `- Keymaps to remember in [[LazyVim]]`. Press `daO` to cut the block with the cards under it: [`aO`]([[lsg/Keymap/a-Shift-o]]) (logseq-gardener) takes a block with its children, as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/05-Capture-and-Nest-a-Thought]], and `d` is Vim's delete, which keeps what it deletes for `p` to put back ([`:help quote_quote`](https://vimhelp.org/change.txt.html#quote_quote)). The cursor is now on `- {{cards [[LazyVim]]}}`.
+			- Press `O` (Vim) to start a new block above it, and type `Keymaps to remember are on [[LazyVim/Keymaps`. The `LazyVim/` in front puts the new page in the `LazyVim` [[lsg/Namespace]], as `Person/` did in lesson 06. Press `Esc` to close the menu and go back to Normal mode:
+				- ```text
+				  - Keymaps to remember are on [[LazyVim/Keymaps]]
+				  - {{cards [[LazyVim]]}}
+				  ```
+			- Press `gd` to open the new page. It shows one empty bullet. Press `V` (Vim) to select that line, and `p` (Vim) to put the blocks you cut in its place ([`:help v_p`](https://vimhelp.org/change.txt.html#v_p)). The page now starts with `- Keymaps to remember in [[LazyVim]]`, with both cards and their `card-` lines under it. Run `:wall` to save the journal and the new page, `pages/LazyVim___Keymaps.md`.
+			- Press [`\jj`]([[lsg/Keymap/Backslash-jj]]) to go back to today's journal, as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/05-Capture-and-Nest-a-Thought]]. The cursor is back on `- Keymaps to remember are on [[LazyVim/Keymaps]]`. I press `\jj` here because `Ctrl-o` would take two presses: the paste added a jump, so the first `Ctrl-o` goes to the top of the new page.
+			- The cards still belong to the deck: they sit under a block that links `[[LazyVim]]`, wherever that block is. Type `:Lsg cards [[LazyVim]]` and press Enter, as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/09-Remember-What-You-Learn]]. The window says `The deck holds 2 cards.`, and the cards come due on the days their `card-` lines say, because the lines moved with them. Press `q` to close the window.
+			- **Not yet:** Logseq moves a block to another page in one move: you drag its bullet onto a block of that page, such as one open in the right sidebar ([`block.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/block.cljs#L2659-L2671)); Neovim can't yet move a block to a page you pick with one keymap. See [Issue #1546 · Move a block with its children to another page in one step, as dragging it does in Logseq](https://github.com/codekiln/logseq-gardener/issues/1546).
+		- ### 4. Rename from the command line
+			- `lsg rename` does what `<Space>cr` does, from a shell. I use it when I rename pages in a script, or rename a page I have no link to in front of me, such as a namespace. Press `Ctrl-/` (LazyVim, snacks.nvim) to open a terminal in your graph's folder ([LazyVim's keymaps](https://www.lazyvim.org/keymaps#general)). I have no mnemonic for `Ctrl-/`; it's the key LazyVim gives its terminal.
+			- Type `lsg rename --dry-run`, the person's page name as it is now, and the name it had before step 1, and press Enter. In the practice graph:
+				- ```sh
+				  lsg rename --dry-run Person/Sam-Rivera-Diaz Person/Sam-Rivera
+				  ```
+			- `--dry-run` lists the files the rename would change and writes nothing. Your path and file names differ from these:
+				- ```text
+				  Renaming "Person/Sam-Rivera-Diaz" to "Person/Sam-Rivera" would change 2 files in /home/you/path/to/your-graph: 1 renamed, 0 deleted. Nothing was written.
+				  journals/2026_12_22.md
+				  pages/Person___Sam-Rivera-Diaz.md -> pages/Person___Sam-Rivera.md
+				  ```
+			- Without `--dry-run`, `lsg rename` changes the files on disk, and merges two pages the way `<Space>cr` does. While Neovim has the graph open, I rename with `<Space>cr`, which changes the open pages too; I run `lsg rename` without `--dry-run` when Neovim isn't open on the graph. `lsg rename help` lists what else it changes, such as the favorites in `logseq/config.edn`.
+			- Press `Ctrl-/` again to hide the terminal and go back to the journal.
+		- ### 5. Keep the changes
+			- `:wall` saved each change, so the new name, the merged page and the cards' new page are on disk. Keep them. If you added something to the person's name only for practice, rename it back now: put the cursor inside the person's link, press `<Space>cr`, press `Ctrl-u`, type the old name, press Enter, and run `:wall`. In the practice graph, everything goes when you delete the copy, as [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/05-Capture-and-Nest-a-Thought]] says.
+	- ## What You've Learned
+		- You can now tend a garden as it grows. [`<Space>cr`]([[lsg/Keymap/Space-cr]]) renames the page under the cursor, its file and every link to it, and `:wall` saves the pages it changed. Renaming a page to a name another page has merges the two: the blocks go to the end of the other page, and the renamed page's file goes away. To give a topic its own page, cut it with `daO`, link the new page where it was, and put the blocks there with `Vp`. `lsg rename --dry-run` shows what a rename would change from a terminal, which `Ctrl-/` opens in your graph's folder.
+		- Press `Ctrl-w l` (Vim) to move to this lesson's window. Answer from memory, then press `za` (Vim) on a question to check, as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/04-Find-a-Page-a-Keymap-and-a-Fold]]. Each question is a flashcard in the deck of [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]]. `za` changes this page, so run `:edit!` (Vim) when you've checked them.
+			- How do you rename a page and every link to it? #card
+			  collapsed:: true
+				- Put the cursor on a link to the page, or on the page, and press `<Space>cr` (LazyVim), for **c**ode **r**ename. Then run `:wall` to save the pages it changed.
+			- How do you merge two pages about the same thing? #card
+			  collapsed:: true
+				- Save both, then rename one of them to the other's name with `<Space>cr`. Its blocks go to the end of the other page, and its file goes away.
+			- How do you move a block, with the blocks under it, to a new page and leave a link behind? #card
+			  collapsed:: true
+				- `daO` cuts the block, a new block links the new page, `gd` opens the page, `Vp` puts the blocks in place of its empty bullet, and `:wall` saves both pages.
+			- How do you see which files a rename would change, without changing them? #card
+			  collapsed:: true
+				- Run `lsg rename --dry-run OLD NEW` in a terminal in your graph's folder, which `Ctrl-/` (LazyVim) opens.
+		- This is the last lesson of the book. Keep [[lsg/Ref/Neovim-Cheat-Sheet]] open beside Neovim while the keymaps settle in, and review the book's deck with `\f` when its cards come due. [[lsg/Ref/Logseq-Desktop-in-Neovim]] lists what else Logseq's app does and how to do each thing in Neovim.
