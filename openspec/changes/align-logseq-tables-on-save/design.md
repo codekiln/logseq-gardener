@@ -73,6 +73,8 @@ Each column is as wide as its widest cell, at least three characters, so a separ
 
 In a buffer with the `lsg` client, the plugin adds a `BufWritePre` autocommand that asks the `lsg` client alone to format the buffer, when the new `format` option is on. `format` defaults to `true`. The switch `lsg_format`, on `<leader>uP` (P for page), flips it while Neovim runs, as `lsg_highlight` does for highlights.
 
+`<leader>uP` sits under `<leader>u` beside LazyVim's own switches, as `.claude/rules/logseq-to-lazyvim.md` asks for a display switch, and LazyVim and its extras map no `<leader>uP`; `mise run nvim:lazyvim-check` checks that. LazyVim's `<leader>uf` and `<leader>uF` already switch LazyVim's own format on save, which the plugin keeps off in graph buffers, so reusing either would make one key mean two things. P for page names what gets formatted, and fits the later formatters that join the same switch.
+
 The hook doesn't read `vim.b.autoformat`. That variable stays `false` in graph buffers under `keep_format`, so LazyVim's own save hook runs no Markdown formatter there, and a user's `FileType` autocommand that sets `vim.b.autoformat = false` for Markdown changes nothing for gardens. The issue's acceptance tests ask for both cases.
 
 Alternative: set `vim.b.autoformat = true` when the client attaches and let LazyVim's save hook run conform, routed to `lsg`. It overrides a setting the user made on purpose, and it breaks again whenever Neovim reads the file afresh, because `FileType` runs again after the client attached. It also does nothing in Neovim without LazyVim.

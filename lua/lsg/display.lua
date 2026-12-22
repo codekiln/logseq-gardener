@@ -83,7 +83,8 @@ function M.attach(client, buf, config)
   end
   if config.keep_format then
     -- LazyVim's switch for formatting on save in one buffer. Its Markdown extra formats with
-    -- `markdownlint-cli2 --fix`, which replaces Logseq's tabs with spaces.
+    -- `markdownlint-cli2 --fix`, which replaces Logseq's tabs with spaces. `lsg.format` formats
+    -- the page with `lsg lsp` on save from its own `format` option instead.
     vim.b[buf].autoformat = false
   end
 end
