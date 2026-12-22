@@ -222,6 +222,25 @@ reset({ "- Apple", "  id:: 1234" })
 vim.api.nvim_win_set_cursor(0, { 2, 0 })
 type_keys("A<CR>tags:: fruit<Esc>")
 expect({ "- Apple", "  id:: 1234", "  tags:: fruit" }, "Enter at the end of id::")
+-- A property typed on the page's first block becomes a page property, without its `- `, as
+-- Logseq writes the first block when its first line holds `:: `.
+reset({ "- Ada wrote the first program." })
+type_keys("ggOtags:: [[Person]]<Esc>")
+expect({ "tags:: [[Person]]", "- Ada wrote the first program." }, "gg O tags:: [[Person]]")
+type_keys("u")
+expect({ "- Ada wrote the first program." }, "u after gg O tags:: [[Person]]")
+reset({ "-" })
+type_keys("ggAalias:: Countess<Esc>")
+expect({ "alias:: Countess" }, "alias:: typed on a lone -")
+-- On a later block, or later in a block's text, `:: ` stays a block's text.
+reset({ "- Ada", "- Babbage" })
+type_keys("GOtype:: person<Esc>")
+expect({ "- Ada", "- type:: person", "- Babbage" }, "O type:: on the second block")
+reset({ "- Ada" })
+type_keys("ggOwrite tags:: here<Esc>")
+expect({ "- write tags:: here", "- Ada" }, "gg O with :: later in the text")
+io.stdout:write("tags:: typed on the first block drops its - and becomes a page property\n")
+
 -- `=` leaves an empty block with children as it is.
 reset({ "- Apple", "-", "\t- Pear" })
 vim.api.nvim_win_set_cursor(0, { 1, 0 })

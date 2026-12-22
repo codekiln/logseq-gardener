@@ -773,6 +773,51 @@ function M.attach(buf)
       return global_put(key)
     end, { buffer = buf, expr = true, remap = true, desc = key == "p" and "Put after" or "Put before" })
   end
+  -- A property typed on the page's first block makes it the page's properties, so `key:: ` at the
+  -- start of that block's line drops the line's `- `. Logseq 0.10.15 writes the first block of a
+  -- page without its `-` when the block's first line holds `:: `, and reads the lines before the
+  -- first `-` as the page's properties:
+  -- https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/modules/file/core.cljs#L34-L46
+  -- lsg acts only when the line starts with a key, so `:: ` typed later in a block's text stays.
+  -- The dash goes as the person types the space after `::`. Neovim skips `TextChangedI` while keys
+  -- are still waiting, as in a macro or `.`, so leaving insert mode checks the lines it changed.
+  local group = vim.api.nvim_create_augroup("lsg-page-property-" .. buf, { clear = true })
+  local function drop_dash(top, bottom)
+    local lines = vim.api.nvim_buf_get_lines(buf, 0, bottom, false)
+    local first
+    for i, line in ipairs(lines) do
+      if line:match("%S") then
+        first = i
+        break
+      end
+    end
+    if not first or first < top or not lines[first]:match("^%- [^%s:]+:: ") then
+      return
+    end
+    local cursor = vim.api.nvim_win_get_cursor(0)
+    vim.api.nvim_buf_set_lines(buf, first - 1, first, false, { lines[first]:sub(3) })
+    if cursor[1] == first then
+      vim.api.nvim_win_set_cursor(0, { first, math.max(cursor[2] - 2, 0) })
+    end
+  end
+  vim.api.nvim_create_autocmd("TextChangedI", {
+    group = group,
+    buffer = buf,
+    callback = function()
+      local lnum = vim.fn.line(".")
+      drop_dash(lnum, lnum)
+    end,
+  })
+  vim.api.nvim_create_autocmd("InsertLeave", {
+    group = group,
+    buffer = buf,
+    callback = function()
+      local top, bottom = vim.fn.line("'["), vim.fn.line("']")
+      if top > 0 and bottom >= top then
+        drop_dash(top, bottom)
+      end
+    end,
+  })
   -- In Logseq, Enter at the end of a block starts a new block: the block's first child when the
   -- block has children (see `M.indentexpr`), and its next sibling otherwise. Enter inside a block
   -- splits it. Neovim's Markdown ftplugin keeps `- ` to a list item's first line
