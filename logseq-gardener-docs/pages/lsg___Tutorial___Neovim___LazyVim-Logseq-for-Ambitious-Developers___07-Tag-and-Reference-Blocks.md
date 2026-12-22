@@ -80,7 +80,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				- ```text
 				  - Sketch of the plan: ![image.png](../assets/image_1797916245513_0.png)
 				  ```
-			- That's the file name and the link Logseq writes when you paste a picture there, so Logseq Desktop shows the picture in the block. In LazyVim you see the link. `:Lsg image` (logseq-gardener) does what `\i` does.
+			- Logseq Desktop names the file and writes the link the same way when you paste a picture into a block, so Logseq Desktop shows your picture in this block. In LazyVim you see the link. `:Lsg image` (logseq-gardener) does what `\i` does.
 			- If a warning at the top right says `No clipboard tool found`, install `pngpaste` on macOS, `wl-clipboard` on Wayland or `xclip` on X11, and press `\i` again. If it says `The clipboard holds no image.`, the clipboard still holds the embed you copied in step 5: take the screenshot again and press `\i`.
 		- ### 7. Save every page you changed
 			- Type `:wall` (Vim) and press Enter to save every page you changed in this lesson: the journal, with its new `id::` line and the block with the picture, the person's page and the project's page, as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/05-Capture-and-Nest-a-Thought]]. The picture was saved when you pressed `\i`.
