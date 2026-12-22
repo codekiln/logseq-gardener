@@ -132,6 +132,8 @@ M.actions = {
     end,
     "Open the clicked Logseq link",
   },
+  -- Writes a Markdown link from the selection, as Logseq's `mod+l` does. `:` adds the `'<,'>`.
+  link_selection = { "x", ":Lsg link<cr>", "Link the selection" },
   link_split = { "n", cmd("Lsg split"), "Open link in a split beside" },
   -- The `<LeftMouse>` first puts the cursor where the Shift-click landed, in place of Neovim's own
   -- Shift-click, which extends a selection.

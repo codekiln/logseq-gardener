@@ -427,4 +427,60 @@ function M.step(forward)
   select_span(link.row, link.first, link.last_row, link.last)
 end
 
+-- Whether `text` is one link that Logseq's `mod+l` puts in a link's target: a URL with a scheme
+-- and `://`, a `[[page]]` reference or a `((block))` reference.
+local function is_target(text)
+  return text:match("^%a[%w+.%-]*://%S+$") ~= nil
+    or (text:match("^%[%[.+%]%]$") ~= nil and not text:sub(3, -3):find("]]", 1, true))
+    or (text:match("^%(%(.+%)%)$") ~= nil and not text:sub(3, -3):find("))", 1, true))
+end
+
+-- Writes a Markdown link as Logseq's `mod+l` does and starts Insert mode where the other half
+-- goes. With `range`, as `:'<,'>Lsg link` gives it, the link takes the last visual selection:
+-- selected text becomes its label, and a selected URL, page or block reference its target. With
+-- no range, `[]()` goes after the cursor.
+---@param range? integer the command's range count
+---@param line1? integer
+---@param line2? integer
+function M.from_selection(range, line1, line2)
+  local row, col = unpack(vim.api.nvim_win_get_cursor(0))
+  if not range or range == 0 then
+    local line = vim.api.nvim_get_current_line()
+    local at = line == "" and 0 or col + #vim.fn.matchstr(line:sub(col + 1), ".")
+    vim.api.nvim_buf_set_text(0, row - 1, at, row - 1, at, { "[]()" })
+    vim.api.nvim_win_set_cursor(0, { row, at + 1 })
+    vim.cmd.startinsert()
+    return
+  end
+  local first, last = vim.fn.getpos("'<"), vim.fn.getpos("'>")
+  if first[2] == 0 or first[2] < line1 or last[2] > line2 then
+    vim.notify("Select the text to link first", vim.log.levels.WARN)
+    return
+  end
+  if vim.fn.visualmode() ~= "v" or first[2] ~= last[2] then
+    vim.notify("Select text on one line to make it a link", vim.log.levels.WARN)
+    return
+  end
+  local lnum = first[2]
+  local line = vim.fn.getline(lnum)
+  local start = first[3] - 1
+  -- The end mark is on the last character's first byte, or past the line after `v$`.
+  local stop = math.min(last[3], #line)
+  stop = stop + math.max(#vim.fn.matchstr(line:sub(stop), ".") - 1, 0)
+  if stop <= start then
+    vim.notify("Select the text to link first", vim.log.levels.WARN)
+    return
+  end
+  local selected = line:sub(start + 1, stop)
+  local text, cursor
+  if is_target(selected) then
+    text, cursor = "[](" .. selected .. ")", start + 1
+  else
+    text, cursor = "[" .. selected .. "]()", start + #selected + 3
+  end
+  vim.api.nvim_buf_set_text(0, lnum - 1, start, lnum - 1, stop, { text })
+  vim.api.nvim_win_set_cursor(0, { lnum, cursor })
+  vim.cmd.startinsert()
+end
+
 return M
