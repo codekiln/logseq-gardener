@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.171](https://github.com/codekiln/logseq-gardener/compare/v0.0.170...v0.0.171) - 2026-12-22
+
+### Added
+
+- *(nvim)* copy references and embeds and set headings for every block of a visual selection (#1480)
+
 ## [0.0.165](https://github.com/codekiln/logseq-gardener/compare/v0.0.164...v0.0.165) - 2026-12-22
 
 ### Added
