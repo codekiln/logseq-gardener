@@ -4,6 +4,7 @@ import argparse
 import json
 import os
 import re
+import unicodedata
 from pathlib import Path
 import subprocess
 import urllib.error
@@ -246,16 +247,20 @@ def code_spans(line):
     return re.findall(r'(`+)(.+?)\1', line)
 
 
-def lines_outside_code_blocks(page):
-    """The page's lines outside fenced code blocks, as (line number, text)."""
+def lines_by_code_block(page):
+    """The page's lines, other than fence lines, as (line number, text, whether the line is in a code block)."""
     fence = None
     for number, line in enumerate(page.read_text(encoding='utf-8').splitlines(), 1):
         mark = re.match(r'^[\t ]*(?:- )?(`{3,}|~{3,})', line)
         if mark:
             fence = None if fence and mark.group(1).startswith(fence) else (fence or mark.group(1))
             continue
-        if fence is None:
-            yield number, line
+        yield number, line, fence is not None
+
+
+def lines_outside_code_blocks(page):
+    """The page's lines outside fenced code blocks, as (line number, text)."""
+    return ((number, line) for number, line, in_code in lines_by_code_block(page) if not in_code)
 
 
 def page_names():
@@ -278,6 +283,38 @@ def check_page_names_linked():
                 if span.strip().lower() in names:
                     errors.append(f'{page}:{number}: write the page `{span}` as the link [[{span}]], not in '
                                   f'code formatting')
+    return errors
+
+
+# A reader reads a lesson in a half-width LazyVim window: 93 columns on a laptop screen, about 86 after the line
+# numbers and sign column. A drawing in a code block that is wider than that wraps and falls apart (issue #1519).
+# 80 is also the width `gqq` wraps a block to in a page of a graph. A tab counts as LazyVim's tabstop, 2.
+DRAWING_WIDTH = 80
+TABSTOP = 2
+# A line draws when, after the indent guides LazyVim shows for nested blocks, it holds a box-drawing character, an
+# arrow or a shape, or lines words up in columns with three or more spaces. A long line of plain text, such as a
+# command or a block's text, wraps without losing its meaning, so the check leaves it alone.
+INDENT_GUIDES = re.compile(r'^[\s│]*')
+DRAWS = re.compile(r'[\u2190-\u21ff\u2500-\u257f\u25a0-\u25ff]|\S {3,}\S')
+
+
+def display_width(line):
+    return sum(2 if unicodedata.east_asian_width(char) in 'WF' else 1 for char in line.expandtabs(TABSTOP))
+
+
+def check_drawing_width():
+    """In a Neovim tutorial, a code block line that draws fits in a half-width LazyVim window, counting the outline
+    indent in front of it."""
+    errors = []
+    for page, _ in neovim_tutorials():
+        for number, line, in_code in lines_by_code_block(page):
+            if not in_code:
+                continue
+            width = display_width(line)
+            if width > DRAWING_WIDTH and DRAWS.search(INDENT_GUIDES.sub('', line)):
+                errors.append(f'{page}:{number}: this drawing is {width} columns wide, counting a tab as {TABSTOP}, '
+                              f'and wraps in a half-width window; make it fit in {DRAWING_WIDTH} or describe the '
+                              f'screen in a sentence')
     return errors
 
 
@@ -536,7 +573,7 @@ errors = [*check_relative_links([readme, Path('CONTRIBUTING.md'), Path('THIRD_PA
                                 *other_documents]),
           *check_site_links(readme), *check_hidden(documents), *check_kind_tags(), *check_example_pages(), *check_practice_copy_collapsed(),
           *check_recall_answers_collapsed(), *check_where_you_are(), *check_page_names_linked(),
-          *check_rejected_phrases(), *check_keymap_coverage(), *check_audit_rows()]
+          *check_rejected_phrases(), *check_drawing_width(), *check_keymap_coverage(), *check_audit_rows()]
 if errors:
     raise SystemExit('\n'.join(errors))
 run_commands(readme)
