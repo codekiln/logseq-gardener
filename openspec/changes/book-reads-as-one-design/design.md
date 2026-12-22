@@ -92,7 +92,7 @@ What a lesson says the screen shows is what `nvim:first-session` checks. When a 
 
 codekiln flagged "The indent is a tab, as Logseq writes it" in #1191 on 2026-12-18 and found it unchanged on 2026-12-19. Two things stop that from happening again:
 
-- **A feedback ledger.** The book plan page gets a section that lists every comment codekiln has made on the book, with its link and the lesson and rule that answer it. Before a book pull request merges, the author reads each ledger entry against the new text and records the check in the pull request. `.rulesync/rules/priorities.md`, which every agent reads before it writes a lesson, links the ledger. The author does this check in the self-review before CI, which also checks the diff against the communication style and `book-style.md`, with at most one adversarial subagent.
+- **A feedback ledger.** The book plan page gets a section that lists every comment codekiln has made on the book, with its link and the lesson and rule that answer it. Before CI runs on a book pull request, the author reads each ledger entry against the new text and records the check in the pull request. `.rulesync/rules/priorities.md`, which every agent reads before it writes a lesson, links the ledger. The same self-review checks the diff against the communication style and `book-style.md`, with at most one adversarial subagent.
 - **Rejected phrases.** `book-style.md` gets a list of phrases codekiln rejected, each with the rewrite rule. `scripts/docs.py` fails a book page that contains one. A rule that can't be matched as a phrase, such as "never refer to earlier work by description alone", stays in the ledger and the style guide.
 
 ### 10. Answers to codekiln's comments

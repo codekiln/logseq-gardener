@@ -33,7 +33,7 @@ codekiln set this priority on 2026-12-19, after seeing how many pull requests we
 
 codekiln gives feedback on merged, released work, so a pull request keeps moving without them.
 
-- Before you push for CI, review your own diff against [Communication style](communication-style.md), with at most one adversarial subagent, and fix what the review finds. A book pull request also gets the checks the book section above lists.
+- Before you push for CI, review your own diff against [Communication style](communication-style.md), with at most one adversarial subagent, and fix what the review finds. For a book pull request, also check the text against every Feedback Ledger entry and `book-style.md`, and record the ledger check, as the book section above says.
 - When a review comment questions design or behavior, take the option you recommend, and record the choice and the reason in the pull request's description.
 - Merge once no review thread is open and CI passes.
 - When codekiln gives feedback on merged work, open a new issue for it that links to where codekiln wrote it.
@@ -41,7 +41,7 @@ codekiln gives feedback on merged, released work, so a pull request keeps moving
 
 codekiln set this priority on 2026-12-19: "i would prefer to get full drafts, fully merged and released, and then provide feedback on those, rather than hold up the pr process. i want things to move along at a good clip."
 
-codekiln added the self-review before CI on 2026-12-22, when they retired their separate review skill in [codekiln/dotfiles#1013 · Retire the codekiln-review skill](https://github.com/codekiln/dotfiles/issues/1013): its rounds of reviewers and writers put CI in the middle of what should be one agent converging on their style, and used far too much context.
+codekiln added the self-review before CI on 2026-12-22, when they retired their separate review skill in [codekiln/dotfiles#1013 · Retire the codekiln-review skill](https://github.com/codekiln/dotfiles/issues/1013): its rounds of reviewers and writers put CI between rounds, when one agent should keep revising until the diff matches codekiln's style, and the rounds filled the agents' context windows.
 
 ## Keep improving lsg when nothing else is asked
 
