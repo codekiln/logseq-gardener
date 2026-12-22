@@ -563,7 +563,7 @@ shot 07-1-copied
 id=$(expr 'matchstr(getline(line(".") + 1), "^  id:: \\zs\\S\\+$")')
 [ -n "$id" ] || fail "\\yr wrote no id:: line under the plan block; the next line is: $(expr 'getline(line(".") + 1)')"
 [ "$(expr 'getreg("\"")')" = "(($id))" ] || fail "\\yr copied $(expr 'getreg("\"")')"
-# Step 2: paste the reference on the person's page with Ctrl-r ".
+# Step 2: put the reference on the person's page with p.
 type_text '$F/'
 sleep 0.3
 send g d
@@ -572,10 +572,9 @@ sleep 1
 type_text 'Go'
 sleep 0.5
 type_text 'Next step: '
-send C-r
-type_text '"'
-sleep 0.5
 send Escape
+sleep 0.5
+type_text 'p'
 sleep 1
 on_line "- Next step: (($id))"
 await "(($id)) Plan the next"
@@ -641,10 +640,10 @@ sleep 0.5
 type_text 'o'
 sleep 0.5
 to_left_edge
-send C-r
-type_text '"'
-sleep 0.5
 send Escape
+sleep 0.5
+# Escape leaves the lone -, and p puts the embed after the dash and a space.
+type_text 'p'
 sleep 1
 on_line "- {{embed (($id))}}"
 await "{{embed (($id))}} Plan"
@@ -679,4 +678,4 @@ want_person=$'tags:: [[Person]]\n- Works with me on [[lsg]]\n- Next step: (('"$i
 [ "$(cat "$graph/pages/Person___Sam-Rivera.md")" = "$want_person" ] || fail "Person___Sam-Rivera.md holds: $(cat "$graph/pages/Person___Sam-Rivera.md")"
 [ "$(tail -n 1 "$graph/pages/lsg.md")" = "- {{embed (($id))}}" ] || fail "lsg.md ends with: $(tail -n 1 "$graph/pages/lsg.md")"
 [ -e "$graph/pages/Person.md" ] && fail ":wall saved an empty Person.md"
-echo "lesson 07: tags:: completion, \\yr, \\ye, Ctrl-r \" pastes, K, gd and gr on a reference and a tag, \\i and :wall all work"
+echo "lesson 07: tags:: completion, \\yr, \\ye, p puts, K, gd and gr on a reference and a tag, \\i and :wall all work"

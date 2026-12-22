@@ -68,6 +68,32 @@ vim.api.nvim_feedkeys("A--\27", "x", false)
 expect({ "---" }, "typing -- after a lone -")
 say("typing -- after a lone - gave ---")
 
+-- `p` and `P` on the lone `-` that Escape leaves after `o` put the text after a space, in one undo
+-- step, and `.` does the same on the next empty block.
+vim.api.nvim_buf_set_lines(0, 0, -1, false, { "- First" })
+vim.api.nvim_win_set_cursor(0, { 1, 0 })
+vim.fn.setreg("a", "((abc))", "v")
+vim.api.nvim_feedkeys('o\27"ap', "x", false)
+expect({ "- First", "- ((abc))" }, '"ap on the lone - after o and Escape')
+vim.api.nvim_buf_set_lines(0, 2, 2, false, { "-" })
+-- Setting 'undolevels' closes the undo step, as a key typed by hand would.
+vim.o.undolevels = vim.o.undolevels
+vim.api.nvim_feedkeys("j.", "x", false)
+expect({ "- First", "- ((abc))", "- ((abc))" }, ". on the next lone -")
+vim.api.nvim_feedkeys("u", "x", false)
+expect({ "- First", "- ((abc))", "-" }, "u after . on a lone -")
+vim.api.nvim_feedkeys('2"aP', "x", false)
+expect({ "- First", "- ((abc))", "- ((abc))((abc))" }, '2"aP on a lone -')
+-- Off a lone `-`, and with a register of whole lines, `p` does what Neovim's `p` does.
+vim.api.nvim_buf_set_lines(0, 0, -1, false, { "- a", "-" })
+vim.api.nvim_win_set_cursor(0, { 1, 2 })
+vim.api.nvim_feedkeys('"ap', "x", false)
+vim.fn.setreg("b", "- c\n", "V")
+vim.api.nvim_win_set_cursor(0, { 2, 0 })
+vim.api.nvim_feedkeys('"bp', "x", false)
+expect({ "- a((abc))", "-", "- c" }, "p off a lone - and with a linewise register")
+say("p and P on a lone - put the text after a space, and . repeats it")
+
 -- `gd` on a link to a page with no file opens a buffer holding one empty bullet.
 vim.api.nvim_buf_set_lines(0, 0, -1, false, { "- See [[Weekend Plan]]" })
 vim.api.nvim_win_set_cursor(0, { 1, 12 })

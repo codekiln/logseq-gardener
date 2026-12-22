@@ -666,6 +666,55 @@ function M.repeat_indent_outdent()
   indent_outdent_in_normal_mode(state.indent, vim.v.count > 0 and vim.v.count or state.count)
 end
 
+-- What `.` repeats after `p` or `P` on a lone `-`: the register and the count. lsg clears it before
+-- the `g@l` that records the put for `.`, as `repeat_state` does for `o`.
+local put_repeat
+
+-- Put `count` copies of register `reg` as the text of the cursor's block. On a lone `-` the text
+-- goes after a space, as typing does, so `-` with `[[Page]]` becomes `- [[Page]]`. `.` repeats the
+-- put on the next block.
+function M.put_on_bullet(reg, count)
+  local line = vim.api.nvim_get_current_line()
+  if line:match("^%s*%-$") then
+    vim.api.nvim_set_current_line(line .. " ")
+    vim.fn.cursor(vim.fn.line("."), #line + 1)
+  end
+  vim.cmd(("normal! \"%s%sp"):format(reg, count > 0 and count or ""))
+  put_repeat = nil
+  vim.go.operatorfunc = "v:lua.require'lsg.outline'.repeat_put"
+  vim.cmd("normal! g@l")
+  put_repeat = { reg = reg, count = count }
+end
+
+-- The `operatorfunc` that `.` calls after `p` or `P` on a lone `-`. A count given to `.` replaces
+-- the count of the put.
+function M.repeat_put()
+  local state = put_repeat
+  if not state then
+    return
+  end
+  M.put_on_bullet(state.reg, vim.v.count > 0 and vim.v.count or state.count)
+end
+
+-- Returns the keys that run `key`'s global mapping, such as the one LazyVim's yanky.nvim extra
+-- adds, or `key` itself when there is none, so the buffer's `p` and `P` change nothing off a lone
+-- `-`.
+local function global_put(key)
+  for _, map in ipairs(vim.api.nvim_get_keymap("n")) do
+    if map.lhs == key then
+      if map.callback and map.expr == 1 then
+        return map.callback() or ""
+      elseif map.callback then
+        M.global_put_callback = map.callback
+        return "<Cmd>lua require('lsg.outline').global_put_callback()<CR>"
+      elseif map.rhs and map.rhs ~= "" then
+        return map.rhs
+      end
+    end
+  end
+  return key
+end
+
 M.indent_outdent_block = indent_outdent_block
 M.move_block = move_block
 
@@ -712,6 +761,18 @@ function M.attach(buf)
       end
     end,
   })
+  -- `p` and `P` on a lone `-` put the text after a space, as typing does. Escape after `o` leaves
+  -- `-` without the space that `o` wrote, and Neovim's own `p` would put `-[[Page]]`, which Logseq
+  -- doesn't read as a block. Logseq pastes into an empty block's text. Elsewhere, and for a register
+  -- that holds whole lines, the keys do what they do without lsg, yanky.nvim's put included.
+  for _, key in ipairs({ "p", "P" }) do
+    vim.keymap.set("n", key, function()
+      if vim.api.nvim_get_current_line():match("^%s*%-$") and vim.fn.getregtype(vim.v.register) == "v" then
+        return ("<Cmd>lua require('lsg.outline').put_on_bullet(%q, %d)<CR>"):format(vim.v.register, vim.v.count)
+      end
+      return global_put(key)
+    end, { buffer = buf, expr = true, remap = true, desc = key == "p" and "Put after" or "Put before" })
+  end
   -- A property typed on the page's first block makes it the page's properties, so `key:: ` at the
   -- start of that block's line drops the line's `- `. Logseq 0.10.15 writes the first block of a
   -- page without its `-` when the block's first line holds `:: `, and reads the lines before the
