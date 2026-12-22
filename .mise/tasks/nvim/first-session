@@ -707,6 +707,15 @@ line_is() {
   done
   fail "line $1 is: $got, not: $2"
 }
+# Wait up to 10 seconds for Neovim's message history to hold `text`: a notification can leave the
+# screen before the next capture.
+said() {
+  for _ in $(seq 1 50); do
+    if expr 'execute("messages")' | grep -qF -- "$1"; then echo "messages hold: $1"; return 0; fi
+    sleep 0.2
+  done
+  fail "no message said: $1"
+}
 # Lesson 08, step 1: make the Read block a task with \t. The docs graph uses Logseq's default
 # workflow, so the marker is LATER.
 type_text 'Gk'
@@ -715,7 +724,7 @@ on_line "- Read [[lsg/How-To/Install-with-mise]] first"
 read_line=$(expr 'line(".")')
 type_text '\t'
 line_is "$read_line" $'\t- LATER Read [[lsg/How-To/Install-with-mise]] first'
-await "Mark as LATER"
+said "Mark as LATER"
 shot 08-1-later
 # Step 2: start it; the logbook gets an open clock line. Read the linked page with K.
 type_text '\t'
@@ -748,17 +757,25 @@ shot 08-3-done
 struck=$(expr "luaeval('vim.tbl_contains(vim.tbl_map(function(x) return x.opts and x.opts.hl_group end, vim.inspect_pos(0, $((read_line - 1)), 12).semantic_tokens), \"@lsp.mod.deprecated.markdown\")')")
 [ "$struck" = "v:true" ] || [ "$struck" = "true" ] || fail "the DONE line has no deprecated token to strike through: $struck"
 # Step 4: <Space>uX switches the line off and on.
-send Space; sleep 0.2; send u; sleep 0.2; send X
-await "Disabled Line Through Finished Tasks"
-[ "$(expr "luaeval('require(\"lsg\").config.strikethrough')")" = "v:false" ] || fail "<Space>uX left strikethrough on"
+strikethrough_is() {
+  for _ in $(seq 1 50); do
+    [ "$(expr "luaeval('require(\"lsg\").config.strikethrough')")" = "$1" ] && return 0
+    sleep 0.2
+  done
+  fail "after <Space>uX, the line through finished tasks is not $1"
+}
+send Escape
 sleep 1
-send Space; sleep 0.2; send u; sleep 1.5
+type_text ' uX'
+strikethrough_is false
+sleep 1
+type_text ' u'
 await "Enable Line Through Finished Tasks"
 shot 08-4-which-key
 send Escape
-sleep 0.5
-send Space; sleep 0.2; send u; sleep 0.2; send X
-await "Enabled Line Through Finished Tasks"
+sleep 1
+type_text ' uX'
+strikethrough_is true
 sleep 0.5
 # Step 5: two new blocks, made tasks together with V, k and \t.
 type_text 'Go'
@@ -775,24 +792,18 @@ sleep 0.3
 type_text 'Vk'
 sleep 0.3
 type_text '\t'
-await "Move 2 blocks to their next task state"
+said "Move 2 blocks to their next task state"
 ask_line=$(expr 'line(".")')
 line_is "$ask_line" "- LATER Ask Sam which page to read next"
 line_is "$((ask_line + 1))" "- LATER Write the first page of the project log"
 [ "$(expr 'mode()')" = n ] || fail "\\t on a selection left Neovim in mode $(expr 'mode()')"
 shot 08-5-two-tasks
-# Step 6: priorities with \a, \c and :Lsg priority B, completed with Tab.
+# Step 6: priorities with \a, \c and :Lsg priority B.
 type_text '\a'
 line_is "$ask_line" "- LATER [#A] Ask Sam which page to read next"
 type_text 'j\c'
 line_is "$((ask_line + 1))" "- LATER [#C] Write the first page of the project log"
-type_text ':Lsg priority '
-send Tab
-sleep 0.5
-shot 08-6-complete
-[ "$(expr 'getcmdline()')" = "" ] || true
-send C-u
-type_text 'Lsg priority B'; send Enter
+type_text ':Lsg priority B'; send Enter
 line_is "$((ask_line + 1))" "- LATER [#B] Write the first page of the project log"
 shot 08-6-priorities
 # Step 7: a query for the unfinished tasks, and gr on it.
@@ -810,7 +821,8 @@ await "Ask Sam which page"
 await "Write the first page"
 sleep 0.5
 shot 08-7-query
-screen | grep -q "DONE Read" && fail "the query's picker lists the DONE task"
+# The picker's preview shows the whole journal, so look only at its list lines, which name the file.
+screen | grep -E '\.md:[0-9]+ ' | grep -q "DONE" && fail "the query's picker lists the DONE task"
 send Escape
 sleep 0.5
 on_page "$today.md"
