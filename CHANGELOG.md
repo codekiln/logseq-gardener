@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.167](https://github.com/codekiln/logseq-gardener/compare/v0.0.166...v0.0.167) - 2026-12-22
+
+### Added
+
+- *(nvim)* select a Logseq block with or without its children as a text object (#1461)
+
 ## [0.0.166](https://github.com/codekiln/logseq-gardener/compare/v0.0.165...v0.0.166) - 2026-12-22
 
 - Fixed a click in the fold column, or on a line number in LazyVim, folding a block without writing `collapsed:: true`, so Logseq now shows the same folds (#1456)
