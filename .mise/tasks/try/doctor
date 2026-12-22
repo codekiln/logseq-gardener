@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+#MISE description="Say how to build and try a change to lsg from this checkout: check the build, list the paved commands, what stops at a person and why, and the latest lessons from earlier agents. Exits 1 when something needs fixing before a try"
+#USAGE flag "--lessons <count>" default="3" help="How many of the newest lessons to print"
+#USAGE flag "-h --help" help="Show task help"
+set -euo pipefail
+
+root=$(git rev-parse --show-toplevel)
+if [ -n "${usage_help:-}" ]; then mise tasks info try:doctor; exit 0; fi
+paved="$root/.paved/build-and-try"
+bin="$root/target/release/lsg"
+act=0
+ok() { printf '  ok    %s\n' "$1"; }
+note() { printf '  note  %s\n' "$1"; }
+warn() { printf '  warn  %s\n' "$1"; }
+fix() { printf '  fix   %s\n' "$1"; act=1; }
+
+echo "# Build and try lsg from $root"
+echo
+echo "## Checks"
+
+if [ "$(git rev-parse --path-format=absolute --git-dir)" = "$(git rev-parse --path-format=absolute --git-common-dir)" ]; then
+  warn "This is a repository's main checkout, not a worktree. Agents work in a worktree of their own."
+else
+  ok "Working in the worktree on branch $(git branch --show-current)."
+fi
+
+if [ -x "$bin" ]; then
+  ok "The build is at target/release/lsg ($("$bin" version 2>/dev/null || echo 'version unknown'))."
+  newer=$(find "$root/crates" "$root/src" -type f -newer "$bin" 2>/dev/null | head -1 || true)
+  if [ -n "$newer" ]; then
+    fix "The build is older than ${newer#"$root"/}. Run: mise run build:release"
+  fi
+else
+  fix "There is no build at target/release/lsg. Run: mise run build:release"
+fi
+
+target_real=$(cd "$root/target" 2>/dev/null && pwd -P || true)
+if [ -n "$target_real" ] && [ "${target_real#"$root"}" = "$target_real" ]; then
+  note "target/ links to $target_real, Mr Boxington's shared build cache. Run ./target/release/lsg in place; never copy it out."
+fi
+
+free_gib=$(df -Pk "$root" | awk 'NR == 2 { printf "%d", $4 / 1048576 }')
+if [ "$free_gib" -lt 30 ]; then
+  warn "The disk has ${free_gib} GiB free. Mr Boxington frees space by deleting builds, target/release/lsg included. Build right before each try: mise run nvim:try builds first."
+fi
+
+# mise tasks put target/release first on PATH; check what a bare `lsg` runs in the caller's shell.
+caller_lsg=$(PATH="${__MISE_ORIG_PATH:-$PATH}" command -v lsg 2>/dev/null || true)
+if [ -z "$caller_lsg" ]; then
+  note "A bare lsg finds nothing in your shell. Use ./target/release/lsg."
+elif [ "$caller_lsg" != "$bin" ]; then
+  note "A bare lsg in your shell runs $caller_lsg, not this build. Use ./target/release/lsg."
+fi
+
+if [ -d "$root/.try/gardens" ]; then
+  note "Garden copies from earlier tries: $(cd "$root/.try/gardens" && ls | tr '\n' ' ')(mise run nvim:try --fresh replaces one)."
+fi
+
+if [ -f "$paved/README.md" ]; then
+  echo
+  # The paved commands: README.md from its "Commands" heading up to the next heading.
+  awk '/^## Commands/ { on = 1 } on && /^## / && !/^## Commands/ { exit } on' "$paved/README.md"
+fi
+if [ -f "$paved/guards.md" ]; then
+  echo
+  sed -n '/^## /,$p' "$paved/guards.md"
+fi
+if [ -f "$paved/lessons.md" ]; then
+  echo
+  echo "## Latest lessons (all in .paved/build-and-try/lessons.md)"
+  echo
+  awk -v n="${usage_lessons:-3}" '/^## [0-9]{4}-/ { seen++ } seen > n { exit } seen' "$paved/lessons.md"
+  echo
+  echo "Add a lesson to .paved/build-and-try/lessons.md, in the pull request you are on, when a try surprised you."
+fi
+
+exit "$act"
