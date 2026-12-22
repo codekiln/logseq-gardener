@@ -85,7 +85,7 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Ref/Neovim-Cheat-
 			- [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/05-Capture-and-Nest-a-Thought]]: open today's journal or any day's, write a thought, nest a second thought under it, move a thought with what's under it, and keep a long thought in one block.
 			- [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/06-Link-the-Things-You-Keep]]: link a project and a person from today's journal, pick a page's name a part at a time with `[[`, start a page by naming it, and step between links with `]r` and `[r`.
 			- [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/07-Tag-and-Reference-Blocks]]: show a block from today's journal on other pages with `\yr` and `\ye`, tag a page with `tags::`, and paste a screenshot into a block with `\i`.
-			- 08 Track Tasks, planned.
+			- [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/08-Track-Tasks]]: make a block a task and move it from started to done with `\t`, give it a priority with `\a`, `\b` and `\c`, and list the tasks you haven't finished.
 			- 09 Tend the Garden, planned.
 		- [[lsg/LazyVim-Logseq-Book-Plan]] says what each lesson covers. [[lsg/Ref/Neovim-Cheat-Sheet]] is the page to keep open beside Neovim. [[lsg/Ref/Logseq-Desktop-in-Neovim]] lists what Logseq's app does and how to do each thing in Neovim.
 	- ## How The Keymaps Are Grouped
