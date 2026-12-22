@@ -287,15 +287,16 @@ def check_page_names_linked():
 
 
 # A reader reads a lesson in a half-width LazyVim window: 93 columns on a laptop screen, about 86 after the line
-# numbers and sign column. A drawing in a code block that is wider than that wraps and falls apart (issue #1519).
+# numbers and sign column. A drawing in a code block that is wider than that wraps and falls apart
+# (https://github.com/codekiln/logseq-gardener/issues/1519, replace screen drawings that wrap in a half-width window).
 # 80 is also the width `gqq` wraps a block to in a page of a graph. A tab counts as LazyVim's tabstop, 2.
 DRAWING_WIDTH = 80
 TABSTOP = 2
-# A line draws when, after the indent guides LazyVim shows for nested blocks, it holds a box-drawing character, an
+# A line is part of a drawing when, after the indent guides LazyVim shows for nested blocks, it holds a box-drawing character, an
 # arrow or a shape, or lines words up in columns with three or more spaces. A long line of plain text, such as a
 # command or a block's text, wraps without losing its meaning, so the check leaves it alone.
 INDENT_GUIDES = re.compile(r'^[\s│]*')
-DRAWS = re.compile(r'[\u2190-\u21ff\u2500-\u257f\u25a0-\u25ff]|\S {3,}\S')
+DRAWING_MARK = re.compile(r'[\u2190-\u21ff\u2500-\u257f\u25a0-\u25ff]|\S {3,}\S')
 
 
 def display_width(line):
@@ -303,15 +304,15 @@ def display_width(line):
 
 
 def check_drawing_width():
-    """In a Neovim tutorial, a code block line that draws fits in a half-width LazyVim window, counting the outline
-    indent in front of it."""
+    """In a Neovim tutorial, each line of a drawing in a code block fits in a half-width LazyVim window, counting the
+    outline indent in front of it."""
     errors = []
     for page, _ in neovim_tutorials():
         for number, line, in_code in lines_by_code_block(page):
             if not in_code:
                 continue
             width = display_width(line)
-            if width > DRAWING_WIDTH and DRAWS.search(INDENT_GUIDES.sub('', line)):
+            if width > DRAWING_WIDTH and DRAWING_MARK.search(INDENT_GUIDES.sub('', line)):
                 errors.append(f'{page}:{number}: this drawing is {width} columns wide, counting a tab as {TABSTOP}, '
                               f'and wraps in a half-width window; make it fit in {DRAWING_WIDTH} or describe the '
                               f'screen in a sentence')

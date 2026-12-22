@@ -87,7 +87,7 @@ When a lesson describes what the screen shows, the description SHALL match what 
 
 ### Requirement: Book drawings fit a half-width window
 
-A reader reads a lesson in a LazyVim window half as wide as the screen, about 86 columns of text on a laptop. In a tutorial page whose title starts with `lsg/Tutorial/Neovim/`, a code block line that draws SHALL be at most 80 columns wide, counting the outline indent in front of it with a tab as LazyVim's `tabstop` of 2. A line draws when, after the indent guides LazyVim shows for nested blocks, it holds a box-drawing character, an arrow or a geometric shape, or lines up words in columns with three or more spaces. `mise run docs:check` SHALL fail, naming the page, the line and its width, when a drawing line is wider. A long line of plain text, such as a command or a block's text, wraps without losing its meaning and is not checked.
+A reader reads a lesson in a LazyVim window half as wide as the screen, about 86 columns of text on a laptop. In a tutorial page whose title starts with `lsg/Tutorial/Neovim/`, each line of a drawing in a code block SHALL be at most 80 columns wide, counting the outline indent in front of it with a tab as LazyVim's `tabstop` of 2. A line is part of a drawing when, after the indent guides LazyVim shows for nested blocks, it holds a box-drawing character, an arrow or a geometric shape, or lines up words in columns with three or more spaces. `mise run docs:check` SHALL fail, naming the page, the line and its width, when a line of a drawing is wider. A long line of plain text, such as a command or a block's text, wraps without losing its meaning and is not checked.
 
 #### Scenario: A picker drawing wider than the window
 
