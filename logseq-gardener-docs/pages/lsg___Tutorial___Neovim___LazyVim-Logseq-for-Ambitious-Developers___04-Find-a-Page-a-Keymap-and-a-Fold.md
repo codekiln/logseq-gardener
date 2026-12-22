@@ -3,18 +3,19 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 
 - # Tutorial: Find a Page, a Keymap and a Fold
 	- ## What You'll Create
-		- You'll make nothing in this lesson; it ends the Navigate part. You'll open a page by its name, find a keymap by what it does, jump to a heading of a long page, fold the blocks you don't need right now, and zoom into the one you do.
+		- You'll make nothing in this lesson; it ends the Navigate part. You'll open a page by its name, find a keymap by what it does, jump to a heading of a long page, search the text of one namespace, fold the blocks you don't need right now, and zoom into the one you do.
 		- My journal grows every day, and folds are how I keep it readable. I fold what I'm done with, and Logseq and Neovim both open the page with those blocks still folded.
 	- ## Prerequisites
 		- [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/03-See-What-Links-Here]] is done, and its last step opened this page in Neovim.
 	- ## Learning Goals
 		- You'll open any page of the graph by typing part of its name, or another page in the same namespace as the one you're on.
 		- You'll find a keymap when you remember what it does but not its keys.
+		- You'll find every place a word appears in one namespace, such as the lessons of this book, without matches from the rest of the graph.
 		- You'll jump to a heading of a long page, fold and unfold [[lsg/Block]]s the way Logseq does, and zoom into one block.
 	- ## Steps
 		- ### Where you are
 			- In Neovim, on this page, in Normal mode: the bottom left shows `NORMAL`. The tab bar shows `lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___04-Find-a-Page-a-Keymap-and-a-Fold.md`. You came here with `gd` from the end of lesson 03.
-			- Look at the end of this page, under What You've Learned. Each answer is folded: you see the line `Answer` and not the answer under it. You'll unfold one in step 5.
+			- Look at the end of this page, under What You've Learned. Each answer is folded: you see the line `Answer` and not the answer under it. You'll unfold one in step 6.
 		- ### 1. Find a keymap by what it does
 			- Press `<Space>sk`, for **s**earch **k**eymaps ([LazyVim's keymaps](https://www.lazyvim.org/keymaps#general)). A picker lists every keymap with its description.
 			- Type `unlinked`. The first row of the list is the keymap `\u`, Unlinked references, from [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/03-See-What-Links-Here]]. Read the row from left to right: `n` is the mode the keymap works in, `\u` is what you press, `<Cmd>Lsg unlinked<CR>` is the command `\u` runs, and `Unlinked references` is the keymap's description.
@@ -33,20 +34,27 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			- Press `<Space>ss`, for **s**earch **s**ymbols ([LazyVim's LSP keymaps](https://www.lazyvim.org/keymaps#lsp)). A picker lists the blocks of this page, one line for each.
 			- Type `Learned` and press Enter. The cursor is on `## What You've Learned`, near the end of the page. Press `Ctrl-o` to come back.
 			- `<Space>sS`, with a capital `S`, searches the names of every page and journal of the graph instead, in a picker with a preview. I use it when I want to read a page before I open it, and `\p` when I know where I'm going.
-		- ### 5. Fold and unfold blocks
+		- ### 5. Search the text of a namespace
+			- When I remember that a lesson explained `Ctrl-o` but not which lesson, I search the text of the lessons, because `\p` and `<Space>sS` search only the names of pages.
+			- Press `\/` (logseq-gardener). `\/` searches the text of this page and of every page under it in its [[lsg/Namespace]]. To remember it: `/` starts a search in Vim ([`:help /`](https://vimhelp.org/pattern.txt.html#%2F)), and `/` joins the parts of a namespaced name, such as [[lsg/Tutorial]]. A picker opens, titled `Search` and this page's name; in a narrow window the title shows only the end of the name, `04-Find-a-Page-a-Keymap-and-a-Fold`. Type the text `Ctrl-o`, one letter at a time. Each row of the list is a match: the end of the file's name, the line and the column, then the text of the line. Every match is on this page, because no page sits under this one. Press `Esc` twice to close the picker, as in step 1.
+			- Now press `1\/`: `1`, then `\/`. `1\/` drops the last part of this page's name, `04-Find-a-Page-a-Keymap-and-a-Fold`, and searches [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], the book's landing page, and every lesson under it. A larger count drops more parts from the end of the name. The picker's title now ends with `LazyVim-Logseq-for-Ambitious-Developers`. Type the text `Ctrl-o` again. The list now holds matches from the other lessons too, and none from pages outside the book. The search updates as you type, in LazyVim's grep picker ([snacks.nvim's grep](https://github.com/folke/snacks.nvim/blob/c3c86b1f7bd0b5da81f04d6a36b137ae50f2f44e/docs/picker.md#grep)).
+			- Press Enter. Neovim opens the lesson whose name starts the first row, with the cursor on the line that mentions `Ctrl-o`, and the tab bar shows that lesson's file name. Press `Ctrl-o` to come back here.
+			- `:Lsg search` does what `\/` does from the command line, and `:Lsg search Foods` searches the namespace you name, with page names completed as `\p` completes them.
+			- On a project's page I press `\/` instead of `<Space>/`, LazyVim's grep of the whole graph ([LazyVim's snacks.nvim picker keymaps](https://www.lazyvim.org/extras/editor/snacks_picker)). `\/` lists only the project's pages, and `<Space>/` mixes them in with matches from every journal and page I've written.
+		- ### 6. Fold and unfold blocks
 			- Press `G`, then `k`. The cursor is on the folded `Answer` under the last recall question, which asks what `zc` changes besides the window.
 			- Press `zo`, for fold **o**pen. The answer appears, and the line `collapsed:: true` under `Answer` is gone: logseq-gardener removed it from the page. Press `zc`, for fold **c**lose, and the answer folds again. logseq-gardener has written `collapsed:: true` back inside the fold, so the next time the page opens, in Logseq or in Neovim, the answer is folded.
 			- `za` opens a closed fold and closes an open one. I know no mnemonic for its `a`; it's the fold key I use most, because I don't have to check which state the fold is in. A click on the line number beside the block does the same as `za` in LazyVim, and logseq-gardener writes or removes `collapsed:: true` for a click as it does for a key. In Vim, `z` starts every fold command; I picture a sheet of paper folded into a z ([`:help fold-commands`](https://vimhelp.org/fold.txt.html#fold-commands)).
 			- Press `zM`, for fold **m**ore. Every block folds into the line `- # Tutorial: Find a Page, a Keymap and a Fold`, the page's properties fold into the `tags::` line above it, and logseq-gardener writes `collapsed:: true` under the title line. Press `zR`, for fold **r**educe, and every fold in the window opens.
 			- A capital letter makes a fold key work on every level at once: `zO` opens the block under the cursor and every block inside it, and `zC` and `zA` close or toggle every fold around the cursor, up to the block at the top of the page ([`:help zO`](https://vimhelp.org/fold.txt.html#zO)). I rarely want that much folded at once.
 			- You're in the plugin's copy of the docs, so put this page back as it came before you go on: run `:edit!`, which reads the file again and drops your changes ([`:help :edit!`](https://vimhelp.org/editing.txt.html#%3Aedit%21)). The recall answers under What You've Learned are folded again.
-		- ### 6. Zoom into one block
+		- ### 7. Zoom into one block
 			- Press `<Space>ss`, type `Learned` and press Enter, as in step 4. The cursor is on `## What You've Learned`.
 			- Press `\z`, for **z**oom. The window shows only What You've Learned and the blocks under it. One line above it shows the page's name, then `› # Tutorial: Find a Page, a Keymap and a Fold`, the block it sits in, as Logseq's breadcrumb does after you click a bullet or press `Alt-Right` ([Logseq's zoom keys](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/modules/shortcut/config.cljs#L349-L353)). The rest of the page is folded away, and the file hasn't changed. The `z` is the letter every Vim fold key starts with, and a zoom is a fold around everything but one block.
 			- Press `\Z`, the capital, to zoom out one level, as Logseq's `Alt-Left` does. You're zoomed into `# Tutorial: Find a Page, a Keymap and a Fold`, which holds the whole lesson. Press `\Z` again, and the window shows the whole page, properties and all. `:Lsg zoom` and `:Lsg zoom out` do the same from the command line.
 			- I zoom into one heading of a long journal when I want to work on it without the rest scrolling past. Edits in a zoom go straight to the page, and the fold keys work inside it as before. The zoom belongs to the window, so a split beside it can show the whole page.
 	- ## What You've Learned
-		- You can find your way around a garden too big to read from the top. `\p` and `\P` open a page by name, `<Space>sk` finds a keymap by what it does, `<Space>ss` jumps to a heading of the page, the `z` keys fold blocks, keeping Logseq's `collapsed::` up to date, and `\z` and `\Z` zoom into one block and out again.
+		- You can find your way around a garden too big to read from the top. `\p` and `\P` open a page by name, `<Space>sk` finds a keymap by what it does, `<Space>ss` jumps to a heading of the page, `\/` searches the text of one namespace, the `z` keys fold blocks, keeping Logseq's `collapsed::` up to date, and `\z` and `\Z` zoom into one block and out again.
 		- Answer from memory, then press `za` on an `Answer` to check. `za` changes this page the way `zo` does, so run `:edit!` again when you've checked them.
 			- How do you open another page in the same namespace as the one you're on?
 				- Answer
@@ -56,6 +64,10 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				- Answer
 				  collapsed:: true
 					- `<Space>sk`, for **s**earch **k**eymaps.
+			- How do you search the text of every page in the namespace one level above the page you're on?
+				- Answer
+				  collapsed:: true
+					- `1\/`. With a count, `\/` drops that many parts from the end of the page's name, so `1\/` searches the page one level up and every page under it.
 			- What does `zc` change besides the window?
 				- Answer
 				  collapsed:: true
