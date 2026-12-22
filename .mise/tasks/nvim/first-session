@@ -179,10 +179,25 @@ on_page "Foods___Fruits___Cherry.md"
 sleep 2
 type_text '\u'
 await "03-See-What-Links-Here.md|"
+# Step 3 says the list has two lines, one for each plain-text mention in the lesson.
+await "This one has the name"
+[ "$(nvim --server "$nvim_sock" --remote-expr 'len(getqflist())')" = 2 ] \
+  || fail "the quickfix list should hold the lesson's two mentions of the cherry page"
 send Enter
 on_page "$lesson03"
 on_line "This sentence names Foods/Fruits/Cherry"
-type_text ':cclose'; send Enter
+type_text ']q'
+on_line "This one has the name in lower case"
+type_text '[q'
+on_line "This sentence names Foods/Fruits/Cherry"
+# <Space>xq closes the list, opens it again and closes it once more, as step 3 has the reader do.
+qf_open() { nvim --server "$nvim_sock" --remote-expr 'getqflist({"winid": 0}).winid' 2>/dev/null || echo 0; }
+send Space; type_text 'xq'; sleep 0.5
+[ "$(qf_open)" = 0 ] || fail "<Space>xq should close the quickfix list"
+send Space; type_text 'xq'; sleep 0.5
+[ "$(qf_open)" != 0 ] || fail "<Space>xq should open the quickfix list again"
+send Space; type_text 'xq'; sleep 0.5
+[ "$(qf_open)" = 0 ] || fail "<Space>xq should close the quickfix list"
 type_text '/Fruits]'; send Enter
 sleep 0.5
 send g d
@@ -199,7 +214,7 @@ send C-o
 on_page "$lesson03"
 echo "lesson 03: gr from a link and from plain text, \\u and \\h all work"
 
-# Lesson 04: \p, \P, <Space>sk, <Space>ss, and the fold keys on the folded recall answers.
+# Lesson 04: \p, \P, <Space>sk, <Space>ss, \/, 1\/, and the fold keys on the folded recall answers.
 lesson04=lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___04-Find-a-Page-a-Keymap-and-a-Fold.md
 send G
 type_text '/04-Find'; send Enter
@@ -234,7 +249,28 @@ sleep 0.5
 send C-o
 on_page "$lesson04"
 sleep 1
-echo "lesson 04: \\p, \\P, <Space>sk and <Space>ss all work"
+# Lesson 04, step 5: \/ searches this page alone, and 1\/ searches the book's namespace.
+type_text '\/'
+# The picker's title is cut short at the left, so wait for its match count, 0/0, which shows before any text is typed.
+await "0/0"
+type_text 'Ctrl-o'
+await "Keymap-and-a-Fold.md:"
+screen | grep -qF "Links-Here.md:" && fail "\\/ on lesson 04 matched lesson 03, outside its namespace"
+send Escape; sleep 0.5; send Escape; sleep 0.5
+type_text '1\/'
+await "0/0"
+type_text 'Ctrl-o'
+await "Links-Here.md:"
+send Enter
+for _ in $(seq 1 50); do
+  [ "$(nvim --server "$nvim_sock" --remote-expr 'expand("%:t")' 2>/dev/null)" != "$lesson04" ] && break
+  sleep 0.2
+done
+[ "$(nvim --server "$nvim_sock" --remote-expr 'expand("%:t")' 2>/dev/null)" != "$lesson04" ] || fail "Enter in the 1\\/ picker stayed on lesson 04"
+send C-o
+on_page "$lesson04"
+sleep 1
+echo "lesson 04: \\p, \\P, <Space>sk, <Space>ss, \\/ and 1\\/ all work"
 # Lesson 04's folds: the recall answers open folded, zo and zc write collapsed::, :edit! puts the page back.
 expr() { nvim --server "$nvim_sock" --remote-expr "$1" 2>/dev/null; }
 # Wait up to 10 seconds for the line under the cursor's line to match the extended glob `pattern`:
