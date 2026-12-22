@@ -38,6 +38,15 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Tutorial/Neovim/L
 		  | View this page in a browser, as the published site shows it | `\v` | |
 		- `gd` on a link to a page with no file opens a new buffer at the path Logseq would create. The file appears when you save it.
 		- `gr` on a journal also lists the tasks scheduled or due that day. On a `{{query …}}` it lists the blocks the query matches.
+	- ## Search text
+		- | Task | LazyVim | In Logseq |
+		  | --- | --- | --- |
+		  | Search every page and journal for text | `<Space>/` | Search |
+		  | Search this page for text | `/` | Search, then Current page |
+		  | Search this page and every page under it | `\/` | |
+		  | Search the namespace one or two levels up | `1\/`, `2\/` | |
+		  | Search a namespace by its name | `:Lsg search tuicr` | |
+		- `\/` searches the files of the page's [[lsg/Namespace]], as `lsg` knows them: the page itself, pages whose file name differs from their title, and pages under a parent that has no file. `/` starts a search in Vim, and `/` joins the parts of a namespaced name.
 	- ## Open journals
 		- | Task | LazyVim | In Logseq |
 		  | --- | --- | --- |
