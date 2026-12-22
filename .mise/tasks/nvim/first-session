@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Play the first session of the LazyVim Logseq book in a real terminal: run LazyVim inside tmux on a copy of the docs graph, press the keys of lessons 02 to 08, and check what the screen shows and what the saved files hold"
+#MISE description="Play the first session of the LazyVim Logseq book in a real terminal: run LazyVim inside tmux on a copy of the docs graph, press the keys of lessons 02 to 09, and check what the screen shows and what the saved files hold"
 #USAGE flag "-h --help" help="Show task help"
 #USAGE flag "--keep" help="Leave the tmux session and the graph copy in place"
 set -euo pipefail
@@ -32,16 +32,20 @@ keep="${usage_keep:-}"
 # LazyVim reads its own folders from XDG_*, and mise would read them too: keep mise on its real
 # folders, so the nvim shim finds its installs and the configs you trusted, and asks nothing.
 mise_dirs="MISE_DATA_DIR='${MISE_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/mise}' MISE_CACHE_DIR='$(mise cache path)' MISE_STATE_DIR='${MISE_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/mise}' MISE_CONFIG_DIR='${MISE_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/mise}'"
-# Lesson 07 pastes an image with \i, which reads the clipboard with pngpaste on macOS and
-# wl-paste on Wayland. A script can't put a picture on the clipboard, so these stand-ins hand
-# the plugin a small PNG, as either tool would after a screenshot.
+# The session copies and pastes text from lesson 06 on, and pastes a picture with \i in lesson 07.
+# Stand-ins for wl-copy, wl-paste, pbcopy, pbpaste and pngpaste keep the copied text and the
+# picture in files under $work, and each one answers from those files as the real tool would.
+# The session never touches the clipboard of the person who runs it, on Linux or macOS.
+# scripts/clipboard-stand-in/clipboard lists the calls each stand-in handles.
 mkdir -p "$work/bin"
+for tool in wl-copy wl-paste pbcopy pbpaste pngpaste; do
+  ln -s "$root/scripts/clipboard-stand-in/clipboard" "$work/bin/$tool"
+done
+clipboard="$work/clipboard"
+# A script can't take a screenshot, so lesson 07 puts this small PNG on the clipboard instead.
 printf '%s' 'iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAEElEQVR42mP4z8AARwzEcQCukw/xOF6MEQAAAABJRU5ErkJggg==' \
-  | base64 --decode > "$work/bin/sketch.png"
-printf '#!/bin/sh\ncat "%s"\n' "$work/bin/sketch.png" > "$work/bin/pngpaste"
-printf '#!/bin/sh\nif [ "$1" = --list-types ]; then echo image/png; else cat "%s"; fi\n' "$work/bin/sketch.png" > "$work/bin/wl-paste"
-chmod +x "$work/bin/pngpaste" "$work/bin/wl-paste"
-env_prefix="$mise_dirs WAYLAND_DISPLAY=lsg-first-session PATH='$work/bin':'$root/target/release':\$PATH XDG_CONFIG_HOME='$state/config' XDG_DATA_HOME='$state/data' XDG_CACHE_HOME='$state/cache' XDG_STATE_HOME='$state/state'"
+  | base64 --decode > "$work/sketch.png"
+env_prefix="$mise_dirs WAYLAND_DISPLAY=lsg-first-session LSG_CLIPBOARD_DIR='$clipboard' PATH='$work/bin':'$root/target/release':\$PATH XDG_CONFIG_HOME='$state/config' XDG_DATA_HOME='$state/data' XDG_CACHE_HOME='$state/cache' XDG_STATE_HOME='$state/state'"
 tmux -L "$sock" -f /dev/null new-session -d -s t -x 150 -y 45 -c "$graph" "bash --noprofile --norc"
 send() { tmux -L "$sock" send-keys -t t "$@"; }
 type_text() { tmux -L "$sock" send-keys -t t -l "$1"; }
@@ -294,14 +298,14 @@ expr_true() {
 send G; sleep 0.5
 [ "$(expr 'line(".") == line("$")')" = 1 ] || fail "G didn't go to the last line"
 send k; sleep 0.5
-on_line "- Answer"
-[ "$(expr 'getline(line(".") - 1)')" = $'\t\t\t- What does `zc` change besides the window?' ] || fail "G and k didn't land on the Answer under the zc question"
-[ "$(expr 'foldclosed(".") == line(".")')" = 1 ] || fail "the recall answer under the cursor isn't folded when the page opens"
+on_line "#card"
+[ "$(expr 'getline(".")')" = $'\t\t\t- What does `zc` change besides the window? #card' ] || fail "G and k didn't land on the zc question"
+[ "$(expr 'foldclosed(".") == line(".")')" = 1 ] || fail "the recall question under the cursor isn't folded over its answer when the page opens"
 send z o; sleep 1
 [ "$(expr 'foldclosed(".")')" = -1 ] || fail "zo left the answer folded"
-next_line_matches '!(*([[:space:]])collapsed::*)' || fail "zo left collapsed:: true under Answer"
+next_line_matches '!(*([[:space:]])collapsed::*)' || fail "zo left collapsed:: true under the question"
 send z c; sleep 1
-next_line_matches '*([[:space:]])collapsed:: true' || fail "zc wrote no collapsed:: true under Answer"
+next_line_matches '*([[:space:]])collapsed:: true' || fail "zc wrote no collapsed:: true under the question"
 send z M; sleep 1
 # zM folds every block into the page's title line, folds the properties into the tags:: line, and writes collapsed:: under the title.
 expr_true "foldclosed(4) == 4 && foldclosedend(4) == line('\$')" || fail "zM didn't fold the page into its title line"
@@ -314,7 +318,7 @@ type_text ':edit!'; send Enter
 sleep 2
 [ "$(expr '&modified')" = 0 ] || fail ":edit! left the page modified"
 # :edit! keeps the cursor's line number, which may now sit in another answer, so check every answer.
-expr_true "empty(filter(range(1, line('\$')), {_, l -> getline(l) =~# '^\\s*- Answer\$' && foldclosed(l) != l}))" || fail "after :edit! a recall answer isn't folded again"
+expr_true "empty(filter(range(1, line('\$')), {_, l -> getline(l) =~# '? #card\$' && foldclosed(l) != l}))" || fail "after :edit! a recall question isn't folded again"
 echo "lesson 04: the recall answers open folded, zo and zc write collapsed::, and :edit! puts the page back"
 # Lesson 04's zoom: \z shows only What You've Learned below a breadcrumb fold, and \Z twice zooms out to the whole page.
 send Space; sleep 0.3; send s s
@@ -333,7 +337,7 @@ type_text '\Z'
 expr_true "&foldexpr ==# 'v:lua.vim.lsp.foldexpr()'" || fail "the second \\Z didn't zoom out to the whole page"
 [ "$(expr '&modified')" = 0 ] || fail "\\z and \\Z changed the page"
 send G; sleep 0.5; send k; sleep 0.5
-on_line "- Answer"
+on_line "#card"
 echo "lesson 04: \\z zooms into What You've Learned below a breadcrumb, and \\Z twice zooms out to the whole page"
 # The recall answers: za opens one and changes the page; :edit! puts it back so :qa doesn't stop.
 send z a; sleep 1
@@ -442,7 +446,7 @@ send C-w l
 on_page "$lesson05"
 type_text '/Which keymap opens tomorrow'; send Enter
 sleep 0.5
-send j; send z a
+send z a
 sleep 0.5
 [ "$(expr '&modified')" = 1 ] || fail "za on a lesson 05 recall answer didn't change the page"
 type_text ':edit!'; send Enter
@@ -529,9 +533,8 @@ slowly '[[lsg'
 await "lsg/Tutorial"
 sleep 1
 shot 06-4-menu
-# blink.cmp put the page picked last, in step 3, at the top; Ctrl-n moves down to lsg.
-send C-n
-sleep 0.5
+# The menu's first entry is lsg, as lesson 06 says: the row right under the typed line.
+screen | grep -A1 -F 'Works with me on [[lsg]]' | tail -n 1 | cut -c1-70 | grep -qE '^ *[^ ]* +lsg *$' || fail "the [[ menu's first entry isn't lsg"
 send Enter
 sleep 0.5
 send Escape
@@ -603,7 +606,7 @@ send C-w l
 on_page "$lesson06"
 type_text '/How do you make a page for someone new'; send Enter
 sleep 0.5
-send j; send z a
+send z a
 sleep 0.5
 [ "$(expr '&modified')" = 1 ] || fail "za on a lesson 06 recall answer didn't change the page"
 type_text ':edit!'; send Enter
@@ -731,12 +734,18 @@ to_left_edge
 type_text 'Sketch of the plan: '
 send Escape
 sleep 0.3
+# Step 6 first presses \i while the clipboard still holds the embed copied in step 5, and waits
+# for the warning the lesson quotes. Then the script puts sketch.png on the clipboard, as a
+# screenshot would, and presses \i again.
+type_text '\i'
+await "The clipboard holds no image."
+LSG_CLIPBOARD_DIR="$clipboard" "$root/scripts/clipboard-stand-in/screenshot" "$work/sketch.png"
 type_text '\i'
 on_line "- Sketch of the plan: ![image.png](../assets/image_"
 sleep 0.5
 shot 07-6-image
 asset=$(expr 'matchstr(getline("."), "](../assets/\\zs[^)]\\+")')
-cmp -s "$work/bin/sketch.png" "$graph/assets/$asset" || fail "\\i saved no copy of the clipboard's image as assets/$asset"
+cmp -s "$work/sketch.png" "$graph/assets/$asset" || fail "\\i saved no copy of the clipboard's image as assets/$asset"
 # Step 7: save the journal, the person's page and the project's page.
 type_text ':wall'; send Enter
 sleep 1
@@ -758,7 +767,7 @@ send C-w l
 on_page "$lesson07"
 type_text '/Which keymap copies a reference'; send Enter
 sleep 0.5
-send j; send z a
+send z a
 sleep 0.5
 [ "$(expr '&modified')" = 1 ] || fail "za on a lesson 07 recall answer didn't change the page"
 type_text ':edit!'; send Enter
@@ -913,8 +922,6 @@ on_page "$today.md"
 type_text ':wall'; send Enter
 sleep 1
 shot 08-8-wall
-type_text ':qa'; send Enter
-sleep 1
 
 tail -n 8 "$journal" > "$work/journal-end"
 want_end=$'\t- DONE Read [[lsg/How-To/Install-with-mise]] first\n\t  :LOGBOOK:'
@@ -922,3 +929,122 @@ want_end=$'\t- DONE Read [[lsg/How-To/Install-with-mise]] first\n\t  :LOGBOOK:'
 want_tail=$'- Sketch of the plan: ![image.png](../assets/'"$asset)"$'\n- LATER [#A] Ask Sam which page to read next\n- LATER [#B] Write the first page of the project log\n- {{query (task LATER NOW)}}'
 [ "$(tail -n 4 "$journal")" = "$want_tail" ] || fail "the journal ends with: $(tail -n 4 "$journal")"
 echo "lesson 08: \\t through LATER, NOW and DONE with the logbook, \\d off and on again, <Space>uX, \\t on a selection, \\a, \\c, :Lsg priority, gr on a query and :wall all work"
+
+# The end of lesson 08: check a recall card with za, put the page back with :edit!, and open
+# lesson 09 in the lesson's window.
+lesson09=lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___09-Remember-What-You-Learn.md
+send C-w l
+on_page "$lesson08"
+type_text '/Which keymap marks a'; send Enter
+sleep 0.5
+on_line "#card"
+send z a
+sleep 0.5
+[ "$(expr '&modified')" = 1 ] || fail "za on a lesson 08 recall card didn't change the page"
+type_text ':edit!'; send Enter
+sleep 0.5
+type_text ":edit! %:h/$lesson09"; send Enter
+on_page "$lesson09"
+send C-w h
+on_page "$today.md"
+echo "lesson 08's ending: Ctrl-w l and :edit! open lesson 09 in the lesson's window, beside today's journal"
+
+# Wait up to 10 seconds for the cursor's line to be exactly `text`.
+line_here_is() {
+  local got=
+  for _ in $(seq 1 50); do
+    got=$(expr 'getline(".")')
+    [ "$got" = "$1" ] && { echo "cursor's line is: $1"; return 0; }
+    sleep 0.2
+  done
+  fail "the cursor's line is: $got, not: $1"
+}
+# Lesson 09, step 1: a block that links [[LazyVim]], and a card under it with its answer.
+send G; sleep 0.5
+on_line "- {{query (task LATER NOW)}}"
+type_text 'o'; sleep 0.5
+slowly 'Keymaps to remember in [[LazyVim'
+sleep 0.5
+send Escape; sleep 0.5
+line_here_is '- Keymaps to remember in [[LazyVim]]'
+type_text 'o'; sleep 0.3; send Tab; sleep 0.3
+slowly 'Which keymap marks a task done in one press? #card'
+await "built-in page"
+shot 09-1-card-menu
+send Escape; sleep 0.5
+line_here_is $'\t- Which keymap marks a task done in one press? #card'
+type_text 'o'; sleep 0.3; send Tab; sleep 0.3
+type_text '`\d`, for **d**one'
+sleep 0.5; send Escape; sleep 0.5
+line_here_is $'\t\t- `\\d`, for **d**one'
+# Step 2: a cloze card beside the first card.
+type_text 'o'; sleep 0.3; send BTab; sleep 0.3
+type_text '`\t` makes a block a {{cloze task}} #card'
+sleep 0.5; send Escape; sleep 0.5
+line_here_is $'\t- `\\t` makes a block a {{cloze task}} #card'
+# Step 3: the deck, at the left edge, and :w.
+type_text 'o'; sleep 0.3; send BTab; sleep 0.3
+type_text '{{cards [[LazyVim]]}}'
+sleep 0.5; send Escape; sleep 0.5
+line_here_is '- {{cards [[LazyVim]]}}'
+type_text ':w'; send Enter
+sleep 1
+[ "$(expr '&modified')" = 0 ] || fail ":w left the journal modified"
+# Step 4: \f, the picker, the deck's two cards, s, r, the cloze, s, f and the last message.
+type_text '\f'
+await "Review flashcards"
+await "[[LazyVim]]  2/2"
+shot 09-4-picker
+slowly '[[LazyVim]]'; sleep 0.5; send Enter
+await "Flashcards: [[LazyVim]] · 2 due"
+await "› Keymaps to remember in [[LazyVim]]"
+await "s Show answers"
+shot 09-4-front
+send s
+await "r Remembered"
+shot 09-4-answer
+send r
+await "Flashcards: [[LazyVim]] · 1 due"
+# LazyVim's Markdown rendering hides the brackets of the [...] that lsg writes for a gap.
+await "makes a block a ..."
+await "s Show clozes"
+shot 09-4-cloze
+send s
+await "f Forgotten"
+await "makes a block a task"
+shot 09-4-cloze-shown
+send f
+await "Congrats, you've reviewed all the cards for this query, see you next time!"
+send q
+sleep 0.5
+on_page "$today.md"
+# Step 5: each card has its six card- lines, and logseq-gardener saved the journal.
+[ "$(expr '&modified')" = 0 ] || fail "the review left the journal modified"
+[ "$(grep -c 'card-next-schedule:: ' "$journal")" = 2 ] || fail "the journal doesn't hold two card-next-schedule lines: $(cat "$journal")"
+grep -qF $'\t  card-last-score:: 5' "$journal" || fail "the Remembered card has no card-last-score:: 5"
+grep -qF $'\t  card-last-score:: 1' "$journal" || fail "the Forgotten card has no card-last-score:: 1"
+grep -qF $'\t  card-last-interval:: 4' "$journal" || fail "the Remembered card's interval isn't 4 days"
+[ -e "$graph/logseq/srs-of-matrix.edn" ] || fail "the review wrote no logseq/srs-of-matrix.edn"
+shot 09-5-schedule
+# Step 6: :Lsg cards names the deck, which has nothing due.
+type_text ':Lsg cards [[LazyVim]]'; send Enter
+await "No cards due in [[LazyVim]]."
+await "The deck holds 2 cards."
+await "The next card is due"
+shot 09-6-by-name
+send q
+sleep 0.5
+on_page "$today.md"
+# Step 7: the lesson's own questions are cards.
+send C-w l
+on_page "$lesson09"
+send G; sleep 0.5; send k; sleep 0.5
+on_line "? #card"
+send C-w h
+on_page "$today.md"
+type_text ':qa'; send Enter
+sleep 1
+tail -n 18 "$journal" | grep -v 'card-' > "$work/journal-end"
+want_end=$'- {{query (task LATER NOW)}}\n- Keymaps to remember in [[LazyVim]]\n\t- Which keymap marks a task done in one press? #card\n\t\t- `\\d`, for **d**one\n\t- `\\t` makes a block a {{cloze task}} #card\n- {{cards [[LazyVim]]}}'
+[ "$(tail -n 6 "$work/journal-end")" = "$want_end" ] || fail "the journal ends with: $(cat "$work/journal-end")"
+echo "lesson 09: #card, {{cloze}}, {{cards}}, \\f with s, r and f, the card- lines, :Lsg cards and the book's own cards all work"

@@ -84,7 +84,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				  - Keep a long thought in one block, even when it runs past the right edge of the window
 				  ```
 		- ### 6. Make a thought a heading
-			- With the cursor still on `- Capture a thought`, press `\H` (logseq-gardener), for **H**eading. The `H` is a capital because `\h` lists the pages under a page, as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/03-See-What-Links-Here]]. A menu titled `Heading` opens. It lists `H1` to `H6`, `Auto` and `None`, the heading choices Logseq shows when you right-click a block's bullet ([Logseq's block menu](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/content.cljs#L170-L180)):
+			- With the cursor still on `- Capture a thought`, press `\H` (logseq-gardener), for **H**eading. The `H` is a capital because [`\h`]([[lsg/Keymap/Backslash-h]]) lists the pages under a page, as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/03-See-What-Links-Here]]. A menu titled `Heading` opens. It lists `H1` to `H6`, `Auto` and `None`, the heading choices Logseq shows when you right-click a block's bullet ([Logseq's block menu](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/content.cljs#L170-L180)):
 				- ```text
 				  1. H1
 				  2. H2
@@ -102,7 +102,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				  ```
 			- A heading block starts with `#` marks, one for each level, as a Markdown heading does, and Logseq shows its text in larger type.
 			- To skip the menu, type the level before the keymap, the way a count goes before a Vim command ([`:help count`](https://vimhelp.org/intro.txt.html#count)). Press `2\H`, and the line reads `- ## Capture a thought`. `\H` runs `:Lsg heading` (logseq-gardener), so `:Lsg heading 2` does the same. To set the heading of several blocks at once, select their lines with `V` (Vim) and press `\H`.
-			- After links, headings are what I write most in my own garden. I start each part of my day with a heading block and nest that part's blocks under it, so I can read the day section by section and close a section with `za` (Vim), as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/04-Find-a-Page-a-Keymap-and-a-Fold]].
+			- After links, headings are what I write most in my own garden. I start each part of my day with a heading block and nest that part's blocks under it, so I can read the day section by section and close a section with [`za`]([[lsg/Keymap/za]]) (Vim), as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/04-Find-a-Page-a-Keymap-and-a-Fold]].
 			- This thought doesn't start a section, so take the heading off: press `\H` again, type `None` and press Enter. The line reads `- Capture a thought` again.
 		- ### 7. Wrap a long thought
 			- Press `G` to put the cursor on `- Keep a long thought in one block`, then press `gqq` (Vim). `gq` is Vim's operator for formatting lines, and `gqq` formats the line under the cursor ([`:help gq`](https://vimhelp.org/change.txt.html#gq)); I know no mnemonic for its `q`. In a page of a graph, logseq-gardener breaks the line so it fits in 80 columns, and the next line starts two spaces right of the bullet:
@@ -122,29 +122,23 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			- Keep this journal open; in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/06-Link-the-Things-You-Keep]] you add blocks to it that link a project and a person.
 	- ## What You've Learned
 		- You can now get to any day's journal and write in it as an outline. `\jj` opens today's journal, and `[j` and `]j` step through the days. Enter starts the next block, `Tab` and `Shift-Tab` nest and lift it, `Alt-k` and `Alt-j` move it with its children, `yaO` and `daO` copy and delete it with its children, `\H` makes it a heading, `gqq` wraps it, and `:wall` saves.
-		- Press `Ctrl-w l` (Vim) to move to this lesson's window. Answer from memory, then press `za` (Vim) on an `Answer` to check, as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/04-Find-a-Page-a-Keymap-and-a-Fold]]. `za` changes this page, so run `:edit!` (Vim) when you've checked them.
-			- Which keymap opens tomorrow's journal?
-				- Answer
-				  collapsed:: true
-					- `\jt` (logseq-gardener), for **j**ournal **t**omorrow.
-			- You're on a journal. Which keymap opens the day before it?
-				- Answer
-				  collapsed:: true
-					- `[j` (logseq-gardener). `]j` opens the day after.
-			- Which key nests a block under the one above it?
-				- Answer
-				  collapsed:: true
-					- `Tab` (logseq-gardener), while you type in the block or in Normal mode.
-			- How do you move a block up past the block above it, children and all?
-				- Answer
-				  collapsed:: true
-					- `Alt-k` (logseq-gardener). `Alt-j` moves it down.
-			- How do you delete a block together with the blocks nested under it?
-				- Answer
-				  collapsed:: true
-					- `daO` (logseq-gardener), **d**elete **a**round the **O**utline block. `diO` deletes the block alone and moves its children up into its place.
-			- How do you make the block under the cursor a level 2 heading without opening a menu?
-				- Answer
-				  collapsed:: true
-					- `2\H` (logseq-gardener): the count picks the level. `\H` alone opens the `Heading` menu, where `None` takes the heading away.
+		- Press `Ctrl-w l` (Vim) to move to this lesson's window. Answer from memory, then press `za` (Vim) on a question to check, as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/04-Find-a-Page-a-Keymap-and-a-Fold]]. Each question is a flashcard in the deck of [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], and [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/09-Remember-What-You-Learn]] shows how to write and review cards in your own graph. `za` changes this page, so run `:edit!` (Vim) when you've checked them.
+			- Which keymap opens tomorrow's journal? #card
+			  collapsed:: true
+				- `\jt` (logseq-gardener), for **j**ournal **t**omorrow.
+			- You're on a journal. Which keymap opens the day before it? #card
+			  collapsed:: true
+				- `[j` (logseq-gardener). `]j` opens the day after.
+			- Which key nests a block under the one above it? #card
+			  collapsed:: true
+				- `Tab` (logseq-gardener), while you type in the block or in Normal mode.
+			- How do you move a block up past the block above it, children and all? #card
+			  collapsed:: true
+				- `Alt-k` (logseq-gardener). `Alt-j` moves it down.
+			- How do you delete a block together with the blocks nested under it? #card
+			  collapsed:: true
+				- `daO` (logseq-gardener), **d**elete **a**round the **O**utline block. `diO` deletes the block alone and moves its children up into its place.
+			- How do you make the block under the cursor a level 2 heading without opening a menu? #card
+			  collapsed:: true
+				- `2\H` (logseq-gardener): the count picks the level. `\H` alone opens the `Heading` menu, where `None` takes the heading away.
 		- Next you'll link a thought to a project you keep and to a person you work with, and start the person's page by naming it. In this lesson's window, run `:edit! %:h/lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___06-Link-the-Things-You-Keep.md` to open [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/06-Link-the-Things-You-Keep]] in this window. You set `winfixbuf` on this window, so a plain `:edit` stops with `E1513: Cannot switch buffer. 'winfixbuf' is enabled`, and `:edit!` switches the page anyway ([`:help 'winfixbuf'`](https://neovim.io/doc/user/options.html#'winfixbuf')).

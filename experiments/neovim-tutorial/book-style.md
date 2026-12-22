@@ -181,7 +181,7 @@ When a sentence points back to something earlier, such as "the nested block", na
 
 ### Hide each recall answer until the reader asks for it
 
-Under "Answer from memory", put each question in its own block, and its answer in a child block named `Answer` that carries `collapsed:: true`. An answer the reader can see next to the question can't test their memory. `mise run docs:check` fails when a Neovim tutorial's recall question has no collapsed answer of its own.
+Under "Answer from memory", write each question as a flashcard: a block ending in `? #card`, with `collapsed:: true` under its first line and the answer in the blocks under it. An answer the reader can see next to the question can't test their memory, and a card lets the reader review the question later with Logseq's flashcards. `mise run docs:check` fails when a Neovim tutorial's recall question isn't such a card.
 
 ### Say what to press, then what the screen does
 
@@ -352,6 +352,12 @@ The reader reads a lesson in a LazyVim window half as wide as the screen, often 
 ### Check new text against the feedback ledger
 
 The book plan page keeps a ledger of every comment codekiln has made on the book, with the lesson or rule that answers it. Before a book pull request merges, read each entry against the new text and record the check in the pull request, so a problem codekiln flagged once doesn't come back.
+
+### Keep the words codekiln wrote by hand
+
+When codekiln has written or rewritten a passage of the book by hand, keep codekiln's wording. Fix only typos and the capitalization of a product's name, such as `Neovim`, and add a link where the passage names a page of the graph without one. Keep codekiln's page links as they wrote them. Propose any other change in the pull request description, and leave the passage as codekiln wrote it.
+
+To find codekiln's passages, run `git log --format='%h %s' origin/main -- <page>`: on main, a commit whose subject has no pull request number is one codekiln pushed by hand. Then `git blame origin/main -- <page>` shows which lines are still theirs.
 
 ### Phrases codekiln rejected
 

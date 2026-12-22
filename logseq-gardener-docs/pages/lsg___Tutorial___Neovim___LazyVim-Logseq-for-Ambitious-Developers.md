@@ -3,15 +3,15 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Ref/Neovim-Cheat-
 
 - # LazyVim Logseq for Ambitious Developers
 	- ## What is Logseq?
-		- The original [Logseq](https://logseq.com/) was a Desktop and phone application for manipulating a knoweldge garden of Logseq-Flavored Markdown files in a particular folder combination. I loved it, and used it since it was in its infancy. Similar to https://obsidian.md/, before version 1.0, Logseq used text files on your computer. As of 1.0, Logseq now uses a database version; they no longer are oriented at the flat-file model. That's what prompted me to start this project. 
+		- The original [Logseq](https://logseq.com/) was a Desktop and phone application for manipulating a knowledge garden of Logseq-Flavored Markdown files in a particular folder combination. I loved it, and used it since it was in its infancy. Similar to https://obsidian.md/, before version 1.0, Logseq used text files on your computer. As of 1.0, Logseq now uses a database version; they no longer are oriented at the flat-file model. That's what prompted me to start this project. 
 	- ## Why is Logseq awesome?
 		- For me, the single most unique part of Logseq is its conceptual model. Logseq is inspired by https://roamresearch.com/, which pioneered the type of knowledge garden that allows one to infinitely indent thoughts. This has changed the way I write and think.
 		- The other compelling thing about Logseq for me was that it was implemented in a local-first and open-source way. It had a great plugin system; people could extend the rendering and behavior of the system by using typescript. There's a lot I could say about it.
 	- ## Why make a new tool?
 		- The performance of Logseq's desktop and mobile applications didn't scale to the size of the knowledge gardens I had. I've created many logseq graphs, and some of them are so large that opening them in the web on a phone took 2+ minutes. Sometimes, the desktop app on my relatively powerful computer required an unacceptable latency for typing or completing Logseq links.
-			I thought that the computational model wasn't one that I needed. In their model, the entire graph needed to be processed by the system before any action could be taken. The original application was an Electron web application, and I thought that by focusing on a slimmer UI surface like NeoVim, and using rust to only parse important parts of the graph at a time, caching intermediate representations, I could improve the performance while making it more fun to use for me.
+			I thought that the computational model wasn't one that I needed. In their model, the entire graph needed to be processed by the system before any action could be taken. The original application was an Electron web application, and I thought that by focusing on a slimmer UI surface like Neovim, and using rust to only parse important parts of the graph at a time, caching intermediate representations, I could improve the performance while making it more fun to use for me.
 	- ## Why `logseq-gardener`?
-		- I live my life in git, and very few databases store their contents in a way that's amenable to a source version control system like git. I also live my life in the command line and in NeoVim, so this project aims to make it possible for me to continue using Logseq, publishing my various graphs to the web (such as https://codekiln.github.io/logseq-encode-garden/), and continue using Logseq-centric features from NeoVim. I hope it's relevant to others as well.
+		- I live my life in git, and very few databases store their contents in a way that's amenable to a source version control system like git. I also live my life in the command line and in Neovim, so this project aims to make it possible for me to continue using Logseq, publishing my various graphs to the web (such as https://codekiln.github.io/logseq-encode-garden/), and continue using Logseq-centric features from Neovim. I hope it's relevant to others as well.
 	- ## What is `logseq-gardener`?
 		- logseq-gardener is a set of tools for working with a particular type of knowledge garden, which is a wiki of files that link to each other and convey information with those links. 
 			- Part of it is a command-line tool, `lsg`, for handling Logseq graphs. 
@@ -75,6 +75,8 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Ref/Neovim-Cheat-
 		- If you have no Logseq graph yet, or you'd rather keep the lessons' blocks out of yours, the first Write lesson, [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/05-Capture-and-Nest-a-Thought]], has an optional section that sets up a practice copy of this documentation graph.
 	- ## The Lessons
 		- Each lesson ends with a result you can see and a few questions to answer from memory. In [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/01-Install-lsg-in-a-Scratch-LazyVim]] you add the plugin to your LazyVim and check that the plugin reads your graph. The rest of the book has two parts.
+		- Each question to answer from memory is a flashcard, and this deck holds them all:
+			- {{cards [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]]}}
 		- ### Navigate
 			- In this part you move around the pages of this documentation graph, starting with the lesson pages themselves, and you save nothing. Each lesson ends with the cursor on the link to the next one.
 			- [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/02-Follow-a-Link-and-Come-Back]]: peek at a page with `K`, follow links with `gd`, and come back with `Ctrl-o`.
@@ -86,7 +88,8 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Ref/Neovim-Cheat-
 			- [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/06-Link-the-Things-You-Keep]]: link a project and a person from today's journal, pick a page's name a part at a time with `[[`, start a page by naming it, and step between links with `]r` and `[r`.
 			- [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/07-Tag-and-Reference-Blocks]]: show a block from today's journal on other pages with `\yr` and `\ye`, tag a page with `tags::`, and paste a screenshot into a block with `\i`.
 			- [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/08-Track-Tasks]]: make a block a task and move it from started to done with `\t`, check it off with `\d`, give it a priority with `\a`, `\b` and `\c`, and list the tasks you haven't finished.
-			- 09 Tend the Garden, planned.
+			- [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/09-Remember-What-You-Learn]]: write a flashcard with `#card` where the thing to remember came up, gather cards in a deck, and review the deck with `\f` when its cards are due.
+			- 10 Tend the Garden, planned.
 		- [[lsg/LazyVim-Logseq-Book-Plan]] says what each lesson covers. [[lsg/Ref/Neovim-Cheat-Sheet]] is the page to keep open beside Neovim. [[lsg/Ref/Logseq-Desktop-in-Neovim]] lists what Logseq's app does and how to do each thing in Neovim.
 	- ## How The Keymaps Are Grouped
 		- A [[lsg/Keymap]] is a key or a short sequence of keys that runs an action, such as `gd` or `\jj`. Each keymap these lessons introduce comes from LazyVim or from logseq-gardener, and once you know which, you can guess what it does.

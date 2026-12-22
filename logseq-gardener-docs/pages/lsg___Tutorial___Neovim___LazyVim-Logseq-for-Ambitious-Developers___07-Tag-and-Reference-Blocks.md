@@ -22,7 +22,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				  cd ~/path/to/your-graph
 				  nvim pages/your-page.md
 				  ```
-				- In Neovim, run `:vsplit ~/.local/share/nvim/lazy/logseq-gardener/logseq-gardener-docs/pages/lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___07-Tag-and-Reference-Blocks.md` (Vim), then `:setlocal winfixbuf` (Neovim), then press `Ctrl-w h` (Vim) and `\jj` (logseq-gardener) to open today's journal. If the journal no longer has the two blocks, write them again as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/06-Link-the-Things-You-Keep]].
+				- In Neovim, run `:vsplit ~/.local/share/nvim/lazy/logseq-gardener/logseq-gardener-docs/pages/lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___07-Tag-and-Reference-Blocks.md` (Vim), then `:setlocal winfixbuf` (Neovim), then press `Ctrl-w h` (Vim) and [`\jj`]([[lsg/Keymap/Backslash-jj]]) (logseq-gardener) to open today's journal. If the journal no longer has the two blocks, write them again as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/06-Link-the-Things-You-Keep]].
 		- ### 1. Copy a block's reference
 			- Press `G` (Vim) to go to the last line of the journal, then `k` (Vim) to go up to the line `- Plan the next step for [[lsg]] with [[Person/Sam-Rivera]]`.
 			- Press `\yr` (logseq-gardener), for **y**ank **r**eference. `\` is LazyVim's [[lsg/Local-Leader]], which starts logseq-gardener's keymaps, and `y` is Vim's key for copying. A notification at the top right shows what `\yr` copied, a block reference such as `((6b2a05b3-c427-4233-9159-00c6e3ac4aae))`. Under it, a second one says `Workspace edit Write the block id`: Neovim shows that message when logseq-gardener changes a page for you ([`handlers.lua`](https://github.com/neovim/neovim/blob/v0.12.6/runtime/lua/vim/lsp/handlers.lua#L198-L200)). The change is a new line under the block:
@@ -34,15 +34,15 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			- A block reference is the block's id in double parentheses, and the `id::` line is where the block keeps that id. Logseq does the same when you copy a block reference in Logseq Desktop: it writes an `id::` property on the block if the block has none, and hides the line ([`editor.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L3156-L3174), [`id::`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L955-L973)). Neovim shows it. Leave the `id::` line in place: Logseq and logseq-gardener look up the block by that id, so a reference to the block stops working when the line is gone. Your id differs from `6b2a05b3-c427-4233-9159-00c6e3ac4aae`, because every block has its own.
 			- `:Lsg ref` (logseq-gardener) does what `\yr` does.
 		- ### 2. Reference the block on the person's page
-			- Press `$` (Vim) to go to the end of the line, then `F/` (Vim) to go back to the `/` after `Person`, and `gd` to open the person's page, as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/06-Link-the-Things-You-Keep]]. The page has the block you wrote there, `- Works with me on [[lsg]]`.
-			- Press `G` to go to its last line and `o` (logseq-gardener) to start a new block below it. You're in Insert mode. Type `Next step: `, then `Esc` and `p` (Vim) to put the reference you copied. After the reference, in grey, Neovim shows the block's first line:
+			- Press `$` (Vim) to go to the end of the line, then `F/` (Vim) to go back to the `/` after `Person`, and [`gd`]([[lsg/Keymap/gd]]) to open the person's page, as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/06-Link-the-Things-You-Keep]]. The page has the block you wrote there, `- Works with me on [[lsg]]`.
+			- Press `G` to go to its last line and [`o`]([[lsg/Keymap/o]]) (logseq-gardener) to start a new block below it. You're in Insert mode. Type `Next step: `, then `Esc` and `p` (Vim) to put the reference you copied. After the reference, in grey, Neovim shows the block's first line:
 				- ```text
 				  - Works with me on [[lsg]]
 				  - Next step: ((6b2a05b3-c427-4233-9159-00c6e3ac4aae)) Plan the next step for [[lsg]] with [[Person/Sam-Rivera]]
 				  ```
 			- The grey text isn't in the file: the file holds only the reference. Logseq draws the block's text in place of the reference ([`block.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/block.cljs#L877-L885)), so when you change the plan in the journal, the person's page shows the new plan. That's why I reference a block instead of copying its text: I write the plan once, in the journal of the day I made it, and every page that references it stays up to date.
 		- ### 3. Read the referenced block and go to it
-			- The cursor is on the last `)` of the reference. Press `K`, as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/02-Follow-a-Link-and-Come-Back]]. A window opens under the cursor. Its first line is the block's page, today's journal, written in your graph's date format. Under it are the block's text and how many places reference the block:
+			- The cursor is on the last `)` of the reference. Press [`K`]([[lsg/Keymap/Shift-k]]), as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/02-Follow-a-Link-and-Come-Back]]. A window opens under the cursor. Its first line is the block's page, today's journal, written in your graph's date format. Under it are the block's text and how many places reference the block:
 				- ```text
 				  2026-12-22
 
@@ -51,12 +51,12 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				  1 reference
 				  ```
 			- The plan has no blocks under it. When a block you reference does, `K` lists them under its text, one line each, as Logseq's preview does, and leaves out what a collapsed block hides.
-			- Press `Esc` to close the window, then `gd`. The left window shows today's journal with the cursor on `- Plan the next step for [[lsg]] with [[Person/Sam-Rivera]]`: `gd` on a block reference goes to the block. Press `Ctrl-o` to come back to the person's page, as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/02-Follow-a-Link-and-Come-Back]]. The cursor is back on the reference.
+			- Press `Esc` to close the window, then `gd`. The left window shows today's journal with the cursor on `- Plan the next step for [[lsg]] with [[Person/Sam-Rivera]]`: `gd` on a block reference goes to the block. Press [`Ctrl-o`]([[lsg/Keymap/Ctrl-o]]) to come back to the person's page, as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/02-Follow-a-Link-and-Come-Back]]. The cursor is back on the reference.
 			- Sometimes I want the words themselves and not a reference, such as when I quote a plan in a note I'll send. Logseq's `Ctrl-Shift-r` (`Cmd-Shift-r` on macOS) puts the block's text in place of the reference. Press `\rt` (logseq-gardener), for **r**eplace with **t**ext. The line now holds the plan's words in place of the reference:
 				- ```text
 				  - Next step: Plan the next step for [[lsg]] with [[Person/Sam-Rivera]]
 				  ```
-			- Press `u` (Vim) to undo, so the reference comes back and the person's page keeps following the plan. `\re` (logseq-gardener), for **r**eplace with **e**mbed, turns the reference into an embed instead, which step 5 explains. `:Lsg replace text` and `:Lsg replace embed` (logseq-gardener) do what `\rt` and `\re` do, and `\l` lists both with the other things you can do with the reference.
+			- Press `u` (Vim) to undo, so the reference comes back and the person's page keeps following the plan. `\re` (logseq-gardener), for **r**eplace with **e**mbed, turns the reference into an embed instead, which step 5 explains. `:Lsg replace text` and `:Lsg replace embed` (logseq-gardener) do what `\rt` and `\re` do, and [`\l`]([[lsg/Keymap/Backslash-l]]) lists both with the other things you can do with the reference.
 		- ### 4. Tag the person's page
 			- A page's properties go at the top of its file, before its first block, as `key:: value` lines without a dash, as [[lsg/Logseq-Markdown]] explains. `tags::` is the property Logseq uses to say what kind of thing a page is about. When the person's page has the line `tags:: [[Person]]`, Logseq lists the person's page on the page Person, under "Pages tagged with" ([`page.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/page.cljs#L228-L240)). I tag each person's page with Person, so the page Person lists everyone I work with.
 			- Press `gg` (Vim) to go to the first line, then `O` (logseq-gardener) to start a new block above it. You're in Insert mode, on a line that starts with `- `.
@@ -67,11 +67,11 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				  - Works with me on [[lsg]]
 				  - Next step: ((6b2a05b3-c427-4233-9159-00c6e3ac4aae))
 				  ```
-			- Press `0` (Vim) and `fP` (Vim) to put the cursor on `Person`, then `gd` to open the page Person. Press `gr`, as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/03-See-What-Links-Here]], to list the places that name Person: every `tags:: [[Person]]` line and every link to the page. In your own graph, the picker lists them. In the practice graph, the person's `tags::` line is the only place, and with one place to list, the picker goes straight to it ([snacks.nvim's `auto_confirm`](https://github.com/folke/snacks.nvim/blob/main/lua/snacks/picker/config/defaults.lua#L108)), so the left window shows the person's page again, with the cursor on `tags:: [[Person]]`. In your graph, pick the person's page in the picker to come back to it.
+			- Press `0` (Vim) and `fP` (Vim) to put the cursor on `Person`, then `gd` to open the page Person. Press [`gr`]([[lsg/Keymap/gr]]), as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/03-See-What-Links-Here]], to list the places that name Person: every `tags:: [[Person]]` line and every link to the page. In your own graph, the picker lists them. In the practice graph, the person's `tags::` line is the only place, and with one place to list, the picker goes straight to it ([snacks.nvim's `auto_confirm`](https://github.com/folke/snacks.nvim/blob/main/lua/snacks/picker/config/defaults.lua#L108)), so the left window shows the person's page again, with the cursor on `tags:: [[Person]]`. In your graph, pick the person's page in the picker to come back to it.
 		- ### 5. Embed the block on the project's page
 			- Press `\jj` to go back to today's journal, as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/05-Capture-and-Nest-a-Thought]]. The cursor is on `- Plan the next step for [[lsg]] with [[Person/Sam-Rivera]]`, where you left it in step 3.
 			- Press `\ye` (logseq-gardener), for **y**ank **e**mbed. The notification at the top right shows what it copied, an embed of the block, such as `{{embed ((6b2a05b3-c427-4233-9159-00c6e3ac4aae))}}`. The block already has its `id::` line, so `\ye` uses that id. `:Lsg embed` (logseq-gardener) does what `\ye` does.
-			- Press `0` and `]r` to select `[[lsg]]`, as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/06-Link-the-Things-You-Keep]], then `Esc` and `gd` to open your project's page. Press `G` and `o` to start a new block after its last line, and press `Shift-Tab` (logseq-gardener) until the new bullet reaches the left edge. Then press `Esc` and `p` to put the embed. On an empty block, logseq-gardener puts the text after the dash and a space, as typing does, so the block reads as a block in Logseq. The page ends with:
+			- Press `0` and [`]r`]([[lsg/Keymap/RightBracket-r]]) to select `[[lsg]]`, as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/06-Link-the-Things-You-Keep]], then `Esc` and `gd` to open your project's page. Press `G` and `o` to start a new block after its last line, and press [`Shift-Tab`]([[lsg/Keymap/Shift-Tab]]) (logseq-gardener) until the new bullet reaches the left edge. Then press `Esc` and `p` to put the embed. On an empty block, logseq-gardener puts the text after the dash and a space, as typing does, so the block reads as a block in Logseq. The page ends with:
 				- ```text
 				  - {{embed ((6b2a05b3-c427-4233-9159-00c6e3ac4aae))}} Plan the next step for [[lsg]] with [[Person/Sam-Rivera]]
 				  ```
@@ -93,29 +93,23 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			- Keep these blocks and pages. If you'd rather not keep them, delete the lines you added with `dd` (Vim) in each page, keep the `id::` line, and run `:wall`, then delete the picture from your graph's `assets/` folder in your shell. In the practice graph, they go when you delete the copy, as [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/05-Capture-and-Nest-a-Thought]] says.
 	- ## What You've Learned
 		- You can now write a thought once and show it in other places: `\yr` copies a reference to the block under the cursor, which shows the block's text in a sentence, and `\ye` copies an embed, which shows the whole block as a block of its own. Both give the block an `id::` line, which stays. `p` puts either one, `K` shows the block and `gd` goes to it, and `\rt` puts the block's words in place of a reference. You put a `tags::` line above a page's first block to say what kind of thing the page is about, and `gr` on the tag lists what's tagged with it. `\i` pastes a picture from the clipboard into `assets/` and links it.
-		- Press `Ctrl-w l` (Vim) to move to this lesson's window. Answer from memory, then press `za` (Vim) on an `Answer` to check, as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/04-Find-a-Page-a-Keymap-and-a-Fold]]. `za` changes this page, so run `:edit!` (Vim) when you've checked them.
-			- Which keymap copies a reference to the block under the cursor, and which copies an embed of it?
-				- Answer
-				  collapsed:: true
-					- `\yr`, **y**ank **r**eference, and `\ye`, **y**ank **e**mbed (logseq-gardener).
-			- What does the block get the first time you copy its reference or embed, and why do you keep it?
-				- Answer
-				  collapsed:: true
-					- An `id::` line under its first line. Logseq and logseq-gardener look up the block by that id, so every reference and embed of the block needs it.
-			- When do you reference a block, and when do you embed it?
-				- Answer
-				  collapsed:: true
-					- Reference it to show its text inside a sentence; embed it to show the whole block, with the blocks under it, as a block of its own.
-			- Where does a `tags::` line for the whole page go?
-				- Answer
-				  collapsed:: true
-					- At the top of the file, before the first block, with no dash.
-			- How do you put a referenced block's words in place of the reference?
-				- Answer
-				  collapsed:: true
-					- Put the cursor on the reference and press `\rt` (logseq-gardener), for **r**eplace with **t**ext.
-			- How do you paste a screenshot from the clipboard into a block?
-				- Answer
-				  collapsed:: true
-					- Press `\i` (logseq-gardener), for **i**mage, in Normal mode. It saves the picture in `assets/` and puts the link after the cursor.
+		- Press `Ctrl-w l` (Vim) to move to this lesson's window. Answer from memory, then press `za` (Vim) on a question to check, as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/04-Find-a-Page-a-Keymap-and-a-Fold]]. Each question is a flashcard in the deck of [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], and [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/09-Remember-What-You-Learn]] shows how to write and review cards in your own graph. `za` changes this page, so run `:edit!` (Vim) when you've checked them.
+			- Which keymap copies a reference to the block under the cursor, and which copies an embed of it? #card
+			  collapsed:: true
+				- `\yr`, **y**ank **r**eference, and `\ye`, **y**ank **e**mbed (logseq-gardener).
+			- What does the block get the first time you copy its reference or embed, and why do you keep it? #card
+			  collapsed:: true
+				- An `id::` line under its first line. Logseq and logseq-gardener look up the block by that id, so every reference and embed of the block needs it.
+			- When do you reference a block, and when do you embed it? #card
+			  collapsed:: true
+				- Reference it to show its text inside a sentence; embed it to show the whole block, with the blocks under it, as a block of its own.
+			- Where does a `tags::` line for the whole page go? #card
+			  collapsed:: true
+				- At the top of the file, before the first block, with no dash.
+			- How do you put a referenced block's words in place of the reference? #card
+			  collapsed:: true
+				- Put the cursor on the reference and press `\rt` (logseq-gardener), for **r**eplace with **t**ext.
+			- How do you paste a screenshot from the clipboard into a block? #card
+			  collapsed:: true
+				- Press `\i` (logseq-gardener), for **i**mage, in Normal mode. It saves the picture in `assets/` and puts the link after the cursor.
 		- Next you'll turn a block of today's journal into a task, start it and finish it, give tasks a priority, and list the ones you haven't finished. In this lesson's window, run `:edit! %:h/lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___08-Track-Tasks.md` to open [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/08-Track-Tasks]] in this window, as at the end of [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/06-Link-the-Things-You-Keep]].

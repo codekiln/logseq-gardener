@@ -70,21 +70,17 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			- For now you type the whole file path to open a lesson. [Issue #1200 · Open the book from Neovim with :Lsg tutorial](https://github.com/codekiln/logseq-gardener/issues/1200) proposes `:Lsg tutorial`, one command that opens the book.
 	- ## What You've Learned
 		- The plugin is one file in `lua/plugins`, `:Lsg status` shows whether logseq-gardener reads your graph, `<Space>snl` shows the whole message again, and the book's lessons came with the plugin.
-		- Answer from memory, then open the answer to check:
-			- Where does the plugin file go?
-				- Answer
-				  collapsed:: true
-					- `~/.config/nvim/lua/plugins/logseq-gardener.lua`.
-			- What does `:Lsg status` print when things work?
-				- Answer
-				  collapsed:: true
-					- The `lsg` version and your graph's path, then how many pages and journals it read.
-			- How do you read a message again after it's gone?
-				- Answer
-				  collapsed:: true
-					- `<Space>snl` (LazyVim, Noice), for **s**earch, **n**oice, **l**ast.
-			- Where would you look if `:Lsg status` said it isn't attached?
-				- Answer
-				  collapsed:: true
-					- `:checkhealth lsg`.
+		- Answer from memory, then open the answer to check. Each question is a flashcard in the deck of [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], and [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/09-Remember-What-You-Learn]] shows how to write and review cards in your own graph.
+			- Where does the plugin file go? #card
+			  collapsed:: true
+				- `~/.config/nvim/lua/plugins/logseq-gardener.lua`.
+			- What does `:Lsg status` print when things work? #card
+			  collapsed:: true
+				- The `lsg` version and your graph's path, then how many pages and journals it read.
+			- How do you read a message again after it's gone? #card
+			  collapsed:: true
+				- `<Space>snl` (LazyVim, Noice), for **s**earch, **n**oice, **l**ast.
+			- Where would you look if `:Lsg status` said it isn't attached? #card
+			  collapsed:: true
+				- `:checkhealth lsg`.
 		- Next: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/02-Follow-a-Link-and-Come-Back]], which you have open in Neovim now.
