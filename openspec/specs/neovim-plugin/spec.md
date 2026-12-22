@@ -160,10 +160,10 @@ Each setting SHALL be local to the buffer or its windows.
 - **WHEN** LazyVim opens a page whose block `- Fruit` has a `collapsed:: true` line and children, and whose block `- Open` has a child and no `collapsed::` line
 - **THEN** the children of `- Fruit` are inside a closed fold and the child of `- Open` is not
 
-#### Scenario: The collapsed block folds again after Neovim reads the page again
+#### Scenario: A collapsed block folds again after another program changes the page
 
-- **WHEN** another program saves that page and `:checktime` reads it again, with LazyVim's `FileType` autocommand setting Tree-sitter's `foldexpr`
-- **THEN** the window folds with `vim.lsp.foldexpr()` and the children of `- Fruit` are inside a closed fold again
+- **WHEN** LazyVim shows a page whose block `- Fruit` has a `collapsed:: true` line and children, another program saves the page, and `:checktime` reads it again with LazyVim's `FileType` autocommand setting Tree-sitter's `foldexpr`
+- **THEN** the window folds with `vim.lsp.foldexpr()` and the children of `- Fruit` are inside a closed fold
 
 #### Scenario: Coming back to a page keeps its folds
 
