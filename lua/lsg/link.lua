@@ -176,6 +176,16 @@ local function lsp_keys()
   return { definition = "CTRL-]", references = "grr", hover = "K", rename = "grn", code_action = "gra" }
 end
 
+-- The key the person set for an action, as they would type it, and none when it is unset.
+local function typed_key(action)
+  local key = require("lsg").config.keys[action]
+  return key
+      and (key:gsub("^<[Ll]ocal[Ll]eader>", function()
+        return vim.g.maplocalleader or "\\"
+      end))
+    or ""
+end
+
 -- Show what can be done with the link under the cursor, each entry with the key that does it
 -- directly, so the menu also helps a person learn those keys. Each entry runs a request the
 -- server already answers.
@@ -191,6 +201,7 @@ function M.menu()
   local keys = lsp_keys()
   local entries = {
     { "Open the " .. (block and "block" or "page"), keys.definition, vim.lsp.buf.definition },
+    { "Open it in a split beside this page", typed_key("link_split"), M.split },
     { "List its references", keys.references, vim.lsp.buf.references },
     { "Show its hover" .. (block and "" or " and hierarchy"), keys.hover, vim.lsp.buf.hover },
   }
@@ -198,14 +209,7 @@ function M.menu()
     entries[#entries + 1] = { "Rename the page", keys.rename, vim.lsp.buf.rename }
   end
   if M.reference(link) then
-    -- The key the person set for `copy_link`, as they would type it, and none when it is unset.
-    local key = require("lsg").config.keys.copy_link
-    key = key
-      and key:gsub("^<[Ll]ocal[Ll]eader>", function()
-        return vim.g.maplocalleader or "\\"
-      end)
-      or ""
-    entries[#entries + 1] = { "Copy its reference", key, M.copy }
+    entries[#entries + 1] = { "Copy its reference", typed_key("copy_link"), M.copy }
   end
   for _, title in ipairs(code_actions(client, bufnr, link)) do
     entries[#entries + 1] = {
@@ -252,6 +256,51 @@ function M.click()
   local link = server.client(0) and M.at_cursor()
   if link and not link.block_id then
     vim.lsp.buf.definition()
+  end
+end
+
+-- Open the page or block of the link under the cursor in a new window to the right, where Logseq's
+-- right sidebar sits, and leave the cursor there. A page with no file opens as a new buffer, as go
+-- to definition opens it, where `Ctrl-w ]` stops with E429. With no link under the cursor, or when
+-- the server finds no target, no window opens.
+function M.split()
+  local bufnr = vim.api.nvim_get_current_buf()
+  local client = server.client(bufnr)
+  local link = client and M.at_cursor()
+  if not link then
+    vim.notify("No Logseq link under the cursor", vim.log.levels.INFO)
+    return
+  end
+  local params = vim.lsp.util.make_position_params(0, client.offset_encoding)
+  local answer = client:request_sync("textDocument/definition", params, TIMEOUT, bufnr)
+  local result = answer and not answer.err and answer.result
+  if type(result) == "table" and result.uri == nil and result.targetUri == nil then
+    result = result[1]
+  end
+  if type(result) ~= "table" then
+    vim.notify("lsg lsp found nothing for " .. link.text, vim.log.levels.INFO)
+    return
+  end
+  -- The jump list of the new window starts with this place, so `Ctrl-o` there comes back to it.
+  vim.cmd("rightbelow vsplit")
+  vim.lsp.util.show_document(result, client.offset_encoding, { focus = true })
+end
+
+-- Open the link that was Shift-clicked in a split, as Logseq's Shift-click opens it in the right
+-- sidebar. The mapping's `<LeftMouse>` has already put the cursor where the click landed. A
+-- Shift-click on plain text or past the end of a line only places the cursor.
+function M.shift_click()
+  local mouse = vim.fn.getmousepos()
+  local win = vim.api.nvim_get_current_win()
+  if mouse.winid ~= win or mouse.line == 0 then
+    return
+  end
+  local text = vim.api.nvim_buf_get_lines(0, mouse.line - 1, mouse.line, false)[1] or ""
+  if vim.api.nvim_win_get_cursor(win)[1] ~= mouse.line or mouse.column > #text then
+    return
+  end
+  if server.client(0) and M.at_cursor() then
+    M.split()
   end
 end
 

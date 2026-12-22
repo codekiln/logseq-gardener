@@ -32,6 +32,10 @@ M.defaults = {
     -- A click on a link opens it, as Logseq does. Set on the button's release, so a drag that
     -- starts on a link still selects text.
     link_click = "<LeftRelease>",
+    -- v: Vim's `Ctrl-w v` vertical split. Opens the link under the cursor beside the page, where
+    -- Logseq's right sidebar sits. Shift-click does the same, as it does in Logseq.
+    link_split = "<localleader>v",
+    link_shift_click = "<S-LeftMouse>",
     -- Switches beside LazyVim's own under `<leader>u`. X crosses out: the line through finished
     -- tasks. H: Logseq's highlights. The page counts on namespace pages have no key by default.
     toggle_strikethrough = "<leader>uX",

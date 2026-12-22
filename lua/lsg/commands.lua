@@ -372,6 +372,7 @@ M.subcommands = {
   ref = { run = function() M.copy(false) end },
   embed = { run = function() M.copy(true) end },
   image = { run = function() M.image() end },
+  split = { run = function() require("lsg.link").split() end },
   task = {
     run = function(_, opts)
       M.task(opts.range, opts.line1, opts.line2)
@@ -395,7 +396,7 @@ M.subcommands = {
   },
 }
 
-M.order = { "journal", "page", "hierarchy", "unlinked", "status", "ref", "embed", "task", "priority", "image", "cards" }
+M.order = { "journal", "page", "hierarchy", "unlinked", "status", "ref", "embed", "task", "priority", "split", "image", "cards" }
 
 -- Runs `:Lsg`.
 function M.run(opts)
