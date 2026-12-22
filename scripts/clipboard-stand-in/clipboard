@@ -8,9 +8,9 @@
 #   pngpaste            macOS (\i)
 #
 # Each tool answers from what the clipboard holds, as the real one would: text that the session
-# copied, or a picture that a script put there with `clipboard-stand-in/screenshot`. A call the
-# stand-in doesn't know fails with its arguments, so a new call shows up as an error instead of
-# an answer meant for another call.
+# copied, or a picture that a script put there with `clipboard-stand-in/screenshot`. When a
+# program calls a tool with arguments this script doesn't handle, the script prints the call and
+# exits with status 2, so the run stops and names the call to add.
 set -eu
 
 tool=${0##*/}
