@@ -28,7 +28,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				  ```
 				- In Neovim, run `:vsplit ~/.local/share/nvim/lazy/logseq-gardener/logseq-gardener-docs/pages/lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___06-Link-the-Things-You-Keep.md` (Vim), then `:setlocal winfixbuf` (Neovim), then press `Ctrl-w h` (Vim) and `\jj` (logseq-gardener) to open today's journal.
 		- ### 1. Link a project you keep
-			- Think of a project you keep a page for in your graph, such as a piece of work or a house repair. In the practice graph, use [[lsg]], the page for this project.
+			- Think of a project you keep a page for in your graph, such as a piece of work or a house repair. In the practice graph, use [[lsg]], the page for logseq-gardener itself.
 			- Press `G` (Vim) to go to the last line of the journal, then `o` (logseq-gardener) to start a new block below it. When the new bullet is indented, press `Shift-Tab` (logseq-gardener) until it reaches the left edge, as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/05-Capture-and-Nest-a-Thought]].
 			- You're in Insert mode. Type `Plan the next step for [[` and the first letters of your project's name. LazyVim's mini.pairs types the closing `]]` for you ([LazyVim's coding plugins](https://www.lazyvim.org/plugins/coding)), and a completion menu opens under the line with the pages whose names match what you typed. In the practice graph, typing `[[lsg` shows:
 				- ```text
