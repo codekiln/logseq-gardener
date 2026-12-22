@@ -16,7 +16,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]]
 			- Covers: `K`, `gd`, `<LeftRelease>`, `<C-o>`, `<C-i>`, `\s`, `:Lsg split`, `<S-LeftMouse>`
 		- 03 See What Links Here: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/03-See-What-Links-Here]]
 			- Practice: find the pages that mention this one.
-			- Covers: `gr`, `\u`, `:Lsg unlinked`, `]q`, `[q`, `<Space>xq`, `\h`, `:Lsg hierarchy`
+			- Covers: `gr`, `\u`, `:Lsg unlinked`, `]q`, `[q`, `<Space>xq`, `\h`, `:Lsg hierarchy`, `\yp`, `:Lsg name`
 		- 04 Find a Page, a Keymap and a Fold: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/04-Find-a-Page-a-Keymap-and-a-Fold]]
 			- Practice: find your way around a large garden.
 			- Covers: `<Space>sk`, `\p`, `\P`, `:Lsg page`, `<Space>ss`, `<Space>sS`, `\/`, `:Lsg search`, `za`, `zc`, `zo`, `zA`, `zC`, `zO`, `zM`, `zR`, `\z`, `\Z`, `:Lsg zoom`
