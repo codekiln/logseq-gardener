@@ -41,6 +41,7 @@ M.actions = {
   replace_text = { "n", cmd("Lsg replace text"), "Replace block reference with its text" },
   replace_embed = { "n", cmd("Lsg replace embed"), "Replace block reference with an embed" },
   task = { { "n", "x" }, ":Lsg task<cr>", "Next task state (TODO/LATER, DOING/NOW, DONE)", "lsg.cycleTask" },
+  done = { { "n", "x" }, ":Lsg done<cr>", "Check or uncheck task (DONE)", "lsg.toggleTaskDone" },
   priority_a = { { "n", "x" }, ":Lsg priority A<cr>", "Priority A", "lsg.setPriority" },
   priority_b = { { "n", "x" }, ":Lsg priority B<cr>", "Priority B", "lsg.setPriority" },
   priority_c = { { "n", "x" }, ":Lsg priority C<cr>", "Priority C", "lsg.setPriority" },

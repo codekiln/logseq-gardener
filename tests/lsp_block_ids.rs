@@ -56,6 +56,7 @@ fn the_server_advertises_the_block_id_command() {
             "lsg.openJournal",
             "lsg.blockReference",
             "lsg.cycleTask",
+            "lsg.toggleTaskDone",
             "lsg.setPriority",
             "lsg.setHeading",
             "lsg.unlinkedReferences",

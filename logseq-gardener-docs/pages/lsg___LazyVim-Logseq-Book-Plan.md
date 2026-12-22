@@ -31,7 +31,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]]
 			- Covers: `tags::`, `\yr`, `:Lsg ref`, `\rt`, `\re`, `:Lsg replace`, `\ye`, `:Lsg embed`, `\i`, `:Lsg image`
 		- 08 Track Tasks: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/08-Track-Tasks]]
 			- Practice: keep track of what to do.
-			- Covers: `\t`, `:Lsg task`, `\a`, `\b`, `\c`, `:Lsg priority`, `<Space>uX`
+			- Covers: `\t`, `:Lsg task`, `\d`, `:Lsg done`, `\a`, `\b`, `\c`, `:Lsg priority`, `<Space>uX`
 		- 09 Tend the Garden (planned)
 			- Practice: rename, merge and split pages as the garden grows.
 			- Covers: `<Space>cr`

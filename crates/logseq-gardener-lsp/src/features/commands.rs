@@ -4,7 +4,8 @@
 //! date, or the day after or before a document's journal in the editor.
 //! `lsg.blockReference` answers with the reference to the block at a position, or to every
 //! block of a range, and writes each block's `id::` line when it has none. `lsg.cycleTask` moves the block at a position,
-//! or every block of a range, to its next task state. `lsg.setPriority` writes a priority
+//! or every block of a range, to its next task state, and `lsg.toggleTaskDone` checks or
+//! unchecks their tasks, as a click on Logseq's checkbox does. `lsg.setPriority` writes a priority
 //! into the block at a position, or into every block of a range, and `lsg.setHeading` sets
 //! or takes away their heading. `lsg.unlinkedReferences`
 //! answers with the blocks of other pages that name a page without linking it.
@@ -47,6 +48,7 @@ pub(crate) const WRITE_BLOCK_ID: &str = "lsg.writeBlockId";
 pub(crate) const OPEN_JOURNAL: &str = "lsg.openJournal";
 pub(crate) const BLOCK_REFERENCE: &str = "lsg.blockReference";
 pub(crate) const CYCLE_TASK: &str = "lsg.cycleTask";
+pub(crate) const TOGGLE_TASK_DONE: &str = "lsg.toggleTaskDone";
 pub(crate) const SET_PRIORITY: &str = "lsg.setPriority";
 pub(crate) const SET_HEADING: &str = "lsg.setHeading";
 pub(crate) const UNLINKED_REFERENCES: &str = "lsg.unlinkedReferences";
@@ -63,6 +65,7 @@ pub(crate) fn options() -> ExecuteCommandOptions {
             OPEN_JOURNAL.to_owned(),
             BLOCK_REFERENCE.to_owned(),
             CYCLE_TASK.to_owned(),
+            TOGGLE_TASK_DONE.to_owned(),
             SET_PRIORITY.to_owned(),
             SET_HEADING.to_owned(),
             UNLINKED_REFERENCES.to_owned(),
@@ -113,7 +116,8 @@ pub(crate) fn execute_command(
         WRITE_BLOCK_ID => write_block_id(server, params.arguments),
         OPEN_JOURNAL => open_journal(server, params.arguments),
         BLOCK_REFERENCE => block_reference(server, params.arguments),
-        CYCLE_TASK => cycle_task(server, params.arguments),
+        CYCLE_TASK => cycle_task(server, params.arguments, CYCLE_TASK),
+        TOGGLE_TASK_DONE => cycle_task(server, params.arguments, TOGGLE_TASK_DONE),
         SET_PRIORITY => set_priority(server, params.arguments),
         SET_HEADING => set_heading(server, params.arguments),
         UNLINKED_REFERENCES => unlinked_references(server, params.arguments),
@@ -638,7 +642,8 @@ fn block_reference(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<
     })))
 }
 
-/// The argument of `lsg.cycleTask`: a text document with a position or a range.
+/// The argument of `lsg.cycleTask` and `lsg.toggleTaskDone`: a text document with a
+/// position or a range.
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct CycleTask {
@@ -650,11 +655,14 @@ struct CycleTask {
 /// Move the block that holds a position to its next task state, as Logseq's "Toggle TODO"
 /// does, and answer with the marker the block had and the one it has now. With a range in
 /// place of the position, move every block that has a line of its own in the range, in one
-/// edit, and answer with one step for each block that changed.
-fn cycle_task(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>> {
+/// edit, and answer with one step for each block that changed. For `command`
+/// `lsg.toggleTaskDone`, check or uncheck the task in place of the next task state, as a
+/// click on Logseq's checkbox does.
+fn cycle_task(server: &mut Server, arguments: Vec<Value>, command: &str) -> Answer<Option<Value>> {
+    let checkbox = command == TOGGLE_TASK_DONE;
     let takes = || {
         invalid(format!(
-            "{CYCLE_TASK} takes one argument with textDocument and position or range"
+            "{command} takes one argument with textDocument and position or range"
         ))
     };
     let argument: CycleTask = arguments
@@ -673,22 +681,33 @@ fn cycle_task(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value
         (Some(range), _) => {
             let (start, end) = (offset(range.start), offset(range.end));
             let range = SourceRange::new(start.min(end), start.max(end));
-            server
-                .index
-                .next_task_states(&path, range, now)
-                .map(|planned| {
-                    let title = planned.title();
-                    let answer = json!({
-                        "steps": planned.steps.iter().map(step_answer).collect::<Vec<_>>(),
-                        "title": title,
-                    });
-                    (title, planned.steps, answer)
-                })
+            let planned = if checkbox {
+                server.index.toggle_tasks_done(&path, range, now)
+            } else {
+                server.index.next_task_states(&path, range, now)
+            };
+            planned.map(|planned| {
+                let title = if checkbox {
+                    planned.checkbox_title()
+                } else {
+                    planned.title()
+                };
+                let answer = json!({
+                    "steps": planned.steps.iter().map(step_answer).collect::<Vec<_>>(),
+                    "title": title,
+                });
+                (title, planned.steps, answer)
+            })
         }
-        (None, Some(position)) => server
-            .index
-            .next_task_state(&path, offset(position), now)
-            .map(|step| (step.title(), vec![step.clone()], step_answer(&step))),
+        (None, Some(position)) => {
+            let offset = offset(position);
+            if checkbox {
+                server.index.toggle_task_done(&path, offset, now)
+            } else {
+                server.index.next_task_state(&path, offset, now)
+            }
+            .map(|step| (step.title(), vec![step.clone()], step_answer(&step)))
+        }
         (None, None) => return Err(takes()),
     };
     let (title, steps, answer) = match planned {
@@ -893,7 +912,7 @@ fn priority_answer(step: &PriorityStep) -> Value {
     })
 }
 
-/// One step as `lsg.cycleTask` answers it.
+/// One step as `lsg.cycleTask` and `lsg.toggleTaskDone` answer it.
 fn step_answer(step: &TaskStep) -> Value {
     json!({
         "from": step.from,
