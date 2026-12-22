@@ -50,6 +50,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 
 				  1 reference
 				  ```
+			- The plan has no blocks under it. When a block you reference does, `K` lists them under its text, one line each, as Logseq's preview does, and leaves out what a collapsed block hides.
 			- Press `Esc` to close the window, then `gd`. The left window shows today's journal with the cursor on `- Plan the next step for [[lsg]] with [[Person/Sam-Rivera]]`: `gd` on a block reference goes to the block. Press `Ctrl-o` to come back to the person's page, as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/02-Follow-a-Link-and-Come-Back]]. The cursor is back on the reference.
 			- Sometimes I want the words themselves and not a reference, such as when I quote a plan in a note I'll send. Logseq's `Ctrl-Shift-r` (`Cmd-Shift-r` on macOS) puts the block's text in place of the reference. Press `\rt` (logseq-gardener), for **r**eplace with **t**ext. The line now holds the plan's words in place of the reference:
 				- ```text

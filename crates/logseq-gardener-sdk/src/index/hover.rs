@@ -20,6 +20,9 @@ pub const SUMMARY_LINES: usize = 5;
 /// How many pages under a page a summary lists before it says how many more there are.
 pub const SUMMARY_HIERARCHY_ROWS: usize = 20;
 
+/// How many child blocks a block's summary lists before it says how many more there are.
+pub const SUMMARY_CHILD_ROWS: usize = 10;
+
 /// A page, as a hover shows it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PageSummary {
@@ -52,6 +55,12 @@ pub struct BlockSummary {
     pub parents: Vec<String>,
     /// The block's lines without indentation, its dash and the properties Logseq hides.
     pub text: Vec<String>,
+    /// The first line of each block under the block that Logseq's preview shows, in
+    /// document order, with its depth below the block: 0 for a child. A collapsed block's
+    /// children stay hidden, as in Logseq. At most [`SUMMARY_CHILD_ROWS`] blocks.
+    pub children: Vec<(usize, String)>,
+    /// How many more blocks Logseq's preview shows than `children` lists.
+    pub more_children: usize,
     /// How many block references and block embeds name the block.
     pub references: usize,
 }
@@ -112,12 +121,12 @@ impl Summary {
                 let page = block.page.clone().unwrap_or_else(|| slashes(&block.path));
                 let mut trail = vec![format!("**{page}**")];
                 trail.extend(block.parents.iter().cloned());
-                [
-                    trail.join(" › "),
-                    block.text.join("\n"),
-                    count(block.references),
-                ]
-                .join("\n\n")
+                let mut parts = vec![trail.join(" › "), block.text.join("\n")];
+                if !block.children.is_empty() {
+                    parts.push(children_markdown(&block.children, block.more_children));
+                }
+                parts.push(count(block.references));
+                parts.join("\n\n")
             }
             Self::MissingBlock => "No block has this id.".to_owned(),
         }
@@ -135,6 +144,30 @@ fn hierarchy_markdown(pages: &[NamespacePage]) -> String {
         0 => {}
         1 => text.push_str("\n\n1 more page"),
         more => text.push_str(&format!("\n\n{more} more pages")),
+    }
+    text
+}
+
+/// The blocks under a block as a nested list, followed by how many more blocks there are.
+fn children_markdown(children: &[(usize, String)], more: usize) -> String {
+    let mut text = children
+        .iter()
+        .map(|(depth, line)| {
+            // A child's first line that opens a code fence would turn the rest of the hover
+            // into code, so its backticks show as written.
+            let line = if line.starts_with("```") || line.starts_with("~~~") {
+                line.replace('`', "\\`").replace('~', "\\~")
+            } else {
+                line.clone()
+            };
+            format!("{}- {line}", "  ".repeat(*depth))
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    match more {
+        0 => {}
+        1 => text.push_str("\n\n1 more block"),
+        more => text.push_str(&format!("\n\n{more} more blocks")),
     }
     text
 }
@@ -204,6 +237,27 @@ fn block_lines(
         text.pop();
     }
     text
+}
+
+/// The blocks under the block at `position` that Logseq's preview shows, in document
+/// order, each with its depth below the block, 0 for a child. A collapsed block's
+/// children are hidden, the block's own included, as Logseq's `blocks-container` hides them.
+fn shown_children(outline: &Outline, position: usize) -> Vec<(usize, usize)> {
+    let base = outline.blocks[position].depth;
+    let mut shown = Vec::new();
+    // The depth below which a collapsed block hides what follows.
+    let mut hidden_below = outline.blocks[position].collapsed.then_some(base);
+    for (index, block) in outline.blocks.iter().enumerate().skip(position + 1) {
+        if block.depth <= base {
+            break;
+        }
+        if hidden_below.is_some_and(|depth| block.depth > depth) {
+            continue;
+        }
+        shown.push((block.depth - base - 1, index));
+        hidden_below = block.collapsed.then_some(block.depth);
+    }
+    shown
 }
 
 impl GardenIndex {
@@ -331,11 +385,25 @@ impl GardenIndex {
             })
             .collect();
         parents.reverse();
+        let shown = position.map_or_else(Vec::new, |position| shown_children(&outline, position));
+        let more_children = shown.len().saturating_sub(SUMMARY_CHILD_ROWS);
+        let children = shown
+            .into_iter()
+            .take(SUMMARY_CHILD_ROWS)
+            .filter_map(|(depth, child)| {
+                let line = line_of(outline.blocks[child].start?);
+                let text =
+                    without_bullet(line_text(document, line), indent_of(document, line), true);
+                Some((depth, text.trim_end().to_owned()))
+            })
+            .collect();
         Summary::Block(BlockSummary {
             path: document.path().to_path_buf(),
             page: document.title.clone(),
             parents,
             text,
+            children,
+            more_children,
             references: self.occurrences_of_block(&site.id).len(),
         })
     }
