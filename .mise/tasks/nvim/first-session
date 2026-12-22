@@ -180,14 +180,14 @@ sleep 2
 type_text '\u'
 await "03-See-What-Links-Here.md|"
 # Step 3 says the list has two lines, one for each plain-text mention in the lesson.
-await "This one writes it"
+await "This one has the name"
 [ "$(nvim --server "$nvim_sock" --remote-expr 'len(getqflist())')" = 2 ] \
   || fail "the quickfix list should hold the lesson's two mentions of the cherry page"
 send Enter
 on_page "$lesson03"
 on_line "This sentence names Foods/Fruits/Cherry"
 type_text ']q'
-on_line "This one writes it in lower case"
+on_line "This one has the name in lower case"
 type_text '[q'
 on_line "This sentence names Foods/Fruits/Cherry"
 # <Space>xq closes the list, opens it again and closes it once more, as step 3 has the reader do.
