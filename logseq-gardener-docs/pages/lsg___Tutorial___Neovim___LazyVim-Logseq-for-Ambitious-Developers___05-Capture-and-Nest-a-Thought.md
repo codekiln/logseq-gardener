@@ -84,7 +84,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				  - Keep a long thought in one block, even when it runs past the right edge of the window
 				  ```
 		- ### 6. Make a thought a heading
-			- With the cursor still on `- Capture a thought`, press `\H` (logseq-gardener), for **H**eading. The `H` is a capital because `\h` lists the pages under a page, as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/03-See-What-Links-Here]]. A menu titled `Heading` opens, with the choices of the menu Logseq opens when you right-click a block's bullet ([Logseq's block menu](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/content.cljs#L170-L180)):
+			- With the cursor still on `- Capture a thought`, press `\H` (logseq-gardener), for **H**eading. The `H` is a capital because `\h` lists the pages under a page, as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/03-See-What-Links-Here]]. A menu titled `Heading` opens. It lists `H1` to `H6`, `Auto` and `None`, the heading choices Logseq shows when you right-click a block's bullet ([Logseq's block menu](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/content.cljs#L170-L180)):
 				- ```text
 				  1. H1
 				  2. H2
