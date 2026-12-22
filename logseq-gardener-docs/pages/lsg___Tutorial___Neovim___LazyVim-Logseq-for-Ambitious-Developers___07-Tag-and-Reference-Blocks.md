@@ -93,29 +93,23 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			- Keep these blocks and pages. If you'd rather not keep them, delete the lines you added with `dd` (Vim) in each page, keep the `id::` line, and run `:wall`, then delete the picture from your graph's `assets/` folder in your shell. In the practice graph, they go when you delete the copy, as [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/05-Capture-and-Nest-a-Thought]] says.
 	- ## What You've Learned
 		- You can now write a thought once and show it in other places: `\yr` copies a reference to the block under the cursor, which shows the block's text in a sentence, and `\ye` copies an embed, which shows the whole block as a block of its own. Both give the block an `id::` line, which stays. `p` puts either one, `K` shows the block and `gd` goes to it, and `\rt` puts the block's words in place of a reference. You put a `tags::` line above a page's first block to say what kind of thing the page is about, and `gr` on the tag lists what's tagged with it. `\i` pastes a picture from the clipboard into `assets/` and links it.
-		- Press `Ctrl-w l` (Vim) to move to this lesson's window. Answer from memory, then press `za` (Vim) on an `Answer` to check, as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/04-Find-a-Page-a-Keymap-and-a-Fold]]. `za` changes this page, so run `:edit!` (Vim) when you've checked them.
-			- Which keymap copies a reference to the block under the cursor, and which copies an embed of it?
-				- Answer
-				  collapsed:: true
-					- `\yr`, **y**ank **r**eference, and `\ye`, **y**ank **e**mbed (logseq-gardener).
-			- What does the block get the first time you copy its reference or embed, and why do you keep it?
-				- Answer
-				  collapsed:: true
-					- An `id::` line under its first line. Logseq and logseq-gardener look up the block by that id, so every reference and embed of the block needs it.
-			- When do you reference a block, and when do you embed it?
-				- Answer
-				  collapsed:: true
-					- Reference it to show its text inside a sentence; embed it to show the whole block, with the blocks under it, as a block of its own.
-			- Where does a `tags::` line for the whole page go?
-				- Answer
-				  collapsed:: true
-					- At the top of the file, before the first block, with no dash.
-			- How do you put a referenced block's words in place of the reference?
-				- Answer
-				  collapsed:: true
-					- Put the cursor on the reference and press `\rt` (logseq-gardener), for **r**eplace with **t**ext.
-			- How do you paste a screenshot from the clipboard into a block?
-				- Answer
-				  collapsed:: true
-					- Press `\i` (logseq-gardener), for **i**mage, in Normal mode. It saves the picture in `assets/` and puts the link after the cursor.
+		- Press `Ctrl-w l` (Vim) to move to this lesson's window. Answer from memory, then press `za` (Vim) on a question to check, as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/04-Find-a-Page-a-Keymap-and-a-Fold]]. Each question is a flashcard in the deck of [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], and [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/09-Remember-What-You-Learn]] shows how to write and review cards in your own graph. `za` changes this page, so run `:edit!` (Vim) when you've checked them.
+			- Which keymap copies a reference to the block under the cursor, and which copies an embed of it? #card
+			  collapsed:: true
+				- `\yr`, **y**ank **r**eference, and `\ye`, **y**ank **e**mbed (logseq-gardener).
+			- What does the block get the first time you copy its reference or embed, and why do you keep it? #card
+			  collapsed:: true
+				- An `id::` line under its first line. Logseq and logseq-gardener look up the block by that id, so every reference and embed of the block needs it.
+			- When do you reference a block, and when do you embed it? #card
+			  collapsed:: true
+				- Reference it to show its text inside a sentence; embed it to show the whole block, with the blocks under it, as a block of its own.
+			- Where does a `tags::` line for the whole page go? #card
+			  collapsed:: true
+				- At the top of the file, before the first block, with no dash.
+			- How do you put a referenced block's words in place of the reference? #card
+			  collapsed:: true
+				- Put the cursor on the reference and press `\rt` (logseq-gardener), for **r**eplace with **t**ext.
+			- How do you paste a screenshot from the clipboard into a block? #card
+			  collapsed:: true
+				- Press `\i` (logseq-gardener), for **i**mage, in Normal mode. It saves the picture in `assets/` and puts the link after the cursor.
 		- Next you'll turn a block of today's journal into a task, start it and finish it, give tasks a priority, and list the ones you haven't finished. In this lesson's window, run `:edit! %:h/lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___08-Track-Tasks.md` to open [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/08-Track-Tasks]] in this window, as at the end of [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/06-Link-the-Things-You-Keep]].

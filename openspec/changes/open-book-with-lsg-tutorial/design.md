@@ -58,7 +58,7 @@ Then the release folder takes the new files. The first run copies everything. A 
 
 ### #1532
 
-This change makes the book's flashcards safe to review in Neovim. #1532 also asks that lesson 09 turn its **Not yet:** paragraph into a review step, and that `mise run nvim:first-session` check that the plugin's clone stays clean. Lesson 09 is in [PR #1535 · add lesson 09 of the LazyVim Logseq book](https://github.com/codekiln/logseq-gardener/pull/1535), which is still open. When lesson 09 is on main by the time this change is ready, this change does both and closes #1532; otherwise the pull request refers to #1532 and comments there with the steps left.
+This change makes the book's flashcards safe to review in Neovim, and closes [Issue #1532 · Review the LazyVim Logseq book's flashcards in Neovim without changing the plugin's copy](https://github.com/codekiln/logseq-gardener/issues/1532). Lesson 09, from [PR #1535 · add lesson 09 of the LazyVim Logseq book](https://github.com/codekiln/logseq-gardener/pull/1535), turns its **Not yet:** paragraph into a step that reviews the book's deck with `\f` in the lesson window. #1532 asked for the check in `mise run nvim:first-session`; it lives in `tests/nvim/tutorial.lua` instead, beside the other checks of `:Lsg tutorial`. That test scores a card of the book's deck and checks that the plugin's folder holds no new `card-` line, which needs no Git checkout and runs in `mise run lsp:nvim-check`.
 
 ## Risks / Trade-offs
 

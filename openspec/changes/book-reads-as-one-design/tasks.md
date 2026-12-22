@@ -29,13 +29,14 @@
 - [x] 4.1 Lesson 03, See What Links Here, on existing docs pages, including the `Foods/Fruits` examples, rehearsed after lesson 02, and replace lesson 06's explanation of `gr` with a link to lesson 03
 - [x] 4.2 Lesson 04, Find a Page, a Keymap and a Fold, rehearsed after lesson 03, ending with the switch to the Write layout
 
-## 5. Lessons 05 to 09, one pull request each
+## 5. Lessons 05 to 10, one pull request each
 
 - [x] 5.1 Lesson 05, Capture and Nest a Thought, in the reader's garden, with the optional practice copy, and the indent rule linked to [lsg/Logseq-Markdown](https://codekiln.github.io/logseq-gardener/lsg/Logseq-Markdown/)
 - [x] 5.2 Lesson 06, Link the Things You Keep: a project and a person in place of "Weekend Plan", namespace completion part by part, and a note that the `[[` menu may also list words from open buffers, linking [Issue #1194 · `[[` completion lists buffer words and no page names after \jj on a small graph](https://github.com/codekiln/logseq-gardener/issues/1194)
 - [x] 5.3 Lesson 07, Tag and Reference Blocks
 - [x] 5.4 Lesson 08, Track Tasks
-- [ ] 5.5 Lesson 09, Tend the Garden, with what the plugin can't do yet listed on the plan page with its issue
+- [x] 5.5 Lesson 09, Remember What You Learn, with each lesson's recall questions as `#card` blocks ([Issue #1433](https://github.com/codekiln/logseq-gardener/issues/1433))
+- [ ] 5.6 Lesson 10, Tend the Garden, with what the plugin can't do yet listed on the plan page with its issue
 
 ## 6. In every book pull request
 

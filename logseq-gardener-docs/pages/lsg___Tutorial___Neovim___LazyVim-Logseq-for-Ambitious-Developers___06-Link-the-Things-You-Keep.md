@@ -93,7 +93,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				  1 reference
 				  ```
 			- The `1 reference` is the link in your journal: the page exists because a block links it, and it gets a file once you write in it. Press `Esc` to close the window `K` opened, then [`gd`]([[lsg/Keymap/gd]]), as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/02-Follow-a-Link-and-Come-Back]]. The left window now shows the person's new page with one empty bullet, and the tab bar shows `Person___Sam-Rivera.md`: each `/` of the page's name becomes `___` in its file name, as it did in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/02-Follow-a-Link-and-Come-Back]].
-			- Press `A` and type `Works with me on [[` and your project's name, and pick your project as in step 1. In the practice graph, the menu lists [[lsg/How-To/Install-with-mise]] first and [[lsg]] second, because blink.cmp moved up the page you picked last, in step 3, so press `Ctrl-n` once to move down to [[lsg]], then Enter. Now the project's page has two blocks that link it: one in today's journal and one on the person's page.
+			- Press `A` and type `Works with me on [[` and your project's name, and pick your project as in step 1. In the practice graph, the menu lists [[lsg]] first, so press Enter. blink.cmp can move up a page you picked recently, such as [[lsg/How-To/Install-with-mise]] in step 3; when your project isn't the first entry, press `Ctrl-n` until it is selected, then Enter. Now the project's page has two blocks that link it: one in today's journal and one on the person's page.
 			- Press `Esc` to go back to Normal mode, then [`Ctrl-o`]([[lsg/Keymap/Ctrl-o]]) to come back to the journal, as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/02-Follow-a-Link-and-Come-Back]]. The cursor is back inside the person's link.
 		- ### 5. Step from link to link
 			- Press `0` to go to the start of the line, then `]r` (logseq-gardener), for next **r**eference: Logseq calls a link to a page a page reference ([Logseq's `en.edn`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/dicts/en.edn#L115)). The cursor jumps to `[[lsg]]` and selects all of it, and the bottom left shows `VISUAL`. Press `]r` again, and the selection moves to the person's link; once more, and it moves to `[[lsg/How-To/Install-with-mise]]` on the next line. Press `[r` (logseq-gardener) to go back one link, to the person's.
@@ -112,7 +112,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				  4. Rename the page  <leader>cr
 				  5. Copy its reference  \yl
 				  ```
-			- Press `Esc` to close the menu. I open `\l` when I've forgotten a keymap, read it in the menu, and press the keymap itself the next time. Lesson 09, Tend the Garden, which isn't written yet, covers renaming a page.
+			- Press `Esc` to close the menu. I open `\l` when I've forgotten a keymap, read it in the menu, and press the keymap itself the next time. Lesson 10, Tend the Garden, which isn't written yet, covers renaming a page.
 			- `\l` does something else in Visual mode: it makes the selected text a link to a web page, as `Ctrl-l`, or `Cmd-l` on macOS, does in Logseq ([Logseq's `config.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/modules/shortcut/config.cljs#L340-L341), [`link.lua`](https://github.com/codekiln/logseq-gardener/blob/main/lua/lsg/link.lua)). You won't need one in this lesson, but I use it whenever a block names an article I read. Select the words with `v` (Vim) and press `\l`: they become `[the words]()`, and Neovim switches to Insert mode between the parentheses, so paste or type the URL and press `Esc`. A selected URL goes the other way: it becomes `[](url)`, and you type the label between the brackets. In Normal mode, `:Lsg link` writes an empty `[]()`.
 		- ### 8. Save the journal and the new page
 			- Type `:wall` (Vim) and press Enter to save both files at once, as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/05-Capture-and-Nest-a-Thought]]. At the bottom of the screen, Neovim shows the last file it saved, the person's new page:
@@ -123,25 +123,20 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			- Keep these blocks and the person's page. If you'd rather not keep them, press `dd` (Vim) on each of the two new blocks in the journal and `:w` (Vim) to save it, then delete the page's file in your shell with `rm pages/Person___Sam-Rivera.md`. In the practice graph, they go when you delete the copy, as [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/05-Capture-and-Nest-a-Thought]] says.
 	- ## What You've Learned
 		- You can now link a day's thought to the project and the people it involves, and find that day again from their pages. `[[` opens a menu of your graph's pages, and typing a name a part at a time narrows it from a namespace to one page. Linking a name no page has starts a new page, and `gd` and `:wall` give it a file. `]r` and `[r` step between links, `yar` and `yir` copy a link or the name inside it, `\yl` copies a link to paste in another block, and `\l` lists what else you can do with a link, or in Visual mode turns the selection into a link to a web page.
-		- Press `Ctrl-w l` (Vim) to move to this lesson's window. Answer from memory, then press `za` (Vim) on an `Answer` to check, as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/04-Find-a-Page-a-Keymap-and-a-Fold]]. `za` changes this page, so run `:edit!` (Vim) when you've checked them.
-			- You've typed `[[` and part of a page's name. What does the menu list, and how do you narrow it to the pages under one namespace?
-				- Answer
-				  collapsed:: true
-					- The pages of your graph whose names match what you typed. Type the namespace and a `/`, such as `[[lsg/`, then the start of the next part.
-			- How do you make a page for someone new?
-				- Answer
-				  collapsed:: true
-					- Link their name, such as `[[Person/Sam-Rivera]]`. The page exists once a block links it; `gd` opens it, and `:wall` saves its file after you write in it.
-			- Which keymaps move the cursor to the next and the previous link?
-				- Answer
-				  collapsed:: true
-					- `]r` and `[r` (logseq-gardener), for next and previous **r**eference.
-			- How do you copy the whole link under the cursor, and how only the name inside its brackets?
-				- Answer
-				  collapsed:: true
-					- `yar`, **y**ank **a**round **r**eference, and `yir`, **y**ank **i**nside **r**eference.
-			- You've forgotten the keymap for something you want to do with a link. What do you press?
-				- Answer
-				  collapsed:: true
-					- `\l` (logseq-gardener), which lists what you can do with the link under the cursor and the keymap for each.
+		- Press `Ctrl-w l` (Vim) to move to this lesson's window. Answer from memory, then press `za` (Vim) on a question to check, as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/04-Find-a-Page-a-Keymap-and-a-Fold]]. Each question is a flashcard in the deck of [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], and [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/09-Remember-What-You-Learn]] shows how to write and review cards in your own graph. `za` changes this page, so run `:edit!` (Vim) when you've checked them.
+			- You've typed `[[` and part of a page's name. What does the menu list, and how do you narrow it to the pages under one namespace? #card
+			  collapsed:: true
+				- The pages of your graph whose names match what you typed. Type the namespace and a `/`, such as `[[lsg/`, then the start of the next part.
+			- How do you make a page for someone new? #card
+			  collapsed:: true
+				- Link their name, such as `[[Person/Sam-Rivera]]`. The page exists once a block links it; `gd` opens it, and `:wall` saves its file after you write in it.
+			- Which keymaps move the cursor to the next and the previous link? #card
+			  collapsed:: true
+				- `]r` and `[r` (logseq-gardener), for next and previous **r**eference.
+			- How do you copy the whole link under the cursor, and how only the name inside its brackets? #card
+			  collapsed:: true
+				- `yar`, **y**ank **a**round **r**eference, and `yir`, **y**ank **i**nside **r**eference.
+			- You've forgotten the keymap for something you want to do with a link. What do you press? #card
+			  collapsed:: true
+				- `\l` (logseq-gardener), which lists what you can do with the link under the cursor and the keymap for each.
 		- Next you'll show the plan you wrote today on the person's page and the project's page, tag the person's page, and keep a screenshot with a block. In this lesson's window, run `:edit! %:h/lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___07-Tag-and-Reference-Blocks.md` to open [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/07-Tag-and-Reference-Blocks]] in this window, as at the end of [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/05-Capture-and-Nest-a-Thought]].

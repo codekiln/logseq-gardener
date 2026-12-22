@@ -69,25 +69,20 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			- The lessons match the release of the plugin you installed, so their keymaps match what your plugin does. `:Lsg tutorial` opens them from a copy in Neovim's data folder, so a fold you close or a note you add stays there, and `:Lazy update` (LazyVim, lazy.nvim) still updates the plugin. The next `:Lsg tutorial` after an update brings the new lessons into the copy and keeps your changes, except on lines the new release also changed, where the release's text wins.
 	- ## What You've Learned
 		- The plugin is one file in `lua/plugins`, `:Lsg status` shows whether logseq-gardener reads your graph, `<Space>snl` shows the whole message again, and `:Lsg tutorial` opens the book that came with the plugin.
-		- Answer from memory, then open the answer to check:
-			- Where does the plugin file go?
-				- Answer
-				  collapsed:: true
-					- `~/.config/nvim/lua/plugins/logseq-gardener.lua`.
-			- What does `:Lsg status` print when things work?
-				- Answer
-				  collapsed:: true
-					- The `lsg` version and your graph's path, then how many pages and journals it read.
-			- How do you read a message again after it's gone?
-				- Answer
-				  collapsed:: true
-					- `<Space>snl` (LazyVim, Noice), for **s**earch, **n**oice, **l**ast.
-			- How do you open lesson 02 in Neovim?
-				- Answer
-				  collapsed:: true
-					- `:Lsg tutorial 02`, named like Neovim's own tutorial, `:Tutor`.
-			- Where would you look if `:Lsg status` said it isn't attached?
-				- Answer
-				  collapsed:: true
-					- `:checkhealth lsg`.
+		- Answer from memory, then open the answer to check. Each question is a flashcard in the deck of [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], and [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/09-Remember-What-You-Learn]] shows how to write and review cards in your own graph.
+			- Where does the plugin file go? #card
+			  collapsed:: true
+				- `~/.config/nvim/lua/plugins/logseq-gardener.lua`.
+			- What does `:Lsg status` print when things work? #card
+			  collapsed:: true
+				- The `lsg` version and your graph's path, then how many pages and journals it read.
+			- How do you read a message again after it's gone? #card
+			  collapsed:: true
+				- `<Space>snl` (LazyVim, Noice), for **s**earch, **n**oice, **l**ast.
+			- How do you open lesson 02 in Neovim? #card
+			  collapsed:: true
+				- `:Lsg tutorial 02`, named like Neovim's own tutorial, `:Tutor`.
+			- Where would you look if `:Lsg status` said it isn't attached? #card
+			  collapsed:: true
+				- `:checkhealth lsg`.
 		- Next: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/02-Follow-a-Link-and-Come-Back]], which you have open in Neovim now.

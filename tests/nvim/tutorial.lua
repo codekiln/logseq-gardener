@@ -64,6 +64,42 @@ if not read(copy .. "/pages/" .. front):find("A note of my own", 1, true) then
   fail("saving the book left the copy unchanged")
 end
 
+-- Reviewing the book's own deck writes each score into the copy, and the plugin's folder keeps
+-- its text, so lazy.nvim can still update the plugin.
+local function scores(dir)
+  local count = 0
+  for name in vim.fs.dir(dir .. "/pages") do
+    local text = read(dir .. "/pages/" .. name) or ""
+    for _ in text:gmatch("card%-last%-score::") do
+      count = count + 1
+    end
+  end
+  return count
+end
+local shipped_scores = scores(tutorial.source())
+local cards = require("lsg.cards")
+cards.open("[[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]]")
+if not vim.wait(20000, function()
+  return cards.current ~= nil and cards.current.win ~= nil
+end, 50) then
+  fail("the review of the book's deck did not open")
+end
+local function press(keys)
+  vim.api.nvim_feedkeys(vim.keycode(keys), "mtx", false)
+end
+press("s")
+press("r")
+if not vim.wait(20000, function()
+  return scores(copy) > shipped_scores
+end, 50) then
+  fail("a score of the book's card wrote nothing into the copy")
+end
+if scores(tutorial.source()) ~= shipped_scores then
+  fail("a score of the book's card wrote into the plugin's folder")
+end
+press("q")
+io.stdout:write("lsg tutorial reviewed a card of the book in the copy\n")
+
 -- The command line completes lesson numbers.
 local numbers = commands.complete("", "Lsg tutorial ")
 if not vim.list_contains(numbers, "01") or not vim.list_contains(numbers, "05") then

@@ -23,6 +23,11 @@ A file in the release folder that the plugin no longer has SHALL leave the copy 
 - **WHEN** `:vertical Lsg tutorial 05` runs with a page open
 - **THEN** a new window on the right shows lesson 05 from the copy, and the page stays in the first window
 
+#### Scenario: Review the book's deck in the copy
+
+- **WHEN** `:Lsg tutorial` opens the front page and the user reviews a card of the book's deck with `\f` and scores it
+- **THEN** the lesson in `stdpath("data")/lsg/docs` holds the card's `card-` lines, and no page in the plugin's folder gains one
+
 #### Scenario: Complete the lesson numbers
 
 - **WHEN** a user types `:Lsg tutorial ` and presses Tab
