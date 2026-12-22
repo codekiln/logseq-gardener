@@ -9,9 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.165](https://github.com/codekiln/logseq-gardener/compare/v0.0.164...v0.0.165) - 2026-12-22
 
-### Added
-
-- align Markdown tables in Logseq pages on save (#1438)
+- Added table alignment on save in Logseq pages: ragged columns line up, and every other line stays as written, tabs included (#1438)
+- Added `lsg fmt` to align the tables of a garden from the command line, and `lsg fmt --check` to list unaligned tables in a pre-commit hook or CI (#1438)
+- Added `<leader>uP` to turn table alignment on save off and on in Logseq pages (#1438)
+- Changed `<leader>cf` in a Logseq page to format with `lsg lsp` alone, so LazyVim's Markdown formatters no longer replace the page's tabs (#1438)
 
 ## [0.0.164](https://github.com/codekiln/logseq-gardener/compare/v0.0.163...v0.0.164) - 2026-12-22
 
