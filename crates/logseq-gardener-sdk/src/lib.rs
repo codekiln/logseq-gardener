@@ -23,6 +23,9 @@ pub use lsdoc::ast;
 /// Display titles for loaded Markdown page documents.
 pub mod page_titles;
 
+/// Format a page: align the columns of its Markdown tables.
+pub mod format;
+
 /// The file Logseq writes a page or journal to.
 pub mod file_names;
 

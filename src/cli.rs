@@ -9,7 +9,7 @@ use logseq_gardener_sdk::{
 use serde_json::json;
 use std::path::PathBuf;
 
-use crate::{help, output, rename};
+use crate::{fmt, help, output, rename};
 
 #[derive(Clone, Copy, Default, ValueEnum)]
 pub enum Format {
@@ -43,6 +43,7 @@ enum Command {
     Lookup(LookupArgs),
     Lsp(LspArgs),
     Rename(RenameArgs),
+    Fmt(FmtArgs),
 }
 
 #[derive(Args, Default)]
@@ -169,6 +170,25 @@ enum RenameCommand {
     Help(HelpArgs),
 }
 
+#[derive(Args)]
+#[command(
+    disable_help_flag = true,
+    disable_help_subcommand = true,
+    args_conflicts_with_subcommands = true
+)]
+struct FmtArgs {
+    files: Vec<PathBuf>,
+    #[arg(long)]
+    check: bool,
+    #[command(subcommand)]
+    command: Option<FmtCommand>,
+}
+
+#[derive(Subcommand)]
+enum FmtCommand {
+    Help(HelpArgs),
+}
+
 #[derive(Clone, Copy, ValueEnum)]
 enum PublishFilenameFormat {
     Legacy,
@@ -183,12 +203,15 @@ enum PublishCommand {
 pub struct Response {
     pub stdout: String,
     pub stderr: String,
+    /// The exit status after the output is written: 0, or 1 when a check found a problem.
+    pub code: u8,
 }
 impl From<String> for Response {
     fn from(stdout: String) -> Self {
         Self {
             stdout,
             stderr: String::new(),
+            code: 0,
         }
     }
 }
@@ -216,6 +239,7 @@ pub fn run() -> Result<Response, Failure> {
         Some(Command::Lookup(_)) => &["lookup"],
         Some(Command::Lsp(_)) => &["lsp"],
         Some(Command::Rename(_)) => &["rename"],
+        Some(Command::Fmt(_)) => &["fmt"],
         _ => &[],
     };
     if cli.help {
@@ -258,6 +282,19 @@ pub fn run() -> Result<Response, Failure> {
                     new: args.new.ok_or_else(|| required("NEW page name"))?,
                     graph: args.graph,
                     dry_run: args.dry_run,
+                },
+                cli.format,
+            );
+        }
+        Some(Command::Fmt(FmtArgs {
+            command: Some(FmtCommand::Help(args)),
+            ..
+        })) => help::render(path, &args, cli.format, cli.programmatic),
+        Some(Command::Fmt(args)) => {
+            return fmt::run(
+                fmt::Request {
+                    files: args.files,
+                    check: args.check,
                 },
                 cli.format,
             );
@@ -349,7 +386,11 @@ fn lookup(args: LookupArgs, format: Format) -> Result<Response, Failure> {
             "diagnostic_count": diagnostics.len()}))
         }
     };
-    Ok(Response { stdout, stderr })
+    Ok(Response {
+        stdout,
+        stderr,
+        code: 0,
+    })
 }
 
 /// Milliseconds to one decimal place.
@@ -448,5 +489,9 @@ fn publish(args: PublishArgs, format: Format) -> Result<Response, Failure> {
             milliseconds(report.timings.total())
         ));
     }
-    Ok(Response { stdout, stderr })
+    Ok(Response {
+        stdout,
+        stderr,
+        code: 0,
+    })
 }

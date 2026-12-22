@@ -28,12 +28,17 @@ Logseq 0.10.15 saves a table as typed and has no command that aligns its columns
 
 ### Requirement: Leave a table as written where aligning would change its text
 
-Logseq 0.10.15 splits a table row on every `|`. The formatter SHALL return no edit for a table in which a row holds a `|` inside `[[...]]`, inside inline code or after a backslash, because padding the split cells would change the text inside the link or the code. It SHALL also return no edit for a table with a row that doesn't end with `|` or a separator row that holds `+`.
+Logseq 0.10.15 splits a table row on every `|`. The formatter SHALL return no edit for a table in which a row holds a `|` inside `[[...]]`, inside inline code or after a backslash, because padding the split cells would change the text inside the link or the code. It SHALL also return no edit for a table with a row that doesn't end with `|` or a separator row that holds `+`, and for a table of one row, such as a row written as a bullet of its own, which has nothing to line up with.
 
 #### Scenario: A pipe inside a page link
 
 - **WHEN** a ragged table holds the cell `[[Fruit|Apple]]`
 - **THEN** the formatter returns no edit for that table, and aligns another ragged table on the same page
+
+#### Scenario: Each row in a bullet of its own
+
+- **WHEN** a page holds `- | a | b |\n- | ---- | ---- | ---- |\n`
+- **THEN** the formatter returns no edit
 
 #### Scenario: A pipe in inline code and an escaped pipe
 

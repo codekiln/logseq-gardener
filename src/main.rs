@@ -1,5 +1,6 @@
 mod cli;
 mod docs;
+mod fmt;
 mod help;
 mod output;
 mod rename;
@@ -8,7 +9,7 @@ fn main() -> std::process::ExitCode {
     let code = match cli::run() {
         Ok(response) => {
             let diagnostics = output::emit(&output::clean(&response.stderr), 0, true);
-            let result = output::emit(&response.stdout, 0, false);
+            let result = output::emit(&response.stdout, response.code, false);
             diagnostics.max(result)
         }
         Err(failure) => output::emit(

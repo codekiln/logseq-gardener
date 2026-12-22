@@ -11,17 +11,17 @@ use lsp_types::notification::{
 };
 use lsp_types::request::{
     CodeActionRequest, CodeLensRequest, Completion, DocumentHighlightRequest, DocumentLinkRequest,
-    DocumentSymbolRequest, ExecuteCommand, FoldingRangeRequest, GotoDefinition, HoverRequest,
-    InlayHintRequest, PrepareRenameRequest, References, Rename, Request, SemanticTokensFullRequest,
-    WorkspaceSymbolRequest,
+    DocumentSymbolRequest, ExecuteCommand, FoldingRangeRequest, Formatting, GotoDefinition,
+    HoverRequest, InlayHintRequest, PrepareRenameRequest, RangeFormatting, References, Rename,
+    Request, SemanticTokensFullRequest, WorkspaceSymbolRequest,
 };
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use crate::features::{
-    code_actions, code_lens, commands, completion, definition, folding, highlights, hover,
-    inlay_hints, links, references, rename, status, symbols, sync, tokens, watch,
+    code_actions, code_lens, commands, completion, definition, folding, formatting, highlights,
+    hover, inlay_hints, links, references, rename, status, symbols, sync, tokens, watch,
 };
 use crate::server::Server;
 
@@ -43,6 +43,8 @@ pub(crate) fn request(server: &mut Server, method: &str, params: Value) -> Optio
         DocumentLinkRequest::METHOD => run(server, params, links::document_link),
         SemanticTokensFullRequest::METHOD => run(server, params, tokens::semantic_tokens_full),
         FoldingRangeRequest::METHOD => run(server, params, folding::folding_range),
+        Formatting::METHOD => run(server, params, formatting::formatting),
+        RangeFormatting::METHOD => run(server, params, formatting::range_formatting),
         DocumentSymbolRequest::METHOD => run(server, params, symbols::document_symbol),
         WorkspaceSymbolRequest::METHOD => run(server, params, symbols::workspace_symbol),
         PrepareRenameRequest::METHOD => run(server, params, rename::prepare_rename),
