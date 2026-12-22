@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.177](https://github.com/codekiln/logseq-gardener/compare/v0.0.176...v0.0.177) - 2026-12-22
+
+### Added
+
+- *(nvim)* turn a selection into a Markdown link with \l, as Logseq's mod+l does (#1520)
+
 ## [0.0.176](https://github.com/codekiln/logseq-gardener/compare/v0.0.175...v0.0.176) - 2026-12-22
 
 - Added the referenced block's children to `K`'s hover on a block reference or embed, as Logseq's preview shows them (#1500)
