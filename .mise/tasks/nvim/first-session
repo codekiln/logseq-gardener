@@ -81,6 +81,10 @@ on_line() {
 # A terminal reads at most 1024 characters of a typed line on macOS, so the shell reads the long
 # environment from a file.
 echo "export $env_prefix" > "$work/env.sh"
+# Run Neovim itself, not mise's nvim shim: the shim puts the lsg that mise installed globally
+# ahead of target/release on PATH, and the session would test that release instead of this build.
+nvim_bin=$(mise which nvim 2>/dev/null || command -v nvim)
+echo "nvim() { '$nvim_bin' \"\$@\"; }" >> "$work/env.sh"
 send ". '$work/env.sh'; cd '$graph'; nvim --listen '$nvim_sock' pages/lsg.md" Enter
 await "lsg.md"
 
@@ -367,6 +371,19 @@ send M-k; sleep 1
 [ "$(expr 'getline(1)')" = "- Capture a thought" ] || fail "Alt-k didn't move - Capture a thought back to the top: $(expr 'getline(1)')"
 [ "$(expr 'getline(2)')" = $'\t- Nest this under it' ] || fail "after Alt-k line 2 is: $(expr 'getline(2)')"
 [ "$(expr 'getline(3)')" = "- $long" ] || fail "after Alt-k line 3 is: $(expr 'getline(3)')"
+# Lesson 05, step 6: \H and H3 set heading 3, 2\H sets heading 2 without the menu, and \H and None remove the heading.
+type_text '\H'
+await "H6"
+type_text 'H3'; sleep 0.5; send Enter; sleep 1
+[ "$(expr 'getline(1)')" = "- ### Capture a thought" ] || fail "\\H and H3 wrote: $(expr 'getline(1)')"
+[ "$(expr 'getline(2)')" = $'\t- Nest this under it' ] || fail "after \\H line 2 is: $(expr 'getline(2)')"
+type_text '2\H'; sleep 1
+[ "$(expr 'getline(1)')" = "- ## Capture a thought" ] || fail "2\\H wrote: $(expr 'getline(1)')"
+type_text '\H'
+await "None"
+type_text 'None'; sleep 0.5; send Enter; sleep 1
+[ "$(expr 'getline(1)')" = "- Capture a thought" ] || fail "\\H and None left: $(expr 'getline(1)')"
+echo "lesson 05: \\H with H3, 2\\H and \\H with None set and take away the heading"
 send G; sleep 0.5
 on_line "- $long"
 type_text 'gqq'; sleep 1
