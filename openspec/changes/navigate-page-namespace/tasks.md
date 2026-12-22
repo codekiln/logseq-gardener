@@ -1,6 +1,6 @@
 ## 1. Server
 
-- [ ] 1.1 Add `lsg.namespace` to `crates/logseq-gardener-lsp/src/features/commands.rs`, reading the namespace index, with unit tests for each scenario of "The namespace command"
+- [x] 1.1 Add `lsg.namespace` to `crates/logseq-gardener-lsp/src/features/commands.rs`, reading the namespace index, with unit tests for each scenario of "The namespace command"
 - [ ] 1.2 Check in the Logseq 0.10.15 app whether a page hidden by `public:: false` or `:hidden` shows in a parent's Hierarchy, and open a `parity` issue if the index differs
 
 ## 2. Plugin

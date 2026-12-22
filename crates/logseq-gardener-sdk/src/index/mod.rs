@@ -48,6 +48,7 @@ mod lines;
 mod logbook;
 mod namespace_lens;
 mod namespace_macros;
+mod namespace_place;
 mod new_ids;
 mod new_pages;
 mod occurrences;
@@ -106,6 +107,7 @@ pub use lines::{LineIndex, LinePosition};
 pub use logbook::{ClockSummary, ClockTime, SUMMARY_CLOCK_LINES};
 pub use namespace_lens::{LensPage, NamespaceLens};
 pub use namespace_macros::{NamespaceMacro, NamespacePage, NamespaceTree, namespace_macro_at};
+pub use namespace_place::{NamespacePlace, PlacedChild, PlacedPage};
 pub use new_ids::{
     BlockIdWrite, BlockReference, BlockReferences, IdRefusal, ReferenceRefusal, id_line_edit,
     new_block_id,

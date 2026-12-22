@@ -61,6 +61,7 @@ fn the_server_advertises_the_block_id_command() {
             "lsg.setHeading",
             "lsg.unlinkedReferences",
             "lsg.namespacePages",
+            "lsg.namespace",
             "lsg.openPage",
             "lsg.pageNames",
             "lsg.assetLink",
