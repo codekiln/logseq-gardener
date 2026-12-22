@@ -32,7 +32,8 @@ M.actions = {
     "Page beside this one",
     "lsg.pageNames",
   },
-  hierarchy = { "n", cmd("Lsg hierarchy"), "Pages under this page", "lsg.namespacePages" },
+  hierarchy = { "n", cmd("Lsg hierarchy"), "Pages above and under this page", "lsg.namespace" },
+  name = { "n", cmd("Lsg name"), "Copy page name", "lsg.namespace" },
   -- With a count, searches the namespace that many levels above the page.
   search = {
     "n",

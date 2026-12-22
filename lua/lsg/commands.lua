@@ -170,32 +170,108 @@ function M.page_beside()
   vim.api.nvim_feedkeys(":Lsg page " .. namespace, "n", false)
 end
 
+-- Asks the server for a page's name, parent and children with `lsg.namespace`, and calls
+-- `callback` with the answer, or nil for a journal or a name the garden does not know.
+---@param client vim.lsp.Client
+---@param bufnr integer
+---@param argument table `{ textDocument = ... }` or `{ name = ... }`
+---@param callback fun(answer: table?)
+local function namespace(client, bufnr, argument, callback)
+  client:request("workspace/executeCommand", {
+    command = "lsg.namespace",
+    arguments = { argument },
+  }, function(err, answer)
+    if err then
+      vim.notify(err.message, vim.log.levels.WARN)
+      return
+    end
+    callback(answer ~= vim.NIL and answer or nil)
+  end, bufnr)
+end
+
+-- Offers the parent and the children of the page `answer` describes, and opens the page picked.
+-- A page with no file that has pages under it offers its own parent and children instead, so the
+-- reader can walk a namespace with no file without creating one.
+---@param client vim.lsp.Client
+---@param bufnr integer
+---@param answer table?
+local function walk(client, bufnr, answer)
+  local entries = {}
+  if answer and answer.parent and answer.parent ~= vim.NIL then
+    entries[#entries + 1] = { page = answer.parent, up = true }
+  end
+  for _, child in ipairs(answer and answer.children or {}) do
+    entries[#entries + 1] = { page = child }
+  end
+  if #entries == 0 then
+    vim.notify("No pages above or under this page", vim.log.levels.INFO)
+    return
+  end
+  vim.ui.select(entries, {
+    prompt = answer.name,
+    format_item = function(entry)
+      local page = entry.page
+      local text = entry.up and ("↑ " .. page.name) or page.name
+      if not entry.up and (page.under or 0) > 0 then
+        text = ("%s (%d under)"):format(text, page.under)
+      end
+      return page.exists and text or text .. " (no file)"
+    end,
+  }, function(entry)
+    if not entry then
+      return
+    end
+    local page = entry.page
+    if page.exists then
+      vim.cmd.edit(vim.fn.fnameescape(vim.uri_to_fname(page.uri)))
+      return
+    end
+    namespace(client, bufnr, { name = page.name }, function(next_answer)
+      local children = next_answer and next_answer.children or {}
+      if #children > 0 then
+        vim.schedule(function()
+          walk(client, bufnr, next_answer)
+        end)
+      else
+        vim.schedule(function()
+          M.page(page.name)
+        end)
+      end
+    end)
+  end)
+end
+
+-- Offers the page's parent and the pages directly under it, as Logseq's Hierarchy shows them.
 ---@param bufnr? integer
 function M.hierarchy(bufnr)
   bufnr = bufnr or vim.api.nvim_get_current_buf()
-  local client = client_for(bufnr, "lsg.namespacePages")
+  local client = client_for(bufnr, "lsg.namespace")
   if not client then
     return
   end
-  client:request("workspace/executeCommand", {
-    command = "lsg.namespacePages",
-    arguments = { vim.uri_from_bufnr(bufnr) },
-  }, function(err, pages)
-    if err or not pages or #pages == 0 then
-      vim.notify("No pages under this page", vim.log.levels.INFO)
+  namespace(client, bufnr, { textDocument = { uri = vim.uri_from_bufnr(bufnr) } }, function(answer)
+    walk(client, bufnr, answer)
+  end)
+end
+
+-- Copies the page's full title, as `title::` or the file name gives it, to the unnamed register
+-- and the system clipboard.
+---@param bufnr? integer
+function M.name(bufnr)
+  bufnr = bufnr or vim.api.nvim_get_current_buf()
+  local client = client_for(bufnr, "lsg.namespace")
+  if not client then
+    return
+  end
+  namespace(client, bufnr, { textDocument = { uri = vim.uri_from_bufnr(bufnr) } }, function(answer)
+    if not answer or not answer.name then
+      vim.notify("This buffer is not a page", vim.log.levels.INFO)
       return
     end
-    vim.ui.select(pages, {
-      prompt = "Pages under this page",
-      format_item = function(page)
-        return page.exists and page.name or page.name .. " (no file)"
-      end,
-    }, function(page)
-      if page then
-        vim.cmd.edit(vim.fn.fnameescape(vim.uri_to_fname(page.uri)))
-      end
-    end)
-  end, bufnr)
+    vim.fn.setreg('"', answer.name, "c")
+    pcall(vim.fn.setreg, "+", answer.name, "c")
+    vim.notify(("Copied %s"):format(answer.name), vim.log.levels.INFO)
+  end)
 end
 
 -- Windows runs a command line of at most 32,767 characters, and snacks.nvim's grep picker puts
@@ -574,6 +650,7 @@ M.subcommands = {
     end,
   },
   hierarchy = { run = function() M.hierarchy() end },
+  name = { run = function() M.name() end },
   search = {
     run = function(args)
       M.search(table.concat(args, " "))
@@ -659,7 +736,7 @@ M.subcommands = {
   },
 }
 
-M.order = { "journal", "page", "hierarchy", "search", "unlinked", "status", "ref", "embed", "replace", "task", "done", "priority", "heading", "split", "link", "image", "cards", "preview", "zoom" }
+M.order = { "journal", "page", "hierarchy", "search", "unlinked", "status", "ref", "embed", "replace", "task", "done", "priority", "heading", "split", "link", "image", "cards", "preview", "zoom", "name" }
 
 -- Runs `:Lsg`.
 function M.run(opts)

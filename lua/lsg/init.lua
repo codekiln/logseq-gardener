@@ -20,6 +20,8 @@ M.defaults = {
     unlinked = "<localleader>u",
     ref = "<localleader>yr",
     embed = "<localleader>ye",
+    -- p for page: copies the page's full name.
+    name = "<localleader>yp",
     -- r: replace the block reference under the cursor, with the block's text or an embed.
     replace_text = "<localleader>rt",
     replace_embed = "<localleader>re",

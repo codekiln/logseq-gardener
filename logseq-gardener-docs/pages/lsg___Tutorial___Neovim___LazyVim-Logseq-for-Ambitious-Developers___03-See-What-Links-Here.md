@@ -41,7 +41,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 		- ### 4. See the pages under a namespace
 			- The pages about fruit sit under [[Foods/Fruits]] in a namespace. Type `/Fruits]` and press Enter. The cursor lands inside that link. Press `gd`.
 			- On the first line of [[Foods/Fruits]], grey text reads `3 pages under Foods/Fruits`. logseq-gardener draws that grey text, which Neovim calls a code lens ([`:help lsp-codelens`](https://neovim.io/doc/user/lsp.html#lsp-codelens)). The number is how many pages Logseq lists under Hierarchy at the bottom of the page.
-			- Press `\h`, for **h**ierarchy. A picker titled `Pages under this page` lists the three fruit pages. `:Lsg hierarchy` does the same. Type `Cherry` and press Enter to open [[Foods/Fruits/Cherry]].
+			- Press `\h`, for **h**ierarchy. A picker titled `Foods/Fruits` lists `↑ Foods`, the page one level up, and then the three fruit pages. `:Lsg hierarchy` does the same. Type `Cherry` and press Enter to open [[Foods/Fruits/Cherry]].
 			- Press `Ctrl-o` twice: once back to [[Foods/Fruits]], and once back here.
 	- ## What You've Learned
 		- `gr` lists the places that link to a page, from its link or from anywhere on the page itself; `\u` lists the places that name it without a link, in the quickfix list, where `]q` and `[q` step through them; and `\h` lists the pages under a namespace.
