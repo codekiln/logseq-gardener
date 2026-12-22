@@ -45,22 +45,18 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			- Press `Ctrl-o` twice: once back to [[Foods/Fruits]], and once back here.
 	- ## What You've Learned
 		- `gr` lists the places that link to a page, from its link or from anywhere on the page itself; `\u` lists the places that name it without a link, in the quickfix list, where `]q` and `[q` step through them; and `\h` lists the pages under a namespace.
-		- Answer from memory, then open the answer to check:
-			- Which keymap lists the places that link to the page you're on?
-				- Answer
-				  collapsed:: true
-					- `gr`, for **g**o to **r**eferences, with the cursor on plain text.
-			- Which keymap finds the places that name a page without linking it?
-				- Answer
-				  collapsed:: true
-					- `\u`, for **u**nlinked, or `:Lsg unlinked`. The places open in the quickfix list.
-			- How do you step to the next place in the quickfix list, and back again?
-				- Answer
-				  collapsed:: true
-					- `]q` for the next place and `[q` for the previous one, **q** for **q**uickfix. `<Space>xq` closes the list and opens it again.
-			- How do you open a page under a namespace when you don't remember its name?
-				- Answer
-				  collapsed:: true
-					- `\h`, for **h**ierarchy, on the namespace page, or `:Lsg hierarchy`, and choose the page in the picker.
+		- Answer from memory, then open the answer to check. Each question is a flashcard in the deck of [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], and [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/09-Remember-What-You-Learn]] shows how to write and review cards in your own graph.
+			- Which keymap lists the places that link to the page you're on? #card
+			  collapsed:: true
+				- `gr`, for **g**o to **r**eferences, with the cursor on plain text.
+			- Which keymap finds the places that name a page without linking it? #card
+			  collapsed:: true
+				- `\u`, for **u**nlinked, or `:Lsg unlinked`. The places open in the quickfix list.
+			- How do you step to the next place in the quickfix list, and back again? #card
+			  collapsed:: true
+				- `]q` for the next place and `[q` for the previous one, **q** for **q**uickfix. `<Space>xq` closes the list and opens it again.
+			- How do you open a page under a namespace when you don't remember its name? #card
+			  collapsed:: true
+				- `\h`, for **h**ierarchy, on the namespace page, or `:Lsg hierarchy`, and choose the page in the picker.
 		- Before you go on, try it on your own: press `gr` on [[lsg/Graph]], open a page that links to it, and come back with `Ctrl-o`.
 		- Next, in the last lesson of the Navigate part, you'll find your way around a long page and a large graph: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/04-Find-a-Page-a-Keymap-and-a-Fold]]. Put the cursor inside that link and press `gd`.

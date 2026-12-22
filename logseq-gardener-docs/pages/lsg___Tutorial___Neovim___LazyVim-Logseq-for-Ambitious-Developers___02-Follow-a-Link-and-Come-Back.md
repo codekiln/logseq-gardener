@@ -54,22 +54,18 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			- logseq-gardener also opens the split when you Shift-click a link. Many terminals keep Shift-click for selecting text and never send it to Neovim; if your Shift-click selects text, your terminal kept the click. In Ghostty, add `mouse-shift-capture = true` to its config ([Ghostty's `mouse-shift-capture`](https://ghostty.org/docs/config/reference#mouse-shift-capture)). I press `\s`, because my hands are already on the keyboard when I find a link I want beside me.
 	- ## What You've Learned
 		- You can move through a garden by its links: `K` shows the start of a linked page, `gd` opens the page or block that a link, a property or an embed names, `Ctrl-o` and `Ctrl-i` carry you back and forward along the way you came, and `\s` opens a linked page in a split beside yours.
-		- Answer from memory, then open the answer to check:
-			- Which key shows a linked page without leaving yours?
-				- Answer
-				  collapsed:: true
-					- `K`, the key Vim uses to look up the word under the cursor; in a graph it shows the linked page.
-			- Where does `gd` take you from a page name in `see-also::`?
-				- Answer
-				  collapsed:: true
-					- To that page, as from any link.
-			- How do you get back to the line you followed a link from?
-				- Answer
-				  collapsed:: true
-					- `Ctrl-o`, back along Vim's jump list; `Ctrl-i` goes forward again.
-			- Which keymap opens a linked page in a split beside yours, as Logseq's right sidebar does, and which key closes the split?
-				- Answer
-				  collapsed:: true
-					- `\s`, for **s**idebar and **s**plit, or `:Lsg split`; `Ctrl-w c` closes the split.
+		- Answer from memory, then open the answer to check. Each question is a flashcard in the deck of [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], and [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/09-Remember-What-You-Learn]] shows how to write and review cards in your own graph.
+			- Which key shows a linked page without leaving yours? #card
+			  collapsed:: true
+				- `K`, the key Vim uses to look up the word under the cursor; in a graph it shows the linked page.
+			- Where does `gd` take you from a page name in `see-also::`? #card
+			  collapsed:: true
+				- To that page, as from any link.
+			- How do you get back to the line you followed a link from? #card
+			  collapsed:: true
+				- `Ctrl-o`, back along Vim's jump list; `Ctrl-i` goes forward again.
+			- Which keymap opens a linked page in a split beside yours, as Logseq's right sidebar does, and which key closes the split? #card
+			  collapsed:: true
+				- `\s`, for **s**idebar and **s**plit, or `:Lsg split`; `Ctrl-w c` closes the split.
 		- Before you go on, try it on your own: follow links outward from this page for a while, and get back here using only `Ctrl-o`.
 		- Next, in the Navigate part, you'll see which pages link to the one you're on: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/03-See-What-Links-Here]]. Put the cursor inside that link and press `gd`, as in step 2.

@@ -199,8 +199,9 @@ def check_practice_copy_collapsed():
 
 
 def check_recall_answers_collapsed():
-    """In a Neovim tutorial, each question under "Answer from memory" is its own block, with its answer in a child
-    block that carries collapsed:: true, so the reader sees the answer only on request."""
+    """In a Neovim tutorial, each question under "Answer from memory" is its own flashcard: a block that ends in
+    "? #card", carries collapsed:: true and has its answer in the blocks under it, so the reader sees the answer only
+    on request and can review the question with Logseq's flashcards."""
     errors = []
     for page, blocks in neovim_tutorials():
         for block in blocks:
@@ -214,10 +215,10 @@ def check_recall_answers_collapsed():
             for index in block['children']:
                 question = blocks[index]
                 q_number, q_first = question['lines'][0]
-                answers = [blocks[i] for i in question['children'] if blocks[i]['collapsed'] and blocks[i]['children']]
-                if not q_first.rstrip().endswith('?') or len(question['children']) != 1 or not answers:
-                    errors.append(f'{page}:{q_number}: write one question per block, ending in "?", with its answer '
-                                  f'in one child block that carries collapsed:: true and has the answer under it')
+                if not q_first.rstrip().endswith('? #card') or not question['collapsed'] or not question['children']:
+                    errors.append(f'{page}:{q_number}: write each question as a flashcard: one block ending in '
+                                  f'"? #card", with collapsed:: true under its first line and the answer in the '
+                                  f'blocks under it')
     return errors
 
 
@@ -420,8 +421,8 @@ def key_page(key):
 
 
 def book_keymaps():
-    """The keymaps on the Covers: lines of the book plan, leaving out commands such as `:Lsg status` and properties
-    such as `tags::`."""
+    """The keymaps on the Covers: lines of the book plan, leaving out commands such as `:Lsg status`, properties
+    such as `tags::`, and Logseq's syntax, such as `#card` and `{{cards}}`."""
     blocks, lessons, _ = plan_sections()
     keys = set()
     for lesson in lessons:
@@ -429,7 +430,7 @@ def book_keymaps():
             line = child['lines'][0][1]
             if re.match(r'^\t*- Covers:', line):
                 keys.update(span for _, span in code_spans(line)
-                            if not span.startswith(':') and not span.endswith('::'))
+                            if not span.startswith((':', '#', '{{')) and not span.endswith('::'))
     return keys
 
 

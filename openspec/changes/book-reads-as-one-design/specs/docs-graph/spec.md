@@ -115,6 +115,25 @@ The book plan page SHALL keep a ledger of every comment codekiln has made on the
 
 ## MODIFIED Requirements
 
+### Requirement: Recall answers start hidden
+
+In a tutorial page whose title starts with `lsg/Tutorial/Neovim/`, each question under a block that contains `Answer from memory` SHALL be its own child block that ends in `? #card`, carries `collapsed:: true`, and has the answer in the blocks nested under it, so each question is a Logseq flashcard folded over its answer. `mise run docs:check` SHALL fail, naming the page and the line, when the `Answer from memory` block itself contains a question or when a question block is not such a card.
+
+#### Scenario: Answers next to the questions
+
+- **WHEN** `mise run docs:check` runs on a graph where a lesson's `Answer from memory` block lists its questions and ends with "The answers are …"
+- **THEN** the check fails and names the page and the line
+
+#### Scenario: A question with its answer in a separate Answer block
+
+- **WHEN** a question block ends in `?` and its answer sits under a child `Answer` block that carries `collapsed:: true`
+- **THEN** the check fails and names the question's line
+
+#### Scenario: Each question a card folded over its answer
+
+- **WHEN** each question is a child block ending in `? #card`, with `collapsed:: true` and its answer nested under it
+- **THEN** the check passes, the published lesson shows each question as a card with its answer closed, and the book's deck holds the question
+
 ### Requirement: Home page leads with the LazyVim Logseq book
 
 The docs graph's home page, `lsg`, SHALL say in its first block that `lsg` helps a reader keep a knowledge garden in the format of Logseq before 1.0, as a Neovim plugin for LazyVim and as a command-line tool. Its first section SHALL link `lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers` and say who the book is for. The page SHALL keep its `Get started` section with the embedded install block, so a reader who arrives at the site's home page can install `lsg` from there.
