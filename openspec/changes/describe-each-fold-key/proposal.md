@@ -19,3 +19,4 @@ None.
 ## Impact
 
 - `lua/lsg/fold.lua` and `tests/nvim/fold.lua`.
+- `.mise/tasks/nvim/keymaps`, which lists the plugin's keys for `mise run docs:check`, now takes the key from each pair in `M.keys`.
