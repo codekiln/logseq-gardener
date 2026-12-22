@@ -40,6 +40,7 @@ mod card_decks;
 mod card_writes;
 mod completion;
 mod definition;
+mod headings;
 mod highlights;
 mod hints;
 mod hover;
@@ -94,6 +95,7 @@ pub use completion::{
     completion_context, completion_context_with,
 };
 pub use definition::Destination;
+pub use headings::{Heading, HeadingRefusal, HeadingStep, HeadingSteps};
 pub use highlights::Highlight;
 pub use hints::{BlockHint, HINT_CHARACTERS};
 pub use hover::{BlockSummary, PageSummary, SUMMARY_HIERARCHY_ROWS, SUMMARY_LINES, Summary};
@@ -102,7 +104,8 @@ pub use logbook::{ClockSummary, ClockTime, SUMMARY_CLOCK_LINES};
 pub use namespace_lens::{LensPage, NamespaceLens};
 pub use namespace_macros::{NamespaceMacro, NamespacePage, NamespaceTree, namespace_macro_at};
 pub use new_ids::{
-    BlockIdWrite, BlockReference, IdRefusal, ReferenceRefusal, id_line_edit, new_block_id,
+    BlockIdWrite, BlockReference, BlockReferences, IdRefusal, ReferenceRefusal, id_line_edit,
+    new_block_id,
 };
 pub use new_pages::{NEW_PAGE_TEXT, NewPage};
 pub use occurrences::{

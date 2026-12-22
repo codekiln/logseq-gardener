@@ -119,12 +119,14 @@ pub(super) fn block_at(blocks: &[TreeBlock], offset: usize) -> Option<&TreeBlock
 }
 
 /// The blocks that have a line of their own between `first` and `last`, in the order of the
-/// document. A block's own lines end before its first child.
+/// document, each with its depth: `1` for a top-level block. A block's own lines end before
+/// its first child.
 fn blocks_between<'a>(
     blocks: &'a [TreeBlock],
     first: usize,
     last: usize,
-    found: &mut Vec<&'a TreeBlock>,
+    depth: usize,
+    found: &mut Vec<(&'a TreeBlock, usize)>,
 ) {
     for block in blocks {
         if block.range.end < first || last < block.range.start {
@@ -135,9 +137,9 @@ fn blocks_between<'a>(
             .first()
             .map_or(block.range.end, |child| child.range.start.saturating_sub(1));
         if first <= own_end {
-            found.push(block);
+            found.push((block, depth));
         }
-        blocks_between(&block.children, first, last, found);
+        blocks_between(&block.children, first, last, depth + 1, found);
     }
 }
 
@@ -149,6 +151,19 @@ pub(super) fn blocks_in_range<'a>(
     blocks: &'a [TreeBlock],
     range: SourceRange,
 ) -> Vec<&'a TreeBlock> {
+    leveled_blocks_in_range(source, blocks, range)
+        .into_iter()
+        .map(|(block, _)| block)
+        .collect()
+}
+
+/// [`blocks_in_range`], each block with its depth: `1` for a top-level block, as Logseq's
+/// `level` gives it.
+pub(super) fn leveled_blocks_in_range<'a>(
+    source: &str,
+    blocks: &'a [TreeBlock],
+    range: SourceRange,
+) -> Vec<(&'a TreeBlock, usize)> {
     let start = range.start.min(source.len());
     let end = range.end.clamp(start, source.len());
     let first = source[..start].rfind('\n').map_or(0, |n| n + 1);
@@ -158,7 +173,7 @@ pub(super) fn blocks_in_range<'a>(
         end
     };
     let mut found = Vec::new();
-    blocks_between(blocks, first, last, &mut found);
+    blocks_between(blocks, first, last, 1, &mut found);
     found
 }
 
@@ -326,10 +341,10 @@ mod tests {
             let mut found = Vec::new();
             let first = text.find(first).unwrap();
             let last = text.find(last).unwrap();
-            blocks_between(&tree.blocks, first, last, &mut found);
+            blocks_between(&tree.blocks, first, last, 1, &mut found);
             found
                 .iter()
-                .map(|block| block.first_line.as_str())
+                .map(|(block, _)| block.first_line.as_str())
                 .collect::<Vec<_>>()
                 .join(" ")
         };
@@ -340,6 +355,12 @@ mod tests {
         assert_eq!(between("\t- b", "\t- b"), "b");
         // The blank line before `e` is a line of no block.
         assert_eq!(between("\n- e", "\n- e"), "");
+        let depths: Vec<usize> =
+            leveled_blocks_in_range(text, &tree.blocks, SourceRange::new(0, text.len()))
+                .iter()
+                .map(|(_, depth)| *depth)
+                .collect();
+        assert_eq!(depths, [1, 2, 3, 2, 1]);
     }
 
     #[test]
