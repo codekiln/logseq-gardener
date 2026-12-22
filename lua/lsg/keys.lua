@@ -33,6 +33,15 @@ M.actions = {
     "lsg.pageNames",
   },
   hierarchy = { "n", cmd("Lsg hierarchy"), "Pages under this page", "lsg.namespacePages" },
+  -- With a count, searches the namespace that many levels above the page.
+  search = {
+    "n",
+    function()
+      require("lsg.commands").search(nil, vim.v.count)
+    end,
+    "Search this namespace",
+    "lsg.namespaceFiles",
+  },
   unlinked = { "n", cmd("Lsg unlinked"), "Unlinked references", "lsg.unlinkedReferences" },
   -- In visual mode, one reference or embed for each selected block.
   ref = { { "n", "x" }, ":Lsg ref<cr>", "Copy block reference", "lsg.blockReference" },
