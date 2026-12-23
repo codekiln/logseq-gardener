@@ -406,7 +406,8 @@ def key_page(key):
             part = KEY_NAMES[lower]
         elif re.fullmatch(r'<[csa]-.+>', lower):
             name = token[3:-1]
-            part = f'{KEY_MODIFIERS[lower[1]]}-{KEY_NAMES.get(f"<{name.lower()}>", name)}'
+            # A symbol after a modifier is spelled out too, so `<C-/>` is Ctrl-Slash.
+            part = f'{KEY_MODIFIERS[lower[1]]}-{KEY_NAMES.get(f"<{name.lower()}>", KEY_NAMES.get(name, name))}'
         elif token.startswith('<'):
             part = token[1:-1]
         elif token.isupper():

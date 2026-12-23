@@ -88,7 +88,7 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Ref/Neovim-Cheat-
 			- [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/07-Tag-and-Reference-Blocks]]: show a block from today's journal on other pages with `\yr` and `\ye`, tag a page with `tags::`, and paste a screenshot into a block with `\i`.
 			- [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/08-Track-Tasks]]: make a block a task and move it from started to done with `\t`, check it off with `\d`, give it a priority with `\a`, `\b` and `\c`, and list the tasks you haven't finished.
 			- [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/09-Remember-What-You-Learn]]: write a flashcard with `#card` where the thing to remember came up, gather cards in a deck, and review the deck with `\f` when its cards are due.
-			- 10 Tend the Garden, planned.
+			- [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/10-Tend-the-Garden]]: rename a page and every link to it with `<Space>cr`, merge two pages about the same thing, give a topic a page of its own, and check a rename from the command line with `lsg rename --dry-run`.
 		- [[lsg/LazyVim-Logseq-Book-Plan]] says what each lesson covers. [[lsg/Ref/Neovim-Cheat-Sheet]] is the page to keep open beside Neovim. [[lsg/Ref/Logseq-Desktop-in-Neovim]] lists what Logseq's app does and how to do each thing in Neovim.
 	- ## How The Keymaps Are Grouped
 		- A [[lsg/Keymap]] is a key or a short sequence of keys that runs an action, such as `gd` or `\jj`. Each keymap these lessons introduce comes from LazyVim or from logseq-gardener, and once you know which, you can guess what it does.
