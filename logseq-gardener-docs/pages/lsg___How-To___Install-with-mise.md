@@ -5,36 +5,46 @@ see-also:: [[lsg/How-To/Install-a-Release-Archive]], [[lsg/How-To/Build-from-Sou
 	- ## Overview
 		- I recommend using [mise](https://mise.jdx.dev/) to install the latest version of the [[lsg/CLI]] from its [GitHub Releases](https://github.com/codekiln/logseq-gardener/releases).
 	- ## Prerequisites
-		- mise, installed and activated in your shell, as per mise's [Getting Started](https://mise.jdx.dev/getting-started.html).
-		- A computer that releases build `lsg` for: macOS on Apple silicon or Intel, Linux on x86-64, or Windows on x86-64.
+		- a computer with one of the following combinations of operating systems and chip architectures:
+			- supported
+				- macOS
+					- Apple silicon
+					- x86 / Intell
+				- Linux on x86-64
+				- Windows on x86-64
+		- mise, installed and **activated in your shell**, as per mise's [Getting Started](https://mise.jdx.dev/getting-started.html).
 	- ## Steps
-		- ### 1. Install lsg
-			- Install `lsg` for every project on this computer, or for the project in the current folder:
+		- ### 1. Install the `lsg` command-line tool
+			- you can install the [[lsg/CLI]] globally, or on a per-project / per-folder basis.  I recommend installing it globally, so as to avoid having more than one version of it installed at any one time. Pick one of the following commands to run in your shell, according to your needs:
 			  id:: 23ecf0c0-bef8-45bf-8fa8-26a273de5901
 				- ```sh
-				  # Every project: adds lsg to your global mise config
+				  # to make the tool globally installed, 
+					# use mise's `-g` or global installation method.
 				  mise use -g github:codekiln/logseq-gardener
-				  # The project in the current folder: adds lsg to its mise.toml
+				  # to only add the `lsg` tool in a the current working directory, 
+					# limited to the current project, use this method, which adds a 
+					# mise.toml to the current directory.
 				  mise use github:codekiln/logseq-gardener
 				  ```
-			- Each command installs the newest release and adds `"github:codekiln/logseq-gardener" = "latest"` to the `[tools]` table of its config file. The global config is usually `~/.config/mise/config.toml`.
-			- If a version of `lsg` is already installed, mise uses that version. Write `github:codekiln/logseq-gardener@latest` to install the newest release.
-			- Commit the project's `mise.toml`. Everyone who works on the project then gets `lsg` from `mise install`.
+			- These commands install the newest release, and adds `"github:codekiln/logseq-gardener" = "latest"` to the `[tools]` table of the [[mise/Config/toml]], which you should commit to your project or your dotfiles repository so that dependency can be installed elsewhere or updated by mise later. In the case that you picked the per-project installation, committing this to the repo and addint the instruction for others to run `mise install` to your project's `README.md` should ensure others get the `lsg` tool as well. 
 		- ### 2. Check the install
 			- Run `lsg --version`. It prints the version mise installed, such as `lsg 0.0.8`.
-		- ### 3. Pin a version
-			- Write the version after `@` to install that version and record it in the config file:
+			- If you get `command not found` or something similar, please double check you have [[mise]] installed and **activated in your shell**, as per mise's [Getting Started](https://mise.jdx.dev/getting-started.html). You may need to restart your shell the first time after adding the necessary line to your shell initialization script before the tools installed with it are available on your shell's path.
+		- ### 3. Optional - Instead of the `latest` version, pin a particular version of the [[lsg/CLI]]
+		  collapsed:: true
+			- if you prefer to always install a particular version of [[lsg/CLI]] instead of just whatever the latest version happens to be at the moment, then instead of the commands above, you would use:
 				- ```sh
 				  mise use github:codekiln/logseq-gardener@0.0.8
 				  ```
 			- The project's `mise.toml` then holds `"github:codekiln/logseq-gardener" = "0.0.8"`, and `mise install` installs 0.0.8 for everyone who works on the project.
 			- `mise use --pin github:codekiln/logseq-gardener` records the version that `latest` resolves to, such as `0.0.8`. Add `-g` to either command to pin the version of the global install.
-		- ### 4. Run one version once
+		- ### 4. Optional - Try it out without installing it in a persistent way
+		  collapsed:: true
 			- `mise exec`, or its short form `mise x`, runs a version of `lsg` without adding it to a config file. mise installs the version first if it is missing.
 				- ```sh
 				  mise x github:codekiln/logseq-gardener@0.0.8 -- lsg --version
 				  ```
-			- The command prints `lsg 0.0.8`.
+			- This command should prints something like  `lsg 0.0.8`.
 	- ## Checksums
 		- Each release holds an archive for each platform and, beside it, a `.sha256` file with the archive's SHA-256 checksum, such as `logseq-gardener-aarch64-apple-darwin.tar.xz.sha256`.
 		- mise takes the archive's expected checksum from the SHA-256 digest that GitHub's API reports for each file of a release. It reads that release data from [mise-versions](https://mise-versions.jdx.dev), a shared cache of public GitHub release data, or from GitHub itself. When the release data has no digest for the archive, mise downloads the archive's `.sha256` file and reads the checksum from it.
