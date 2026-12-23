@@ -13,7 +13,7 @@ see-also:: [[lsg/How-To/Install-a-Release-Archive]], [[lsg/How-To/Build-from-Sou
 				- Linux on x86-64
 				- Windows on x86-64
 		- mise, installed and **activated in your shell**, as per mise's [Getting Started](https://mise.jdx.dev/getting-started.html).
-	- ## Main Install Steps
+	- ## Main Installation Steps
 		- ### 1. Install the `lsg` command-line tool
 			- You can install the [[lsg/CLI]] globally, or on a per-project / per-folder basis.  I recommend installing it in each logseq garden that you want to use it in. You can also install it globally for your user on the computer. Personally, I do both, so that I only have one version of `lsg` installed at once, and also my projects document that they work well with it, individually and separately, as well. You can choose either or both. If this is your first time and you don't have a logseq knowledge garden just yet, I recommend only running the first one, which installs it globally.
 			  id:: 23ecf0c0-bef8-45bf-8fa8-26a273de5901
@@ -31,21 +31,25 @@ see-also:: [[lsg/How-To/Install-a-Release-Archive]], [[lsg/How-To/Build-from-Sou
 			- Run `lsg --version`. It prints the version mise installed, such as `lsg 0.0.8`.
 			- If you get `command not found` or something similar, please double check you have [[mise]] installed and **activated in your shell**, as per mise's [Getting Started](https://mise.jdx.dev/getting-started.html). You may need to restart your shell the first time after adding the necessary line to your shell initialization script before the tools installed with it are available on your shell's path.
 	- ## Optional Installation Steps
-	  collapsed:: true
-		- ### 3. Optional - Instead of the `latest` version, pin a particular version of the [[lsg/CLI]]
+		- ### Install without [[mise]]
+			- [[lsg/How-To/Install-a-Release-Archive]]
+		- ### Install from source 
+			- [[lsg/How-To/Build-from-Source]] 
+		- ### Pin a particular version of the [[lsg/CLI]] to install
+		  collapsed:: true
 			- if you prefer to always install a particular version of [[lsg/CLI]] instead of just whatever the latest version happens to be at the moment, then instead of the commands above, you would use:
 				- ```sh
 				  mise use github:codekiln/logseq-gardener@0.0.8
 				  ```
 			- The project's `mise.toml` then holds `"github:codekiln/logseq-gardener" = "0.0.8"`, and `mise install` installs 0.0.8 for everyone who works on the project.
 			- `mise use --pin github:codekiln/logseq-gardener` records the version that `latest` resolves to, such as `0.0.8`. Add `-g` to either command to pin the version of the global install.
-		- ### 4. Optional - Try it out without installing it in a persistent way
+		- ### Try it out without installing it in a persistent way
 			- `mise exec`, or its short form `mise x`, runs a version of `lsg` without adding it to a config file. mise installs the version first if it is missing.
 				- ```sh
 				  mise x github:codekiln/logseq-gardener@0.0.8 -- lsg --version
 				  ```
-			- This command should prints something like  `lsg 0.0.8`.
-		- ### If it serves your purposes, you may check the [[lsg/CLI]]'s checksums
+			- This command should print something like  `lsg 0.0.8`. You can call any of the `lsg` command line aguments this way. See [[mise]]'s documentation for more information on `mise exec`
+		- ### Check the [[lsg/CLI]]'s checksums
 		  collapsed:: true
 			- If you're curious why you might want to do this, ask your favorite tool or assistant "why should I check the checksums of the software I install from github?"
 			- Each release holds an archive for each platform and, beside it, a `.sha256` file with the archive's SHA-256 checksum, such as `logseq-gardener-aarch64-apple-darwin.tar.xz.sha256`.
