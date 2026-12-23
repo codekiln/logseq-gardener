@@ -1,11 +1,11 @@
 tags:: [[Diataxis/How-To]]
 see-also:: [[lsg/How-To/Install-a-Release-Archive]], [[lsg/How-To/Build-from-Source]]
 
-- # How To Install with mise
+- # How To Install the [[lsg/CLI]] with [[mise]]
 	- ## Overview
-		- [mise](https://mise.jdx.dev/) installs `lsg` from the archives that [GitHub Releases](https://github.com/codekiln/logseq-gardener/releases) publish for each version. Install `lsg` for every project on your computer, or for one project, whose `mise.toml` then lists it.
+		- I recommend using [mise](https://mise.jdx.dev/) to install the latest version of the [[lsg/CLI]] from its [GitHub Releases](https://github.com/codekiln/logseq-gardener/releases).
 	- ## Prerequisites
-		- mise, installed and activated in your shell, as mise's [Getting Started](https://mise.jdx.dev/getting-started.html) guide shows.
+		- mise, installed and activated in your shell, as per mise's [Getting Started](https://mise.jdx.dev/getting-started.html).
 		- A computer that releases build `lsg` for: macOS on Apple silicon or Intel, Linux on x86-64, or Windows on x86-64.
 	- ## Steps
 		- ### 1. Install lsg
