@@ -568,6 +568,244 @@ def check_audit_rows():
     return errors
 
 
+# The plugin's Vim help file, `doc/lsg.txt`, which `:help lsg` opens. It is generated, so that its text lives in the
+# docs graph, as codekiln asked on Issue #1197, "Take the lsg tutorial inside Neovim with :Tutor lsg, and find it from
+# :help lsg" (https://github.com/codekiln/logseq-gardener/issues/1197): the plugin says which keys, `:Lsg`
+# subcommands and options exist, a key's page under lsg/Keymap gives the key's text, and the How-To below gives the
+# text of each subcommand and option. `mise run nvim:help` writes the file, and docs:check fails when it is out of
+# date.
+HELP = Path('doc/lsg.txt')
+HELP_HOW_TO = DOCS / 'pages' / 'lsg___How-To___Edit-a-Logseq-Graph-in-Neovim.md'
+HELP_WIDTH = 78
+HELP_INTRO = f"""\
+lsg's Neovim plugin starts `lsg lsp` in each Logseq graph you open, a folder
+that holds `logseq/config.edn`. It adds the |:Lsg| command, and in the
+graph's buffers it sets the keys in |lsg-keys|.
+
+To learn lsg, run |:Lsg-tutorial|. It opens the LazyVim Logseq book in Neovim,
+where each lesson practises its keys on real pages. The documentation site
+has the book, a page for each key and the rest of lsg's documentation:
+{SITE}
+
+When the server does not start, `:checkhealth lsg` says what is missing.
+
+Keys are written as LazyVim sets its leaders: `<Space>` is the leader and `\\`
+is the local leader."""
+
+
+def plugin_inventory():
+    """The keys, fold keys, `:Lsg` subcommands and options of the plugin's defaults, read from the plugin in Neovim."""
+    script = f"""
+vim.opt.runtimepath:prepend({json.dumps(str(Path.cwd()))})
+local lsg = require("lsg")
+local options = {{}}
+for name in pairs(lsg.defaults) do
+  table.insert(options, name)
+end
+local fold = {{}}
+for _, spec in ipairs(require("lsg.fold").keys) do
+  table.insert(fold, spec[1])
+end
+io.stdout:write(vim.json.encode({{ keys = lsg.defaults.keys, fold = fold,
+  commands = require("lsg.commands").order, options = options }}) .. "\\n")
+"""
+    return json.loads(run_nvim(script))
+
+
+def run_nvim(script):
+    """The output of a Lua script run in headless Neovim, which docs:check needs for the plugin's help file."""
+    try:
+        out = subprocess.run(['nvim', '--clean', '-l', '-'], input=script, capture_output=True, text=True)
+    except FileNotFoundError:
+        raise SystemExit('scripts/docs.py needs Neovim on PATH; run it with `mise run docs:check`')
+    if out.returncode:
+        raise SystemExit(f'scripts/docs.py: headless Neovim failed:\n{out.stderr}')
+    return out.stdout
+
+
+def book_key(lhs):
+    """A key as the book writes it: `\\jj` for `<localleader>jj`, `<Space>uX` for `<leader>uX`."""
+    return lhs.replace('<localleader>', '\\').replace('<leader>', '<Space>')
+
+
+def help_markdown(text):
+    """Markdown from the docs graph as help text: link labels and page names in place of links, no bold."""
+    def page(match):
+        # A lesson of the book opens with `:Lsg tutorial NN`; any other page by its address on the site.
+        name = match[1].strip()
+        lesson = re.fullmatch(re.escape(BOOK) + r'/(\d+)-.*', name)
+        return f'`:Lsg tutorial {lesson[1]}`' if lesson else SITE + name + '/'
+
+    def plain(part):
+        part = re.sub(r'\[([^\]]*)\]\(\[\[[^\]]*\]\]\)', r'\1', part)
+        part = re.sub(r'\[([^\]]*)\]\([^)]*\)', r'\1', part)
+        part = PAGE_LINK.sub(page, part).replace('**', '')
+        # Vim's help reads *word* as a tag and |word| as a link, so Markdown's emphasis and a table's | stay plain.
+        return re.sub(r'\*([^*\s][^*]*)\*', r'\1', part).replace('\\|', '`|`')
+    # A code span keeps its text, such as `[[Page]]`; a link label that is a code span, [`gr`](...), loses only its
+    # link.
+    text = re.sub(r'\[(`[^`]*`)\]\((?:\[\[[^\]]*\]\]|[^)]*)\)', r'\1', text)
+    parts = re.split(r'(`[^`]*`)', text)
+    text = ''.join(part if part.startswith('`') else plain(part) for part in parts)
+    return text.strip()
+
+
+def help_paragraph(text, indent='\t'):
+    """Text wrapped to the help file's width under a tab, with no break inside a code span."""
+    import textwrap
+    text = re.sub(r'`[^`]*`', lambda m: m.group(0).replace(' ', '\x00'), text)
+    lines = textwrap.wrap(text, HELP_WIDTH - 8, break_long_words=False, break_on_hyphens=False)
+    return [indent + line.replace('\x00', ' ') for line in lines]
+
+
+def help_tags(*tags):
+    """A line of tags, right-aligned, as Vim's own help files set them."""
+    line = ' '.join(f'*{tag}*' for tag in tags)
+    return line.rjust(HELP_WIDTH)
+
+
+def help_heading(title, tag):
+    return ['=' * HELP_WIDTH, f'{title}{f"*{tag}*".rjust(HELP_WIDTH - len(title))}', '']
+
+
+def key_page_text(titles, key):
+    """A key's first line and its Remember it line, from its page under lsg/Keymap, or None with no page."""
+    page = titles.get(key_page(key).lower())
+    if page is None:
+        return None
+    lines = [re.sub(r'^\t+- ', '', line) for line in page.read_text(encoding='utf-8').splitlines()
+             if re.match(r'^\t+- ', line)]
+    first = next((line for line in lines if not line.startswith('**')), '')
+    remember = next((line for line in lines if line.startswith('**Remember it:**')), None)
+    return [help_markdown(first)] + ([help_markdown(remember)] if remember else [])
+
+
+def how_to_commands():
+    """Each row of the How-To's `:Lsg` table: the subcommands its first cell names, the cell, and the row's text."""
+    rows = []
+    for _, line in lines_outside_code_blocks(HELP_HOW_TO):
+        cells = table_cells(line)
+        if cells and len(cells) == 2 and cells[0].startswith('`:Lsg '):
+            names = list(dict.fromkeys(span.split()[1] for _, span in code_spans(cells[0])))
+            text = help_markdown(cells[1])
+            rows.append((names, help_markdown(cells[0]).replace('`', ''), text if text.endswith('.') else text + '.'))
+    return rows
+
+
+def how_to_options():
+    """The How-To's bullet for each option, `- `name`: text`, as {name: text}."""
+    options = {}
+    for _, line in lines_outside_code_blocks(HELP_HOW_TO):
+        bullet = re.match(r'^\t+- `([a-z_]+)`: (.*)$', line)
+        if bullet:
+            text = help_markdown(bullet[2]).rstrip(';.') + '.'
+            options[bullet[1]] = text[0].upper() + text[1:]
+    return options
+
+
+def render_help():
+    """The text of `doc/lsg.txt`, and the errors that stop it: an entry of the plugin with no text in the docs
+    graph."""
+    plugin, errors = plugin_inventory(), []
+    titles = {page_title(page, page_properties(page.read_text(encoding='utf-8'))).lower(): page
+              for page in (DOCS / 'pages').glob('*.md')}
+    out = [f'*lsg.txt*\tEdit a Logseq graph in Neovim with lsg', '', '=' * HELP_WIDTH,
+           f'CONTENTS{"*lsg-contents*".rjust(HELP_WIDTH - 8)}', '']
+    for number, (title, tag) in enumerate([('Introduction', 'lsg'), ('Commands', 'lsg-commands'),
+                                           ('Keys', 'lsg-keys'), ('Options', 'lsg-options')], 1):
+        out.append(f'  {number}. {title} '.ljust(28, '.') + f' |{tag}|')
+    out += ['', *help_heading('1. INTRODUCTION', 'lsg'), HELP_INTRO, '']
+
+    out += help_heading('2. COMMANDS', 'lsg-commands')
+    out += [help_tags(':Lsg'), ':Lsg {subcommand} [arguments]',
+            *help_paragraph('Runs a subcommand in the current buffer. `:Lsg <Tab>` lists the subcommands, and Tab '
+                            'completes their arguments.'), '']
+    rows = how_to_commands()
+    described = {name for names, _, _ in rows for name in names}
+    errors += [f'{HELP_HOW_TO}: the :Lsg table has no row for `:Lsg {name}`; add one, so `:help :Lsg-{name}` has '
+               f'text' for name in plugin['commands'] if name not in described]
+    for names, heading, text in rows:
+        names = [name for name in names if name in plugin['commands']]
+        if names:
+            out += [help_tags(*(f':Lsg-{name}' for name in names)), heading, *help_paragraph(text), '']
+
+    out += help_heading('3. KEYS', 'lsg-keys')
+    out += help_paragraph('The plugin sets these keys in each buffer of a Logseq graph. Change a key, or turn it '
+                          'off with `false`, by its name in |lsg-option-keys|, such as `journal_today`. Each key '
+                          f'has a page under lsg/Keymap on the documentation site: {SITE}lsg/Keymap/', '') + ['']
+    by_key = {}
+    for name, lhs in plugin['keys'].items():
+        if lhs:
+            by_key.setdefault(book_key(lhs), []).append(name)
+    for lhs in plugin['fold']:
+        by_key.setdefault(lhs, [])
+    for key in sorted(by_key, key=lambda k: (k.lower(), k)):
+        text = key_page_text(titles, key)
+        if text is None:
+            errors.append(f'{DOCS}/pages: `{key}` has no key page, so `:help lsg-{key}` has no text; add '
+                          f'[[{key_page(key)}]]')
+            continue
+        names = sorted(by_key[key])
+        out += [help_tags(f'lsg-{key}', *(f'lsg-keys.{name}' for name in names)), key]
+        for paragraph in text:
+            out += help_paragraph(paragraph)
+        setting = (f'Name in |lsg-option-keys|: {", ".join(f"`{name}`" for name in names)}.' if names
+                   else 'Set when |lsg-option-fold| is on; it has no name in |lsg-option-keys|.')
+        out += help_paragraph(setting) + ['']
+
+    out += help_heading('4. OPTIONS', 'lsg-options')
+    out += help_paragraph('Pass options to `require("lsg").setup()`, or in `opts` of the plugin\'s lazy.nvim spec. '
+                          'Each option is on by default, except `cmd`, and an option set to `false` stays off.', '') + ['']
+    options = how_to_options()
+    unset = sorted(name for name, lhs in plugin['keys'].items() if not lhs)
+    options['keys'] = ('The keys set in a Logseq graph buffer, by name. A key set to `false` stays unset. '
+                       '|lsg-keys| lists each key with its name.' +
+                       (f' These names have no key until you set one: {", ".join(f"`{n}`" for n in unset)}.'
+                        if unset else ''))
+    for name in sorted(plugin['options']):
+        if name not in options:
+            errors.append(f'{HELP_HOW_TO}: the option list has no bullet for `{name}`; add one, so '
+                          f'`:help lsg-option-{name}` has text')
+            continue
+        tags = [f'lsg-option-{name}'] + ([f'lsg-keys.{n}' for n in unset] if name == 'keys' else [])
+        out += [help_tags(*tags), name, *help_paragraph(options[name]), '']
+    out.append(' vim:tw=78:ts=8:noet:ft=help:norl:')
+    return '\n'.join(out) + '\n', errors
+
+
+def help_file_tags(text):
+    return re.findall(r'(?:^|\s)\*([^*\s|]+)\*(?=\s|$)', text, re.M)
+
+
+def check_help_file():
+    """`doc/lsg.txt` is what `mise run nvim:help` writes, and each of its tags opens with `:help`."""
+    import tempfile
+    text, errors = render_help()
+    if errors:
+        return errors
+    if not HELP.exists() or HELP.read_text(encoding='utf-8') != text:
+        return [f'{HELP} is out of date with the plugin or the docs graph; run `mise run nvim:help` and commit it']
+    with tempfile.TemporaryDirectory(prefix='lsg-help-check.') as folder:
+        (Path(folder) / 'doc').mkdir()
+        (Path(folder) / 'doc' / 'lsg.txt').write_text(text, encoding='utf-8')
+        script = f"""
+vim.opt.runtimepath:prepend({json.dumps(folder)})
+local ok, problem = pcall(vim.cmd.helptags, {json.dumps(folder + '/doc')})
+if not ok then
+  io.stdout:write(problem .. "\\n")
+  return
+end
+for _, tag in ipairs(vim.json.decode([==[{json.dumps(help_file_tags(text))}]==])) do
+  local found = pcall(vim.cmd.help, tag) and vim.api.nvim_get_current_line():find("*" .. tag .. "*", 1, true)
+  if not found then
+    io.stdout:write(":help " .. tag .. " does not open its tag\\n")
+  end
+end
+"""
+        out = run_nvim(script)
+    return [f'{HELP}: {line}' for line in out.splitlines() if line.strip()]
+
+
 def without_code(text):
     """Markdown text with its fenced code blocks and code spans removed, so example syntax is not a link."""
     text = re.sub(r'(?ms)^[ \t]*(`{3,}|~{3,}).*?^[ \t]*\1[ \t]*$', '', text)
@@ -633,6 +871,7 @@ def run_commands(file):
 
 
 parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--write-help', action='store_true', help=f'write {HELP} from the plugin and the docs graph')
 parser.add_argument('--remote', action='store_true', help='check README web links (requires network)')
 args = parser.parse_args()
 readme = Path('README.md')
@@ -642,13 +881,22 @@ if args.remote:
         raise SystemExit('\n'.join(failures))
     print('README web links, including its links to the documentation site, checked')
     raise SystemExit
+if args.write_help:
+    help_text, help_errors = render_help()
+    if help_errors:
+        raise SystemExit('\n'.join(help_errors))
+    HELP.parent.mkdir(exist_ok=True)
+    HELP.write_text(help_text, encoding='utf-8')
+    print(f'wrote {HELP}')
+    raise SystemExit
 documents = old_documents()
 other_documents = sorted(OTHER_DOCS.rglob('*.md'))
 errors = [*check_relative_links([readme, Path('CONTRIBUTING.md'), Path('THIRD_PARTY_NOTICES.md'), *documents,
                                 *other_documents]),
           *check_site_links(readme), *check_hidden(documents), *check_kind_tags(), *check_example_pages(), *check_practice_copy_collapsed(),
           *check_recall_answers_collapsed(), *check_where_you_are(), *check_page_names_linked(),
-          *check_rejected_phrases(), *check_drawing_width(), *check_keymap_coverage(), *check_key_pages(), *check_audit_rows()]
+          *check_rejected_phrases(), *check_drawing_width(), *check_keymap_coverage(), *check_key_pages(), *check_audit_rows(),
+          *check_help_file()]
 if errors:
     raise SystemExit('\n'.join(errors))
 run_commands(readme)
