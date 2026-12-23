@@ -252,13 +252,14 @@ fn answer(site: &mut PreviewSite<'_>, shared: &Shared, events: &Receiver<Event>)
 /// `config.edn`, as `lsg lsp` does.
 fn watch(root: &Path, sender: Sender<Event>) -> notify::Result<GardenWatcher> {
     let sender = Mutex::new(sender);
+    let garden = root.to_owned();
     let mut watcher = GardenWatcher::new(
         move |event: notify::Result<notify::Event>| {
             let Ok(event) = event else { return };
             if matches!(event.kind, notify::EventKind::Access(_)) {
                 return;
             }
-            if event.paths.iter().any(|path| watched(path)) {
+            if event.paths.iter().any(|path| watched(&garden, path)) {
                 let _ = sender.lock().expect("sender lock").send(Event::Changed);
             }
         },
@@ -276,10 +277,13 @@ fn watch(root: &Path, sender: Sender<Event>) -> notify::Result<GardenWatcher> {
     Ok(watcher)
 }
 
-/// Whether a change to `path` can change a page: no hidden file or folder, such as an
-/// editor's swap file, and no backup Logseq writes.
-fn watched(path: &Path) -> bool {
-    !path.components().any(|component| {
+/// Whether a change to `path` can change a page of the garden at `root`: no hidden file or
+/// folder inside the garden, such as an editor's swap file, and no backup Logseq writes. Only
+/// the part of the path inside the garden counts, so a garden kept in a hidden folder, such as
+/// `~/.notes/garden`, is still watched.
+fn watched(root: &Path, path: &Path) -> bool {
+    let inside = path.strip_prefix(root).unwrap_or(path);
+    !inside.components().any(|component| {
         let name = component.as_os_str().to_string_lossy();
         name.starts_with('.') || name == "bak" || name.ends_with('~')
     })
@@ -535,8 +539,22 @@ mod tests {
 
     #[test]
     fn ignores_hidden_files_and_backups() {
-        assert!(watched(Path::new("/g/pages/Apple.md")));
-        assert!(!watched(Path::new("/g/pages/.Apple.md.swp")));
-        assert!(!watched(Path::new("/g/logseq/bak/pages/Apple.md")));
+        let root = Path::new("/g");
+        assert!(watched(root, Path::new("/g/pages/Apple.md")));
+        assert!(!watched(root, Path::new("/g/pages/.Apple.md.swp")));
+        assert!(!watched(root, Path::new("/g/logseq/bak/pages/Apple.md")));
+    }
+
+    #[test]
+    fn watches_a_garden_kept_in_a_hidden_folder() {
+        let root = Path::new("/home/me/.notes/garden");
+        assert!(watched(
+            root,
+            Path::new("/home/me/.notes/garden/pages/Apple.md")
+        ));
+        assert!(!watched(
+            root,
+            Path::new("/home/me/.notes/garden/pages/.Apple.md.swp")
+        ));
     }
 }
