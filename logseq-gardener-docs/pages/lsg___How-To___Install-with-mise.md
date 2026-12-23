@@ -15,7 +15,7 @@ see-also:: [[lsg/How-To/Install-a-Release-Archive]], [[lsg/How-To/Build-from-Sou
 		- mise, installed and **activated in your shell**, as per mise's [Getting Started](https://mise.jdx.dev/getting-started.html).
 	- ## Main Install Steps
 		- ### 1. Install the `lsg` command-line tool
-			- You can install the [[lsg/CLI]] globally, or on a per-project / per-folder basis.  I recommend installing it in each logseq garden that you want to use it in. You can also install it globally for your user on the computer. Personally, I do both so that I only have one version of `lsg` installed at once, and also my projects document that they work well with it, individually and separately, as well. You can choose either or both. If this is your first time, I recommend only running the first one, which installs it globally.
+			- You can install the [[lsg/CLI]] globally, or on a per-project / per-folder basis.  I recommend installing it in each logseq garden that you want to use it in. You can also install it globally for your user on the computer. Personally, I do both, so that I only have one version of `lsg` installed at once, and also my projects document that they work well with it, individually and separately, as well. You can choose either or both. If this is your first time and you don't have a logseq knowledge garden just yet, I recommend only running the first one, which installs it globally.
 			  id:: 23ecf0c0-bef8-45bf-8fa8-26a273de5901
 				- ```sh
 				  # to make the tool globally installed, 
