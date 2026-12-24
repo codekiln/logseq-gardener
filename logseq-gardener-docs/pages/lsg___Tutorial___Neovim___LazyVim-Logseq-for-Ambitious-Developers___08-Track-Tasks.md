@@ -24,7 +24,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				  cd ~/path/to/your-graph
 				  nvim pages/your-page.md
 				  ```
-				- In Neovim, run `:vsplit ~/.local/share/nvim/lazy/logseq-gardener/logseq-gardener-docs/pages/lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___08-Track-Tasks.md` (Vim), then `:setlocal winfixbuf` (Neovim), then press `Ctrl-w h` (Vim) and `\jj` (logseq-gardener) to open today's journal. If the journal no longer has the blocks, write the plan and `- Read [[lsg/How-To/Install-with-mise]] first` again as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/06-Link-the-Things-You-Keep]], then add the `id::` line and `- Sketch of the plan: …` as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/07-Tag-and-Reference-Blocks]].
+				- In Neovim, run `:vertical Lsg tutorial 08` (logseq-gardener), then `:setlocal winfixbuf` (Neovim), then press `Ctrl-w h` (Vim) and [`\jj`]([[lsg/Keymap/Backslash-jj]]) (logseq-gardener) to open today's journal. If the journal no longer has the blocks, write the plan and `- Read [[lsg/How-To/Install-with-mise]] first` again as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/06-Link-the-Things-You-Keep]], then add the `id::` line and `- Sketch of the plan: …` as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/07-Tag-and-Reference-Blocks]].
 		- ### 1. Make a block a task
 			- Press `G` (Vim) to go to the last line, `- Sketch of the plan: …`, then `-` (Vim) to go up to the line above, `- Read [[lsg/How-To/Install-with-mise]] first` ([`:help -`](https://vimhelp.org/motion.txt.html#-)). I don't press `k` here: LazyVim makes `k` move up one row of the screen ([LazyVim's keymaps](https://www.lazyvim.org/keymaps#general)), so when the image link wraps, `k` stays on it.
 			- Press `\t` (logseq-gardener), for **t**ask. `\` is LazyVim's [[lsg/Local-Leader]], which starts logseq-gardener's keymaps. A word appears at the start of the block, and a message at the top right says `Workspace edit Mark as LATER`:
@@ -34,7 +34,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				  │ - LATER Read [[lsg/How-To/Install-with-mise]] first
 				  ```
 			- That word is the task's marker. A block whose first word is a marker is a task, and Logseq draws it with a checkbox. Logseq has two pairs of markers, and you pick one with the setting `:preferred-workflow` in your graph's `logseq/config.edn`. With the default, `:now`, a task starts as `LATER` and becomes `NOW` when you start it. With `:todo`, it starts as `TODO` and becomes `DOING` ([`state.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/state.cljs#L493-L502), [`config.edn`](https://github.com/logseq/logseq/blob/0.10.15/src/resources/templates/config.edn#L9-L13)). logseq-gardener reads the same setting, so if your graph uses `:todo`, your block now starts with `TODO`, and the message says `Mark as TODO`. From here on I show the default markers, with the `:todo` ones in parentheses.
-			- I make a task in the journal where the thought came up, next to the plan it belongs to. I don't keep a separate list: in step 7 you'll list the tasks from every page with a query and `gr`.
+			- I make a task in the journal where the thought came up, next to the plan it belongs to. I don't keep a separate list: in step 7 you'll list the tasks from every page with a query and [`gr`]([[lsg/Keymap/gr]]).
 			- `:Lsg task` (logseq-gardener) does what `\t` does.
 		- ### 2. Start the task
 			- Press `\t` again. `LATER` becomes `NOW` (or `TODO` becomes `DOING`), and three lines appear under the block's first line:
@@ -45,7 +45,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				  │ │ :END:
 				  ```
 			- The lines from `:LOGBOOK:` to `:END:` are the block's logbook, and the `CLOCK:` line holds the time you started, from your computer's clock. Logseq writes the same lines when you start a task in Logseq Desktop ([`editor.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L256-L284)). If your graph's `logseq/config.edn` sets `:feature/enable-timetracking? false`, the marker changes and no logbook appears, and in step 3 you'll see no time after `DONE`.
-			- Now do the task: read [[lsg/How-To/Install-with-mise]]. Press `0` (Vim) and `f[` (Vim) to put the cursor on the first `[` of `[[lsg/How-To/Install-with-mise]]`, and `K`, as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/02-Follow-a-Link-and-Come-Back]], to read its first lines. Press `Esc` to close the window.
+			- Now do the task: read [[lsg/How-To/Install-with-mise]]. Press `0` (Vim) and `f[` (Vim) to put the cursor on the first `[` of `[[lsg/How-To/Install-with-mise]]`, and [`K`]([[lsg/Keymap/Shift-k]]), as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/02-Follow-a-Link-and-Come-Back]], to read its first lines. Press `Esc` to close the window.
 		- ### 3. Finish the task
 			- Press `\t` a third time. `NOW` (or `DOING`) becomes `DONE`, and the `CLOCK:` line gets the time you finished and how long the task ran:
 				- ```text
@@ -63,7 +63,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			- `<Space>u` is LazyVim's group of switches for what the screen shows, such as `<Space>uw` for wrapping long lines ([LazyVim's keymaps](https://www.lazyvim.org/keymaps)). logseq-gardener adds its switch to the group, with **X** for crossing a finished task out. Press `<Space>u` and wait: the menu that opens lists `X` as `Disable Line Through Finished Tasks` while the line is on, and as `Enable Line Through Finished Tasks` while it's off. Press `Esc` to close the menu.
 			- I leave the line on. When I read back through a busy journal, the struck-through tasks drop out of the way, and the ones still to do stand out. I switch it off when I want to read what a finished task said.
 		- ### 5. Make two tasks at once
-			- Press `G` to go to the last line, `- Sketch of the plan: …`, and `o` (logseq-gardener) to start a new block below it, as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/05-Capture-and-Nest-a-Thought]]. Type `Ask Sam which page to read next`, with your own person's name. Press `Esc`, then `o` again, and type `Write the first page of the project log`. Press `Esc` to go back to Normal mode.
+			- Press `G` to go to the last line, `- Sketch of the plan: …`, and [`o`]([[lsg/Keymap/o]]) (logseq-gardener) to start a new block below it, as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/05-Capture-and-Nest-a-Thought]]. Type `Ask Sam which page to read next`, with your own person's name. Press `Esc`, then `o` again, and type `Write the first page of the project log`. Press `Esc` to go back to Normal mode.
 			- Press `V` (Vim) to select the line `- Write the first page of the project log`, then `k` to add the line above it. Press `\t`. Both blocks become tasks, the message says `Workspace edit Move 2 blocks to their next task state`, and Neovim leaves Visual mode:
 				- ```text
 				  - LATER Ask Sam which page to read next
@@ -101,29 +101,23 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			- Keep these tasks. If you'd rather not keep them, delete the blocks you added with `dd` (Vim). Then, on `- DONE Read [[lsg/How-To/Install-with-mise]] first`, delete `DONE ` and the lines from `:LOGBOOK:` to `:END:` under it, and run `:wall`. In the practice graph, they go when you delete the copy, as [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/05-Capture-and-Nest-a-Thought]] says.
 	- ## What You've Learned
 		- You can now keep track of what to do where you write it. `\t` makes a block a task and moves it on, from `LATER` to `NOW` to `DONE`, or from `TODO` to `DOING` to `DONE` if your graph sets `:preferred-workflow :todo`. When you start and finish a task, logseq-gardener writes both times in the block's logbook. `\d` marks a task `DONE` in one press, and opens a `DONE` task again, as a click on Logseq's checkbox does. On a selection, `\t` moves each block one step. `\a`, `\b` and `\c` give a task its priority, and `:Lsg priority` changes it. `<Space>uX` switches the line through finished tasks off and on. `gr` on a `{{query (task LATER NOW)}}` block lists your unfinished tasks.
-		- Press `Ctrl-w l` (Vim) to move to this lesson's window. Answer from memory, then press `za` (Vim) on an `Answer` to check, as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/04-Find-a-Page-a-Keymap-and-a-Fold]]. `za` changes this page, so run `:edit!` (Vim) when you've checked them.
-			- Which keymap makes a block a task, and what does each further press do?
-				- Answer
-				  collapsed:: true
-					- `\t` (logseq-gardener), for **t**ask. It writes `LATER`, then `NOW`, then `DONE`, then takes the marker away; with `:preferred-workflow :todo`, the markers are `TODO`, `DOING` and `DONE`.
-			- Which keymap marks a `LATER` task done in one press, and what does it do on a `DONE` task?
-				- Answer
-				  collapsed:: true
-					- `\d` (logseq-gardener), for **d**one. On a `DONE` task it puts back `LATER`, or `TODO` with `:preferred-workflow :todo`.
-			- Where does the journal keep the time a task started and finished?
-				- Answer
-				  collapsed:: true
-					- In a `CLOCK:` line in the block's logbook, between `:LOGBOOK:` and `:END:`, under the block's first line.
-			- How do you give a task priority A, and how do you change it to B?
-				- Answer
-				  collapsed:: true
-					- `\a` (logseq-gardener) writes `[#A]`; `\b` or `:Lsg priority B` writes `[#B]` in its place.
-			- Which keymap switches the line through finished tasks off and on?
-				- Answer
-				  collapsed:: true
-					- `<Space>uX` (logseq-gardener), in LazyVim's `<Space>u` group of switches, with **X** for crossing a task out.
-			- How do you list every task you haven't finished?
-				- Answer
-				  collapsed:: true
-					- Write a block `{{query (task LATER NOW)}}`, or `{{query (task TODO DOING)}}`, and press `gr` on it.
-		- Next, in lesson 09, Tend the Garden, you'll rename, merge and split pages as your garden grows. That lesson isn't written yet; [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]] lists the lessons as they're written.
+		- Press `Ctrl-w l` (Vim) to move to this lesson's window. Answer from memory, then press `za` (Vim) on a question to check, as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/04-Find-a-Page-a-Keymap-and-a-Fold]]. Each question is a flashcard in the deck of [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], and [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/09-Remember-What-You-Learn]] shows how to write and review cards in your own graph. `za` changes this page, so run `:edit!` (Vim) when you've checked them.
+			- Which keymap makes a block a task, and what does each further press do? #card
+			  collapsed:: true
+				- `\t` (logseq-gardener), for **t**ask. It writes `LATER`, then `NOW`, then `DONE`, then takes the marker away; with `:preferred-workflow :todo`, the markers are `TODO`, `DOING` and `DONE`.
+			- Which keymap marks a `LATER` task done in one press, and what does it do on a `DONE` task? #card
+			  collapsed:: true
+				- `\d` (logseq-gardener), for **d**one. On a `DONE` task it puts back `LATER`, or `TODO` with `:preferred-workflow :todo`.
+			- Where does the journal keep the time a task started and finished? #card
+			  collapsed:: true
+				- In a `CLOCK:` line in the block's logbook, between `:LOGBOOK:` and `:END:`, under the block's first line.
+			- How do you give a task priority A, and how do you change it to B? #card
+			  collapsed:: true
+				- `\a` (logseq-gardener) writes `[#A]`; `\b` or `:Lsg priority B` writes `[#B]` in its place.
+			- Which keymap switches the line through finished tasks off and on? #card
+			  collapsed:: true
+				- `<Space>uX` (logseq-gardener), in LazyVim's `<Space>u` group of switches, with **X** for crossing a task out.
+			- How do you list every task you haven't finished? #card
+			  collapsed:: true
+				- Write a block `{{query (task LATER NOW)}}`, or `{{query (task TODO DOING)}}`, and press `gr` on it.
+		- Next you'll turn what you want to remember into flashcards in today's journal, and review them when they're due. In this lesson's window, run `:edit! %:h/lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___09-Remember-What-You-Learn.md` to open [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/09-Remember-What-You-Learn]] in this window, as at the end of [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/07-Tag-and-Reference-Blocks]].

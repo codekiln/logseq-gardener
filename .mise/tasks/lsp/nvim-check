@@ -856,7 +856,7 @@ vim.cmd("qall!")
 LUA
 
 # The plugin's own keys, completion, warnings, health check and options, each on a fresh copy.
-for test in defaults options outline block_object fold fold_click zoom page url_safe exclude link link_step link_click link_split link_selection replace_reference paste_image cards format; do
+for test in defaults options outline block_object fold fold_click zoom page url_safe exclude link link_step link_click link_split link_selection replace_reference paste_image cards format tutorial; do
   rm -rf "$work/plugin"
   dir="$work/plugin"
   if [ "$test" = page ]; then
@@ -884,7 +884,8 @@ vim.opt.runtimepath:prepend("$root")
 vim.cmd.runtime("plugin/lsg.lua")
 require("lsg").setup($setup)
 LUA
-  (cd "$dir" && nvim --headless --clean -u "$work/init-$test.lua" "pages/Recipes.md" \
+  # `:Lsg tutorial` copies the book into Neovim's data folder: keep that folder in the work folder.
+  (cd "$dir" && XDG_DATA_HOME="$work/data-$test" nvim --headless --clean -u "$work/init-$test.lua" "pages/Recipes.md" \
     -c "lua local ok, err = pcall(dofile, '$root/tests/nvim/$test.lua') if not ok then io.stderr:write('error: ' .. tostring(err) .. '\\n') vim.cmd('cquit 1') end")
 done
 

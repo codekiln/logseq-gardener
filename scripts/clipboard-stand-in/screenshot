@@ -1,0 +1,8 @@
+#!/bin/sh
+# Put the PNG file named by $1 on the stand-in clipboard in $LSG_CLIPBOARD_DIR, as taking a
+# screenshot puts a picture on a real one.
+set -eu
+dir=${LSG_CLIPBOARD_DIR:?LSG_CLIPBOARD_DIR names the folder that holds the stand-in clipboard}
+mkdir -p "$dir"
+cp "$1" "$dir/clipboard.data"
+echo image/png > "$dir/clipboard.type"

@@ -1,0 +1,78 @@
+#!/bin/sh
+# A clipboard for a scripted session, kept in files so the session never reads or changes the
+# clipboard of the person who runs it. Link this script under the name of each clipboard tool
+# it stands in for, in a folder ahead of the real tools on PATH, and set LSG_CLIPBOARD_DIR:
+#
+#   wl-copy, wl-paste   Wayland (Neovim's clipboard provider, and \i through wl-paste)
+#   pbcopy, pbpaste     macOS (Neovim's clipboard provider)
+#   pngpaste            macOS (\i)
+#
+# Each tool answers from what the clipboard holds, as the real one would: text that the session
+# copied, or a picture that a script put there with `clipboard-stand-in/screenshot`. When a
+# program calls a tool with arguments this script doesn't handle, the script prints the call and
+# exits with status 2, so the run stops and names the call to add.
+set -eu
+
+tool=${0##*/}
+dir=${LSG_CLIPBOARD_DIR:?LSG_CLIPBOARD_DIR names the folder that holds the stand-in clipboard}
+mkdir -p "$dir"
+slot=$dir/clipboard
+want=
+list=
+newline=1
+
+unknown() {
+  echo "$tool (stand-in for the session): unknown call: $tool $*" >&2
+  exit 2
+}
+
+case $tool in
+  wl-copy | wl-paste)
+    all="$*"
+    while [ $# -gt 0 ]; do
+      case $1 in
+        -p | --primary) slot=$dir/primary ;;
+        -l | --list-types) list=1 ;;
+        -t | --type) [ $# -gt 1 ] || unknown "$all"; want=$2; shift ;;
+        --type=*) want=${1#--type=} ;;
+        -n | --no-newline) newline= ;;
+        -f | --foreground | -o | --paste-once | --trim-newline) ;;
+        -c | --clear) [ "$tool" = wl-copy ] || unknown "$all"; rm -f "$slot.type" "$slot.data"; exit 0 ;;
+        *) unknown "$all" ;;
+      esac
+      shift
+    done
+    ;;
+  pbcopy | pbpaste) [ $# -eq 0 ] || unknown "$*" ;;
+  pngpaste) [ $# -eq 1 ] || unknown "$*" ;;
+  *) unknown "$*" ;;
+esac
+
+held=$(cat "$slot.type" 2>/dev/null || true)
+
+case $tool in
+  wl-copy | pbcopy)
+    cat > "$slot.data"
+    printf '%s\n' "${want:-text/plain;charset=utf-8}" > "$slot.type"
+    ;;
+  wl-paste)
+    [ -n "$held" ] || { echo "Nothing is copied" >&2; exit 1; }
+    if [ -n "$list" ]; then printf '%s\n' "$held"; exit 0; fi
+    case $want in
+      "") ;;
+      text | text/*) case $held in text/*) ;; *) echo "No suitable type of content copied" >&2; exit 1 ;; esac ;;
+      *) case $held in "$want" | "$want;"*) ;; *) echo "No suitable type of content copied" >&2; exit 1 ;; esac ;;
+    esac
+    # With no type, wl-paste gives text when it can and otherwise what was copied, a picture included.
+    cat "$slot.data"
+    case $held in text/*) [ -z "$newline" ] || echo ;; esac
+    ;;
+  pbpaste)
+    # pbpaste gives text only, and nothing when the clipboard holds a picture.
+    case $held in text/*) cat "$slot.data" ;; esac
+    ;;
+  pngpaste)
+    [ "$held" = image/png ] || { echo "No PNG data found on the pasteboard!" >&2; exit 1; }
+    if [ "$1" = - ]; then cat "$slot.data"; else cp "$slot.data" "$1"; fi
+    ;;
+esac

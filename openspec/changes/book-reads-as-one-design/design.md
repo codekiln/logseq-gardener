@@ -23,7 +23,7 @@ The book's goal, from [#1201](https://github.com/codekiln/logseq-gardener/issues
 **Non-Goals:**
 
 - Taking the lessons into Neovim with `:Tutor lsg` ([#1197](https://github.com/codekiln/logseq-gardener/issues/1197)). The lessons stay Logseq pages first; this design keeps each step one action and one result so the Tutor files can be generated later.
-- Recall questions as Logseq flashcards reviewed in LazyVim ([#1171](https://github.com/codekiln/logseq-gardener/issues/1171)). Until then the collapsed answers from #1195 stay.
+- Recall questions as Logseq flashcards reviewed in LazyVim ([#1171](https://github.com/codekiln/logseq-gardener/issues/1171)) were a non-goal of this plan. Once #1171 added the review, [Issue #1433 · Book lesson: review flashcards in LazyVim, and turn recall questions into cards](https://github.com/codekiln/logseq-gardener/issues/1433) added lesson 09 and made each recall question a `#card` block, which moved Tend the Garden to lesson 10.
 - `:Lsg tutorial` to open the first Navigate lesson ([#1200](https://github.com/codekiln/logseq-gardener/issues/1200)). Until it ships, lesson 01 gives the path.
 
 ## Decisions
@@ -48,7 +48,8 @@ The plan, with what each lesson owns. Lesson numbers are the reading order. Less
 | Write | 06 Link the Things You Keep | Connect a note to a project or a person | Completing `[[` part by part, including `[[lsg/`, making a page by linking it, the page's file name on disk |
 | Write | 07 Tag and Reference Blocks | Reuse a thought in another place | `tags::` and other properties, `\yr`, `\ye` |
 | Write | 08 Track Tasks | Keep track of what to do | `\t`, `\a`, `\b`, `\c` |
-| Write | 09 Tend the Garden | Rename, merge and split pages as the garden grows | What the plugin supports for renaming and merging pages and turning a block into a page; what it can't do yet is listed on the book plan page with its issue |
+| Write | 09 Remember What You Learn | Keep what you want to remember as flashcards, and review each card when it's due | `#card`, `{{cloze}}`, `{{cards}}`, `\f`, `:Lsg cards`; the recall questions of every lesson as cards in one deck |
+| Write | 10 Tend the Garden | Rename, merge and split pages as the garden grows | What the plugin supports for renaming and merging pages and turning a block into a page; what it can't do yet is listed on the book plan page with its issue |
 
 The book plan page, [lsg/LazyVim-Logseq-Book-Plan](https://codekiln.github.io/logseq-gardener/lsg/LazyVim-Logseq-Book-Plan/), holds this table as the source of truth. The landing page lists the lessons by part.
 
@@ -92,7 +93,7 @@ What a lesson says the screen shows is what `nvim:first-session` checks. When a 
 
 codekiln flagged "The indent is a tab, as Logseq writes it" in #1191 on 2026-12-18 and found it unchanged on 2026-12-19. Two things stop that from happening again:
 
-- **A feedback ledger.** The book plan page gets a section that lists every comment codekiln has made on the book, with its link and the lesson and rule that answer it. Before a book pull request merges, the author reads each ledger entry against the new text and records the check in the pull request. `.rulesync/rules/priorities.md`, which every agent reads before it writes a lesson, links the ledger. An author who runs the `codekiln-review` skill on a book pull request passes the ledger's link to the agent doing the review, because the skill comes from codekiln's dotfiles and can't find the ledger by itself.
+- **A feedback ledger.** The book plan page gets a section that lists every comment codekiln has made on the book, with its link and the lesson and rule that answer it. Before CI runs on a book pull request, the author reads each ledger entry against the new text and records the check in the pull request. `.rulesync/rules/priorities.md`, which every agent reads before it writes a lesson, links the ledger. The same self-review checks the diff against the communication style and `book-style.md`, with at most one adversarial subagent.
 - **Rejected phrases.** `book-style.md` gets a list of phrases codekiln rejected, each with the rewrite rule. `scripts/docs.py` fails a book page that contains one. A rule that can't be matched as a phrase, such as "never refer to earlier work by description alone", stays in the ledger and the style guide.
 
 ### 10. Answers to codekiln's comments
@@ -120,7 +121,7 @@ Numbers match the ledger. "#1191" means a note in [Issue #1191 · Collect codeki
 | 17 | Local leader is undefined | #1191 | Term page [lsg/Local-Leader](https://codekiln.github.io/logseq-gardener/lsg/Local-Leader/), linked at first use in each lesson |
 | 18 | "note" for a block | #1191 | "block" everywhere, term page [lsg/Block](https://codekiln.github.io/logseq-gardener/lsg/Block/) |
 | 19 | Don't teach Vim basics | #1191 | The landing page owns the prerequisite (Decision 1 table) |
-| 20 | Recall answers sit next to the questions | #1191 | Collapsed answers from #1195; flashcards later (#1171) |
+| 20 | Recall answers sit next to the questions | #1191 | Collapsed answers from #1195; `#card` blocks from #1433 |
 | 21 | Pair each question with its answer | #1191 | From #1195; `docs.py` checks it |
 | 22 | Say where each feature comes from | #1191 | Source labels from #1195, now with a link (Decision 5) |
 | 23 | `<Space>sk` deserves its own heading and drawing | #1191 | Lesson 04 owns it |
@@ -139,7 +140,7 @@ Numbers match the ledger. "#1191" means a note in [Issue #1191 · Collect codeki
 | 36 | "The indent is a tab, as Logseq writes it" | #1191 | Term page [lsg/Logseq-Markdown](https://codekiln.github.io/logseq-gardener/lsg/Logseq-Markdown/) states the rule; rejected phrase (Decision 9) |
 | 37 | Show namespace completion part by part | #1191 | Lesson 06 owns it |
 | 38 | Logseq pages first, Tutor later, one source, phases | [#1197](https://github.com/codekiln/logseq-gardener/issues/1197#issuecomment-7856822805) | Decision 1; Tutor is a non-goal |
-| 39 | Recall questions should become flashcards | [#1199](https://github.com/codekiln/logseq-gardener/issues/1199) | Non-goal until #1171 |
+| 39 | Recall questions should become flashcards | [#1199](https://github.com/codekiln/logseq-gardener/issues/1199) | Lesson 09 and `#card` recall questions, from #1433 |
 | 40 | Follow Links repeats the book; start Navigate from it | #1199 | Decision 3 |
 | 41 | "where's the rest of the tutorial?" | #1199 | Decision 1 plans every lesson; Decision 2's coverage check |
 | 42 | The goal is knowledge gardening; keymaps are the means | [#1201](https://github.com/codekiln/logseq-gardener/issues/1201) | Each lesson is named for a gardening practice |
@@ -179,9 +180,10 @@ codekiln asked on 2026-12-19 for "full drafts, fully merged and released", so th
 7. Lesson 06, Link the Things You Keep, rewritten to the new rules.
 8. Lesson 07, Tag and Reference Blocks.
 9. Lesson 08, Track Tasks.
-10. Lesson 09, Tend the Garden.
+10. Lesson 09, Remember What You Learn, added by [Issue #1433 · Book lesson: review flashcards in LazyVim, and turn recall questions into cards](https://github.com/codekiln/logseq-gardener/issues/1433).
+11. Lesson 10, Tend the Garden.
 
-Each lesson's pull request extends `mise run nvim:first-session` so that it rehearses the new lesson after the lessons before it. The pull request also records its ledger check and refers to [Issue #1199 · Restructure the LazyVim Logseq book](https://github.com/codekiln/logseq-gardener/issues/1199). Lesson 09's pull request closes that issue. The worker tracks lessons 07 to 09 in their rows on the plan page and in this change's tasks, so they get no sub-issues of their own under [Issue #839 · Help people learn lsg in LazyVim with a tutorial series on the docs site](https://github.com/codekiln/logseq-gardener/issues/839).
+Each lesson's pull request extends `mise run nvim:first-session` so that it rehearses the new lesson after the lessons before it. The pull request also records its ledger check and refers to [Issue #1199 · Restructure the LazyVim Logseq book](https://github.com/codekiln/logseq-gardener/issues/1199). Lesson 10's pull request closes that issue. The worker tracks lessons 07 to 10 in their rows on the plan page and in this change's tasks, so they get no sub-issues of their own under [Issue #839 · Help people learn lsg in LazyVim with a tutorial series on the docs site](https://github.com/codekiln/logseq-gardener/issues/839).
 
 ### Logseq parity
 
@@ -189,9 +191,9 @@ These requirements decide how the book is written and checked, not which pages `
 
 ## Risks / Trade-offs
 
-- **The released book has gaps until lesson 09 merges.** → The landing page marks each unwritten lesson "planned", and until a lesson is written, the coverage check accepts its row on the plan page as the owner of its keys.
+- **The released book has gaps until lesson 10 merges.** → The landing page marks each unwritten lesson "planned", and until a lesson is written, the coverage check accepts its row on the plan page as the owner of its keys.
 - **Renumbering lessons 02 and 03 as 05 and 06 changes their URLs.** → The pull request that renumbers them lists each old page name under `:lsg/redirects` in `logseq-gardener-docs/logseq/config.edn`, the setting [PR #1276 · redirect old page names listed in config.edn](https://github.com/codekiln/logseq-gardener/pull/1276) added, and adds `--redirect-old-urls` to `mise run docs:site`, so each old URL opens the renumbered lesson. Each lesson also keeps its old name as an `alias::`, so links inside the graph still work.
-- **Lesson 09 depends on plugin features that may not exist yet.** → Its row lists only what the plugin supports; the rest goes under "outside the book" with the issue that would add it.
+- **Lesson 10 depends on plugin features that may not exist yet.** → Its row lists only what the plugin supports; the rest goes under "outside the book" with the issue that would add it.
 - **The plugin's copy of the docs graph is at the release tag, not `main`.** A reader on an older plugin reads older lessons. → That is intended: the lessons match the installed plugin. The landing page says so.
 - **Reading in one window during Navigate hides the instructions when the reader leaves the lesson.** → Each step says everything before the key that leaves the page, and the way back, so the reader never needs the text while away.
 - **The rejected-phrase check can block a sentence that uses a phrase well.** → Each entry is a whole phrase codekiln rejected, not a single word, and the list is short.

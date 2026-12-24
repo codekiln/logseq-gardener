@@ -13,7 +13,7 @@ When you choose work on `lsg`, choose the LazyVim Logseq book first:
 1. List the book's open pull requests with `gh pr list --search 'book in:title'`, and move each one toward merge: answer its review comments, fix its failing checks and resolve its conflicts.
 2. Once every open pull request has a worker, as the next section says, write the next lesson from the plan in [PR #1271 · docs(openspec): plan the LazyVim Logseq book as one design](https://github.com/codekiln/logseq-gardener/pull/1271), which carries out [Issue #1199 · Restructure the LazyVim Logseq book: navigate existing pages first, then write your own](https://github.com/codekiln/logseq-gardener/issues/1199).
 
-A new session does not see codekiln's earlier comments on the book, so read every one before you write or revise a lesson, and act on each one that still holds. They are on [Issue #839 · Help people learn lsg in LazyVim with a tutorial series on the docs site](https://github.com/codekiln/logseq-gardener/issues/839), on [Issue #1199 · Restructure the LazyVim Logseq book: navigate existing pages first, then write your own](https://github.com/codekiln/logseq-gardener/issues/1199), and on the book's pull requests, merged ones included: `gh pr list --state all --search 'book in:title'` lists them. The Feedback Ledger section of [Plan for the LazyVim Logseq Book](../../logseq-gardener-docs/pages/lsg___LazyVim-Logseq-Book-Plan.md) lists each comment codekiln has made on the book with the lesson or rule that answers it: start there, add any newer comment to it, and before a book pull request merges, check its text against every entry and record the check in the pull request. Give the ledger's link to the agent that runs the `codekiln-review` skill's review.
+A new session does not see codekiln's earlier comments on the book, so read every one before you write or revise a lesson, and act on each one that still holds. They are on [Issue #839 · Help people learn lsg in LazyVim with a tutorial series on the docs site](https://github.com/codekiln/logseq-gardener/issues/839), on [Issue #1199 · Restructure the LazyVim Logseq book: navigate existing pages first, then write your own](https://github.com/codekiln/logseq-gardener/issues/1199), and on the book's pull requests, merged ones included: `gh pr list --state all --search 'book in:title'` lists them. The Feedback Ledger section of [Plan for the LazyVim Logseq Book](../../logseq-gardener-docs/pages/lsg___LazyVim-Logseq-Book-Plan.md) lists each comment codekiln has made on the book with the lesson or rule that answers it: start there, and add any newer comment to it. When you review a book pull request's diff before CI, as "Merge without waiting on codekiln" below says, check its text against every ledger entry and against the book's style in [book-style.md](../../experiments/neovim-tutorial/book-style.md), and record the ledger check in the pull request.
 
 Before you start a new issue, claim it with `mise run work:claim`, as [Claim work before starting it](work-claims.md) says. A worker that a manager sends to an open pull request needs no claim, because the open pull request already holds the issue. Keep the name and details of your computer out of everything you write.
 
@@ -33,12 +33,15 @@ codekiln set this priority on 2026-12-19, after seeing how many pull requests we
 
 codekiln gives feedback on merged, released work, so a pull request keeps moving without them.
 
+- Before you push for CI, review your own diff against [Communication style](communication-style.md), with at most one adversarial subagent, and fix what the review finds. For a book pull request, also check the text against every Feedback Ledger entry and `book-style.md`, and record the ledger check, as the book section above says.
 - When a review comment questions design or behavior, take the option you recommend, and record the choice and the reason in the pull request's description.
 - Merge once no review thread is open and CI passes.
 - When codekiln gives feedback on merged work, open a new issue for it that links to where codekiln wrote it.
 - A pull request waits on codekiln only for a decision that is always theirs: credentials, production, an outward action in their name, or anything auto mode guards.
 
 codekiln set this priority on 2026-12-19: "i would prefer to get full drafts, fully merged and released, and then provide feedback on those, rather than hold up the pr process. i want things to move along at a good clip."
+
+codekiln added the self-review before CI on 2026-12-22, when they retired their separate review skill in [codekiln/dotfiles#1013 · Retire the codekiln-review skill](https://github.com/codekiln/dotfiles/issues/1013): its rounds of reviewers and writers put CI between rounds, when one agent should keep revising until the diff matches codekiln's style, and the rounds filled the agents' context windows.
 
 ## Keep improving lsg when nothing else is asked
 

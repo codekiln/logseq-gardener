@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Verify existing generated instructions and fresh RuleSync output"
+#MISE description="Verify existing generated instructions and fresh RuleSync output, and that every skill the instructions name exists"
 #USAGE flag "-h --help" help="Show task help"
 set -euo pipefail
 if [[ -f AGENTS.md ]]; then
@@ -7,3 +7,4 @@ if [[ -f AGENTS.md ]]; then
 fi
 rulesync generate
 rulesync generate --check
+python3 scripts/skill_names.py

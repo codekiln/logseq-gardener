@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+#MISE description="Write doc/lsg.txt, the help file :help lsg opens, from the plugin's keys, :Lsg subcommands and options and their text in the docs graph"
+#USAGE flag "-h --help" help="Show task help"
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+python3 scripts/docs.py --write-help

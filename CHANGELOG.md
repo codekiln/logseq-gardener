@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.181](https://github.com/codekiln/logseq-gardener/compare/v0.0.180...v0.0.181) - 2026-12-23
+
+- Fixed `lsg preview` never reloading a page when the garden sits inside a hidden folder, such as `~/.notes` (#1551)
+
+## [0.0.180](https://github.com/codekiln/logseq-gardener/compare/v0.0.179...v0.0.180) - 2026-12-22
+
+- Added `:help lsg`, with an entry for each `:Lsg` subcommand, key and setup option, such as `:help :Lsg-tutorial`, `:help lsg-\jj` and `:help lsg-option-fold` (#1541)
+
+## [0.0.179](https://github.com/codekiln/logseq-gardener/compare/v0.0.178...v0.0.179) - 2026-12-22
+
+- Added `:Lsg tutorial` to open the LazyVim Logseq book, or `:Lsg tutorial 05` for a lesson, from a copy you can fold and take notes in without blocking `:Lazy update` (#1537)
+- Added a step to lesson 09 of the LazyVim Logseq book that reviews the book's own flashcards in Neovim with `\f` (#1537)
+
 ## [0.0.178](https://github.com/codekiln/logseq-gardener/compare/v0.0.177...v0.0.178) - 2026-12-22
 
 - Added `\/` and `:Lsg search` to search the text of the current page and every page under it, or of any namespace you name; a count such as `1\/` searches one level up (#1516)
