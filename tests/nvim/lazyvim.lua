@@ -424,6 +424,24 @@ if not vim.list_contains(labels, "Recipes") or not from_lsp then
   fail("after `[[Rec` in the journal, blink.cmp's menu lists " .. vim.inspect(labels))
 end
 say("after `[[Rec` in the journal, the menu lists only the server's page names, Recipes among them")
+-- Another program saves the journal and Neovim reads it again, which runs FileType again. Enter
+-- and Tab stay blink.cmp's keys, so they still pick from the menu: issue #1472.
+vim.cmd("silent write")
+vim.cmd("edit!")
+for _, key in ipairs({ "<CR>", "<Tab>" }) do
+  local desc = vim.fn.maparg(key, "i", false, true).desc or ""
+  if not vim.startswith(desc, "blink.cmp") then
+    fail(key .. " in insert mode after :edit! of the journal is " .. vim.inspect(desc) .. ", not blink.cmp's")
+  end
+end
+after = vim.api.nvim_buf_get_lines(0, 0, -1, false)
+vim.api.nvim_win_set_cursor(0, { #after, 0 })
+type_and_wait("", "<CR>Again<Esc>")
+local last = vim.api.nvim_buf_get_lines(0, -2, -1, false)[1]
+if last ~= "- Again" then
+  fail("Enter at the end of the journal after :edit! left the last line " .. vim.inspect(last))
+end
+say("after :edit! reads the journal again, Enter and Tab are still blink.cmp's keys and Enter still starts a new block")
 -- The Markdown file beside the journal is outside the graph, so it keeps blink.cmp's Buffer source.
 vim.api.nvim_set_current_win(beside_win)
 if require("blink.cmp.config").sources.providers.buffer.enabled() ~= true then
