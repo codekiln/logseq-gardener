@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.182](https://github.com/codekiln/logseq-gardener/compare/v0.0.181...v0.0.182) - 2026-12-24
+
+### Fixed
+
+- *(nvim)* keep blink.cmp's Enter and Tab after a Logseq page is read again (#1557)
+
 ## [0.0.181](https://github.com/codekiln/logseq-gardener/compare/v0.0.180...v0.0.181) - 2026-12-23
 
 - Fixed `lsg preview` never reloading a page when the garden sits inside a hidden folder, such as `~/.notes` (#1551)
