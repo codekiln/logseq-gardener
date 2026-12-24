@@ -726,6 +726,14 @@ M.subcommands = {
       return { "in", "out" }
     end,
   },
+  tutorial = {
+    run = function(args, opts)
+      require("lsg.tutorial").open(args[1], opts.mods, opts.smods)
+    end,
+    complete = function()
+      return require("lsg.tutorial").lessons()
+    end,
+  },
   priority = {
     run = function(args, opts)
       M.priority(args[1], opts.range, opts.line1, opts.line2)
@@ -736,7 +744,7 @@ M.subcommands = {
   },
 }
 
-M.order = { "journal", "page", "hierarchy", "search", "unlinked", "status", "ref", "embed", "replace", "task", "done", "priority", "heading", "split", "link", "image", "cards", "preview", "zoom", "name" }
+M.order = { "journal", "page", "hierarchy", "search", "unlinked", "status", "ref", "embed", "replace", "task", "done", "priority", "heading", "split", "link", "image", "cards", "preview", "zoom", "name", "tutorial" }
 
 -- Runs `:Lsg`.
 function M.run(opts)
@@ -751,14 +759,15 @@ end
 
 -- Completes `:Lsg`.
 function M.complete(arg_lead, cmdline)
-  local words = vim.split(cmdline:gsub("^%S*Lsg!?%s*", ""), "%s+")
+  -- A modifier such as `:vertical` can come before `Lsg`.
+  local words = vim.split(cmdline:gsub("^.-%f[%w]Lsg!?%s*", ""), "%s+")
   if #words <= 1 then
     return vim.tbl_filter(function(name)
       return vim.startswith(name, arg_lead)
     end, M.order)
   end
   if words[1] == "page" or words[1] == "search" then
-    return complete_name(arg_lead, cmdline:match("^%S*Lsg!?%s+%a+%s+(.*)$") or "")
+    return complete_name(arg_lead, cmdline:match("^.-%f[%w]Lsg!?%s+%a+%s+(.*)$") or "")
   end
   local sub = M.subcommands[words[1]]
   if not sub or not sub.complete then

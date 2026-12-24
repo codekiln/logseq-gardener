@@ -58,15 +58,22 @@ see-also:: [[lsg/Ref/Command-Line]], [[lsg/Ref/Language-Server/Performance]], [[
 				  | `:Lsg journal [day]` | Open the journal of `today`, `tomorrow`, `yesterday`, `next`, `previous` or a date |
 				  | `:Lsg page [name]` | Open or create a page by its name |
 				  | `:Lsg hierarchy` | Pick a page under this page |
+				  | `:Lsg search [namespace]` | Search the text of this page and every page under it, or of the namespace you name |
 				  | `:Lsg unlinked` | List this page's unlinked references in the quickfix list |
 				  | `:Lsg ref`, `:Lsg embed` | Copy a reference to the block, or an embed, or one for each block of a range |
+				  | `:Lsg replace text`, `:Lsg replace embed` | Replace the block reference under the cursor with the block's text, or with an embed |
 				  | `:Lsg task` | Move the block, or each block of a range, to its next task state |
 				  | `:Lsg done` | Mark the task done, or open a done task again, as Logseq's checkbox does |
-				  | `:Lsg priority A` | Set the priority of the block, or of each block of a range |
+				  | `:Lsg priority {A,B,C}` | Set the priority of the block, or of each block of a range |
 				  | `:Lsg heading [1-6,auto,none]` | Set the heading of the block, or of each block of a range |
+				  | `:Lsg split` | Open the page or block that the link under the cursor names in a split to the right, where Logseq's right sidebar sits |
+				  | `:Lsg link` | Make the selected text a Markdown link to a web page, as `Ctrl-l` does in Logseq |
 				  | `:Lsg image` | Paste the clipboard's image into `assets/` and link it after the cursor |
+				  | `:Lsg cards [deck]` | Pick a flashcard deck and review its due cards; see [[lsg/How-To/Review-Flashcards-in-Neovim]] |
 				  | `:Lsg preview` | Open this page in a browser, rendered as `lsg publish` renders it; see [[lsg/How-To/Preview-a-Page-in-a-Browser]] |
+				  | `:Lsg zoom [in,out]` | Show only the block under the cursor and its children, or step back out |
 				  | `:Lsg status` | Show the graph the server read and the server's version |
+				  | `:Lsg tutorial [lesson]` | Open the LazyVim Logseq book, or a lesson by its number, such as `:Lsg tutorial 05`; works in any buffer |
 			- LazyVim's own LSP keys, such as `gd`, `gr`, `K` and `<leader>cr`, work in a graph as in any other language. The steps below say what each one does on a Logseq page.
 		- ### 4. Change the defaults
 			- The defaults suit LazyVim, and you can change any of them in `opts`. A key set to `false` stays unset, and an option set to `false` stays off even where LazyVim would turn the feature on:
@@ -82,7 +89,7 @@ see-also:: [[lsg/Ref/Command-Line]], [[lsg/Ref/Language-Server/Performance]], [[
 				    },
 				  }
 				  ```
-			- The keys take the names `journal_today`, `journal_tomorrow`, `journal_yesterday`, `journal_next`, `journal_previous`, `page`, `page_beside`, `hierarchy`, `unlinked`, `ref`, `embed`, `copy_link`, `link_menu`, `link_click`, `link_split`, `link_shift_click`, `link_inside`, `link_around`, `task`, `done`, `priority_a`, `priority_b`, `priority_c`, `heading`, `image`, `preview`, `toggle_strikethrough`, `toggle_highlight`, `toggle_format` and `toggle_codelens`. These options are on unless you turn them off:
+			- In Neovim, `:help lsg-keys` lists each key with its name, such as `journal_today` for `\jj`. These options are on unless you turn them off, and `cmd` names the command that starts the server:
 				- `fold`: fold by block, close the blocks that write `collapsed:: true` when a page opens, and write or remove that line when a fold key closes or opens a block;
 				- `inlay_hints`: show a referenced block's text after the reference;
 				- `codelens`: show the count of pages under a namespace page on its first line;
@@ -90,11 +97,12 @@ see-also:: [[lsg/Ref/Command-Line]], [[lsg/Ref/Language-Server/Performance]], [[
 				- `strikethrough`: draw a line through the first line of a `DONE`, `CANCELED` or `CANCELLED` block, as Logseq does. Set it to `false` if the line makes finished tasks hard to read. `false` reaches every Markdown file you open, inside a graph or not. Code files keep the line Neovim draws through a deprecated function;
 				- `keep_format`: save a Logseq page without LazyVim's Markdown formatters, so your tabs and bullets stay as Logseq writes them, and make `<leader>cf` format the page with `lsg lsp` alone;
 				- `format`: line up the columns of each Markdown table when you save a page, and leave every other line as written. It works even when your config sets `vim.b.autoformat = false` for Markdown;
-				- `editing`: Logseq's outline keys;
+				- `editing`: Logseq's outline keys: `o` and Enter start a new block, `Tab` and `Shift-Tab` indent and outdent a block, `Alt-j` and `Alt-k` move it down and up, and `gq` wraps it;
 				- `hide_path_source`: turn off blink.cmp's file path completion in a graph, where the server completes links to asset files;
 				- `hide_snippets_source`: turn off blink.cmp's snippets in a graph, where LazyVim's Markdown snippets, such as `strikethrough` for the word `thought`, would take the Enter that starts a new block;
 				- `hide_word_sources`: turn off blink.cmp's Buffer source in a graph, and any ripgrep, dictionary or spelling source you add, so the menu lists only pages, tags and properties, as Logseq's does. Without it, a word from a file open beside the page can take the Enter that starts a new block.
 				- `exclude_markdown_tools`: keep Marksman and LazyVim's markdownlint linter out of a Logseq graph, a folder that holds `logseq/config.edn`, where they report Logseq's own Markdown as errors. Markdown files outside a Logseq graph, such as an Obsidian vault, keep both.
+				- `cmd`: the command that starts the server, `{ "lsg", "lsp" }` by default.
 			- Turn the line through finished tasks, Logseq's highlights and the page counts on namespace pages off and on while you work, the way LazyVim's `<leader>u` keys turn spelling or wrapping off and on. In a Logseq graph buffer, `<leader>uX` turns the line through finished tasks off and on, `<leader>uH` does the same for Logseq's highlights, and `<leader>uP`, P for page, turns lining up tables on save off and on. The page counts have no key until you set `toggle_codelens` in `keys`. With snacks.nvim, which LazyVim installs, which-key shows whether each switch is on.
 				- snacks.nvim names these switches `lsg_strikethrough`, `lsg_highlight`, `lsg_format` and `lsg_codelens`. Zen mode, `<leader>uz` in LazyVim, sets each switch you list in its `toggles` table while Zen is open, and puts it back when Zen closes. For a quieter page while you write:
 				- ```lua
@@ -117,7 +125,6 @@ see-also:: [[lsg/Ref/Command-Line]], [[lsg/Ref/Language-Server/Performance]], [[
 				  })
 				  ```
 			- Outside LazyVim, nvim-lint has no `condition` setting, so leave `markdownlint-cli2` out of your `linters_by_ft.markdown` or check `require("lsg").garden_root()` before you call `require("lint").try_lint()`.
-			- `cmd` sets the command that starts the server, `{ "lsg", "lsp" }` by default.
 		- ### 5. Ask what the cursor is on
 			- Put the cursor on a page link, tag, block reference or property and run:
 				- ```vim

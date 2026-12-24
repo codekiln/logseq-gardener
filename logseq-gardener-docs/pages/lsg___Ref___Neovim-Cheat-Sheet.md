@@ -12,6 +12,8 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Tutorial/Neovim/L
 		  | See which servers attached | `<Space>cl` | Look for `logseq_gardener` with your garden folder as its root. Type `logseq` to filter the list and `Esc` closes the window. `:Lsg status` below gives a shorter answer. |
 		  | Full health report | `:checkhealth lsg` | Neovim, `lsg`'s version, the garden and the client. Each warning gives its fix. |
 		  | What the server read | `:Lsg status` | The garden, its pages and journals, and the server's version. |
+		  | Open the LazyVim Logseq book | `:Lsg tutorial`, or `:Lsg tutorial 05` for a lesson | Works in any buffer. `:vertical Lsg tutorial 05` opens the lesson on the right. The book opens from a copy in Neovim's data folder, so `:Lazy update` still works, and folds and notes stay except on lines a new release changes. |
+		  | Look up a key, command or option | `:help lsg`, or a tag such as `:help lsg-\jj` or `:help :Lsg-page` | Works in any buffer. `:help lsg-keys` lists every key with its name in the `keys` option. |
 		  | Read the server's log | `:lua vim.cmd.edit(vim.lsp.log.get_filename())` | |
 		- When nothing attaches, the file is not under a folder that holds `logseq/config.edn`. Quit, `cd` into the garden and open the page again.
 	- ## Move between pages

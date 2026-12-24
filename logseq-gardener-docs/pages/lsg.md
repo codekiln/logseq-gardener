@@ -2,16 +2,22 @@ alias:: [[Logseq Gardener]]
 tags:: [[Diataxis/Explanation]]
 
 - # Logseq Gardener
-	- Logseq Gardener (`lsg`) helps you keep a knowledge garden in the format of Logseq before 1.0: Markdown pages, made of nested blocks, that you write and link over years. It comes as a Neovim plugin that works with LazyVim, and as a command-line tool that publishes your garden as a website.
-	- ## Learn knowledge gardening in LazyVim
-		- [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]] is a short book for someone who knows Vim and may be new to Logseq. It starts with why Logseq's format is worth keeping a garden in, then has you write, nest and link blocks in your own graph, in the LazyVim you use every day.
-	- ## Publish and look up pages from the command line
-		- The `lsg` command publishes chosen namespaces of a garden as a static website that reads like a site Logseq 0.10 publishes, and prints the source file of a page named by its title, alias or journal date. It reads the garden and leaves every file in it unchanged.
-	- ## Get started
-		- {{embed ((23ecf0c0-bef8-45bf-8fa8-26a273de5901))}}
-		- [[lsg/How-To/Install-with-mise]] shows how to pin a version and what mise checks when it installs `lsg`. [[lsg/How-To/Install-a-Release-Archive]] and [[lsg/How-To/Build-from-Source]] install `lsg` without mise.
-		- [[lsg/Tutorial/Publish-Part-of-a-Public-Garden]] walks you through publishing part of a public garden and reading the site in a browser.
-	- ## Publish a garden
+	- ## What is Logseq Gardener?
+		- Logseq Gardener (`lsg`) is a set of tools for Logseq knowledge gardens:
+			- a LazyVim-compatible Neovim plugin that aims to translate the Logseq desktop application's feature set
+			- a command-line tool that publishes your knowledge garden as a static website
+			- a rust SDK for applications that wish to interact with a Logseq garden
+	- ## Get Started
+		- ### Learn knowledge gardening in LazyVim
+			- [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]]
+				- this is a user guide for the Neovim plugin as well as how to knowledge garden.
+				- it's written for those who already know Neovim and may be new to Logseq. 
+			- [[lsg/Ref/Neovim-Cheat-Sheet]] lists the LazyVim keymaps and commands for tending a garden.
+		- ### Install the [[lsg/CLI]]
+			- See [[lsg/How-To/Install-with-mise]] for how to install the [[lsg/CLI]] with [[mise]]. It also lists other installation options.
+	- ## Publish a Logseq Garden 
+		- Here are some pointers for those who wish to publish a logseq knowledge garden as a website.
+		- [[lsg/Tutorial/Publish-Part-of-a-Public-Garden]] walks you through publishing part or all of a logseq garden public garden and reading the site in a browser.
 		- [[lsg/How-To/Publish-Selected-Namespaces]]
 		- [[lsg/How-To/Customize-a-Published-Site]]
 		- [[lsg/How-To/Publish-a-Garden-to-GitHub-Pages]]
@@ -23,7 +29,6 @@ tags:: [[Diataxis/Explanation]]
 		- [[lsg/Ref/Command-Line]] lists the commands, their JSON output and their exit codes.
 		- [[lsg/How-To/Look-Up-a-Page-File]] finds the file that holds a page, by the page's title, alias or journal date.
 		- [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]] starts the `lsg lsp` language server from Neovim.
-		- [[lsg/Ref/Neovim-Cheat-Sheet]] lists the LazyVim keymaps and commands for tending a garden with `lsg lsp`.
 		- [[lsg/Rendering-in-Neovim]] explains what `lsg` shows in Neovim and what it leaves to the Markdown renderer.
 		- [[lsg/Ref/Publish-Options]] lists the options of `lsg publish`.
 		- [[lsg/Ref/Install-Options]] describes the key that makes a published garden installable as an app.
@@ -36,5 +41,3 @@ tags:: [[Diataxis/Explanation]]
 		- [[lsg/Architecture]] explains how the SDK and the command line divide the work.
 		- [[lsg/Plugin-System-Analysis]] compares the plugin systems of Logseq, Obsidian and LazyVim with `lsg`'s, and recommends how `lsg`'s plugins should grow.
 		- [[lsg/Ref/Project-Checks]] lists the checks every pull request passes.
-	- ## Kinds of pages
-		- Each page serves one reader need, and its title and tag name the need: a how-to page for a task, a tutorial for learning by doing, a reference page for looking something up, and an explanation for understanding why. [[Diataxis]] lists the kinds, and the Hierarchy section below lists every page.

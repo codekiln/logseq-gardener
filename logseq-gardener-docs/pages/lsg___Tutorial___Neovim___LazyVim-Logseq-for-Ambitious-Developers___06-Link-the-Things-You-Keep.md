@@ -26,7 +26,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				  cd ~/path/to/your-graph
 				  nvim pages/your-page.md
 				  ```
-				- In Neovim, run `:vsplit ~/.local/share/nvim/lazy/logseq-gardener/logseq-gardener-docs/pages/lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___06-Link-the-Things-You-Keep.md` (Vim), then `:setlocal winfixbuf` (Neovim), then press `Ctrl-w h` (Vim) and [`\jj`]([[lsg/Keymap/Backslash-jj]]) (logseq-gardener) to open today's journal.
+				- In Neovim, run `:vertical Lsg tutorial 06` (logseq-gardener), then `:setlocal winfixbuf` (Neovim), then press `Ctrl-w h` (Vim) and [`\jj`]([[lsg/Keymap/Backslash-jj]]) (logseq-gardener) to open today's journal.
 		- ### 1. Link a project you keep
 			- Think of a project you keep a page for in your graph, such as a piece of work or a house repair. If you're working in the practice graph, the copy of this documentation graph that [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/05-Capture-and-Nest-a-Thought]] offers in its Prerequisites, use [[lsg]], the page for logseq-gardener itself.
 			- Press `G` (Vim) to go to the last line of the journal, then [`o`]([[lsg/Keymap/o]]) (logseq-gardener) to start a new block below it. When the new bullet is indented, press [`Shift-Tab`]([[lsg/Keymap/Shift-Tab]]) (logseq-gardener) until it reaches the left edge, as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/05-Capture-and-Nest-a-Thought]].
@@ -112,7 +112,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				  4. Rename the page  <leader>cr
 				  5. Copy its reference  \yl
 				  ```
-			- Press `Esc` to close the menu. I open `\l` when I've forgotten a keymap, read it in the menu, and press the keymap itself the next time. Lesson 10, Tend the Garden, which isn't written yet, covers renaming a page.
+			- Press `Esc` to close the menu. I open `\l` when I've forgotten a keymap, read it in the menu, and press the keymap itself the next time. [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/10-Tend-the-Garden]] covers renaming a page.
 			- `\l` does something else in Visual mode: it makes the selected text a link to a web page, as `Ctrl-l`, or `Cmd-l` on macOS, does in Logseq ([Logseq's `config.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/modules/shortcut/config.cljs#L340-L341), [`link.lua`](https://github.com/codekiln/logseq-gardener/blob/main/lua/lsg/link.lua)). You won't need one in this lesson, but I use it whenever a block names an article I read. Select the words with `v` (Vim) and press `\l`: they become `[the words]()`, and Neovim switches to Insert mode between the parentheses, so paste or type the URL and press `Esc`. A selected URL goes the other way: it becomes `[](url)`, and you type the label between the brackets. In Normal mode, `:Lsg link` writes an empty `[]()`.
 		- ### 8. Save the journal and the new page
 			- Type `:wall` (Vim) and press Enter to save both files at once, as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/05-Capture-and-Nest-a-Thought]]. At the bottom of the screen, Neovim shows the last file it saved, the person's new page:

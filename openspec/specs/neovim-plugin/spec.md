@@ -1122,3 +1122,123 @@ Logseq 0.10.15 does the same with `mod+l` ([config.cljs](https://github.com/logs
 
 - **WHEN** the person selects from one line into the next and presses `\l`
 - **THEN** the buffer is unchanged, Neovim stays in Normal mode, and Neovim says to select text on one line
+
+### Requirement: Search the text of a namespace's pages
+
+`:Lsg search [name]` SHALL run `lsg.namespaceFiles` with the name, or with the current buffer's document when no name is given, and SHALL open the snacks.nvim grep picker limited to the answer's files, titled with `Search` and the page's name. The command line SHALL complete the name with the server's `lsg.pageNames` answer, as `:Lsg page` does. When snacks.nvim is not installed, or on Windows when the files' paths would not fit on `rg`'s command line, which Windows limits to 32,767 characters, it SHALL ask for the text with `vim.ui.input`, search the files for it, and put each match in the quickfix list. When the answer is null, as on a journal, it SHALL say that the page has no namespace to search, and when the answer has no files, it SHALL say that no page in that namespace has a file. `:Lsg <Tab>` SHALL list `search`.
+
+When the client attaches, the plugin SHALL map `<localleader>/` in normal mode to `:Lsg search`, with the which-key description `Search this namespace`, under the action name `search` of the option `keys`. With a count, `<localleader>/` SHALL search the namespace that many levels above the current page, so `1\/` on `Fruit/Apple/Fuji` searches `Fruit/Apple` and `2\/` searches `Fruit`; a count past the top level searches the top level. The key's mnemonic: `/` starts a search in Vim, and `/` joins the parts of a namespaced page name. `<localleader>/` SHALL be a key that neither LazyVim nor its extras map; `mise run nvim:lazyvim-check` checks this for every default key.
+
+#### Scenario: Search from a page in the namespace
+
+- **WHEN** LazyVim opens `pages/Fruit___Apple.md` in a garden that also holds `pages/Fruit.md`, `pages/Fruit___Apple___Fuji.md` and `pages/Vegetables.md`, each holding the word `crisp`, and the user types `\/` then `crisp`
+- **THEN** the grep picker lists the matches in `pages/Fruit___Apple.md` and `pages/Fruit___Apple___Fuji.md` and none in the other files
+
+#### Scenario: Search a level up with a count
+
+- **WHEN** LazyVim opens `pages/Fruit___Apple___Fuji.md` in that garden and the user types `2\/` then `crisp`
+- **THEN** the grep picker lists the matches in `pages/Fruit.md`, `pages/Fruit___Apple.md` and `pages/Fruit___Apple___Fuji.md`
+
+#### Scenario: Search a namespace named on the command line
+
+- **WHEN** the user types `:Lsg search fru<Tab>`, completes `Fruit`, presses Enter and types `crisp`
+- **THEN** the grep picker lists the matches in `pages/Fruit.md`, `pages/Fruit___Apple.md` and `pages/Fruit___Apple___Fuji.md`
+
+#### Scenario: A journal
+
+- **WHEN** the user types `\/` in a journal
+- **THEN** Neovim says the page has no namespace to search and opens no picker
+
+#### Scenario: Without snacks.nvim
+
+- **WHEN** snacks.nvim is not installed and the user runs `:Lsg search Fruit` and answers `crisp`
+- **THEN** the quickfix list holds the matches in the files under `Fruit`, and only those
+
+### Requirement: Open the book with `:Lsg tutorial`
+
+`:Lsg tutorial [lesson]` SHALL open the LazyVim Logseq book from a copy of the plugin's documentation graph at `stdpath("data")/lsg/docs`, in any buffer, whether or not a `logseq_gardener` client is attached. It SHALL find the documentation graph in the plugin's own folder, found from the path of its Lua module, and SHALL never write to that folder. With no lesson it SHALL open the book's front page; with a lesson number such as `05` it SHALL open the lesson page whose file name holds `___05-`, and the command line SHALL complete the lesson numbers. A modifier that places a window, `:vertical`, `:horizontal`, `:tab`, `:aboveleft`, `:belowright`, `:topleft` or `:botright`, SHALL open the page in a new window, as `:split` with that modifier does; otherwise the page SHALL replace the current buffer, as `:edit` with the same modifiers does. The command line SHALL complete the lesson numbers after such a modifier too. This requirement opens pages and decides nothing about which pages `lsg` knows, so the Logseq parity cases do not apply.
+
+Before it opens the page, the command SHALL bring the copy up to the plugin's release. `stdpath("data")/lsg/docs-release` SHALL hold each file as the plugin last shipped it. For each file of the plugin's documentation graph that differs from the release folder:
+
+- when the copy lacks the file, the copy SHALL take the plugin's text, whether or not the release changed it;
+- when the copy's text equals the release folder's, the copy SHALL take the plugin's text;
+- when the release folder lacks the file and the copy has its own text, such as a journal the reader wrote, the copy SHALL keep the reader's text;
+- otherwise the command SHALL merge with `git merge-file --theirs`, the copy's file as ours, the release folder's as base and the plugin's as theirs; when the merge fails, the copy SHALL take the plugin's text.
+
+A file in the release folder that the plugin no longer has SHALL leave the copy when the copy's text equals the release folder's. The release folder SHALL then hold the plugin's files. A file that a buffer holds with unsaved changes SHALL keep its copy and its release file until the next run.
+
+#### Scenario: Open the book from a buffer outside a graph
+
+- **WHEN** `:Lsg tutorial` runs in an empty buffer
+- **THEN** the current buffer is the book's front page in `stdpath("data")/lsg/docs/pages/`, and a `logseq_gardener` client attaches with `stdpath("data")/lsg/docs` as its root
+
+#### Scenario: Open a lesson beside the page
+
+- **WHEN** `:vertical Lsg tutorial 05` runs with a page open
+- **THEN** a new window on the right shows lesson 05 from the copy, and the page stays in the first window
+
+#### Scenario: Review the book's deck in the copy
+
+- **WHEN** `:Lsg tutorial` opens the front page and the user reviews a card of the book's deck with `\f` and scores it
+- **THEN** the lesson in `stdpath("data")/lsg/docs` holds the card's `card-` lines, and no page in the plugin's folder gains one
+
+#### Scenario: Complete the lesson numbers
+
+- **WHEN** a user types `:Lsg tutorial ` and presses Tab
+- **THEN** the completion lists `01`, `02` and the other lesson numbers, and `:vertical Lsg tutorial ` completes them too
+
+#### Scenario: The plugin's folder stays unchanged
+
+- **WHEN** `:Lsg tutorial` opens the front page and the user adds a block and saves the page
+- **THEN** the page in `stdpath("data")/lsg/docs` holds the block, and the same page in the plugin's folder is unchanged
+
+#### Scenario: An update keeps the reader's change
+
+- **WHEN** the reader added a line to a lesson in the copy, a new release changes another line of that lesson, and `:Lsg tutorial` runs
+- **THEN** the lesson in the copy holds both the reader's line and the release's change
+
+#### Scenario: A journal the reader wrote first
+
+- **WHEN** the reader wrote today's journal in the copy, and a new release ships a journal for the same day
+- **THEN** after `:Lsg tutorial` the copy's journal holds the reader's text
+
+#### Scenario: A deleted page comes back
+
+- **WHEN** the reader deleted a page from the copy and `:Lsg tutorial` runs
+- **THEN** the copy holds the page again, with the release's text
+
+#### Scenario: An update replaces an unchanged page
+
+- **WHEN** the reader left a page unchanged and a new release changes it
+- **THEN** after `:Lsg tutorial` the copy's page equals the new release's
+
+### Requirement: Find the plugin's help with `:help lsg`
+
+The plugin SHALL ship `doc/lsg.txt`, a Vim help file. `:help lsg` SHALL open its introduction, which SHALL name `:Lsg tutorial` as the way to open the LazyVim Logseq book and give the documentation site's address. The file SHALL hold a tag for each `:Lsg` subcommand, written `:Lsg-<name>`; for each key the plugin sets with its defaults, written `lsg-<key>` with the key as the book writes it, such as `lsg-\jj` and `lsg-<Space>uX`; for the name of each entry of the `keys` option, written `lsg-keys.<name>`; and for each option of `require("lsg").setup()`, written `lsg-option-<name>`.
+
+The file SHALL be generated: the plugin's defaults and its `:Lsg` subcommands decide which entries the file holds, and the docs graph gives their text. A key's text SHALL come from its page under `lsg/Keymap`, a subcommand's from the `:Lsg` command table of `lsg/How-To/Edit-a-Logseq-Graph-in-Neovim`, and an option's from that page's list of options. `mise run nvim:help` SHALL write the file, and `mise run docs:check` SHALL fail when the file differs from what `mise run nvim:help` writes, when a key, subcommand or option has no text in the docs graph, and when a tag of the file does not open with `:help` after `:helptags`. This requirement describes help text and decides nothing about which pages `lsg` knows, so the Logseq parity cases do not apply.
+
+#### Scenario: Open the help
+
+- **WHEN** a user with the plugin installed runs `:help lsg`
+- **THEN** a help window opens on the file's introduction, which names `:Lsg tutorial` and the documentation site
+
+#### Scenario: Look up a key
+
+- **WHEN** a user runs `:help lsg-\jj`
+- **THEN** the help window shows `\jj`, the text of the key's page `lsg/Keymap/Backslash-jj`, and the key's name in the `keys` option, `journal_today`
+
+#### Scenario: Look up a subcommand and an option
+
+- **WHEN** a user runs `:help :Lsg-tutorial`, then `:help lsg-option-fold`
+- **THEN** the first opens the entry for `:Lsg tutorial` and the second the entry for the `fold` option, each with its text from the How-To
+
+#### Scenario: A new key without a key page
+
+- **WHEN** a change adds a key to the plugin's defaults and no page under `lsg/Keymap` describes it
+- **THEN** `mise run docs:check` fails and names the key
+
+#### Scenario: The help file is out of date
+
+- **WHEN** a key page's text changes and `doc/lsg.txt` does not
+- **THEN** `mise run docs:check` fails and says to run `mise run nvim:help`

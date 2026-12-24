@@ -2,7 +2,7 @@ tags:: [[Diataxis/Explanation]]
 see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]]
 
 - # Plan for the LazyVim Logseq Book
-	- The book helps a reader who knows Vim learn knowledge gardening in Logseq's format, with logseq-gardener in LazyVim as the means. It has two parts. In **Navigate**, the reader moves around the lesson pages themselves, in the copy of this graph that lazy.nvim downloaded with the plugin, and saves nothing. In **Write**, the reader writes in their own graph. The reasons for this plan are in [PR #1271 · plan the LazyVim Logseq book as one design](https://github.com/codekiln/logseq-gardener/pull/1271).
+	- The book helps a reader who knows Vim learn knowledge gardening in Logseq's format, with logseq-gardener in LazyVim as the means. It has two parts. In **Navigate**, the reader moves around the lesson pages themselves, in a copy of this graph that `:Lsg tutorial` opens from the one lazy.nvim downloaded with the plugin, and saves nothing. In **Write**, the reader writes in their own graph. The reasons for this plan are in [PR #1271 · plan the LazyVim Logseq book as one design](https://github.com/codekiln/logseq-gardener/pull/1271).
 	- ## What Each Lesson Covers
 		- Each keymap, command and setup step is explained in one lesson, and a later lesson that uses it links back to that lesson. A lesson marked planned isn't written yet.
 		- Landing page: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]]
@@ -10,7 +10,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]]
 			- Covers: what Logseq is and why codekiln made a new tool for it, what logseq-gardener is, who the book is for, namespaces and nested blocks as Logseq's two hierarchies, why plain files and Neovim, the two reading layouts, where to start, the list of lessons, how the keymaps are grouped, and cleaning up. codekiln wrote or rewrote the sections from "What is Logseq?" to "Taxonomies for Knowledge" by hand, and renamed "Files are ownership".
 		- 01 Install lsg and Open the Book: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/01-Install-lsg-in-a-Scratch-LazyVim]]
 			- Practice: get the tools and open the first page.
-			- Covers: the plugin file, `:Lazy`, `:Lsg status`, `<Space>snl`
+			- Covers: the plugin file, `:Lazy`, `:Lsg status`, `<Space>snl`, `:Lsg tutorial`
 		- 02 Follow a Link and Come Back: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/02-Follow-a-Link-and-Come-Back]]
 			- Practice: read a garden by its links.
 			- Covers: `K`, `gd`, `<LeftRelease>`, `<C-o>`, `<C-i>`, `\s`, `:Lsg split`, `<S-LeftMouse>`
@@ -35,14 +35,12 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]]
 		- 09 Remember What You Learn: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/09-Remember-What-You-Learn]]
 			- Practice: keep what you want to remember as flashcards, and review each card when it's due.
 			- Covers: `#card`, `{{cloze}}`, `{{cards}}`, `\f`, `:Lsg cards`
-		- 10 Tend the Garden (planned)
-			- Practice: rename, merge and split pages as the garden grows.
-			- Covers: `<Space>cr`
+		- 10 Tend the Garden: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/10-Tend-the-Garden]]
+			- Practice: rename, merge and split pages as the garden grows, and check a rename with `lsg rename --dry-run` from the command line.
+			- Covers: `<Space>cr`, `Ctrl-/`
 	- ## Outside the Book
 		- The book leaves these out for now. Each one links the issue that tracks the work.
-		- Lessons inside Neovim with `:Tutor lsg`: the lessons are Logseq pages now, and `:Tutor lsg` would come later, built from the same pages. See [Issue #1197 · Take the lsg tutorial inside Neovim with :Tutor lsg, and find it from :help lsg](https://github.com/codekiln/logseq-gardener/issues/1197).
-		- A command that opens the first lesson: until `:Lsg tutorial` exists, lesson 01 gives the path to the first lesson. See [Issue #1200 · Open the LazyVim Logseq book from the plugin's own copy with :Lsg tutorial](https://github.com/codekiln/logseq-gardener/issues/1200).
-		- Renaming a page and its links from the command line: lesson 10 will cover `lsg rename` once it is released. See [Issue #1207 · Add lsg rename, so a page and its links can be renamed from the command line](https://github.com/codekiln/logseq-gardener/issues/1207).
+		- `:help lsg`, a help page that lists the commands and keymaps and points to `:Lsg tutorial`. `:Tutor lsg` won't be built: `:Lsg tutorial` opens the lessons as Logseq pages, where the keymaps they practice work. See [Issue #1197 · Take the lsg tutorial inside Neovim with :Tutor lsg, and find it from :help lsg](https://github.com/codekiln/logseq-gardener/issues/1197).
 		- Showing an embedded page's blocks in place in Neovim, the way Logseq shows them. See [Issue #1205 · Show a page embed's blocks in place in LazyVim, as Logseq does](https://github.com/codekiln/logseq-gardener/issues/1205).
 		- Switching Logseq's highlights off with `<Space>uH`: a reader needs it only when the yellow distracts, so [lsg/How-To/Edit-a-Logseq-Graph-in-Neovim](https://codekiln.github.io/logseq-gardener/lsg/How-To/Edit-a-Logseq-Graph-in-Neovim/) documents it beside the setting. See [Issue #1363 · Register lsg's display settings as Snacks toggles, so Zen mode can switch them](https://github.com/codekiln/logseq-gardener/issues/1363).
 		- Turning off lining up tables on save with `<Space>uP`: tables line up whenever the reader saves, with no key to learn, so a reader needs the key only to save a table as typed. [lsg/Ref/Neovim-Cheat-Sheet](https://codekiln.github.io/logseq-gardener/lsg/Ref/Neovim-Cheat-Sheet/) documents it. See [Issue #1435 · Align Markdown tables in Logseq pages on save, through lsg lsp formatting](https://github.com/codekiln/logseq-gardener/issues/1435).
@@ -134,9 +132,9 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]]
 		- 37. Show namespace completion part by part
 			- From [Issue #1191 · Collect codekiln's feedback on the LazyVim Logseq tutorial](https://github.com/codekiln/logseq-gardener/issues/1191). Answered by: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/06-Link-the-Things-You-Keep]], whose step 3 types `[[lsg/`, then `How`, then `-To/Ins`, and shows the menu after each part.
 		- 38. Logseq pages first, Tutor later, one source, phases
-			- From [Issue #1197 · Take the lsg tutorial inside Neovim with :Tutor lsg](https://github.com/codekiln/logseq-gardener/issues/1197). Answered by: the book's two parts, Navigate and Write, at the top of this page; `:Tutor lsg` is listed under Outside the Book.
+			- From [Issue #1197 · Take the lsg tutorial inside Neovim with :Tutor lsg](https://github.com/codekiln/logseq-gardener/issues/1197). Answered by: the book's two parts, Navigate and Write, at the top of this page; `:Lsg tutorial` opens the lessons as Logseq pages, so `:Tutor lsg` won't be built, as Outside the Book says, after [PR #1537 · open the LazyVim Logseq book with :Lsg tutorial](https://github.com/codekiln/logseq-gardener/pull/1537).
 		- 39. Recall questions should become flashcards
-			- From [Issue #1199 · Restructure the LazyVim Logseq book: navigate existing pages first, then write your own](https://github.com/codekiln/logseq-gardener/issues/1199). codekiln repeated it on [Issue #1171 · Review a Logseq flashcard deck from LazyVim](https://github.com/codekiln/logseq-gardener/issues/1171): "it might make more sense to make these logseq flashcards after we support that." Answered by: [Issue #1433 · Book lesson: review flashcards in LazyVim, and turn recall questions into cards](https://github.com/codekiln/logseq-gardener/issues/1433), which made every recall question a `#card` block in the deck on [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], and [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/09-Remember-What-You-Learn]], which has the reader write cards and review them with `\f`. Reviewing the book's own deck in Neovim waits for [Issue #1532 · Review the LazyVim Logseq book's flashcards in Neovim without changing the plugin's copy](https://github.com/codekiln/logseq-gardener/issues/1532).
+			- From [Issue #1199 · Restructure the LazyVim Logseq book: navigate existing pages first, then write your own](https://github.com/codekiln/logseq-gardener/issues/1199). codekiln repeated it on [Issue #1171 · Review a Logseq flashcard deck from LazyVim](https://github.com/codekiln/logseq-gardener/issues/1171): "it might make more sense to make these logseq flashcards after we support that." Answered by: [Issue #1433 · Book lesson: review flashcards in LazyVim, and turn recall questions into cards](https://github.com/codekiln/logseq-gardener/issues/1433), which made every recall question a `#card` block in the deck on [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], and [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/09-Remember-What-You-Learn]], which has the reader write cards and review them with `\f`. Lesson 09 also reviews the book's own deck in Neovim, from the copy `:Lsg tutorial` opens, after [Issue #1532 · Review the LazyVim Logseq book's flashcards in Neovim without changing the plugin's copy](https://github.com/codekiln/logseq-gardener/issues/1532).
 		- 40. Follow Links repeats the book; start Navigate from it
 			- From [Issue #1199 · Restructure the LazyVim Logseq book: navigate existing pages first, then write your own](https://github.com/codekiln/logseq-gardener/issues/1199). Answered by: Follow Links Between Pages becomes lesson 02, Follow a Link and Come Back.
 		- 41. "where's the rest of the tutorial?"
@@ -166,7 +164,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]]
 		- 53. "it's fine to mention the lsp somewhere in the book in passing, as a way of helping them know the difference between an lsp and a plugin, but I'm not sure where the right place is."
 			- codekiln said this to an agent session on 2026-12-18. Answered by: the term page [lsg/Language-Server](https://codekiln.github.io/logseq-gardener/lsg/Language-Server/) from [PR #1202 · open the docs site with the book, and the book with why Logseq and Neovim](https://github.com/codekiln/logseq-gardener/pull/1202) explains it; the landing page's "Why Neovim" and lesson 01 link it at `:Lsg status`.
 		- 54. "when the plugin installs, could we just clone it into the plugin dir?"
-			- codekiln said this to an agent session on 2026-12-18. Answered by: lesson 01: the plugin opens its own copy of the docs graph, so the reader clones nothing to read the book.
+			- codekiln said this to an agent session on 2026-12-18. Answered by: lesson 01: `:Lsg tutorial` opens the docs graph that came with the plugin, from a copy in Neovim's data folder, so the reader clones nothing to read the book.
 		- 55. ""the worker's fruit details .. " what? where?"
 			- codekiln said this to an agent session on 2026-12-18. Answered by: the style rule [Quote the exact text the cursor goes on](https://github.com/codekiln/logseq-gardener/blob/main/experiments/neovim-tutorial/book-style.md#quote-the-exact-text-the-cursor-goes-on), which has each step quote the text the cursor goes on. codekiln's comment named no page, so the agent that next rewrites the landing page or a term page looks for "fruit details" there and rewrites the sentence it finds.
 		- 56. "{{embed [[mise/Task/File/Group]]}} ^^ ideally, this would be rendered the same way it's rendered in Logseq, just in lazyvim."
@@ -174,7 +172,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]]
 		- 57. "i asked multiple times for multiple workers on multipel computers to continue merging and continue the tutorial"
 			- codekiln said this to an agent session on 2026-12-19. Answered by: [.rulesync/rules/priorities.md](https://github.com/codekiln/logseq-gardener/blob/main/.rulesync/rules/priorities.md), which puts the book first for every agent session that chooses work on lsg.
 		- 58. "I wish there was a guided tutorial for lsg in lazyvim that worked with an external AI agent."
-			- codekiln said this to an agent session on 2026-12-18. Answered by: the whole plan on this page; a command that opens the book is [Issue #1200 · Open the LazyVim Logseq book from the plugin's own copy with :Lsg tutorial](https://github.com/codekiln/logseq-gardener/issues/1200).
+			- codekiln said this to an agent session on 2026-12-18. Answered by: the whole plan on this page; `:Lsg tutorial` opens the book, from [PR #1537 · open the LazyVim Logseq book with :Lsg tutorial](https://github.com/codekiln/logseq-gardener/pull/1537).
 		- 59. "I think a neovim split might make snese .. but then if you open a buffer .. wouldn't that take you away from it?"
 			- codekiln said this to an agent session on 2026-12-18. Answered by: the landing page gives one reading layout for each part; the Neovim split uses `:setlocal winfixbuf` so opening a page does not take the reader away from the lesson.
 		- 60. "the audience here is someone who may be new to logseq or new to knoweldge gardening but isn't new to vim, and preferably not new to neovim or lazyvim."

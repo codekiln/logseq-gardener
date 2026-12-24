@@ -742,6 +742,21 @@ end
 -- Set the editing options and keys in a Logseq graph buffer.
 ---@param buf integer
 function M.attach(buf)
+  -- FileType runs again when Neovim reads the file again, as `:edit!` or `:checktime` does after
+  -- another program saves the page. The options and autocommands below are set again, because the
+  -- Markdown ftplugin resets the options, but the keys are set only once per buffer. blink.cmp sets its
+  -- insert-mode keys once per buffer on InsertEnter, wrapping the keys it finds, and sets none in a
+  -- buffer that already holds one of its keys; setting lsg's `<CR>` and `<Tab>` again would replace
+  -- blink.cmp's, and Enter and Tab would stop picking from the completion menu.
+  local mapped = false
+  for _, m in ipairs(vim.api.nvim_buf_get_keymap(buf, "n")) do
+    mapped = mapped or (m.lhs == "o" and m.desc == "Open block below")
+  end
+  local function map(mode, lhs, rhs, opts)
+    if not mapped then
+      vim.keymap.set(mode, lhs, rhs, opts)
+    end
+  end
   -- A page with no file opens holding one empty bullet. A journal gets its bullet from `:Lsg journal`,
   -- because the server may write a template into it.
   local root = garden_root(buf)
@@ -768,7 +783,7 @@ function M.attach(buf)
   -- doesn't read as a block. Logseq pastes into an empty block's text. Elsewhere, and for a register
   -- that holds whole lines, the keys do what they do without lsg, yanky.nvim's put included.
   for _, key in ipairs({ "p", "P" }) do
-    vim.keymap.set("n", key, function()
+    map("n", key, function()
       if vim.api.nvim_get_current_line():match("^%s*%-$") and vim.fn.getregtype(vim.v.register) == "v" then
         return ("<Cmd>lua require('lsg.outline').put_on_bullet(%q, %d)<CR>"):format(vim.v.register, vim.v.count)
       end
@@ -845,7 +860,7 @@ function M.attach(buf)
   -- `.` repeats `o`, as the comment above `repeat_state` describes. For `o` with a count, lsg writes
   -- the second and later blocks itself, because Neovim's own count would repeat the keys that write
   -- the first block's bullet.
-  vim.keymap.set("n", "o", function()
+  map("n", "o", function()
     local count = vim.v.count1
     local move, bullet = keys_to_open_below_block(vim.fn.line("."))
     if not move then
@@ -855,7 +870,7 @@ function M.attach(buf)
     finish_after_insert(buf, count, vim.keycode(bullet), count)
     return move .. "o" .. bullet
   end, { buffer = buf, expr = true, desc = "Open block below" })
-  vim.keymap.set("i", "<CR>", function()
+  map("i", "<CR>", function()
     local lnum = vim.fn.line(".")
     local start = outline({ vim.fn.getline(lnum) })[1]
     if vim.fn.pumvisible() == 0 and start and vim.fn.col(".") == #vim.fn.getline(lnum) + 1 then
@@ -872,7 +887,7 @@ function M.attach(buf)
   -- Enter when the terminal reports it; Alt+Enter is the key for a terminal that does not. With the
   -- completion menu open, in a code fence or above the first block, the key acts as Enter.
   for _, key in ipairs({ "<S-CR>", "<M-CR>" }) do
-    vim.keymap.set("i", key, function()
+    map("i", key, function()
       local lnum, col = vim.fn.line("."), vim.fn.col(".") - 1
       local lines = vim.api.nvim_buf_get_lines(0, 0, -1, false)
       local starts, in_code = outline(lines)
@@ -905,9 +920,9 @@ function M.attach(buf)
   --
   -- Neovim reads `<C-i>` as `<Tab>` unless the terminal tells them apart and both keys are mapped
   -- (`:h CTRL-I`), so lsg maps `<C-i>` to Neovim's own jump forward.
-  vim.keymap.set("n", "<C-i>", "<C-i>", { buffer = buf, desc = "Jump forward" })
+  map("n", "<C-i>", "<C-i>", { buffer = buf, desc = "Jump forward" })
   for key, indent in pairs({ ["<Tab>"] = true, ["<S-Tab>"] = false }) do
-    vim.keymap.set("n", key, function()
+    map("n", key, function()
       local count = vim.v.count1
       local nes = package.loaded["sidekick.nes"]
       if indent and nes and nes.have() and (nes.jump() or nes.apply()) then
@@ -917,7 +932,7 @@ function M.attach(buf)
         vim.cmd("normal! " .. count .. "\t")
       end
     end, { buffer = buf, desc = indent and "Indent block" or "Outdent block" })
-    vim.keymap.set("i", key, function()
+    map("i", key, function()
       local direction = indent and 1 or -1
       if vim.snippet.active({ direction = direction }) then
         vim.snippet.jump(direction)
@@ -925,7 +940,7 @@ function M.attach(buf)
         vim.api.nvim_feedkeys(vim.keycode(key), "ni", false)
       end
     end, { buffer = buf, desc = indent and "Indent block" or "Outdent block" })
-    vim.keymap.set("x", key, function()
+    map("x", key, function()
       local count = vim.v.count1
       local top, bottom = vim.fn.line("v"), vim.fn.line(".")
       if top > bottom then
@@ -954,7 +969,7 @@ function M.attach(buf)
   -- https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/modules/shortcut/config.cljs#L285-L289
   for key, up in pairs({ ["<A-k>"] = true, ["<A-j>"] = false }) do
     local desc = up and "Move block up" or "Move block down"
-    vim.keymap.set("n", key, function()
+    map("n", key, function()
       local count = vim.v.count1
       if not move_block(up) then
         pcall(vim.cmd, up and ("move .-" .. (count + 1)) or ("move .+" .. count))
@@ -965,13 +980,13 @@ function M.attach(buf)
         move_block(up)
       end
     end, { buffer = buf, desc = desc })
-    vim.keymap.set("i", key, function()
+    map("i", key, function()
       if not move_block(up) then
         local line_move = up and "<esc><cmd>m .-2<cr>==gi" or "<esc><cmd>m .+1<cr>==gi"
         vim.api.nvim_feedkeys(vim.keycode(line_move), "ni", false)
       end
     end, { buffer = buf, desc = desc })
-    vim.keymap.set("x", key, function()
+    map("x", key, function()
       local count = vim.v.count1
       local top, bottom = vim.fn.line("v"), vim.fn.line(".")
       if top > bottom then
