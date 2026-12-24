@@ -112,6 +112,10 @@ is the local leader.
 	Show only the block under the cursor and its children, or step back
 	out.
 
+                                                                   *:Lsg-name*
+:Lsg name
+	Copy this page's full name, namespace included.
+
                                                                  *:Lsg-status*
 :Lsg status
 	Show the graph the server read and the server's version.
@@ -235,9 +239,9 @@ https://codekiln.github.io/logseq-gardener/lsg/Keymap/
 
                                                  *lsg-\h* *lsg-keys.hierarchy*
 \h
-	Lists the pages under the page you're on, in its namespace, as
-	Logseq's Hierarchy does, and opens the one you pick. `:Lsg hierarchy`
-	does the same.
+	Lists the page one level up and the pages directly under the page
+	you're on, in its namespace, as Logseq's Hierarchy does, and opens the
+	one you pick. `:Lsg hierarchy` does the same.
 	Remember it: hierarchy.
 	Name in |lsg-option-keys|: `hierarchy`.
 
@@ -348,6 +352,13 @@ https://codekiln.github.io/logseq-gardener/lsg/Keymap/
 	another block.
 	Remember it: yank link.
 	Name in |lsg-option-keys|: `copy_link`.
+
+                                                     *lsg-\yp* *lsg-keys.name*
+\yp
+	Copies the full name of the page you're on, namespace included, ready
+	to paste between `[[` and `]]`. `:Lsg name` does the same.
+	Remember it: yank page.
+	Name in |lsg-option-keys|: `name`.
 
                                                       *lsg-\yr* *lsg-keys.ref*
 \yr
