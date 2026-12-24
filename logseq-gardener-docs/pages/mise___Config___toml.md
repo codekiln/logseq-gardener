@@ -1,3 +1,5 @@
+tags:: [[Diataxis/Explanation]]
+
 - # `mise.toml`
 	- `mise.toml` is a file that configures mise.
 	- it's similar to 

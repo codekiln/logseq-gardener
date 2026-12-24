@@ -1,3 +1,5 @@
+tags:: [[Diataxis/Explanation]]
+
 - # [mise](https://mise.jdx.dev/)
 	- `mise` is a well-designed tool from engineer Jeff Dickey (jdx) that can help you declare what command line tools, programming languages, and project dependencies your software project or your global computer setup need.
 	- It uses a [[mise/Config/toml]] to let you declare these dependencies in one place and then install them.

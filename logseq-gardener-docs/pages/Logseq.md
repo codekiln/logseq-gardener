@@ -1,3 +1,5 @@
+tags:: [[Diataxis/Explanation]]
+
 - # [Logseq](https://logseq.com/)
 	- a set of Desktop and mobile applications for manipulating a knoweldge garden.
 	- ## The Original Version of Logseq - [[Logseq/Original]]

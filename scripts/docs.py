@@ -85,11 +85,13 @@ def tag_name(tag):
 
 
 def expected_tag(title):
+    """The kind tag a title names. A page outside the lsg namespace, such as Logseq or mise, explains a
+    tool or concept at its own name, so it carries the explanation tag."""
     for prefix, tag in (('lsg/How-To/', 'Diataxis/How-To'), ('lsg/Tutorial/', 'Diataxis/Tutorial'),
                         ('lsg/Ref/', 'Diataxis/Reference')):
         if title.startswith(prefix):
             return tag
-    return 'Diataxis/Explanation' if title == 'lsg' or title.startswith('lsg/') else None
+    return 'Diataxis/Explanation'
 
 
 def page_title(page, properties):
@@ -135,10 +137,6 @@ def check_kind_tags():
         if title.lower() in KIND_PAGES or is_example(properties):
             continue
         expected = expected_tag(title)
-        if expected is None:
-            errors.append(f'{page}: {title} needs a title that names its kind: lsg/How-To/..., lsg/Tutorial/..., '
-                          f'lsg/Ref/... or lsg/..., or the tag [[lsg/Example]] if it is an example page of the book')
-            continue
         tags = page_tags(properties)
         if tags & KIND_TAGS != {expected.lower()}:
             errors.append(f'{page}: {title} needs the kind tag [[{expected}]] in tags::, and no other kind tag')
@@ -239,8 +237,9 @@ def check_where_you_are():
 # The book plan page says which lesson covers each keymap and command, and lists what is outside the book.
 BOOK_PLAN = DOCS / 'pages' / 'lsg___LazyVim-Logseq-Book-Plan.md'
 BOOK_STYLE = Path('experiments/neovim-tutorial/book-style.md')
-# Page names that are also what a reader types, such as the program `lsg`, which stay in code formatting.
-TYPED_PAGE_NAMES = {'lsg'}
+# Page names that are also what a reader types, such as the program `lsg`, the program `mise`, or the
+# `logseq` folder and which-key menu, which stay in code formatting.
+TYPED_PAGE_NAMES = {'lsg', 'logseq', 'mise'}
 
 
 def code_spans(line):
