@@ -39,11 +39,12 @@ The repository root SHALL be a Neovim plugin: `lua/lsg/` holds its modules, `plu
 
 ### Requirement: The Lsg command
 
-`:Lsg` SHALL take the subcommands `journal`, `page`, `hierarchy`, `unlinked`, `status`, `ref`, `embed`, `task`, `done`, `priority`, `heading`, `image`, `preview` and `zoom`, and `:Lsg <Tab>` SHALL list them. `:Lsg` SHALL take a line range, which only `ref`, `embed`, `task`, `done`, `priority` and `heading` use. Each SHALL run its server command in the current buffer's `logseq_gardener` client:
+`:Lsg` SHALL take the subcommands `journal`, `page`, `hierarchy`, `unlinked`, `status`, `ref`, `embed`, `task`, `done`, `priority`, `heading`, `image`, `preview`, `zoom` and `name`, and `:Lsg <Tab>` SHALL list them. `:Lsg` SHALL take a line range, which only `ref`, `embed`, `task`, `done`, `priority` and `heading` use. Each SHALL run its server command in the current buffer's `logseq_gardener` client:
 
 - `journal [day]` runs `lsg.openJournal` with the day, `today` when none is given, and the current buffer's URI. The day is `today`, `tomorrow`, `yesterday`, `next`, `previous` or a date.
 - `page [name]` runs `lsg.openPage` with the name. With no name, it types `:Lsg page ` on the command line, as `<localleader>p` does, and the person types the name there. The command line completes names with the server's `lsg.pageNames` answer for the text typed so far.
-- `hierarchy` runs `lsg.namespacePages` with the current buffer's URI, offers the answer with `vim.ui.select`, marking a page without a file `(no file)`, and opens the page picked.
+- `hierarchy` runs `lsg.namespace` with the current buffer, offers the page's parent and the pages directly under it with `vim.ui.select`, as the requirement "Walk the page's namespace" says, and opens the page picked.
+- `name` copies the current page's full title, as the requirement "Copy the page's full name" says.
 - `status` sends `lsg/status` and shows the Logseq graph root, the number of pages and the server's version.
 - `unlinked` runs `lsg.unlinkedReferences` with the current buffer's URI and puts the answer in the quickfix list, or says there are none.
 - `ref` and `embed` run `lsg.blockReference` at the cursor, or with a line range, and put the reference, or the embed, in the unnamed register and the system clipboard. For a range, the unnamed register holds the references as whole lines and the embeds as characters.
@@ -70,7 +71,7 @@ Any other subcommand in a buffer with no `logseq_gardener` client SHALL say so a
 #### Scenario: Complete the subcommands
 
 - **WHEN** a user types `:Lsg ` and presses Tab
-- **THEN** the completion lists `journal`, `page`, `hierarchy`, `unlinked`, `status`, `ref`, `embed`, `task`, `done`, `priority`, `heading`, `image`, `preview` and `zoom`
+- **THEN** the completion lists `journal`, `page`, `hierarchy`, `unlinked`, `status`, `ref`, `embed`, `task`, `done`, `priority`, `heading`, `image`, `preview`, `zoom` and `name`
 
 #### Scenario: Outside a Logseq graph
 
@@ -96,6 +97,8 @@ When the `logseq_gardener` client attaches to a buffer, the plugin SHALL set the
 | `<localleader>p` | normal | types `:Lsg page ` |
 | `<localleader>P` | normal | types `:Lsg page ` and the current page's namespace |
 | `<localleader>h` | normal | `:Lsg hierarchy` |
+| `<localleader>yp` | normal | `:Lsg name` |
+| `<leader>uB` | normal | the `lsg_winbar` switch |
 | `<localleader>u` | normal | `:Lsg unlinked` |
 | `<localleader>yr` | normal, visual | `:Lsg ref` |
 | `<localleader>ye` | normal, visual | `:Lsg embed` |
@@ -1242,3 +1245,65 @@ The file SHALL be generated: the plugin's defaults and its `:Lsg` subcommands de
 
 - **WHEN** a key page's text changes and `doc/lsg.txt` does not
 - **THEN** `mise run docs:check` fails and says to run `mise run nvim:help`
+
+### Requirement: Show the page's name on the window's top line
+
+In a window that shows a Logseq graph buffer with a title, the plugin SHALL set the window-local `winbar` to the page's full title, with ` / ` between the parts of a namespaced name, so the name stays in view while the buffer scrolls. When the window is too narrow for the whole title, it SHALL drop parts from the front and show `…` before the rest, keeping the last part whole. It SHALL leave a `winbar` that another plugin set, and SHALL clear its own when a buffer outside the garden takes the window. `require("lsg").setup({ winbar = false })` and the `Snacks.toggle` with id `lsg_winbar` SHALL turn the line off.
+
+#### Scenario: A nested page keeps its name in view
+
+- **WHEN** `pages/lsg___How-To___Run-a-Release.md` is open in a wide window and the cursor moves to the last line
+- **THEN** the window's top line reads `lsg / How-To / Run-a-Release`
+
+#### Scenario: A narrow window keeps the page's own name
+
+- **WHEN** the same page is open in a window too narrow for the whole title
+- **THEN** the top line begins with `…` and ends with `Run-a-Release`
+
+#### Scenario: Another plugin's top line stays
+
+- **WHEN** a window's `winbar` was set by another plugin before a garden buffer enters it
+- **THEN** the window's `winbar` is unchanged
+
+#### Scenario: The switch turns the line off
+
+- **WHEN** `<leader>uB` is pressed in a garden buffer
+- **THEN** each garden window's top line is cleared, and pressing it again shows the name
+
+### Requirement: Walk the page's namespace
+
+`:Lsg hierarchy` and its key SHALL offer, with `vim.ui.select` and the page's full title as the prompt, the page's parent first, marked `↑`, when the page has one, and then the pages directly under it, each with the number of pages below it when that number is not zero. Picking a page with a file SHALL open it. Picking a page without a file that has pages under it SHALL offer that page's own parent and children in the same way and SHALL create no file. Picking a page without a file and with nothing under it SHALL open it, as `:Lsg page` does. On a page with no parent and nothing under it, the command SHALL say `No pages above or under this page`. The code lens on a namespace page SHALL keep offering every page under the page, as its count says.
+
+#### Scenario: Go up a level
+
+- **WHEN** `:Lsg hierarchy` runs in `pages/Fruit___Apple.md` of the fixture garden and the `↑ Fruit` entry is picked
+- **THEN** `pages/Fruit.md` opens
+
+#### Scenario: Go down through a namespace with no file
+
+- **WHEN** only links name `Fruit/Citrus/Lemon`, `:Lsg hierarchy` runs in `pages/Fruit.md`, and `Fruit/Citrus` is picked
+- **THEN** the picker offers `↑ Fruit` and `Fruit/Citrus/Lemon`, and no file for `Fruit/Citrus` exists
+
+#### Scenario: A name in another letter case
+
+- **WHEN** a link names `fruit/apple/Gala` and the page with a file is titled `Fruit/Apple`
+- **THEN** `:Lsg hierarchy` in `pages/Fruit___Apple.md` offers `Fruit/Apple/Gala`
+
+#### Scenario: A journal
+
+- **WHEN** `:Lsg hierarchy` runs in a journal
+- **THEN** the command says `No pages above or under this page`
+
+#### Scenario: The heading outline keeps its keys
+
+- **WHEN** the namespace keys are set in a garden buffer
+- **THEN** LazyVim's symbol and outline keys still list the page's headings
+
+### Requirement: Copy the page's full name
+
+`:Lsg name` and its key SHALL copy the current page's full title, as the page's `title::` or file name gives it, to the unnamed register, and to the `+` register when Neovim has a clipboard, even when the top line shows the title shortened.
+
+#### Scenario: Copy a nested name
+
+- **WHEN** `\yp` is pressed in `pages/lsg___How-To___Run-a-Release.md` in a narrow window
+- **THEN** the unnamed register holds `lsg/How-To/Run-a-Release`
