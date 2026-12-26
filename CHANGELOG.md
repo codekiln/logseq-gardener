@@ -9,9 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.183](https://github.com/codekiln/logseq-gardener/compare/v0.0.182...v0.0.183) - 2026-12-26
 
-### Added
-
-- *(nvim)* show a page's full name on the window's top line and walk its namespace with \h (#1511)
+- Added the page's full name on the window's top line in a Logseq garden; `<leader>uB` or `winbar = false` turns it off (#1511)
+- Added `\yp` and `:Lsg name` to copy the current page's full name (#1511)
+- Changed `\h` to list the page's parent and the pages directly under it, so you can walk a namespace up and down (#1511)
 
 ## [0.0.182](https://github.com/codekiln/logseq-gardener/compare/v0.0.181...v0.0.182) - 2026-12-24
 
