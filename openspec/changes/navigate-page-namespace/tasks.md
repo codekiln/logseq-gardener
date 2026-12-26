@@ -1,7 +1,7 @@
 ## 1. Server
 
 - [x] 1.1 Add `lsg.namespace` to `crates/logseq-gardener-lsp/src/features/commands.rs`, reading the namespace index, with unit tests for each scenario of "The namespace command"
-- [ ] 1.2 Check in the Logseq 0.10.15 app whether a page hidden by `public:: false` or `:hidden` shows in a parent's Hierarchy, and open a `parity` issue if the index differs
+- [x] 1.2 Check in the Logseq 0.10.15 app whether a page hidden by `public:: false` or `:hidden` shows in a parent's Hierarchy, and open a `parity` issue if the index differs. Checked in Logseq's 0.10.15 source, not the app: `get-namespace-pages` in `frontend/db/model.cljs` applies no visibility filter, so a `public:: false` page shows in the Hierarchy, and Logseq never reads a file under `:hidden`. `\h` offers the `public:: false` page and leaves out the hidden folder's page, so no parity issue is needed
 
 ## 2. Plugin
 
@@ -12,6 +12,6 @@
 
 ## 3. Acceptance and docs
 
-- [ ] 3.1 Drive the breadcrumb, copy, parent and child keys in real LazyVim with the branch's plugin on a disposable graph, check the heading outline still works, and record the input and results in the pull request
-- [ ] 3.2 Add a short exercise to the LazyVim Logseq book and the keys to `lsg/Ref/Neovim-Cheat-Sheet`
-- [ ] 3.3 Mark the namespace rows of the Logseq Desktop audit for issue #955
+- [x] 3.1 Drive the breadcrumb, copy, parent and child keys in real LazyVim with the branch's plugin on a disposable graph, check the heading outline still works, and record the input and results in the pull request
+- [x] 3.2 Add a short exercise to the LazyVim Logseq book and the keys to `lsg/Ref/Neovim-Cheat-Sheet`
+- [x] 3.3 Mark the namespace rows of the Logseq Desktop audit for issue #955
