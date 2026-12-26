@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.183](https://github.com/codekiln/logseq-gardener/compare/v0.0.182...v0.0.183) - 2026-12-26
+
+### Added
+
+- *(nvim)* show a page's full name on the window's top line and walk its namespace with \h (#1511)
+
 ## [0.0.178](https://github.com/codekiln/logseq-gardener/compare/v0.0.177...v0.0.178) - 2026-12-22
 
 ### Added
