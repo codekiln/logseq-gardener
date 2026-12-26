@@ -59,6 +59,8 @@ M.defaults = {
     toggle_codelens = false,
     -- P for page: format the Logseq page on save, which today aligns its tables.
     toggle_format = "<leader>uP",
+    -- B for breadcrumb: the page's full name on the window's top line.
+    toggle_winbar = "<leader>uB",
     image = "<localleader>i",
     cards = "<localleader>f",
     -- v: view the page in a browser.
@@ -73,6 +75,9 @@ M.defaults = {
   inlay_hints = true,
   -- Show the count of pages under a namespace page on its first line.
   codelens = true,
+  -- Show the page's full name on the window's top line (`winbar`), shortened from the front in a
+  -- narrow window. A top line that another plugin set stays as it is.
+  winbar = true,
   -- Draw Logseq's highlighted text in the colours Logseq uses.
   highlight = true,
   -- Draw a line through the first line of a DONE, CANCELED or CANCELLED block, as Logseq does.
@@ -119,6 +124,7 @@ function M.setup(opts)
   end
   require("lsg.display").setup(M.config)
   require("lsg.toggle").register()
+  require("lsg.winbar").setup()
   if M.config.editing then
     local server = require("lsg.server")
     local function edit(buf)
@@ -155,6 +161,7 @@ function M.setup(opts)
         require("lsg.toggle").attach(args.buf, M.config.keys)
         require("lsg.display").attach(client, args.buf, M.config)
         require("lsg.format").attach(client, args.buf, M.config)
+        require("lsg.winbar").attach(client, args.buf)
       end
     end,
   })

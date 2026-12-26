@@ -5,10 +5,10 @@
 
 ## 2. Plugin
 
-- [ ] 2.1 Add `lua/lsg/winbar.lua` with the top line, its narrow-window shortening and its handling of another plugin's `winbar`, plus the `winbar` setup option and the `lsg_winbar` switch on `<leader>uB`
+- [x] 2.1 Add `lua/lsg/winbar.lua` with the top line, its narrow-window shortening and its handling of another plugin's `winbar`, plus the `winbar` setup option and the `lsg_winbar` switch on `<leader>uB`
 - [x] 2.2 Change `:Lsg hierarchy` to the parent-and-children picker on `lsg.namespace`, and keep the code lens on the full list from `lsg.namespacePages`
 - [x] 2.3 Add `:Lsg name` and `\yp`, and add both to `:Lsg <Tab>` completion and the which-key names
-- [ ] 2.4 Add `tests/nvim/namespace.lua` to `mise run lsp:nvim-check`, covering each plugin scenario
+- [x] 2.4 Add `tests/nvim/namespace.lua` to `mise run lsp:nvim-check`, covering each plugin scenario
 
 ## 3. Acceptance and docs
 

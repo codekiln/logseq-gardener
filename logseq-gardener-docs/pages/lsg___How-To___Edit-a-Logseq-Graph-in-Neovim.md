@@ -95,6 +95,7 @@ see-also:: [[lsg/Ref/Command-Line]], [[lsg/Ref/Language-Server/Performance]], [[
 				- `inlay_hints`: show a referenced block's text after the reference;
 				- `codelens`: show the count of pages under a namespace page on its first line;
 				- `highlight`: give highlighted text, `^^text^^` or `==text==`, Logseq's yellow background;
+				- `winbar`: show the page's full name, such as `lsg / How-To / Run-a-Release`, on the window's top line while you scroll. A narrow window drops the first parts of the name and keeps the page's own name. A top line that another plugin set stays as it is. `<Space>uB`, B for breadcrumb, turns it off and on;
 				- `strikethrough`: draw a line through the first line of a `DONE`, `CANCELED` or `CANCELLED` block, as Logseq does. Set it to `false` if the line makes finished tasks hard to read. `false` reaches every Markdown file you open, inside a graph or not. Code files keep the line Neovim draws through a deprecated function;
 				- `keep_format`: save a Logseq page without LazyVim's Markdown formatters, so your tabs and bullets stay as Logseq writes them, and make `<leader>cf` format the page with `lsg lsp` alone;
 				- `format`: line up the columns of each Markdown table when you save a page, and leave every other line as written. It works even when your config sets `vim.b.autoformat = false` for Markdown;
