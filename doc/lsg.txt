@@ -112,6 +112,10 @@ is the local leader.
 	Show only the block under the cursor and its children, or step back
 	out.
 
+                                                                   *:Lsg-name*
+:Lsg name
+	Copy this page's full name, namespace included.
+
                                                                  *:Lsg-status*
 :Lsg status
 	Show the graph the server read and the server's version.
@@ -146,6 +150,13 @@ https://codekiln.github.io/logseq-gardener/lsg/Keymap/
 	Many terminals keep Shift-click for selecting text; `:Lsg tutorial 02`
 	says how to let it through in Ghostty.
 	Name in |lsg-option-keys|: `link_shift_click`.
+
+                                      *lsg-<Space>uB* *lsg-keys.toggle_winbar*
+<Space>uB
+	Turns off, or back on, the page's full name on the window's top line.
+	Remember it: B for Breadcrumb, the trail of names from the top of the
+	namespace down to the page, in LazyVim's `<Space>u` group of switches.
+	Name in |lsg-option-keys|: `toggle_winbar`.
 
                                    *lsg-<Space>uH* *lsg-keys.toggle_highlight*
 <Space>uH
@@ -235,9 +246,9 @@ https://codekiln.github.io/logseq-gardener/lsg/Keymap/
 
                                                  *lsg-\h* *lsg-keys.hierarchy*
 \h
-	Lists the pages under the page you're on, in its namespace, as
-	Logseq's Hierarchy does, and opens the one you pick. `:Lsg hierarchy`
-	does the same.
+	Lists the page one level up and the pages directly under the page
+	you're on, in its namespace, as Logseq's Hierarchy does, and opens the
+	one you pick. `:Lsg hierarchy` does the same.
 	Remember it: hierarchy.
 	Name in |lsg-option-keys|: `hierarchy`.
 
@@ -348,6 +359,13 @@ https://codekiln.github.io/logseq-gardener/lsg/Keymap/
 	another block.
 	Remember it: yank link.
 	Name in |lsg-option-keys|: `copy_link`.
+
+                                                     *lsg-\yp* *lsg-keys.name*
+\yp
+	Copies the full name of the page you're on, namespace included, ready
+	to paste between `[[` and `]]`. `:Lsg name` does the same.
+	Remember it: yank page.
+	Name in |lsg-option-keys|: `name`.
 
                                                       *lsg-\yr* *lsg-keys.ref*
 \yr
@@ -561,5 +579,13 @@ strikethrough
 	finished tasks hard to read. `false` reaches every Markdown file you
 	open, inside a graph or not. Code files keep the line Neovim draws
 	through a deprecated function.
+
+                                                           *lsg-option-winbar*
+winbar
+	Show the page's full name, such as `lsg / How-To / Run-a-Release`, on
+	the window's top line while you scroll. A narrow window drops the
+	first parts of the name and keeps the page's own name. A top line that
+	another plugin set stays as it is. `<Space>uB`, B for breadcrumb,
+	turns it off and on.
 
  vim:tw=78:ts=8:noet:ft=help:norl:

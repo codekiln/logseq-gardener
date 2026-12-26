@@ -45,6 +45,16 @@ M.toggles = {
       require("lsg.display").set_strikethrough(on)
     end,
   },
+  lsg_winbar = {
+    name = "Page Name on Top Line",
+    action = "toggle_winbar",
+    get = function()
+      return require("lsg").config.winbar
+    end,
+    set = function(on)
+      require("lsg.winbar").set(on)
+    end,
+  },
 }
 
 -- The `Snacks.toggle` for an id, or nil without snacks.nvim.

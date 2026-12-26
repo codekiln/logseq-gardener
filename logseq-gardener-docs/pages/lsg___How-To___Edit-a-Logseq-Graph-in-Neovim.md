@@ -72,6 +72,7 @@ see-also:: [[lsg/Ref/Command-Line]], [[lsg/Ref/Language-Server/Performance]], [[
 				  | `:Lsg cards [deck]` | Pick a flashcard deck and review its due cards; see [[lsg/How-To/Review-Flashcards-in-Neovim]] |
 				  | `:Lsg preview` | Open this page in a browser, rendered as `lsg publish` renders it; see [[lsg/How-To/Preview-a-Page-in-a-Browser]] |
 				  | `:Lsg zoom [in,out]` | Show only the block under the cursor and its children, or step back out |
+				  | `:Lsg name` | Copy this page's full name, namespace included |
 				  | `:Lsg status` | Show the graph the server read and the server's version |
 				  | `:Lsg tutorial [lesson]` | Open the LazyVim Logseq book, or a lesson by its number, such as `:Lsg tutorial 05`; works in any buffer |
 			- LazyVim's own LSP keys, such as `gd`, `gr`, `K` and `<leader>cr`, work in a graph as in any other language. The steps below say what each one does on a Logseq page.
@@ -94,6 +95,7 @@ see-also:: [[lsg/Ref/Command-Line]], [[lsg/Ref/Language-Server/Performance]], [[
 				- `inlay_hints`: show a referenced block's text after the reference;
 				- `codelens`: show the count of pages under a namespace page on its first line;
 				- `highlight`: give highlighted text, `^^text^^` or `==text==`, Logseq's yellow background;
+				- `winbar`: show the page's full name, such as `lsg / How-To / Run-a-Release`, on the window's top line while you scroll. A narrow window drops the first parts of the name and keeps the page's own name. A top line that another plugin set stays as it is. `<Space>uB`, B for breadcrumb, turns it off and on;
 				- `strikethrough`: draw a line through the first line of a `DONE`, `CANCELED` or `CANCELLED` block, as Logseq does. Set it to `false` if the line makes finished tasks hard to read. `false` reaches every Markdown file you open, inside a graph or not. Code files keep the line Neovim draws through a deprecated function;
 				- `keep_format`: save a Logseq page without LazyVim's Markdown formatters, so your tabs and bullets stay as Logseq writes them, and make `<leader>cf` format the page with `lsg lsp` alone;
 				- `format`: line up the columns of each Markdown table when you save a page, and leave every other line as written. It works even when your config sets `vim.b.autoformat = false` for Markdown;

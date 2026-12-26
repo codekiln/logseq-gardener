@@ -9,7 +9,8 @@
 //! into the block at a position, or into every block of a range, and `lsg.setHeading` sets
 //! or takes away their heading. `lsg.unlinkedReferences`
 //! answers with the blocks of other pages that name a page without linking it.
-//! `lsg.namespacePages` answers with the pages under a page, as its code lens counts them.
+//! `lsg.namespacePages` answers with the pages under a page, as its code lens counts them,
+//! and `lsg.namespace` with a page's parent and the pages one level under it.
 //! `lsg.namespaceFiles` answers with the files of a page and every page under it, for a
 //! search of one namespace's text.
 //! `lsg.openPage` shows a page by its name, an alias or the file Logseq would create for
@@ -24,8 +25,8 @@ use std::path::{Path, PathBuf};
 
 use logseq_gardener_sdk::index::{
     BlockIdWrite, CompletionContext, CompletionKind, Heading, HeadingStep, LineIndex,
-    NamespaceStart, Occurrence, OccurrenceKind, Priority, PriorityStep, RelativeDay, Replacement,
-    SourceRange, Target, TaskStep, id_line_edit,
+    NamespaceStart, Occurrence, OccurrenceKind, PlacedPage, Priority, PriorityStep, RelativeDay,
+    Replacement, SourceRange, Target, TaskStep, id_line_edit,
 };
 use logseq_gardener_sdk::journals::{JournalDate, parse_journal_reference};
 use logseq_gardener_sdk::pasted_assets::{pasted_file_name, pasted_link};
@@ -55,6 +56,7 @@ pub(crate) const SET_PRIORITY: &str = "lsg.setPriority";
 pub(crate) const SET_HEADING: &str = "lsg.setHeading";
 pub(crate) const UNLINKED_REFERENCES: &str = "lsg.unlinkedReferences";
 pub(crate) const NAMESPACE_PAGES: &str = "lsg.namespacePages";
+pub(crate) const NAMESPACE: &str = "lsg.namespace";
 pub(crate) const NAMESPACE_FILES: &str = "lsg.namespaceFiles";
 pub(crate) const OPEN_PAGE: &str = "lsg.openPage";
 pub(crate) const PAGE_NAMES: &str = "lsg.pageNames";
@@ -73,6 +75,7 @@ pub(crate) fn options() -> ExecuteCommandOptions {
             SET_HEADING.to_owned(),
             UNLINKED_REFERENCES.to_owned(),
             NAMESPACE_PAGES.to_owned(),
+            NAMESPACE.to_owned(),
             NAMESPACE_FILES.to_owned(),
             OPEN_PAGE.to_owned(),
             PAGE_NAMES.to_owned(),
@@ -126,6 +129,7 @@ pub(crate) fn execute_command(
         SET_HEADING => set_heading(server, params.arguments),
         UNLINKED_REFERENCES => unlinked_references(server, params.arguments),
         NAMESPACE_PAGES => namespace_pages(server, params.arguments),
+        NAMESPACE => namespace(server, params.arguments),
         NAMESPACE_FILES => namespace_files(server, params.arguments),
         OPEN_PAGE => open_page(server, params.arguments),
         PAGE_NAMES => page_names(server, params.arguments),
@@ -236,6 +240,72 @@ fn namespace_pages(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<
         })
         .collect();
     Ok(Some(Value::Array(pages)))
+}
+
+/// The argument of `lsg.namespace`: a page name or a text document.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct NamespaceArgument {
+    name: Option<String>,
+    text_document: Option<TextDocumentIdentifier>,
+}
+
+/// Answer with a page's `name`, its namespace `parent` or null, and its `children`, the
+/// pages one level under it, as Logseq's Hierarchy places the page. Each page carries
+/// `name`, the `uri` of its file or of the file Logseq would create, and `exists`; each
+/// child also carries `under`, the number of pages below it. A page named by its first
+/// namespaced alias takes that alias's place. A journal, a document outside the garden and
+/// a name the garden does not know get null. Writes nothing.
+fn namespace(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>> {
+    let argument: NamespaceArgument = arguments
+        .into_iter()
+        .next()
+        .and_then(|value| serde_json::from_value(value).ok())
+        .ok_or_else(|| {
+            invalid(format!(
+                "{NAMESPACE} takes one argument with name or textDocument"
+            ))
+        })?;
+    let name = match (argument.name, argument.text_document) {
+        (Some(name), _) => Some(name),
+        (None, Some(document)) => server
+            .paths
+            .relative_uri(document.uri.as_str())
+            .and_then(|path| server.index.document(&path))
+            .filter(|document| document.journal.is_none())
+            .and_then(|document| document.title.clone()),
+        (None, None) => {
+            return Err(invalid(format!(
+                "{NAMESPACE} takes a name or a textDocument"
+            )));
+        }
+    };
+    let Some(place) = name.and_then(|name| server.index.namespace_place(&name)) else {
+        return Ok(Some(Value::Null));
+    };
+    let page = |page: &PlacedPage| {
+        json!({
+            "name": page.name,
+            "uri": server.paths.uri(&page.path),
+            "exists": page.exists,
+        })
+    };
+    let children: Vec<Value> = place
+        .children
+        .iter()
+        .map(|child| {
+            let mut answer = page(&child.page);
+            answer["under"] = json!(child.under);
+            answer
+        })
+        .collect();
+    Ok(Some(json!({
+        "name": place.page.name,
+        "uri": server.paths.uri(&place.page.path),
+        "exists": place.page.exists,
+        "parent": place.parent.as_ref().map(page),
+        "children": children,
+    })))
 }
 
 /// The argument of `lsg.namespaceFiles`.
