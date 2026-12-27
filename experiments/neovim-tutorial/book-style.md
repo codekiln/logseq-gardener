@@ -131,6 +131,12 @@ The main path of every lesson runs in the reader's everyday LazyVim, with `lsg`'
 
 When a step depends on what the reader's graph contains, say what to do both when it is empty and when it already has content, such as a journal that already has blocks or a page name the graph already uses.
 
+### Open each lesson with an Introduction that says why the practice matters
+
+Head a lesson's opening section "Introduction". Its first block is one sentence that says why the lesson's practice matters to a person who keeps a knowledge garden, such as lesson 03's "At the heart of every knowledge garden is a rich set of links between pages." The blocks after it say what the reader will do or make in the lesson, and may add the author's own reason for the habit. Claim only what the lesson's steps show.
+
+codekiln wrote lesson 03's opening this way by hand on 2026-12-20, in place of the heading "What You'll Create", which fit no Navigate lesson because the reader makes nothing in one. `mise run docs:check` fails when a lesson's first section has another heading or no block under it; whether the sentence gives a reason is for the writer and the reviewer to judge.
+
 ### Write learning goals that make the reader want the lesson
 
 Each learning goal names something the reader will be able to do in their own garden and why they'd want it, in plain words, speaking to the reader as "you". Leave out the mechanics: keys, files, commands and the language server belong in the steps. Read the goals aloud before you commit; a goal that sounds like a list of parts needs rewriting.

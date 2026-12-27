@@ -3,8 +3,9 @@ alias:: [[lsg/Tutorial/Neovim/Follow-Links-Between-Pages]]
 see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[lsg/Ref/Neovim-Cheat-Sheet]]
 
 - # Tutorial: Follow a Link and Come Back
-	- ## What You'll Create
-		- You'll leave this page by its links, the way you'd click through a [[lsg/Graph]] in Logseq, and come back to the line you left each time. You only read in this lesson, so the copy of the docs that lazy.nvim downloaded with the plugin stays as it came.
+	- ## Introduction
+		- In a knowledge garden you read by following links from one page to the next, so you need a sure way back to where you started.
+		- You'll leave this page by its links, the way you'd click through a [[lsg/Graph]] in Logseq, and come back to the line you left each time.
 	- ## Prerequisites
 		- [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/01-Install-lsg-in-a-Scratch-LazyVim]] is done, and its last step opened this page in Neovim.
 	- ## Learning Goals
@@ -23,7 +24,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			- `K` comes from Vim, where it looks up the word under the cursor ([`:help K`](https://vimhelp.org/various.txt.html#K)). On a page of your graph, Neovim hands `K` to logseq-gardener ([`K-lsp-default`](https://neovim.io/doc/user/lsp.html#K-lsp-default)), which shows the page the link names. `K` has no mnemonic; I remember it as the key I press before I decide whether to go.
 		- ### 2. Follow the link and come back
 			- Put the cursor back inside [[lsg/How-To/Install-with-mise]] in step 1 and press `gd`, for **g**o to **d**efinition. In code, `gd` jumps to where a function is defined ([LazyVim's LSP keymaps](https://www.lazyvim.org/keymaps#lsp)); on a link, logseq-gardener opens the page the link names.
-			- You're now on the install page, and the tab bar shows `lsg___How-To___Install-with-mise.md`. Each `/` of the page title is written `___` in the file name. Look at the heading at the top, `# How To Install with mise`, then press `Ctrl-o`.
+			- You're now on the install page, and the tab bar shows `lsg___How-To___Install-with-mise.md`. Each `/` of the page title is written `___` in the file name. Look at the heading at the top, which begins `# How To Install`, then press `Ctrl-o`.
 			- `Ctrl-o` ([`:help CTRL-O`](https://vimhelp.org/motion.txt.html#CTRL-O)) takes you back to the link in step 1, because each `gd` adds a place to Vim's jump list, even when it opens another page. I think of it as **o**ut, back out of where I went.
 			- Now click [[lsg/How-To/Install-with-mise]] in step 1 with the mouse. You land on the install page again: logseq-gardener opens a link you click as `gd` does, the way a click follows a link in Logseq. Press `Ctrl-o` to come back. A click has no key to remember. A click on plain text only moves the cursor, and a drag across a link selects text, so the mouse still puts the cursor where you want it.
 		- ### 3. Follow a page named in a property
