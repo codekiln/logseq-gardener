@@ -462,9 +462,8 @@ pub fn publish_site_with_options(
 ///
 /// The preview selects and renders pages exactly as publishing does with the same options, so
 /// a page it returns is the page publishing writes, with these differences: it leaves out the
-/// offline service worker, plugin modules, search and the flashcard widget, and it serves no
-/// list, journals feed, graph view, namespace page or page that has no file. Nothing is
-/// written. When `serve` returns, so does this function, with the report of the preparation.
+/// offline service worker, plugin modules, search, the flashcard widget and redirects from old
+/// addresses. Nothing is written. When `serve` returns, so does this function, with the report of the preparation.
 pub fn preview_site(
     root: impl AsRef<Path>,
     format: FilenameFormat,
@@ -901,9 +900,9 @@ fn build_site(
         &settings,
     )
     .with_one_unlinked_file(reference_only.keys().cloned().collect());
-    // The graph's layouts and neighbourhood files are computed while pages render.
-    // The preview renders no graph view, so it lays out no graph.
-    let graph_files = matches!(mode, Mode::Publish(_)).then(|| {
+    // Publishing computes the graph's layouts and neighbourhood files while pages render.
+    // The preview starts them the first time a client asks for a graph file.
+    let start_graph = || {
         let mut published: BTreeSet<String> = pages.keys().cloned().collect();
         published.extend(hierarchy.entries().map(|node| lookup_key(&node.title)));
         let hidden = graph::hidden_names(&garden_titles, &published);
@@ -934,7 +933,8 @@ fn build_site(
             settings.forces,
             options.layout_cache.clone(),
         )
-    });
+    };
+    let graph_files = matches!(mode, Mode::Publish(_)).then(&start_graph);
     // Embeds show page titles while `selected` is still sorted and consumed below.
     let embed_pages: Vec<(String, String, &crate::garden::GardenDocument)> = selected.clone();
     let selected_documents = embed_pages
@@ -1150,6 +1150,108 @@ fn build_site(
                     .collect(),
             }
         };
+    // The content of a namespace page with no file, and the files it loads.
+    let namespace_body =
+        |node: &hierarchy::Node, asset: &mut dyn FnMut(&Path, &str) -> Result<String, String>| {
+            let sections = reference_index.render(
+                &node.route,
+                &references::Context {
+                    config: &reference_config,
+                    names: &names,
+                    targets: &targets,
+                    documents: &selected_documents,
+                },
+                asset,
+            );
+            let hierarchy_section =
+                hierarchy.bottom_view(&node.title, &node.route, settings.show_brackets);
+            let body = page_status::notice().to_owned()
+                + &contributions
+                    .rows
+                    .get(&node.route)
+                    .map(|placed| derived::page_rows(placed).end)
+                    .unwrap_or_default()
+                + &sections.tagged
+                + &sections.linked
+                + &hierarchy_section.html
+                + &sections.unlinked;
+            let mut files = sections.files;
+            files.extend(hierarchy_section.files);
+            (body, files)
+        };
+    // The content of a page with no file that published blocks name, and the files it loads:
+    // the sections around the blocks, as Logseq shows a page with no blocks, without the
+    // Namespace notice.
+    let reference_body =
+        |page: &crate::reference_only::ReferenceOnlyPage,
+         asset: &mut dyn FnMut(&Path, &str) -> Result<String, String>| {
+            let sections = reference_index.render(
+                &page.route,
+                &references::Context {
+                    config: &reference_config,
+                    names: &names,
+                    targets: &targets,
+                    documents: &selected_documents,
+                },
+                asset,
+            );
+            // `MacOS ` keeps its space, so the namespace `MacOS`, which the hierarchy finds by
+            // the trimmed name, is not its hierarchy.
+            let hierarchy_section =
+                if page.journal.is_some() || crate::page_names::has_outer_space(&page.title) {
+                    hierarchy::Section::default()
+                } else {
+                    hierarchy.bottom_view(&page.title, &page.route, settings.show_brackets)
+                };
+            let body = contributions
+                .rows
+                .get(&page.route)
+                .map(|placed| derived::page_rows(placed).end)
+                .unwrap_or_default()
+                + &sections.tagged
+                + &sections.linked
+                + &hierarchy_section.html
+                + &sections.unlinked;
+            let mut files = sections.files;
+            files.extend(hierarchy_section.files);
+            (body, files)
+        };
+    // The hierarchy's pages by title, and the All pages list made from them and the pages
+    // with no file.
+    let mut entries = hierarchy.entries().collect::<Vec<_>>();
+    entries.sort_by(|left, right| left.title.cmp(&right.title));
+    let all_pages_list = |dates: Option<&GitDates>| {
+        page_list(
+            entries
+                .iter()
+                .map(|node| PageSource {
+                    id: node.route.clone(),
+                    title: node.title.clone(),
+                    kind: if node.generated {
+                        PageKind::Namespace
+                    } else if journal_dates.contains_key(&node.route) {
+                        PageKind::Journal
+                    } else {
+                        PageKind::Page
+                    },
+                    document: selected_documents
+                        .get(&node.route)
+                        .map(|page: &crate::transclusion::EmbedPage| page.document),
+                })
+                .chain(reference_only.values().map(|page| PageSource {
+                    id: page.route.clone(),
+                    title: page.title.clone(),
+                    kind: if page.journal.is_some() {
+                        PageKind::Journal
+                    } else {
+                        PageKind::Reference
+                    },
+                    document: None,
+                })),
+            reference_index.index(),
+            dates,
+        )
+    };
     if let Mode::Preview(serve) = mode {
         // A service worker would keep serving pages from before a change.
         shell.offline = false;
@@ -1162,9 +1264,29 @@ fn build_site(
         if let Some(contents) = &stylesheet {
             files.insert("custom.css".to_owned(), contents.clone());
         }
+        files.extend(
+            [
+                (all_pages::SCRIPT_ROUTE, all_pages::script()),
+                (all_pages::STYLES_ROUTE, all_pages::STYLES.to_owned()),
+                (journals::SCRIPT_ROUTE, journals::SCRIPT.to_owned()),
+                (journals::STYLES_ROUTE, journals::STYLES.to_owned()),
+                (
+                    graph::SCRIPT_ROUTE,
+                    graph::script(readable.then_some(&folders)),
+                ),
+                (graph::WORKER_ROUTE, graph::worker()),
+                (graph::STYLES_ROUTE, graph::styles()),
+            ]
+            .map(|(route, text)| (route.to_owned(), text.into_bytes())),
+        );
         let pages: BTreeMap<&str, (&str, &crate::garden::GardenDocument)> = selected
             .iter()
             .map(|(title, route, document)| (route.as_str(), (title.as_str(), *document)))
+            .collect();
+        let namespace_pages: BTreeMap<&str, &hierarchy::Node> = entries
+            .iter()
+            .filter(|node| !pages.contains_key(node.route.as_str()))
+            .map(|node| (node.route.as_str(), *node))
             .collect();
         let sources = selected
             .iter()
@@ -1176,15 +1298,8 @@ fn build_site(
                 .entry(diagnostic.source.clone())
                 .or_insert_with(|| diagnostic.message.clone());
         }
-        let mut render_route = |route: &str| -> Option<Vec<u8>> {
-            if let Some(bytes) = files.get(route) {
-                return Some(bytes.clone());
-            }
-            let (title, document) = *pages.get(route)?;
-            let mut copied = BTreeMap::new();
-            let mut asset = |source: &Path, url: &str| copy_asset(&root, &mut copied, source, url);
-            let page = page_body(title, route, document, None, &mut asset);
-            let mut html = html_document(title, &page.body, stylesheet_route, &shell, route, false);
+        // What publishing adds to a page's head once every page is rendered, in its order.
+        let finish = |route: &str, mut html: String| -> String {
             if html.contains(queries::MARKER) {
                 html = html.replacen("</head>", &(queries::head() + "</head>"), 1);
             }
@@ -1192,26 +1307,163 @@ fn build_site(
                 html = html.replacen("</head>", &(derived::head() + "</head>"), 1);
             }
             if let Some(script) = &readable_script
-                && is_readable(route)
+                && (is_readable(route) || route.ends_with(".html") && !route.contains('/'))
             {
+                let canonical = if homepage_route.as_deref() == Some(route)
+                    || route == "index.html" && has_homepage
+                {
+                    Some("./")
+                } else {
+                    (pages.contains_key(route)
+                        || namespace_pages.contains_key(route)
+                        || reference_only.contains_key(route))
+                    .then_some(route)
+                };
                 html = html.replacen(
                     "<meta charset=\"utf-8\">",
                     &format!(
                         "<meta charset=\"utf-8\">{}",
-                        readable::head(route, Some(route), script)
+                        readable::head(route, canonical, script)
                     ),
                     1,
                 );
             }
-            // Publishing writes a `.gz` route compressed, and the page's scripts decompress it.
-            files.extend(page.files.into_iter().map(|(route, text)| {
-                let bytes = if route.ends_with(".gz") {
-                    gzip(text.as_bytes())
+            html
+        };
+        // Publishing writes a `.gz` route compressed, and the page's scripts decompress it.
+        let stored = |(route, text): (String, String)| {
+            let bytes = if route.ends_with(".gz") {
+                gzip(text.as_bytes())
+            } else {
+                text.into_bytes()
+            };
+            (route, bytes)
+        };
+        let mut listed = false;
+        // The graph's threads, until the layouts are read; whether it shows journals, once
+        // started; and whether the neighbourhood files are read.
+        let mut graph_pending: Option<graph::Pending> = None;
+        let mut graph_journals: Option<bool> = None;
+        let mut neighbourhoods = false;
+        let mut render_route = |route: &str| -> Option<Vec<u8>> {
+            if let Some(bytes) = files.get(route) {
+                return Some(bytes.clone());
+            }
+            let mut copied = BTreeMap::new();
+            let mut asset = |source: &Path, url: &str| copy_asset(&root, &mut copied, source, url);
+            let mut page_files = Vec::new();
+            let home = homepage_route
+                .as_deref()
+                .filter(|_| route == "index.html")
+                .and_then(|home| Some((home, *pages.get(home)?)));
+            let html = if let Some((home, (title, document))) = home {
+                let page = page_body(title, home, document, None, &mut asset);
+                page_files = page.files;
+                html_document(title, &page.body, stylesheet_route, &shell, home, true)
+            } else if let Some(&(title, document)) = pages.get(route) {
+                let page = page_body(title, route, document, None, &mut asset);
+                page_files = page.files;
+                html_document(title, &page.body, stylesheet_route, &shell, route, false)
+            } else if let Some(node) = namespace_pages.get(route) {
+                let (body, files) = namespace_body(node, &mut asset);
+                page_files = files;
+                html_document(&node.title, &body, stylesheet_route, &shell, route, false)
+            } else if let Some(page) = reference_only.get(route) {
+                let (body, files) = reference_body(page, &mut asset);
+                page_files = files;
+                html_document(&page.title, &body, stylesheet_route, &shell, route, false)
+            } else if let Some(batch) = feed.batch(route) {
+                // Only this feed page's journals are rendered.
+                let mut bodies = BTreeMap::new();
+                for journal in batch {
+                    let count = reference_index.page_count(journal);
+                    if let Some(&(title, document)) = pages.get(journal.as_str()) {
+                        let page = page_body(title, journal, document, None, &mut asset);
+                        page_files.extend(page.files);
+                        bodies.insert(journal.clone(), (title.to_owned(), page.top, count));
+                    } else if let Some(page) = reference_only.get(journal) {
+                        bodies.insert(journal.clone(), (page.title.clone(), String::new(), count));
+                    }
+                }
+                let (_, body) = feed
+                    .render(&bodies)
+                    .into_iter()
+                    .find(|(batch, _)| batch == route)?;
+                html_page(
+                    "Journals",
+                    &body,
+                    stylesheet_route,
+                    &shell,
+                    route,
+                    route == "index.html",
+                    journals::HEAD,
+                )
+            } else if route == graph::PAGE_ROUTE || route.starts_with(graph::DIRECTORY) {
+                let journals = *graph_journals.get_or_insert_with(|| {
+                    let pending = start_graph();
+                    let journals = pending.journals;
+                    graph_pending = Some(pending);
+                    journals
+                });
+                if route == graph::PAGE_ROUTE {
+                    html_page(
+                        "Graph",
+                        &graph::main(index_route, settings.graph, settings.forces, journals),
+                        stylesheet_route,
+                        &shell,
+                        route,
+                        false,
+                        &graph::head(),
+                    )
                 } else {
-                    text.into_bytes()
-                };
-                (route, bytes)
-            }));
+                    if !neighbourhoods && let Some(pending) = &mut graph_pending {
+                        files.extend(pending.neighbourhoods().into_iter().map(stored));
+                        neighbourhoods = true;
+                    }
+                    // A layout file waits for the layouts; a page's graph data does not.
+                    if !route.starts_with(graph::NEIGHBOURHOODS)
+                        && let Some(pending) = graph_pending.take()
+                    {
+                        files.extend(
+                            pending
+                                .finish()
+                                .into_iter()
+                                .map(|(route, bytes)| (route.to_owned(), bytes)),
+                        );
+                    }
+                    return files.get(route).cloned();
+                }
+            } else if !listed
+                && (route == all_pages::LIST_ROUTE
+                    || route.ends_with(".html") && !route.contains('/'))
+            {
+                // All pages needs every page's dates, so it waits for the git history once.
+                listed = true;
+                let (dates, _) = git_dates.get();
+                let list = all_pages_list(dates.as_ref());
+                for (screen, main) in all_pages::screens(&list, index_route) {
+                    let html = html_page(
+                        "All pages",
+                        &main,
+                        stylesheet_route,
+                        &shell,
+                        &screen,
+                        screen == index_route && !has_homepage,
+                        &all_pages::head(),
+                    );
+                    let html = finish(&screen, html);
+                    files.insert(screen, html.into_bytes());
+                }
+                files.insert(
+                    all_pages::LIST_ROUTE.to_owned(),
+                    all_pages::list_json(&list).into_bytes(),
+                );
+                return files.get(route).cloned();
+            } else {
+                return None;
+            };
+            let html = finish(route, html);
+            files.extend(page_files.into_iter().map(stored));
             files.extend(
                 copied
                     .into_iter()
@@ -1296,24 +1548,10 @@ fn build_site(
         }
     }
     report.diagnostics.extend(page_diagnostics.finish());
-    let mut entries = hierarchy.entries().collect::<Vec<_>>();
-    entries.sort_by(|left, right| left.title.cmp(&right.title));
     for node in &entries {
         if !documents.contains_key(&node.route) {
-            let sections = reference_index.render(
-                &node.route,
-                &references::Context {
-                    config: &reference_config,
-                    names: &names,
-                    targets: &targets,
-                    documents: &selected_documents,
-                },
-                &mut asset,
-            );
-            documents.extend(sections.files);
-            let hierarchy_section =
-                hierarchy.bottom_view(&node.title, &node.route, settings.show_brackets);
-            documents.extend(hierarchy_section.files);
+            let (body, files) = namespace_body(node, &mut asset);
+            documents.extend(files);
             site_pages.push(plugins::SitePage {
                 id: Some(lookup_key(&node.title)),
                 title: node.title.clone(),
@@ -1325,16 +1563,7 @@ fn build_site(
                 node.route.clone(),
                 html_document(
                     &node.title,
-                    &(page_status::notice().to_owned()
-                        + &contributions
-                            .rows
-                            .get(&node.route)
-                            .map(|placed| derived::page_rows(placed).end)
-                            .unwrap_or_default()
-                        + &sections.tagged
-                        + &sections.linked
-                        + &hierarchy_section.html
-                        + &sections.unlinked),
+                    &body,
                     stylesheet_route,
                     &shell,
                     &node.route,
@@ -1343,29 +1572,9 @@ fn build_site(
             );
         }
     }
-    // Pages with no file that published blocks name: the title and the sections around the
-    // blocks, as Logseq shows a page with no blocks, without the Namespace notice.
     for page in reference_only.values() {
-        let sections = reference_index.render(
-            &page.route,
-            &references::Context {
-                config: &reference_config,
-                names: &names,
-                targets: &targets,
-                documents: &selected_documents,
-            },
-            &mut asset,
-        );
-        documents.extend(sections.files);
-        // `MacOS ` keeps its space, so the namespace `MacOS`, which the hierarchy finds by
-        // the trimmed name, is not its hierarchy.
-        let hierarchy_section =
-            if page.journal.is_some() || crate::page_names::has_outer_space(&page.title) {
-                hierarchy::Section::default()
-            } else {
-                hierarchy.bottom_view(&page.title, &page.route, settings.show_brackets)
-            };
-        documents.extend(hierarchy_section.files);
+        let (body, files) = reference_body(page, &mut asset);
+        documents.extend(files);
         if feed.lists(&page.route) {
             feed_bodies.insert(
                 page.route.clone(),
@@ -1391,15 +1600,7 @@ fn build_site(
             page.route.clone(),
             html_document(
                 &page.title,
-                &(contributions
-                    .rows
-                    .get(&page.route)
-                    .map(|placed| derived::page_rows(placed).end)
-                    .unwrap_or_default()
-                    + &sections.tagged
-                    + &sections.linked
-                    + &hierarchy_section.html
-                    + &sections.unlinked),
+                &body,
                 stylesheet_route,
                 &shell,
                 &page.route,
@@ -1417,36 +1618,7 @@ fn build_site(
             message: message.clone(),
         });
     }
-    let list = page_list(
-        entries
-            .iter()
-            .map(|node| PageSource {
-                id: node.route.clone(),
-                title: node.title.clone(),
-                kind: if node.generated {
-                    PageKind::Namespace
-                } else if journal_dates.contains_key(&node.route) {
-                    PageKind::Journal
-                } else {
-                    PageKind::Page
-                },
-                document: selected_documents
-                    .get(&node.route)
-                    .map(|page: &crate::transclusion::EmbedPage| page.document),
-            })
-            .chain(reference_only.values().map(|page| PageSource {
-                id: page.route.clone(),
-                title: page.title.clone(),
-                kind: if page.journal.is_some() {
-                    PageKind::Journal
-                } else {
-                    PageKind::Reference
-                },
-                document: None,
-            })),
-        reference_index.index(),
-        dates.as_ref(),
-    );
+    let list = all_pages_list(dates.as_ref());
     for (route, main) in all_pages::screens(&list, index_route) {
         let home = route == index_route && !has_homepage;
         site_pages.push(plugins::SitePage {

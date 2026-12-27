@@ -97,6 +97,14 @@ impl Feed {
         self.batches.iter().flatten().any(|listed| listed == route)
     }
 
+    /// The journals of the feed page at `route`, newest first; `None` when the feed has no
+    /// such page.
+    pub fn batch(&self, route: &str) -> Option<&[String]> {
+        (0..self.batches.len())
+            .find(|batch| self.route(*batch) == route)
+            .map(|batch| self.batches[batch].as_slice())
+    }
+
     fn route(&self, batch: usize) -> String {
         if batch == 0 {
             self.first.to_owned()

@@ -367,7 +367,11 @@ fn respond(stream: TcpStream, shared: &Shared) -> std::io::Result<()> {
     }
     let route = match route {
         "" => "index.html".to_owned(),
-        route => route.strip_suffix("index.html").unwrap_or(route).to_owned(),
+        // A folder's `index.html` is the folder's page; the one at the root is the home page.
+        route => match route.strip_suffix("/index.html") {
+            Some(folder) => format!("{folder}/"),
+            None => route.to_owned(),
+        },
     };
     let cached = shared
         .cache
@@ -388,13 +392,9 @@ fn respond(stream: TcpStream, shared: &Shared) -> std::io::Result<()> {
         }
     };
     let Some(bytes) = bytes else {
-        let notice = if route == "index.html" {
-            "Open a page from your editor to preview it. lsg preview serves the pages of the garden, but not yet the page list, the journals feed or the graph view.".to_owned()
-        } else {
-            format!(
-                "lsg preview has no page at /{route}. It serves pages that have a file; namespace pages, pages that only links name, the page list and the graph view come later."
-            )
-        };
+        let notice = format!(
+            "This garden has no page at /{route}. Open a page from your editor, or start from All pages at /pages.html."
+        );
         return send(
             &mut stream,
             "404 Not Found",
