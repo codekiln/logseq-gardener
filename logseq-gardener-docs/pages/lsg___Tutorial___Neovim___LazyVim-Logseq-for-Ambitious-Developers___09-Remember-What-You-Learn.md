@@ -2,8 +2,9 @@ tags:: [[Diataxis/Tutorial]]
 see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[lsg/How-To/Review-Flashcards-in-Neovim]], [[lsg/Ref/Neovim-Cheat-Sheet]]
 
 - # Tutorial: Remember What You Learn
-	- ## What You'll Create
-		- In today's [[lsg/Journal]], a block `Keymaps to remember in [[LazyVim]]` with two flashcards under it, a deck that holds them, and the first review of each card, which schedules when it comes back.
+	- ## Introduction
+		- Writing something down in a knowledge garden keeps it on the page; reviewing it as a flashcard keeps it in your memory.
+		- In today's [[lsg/Journal]], you'll write a block `Keymaps to remember in [[LazyVim]]` with two flashcards under it, make a deck that holds them, and review each card for the first time, which schedules when it comes back.
 	- ## Prerequisites
 		- [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/08-Track-Tasks]] is done, and it ended with today's journal in the left window and this lesson in the right one.
 	- ## Learning Goals

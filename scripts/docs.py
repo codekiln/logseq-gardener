@@ -235,6 +235,22 @@ def check_where_you_are():
     return errors
 
 
+def check_introduction():
+    """Each Neovim tutorial with a Steps section opens with a section headed "Introduction", whose first block says
+    why the lesson's practice matters in a knowledge garden. The check finds the heading and a block under it; the
+    writer and the reviewer judge the sentence."""
+    errors = []
+    for page, blocks in neovim_tutorials():
+        if not any(re.match(r'^\t*- #+ Steps\s*$', block['lines'][0][1]) for block in blocks):
+            continue
+        sections = [block for block in blocks if re.match(r'^\t*- ## ', block['lines'][0][1])]
+        number, first = sections[0]['lines'][0] if sections else blocks[0]['lines'][0]
+        if not sections or not re.match(r'^\t*- ## Introduction\s*$', first) or not sections[0]['children']:
+            errors.append(f'{page}:{number}: open the lesson with a "## Introduction" section whose first block says '
+                          f'why the practice matters in a knowledge garden')
+    return errors
+
+
 # The book plan page says which lesson covers each keymap and command, and lists what is outside the book.
 BOOK_PLAN = DOCS / 'pages' / 'lsg___LazyVim-Logseq-Book-Plan.md'
 BOOK_STYLE = Path('experiments/neovim-tutorial/book-style.md')
@@ -891,7 +907,7 @@ other_documents = sorted(OTHER_DOCS.rglob('*.md'))
 errors = [*check_relative_links([readme, Path('CONTRIBUTING.md'), Path('THIRD_PARTY_NOTICES.md'), *documents,
                                 *other_documents]),
           *check_site_links(readme), *check_hidden(documents), *check_kind_tags(), *check_example_pages(), *check_practice_copy_collapsed(),
-          *check_recall_answers_collapsed(), *check_where_you_are(), *check_page_names_linked(),
+          *check_recall_answers_collapsed(), *check_where_you_are(), *check_introduction(), *check_page_names_linked(),
           *check_rejected_phrases(), *check_drawing_width(), *check_keymap_coverage(), *check_key_pages(), *check_audit_rows(),
           *check_help_file()]
 if errors:
