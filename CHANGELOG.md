@@ -9,9 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.185](https://github.com/codekiln/logseq-gardener/compare/v0.0.184...v0.0.185) - 2026-12-27
 
-### Fixed
-
-- *(nvim)* stop :Lsg completion adding a second ]] after mini.pairs closes [[ (#1575)
+- Fixed `:Lsg cards [[` and `Tab` leaving an extra `]]` in LazyVim, where mini.pairs closes the brackets (#1575)
 
 ## [0.0.184](https://github.com/codekiln/logseq-gardener/compare/v0.0.183...v0.0.184) - 2026-12-27
 
