@@ -393,7 +393,7 @@ fn respond(stream: TcpStream, shared: &Shared) -> std::io::Result<()> {
     };
     let Some(bytes) = bytes else {
         let notice = format!(
-            "This garden has no page at /{route}. Open a page from your editor, or start from All pages at /pages.html."
+            "This garden has no page at /{route}. Open a page from your editor, or start from the home page at /."
         );
         return send(
             &mut stream,

@@ -10,7 +10,7 @@
 - a page that only links, tags or a property value name is served at the route publishing gives it, with its title and the sections that list the blocks naming it;
 - a journal without a file is served the same way, and the journals feed lists it;
 - a namespace parent with no file is served at its route with the notice that it has no file and its Hierarchy section;
-- the pages Logseq makes for property keys and the pages it creates in every graph, such as `TODO` and `Contents` when it has no file, are served where publishing writes a page for them, as the published-reference-only-pages specification decides;
+- the pages Logseq makes for property keys and the pages it creates in every graph, such as `TODO`, and `Contents` when `Contents` has no file, are served where publishing writes a page for them, as the published-reference-only-pages specification decides;
 - an alias leads to its page's route, as it does in a published page's links, and has no route of its own;
 - a page hidden by `:hidden` in `logseq/config.edn` is not read, as publishing does not read it.
 

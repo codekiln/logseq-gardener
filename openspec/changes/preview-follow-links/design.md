@@ -29,7 +29,7 @@ The epic asks that "a link is rendered as I click it", and the first option make
 
 ### Publishing and the preview call the same code for each kind of page
 
-The bodies of the publisher's steps move into closures inside `build_site`, as the body of a selected page did in the first preview change: one for a namespace page, one for a reference-only page, one for the All pages screens, one that starts the graph. Publishing calls each closure in its loop; the preview calls it for the route the browser asked for. A test compares the preview's answer with the published file for each kind, so the two cannot differ unnoticed.
+The bodies of the publisher's steps move into closures inside `build_site`, as the body of a selected page did in the first preview change: one for a namespace page, one for a reference-only page, one that builds the All pages list, one that starts the graph. Publishing calls each closure in its loop; the preview calls it for the route the browser asked for. The preview repeats the calls that wrap an All pages screen, a feed page and the graph view in the site's page frame. A test compares the preview's answer with the published file for each kind, so a difference fails the test.
 
 The alternative, a second renderer for the preview, would let the preview and the published site differ.
 
@@ -43,7 +43,7 @@ All pages needs every page's dates from the git history, which a thread reads du
 
 ### The graph starts on first request
 
-Laying out the graph costs about a second on the encode garden, and most previews never open it. The preview starts the layout threads the first time the browser asks for the graph view, a layout file or a page's graph data. A request for a page's graph data waits only for the thread that writes those files; a request for a layout file waits for the layouts.
+Laying out the graph of the encode garden takes about 10 s, and most previews never open the graph view. The preview starts the layout threads the first time the browser asks for the graph view, a layout file or a page's graph data. A request for a page's graph data waits only for the thread that writes those files; a request for a layout file waits for the layouts.
 
 ### The page at `/` is the published home page
 
@@ -55,6 +55,23 @@ Search, the offline service worker, plugin modules, the flashcard widget and red
 
 ## Risks / Trade-offs
 
-- The first request for a page's graph data starts the graph threads, and the main thread waits for the neighbourhood files → measured on the encode garden and recorded in the pull request; the layouts keep running on their own threads.
-- The preview answers requests on one thread, so a slow first render of All pages holds other requests for that time → each of these pages is kept after its first render.
+- The preview answers requests on one thread, so while it waits for the graph's layout it answers nothing else: 9.7 s for the layout file and 1.7 s for a page's graph data on the encode garden, once per preparation → a person waits only when they open the graph view or a page's graph; [Issue #1567 · Preview: lay out the graph view without holding other pages](https://github.com/codekiln/logseq-gardener/issues/1567) removes the wait.
+- All pages waits for the git history the first time → 70 ms on the encode garden once the history is read, and each screen is kept until the next preparation.
 - Publishing's later steps add text to a page's head, such as the query styles → the preview applies the same additions in the same order, and the tests compare whole files.
+
+## Measurements
+
+Measured on 2026-12-27 on a copy of the encode garden (about 11,500 pages), release build, Apple M2 Pro, after a preparation of 3.7 s:
+
+| First request for | Time |
+|---|---|
+| a namespace page with no file | 2 ms |
+| a page that only references name | 6 ms |
+| a journal without a file | 1 ms |
+| the journals feed at `/` | 2 ms |
+| the feed's next page | 19 ms |
+| All pages, with its list data | 70 ms |
+| a page's graph data | 1.7 s |
+| the graph view's layout | 9.7 s |
+
+A second request for any of them takes under 1 ms.

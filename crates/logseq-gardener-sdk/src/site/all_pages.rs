@@ -55,6 +55,14 @@ fn page_route(index_route: &str, page: usize) -> String {
     }
 }
 
+/// Whether `route` is named as a screen after the first, such as `pages-2.html`.
+pub(super) fn is_later_screen(route: &str) -> bool {
+    route
+        .strip_prefix("pages-")
+        .and_then(|rest| rest.strip_suffix(".html"))
+        .is_some_and(|page| page.parse::<usize>().is_ok())
+}
+
 /// `yyyy-MM-dd HH:mm` and the RFC 3339 value of a Unix time, in UTC.
 fn utc(seconds: i64) -> (String, String) {
     let days = seconds.div_euclid(86_400);

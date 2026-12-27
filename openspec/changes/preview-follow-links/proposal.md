@@ -21,7 +21,7 @@ None.
 
 ## Impact
 
-- `crates/logseq-gardener-sdk/src/site/`: the bodies of the publisher's namespace-page, reference-only-page, All pages, journals feed and graph steps become code that publishing and the preview both call.
+- `crates/logseq-gardener-sdk/src/site/`: the bodies of the publisher's namespace-page and reference-only-page steps, the All pages list and the start of the graph become code that publishing and the preview both call, and the journals feed can name the journals of one of its pages.
 - `src/preview.rs`: the notice for an address with no page.
 - `tests/preview.rs`: the preview's pages compared with the published files.
 - Docs: `lsg/How-To/Preview-a-Page-in-a-Browser`, the Links and pages audit page, the `\v` keymap page and the CLI help.

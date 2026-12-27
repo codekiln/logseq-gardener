@@ -1340,10 +1340,12 @@ fn build_site(
             (route, bytes)
         };
         let mut listed = false;
-        // The graph's threads, until the layouts are read; whether it shows journals, once
-        // started; and whether the neighbourhood files are read.
+        // The graph's threads, from the first request for a graph file until a layout file is
+        // asked for.
         let mut graph_pending: Option<graph::Pending> = None;
+        // Whether the graph shows journals, known once the threads have started.
         let mut graph_journals: Option<bool> = None;
+        // Whether each page's graph data has been read from its thread.
         let mut neighbourhoods = false;
         let mut render_route = |route: &str| -> Option<Vec<u8>> {
             if let Some(bytes) = files.get(route) {
@@ -1398,7 +1400,13 @@ fn build_site(
                     route == "index.html",
                     journals::HEAD,
                 )
-            } else if route == graph::PAGE_ROUTE || route.starts_with(graph::DIRECTORY) {
+            } else if route == graph::PAGE_ROUTE
+                || route == graph::DEFAULT_DATA
+                || route == graph::JOURNALS_DATA
+                || route
+                    .strip_prefix(graph::NEIGHBOURHOODS)
+                    .is_some_and(|rest| rest.starts_with('/'))
+            {
                 let journals = *graph_journals.get_or_insert_with(|| {
                     let pending = start_graph();
                     let journals = pending.journals;
@@ -1435,7 +1443,8 @@ fn build_site(
                 }
             } else if !listed
                 && (route == all_pages::LIST_ROUTE
-                    || route.ends_with(".html") && !route.contains('/'))
+                    || route == index_route
+                    || all_pages::is_later_screen(route))
             {
                 // All pages needs every page's dates, so it waits for the git history once.
                 listed = true;
