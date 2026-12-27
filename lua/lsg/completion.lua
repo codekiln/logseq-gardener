@@ -101,16 +101,36 @@ local function typed_page_name(context)
   return typed, start
 end
 
+-- Whether the command line holds `:Lsg cards `, whose decks blink.cmp's menu keeps in the
+-- server's order: each deck, then `All`. blink.cmp would sort them by name and put `All` first, so
+-- the first `Tab` would write `All` instead of a deck (#1533).
+---@param context blink.cmp.Context
+---@return boolean
+local function keeps_order(context)
+  if vim.fn.getcmdtype() ~= ":" then
+    return false
+  end
+  return context.line:sub(1, context.cursor[2]):match("^%s*Lsg!?%s+cards%s") ~= nil
+end
+
 -- Completes a page name after `:Lsg page ` for blink.cmp's command-line source, which `lazy.lua`
 -- points here. blink.cmp's own source asks `:Lsg` to complete only the text before the word under
 -- the cursor, such as `Person/` for `Person/Tiago`, and filters the server's first 100 names
 -- itself, which can leave out the name being typed. `M.cmdline` asks the server for the whole
--- typed name on each keystroke and keeps the server's order. Other command lines go to
--- blink.cmp's source.
+-- typed name on each keystroke and keeps the server's order. After `:Lsg cards `, it keeps the
+-- decks in the order `:Lsg` gives them. Other command lines go to blink.cmp's source.
 ---@param source blink.cmp.Source blink.cmp's command-line source
 ---@param context blink.cmp.Context
 ---@param callback fun(response?: blink.cmp.CompletionResponse)
 function M.cmdline(source, context, callback)
+  if keeps_order(context) then
+    return source:get_completions(context, function(response)
+      for rank, item in ipairs(response and response.items or {}) do
+        item.sortText = ("%05d"):format(rank)
+      end
+      callback(response)
+    end)
+  end
   local typed, start = typed_page_name(context)
   local client = typed and (server.client(0) or vim.lsp.get_clients({ name = server.name })[1])
   if not typed or not client or not server.offers(client, "lsg.pageNames") then

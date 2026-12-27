@@ -90,10 +90,11 @@ printf -- '- [[mise file task runner]] and [[Mise Tasks]] and [[mise]]\n' >"page
 nvim --headless "pages/Recipes.md" \
   -c "lua local ok, err = pcall(dofile, '$root/tests/nvim/completion_order.lua') if not ok then io.stderr:write('error: ' .. tostring(err) .. '\\n') vim.cmd('cquit 1') end"
 # The `:Lsg page` menu, on a fresh copy with more than 100 pages under `Person/` whose names sort
-# before `Person/Tiago Forte`.
+# before `Person/Tiago Forte`, and the `:Lsg cards` menu, with a page of two deck queries.
 rm -rf "$work/garden" && cp -R "$fixture" "$work/garden" && cd "$work/garden"
 for n in $(seq -w 1 120); do printf -- '- A person.\n' >"pages/Person___Aaron $n.md"; done
 printf -- '- Author of Building a Second Brain.\n' >"pages/Person___Tiago Forte.md"
+printf -- '- {{cards [[vim]]}}\n- {{cards [[later]]}}\n' >"pages/Decks.md"
 nvim --headless "pages/Recipes.md" \
   -c "lua local ok, err = pcall(dofile, '$root/tests/nvim/page_cmdline.lua') if not ok then io.stderr:write('error: ' .. tostring(err) .. '\\n') vim.cmd('cquit 1') end"
 # Check that LazyVim's keymap picker finds `\t` by "todo" and by "task", and that `/todo` and `/t` on new pages write `TODO`, on a fresh copy of the fixture.

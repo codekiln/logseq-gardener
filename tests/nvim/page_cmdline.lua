@@ -3,7 +3,8 @@
 -- For each case the check types the text one character at a time on the command line, as a
 -- person does, and reads the menu. blink.cmp's own command-line source asks only for the text
 -- before the word under the cursor, so without lsg's help the menu would filter the first 100
--- names under `Person/` and miss `Person/Tiago Forte`. Run by `mise run nvim:lazyvim-check`.
+-- names under `Person/` and miss `Person/Tiago Forte`. The check also reads the menu after
+-- `:Lsg cards `. Run by `mise run nvim:lazyvim-check`.
 local function fail(message)
   io.stderr:write("error: " .. message .. "\n")
   vim.cmd("cquit 1")
@@ -23,6 +24,9 @@ local cases = {
   { start = ":Lsg page ", typed = "Tiago", first = "Person/Tiago Forte" },
   -- A name typed in another letter case, and a name with a space in it.
   { start = ":Lsg page ", typed = "person/tiago f", first = "Person/Tiago Forte", accept = true },
+  -- `:Lsg cards ` lists the decks in the server's order, each deck before `All`, so the first
+  -- `Tab` picks a deck (#1533).
+  { start = ":Lsg cards ", typed = "", first = "[[vim]]" },
   -- Other command lines keep blink.cmp's own completion.
   { start = ":Lsg pa", typed = "", first = "page" },
 }
