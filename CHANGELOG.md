@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.184](https://github.com/codekiln/logseq-gardener/compare/v0.0.183...v0.0.184) - 2026-12-27
+
+- Added the journals feed, All pages and the graph view to the browser preview, with the journals feed, or All pages in a garden without journals, at the preview's own address (#1565)
+- Made a link in the browser preview that `\v` and `:Lsg preview` open lead to its page when the page has no file: a namespace, a page that only links, tags or property values name, or a journal you haven't written (#1565)
+
 ## [0.0.183](https://github.com/codekiln/logseq-gardener/compare/v0.0.182...v0.0.183) - 2026-12-26
 
 - Added the page's full name on the window's top line in a Logseq garden; `<leader>uB` or `winbar = false` turns it off (#1511)
