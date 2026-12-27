@@ -244,8 +244,8 @@ def check_introduction():
         if not any(re.match(r'^\t*- #+ Steps\s*$', block['lines'][0][1]) for block in blocks):
             continue
         sections = [block for block in blocks if re.match(r'^\t*- ## ', block['lines'][0][1])]
-        number, first = sections[0]['lines'][0]
-        if not re.match(r'^\t*- ## Introduction\s*$', first) or not sections[0]['children']:
+        number, first = sections[0]['lines'][0] if sections else blocks[0]['lines'][0]
+        if not sections or not re.match(r'^\t*- ## Introduction\s*$', first) or not sections[0]['children']:
             errors.append(f'{page}:{number}: open the lesson with a "## Introduction" section whose first block says '
                           f'why the practice matters in a knowledge garden')
     return errors
