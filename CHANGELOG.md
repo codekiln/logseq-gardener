@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.185](https://github.com/codekiln/logseq-gardener/compare/v0.0.184...v0.0.185) - 2026-12-27
+
+- Fixed `:Lsg cards [[` and `Tab` leaving an extra `]]` in LazyVim, where mini.pairs closes the brackets (#1575)
+
 ## [0.0.184](https://github.com/codekiln/logseq-gardener/compare/v0.0.183...v0.0.184) - 2026-12-27
 
 - Added the journals feed, All pages and the graph view to the browser preview, with the journals feed, or All pages in a garden without journals, at the preview's own address (#1565)
