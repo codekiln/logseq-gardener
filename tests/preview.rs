@@ -129,9 +129,28 @@ fn without_reload(html: &str) -> String {
     format!("{}{}", &html[..start], &html[end..])
 }
 
-#[test]
-fn serves_a_page_as_publish_writes_it_with_the_files_it_names() {
-    let mut fixture = Fixture::new();
+/// The addresses inside the site that `html` loads or links to, without their fragments.
+fn targets(html: &str) -> Vec<String> {
+    let mut targets = Vec::new();
+    for quote in ["src=\"", "href=\""] {
+        for piece in html.split(quote).skip(1) {
+            let target = &piece[..piece.find('"').unwrap()];
+            let target = target.split('#').next().unwrap();
+            // `<base href="../../">` names the site root from inside a page's folder.
+            if !target.is_empty()
+                && !target.contains(':')
+                && !target.starts_with("//")
+                && !target.starts_with("..")
+            {
+                targets.push(target.to_owned());
+            }
+        }
+    }
+    targets
+}
+
+/// Publish the fixture's garden as the preview prepares it, and return the site's folder.
+fn publish(fixture: &Fixture) -> PathBuf {
     let output = fixture.root.join("site");
     let published = Command::new(env!("CARGO_BIN_EXE_lsg"))
         .args(["publish", "--graph"])
@@ -148,6 +167,13 @@ fn serves_a_page_as_publish_writes_it_with_the_files_it_names() {
         .output()
         .unwrap();
     assert!(published.status.success(), "{published:?}");
+    output
+}
+
+#[test]
+fn serves_a_page_as_publish_writes_it_with_the_files_it_names() {
+    let mut fixture = Fixture::new();
+    let output = publish(&fixture);
     fixture.start();
 
     let (location, page) = fixture.open(&fixture.garden().join("pages/Fruit___Apple.md"));
@@ -158,30 +184,126 @@ fn serves_a_page_as_publish_writes_it_with_the_files_it_names() {
     );
 
     // Every script, stylesheet, fragment and asset the page loads is served.
-    for quote in ["src=\"", "href=\""] {
-        for piece in page.split(quote).skip(1) {
-            let target = &piece[..piece.find('"').unwrap()];
-            let target = target.split('#').next().unwrap();
-            // Links to other pages, the page list and the graph view come with issue #1330.
-            let navigation = target.ends_with(".html") && !target.starts_with("_refs/");
-            if target.is_empty()
-                || target.starts_with("http")
-                || target.ends_with('/')
-                || navigation
-            {
-                continue;
-            }
-            let (status, _, body) = fixture.get(&format!("/{target}"));
-            assert_eq!(status, 200, "{target}");
-            if let Ok(published) = fs::read(output.join(target)) {
-                assert_eq!(body, published, "{target}");
-            }
+    for target in targets(&page) {
+        let (status, _, body) = fixture.get(&format!("/{target}"));
+        assert_eq!(status, 200, "{target}");
+        if !target.ends_with('/')
+            && !target.ends_with(".html")
+            && let Ok(published) = fs::read(output.join(&target))
+        {
+            assert_eq!(body, published, "{target}");
         }
     }
     // A relative path from the garden root works as an absolute one does.
     let (status, head, _) = fixture.get("/_lsg/open?file=pages/Pear.md");
     assert_eq!(status, 302);
     assert!(head.contains("Location: /Pear/"), "{head}");
+}
+
+/// The published file for a route: a folder's `index.html`, or the file itself. A route
+/// escapes what an address cannot hold as written, such as the space in a journal's title.
+fn published_file(output: &Path, route: &str) -> Vec<u8> {
+    let route = percent_decoded(route);
+    let path = if route.is_empty() || route.ends_with('/') {
+        output.join(&route).join("index.html")
+    } else {
+        output.join(&route)
+    };
+    fs::read(&path).unwrap_or_else(|error| panic!("{}: {error}", path.display()))
+}
+
+#[test]
+fn serves_every_page_a_link_leads_to_as_publish_writes_it() {
+    let mut fixture = Fixture::new();
+    // Pages with no file: a namespace parent (`Fruit`), names that only a link, a tag and a
+    // property value give, and a journal nobody wrote.
+    fixture.write(
+        "pages/Pear.md",
+        "season:: [[Autumn]]\n\n- A pear, like [[Fruit/Apple]], from the [[Orchard]]. #harvest\n- Picked on [[Dec 19th, 2026]].\n",
+    );
+    // The preview shows a page publishing withholds, so the lists would differ by it.
+    fs::remove_file(fixture.garden().join("pages/Secret.md")).unwrap();
+    let output = publish(&fixture);
+    fixture.start();
+
+    let pages = [
+        "Fruit/",
+        "Orchard/",
+        "harvest/",
+        "Autumn/",
+        "Dec%2019th%2C%202026/",
+        "Dec%2020th%2C%202026/",
+    ];
+    // Follow every link from the home page, the page list, the graph view and each page.
+    let mut waiting: Vec<String> = ["", "pages.html", "graph.html", "_pages/list.json"]
+        .into_iter()
+        .chain(pages)
+        .map(str::to_owned)
+        .collect();
+    let mut seen = std::collections::BTreeSet::new();
+    while let Some(route) = waiting.pop() {
+        if !seen.insert(route.clone()) {
+            continue;
+        }
+        let (status, _, body) = fixture.get(&format!("/{route}"));
+        assert_eq!(status, 200, "{route}");
+        let html = route.is_empty() || route.ends_with('/') || route.ends_with(".html");
+        if !html {
+            assert_eq!(body, published_file(&output, &route), "{route}");
+            continue;
+        }
+        let page = String::from_utf8(body).unwrap();
+        assert_eq!(
+            without_reload(&page),
+            String::from_utf8(published_file(&output, &route)).unwrap(),
+            "{route}"
+        );
+        // A page's links are relative to the site root, which its `<base>` names.
+        waiting.extend(targets(&page));
+    }
+    for route in pages {
+        assert!(seen.contains(route), "a link leads to {route}: {seen:?}");
+    }
+    // The graph's layout and a page's graph data are computed when they are asked for.
+    for entry in fs::read_dir(output.join("_graph"))
+        .unwrap()
+        .chain(fs::read_dir(output.join("_graph/p")).unwrap())
+    {
+        let path = entry.unwrap().path();
+        if path.is_file() {
+            let route = path
+                .strip_prefix(&output)
+                .unwrap()
+                .to_string_lossy()
+                .into_owned();
+            let (status, _, body) = fixture.get(&format!("/{route}"));
+            assert_eq!(status, 200, "{route}");
+            assert_eq!(body, fs::read(&path).unwrap(), "{route}");
+        }
+    }
+}
+
+/// Decode the `%XX` escapes of an address.
+fn percent_decoded(text: &str) -> String {
+    let bytes = text.as_bytes();
+    let mut out = Vec::new();
+    let mut index = 0;
+    while index < bytes.len() {
+        let escaped = (bytes[index] == b'%' && index + 2 < bytes.len())
+            .then(|| u8::from_str_radix(&text[index + 1..index + 3], 16).ok())
+            .flatten();
+        match escaped {
+            Some(byte) => {
+                out.push(byte);
+                index += 3;
+            }
+            None => {
+                out.push(bytes[index]);
+                index += 1;
+            }
+        }
+    }
+    String::from_utf8(out).unwrap()
 }
 
 #[test]

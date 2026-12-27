@@ -22,8 +22,11 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/How-To/Publish-Se
 				  lsg preview --graph ~/garden
 				  ```
 			- It prints an address such as `http://127.0.0.1:40123/`. Open `http://127.0.0.1:40123/_lsg/open?file=pages/Recipes.md` to see the page published from `pages/Recipes.md`; the address leads to the page's own URL, such as `/Recipes/`.
+		- ### 4. Follow links from the page
+			- Click a link on the page, and the preview shows the page it names, as the published site would. A page with no file shows too: a namespace such as `Fruit` when only `Fruit/Apple` has a file, a page that only links, tags or property values name, and a journal you haven't written. Each shows its title and, below it, the blocks that name it and its Hierarchy, when it has them.
+			- The left sidebar leads to the journals feed, All pages and the graph view. The preview's own address, such as `http://127.0.0.1:40123/`, shows the journals feed, or All pages in a garden without journals.
+			- The graph view draws the whole garden the first time you open it after a change. On a garden of about 10,000 pages that takes about ten seconds, and other pages wait until it finishes. [Issue #1567 · Preview: lay out the graph view without holding other pages](https://github.com/codekiln/logseq-gardener/issues/1567) tracks this.
 	- ## What the preview leaves out
-		- The preview shows pages that have a file. Namespace pages, pages that only links name, All pages, the journals feed and the graph view come later, as [Issue #1319 · Epic: live preview of the current page in a browser](https://github.com/codekiln/logseq-gardener/issues/1319) plans.
 		- It shows every page, including one marked `public:: false`, because only you see the preview. `lsg publish` still withholds that page.
-		- Search, site plugins, flashcards and offline reading are left out.
+		- Search, site plugins, flashcards, offline reading and redirects from a page's old address are left out. [Issue #1563 · Preview: search the garden from a previewed page](https://github.com/codekiln/logseq-gardener/issues/1563) tracks search.
 		- The server listens only on `127.0.0.1`, so only programs on your computer can reach it.
