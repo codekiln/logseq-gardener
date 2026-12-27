@@ -36,13 +36,13 @@
 - [x] 5.3 Lesson 07, Tag and Reference Blocks
 - [x] 5.4 Lesson 08, Track Tasks
 - [x] 5.5 Lesson 09, Remember What You Learn, with each lesson's recall questions as `#card` blocks ([Issue #1433](https://github.com/codekiln/logseq-gardener/issues/1433))
-- [ ] 5.6 Lesson 10, Tend the Garden, with what the plugin can't do yet listed on the plan page with its issue
+- [x] 5.6 Lesson 10, Tend the Garden, with what the plugin can't do yet listed on the plan page with its issue
 
 ## 6. In every book pull request
 
-- [ ] 6.1 Run `mise run docs:check`, `mise run docs:site` and `rumdl check` on the changed files
-- [ ] 6.2 Check every ledger entry against the new text and record the result in the pull request
-- [ ] 6.3 Tick the answered notes in [#1191](https://github.com/codekiln/logseq-gardener/issues/1191) with a link to the pull request, and add a docs journal entry
+- [x] 6.1 Run `mise run docs:check`, `mise run docs:site` and `rumdl check` on the changed files
+- [x] 6.2 Check every ledger entry against the new text and record the result in the pull request
+- [x] 6.3 Tick the answered notes in [#1191](https://github.com/codekiln/logseq-gardener/issues/1191) with a link to the pull request, and add a docs journal entry
 
 ## 7. Drawings that fit a half-width window
 
