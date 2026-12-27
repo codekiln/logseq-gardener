@@ -6,7 +6,7 @@
 
 ### Requirement: Build the site with lsg from the same commit
 
-`mise run docs:site` SHALL build `lsg` from the checkout and publish the docs graph with that binary into a directory that does not exist yet, using `--graph logseq-gardener-docs`, `--filename-format triple-lowbar`, `--include lsg`, `--include Diataxis`, `--include Foods`, `--homepage lsg`, `--search`, the readable page URL option and `--redirect-old-urls` of `lsg publish`. It SHALL accept `--output DIR`; without it, it SHALL publish into a new directory under `target/docs-site/`.
+`mise run docs:site` SHALL build `lsg` from the checkout and publish the docs graph with that binary into a directory that does not exist yet, using `--graph logseq-gardener-docs`, `--filename-format triple-lowbar`, `--include lsg`, `--include Diataxis`, `--include Foods`, `--include Logseq`, `--include mise`, `--include Obsidian`, `--homepage lsg`, `--search`, the readable page URL option and `--redirect-old-urls` of `lsg publish`. It SHALL accept `--output DIR`; without it, it SHALL publish into a new directory under `target/docs-site/`.
 
 #### Scenario: Fresh build
 
@@ -22,6 +22,11 @@
 
 - **WHEN** `mise run docs:site` publishes the docs graph
 - **THEN** the site has a page at `Foods/Fruits/Apple/`, the book's links to it work, and the site's navigation shows the `Foods` pages only in its "All pages" list
+
+#### Scenario: A renumbered lesson keeps its old URL
+
+- **WHEN** `logseq-gardener-docs/logseq/config.edn` lists `lsg/Tutorial/Neovim/Follow-Links-Between-Pages` under `:lsg/redirects`, pointing at lesson 02, and `mise run docs:site` publishes the docs graph
+- **THEN** the site's `lsg/Tutorial/Neovim/Follow-Links-Between-Pages/` opens lesson 02
 
 ### Requirement: Fail on any diagnostic
 
