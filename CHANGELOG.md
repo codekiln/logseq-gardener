@@ -9,9 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.186](https://github.com/codekiln/logseq-gardener/compare/v0.0.185...v0.0.186) - 2026-12-27
 
-### Fixed
-
-- *(nvim)* Tab after :Lsg cards lists decks before All (#1533) (#1578)
+- Fixed `Tab` after `:Lsg cards ` in LazyVim writing `All` instead of the first deck (#1578)
 
 ## [0.0.185](https://github.com/codekiln/logseq-gardener/compare/v0.0.184...v0.0.185) - 2026-12-27
 
