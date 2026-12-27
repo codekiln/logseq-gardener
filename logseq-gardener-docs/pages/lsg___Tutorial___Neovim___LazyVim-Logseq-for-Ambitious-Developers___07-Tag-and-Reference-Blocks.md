@@ -2,8 +2,9 @@ tags:: [[Diataxis/Tutorial]]
 see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[lsg/Ref/Neovim-Cheat-Sheet]]
 
 - # Tutorial: Tag and Reference Blocks
-	- ## What You'll Create
-		- The block from today's [[lsg/Journal]] that plans the next step, shown in two more places: as a reference in a sentence on the person's page, and as an embed at the end of the project's page. The person's page also gets a `tags::` property, and today's journal gets a block with a picture from your clipboard.
+	- ## Introduction
+		- The same thought often belongs on more than one page, and a knowledge garden lets you write it once and show it on each.
+		- You'll show the block from today's [[lsg/Journal]] that plans the next step in two more places: as a reference in a sentence on the person's page, and as an embed at the end of the project's page. The person's page also gets a `tags::` property, and today's journal gets a block with a picture from your clipboard.
 	- ## Prerequisites
 		- [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/06-Link-the-Things-You-Keep]] is done, and it ended with today's journal in the left window and this lesson in the right one.
 	- ## Learning Goals

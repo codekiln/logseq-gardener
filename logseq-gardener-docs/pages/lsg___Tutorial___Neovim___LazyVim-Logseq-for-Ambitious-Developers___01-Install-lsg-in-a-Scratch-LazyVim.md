@@ -2,8 +2,9 @@ tags:: [[Diataxis/Tutorial]]
 see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]]
 
 - # Tutorial: Install lsg in Your LazyVim
-	- ## What You'll Create
-		- `lsg`'s Neovim plugin, logseq-gardener, in the LazyVim you use every day, with a page of your Logseq graph open and logseq-gardener reading the graph.
+	- ## Introduction
+		- I add to a knowledge garden most when it's open in the editor I already use all day.
+		- You'll install `lsg`'s Neovim plugin, logseq-gardener, in the LazyVim you use every day, and end with a page of your Logseq graph open and logseq-gardener reading the graph.
 		- Logseq is a note-taking app that keeps each page as a Markdown file. The plugin lets you edit those files in LazyVim and still get what the app gives you: `[[` completes a page name, `gd` follows a link to its page, `K` shows a page without leaving yours, `gr` lists the pages that link here, and `\jj` opens today's journal. Enter, `Tab` and `Shift-Tab` start, nest and lift the outline's bullets as they do in Logseq.
 		- I wanted it because I write everything else in LazyVim, and switching to the Logseq app to follow one link broke my flow.
 	- ## Prerequisites

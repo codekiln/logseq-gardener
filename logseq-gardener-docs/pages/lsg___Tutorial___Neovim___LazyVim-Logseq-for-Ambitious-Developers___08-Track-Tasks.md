@@ -2,7 +2,8 @@ tags:: [[Diataxis/Tutorial]]
 see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[lsg/Ref/Neovim-Cheat-Sheet]]
 
 - # Tutorial: Track Tasks
-	- ## What You'll Create
+	- ## Introduction
+		- Tasks come up in the middle of a day's thoughts, and a knowledge garden lets you keep each one where it came up, next to the reason for it.
 		- In today's [[lsg/Journal]], the block `- Read [[lsg/How-To/Install-with-mise]] first` becomes a task that you start and finish, with the time it took. Two new tasks follow it, each with a priority, and a query block that lists every task you haven't finished.
 	- ## Prerequisites
 		- [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/07-Tag-and-Reference-Blocks]] is done, and it ended with today's journal in the left window and this lesson in the right one.
