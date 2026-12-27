@@ -757,8 +757,27 @@ function M.run(opts)
   sub.run(vim.list_slice(opts.fargs, 2), opts)
 end
 
--- Completes `:Lsg`.
-function M.complete(arg_lead, cmdline)
+-- Completes `:Lsg`. Neovim replaces only the text before the cursor, so when a pairing plugin
+-- such as LazyVim's mini.pairs has already closed `[[` after the cursor, each item drops its own
+-- closing `]]`, and `:Lsg cards [[La` completes to `[[LazyVim]]`, not `[[LazyVim]]]]`.
+---@param arg_lead string
+---@param cmdline string
+---@param cursor? integer the byte position of the cursor in `cmdline`
+function M.complete(arg_lead, cmdline, cursor)
+  local items = M.complete_items(arg_lead, cmdline:sub(1, cursor or #cmdline))
+  if cursor and vim.startswith(cmdline:sub(cursor + 1), "]]") then
+    items = vim.tbl_map(function(item)
+      return (item:gsub("%]%]$", ""))
+    end, items)
+  end
+  return items
+end
+
+-- The items that complete `:Lsg` with the cursor at the end of `cmdline`.
+---@param arg_lead string
+---@param cmdline string
+---@return string[]
+function M.complete_items(arg_lead, cmdline)
   -- A modifier such as `:vertical` can come before `Lsg`.
   local words = vim.split(cmdline:gsub("^.-%f[%w]Lsg!?%s*", ""), "%s+")
   if #words <= 1 then
