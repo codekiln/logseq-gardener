@@ -201,4 +201,21 @@ if not text:find("No cards due in [[later]].", 1, true) or not text:find("2999-0
 end
 say("an empty deck showed: " .. text:gsub("\n+", " "))
 press("q")
+-- `:Lsg cards ` completes every deck. When a pairing plugin such as LazyVim's mini.pairs has
+-- closed `[[` after the cursor, the completed deck leaves its own `]]` off (#1533).
+local commands = require("lsg.commands")
+local all = commands.complete("", "Lsg cards ", #"Lsg cards ")
+if not (vim.list_contains(all, "[[vim]]") and vim.list_contains(all, "[[later]]") and vim.list_contains(all, "All")) then
+  fail(":Lsg cards completed " .. vim.inspect(all))
+end
+local typed = "Lsg cards [[v"
+local closed = commands.complete("[[v", typed .. "]]", #typed)
+if not vim.deep_equal(closed, { "[[vim" }) then
+  fail(":Lsg cards [[v with ]] after the cursor completed " .. vim.inspect(closed))
+end
+if not vim.deep_equal(commands.complete("[[v", typed, #typed), { "[[vim]]" }) then
+  fail(":Lsg cards [[v completed without the closing ]]")
+end
+say(":Lsg cards completes every deck, and leaves off a ]] already after the cursor")
+
 vim.cmd("qall!")

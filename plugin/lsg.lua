@@ -9,8 +9,8 @@ vim.api.nvim_create_user_command("Lsg", function(opts)
 end, {
   nargs = "*",
   range = true,
-  complete = function(arg_lead, cmdline)
-    return require("lsg.commands").complete(arg_lead, cmdline)
+  complete = function(arg_lead, cmdline, cursor)
+    return require("lsg.commands").complete(arg_lead, cmdline, cursor)
   end,
   desc = "Logseq graph: journal, page, hierarchy, search, unlinked, status, ref, embed, task, priority, heading, split, link, image, cards, preview, zoom, tutorial",
 })
