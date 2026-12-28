@@ -46,6 +46,7 @@ M.actions = {
   unlinked = { "n", cmd("Lsg unlinked"), "Unlinked references", "lsg.unlinkedReferences" },
   scheduled = { "n", cmd("Lsg scheduled"), "Scheduled and deadline", "lsg.scheduledDeadlines" },
   now_next = { "n", cmd("Lsg now"), "NOW and NEXT", "lsg.nowAndNext" },
+  journals = { "n", cmd("Lsg journals"), "All journals, newest first", "lsg.recentJournals" },
   -- In visual mode, one reference or embed for each selected block.
   ref = { { "n", "x" }, ":Lsg ref<cr>", "Copy block reference", "lsg.blockReference" },
   embed = { { "n", "x" }, ":Lsg embed<cr>", "Copy block embed", "lsg.blockReference" },
