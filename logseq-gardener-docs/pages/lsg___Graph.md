@@ -1,4 +1,5 @@
 tags:: [[Diataxis/Explanation]]
+alias:: [[Logseq/Graph]]
 see-also:: [[lsg/Block]], [[lsg/Journal]]
 
 - # Graph
