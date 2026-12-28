@@ -1,8 +1,9 @@
 //! An in-memory index of a garden for editors: what each document writes and where.
 //!
-//! [`GardenIndex`] holds every Markdown file beneath `pages/` and `journals/`. For each
-//! document it keeps the source, the parse and a list of [`Occurrence`]s: every page link,
-//! tag, block reference, embed, property and block id with the range of source it occupies.
+//! [`GardenIndex`] holds every Markdown file beneath the pages and journals folders that
+//! `logseq/config.edn` names, `pages/` and `journals/` by default. For each document it
+//! keeps the source, the parse and a list of [`Occurrence`]s: every page link, tag, block
+//! reference, embed, property and block id with the range of source it occupies.
 //! The index answers what is at an offset ([`GardenIndex::occurrence_at`]), which page or
 //! block a name leads to ([`GardenIndex::resolve`]) and where a page or block is named
 //! ([`GardenIndex::occurrences_of_page`], [`GardenIndex::occurrences_of_block`]).
@@ -141,9 +142,6 @@ pub use task_markers::{TaskRefusal, TaskStep, TaskSteps};
 pub use templates::JournalTemplate;
 pub use tokens::{SyntaxToken, TokenKind};
 pub use video_links::TimestampLink;
-
-/// The folders whose Markdown files the index holds.
-pub const NOTE_DIRECTORIES: [&str; 2] = ["pages", "journals"];
 
 /// The folder that holds the garden's asset files, relative to its root.
 pub const ASSETS_DIRECTORY: &str = "assets";
@@ -415,8 +413,8 @@ impl GardenIndex {
         self.journal_formats = JournalFormats::from_settings(&self.settings);
         self.hidden = garden_config::hidden_patterns(&self.root);
         let mut files = Vec::new();
-        for folder in NOTE_DIRECTORIES {
-            self.list(Path::new(folder), &mut files)?;
+        for folder in self.settings.note_folders.clone().iter() {
+            self.list(folder, &mut files)?;
         }
         files.sort();
         progress(0, files.len());
@@ -481,16 +479,17 @@ impl GardenIndex {
         !hidden_path(&self.hidden, &spelling)
     }
 
+    /// The folders whose Markdown files the index holds: the pages folder and the journals
+    /// folder that `logseq/config.edn` names.
+    pub fn note_folders(&self) -> &crate::note_folders::NoteFolders {
+        &self.settings.note_folders
+    }
+
     /// Whether the index holds a document for a path relative to the root when the file
-    /// exists: a visible `.md` file beneath `pages/` or `journals/`.
+    /// exists: a visible `.md` file beneath the pages folder or the journals folder.
     pub fn holds(&self, path: &Path) -> bool {
         let mut components = path.components();
-        let in_notes = components.next().is_some_and(|first| {
-            NOTE_DIRECTORIES
-                .iter()
-                .any(|name| first.as_os_str() == *name)
-        });
-        in_notes
+        self.settings.note_folders.holds(path)
             && components.all(|part| matches!(part, std::path::Component::Normal(_)))
             && path.extension().is_some_and(|extension| extension == "md")
             && self.visible(path, false)
@@ -521,8 +520,8 @@ impl GardenIndex {
     }
 
     /// Use an editor buffer's text for a path until [`Self::close_buffer`]. Returns whether
-    /// the index holds documents for this path; a path outside `pages/` and `journals/`
-    /// changes nothing.
+    /// the index holds documents for this path; a path outside the note folders changes
+    /// nothing.
     pub fn set_buffer(&mut self, path: &Path, text: String) -> bool {
         if !self.holds(path) {
             return false;
@@ -561,13 +560,13 @@ impl GardenIndex {
             .filter(|path| path.starts_with(folder))
             .cloned()
             .collect();
-        let in_notes = NOTE_DIRECTORIES
+        let folders = self.settings.note_folders.clone();
+        let in_notes = folders
             .iter()
-            .any(|name| folder.starts_with(name) || Path::new(name).starts_with(folder));
+            .any(|name| folder.starts_with(name) || name.starts_with(folder));
         if in_notes {
             let mut files = Vec::new();
-            for name in NOTE_DIRECTORIES {
-                let name = Path::new(name);
+            for name in folders.iter() {
                 if name.starts_with(folder) {
                     self.list(name, &mut files)?;
                 } else if folder.starts_with(name) && self.visible(folder, true) {
@@ -614,7 +613,7 @@ impl GardenIndex {
 
     /// Parse a text and add its document to every map but the name index.
     fn insert(&mut self, path: &Path, source: String) -> &IndexedDocument {
-        let kind = if path.starts_with("journals") {
+        let kind = if self.settings.note_folders.is_journal(path) {
             DocumentKind::Journal
         } else {
             DocumentKind::Page
