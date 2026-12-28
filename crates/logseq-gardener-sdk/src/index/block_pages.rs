@@ -131,7 +131,7 @@ impl GardenIndex {
 
 /// The replacement that adds `blocks` to the end of a page's document. It takes the place
 /// of an empty bullet that ends the document, as the plugin removes an empty last block.
-fn at_end(document: &IndexedDocument, blocks: &str) -> Replacement {
+pub(super) fn at_end(document: &IndexedDocument, blocks: &str) -> Replacement {
     let source = document.source();
     let written = source.trim_end();
     let last_line = written.rfind('\n').map_or(0, |n| n + 1);
@@ -149,7 +149,7 @@ fn at_end(document: &IndexedDocument, blocks: &str) -> Replacement {
 }
 
 /// The deepest block whose range holds `offset`, also at the range's end.
-fn block_at(blocks: &[TreeBlock], offset: usize) -> Option<&TreeBlock> {
+pub(super) fn block_at(blocks: &[TreeBlock], offset: usize) -> Option<&TreeBlock> {
     let block = blocks
         .iter()
         .find(|block| block.range.start <= offset && offset <= block.range.end)?;
@@ -205,7 +205,7 @@ fn collapsed_line(source: &str, first_line_end: usize, nested: usize) -> Option<
 
 /// `nested` with the indentation of its first line taken off every line. `None` when a line
 /// with text is indented less.
-fn at_top_level(nested: &str) -> Option<String> {
+pub(super) fn at_top_level(nested: &str) -> Option<String> {
     let indentation = &nested[..nested.len() - nested.trim_start_matches([' ', '\t']).len()];
     let lines: Option<Vec<&str>> = nested
         .split('\n')
