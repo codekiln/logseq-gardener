@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.195](https://github.com/codekiln/logseq-gardener/compare/v0.0.194...v0.0.195) - 2026-12-28
+
+### Fixed
+
+- *(nvim)* open a page after its working folder is deleted (#1618)
+
 ## [0.0.194](https://github.com/codekiln/logseq-gardener/compare/v0.0.193...v0.0.194) - 2026-12-28
 
 - Made `\d` keep a repeating task open and move its date forward, as Logseq's checkbox does (#1606)
