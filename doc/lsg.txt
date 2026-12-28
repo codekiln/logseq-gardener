@@ -55,6 +55,11 @@ is the local leader.
 :Lsg unlinked
 	List this page's unlinked references in the quickfix list.
 
+                                                              *:Lsg-scheduled*
+:Lsg scheduled
+	List the tasks scheduled or due in the coming days in the quickfix
+	list.
+
                                                        *:Lsg-ref* *:Lsg-embed*
 :Lsg ref, :Lsg embed
 	Copy a reference to the block, or an embed, or one for each block of a
@@ -287,6 +292,17 @@ https://codekiln.github.io/logseq-gardener/lsg/Keymap/
 	Opens today's journal. `:Lsg journal today` does the same.
 	Remember it: journal, just today.
 	Name in |lsg-option-keys|: `journal_today`.
+
+                                                *lsg-\js* *lsg-keys.scheduled*
+\js
+	Lists the blocks scheduled or due in the coming days in the quickfix
+	list, as Logseq's "SCHEDULED AND DEADLINE" list on today's journal
+	does. The list looks as many days ahead as `:scheduled/future-days` in
+	`logseq/config.edn` says, seven unless the graph sets it. A finished
+	task is left out, and a task with a repeater stays after its day has
+	passed. `:Lsg scheduled` does the same.
+	Remember it: journal scheduled, beside `\jj` for today's journal.
+	Name in |lsg-option-keys|: `scheduled`.
 
                                          *lsg-\jt* *lsg-keys.journal_tomorrow*
 \jt
