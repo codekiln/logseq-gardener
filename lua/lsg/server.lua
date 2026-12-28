@@ -4,20 +4,49 @@ local M = {}
 
 M.name = "logseq_gardener"
 
+-- The path a search for a root starts from, as `vim.fs.root` takes it: the buffer's file, or ""
+-- for the working folder when the buffer has no file or is a special buffer such as a terminal.
+-- Nil when the path is relative and the working folder no longer exists, as `M.root` explains.
+---@param source integer|string a buffer number, or a file's path
+---@return string?
+local function start(source)
+  local path = source
+  if type(source) == "number" then
+    path = vim.bo[source].buftype == "" and vim.api.nvim_buf_get_name(source) or ""
+  end
+  ---@cast path string
+  local absolute = path:match("^/") or path:match("^\\") or path:match("^%a:") or path:match("^%a[%w+.-]*://")
+  if not absolute and vim.uv.cwd() == nil then
+    return nil
+  end
+  return path
+end
+
+-- `vim.fs.root`, or nil when the path can't be made absolute. `vim.fs.root` starts a relative
+-- path, such as an unnamed buffer's, from Neovim's working folder, and raises an assertion when
+-- that folder no longer exists, as after its worktree is removed. Neovim then also leaves a new
+-- buffer's name relative, such as `pages/New.md`.
+---@param source integer|string a buffer number, or a file's path
+---@param marker string|string[]|fun(name: string, path: string): boolean
+---@return string?
+function M.root(source, marker)
+  if not start(source) then
+    return nil
+  end
+  return vim.fs.root(source, marker)
+end
+
 -- The folder at or above the buffer that holds `logseq/config.edn`, the file Logseq writes at
--- each graph root. It starts where `vim.fs.root` starts: the buffer's file, or the current folder
--- for a special buffer such as a terminal. blink.cmp asks for it several times on each keystroke,
--- through each source's `enabled`, so it looks for the file in each folder up the path, instead of
--- listing each folder as `vim.fs.root` with a function does: a graph's `pages/` can hold thousands of
--- files, and listing it on each keystroke held back the letters typed after `[[` (issue #1294).
+-- each graph root, searched from where `start` says. blink.cmp asks for it several times on each
+-- keystroke, through each source's `enabled`, so it looks for the file in each folder up the path,
+-- instead of listing each folder as `vim.fs.root` with a function does: a graph's `pages/` can hold
+-- thousands of files, and listing it on each keystroke held back the letters typed after `[[`
+-- (issue #1294).
 ---@param source integer|string a buffer number, or a file's path
 ---@return string?
 function M.garden_root(source)
-  local path = source
-  if type(source) == "number" then
-    path = vim.bo[source].buftype ~= "" and assert(vim.uv.cwd()) or vim.api.nvim_buf_get_name(source)
-  end
-  local dir = vim.fs.abspath(path)
+  local path = start(source)
+  local dir = path and vim.fs.abspath(path)
   while dir do
     if vim.uv.fs_stat(dir .. "/logseq/config.edn") then
       return dir

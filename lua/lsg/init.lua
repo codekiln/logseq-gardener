@@ -68,6 +68,8 @@ M.defaults = {
     cards = "<localleader>f",
     -- v: view the page in a browser.
     preview = "<localleader>v",
+    -- m: move the block under the cursor, or the selected blocks, to another page.
+    move = "<localleader>m",
     -- z zooms, as Vim's z keys fold: show only the block under the cursor, then Z to step back out.
     zoom_in = "<localleader>z",
     zoom_out = "<localleader>Z",
