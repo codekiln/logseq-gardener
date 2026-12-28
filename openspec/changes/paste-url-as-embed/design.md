@@ -43,7 +43,8 @@ Logseq wraps a video URL pasted inside a code block too, so the plugin does the 
 
 ## Risks / Trade-offs
 
-- [A person who wanted the bare URL gets an embed] → That is what Logseq does. `<C-r>+` in Insert mode inserts the bare URL, and `paste_link = false` turns it off for the terminal's paste.
+- [A person who wanted the bare URL gets an embed] → That is what Logseq does. `<C-r>+` in Insert mode inserts the bare URL, and `paste_link = false` turns it off for the terminal's paste. `p` and `P` have no setting of their own, as for the put on a lone `-`.
+- [The embed put skips a global `p` mapping, such as yanky.nvim's] → yanky's highlight and its cycling through earlier yanks don't follow this put. The register stays as it was, so a second `p` still puts the bare URL's embed. Changing the register for the put would write the system clipboard with LazyVim's `clipboard=unnamedplus`.
 - [Logseq's patterns accept some URLs that are not videos, such as `https://youtube.com/about`] → The plugin matches what Logseq matches, so a page shows the same embed in Logseq and in Neovim.
 - [The terminal's paste of a URL sent in several parts] → Only long text arrives in parts, and a URL that long gets no embed, as for the link in PR #1628.
 

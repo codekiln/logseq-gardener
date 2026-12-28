@@ -116,3 +116,50 @@ expect({ "- a https://example.com" }, "the terminal's paste of another URL")
 run("- https://a.example", 2, "v$")
 vim.paste({ video }, -1)
 expect({ "- " .. video }, "the terminal's paste of a video URL over a selected URL")
+
+-- `.` after `P` on a lone `-` puts before the cursor on the next line, and `u` takes back one put
+-- at a time.
+vim.api.nvim_buf_set_lines(buf, 0, -1, false, { "-", "- é" })
+vim.api.nvim_win_set_cursor(0, { 1, 0 })
+vim.o.undolevels = vim.o.undolevels
+vim.api.nvim_feedkeys(vim.keycode('"bP'), "mtx", false)
+vim.o.undolevels = vim.o.undolevels
+vim.api.nvim_win_set_cursor(0, { 2, 2 })
+vim.api.nvim_feedkeys(".", "x", false)
+expect({ "- " .. twitter, "- " .. twitter .. "é" }, '. after "bP on a lone -')
+vim.api.nvim_feedkeys("u", "x", false)
+expect({ "- " .. twitter, "- é" }, "u after .")
+
+-- `p` on a character of more than one byte puts after the whole character, and `'[` and `']` mark
+-- the text put.
+run("- é", 2, '"bp')
+expect({ "- é" .. twitter }, '"bp on é')
+local first, last = vim.api.nvim_buf_get_mark(0, "["), vim.api.nvim_buf_get_mark(0, "]")
+if first[2] ~= #"- é" or last[2] ~= #("- é" .. twitter) - 1 then
+  fail("'[ and '] after the put are " .. vim.inspect({ first, last }))
+end
+
+-- A URL with a no-break space at its end, as a web page may give, gets no embed, as in Logseq.
+if embed.macro(video .. "\u{a0}") then
+  fail("a video URL that ends in a no-break space gave an embed")
+end
+
+-- The terminal's paste into the command line stays as it is. Neovim's paste types a line into the
+-- command line with `nvim_feedkeys`, so the check stands in for the command line with
+-- `getcmdtype` and reads what the paste would type.
+local getcmdtype, feedkeys = vim.fn.getcmdtype, vim.api.nvim_feedkeys
+local typed
+vim.fn.getcmdtype = function()
+  return ":"
+end
+vim.api.nvim_feedkeys = function(keys)
+  typed = keys
+end
+local ok, err = pcall(vim.paste, { video }, -1)
+vim.fn.getcmdtype, vim.api.nvim_feedkeys = getcmdtype, feedkeys
+if not ok or typed ~= video then
+  fail("the terminal's paste into the command line typed " .. vim.inspect(typed) .. " " .. tostring(err))
+end
+say("the terminal's paste into the command line stayed as it is")
+
+vim.cmd("qall!")

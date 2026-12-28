@@ -677,6 +677,7 @@ local put_repeat
 -- as `{{video https://youtu.be/…}}` (see `lsg.embed`), and the register keeps the bare URL. `.`
 -- repeats the put.
 function M.logseq_put(reg, count, key)
+  local typed = key
   local line = vim.api.nvim_get_current_line()
   if line:match("^%s*%-$") then
     vim.api.nvim_set_current_line(line .. " ")
@@ -694,15 +695,24 @@ function M.logseq_put(reg, count, key)
     end
     local put = embed:rep(math.max(count, 1))
     vim.api.nvim_buf_set_text(0, lnum - 1, at, lnum - 1, at, { put })
-    -- The cursor ends on the last character put, as after Vim's own `p`.
+    -- The cursor ends on the last character put, and `'[` and `']` mark the text put, as after
+    -- Vim's own `p`. This put skips a global `p` mapping, such as yanky.nvim's, so yanky's
+    -- highlight and its cycling through earlier yanks don't follow it.
     vim.api.nvim_win_set_cursor(0, { lnum, at + #put - 1 })
+    vim.api.nvim_buf_set_mark(0, "[", lnum, at, {})
+    vim.api.nvim_buf_set_mark(0, "]", lnum, at + #put - 1, {})
   else
     vim.cmd(("normal! \"%s%s%s"):format(reg, count > 0 and count or "", key))
   end
+  -- `g@l` moves the `'[` and `']` marks onto one character, so lsg sets them back on the text
+  -- put, as Vim's `p` leaves them for `` `[v`] ``.
+  local first, last = vim.api.nvim_buf_get_mark(0, "["), vim.api.nvim_buf_get_mark(0, "]")
   put_repeat = nil
   vim.go.operatorfunc = "v:lua.require'lsg.outline'.repeat_put"
   vim.cmd("normal! g@l")
-  put_repeat = { reg = reg, count = count, key = key }
+  vim.api.nvim_buf_set_mark(0, "[", first[1], first[2], {})
+  vim.api.nvim_buf_set_mark(0, "]", last[1], last[2], {})
+  put_repeat = { reg = reg, count = count, key = typed }
 end
 
 -- The `operatorfunc` that `.` calls after a put by `M.logseq_put`. A count given to `.` replaces

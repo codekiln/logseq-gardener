@@ -647,8 +647,15 @@ function M.wrap_paste(enabled)
     then
       return true
     end
-    -- Over a selection, Logseq pastes a URL that makes no link as it is.
-    if phase == -1 and #lines == 1 and not vim.api.nvim_get_mode().mode:match("^[vVsS\22\19]") then
+    -- Logseq writes the embed only with nothing selected; over a selection it writes a link or
+    -- the URL as it is. A paste into the command line stays as it is too; Neovim's own `vim.paste`
+    -- tells the command line by `getcmdtype()`, because the mode doesn't always start with `c`.
+    if
+      phase == -1
+      and #lines == 1
+      and vim.fn.getcmdtype() == ""
+      and vim.api.nvim_get_mode().mode:match("^[niR]")
+    then
       local embed = require("lsg.embed").macro(lines[1])
       if embed and M.paste_enabled(vim.api.nvim_get_current_buf()) then
         return paste({ embed }, phase)
