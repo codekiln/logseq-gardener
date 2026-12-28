@@ -6,6 +6,12 @@ description: "The standing priorities for work on lsg: the LazyVim Logseq book, 
 
 # Standing priorities for work on lsg
 
+## Fix a broken main first
+
+When an issue labelled `main-broken` is open, CI fails on `main`, and a manager gives that issue a worker before any other work. The worker finds the pull request or pair of pull requests that broke `main`, fixes `main` in a new pull request, and merges it as "Merge without waiting on codekiln" below says. The Main health workflow (`.github/workflows/main-health.yml`) opens the issue when CI fails on `main`'s newest commit and closes it when CI passes again.
+
+Pull requests can merge without being up to date with `main`, so two pull requests that each passed on their own can break `main` together. This priority keeps that rare break short. It was added on 2026-12-28 in [Issue #1335 · Let ready pull requests merge without falling behind main](https://github.com/codekiln/logseq-gardener/issues/1335).
+
 ## Write the LazyVim Logseq book
 
 When you choose work on `lsg`, choose the LazyVim Logseq book first:

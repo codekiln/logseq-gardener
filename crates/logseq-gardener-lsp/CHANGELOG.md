@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.199](https://github.com/codekiln/logseq-gardener/compare/v0.0.198...v0.0.199) - 2026-12-28
+
+### Added
+
+- *(nvim)* list the tasks scheduled or due in the coming days with \js (#1612)
+
+## [0.0.196](https://github.com/codekiln/logseq-gardener/compare/v0.0.195...v0.0.196) - 2026-12-28
+
+### Added
+
+- *(nvim)* show Logseq page names in LazyVim pickers (#1437) (#1623)
+
+## [0.0.193](https://github.com/codekiln/logseq-gardener/compare/v0.0.192...v0.0.193) - 2026-12-28
+
+### Added
+
+- *(nvim)* move a block to another page with \m (#1546) (#1583)
+
 ## [0.0.192](https://github.com/codekiln/logseq-gardener/compare/v0.0.191...v0.0.192) - 2026-12-28
 
 ### Added

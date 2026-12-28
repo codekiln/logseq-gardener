@@ -22,6 +22,7 @@ local expected = {
   ["\\jj"] = "Today's journal",
   ["\\jt"] = "Tomorrow's journal",
   ["\\jy"] = "Yesterday's journal",
+  ["\\js"] = "Scheduled and deadline",
   ["]j"] = "Next journal",
   ["[j"] = "Previous journal",
   ["\\p"] = "Open or create a page",
@@ -47,6 +48,7 @@ local expected = {
   ["]r"] = "Next Logseq link",
   ["[r"] = "Previous Logseq link",
   ["\\v"] = "View page in browser",
+  ["\\m"] = "Move block to page",
 }
 for lhs, desc in pairs(expected) do
   local map = vim.fn.maparg(lhs, "n", false, true)
@@ -54,15 +56,15 @@ for lhs, desc in pairs(expected) do
     fail(("%s in a Logseq graph buffer is %s, expected a buffer key %q"):format(lhs, vim.inspect(map), desc))
   end
 end
-for _, lhs in ipairs({ "\\t", "\\a", "\\H", "\\yr", "\\ye", "]r", "[r" }) do
+for _, lhs in ipairs({ "\\t", "\\a", "\\H", "\\yr", "\\ye", "\\m", "]r", "[r" }) do
   if vim.fn.maparg(lhs, "x") == "" then
     fail(lhs .. " has no visual-mode key")
   end
 end
-say("a Logseq graph buffer maps \\jj, \\jt, \\jy, ]j, [j, \\p, \\P, \\h, \\yp, \\/, \\u, \\yr, \\ye, \\rt, \\re, \\yl, \\l, \\s, Shift-click, \\t, \\a, \\b, \\c, \\H, \\i, \\v, ]r and [r, with their descriptions")
+say("a Logseq graph buffer maps \\jj, \\jt, \\jy, \\js, ]j, [j, \\p, \\P, \\h, \\yp, \\/, \\u, \\yr, \\ye, \\rt, \\re, \\yl, \\l, \\s, Shift-click, \\t, \\a, \\b, \\c, \\H, \\i, \\v, \\m, ]r and [r, with their descriptions")
 
 local names = vim.fn.getcompletion("Lsg ", "cmdline")
-local want = { "journal", "page", "hierarchy", "search", "unlinked", "status", "ref", "embed", "replace", "task", "done", "switch", "priority", "heading", "split", "link", "image", "cards", "preview", "zoom", "name", "tutorial" }
+local want = { "journal", "page", "hierarchy", "search", "unlinked", "scheduled", "status", "ref", "embed", "replace", "task", "done", "switch", "priority", "heading", "split", "link", "image", "cards", "preview", "zoom", "name", "move", "tutorial" }
 if not vim.deep_equal(names, want) then
   fail(":Lsg completes to " .. vim.inspect(names))
 end

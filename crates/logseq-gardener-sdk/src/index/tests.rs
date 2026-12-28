@@ -2056,3 +2056,185 @@ fn unlinked_references_skip_logbooks_and_read_page_properties() {
 fn a_page_without_a_file_has_no_unlinked_references() {
     assert!(unlinked(&[("pages/Notes.md", "- tmux\n")], "pages/tmux.md").is_empty());
 }
+
+#[test]
+fn blocks_move_with_their_children_to_the_end_of_another_page() {
+    let notes_text = "title:: Notes\n\n- Apple cake\n  type:: recipe\n\t- Peel four\n\t  id:: 66f1a2b0-0000-4000-8000-000000000009\n\t\t- with a knife\n\t- Bake\n- Pear tart\n\t- Slice\n- Ideas\n";
+    let garden = Garden::new(&[
+        ("pages/Notes.md", notes_text),
+        ("pages/Fruit.md", "alias:: Obst\n\n- A fruit\n"),
+        ("pages/Empty.md", "- Kept\n-\n"),
+    ]);
+    let index = garden.load();
+    let notes = path("pages/Notes.md");
+    let source = index.document(notes).unwrap().source().to_owned();
+    let offset = |needle: &str| source.find(needle).unwrap();
+    let at = |needle: &str, name: &str| {
+        let at = offset(needle) + 2;
+        index.move_blocks(notes, SourceRange::new(at, at), name)
+    };
+    let notes_after = |moved: &BlockMove| {
+        let mut text = source.clone();
+        for edit in moved.edits.iter().rev() {
+            text.replace_range(edit.range.start..edit.range.end, &edit.text);
+        }
+        text
+    };
+    let page_after = |moved: &BlockMove| {
+        let page = index.document(&moved.path).unwrap().source().to_owned();
+        let append = moved.append.as_ref().unwrap();
+        let mut text = page;
+        text.replace_range(append.range.start..append.range.end, &append.text);
+        text
+    };
+
+    // A nested block with its children and its id, by an alias.
+    let peel = at("Peel four", "obst").unwrap();
+    assert_eq!(peel.name, "Fruit");
+    assert_eq!(peel.path, PathBuf::from("pages/Fruit.md"));
+    assert_eq!(peel.title(), "Move the block to Fruit");
+    assert_eq!(
+        page_after(&peel),
+        "alias:: Obst\n\n- A fruit\n- Peel four\n  id:: 66f1a2b0-0000-4000-8000-000000000009\n\t- with a knife\n"
+    );
+    assert_eq!(
+        notes_after(&peel),
+        "title:: Notes\n\n- Apple cake\n  type:: recipe\n\t- Bake\n- Pear tart\n\t- Slice\n- Ideas\n"
+    );
+
+    // A range from a child to the next top-level block moves both, each at the top level.
+    let range = SourceRange::new(offset("\t- Bake"), offset("- Pear tart") + 3);
+    let two = index
+        .move_blocks(notes, range, "[[Kitchen/Later]]")
+        .unwrap();
+    assert_eq!(two.blocks, 2);
+    assert_eq!(two.title(), "Move 2 blocks to Kitchen/Later");
+    assert_eq!(two.path, PathBuf::from("pages/Kitchen___Later.md"));
+    assert_eq!(two.append, None);
+    assert_eq!(two.new_file_text(), "- Bake\n- Pear tart\n\t- Slice\n");
+    assert!(notes_after(&two).ends_with("\t\t- with a knife\n- Ideas\n"));
+
+    // An empty bullet at the end of the page gives its place to the blocks.
+    assert_eq!(
+        page_after(&at("Ideas", "Empty").unwrap()),
+        "- Kept\n- Ideas\n"
+    );
+
+    // A journal without a file.
+    let day = at("Ideas", "Jan 5th, 2026").unwrap();
+    assert!(day.journal);
+    assert_eq!(day.path, PathBuf::from("journals/2026_01_05.md"));
+
+    // The last block of a page without a line break at its end.
+    let garden = Garden::new(&[("pages/Last.md", "- First\n- Last")]);
+    let last_index = garden.load();
+    let last = path("pages/Last.md");
+    let end = last_index.document(last).unwrap().source().len();
+    let moved = last_index
+        .move_blocks(last, SourceRange::new(end, end), "Other")
+        .unwrap();
+    assert_eq!(moved.edits[0].range, SourceRange::new(7, end));
+
+    // Refusals.
+    assert_eq!(
+        at("Ideas", "notes"),
+        Err(MoveRefusal::SamePage("Notes".to_owned()))
+    );
+    assert_eq!(at("Ideas", " "), Err(MoveRefusal::NoName));
+    assert_eq!(
+        index.move_blocks(notes, SourceRange::new(2, 2), "Fruit"),
+        Err(MoveRefusal::NoBlock)
+    );
+}
+
+/// The titles of the blocks scheduled or due from `today`, with their dates.
+fn scheduled(index: &GardenIndex, today: &str) -> Vec<(String, Vec<String>)> {
+    let today = crate::journals::DateFormat::parse("yyyy-MM-dd")
+        .unwrap()
+        .read(today)
+        .unwrap();
+    index
+        .scheduled_and_deadlines(today)
+        .into_iter()
+        .map(|block| {
+            (
+                block.title.to_owned(),
+                block.dates.iter().map(|d| (*d).to_owned()).collect(),
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn the_scheduled_list_holds_open_blocks_of_the_coming_week() {
+    let garden = Garden::new(&[
+        (
+            "pages/A.md",
+            "- TODO Pay rent\n  SCHEDULED: <2026-12-28 Mon>\n- LATER Call\n  DEADLINE: <2027-01-04 Mon>\n- TODO Far\n  SCHEDULED: <2027-01-05 Tue>\n",
+        ),
+        (
+            "pages/B.md",
+            "- DONE Paid\n  SCHEDULED: <2026-12-29 Tue>\n- CANCELED Trip\n  SCHEDULED: <2026-12-29 Tue>\n- TODO Late\n  SCHEDULED: <2026-12-27 Sun>\n- TODO Water plants\n  SCHEDULED: <2026-12-20 Sun .+1d>\n- ```\n  SCHEDULED: <2026-12-29 Tue>\n  ```\n",
+        ),
+        (
+            "pages/C.md",
+            "- Dentist\n  SCHEDULED: <2026-12-30 Wed>\n- parent\n\t- NOW Draft\n\t  SCHEDULED: <2026-12-29 Tue>\n\t  DEADLINE: <2026-12-31 Thu>\n",
+        ),
+    ]);
+    let index = garden.load();
+    let s = |text: &str| text.to_owned();
+    assert_eq!(
+        scheduled(&index, "2026-12-28"),
+        [
+            (s("TODO Pay rent"), vec![s("SCHEDULED: <2026-12-28 Mon>")]),
+            (s("LATER Call"), vec![s("DEADLINE: <2027-01-04 Mon>")]),
+            (
+                s("TODO Water plants"),
+                vec![s("SCHEDULED: <2026-12-20 Sun .+1d>")]
+            ),
+            (s("Dentist"), vec![s("SCHEDULED: <2026-12-30 Wed>")]),
+            (
+                s("NOW Draft"),
+                vec![
+                    s("SCHEDULED: <2026-12-29 Tue>"),
+                    s("DEADLINE: <2026-12-31 Thu>")
+                ]
+            ),
+        ]
+    );
+}
+
+#[test]
+fn the_scheduled_list_looks_as_far_ahead_as_the_settings_say() {
+    let garden = Garden::new(&[
+        ("logseq/config.edn", "{:scheduled/future-days 14}\n"),
+        ("pages/A.md", "- TODO Far\n  SCHEDULED: <2027-01-07 Thu>\n"),
+        (
+            "pages/B.md",
+            "- TODO Habit\n  SCHEDULED: <2026-12-01 Tue .+2d/3d>\n- TODO Moved\n  SCHEDULED: <2026-12-29 Tue>\n  SCHEDULED: <2027-03-01 Mon>\n",
+        ),
+    ]);
+    let index = garden.load();
+    // A habit's repeater counts; of two SCHEDULED lines, the last one holds the date.
+    assert_eq!(
+        scheduled(&index, "2026-12-28"),
+        [
+            (
+                "TODO Far".to_owned(),
+                vec!["SCHEDULED: <2027-01-07 Thu>".to_owned()]
+            ),
+            (
+                "TODO Habit".to_owned(),
+                vec!["SCHEDULED: <2026-12-01 Tue .+2d/3d>".to_owned()]
+            ),
+        ]
+    );
+    let garden = Garden::new(&[
+        (
+            "logseq/config.edn",
+            "{:scheduled/future-days 9223372036854775807}\n",
+        ),
+        ("pages/A.md", "- TODO Far\n  SCHEDULED: <2099-01-07 Thu>\n"),
+    ]);
+    assert_eq!(scheduled(&garden.load(), "2026-12-28").len(), 1);
+}

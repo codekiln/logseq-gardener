@@ -10,6 +10,8 @@
 //! into the block at a position, or into every block of a range, and `lsg.setHeading` sets
 //! or takes away their heading. `lsg.unlinkedReferences`
 //! answers with the blocks of other pages that name a page without linking it.
+//! `lsg.scheduledDeadlines` answers with the blocks scheduled or due in the coming days, as
+//! Logseq lists them on today's journal.
 //! `lsg.namespacePages` answers with the pages under a page, as its code lens counts them,
 //! and `lsg.namespace` with a page's parent and the pages one level under it.
 //! `lsg.namespaceFiles` answers with the files of a page and every page under it, for a
@@ -18,7 +20,10 @@
 //! it, and `lsg.pageNames` answers with the names that complete a typed page name.
 //! `lsg.assetLink` answers with the file in `assets/` and the link Logseq would write for a
 //! file pasted into a page. `lsg.links` answers with the range of each Logseq link in a
-//! document, in order, for the keys that step between links.
+//! document, in order, for the keys that step between links. `lsg.moveBlocks` moves the
+//! block at a position, or the blocks of a range, with their children, to the end of
+//! another page. `lsg.pageTitles` answers with the title of each page and journal file, so
+//! an editor can show a file by its page name.
 
 use std::collections::HashMap;
 use std::fs;
@@ -57,6 +62,7 @@ pub(crate) const SWITCH_TASK: &str = "lsg.switchTask";
 pub(crate) const SET_PRIORITY: &str = "lsg.setPriority";
 pub(crate) const SET_HEADING: &str = "lsg.setHeading";
 pub(crate) const UNLINKED_REFERENCES: &str = "lsg.unlinkedReferences";
+pub(crate) const SCHEDULED_DEADLINES: &str = "lsg.scheduledDeadlines";
 pub(crate) const NAMESPACE_PAGES: &str = "lsg.namespacePages";
 pub(crate) const NAMESPACE: &str = "lsg.namespace";
 pub(crate) const NAMESPACE_FILES: &str = "lsg.namespaceFiles";
@@ -64,6 +70,8 @@ pub(crate) const OPEN_PAGE: &str = "lsg.openPage";
 pub(crate) const PAGE_NAMES: &str = "lsg.pageNames";
 pub(crate) const ASSET_LINK: &str = "lsg.assetLink";
 pub(crate) const LINKS: &str = "lsg.links";
+pub(crate) const MOVE_BLOCKS: &str = "lsg.moveBlocks";
+pub(crate) const PAGE_TITLES: &str = "lsg.pageTitles";
 
 pub(crate) fn options() -> ExecuteCommandOptions {
     ExecuteCommandOptions {
@@ -77,6 +85,7 @@ pub(crate) fn options() -> ExecuteCommandOptions {
             SET_PRIORITY.to_owned(),
             SET_HEADING.to_owned(),
             UNLINKED_REFERENCES.to_owned(),
+            SCHEDULED_DEADLINES.to_owned(),
             NAMESPACE_PAGES.to_owned(),
             NAMESPACE.to_owned(),
             NAMESPACE_FILES.to_owned(),
@@ -84,6 +93,8 @@ pub(crate) fn options() -> ExecuteCommandOptions {
             PAGE_NAMES.to_owned(),
             ASSET_LINK.to_owned(),
             LINKS.to_owned(),
+            MOVE_BLOCKS.to_owned(),
+            PAGE_TITLES.to_owned(),
             cards::CARD_DECKS.to_owned(),
             cards::DECK_CARDS.to_owned(),
             cards::SCORE_CARD.to_owned(),
@@ -132,6 +143,7 @@ pub(crate) fn execute_command(
         SET_PRIORITY => set_priority(server, params.arguments),
         SET_HEADING => set_heading(server, params.arguments),
         UNLINKED_REFERENCES => unlinked_references(server, params.arguments),
+        SCHEDULED_DEADLINES => scheduled_deadlines(server, params.arguments),
         NAMESPACE_PAGES => namespace_pages(server, params.arguments),
         NAMESPACE => namespace(server, params.arguments),
         NAMESPACE_FILES => namespace_files(server, params.arguments),
@@ -139,6 +151,8 @@ pub(crate) fn execute_command(
         PAGE_NAMES => page_names(server, params.arguments),
         ASSET_LINK => asset_link(server, params.arguments),
         LINKS => links(server, params.arguments),
+        MOVE_BLOCKS => move_blocks(server, params.arguments),
+        PAGE_TITLES => Ok(Some(page_titles(server))),
         cards::CARD_DECKS => cards::card_decks(server, params.arguments),
         cards::DECK_CARDS => cards::deck_cards(server, params.arguments),
         cards::SCORE_CARD => cards::score_card_command(server, params.arguments),
@@ -359,6 +373,24 @@ fn namespace_files(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<
     Ok(Some(json!({ "name": found.name, "files": files })))
 }
 
+/// Answer with `titles`, the title of each page and journal file of the garden by its URI:
+/// the title Logseq shows for the page, from its `title::` or its file name, and a
+/// journal's date in the garden's `:journal/page-title-format`. A file with no title, such
+/// as a journal whose file name is not a date, is left out. Takes no argument and writes
+/// nothing.
+fn page_titles(server: &Server) -> Value {
+    let titles: serde_json::Map<String, Value> = server
+        .index
+        .documents()
+        .filter_map(|document| {
+            let title = document.title.as_ref()?;
+            let uri = server.paths.uri(&document.document.relative_path);
+            Some((uri, json!(title)))
+        })
+        .collect();
+    json!({ "titles": titles })
+}
+
 /// The location of the first mention in each block of another page that names the page at a
 /// URI without a link, as Logseq lists the page's unlinked references. A URI outside the
 /// garden, or of a page with no file, gets an empty list.
@@ -378,6 +410,61 @@ fn unlinked_references(server: &mut Server, arguments: Vec<Value>) -> Answer<Opt
         .filter_map(|reference| location(server, &reference.path, reference.range))
         .collect();
     Ok(Some(json!(locations)))
+}
+
+/// The blocks scheduled or due from a day through the days `:scheduled/future-days` looks
+/// ahead, as Logseq lists them under "SCHEDULED AND DEADLINE" on today's journal. The
+/// argument is nothing, or an object whose `date` is a `yyyy-MM-dd` day; without a date the
+/// day is today. Each item holds the `uri` of the block's file, the `range` of its first line
+/// from the bullet, and a `text`: the first line after the bullet, then each planning date as
+/// written, two spaces apart.
+fn scheduled_deadlines(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>> {
+    let date = match arguments.first() {
+        None | Some(Value::Null) => None,
+        Some(Value::Object(argument)) => match argument.get("date") {
+            None | Some(Value::Null) => None,
+            Some(Value::String(day)) => Some(
+                logseq_gardener_sdk::journals::DateFormat::parse("yyyy-MM-dd")
+                    .expect("a supported pattern")
+                    .read(day)
+                    .ok_or_else(|| {
+                        invalid(format!(
+                            "{SCHEDULED_DEADLINES} takes a date written yyyy-MM-dd, and got {day}"
+                        ))
+                    })?,
+            ),
+            Some(other) => {
+                return Err(invalid(format!(
+                    "{SCHEDULED_DEADLINES} takes a date written yyyy-MM-dd, and got {other}"
+                )));
+            }
+        },
+        Some(other) => {
+            return Err(invalid(format!(
+                "{SCHEDULED_DEADLINES} takes an object with a date, and got {other}"
+            )));
+        }
+    };
+    let today = date.unwrap_or_else(clock::today);
+    let server = &*server;
+    let items: Vec<Value> = server
+        .index
+        .scheduled_and_deadlines(today)
+        .into_iter()
+        .filter_map(|block| {
+            let place = location(
+                server,
+                block.path,
+                SourceRange::new(block.start, block.line_end),
+            )?;
+            let text = std::iter::once(block.title)
+                .chain(block.dates.iter().copied())
+                .collect::<Vec<_>>()
+                .join("  ");
+            Some(json!({"uri": place.uri, "range": place.range, "text": text}))
+        })
+        .collect();
+    Ok(Some(json!(items)))
 }
 
 /// Ask the editor to show a file of the garden and give it the focus. An editor that does
@@ -1052,6 +1139,159 @@ fn step_answer(step: &TaskStep) -> Value {
         "to": step.to,
         "title": step.title(),
     })
+}
+
+/// The argument of `lsg.moveBlocks`: a text document with a position or a range, and the
+/// name of the page that receives the blocks.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct MoveBlocks {
+    text_document: TextDocumentIdentifier,
+    position: Option<Position>,
+    range: Option<Range>,
+    page: String,
+}
+
+/// Move the block at a position, or the blocks of a range, with their children, to the end
+/// of the page a name leads to, as dragging a bullet onto another page does in Logseq. One
+/// edit creates the receiving file when it has none and changes both documents.
+fn move_blocks(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>> {
+    let takes = || {
+        invalid(format!(
+            "{MOVE_BLOCKS} takes one argument with textDocument, position or range, and page"
+        ))
+    };
+    let argument: MoveBlocks = arguments
+        .into_iter()
+        .next()
+        .and_then(|value| serde_json::from_value(value).ok())
+        .ok_or_else(takes)?;
+    let uri = argument.text_document.uri.as_str();
+    let (Some(path), Some(document)) = (server.paths.relative_uri(uri), server.document(uri))
+    else {
+        return Err(failed(format!("{uri} is not a page of the garden")));
+    };
+    let range = match (argument.range, argument.position) {
+        (Some(range), _) => {
+            let (start, end) = (
+                server.encoding.document_offset(document, range.start),
+                server.encoding.document_offset(document, range.end),
+            );
+            SourceRange::new(start.min(end), start.max(end))
+        }
+        (None, Some(position)) => {
+            let offset = server.encoding.document_offset(document, position);
+            SourceRange::new(offset, offset)
+        }
+        (None, None) => return Err(takes()),
+    };
+    let moved = match server.index.move_blocks(&path, range, &argument.page) {
+        Ok(moved) => moved,
+        Err(refusal) => {
+            let message = format!("lsg lsp moved no block: {refusal}.");
+            server.show(MessageType::WARNING, &message);
+            return Err(failed(message));
+        }
+    };
+    // A file on disk that the index has not read, such as a hidden page, would take the blocks
+    // at its start, before its properties.
+    if moved.append.is_none() && server.paths.root().join(&moved.path).exists() {
+        let message = format!(
+            "lsg lsp moved no block: {} exists, but lsg lsp has not read it.",
+            moved.path.display()
+        );
+        server.show(MessageType::WARNING, &message);
+        return Err(failed(message));
+    }
+    let title = moved.title();
+    let page_uri = server.paths.uri(&moved.path);
+    let parse = |uri: String| -> Answer<Uri> {
+        uri.parse()
+            .map_err(|_| failed(format!("{uri} is not a URI")))
+    };
+    let mut operations = Vec::new();
+    match &moved.append {
+        Some(append) => {
+            let page_document = server
+                .index
+                .document(&moved.path)
+                .ok_or_else(|| failed(format!("{page_uri} is not a page of the garden")))?;
+            let edit = TextEdit {
+                range: server.encoding.range(page_document, append.range),
+                new_text: append.text.clone(),
+            };
+            let (uri, version) = match open_buffer(server, &moved.path) {
+                Some((uri, version)) => (uri, Some(version)),
+                None => (page_uri.clone(), None),
+            };
+            operations.push(DocumentChangeOperation::Edit(TextDocumentEdit {
+                text_document: OptionalVersionedTextDocumentIdentifier {
+                    uri: parse(uri)?,
+                    version,
+                },
+                edits: vec![OneOf::Left(edit)],
+            }));
+        }
+        None => {
+            let uri = parse(page_uri.clone())?;
+            operations.push(DocumentChangeOperation::Op(ResourceOp::Create(
+                CreateFile {
+                    uri: uri.clone(),
+                    options: Some(CreateFileOptions {
+                        overwrite: Some(false),
+                        ignore_if_exists: Some(true),
+                    }),
+                    annotation_id: None,
+                },
+            )));
+            operations.push(DocumentChangeOperation::Edit(TextDocumentEdit {
+                text_document: OptionalVersionedTextDocumentIdentifier { uri, version: None },
+                edits: vec![OneOf::Left(TextEdit {
+                    range: Range::new(Position::new(0, 0), Position::new(0, 0)),
+                    new_text: moved.new_file_text(),
+                })],
+            }));
+        }
+    }
+    let document = server
+        .index
+        .document(&path)
+        .ok_or_else(|| failed(format!("{uri} is not a page of the garden")))?;
+    let edits = moved
+        .edits
+        .iter()
+        .map(|edit| {
+            OneOf::Left(TextEdit {
+                range: server.encoding.range(document, edit.range),
+                new_text: edit.text.clone(),
+            })
+        })
+        .collect();
+    let (source_uri, version) = match open_buffer(server, &path) {
+        Some((uri, version)) => (uri, Some(version)),
+        None => (server.paths.uri(&path), None),
+    };
+    operations.push(DocumentChangeOperation::Edit(TextDocumentEdit {
+        text_document: OptionalVersionedTextDocumentIdentifier {
+            uri: parse(source_uri)?,
+            version,
+        },
+        edits,
+    }));
+    server.request::<ApplyWorkspaceEdit>(ApplyWorkspaceEditParams {
+        label: Some(title.clone()),
+        edit: WorkspaceEdit {
+            document_changes: Some(DocumentChanges::Operations(operations)),
+            ..WorkspaceEdit::default()
+        },
+    });
+    Ok(Some(json!({
+        "name": moved.name,
+        "uri": page_uri,
+        "created": moved.append.is_none(),
+        "blocks": moved.blocks,
+        "title": title,
+    })))
 }
 
 /// The URI and version of the buffer the client has open for a file of the garden.

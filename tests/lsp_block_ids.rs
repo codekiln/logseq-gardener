@@ -61,6 +61,7 @@ fn the_server_advertises_the_block_id_command() {
             "lsg.setPriority",
             "lsg.setHeading",
             "lsg.unlinkedReferences",
+            "lsg.scheduledDeadlines",
             "lsg.namespacePages",
             "lsg.namespace",
             "lsg.namespaceFiles",
@@ -68,6 +69,8 @@ fn the_server_advertises_the_block_id_command() {
             "lsg.pageNames",
             "lsg.assetLink",
             "lsg.links",
+            "lsg.moveBlocks",
+            "lsg.pageTitles",
             "lsg.cardDecks",
             "lsg.deckCards",
             "lsg.scoreCard"
