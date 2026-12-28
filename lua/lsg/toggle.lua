@@ -15,6 +15,16 @@ M.toggles = {
       vim.lsp.codelens.enable(on, { bufnr = 0 })
     end,
   },
+  lsg_embeds = {
+    name = "Block Embeds in Place",
+    action = "toggle_embeds",
+    get = function()
+      return require("lsg").config.embeds
+    end,
+    set = function(on)
+      require("lsg.embed").set(on)
+    end,
+  },
   lsg_format = {
     name = "Format Logseq Page on Save",
     action = "toggle_format",

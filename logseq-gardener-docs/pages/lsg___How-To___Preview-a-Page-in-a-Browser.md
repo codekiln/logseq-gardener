@@ -3,7 +3,7 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/How-To/Publish-Se
 
 - # How To Preview a Page in a Browser
 	- ## Overview
-		- `lsg preview` shows a page of your garden in a browser as `lsg publish` would publish it, from the files on disk in your current checkout. In LazyVim, press `\v`, for **v**iew, on a page of a Logseq graph, and the page opens in your browser.
+		- `lsg preview` shows a page of your garden in a browser as `lsg publish` would publish it, from the files on disk in your current checkout. In LazyVim, press [`\v`]([[lsg/Keymap/Backslash-v]]), for **v**iew, on a page of a Logseq graph, and the page opens in your browser.
 		- The preview reads the garden once, which takes a few seconds on a large garden, and then renders each page the first time you ask for it. A page you have seen comes back at once, and so does the next page you open.
 		- When a file in the garden changes, from Neovim, git, the Logseq app or another program, the preview reads the garden again and the open page reloads itself.
 	- ## Prerequisites
@@ -11,7 +11,7 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/How-To/Publish-Se
 		- A garden with `logseq/config.edn` at its root.
 	- ## Steps
 		- ### 1. Open the page in a browser
-			- Open a page of your garden in LazyVim and press `\v`, or run `:Lsg preview`.
+			- Open a page of your garden in LazyVim and press [`\v`]([[lsg/Keymap/Backslash-v]]), or run `:Lsg preview`.
 			- The first time, the plugin starts `lsg preview` for the garden and opens the page when the server is ready. Later pages in the same garden use the same server, until Neovim exits.
 			- The preview shows the file as it is on disk. Write the buffer with `:w` to see your changes.
 		- ### 2. Keep the page open while you edit
