@@ -57,6 +57,7 @@ fn the_server_advertises_the_block_id_command() {
             "lsg.blockReference",
             "lsg.cycleTask",
             "lsg.toggleTaskDone",
+            "lsg.switchTask",
             "lsg.setPriority",
             "lsg.setHeading",
             "lsg.unlinkedReferences",

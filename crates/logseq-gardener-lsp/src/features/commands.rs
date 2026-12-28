@@ -5,7 +5,8 @@
 //! `lsg.blockReference` answers with the reference to the block at a position, or to every
 //! block of a range, and writes each block's `id::` line when it has none. `lsg.cycleTask` moves the block at a position,
 //! or every block of a range, to its next task state, and `lsg.toggleTaskDone` checks or
-//! unchecks their tasks, as a click on Logseq's checkbox does. `lsg.setPriority` writes a priority
+//! unchecks their tasks, as a click on Logseq's checkbox does, and `lsg.switchTask` swaps them
+//! between to do and started, as a click on Logseq's marker switch does. `lsg.setPriority` writes a priority
 //! into the block at a position, or into every block of a range, and `lsg.setHeading` sets
 //! or takes away their heading. `lsg.unlinkedReferences`
 //! answers with the blocks of other pages that name a page without linking it.
@@ -52,6 +53,7 @@ pub(crate) const OPEN_JOURNAL: &str = "lsg.openJournal";
 pub(crate) const BLOCK_REFERENCE: &str = "lsg.blockReference";
 pub(crate) const CYCLE_TASK: &str = "lsg.cycleTask";
 pub(crate) const TOGGLE_TASK_DONE: &str = "lsg.toggleTaskDone";
+pub(crate) const SWITCH_TASK: &str = "lsg.switchTask";
 pub(crate) const SET_PRIORITY: &str = "lsg.setPriority";
 pub(crate) const SET_HEADING: &str = "lsg.setHeading";
 pub(crate) const UNLINKED_REFERENCES: &str = "lsg.unlinkedReferences";
@@ -71,6 +73,7 @@ pub(crate) fn options() -> ExecuteCommandOptions {
             BLOCK_REFERENCE.to_owned(),
             CYCLE_TASK.to_owned(),
             TOGGLE_TASK_DONE.to_owned(),
+            SWITCH_TASK.to_owned(),
             SET_PRIORITY.to_owned(),
             SET_HEADING.to_owned(),
             UNLINKED_REFERENCES.to_owned(),
@@ -125,6 +128,7 @@ pub(crate) fn execute_command(
         BLOCK_REFERENCE => block_reference(server, params.arguments),
         CYCLE_TASK => cycle_task(server, params.arguments, CYCLE_TASK),
         TOGGLE_TASK_DONE => cycle_task(server, params.arguments, TOGGLE_TASK_DONE),
+        SWITCH_TASK => cycle_task(server, params.arguments, SWITCH_TASK),
         SET_PRIORITY => set_priority(server, params.arguments),
         SET_HEADING => set_heading(server, params.arguments),
         UNLINKED_REFERENCES => unlinked_references(server, params.arguments),
@@ -764,7 +768,8 @@ fn block_reference(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<
     })))
 }
 
-/// The argument of `lsg.cycleTask` and `lsg.toggleTaskDone`: a text document with a
+/// The argument of `lsg.cycleTask`, `lsg.toggleTaskDone` and `lsg.switchTask`: a text
+/// document with a
 /// position or a range.
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -779,9 +784,11 @@ struct CycleTask {
 /// place of the position, move every block that has a line of its own in the range, in one
 /// edit, and answer with one step for each block that changed. For `command`
 /// `lsg.toggleTaskDone`, check or uncheck the task in place of the next task state, as a
-/// click on Logseq's checkbox does.
+/// click on Logseq's checkbox does. For `lsg.switchTask`, swap `TODO` and `DOING`, or
+/// `LATER` and `NOW`, as a click on Logseq's marker switch does.
 fn cycle_task(server: &mut Server, arguments: Vec<Value>, command: &str) -> Answer<Option<Value>> {
     let checkbox = command == TOGGLE_TASK_DONE;
+    let switch = command == SWITCH_TASK;
     let takes = || {
         invalid(format!(
             "{command} takes one argument with textDocument and position or range"
@@ -805,11 +812,13 @@ fn cycle_task(server: &mut Server, arguments: Vec<Value>, command: &str) -> Answ
             let range = SourceRange::new(start.min(end), start.max(end));
             let planned = if checkbox {
                 server.index.toggle_tasks_done(&path, range, now)
+            } else if switch {
+                server.index.switch_tasks(&path, range, now)
             } else {
                 server.index.next_task_states(&path, range, now)
             };
             planned.map(|planned| {
-                let title = if checkbox {
+                let title = if checkbox || switch {
                     planned.checkbox_title()
                 } else {
                     planned.title()
@@ -825,6 +834,8 @@ fn cycle_task(server: &mut Server, arguments: Vec<Value>, command: &str) -> Answ
             let offset = offset(position);
             if checkbox {
                 server.index.toggle_task_done(&path, offset, now)
+            } else if switch {
+                server.index.switch_task(&path, offset, now)
             } else {
                 server.index.next_task_state(&path, offset, now)
             }
@@ -1034,7 +1045,7 @@ fn priority_answer(step: &PriorityStep) -> Value {
     })
 }
 
-/// One step as `lsg.cycleTask` and `lsg.toggleTaskDone` answer it.
+/// One step as `lsg.cycleTask`, `lsg.toggleTaskDone` and `lsg.switchTask` answer it.
 fn step_answer(step: &TaskStep) -> Value {
     json!({
         "from": step.from,
