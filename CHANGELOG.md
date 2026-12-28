@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.193](https://github.com/codekiln/logseq-gardener/compare/v0.0.192...v0.0.193) - 2026-12-28
+
+### Added
+
+- *(nvim)* move a block to another page with \m (#1546) (#1583)
+
+### Changed
+
+- Merge commit '89d3e607392d601f798859aa435f0841f24abfd6' into ghpr-1611-return-flight-rhetoric
+
 ## [0.0.192](https://github.com/codekiln/logseq-gardener/compare/v0.0.191...v0.0.192) - 2026-12-28
 
 - Added `\T` and `:Lsg switch` to put a started task back to `TODO` or `LATER`, or start it again, as a click on Logseq's marker switch does (#1596)
