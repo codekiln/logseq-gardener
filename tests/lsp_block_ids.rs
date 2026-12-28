@@ -69,6 +69,7 @@ fn the_server_advertises_the_block_id_command() {
             "lsg.assetLink",
             "lsg.links",
             "lsg.moveBlocks",
+            "lsg.pageTitles",
             "lsg.cardDecks",
             "lsg.deckCards",
             "lsg.scoreCard"
