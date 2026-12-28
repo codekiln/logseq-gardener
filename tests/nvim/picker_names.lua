@@ -137,6 +137,13 @@ for pattern, want in pairs({
   end
   say(("typing %q leaves the row %s"):format(pattern, found[1]))
 end
+-- Copying a row, sorting and the quickfix list read the text the source gave, without the title.
+for _, item in ipairs(picker:items()) do
+  if item.text:find("Jan 2nd", 1, true) then
+    fail(("after matching, a row's text holds its title: %q"):format(item.text))
+  end
+end
+say("after matching, each row's text is the source's own")
 picker:close()
 
 -- `<leader>uR` turns the names off, and back on.
@@ -149,6 +156,11 @@ local off = row(picker, picker:items()[1], 80)
 if not off:find(".md", 1, true) then
   fail(("with page names off, a row reads %q"):format(off))
 end
+local hidden = filtered("'Jan 2nd")
+if #hidden ~= 0 then
+  fail("with page names off, typing a journal's title left these rows:\n" .. table.concat(hidden, "\n"))
+end
+say("with page names off, typing a journal's title leaves no row")
 picker:close()
 vim.api.nvim_feedkeys(vim.keycode("<Space>uR"), "x", false)
 if not require("lsg").config.picker_names or not Snacks.toggle.get("lsg_picker_names") then

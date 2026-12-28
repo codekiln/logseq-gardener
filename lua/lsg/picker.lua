@@ -26,10 +26,17 @@ local function enabled()
   return require("lsg").config.picker_names
 end
 
--- Draws the rows of every open snacks.nvim picker again.
+-- Draws the rows of every open snacks.nvim picker again, and matches what the user typed again,
+-- since a row may now match by a title it lacked. snacks.nvim skips rows that missed when the
+-- typed text grows, so it forgets the typed text first.
 local function redraw_pickers()
   if package.loaded["snacks.picker"] and Snacks.picker.get then
     for _, picker in ipairs(Snacks.picker.get()) do
+      local matcher = picker.matcher
+      if matcher and type(matcher.pattern) == "string" and matcher.pattern ~= "" then
+        matcher.pattern = ""
+        picker:find({ refresh = false })
+      end
       if picker.list then
         picker.list:update({ force = true })
       end
@@ -102,6 +109,7 @@ function M.title(path)
   local title = garden.titles[spelled]
   if not title and spelled:match("%.md$") and not garden.missed[spelled] and vim.uv.now() - garden.asked > ASK_AGAIN then
     garden.missed[spelled] = true
+    garden.asked = vim.uv.now()
     -- snacks.nvim's matcher asks for titles in a fast event, where no request may start.
     vim.schedule(function()
       local client = vim.lsp.get_client_by_id(garden.client)
@@ -153,26 +161,19 @@ local function item_path(item)
   return ok and path or nil
 end
 
--- Adds the page name of a snacks.nvim item's file to the text the matcher reads, after the text
--- the source gave it, and takes the name away again when the setting is off or the file is no
--- page. Each item looks its title up once for each change to the titles or the setting.
+-- The page title of a snacks.nvim item's file, kept on the item until the titles or the setting
+-- change, so a large picker looks each title up once and not at each key the user types.
 ---@param item table
-function M.searchable(item)
-  if not item or not item.file or item.lsg_version == M.version then
-    return
+---@return string?
+function M.item_title(item)
+  if not item or not item.file then
+    return nil
   end
-  item.lsg_version = M.version
-  local own = item.lsg_text or item.text
-  if type(own) ~= "string" then
-    return
+  if item.lsg_version ~= M.version then
+    item.lsg_version = M.version
+    item.lsg_title = M.title(item_path(item))
   end
-  local title = M.title(item_path(item))
-  if title then
-    item.lsg_text = own
-    item.text = own .. " " .. title
-  elseif item.lsg_text then
-    item.text, item.lsg_text = own, nil
-  end
+  return item.lsg_title
 end
 
 -- Wraps snacks.nvim's file name format, which every picker that lists files uses, such as LSP
@@ -221,14 +222,25 @@ function M.install()
   end
 
   -- What you type filters the rows by the text each source gives an item, such as the file's
-  -- path. Add the page's name to that text before the matcher reads it, so typing the name a row
-  -- shows finds the row, and the path still does.
+  -- path. While the matcher scores a row, add the page's name to that text, so typing the name a
+  -- row shows finds the row, and the path still does. The source's text comes back at once, so
+  -- copying a row, sorting and the quickfix list see only the source's text.
   local ok_matcher, matcher = pcall(require, "snacks.picker.core.matcher")
   if ok_matcher and type(matcher.update) == "function" then
     local update = matcher.update
     matcher.update = function(self, picker, item, ...)
-      M.searchable(item)
-      return update(self, picker, item, ...)
+      local title = M.item_title(item)
+      local own = item and item.text
+      if not title or type(own) ~= "string" then
+        return update(self, picker, item, ...)
+      end
+      item.text = own .. " " .. title
+      local ok, matched = pcall(update, self, picker, item, ...)
+      item.text = own
+      if not ok then
+        error(matched, 0)
+      end
+      return matched
     end
   end
 
