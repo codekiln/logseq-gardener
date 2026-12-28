@@ -10,6 +10,6 @@
 
 ## 3. Prove it
 
-- [ ] 3.1 Integration test: with `/_graph/default.bin` still being laid out on a synthetic garden, a page request answers first
-- [ ] 3.2 Run `mise run ci` and try it with `mise run build:release` and `./target/release/lsg preview` on a copy of a large public garden inside the worktree
-- [ ] 3.3 Update the Gaps and plans row for Issue #1567 on `lsg/Ref/Logseq-Desktop-in-Neovim/Links-and-Pages`, add a journal entry and a changelog bullet
+- [x] 3.1 Integration test: with `/_graph/default.bin` still being laid out on a synthetic garden, a page request answers first
+- [x] 3.2 Run `mise run ci` and try it with `mise run build:release` and `./target/release/lsg preview` on a copy of a large public garden inside the worktree
+- [x] 3.3 Update the Gaps and plans row for Issue #1567 on `lsg/Ref/Logseq-Desktop-in-Neovim/Links-and-Pages`, add a journal entry and a changelog bullet

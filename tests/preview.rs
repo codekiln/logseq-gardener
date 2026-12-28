@@ -388,3 +388,58 @@ fn leaves_out_a_title_two_files_share_and_serves_the_rest() {
     errors.read_line(&mut said).unwrap();
     assert!(said.contains("left out README"), "{said}");
 }
+
+#[test]
+fn answers_a_page_while_the_graph_is_still_being_laid_out() {
+    let mut fixture = Fixture::new();
+    // Enough linked pages that laying out the graph takes seconds in a debug build.
+    let pages = 1200;
+    for page in 0..pages {
+        fixture.write(
+            &format!("pages/P{page}.md"),
+            &format!(
+                "- See [[P{}]], [[P{}]] and [[P{}]].\n",
+                (page * 7 + 1) % pages,
+                (page * 13 + 5) % pages,
+                (page * 31 + 11) % pages
+            ),
+        );
+    }
+    fixture.start();
+    // The first page waits for the garden to be prepared, which starts the layout.
+    let (status, _, _) = fixture.get("/P1/");
+    assert_eq!(status, 200);
+
+    let graph_done = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let graph = {
+        let address = fixture.address.clone();
+        let graph_done = std::sync::Arc::clone(&graph_done);
+        std::thread::spawn(move || {
+            let mut stream = TcpStream::connect(&address).unwrap();
+            write!(
+                stream,
+                "GET /_graph/default.bin HTTP/1.1\r\nHost: {address}\r\nConnection: close\r\n\r\n"
+            )
+            .unwrap();
+            let mut response = Vec::new();
+            stream.read_to_end(&mut response).unwrap();
+            graph_done.store(true, Ordering::SeqCst);
+            response
+        })
+    };
+    // Give the graph request time to reach the server before asking for a page.
+    std::thread::sleep(Duration::from_millis(100));
+    let (status, _, body) = fixture.get("/P2/");
+    assert_eq!(status, 200);
+    assert!(String::from_utf8_lossy(&body).contains("P15"));
+    assert!(
+        !graph_done.load(Ordering::SeqCst),
+        "the graph finished before the page answered, so the page may have waited for it"
+    );
+    let response = graph.join().unwrap();
+    assert!(
+        response.starts_with(b"HTTP/1.1 200"),
+        "{:?}",
+        &response[..12]
+    );
+}
