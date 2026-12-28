@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.197](https://github.com/codekiln/logseq-gardener/compare/v0.0.196...v0.0.197) - 2026-12-28
+
+- Fixed letters typed after `[[` showing up late, and the menu narrowing late, on a Logseq graph with many pages (#1631)
+
 ## [0.0.196](https://github.com/codekiln/logseq-gardener/compare/v0.0.195...v0.0.196) - 2026-12-28
 
 - Added page names in place of file paths in LazyVim's pickers and the quickfix list on a Logseq garden, such as the rows of `gr`, with the file's path in the preview's title; `<leader>uR` or `picker_names = false` turns them off (#1623)
