@@ -12,6 +12,9 @@ local M = {}
 ---@type table<string, {titles: table<string, string>, real: string, client: integer, asked: number, missed: table<string, boolean>}>
 M.gardens = {}
 
+-- Counts each change to the titles or the setting, so an item looks its title up again only then.
+M.version = 0
+
 -- A file that is missing from the titles, such as a page created after the last answer, asks
 -- again at most this often, in milliseconds.
 local ASK_AGAIN = 2000
@@ -61,6 +64,7 @@ local function fetch(client, fresh)
       titles[vim.fs.normalize(vim.uri_to_fname(uri))] = title
     end
     garden.titles = titles
+    M.version = M.version + 1
     -- Rows drawn before the answer get their names.
     redraw_pickers()
   end)
@@ -146,6 +150,28 @@ local function item_path(item)
   return ok and path or nil
 end
 
+-- Adds the page name of a snacks.nvim item's file to the text the matcher reads, after the text
+-- the source gave it, and takes the name away again when the setting is off or the file is no
+-- page. Each item looks its title up once for each change to the titles or the setting.
+---@param item table
+function M.searchable(item)
+  if not item or not item.file or item.lsg_version == M.version then
+    return
+  end
+  item.lsg_version = M.version
+  local own = item.lsg_text or item.text
+  if type(own) ~= "string" then
+    return
+  end
+  local title = M.title(item_path(item))
+  if title then
+    item.lsg_text = own
+    item.text = own .. " " .. title
+  elseif item.lsg_text then
+    item.text, item.lsg_text = own, nil
+  end
+end
+
 -- Wraps snacks.nvim's file name format, which every picker that lists files uses, such as LSP
 -- references, diagnostics, grep and the quickfix picker, and its file preview. Does nothing
 -- without snacks.nvim, and only once.
@@ -189,6 +215,18 @@ function M.install()
       end
     end
     return parts
+  end
+
+  -- What you type filters the rows by the text each source gives an item, such as the file's
+  -- path. Add the page's name to that text before the matcher reads it, so typing the name a row
+  -- shows finds the row, and the path still does.
+  local ok_matcher, matcher = pcall(require, "snacks.picker.core.matcher")
+  if ok_matcher and type(matcher.update) == "function" then
+    local update = matcher.update
+    matcher.update = function(self, picker, item, ...)
+      M.searchable(item)
+      return update(self, picker, item, ...)
+    end
   end
 
   local file = preview.file
@@ -275,6 +313,7 @@ function M.detach(client_id)
   for root, garden in pairs(M.gardens) do
     if garden.client == client_id then
       M.gardens[root] = nil
+      M.version = M.version + 1
     end
   end
 end
@@ -301,6 +340,7 @@ end
 ---@param on boolean
 function M.set(on)
   require("lsg").config.picker_names = on
+  M.version = M.version + 1
   -- A quickfix window keeps the text it drew. Putting the same entries back draws it again.
   if vim.o.quickfixtextfunc == M.quickfix_expr and vim.fn.getqflist({ winid = 0 }).winid ~= 0 then
     vim.fn.setqflist({}, "r", { items = vim.fn.getqflist() })
