@@ -53,6 +53,7 @@ mod namespace_macros;
 mod namespace_place;
 mod new_ids;
 mod new_pages;
+mod now_next;
 mod occurrences;
 mod outline;
 mod planning_dates;
@@ -118,6 +119,7 @@ pub use new_ids::{
     new_block_id,
 };
 pub use new_pages::{NEW_PAGE_TEXT, NewPage};
+pub use now_next::{ListedTask, TaskList};
 pub use occurrences::{
     AssetLink, BlockIdSite, Occurrence, OccurrenceKind, PropertyLine, SourceRange, Target,
     asset_file,
