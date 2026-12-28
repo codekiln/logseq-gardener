@@ -1,4 +1,4 @@
--- `:Lsg image` and `\i` with a stand-in `wl-paste` on a copy of the LSP fixture garden, which
+-- `:Lsg image` and `\i` with stand-in clipboard tools on a copy of the LSP fixture garden, which
 -- has no `assets/` folder: the image is saved where `lsg.assetLink` says and the link goes after
 -- the cursor; text on the clipboard and a missing clipboard tool change nothing. Run by
 -- `mise run lsp:nvim-check`.
@@ -22,32 +22,36 @@ if vim.uv.fs_stat(garden .. "/assets") then
   fail("the fixture copy already has assets/")
 end
 
--- A stand-in for wl-paste that answers from $LSG_CLIPBOARD: `image` offers PNG bytes, `text`
--- offers only text.
+-- Stand-ins for the clipboard tools that `lsg.clipboard` picks on Linux and macOS, ahead of
+-- the real ones on PATH, so the test never reads the clipboard of the person who runs it. Each
+-- answers from files in $LSG_CLIPBOARD_DIR, as scripts/clipboard-stand-in/clipboard describes.
+local clipboard_module = vim.api.nvim_get_runtime_file("lua/lsg/clipboard.lua", false)[1]
+local root = vim.fs.dirname(vim.fs.dirname(vim.fs.dirname(clipboard_module)))
+local stand_in = root .. "/scripts/clipboard-stand-in/clipboard"
 local bin = vim.fn.tempname()
 vim.fn.mkdir(bin, "p")
-local png = "\137PNG\r\n\26\n" .. "stand-in image bytes\0\1\2"
-local png_file = bin .. "/image.png"
-local file = assert(io.open(png_file, "wb"))
-file:write(png)
-file:close()
-vim.fn.writefile({
-  "#!/bin/sh",
-  'if [ "$1" = --list-types ]; then',
-  '  if [ "$LSG_CLIPBOARD" = image ]; then printf "image/png\\ntext/plain\\n"; else printf "text/plain\\n"; fi',
-  "  exit 0",
-  "fi",
-  'if [ "$1" = --type ] && [ "$2" = image/png ] && [ "$LSG_CLIPBOARD" = image ]; then',
-  '  cat "' .. png_file .. '"',
-  "  exit 0",
-  "fi",
-  'echo "No suitable type of content copied" >&2',
-  "exit 1",
-}, bin .. "/wl-paste")
-vim.fn.setfperm(bin .. "/wl-paste", "rwxr-xr-x")
+for _, tool in ipairs({ "wl-paste", "pngpaste" }) do
+  assert(vim.uv.fs_symlink(stand_in, bin .. "/" .. tool))
+end
+local clipboard_dir = vim.fn.tempname()
+vim.env.LSG_CLIPBOARD_DIR = clipboard_dir
 vim.env.PATH = bin .. ":" .. vim.env.PATH
 vim.env.WAYLAND_DISPLAY = "wayland-stand-in"
 vim.env.DISPLAY = nil
+local tool = require("lsg.clipboard").tool()
+if tool ~= "wl-paste" and tool ~= "pngpaste" then
+  fail("lsg.clipboard picked " .. vim.inspect(tool) .. " and not a stand-in")
+end
+
+local png = "\137PNG\r\n\26\n" .. "stand-in image bytes\0\1\2"
+-- Put `data` of the MIME type `type` on the stand-in clipboard.
+local function copy(type, data)
+  vim.fn.mkdir(clipboard_dir, "p")
+  local file = assert(io.open(clipboard_dir .. "/clipboard.data", "wb"))
+  file:write(data)
+  file:close()
+  vim.fn.writefile({ type }, clipboard_dir .. "/clipboard.type")
+end
 
 local warnings = {}
 local notify = vim.notify
@@ -80,7 +84,7 @@ vim.api.nvim_buf_set_lines(journal, last, last, false, { "- See" })
 vim.api.nvim_win_set_cursor(0, { last + 1, 4 })
 -- Close the undo step of the setup, as typing in insert mode and leaving it would.
 vim.o.undolevels = vim.o.undolevels
-vim.env.LSG_CLIPBOARD = "image"
+copy("image/png", png)
 if vim.fn.maparg("\\i", "n", false, true).desc ~= "Paste clipboard image" then
   fail("\\i is " .. vim.inspect(vim.fn.maparg("\\i", "n", false, true)))
 end
@@ -111,11 +115,11 @@ vim.cmd("silent undo")
 if vim.api.nvim_buf_get_lines(journal, last, last + 1, false)[1] ~= "- See" then
   fail("one undo leaves " .. vim.inspect(vim.api.nvim_buf_get_lines(journal, last, last + 1, false)))
 end
-say("\\i saves the clipboard's image as assets/" .. name .. " and puts ![image.png](../assets/" .. name .. ") after the cursor, undone in one step")
+say("\\i through a stand-in " .. tool .. " saves the clipboard's image as assets/" .. name .. " and puts ![image.png](../assets/" .. name .. ") after the cursor, undone in one step")
 
 -- Text on the clipboard.
 local before = vim.api.nvim_buf_get_lines(journal, 0, -1, false)
-vim.env.LSG_CLIPBOARD = "text"
+copy("text/plain;charset=utf-8", "some text")
 warnings = {}
 vim.cmd("Lsg image")
 vim.wait(500)
@@ -128,8 +132,12 @@ end
 say(":Lsg image with text on the clipboard warns and changes nothing")
 
 -- No clipboard tool.
-vim.env.WAYLAND_DISPLAY = nil
-vim.env.LSG_CLIPBOARD = "image"
+-- A PATH with no clipboard tool, so a real pngpaste on macOS stays out of the test too.
+local path = vim.env.PATH
+local empty = vim.fn.tempname()
+vim.fn.mkdir(empty, "p")
+vim.env.PATH = empty
+copy("image/png", png)
 warnings = {}
 vim.cmd("Lsg image")
 vim.wait(500)
@@ -141,6 +149,7 @@ for _, tool in ipairs({ "wl-paste", "xclip", "pngpaste", "powershell.exe" }) do
     fail("the warning without a clipboard tool leaves out " .. tool .. ": " .. vim.inspect(warnings))
   end
 end
+vim.env.PATH = path
 say(":Lsg image with no clipboard tool names the tools it looks for and changes nothing")
 
 vim.cmd("qall!")
