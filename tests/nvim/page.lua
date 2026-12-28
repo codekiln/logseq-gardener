@@ -59,17 +59,25 @@ end
 local client = vim.lsp.get_clients({ name = "logseq_gardener", bufnr = apple })[1]
 local asked = 0
 local request, request_sync = client.request, client.request_sync
-client.request = function(...)
-  asked = asked + 1
-  return request(...)
+-- Counts only lsg's own commands, so a request from another plugin doesn't count.
+local function count(params)
+  if type(params) == "table" and type(params.command) == "string" and params.command:match("^lsg%.") then
+    asked = asked + 1
+  end
 end
-client.request_sync = function(...)
-  asked = asked + 1
-  return request_sync(...)
+client.request = function(self, method, params, ...)
+  count(params)
+  return request(self, method, params, ...)
 end
-vim.wait(5000, function()
+client.request_sync = function(self, method, params, ...)
+  count(params)
+  return request_sync(self, method, params, ...)
+end
+if not vim.wait(5000, function()
   return vim.b[apple].lsg_title == "Fruit/Apple"
-end, 50)
+end, 50) then
+  fail("the server never gave Fruit/Apple a title: " .. vim.inspect(vim.b[apple].lsg_title))
+end
 local from_server = commands.page_namespace(apple)
 vim.b[apple].lsg_title = nil
 local from_file = commands.page_namespace(apple)
@@ -81,9 +89,15 @@ if from_server ~= "Fruit/" or from_file ~= "Fruit/" or asked ~= 0 then
     asked
   ))
 end
-local title = require("lsg.title").page_title(apple, { "Title:: Drinks/Old", "title:: Drinks/Tea", "- Green" })
+local page_title = require("lsg.title").page_title
+local title = page_title(apple, { "Title:: Drinks/Old", "title:: Drinks/Tea", "- Green" })
 if title ~= "Drinks/Tea" then
   fail("the last title:: before the first block gives the title " .. vim.inspect(title))
+end
+-- A page with no bullets: a title:: after its first line of text is no page property.
+local body = page_title(apple, { "Some text", "title:: Drinks/Tea" })
+if body ~= "Fruit/Apple" then
+  fail("a title:: after the page's text gives the title " .. vim.inspect(body))
 end
 say("\\P on Fruit/Apple starts the name with Fruit/ without asking the server")
 

@@ -4,16 +4,18 @@ local M = {}
 
 -- The page's title: the last `title::` in the page properties before its first block, or its
 -- file name read back as Logseq writes it, with `___` for `/` and `%XX` for a character a file
--- name can't hold. A journal gives its date, such as `2026-12-28`. The server's title takes
--- precedence once it has answered: it also knows a garden whose `:file/name-format` is not
--- `:triple-lowbar`, and a page that writes its own name in another letter case.
+-- name can't hold, decoding only an ASCII character, as Logseq does. A journal gives its date,
+-- such as `2026-12-28`. The server's title takes precedence once it has answered: it also knows a
+-- garden whose `:file/name-format` is not `:triple-lowbar`, and a page that writes its own name in
+-- another letter case.
 ---@param buf integer
 ---@param lines? string[] the buffer's lines, when the caller has them already
 ---@return string
 function M.page_title(buf, lines)
   local title
   for _, line in ipairs(lines or vim.api.nvim_buf_get_lines(buf, 0, -1, false)) do
-    if line:match("^%s*%-") then
+    -- The page properties end at the first block, or at the first line that is not a property.
+    if line:match("^%s*%-") or (line:match("%S") and not line:match("^[^%s:]+::")) then
       break
     end
     local value = line:lower():match("^title::") and line:match("^%a+::%s*(.-)%s*$")
@@ -31,7 +33,8 @@ function M.page_title(buf, lines)
   end
   return (
     name:gsub("___", "/"):gsub("%%(%x%x)", function(hex)
-      return string.char(tonumber(hex, 16))
+      local byte = tonumber(hex, 16)
+      return byte < 0x80 and string.char(byte) or nil
     end)
   )
 end

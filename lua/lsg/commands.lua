@@ -159,6 +159,10 @@ function M.page_names(typed, bufnr)
     end, bufnr or 0)
     return {}
   end
+  -- Ctrl-C while Neovim waits needs no message.
+  if err == "interrupted" then
+    return {}
+  end
   if not response or response.err then
     vim.notify(response and response.err.message or tostring(err), vim.log.levels.WARN)
     return {}
