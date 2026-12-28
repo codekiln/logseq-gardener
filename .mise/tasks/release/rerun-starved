@@ -1,0 +1,104 @@
+#!/usr/bin/env bash
+#MISE description="Rerun a Release run's jobs that GitHub cancelled before any runner took them"
+#USAGE arg "<run>" help="Release workflow run id"
+#USAGE flag "--attempts <n>" default="4" help="Most attempts the run may have, the first included"
+#USAGE flag "--dry-run" help="Report what the run needs without starting a rerun"
+#USAGE flag "--jobs-json <file>" help="Classify the jobs in this file, the body of GitHub's list-jobs API, and exit"
+#
+# GitHub sometimes cancels a queued job when no hosted runner takes it, such as a macOS
+# build in a busy queue. Such a job ends cancelled with no runner and no steps. This task
+# waits for the run to finish, and when every unfinished job is one of those, reruns the
+# failed jobs until the run has had --attempts attempts. A job that failed on a runner stops the task, so a
+# real build failure is never retried. See issue #1562.
+set -euo pipefail
+
+# Prints "success", "starved" or "failed" for a list-jobs API body on stdin.
+classify() {
+  python3 -c '
+import json, sys
+jobs = json.load(sys.stdin)["jobs"]
+starved = failed = 0
+for job in jobs:
+    conclusion = job.get("conclusion")
+    if conclusion in ("success", "skipped", "neutral"):
+        continue
+    if conclusion == "cancelled" and not job.get("runner_name") and not job.get("steps"):
+        starved += 1
+    else:
+        failed += 1
+print("failed" if failed else "starved" if starved else "success")
+'
+}
+
+if [[ -n "${usage_jobs_json:-}" ]]; then
+  classify <"$usage_jobs_json"
+  exit 0
+fi
+
+run="${usage_run:?run id is required}"
+attempts="${usage_attempts:-4}"
+repo="${GITHUB_REPOSITORY:-codekiln/logseq-gardener}"
+
+# Retries a gh call a few times, so a brief GitHub error does not end a wait of hours.
+with_retries() {
+  local try
+  for try in 1 2 3 4; do
+    if "$@"; then
+      return 0
+    fi
+    echo "gh call failed (try $try); retrying" >&2
+    sleep 30
+  done
+  "$@"
+}
+
+run_field() {
+  with_retries gh run view "$run" --repo "$repo" --json "$1" -q ".$1"
+}
+
+jobs_state() {
+  with_retries gh api --paginate "repos/$repo/actions/runs/$run/jobs?per_page=100" | python3 -c '
+import json, sys
+# --paginate prints one JSON body per page; merge their jobs.
+decoder, text, jobs = json.JSONDecoder(), sys.stdin.read(), []
+while text.strip():
+    body, end = decoder.raw_decode(text.lstrip())
+    jobs += body["jobs"]
+    text = text.lstrip()[end:]
+print(json.dumps({"jobs": jobs}))
+' | classify
+}
+
+while true; do
+  while [[ "$(run_field status)" != completed ]]; do
+    sleep 60
+  done
+  state="$(jobs_state)"
+  case "$state" in
+    success)
+      echo "run $run finished without a starved job"
+      exit 0
+      ;;
+    failed)
+      echo "run $run has a job that failed on a runner; not rerunning it" >&2
+      exit 1
+      ;;
+  esac
+  # Count the run's own attempts, so the limit holds even when another copy of this task, or a
+  # person, has already rerun it.
+  attempt="$(run_field attempt)"
+  if ((attempt >= attempts)); then
+    echo "run $run still has jobs that no runner took after $attempt attempts" >&2
+    exit 1
+  fi
+  if [[ -n "${usage_dry_run:-}" ]]; then
+    echo "run $run has jobs that no runner took; would rerun them"
+    exit 0
+  fi
+  echo "run $run has jobs that no runner took; starting attempt $((attempt + 1))"
+  gh run rerun "$run" --repo "$repo" --failed
+  # Wait until GitHub records the new attempt, so the next check reads the rerun.
+  while (($(run_field attempt) <= attempt)); do
+    sleep 15
+  done
+done

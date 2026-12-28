@@ -1,0 +1,4 @@
+{"jobs": [
+  {"name": "build-local-artifacts (x86_64-apple-darwin)", "conclusion": "cancelled", "runner_name": "", "steps": []},
+  {"name": "build-local-artifacts (x86_64-unknown-linux-gnu)", "conclusion": "failure", "runner_name": "GitHub Actions 3", "steps": [{"name": "Build"}]}
+]}

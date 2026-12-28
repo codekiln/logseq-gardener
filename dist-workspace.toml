@@ -27,8 +27,8 @@ global-artifacts-jobs = ["./vendor-sources"]
 
 include = ["THIRD_PARTY_NOTICES.md", "THIRD_PARTY_LICENSES.txt", "licenses", "logseq-gardener-docs", "docs", "CONTRIBUTING.md"]
 
-# Build Apple silicon on the Intel Mac runner, which cross-compiles it. GitHub's Apple silicon
-# runners sometimes never take the job, and GitHub cancels it, so the tag gets no release
-# (issue #1562). The Intel Mac runner has taken every release job so far.
+# Build Apple silicon on the Intel Mac runner, which cross-compiles it, so both macOS builds
+# wait on one runner queue. GitHub has cancelled builds that no runner took in both queues,
+# more often for Apple silicon; the Release retry workflow reruns them (issue #1562).
 [dist.github-custom-runners]
 aarch64-apple-darwin = { runner = "macos-15-intel", host = "x86_64-apple-darwin" }
