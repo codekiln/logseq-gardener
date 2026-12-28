@@ -229,7 +229,10 @@ https://codekiln.github.io/logseq-gardener/lsg/Keymap/
                                                       *lsg-\d* *lsg-keys.done*
 \d
 	Marks a task `DONE`. On a `DONE` task, it puts back `LATER`, or `TODO`
-	in a graph that uses `TODO`. `:Lsg done` does the same.
+	in a graph that uses `TODO`. On a task whose date repeats, such as
+	`SCHEDULED: <2026-12-04 Fri .+1d>`, it keeps the task open, moves the
+	date forward and records the change in the logbook, as Logseq's
+	checkbox does. `:Lsg done` does the same.
 	Remember it: done.
 	Name in |lsg-option-keys|: `done`.
 

@@ -4,7 +4,7 @@
 //! open and moves its dates forward instead, in
 //! [`update-timestamps-content!`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L676-L706).
 //! [`repeat_step`] plans that edit; [`next_date`] follows
-//! [`next-timestamp-text`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/repeated.cljs#L82-L105)
+//! [`next-timestamp-text`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/repeated.cljs#L84-L107)
 //! for each kind of repeater.
 
 use super::logbook::{Clock, ClockTime, logbook_edit, logbook_entry_edit};
