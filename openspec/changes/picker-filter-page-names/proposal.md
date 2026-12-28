@@ -13,7 +13,7 @@ Since [PR #1623](https://github.com/codekiln/logseq-gardener/pull/1623), each ga
 
 ### Modified Capabilities
 
-- `neovim-plugin`: a new requirement, *Filter picker rows by page name*, next to *Show page names in pickers and the quickfix list*.
+- `neovim-plugin`: *Show page names in pickers and the quickfix list* also says that typing matches a row by the title it shows.
 
 ## Impact
 
