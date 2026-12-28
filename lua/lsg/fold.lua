@@ -132,8 +132,30 @@ end
 -- Once the last folding answer is for the buffer as it is now, close the server's `region`
 -- folds in each window on the list. The server marks the fold of each block that has a
 -- `collapsed:: true` line with the kind `region`.
+local waiting_for_normal = {}
 local function close_collapsed(buf)
-  if answered[buf] ~= vim.lsp.util.buf_versions[buf] or vim.api.nvim_get_mode().mode:match("^i") then
+  if answered[buf] ~= vim.lsp.util.buf_versions[buf] then
+    return
+  end
+  -- Closing a fold while the person types would move the text under the cursor. A picker's input
+  -- is Insert mode too, and the answer may come while a picker opened just after the page is
+  -- open, with no later answer to close the folds, so try again when Insert mode ends.
+  if vim.api.nvim_get_mode().mode:match("^i") then
+    if not waiting_for_normal[buf] then
+      waiting_for_normal[buf] = true
+      vim.api.nvim_create_autocmd("InsertLeave", {
+        group = require("lsg").group,
+        once = true,
+        callback = function()
+          waiting_for_normal[buf] = nil
+          vim.schedule(function()
+            if vim.api.nvim_buf_is_valid(buf) then
+              close_collapsed(buf)
+            end
+          end)
+        end,
+      })
+    end
     return
   end
   for win, shown in pairs(to_close) do
