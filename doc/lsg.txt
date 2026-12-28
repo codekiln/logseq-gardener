@@ -305,7 +305,7 @@ https://codekiln.github.io/logseq-gardener/lsg/Keymap/
 	included, with priority `A` first. NEXT holds the tasks marked `NOW`,
 	`LATER` or `TODO` on the journals of the six days after today. Each
 	item starts with the name of its list. `:Lsg now` does the same.
-	Remember it: journal now and next, beside `\js` for the scheduled
+	Remember it: journal NOW and NEXT, beside `\js` for the scheduled
 	list.
 	Name in |lsg-option-keys|: `now_next`.
 

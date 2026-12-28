@@ -24,7 +24,7 @@ Logseq 0.10.15 draws the queries under `:default-queries {:journals [...]}` belo
 
 ## Decisions
 
-**Build the two shipped queries in the index, not a Datalog engine.** The queries ask for a marker and a journal day, which the index already reads (`task_markers.rs`, `journal_date_of`). A query engine is a far larger change and is not needed for the two lists nearly every graph has.
+**Build the two shipped queries in the index, not a Datalog engine.** The queries ask for a marker and a journal day, which the index already reads (`task_markers.rs`, `journal_date_of`). A query engine is a far larger change and is not needed for the two lists Logseq writes into every new graph.
 
 **List both, whatever `:default-queries` holds.** A graph that removed or changed the queries shows something else in Logseq; reading the EDN query to decide would mean matching Datalog text. A key runs only when a person asks for these lists, as PR #1612 reasons for `:feature/disable-scheduled-and-deadline-query?`, so the key always gives the shipped lists.
 
@@ -32,7 +32,7 @@ Logseq 0.10.15 draws the queries under `:default-queries {:journals [...]}` belo
 
 **`lsg.nowAndNext`, `:Lsg now` and `\jn`.** `j` is the journal group, beside `\jj` for today and `\js` for the scheduled list; `n` is for NOW and NEXT, the two lists' names. `\jt` is tomorrow's journal already, so "tasks" can't take `t`. `:Lsg tasks` would sit too close to `:Lsg task`, which moves a block to its next state, so the subcommand is `now`. `\jn` is free in the plugin, in LazyVim and in its extras.
 
-**Order.** Blocks come in path order, then source order. With Logseq's default `yyyy_MM_dd` journal file names that is the order of the days. NOW is then sorted by priority with a stable sort, as Logseq's `sort-by` is stable.
+**Order.** Blocks come in path order, then source order. With Logseq's default `yyyy_MM_dd` journal file names that is the order of the days. NOW is then sorted by priority with a stable sort, as Logseq's `sort-by` is stable. Logseq takes the order before the sort from Datascript's result set, which has no fixed order, so path order gives the same blocks in an order that stays the same from one run to the next.
 
 **Page cases from the parity rule.** The lists are about blocks on journals, not page names, so the cases for links, tags, property values, aliases, namespace parents, letter case and the built-in pages do not apply. A journal without a file holds no blocks, so it adds nothing. A journal hidden by `public:: false` still shows in Logseq's app, so its tasks are listed; `lsg`'s index already leaves out the files `:hidden` names, as Logseq does.
 
