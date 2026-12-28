@@ -1,3 +1,5 @@
+tags:: [[Diataxis/Explanation]]
+
 - # Integrated Development Environment (IDE)
 	- This is a term that software engineers use to refer to a type of text editor that's specially designed for editing a programming language. 
 	- Sample features include:

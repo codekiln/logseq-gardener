@@ -1,3 +1,5 @@
+tags:: [[Diataxis/Explanation]]
+
 - # What makes [[Logseq]] awesome?
 	- ## Taxonomies for Knowledge
 		- I like Logseq because it's opinionated and still flexible. It's a [[Markdown/Flavor]] that has two separate levels of hierarchies: namespaces and blocks. Hierarchies are good for organizing taxonomies of knowledge. 
