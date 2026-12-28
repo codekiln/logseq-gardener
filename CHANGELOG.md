@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.190](https://github.com/codekiln/logseq-gardener/compare/v0.0.189...v0.0.190) - 2026-12-28
+
+### Fixed
+
+- *(release)* rerun Release jobs that no runner took (#1593)
+
 ## [0.0.189](https://github.com/codekiln/logseq-gardener/compare/v0.0.188...v0.0.189) - 2026-12-28
 
 - Fixed blocks with `collapsed:: true` staying open when a picker was open as the page finished loading (#1588)
