@@ -41,6 +41,7 @@ mod card_decks;
 mod card_writes;
 mod completion;
 mod definition;
+mod embeds;
 mod headings;
 mod highlights;
 mod hints;
@@ -101,6 +102,9 @@ pub use completion::{
     completion_context, completion_context_with,
 };
 pub use definition::Destination;
+pub use embeds::{
+    BlockEmbedView, EMBED_DEPTH, EMBED_LINES, EMBED_TOO_DEEP, EmbedLine, EmbedLineKind,
+};
 pub use headings::{Heading, HeadingRefusal, HeadingStep, HeadingSteps};
 pub use highlights::Highlight;
 pub use hints::{BlockHint, HINT_CHARACTERS};
