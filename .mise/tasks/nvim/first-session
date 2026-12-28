@@ -155,7 +155,8 @@ done
 [ -n "$opened" ] || fail "\\v opened no page in the browser"
 preview=$(curl -fsSL "$opened") || fail "the preview did not serve $opened"
 grep -q 'Follow a Link and Come Back' <<<"$preview" || fail "the preview of $opened is not lesson 02"
-grep -q 'mise use -g github:codekiln/logseq-gardener' <<<"$preview" || fail "the preview of lesson 02 does not draw the embedded block in full"
+# The embedded block ends with this command, on a line the code highlighting leaves whole.
+grep -q 'mise use github:codekiln/logseq-gardener' <<<"$preview" || fail "the preview of lesson 02 does not draw the embedded block in full"
 cheat=$(grep -o 'href="[^"]*Neovim-Cheat-Sheet/*"' <<<"$preview" | head -1 | sed 's/^href="//; s/"$//')
 [ -n "$cheat" ] || fail "the preview of lesson 02 has no link to the cheat sheet"
 case "$cheat" in http*) ;; /*) cheat="${opened%%/_lsg/*}$cheat" ;; *) cheat="${opened%%/_lsg/*}/$cheat" ;; esac
