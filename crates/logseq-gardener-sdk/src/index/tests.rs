@@ -2145,6 +2145,7 @@ fn blocks_move_with_their_children_to_the_end_of_another_page() {
         index.move_blocks(notes, SourceRange::new(2, 2), "Fruit"),
         Err(MoveRefusal::NoBlock)
     );
+}
 
 /// The titles of the blocks scheduled or due from `today`, with their dates.
 fn scheduled(index: &GardenIndex, today: &str) -> Vec<(String, Vec<String>)> {
