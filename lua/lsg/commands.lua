@@ -641,6 +641,39 @@ end
 local days = { "today", "tomorrow", "yesterday", "next", "previous" }
 
 -- Each subcommand: what it runs with the command's arguments, and what completes its argument.
+-- Moves the block at the cursor, or each block of a line range, with its children, to the end of
+-- the page `name` names, as dragging a bullet onto another page does in Logseq. Both pages change
+-- without being saved, as a rename does, and `:wall` saves them. Without a name, types
+-- `:Lsg move ` on the command line, keeping the range, where the page names complete.
+---@param name? string
+function M.move(name, range, line1, line2)
+  local bufnr = vim.api.nvim_get_current_buf()
+  local client = client_for(bufnr, "lsg.moveBlocks")
+  if not client then
+    return
+  end
+  if not name or vim.trim(name) == "" then
+    local lines = (range and range > 0) and ("%d,%d"):format(line1, line2) or ""
+    vim.api.nvim_feedkeys(":" .. lines .. "Lsg move ", "n", false)
+    return
+  end
+  local argument = block_argument(client, range, line1, line2)
+  argument.page = vim.trim(name)
+  client:request("workspace/executeCommand", { command = "lsg.moveBlocks", arguments = { argument } }, function(err)
+    -- The server shows its own warning for a refusal; this covers the other errors.
+    if err and not err.message:find("moved no block", 1, true) then
+      vim.notify(err.message, vim.log.levels.WARN)
+    end
+  end, bufnr)
+end
+
+-- The move key: types `:Lsg move ` on the command line, and `:'<,'>Lsg move ` in visual mode,
+-- where `:` adds the selection's range. The keys go before any typed after the key, so a page name
+-- typed quickly lands after them.
+function M.move_key()
+  vim.api.nvim_feedkeys(":Lsg move ", "ni", false)
+end
+
 M.subcommands = {
   journal = {
     run = function(args)
@@ -745,6 +778,11 @@ M.subcommands = {
       return require("lsg.tutorial").lessons()
     end,
   },
+  move = {
+    run = function(args, opts)
+      M.move(table.concat(args, " "), opts.range, opts.line1, opts.line2)
+    end,
+  },
   priority = {
     run = function(args, opts)
       M.priority(args[1], opts.range, opts.line1, opts.line2)
@@ -755,7 +793,7 @@ M.subcommands = {
   },
 }
 
-M.order = { "journal", "page", "hierarchy", "search", "unlinked", "status", "ref", "embed", "replace", "task", "done", "switch", "priority", "heading", "split", "link", "image", "cards", "preview", "zoom", "name", "tutorial" }
+M.order = { "journal", "page", "hierarchy", "search", "unlinked", "status", "ref", "embed", "replace", "task", "done", "switch", "priority", "heading", "split", "link", "image", "cards", "preview", "zoom", "name", "move", "tutorial" }
 
 -- Runs `:Lsg`.
 function M.run(opts)
@@ -796,7 +834,7 @@ function M.complete_items(arg_lead, cmdline)
       return vim.startswith(name, arg_lead)
     end, M.order)
   end
-  if words[1] == "page" or words[1] == "search" then
+  if words[1] == "page" or words[1] == "search" or words[1] == "move" then
     return complete_name(arg_lead, cmdline:match("^.-%f[%w]Lsg!?%s+%a+%s+(.*)$") or "")
   end
   local sub = M.subcommands[words[1]]
