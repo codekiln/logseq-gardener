@@ -12,6 +12,9 @@ local M = {}
 ---@type table<string, {titles: table<string, string>, real: string, client: integer, asked: number, missed: table<string, boolean>}>
 M.gardens = {}
 
+-- Counts each change to the titles or the setting, so an item looks its title up again only then.
+M.version = 0
+
 -- A file that is missing from the titles, such as a page created after the last answer, asks
 -- again at most this often, in milliseconds.
 local ASK_AGAIN = 2000
@@ -23,10 +26,17 @@ local function enabled()
   return require("lsg").config.picker_names
 end
 
--- Draws the rows of every open snacks.nvim picker again.
+-- Draws the rows of every open snacks.nvim picker again, and matches what the user typed again,
+-- since a row may now match by a title it lacked. snacks.nvim skips rows that missed when the
+-- typed text grows, so it forgets the typed text first.
 local function redraw_pickers()
   if package.loaded["snacks.picker"] and Snacks.picker.get then
     for _, picker in ipairs(Snacks.picker.get()) do
+      local matcher = picker.matcher
+      if matcher and type(matcher.pattern) == "string" and matcher.pattern ~= "" then
+        matcher.pattern = ""
+        picker:find({ refresh = false })
+      end
       if picker.list then
         picker.list:update({ force = true })
       end
@@ -61,6 +71,7 @@ local function fetch(client, fresh)
       titles[vim.fs.normalize(vim.uri_to_fname(uri))] = title
     end
     garden.titles = titles
+    M.version = M.version + 1
     -- Rows drawn before the answer get their names.
     redraw_pickers()
   end)
@@ -98,10 +109,14 @@ function M.title(path)
   local title = garden.titles[spelled]
   if not title and spelled:match("%.md$") and not garden.missed[spelled] and vim.uv.now() - garden.asked > ASK_AGAIN then
     garden.missed[spelled] = true
-    local client = vim.lsp.get_client_by_id(garden.client)
-    if client then
-      fetch(client)
-    end
+    garden.asked = vim.uv.now()
+    -- snacks.nvim's matcher asks for titles in a fast event, where no request may start.
+    vim.schedule(function()
+      local client = vim.lsp.get_client_by_id(garden.client)
+      if client then
+        fetch(client)
+      end
+    end)
   end
   return title
 end
@@ -144,6 +159,21 @@ local function item_path(item)
   end
   local ok, path = pcall(Snacks.picker.util.path, item)
   return ok and path or nil
+end
+
+-- The page title of a snacks.nvim item's file, kept on the item until the titles or the setting
+-- change, so a large picker looks each title up once and not at each key the user types.
+---@param item table
+---@return string?
+function M.item_title(item)
+  if not item or not item.file then
+    return nil
+  end
+  if item.lsg_version ~= M.version then
+    item.lsg_version = M.version
+    item.lsg_title = M.title(item_path(item))
+  end
+  return item.lsg_title
 end
 
 -- Wraps snacks.nvim's file name format, which every picker that lists files uses, such as LSP
@@ -189,6 +219,29 @@ function M.install()
       end
     end
     return parts
+  end
+
+  -- What you type filters the rows by the text each source gives an item, such as the file's
+  -- path. While the matcher scores a row, add the page's name to that text, so typing the name a
+  -- row shows finds the row, and the path still does. The source's text comes back at once, so
+  -- copying a row, sorting and the quickfix list see only the source's text.
+  local ok_matcher, matcher = pcall(require, "snacks.picker.core.matcher")
+  if ok_matcher and type(matcher.update) == "function" then
+    local update = matcher.update
+    matcher.update = function(self, picker, item, ...)
+      local title = M.item_title(item)
+      local own = item and item.text
+      if not title or type(own) ~= "string" then
+        return update(self, picker, item, ...)
+      end
+      item.text = own .. " " .. title
+      local ok, matched = pcall(update, self, picker, item, ...)
+      item.text = own
+      if not ok then
+        error(matched, 0)
+      end
+      return matched
+    end
   end
 
   local file = preview.file
@@ -275,6 +328,7 @@ function M.detach(client_id)
   for root, garden in pairs(M.gardens) do
     if garden.client == client_id then
       M.gardens[root] = nil
+      M.version = M.version + 1
     end
   end
 end
@@ -301,6 +355,7 @@ end
 ---@param on boolean
 function M.set(on)
   require("lsg").config.picker_names = on
+  M.version = M.version + 1
   -- A quickfix window keeps the text it drew. Putting the same entries back draws it again.
   if vim.o.quickfixtextfunc == M.quickfix_expr and vim.fn.getqflist({ winid = 0 }).winid ~= 0 then
     vim.fn.setqflist({}, "r", { items = vim.fn.getqflist() })

@@ -647,7 +647,8 @@ picker_names
 	each quickfix entry with the page's name, such as `Fruit/Citrus/Lemon`
 	or a journal's title, in place of the file's path. The preview's title
 	shows the path. A long name drops its first parts and keeps the page's
-	own name. Rows for files outside the garden look as your config makes
+	own name. Typing in the picker matches the page's name as well as the
+	path. Rows for files outside the garden look as your config makes
 	them, and the quickfix list gets the names only when your config
 	leaves `'quickfixtextfunc'` empty. `<Space>uR`, R for rows, turns it
 	off and on.
