@@ -476,12 +476,15 @@ def check_key_pages():
 # - in a quotation, a line that starts with > or words between double quotes, where the words are someone else's;
 # - in a table column about Logseq itself, such as Logseq Desktop or In Logseq, where the key is Logseq's;
 # - as `[[`, which the docs mostly write as Logseq's link syntax, not as the key that opens completion;
+# - as a key in KEY_LINK_WHERE_IT_MEANS_ITS_PAGE, which does other things in other places, such as `Tab` completing a
+#   command line or `Enter` choosing in a picker. A writer links such a key only where it does what its page says;
 # - on a page in KEY_LINK_PLAIN_PAGES, for the reason it gives.
 KEY_LINK_PLAIN_PAGES = {
     'lsg/Ref/Logseq-Compatibility/Slides': "lists reveal.js's keys, such as `o` for the overview",
-    KEY_PAGE_PARENT: 'writes keys as page names to explain how a key page is named',
+    'lsg/Ref/Site-Navigation': "lists the published site's keys, such as `o` for every slide",
 }
 KEY_LINK_SYNTAX = {'[['}
+KEY_LINK_WHERE_IT_MEANS_ITS_PAGE = {'Tab', '<Tab>', 'Enter', '<CR>'}
 MARKDOWN_LINK = re.compile(r'\[(?:[^\[\]]|\[[^\[\]]*\])*\]\((?:\[\[[^\]]*\]\]|[^)]*)\)')
 QUOTATION = re.compile(r'^\t*(?:- )?>')
 
@@ -504,13 +507,15 @@ def bare_keys(line, key_titles, page_title_lower, logseq_columns):
     spans = [match.span() for match in re.finditer(r'(`+)(.+?)\1', line)]
     bars = [match.start() for match in re.finditer(r'(?<!\\)\|', line)
             if not any(start <= match.start() < end for start, end in spans)] if logseq_columns else []
-    marks = [match.start() for match in re.finditer(r'"', line)
-             if not any(start <= match.start() < end for start, end in spans)]
-    quoted = [*zip(marks[::2], marks[1::2]), *(match.span() for match in re.finditer(r'“[^”]*”', line))]
+    # A label such as [`]r`] has a bracket in it, so MARKDOWN_LINK misses it; the key's page is then in `linked`.
+    # A " inside a code span, such as `{:journals "Daily"}`, opens no quotation.
+    masked = re.sub(r'(`+)(.+?)\1', lambda match: ' ' * len(match[0]), line)
+    quoted = [match.span() for match in re.finditer(r'"[^"]*"|“[^”]*”', masked)]
     found = []
     for match in re.finditer(r'(`+)(.+?)\1', line):
         key = match[2]
-        if key in KEY_LINK_SYNTAX or any(start <= match.start() < end for start, end in [*inside_links, *quoted]):
+        if key in KEY_LINK_SYNTAX | KEY_LINK_WHERE_IT_MEANS_ITS_PAGE or any(
+                start <= match.start() < end for start, end in [*inside_links, *quoted]):
             continue
         if logseq_columns and sum(1 for bar in bars if bar < match.start()) - 1 in logseq_columns:
             continue
@@ -562,10 +567,10 @@ def link_keys():
         changes.setdefault(page, {})[number] = line
     for page, lines in changes.items():
         text = page.read_text(encoding='utf-8')
-        out = text.splitlines()
+        out = text.split('\n')
         for number, line in lines.items():
             out[number - 1] = line
-        page.write_text('\n'.join(out) + ('\n' if text.endswith('\n') else ''), encoding='utf-8')
+        page.write_text('\n'.join(out), encoding='utf-8')
     return sorted(changes)
 
 
