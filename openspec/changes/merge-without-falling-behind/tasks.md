@@ -12,4 +12,4 @@
 
 ## 3. Branch protection
 
-- [ ] 3.1 Bring codekiln a decision page to turn off "Require branches to be up to date before merging" on `main`, with the exact command, and tell the manager which pane waits
+- [x] 3.1 Bring codekiln a decision page to turn off "Require branches to be up to date before merging" on `main`, with the exact command, and tell the manager which pane waits
