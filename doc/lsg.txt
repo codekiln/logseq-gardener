@@ -655,7 +655,9 @@ keys
                                                        *lsg-option-paste_link*
 paste_link
 	Make the terminal's paste, such as `Cmd-v`, write `[text](url)` when
-	it pastes a URL over selected text, as `p` does in a graph.
+	it pastes a URL over selected text, and `{{video url}}` or
+	`{{twitter url}}` when it pastes a video or tweet URL with nothing
+	selected, as `p` does in a graph.
 
                                                      *lsg-option-picker_names*
 picker_names

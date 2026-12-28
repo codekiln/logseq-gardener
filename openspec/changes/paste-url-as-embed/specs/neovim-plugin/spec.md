@@ -15,7 +15,7 @@ Logseq 0.10.15 does this in `wrap-macro-url` ([paste.cljs](https://github.com/lo
 
 #### Scenario: A YouTube URL put with p
 
-- **WHEN** a line reads `- Watch `, register `a` holds `https://www.youtube.com/watch?v=dQw4w9WgXcQ`, and the person presses `"ap` on the last character
+- **WHEN** a line reads `- Watch` and a space, register `a` holds `https://www.youtube.com/watch?v=dQw4w9WgXcQ`, and the person presses `"ap` on the last character
 - **THEN** the line reads `- Watch {{video https://www.youtube.com/watch?v=dQw4w9WgXcQ}}`
 - **AND** register `a` still holds the bare URL
 
@@ -26,7 +26,7 @@ Logseq 0.10.15 does this in `wrap-macro-url` ([paste.cljs](https://github.com/lo
 
 #### Scenario: The terminal's paste
 
-- **WHEN** the person is in Insert mode at the end of `- Watch ` and the terminal pastes `https://youtu.be/dQw4w9WgXcQ` through `vim.paste`
+- **WHEN** the person is in Insert mode at the end of `- Watch` and a space, and the terminal pastes `https://youtu.be/dQw4w9WgXcQ` through `vim.paste`
 - **THEN** the line reads `- Watch {{video https://youtu.be/dQw4w9WgXcQ}}`
 
 #### Scenario: Repeat and undo
