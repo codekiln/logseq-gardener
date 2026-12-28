@@ -61,6 +61,8 @@ fn the_server_advertises_the_block_id_command() {
             "lsg.setPriority",
             "lsg.setHeading",
             "lsg.unlinkedReferences",
+            "lsg.scheduledDeadlines",
+            "lsg.nowAndNext",
             "lsg.namespacePages",
             "lsg.namespace",
             "lsg.namespaceFiles",

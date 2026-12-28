@@ -10,6 +10,9 @@
 //! into the block at a position, or into every block of a range, and `lsg.setHeading` sets
 //! or takes away their heading. `lsg.unlinkedReferences`
 //! answers with the blocks of other pages that name a page without linking it.
+//! `lsg.scheduledDeadlines` answers with the blocks scheduled or due in the coming days, as
+//! Logseq lists them on today's journal. `lsg.nowAndNext` answers with the tasks of the NOW
+//! and NEXT lists that Logseq's default queries show below today's journal.
 //! `lsg.namespacePages` answers with the pages under a page, as its code lens counts them,
 //! and `lsg.namespace` with a page's parent and the pages one level under it.
 //! `lsg.namespaceFiles` answers with the files of a page and every page under it, for a
@@ -60,6 +63,8 @@ pub(crate) const SWITCH_TASK: &str = "lsg.switchTask";
 pub(crate) const SET_PRIORITY: &str = "lsg.setPriority";
 pub(crate) const SET_HEADING: &str = "lsg.setHeading";
 pub(crate) const UNLINKED_REFERENCES: &str = "lsg.unlinkedReferences";
+pub(crate) const SCHEDULED_DEADLINES: &str = "lsg.scheduledDeadlines";
+pub(crate) const NOW_AND_NEXT: &str = "lsg.nowAndNext";
 pub(crate) const NAMESPACE_PAGES: &str = "lsg.namespacePages";
 pub(crate) const NAMESPACE: &str = "lsg.namespace";
 pub(crate) const NAMESPACE_FILES: &str = "lsg.namespaceFiles";
@@ -82,6 +87,8 @@ pub(crate) fn options() -> ExecuteCommandOptions {
             SET_PRIORITY.to_owned(),
             SET_HEADING.to_owned(),
             UNLINKED_REFERENCES.to_owned(),
+            SCHEDULED_DEADLINES.to_owned(),
+            NOW_AND_NEXT.to_owned(),
             NAMESPACE_PAGES.to_owned(),
             NAMESPACE.to_owned(),
             NAMESPACE_FILES.to_owned(),
@@ -139,6 +146,8 @@ pub(crate) fn execute_command(
         SET_PRIORITY => set_priority(server, params.arguments),
         SET_HEADING => set_heading(server, params.arguments),
         UNLINKED_REFERENCES => unlinked_references(server, params.arguments),
+        SCHEDULED_DEADLINES => scheduled_deadlines(server, params.arguments),
+        NOW_AND_NEXT => now_and_next(server, params.arguments),
         NAMESPACE_PAGES => namespace_pages(server, params.arguments),
         NAMESPACE => namespace(server, params.arguments),
         NAMESPACE_FILES => namespace_files(server, params.arguments),
@@ -405,6 +414,91 @@ fn unlinked_references(server: &mut Server, arguments: Vec<Value>) -> Answer<Opt
         .filter_map(|reference| location(server, &reference.path, reference.range))
         .collect();
     Ok(Some(json!(locations)))
+}
+
+/// The day a list command counts from: the `date` of an object argument, written
+/// `yyyy-MM-dd`, or today without one.
+fn day_argument(command: &str, arguments: &[Value]) -> Answer<JournalDate> {
+    let date = match arguments.first() {
+        None | Some(Value::Null) => None,
+        Some(Value::Object(argument)) => match argument.get("date") {
+            None | Some(Value::Null) => None,
+            Some(Value::String(day)) => Some(
+                logseq_gardener_sdk::journals::DateFormat::parse("yyyy-MM-dd")
+                    .expect("a supported pattern")
+                    .read(day)
+                    .ok_or_else(|| {
+                        invalid(format!(
+                            "{command} takes a date written yyyy-MM-dd, and got {day}"
+                        ))
+                    })?,
+            ),
+            Some(other) => {
+                return Err(invalid(format!(
+                    "{command} takes a date written yyyy-MM-dd, and got {other}"
+                )));
+            }
+        },
+        Some(other) => {
+            return Err(invalid(format!(
+                "{command} takes an object with a date, and got {other}"
+            )));
+        }
+    };
+    Ok(date.unwrap_or_else(clock::today))
+}
+
+/// The blocks scheduled or due from a day through the days `:scheduled/future-days` looks
+/// ahead, as Logseq lists them under "SCHEDULED AND DEADLINE" on today's journal. The
+/// argument is nothing, or an object whose `date` is a `yyyy-MM-dd` day; without a date the
+/// day is today. Each item holds the `uri` of the block's file, the `range` of its first line
+/// from the bullet, and a `text`: the first line after the bullet, then each planning date as
+/// written, two spaces apart.
+fn scheduled_deadlines(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>> {
+    let today = day_argument(SCHEDULED_DEADLINES, &arguments)?;
+    let server = &*server;
+    let items: Vec<Value> = server
+        .index
+        .scheduled_and_deadlines(today)
+        .into_iter()
+        .filter_map(|block| {
+            let place = location(
+                server,
+                block.path,
+                SourceRange::new(block.start, block.line_end),
+            )?;
+            let text = std::iter::once(block.title)
+                .chain(block.dates.iter().copied())
+                .collect::<Vec<_>>()
+                .join("  ");
+            Some(json!({"uri": place.uri, "range": place.range, "text": text}))
+        })
+        .collect();
+    Ok(Some(json!(items)))
+}
+
+/// The NOW list and then the NEXT list that Logseq's default queries show below the journal
+/// of a day. The argument is as [`scheduled_deadlines`] takes it. Each item holds the `uri`
+/// of the block's file, the `range` of its first line from the bullet, and a `text`: the
+/// list's name, a colon and a space, then the first line after the bullet.
+fn now_and_next(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>> {
+    let today = day_argument(NOW_AND_NEXT, &arguments)?;
+    let server = &*server;
+    let items: Vec<Value> = server
+        .index
+        .now_and_next(today)
+        .into_iter()
+        .filter_map(|task| {
+            let place = location(
+                server,
+                task.path,
+                SourceRange::new(task.start, task.line_end),
+            )?;
+            let text = format!("{}: {}", task.list.name(), task.title);
+            Some(json!({"uri": place.uri, "range": place.range, "text": text}))
+        })
+        .collect();
+    Ok(Some(json!(items)))
 }
 
 /// Ask the editor to show a file of the garden and give it the focus. An editor that does

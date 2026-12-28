@@ -25,13 +25,13 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]]
 			- Covers: [`\jj`]([[lsg/Keymap/Backslash-jj]]), [`\jy`]([[lsg/Keymap/Backslash-jy]]), [`\jt`]([[lsg/Keymap/Backslash-jt]]), [`]j`]([[lsg/Keymap/RightBracket-j]]), [`[j`]([[lsg/Keymap/LeftBracket-j]]), `:Lsg journal`, `<CR>`, [`o`]([[lsg/Keymap/o]]), `<Tab>`, [`<S-Tab>`]([[lsg/Keymap/Shift-Tab]]), [`<A-j>`]([[lsg/Keymap/Alt-j]]), [`<A-k>`]([[lsg/Keymap/Alt-k]]), [`aO`]([[lsg/Keymap/a-Shift-o]]), [`iO`]([[lsg/Keymap/i-Shift-o]]), [`\H`]([[lsg/Keymap/Backslash-Shift-h]]), `:Lsg heading`, [`gq`]([[lsg/Keymap/gq]]), `:wall`
 		- 06 Link the Things You Keep: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/06-Link-the-Things-You-Keep]]
 			- Practice: connect a note to a project or a person.
-			- Covers: `[[`, [`ar`]([[lsg/Keymap/ar]]), [`ir`]([[lsg/Keymap/ir]]), [`]r`]([[lsg/Keymap/RightBracket-r]]), [`[r`]([[lsg/Keymap/LeftBracket-r]]), [`\yl`]([[lsg/Keymap/Backslash-yl]]), [`\l`]([[lsg/Keymap/Backslash-l]]), `:Lsg link`
+			- Covers: `[[`, [`ar`]([[lsg/Keymap/ar]]), [`ir`]([[lsg/Keymap/ir]]), [`]r`]([[lsg/Keymap/RightBracket-r]]), [`[r`]([[lsg/Keymap/LeftBracket-r]]), [`\yl`]([[lsg/Keymap/Backslash-yl]]), [`\l`]([[lsg/Keymap/Backslash-l]]), `:Lsg link`, [`p`]([[lsg/Keymap/p]]), [`P`]([[lsg/Keymap/Shift-p]])
 		- 07 Tag and Reference Blocks: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/07-Tag-and-Reference-Blocks]]
 			- Practice: reuse a thought in another place.
 			- Covers: `tags::`, [`\yr`]([[lsg/Keymap/Backslash-yr]]), `:Lsg ref`, [`\rt`]([[lsg/Keymap/Backslash-rt]]), [`\re`]([[lsg/Keymap/Backslash-re]]), `:Lsg replace`, [`\ye`]([[lsg/Keymap/Backslash-ye]]), `:Lsg embed`, [`\i`]([[lsg/Keymap/Backslash-i]]), `:Lsg image`
 		- 08 Track Tasks: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/08-Track-Tasks]]
 			- Practice: keep track of what to do.
-			- Covers: [`\t`]([[lsg/Keymap/Backslash-t]]), `:Lsg task`, [`\d`]([[lsg/Keymap/Backslash-d]]), `:Lsg done`, [`\T`]([[lsg/Keymap/Backslash-Shift-t]]), `:Lsg switch`, [`\a`]([[lsg/Keymap/Backslash-a]]), [`\b`]([[lsg/Keymap/Backslash-b]]), [`\c`]([[lsg/Keymap/Backslash-c]]), `:Lsg priority`, [`<Space>uX`]([[lsg/Keymap/Space-u-Shift-x]])
+			- Covers: [`\t`]([[lsg/Keymap/Backslash-t]]), `:Lsg task`, [`\d`]([[lsg/Keymap/Backslash-d]]), `:Lsg done`, [`\T`]([[lsg/Keymap/Backslash-Shift-t]]), `:Lsg switch`, [`\a`]([[lsg/Keymap/Backslash-a]]), [`\b`]([[lsg/Keymap/Backslash-b]]), [`\c`]([[lsg/Keymap/Backslash-c]]), `:Lsg priority`, [`<Space>uX`]([[lsg/Keymap/Space-u-Shift-x]]), [`\js`]([[lsg/Keymap/Backslash-js]]), `:Lsg scheduled`, [`\jn`]([[lsg/Keymap/Backslash-jn]]), `:Lsg now`
 		- 09 Remember What You Learn: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/09-Remember-What-You-Learn]]
 			- Practice: keep what you want to remember as flashcards, and review each card when it's due.
 			- Covers: `#card`, `{{cloze}}`, `{{cards}}`, [`\f`]([[lsg/Keymap/Backslash-f]]), `:Lsg cards`
