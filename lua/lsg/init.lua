@@ -68,6 +68,8 @@ M.defaults = {
     toggle_format = "<leader>uP",
     -- B for breadcrumb: the page's full name on the window's top line.
     toggle_winbar = "<leader>uB",
+    -- R for rows: the page names that start the rows of LazyVim's pickers and the quickfix list.
+    toggle_picker_names = "<leader>uR",
     image = "<localleader>i",
     cards = "<localleader>f",
     -- v: view the page in a browser.
@@ -87,6 +89,10 @@ M.defaults = {
   -- Show the page's full name on the window's top line (`winbar`), shortened from the front in a
   -- narrow window. A top line that another plugin set stays as it is.
   winbar = true,
+  -- Start each row of a snacks.nvim picker or the quickfix list that points into a garden with the
+  -- page's name, such as `Fruit/Citrus/Lemon`, in place of the file's path, and show the path in
+  -- the preview's title. Rows for files outside a garden keep the format your config gives them.
+  picker_names = true,
   -- Draw Logseq's highlighted text in the colours Logseq uses.
   highlight = true,
   -- Draw a line through the first line of a DONE, CANCELED or CANCELLED block, as Logseq does.
@@ -146,6 +152,7 @@ function M.setup(opts)
       return false
     end
   end
+  require("lsg.picker").setup()
   if M.config.editing then
     local server = require("lsg.server")
     local function edit(buf)
@@ -183,6 +190,7 @@ function M.setup(opts)
         require("lsg.display").attach(client, args.buf, M.config)
         require("lsg.format").attach(client, args.buf, M.config)
         require("lsg.winbar").attach(client, args.buf)
+        require("lsg.picker").attach(client, args.buf)
       end
     end,
   })
