@@ -9,9 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.197](https://github.com/codekiln/logseq-gardener/compare/v0.0.196...v0.0.197) - 2026-12-28
 
-### Fixed
-
-- *(nvim)* show letters typed after [[ at once on a large graph (#1631)
+- Fixed letters typed after `[[` showing up late, and the menu narrowing late, on a Logseq graph with many pages (#1631)
 
 ## [0.0.196](https://github.com/codekiln/logseq-gardener/compare/v0.0.195...v0.0.196) - 2026-12-28
 
