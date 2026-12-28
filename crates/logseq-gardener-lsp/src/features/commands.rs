@@ -13,6 +13,8 @@
 //! `lsg.scheduledDeadlines` answers with the blocks scheduled or due in the coming days, as
 //! Logseq lists them on today's journal. `lsg.nowAndNext` answers with the tasks of the NOW
 //! and NEXT lists that Logseq's default queries show below today's journal.
+//! `lsg.recentJournals` answers with the journals of Logseq's Journals view, newest first,
+//! each with its text and its linked references.
 //! `lsg.namespacePages` answers with the pages under a page, as its code lens counts them,
 //! and `lsg.namespace` with a page's parent and the pages one level under it.
 //! `lsg.namespaceFiles` answers with the files of a page and every page under it, for a
@@ -65,6 +67,7 @@ pub(crate) const SET_HEADING: &str = "lsg.setHeading";
 pub(crate) const UNLINKED_REFERENCES: &str = "lsg.unlinkedReferences";
 pub(crate) const SCHEDULED_DEADLINES: &str = "lsg.scheduledDeadlines";
 pub(crate) const NOW_AND_NEXT: &str = "lsg.nowAndNext";
+pub(crate) const RECENT_JOURNALS: &str = "lsg.recentJournals";
 pub(crate) const NAMESPACE_PAGES: &str = "lsg.namespacePages";
 pub(crate) const NAMESPACE: &str = "lsg.namespace";
 pub(crate) const NAMESPACE_FILES: &str = "lsg.namespaceFiles";
@@ -89,6 +92,7 @@ pub(crate) fn options() -> ExecuteCommandOptions {
             UNLINKED_REFERENCES.to_owned(),
             SCHEDULED_DEADLINES.to_owned(),
             NOW_AND_NEXT.to_owned(),
+            RECENT_JOURNALS.to_owned(),
             NAMESPACE_PAGES.to_owned(),
             NAMESPACE.to_owned(),
             NAMESPACE_FILES.to_owned(),
@@ -148,6 +152,7 @@ pub(crate) fn execute_command(
         UNLINKED_REFERENCES => unlinked_references(server, params.arguments),
         SCHEDULED_DEADLINES => scheduled_deadlines(server, params.arguments),
         NOW_AND_NEXT => now_and_next(server, params.arguments),
+        RECENT_JOURNALS => recent_journals(server, params.arguments),
         NAMESPACE_PAGES => namespace_pages(server, params.arguments),
         NAMESPACE => namespace(server, params.arguments),
         NAMESPACE_FILES => namespace_files(server, params.arguments),
@@ -499,6 +504,87 @@ fn now_and_next(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Val
         })
         .collect();
     Ok(Some(json!(items)))
+}
+
+/// A count in the object argument of `command`, or `default` when the object has none.
+fn count_argument(command: &str, arguments: &[Value], key: &str, default: usize) -> Answer<usize> {
+    match arguments.first().and_then(|argument| argument.get(key)) {
+        None | Some(Value::Null) => Ok(default),
+        Some(Value::Number(number)) => number
+            .as_u64()
+            .and_then(|count| usize::try_from(count).ok())
+            .ok_or_else(|| {
+                invalid(format!(
+                    "{command} takes a whole number {key}, and got {number}"
+                ))
+            }),
+        Some(other) => Err(invalid(format!(
+            "{command} takes a whole number {key}, and got {other}"
+        ))),
+    }
+}
+
+/// The journals of Logseq's Journals view, newest first: today's and then each one before
+/// it that has a file or a link. The argument is nothing, or an object with a `date`, as
+/// [`scheduled_deadlines`] takes it, a `skip` and a `take`; without them the view starts at
+/// today and holds the three journals Logseq shows first.
+///
+/// The answer's `journals` each hold the journal's `date` written `yyyy-MM-dd`, its `title`,
+/// the `uri` of its file or of the file Logseq would create, whether the file `exists`, its
+/// `text`, and its `references`: each place another file names the journal, as a `uri`, a
+/// `range`, the `page` title of that file and the `text` of the line. `more` says whether
+/// older journals follow.
+fn recent_journals(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>> {
+    let today = day_argument(RECENT_JOURNALS, &arguments)?;
+    let skip = count_argument(RECENT_JOURNALS, &arguments, "skip", 0)?;
+    let take = count_argument(
+        RECENT_JOURNALS,
+        &arguments,
+        "take",
+        logseq_gardener_sdk::index::FIRST_JOURNALS,
+    )?;
+    let server = &*server;
+    let day_format = logseq_gardener_sdk::journals::DateFormat::parse("yyyy-MM-dd")
+        .expect("a supported pattern");
+    let found = server.index.recent_journals(today, skip, take);
+    let journals: Vec<Value> = found
+        .journals
+        .iter()
+        .map(|journal| {
+            let references: Vec<Value> = journal
+                .references
+                .iter()
+                .filter_map(|reference| {
+                    let document = server.index.document(&reference.path)?;
+                    let place = location(server, &reference.path, reference.range)?;
+                    let source = document.source();
+                    let start = source[..reference.range.start]
+                        .rfind('\n')
+                        .map_or(0, |n| n + 1);
+                    let end = source[reference.range.start..]
+                        .find('\n')
+                        .map_or(source.len(), |n| reference.range.start + n);
+                    let line = source[start..end].trim();
+                    let text = line.strip_prefix("- ").unwrap_or(line);
+                    Some(json!({
+                        "uri": place.uri,
+                        "range": place.range,
+                        "page": document.title,
+                        "text": text,
+                    }))
+                })
+                .collect();
+            json!({
+                "date": day_format.format(journal.date),
+                "title": journal.title,
+                "uri": server.paths.uri(&journal.path),
+                "exists": journal.document.is_some(),
+                "text": journal.document.map_or("", |document| document.source()),
+                "references": references,
+            })
+        })
+        .collect();
+    Ok(Some(json!({"journals": journals, "more": found.more})))
 }
 
 /// Ask the editor to show a file of the garden and give it the focus. An editor that does
