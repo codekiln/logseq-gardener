@@ -11,6 +11,9 @@ M.defaults = {
     journal_today = "<localleader>jj",
     journal_tomorrow = "<localleader>jt",
     journal_yesterday = "<localleader>jy",
+    -- s for scheduled: the tasks scheduled or due in the coming days, as Logseq lists them on
+    -- today's journal.
+    scheduled = "<localleader>js",
     journal_next = "]j",
     journal_previous = "[j",
     page = "<localleader>p",
