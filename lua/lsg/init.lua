@@ -14,6 +14,9 @@ M.defaults = {
     -- s for scheduled: the tasks scheduled or due in the coming days, as Logseq lists them on
     -- today's journal.
     scheduled = "<localleader>js",
+    -- n for NOW and NEXT: the tasks in progress and the tasks to do this week, as Logseq lists them
+    -- below today's journal.
+    now_next = "<localleader>jn",
     journal_next = "]j",
     journal_previous = "[j",
     page = "<localleader>p",
