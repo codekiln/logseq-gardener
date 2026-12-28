@@ -1,0 +1,98 @@
+-- Pasting a video or tweet URL writes the embed Logseq 0.10.15 writes, `{{video url}}` or
+-- `{{twitter url}}`. Run by `mise run lsp:nvim-check`, on a scratch page of a copy of the LSP
+-- fixture garden.
+local function fail(message)
+  io.stderr:write("error: " .. message .. "\n")
+  vim.cmd("cquit 1")
+end
+
+local function say(message)
+  io.stdout:write(message .. "\n")
+end
+
+vim.cmd.edit("pages/Embed scratch.md")
+local buf = vim.api.nvim_get_current_buf()
+if not vim.wait(20000, function()
+  return vim.fn.maparg("p", "n", false, true).buffer == 1
+end, 50) then
+  fail("p is not mapped in normal mode in a Logseq graph buffer")
+end
+
+local function run(line, col, keys)
+  vim.api.nvim_buf_set_lines(buf, 0, -1, false, { line })
+  vim.api.nvim_win_set_cursor(0, { 1, col })
+  -- Setting 'undolevels' closes the undo step, as a key typed by hand would.
+  vim.o.undolevels = vim.o.undolevels
+  vim.api.nvim_feedkeys(vim.keycode(keys), "mtx", false)
+end
+
+local function expect(want, what)
+  local got = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
+  if not vim.deep_equal(got, want) then
+    fail(what .. " left " .. vim.inspect(got) .. ", expected " .. vim.inspect(want))
+  end
+  say(what .. " wrote " .. table.concat(want, "\n"))
+end
+
+local video = "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+local tweet = "https://x.com/logseq/status/1"
+
+-- The embed for each kind of URL that Logseq wraps, and none for the rest.
+local embed = require("lsg.embed")
+for url, want in pairs({
+  [video] = "{{video " .. video .. "}}",
+  ["https://youtu.be/dQw4w9WgXcQ?t=42"] = "{{video https://youtu.be/dQw4w9WgXcQ?t=42}}",
+  ["https://www.loom.com/share/abc123"] = "{{video https://www.loom.com/share/abc123}}",
+  ["https://vimeo.com/123456"] = "{{video https://vimeo.com/123456}}",
+  ["https://www.bilibili.com/video/BV1xx411c7mD"] = "{{video https://www.bilibili.com/video/BV1xx411c7mD}}",
+  [tweet] = "{{twitter " .. tweet .. "}}",
+  ["https://twitter.com/logseq/status/1"] = "{{twitter https://twitter.com/logseq/status/1}}",
+  ["youtube.com/watch?v=dQw4w9WgXcQ"] = false,
+  ["https://example.com/watch?v=1"] = false,
+  ["https://youtube.com"] = false,
+  ["http://x.com/logseq"] = false,
+  [video .. "\n"] = false,
+}) do
+  if (embed.macro(url) or false) ~= want then
+    fail(vim.inspect(url) .. " gave the embed " .. vim.inspect(embed.macro(url)) .. ", expected " .. vim.inspect(want))
+  end
+end
+say("each video and tweet URL gave its embed, and other text none")
+
+vim.fn.setreg("a", video, "v")
+run("- Watch ", 7, '"ap')
+expect({ "- Watch {{video " .. video .. "}}" }, '"ap of a YouTube URL')
+if vim.api.nvim_win_get_cursor(0)[2] ~= #vim.api.nvim_get_current_line() - 1 then
+  fail('"ap of a YouTube URL left the cursor at ' .. vim.inspect(vim.api.nvim_win_get_cursor(0)))
+end
+if vim.fn.getreg("a") ~= video then
+  fail('"ap changed register a to ' .. vim.inspect(vim.fn.getreg("a")))
+end
+
+vim.api.nvim_feedkeys("u", "x", false)
+expect({ "- Watch " }, "u after the put")
+
+vim.fn.setreg("b", tweet, "v")
+run("- See it", 6, '"bP')
+expect({ "- See {{twitter " .. tweet .. "}}it" }, '"bP of an X URL')
+
+-- `.` repeats the put, with the embed.
+run("- a", 2, '"bp.')
+local twitter = "{{twitter " .. tweet .. "}}"
+expect({ "- a" .. twitter .. twitter }, '. after "bp')
+
+-- A count puts the embed that many times.
+run("- a", 2, '2"bp')
+expect({ "- a" .. twitter .. twitter }, '2"bp')
+
+-- On the lone `-` that Escape leaves after `o`, the embed goes after a space.
+run("-", 0, '"ap')
+expect({ "- {{video " .. video .. "}}" }, '"ap on a lone -')
+
+-- A URL Logseq doesn't wrap, and a URL in a register of whole lines, put as Neovim puts them.
+vim.fn.setreg("c", "https://example.com", "v")
+run("- a", 2, '"cp')
+expect({ "- ahttps://example.com" }, '"cp of another URL')
+vim.fn.setreg("d", video .. "\n", "V")
+run("- a", 2, '"dp')
+expect({ "- a", video }, '"dp of a linewise register')
