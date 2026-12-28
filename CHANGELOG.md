@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.199](https://github.com/codekiln/logseq-gardener/compare/v0.0.198...v0.0.199) - 2026-12-28
+
+### Added
+
+- *(nvim)* list the tasks scheduled or due in the coming days with \js (#1612)
+
 ## [0.0.198](https://github.com/codekiln/logseq-gardener/compare/v0.0.197...v0.0.198) - 2026-12-28
 
 - Fixed `\P` freezing Neovim and leaving out the namespace when pressed soon after opening a page in a large garden (#1621)
