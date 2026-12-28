@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.189](https://github.com/codekiln/logseq-gardener/compare/v0.0.188...v0.0.189) - 2026-12-28
+
+- Fixed blocks with `collapsed:: true` staying open when a picker was open as the page finished loading (#1588)
+
 ## [0.0.188](https://github.com/codekiln/logseq-gardener/compare/v0.0.187...v0.0.188) - 2026-12-28
 
 - Added search to `lsg preview`: press Cmd-K or Ctrl-K, or click the search button, on a previewed page to find pages and blocks across the garden (#1584)
