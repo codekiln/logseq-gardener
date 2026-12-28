@@ -96,3 +96,23 @@ expect({ "- ahttps://example.com" }, '"cp of another URL')
 vim.fn.setreg("d", video .. "\n", "V")
 run("- a", 2, '"dp')
 expect({ "- a", video }, '"dp of a linewise register')
+
+-- The terminal's paste, which reaches Neovim through `vim.paste`, writes the embed in Insert mode
+-- and in Normal mode.
+if not vim.wait(20000, function()
+  return #vim.lsp.get_clients({ name = "logseq_gardener", bufnr = buf }) > 0
+end, 50) then
+  fail("no logseq_gardener client attached to the scratch page")
+end
+run("- Watch ", 0, 'A<Cmd>lua vim.paste({ "https://youtu.be/dQw4w9WgXcQ" }, -1)<CR><Esc>')
+expect({ "- Watch {{video https://youtu.be/dQw4w9WgXcQ}}" }, "the terminal's paste of a video URL in Insert mode")
+run("- See ", 5, "")
+vim.paste({ tweet }, -1)
+expect({ "- See " .. twitter }, "the terminal's paste of an X URL in Normal mode")
+-- Other text, and a URL over a selected URL, paste as they are.
+run("- a ", 3, "")
+vim.paste({ "https://example.com" }, -1)
+expect({ "- a https://example.com" }, "the terminal's paste of another URL")
+run("- https://a.example", 2, "v$")
+vim.paste({ video }, -1)
+expect({ "- " .. video }, "the terminal's paste of a video URL over a selected URL")
