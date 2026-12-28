@@ -180,6 +180,8 @@ fn has_repeater(inside: &str) -> bool {
             .strip_prefix(".+")
             .or_else(|| word.strip_prefix("++"))
             .or_else(|| word.strip_prefix('+'));
+        // An org-habit repeater, such as `.+2d/3d`, writes its limit after a `/`.
+        let rest = rest.map(|rest| rest.split('/').next().unwrap_or(rest));
         rest.and_then(|rest| rest.strip_suffix(['h', 'd', 'w', 'm', 'y']))
             .is_some_and(|number| !number.is_empty() && number.bytes().all(|b| b.is_ascii_digit()))
     })
@@ -193,7 +195,9 @@ impl GardenIndex {
     /// counts. The blocks come in path order and then source order.
     pub fn scheduled_and_deadlines(&self, today: JournalDate) -> Vec<PlannedBlock<'_>> {
         let iso = DateFormat::parse("yyyy-MM-dd").expect("a supported pattern");
-        let last = today.unix_days() + self.settings.scheduled_future_days;
+        let last = today
+            .unix_days()
+            .saturating_add(self.settings.scheduled_future_days);
         let mut found = Vec::new();
         for document in self.documents.values() {
             if document.planning_dates.is_empty() {
@@ -221,7 +225,12 @@ impl GardenIndex {
                     .iter_mut()
                     .find(|(start, _)| *start == block.range.start)
                 {
-                    Some((_, dates)) => dates.push(entry),
+                    // Logseq keeps one date of each kind for a block: the last one written.
+                    Some((_, dates)) => {
+                        let keyword = |text: &str| text.split(':').next().map(str::to_owned);
+                        dates.retain(|(other, ..)| keyword(other) != keyword(written));
+                        dates.push(entry);
+                    }
                     None => blocks.push((block.range.start, vec![entry])),
                 }
             }

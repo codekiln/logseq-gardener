@@ -35,4 +35,5 @@ Logseq shows the blocks in outline order, grouped by page. `lsg`'s index already
 ## Risks / Trade-offs
 
 - [A quickfix list does not update as tasks change] → `\js` runs again in a moment, and the list is a snapshot, as `\u` for unlinked references is.
+- [A `SCHEDULED:` line further down a block, after other text, counts here; Logseq's parser may read a planning line only right after the first line] → `lsg`'s `/Scheduled`, `gr` in a journal and hover already read planning lines this way, so the list agrees with them. Logseq's own picker always writes the line right after the first line, where both agree.
 - [Logseq groups pages in no fixed order] → Path order is stable and keeps each page together, which is what a reader needs from the grouping.

@@ -2119,7 +2119,32 @@ fn the_scheduled_list_looks_as_far_ahead_as_the_settings_say() {
     let garden = Garden::new(&[
         ("logseq/config.edn", "{:scheduled/future-days 14}\n"),
         ("pages/A.md", "- TODO Far\n  SCHEDULED: <2027-01-07 Thu>\n"),
+        (
+            "pages/B.md",
+            "- TODO Habit\n  SCHEDULED: <2026-12-01 Tue .+2d/3d>\n- TODO Moved\n  SCHEDULED: <2026-12-29 Tue>\n  SCHEDULED: <2027-03-01 Mon>\n",
+        ),
     ]);
     let index = garden.load();
-    assert_eq!(scheduled(&index, "2026-12-28").len(), 1);
+    // A habit's repeater counts; of two SCHEDULED lines, the last one holds the date.
+    assert_eq!(
+        scheduled(&index, "2026-12-28"),
+        [
+            (
+                "TODO Far".to_owned(),
+                vec!["SCHEDULED: <2027-01-07 Thu>".to_owned()]
+            ),
+            (
+                "TODO Habit".to_owned(),
+                vec!["SCHEDULED: <2026-12-01 Tue .+2d/3d>".to_owned()]
+            ),
+        ]
+    );
+    let garden = Garden::new(&[
+        (
+            "logseq/config.edn",
+            "{:scheduled/future-days 9223372036854775807}\n",
+        ),
+        ("pages/A.md", "- TODO Far\n  SCHEDULED: <2099-01-07 Thu>\n"),
+    ]);
+    assert_eq!(scheduled(&garden.load(), "2026-12-28").len(), 1);
 }

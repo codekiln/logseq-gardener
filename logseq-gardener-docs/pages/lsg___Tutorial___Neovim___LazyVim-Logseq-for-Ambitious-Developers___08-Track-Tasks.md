@@ -4,13 +4,13 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 - # Tutorial: Track Tasks
 	- ## Introduction
 		- Tasks come up in the middle of a day's thoughts, and you can keep each one where it came up, next to the reason for it.
-		- In today's [[lsg/Journal]], the block `- Read [[lsg/How-To/Install-with-mise]] first` becomes a task that you start and finish, with the time it took. Two new tasks follow it, each with a priority, a query block that lists every task you haven't finished, and a date that puts one task in the list of what's due this week.
+		- In today's [[lsg/Journal]], the block `- Read [[lsg/How-To/Install-with-mise]] first` becomes a task that you start and finish, with the time it took. Two new tasks follow it, each with a priority, a query block that lists every task you haven't finished, and a date that puts one task in the list of what's due in the coming days.
 	- ## Prerequisites
 		- [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/07-Tag-and-Reference-Blocks]] is done, and it ended with today's journal in the left window and this lesson in the right one.
 	- ## Learning Goals
 		- You'll turn any block into a task where you wrote it, in the middle of a day's thoughts, and mark it started and done without leaving the keyboard.
 		- You'll see how long each task took, from the start and finish times saved beside it in your journal.
-		- You'll mark which tasks matter most, list every task you haven't finished from one block, and see what's due this week before it's late.
+		- You'll mark which tasks matter most, list every task you haven't finished from one block, and see what's due in the coming days before it's late.
 	- ## Steps
 		- ### Where you are
 			- In Neovim, in your graph's folder, with today's journal in the left window and this lesson in the right one. Press `Ctrl-w h` (Vim) to move to the left window, in Normal mode: the bottom left of the screen shows `NORMAL`. If it shows `INSERT`, press `Esc`. The journal ends with the blocks you wrote in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/07-Tag-and-Reference-Blocks]], with your own project, person and picture in place of the practice graph's:
@@ -93,8 +93,8 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				  - LATER [#B] Write the first page of the project log
 				    SCHEDULED: <2026-12-22 Tue>
 				  ```
-			- Press [`\js`]([[lsg/Keymap/Backslash-js]]) (logseq-gardener), for **j**ournal **s**cheduled: it sits beside `\jj`, which opens today's journal. The quickfix window ([`:help quickfix`](https://vimhelp.org/quickfix.txt.html#quickfix)) opens across the bottom of the screen. One line ends with `LATER [#B] Write the first page of the project log  SCHEDULED: <2026-12-22 Tue>`, with your date, and the other lines are the open tasks of your graph scheduled or due in the coming week. A `DONE` task is left out. Press Enter on a line to jump to its task, and `:cclose` (Vim) to close the window.
-			- Logseq draws this list under today's journal by itself. In Neovim it appears when I ask for it, so I press `\js` right after `\jj` each morning. A task with a repeater, such as `<2026-12-22 Tue .+1d>`, stays in the list after its day has passed, as it does in Logseq. A graph whose `logseq/config.edn` sets `:scheduled/future-days 14` looks two weeks ahead.
+			- Press [`\js`]([[lsg/Keymap/Backslash-js]]) (logseq-gardener), for **j**ournal **s**cheduled: it sits beside `\jj`, which opens today's journal. The quickfix window ([`:help quickfix`](https://vimhelp.org/quickfix.txt.html#quickfix)) opens across the bottom of the screen. One line ends with `LATER [#B] Write the first page of the project log  SCHEDULED: <2026-12-22 Tue>`, with your date, and the other lines are the blocks of your graph scheduled or due in the coming week that aren't `DONE` or `CANCELED`, with a marker or without one. Press Enter (Vim) on a line to jump to its block, and `:cclose` (Vim) to close the window.
+			- Logseq draws this list under today's journal by itself. In Neovim it appears when I ask for it, so I press `\js` right after `\jj` each morning. A task with a repeater, such as `<2026-12-22 Tue .+1d>`, stays in the list after its day has passed, as it does in Logseq ([`model.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/db/model.cljs#L1302-L1312)). A graph whose `logseq/config.edn` sets `:scheduled/future-days 14` looks two weeks ahead ([`state.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/state.cljs#L526-L529)).
 			- `:Lsg scheduled` (logseq-gardener) does what `\js` does.
 		- ### 9. Save the journal
 			- Type `:wall` (Vim) and press Enter, as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/05-Capture-and-Nest-a-Thought]], to save today's journal. The journal ends with:

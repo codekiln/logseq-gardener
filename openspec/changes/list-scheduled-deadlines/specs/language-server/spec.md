@@ -2,7 +2,7 @@
 
 ### Requirement: List the blocks scheduled or due in the coming days
 
-The `initialize` response SHALL list `lsg.scheduledDeadlines` in `executeCommandProvider.commands`. The command SHALL take no argument, or an object whose `date` is a `yyyy-MM-dd` day, and SHALL answer with the index's list for that day, or for the server's local date without one. Each item SHALL hold the `uri` of the block's file, the `range` of the block's first line from its bullet to the line's end, and a `text` made of the first line after the bullet and each planning date as written, separated by two spaces. The server SHALL read the text of open buffers before it is saved. A `date` that is not a `yyyy-MM-dd` day SHALL get an error.
+The `initialize` response SHALL list `lsg.scheduledDeadlines` in `executeCommandProvider.commands`. The command SHALL take no argument, or an object whose `date` is a `yyyy-MM-dd` day, and SHALL answer with the index's list for that day, or for the server's local date without one. Each item SHALL hold the `uri` of the block's file, the `range` of the block's first line from its bullet to the line's end, and a `text` made of the first line after the bullet and each planning date as written, separated by two spaces. The server SHALL read the text of open buffers before it is saved. An argument that is not an object, and a `date` that is not a `yyyy-MM-dd` day, SHALL get an error.
 
 #### Scenario: Read the capability
 
