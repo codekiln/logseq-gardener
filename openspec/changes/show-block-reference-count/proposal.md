@@ -1,6 +1,6 @@
 ## Why
 
-In Logseq 0.10.15 a block that other blocks reference shows how many at its right, and a click on the number lists them ([`block-refs-count` in block.cljs](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/block.cljs#L2378-L2393)). In LazyVim with `lsg`, you learn that a block is referenced only by putting the cursor on its `id::` value and pressing `K`, so a block you are about to change or delete gives no sign that other pages depend on it ([Issue #1349](https://github.com/codekiln/logseq-gardener/issues/1349)).
+In Logseq 0.10.15 a block that other blocks reference shows how many at its right, and a click on the number lists them ([`block-refs-count` in block.cljs](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/block.cljs#L2378-L2393)). In LazyVim with `lsg`, you learn that a block is referenced only from `K`'s popup, on the block's `id::` value or on a reference to it, so a block you are about to change or delete gives no sign that other pages depend on it ([Issue #1349](https://github.com/codekiln/logseq-gardener/issues/1349)).
 
 ## What Changes
 

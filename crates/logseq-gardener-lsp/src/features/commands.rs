@@ -11,8 +11,8 @@
 //! or takes away their heading. `lsg.unlinkedReferences`
 //! answers with the blocks of other pages that name a page without linking it.
 //! `lsg.blockReferences` answers with every reference and embed of a block, as its code lens
-//! counts them. `lsg.namespacePages` answers with the pages under a page, as its code lens counts them,
-//! and `lsg.namespace` with a page's parent and the pages one level under it.
+//! counts them. `lsg.namespacePages` answers with the pages under a page, as its code lens
+//! counts them, and `lsg.namespace` with a page's parent and the pages one level under it.
 //! `lsg.namespaceFiles` answers with the files of a page and every page under it, for a
 //! search of one namespace's text.
 //! `lsg.openPage` shows a page by its name, an alias or the file Logseq would create for

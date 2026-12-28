@@ -45,10 +45,21 @@ pub(crate) fn code_lens(server: &mut Server, params: CodeLensParams) -> Answer<V
     let Some(document) = server.index.document(&path) else {
         return Ok(lenses);
     };
-    for lens in server.index.block_lenses(&path) {
+    // `refresh` keeps the lenses of each open document current after every change.
+    let blocks = match server.lenses.get(&path) {
+        Some(known) => known.clone(),
+        None => server.index.block_lenses(&path),
+    };
+    let source = document.source();
+    for lens in blocks {
+        // Start at the bullet's dash, so Neovim draws the count over the bullet of a nested
+        // block.
+        let indent = source[lens.block_start..]
+            .find(|character: char| character != ' ' && character != '\t')
+            .unwrap_or(0);
         let start = server
             .encoding
-            .position(document.source(), &document.lines, lens.block_start);
+            .position(source, &document.lines, lens.block_start + indent);
         let noun = if lens.blocks == 1 {
             "reference"
         } else {

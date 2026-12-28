@@ -254,3 +254,23 @@ fn an_unsaved_reference_changes_the_count_and_asks_for_lenses_again() {
     assert_eq!(block_lenses(&mut client, &target)[0].0, "3 references");
     assert_eq!(client.shutdown().code(), Some(0));
 }
+
+#[test]
+fn the_lens_of_a_nested_block_starts_at_its_bullet() {
+    let garden = Garden::empty();
+    garden.write("logseq/config.edn", "{}\n");
+    garden.write(
+        "pages/Target.md",
+        &format!("- Parent\n\t- Child\n\t  id:: {TARGET}\n"),
+    );
+    garden.write("pages/Uses.md", &format!("- (({TARGET}))\n"));
+    let mut client = Client::start(&garden, Options::default());
+    let answer = lenses(&mut client, &garden.uri("pages/Target.md"));
+    assert_eq!(
+        answer[0]["range"]["start"],
+        json!({"line": 1, "character": 1}),
+        "{answer}"
+    );
+    assert_eq!(answer[0]["command"]["title"], "1 reference");
+    assert_eq!(client.shutdown().code(), Some(0));
+}

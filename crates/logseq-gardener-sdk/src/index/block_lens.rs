@@ -4,11 +4,11 @@
 //! Logseq counts `:block/_refs`, the blocks that reference the block, so a block that writes
 //! the reference twice counts once.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 
-use super::GardenIndex;
-use crate::outline::Outline;
+use super::{GardenIndex, IndexedDocument};
+use crate::ast::Block;
 
 /// A block that other blocks reference.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -21,26 +21,44 @@ pub struct BlockLens {
     pub blocks: usize,
 }
 
+/// Where each bullet of a document starts, in source order.
+fn bullet_starts(document: &IndexedDocument) -> Vec<usize> {
+    let mut starts: Vec<usize> = document
+        .document
+        .parsed
+        .blocks
+        .iter()
+        .filter_map(|block| match block {
+            Block::Bullet {
+                span: Some(span), ..
+            } => Some(span.0),
+            _ => None,
+        })
+        .collect();
+    starts.sort_unstable();
+    starts
+}
+
 impl GardenIndex {
     /// How many blocks hold a block reference or block embed of `id`. The page properties
     /// before a page's first bullet count as one block.
     pub fn referencing_blocks(&self, id: &str) -> usize {
+        self.count_referencing_blocks(id, &mut HashMap::new())
+    }
+
+    /// [`Self::referencing_blocks`], reading the bullets of each document once for all the
+    /// ids counted with the same `starts`.
+    fn count_referencing_blocks<'a>(
+        &'a self,
+        id: &str,
+        starts: &mut HashMap<&'a Path, Vec<usize>>,
+    ) -> usize {
         let mut blocks: BTreeSet<(PathBuf, Option<usize>)> = BTreeSet::new();
-        let mut starts: Option<(PathBuf, Vec<usize>)> = None;
         for (document, occurrence) in self.occurrences_of_block(id) {
             let path = document.path();
-            if starts.as_ref().is_none_or(|(known, _)| known != path) {
-                let mut found: Vec<usize> = Outline::from_blocks(&document.document.parsed.blocks)
-                    .blocks
-                    .iter()
-                    .filter_map(|block| block.start)
-                    .collect();
-                found.sort_unstable();
-                starts = Some((path.to_path_buf(), found));
-            }
-            let Some((_, bullets)) = starts.as_ref() else {
-                continue;
-            };
+            let bullets = starts
+                .entry(path)
+                .or_insert_with(|| bullet_starts(document));
             let before = bullets.partition_point(|start| *start <= occurrence.range.start);
             let block = before.checked_sub(1).map(|index| bullets[index]);
             blocks.insert((path.to_path_buf(), block));
@@ -55,6 +73,7 @@ impl GardenIndex {
         let Some(document) = self.document(path) else {
             return Vec::new();
         };
+        let mut starts = HashMap::new();
         let mut lenses: Vec<BlockLens> = document
             .block_ids
             .iter()
@@ -64,7 +83,7 @@ impl GardenIndex {
                 })
             })
             .filter_map(|site| {
-                let blocks = self.referencing_blocks(&site.id);
+                let blocks = self.count_referencing_blocks(&site.id, &mut starts);
                 (blocks > 0).then(|| BlockLens {
                     id: site.id.clone(),
                     block_start: site.block_start,

@@ -430,7 +430,11 @@ function M.block_references(id, bufnr)
     command = "lsg.blockReferences",
     arguments = { id },
   }, function(err, result)
-    if err or not result then
+    if err then
+      vim.notify(("lsg lsp could not list the references: %s"):format(err.message), vim.log.levels.ERROR)
+      return
+    end
+    if not result then
       return
     end
     if #result == 0 then

@@ -6,7 +6,7 @@ Logseq 0.10.15 draws the number of blocks that reference a block at the block's 
 
 **Goals:**
 
-- Show the count on every referenced block without moving the cursor, the way LazyVim users already see lenses.
+- Show the count on every referenced block without moving the cursor.
 - List the references from the count in one step.
 - Keep the count right while other buffers change.
 
@@ -17,7 +17,7 @@ Logseq 0.10.15 draws the number of blocks that reference a block at the block's 
 
 ## Decisions
 
-**A code lens, not an inlay hint.** The count belongs to a whole block and runs an action when chosen, which is what a code lens is: LazyVim draws it and runs it with `<leader>cc`. An inlay hint sits inside a line and runs nothing. This follows the "a display" and "a references panel" rows of [Turn a Logseq feature into idiomatic LazyVim](../../../.rulesync/rules/logseq-to-lazyvim.md), and reuses the `codelens` option and the `lsg_codelens` switch people already have.
+**A code lens, not an inlay hint.** The count belongs to a whole block and runs an action when chosen, which is what a code lens is: the plugin turns code lenses on, and LazyVim runs one with `<leader>cc`. An inlay hint sits inside a line and runs nothing. This follows the "the right sidebar or a references panel" row of [Turn a Logseq feature into idiomatic LazyVim](../../../.rulesync/rules/logseq-to-lazyvim.md), and reuses the `codelens` option and the `lsg_codelens` switch people already have.
 
 **Count blocks, not places.** Logseq counts `:block/_refs`, the blocks that reference the block, so a block that writes `((id))` twice counts once. `K`'s count today counts places; it moves to blocks too, so the two numbers agree. The list still shows each place, as `gr` does.
 
@@ -27,5 +27,5 @@ Logseq 0.10.15 draws the number of blocks that reference a block at the block's 
 
 ## Risks / Trade-offs
 
-- [A large page with many referenced blocks] → The count reads only the documents that reference each id, through the index's map from block id to documents, and finds each reference's block from the parsed bullets once per document.
-- [Neovim draws lenses above or at the end of the line depending on version] → Both show the count on the block; the How-To says to look for it on the block's line.
+- [A large page with many referenced blocks] → The count reads only the documents that reference each id, through the index's map from block id to documents. It reads each referencing document's bullet starts once for all the ids of the page, and a lens request for an open page reuses the lenses the last refresh found.
+- [Neovim 0.12 draws a lens on a line of its own above the block, so a page with many referenced blocks grows taller] → The block's own text does not move, and `lsg_codelens` or the `codelens` option turns the counts off.

@@ -80,8 +80,8 @@ M.defaults = {
   fold = true,
   -- Show a referenced block's text after the reference.
   inlay_hints = true,
-  -- Show the count of pages under a namespace page on its first line, and how many blocks
-  -- reference a block on a line above it.
+  -- Show the count of pages under a namespace page on its first line, and, on a line above each
+  -- block that other blocks reference, how many blocks reference it.
   codelens = true,
   -- Show the page's full name on the window's top line (`winbar`), shortened from the front in a
   -- narrow window. A top line that another plugin set stays as it is.
