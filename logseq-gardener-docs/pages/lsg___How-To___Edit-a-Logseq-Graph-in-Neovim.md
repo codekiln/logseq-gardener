@@ -100,6 +100,7 @@ see-also:: [[lsg/Ref/Command-Line]], [[lsg/Ref/Language-Server/Performance]], [[
 			- In Neovim, `:help lsg-keys` lists each key with its name, such as `journal_today` for `\jj`. These options are on unless you turn them off, and `cmd` names the command that starts the server:
 				- `fold`: fold by block, close the blocks that write `collapsed:: true` when a page opens, and write or remove that line when a fold key closes or opens a block;
 				- `inlay_hints`: show a referenced block's text after the reference;
+				- `embeds`: show the block and the children of each block embed under the embed's line, behind a heavy bar `┃`, as Logseq shows an embed in place. Embeds inside it get a frame of their own, down to Logseq's depth limit. The lines are drawn on the screen and aren't in the file, so the cursor skips them; `gd` on the embed opens the block. `<Space>uM`, M for macro, hides them and shows them again. With the option or the switch off, the block's first line shows in grey after the embed instead, while `inlay_hints` is on;
 				- `codelens`: show the count of pages under a namespace page on its first line, and, on a line above each block that other blocks reference, how many blocks reference it;
 				- `highlight`: give highlighted text, `^^text^^` or `==text==`, Logseq's yellow background;
 				- `winbar`: show the page's full name, such as `lsg / How-To / Run-a-Release`, on the window's top line while you scroll. A narrow window drops the first parts of the name and keeps the page's own name. A top line that another plugin set stays as it is. `<Space>uB`, B for breadcrumb, turns it off and on;
@@ -115,7 +116,7 @@ see-also:: [[lsg/Ref/Command-Line]], [[lsg/Ref/Language-Server/Performance]], [[
 				- `exclude_markdown_tools`: keep Marksman and LazyVim's markdownlint linter out of a Logseq graph, a folder that holds `logseq/config.edn`, where they report Logseq's own Markdown as errors. Markdown files outside a Logseq graph, such as an Obsidian vault, keep both.
 				- `cmd`: the command that starts the server, `{ "lsg", "lsp" }` by default.
 			- Turn the line through finished tasks, Logseq's highlights and the counts of pages and references off and on while you work, the way LazyVim's `<leader>u` keys turn spelling or wrapping off and on. In a Logseq graph buffer, `<leader>uX` turns the line through finished tasks off and on, `<leader>uH` does the same for Logseq's highlights, and `<leader>uP`, P for page, turns lining up tables on save off and on. The counts have no key until you set `toggle_codelens` in `keys`. With snacks.nvim, which LazyVim installs, which-key shows whether each switch is on.
-				- snacks.nvim names these switches `lsg_strikethrough`, `lsg_highlight`, `lsg_format` and `lsg_codelens`. Zen mode, `<leader>uz` in LazyVim, sets each switch you list in its `toggles` table while Zen is open, and puts it back when Zen closes. For a quieter page while you write:
+				- snacks.nvim names these switches `lsg_strikethrough`, `lsg_highlight`, `lsg_format`, `lsg_embeds` and `lsg_codelens`. Zen mode, `<leader>uz` in LazyVim, sets each switch you list in its `toggles` table while Zen is open, and puts it back when Zen closes. For a quieter page while you write:
 				- ```lua
 				  {
 				    "folke/snacks.nvim",
@@ -248,7 +249,7 @@ see-also:: [[lsg/Ref/Command-Line]], [[lsg/Ref/Language-Server/Performance]], [[
 			- Press `\P` to start the name in the current page's namespace. On `LazyVim/Log/26/12/05-Sat` it types `:Lsg page LazyVim/Log/26/12/`, ready for `06-Sun`.
 			- The command needs the server, so open a page of the graph before you run it. It works the same for a graph in a folder of a repository, such as `docs/graph/`, because the server's root is the folder that holds `logseq/config.edn`.
 		- ### 14. Read a block reference in place
-			- Logseq shows a block reference as the text of the block. The server gives Neovim an inlay hint after each `((uuid))` and each `{{embed ((uuid))}}`: the first line of the referenced block, which Neovim draws as virtual text after the reference. The plugin turns the hints on in a graph.
+			- Logseq shows a block reference as the text of the block. The server gives Neovim an inlay hint after each `((uuid))`: the first line of the referenced block, which Neovim draws as virtual text after the reference. The plugin turns the hints on in a graph. An embed, `{{embed ((uuid))}}`, shows the whole block and its children under the embed's line instead; the `embeds` option in step 4 says how.
 			- After `((66f1a2b0-0000-4000-8000-000000000001))`, Neovim then shows `An apple is red or green.`, the first line of the block with that id. The file stays as written.
 			- A hint shows a heading without its `#` marks and stops after 60 characters with `…`. A reference to an id that no block writes gets a diagnostic and no hint.
 			- A hint follows the referenced block. When the block changes in another buffer, or in its file through Logseq or git, the server asks Neovim to fetch the hints again, and the hint in a visible window shows the new text.

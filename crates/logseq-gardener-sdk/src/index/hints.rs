@@ -15,6 +15,8 @@ pub struct BlockHint {
     pub offset: usize,
     /// The id the reference writes, in lower case.
     pub id: String,
+    /// Whether the hint follows a block embed rather than a block reference.
+    pub embed: bool,
     /// The first line of the block that holds text, without a heading's `#` marks, and
     /// shortened to [`HINT_CHARACTERS`] characters with `…` after them.
     pub text: String,
@@ -68,6 +70,7 @@ impl GardenIndex {
                 Some(BlockHint {
                     offset: occurrence.range.end,
                     id: id.clone(),
+                    embed: occurrence.kind == OccurrenceKind::BlockEmbed,
                     text,
                 })
             })

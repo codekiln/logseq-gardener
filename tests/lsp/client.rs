@@ -212,6 +212,8 @@ pub struct Options {
     pub snippets: bool,
     /// Show code actions that cannot run, with `codeAction.disabledSupport`.
     pub disabled_actions: bool,
+    /// Draw block embeds from `lsg/blockEmbeds`, with `experimental.lsgBlockEmbeds`.
+    pub draws_embeds: bool,
 }
 
 impl Default for Options {
@@ -227,6 +229,7 @@ impl Default for Options {
             refreshes_tokens: true,
             snippets: false,
             disabled_actions: false,
+            draws_embeds: false,
         }
     }
 }
@@ -385,6 +388,7 @@ impl Client {
                             "resourceOperations": operations,
                         },
                     },
+                    "experimental": {"lsgBlockEmbeds": options.draws_embeds},
                 },
             }),
         )
