@@ -39,12 +39,13 @@ The repository root SHALL be a Neovim plugin: `lua/lsg/` holds its modules, `plu
 
 ### Requirement: The Lsg command
 
-`:Lsg` SHALL take the subcommands `journal`, `page`, `hierarchy`, `unlinked`, `status`, `ref`, `embed`, `task`, `done`, `switch`, `priority`, `heading`, `image`, `preview`, `zoom` and `name`, and `:Lsg <Tab>` SHALL list them. `:Lsg` SHALL take a line range, which only `ref`, `embed`, `task`, `done`, `switch`, `priority` and `heading` use. Each SHALL run its server command in the current buffer's `logseq_gardener` client:
+`:Lsg` SHALL take the subcommands `journal`, `page`, `hierarchy`, `unlinked`, `status`, `ref`, `embed`, `task`, `done`, `switch`, `priority`, `heading`, `image`, `preview`, `zoom`, `name` and `move`, and `:Lsg <Tab>` SHALL list them. `:Lsg` SHALL take a line range, which only `ref`, `embed`, `task`, `done`, `switch`, `priority`, `heading` and `move` use. Each SHALL run its server command in the current buffer's `logseq_gardener` client:
 
 - `journal [day]` runs `lsg.openJournal` with the day, `today` when none is given, and the current buffer's URI. The day is `today`, `tomorrow`, `yesterday`, `next`, `previous` or a date.
 - `page [name]` runs `lsg.openPage` with the name. With no name, it types `:Lsg page ` on the command line, as `<localleader>p` does, and the person types the name there. The command line completes names with the server's `lsg.pageNames` answer for the text typed so far.
 - `hierarchy` runs `lsg.namespace` with the current buffer, offers the page's parent and the pages directly under it with `vim.ui.select`, as the requirement "Walk the page's namespace" says, and opens the page picked.
 - `name` copies the current page's full title, as the requirement "Copy the page's full name" says.
+- `move [page]` runs `lsg.moveBlocks` with the page, at the cursor or with a line range, as `Move a block to another page` says. With no page, it types `:Lsg move ` on the command line, keeping the range, and the command line completes page names as it does for `page`.
 - `status` sends `lsg/status` and shows the Logseq graph root, the number of pages and the server's version.
 - `unlinked` runs `lsg.unlinkedReferences` with the current buffer's URI and puts the answer in the quickfix list, or says there are none.
 - `ref` and `embed` run `lsg.blockReference` at the cursor, or with a line range, and put the reference, or the embed, in the unnamed register and the system clipboard. For a range, the unnamed register holds the references as whole lines and the embeds as characters.
@@ -72,7 +73,7 @@ Any other subcommand in a buffer with no `logseq_gardener` client SHALL say so a
 #### Scenario: Complete the subcommands
 
 - **WHEN** a user types `:Lsg ` and presses Tab
-- **THEN** the completion lists `journal`, `page`, `hierarchy`, `unlinked`, `status`, `ref`, `embed`, `task`, `done`, `switch`, `priority`, `heading`, `image`, `preview`, `zoom` and `name`
+- **THEN** the completion lists `journal`, `page`, `hierarchy`, `unlinked`, `status`, `ref`, `embed`, `task`, `done`, `switch`, `priority`, `heading`, `image`, `preview`, `zoom`, `name` and `move`
 
 #### Scenario: Outside a Logseq graph
 
@@ -100,6 +101,7 @@ When the `logseq_gardener` client attaches to a buffer, the plugin SHALL set the
 | `<localleader>h` | normal | `:Lsg hierarchy` |
 | `<localleader>yp` | normal | `:Lsg name` |
 | `<leader>uB` | normal | the `lsg_winbar` switch |
+| `<leader>uR` | normal | the `lsg_picker_names` switch |
 | `<localleader>u` | normal | `:Lsg unlinked` |
 | `<localleader>yr` | normal, visual | `:Lsg ref` |
 | `<localleader>ye` | normal, visual | `:Lsg embed` |
@@ -116,10 +118,11 @@ When the `logseq_gardener` client attaches to a buffer, the plugin SHALL set the
 | `<localleader>v` | normal | `:Lsg preview` |
 | `<localleader>z` | normal | `:Lsg zoom` |
 | `<localleader>Z` | normal | `:Lsg zoom out` |
+| `<localleader>m` | normal, visual | types `:Lsg move `, with the selection's range in visual mode |
 
 When which-key is installed, the plugin SHALL name the group at `<localleader>` `logseq` and the group at `<localleader>j` `journal` and the group at `<localleader>y` `copy` in that buffer. The description of `<localleader>t` SHALL name the task markers of both of Logseq's workflows, `TODO` or `LATER`, `DOING` or `NOW`, and `DONE`, so it is true whichever workflow `:preferred-workflow` sets and a search for "todo" or "task" in LazyVim's keymap picker finds the key. The option `keys` SHALL map each action name to a key, and `false` SHALL leave that key unset. A buffer without the client SHALL have none of these keys.
 
-In visual mode, `<localleader>yr`, `<localleader>ye`, `<localleader>d`, `<localleader>T` and `<localleader>H` SHALL act on the lines of the selection, as `<localleader>t` does.
+In visual mode, `<localleader>yr`, `<localleader>ye`, `<localleader>d`, `<localleader>T`, `<localleader>H` and `<localleader>m` SHALL act on the lines of the selection, as `<localleader>t` does.
 
 #### Scenario: Keys in a Logseq page
 
@@ -1323,3 +1326,64 @@ In a window that shows a Logseq graph buffer with a title, the plugin SHALL set 
 
 - **WHEN** the user selects three `DOING` blocks with `V2j` and types `\T`
 - **THEN** each of the three blocks reads `TODO`
+
+### Requirement: Move a block to another page
+
+`:Lsg move {page}`, at the cursor or with a line range, SHALL run `lsg.moveBlocks` with the page, so the block under the cursor, or each block of the range, goes with its children to the end of that page, as `Move blocks to another page` of `language-server` says. Both pages SHALL change in Neovim without being saved, as a rename with `<Space>cr` changes them, so `:wall` saves them and `u` in each page undoes its half of the move. After the move Neovim SHALL show the answer's title. A refusal SHALL show the server's warning and change nothing.
+
+`<localleader>m`, m for move, SHALL type `:Lsg move ` on the command line in normal mode, and `:'<,'>Lsg move ` in visual mode, so the person types or completes the page name and presses Enter.
+
+#### Scenario: Move a block with the key
+
+- **WHEN** the cursor is on `- Peel four` in the fixture's `pages/Recipes.md`, the user types `\m`, then `Fruit` and Enter
+- **THEN** the buffer of `pages/Recipes.md` no longer holds `- Peel four`, the buffer of `pages/Fruit.md` ends with it, and `:wall` writes both files
+
+#### Scenario: Move a selection to a new page
+
+- **WHEN** the user selects `- Pear tart` and `- Ideas` with `V`, types `\m`, then `Kitchen/Later` and Enter
+- **THEN** a buffer for `pages/Kitchen___Later.md` holds both blocks with their children, and `pages/Recipes.md` keeps only `- Apple cake` and its children
+
+#### Scenario: Complete the page name
+
+- **WHEN** the user types `:Lsg move Fr` and presses Tab
+- **THEN** the completion offers `Fruit`
+
+### Requirement: Show page names in pickers and the quickfix list
+
+When `picker_names` is on, its default, each row of a snacks.nvim picker whose file is a page or journal of a garden that a running `logseq_gardener` client serves SHALL show the page's title from `lsg.pageTitles` in place of the file's path, and keep the icon, line, column and text that snacks.nvim draws around it. A title wider than the row's room SHALL lose namespace parts from the front, shown as `…/`, and keep the page's own name whole. The preview of such a row SHALL be titled with the file's path relative to the working folder. Every other row SHALL look as snacks.nvim and the user's config make it.
+
+When the user's config leaves `'quickfixtextfunc'` empty, the plugin SHALL set it, so each quickfix or location list entry in such a garden shows `title|line col N| text`, and every other entry keeps Neovim's own format.
+
+`require("lsg").setup({ picker_names = false })`, and the `Snacks.toggle` with id `lsg_picker_names` on `<leader>uR` in a garden buffer, SHALL turn the names off, and the rows show paths. Without snacks.nvim, `<leader>uR` SHALL flip the setting and say so.
+
+The title is the one Logseq 0.10.15 shows for the page in its Linked References ([`reference.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/reference.cljs#L190-L245)). For the page cases of `.claude/rules/logseq-parity.md`: a page with a file shows its title; an alias, a page that only links, tags or property values name, and a namespace parent with no file have no file, so no row points to them; a journal with a file shows its title in the graph's format, and one without a file has no row; a page written in another letter case shows its file's title; a page with `public:: false` is still a page in the app and shows its title; a file in a folder that `:hidden` in `logseq/config.edn` names is no page in Logseq, so its row keeps its path; the pages Logseq creates in every graph and for property keys have no file unless the graph writes one.
+
+#### Scenario: References list pages by name
+
+- **WHEN** LazyVim opens `pages/Recipes.md` of the fixture garden, with `pages/lemon-notes.md` titled `Fruit/Citrus/Lemon/Notes on Lemons and Limes From the Market` linking `[[Fruit/Apple]]`, and the user presses `gr` on `[[Fruit/Apple]]`
+- **THEN** the rows start with `Recipes:`, `Fruit:`, `Jan 2nd, 2026:` and `Fruit/Citrus/Lemon/Notes on Lemons and Limes From the Market:`, and no row shows `.md`
+
+#### Scenario: A narrow row keeps the page's own name
+
+- **WHEN** the row for `pages/lemon-notes.md` has less room than its title
+- **THEN** it starts with `…/Notes on Lemons and Limes From the Market`
+
+#### Scenario: The preview shows the path
+
+- **WHEN** the first row is selected
+- **THEN** the preview's title is the row's file path, such as `journals/2026_01_02.md`
+
+#### Scenario: A file outside the garden keeps its path
+
+- **WHEN** a picker lists a Markdown file in the folder above the garden
+- **THEN** its row shows the file's path
+
+#### Scenario: The quickfix list shows page names
+
+- **WHEN** the quickfix list holds an entry at line 1, column 3 of `pages/Fruit___Apple.md`, one at line 4 of `journals/2026_01_02.md` and one in a file outside the garden
+- **THEN** the quickfix window shows `Fruit/Apple|1 col 3| An apple`, `Jan 2nd, 2026|4| TODO buy more` and the third entry's path
+
+#### Scenario: Turn the names off
+
+- **WHEN** the user presses `<leader>uR` in a garden buffer and then `gr`
+- **THEN** the rows show file paths, and a second `<leader>uR` shows names again

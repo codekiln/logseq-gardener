@@ -127,25 +127,47 @@ function M.page(name)
   end
 end
 
+-- The clients still reading the garden, by id. The server answers nothing until it has read every
+-- page, so while a client is listed here `page_names` answers at once with no names.
+local reading = {}
+
 -- The server's answer to `lsg.pageNames`: `names` that complete `typed`, and with `bufnr` the
--- `namespace` of that buffer's page, such as `Fruit/` for `Fruit/Apple`.
+-- `namespace` of that buffer's page, such as `Fruit/` for `Fruit/Apple`. Neovim waits for the
+-- answer, since command-line completion asks for its list and waits. When the server takes longer
+-- than half a second, as it does while it reads a large garden, the answer is empty, and one
+-- notice says why until the server answers again.
 ---@param typed string
 ---@param bufnr? integer
 ---@return { names: string[]?, namespace: string? }
 function M.page_names(typed, bufnr)
   local client = server.client(bufnr) or vim.lsp.get_clients({ name = server.name })[1]
-  if not client or not server.offers(client, "lsg.pageNames") then
+  if not client or not server.offers(client, "lsg.pageNames") or reading[client.id] then
     return {}
   end
   local argument = { typed = typed }
   if bufnr then
     argument.textDocument = { uri = vim.uri_from_bufnr(bufnr) }
   end
-  local response = client:request_sync("workspace/executeCommand", {
-    command = "lsg.pageNames",
-    arguments = { argument },
-  }, 2000, bufnr or 0)
-  return response and response.result or {}
+  local params = { command = "lsg.pageNames", arguments = { argument } }
+  local response, err = client:request_sync("workspace/executeCommand", params, 500, bufnr or 0)
+  if err == "timeout" then
+    reading[client.id] = true
+    vim.notify("lsg is still reading the garden. Page names come once it has read every page.", vim.log.levels.INFO)
+    -- The server answers in the order it was asked, so this answer comes once it has read the garden.
+    client:request("workspace/executeCommand", params, function()
+      reading[client.id] = nil
+    end, bufnr or 0)
+    return {}
+  end
+  -- Ctrl-C while Neovim waits needs no message.
+  if err == "interrupted" then
+    return {}
+  end
+  if not response or response.err then
+    vim.notify(response and response.err.message or tostring(err), vim.log.levels.WARN)
+    return {}
+  end
+  return response.result or {}
 end
 
 -- Completes the last word of a page name. Neovim replaces only that word, while the server
@@ -164,10 +186,26 @@ local function complete_name(word, typed)
   return items
 end
 
+-- The namespace of the buffer's page, such as `Fruit/` for `Fruit/Apple`, or an empty string for
+-- a page outside any namespace or a journal. It asks the server nothing: it takes the title that
+-- `lsg lsp` gave the top line of the window, and until the server has answered, the title that
+-- the page's `title::` or file name gives.
+---@param bufnr integer
+---@return string
+function M.page_namespace(bufnr)
+  local title = vim.b[bufnr].lsg_title
+  if type(title) ~= "string" then
+    if vim.fn.fnamemodify(vim.api.nvim_buf_get_name(bufnr), ":h:t") == "journals" then
+      return ""
+    end
+    title = require("lsg.title").page_title(bufnr)
+  end
+  return title:match("^(.*/)") or ""
+end
+
 -- Starts `:Lsg page ` on the command line with the current page's namespace typed.
 function M.page_beside()
-  local namespace = M.page_names("", vim.api.nvim_get_current_buf()).namespace or ""
-  vim.api.nvim_feedkeys(":Lsg page " .. namespace, "n", false)
+  vim.api.nvim_feedkeys(":Lsg page " .. M.page_namespace(vim.api.nvim_get_current_buf()), "n", false)
 end
 
 -- Asks the server for a page's name, parent and children with `lsg.namespace`, and calls
@@ -641,6 +679,39 @@ end
 local days = { "today", "tomorrow", "yesterday", "next", "previous" }
 
 -- Each subcommand: what it runs with the command's arguments, and what completes its argument.
+-- Moves the block at the cursor, or each block of a line range, with its children, to the end of
+-- the page `name` names, as dragging a bullet onto another page does in Logseq. Both pages change
+-- without being saved, as a rename does, and `:wall` saves them. Without a name, types
+-- `:Lsg move ` on the command line, keeping the range, where the page names complete.
+---@param name? string
+function M.move(name, range, line1, line2)
+  local bufnr = vim.api.nvim_get_current_buf()
+  local client = client_for(bufnr, "lsg.moveBlocks")
+  if not client then
+    return
+  end
+  if not name or vim.trim(name) == "" then
+    local lines = (range and range > 0) and ("%d,%d"):format(line1, line2) or ""
+    vim.api.nvim_feedkeys(":" .. lines .. "Lsg move ", "n", false)
+    return
+  end
+  local argument = block_argument(client, range, line1, line2)
+  argument.page = vim.trim(name)
+  client:request("workspace/executeCommand", { command = "lsg.moveBlocks", arguments = { argument } }, function(err)
+    -- The server shows its own warning for a refusal; this covers the other errors.
+    if err and not err.message:find("moved no block", 1, true) then
+      vim.notify(err.message, vim.log.levels.WARN)
+    end
+  end, bufnr)
+end
+
+-- The move key: types `:Lsg move ` on the command line, and `:'<,'>Lsg move ` in visual mode,
+-- where `:` adds the selection's range. The keys go before any typed after the key, so a page name
+-- typed quickly lands after them.
+function M.move_key()
+  vim.api.nvim_feedkeys(":Lsg move ", "ni", false)
+end
+
 M.subcommands = {
   journal = {
     run = function(args)
@@ -745,6 +816,11 @@ M.subcommands = {
       return require("lsg.tutorial").lessons()
     end,
   },
+  move = {
+    run = function(args, opts)
+      M.move(table.concat(args, " "), opts.range, opts.line1, opts.line2)
+    end,
+  },
   priority = {
     run = function(args, opts)
       M.priority(args[1], opts.range, opts.line1, opts.line2)
@@ -755,7 +831,7 @@ M.subcommands = {
   },
 }
 
-M.order = { "journal", "page", "hierarchy", "search", "unlinked", "status", "ref", "embed", "replace", "task", "done", "switch", "priority", "heading", "split", "link", "image", "cards", "preview", "zoom", "name", "tutorial" }
+M.order = { "journal", "page", "hierarchy", "search", "unlinked", "status", "ref", "embed", "replace", "task", "done", "switch", "priority", "heading", "split", "link", "image", "cards", "preview", "zoom", "name", "move", "tutorial" }
 
 -- Runs `:Lsg`.
 function M.run(opts)
@@ -796,7 +872,7 @@ function M.complete_items(arg_lead, cmdline)
       return vim.startswith(name, arg_lead)
     end, M.order)
   end
-  if words[1] == "page" or words[1] == "search" then
+  if words[1] == "page" or words[1] == "search" or words[1] == "move" then
     return complete_name(arg_lead, cmdline:match("^.-%f[%w]Lsg!?%s+%a+%s+(.*)$") or "")
   end
   local sub = M.subcommands[words[1]]

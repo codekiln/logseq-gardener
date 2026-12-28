@@ -37,6 +37,7 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Tutorial/Neovim/L
 		  | Pick this page's parent or a page under it | [`\h`]([[lsg/Keymap/Backslash-h]]), h for hierarchy | Hierarchy |
 		  | Copy this page's full name | [`\yp`]([[lsg/Keymap/Backslash-yp]]), yank page | |
 		  | Turn the page's name on the window's top line off or on | [`<Space>uB`]([[lsg/Keymap/Space-u-Shift-b]]), B for breadcrumb | Page title |
+		  | Show file paths, or page names again, in the rows of pickers and the quickfix list | [`<Space>uR`]([[lsg/Keymap/Space-u-Shift-r]]), R for rows | Page names in Linked References |
 		  | List this page's unlinked references | [`\u`]([[lsg/Keymap/Backslash-u]]), then [`]q`]([[lsg/Keymap/RightBracket-q]]) and [`[q`]([[lsg/Keymap/LeftBracket-q]]) | Unlinked references |
 		  | Open the linked page under the cursor in a split | `Ctrl-w ]` | Shift-click a link |
 		  | View this page in a browser, as the published site shows it | [`\v`]([[lsg/Keymap/Backslash-v]]) | |
@@ -87,7 +88,7 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Tutorial/Neovim/L
 		  | Replace the block reference under the cursor with the block's text | [`\rt`]([[lsg/Keymap/Backslash-rt]]) | `Ctrl-Shift-r`, or Replace with text |
 		  | Replace the block reference under the cursor with an embed | [`\re`]([[lsg/Keymap/Backslash-re]]) | Replace with embed |
 		  | Move a block, or each block of a selection, to its next task state | [`\t`]([[lsg/Keymap/Backslash-t]]) | `Ctrl-Enter` |
-		  | Mark a task done, or open a done task again | [`\d`]([[lsg/Keymap/Backslash-d]]) | A click on the checkbox |
+		  | Mark a task done, or open a done task again; a repeating task moves to its next date | [`\d`]([[lsg/Keymap/Backslash-d]]) | A click on the checkbox |
 		  | Put a started task back to `TODO` or `LATER`, or start it again | [`\T`]([[lsg/Keymap/Backslash-Shift-t]]) | A click on the switch beside the marker |
 		  | Set a block's priority | [`\a`]([[lsg/Keymap/Backslash-a]]), [`\b`]([[lsg/Keymap/Backslash-b]]), [`\c`]([[lsg/Keymap/Backslash-c]]) | `/A` |
 		  | Set a block's heading, or each selected block's | [`\H`]([[lsg/Keymap/Backslash-Shift-h]]), or `2\H` for heading 2 | The bullet's heading menu |
@@ -101,7 +102,7 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Tutorial/Neovim/L
 		  | Add a line to the current block | `Shift-Enter` in insert mode, or `Alt-Enter` | Shift+Enter |
 		  | Indent or outdent a block with its children | [`Tab`]([[lsg/Keymap/Tab]]), [`Shift-Tab`]([[lsg/Keymap/Shift-Tab]]) in insert mode | `Tab`, `Shift-Tab` |
 		  | Move a block with its children down or up | [`Alt-j`]([[lsg/Keymap/Alt-j]]), [`Alt-k`]([[lsg/Keymap/Alt-k]]) | `Mod-Shift-Down`, `Mod-Shift-Up` |
-		  | Continue the block on a new line | Enter, then `Ctrl-u`, in insert mode | `Shift+Enter` |
+		  | Move a block with its children, or the selected blocks, to the end of another page | [`\m`]([[lsg/Keymap/Backslash-m]]) (move), then the page name and Enter; `:wall` saves both pages | Drag the bullet onto a block of the other page |
 		  | Delete, copy or select a block with its children | `daO`, `yaO`, `vaO`, O for outline | `Esc`, then `Backspace`, `Mod-c` or `Shift-Up` |
 		  | Delete, copy or select a block without its children | `diO`, `yiO`, `viO` | |
 		  | Line up a table's columns | Save with `:w`, or `<Space>cf` | |

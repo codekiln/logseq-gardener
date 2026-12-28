@@ -39,8 +39,11 @@ see-also:: [[lsg/How-To/Contribute-a-Change]], [[lsg/Releases]]
 		  | CI `lsp-replay` | On a pull request for which the CI `changes` job prints `true`: `mise run lsp:replay` on the same pinned encode garden commit. The job summary shows what `lsg lsp` misses for the names the latest journals write, and the job uploads the results as JSON. A miss does not fail the job. |
 		  | CI `publication-speed` | On a pull request for which the CI `changes` job prints `true`: cold and warm `lsg publish` builds of a generated Gitpa-sized garden and a pinned encode garden commit, against the recorded publication speed rows. |
 		  | Release | On a pull request: dist's release plan only. On a version tag: `mise run ci`, then every binary archive and the vendor archive, and then the GitHub Release. |
+		  | Main health | After each CI run on `main`: `mise run main:report-ci`, which opens, comments on or closes the `main-broken` issue. |
 		  | Platform builds | Each Monday and on demand: `cargo build --release --locked` on macOS and Windows, the release platforms that CI skips on pull requests. |
-		- `main` requires the `title` and `ci` checks on a branch that is up to date with `main`.
+		- `main` requires the `title` and `ci` checks on the pull request. The pull request does not need to be up to date with `main`, so it merges as soon as its own checks pass and GitHub reports no conflict. [Issue #1335 · Let ready pull requests merge without falling behind main](https://github.com/codekiln/logseq-gardener/issues/1335) records why.
+		- After each CI run on `main`, the Main health workflow opens an issue labelled `main-broken` when CI failed on `main`'s newest commit, and closes the issue when CI passes again. Two pull requests that each passed on their own can break `main` together, and this issue is where a manager finds out.
+		- After each merge into `main`, the Journal conflicts workflow merges `main` into each open pull request whose only conflict is in a docs journal, so the pull request can merge without its author updating it.
 		- When someone pushes again to a pull request, GitHub cancels the CI and Docs site runs for the older push. On a push to `main`, CI runs only its `ci` job, without the benchmarks.
 	- ## Tasks outside mise run ci
 		- `mise run docs:links` requests every web link in `README.md`, including its links to the documentation site, and needs network access.

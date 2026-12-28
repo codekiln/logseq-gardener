@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+#MISE description="Open, update or close the main-broken issue after a CI run on main"
+#USAGE flag "--sha <sha>" required=#true help="Commit the CI run tested"
+#USAGE flag "--conclusion <conclusion>" required=#true help="The run's conclusion, such as success, failure or cancelled"
+#USAGE flag "--run-url <url>" required=#true help="Link to the CI run"
+set -euo pipefail
+
+# Main health runs this after each CI run for a push to main. It acts only on a run for main's
+# newest commit, so a slow run for an older commit can't reopen or close the issue after a newer
+# commit was tested. Needs GH_TOKEN with permission to write issues.
+sha="${usage_sha:?--sha is required}"
+conclusion="${usage_conclusion:?--conclusion is required}"
+run_url="${usage_run_url:?--run-url is required}"
+repo="${GITHUB_REPOSITORY:-$(gh repo view --json nameWithOwner --jq .nameWithOwner)}"
+label=main-broken
+
+case "$conclusion" in
+  success | failure) ;;
+  *)
+    echo "main:report-ci: the run ended $conclusion; no issue changed" >&2
+    exit 0
+    ;;
+esac
+
+newest=$(gh api "repos/$repo/commits/main" --jq .sha)
+if [[ "$newest" != "$sha" ]]; then
+  echo "main:report-ci: $sha is no longer main's newest commit ($newest); no issue changed" >&2
+  exit 0
+fi
+
+commit_url="https://github.com/$repo/commit/$sha"
+open=$(gh issue list --repo "$repo" --label "$label" --state open --limit 1 --json number --jq '.[0].number // empty')
+
+if [[ "$conclusion" == success ]]; then
+  if [[ -n "$open" ]]; then
+    gh issue close "$open" --repo "$repo" --comment "CI passes on main again: [run]($run_url) for [${sha:0:8}]($commit_url)."
+    echo "main:report-ci: closed #$open" >&2
+  else
+    echo "main:report-ci: main passes and no $label issue is open" >&2
+  fi
+  exit 0
+fi
+
+if [[ -n "$open" ]]; then
+  gh issue comment "$open" --repo "$repo" --body "CI still fails on main: [run]($run_url) for [${sha:0:8}]($commit_url)."
+  echo "main:report-ci: commented on #$open" >&2
+  exit 0
+fi
+
+gh label create "$label" --repo "$repo" --color B60205 \
+  --description "CI fails on main; fix before starting new work" --force > /dev/null
+body=$(cat <<BODY
+CI fails on \`main\`: [run]($run_url) for [${sha:0:8}]($commit_url).
+
+Pull requests can merge without being up to date with \`main\`, so two pull requests that each passed on their own may have broken \`main\` together. Fix \`main\` before starting new work. The Main health workflow closes this issue when CI passes on \`main\` again.
+BODY
+)
+gh issue create --repo "$repo" --label "$label" --title "CI fails on main" --body "$body"
+echo "main:report-ci: opened an issue labelled $label" >&2
