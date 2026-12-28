@@ -9,9 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.191](https://github.com/codekiln/logseq-gardener/compare/v0.0.190...v0.0.191) - 2026-12-28
 
-### Fixed
-
-- *(lsp)* rank property keys and values as Logseq's menus do (#1597)
+- Fixed the property key and value menus listing candidates in a different order from Logseq's menus (#1597)
 
 ## [0.0.190](https://github.com/codekiln/logseq-gardener/compare/v0.0.189...v0.0.190) - 2026-12-28
 
