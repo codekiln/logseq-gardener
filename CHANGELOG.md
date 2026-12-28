@@ -7,6 +7,43 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.200](https://github.com/codekiln/logseq-gardener/compare/v0.0.199...v0.0.200) - 2026-12-28
+
+- Added `\jn` and `:Lsg now` to list the tasks of Logseq's NOW and NEXT lists, which Logseq shows below today's journal, in the quickfix list (#1626)
+- Added the whole selected block to the window beside the `((` menu, so blocks that start with the same words can be told apart (#1644)
+- Added putting a URL over selected text with `p`, `P` or the terminal's paste, which makes the text a Markdown link, as Logseq's paste does (#1628)
+- Improved the `((` menu to find a block by words on any of its lines, as Logseq does, leaving out the properties Logseq hides (#1644)
+
+## [0.0.199](https://github.com/codekiln/logseq-gardener/compare/v0.0.198...v0.0.199) - 2026-12-28
+
+- Added `\js` and `:Lsg scheduled` to list the tasks scheduled or due in the coming days in the quickfix list, as Logseq's list on today's journal does (#1612)
+
+## [0.0.198](https://github.com/codekiln/logseq-gardener/compare/v0.0.197...v0.0.198) - 2026-12-28
+
+- Fixed `\P` freezing Neovim and leaving out the namespace when pressed soon after opening a page in a large garden (#1621)
+- Fixed completion after `:Lsg page ` freezing Neovim with no explanation while `lsg` is still reading a large garden: it now says the garden is still being read (#1621)
+
+## [0.0.197](https://github.com/codekiln/logseq-gardener/compare/v0.0.196...v0.0.197) - 2026-12-28
+
+- Fixed letters typed after `[[` showing up late, and the menu narrowing late, on a Logseq graph with many pages (#1631)
+
+## [0.0.196](https://github.com/codekiln/logseq-gardener/compare/v0.0.195...v0.0.196) - 2026-12-28
+
+- Added page names in place of file paths in LazyVim's pickers and the quickfix list on a Logseq garden, such as the rows of `gr`, with the file's path in the preview's title; `<leader>uR` or `picker_names = false` turns them off (#1623)
+
+## [0.0.195](https://github.com/codekiln/logseq-gardener/compare/v0.0.194...v0.0.195) - 2026-12-28
+
+- Fixed opening a garden page in Neovim raising an assertion in `vim.fs.abspath` after Neovim's working folder had been deleted (#1618)
+
+## [0.0.194](https://github.com/codekiln/logseq-gardener/compare/v0.0.193...v0.0.194) - 2026-12-28
+
+- Made `\d` keep a repeating task open and move its date forward, as Logseq's checkbox does (#1606)
+
+## [0.0.193](https://github.com/codekiln/logseq-gardener/compare/v0.0.192...v0.0.193) - 2026-12-28
+
+- Added `\m` and `:Lsg move` to move a block with its children, or the selected blocks, to another page or a new one (#1583)
+- Merge commit '89d3e607392d601f798859aa435f0841f24abfd6' into ghpr-1611-return-flight-rhetoric
+
 ## [0.0.192](https://github.com/codekiln/logseq-gardener/compare/v0.0.191...v0.0.192) - 2026-12-28
 
 - Added `\T` and `:Lsg switch` to put a started task back to `TODO` or `LATER`, or start it again, as a click on Logseq's marker switch does (#1596)
