@@ -363,6 +363,7 @@ Each item SHALL carry:
 - a `filterText` that is the typed text, the text from the start of the context's replaced range to the cursor, so that a client that ranks or filters the items again finds every item an equal match and keeps the order of `sortText`;
 - a `sortText` that orders the items by rank;
 - a `kind`, a description naming the page for an alias and for a block, and the `detail` `today`, `tomorrow` or `yesterday` for a journal offered for that day.
+- for a block, a Markdown `documentation` holding every line of the block without its indentation, its dash and the properties Logseq hides, which a client such as LazyVim's blink.cmp shows beside the menu for the selected item, as Logseq's `((` menu shows each block whole ([`editor.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/editor.cljs#L178-L205)).
 
 The server SHALL return at most 100 items for one request and SHALL set `isIncomplete` to true on every answer with items, so that a client asks again after each keystroke instead of filtering a kept list against an old `filterText`.
 
@@ -410,6 +411,16 @@ The server SHALL return at most 100 items for one request and SHALL set `isIncom
 
 - **WHEN** `mise run lsp:typing` types after `[[`, `#[[`, `#`, `tags::` and `((` in an unsaved page of the encode garden at the commit CI pins, one character at a time, and times the completion request after each keystroke
 - **THEN** the task fails when the 95th percentile of page name requests is over 20 ms or one is over 50 ms, or when the 95th percentile of block requests is over 50 ms or one is over 100 ms
+
+#### Scenario: A block item's documentation
+
+- **WHEN** a client asks for completion after `((blue roof` and the block `- Meeting notes` has the line `We chose the blue roof.` under it
+- **THEN** the item's label is `Meeting notes`, and its documentation is Markdown that reads `Meeting notes` and `We chose the blue roof.` on two lines
+
+#### Scenario: Two blocks that look the same in the menu
+
+- **WHEN** `mise run nvim:lazyvim-check` types `See ((` and the words two blocks share in their first sixty characters, and selects each block in blink.cmp's menu without writing its text into the line
+- **THEN** blink.cmp's documentation window shows the selected block's whole text, which tells the two blocks apart
 
 ### Requirement: Shut down while other messages arrive
 
@@ -2915,6 +2926,30 @@ The `initialize` response SHALL list `lsg.scheduledDeadlines` in `executeCommand
 #### Scenario: An unsaved buffer
 
 - **WHEN** a client opens a buffer, types a task scheduled tomorrow without saving, and runs the command
+- **THEN** the answer holds the task
+
+#### Scenario: A date that is not a day
+
+- **WHEN** a client runs the command with `{"date": "soon"}`
+- **THEN** the server answers with an error
+
+### Requirement: List the NOW and NEXT tasks
+
+The `initialize` response SHALL list `lsg.nowAndNext` in `executeCommandProvider.commands`. The command SHALL take no argument, or an object whose `date` is a `yyyy-MM-dd` day, and SHALL answer with the index's NOW list and then its NEXT list for that day, or for the server's local date without one. Each item SHALL hold the `uri` of the block's file, the `range` of the block's first line from its bullet to the line's end, and a `text` made of the list's name, `NOW` or `NEXT`, a colon, a space and the first line after the bullet. The server SHALL read the text of open buffers before it is saved. An argument that is not an object, and a `date` that is not a `yyyy-MM-dd` day, SHALL get an error.
+
+#### Scenario: Read the capability
+
+- **WHEN** a client reads the `initialize` response
+- **THEN** `executeCommandProvider.commands` holds `lsg.nowAndNext`
+
+#### Scenario: A task in progress and a task for tomorrow
+
+- **WHEN** a client runs `lsg.nowAndNext` with `{"date": "2026-12-28"}`, `journals/2026_12_28.md` holds `- NOW Draft`, and `journals/2026_12_29.md` holds `- TODO Buy milk`
+- **THEN** the answer holds an item with the URI of `journals/2026_12_28.md`, the range of line 0 and the text `NOW: NOW Draft`, and then an item with the URI of `journals/2026_12_29.md` and the text `NEXT: TODO Buy milk`
+
+#### Scenario: An unsaved buffer
+
+- **WHEN** a client opens today's journal, types `- NOW Write` without saving, and runs the command
 - **THEN** the answer holds the task
 
 #### Scenario: A date that is not a day
