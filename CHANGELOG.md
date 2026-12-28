@@ -9,9 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.195](https://github.com/codekiln/logseq-gardener/compare/v0.0.194...v0.0.195) - 2026-12-28
 
-### Fixed
-
-- *(nvim)* open a page after its working folder is deleted (#1618)
+- Fixed opening a garden page in Neovim raising an assertion in `vim.fs.abspath` after Neovim's working folder had been deleted (#1618)
 
 ## [0.0.194](https://github.com/codekiln/logseq-gardener/compare/v0.0.193...v0.0.194) - 2026-12-28
 
