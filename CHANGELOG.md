@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.196](https://github.com/codekiln/logseq-gardener/compare/v0.0.195...v0.0.196) - 2026-12-28
+
+### Added
+
+- *(nvim)* show Logseq page names in LazyVim pickers (#1437) (#1623)
+
 ## [0.0.195](https://github.com/codekiln/logseq-gardener/compare/v0.0.194...v0.0.195) - 2026-12-28
 
 - Fixed opening a garden page in Neovim raising an assertion in `vim.fs.abspath` after Neovim's working folder had been deleted (#1618)
