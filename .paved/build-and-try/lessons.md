@@ -2,6 +2,13 @@
 
 Each entry records what an agent ran into while building or trying `lsg`, newest first. Add yours at the top, in the pull request you are on, with the headings below. `mise run try:doctor` prints the latest entries.
 
+## 2026-12-28 Typing in LazyVim lagged on a large graph while lsg lsp answered in a few milliseconds
+
+- **Symptom:** On logseq-encode-garden, completion after `[[AI/` reached Neovim about 70 ms after each key, while `mise run lsp:typing` timed the server's answer at under 6 ms. Answering cancelled requests sooner in the server changed nothing.
+- **Cause:** Neovim's own main loop was busy. The plugin's `garden_root` listed every file in `pages/` each time blink.cmp asked whether a source was on, several times per keystroke.
+- **Paved way:** When typing lags in `mise run nvim:try`, profile Neovim before you change the server: run `:lua require('jit.p').start('Fl12', '<file>')`, type, then `:lua require('jit.p').stop()`. The report names the Lua functions that held the main loop and who called them.
+- **Link:** [Issue #1294 · Letters typed after `[[AI/` don't appear while the `[[` menu is open on a large garden](https://github.com/codekiln/logseq-gardener/issues/1294)
+
 ## 2026-12-27 nvim:first-session stopped at a different step on each run while the computer was busy
 
 - **Symptom:** Three runs of `mise run nvim:first-session` on the same files stopped in three places: `za on a lesson 05 recall answer didn't change the page`, the same message for lesson 07, and `the cursor's line is:` on a lesson 04 answer line where the task expected the `#card` line. `uptime` showed a load average between 20 and 45, from other agent sessions building at the same time.
