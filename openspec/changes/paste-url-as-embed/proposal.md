@@ -20,7 +20,7 @@ None.
 
 ## Impact
 
-- `lua/lsg/embed.lua`: Logseq's test for a video or tweet URL and the embed it writes.
+- `lua/lsg/paste_macro.lua`: Logseq's test for a video or tweet URL and the embed it writes.
 - `lua/lsg/outline.lua`: the Normal-mode `p` and `P` the plugin already sets in a graph buffer.
 - `lua/lsg/link.lua`: the `vim.paste` wrapper from PR #1628.
 - `tests/nvim/paste_embed.lua` and `.mise/tasks/lsp/nvim-check`: checks for each case.

@@ -37,6 +37,7 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Tutorial/Neovim/L
 		  | Pick this page's parent or a page under it | [`\h`]([[lsg/Keymap/Backslash-h]]), h for hierarchy | Hierarchy |
 		  | Copy this page's full name | [`\yp`]([[lsg/Keymap/Backslash-yp]]), yank page | |
 		  | Turn the page's name on the window's top line off or on | [`<Space>uB`]([[lsg/Keymap/Space-u-Shift-b]]), B for breadcrumb | Page title |
+		  | Hide or show the block under each block embed | [`<Space>uM`]([[lsg/Keymap/Space-u-Shift-m]]), M for macro | |
 		  | Show file paths, or page names again, in the rows of pickers and the quickfix list | [`<Space>uR`]([[lsg/Keymap/Space-u-Shift-r]]), R for rows | Page names in Linked References |
 		  | List this page's unlinked references | [`\u`]([[lsg/Keymap/Backslash-u]]), then [`]q`]([[lsg/Keymap/RightBracket-q]]) and [`[q`]([[lsg/Keymap/LeftBracket-q]]) | Unlinked references |
 		  | Open the linked page under the cursor in a split | `Ctrl-w ]` | Shift-click a link |
@@ -59,6 +60,7 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Tutorial/Neovim/L
 		  | Open tomorrow's or yesterday's journal | [`\jt`]([[lsg/Keymap/Backslash-jt]]), [`\jy`]([[lsg/Keymap/Backslash-jy]]) | |
 		  | Open a date's journal | `:Lsg journal 2026-01-04` | |
 		  | List the tasks scheduled or due in the coming days | [`\js`]([[lsg/Keymap/Backslash-js]]), `:Lsg scheduled` | "SCHEDULED AND DEADLINE" on today's journal |
+		  | List the tasks in progress and the tasks to do this week | [`\jn`]([[lsg/Keymap/Backslash-jn]]), `:Lsg now` | "NOW" and "NEXT" below today's journal |
 		  | Next or previous day | [`]j`]([[lsg/Keymap/RightBracket-j]]) and [`[j`]([[lsg/Keymap/LeftBracket-j]]) | `g n` and `g p` |
 	- ## Type links and blocks
 		- Type the trigger and pick from the completion menu.

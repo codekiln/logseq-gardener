@@ -60,6 +60,10 @@ is the local leader.
 	List the tasks scheduled or due in the coming days in the quickfix
 	list.
 
+                                                                    *:Lsg-now*
+:Lsg now
+	List the tasks of Logseq's NOW and NEXT lists in the quickfix list.
+
                                                        *:Lsg-ref* *:Lsg-embed*
 :Lsg ref, :Lsg embed
 	Copy a reference to the block, or an embed, or one for each block of a
@@ -180,6 +184,15 @@ https://codekiln.github.io/logseq-gardener/lsg/Keymap/
 	switches for what the screen shows.
 	Name in |lsg-option-keys|: `toggle_highlight`.
 
+                                      *lsg-<Space>uM* *lsg-keys.toggle_embeds*
+<Space>uM
+	Hides, or shows again, the embedded block and its children that show
+	under each `{{embed ((uuid))}}`. While they're hidden, the block's
+	first line shows in grey after the embed.
+	Remember it: M for Macro: Logseq writes an embed as the macro
+	`{{embed}}`. It sits in LazyVim's `<Space>u` group of switches.
+	Name in |lsg-option-keys|: `toggle_embeds`.
+
                                       *lsg-<Space>uP* *lsg-keys.toggle_format*
 <Space>uP
 	Turns off, or back on, lining up a page's tables each time you save.
@@ -292,6 +305,18 @@ https://codekiln.github.io/logseq-gardener/lsg/Keymap/
 	Opens today's journal. `:Lsg journal today` does the same.
 	Remember it: journal, just today.
 	Name in |lsg-option-keys|: `journal_today`.
+
+                                                 *lsg-\jn* *lsg-keys.now_next*
+\jn
+	Lists the tasks of Logseq's NOW and NEXT lists, which Logseq shows
+	below today's journal, in the quickfix list. NOW holds the tasks
+	marked `NOW` or `DOING` on the journals of the last two weeks, today
+	included, with priority `A` first. NEXT holds the tasks marked `NOW`,
+	`LATER` or `TODO` on the journals of the six days after today. Each
+	item starts with the name of its list. `:Lsg now` does the same.
+	Remember it: journal NOW and NEXT, beside `\js` for the scheduled
+	list.
+	Name in |lsg-option-keys|: `now_next`.
 
                                                 *lsg-\js* *lsg-keys.scheduled*
 \js
@@ -593,6 +618,17 @@ editing
 	Logseq's outline keys: `o` and Enter start a new block, `Tab` and
 	`Shift-Tab` indent and outdent a block, `Alt-j` and `Alt-k` move it
 	down and up, and `gq` wraps it.
+
+                                                           *lsg-option-embeds*
+embeds
+	Show the block and the children of each block embed under the embed's
+	line, behind a heavy bar `┃`, as Logseq shows an embed in place.
+	Embeds inside it get a frame of their own, down to Logseq's depth
+	limit. The lines are drawn on the screen and aren't in the file, so
+	the cursor skips them; `gd` on the embed opens the block. `<Space>uM`,
+	M for macro, hides them and shows them again. With the option or the
+	switch off, the block's first line shows in grey after the embed
+	instead, while `inlay_hints` is on.
 
                                            *lsg-option-exclude_markdown_tools*
 exclude_markdown_tools

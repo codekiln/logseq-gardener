@@ -41,6 +41,7 @@ mod card_decks;
 mod card_writes;
 mod completion;
 mod definition;
+mod embeds;
 mod headings;
 mod highlights;
 mod hints;
@@ -53,6 +54,7 @@ mod namespace_macros;
 mod namespace_place;
 mod new_ids;
 mod new_pages;
+mod now_next;
 mod occurrences;
 mod outline;
 mod planning_dates;
@@ -101,6 +103,9 @@ pub use completion::{
     completion_context, completion_context_with,
 };
 pub use definition::Destination;
+pub use embeds::{
+    BlockEmbedView, EMBED_DEPTH, EMBED_LINES, EMBED_TOO_DEEP, EmbedLine, EmbedLineKind,
+};
 pub use headings::{Heading, HeadingRefusal, HeadingStep, HeadingSteps};
 pub use highlights::Highlight;
 pub use hints::{BlockHint, HINT_CHARACTERS};
@@ -118,6 +123,7 @@ pub use new_ids::{
     new_block_id,
 };
 pub use new_pages::{NEW_PAGE_TEXT, NewPage};
+pub use now_next::{ListedTask, TaskList};
 pub use occurrences::{
     AssetLink, BlockIdSite, Occurrence, OccurrenceKind, PropertyLine, SourceRange, Target,
     asset_file,

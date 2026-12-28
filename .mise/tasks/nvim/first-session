@@ -770,7 +770,9 @@ sleep 0.5
 type_text 'p'
 sleep 1
 on_line "- {{embed (($id))}}"
-await "{{embed (($id))}} Plan"
+# The embedded plan and its next step from lesson 06 show under the embed, in the frame lesson 07 draws.
+await "┃ • Plan the next step for [[lsg]]"
+await "┃   • Read [[lsg/How-To/Install-with-mise]] first"
 shot 07-5-embed
 # G was a jump too, so \jj comes back to the journal in one keymap where Ctrl-o would take two.
 type_text '\jj'

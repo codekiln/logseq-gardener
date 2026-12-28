@@ -489,12 +489,31 @@ The index SHALL search a page marked `public:: false`, because Logseq's menu off
 
 ### Requirement: Block candidates
 
-For a block reference, the index SHALL offer each block id that a block writes, with the text of the block Logseq gives the id and the title of its page. When the typed text holds at least three characters, it SHALL also offer each block that writes no id, with its first line and the title of its page, leaving out the block that holds the cursor. A block SHALL match when its text holds every word of the typed text, without regard to letter case. A candidate SHALL insert the id followed by `))`.
+For a block reference, the index SHALL offer each block id that a block writes, with the text of the block Logseq gives the id and the title of its page. When the typed text holds at least three characters, it SHALL also offer each block that writes no id, with its first line and the title of its page, leaving out the block that holds the cursor. A candidate's label SHALL be the block's first line.
+
+A block SHALL match when its text holds every word of the typed text, without regard to letter case. A block's text SHALL be every line of the block up to the next bullet or a heading line at the top level, which Logseq reads as a block of its own, without its children, its indentation, its dash and the property lines whose key Logseq 0.10.15 hides: its hidden built-in keys such as `id`, `collapsed` and `heading`, the card scheduling keys and the keys in `:block-hidden-properties`. Logseq's `((` menu searches the same text: `block->index` indexes a block's content after `remove-built-in-properties` takes those keys out ([`search/db.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/search/db.cljs#L23-L35), [`property.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/util/property.cljs#L361-L377)). Each candidate SHALL carry the block's text as lines. A candidate SHALL insert the id followed by `))`.
+
+The page cases of [Logseq parity](https://github.com/codekiln/logseq-gardener/blob/main/.claude/rules/logseq-parity.md) do not apply: the requirement decides which blocks match, and each candidate names the page of the file that holds the block.
 
 #### Scenario: A block by its text
 
 - **WHEN** the typed text after `((` is `pear ripens`
 - **THEN** the candidate is the block `A pear ripens after picking.` on the page `Fruit/Pear`, and it inserts that block's id and `))`
+
+#### Scenario: Words on a later line of the block
+
+- **WHEN** the typed text after `((` is `blue roof` and the block `- Meeting notes` has the line `We chose the blue roof.` under it
+- **THEN** the candidate's label is `Meeting notes`, and its text is `Meeting notes` and `We chose the blue roof.`
+
+#### Scenario: A child's words
+
+- **WHEN** the typed text after `((` is `child roof` and only a child of `Meeting notes` holds `child`
+- **THEN** the candidate is the child and not `Meeting notes`
+
+#### Scenario: Properties Logseq shows and hides
+
+- **WHEN** a block writes `colour:: red`, `id::`, `card-last-score::` and `secret::`, and `:block-hidden-properties` lists `secret`
+- **THEN** typing `colour red` after `((` offers the block, and typing words of the id, `card` or `secret` with the block's own words offers nothing
 
 #### Scenario: A block without an id
 
@@ -1941,3 +1960,32 @@ The garden's future days SHALL be `:scheduled/future-days` from `logseq/config.e
 
 - **WHEN** a fenced code block holds `SCHEDULED: <2026-12-29 Tue>`
 - **THEN** the list leaves the code out
+
+### Requirement: List the NOW and NEXT tasks of a day
+
+The index SHALL list, for a day, the blocks that Logseq 0.10.15 shows in the NOW and NEXT lists below that day's journal, from the `:default-queries` in the `logseq/config.edn` Logseq writes into a new graph ([`config.edn`](https://github.com/logseq/logseq/blob/0.10.15/src/resources/templates/config.edn#L206-L241)):
+
+- NOW SHALL hold each block marked `NOW` or `DOING` on a journal from 14 days before the day through the day itself, sorted by priority: `[#A]`, then `[#B]`, then `[#C]`, then blocks with no priority.
+- NEXT SHALL hold each block marked `NOW`, `LATER` or `TODO` on a journal after the day and before the day 7 days after it, the six days that follow the day.
+
+A block counts as on a journal when its file is in `journals/` and its name is a date in the garden's `:journal/file-name-format`. A block's marker SHALL be read as Logseq reads it: the first word of its first line, after a heading's `#` marks. A block whose parent is in the same list SHALL be left out, as Logseq shows it inside its parent ([`tree.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/modules/outliner/tree.cljs#L102-L107)). Each listed block SHALL appear once, with its list, its file, the place of its bullet's `-` and its first line's text after the bullet. Blocks SHALL come in path order and then source order, before NOW's sort by priority, which keeps that order among blocks of one priority.
+
+#### Scenario: Tasks in progress over the last two weeks
+
+- **WHEN** the day is 2026-12-28 and `journals/2026_12_28.md` holds `- NOW Draft`, `journals/2026_12_14.md` holds `- DOING [#B] Review`, `journals/2026_12_13.md` holds `- NOW Old`, and `pages/Work.md` holds `- NOW Elsewhere`
+- **THEN** NOW holds `DOING [#B] Review` and then `NOW Draft`, and leaves out `NOW Old` and `NOW Elsewhere`
+
+#### Scenario: Tasks to do in the coming week
+
+- **WHEN** the day is 2026-12-28 and `journals/2026_12_29.md` holds `- TODO Buy milk` and `- DONE Paid`, `journals/2027_01_03.md` holds `- LATER Call`, `journals/2027_01_04.md` holds `- TODO Too far`, and `journals/2026_12_28.md` holds `- TODO Today`
+- **THEN** NEXT holds `TODO Buy milk` and `LATER Call` only
+
+#### Scenario: A task inside another task
+
+- **WHEN** the day is 2026-12-28 and `journals/2026_12_28.md` holds `- NOW Parent` with the child `- NOW Child`, and `- Notes` with the child `- NOW Under notes`
+- **THEN** NOW holds `NOW Parent` and `NOW Under notes`, and leaves out `NOW Child`
+
+#### Scenario: A heading task and a word that is not a marker
+
+- **WHEN** the day is 2026-12-28 and `journals/2026_12_28.md` holds `- ## NOW Plan` and `- NOWHERE to go`
+- **THEN** NOW holds `## NOW Plan` and leaves out `NOWHERE to go`

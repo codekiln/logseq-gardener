@@ -38,7 +38,7 @@ local video = "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
 local tweet = "https://x.com/logseq/status/1"
 
 -- The embed for each kind of URL that Logseq wraps, and none for the rest.
-local embed = require("lsg.embed")
+local embed = require("lsg.paste_macro")
 for url, want in pairs({
   [video] = "{{video " .. video .. "}}",
   ["https://youtu.be/dQw4w9WgXcQ?t=42"] = "{{video https://youtu.be/dQw4w9WgXcQ?t=42}}",

@@ -35,7 +35,7 @@ The terminal's paste of one line, with no selection, writes the embed in place o
 
 ### Logseq's patterns, translated
 
-`lua/lsg/embed.lua` holds Logseq's video patterns in Vim's very magic syntax and its tweet test, with links to the source, so a reader can compare them line by line. The match is case-sensitive, as in Logseq.
+`lua/lsg/paste_macro.lua` holds Logseq's video patterns in Vim's very magic syntax and its tweet test, with links to the source, so a reader can compare them line by line. The match is case-sensitive, as in Logseq.
 
 ### Code blocks too
 

@@ -14,6 +14,9 @@ M.defaults = {
     -- s for scheduled: the tasks scheduled or due in the coming days, as Logseq lists them on
     -- today's journal.
     scheduled = "<localleader>js",
+    -- n for NOW and NEXT: the tasks in progress and the tasks to do this week, as Logseq lists them
+    -- below today's journal.
+    now_next = "<localleader>jn",
     journal_next = "]j",
     journal_previous = "[j",
     page = "<localleader>p",
@@ -71,6 +74,8 @@ M.defaults = {
     toggle_format = "<leader>uP",
     -- B for breadcrumb: the page's full name on the window's top line.
     toggle_winbar = "<leader>uB",
+    -- M for macro: Logseq writes a block embed as the macro `{{embed ((id))}}`.
+    toggle_embeds = "<leader>uM",
     -- R for rows: the page names that start the rows of LazyVim's pickers and the quickfix list.
     toggle_picker_names = "<leader>uR",
     image = "<localleader>i",
@@ -87,6 +92,9 @@ M.defaults = {
   fold = true,
   -- Show a referenced block's text after the reference.
   inlay_hints = true,
+  -- Show the block and children of each block embed under the embed, as Logseq does. `false` shows
+  -- the block's first line after the embed instead, with the other inlay hints.
+  embeds = true,
   -- Show the count of pages under a namespace page on its first line.
   codelens = true,
   -- Show the page's full name on the window's top line (`winbar`), shortened from the front in a
@@ -145,6 +153,7 @@ function M.setup(opts)
     require("lsg.exclude").marksman()
   end
   require("lsg.display").setup(M.config)
+  require("lsg.embed").setup()
   require("lsg.toggle").register()
   require("lsg.winbar").setup()
   if M.config.paste_link then
@@ -192,6 +201,7 @@ function M.setup(opts)
         require("lsg.keys").attach(client, args.buf, M.config.keys)
         require("lsg.toggle").attach(args.buf, M.config.keys)
         require("lsg.display").attach(client, args.buf, M.config)
+        require("lsg.embed").attach(client, args.buf)
         require("lsg.format").attach(client, args.buf, M.config)
         require("lsg.winbar").attach(client, args.buf)
         require("lsg.picker").attach(client, args.buf)

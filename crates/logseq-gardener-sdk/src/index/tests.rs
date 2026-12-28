@@ -1084,6 +1084,93 @@ fn block_hints_show_the_first_line_of_each_referenced_block() {
     );
 }
 
+/// Each embed's lines as `prefix` then `text`, one string per line.
+fn embeds(index: &GardenIndex, file: &str) -> Vec<Vec<String>> {
+    let document = index.document(path(file)).unwrap();
+    let whole = SourceRange::new(0, document.source().len());
+    index
+        .block_embeds(path(file), whole)
+        .into_iter()
+        .map(|embed| {
+            assert!(document.source()[embed.offset..].starts_with("{{embed"));
+            embed
+                .lines
+                .into_iter()
+                .map(|line| format!("{}{}", line.prefix, line.text))
+                .collect()
+        })
+        .collect()
+}
+
+#[test]
+fn a_block_embed_shows_the_block_and_the_children_logseq_shows() {
+    let garden = Garden::new(&[
+        (
+            "pages/Plan.md",
+            &format!(
+                "- Plan for the week\n  id:: {FIRST}\n  second line\n\t- Buy apples\n\t\t- red ones\n\t- Folded\n\t  collapsed:: true\n\t\t- hidden child\n- Next top block\n-\n  id:: 66f1a2b0-0000-4000-8000-000000000003\n"
+            ),
+        ),
+        (
+            "pages/Notes.md",
+            &format!(
+                "- See {{{{embed (({FIRST}))}}}}\n- {{{{embed ((66f1a2b0-0000-4000-8000-00000000dead))}}}}\n- {{{{embed ((66f1a2b0-0000-4000-8000-000000000003))}}}}\n"
+            ),
+        ),
+    ]);
+    let index = garden.load();
+    // The `id::` and `collapsed::` lines are hidden, a collapsed child hides its children,
+    // the next top block is not part of the embed, an unknown id shows nothing, and a block
+    // without text shows an empty bullet, as Logseq draws an empty box.
+    assert_eq!(
+        embeds(&index, "pages/Notes.md"),
+        [
+            vec![
+                "┃ • Plan for the week",
+                "┃   second line",
+                "┃   • Buy apples",
+                "┃     • red ones",
+                "┃   • Folded",
+            ],
+            vec!["┃ • "],
+        ]
+    );
+}
+
+#[test]
+fn an_embed_inside_an_embed_shows_in_its_own_frame_until_logseq_s_depth_limit() {
+    let garden = Garden::new(&[
+        (
+            "pages/Blocks.md",
+            &format!(
+                "- Outer {{{{embed (({SHARED}))}}}}\n  id:: {FIRST}\n- Inner\n  id:: {SHARED}\n- Loop {{{{embed ((66f1a2b0-0000-4000-8000-000000000003))}}}}\n  id:: 66f1a2b0-0000-4000-8000-000000000003\n"
+            ),
+        ),
+        (
+            "pages/Notes.md",
+            &format!(
+                "- {{{{embed (({FIRST}))}}}}\n- {{{{embed ((66f1a2b0-0000-4000-8000-000000000003))}}}}\n"
+            ),
+        ),
+    ]);
+    let index = garden.load();
+    let found = embeds(&index, "pages/Notes.md");
+    assert_eq!(
+        found[0],
+        [
+            format!("┃ • Outer {{{{embed (({SHARED}))}}}}"),
+            "┃   ┃ • Inner".to_owned()
+        ]
+    );
+    // A block that embeds itself shows one frame for each level Logseq draws, then the warning
+    // Logseq shows.
+    let looped = &found[1];
+    assert_eq!(looped.len(), EMBED_DEPTH + 2);
+    let warning = looped.last().unwrap();
+    assert!(warning.ends_with(EMBED_TOO_DEEP), "{warning}");
+    assert_eq!(warning.matches('┃').count(), EMBED_DEPTH + 1);
+}
+
 #[test]
 fn a_block_hint_skips_a_missing_block_and_shortens_a_long_line() {
     let long = "word ".repeat(30);
@@ -2237,4 +2324,78 @@ fn the_scheduled_list_looks_as_far_ahead_as_the_settings_say() {
         ("pages/A.md", "- TODO Far\n  SCHEDULED: <2099-01-07 Thu>\n"),
     ]);
     assert_eq!(scheduled(&garden.load(), "2026-12-28").len(), 1);
+}
+
+/// The NOW and NEXT lists of `today`, each block as its list's name and its title.
+fn now_next(index: &GardenIndex, today: &str) -> Vec<(&'static str, String)> {
+    let today = crate::journals::DateFormat::parse("yyyy-MM-dd")
+        .unwrap()
+        .read(today)
+        .unwrap();
+    index
+        .now_and_next(today)
+        .into_iter()
+        .map(|task| (task.list.name(), task.title.to_owned()))
+        .collect()
+}
+
+#[test]
+fn the_now_list_holds_tasks_in_progress_on_the_last_two_weeks_of_journals() {
+    let garden = Garden::new(&[
+        ("journals/2026_12_28.md", "- NOW Draft\n- TODO Today\n"),
+        ("journals/2026_12_14.md", "- DOING [#B] Review\n"),
+        ("journals/2026_12_13.md", "- NOW Old\n"),
+        ("journals/2026_12_20.md", "- NOW [#A] Urgent\n"),
+        ("pages/Work.md", "- NOW Elsewhere\n"),
+    ]);
+    let s = |list: &'static str, text: &str| (list, text.to_owned());
+    assert_eq!(
+        now_next(&garden.load(), "2026-12-28"),
+        [
+            s("NOW", "NOW [#A] Urgent"),
+            s("NOW", "DOING [#B] Review"),
+            s("NOW", "NOW Draft"),
+        ]
+    );
+}
+
+#[test]
+fn the_next_list_holds_tasks_to_do_on_the_coming_weeks_journals() {
+    let garden = Garden::new(&[
+        ("journals/2026_12_28.md", "- TODO Today\n"),
+        (
+            "journals/2026_12_29.md",
+            "- TODO Buy milk\n- DONE Paid\n- NOW Soon\n",
+        ),
+        ("journals/2027_01_03.md", "- LATER Call\n- DOING Not next\n"),
+        ("journals/2027_01_04.md", "- TODO Too far\n"),
+    ]);
+    let s = |list: &'static str, text: &str| (list, text.to_owned());
+    assert_eq!(
+        now_next(&garden.load(), "2026-12-28"),
+        [
+            s("NEXT", "TODO Buy milk"),
+            s("NEXT", "NOW Soon"),
+            s("NEXT", "LATER Call"),
+        ]
+    );
+}
+
+#[test]
+fn the_now_list_leaves_a_task_inside_a_listed_task_to_its_parent() {
+    let garden = Garden::new(&[(
+        "journals/2026_12_28.md",
+        "- NOW Parent\n\t- NOW Child\n\t\t- NOW Grandchild\n- Notes\n\t- NOW Under notes\n- ## NOW Plan\n- NOWHERE to go\n",
+    )]);
+    let s = |list: &'static str, text: &str| (list, text.to_owned());
+    // Logseq leaves out a block whose direct parent is listed, so the grandchild of a listed
+    // block whose own parent is left out stays out too: its parent is in the result.
+    assert_eq!(
+        now_next(&garden.load(), "2026-12-28"),
+        [
+            s("NOW", "NOW Parent"),
+            s("NOW", "NOW Under notes"),
+            s("NOW", "## NOW Plan"),
+        ]
+    );
 }

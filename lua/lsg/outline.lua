@@ -674,7 +674,7 @@ local put_repeat
 -- Put `count` copies of register `reg` with `key`, `p` or `P`, for the two puts that Logseq's paste
 -- changes. On a lone `-` the text goes after a space, as typing does, so `-` with `[[Page]]`
 -- becomes `- [[Page]]`. A video or tweet URL goes in as the embed that Logseq's paste writes, such
--- as `{{video https://youtu.be/…}}` (see `lsg.embed`), and the register keeps the bare URL. `.`
+-- as `{{video https://youtu.be/…}}` (see `lsg.paste_macro`), and the register keeps the bare URL. `.`
 -- repeats the put.
 function M.logseq_put(reg, count, key)
   local typed = key
@@ -684,7 +684,7 @@ function M.logseq_put(reg, count, key)
     vim.fn.cursor(vim.fn.line("."), #line + 1)
     key = "p"
   end
-  local embed = require("lsg.embed").macro(vim.fn.getreg(reg))
+  local embed = require("lsg.paste_macro").macro(vim.fn.getreg(reg))
   if embed then
     local lnum, col = unpack(vim.api.nvim_win_get_cursor(0))
     local text = vim.api.nvim_get_current_line()
@@ -818,7 +818,7 @@ function M.attach(buf)
       if
         vim.fn.getregtype(reg) == "v"
         and (
-          vim.api.nvim_get_current_line():match("^%s*%-$") or require("lsg.embed").macro(vim.fn.getreg(reg))
+          vim.api.nvim_get_current_line():match("^%s*%-$") or require("lsg.paste_macro").macro(vim.fn.getreg(reg))
         )
       then
         return ("<Cmd>lua require('lsg.outline').logseq_put(%q, %d, %q)<CR>"):format(reg, vim.v.count, key)
