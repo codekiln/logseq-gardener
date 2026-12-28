@@ -30,6 +30,25 @@ local groups = {
 -- the server shortens a block reference's inlay hint.
 local FIRST_LINE = 60
 
+-- Scroll each window whose cursor is on the embed's line just enough to show the lines under it.
+-- Neovim scrolls to the cursor's line but not to the virtual lines below it, so an embed on the
+-- last line of a page would show none of its lines.
+local function reveal(buf, row, count)
+  for _, win in ipairs(vim.fn.win_findbuf(buf)) do
+    if vim.api.nvim_win_get_cursor(win)[1] - 1 == row then
+      local top = vim.fn.line("w0", win)
+      local used = vim.api.nvim_win_text_height(win, { start_row = top - 1, end_row = row }).all
+      -- Keep the cursor's line in view: scroll it to the top at most.
+      local over = math.min(used + count - vim.api.nvim_win_get_height(win), row + 1 - top)
+      if over > 0 then
+        vim.api.nvim_win_call(win, function()
+          vim.cmd("normal! " .. over .. vim.keycode("<C-e>"))
+        end)
+      end
+    end
+  end
+end
+
 -- Draw the buffer's embeds from the last answer: under the line of each embed and lined up with the
 -- text of the block that writes it, or, with the switch off, the block's first line in grey after
 -- the embed, as Neovim shows the text of a block reference.
@@ -54,6 +73,7 @@ function M.draw(buf)
         }
       end
       vim.api.nvim_buf_set_extmark(buf, M.ns, row, 0, { virt_lines = virt_lines })
+      reveal(buf, row, #virt_lines)
     elseif row < count and config.inlay_hints and embed.lines[1] and embed.lines[1].text ~= "" then
       local text = embed.lines[1].text:gsub("^#+%s+", "")
       if vim.fn.strchars(text) > FIRST_LINE then
