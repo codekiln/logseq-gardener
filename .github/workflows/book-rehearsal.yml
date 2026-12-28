@@ -1,0 +1,98 @@
+name: Book rehearsal
+
+# Plays lessons 02 to 10 of the LazyVim Logseq book with `mise run nvim:first-session`: LazyVim in
+# tmux on a copy of the docs graph, pressing each lesson's keys and checking the screen and the
+# saved files. A failure names the lesson and the step and prints the screen.
+#
+# - A pull request runs it when it changes something a lesson depends on: the plugin, lsg itself,
+#   the docs graph that holds the lessons and the pages they quote, or the rehearsal.
+# - A push to main runs it for the same paths, and a daily run catches the plugins LazyVim installs
+#   at their latest commits. When either fails, the run opens an issue, or comments on the one
+#   already open, so the failure reaches someone.
+on:
+  pull_request:
+    paths: &book-paths
+      - "lua/**"
+      - "plugin/**"
+      - "lazy.lua"
+      - "src/**"
+      - "crates/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "rust-toolchain.toml"
+      - "mise.toml"
+      - "mise.lock"
+      - "logseq-gardener-docs/pages/**"
+      - "logseq-gardener-docs/logseq/**"
+      - ".mise/tasks/nvim/**"
+      - "scripts/clipboard-stand-in/**"
+      - ".github/workflows/book-rehearsal.yml"
+  push:
+    branches: [main]
+    paths: *book-paths
+  schedule:
+    - cron: "17 9 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  rehearsal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      # Full history: lsg reads page dates from git and reports a shallow clone as a diagnostic.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: sudo apt-get update && sudo apt-get install --yes tmux
+      - uses: jdx/mise-action@e6a8b3978addb5a52f2b4cd9d91eafa7f0ab959d # v4
+        with:
+          version: 2026.12.4
+      # The same cache as the ci job: the plugins LazyVim installs for `mise run nvim:lazyvim-check`.
+      - uses: actions/cache@v4
+        with:
+          path: target/lazyvim-check
+          key: lazyvim-check-${{ hashFiles('.mise/tasks/nvim/lazyvim-check') }}
+      - id: rehearsal
+        run: |
+          set -o pipefail
+          mise run nvim:first-session 2>&1 | tee target/first-session.log
+      - if: failure() && steps.rehearsal.outcome == 'failure'
+        run: |
+          {
+            echo '## The book rehearsal failed'
+            echo
+            echo '```'
+            sed -n '/^error: /,$p' target/first-session.log
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # A failure on main has no pull request to show it, so it goes to an issue.
+  report:
+    needs: rehearsal
+    if: failure() && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TITLE: The LazyVim Logseq book's rehearsal fails on main
+      RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - run: |
+          body="The rehearsal failed on ${GITHUB_SHA::8} ($GITHUB_EVENT_NAME). The run's summary names the lesson and the step, and its log shows the screen: $RUN
+
+          Run it locally with \`mise run nvim:first-session\`. When the lesson no longer matches what the reader sees, fix the lesson or the plugin; when the step failed on timing, make the step wait for what it checks."
+          number=$(gh issue list --state open --search "in:title \"$TITLE\"" --json number,title --jq "map(select(.title == env.TITLE)) | .[0].number // empty")
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --body "$body"
+          else
+            gh issue create --title "$TITLE" --body "$body"
+          fi
