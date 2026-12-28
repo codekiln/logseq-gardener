@@ -26,7 +26,11 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/How-To/Publish-Se
 			- Click a link on the page, and the preview shows the page it names, as the published site would. A page with no file shows too: a namespace such as `Fruit` when only `Fruit/Apple` has a file, a page that only links, tags or property values name, and a journal you haven't written. Each shows its title and, below it, the blocks that name it and its Hierarchy, when it has them.
 			- The left sidebar leads to the journals feed, All pages and the graph view. The preview's own address, such as `http://127.0.0.1:40123/`, shows the journals feed, or All pages in a garden without journals.
 			- The graph view draws the whole garden the first time you open it after a change. On a garden of about 10,000 pages that takes about ten seconds. Other pages still answer while it draws. [Issue #1567 · Preview: lay out the graph view without holding other pages](https://github.com/codekiln/logseq-gardener/issues/1567) tracks this.
+		- ### 5. Search the garden
+			- Click the search button in the page's header, or press Cmd-K on a Mac or Ctrl-K elsewhere, and type. The search dialog lists the pages whose names match and the blocks whose text matches, as the published site's search does. Pick a block, and its page opens at that block.
+			- The first search after a change takes a few seconds on a large garden, while the preview builds the search files. Later searches answer at once.
+			- The search finds pages marked `public:: false` too, because the preview shows them. [[lsg/Ref/Search-Dialog]] describes the dialog's keys and filters.
 	- ## What the preview leaves out
 		- It shows every page, including one marked `public:: false`, because only you see the preview. `lsg publish` still withholds that page.
-		- Search, site plugins, flashcards, offline reading and redirects from a page's old address are left out. [Issue #1563 · Preview: search the garden from a previewed page](https://github.com/codekiln/logseq-gardener/issues/1563) tracks search.
+		- Site plugins, flashcards, offline reading and redirects from a page's old address are left out.
 		- The server listens only on `127.0.0.1`, so only programs on your computer can reach it.

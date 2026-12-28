@@ -5,6 +5,7 @@ see-also:: [[lsg/Ref/Static-Search-Data]], [[lsg/Ref/Host-Integration-API]], [[l
 	- ## Overview
 		- Every page of a site published with `--search` shares one search dialog, modelled on Logseq's. The header's search button and Cmd/Ctrl+K open it. It reads the files that [[lsg/Ref/Static-Search-Data]] describes.
 		- Serve a search-enabled site over HTTP or HTTPS, also for a local preview. Pages opened from `file:` keep their ordinary navigation and hide the search button.
+		- `lsg preview` shows the same dialog on every page it serves, and builds the search files the first time a page asks for them; see [[lsg/How-To/Preview-a-Page-in-a-Browser]].
 	- ## Loading
 		- Search-enabled pages load a content-fingerprinted `lsg-search-start-*.mjs` startup module. It imports the full `lsg-search-ui-*.mjs` controller when a reader points at or focuses the search button, or on the first open.
 		- The search button stays hidden until JavaScript finds a search manifest link and native dialog support. The controller hides it again when the link is invalid.
