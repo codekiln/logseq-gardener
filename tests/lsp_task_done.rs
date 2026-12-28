@@ -300,3 +300,54 @@ fn checking_a_doing_task_closes_its_clock_line() {
     );
     assert_eq!(client.shutdown().code(), Some(0));
 }
+
+#[test]
+fn a_repeating_task_moves_its_date_forward_and_stays_open() {
+    let garden = garden_with(":preferred-workflow :todo\n :feature/enable-timetracking? false");
+    let text = garden.read(RECIPES).replace(
+        "- Pear tart\n  type:: recipe\n",
+        "- TODO Pear tart\n  type:: recipe\n  SCHEDULED: <2026-12-04 Fri +1d>\n",
+    );
+    garden.write(RECIPES, &text);
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(RECIPES);
+    let answer = toggle(&mut client, &uri, &text, "Pear tart", 2).unwrap();
+    let title = "Mark as DONE and repeat on 2026-12-05 Sat";
+    assert_eq!(answer, json!({"from": "TODO", "to": "TODO", "title": title}));
+    let params = &edits(&client)[0];
+    assert_eq!(params["label"], title);
+    client.apply_edit(&params["edit"]);
+    let written = garden.read(RECIPES);
+    assert!(
+        written.contains(
+            "- TODO Pear tart\n  type:: recipe\n  SCHEDULED: <2026-12-05 Sat +1d>\n  :LOGBOOK:\n  * State \"DONE\" from \"TODO\" ["
+        ),
+        "{written}"
+    );
+    assert!(written.contains("]\n  :END:\n\t- {{embed"), "{written}");
+    assert_eq!(client.shutdown().code(), Some(0));
+}
+
+#[test]
+fn a_range_counts_a_repeating_task_among_those_it_checks() {
+    let garden = garden_with(":preferred-workflow :todo\n :feature/enable-timetracking? false");
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(RECIPES);
+    let text = garden.read(RECIPES);
+    client.open(&uri, &text);
+    let edited = client.replace(
+        &uri,
+        2,
+        &text,
+        "- Ideas",
+        "- TODO Sow\n  DEADLINE: <2026-12-04 Fri +1w>\n- TODO Reap\n- Ideas",
+    );
+    let answer = toggle_range(&mut client, &uri, &edited, "- TODO Sow", "- Ideas").unwrap();
+    assert_eq!(answer["title"], "Mark 2 blocks as DONE");
+    assert_eq!(
+        answer["steps"][0]["title"],
+        "Mark as DONE and repeat on 2026-12-11 Fri"
+    );
+    assert_eq!(answer["steps"][1]["to"], "DONE");
+    assert_eq!(client.shutdown().code(), Some(0));
+}

@@ -61,6 +61,7 @@ mod queries;
 mod reference_replacements;
 mod references;
 mod rename;
+mod repeating_tasks;
 mod slash_commands;
 mod task_markers;
 mod templates;
