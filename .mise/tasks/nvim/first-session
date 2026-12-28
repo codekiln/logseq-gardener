@@ -1158,32 +1158,36 @@ await "2 references"
 await "Prefers meetings in the morning"
 shot 10-2-merged
 send Escape; sleep 0.3
-# Step 3: daO, O and a link, gd, Vp, :wall, \jj, and :Lsg cards still counts the deck's cards.
+# Step 3: \m moves the block to a new page, O and a link, :wall, K, and :Lsg cards still counts the
+# deck's cards.
 search '^- Keymaps to' '- Keymaps to'
 line_here_is '- Keymaps to remember in [[LazyVim]]'
-type_text 'daO'; sleep 0.5
+type_text '\m'; sleep 0.5
+[ "$(expr 'getcmdline()')" = 'Lsg move ' ] || fail "\\m left the command line at: $(expr 'getcmdline()')"
+slowly 'LazyVim/Keymaps'
+send Enter
+sleep 1
 line_here_is '- {{cards [[LazyVim]]}}'
+case "$(expr 'execute("messages")' | tail -1)" in
+  *"Move the block to LazyVim/Keymaps"*) echo "\\m says: Move the block to LazyVim/Keymaps" ;;
+  *) fail "\\m's message isn't the one lesson 10 quotes: $(expr 'execute("messages")' | tail -1)" ;;
+esac
 type_text 'O'; sleep 0.5
 slowly 'Keymaps to remember are on [[LazyVim/Keymaps'
 sleep 0.5
 send Escape; sleep 0.5
 line_here_is '- Keymaps to remember are on [[LazyVim/Keymaps]]'
-send K
-await "This page has no file."
-send Escape; sleep 0.3
-send g d
-on_page "LazyVim___Keymaps.md"
-[ "$(expr 'line("$")')" = 1 ] || fail "the new page has more than its one empty bullet"
-type_text 'V'; sleep 0.3; type_text 'p'; sleep 0.5
-[ "$(expr 'getline(1)')" = '- Keymaps to remember in [[LazyVim]]' ] || fail "the new page starts with: $(expr 'getline(1)')"
-shot 10-3-new-page
 type_text ':wall'; send Enter
 sleep 1
+[ "$(head -n 1 "$graph/pages/LazyVim___Keymaps.md")" = '- Keymaps to remember in [[LazyVim]]' ] || fail "the new page's file holds: $(cat "$graph/pages/LazyVim___Keymaps.md")"
 grep -qF $'\t- Which keymap marks a task done in one press? #card' "$graph/pages/LazyVim___Keymaps.md" || fail "the new page's file holds: $(cat "$graph/pages/LazyVim___Keymaps.md")"
 [ "$(grep -c 'card-next-schedule:: ' "$graph/pages/LazyVim___Keymaps.md")" = 2 ] || fail "the cards' card- lines didn't move to the new page"
-type_text '\jj'
+grep -qF 'Keymaps to remember in [[LazyVim]]' "$journal" && fail ":wall left the moved block in the journal"
+send K
+await "Which keymap marks a task done in one press?"
+shot 10-3-new-page
+send Escape; sleep 0.3
 on_page "$today.md"
-line_here_is '- Keymaps to remember are on [[LazyVim/Keymaps]]'
 type_text ':Lsg cards [[LazyVim]]'; send Enter
 await "The deck holds 2 cards."
 shot 10-3-deck
@@ -1218,4 +1222,4 @@ type_text ':qa'; send Enter
 sleep 1
 want_end=$'- {{query (task LATER NOW)}}\n- Keymaps to remember are on [[LazyVim/Keymaps]]\n- {{cards [[LazyVim]]}}\n- Coffee with [[Person/Sam-Rivera-Diaz]]'
 [ "$(tail -n 4 "$journal")" = "$want_end" ] || fail "the journal ends with: $(tail -n 4 "$journal")"
-echo "lesson 10: <Space>cr renames and merges, daO, gd and Vp move the cards to their own page, :Lsg cards still counts them, and lsg rename --dry-run writes nothing"
+echo "lesson 10: <Space>cr renames and merges, \\m moves the cards to their own page, :Lsg cards still counts them, and lsg rename --dry-run writes nothing"

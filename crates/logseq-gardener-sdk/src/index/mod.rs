@@ -35,6 +35,7 @@
 
 mod asset_files;
 mod block_commands;
+mod block_moves;
 mod block_pages;
 mod card_decks;
 mod card_writes;
@@ -61,6 +62,7 @@ mod queries;
 mod reference_replacements;
 mod references;
 mod rename;
+mod repeating_tasks;
 mod slash_commands;
 mod task_markers;
 mod templates;
@@ -90,6 +92,7 @@ use crate::page_names::{
 use crate::page_titles::page_title;
 
 pub use asset_files::asset_destination;
+pub use block_moves::{BlockMove, MoveRefusal};
 pub use block_pages::BlockPage;
 pub use card_decks::{ALL_CARDS, DeckCount, DeckReview, ReviewCard};
 pub use card_writes::{CardEdit, CardRefusal, card_properties, card_property_edit};

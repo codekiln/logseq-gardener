@@ -13,6 +13,7 @@ use std::path::Path;
 
 use super::completion::is_property_line;
 use super::logbook::{ClockTime, logbook_edit, marker_clock};
+use super::repeating_tasks::repeat_step;
 use super::{GardenIndex, Replacement, SourceRange, TreeBlock, block_tree};
 use crate::garden_settings::TaskWorkflow;
 
@@ -38,14 +39,32 @@ pub struct TaskStep {
     /// The marker the edit writes, or `None` when it removes `DONE`.
     pub to: Option<&'static str>,
     /// The edit to the block's first line, then the edit to its logbook when the step
-    /// writes a `CLOCK:` line, in the order of the document.
+    /// writes a `CLOCK:` line, in the order of the document. A repeating task's step also
+    /// moves its dates.
     pub edits: Vec<Replacement>,
+    /// For a checkbox click on a task whose date repeats, the date and weekday the first
+    /// repeating date moves to, such as `2026-12-29 Tue`. The task stays open, so `to` is
+    /// the marker it keeps.
+    pub repeat: Option<String>,
 }
 
 impl TaskStep {
-    /// What the edit does, as an editor names it: `Mark as DOING` or `Remove the DONE
-    /// marker`.
+    /// The marker a checkbox click means to write: `DONE` for a repeating task, which keeps
+    /// its marker, and otherwise the marker the step writes.
+    fn checkbox_marker(&self) -> Option<&'static str> {
+        if self.repeat.is_some() {
+            Some("DONE")
+        } else {
+            self.to
+        }
+    }
+
+    /// What the edit does, as an editor names it: `Mark as DOING`, `Remove the DONE
+    /// marker`, or `Mark as DONE and repeat on 2026-12-29 Tue`.
     pub fn title(&self) -> String {
+        if let Some(next) = &self.repeat {
+            return format!("Mark as DONE and repeat on {next}");
+        }
         match (self.to, self.from) {
             (Some(to), _) => format!("Mark as {to}"),
             (None, Some(from)) => format!("Remove the {from} marker"),
@@ -79,7 +98,10 @@ impl TaskSteps {
             steps => format!(
                 "Mark {} blocks as {}",
                 steps.len(),
-                steps.first().and_then(|step| step.to).unwrap_or_default()
+                steps
+                    .first()
+                    .and_then(TaskStep::checkbox_marker)
+                    .unwrap_or_default()
             ),
         }
     }
@@ -392,6 +414,23 @@ impl GardenIndex {
         let (start, rest) = title_of(source, block)?;
         let from = marker_of(rest);
         let to = checked(from, self.settings.task_workflow).ok_or(TaskRefusal::NoCheckbox)?;
+        if let (Some(from), "DONE") = (from, to)
+            && let Some(repeat) = repeat_step(
+                source,
+                block,
+                (start, rest),
+                from,
+                now,
+                self.settings.clock_seconds,
+            )
+        {
+            return Ok(TaskStep {
+                from: Some(from),
+                to: Some(repeat.marker),
+                edits: repeat.edits,
+                repeat: Some(repeat.next),
+            });
+        }
         Ok(self.step_to(source, block, (start, rest), from, Some(to), now))
     }
 
@@ -428,7 +467,12 @@ impl GardenIndex {
         edits.extend(clock.and_then(|clock| {
             logbook_edit(source, block, clock, now, self.settings.clock_seconds)
         }));
-        TaskStep { from, to, edits }
+        TaskStep {
+            from,
+            to,
+            edits,
+            repeat: None,
+        }
     }
 
     /// The edit that a click on the checkbox of the block that holds `offset` makes, as
@@ -468,10 +512,11 @@ impl GardenIndex {
             .into_iter()
             .filter_map(|block| self.checkbox_step(source, block, now).ok())
             .collect();
-        let any_open = steps.iter().any(|step| step.to == Some("DONE"));
+        let checks = |step: &TaskStep| step.checkbox_marker() == Some("DONE");
+        let any_open = steps.iter().any(checks);
         let steps: Vec<TaskStep> = steps
             .into_iter()
-            .filter(|step| (step.to == Some("DONE")) == any_open)
+            .filter(|step| checks(step) == any_open)
             .collect();
         if steps.is_empty() {
             return Err(TaskRefusal::NoBlockWithCheckbox);
