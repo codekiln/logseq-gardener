@@ -17,7 +17,7 @@ function M.marksman()
         return
       end
       local markers = (vim.lsp.config.marksman or {}).root_markers or M.marksman_root_markers
-      on_dir(vim.fs.root(bufnr, markers))
+      on_dir(server.root(bufnr, markers))
     end,
   })
 end
