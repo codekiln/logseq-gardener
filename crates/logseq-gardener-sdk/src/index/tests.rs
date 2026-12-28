@@ -2056,3 +2056,70 @@ fn unlinked_references_skip_logbooks_and_read_page_properties() {
 fn a_page_without_a_file_has_no_unlinked_references() {
     assert!(unlinked(&[("pages/Notes.md", "- tmux\n")], "pages/tmux.md").is_empty());
 }
+
+/// The titles of the blocks scheduled or due from `today`, with their dates.
+fn scheduled(index: &GardenIndex, today: &str) -> Vec<(String, Vec<String>)> {
+    let today = crate::journals::DateFormat::parse("yyyy-MM-dd")
+        .unwrap()
+        .read(today)
+        .unwrap();
+    index
+        .scheduled_and_deadlines(today)
+        .into_iter()
+        .map(|block| {
+            (
+                block.title.to_owned(),
+                block.dates.iter().map(|d| (*d).to_owned()).collect(),
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn the_scheduled_list_holds_open_blocks_of_the_coming_week() {
+    let garden = Garden::new(&[
+        (
+            "pages/A.md",
+            "- TODO Pay rent\n  SCHEDULED: <2026-12-28 Mon>\n- LATER Call\n  DEADLINE: <2027-01-04 Mon>\n- TODO Far\n  SCHEDULED: <2027-01-05 Tue>\n",
+        ),
+        (
+            "pages/B.md",
+            "- DONE Paid\n  SCHEDULED: <2026-12-29 Tue>\n- CANCELED Trip\n  SCHEDULED: <2026-12-29 Tue>\n- TODO Late\n  SCHEDULED: <2026-12-27 Sun>\n- TODO Water plants\n  SCHEDULED: <2026-12-20 Sun .+1d>\n- ```\n  SCHEDULED: <2026-12-29 Tue>\n  ```\n",
+        ),
+        (
+            "pages/C.md",
+            "- Dentist\n  SCHEDULED: <2026-12-30 Wed>\n- parent\n\t- NOW Draft\n\t  SCHEDULED: <2026-12-29 Tue>\n\t  DEADLINE: <2026-12-31 Thu>\n",
+        ),
+    ]);
+    let index = garden.load();
+    let s = |text: &str| text.to_owned();
+    assert_eq!(
+        scheduled(&index, "2026-12-28"),
+        [
+            (s("TODO Pay rent"), vec![s("SCHEDULED: <2026-12-28 Mon>")]),
+            (s("LATER Call"), vec![s("DEADLINE: <2027-01-04 Mon>")]),
+            (
+                s("TODO Water plants"),
+                vec![s("SCHEDULED: <2026-12-20 Sun .+1d>")]
+            ),
+            (s("Dentist"), vec![s("SCHEDULED: <2026-12-30 Wed>")]),
+            (
+                s("NOW Draft"),
+                vec![
+                    s("SCHEDULED: <2026-12-29 Tue>"),
+                    s("DEADLINE: <2026-12-31 Thu>")
+                ]
+            ),
+        ]
+    );
+}
+
+#[test]
+fn the_scheduled_list_looks_as_far_ahead_as_the_settings_say() {
+    let garden = Garden::new(&[
+        ("logseq/config.edn", "{:scheduled/future-days 14}\n"),
+        ("pages/A.md", "- TODO Far\n  SCHEDULED: <2027-01-07 Thu>\n"),
+    ]);
+    let index = garden.load();
+    assert_eq!(scheduled(&index, "2026-12-28").len(), 1);
+}

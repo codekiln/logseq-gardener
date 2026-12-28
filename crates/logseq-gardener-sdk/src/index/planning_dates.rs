@@ -3,8 +3,11 @@
 //! Logseq writes a planning date as `yyyy-MM-dd EEE`, such as `2026-12-04 Fri`, and adds a
 //! time and a repeater after it when they are set: `<2026-12-04 Fri 10:00 .+1d>`.
 
-use super::SourceRange;
+use std::path::Path;
+
 use super::completion::{Candidate, CandidateKind, RelativeDay};
+use super::task_markers::{block_at, marker_of};
+use super::{GardenIndex, SourceRange, block_tree};
 use crate::journals::{DateFormat, JournalDate};
 
 /// How many days, from today on, a planning date offers before more is typed.
@@ -146,6 +149,114 @@ pub(super) fn planning_dates(text: &str) -> Vec<PlanningDate<'_>> {
         });
     }
     found
+}
+
+/// A block in the list of blocks scheduled or due in the coming days.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PlannedBlock<'a> {
+    /// The block's file, relative to the garden root.
+    pub path: &'a Path,
+    /// The place of the bullet's `-`.
+    pub start: usize,
+    /// The end of the bullet's line.
+    pub line_end: usize,
+    /// The first line's text after the bullet.
+    pub title: &'a str,
+    /// Each planning date of the block as written, such as `SCHEDULED: <2026-12-04 Fri>`.
+    pub dates: Vec<&'a str>,
+}
+
+/// The markers of a block Logseq leaves out of the list: a finished task.
+const FINISHED: [&str; 3] = ["DONE", "CANCELED", "CANCELLED"];
+
+/// Whether the text inside a planning date's brackets holds a repeater, such as `.+1d`,
+/// `++2w` or `+1m`, which makes Logseq mark the block repeated.
+fn has_repeater(inside: &str) -> bool {
+    inside.split_whitespace().skip(1).any(|word| {
+        let rest = word
+            .strip_prefix(".+")
+            .or_else(|| word.strip_prefix("++"))
+            .or_else(|| word.strip_prefix('+'));
+        rest.and_then(|rest| rest.strip_suffix(['h', 'd', 'w', 'm', 'y']))
+            .is_some_and(|number| !number.is_empty() && number.bytes().all(|b| b.is_ascii_digit()))
+    })
+}
+
+impl GardenIndex {
+    /// The blocks Logseq 0.10.15 lists under "SCHEDULED AND DEADLINE" on the journal of
+    /// `today`: each block with a planning date `d` no later than `today` plus
+    /// `:scheduled/future-days`, where `d` is `today` or later or the block repeats, and
+    /// whose marker is not `DONE`, `CANCELED` or `CANCELLED`. A block without a marker
+    /// counts. The blocks come in path order and then source order.
+    pub fn scheduled_and_deadlines(&self, today: JournalDate) -> Vec<PlannedBlock<'_>> {
+        let iso = DateFormat::parse("yyyy-MM-dd").expect("a supported pattern");
+        let last = today.unix_days() + self.settings.scheduled_future_days;
+        let mut found = Vec::new();
+        for document in self.documents.values() {
+            if document.planning_dates.is_empty() {
+                continue;
+            }
+            let source = document.source();
+            let tree = block_tree(source);
+            // Each block's start, with its planning dates as (written, date, repeats).
+            let mut blocks: Vec<(usize, Vec<(&str, Option<JournalDate>, bool)>)> = Vec::new();
+            for planning in planning_dates(source) {
+                let Some(block) = block_at(&tree.blocks, planning.range.start) else {
+                    continue;
+                };
+                let line_start = source[..planning.range.start]
+                    .rfind('\n')
+                    .map_or(0, |n| n + 1);
+                let written = source[line_start..planning.range.end].trim_start();
+                let date = planning
+                    .inside
+                    .split_whitespace()
+                    .next()
+                    .and_then(|date| iso.read(date));
+                let entry = (written, date, has_repeater(planning.inside));
+                match blocks
+                    .iter_mut()
+                    .find(|(start, _)| *start == block.range.start)
+                {
+                    Some((_, dates)) => dates.push(entry),
+                    None => blocks.push((block.range.start, vec![entry])),
+                }
+            }
+            for (start, dates) in blocks {
+                let line_end = source[start..]
+                    .find('\n')
+                    .map_or(source.len(), |n| start + n);
+                let line = source[start..line_end].trim_end_matches('\r');
+                let title = line.trim_start().strip_prefix('-').unwrap_or(line).trim();
+                let marker = title_at_marker(source, start);
+                if marker.is_some_and(|marker| FINISHED.contains(&marker)) {
+                    continue;
+                }
+                let repeats = dates.iter().any(|(_, _, repeats)| *repeats);
+                let listed = dates.iter().filter_map(|(_, date, _)| *date).any(|date| {
+                    let day = date.unix_days();
+                    day <= last && (repeats || day >= today.unix_days())
+                });
+                if listed {
+                    found.push(PlannedBlock {
+                        path: document.path(),
+                        start: start + line.len() - line.trim_start().len(),
+                        line_end: start + line.len(),
+                        title,
+                        dates: dates.into_iter().map(|(written, ..)| written).collect(),
+                    });
+                }
+            }
+        }
+        found
+    }
+}
+
+/// The task marker of the block whose bullet's line starts at `start`.
+fn title_at_marker(source: &str, start: usize) -> Option<&'static str> {
+    super::task_markers::title_at(source, start)
+        .ok()
+        .and_then(|(_, text)| marker_of(text))
 }
 
 /// Each planning date in `text` whose text starts with a `yyyy-MM-dd` date, as

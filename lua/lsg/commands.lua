@@ -378,6 +378,39 @@ function M.unlinked()
   end, bufnr)
 end
 
+-- The blocks scheduled or due from today through the days `:scheduled/future-days` looks ahead,
+-- as Logseq lists them on today's journal, in the quickfix list.
+function M.scheduled()
+  local bufnr = vim.api.nvim_get_current_buf()
+  local client = client_for(bufnr, "lsg.scheduledDeadlines")
+  if not client then
+    return
+  end
+  client:request("workspace/executeCommand", {
+    command = "lsg.scheduledDeadlines",
+    arguments = {},
+  }, function(err, result)
+    if err then
+      vim.notify(err.message, vim.log.levels.WARN)
+      return
+    end
+    if not result or result == vim.NIL or #result == 0 then
+      vim.notify("Nothing scheduled or due in the coming days", vim.log.levels.INFO)
+      return
+    end
+    local items = vim.tbl_map(function(item)
+      return {
+        filename = vim.uri_to_fname(item.uri),
+        lnum = item.range.start.line + 1,
+        col = item.range.start.character + 1,
+        text = item.text,
+      }
+    end, result)
+    vim.fn.setqflist({}, " ", { title = "Scheduled and deadline", items = items })
+    vim.cmd("copen")
+  end, bufnr)
+end
+
 function M.status()
   local bufnr = vim.api.nvim_get_current_buf()
   local client = client_for(bufnr)
@@ -663,6 +696,7 @@ M.subcommands = {
     end,
   },
   unlinked = { run = function() M.unlinked() end },
+  scheduled = { run = function() M.scheduled() end },
   status = { run = function() M.status() end },
   preview = { run = function() require("lsg.preview").open() end },
   ref = {
@@ -755,7 +789,7 @@ M.subcommands = {
   },
 }
 
-M.order = { "journal", "page", "hierarchy", "search", "unlinked", "status", "ref", "embed", "replace", "task", "done", "switch", "priority", "heading", "split", "link", "image", "cards", "preview", "zoom", "name", "tutorial" }
+M.order = { "journal", "page", "hierarchy", "search", "unlinked", "scheduled", "status", "ref", "embed", "replace", "task", "done", "switch", "priority", "heading", "split", "link", "image", "cards", "preview", "zoom", "name", "tutorial" }
 
 -- Runs `:Lsg`.
 function M.run(opts)

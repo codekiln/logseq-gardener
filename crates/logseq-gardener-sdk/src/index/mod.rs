@@ -120,7 +120,7 @@ pub use occurrences::{
     asset_file,
 };
 pub use outline::{BlockTree, PageMatch, TreeBlock, block_tree};
-pub use planning_dates::PLANNING_DAYS;
+pub use planning_dates::{PLANNING_DAYS, PlannedBlock};
 pub use priorities::{Priority, PriorityRefusal, PriorityStep, PrioritySteps};
 pub use problems::{Problem, ProblemKind, RelatedLocation, Severity};
 pub use queries::{
