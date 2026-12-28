@@ -43,8 +43,8 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Tutorial/Neovim/L
 		  | List this page's unlinked references | [`\u`]([[lsg/Keymap/Backslash-u]]), then [`]q`]([[lsg/Keymap/RightBracket-q]]) and [`[q`]([[lsg/Keymap/LeftBracket-q]]) | Unlinked references |
 		  | Open the linked page under the cursor in a split | `Ctrl-w ]` | Shift-click a link |
 		  | View this page in a browser, as the published site shows it | [`\v`]([[lsg/Keymap/Backslash-v]]) | |
-		- `gd` on a link to a page with no file opens a new buffer at the path Logseq would create. The file appears when you save it.
-		- `gr` on a journal also lists the tasks scheduled or due that day. On a `{{query …}}` it lists the blocks the query matches.
+		- [`gd`]([[lsg/Keymap/gd]]) on a link to a page with no file opens a new buffer at the path Logseq would create. The file appears when you save it.
+		- [`gr`]([[lsg/Keymap/gr]]) on a journal also lists the tasks scheduled or due that day. On a `{{query …}}` it lists the blocks the query matches.
 	- ## Search text
 		- | Task | LazyVim | In Logseq |
 		  | --- | --- | --- |
@@ -53,7 +53,7 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Tutorial/Neovim/L
 		  | Search this page and every page under it | [`\/`]([[lsg/Keymap/Backslash-Slash]]) | |
 		  | Search the namespace one or two levels up | `1\/`, `2\/` | |
 		  | Search a namespace by its name | `:Lsg search tuicr` | |
-		- `\/` searches the file of every page in this page's [[lsg/Namespace]]: the page itself and every page under it, including a page whose file name differs from its title and the pages under a parent that has no file. To remember `\/`: `/` starts a search in Vim, and `/` joins the parts of a namespaced name.
+		- [`\/`]([[lsg/Keymap/Backslash-Slash]]) searches the file of every page in this page's [[lsg/Namespace]]: the page itself and every page under it, including a page whose file name differs from its title and the pages under a parent that has no file. To remember [`\/`]([[lsg/Keymap/Backslash-Slash]]): `/` starts a search in Vim, and `/` joins the parts of a namespaced name.
 	- ## Open journals
 		- | Task | LazyVim | In Logseq |
 		  | --- | --- | --- |
@@ -75,7 +75,7 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Tutorial/Neovim/L
 		  | `SCHEDULED: <` or `DEADLINE: <` on the line under a block | Today and the days after it. | Date picker |
 		  | `<` at the start of a block | `Query`, `Src`, `Quote`, `Note` and the other block commands. | `<` |
 		  | `/` at the start of a block or after a space | `Today`, `TODO`, `DONE`, `A`, `Scheduled`, `Number list`, `Code block`, templates and the other `/` commands. | `/` |
-		- To turn text into a Markdown link, select it with `v` and press [`\l`]([[lsg/Keymap/Backslash-l]]), l for link, as Logseq's `mod+l`. The text becomes `[text]()` and you type the URL between the parentheses. A selected URL becomes `[](url)` and you type the label. `:Lsg link` with nothing selected writes `[]()`. With a URL on the clipboard, select the text and press `p` or `P`, or use the terminal's paste, to write `[text](url)` in one step, as pasting over selected text does in Logseq. Putting text over a selected URL makes the text its label.
+		- To turn text into a Markdown link, select it with `v` and press [`\l`]([[lsg/Keymap/Backslash-l]]), l for link, as Logseq's `mod+l`. The text becomes `[text]()` and you type the URL between the parentheses. A selected URL becomes `[](url)` and you type the label. `:Lsg link` with nothing selected writes `[]()`. With a URL on the clipboard, select the text and press [`p`]([[lsg/Keymap/p]]) or [`P`]([[lsg/Keymap/Shift-p]]), or use the terminal's paste, to write `[text](url)` in one step, as pasting over selected text does in Logseq. Putting text over a selected URL makes the text its label.
 	- ## Change the garden
 		- | Task | LazyVim | In Logseq |
 		  | --- | --- | --- |
@@ -103,7 +103,7 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Tutorial/Neovim/L
 		- | Task | LazyVim | In Logseq |
 		  | --- | --- | --- |
 		  | Start a new block | [`o`]([[lsg/Keymap/o]]), or Enter in insert mode | Enter |
-		  | Add a line to the current block | `Shift-Enter` in insert mode, or `Alt-Enter` | Shift+Enter |
+		  | Add a line to the current block | [`Shift-Enter`]([[lsg/Keymap/Shift-Enter]]) in insert mode, or [`Alt-Enter`]([[lsg/Keymap/Alt-Enter]]) | Shift+Enter |
 		  | Indent or outdent a block with its children | [`Tab`]([[lsg/Keymap/Tab]]), [`Shift-Tab`]([[lsg/Keymap/Shift-Tab]]) in insert mode | `Tab`, `Shift-Tab` |
 		  | Move a block with its children down or up | [`Alt-j`]([[lsg/Keymap/Alt-j]]), [`Alt-k`]([[lsg/Keymap/Alt-k]]) | `Mod-Shift-Down`, `Mod-Shift-Up` |
 		  | Move a block with its children, or the selected blocks, to the end of another page | [`\m`]([[lsg/Keymap/Backslash-m]]) (move), then the page name and Enter; `:wall` saves both pages | Drag the bullet onto a block of the other page |

@@ -27,7 +27,7 @@ see-also:: [[lsg/Ref/Logseq-Compatibility]], [[lsg/Ref/Parity-Tasks]], [[lsg/Ref
 	- ## See the pages under a namespace, then go to one
 		- For each sampled namespace, the journey takes these steps:
 			- **Open today's journal** with `:LsgJournal`.
-			- **Hover on the link shows the Hierarchy.** Write `- [[namespace]]` and hover the link, as `K` does. The hover must end with a `Hierarchy` list.
+			- **Hover on the link shows the Hierarchy.** Write `- [[namespace]]` and hover the link, as [`K`]([[lsg/Keymap/Shift-k]]) does. The hover must end with a `Hierarchy` list.
 			- **The Hierarchy lists the first page under it**, in the order Logseq sorts the pages.
 			- **The Hierarchy lists a page that only links name**, when the hover's rows include one.
 			- **The page's code lens counts the pages under it**, when the namespace has a file. Go to the definition of the link, which opens the namespace's own page, and ask for its code lenses. The first must read, for example, `2 pages under Fruit`, with as many pages as the Hierarchy lists.
@@ -49,7 +49,7 @@ see-also:: [[lsg/Ref/Logseq-Compatibility]], [[lsg/Ref/Parity-Tasks]], [[lsg/Ref
 		- For each sampled page, the journey takes these steps:
 			- **Open today's journal** with `:LsgJournal`, and write `- [[name]]`.
 			- **The link leads to the page's file.** Go to definition must open a file.
-			- **Renaming it at the link removes the old file.** Run `vim.lsp.buf.rename` with the new name at the link, as `<leader>cr` does, then `:wall`. The page's old file must be gone.
+			- **Renaming it at the link removes the old file.** Run `vim.lsp.buf.rename` with the new name at the link, as [`<leader>cr`]([[lsg/Keymap/Space-cr]]) does, then `:wall`. The page's old file must be gone.
 			- **The journal's link holds the new name.**
 			- **The new link leads to a file**, other than the old one.
 			- **No file links the old name.** No page or journal may write `[[name]]` or `[[name/`, in any letter case.
