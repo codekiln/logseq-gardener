@@ -9,9 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.198](https://github.com/codekiln/logseq-gardener/compare/v0.0.197...v0.0.198) - 2026-12-28
 
-### Fixed
-
-- *(nvim)* \P types the namespace at once in a large garden (#1621)
+- Fixed `\P` freezing Neovim and leaving out the namespace when pressed soon after opening a page in a large garden (#1621)
+- Fixed completion after `:Lsg page ` freezing Neovim with no explanation while `lsg` is still reading a large garden: it now says the garden is still being read (#1621)
 
 ## [0.0.197](https://github.com/codekiln/logseq-gardener/compare/v0.0.196...v0.0.197) - 2026-12-28
 
