@@ -141,7 +141,28 @@ send C-w c
 on_page "$lesson"
 on_line "lsg/Ref/Neovim-Cheat-Sheet"
 [ "$(nvim --server "$nvim_sock" --remote-expr 'winnr("$")')" = 1 ] || fail "Ctrl-w c left the split open"
-echo "lesson 02: K, gd on a link, a property and an embed, Ctrl-o back, and \\s with Ctrl-w c, all work"
+# Step 7: \v opens the lesson in a browser. Record the address in place of opening a browser, then fetch
+# the page and the cheat sheet it links to, as the lesson's reader sees them.
+nvim --server "$nvim_sock" --remote-expr \
+  'luaeval("(function() vim.ui.open = function(url) vim.g.lsg_first_session_opened = url end; return 0 end)()")' >/dev/null
+type_text '\v'
+opened=""
+for _ in $(seq 1 120); do
+  opened=$(nvim --server "$nvim_sock" --remote-expr 'get(g:, "lsg_first_session_opened", "")')
+  [ -n "$opened" ] && break
+  sleep 0.5
+done
+[ -n "$opened" ] || fail "\\v opened no page in the browser"
+preview=$(curl -fsSL "$opened") || fail "the preview did not serve $opened"
+grep -q 'Follow a Link and Come Back' <<<"$preview" || fail "the preview of $opened is not lesson 02"
+# The embedded block ends with this command, on a line the code highlighting leaves whole.
+grep -q 'mise use github:codekiln/logseq-gardener' <<<"$preview" || fail "the preview of lesson 02 does not draw the embedded block in full"
+cheat=$(grep -o 'href="[^"]*Neovim-Cheat-Sheet/*"' <<<"$preview" | head -1 | sed 's/^href="//; s/"$//')
+[ -n "$cheat" ] || fail "the preview of lesson 02 has no link to the cheat sheet"
+case "$cheat" in http*) ;; /*) cheat="${opened%%/_lsg/*}$cheat" ;; *) cheat="${opened%%/_lsg/*}/$cheat" ;; esac
+curl -fsSL "$cheat" | grep -q 'Move between pages' || fail "the cheat sheet's link in the preview does not open the cheat sheet"
+on_page "$lesson"
+echo "lesson 02: K, gd on a link, a property and an embed, Ctrl-o back, \\s with Ctrl-w c, and \\v, all work"
 
 # Lesson 03: lesson 02 ends on a link to it; gr from a link and from plain text, \u, \h.
 lesson03=lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___03-See-What-Links-Here.md

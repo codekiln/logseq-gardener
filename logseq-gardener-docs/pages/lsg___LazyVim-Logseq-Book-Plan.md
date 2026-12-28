@@ -13,7 +13,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]]
 			- Covers: the plugin file, `:Lazy`, `:Lsg status`, `<Space>snl`, `:Lsg tutorial`
 		- 02 Follow a Link and Come Back: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/02-Follow-a-Link-and-Come-Back]]
 			- Practice: read a garden by its links.
-			- Covers: `K`, `gd`, `<LeftRelease>`, `<C-o>`, `<C-i>`, `\s`, `:Lsg split`, `<S-LeftMouse>`
+			- Covers: `K`, `gd`, `<LeftRelease>`, `<C-o>`, `<C-i>`, `\s`, `:Lsg split`, `<S-LeftMouse>`, `\v`, `:Lsg preview`
 		- 03 See What Links Here: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/03-See-What-Links-Here]]
 			- Practice: find the pages that mention this one.
 			- Covers: `gr`, `\u`, `:Lsg unlinked`, `]q`, `[q`, `<Space>xq`, `\h`, `:Lsg hierarchy`, `\yp`, `:Lsg name`
@@ -47,8 +47,6 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]]
 		- Turning off the page's name on the window's top line with `<Space>uB`: the name shows from the start, so a reader needs the key only to get the screen line back. [lsg/Ref/Neovim-Cheat-Sheet](https://codekiln.github.io/logseq-gardener/lsg/Ref/Neovim-Cheat-Sheet/) documents it. See [Issue #1374 · Keep the current Logseq page name visible and navigate its namespace](https://github.com/codekiln/logseq-gardener/issues/1374).
 		- Showing an embedded block with the blocks under it in place in Neovim, the way Logseq shows them. [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/07-Tag-and-Reference-Blocks]] shows the embed as Neovim draws it today. See [Issue #1350 · Show a block embed's block and children in place in LazyVim, as Logseq does](https://github.com/codekiln/logseq-gardener/issues/1350).
 		- Moving a block with the blocks under it to another page with one keymap, as dragging its bullet does in Logseq. [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/10-Tend-the-Garden]] moves the block with keys from earlier lessons. See [Issue #1546 · Move a block with its children to another page in one step, as dragging it does in Logseq](https://github.com/codekiln/logseq-gardener/issues/1546).
-		- `\v`, which opens the page in a browser as the published site draws it: the lesson is planned in [Issue #1568 · Book: add `\v` to a lesson, now that a link in the browser preview opens any page](https://github.com/codekiln/logseq-gardener/issues/1568); until then [lsg/How-To/Preview-a-Page-in-a-Browser](https://codekiln.github.io/logseq-gardener/lsg/How-To/Preview-a-Page-in-a-Browser/) shows how.
-		- `:Lsg preview`, which does what `\v` does: the lesson for `\v` will cover it.
 	- ## How The Lessons Are Written
 		- Each lesson starts in the LazyVim the reader uses every day, with the plugin installed. Navigate lessons use this graph; Write lessons use the reader's own [[lsg/Graph]]. A reader who wants a practice copy of this graph opens a collapsed section in the first Write lesson, which says why a reader would choose it.
 		- Each lesson opens with a section headed Introduction, whose first sentence says why the lesson's practice matters to a person who keeps a knowledge garden.
