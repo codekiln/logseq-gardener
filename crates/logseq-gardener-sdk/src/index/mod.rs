@@ -224,8 +224,8 @@ impl IndexedDocument {
 pub struct Bullet {
     /// The start of the bullet's line, as in [`BlockIdSite::block_start`].
     pub start: usize,
-    /// Where the block's own text ends: the start of the next bullet, or the end of the
-    /// source.
+    /// Where the block's own text ends: the start of the next bullet or of a heading line
+    /// at the top level, or the end of the source.
     pub end: usize,
     /// Every line of the block without its dash and the properties Logseq hides, normalized
     /// for search, as Logseq's `((` menu searches a block.
@@ -631,11 +631,27 @@ impl GardenIndex {
             .filter(|line| completion::hides_property(&self.settings.hidden_properties, &line.key))
             .map(|line| line.key_range.start)
             .collect();
+        // A block's own text ends at the next bullet, or at a heading line at the top level,
+        // which starts a block of its own in Logseq.
+        let mut stops: Vec<usize> = parsed
+            .blocks
+            .iter()
+            .filter_map(|block| match block {
+                crate::ast::Block::Heading {
+                    level: 1,
+                    span: Some(span),
+                    ..
+                } => Some(span.0),
+                _ => None,
+            })
+            .chain(starts.iter().copied())
+            .collect();
+        stops.sort_unstable();
         let bullets = starts
             .iter()
-            .enumerate()
-            .map(|(at, &start)| {
-                let end = starts.get(at + 1).copied().unwrap_or(source.len());
+            .map(|&start| {
+                let at = stops.partition_point(|&stop| stop <= start);
+                let end = stops.get(at).copied().unwrap_or(source.len());
                 let lines = completion::block_lines(&source, start, end, &hidden);
                 Bullet {
                     start,

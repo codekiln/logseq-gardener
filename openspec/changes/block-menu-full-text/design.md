@@ -15,17 +15,17 @@ lsg kept one normalized first line per bullet at index time and matched block id
 **Non-Goals:**
 
 - Leaving the block being typed and its parent blocks out of the menu, which Logseq does. [Issue #1643](https://github.com/codekiln/logseq-gardener/issues/1643) tracks it.
-- Fixing the reference that `<C-n>` can leave in the line (#1277).
+- Fixing the reference that `<C-n>` can leave in the line, which [Issue #1277 · A (( menu can leave ((id)) with an id no block holds after <C-n> presses](https://github.com/codekiln/logseq-gardener/issues/1277) tracks.
 
 ## Decisions
 
 ### Index each block's whole text once
 
-Each `Bullet` keeps where the block's own text ends, the start of the next bullet, and its searched text: its lines without indentation, dash and hidden property lines, joined and normalized. A block with an id looks up its bullet instead of building its first line on each keystroke, so a request does less work than before. The alternative, building the whole text per request, would scan every id'd block's lines on each keystroke.
+Each `Bullet` keeps where the block's own text ends, the start of the next bullet, and its searched text: its lines without indentation, dash and hidden property lines, joined and normalized. The text ends at the next bullet or at a heading line at the top level, which Logseq reads as a block of its own. A block with an id looks up its bullet instead of building its first line on each keystroke. Matching and scoring now read the whole block, so a common word costs a little more: on logseq-encode-garden, `((the` took 77 ms where v0.0.195 took 74 ms, and `((how to` stayed within the typing budget. Building the whole text on each request instead would read every block's lines on each keystroke.
 
 ### Show the whole block as the item's documentation
 
-A completion label is one line, and blink.cmp draws about sixty columns of it. LazyVim turns on blink.cmp's documentation window with `auto_show`, and the [Turn a Logseq feature into idiomatic LazyVim](../../../.claude/rules/logseq-to-lazyvim.md) rule maps Logseq's menus to the menus LazyVim users already have. The server sends the block's lines as Markdown `documentation` on each block item, so the window beside the menu shows the selected block, as Logseq's menu shows each block whole. The label stays the first line, which is the line a person recognizes the block by. This also answers #1281: two blocks whose labels draw alike show different text in the window.
+A completion label is one line, and blink.cmp draws about sixty columns of it. LazyVim turns on blink.cmp's documentation window with `auto_show`, and the [Turn a Logseq feature into idiomatic LazyVim](../../../.claude/rules/logseq-to-lazyvim.md) rule maps Logseq's menus to the menus LazyVim users already have. The server sends the block's lines as Markdown `documentation` on each block item, so the window beside the menu shows the selected block, as Logseq's menu shows each block whole. The label stays the first line, which is the line a person recognizes the block by. This also answers [Issue #1281 · Two blocks that differ only past about sixty columns draw as the same line in the (( menu](https://github.com/codekiln/logseq-gardener/issues/1281): two blocks whose labels draw alike show different text in the window.
 
 ### Keep the `:LOGBOOK:` drawer and planning lines in the searched text
 
@@ -35,4 +35,5 @@ Logseq's content holds them, and `remove-built-in-properties` leaves them, so ls
 
 - [A block matched by a word on a later line shows a label without that word] → The documentation window shows the word as soon as the item is selected.
 - [Logseq skips a block longer than `:block/content-max-length`, 10000 characters by default] → lsg still offers such a block. Rare, and offering more is the safer side.
-- [Text at the top level after a bullet that is not itself a bullet counts as the bullet's text] → Logseq files rarely hold such text.
+- [A paragraph at the top level after a bullet, with no dash, counts as the bullet's text] → Logseq writes a dash before each block, so such text is rare.
+- [Logseq's `remove-property` takes out the first line of each hidden key and leaves a block that is one code fence as it is; lsg leaves out every hidden property line the parser reads] → The texts differ only for a block that repeats a hidden key or writes one inside a fence.

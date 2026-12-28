@@ -976,8 +976,8 @@ impl GardenIndex {
     }
 
     /// Every block that writes an id and whose text, on any of its lines, holds each typed
-    /// word, punctuation and the properties Logseq hides left out, and, once the typed text holds [`NEW_ID_TYPED_CHARS`] characters, every block
-    /// that writes none.
+    /// word, punctuation and the properties Logseq hides left out, and, once the typed text
+    /// holds [`NEW_ID_TYPED_CHARS`] characters, every such block that writes none.
     /// Only the best `keep` become candidates: a common word matches tens of thousands of
     /// blocks, so the text, page and new id are made for those alone.
     fn block_candidates(
@@ -2069,6 +2069,26 @@ mod tests {
             found.candidates[0].block_text.as_deref(),
             Some("Meeting notes\nWe chose the blue roof.\n```\npaint roof\n```")
         );
+        // A heading line at the top level is a block of its own.
+        let (_garden, index) = garden(&[(
+            "pages/Sections.md",
+            "- Opening words\n# Section heading\nsection prose\n- Closing words\n",
+        )]);
+        assert!(
+            complete(&index, "- ((opening section|")
+                .candidates
+                .is_empty()
+        );
+        assert_eq!(
+            complete(&index, "- ((opening words|").candidates[0]
+                .block_text
+                .as_deref(),
+            Some("Opening words")
+        );
+        let (_garden, index) = garden(&[(
+            "pages/Notes.md",
+            "- Meeting notes\n  We chose the blue roof.\n  - A child about the roof\n",
+        )]);
         // A child's text belongs to the child.
         assert_eq!(
             labels(&complete(&index, "- ((child roof|")),
