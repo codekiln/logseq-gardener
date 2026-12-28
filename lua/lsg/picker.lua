@@ -6,8 +6,10 @@
 local M = {}
 
 -- By garden root: `titles`, each page title by the file's absolute path, from `lsg.pageTitles`;
--- `client`, the id of the client that serves the garden; and `asked`, when the last request went.
----@type table<string, {titles: table<string, string>, client: integer, asked: number}>
+-- `real`, the root with symbolic links resolved; `client`, the id of the client that serves the
+-- garden; `asked`, when the last request went; and `missed`, the files a row named that the
+-- answer lacked, so each asks again only once until the next save.
+---@type table<string, {titles: table<string, string>, real: string, client: integer, asked: number, missed: table<string, boolean>}>
 M.gardens = {}
 
 -- A file that is missing from the titles, such as a page created after the last answer, asks
@@ -21,15 +23,32 @@ local function enabled()
   return require("lsg").config.picker_names
 end
 
--- Asks the client for every page title of its garden, and keeps the answer.
+-- Draws the rows of every open snacks.nvim picker again.
+local function redraw_pickers()
+  if package.loaded["snacks.picker"] and Snacks.picker.get then
+    for _, picker in ipairs(Snacks.picker.get()) do
+      if picker.list then
+        picker.list:update({ force = true })
+      end
+    end
+  end
+end
+
+-- Asks the client for every page title of its garden, and keeps the answer. `fresh` forgets the
+-- files that earlier answers lacked, as after a save, which can add a page.
 ---@param client vim.lsp.Client
-local function fetch(client)
+---@param fresh? boolean
+local function fetch(client, fresh)
   local root = client.root_dir
   if not root or not require("lsg.server").offers(client, "lsg.pageTitles") then
     return
   end
   root = vim.fs.normalize(root)
-  local garden = M.gardens[root] or { titles = {} }
+  local garden = M.gardens[root] or { titles = {}, missed = {} }
+  garden.real = vim.fs.normalize(vim.uv.fs_realpath(root) or root)
+  if fresh then
+    garden.missed = {}
+  end
   garden.client = client.id
   garden.asked = vim.uv.now()
   M.gardens[root] = garden
@@ -42,25 +61,26 @@ local function fetch(client)
       titles[vim.fs.normalize(vim.uri_to_fname(uri))] = title
     end
     garden.titles = titles
-    -- Draw the rows of open pickers again, so a row drawn before the answer gets its name.
-    if package.loaded["snacks.picker"] and Snacks.picker.get then
-      for _, picker in ipairs(Snacks.picker.get()) do
-        if picker.list then
-          picker.list:update({ force = true })
-        end
-      end
-    end
+    -- Rows drawn before the answer get their names.
+    redraw_pickers()
   end)
 end
 
--- The garden whose root holds the path, or nil.
+-- The garden whose root holds the path, and the path spelled from that root, or nil. The path may
+-- reach the garden through its root as the client names it or with symbolic links resolved. In a
+-- garden inside another garden, the inner one holds the path.
 ---@param path string
+---@return table?, string?
 local function garden_of(path)
+  local found, spelled, length
   for root, garden in pairs(M.gardens) do
-    if path:sub(1, #root + 1) == root .. "/" then
-      return garden
+    for _, prefix in ipairs({ root, garden.real }) do
+      if path:sub(1, #prefix + 1) == prefix .. "/" and (not length or #prefix > length) then
+        found, spelled, length = garden, root .. path:sub(#prefix + 1), #prefix
+      end
     end
   end
+  return found, spelled
 end
 
 -- The page title of a file, or nil when the setting is off or the file is no page of a garden
@@ -71,13 +91,13 @@ function M.title(path)
   if not path or not enabled() then
     return nil
   end
-  path = vim.fs.normalize(path)
-  local garden = garden_of(path)
-  if not garden then
+  local garden, spelled = garden_of(vim.fs.normalize(path))
+  if not garden or not spelled then
     return nil
   end
-  local title = garden.titles[path]
-  if not title and path:match("%.md$") and vim.uv.now() - garden.asked > ASK_AGAIN then
+  local title = garden.titles[spelled]
+  if not title and spelled:match("%.md$") and not garden.missed[spelled] and vim.uv.now() - garden.asked > ASK_AGAIN then
+    garden.missed[spelled] = true
     local client = vim.lsp.get_client_by_id(garden.client)
     if client then
       fetch(client)
@@ -89,18 +109,32 @@ end
 -- The highlights of a page name that fits `width` columns: the namespace in the colour snacks.nvim
 -- gives a directory and the page's own name in the colour of a file name. A name too wide loses
 -- parts from the front, as the top line does, so the end that tells pages apart stays.
+-- `name_hl` is the colour snacks.nvim gave the file's name, such as the one for an ignored file.
 ---@param title string
 ---@param width integer
-function M.name_highlights(title, width)
+---@param name_hl? string
+function M.name_highlights(title, width, name_hl)
+  name_hl = name_hl or "SnacksPickerFile"
   local text = require("lsg.winbar").fit(title, width, "/")
   local namespace, name = text:match("^(.*/)(.+)$")
   if namespace then
     return {
       { namespace, "SnacksPickerDir", field = "file" },
-      { name, "SnacksPickerFile", field = "file" },
+      { name, name_hl, field = "file" },
     }
   end
-  return { { text, "SnacksPickerFile", field = "file" } }
+  return { { text, name_hl, field = "file" } }
+end
+
+-- The colour of the last part snacks.nvim marks as the file, or nil.
+local function file_hl(parts)
+  local hl
+  for _, part in ipairs(parts or {}) do
+    if part.field == "file" and type(part[2]) == "string" then
+      hl = part[2]
+    end
+  end
+  return hl
 end
 
 -- The file's absolute path for a snacks.nvim item, or nil.
@@ -129,6 +163,11 @@ function M.install()
   local filename = format.filename
   format.filename = function(item, picker)
     local parts = filename(item, picker)
+    -- A tree, such as LazyVim's explorer on `<leader>e`, shows each file by its own name.
+    local opts = picker and picker.opts.formatters and picker.opts.formatters.file or {}
+    if item.parent or opts.filename_only then
+      return parts
+    end
     local title = M.title(item_path(item))
     if not title then
       return parts
@@ -137,11 +176,13 @@ function M.install()
     -- line and column after it, and any other part.
     for i, part in ipairs(parts) do
       if part.resolve or part.field == "file" then
-        local min_width = picker and picker.opts.formatters.file.min_width or 20
+        local min_width = opts.min_width or 20
+        local original = part
         parts[i] = {
           "",
           resolve = function(max_width)
-            return M.name_highlights(title, math.max(max_width, min_width))
+            local name_hl = original.resolve and file_hl(original.resolve(max_width)) or original[2]
+            return M.name_highlights(title, math.max(max_width, min_width), name_hl)
           end,
         }
         break
@@ -176,11 +217,23 @@ function M.quickfix_text(info)
     local entry = list.items[i]
     local title = entry and entry.bufnr > 0 and M.title(vim.api.nvim_buf_get_name(entry.bufnr))
     if title then
+      -- The line, column and type as Neovim's own format writes them.
       local place = entry.lnum > 0 and tostring(entry.lnum) or ""
+      if entry.end_lnum > 0 and entry.end_lnum ~= entry.lnum then
+        place = place .. "-" .. entry.end_lnum
+      end
       if entry.col > 0 then
         place = place .. " col " .. entry.col
+        if entry.end_col > 0 and entry.end_col ~= entry.col then
+          place = place .. "-" .. entry.end_col
+        end
       end
-      lines[#lines + 1] = ("%s|%s| %s"):format(title, place, vim.trim(entry.text))
+      local kind = ({ E = "error", W = "warning", I = "info", N = "note" })[entry.type:upper()]
+      if kind then
+        place = place .. " " .. kind
+      end
+      local text = vim.trim((entry.text:gsub("\n%s*", " ")))
+      lines[#lines + 1] = ("%s|%s| %s"):format(title, place, text)
     else
       lines[#lines + 1] = ""
     end
@@ -199,7 +252,7 @@ function M.attach(client, buf)
   -- A new client, or a buffer whose file the titles miss, such as a page created since.
   local name = vim.fs.normalize(vim.api.nvim_buf_get_name(buf))
   if not garden or garden.client ~= client.id or not garden.titles[name] then
-    fetch(client)
+    fetch(client, true)
   end
   -- A group of its own, so the top line's autocommands, which clear `lsg`'s group for the buffer,
   -- leave this one, and an attach again replaces it.
@@ -208,9 +261,22 @@ function M.attach(client, buf)
     group = group,
     buffer = buf,
     callback = function()
-      fetch(client)
+      fetch(client, true)
     end,
   })
+end
+
+-- Forgets the titles of a garden whose client stops, so its rows show paths again.
+---@param client_id integer
+function M.detach(client_id)
+  if vim.lsp.get_client_by_id(client_id) and not vim.lsp.get_client_by_id(client_id):is_stopped() then
+    return
+  end
+  for root, garden in pairs(M.gardens) do
+    if garden.client == client_id then
+      M.gardens[root] = nil
+    end
+  end
 end
 
 -- Sets 'quickfixtextfunc' when the user's config has left it empty, and wraps snacks.nvim's
@@ -220,6 +286,15 @@ function M.setup()
     vim.o.quickfixtextfunc = M.quickfix_expr
   end
   M.install()
+  vim.api.nvim_create_autocmd("LspDetach", {
+    group = require("lsg").group,
+    callback = function(args)
+      -- The client stops after the event, so look once it has.
+      vim.schedule(function()
+        M.detach(args.data.client_id)
+      end)
+    end,
+  })
 end
 
 -- Turns page names on or off in pickers and the quickfix list.
@@ -230,6 +305,7 @@ function M.set(on)
   if vim.o.quickfixtextfunc == M.quickfix_expr and vim.fn.getqflist({ winid = 0 }).winid ~= 0 then
     vim.fn.setqflist({}, "r", { items = vim.fn.getqflist() })
   end
+  redraw_pickers()
 end
 
 return M

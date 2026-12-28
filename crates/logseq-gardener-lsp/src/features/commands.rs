@@ -380,7 +380,7 @@ fn page_titles(server: &Server) -> Value {
         .filter_map(|document| {
             let title = document.title.as_ref()?;
             let uri = server.paths.uri(&document.document.relative_path);
-            Some((uri.to_string(), json!(title)))
+            Some((uri, json!(title)))
         })
         .collect();
     json!({ "titles": titles })

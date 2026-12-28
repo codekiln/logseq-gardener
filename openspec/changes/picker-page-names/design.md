@@ -27,7 +27,7 @@ Options weighed:
 
 ### Wrap snacks.nvim's file name format and its file preview
 
-`lsg` wraps `Snacks.picker.format.filename` and `Snacks.picker.preview.file` once, the first time a garden's client attaches. The format wrapper calls snacks' own function, then replaces only the part snacks marks as the file with the page name, so the icon, the `:line:col` and the user's `formatters.file` settings for other rows stay as snacks makes them. The preview wrapper sets the item's `preview_title` to the path relative to the working folder, which snacks shows as the preview's title.
+`lsg` wraps `Snacks.picker.format.filename` and `Snacks.picker.preview.file` once, when `setup` runs with snacks.nvim loaded, or else the first time a garden's client attaches. The format wrapper calls snacks' own function, then replaces only the part snacks marks as the file with the page name, so the icon, the `:line:col` and the user's `formatters.file` settings for other rows stay as snacks makes them. The preview wrapper sets the item's `preview_title` to the path relative to the working folder, which snacks shows as the preview's title.
 
 The wrapper reaches every picker at once, which a picker of `lsg`'s own could not. If a snacks.nvim release renames the function, `lsg` finds no function to wrap and the rows show paths, as they did before; the LazyVim check fails, so the release that breaks it is noticed.
 
@@ -37,7 +37,7 @@ For a row in a garden, `lsg` decides the text. The user's `formatters.file` opti
 
 ### The server names each file, and the plugin keeps the names
 
-`lsg.pageTitles` answers with the title of every page and journal file the index holds, by URI. The index already computes each title from `title::`, the file name and the journal formats, so the plugin needs no rules of its own. A snacks format runs for every row on every redraw and cannot wait for a request, so the plugin asks once when a garden's client attaches, again after a save, and again when a row or a newly opened buffer names a Markdown file in the garden that the answer lacks, at most every two seconds. When an answer arrives, open pickers draw their rows again.
+`lsg.pageTitles` answers with the title of every page and journal file the index holds, by URI. The index already computes each title from `title::`, the file name and the journal formats, so the plugin needs no rules of its own. A snacks format runs for every row on every redraw and cannot wait for a request, so the plugin asks once when a garden's client attaches, again after a save, and again when a row or a newly opened buffer names a Markdown file in the garden that the answer lacks, once for each such file until the next save, and never more often than a short interval allows. A row in a tree, such as LazyVim's explorer, keeps its file's own name. When the client stops, the plugin forgets the garden's titles and its rows show paths again. When an answer arrives, open pickers draw their rows again.
 
 ### Shorten a long name from the front
 

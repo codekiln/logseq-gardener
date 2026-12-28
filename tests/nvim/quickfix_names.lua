@@ -32,7 +32,7 @@ local function list()
   vim.fn.setqflist({}, " ", {
     title = "Check",
     items = {
-      { filename = "pages/Fruit___Apple.md", lnum = 1, col = 3, text = "An apple" },
+      { filename = "pages/Fruit___Apple.md", lnum = 1, col = 3, type = "E", text = "An apple\n  is crisp" },
       { filename = "journals/2026_01_02.md", lnum = 4, col = 0, text = "TODO buy more" },
       { filename = outside, lnum = 1, col = 1, text = "notes" },
     },
@@ -44,7 +44,7 @@ local function list()
 end
 
 local lines = list()
-local want = { "Fruit/Apple|1 col 3| An apple", "Jan 2nd, 2026|4| TODO buy more" }
+local want = { "Fruit/Apple|1 col 3 error| An apple is crisp", "Jan 2nd, 2026|4| TODO buy more" }
 for i, line in ipairs(want) do
   if lines[i] ~= line then
     fail(("quickfix line %d reads %q, expected %q"):format(i, tostring(lines[i]), line))
