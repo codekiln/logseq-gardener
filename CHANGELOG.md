@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.192](https://github.com/codekiln/logseq-gardener/compare/v0.0.191...v0.0.192) - 2026-12-28
+
+- Added `\T` and `:Lsg switch` to put a started task back to `TODO` or `LATER`, or start it again, as a click on Logseq's marker switch does (#1596)
+- Changed the How-To's sample custom key for today's journal from `\T` to `\J`, since `\T` is now a default (#1596)
+
 ## [0.0.191](https://github.com/codekiln/logseq-gardener/compare/v0.0.190...v0.0.191) - 2026-12-28
 
 - Fixed the property key and value menus listing candidates in a different order from Logseq's menus (#1597)
