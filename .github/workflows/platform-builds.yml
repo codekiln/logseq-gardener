@@ -1,9 +1,8 @@
 name: Platform builds
 
-# CI builds lsg on Linux only for a pull request. This workflow builds it on macOS and Windows once a week
-# and on demand, so a build that fails on another release platform shows up before a version tag
-# starts the Release workflow. The Release workflow builds every target in dist-workspace.toml,
-# including Intel macOS, on each tag.
+# CI builds lsg on Linux only for a pull request. This workflow builds it for Apple silicon macOS and
+# Windows once a week and on demand, on the runners the Release workflow uses, so a build that fails on
+# another release platform shows up before a version tag starts the Release workflow.
 on:
   schedule:
     # Mondays at 06:17 UTC.
@@ -18,10 +17,30 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # The runners dist uses for aarch64-apple-darwin and x86_64-pc-windows-msvc.
-        runner: [macos-15, windows-2022]
+        include:
+          # The Release workflow cross-compiles Apple silicon on the Intel Mac runner, because GitHub's
+          # Apple silicon queue sometimes cancels a job before any runner takes it. See issue #1562.
+          - runner: macos-15-intel
+            target: aarch64-apple-darwin
+          - runner: windows-2022
+            target: x86_64-pc-windows-msvc
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
       # rustup on the runner installs the toolchain that rust-toolchain.toml names.
-      - run: cargo build --release --locked
+      - run: rustup target add ${{ matrix.target }}
+      - run: cargo build --release --locked --target ${{ matrix.target }}
+      # macOS runs an Apple silicon binary only when it is arm64 and signed; the linker signs it ad hoc.
+      - name: Check the Apple silicon binary
+        if: matrix.target == 'aarch64-apple-darwin'
+        run: |
+          bin=target/aarch64-apple-darwin/release/lsg
+          test "$(lipo -archs "$bin")" = arm64
+          codesign --verify --verbose "$bin"
+      - name: Keep the Apple silicon binary for a check on an Apple silicon Mac
+        if: matrix.target == 'aarch64-apple-darwin'
+        uses: actions/upload-artifact@v7
+        with:
+          name: lsg-aarch64-apple-darwin
+          path: target/aarch64-apple-darwin/release/lsg
+          retention-days: 7
