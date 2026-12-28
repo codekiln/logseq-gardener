@@ -4,8 +4,9 @@
 //! them out, encodes them and writes the page that draws them.
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::Write;
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::PathBuf;
-use std::thread::JoinHandle;
+use std::sync::{Arc, Condvar, Mutex};
 
 use flate2::Compression;
 use flate2::write::GzEncoder;
@@ -171,11 +172,71 @@ pub(super) fn gzip_len(bytes: &[u8]) -> usize {
     encoder.finish().expect("in-memory gzip").len()
 }
 
+/// A worker's result once it is done: its value, or the message it panicked with.
+type Filled<T> = Option<Result<T, String>>;
+
+/// A result that a worker thread computes once and any number of threads can wait for.
+pub(super) struct Slot<T>(Arc<(Mutex<Filled<T>>, Condvar)>);
+
+impl<T> Clone for Slot<T> {
+    fn clone(&self) -> Self {
+        Self(Arc::clone(&self.0))
+    }
+}
+
+impl<T: Send + 'static> Slot<T> {
+    /// Start `work` on its own thread; the slot holds its result once the thread is done.
+    pub fn fill(work: impl FnOnce() -> T + Send + 'static) -> Self {
+        let slot = Self(Arc::new((Mutex::new(None), Condvar::new())));
+        let filler = slot.clone();
+        std::thread::spawn(move || {
+            // A panic still fills the slot, so a waiter panics too instead of waiting forever.
+            let result = catch_unwind(AssertUnwindSafe(work)).map_err(|panic| {
+                panic
+                    .downcast_ref::<&str>()
+                    .map(|s| (*s).to_owned())
+                    .or_else(|| panic.downcast_ref::<String>().cloned())
+                    .unwrap_or_default()
+            });
+            let (value, ready) = &*filler.0;
+            *value.lock().unwrap_or_else(|e| e.into_inner()) = Some(result);
+            ready.notify_all();
+        });
+        slot
+    }
+
+    /// Apply `read` to the result if the thread has finished, without waiting.
+    pub fn try_with<R>(&self, read: impl FnOnce(&T) -> R) -> Option<R> {
+        let value = self.0.0.lock().unwrap_or_else(|e| e.into_inner());
+        value.as_ref().map(|result| read(Self::unwrap(result)))
+    }
+
+    /// Wait for the thread to finish and apply `read` to its result.
+    pub fn wait_with<R>(&self, read: impl FnOnce(&T) -> R) -> R {
+        let (value, ready) = &*self.0;
+        let value = ready
+            .wait_while(value.lock().unwrap_or_else(|e| e.into_inner()), |value| {
+                value.is_none()
+            })
+            .unwrap_or_else(|e| e.into_inner());
+        read(Self::unwrap(value.as_ref().expect("filled")))
+    }
+
+    fn unwrap(result: &Result<T, String>) -> &T {
+        match result {
+            Ok(value) => value,
+            Err(message) => panic!("graph thread panicked: {message}"),
+        }
+    }
+}
+
 /// Graph files being computed on other threads while pages render: the two layouts and the
 /// neighbourhood files.
 pub(super) struct Pending {
-    layouts: Vec<(&'static str, JoinHandle<Vec<u8>>)>,
-    neighbourhoods: JoinHandle<Vec<(String, String)>>,
+    /// Each layout file's route and its gzip-compressed bytes.
+    pub layouts: Vec<(&'static str, Slot<Vec<u8>>)>,
+    /// Each page's graph data, by route.
+    pub neighbourhoods: Slot<Vec<(String, String)>>,
     /// Whether a journals graph is written.
     pub journals: bool,
 }
@@ -204,7 +265,7 @@ impl Pending {
                 } else {
                     DEFAULT_DATA
                 };
-                let worker = std::thread::spawn(move || {
+                let worker = Slot::fill(move || {
                     let titles: Vec<&str> = graph.nodes.iter().map(|n| n.title.as_str()).collect();
                     let (positions, _) =
                         cached_layout(cache.as_deref(), &titles, &graph.edges, forces);
@@ -213,7 +274,7 @@ impl Pending {
                 (route, worker)
             })
             .collect();
-        let neighbourhoods = std::thread::spawn(move || {
+        let neighbourhoods = Slot::fill(move || {
             let mut files = Vec::new();
             for (route, graph) in index.neighbourhoods() {
                 let graph = if journals {
@@ -240,15 +301,14 @@ impl Pending {
 
     /// The neighbourhood files, once they are ready.
     pub fn neighbourhoods(&mut self) -> Vec<(String, String)> {
-        let worker = std::mem::replace(&mut self.neighbourhoods, std::thread::spawn(Vec::new));
-        worker.join().expect("graph neighbourhoods panicked")
+        self.neighbourhoods.wait_with(Clone::clone)
     }
 
     /// Wait for the layouts and return the data files.
     pub fn finish(self) -> Vec<(&'static str, Vec<u8>)> {
         self.layouts
             .into_iter()
-            .map(|(route, worker)| (route, worker.join().expect("graph layout panicked")))
+            .map(|(route, worker)| (route, worker.wait_with(Clone::clone)))
             .collect()
     }
 }
@@ -364,6 +424,40 @@ pub(super) fn head() -> String {
 pub(super) mod tests {
     use super::*;
     use crate::graph::GraphNode;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::mpsc::channel;
+
+    #[test]
+    fn two_waiters_on_one_slot_get_the_same_bytes_from_one_run() {
+        let runs = Arc::new(AtomicUsize::new(0));
+        let (release, held) = channel::<()>();
+        let counted = Arc::clone(&runs);
+        let slot = Slot::fill(move || {
+            counted.fetch_add(1, Ordering::SeqCst);
+            held.recv().expect("released");
+            vec![1u8, 2, 3]
+        });
+        assert_eq!(slot.try_with(Clone::clone), None, "still running");
+        let waiters: Vec<_> = (0..2)
+            .map(|_| {
+                let slot = slot.clone();
+                std::thread::spawn(move || slot.wait_with(Clone::clone))
+            })
+            .collect();
+        release.send(()).expect("worker waiting");
+        for waiter in waiters {
+            assert_eq!(waiter.join().expect("waiter"), vec![1, 2, 3]);
+        }
+        assert_eq!(slot.try_with(Clone::clone), Some(vec![1, 2, 3]));
+        assert_eq!(runs.load(Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    #[should_panic(expected = "graph thread panicked: no layout")]
+    fn a_waiter_panics_when_the_worker_panicked() {
+        let slot: Slot<Vec<u8>> = Slot::fill(|| panic!("no layout"));
+        slot.wait_with(Clone::clone);
+    }
 
     /// A decoded data file: titles, flags, degrees, positions, edges and links.
     pub(crate) type Decoded = (

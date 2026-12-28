@@ -21,7 +21,7 @@ use logseq_gardener_sdk::{
     index::{ASSETS_DIRECTORY, CONFIG_PATH, NOTE_DIRECTORIES},
     page_urls::PageUrlError,
     publishing::NamespaceSelection,
-    site::{PageUrls, PreviewSite, SiteError, SiteOptions, preview_site},
+    site::{Answer, PageUrls, PreviewSite, SiteError, SiteOptions, preview_site},
 };
 use notify::{RecursiveMode, Watcher};
 
@@ -55,7 +55,8 @@ fn failure(message: String, code: u8) -> Failure {
 
 /// What the main thread hears: a request from a connection, or a change on disk.
 enum Event {
-    Get(String, Sender<Option<Vec<u8>>>),
+    /// The reply may be [`Answer::Later`], which the connection's thread waits on.
+    Get(String, Sender<Option<Answer>>),
     Open(PathBuf, Sender<Result<String, String>>),
     Changed,
 }
@@ -157,8 +158,12 @@ fn serve(root: &Path, shared: &Shared, events: &Receiver<Event>) -> Result<Respo
             &selection,
             &options,
             &mut |site| {
-                shared.cache.lock().expect("cache lock").clear();
-                let revision = shared.revision.fetch_add(1, Ordering::SeqCst) + 1;
+                // Under the cache's lock, so a late graph file can't land in the new cache.
+                let revision = {
+                    let mut cache = shared.cache.lock().expect("cache lock");
+                    cache.clear();
+                    shared.revision.fetch_add(1, Ordering::SeqCst) + 1
+                };
                 let phases: Vec<String> = site
                     .report()
                     .timings
@@ -219,15 +224,15 @@ fn answer(site: &mut PreviewSite<'_>, shared: &Shared, events: &Receiver<Event>)
         match event {
             Event::Changed => changed_at = Some(Instant::now()),
             Event::Get(route, reply) => {
-                let bytes = site.get(&route);
-                if let Some(bytes) = &bytes {
+                let answer = site.answer(&route);
+                if let Some(Answer::Ready(bytes)) = &answer {
                     shared
                         .cache
                         .lock()
                         .expect("cache lock")
                         .insert(route, bytes.clone());
                 }
-                let _ = reply.send(bytes);
+                let _ = reply.send(answer);
             }
             Event::Open(source, reply) => {
                 let answer = match site.route(&source) {
@@ -388,7 +393,22 @@ fn respond(stream: TcpStream, shared: &Shared) -> std::io::Result<()> {
                 .lock()
                 .expect("events lock")
                 .send(Event::Get(route.clone(), reply));
-            sent.ok().and_then(|()| answer.recv().ok()).flatten()
+            match sent.ok().and_then(|()| answer.recv().ok()).flatten() {
+                Some(Answer::Ready(bytes)) => Some(bytes),
+                // Wait here, not on the main thread, so other pages answer meanwhile.
+                Some(later @ Answer::Later(_)) => {
+                    let bytes = later.wait();
+                    // A newer preparation emptied the cache; leave it for the new files.
+                    if let Some(bytes) = &bytes {
+                        let mut cache = shared.cache.lock().expect("cache lock");
+                        if shared.revision.load(Ordering::SeqCst) == revision {
+                            cache.insert(route.clone(), bytes.clone());
+                        }
+                    }
+                    bytes
+                }
+                None => None,
+            }
         }
     };
     let Some(bytes) = bytes else {

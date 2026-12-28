@@ -498,7 +498,27 @@ pub struct PreviewSite<'a> {
     sources: BTreeMap<PathBuf, String>,
     notices: BTreeMap<PathBuf, String>,
     report: &'a SiteReport,
-    render: &'a mut dyn FnMut(&str) -> Option<Vec<u8>>,
+    render: &'a mut dyn FnMut(&str) -> Option<Answer>,
+}
+
+/// What the preview has at a route: the bytes, or a way to wait for bytes that another thread
+/// is still computing, such as the graph's layout.
+pub enum Answer {
+    /// The file's bytes.
+    Ready(Vec<u8>),
+    /// Running the closure waits for the bytes. Any thread may run it, so the thread that
+    /// renders pages need not wait.
+    Later(Box<dyn FnOnce() -> Option<Vec<u8>> + Send>),
+}
+
+impl Answer {
+    /// The bytes, waiting for them when they are still being computed.
+    pub fn wait(self) -> Option<Vec<u8>> {
+        match self {
+            Self::Ready(bytes) => Some(bytes),
+            Self::Later(wait) => wait(),
+        }
+    }
 }
 
 impl PreviewSite<'_> {
@@ -523,6 +543,12 @@ impl PreviewSite<'_> {
     /// preview has no such file. A route a page names becomes available once that page has
     /// been rendered.
     pub fn get(&mut self, route: &str) -> Option<Vec<u8>> {
+        self.answer(route)?.wait()
+    }
+
+    /// Like [`get`](Self::get), but a file that another thread is still computing comes
+    /// back as [`Answer::Later`] at once, so the caller can wait for it elsewhere.
+    pub fn answer(&mut self, route: &str) -> Option<Answer> {
         (self.render)(route)
     }
 }
@@ -1340,16 +1366,15 @@ fn build_site(
             (route, bytes)
         };
         let mut listed = false;
-        // The graph's threads, from the first request for a graph file until a layout file is
-        // asked for.
+        // The graph's threads, from the first request for a graph file.
         let mut graph_pending: Option<graph::Pending> = None;
         // Whether the graph shows journals, known once the threads have started.
         let mut graph_journals: Option<bool> = None;
-        // Whether each page's graph data has been read from its thread.
+        // Whether each page's graph data has been copied into `files` from its thread.
         let mut neighbourhoods = false;
-        let mut render_route = |route: &str| -> Option<Vec<u8>> {
+        let mut render_route = |route: &str| -> Option<Answer> {
             if let Some(bytes) = files.get(route) {
-                return Some(bytes.clone());
+                return Some(Answer::Ready(bytes.clone()));
             }
             let mut copied = BTreeMap::new();
             let mut asset = |source: &Path, url: &str| copy_asset(&root, &mut copied, source, url);
@@ -1424,22 +1449,39 @@ fn build_site(
                         &graph::head(),
                     )
                 } else {
-                    if !neighbourhoods && let Some(pending) = &mut graph_pending {
-                        files.extend(pending.neighbourhoods().into_iter().map(stored));
-                        neighbourhoods = true;
+                    // A graph file still being computed is answered later, so that every
+                    // other page answers meanwhile; each file is computed once.
+                    let pending = graph_pending.as_ref()?;
+                    if route.starts_with(graph::NEIGHBOURHOODS) {
+                        if neighbourhoods {
+                            return None;
+                        }
+                        let slot = pending.neighbourhoods.clone();
+                        if let Some(done) = slot.try_with(Clone::clone) {
+                            files.extend(done.into_iter().map(stored));
+                            neighbourhoods = true;
+                            return files.get(route).cloned().map(Answer::Ready);
+                        }
+                        let route = route.to_owned();
+                        return Some(Answer::Later(Box::new(move || {
+                            slot.wait_with(|done| {
+                                let (route, text) = done.iter().find(|(r, _)| *r == route)?;
+                                Some(stored((route.clone(), text.clone())).1)
+                            })
+                        })));
                     }
-                    // A layout file waits for the layouts; a page's graph data does not.
-                    if !route.starts_with(graph::NEIGHBOURHOODS)
-                        && let Some(pending) = graph_pending.take()
-                    {
-                        files.extend(
-                            pending
-                                .finish()
-                                .into_iter()
-                                .map(|(route, bytes)| (route.to_owned(), bytes)),
-                        );
+                    let slot = pending
+                        .layouts
+                        .iter()
+                        .find(|(layout, _)| *layout == route)
+                        .map(|(_, slot)| slot.clone())?;
+                    if let Some(bytes) = slot.try_with(Clone::clone) {
+                        files.insert(route.to_owned(), bytes.clone());
+                        return Some(Answer::Ready(bytes));
                     }
-                    return files.get(route).cloned();
+                    return Some(Answer::Later(Box::new(move || {
+                        Some(slot.wait_with(Clone::clone))
+                    })));
                 }
             } else if !listed
                 && (route == all_pages::LIST_ROUTE
@@ -1467,7 +1509,7 @@ fn build_site(
                     all_pages::LIST_ROUTE.to_owned(),
                     all_pages::list_json(&list).into_bytes(),
                 );
-                return files.get(route).cloned();
+                return files.get(route).cloned().map(Answer::Ready);
             } else {
                 return None;
             };
@@ -1478,7 +1520,7 @@ fn build_site(
                     .into_iter()
                     .map(|(route, (_, contents))| (route, contents)),
             );
-            Some(html.into_bytes())
+            Some(Answer::Ready(html.into_bytes()))
         };
         stopwatch.lap("render");
         report.pages = pages.len();
