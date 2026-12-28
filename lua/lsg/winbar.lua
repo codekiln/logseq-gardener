@@ -13,17 +13,20 @@ local ELLIPSIS = "…"
 
 -- The title, shortened from the front to fit `width` columns: `… / ` and then as many of the last
 -- parts as fit. The last part, the page's own name, stays whole even when it alone is too wide.
+-- `separator` goes between the parts, ` / ` when not given.
 ---@param title string
 ---@param width integer
+---@param separator? string
 ---@return string
-function M.fit(title, width)
+function M.fit(title, width, separator)
+  local between = separator or SEPARATOR
   local parts = vim.split(title, "/", { plain = true })
-  local full = table.concat(parts, SEPARATOR)
+  local full = table.concat(parts, between)
   if vim.fn.strdisplaywidth(full) <= width or #parts == 1 then
     return full
   end
   for first = 2, #parts do
-    local text = ELLIPSIS .. SEPARATOR .. table.concat(parts, SEPARATOR, first)
+    local text = ELLIPSIS .. between .. table.concat(parts, between, first)
     if vim.fn.strdisplaywidth(text) <= width or first == #parts then
       return text
     end
