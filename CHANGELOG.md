@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.200](https://github.com/codekiln/logseq-gardener/compare/v0.0.199...v0.0.200) - 2026-12-28
+
+### Added
+
+- *(nvim)* list the NOW and NEXT tasks of today's journal with \jn (#1626)
+- *(lsp)* search all of a block's text in the (( menu (#1644)
+- *(nvim)* put a URL over selected text to make a link (#1628)
+
 ## [0.0.199](https://github.com/codekiln/logseq-gardener/compare/v0.0.198...v0.0.199) - 2026-12-28
 
 - Added `\js` and `:Lsg scheduled` to list the tasks scheduled or due in the coming days in the quickfix list, as Logseq's list on today's journal does (#1612)
