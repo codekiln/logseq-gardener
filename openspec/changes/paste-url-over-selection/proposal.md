@@ -7,7 +7,7 @@ In Logseq, pasting a URL over selected text makes the text a link to the URL, so
 - In a Logseq graph buffer, pasting a URL over selected text on one line writes `[text](url)`, and pasting one line of text over a selected URL writes `[text](url)`, as Logseq 0.10.15 does. Every other paste works as before.
 - The rule covers both ways a LazyVim user pastes: the terminal's paste, such as `Cmd-V` or `Ctrl-Shift-V`, which reaches Neovim through `vim.paste`, and `p` or `P` in visual mode, which LazyVim's `clipboard=unnamedplus` makes a paste from the system clipboard.
 - `p` and `P` hand every paste that does not make a link to the mapping the person already had, such as yanky.nvim's, or to Vim's own.
-- New key settings `paste` and `paste_before`, `p` and `P` by default; `false` leaves Vim's key alone.
+- New key settings `paste` and `paste_before`, `p` and `P` by default, where `false` leaves Vim's key alone, and a new option `paste_link`, on by default, for the terminal's paste.
 
 ## Capabilities
 
