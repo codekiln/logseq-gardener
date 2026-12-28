@@ -84,7 +84,7 @@ see-also:: [[lsg/Ref/Command-Line]], [[lsg/Ref/Language-Server/Performance]], [[
 				      "codekiln/logseq-gardener",
 				      version = "*",
 				      opts = {
-				        keys = { journal_today = "<localleader>T", task = false },
+				        keys = { journal_today = "<localleader>J", task = false },
 				        inlay_hints = false,
 				      },
 				    },
