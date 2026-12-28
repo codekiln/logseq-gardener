@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.201](https://github.com/codekiln/logseq-gardener/compare/v0.0.200...v0.0.201) - 2026-12-28
+
+### Added
+
+- *(nvim)* show a block embed's block and children in place (#1350) (#1647)
+
 ## [0.0.200](https://github.com/codekiln/logseq-gardener/compare/v0.0.199...v0.0.200) - 2026-12-28
 
 - Added `\jn` and `:Lsg now` to list the tasks of Logseq's NOW and NEXT lists, which Logseq shows below today's journal, in the quickfix list (#1626)
