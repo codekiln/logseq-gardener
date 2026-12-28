@@ -5,14 +5,26 @@ local M = {}
 M.name = "logseq_gardener"
 
 -- The folder at or above the buffer that holds `logseq/config.edn`, the file Logseq writes at
--- each graph root. `vim.fs.root` matches on the name it finds, so the function also checks that
--- `logseq/` holds the file.
+-- each graph root. It starts where `vim.fs.root` starts: the buffer's file, or the current folder
+-- for a special buffer such as a terminal. blink.cmp asks for it several times on each keystroke,
+-- through each source's `enabled`, so it looks for the file in each folder up the path, instead of
+-- listing each folder as `vim.fs.root` with a function does: a graph's `pages/` can hold thousands of
+-- files, and listing it on each keystroke held back the letters typed after `[[` (issue #1294).
 ---@param source integer|string a buffer number, or a file's path
 ---@return string?
 function M.garden_root(source)
-  return vim.fs.root(source, function(name, path)
-    return name == "logseq" and vim.uv.fs_stat(path .. "/logseq/config.edn") ~= nil
-  end)
+  local path = source
+  if type(source) == "number" then
+    path = vim.bo[source].buftype ~= "" and assert(vim.uv.cwd()) or vim.api.nvim_buf_get_name(source)
+  end
+  local dir = vim.fs.abspath(path)
+  while dir do
+    if vim.uv.fs_stat(dir .. "/logseq/config.edn") then
+      return dir
+    end
+    local parent = vim.fs.dirname(dir)
+    dir = parent ~= dir and parent or nil
+  end
 end
 
 ---@param config lsg.Config

@@ -32,6 +32,7 @@ CASES = [
     ("[[ page", "page", "- [[mise file task", "]]"),
     ("[[ page", "page", "- [[logseq query", "]]"),
     ("[[ page", "page", "- [[the", ""),
+    ("[[ page", "page", "- ### [[AI/Sov", "]]"),
     ("#[[ tag", "page", "- #[[mise file task", "]]"),
     ("# tag", "page", "- #logseq", ""),
     ("key:: value", "page", "- item\n  tags:: mise file task", ""),
