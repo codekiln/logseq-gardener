@@ -69,6 +69,18 @@ function M.setup(config)
         on_dir(root)
       end
     end,
+    -- The plugin draws each block embed itself, the whole block or, with `embeds` off, its first
+    -- line, so the server leaves out the inlay hint it would show after the embed.
+    capabilities = { experimental = { lsgBlockEmbeds = true } },
+    handlers = {
+      -- The server asks for inlay hints again when a block that an open page shows changes, and an
+      -- embed's lines may have changed with it.
+      ["workspace/inlayHint/refresh"] = function(err, result, ctx)
+        local answer = vim.lsp.handlers["workspace/inlayHint/refresh"](err, result, ctx)
+        require("lsg.embed").refresh(ctx.client_id)
+        return answer
+      end,
+    },
     commands = {
       -- The code lens on a namespace page runs this command.
       ["lsg.namespacePages"] = function(_, ctx)
