@@ -586,7 +586,10 @@ fn reads_notes_from_the_folders_config_names() {
 #[test]
 fn a_root_needs_a_configured_folder() {
     let fixture = Fixture::new();
-    fixture.write("logseq/config.edn", r#"{:pages-directory "notes" :journals-directory "daily"}"#);
+    fixture.write(
+        "logseq/config.edn",
+        r#"{:pages-directory "notes" :journals-directory "daily"}"#,
+    );
     fixture.write("pages/Fruit.md", "- apple\n");
     assert!(matches!(
         load_garden(&fixture.0),

@@ -34,11 +34,11 @@ Logseq 0.10.15 reads two settings for its note folders, `:pages-directory` and `
 
 **Keep Logseq's fixed spellings.** Parse order by `journals/` and the `pages/contents.` title stay as they are, matching Logseq's parser.
 
-**Watchers follow a config change.** When `config.edn` changes and the folders differ, the server registers its watchers again (or restarts its own watcher) for the new folders, so a person who edits the setting needs no restart.
+**Watchers follow a config change.** When `config.edn` changes and the folders differ, the server registers its watchers again (or restarts its own watcher) for the new folders, so a person who edits the setting needs no restart. `lsg preview` reads the folders when it starts and keeps watching them; a person who moves the folders restarts the preview, as its help says. Following the change there too would mean rebuilding its watcher from the build loop, for a setting people rarely change while previewing.
 
-**The plugin's early title asks no folder.** Before the server answers, `lua/lsg/title.lua` guesses a title from the buffer's file. It treats a file name in the default journal file format, such as `2026_01_02`, as a journal in any folder, which matches Logseq's parser and needs no settings in Lua.
+**The plugin reads the folder keys itself.** Before the server answers, `lua/lsg/title.lua` guesses a buffer's title, and `lua/lsg/outline.lua` gives a new page's buffer its empty bullet. Both read `:pages-directory` and `:journals-directory` from `config.edn` with a line match, as `outline.lua` already reads `:editor/logical-outdenting?`, so they agree with the server without a request. A file named by a date in the default journal file format, such as `2026_01_02`, also counts as a journal in any folder, as in Logseq's parser.
 
 ## Risks / Trade-offs
 
-- [A garden whose journals folder is also its pages folder] → every file there is a journal, where Logseq would make the files without a date pages. Such a layout is rare; a test records the behavior.
+- [A garden whose journals folder is also its pages folder] → every file there is a journal, where Logseq would make the files without a date pages. A test records the behavior.
 - [Folder changes leave old documents in memory] → the server already reads the whole garden again when `config.edn` changes, so documents from the old folders drop out.

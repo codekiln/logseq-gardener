@@ -53,8 +53,8 @@ impl NoteFolders {
         }
     }
 
-    /// The folders `config.edn` text names, with a diagnostic for each value that is no
-    /// folder inside the garden.
+    /// The folders `config.edn` text names, with a diagnostic for each value that does not
+    /// name a folder inside the garden.
     pub fn parse(text: &str) -> (Self, Vec<String>) {
         let mut folders = Self::default();
         let mut diagnostics = Vec::new();
@@ -76,7 +76,7 @@ impl NoteFolders {
                     None => {
                         *target = PathBuf::from(default);
                         diagnostics.push(format!(
-                            "Folder setting {key} {value:?} is no folder inside the garden; using {default:?}"
+                            "Folder setting {key} {value:?} does not name a folder inside the garden; using {default:?}"
                         ));
                     }
                 },
@@ -134,7 +134,8 @@ fn beneath(path: &Path, folder: &Path) -> bool {
 }
 
 /// A setting's value as a folder relative to the root: segments separated by `/`, an
-/// optional trailing `/`, none empty, `.`, `..` or hidden. `None` for anything else.
+/// optional trailing `/`, no `\\`, and no segment empty, `.`, `..` or hidden. `None` for
+/// anything else.
 fn folder(value: &str) -> Option<PathBuf> {
     let value = value.strip_suffix('/').unwrap_or(value);
     if value.is_empty() || value.starts_with('/') || value.contains('\\') {
@@ -182,7 +183,7 @@ mod tests {
     }
 
     #[test]
-    fn refuses_values_that_are_no_folder_inside_the_garden() {
+    fn refuses_values_that_name_no_folder_inside_the_garden() {
         for value in [
             r#""../elsewhere""#,
             r#""/abs""#,

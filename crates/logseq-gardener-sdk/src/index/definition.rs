@@ -65,8 +65,7 @@ impl GardenIndex {
     /// whose name is a date in `:journal/file-name-format`, whether or not the file exists.
     /// `None` for any other path.
     pub fn journal_date_of(&self, path: &Path) -> Option<JournalDate> {
-        if path.parent() != Some(self.settings.note_folders.journals())
-            || path.extension()? != "md"
+        if path.parent() != Some(self.settings.note_folders.journals()) || path.extension()? != "md"
         {
             return None;
         }

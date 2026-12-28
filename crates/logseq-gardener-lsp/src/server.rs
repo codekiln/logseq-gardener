@@ -98,6 +98,29 @@ impl Server {
         RequestId::from(format!("lsg-{}", self.next_request))
     }
 
+    /// Watch the note folders the settings name. `again` first stops the watchers that an
+    /// earlier call started, for when the settings move the folders.
+    pub(crate) fn start_watching(&mut self, again: bool) {
+        let sender = self.connection.sender.clone();
+        let mut send = |request: Request| {
+            let _ = sender.send(request.into());
+        };
+        if again && matches!(self.watching, Watching::Client) {
+            let request = self.request_id();
+            watch::stop(&mut send, request);
+        }
+        // Dropping the server's own watcher stops it.
+        self.watching = Watching::Nobody;
+        let request = self.request_id();
+        let folders = self.index.note_folders().clone();
+        let (watching, problem) =
+            watch::start(&self.client, &self.paths, &folders, &mut send, request);
+        self.watching = watching;
+        if let Some(problem) = problem {
+            self.log(&problem);
+        }
+    }
+
     /// Read the settings and every file, reporting progress under `title`. Open buffers keep
     /// their text. A garden that cannot be read keeps the index it had.
     pub(crate) fn load(&mut self, title: &str) {
@@ -257,20 +280,7 @@ pub fn serve(connection: Connection) -> Exit {
         load_milliseconds: milliseconds(started),
         next_request: 0,
     };
-    let request = server.request_id();
-    let sender = server.connection.sender.clone();
-    let (watching, problem) = watch::start(
-        &server.client,
-        &server.paths,
-        &mut |request: Request| {
-            let _ = sender.send(request.into());
-        },
-        request,
-    );
-    server.watching = watching;
-    if let Some(problem) = problem {
-        server.log(&problem);
-    }
+    server.start_watching(false);
     main_loop(&mut server)
 }
 

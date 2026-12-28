@@ -256,7 +256,8 @@ impl Garden {
             .iter()
             .zip(&names)
             .map(|(document, name)| {
-                !document.in_note_directory(folders) && name.as_ref().is_some_and(|n| notes.contains(n))
+                !document.in_note_directory(folders)
+                    && name.as_ref().is_some_and(|n| notes.contains(n))
             })
             .collect();
         let mut removed = Vec::new();
@@ -300,7 +301,10 @@ impl Checkout {
                 "*.md",
             ])
             .args(folders.iter().map(|folder| {
-                format!(":(exclude,literal){}/", folder.to_string_lossy().replace('\\', "/"))
+                format!(
+                    ":(exclude,literal){}/",
+                    folder.to_string_lossy().replace('\\', "/")
+                )
             }))
             .stderr(Stdio::null())
             .output()

@@ -46,9 +46,7 @@ impl fmt::Display for PageTitleError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let reason = match self {
             Self::UnsupportedJournal { .. } => "journal titles require date-format configuration",
-            Self::InvalidPath { .. } => {
-                "expected a normal relative path ending in .md"
-            }
+            Self::InvalidPath { .. } => "expected a normal relative path ending in .md",
             Self::NonUtf8Stem { .. } => "page filename stem is not UTF-8",
             Self::EmptyTitle { .. } => "page title is empty or whitespace-only",
         };

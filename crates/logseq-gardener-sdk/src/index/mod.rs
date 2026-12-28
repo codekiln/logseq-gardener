@@ -417,6 +417,8 @@ impl GardenIndex {
             self.list(folder, &mut files)?;
         }
         files.sort();
+        // A folder inside the other, such as `notes/daily` in `notes`, is listed twice.
+        files.dedup();
         progress(0, files.len());
         for (done, path) in files.iter().enumerate() {
             // Logseq reads no page from a file that holds only whitespace.

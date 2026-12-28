@@ -2312,3 +2312,22 @@ fn the_now_list_leaves_a_task_inside_a_listed_task_to_its_parent() {
         ]
     );
 }
+
+#[test]
+fn a_journals_folder_inside_the_pages_folder_is_read_once() {
+    let garden = Garden::new(&[
+        (
+            CONFIG_PATH,
+            "{:pages-directory \"notes\" :journals-directory \"notes/daily\"}\n",
+        ),
+        ("notes/Fruit.md", "- [[Jan 2nd, 2026]]\n"),
+        ("notes/daily/2026_01_02.md", "- [[Fruit]]\n"),
+    ]);
+    let index = garden.load();
+    assert_eq!(index.len(), 2);
+    assert_eq!(
+        index.page_id("Jan 2nd, 2026"),
+        PageId::Document("notes/daily/2026_01_02.md".into())
+    );
+    assert_eq!(index.occurrences_of_page(&index.page_id("Fruit")).len(), 1);
+}
