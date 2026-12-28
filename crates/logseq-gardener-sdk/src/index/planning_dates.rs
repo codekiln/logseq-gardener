@@ -166,6 +166,9 @@ pub struct PlannedBlock<'a> {
     pub dates: Vec<&'a str>,
 }
 
+/// A planning date of a block: as written, its day, and whether it has a repeater.
+type BlockDate<'a> = (&'a str, Option<JournalDate>, bool);
+
 /// The markers of a block Logseq leaves out of the list: a finished task.
 const FINISHED: [&str; 3] = ["DONE", "CANCELED", "CANCELLED"];
 
@@ -198,8 +201,8 @@ impl GardenIndex {
             }
             let source = document.source();
             let tree = block_tree(source);
-            // Each block's start, with its planning dates as (written, date, repeats).
-            let mut blocks: Vec<(usize, Vec<(&str, Option<JournalDate>, bool)>)> = Vec::new();
+            // Each block's start, with its planning dates.
+            let mut blocks: Vec<(usize, Vec<BlockDate<'_>>)> = Vec::new();
             for planning in planning_dates(source) {
                 let Some(block) = block_at(&tree.blocks, planning.range.start) else {
                     continue;
