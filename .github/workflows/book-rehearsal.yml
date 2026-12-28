@@ -1,14 +1,14 @@
 name: Book rehearsal
 
-# Plays lessons 02 to 10 of the LazyVim Logseq book with `mise run nvim:first-session`: LazyVim in
+# Plays the LazyVim Logseq book's lessons with `mise run nvim:first-session`: LazyVim in
 # tmux on a copy of the docs graph, pressing each lesson's keys and checking the screen and the
 # saved files. A failure names the lesson and the step and prints the screen.
 #
 # - A pull request runs it when it changes something a lesson depends on: the plugin, lsg itself,
 #   the docs graph that holds the lessons and the pages they quote, or the rehearsal.
-# - A push to main runs it for the same paths, and a daily run catches the plugins LazyVim installs
-#   at their latest commits. When either fails, the run opens an issue, or comments on the one
-#   already open, so the failure reaches someone.
+# - A push to main runs it for the same paths. A daily run catches a change in the latest commit of
+#   a plugin LazyVim installs, which no pull request here makes. When either fails, the run opens
+#   an issue, or comments on the one already open, so the failure reaches someone.
 on:
   pull_request:
     paths: &book-paths
@@ -62,14 +62,17 @@ jobs:
       - id: rehearsal
         run: |
           set -o pipefail
-          mise run nvim:first-session 2>&1 | tee target/first-session.log
+          mise run nvim:first-session 2>&1 | tee "$RUNNER_TEMP/first-session.log"
       - if: failure() && steps.rehearsal.outcome == 'failure'
         run: |
           {
             echo '## The book rehearsal failed'
             echo
             echo '```'
-            sed -n '/^error: /,$p' target/first-session.log
+            # The script's `error:` line names the lesson and the step. A run that stopped
+            # before the lessons, such as in the build, has none, so show the end of the log.
+            log="$RUNNER_TEMP/first-session.log"
+            if grep -q '^error: ' "$log"; then sed -n '/^error: /,$p' "$log"; else tail -n 60 "$log"; fi
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
