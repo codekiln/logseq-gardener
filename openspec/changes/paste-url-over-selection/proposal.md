@@ -5,7 +5,7 @@ In Logseq, pasting a URL over selected text makes the text a link to the URL, so
 ## What Changes
 
 - In a Logseq graph buffer, pasting a URL over selected text on one line writes `[text](url)`, and pasting one line of text over a selected URL writes `[text](url)`, as Logseq 0.10.15 does. Every other paste works as before.
-- The rule covers both ways a LazyVim user pastes: the terminal's paste, such as `Cmd-V` or `Ctrl-Shift-V`, which reaches Neovim through `vim.paste`, and `p` or `P` in visual mode, which LazyVim's `clipboard=unnamedplus` makes a paste from the system clipboard.
+- The rule covers both ways a LazyVim user pastes: the terminal's paste key, such as `Cmd-V` on macOS, which reaches Neovim through `vim.paste`, and `p` or `P` in visual mode, which LazyVim's `clipboard=unnamedplus` makes a paste from the system clipboard.
 - `p` and `P` hand every paste that does not make a link to the mapping the person already had, such as yanky.nvim's, or to Vim's own.
 - New key settings `paste` and `paste_before`, `p` and `P` by default, where `false` leaves Vim's key alone, and a new option `paste_link`, on by default, for the terminal's paste.
 
@@ -23,5 +23,5 @@ None.
 
 - `lua/lsg/link.lua`: the paste rule and the visual `p` and `P` handlers.
 - `lua/lsg/init.lua`, `lua/lsg/keys.lua`: the `paste` and `paste_before` keys, and the `vim.paste` wrapper.
-- `tests/nvim/paste_link.lua`, `.mise/tasks/lsp/nvim-check`, `tests/nvim/lazyvim.lua`: checks for each case.
-- `logseq-gardener-docs`: the External Links audit page, the links lesson of the LazyVim Logseq book, the Neovim Cheat Sheet, and a journal entry.
+- `tests/nvim/paste_link.lua` and `.mise/tasks/lsp/nvim-check`: checks for each case.
+- `logseq-gardener-docs`: key pages for `p` and `P`, from which `doc/lsg.txt` is built, the External Links audit page, the links lesson of the LazyVim Logseq book, the Neovim Cheat Sheet, the plugin's options in the How-To, and a journal entry.

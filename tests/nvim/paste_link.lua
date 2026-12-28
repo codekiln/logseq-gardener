@@ -68,7 +68,17 @@ run("- Read the guide today", 7, "veep", "book")
 expect({ "- Read book today" }, "p of a word over text")
 
 run("- Read the guide today", 7, "veep", "file:///tmp/x.pdf")
-expect({ "- Read file:///tmp/x.pdf today" }, "p of a file URL, which Logseq pastes as text,")
+expect({ "- Read [the guide](file:///tmp/x.pdf) today" }, "p of a file URL")
+
+run("- Read the guide today", 7, "veep", "mailto:me@example.com")
+expect({ "- Read mailto:me@example.com today" }, "p of a mailto: URL, which Logseq pastes as text,")
+
+-- Logseq leaves the spaces at either end of the selection outside the link.
+run("- Read the guide today", 7, "vawp", "https://example.com")
+expect({ "- Read [the](https://example.com) guide today" }, "p of a URL over 'the ' selected with aw")
+
+run("- See https://example.com now", 6, "vaWp", "Example")
+expect({ "- See [Example](https://example.com) now" }, "p of text over a URL selected with aW")
 
 run("- Read the guide today", 7, "vee2p", "https://example.com")
 expect({ "- Read https://example.comhttps://example.com today" }, "2p of a URL")
@@ -80,10 +90,27 @@ expect({ "- Read [the guide](https://example.com) today" }, '"ap of a URL')
 run("- Read the guide today", 7, "veepu", "https://example.com")
 expect({ "- Read the guide today" }, "p of a URL and one u")
 
+-- A macro's later keys run after the put, for a link and for Vim's own put.
+vim.fn.setreg("q", vim.keycode("veep0"), "c")
+run("- Read the guide today", 7, "@q", "book")
+expect({ "- Read book today" }, "a macro of p and 0")
+if vim.fn.col(".") ~= 1 then
+  fail("after the macro of p and 0 the cursor is at column " .. vim.fn.col("."))
+end
+run("- Read the guide today", 7, "@q", "https://example.com")
+expect({ "- Read [the guide](https://example.com) today" }, "a macro of p of a URL and 0")
+if vim.fn.col(".") ~= 1 then
+  fail("after the macro of p of a URL and 0 the cursor is at column " .. vim.fn.col("."))
+end
+
 -- The terminal's paste.
 run("- Read the guide today", 7, "vee")
 vim.paste({ "https://example.com" }, -1)
 expect({ "- Read [the guide](https://example.com) today" }, "the terminal's paste of a URL over 'the guide'")
+
+run("- Read the guide today", 7, "vee")
+vim.paste({ "https://example.com", "" }, -1)
+expect({ "- Read [the guide](https://example.com) today" }, "the terminal's paste of a URL and a newline")
 
 run("- Read the guide today", 7, "vee")
 vim.paste({ "book" }, -1)
@@ -111,6 +138,26 @@ run("- Read the guide today", 7, "veep", "book")
 expect({ "- Read book today" }, "p of a word with another plugin's <Plug> mapping")
 if called ~= 2 then
   fail("the other plugin's <Plug> mapping ran " .. (called - 1) .. " times")
+end
+
+
+-- A lazy.nvim key stub: on the first press it sets the real mapping and types the bare key
+-- again, which loses the register.
+vim.keymap.set("x", "<Plug>(TestPut)", function()
+  called = called + 1
+  vim.cmd('normal! "' .. vim.v.register .. "p")
+end)
+vim.keymap.set("x", "p", function()
+  vim.keymap.del("x", "p")
+  vim.keymap.set("x", "p", "<Plug>(TestPut)", { remap = true })
+  vim.api.nvim_feedkeys(vim.keycode("<Ignore>p"), "i", false)
+end)
+vim.fn.setreg('"', "https://example.com", "v")
+vim.fn.setreg("b", "book", "v")
+run("- Read the guide today", 7, 'vee"bp')
+expect({ "- Read book today" }, '"bp through a lazy.nvim key stub')
+if called ~= 3 then
+  fail("the plugin's mapping behind the lazy.nvim stub ran " .. (called - 2) .. " times")
 end
 
 vim.cmd("qall!")
