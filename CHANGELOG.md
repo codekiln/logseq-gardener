@@ -9,9 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.187](https://github.com/codekiln/logseq-gardener/compare/v0.0.186...v0.0.187) - 2026-12-28
 
-### Fixed
-
-- *(preview)* answer other pages while the graph is laid out (#1567) (#1581)
+- Fixed `lsg preview` holding every other page while it lays out the graph view the first time (#1581)
 
 ## [0.0.186](https://github.com/codekiln/logseq-gardener/compare/v0.0.185...v0.0.186) - 2026-12-27
 
