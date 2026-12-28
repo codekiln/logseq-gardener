@@ -35,7 +35,7 @@ pub(crate) struct BlockEmbed {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Line {
-    /// The frame before the text: `│ ` for each embed around the line, the nesting, and `• `
+    /// The frame before the text: `┃ ` for each embed around the line, the nesting, and `• `
     /// on a block's first line.
     prefix: String,
     text: String,

@@ -9,8 +9,9 @@ use super::hover::{hidden_lines, numbered_block_lines, shown_children};
 use super::{GardenIndex, IndexedDocument, OccurrenceKind, SourceRange, Target};
 use crate::outline::Outline;
 
-/// How many embeds deep Logseq draws embeds inside embeds before it shows
-/// [`EMBED_TOO_DEEP`] instead: `max-depth-of-links` in Logseq's `block.cljs`.
+/// How many embeds Logseq draws nested inside the page's own embed before it shows
+/// [`EMBED_TOO_DEEP`] instead: `max-depth-of-links` in Logseq's `block.cljs`, which
+/// `macro-embed-cp` compares with the depth before it adds one.
 pub const EMBED_DEPTH: usize = 5;
 
 /// What Logseq shows in place of an embed nested deeper than [`EMBED_DEPTH`].
@@ -34,7 +35,7 @@ pub struct BlockEmbedView {
 /// One line of an embed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EmbedLine {
-    /// The frame before the text: a `│ ` for each embed the line sits in, two spaces for
+    /// The frame before the text: a `┃ ` for each embed the line sits in, two spaces for
     /// each level of nesting, and `• ` on a block's first line.
     pub prefix: String,
     /// The line as the page writes it, without the block's indentation and dash.
@@ -89,7 +90,7 @@ impl GardenIndex {
                 if lines.len() > EMBED_LINES {
                     lines.truncate(EMBED_LINES);
                     lines.push(EmbedLine {
-                        prefix: "│ ".to_owned(),
+                        prefix: "┃ ".to_owned(),
                         text: "…".to_owned(),
                         kind: EmbedLineKind::More,
                     });
@@ -167,14 +168,23 @@ impl GardenIndex {
         let indent = "  ".repeat(depth);
         let numbered =
             numbered_block_lines(page.document, page.outline, position, start, page.hidden);
+        // Logseq draws an embedded block without text as an empty box.
+        let numbered = if numbered.is_empty() && depth == 0 {
+            vec![(usize::MAX, String::new())]
+        } else {
+            numbered
+        };
         for (k, (line, text)) in numbered.into_iter().enumerate() {
+            if lines.len() > EMBED_LINES {
+                return;
+            }
             let bullet = if k == 0 { "• " } else { "  " };
             lines.push(EmbedLine {
-                prefix: format!("{prefix}│ {indent}{bullet}"),
+                prefix: format!("{prefix}┃ {indent}{bullet}"),
                 text,
                 kind: EmbedLineKind::Text,
             });
-            let inner = format!("{prefix}│ {indent}  ");
+            let inner = format!("{prefix}┃ {indent}  ");
             for id in page.embeds.get(&line).into_iter().flatten() {
                 self.embed_lines(id, level + 1, &inner, lines);
             }

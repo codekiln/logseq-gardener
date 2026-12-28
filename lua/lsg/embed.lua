@@ -5,6 +5,9 @@ local M = {}
 
 M.ns = vim.api.nvim_create_namespace("lsg.embed")
 
+-- The module's own autocommands, so clearing them for a buffer leaves other modules' alone.
+local group = vim.api.nvim_create_augroup("lsg.embed", { clear = true })
+
 -- What `lsg/blockEmbeds` last answered for each buffer, so turning the switch on draws at once.
 local answers = {}
 -- A timer for each buffer, so a burst of typing sends one request.
@@ -23,21 +26,24 @@ local groups = {
   more = "LsgEmbedFrame",
 }
 
--- Draw the buffer's embeds from the last answer, under the line of each embed and lined up with the
--- text of the block that writes it.
+-- How many characters of the block's first line show after the embed while the switch is off, as
+-- the server shortens a block reference's inlay hint.
+local FIRST_LINE = 60
+
+-- Draw the buffer's embeds from the last answer: under the line of each embed and lined up with the
+-- text of the block that writes it, or, with the switch off, the block's first line in grey after
+-- the embed, as Neovim shows the text of a block reference.
 ---@param buf integer
 function M.draw(buf)
   if not vim.api.nvim_buf_is_valid(buf) then
     return
   end
   vim.api.nvim_buf_clear_namespace(buf, M.ns, 0, -1)
-  if not require("lsg").config.embeds then
-    return
-  end
+  local config = require("lsg").config
   local count = vim.api.nvim_buf_line_count(buf)
   for _, embed in ipairs(answers[buf] or {}) do
     local row = embed.position.line
-    if row < count then
+    if row < count and config.embeds then
       local line = vim.api.nvim_buf_get_lines(buf, row, row + 1, false)[1] or ""
       local pad = string.rep(" ", vim.fn.strdisplaywidth(line:match("^%s*%-? ?") or ""))
       local virt_lines = {}
@@ -48,6 +54,12 @@ function M.draw(buf)
         }
       end
       vim.api.nvim_buf_set_extmark(buf, M.ns, row, 0, { virt_lines = virt_lines })
+    elseif row < count and config.inlay_hints and embed.lines[1] and embed.lines[1].text ~= "" then
+      local text = embed.lines[1].text:gsub("^#+%s+", "")
+      if vim.fn.strchars(text) > FIRST_LINE then
+        text = vim.fn.strcharpart(text, 0, FIRST_LINE) .. "…"
+      end
+      vim.api.nvim_buf_set_extmark(buf, M.ns, row, 0, { virt_text = { { text, "LspInlayHint" } } })
     end
   end
 end
@@ -94,8 +106,7 @@ end
 ---@param client vim.lsp.Client
 ---@param buf integer
 function M.attach(client, buf)
-  local group = require("lsg").group
-  vim.api.nvim_clear_autocmds({ group = group, buffer = buf, event = { "LspNotify", "BufWipeout" } })
+  vim.api.nvim_clear_autocmds({ group = group, buffer = buf })
   vim.api.nvim_create_autocmd("LspNotify", {
     group = group,
     buffer = buf,
@@ -105,15 +116,23 @@ function M.attach(client, buf)
       end
     end,
   })
-  vim.api.nvim_create_autocmd("BufWipeout", {
+  -- When the buffer goes, or the server stops, drop its embeds.
+  vim.api.nvim_create_autocmd({ "BufWipeout", "LspDetach" }, {
     group = group,
     buffer = buf,
-    callback = function()
+    callback = function(args)
+      if args.event == "LspDetach" and args.data.client_id ~= client.id then
+        return
+      end
       answers[buf] = nil
       if timers[buf] then
         timers[buf]:close()
         timers[buf] = nil
       end
+      if vim.api.nvim_buf_is_valid(buf) then
+        vim.api.nvim_buf_clear_namespace(buf, M.ns, 0, -1)
+      end
+      vim.api.nvim_clear_autocmds({ group = group, buffer = buf })
     end,
   })
   M.fetch(buf)
@@ -130,8 +149,9 @@ end
 
 function M.setup()
   set_highlight_groups()
+  vim.api.nvim_clear_autocmds({ group = group, event = "ColorScheme" })
   vim.api.nvim_create_autocmd("ColorScheme", {
-    group = require("lsg").group,
+    group = group,
     callback = set_highlight_groups,
   })
 end

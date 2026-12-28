@@ -85,8 +85,8 @@ M.defaults = {
   fold = true,
   -- Show a referenced block's text after the reference.
   inlay_hints = true,
-  -- Show the block and children of each block embed under the embed, as Logseq does. `false` at
-  -- setup shows the block's first line after the embed instead.
+  -- Show the block and children of each block embed under the embed, as Logseq does. `false` shows
+  -- the block's first line after the embed instead, with the other inlay hints.
   embeds = true,
   -- Show the count of pages under a namespace page on its first line.
   codelens = true,

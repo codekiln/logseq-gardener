@@ -78,10 +78,10 @@ fn hint_at(position: lsp_types::Position, label: String, tooltip: Option<String>
 }
 
 /// Ask the client to fetch inlay hints again when the last change to the index changed the
-/// hints or the block embeds' lines of an open document. A client that draws block embeds
-/// fetches their lines again when it fetches hints. `edited` is the open document whose text the client just
-/// changed; the client fetches that document's hints without being asked, so its hints
-/// start no request.
+/// hints or the block embeds' lines of an open document. A client that draws block
+/// embeds fetches their lines again when it fetches hints. `edited` is the open document
+/// whose text the client just changed; the client fetches that document's hints without
+/// being asked, so its hints start no request.
 pub(crate) fn refresh(server: &mut Server, edited: Option<&Path>) {
     let mut hints = BTreeMap::new();
     let mut stale = false;

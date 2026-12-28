@@ -1108,28 +1108,32 @@ fn a_block_embed_shows_the_block_and_the_children_logseq_shows() {
         (
             "pages/Plan.md",
             &format!(
-                "- Plan for the week\n  id:: {FIRST}\n  second line\n\t- Buy apples\n\t\t- red ones\n\t- Folded\n\t  collapsed:: true\n\t\t- hidden child\n- Next top block\n"
+                "- Plan for the week\n  id:: {FIRST}\n  second line\n\t- Buy apples\n\t\t- red ones\n\t- Folded\n\t  collapsed:: true\n\t\t- hidden child\n- Next top block\n-\n  id:: 66f1a2b0-0000-4000-8000-000000000003\n"
             ),
         ),
         (
             "pages/Notes.md",
             &format!(
-                "- See {{{{embed (({FIRST}))}}}}\n- {{{{embed ((66f1a2b0-0000-4000-8000-00000000dead))}}}}\n"
+                "- See {{{{embed (({FIRST}))}}}}\n- {{{{embed ((66f1a2b0-0000-4000-8000-00000000dead))}}}}\n- {{{{embed ((66f1a2b0-0000-4000-8000-000000000003))}}}}\n"
             ),
         ),
     ]);
     let index = garden.load();
     // The `id::` and `collapsed::` lines are hidden, a collapsed child hides its children,
-    // the next top block is not part of the embed, and an unknown id shows nothing.
+    // the next top block is not part of the embed, an unknown id shows nothing, and a block
+    // without text shows an empty bullet, as Logseq draws an empty box.
     assert_eq!(
         embeds(&index, "pages/Notes.md"),
-        [[
-            "│ • Plan for the week",
-            "│   second line",
-            "│   • Buy apples",
-            "│     • red ones",
-            "│   • Folded",
-        ]]
+        [
+            vec![
+                "┃ • Plan for the week",
+                "┃   second line",
+                "┃   • Buy apples",
+                "┃     • red ones",
+                "┃   • Folded",
+            ],
+            vec!["┃ • "],
+        ]
     );
 }
 
@@ -1154,8 +1158,8 @@ fn an_embed_inside_an_embed_shows_in_its_own_frame_until_logseq_s_depth_limit() 
     assert_eq!(
         found[0],
         [
-            format!("│ • Outer {{{{embed (({SHARED}))}}}}"),
-            "│   │ • Inner".to_owned()
+            format!("┃ • Outer {{{{embed (({SHARED}))}}}}"),
+            "┃   ┃ • Inner".to_owned()
         ]
     );
     // A block that embeds itself shows one frame for each level Logseq draws, then the warning
@@ -1164,7 +1168,7 @@ fn an_embed_inside_an_embed_shows_in_its_own_frame_until_logseq_s_depth_limit() 
     assert_eq!(looped.len(), EMBED_DEPTH + 2);
     let warning = looped.last().unwrap();
     assert!(warning.ends_with(EMBED_TOO_DEEP), "{warning}");
-    assert_eq!(warning.matches('│').count(), EMBED_DEPTH + 1);
+    assert_eq!(warning.matches('┃').count(), EMBED_DEPTH + 1);
 }
 
 #[test]

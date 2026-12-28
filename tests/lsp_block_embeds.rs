@@ -60,7 +60,7 @@ fn a_block_embed_gets_the_block_s_lines_at_the_embed() {
         [(
             6,
             "\t\t- ".len() as u64,
-            vec!["│ • Store apart from [[Fruit/Pear]].".to_owned()]
+            vec!["┃ • Store apart from [[Fruit/Pear]].".to_owned()]
         )]
     );
     assert!(embeds(&mut client, &garden.uri("pages/No Such Page.md")).is_empty());
@@ -112,8 +112,8 @@ fn a_new_child_of_an_embedded_block_asks_for_the_hints_again() {
     assert_eq!(
         embeds(&mut client, &recipes)[0].2,
         [
-            "│ • Store apart from [[Fruit/Pear]].",
-            "│   • Not beside bananas either."
+            "┃ • Store apart from [[Fruit/Pear]].",
+            "┃   • Not beside bananas either."
         ]
     );
     assert_eq!(client.shutdown().code(), Some(0));
