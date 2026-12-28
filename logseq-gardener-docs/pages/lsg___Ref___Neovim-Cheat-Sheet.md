@@ -27,6 +27,7 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Tutorial/Neovim/L
 		  | Go forward | [`Ctrl-i`]([[lsg/Keymap/Ctrl-i]]) | Forward button |
 		  | List every place that names it | [`gr`]([[lsg/Keymap/gr]]) | Linked references |
 		  | Jump to the next or previous mention in this page | `]]` and `[[` | |
+		  | List the places that reference the block under the cursor, from the count above it | `<Space>cc`, c for code lens | Click the count at a block's right |
 		  | Find a page or journal by part of its name | [`<Space>sS`]([[lsg/Keymap/Space-s-Shift-s]]) | Search |
 		  | List this page's blocks as a tree | [`<Space>ss`]([[lsg/Keymap/Space-ss]]) | |
 		  | Open a Markdown link or a URL in your browser | `gx` | Click the link |

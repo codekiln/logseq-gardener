@@ -10,7 +10,8 @@
 //! into the block at a position, or into every block of a range, and `lsg.setHeading` sets
 //! or takes away their heading. `lsg.unlinkedReferences`
 //! answers with the blocks of other pages that name a page without linking it.
-//! `lsg.namespacePages` answers with the pages under a page, as its code lens counts them,
+//! `lsg.blockReferences` answers with every reference and embed of a block, as its code lens
+//! counts them. `lsg.namespacePages` answers with the pages under a page, as its code lens counts them,
 //! and `lsg.namespace` with a page's parent and the pages one level under it.
 //! `lsg.namespaceFiles` answers with the files of a page and every page under it, for a
 //! search of one namespace's text.
@@ -30,7 +31,7 @@ use std::path::{Path, PathBuf};
 use logseq_gardener_sdk::index::{
     BlockIdWrite, CompletionContext, CompletionKind, Heading, HeadingStep, LineIndex,
     NamespaceStart, Occurrence, OccurrenceKind, PlacedPage, Priority, PriorityStep, RelativeDay,
-    Replacement, SourceRange, Target, TaskStep, id_line_edit,
+    Replacement, SourceRange, Subject, Target, TaskStep, id_line_edit,
 };
 use logseq_gardener_sdk::journals::{JournalDate, parse_journal_reference};
 use logseq_gardener_sdk::pasted_assets::{pasted_file_name, pasted_link};
@@ -61,6 +62,7 @@ pub(crate) const SET_PRIORITY: &str = "lsg.setPriority";
 pub(crate) const SET_HEADING: &str = "lsg.setHeading";
 pub(crate) const UNLINKED_REFERENCES: &str = "lsg.unlinkedReferences";
 pub(crate) const NAMESPACE_PAGES: &str = "lsg.namespacePages";
+pub(crate) const BLOCK_REFERENCES: &str = "lsg.blockReferences";
 pub(crate) const NAMESPACE: &str = "lsg.namespace";
 pub(crate) const NAMESPACE_FILES: &str = "lsg.namespaceFiles";
 pub(crate) const OPEN_PAGE: &str = "lsg.openPage";
@@ -83,6 +85,7 @@ pub(crate) fn options() -> ExecuteCommandOptions {
             SET_HEADING.to_owned(),
             UNLINKED_REFERENCES.to_owned(),
             NAMESPACE_PAGES.to_owned(),
+            BLOCK_REFERENCES.to_owned(),
             NAMESPACE.to_owned(),
             NAMESPACE_FILES.to_owned(),
             OPEN_PAGE.to_owned(),
@@ -140,6 +143,7 @@ pub(crate) fn execute_command(
         SET_HEADING => set_heading(server, params.arguments),
         UNLINKED_REFERENCES => unlinked_references(server, params.arguments),
         NAMESPACE_PAGES => namespace_pages(server, params.arguments),
+        BLOCK_REFERENCES => block_references(server, params.arguments),
         NAMESPACE => namespace(server, params.arguments),
         NAMESPACE_FILES => namespace_files(server, params.arguments),
         OPEN_PAGE => open_page(server, params.arguments),
@@ -401,6 +405,24 @@ fn unlinked_references(server: &mut Server, arguments: Vec<Value>) -> Answer<Opt
     let locations: Vec<Location> = server
         .index
         .unlinked_references(&path)
+        .into_iter()
+        .filter_map(|reference| location(server, &reference.path, reference.range))
+        .collect();
+    Ok(Some(json!(locations)))
+}
+
+/// Every block reference and block embed of the block id given as the argument, in path and
+/// then source order, as the block's code lens counts the blocks that hold them.
+fn block_references(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>> {
+    let Some(Value::String(id)) = arguments.first() else {
+        return Err(invalid(format!(
+            "{BLOCK_REFERENCES} takes a block id as its argument"
+        )));
+    };
+    let subject = Subject::Block(id.trim().to_ascii_lowercase());
+    let locations: Vec<Location> = server
+        .index
+        .references(&subject, false)
         .into_iter()
         .filter_map(|reference| location(server, &reference.path, reference.range))
         .collect();

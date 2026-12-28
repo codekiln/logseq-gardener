@@ -61,7 +61,8 @@ pub struct BlockSummary {
     pub children: Vec<(usize, String)>,
     /// How many more blocks Logseq's preview shows than `children` lists.
     pub more_children: usize,
-    /// How many block references and block embeds name the block.
+    /// How many blocks hold a block reference or block embed of the block, as Logseq counts
+    /// `:block/_refs`.
     pub references: usize,
 }
 
@@ -404,7 +405,7 @@ impl GardenIndex {
             text,
             children,
             more_children,
-            references: self.occurrences_of_block(&site.id).len(),
+            references: self.referencing_blocks(&site.id),
         })
     }
 

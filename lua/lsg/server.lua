@@ -74,6 +74,10 @@ function M.setup(config)
       ["lsg.namespacePages"] = function(_, ctx)
         require("lsg.commands").hierarchy(ctx.bufnr)
       end,
+      -- The code lens on a referenced block runs this with the block's id.
+      ["lsg.blockReferences"] = function(command, ctx)
+        require("lsg.commands").block_references(command.arguments[1], ctx.bufnr)
+      end,
     },
   })
   vim.lsp.enable(M.name)

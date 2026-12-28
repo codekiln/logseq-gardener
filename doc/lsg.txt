@@ -549,7 +549,8 @@ cmd
 
                                                          *lsg-option-codelens*
 codelens
-	Show the count of pages under a namespace page on its first line.
+	Show the count of pages under a namespace page on its first line, and
+	how many blocks reference a block on a line above it.
 
                                                           *lsg-option-editing*
 editing
