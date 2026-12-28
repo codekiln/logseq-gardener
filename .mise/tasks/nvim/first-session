@@ -66,7 +66,8 @@ await() {
 # Wait up to 20 seconds for Neovim's current buffer to be the file named `name`, with the
 # plugin's keys set in it. The tab bar lists every open buffer, so the screen alone can't say
 # which page the cursor is on. The plugin sets its keys when lsg lsp attaches to the buffer, a
-# moment after the buffer opens, and a key pressed before then does nothing.
+# moment after the buffer opens, and a key pressed before then does nothing. The buffer's own `[j`
+# stands for all of the plugin's keys, so when `[j` is renamed or turned off, change it here too.
 nvim_sock="$work/nvim.sock"
 on_page() {
   local current='' keys=''
