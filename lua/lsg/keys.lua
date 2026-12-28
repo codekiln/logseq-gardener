@@ -148,6 +148,15 @@ M.actions = {
   cards = { "n", cmd("Lsg cards"), "Review flashcards", "lsg.cardDecks" },
   -- `lsg preview` serves the page, so the key needs no server command.
   preview = { "n", cmd("Lsg preview"), "View page in browser" },
+  -- m: move. Types `:Lsg move ` so the page name completes, as the `page` key does.
+  move = {
+    { "n", "x" },
+    function()
+      require("lsg.commands").move_key()
+    end,
+    "Move block to page",
+    "lsg.moveBlocks",
+  },
   zoom_in = { "n", cmd("Lsg zoom"), "Zoom into block" },
   zoom_out = { "n", cmd("Lsg zoom out"), "Zoom out of block" },
 }
