@@ -18,4 +18,4 @@
 ## 4. Wrap-up
 
 - [x] 4.1 Add a journal entry for the change
-- [ ] 4.2 After the next release, confirm its Apple silicon archive was built on `macos-15-intel`, and that the release published, with `Release retry` rerunning any job that no runner took
+- [x] 4.2 After the next release, confirm its Apple silicon archive was built on `macos-15-intel`, and that the release published, with `Release retry` rerunning any job that no runner took
