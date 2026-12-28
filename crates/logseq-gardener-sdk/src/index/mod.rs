@@ -224,7 +224,11 @@ impl IndexedDocument {
 pub struct Bullet {
     /// The start of the bullet's line, as in [`BlockIdSite::block_start`].
     pub start: usize,
-    /// The first line without its dash, normalized for search.
+    /// Where the block's own text ends: the start of the next bullet, or the end of the
+    /// source.
+    pub end: usize,
+    /// Every line of the block without its dash and the properties Logseq hides, normalized
+    /// for search, as Logseq's `((` menu searches a block.
     pub searched: String,
 }
 
@@ -616,13 +620,28 @@ impl GardenIndex {
             &parsed.blocks,
             &self.settings.comma_separated_properties,
         );
-        let bullets = crate::outline::Outline::from_blocks(&parsed.blocks)
+        let starts: Vec<usize> = crate::outline::Outline::from_blocks(&parsed.blocks)
             .blocks
             .iter()
             .filter_map(|block| block.start)
-            .map(|start| Bullet {
-                start,
-                searched: crate::search::normalize(&completion::block_text(&source, start)),
+            .collect();
+        let hidden: Vec<usize> = found
+            .properties
+            .iter()
+            .filter(|line| completion::hides_property(&self.settings.hidden_properties, &line.key))
+            .map(|line| line.key_range.start)
+            .collect();
+        let bullets = starts
+            .iter()
+            .enumerate()
+            .map(|(at, &start)| {
+                let end = starts.get(at + 1).copied().unwrap_or(source.len());
+                let lines = completion::block_lines(&source, start, end, &hidden);
+                Bullet {
+                    start,
+                    end,
+                    searched: crate::search::normalize(&lines.join(" ")),
+                }
             })
             .collect();
         let document = GardenDocument {

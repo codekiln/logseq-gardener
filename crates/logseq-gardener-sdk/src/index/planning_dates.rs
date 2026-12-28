@@ -46,6 +46,7 @@ pub(super) fn date_candidates(
             write_id: None,
             cursor: None,
             block_edits: Vec::new(),
+            block_text: None,
         }
     };
     let mut candidates = Vec::new();
