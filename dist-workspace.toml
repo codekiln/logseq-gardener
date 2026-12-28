@@ -27,6 +27,8 @@ global-artifacts-jobs = ["./vendor-sources"]
 
 include = ["THIRD_PARTY_NOTICES.md", "THIRD_PARTY_LICENSES.txt", "licenses", "logseq-gardener-docs", "docs", "CONTRIBUTING.md"]
 
-# GitHub retires the macos-14 image that dist picks by default for Apple silicon.
+# Build Apple silicon on the Intel Mac runner, which cross-compiles it. GitHub's Apple silicon
+# runners sometimes never take the job, and GitHub cancels it, so the tag gets no release
+# (issue #1562). The Intel Mac runner has taken every release job so far.
 [dist.github-custom-runners]
-aarch64-apple-darwin = "macos-15"
+aarch64-apple-darwin = { runner = "macos-15-intel", host = "x86_64-apple-darwin" }
