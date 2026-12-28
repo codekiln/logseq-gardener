@@ -1,0 +1,5 @@
+{"jobs": [
+  {"name": "build-local-artifacts (aarch64-apple-darwin)", "conclusion": "success", "runner_name": "GitHub Actions 2", "steps": [{"name": "Set up job"}]},
+  {"name": "build-local-artifacts (x86_64-apple-darwin)", "conclusion": "cancelled", "runner_name": "", "steps": []},
+  {"name": "host", "conclusion": "skipped", "runner_name": null, "steps": []}
+]}

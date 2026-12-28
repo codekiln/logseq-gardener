@@ -333,8 +333,8 @@ fn a_property_line_offers_keys_and_values() {
     // Logseq's card scheduling properties and `:block-hidden-properties` stay out.
     assert!(!keys.contains(&"card-last-score"), "{keys:?}");
     assert!(!keys.contains(&"secret"), "{keys:?}");
-    // The keys written most often come first.
-    assert_eq!(keys[..2], ["id", "type"]);
+    // Before anything is typed, the keys come sorted, as Logseq's menu lists them.
+    assert!(keys.windows(2).all(|pair| pair[0] <= pair[1]), "{keys:?}");
     assert_eq!(answer["isIncomplete"], true);
     // Property.
     assert_eq!(item(&answer, "type")["kind"], 10);
@@ -352,7 +352,7 @@ fn a_property_line_offers_keys_and_values() {
 
     // Values, right after the `:` trigger and after a space.
     let (answer, _) = buffer.complete("- Block\n  type::|");
-    // Two lines write each value, so they come in name order.
+    // Before anything is typed, the values come sorted.
     assert_eq!(labels(&answer), ["[[Category]]", "recipe"]);
     assert_eq!(
         buffer.accept("- Block\n  type::|", "recipe"),

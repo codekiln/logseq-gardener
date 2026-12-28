@@ -38,6 +38,7 @@ use crate::page_names::{
     has_outer_space, is_linkable_property, linkable_property_names, lookup_key,
     page_alias_spellings,
 };
+use crate::page_search::search_normalize;
 use crate::page_search::{self, PageSearch, menu_order};
 use crate::property_names::valid_property_name;
 use crate::search::{fuzzy_score, normalize};
@@ -1120,7 +1121,7 @@ impl GardenIndex {
                 || hidden.iter().any(|hidden| hidden == key)
                 || (*key == query && *count == 1))
         });
-        counted(keys, &query, CandidateKind::PropertyKey, |key| {
+        counted(keys, typed, CandidateKind::PropertyKey, |key| {
             format!("{key}:: ")
         })
     }
@@ -1132,12 +1133,9 @@ impl GardenIndex {
         let values = self
             .property_values(key)
             .filter(|(value, count)| !(value.is_empty() || (*value == typed && *count == 1)));
-        counted(
-            values,
-            &typed.to_lowercase(),
-            CandidateKind::PropertyValue,
-            |value| format!("{space}{value}"),
-        )
+        counted(values, typed, CandidateKind::PropertyValue, |value| {
+            format!("{space}{value}")
+        })
     }
 
     /// The names the garden writes in the values of a key whose value is a list of page
@@ -1157,12 +1155,9 @@ impl GardenIndex {
             .iter()
             .map(|(value, count)| (value.as_str(), *count))
             .filter(|(value, count)| !(value.is_empty() || (*value == typed && *count == 1)));
-        counted(
-            values,
-            &typed.to_lowercase(),
-            CandidateKind::PropertyValue,
-            |value| format!("{space}{value}"),
-        )
+        counted(values, typed, CandidateKind::PropertyValue, |value| {
+            format!("{space}{value}")
+        })
     }
 }
 
@@ -1189,28 +1184,40 @@ fn list_entries(value: &str) -> Vec<String> {
         .collect()
 }
 
-/// Rank counted texts as page names are ranked, then by count.
+/// Rank counted texts as Logseq 0.10.15's property menus do. `property-search` and
+/// `property-value-search` (`frontend/search.cljs`) clean the typed text with `clean-str` and
+/// list every text, sorted, when nothing is left. Otherwise `fuzzy-search` normalizes the
+/// query and each text with `search-normalize`, scores them, drops zeros and sorts by score,
+/// the highest first. Its sort is stable, so equal scores stay in sorted order. Logseq sorts
+/// strings and keywords by UTF-16 code unit.
 fn counted<'a>(
     texts: impl Iterator<Item = (&'a str, usize)>,
-    query: &str,
+    typed: &str,
     kind: CandidateKind,
     insert: impl Fn(&str) -> String,
 ) -> Vec<Candidate> {
-    let mut found: Vec<(u8, f64, usize, &str)> = texts
-        .filter_map(|(text, count)| {
-            let (bucket, score) = matched(query, &text.to_lowercase())?;
-            Some((bucket, score, count, text))
-        })
-        .collect();
-    found.sort_by(|a, b| {
-        a.0.cmp(&b.0)
-            .then_with(|| higher(a.1, b.1))
-            .then_with(|| b.2.cmp(&a.2))
-            .then_with(|| a.3.cmp(b.3))
-    });
+    let mut found: Vec<(&str, usize)> = texts.collect();
+    found.sort_by(|a, b| a.0.encode_utf16().cmp(b.0.encode_utf16()));
+    let cleaned = clean_str(typed);
+    if !cleaned.trim().is_empty() {
+        let query = String::from_utf16_lossy(&search_normalize(&cleaned));
+        let mut scored: Vec<(f64, &str, usize)> = found
+            .into_iter()
+            .map(|(text, count)| {
+                let text_normalized = String::from_utf16_lossy(&search_normalize(text));
+                (fuzzy_score(&query, &text_normalized), text, count)
+            })
+            .filter(|(score, _, _)| *score > 0.0)
+            .collect();
+        scored.sort_by(|a, b| higher(a.0, b.0));
+        found = scored
+            .into_iter()
+            .map(|(_, text, count)| (text, count))
+            .collect();
+    }
     found
         .into_iter()
-        .map(|(_, _, count, text)| Candidate {
+        .map(|(text, count)| Candidate {
             kind,
             label: text.to_owned(),
             insert: insert(text),
@@ -1222,6 +1229,15 @@ fn counted<'a>(
             cursor: None,
             block_edits: Vec::new(),
         })
+        .collect()
+}
+
+/// Logseq's `clean-str`: lower case without spaces, brackets, slashes, underscores and
+/// parentheses.
+fn clean_str(text: &str) -> String {
+    text.to_lowercase()
+        .chars()
+        .filter(|c| !"[ \\/_]()".contains(*c))
         .collect()
 }
 
@@ -1665,9 +1681,49 @@ mod tests {
         // Otherwise the names that start with the typed text come first, shortest first.
         let found = complete(&index, "- [[lo|");
         assert_eq!(labels(&found)[..3], ["Log", "Logbook", "Blog"]);
-        // A key that starts with the typed text comes before one that holds it.
+        // Property keys rank by Logseq's fuzzy score alone, which puts the shorter key
+        // first when both match one letter.
         let found = complete(&index, "- Block\n  a|");
-        assert_eq!(labels(&found), ["alias", "tags"]);
+        assert_eq!(labels(&found), ["tags", "alias"]);
+    }
+
+    #[test]
+    fn ranks_property_keys_by_score_alone() {
+        let (_garden, index) = garden(&[(
+            "pages/Kinds.md",
+            "- a\n  typewriter-model:: x\n- b\n  subtype:: y\n",
+        )]);
+        let found = complete(&index, "- Block\n  ty|");
+        let keys: Vec<_> = labels(&found)
+            .into_iter()
+            .filter(|key| *key != "type")
+            .collect();
+        assert_eq!(keys, ["subtype", "typewriter-model"]);
+    }
+
+    #[test]
+    fn equal_scores_keep_sorted_order_whatever_the_uses() {
+        let (_garden, index) = garden(&[(
+            "pages/Reading.md",
+            "- a\n  kind:: book\n- b\n  kind:: book\n- c\n  kind:: book\n- d\n  kind:: blog\n",
+        )]);
+        assert_eq!(
+            labels(&complete(&index, "- Block\n  kind:: b|")),
+            ["blog", "book"]
+        );
+        assert_eq!(
+            labels(&complete(&index, "- Block\n  kind:: |")),
+            ["blog", "book"]
+        );
+    }
+
+    #[test]
+    fn accents_do_not_stop_a_property_match() {
+        let (_garden, index) = garden(&[("pages/Trip.md", "- a\n  place:: Café Ana\n")]);
+        assert_eq!(
+            labels(&complete(&index, "- Block\n  place:: cafe|")),
+            ["Café Ana"]
+        );
     }
 
     #[test]
@@ -1923,8 +1979,9 @@ mod tests {
     fn offers_property_keys_without_hidden_ones() {
         let (_garden, index) = garden(&[]);
         let found = complete(&index, "- Block\n  |");
-        // By count, then by name. `card-last-score` and `secret` are hidden.
-        assert_eq!(labels(&found), ["type", "alias", "id", "colour", "tags"]);
+        // Sorted, as Logseq's menu lists them before you type. `card-last-score` and
+        // `secret` are hidden.
+        assert_eq!(labels(&found), ["alias", "colour", "id", "tags", "type"]);
         let found = complete(&index, "- Block\n  ty|");
         assert_eq!(labels(&found), ["type"]);
         assert_eq!(found.candidates[0].insert, "type:: ");
@@ -1936,7 +1993,7 @@ mod tests {
     fn offers_the_values_of_a_key() {
         let (_garden, index) = garden(&[]);
         let found = complete(&index, "- Block\n  type:: |");
-        assert_eq!(labels(&found), ["[[Category]]", "recipe", "preserve"]);
+        assert_eq!(labels(&found), ["[[Category]]", "preserve", "recipe"]);
         let found = complete(&index, "- Block\n  type:: rec|");
         assert_eq!(labels(&found), ["recipe"]);
         assert_eq!(found.candidates[0].insert, "recipe");
