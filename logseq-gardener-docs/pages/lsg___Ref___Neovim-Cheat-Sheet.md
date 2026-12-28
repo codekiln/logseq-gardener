@@ -66,7 +66,7 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Tutorial/Neovim/L
 		  | --- | --- | --- |
 		  | [`[[`]([[lsg/Keymap/LeftBracket-LeftBracket]]) | Pages, aliases and journals. `[[tod`, `[[tom` and `[[yes` give today, tomorrow and yesterday. | `[[` |
 		  | `#` | The same names. A name with a space becomes `#[[multi word]]`. | `#` |
-		  | `((` | Blocks, matched by words from their first line. A block without an `id::` gets one. | `((` |
+		  | `((` | Blocks, matched by words from any of their lines. A block without an `id::` gets one. | `((` |
 		  | `key::` | Values already written for that key. | |
 		  | `](../assets/` | Files in `assets/`. | Upload an asset |
 		  | `SCHEDULED: <` or `DEADLINE: <` on the line under a block | Today and the days after it. | Date picker |

@@ -301,6 +301,29 @@ fn a_block_reference_offers_blocks_by_their_text() {
         block["textEdit"]["newText"],
         "66f1a2b0-0000-4000-8000-000000000002))"
     );
+    // The block's every line, without its `id::`, for the client to show beside the menu.
+    assert_eq!(block["documentation"]["kind"], "markdown");
+    assert_eq!(
+        block["documentation"]["value"],
+        "Store apart from [[Fruit/Pear]]."
+    );
+    assert_eq!(buffer.client.shutdown().code(), Some(0));
+}
+
+#[test]
+fn a_block_reference_matches_words_past_the_first_line() {
+    let garden = Garden::copy();
+    garden.write(
+        "pages/Roof.md",
+        "- Meeting notes\n  We chose the blue roof.\n",
+    );
+    let mut buffer = Buffer::open(&garden, Options::default());
+    let (answer, _) = buffer.complete("- See ((blue roof|");
+    assert_eq!(labels(&answer), ["Meeting notes"]);
+    assert_eq!(
+        answer["items"][0]["documentation"]["value"],
+        "Meeting notes\nWe chose the blue roof."
+    );
     assert_eq!(buffer.client.shutdown().code(), Some(0));
 }
 
