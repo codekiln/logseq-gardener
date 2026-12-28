@@ -490,6 +490,27 @@ ir
 	Remember it: inside reference.
 	Name in |lsg-option-keys|: `link_inside`.
 
+                                               *lsg-P* *lsg-keys.paste_before*
+P
+	In Visual mode in a Logseq graph, putting a URL over selected text on
+	one line writes `[text](url)`, and putting other text on one line over
+	a selected URL writes `[text](url)`, as pasting over selected text
+	does in Logseq. Any other put, or a put with a count, runs the `P` you
+	had before, such as yanky.nvim's, or Vim's own. When it replaces the
+	selection, it leaves the register as it was, as Vim's `P` does.
+	Remember it: put, Vim's name for paste.
+	Name in |lsg-option-keys|: `paste_before`.
+
+                                                      *lsg-p* *lsg-keys.paste*
+p
+	In Visual mode in a Logseq graph, putting a URL over selected text on
+	one line writes `[text](url)`, and putting other text on one line over
+	a selected URL writes `[text](url)`, as pasting over selected text
+	does in Logseq. Any other put, or a put with a count, runs the `p` you
+	had before, such as yanky.nvim's, or Vim's own.
+	Remember it: put, Vim's name for paste.
+	Name in |lsg-option-keys|: `paste`.
+
                                                                       *lsg-zA*
 zA
 	Opens or closes every fold around the cursor at once, up to the block
@@ -630,6 +651,11 @@ keys
 	The keys set in a Logseq graph buffer, by name. A key set to `false`
 	stays unset. |lsg-keys| lists each key with its name. These names have
 	no key until you set one: `toggle_codelens`.
+
+                                                       *lsg-option-paste_link*
+paste_link
+	Make the terminal's paste, such as `Cmd-v`, write `[text](url)` when
+	it pastes a URL over selected text, as `p` does in a graph.
 
                                                      *lsg-option-picker_names*
 picker_names
