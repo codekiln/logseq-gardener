@@ -20,7 +20,8 @@
 //! file pasted into a page. `lsg.links` answers with the range of each Logseq link in a
 //! document, in order, for the keys that step between links. `lsg.moveBlocks` moves the
 //! block at a position, or the blocks of a range, with their children, to the end of
-//! another page.
+//! another page. `lsg.pageTitles` answers with the title of each page and journal file, so
+//! an editor can show a file by its page name.
 
 use std::collections::HashMap;
 use std::fs;
@@ -67,6 +68,7 @@ pub(crate) const PAGE_NAMES: &str = "lsg.pageNames";
 pub(crate) const ASSET_LINK: &str = "lsg.assetLink";
 pub(crate) const LINKS: &str = "lsg.links";
 pub(crate) const MOVE_BLOCKS: &str = "lsg.moveBlocks";
+pub(crate) const PAGE_TITLES: &str = "lsg.pageTitles";
 
 pub(crate) fn options() -> ExecuteCommandOptions {
     ExecuteCommandOptions {
@@ -88,6 +90,7 @@ pub(crate) fn options() -> ExecuteCommandOptions {
             ASSET_LINK.to_owned(),
             LINKS.to_owned(),
             MOVE_BLOCKS.to_owned(),
+            PAGE_TITLES.to_owned(),
             cards::CARD_DECKS.to_owned(),
             cards::DECK_CARDS.to_owned(),
             cards::SCORE_CARD.to_owned(),
@@ -144,6 +147,7 @@ pub(crate) fn execute_command(
         ASSET_LINK => asset_link(server, params.arguments),
         LINKS => links(server, params.arguments),
         MOVE_BLOCKS => move_blocks(server, params.arguments),
+        PAGE_TITLES => Ok(Some(page_titles(server))),
         cards::CARD_DECKS => cards::card_decks(server, params.arguments),
         cards::DECK_CARDS => cards::deck_cards(server, params.arguments),
         cards::SCORE_CARD => cards::score_card_command(server, params.arguments),
@@ -362,6 +366,24 @@ fn namespace_files(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<
         .map(|path| server.paths.uri(path).to_string())
         .collect();
     Ok(Some(json!({ "name": found.name, "files": files })))
+}
+
+/// Answer with `titles`, the title of each page and journal file of the garden by its URI:
+/// the title Logseq shows for the page, from its `title::` or its file name, and a
+/// journal's date in the garden's `:journal/page-title-format`. A file with no title, such
+/// as a journal whose file name is not a date, is left out. Takes no argument and writes
+/// nothing.
+fn page_titles(server: &Server) -> Value {
+    let titles: serde_json::Map<String, Value> = server
+        .index
+        .documents()
+        .filter_map(|document| {
+            let title = document.title.as_ref()?;
+            let uri = server.paths.uri(&document.document.relative_path);
+            Some((uri, json!(title)))
+        })
+        .collect();
+    json!({ "titles": titles })
 }
 
 /// The location of the first mention in each block of another page that names the page at a
