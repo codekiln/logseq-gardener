@@ -64,7 +64,7 @@ end
 say("a Logseq graph buffer maps \\jj, \\jt, \\jy, \\js, ]j, [j, \\p, \\P, \\h, \\yp, \\/, \\u, \\yr, \\ye, \\rt, \\re, \\yl, \\l, \\s, Shift-click, \\t, \\a, \\b, \\c, \\H, \\i, \\v, \\m, ]r and [r, with their descriptions")
 
 local names = vim.fn.getcompletion("Lsg ", "cmdline")
-local want = { "journal", "page", "hierarchy", "search", "unlinked", "scheduled", "status", "ref", "embed", "replace", "task", "done", "switch", "priority", "heading", "split", "link", "image", "cards", "preview", "zoom", "name", "move", "tutorial" }
+local want = { "journal", "page", "hierarchy", "search", "unlinked", "scheduled", "now", "status", "ref", "embed", "replace", "task", "done", "switch", "priority", "heading", "split", "link", "image", "cards", "preview", "zoom", "name", "move", "tutorial" }
 if not vim.deep_equal(names, want) then
   fail(":Lsg completes to " .. vim.inspect(names))
 end

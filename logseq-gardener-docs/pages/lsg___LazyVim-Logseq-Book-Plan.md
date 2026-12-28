@@ -25,13 +25,13 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]]
 			- Covers: `\jj`, `\jy`, `\jt`, `]j`, `[j`, `:Lsg journal`, `<CR>`, `o`, `<Tab>`, `<S-Tab>`, `<A-j>`, `<A-k>`, `aO`, `iO`, `\H`, `:Lsg heading`, `gq`, `:wall`
 		- 06 Link the Things You Keep: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/06-Link-the-Things-You-Keep]]
 			- Practice: connect a note to a project or a person.
-			- Covers: `[[`, `ar`, `ir`, `]r`, `[r`, `\yl`, `\l`, `:Lsg link`
+			- Covers: `[[`, `ar`, `ir`, `]r`, `[r`, `\yl`, `\l`, `:Lsg link`, `p`, `P`
 		- 07 Tag and Reference Blocks: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/07-Tag-and-Reference-Blocks]]
 			- Practice: reuse a thought in another place.
 			- Covers: `tags::`, `\yr`, `:Lsg ref`, `\rt`, `\re`, `:Lsg replace`, `\ye`, `:Lsg embed`, `\i`, `:Lsg image`
 		- 08 Track Tasks: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/08-Track-Tasks]]
 			- Practice: keep track of what to do.
-			- Covers: `\t`, `:Lsg task`, `\d`, `:Lsg done`, `\T`, `:Lsg switch`, `\a`, `\b`, `\c`, `:Lsg priority`, `<Space>uX`, `\js`, `:Lsg scheduled`
+			- Covers: `\t`, `:Lsg task`, `\d`, `:Lsg done`, `\T`, `:Lsg switch`, `\a`, `\b`, `\c`, `:Lsg priority`, `<Space>uX`, `\js`, `:Lsg scheduled`, `\jn`, `:Lsg now`
 		- 09 Remember What You Learn: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/09-Remember-What-You-Learn]]
 			- Practice: keep what you want to remember as flashcards, and review each card when it's due.
 			- Covers: `#card`, `{{cloze}}`, `{{cards}}`, `\f`, `:Lsg cards`

@@ -483,4 +483,171 @@ function M.from_selection(range, line1, line2)
   vim.cmd.startinsert()
 end
 
+-- Whether `text` is a URL as Logseq's paste reads one: one word with a scheme whose URLs have an
+-- origin. `url?` in Logseq asks Electron's `URL` for the origin, which Chromium gives `http:`,
+-- `https:`, `ftp:`, `ws:`, `wss:` and `file:` URLs, and not `mailto:` or other schemes.
+local function is_url(text)
+  local scheme = text:match("^(%a+)://%S+$")
+  return scheme ~= nil
+    and ({ http = true, https = true, ftp = true, ws = true, wss = true, file = true })[scheme:lower()] == true
+end
+
+-- The link Logseq 0.10.15 writes when `pasted` goes over the selection from byte `start` to
+-- `stop` of `line`, and the bytes it replaces, or nil when the paste replaces the selection as
+-- usual. Follows `paste-copied-text` in Logseq's paste.cljs and `html-link-format!` in
+-- editor.cljs, which leave the spaces at either end of the selection outside the link.
+---@param line string
+---@param start integer 0-based byte where the selection starts
+---@param stop integer byte just past the selection
+---@param pasted string
+---@return string? link
+---@return integer start
+---@return integer stop
+function M.paste_link_text(line, start, stop, pasted)
+  while start < stop and line:sub(start + 1, start + 1) == " " do
+    start = start + 1
+  end
+  while stop > start and line:sub(stop, stop) == " " do
+    stop = stop - 1
+  end
+  local selected = line:sub(start + 1, stop)
+  pasted = vim.trim(pasted)
+  if pasted:find("\n", 1, true) or pasted == "" or selected == "" then
+    return nil, start, stop
+  end
+  local pasted_url, selected_url = is_url(pasted), is_url(selected)
+  if pasted_url == selected_url then
+    return nil, start, stop
+  end
+  -- A selection inside a Markdown link already on the line: Logseq replaces it.
+  local from = 1
+  while true do
+    local first, last = line:find("%[.-%]%(.-%)", from)
+    if not first then
+      break
+    end
+    if first - 1 <= start and last >= stop then
+      return nil, start, stop
+    end
+    from = last + 1
+  end
+  if pasted_url then
+    return "[" .. selected .. "](" .. pasted .. ")", start, stop
+  end
+  return "[" .. pasted .. "](" .. selected .. ")", start, stop
+end
+
+-- The current characterwise visual selection on one line, as its line number, line, and the
+-- 0-based start and end bytes, or nil.
+local function visual_span()
+  if vim.api.nvim_get_mode().mode ~= "v" then
+    return nil
+  end
+  local region = vim.fn.getregionpos(vim.fn.getpos("v"), vim.fn.getpos("."), { type = "v" })
+  if #region ~= 1 then
+    return nil
+  end
+  local first, last = region[1][1], region[1][2]
+  local lnum = first[2]
+  local line = vim.fn.getline(lnum)
+  local start = first[3] - 1
+  local stop = math.min(last[3], #line)
+  if stop <= start then
+    return nil
+  end
+  return lnum, line, start, stop
+end
+
+-- Writes the link for `pasted` over the visual selection when Logseq would, and returns whether
+-- it did. Leaves visual mode and puts the cursor on the link's closing `)`.
+---@param pasted string
+---@return boolean
+function M.paste_over_selection(pasted)
+  local lnum, line, start, stop = visual_span()
+  if not lnum then
+    return false
+  end
+  local link
+  link, start, stop = M.paste_link_text(line, start, stop, pasted)
+  if not link then
+    return false
+  end
+  -- `normal!` leaves visual mode without running keys still waiting, as in a macro.
+  vim.cmd.normal({ vim.keycode("<Esc>"), bang = true })
+  vim.api.nvim_buf_set_text(0, lnum - 1, start, lnum - 1, stop, { link })
+  vim.api.nvim_win_set_cursor(0, { lnum, start + #link - 1 })
+  return true
+end
+
+-- `p` or `P` in visual mode: a link when Logseq's paste would write one, and otherwise the
+-- key's global visual-mode mapping, such as yanky.nvim's, or Vim's own key. The keys go to the
+-- front of the typeahead, so a macro's later keys run after them.
+---@param key string
+function M.put(key)
+  local register, count = vim.v.register, vim.v.count
+  -- A lazy.nvim key stub loads its plugin and types the bare key again, which comes back here
+  -- without the register and count of the first press.
+  local pending = M.pending_put
+  M.pending_put = nil
+  if pending and pending.key == key then
+    register, count = pending.register, pending.count
+  end
+  if count == 0 and vim.fn.getregtype(register) == "v" and M.paste_over_selection(vim.fn.getreg(register)) then
+    return
+  end
+  local prefix = '"' .. register .. (count > 0 and count or "")
+  for _, map in ipairs(vim.api.nvim_get_keymap("x")) do
+    if map.lhs == key then
+      local keys
+      if map.callback and map.expr == 1 then
+        keys = map.callback() or ""
+        if map.replace_keycodes == 1 then
+          keys = vim.keycode(keys)
+        end
+      elseif map.callback then
+        M.pending_put = { key = key, register = register, count = count }
+        map.callback()
+        vim.schedule(function()
+          M.pending_put = nil
+        end)
+        return
+      elseif map.expr == 1 then
+        keys = vim.fn.eval(map.rhs)
+      else
+        keys = vim.keycode(map.rhs or "")
+      end
+      vim.api.nvim_feedkeys(prefix .. keys, map.noremap == 1 and "in" or "im", false)
+      return
+    end
+  end
+  vim.api.nvim_feedkeys(prefix .. key, "in", false)
+end
+
+-- Makes the terminal's paste, which reaches Neovim through `vim.paste`, write a link over a
+-- selection as Logseq does, in buffers where `enabled(buf)` is true. The approach is
+-- markdown.nvim's (https://github.com/tadmccorkle/markdown.nvim, MIT), which wraps `vim.paste`
+-- for the same purpose.
+---@param enabled fun(buf: integer): boolean
+function M.wrap_paste(enabled)
+  if M.wrapped_paste then
+    M.paste_enabled = enabled
+    return
+  end
+  M.paste_enabled = enabled
+  local paste = vim.paste
+  M.wrapped_paste = paste
+  vim.paste = function(lines, phase)
+    if
+      phase == -1
+      -- A terminal paste that ends in a newline arrives with an empty last line.
+      and (#lines == 1 or (#lines == 2 and lines[2] == ""))
+      and M.paste_enabled(vim.api.nvim_get_current_buf())
+      and M.paste_over_selection(lines[1])
+    then
+      return true
+    end
+    return paste(lines, phase)
+  end
+end
+
 return M

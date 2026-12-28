@@ -447,16 +447,16 @@ function M.block_references(id, bufnr)
   end, bufnr)
 end
 
--- The blocks scheduled or due from today through the days `:scheduled/future-days` looks ahead,
--- as Logseq lists them on today's journal, in the quickfix list.
-function M.scheduled()
+-- Run a list command of the server for today and put its items in the quickfix list titled
+-- `title`, or say `empty` when it has none.
+local function list_in_quickfix(command, title, empty)
   local bufnr = vim.api.nvim_get_current_buf()
-  local client = client_for(bufnr, "lsg.scheduledDeadlines")
+  local client = client_for(bufnr, command)
   if not client then
     return
   end
   client:request("workspace/executeCommand", {
-    command = "lsg.scheduledDeadlines",
+    command = command,
     arguments = {},
   }, function(err, result)
     if err then
@@ -464,7 +464,7 @@ function M.scheduled()
       return
     end
     if not result or result == vim.NIL or #result == 0 then
-      vim.notify("Nothing scheduled or due in the coming days", vim.log.levels.INFO)
+      vim.notify(empty, vim.log.levels.INFO)
       return
     end
     local items = vim.tbl_map(function(item)
@@ -475,9 +475,21 @@ function M.scheduled()
         text = item.text,
       }
     end, result)
-    vim.fn.setqflist({}, " ", { title = "Scheduled and deadline", items = items })
+    vim.fn.setqflist({}, " ", { title = title, items = items })
     vim.cmd("copen")
   end, bufnr)
+end
+
+-- The blocks scheduled or due from today through the days `:scheduled/future-days` looks ahead,
+-- as Logseq lists them on today's journal, in the quickfix list.
+function M.scheduled()
+  list_in_quickfix("lsg.scheduledDeadlines", "Scheduled and deadline", "Nothing scheduled or due in the coming days")
+end
+
+-- The tasks of the NOW and NEXT lists that Logseq's default queries show below today's journal:
+-- tasks in progress on the last two weeks' journals, then tasks to do on the coming week's.
+function M.now_next()
+  list_in_quickfix("lsg.nowAndNext", "NOW and NEXT", "Nothing in progress or to do in the coming days")
 end
 
 function M.status()
@@ -799,6 +811,7 @@ M.subcommands = {
   },
   unlinked = { run = function() M.unlinked() end },
   scheduled = { run = function() M.scheduled() end },
+  now = { run = function() M.now_next() end },
   status = { run = function() M.status() end },
   preview = { run = function() require("lsg.preview").open() end },
   ref = {
@@ -896,7 +909,7 @@ M.subcommands = {
   },
 }
 
-M.order = { "journal", "page", "hierarchy", "search", "unlinked", "scheduled", "status", "ref", "embed", "replace", "task", "done", "switch", "priority", "heading", "split", "link", "image", "cards", "preview", "zoom", "name", "move", "tutorial" }
+M.order = { "journal", "page", "hierarchy", "search", "unlinked", "scheduled", "now", "status", "ref", "embed", "replace", "task", "done", "switch", "priority", "heading", "split", "link", "image", "cards", "preview", "zoom", "name", "move", "tutorial" }
 
 -- Runs `:Lsg`.
 function M.run(opts)

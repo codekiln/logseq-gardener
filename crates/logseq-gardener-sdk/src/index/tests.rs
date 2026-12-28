@@ -2238,3 +2238,77 @@ fn the_scheduled_list_looks_as_far_ahead_as_the_settings_say() {
     ]);
     assert_eq!(scheduled(&garden.load(), "2026-12-28").len(), 1);
 }
+
+/// The NOW and NEXT lists of `today`, each block as its list's name and its title.
+fn now_next(index: &GardenIndex, today: &str) -> Vec<(&'static str, String)> {
+    let today = crate::journals::DateFormat::parse("yyyy-MM-dd")
+        .unwrap()
+        .read(today)
+        .unwrap();
+    index
+        .now_and_next(today)
+        .into_iter()
+        .map(|task| (task.list.name(), task.title.to_owned()))
+        .collect()
+}
+
+#[test]
+fn the_now_list_holds_tasks_in_progress_on_the_last_two_weeks_of_journals() {
+    let garden = Garden::new(&[
+        ("journals/2026_12_28.md", "- NOW Draft\n- TODO Today\n"),
+        ("journals/2026_12_14.md", "- DOING [#B] Review\n"),
+        ("journals/2026_12_13.md", "- NOW Old\n"),
+        ("journals/2026_12_20.md", "- NOW [#A] Urgent\n"),
+        ("pages/Work.md", "- NOW Elsewhere\n"),
+    ]);
+    let s = |list: &'static str, text: &str| (list, text.to_owned());
+    assert_eq!(
+        now_next(&garden.load(), "2026-12-28"),
+        [
+            s("NOW", "NOW [#A] Urgent"),
+            s("NOW", "DOING [#B] Review"),
+            s("NOW", "NOW Draft"),
+        ]
+    );
+}
+
+#[test]
+fn the_next_list_holds_tasks_to_do_on_the_coming_weeks_journals() {
+    let garden = Garden::new(&[
+        ("journals/2026_12_28.md", "- TODO Today\n"),
+        (
+            "journals/2026_12_29.md",
+            "- TODO Buy milk\n- DONE Paid\n- NOW Soon\n",
+        ),
+        ("journals/2027_01_03.md", "- LATER Call\n- DOING Not next\n"),
+        ("journals/2027_01_04.md", "- TODO Too far\n"),
+    ]);
+    let s = |list: &'static str, text: &str| (list, text.to_owned());
+    assert_eq!(
+        now_next(&garden.load(), "2026-12-28"),
+        [
+            s("NEXT", "TODO Buy milk"),
+            s("NEXT", "NOW Soon"),
+            s("NEXT", "LATER Call"),
+        ]
+    );
+}
+
+#[test]
+fn the_now_list_leaves_a_task_inside_a_listed_task_to_its_parent() {
+    let garden = Garden::new(&[(
+        "journals/2026_12_28.md",
+        "- NOW Parent\n\t- NOW Child\n\t\t- NOW Grandchild\n- Notes\n\t- NOW Under notes\n- ## NOW Plan\n- NOWHERE to go\n",
+    )]);
+    let s = |list: &'static str, text: &str| (list, text.to_owned());
+    // Logseq leaves out a block whose direct parent is listed, so the grandchild of a listed
+    // block whose own parent is left out stays out too: its parent is in the result.
+    assert_eq!(
+        now_next(&garden.load(), "2026-12-28"),
+        [
+            s("NOW", "NOW Parent"),
+            s("NOW", "NOW Under notes"),
+            s("NOW", "## NOW Plan"),
+        ]
+    );
+}
