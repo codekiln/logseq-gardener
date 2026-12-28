@@ -10,8 +10,8 @@ see-also:: [[lsg/Ref/Logseq-Desktop-in-Neovim/Flashcards]], [[lsg/Ref/Neovim-Che
 		- To make a deck, write a block such as `{{cards [[vim]]}}` on any page. The deck holds the cards that the query after `cards` matches, here the cards that link to `[[vim]]`.
 	- ## Steps
 		- ### 1. Choose a deck
-			- Press `\f`, **f** for flashcards, the same letter as Logseq's own `g f`. `\` is LazyVim's [[lsg/Local-Leader]], which starts lsg's keymaps. A picker lists each `{{cards}}` deck of the graph as its query and `due/total`, then `All`. Pick one.
-			- To skip the picker, type `:Lsg cards [[deck]]` or `:Lsg cards All`. `Tab` completes the deck names.
+			- Press [`\f`]([[lsg/Keymap/Backslash-f]]), **f** for flashcards, the same letter as Logseq's own `g f`. `\` is LazyVim's [[lsg/Local-Leader]], which starts lsg's keymaps. A picker lists each `{{cards}}` deck of the graph as its query and `due/total`, then `All`. Pick one.
+			- To skip the picker, type `:Lsg cards [[deck]]` or `:Lsg cards All`. [`Tab`]([[lsg/Keymap/Tab]]) completes the deck names.
 		- ### 2. Review each card
 			- A floating window shows the card's page and parent blocks, then its front. Its title counts the cards still due, and its footer lists the keys you can press now.
 			- Recall the answer, then press `s` to show it. A card with `{{cloze}}` hides each cloze as `[...]` until `s` reveals it.

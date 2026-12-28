@@ -78,7 +78,7 @@ see-also:: [[lsg/Ref/Published-Pages]], [[lsg/Ref/Host-Integration-API]], [[lsg/
 			  | Arrow keys, or `h j k l` | Move between slides |
 			  | `n`, Space | Step through the whole deck |
 			  | `g` | Jump to a slide number or `column/slide` |
-			  | `o`, Escape | Show every slide |
+			  | [`o`]([[lsg/Keymap/o]]), Escape | Show every slide |
 			  | `b` | Black out the deck |
 			  | `f` | Toggle fullscreen |
 		- `lsg-slides.js` loads with the first Slides card and holds the deck's styles. It builds the deck from the page's own outline and keeps only the current slide and its neighbours in the document, so images on distant slides load when the reader gets near them.
