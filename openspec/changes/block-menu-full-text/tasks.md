@@ -17,5 +17,5 @@
 
 ## 4. Check
 
-- [ ] 4.1 Run the tests, `mise run docs:check`, `mise run lsp:typing` and `openspec validate --strict`.
-- [ ] 4.2 Try `((` with `mise run nvim:try --garden` on a copy of logseq-encode-garden.
+- [x] 4.1 Run the tests, `mise run docs:check`, `mise run lsp:typing` and `openspec validate --strict`.
+- [x] 4.2 Try `((` with `mise run nvim:try --garden` on a copy of logseq-encode-garden.

@@ -303,13 +303,16 @@ local function check_selected_block_shown_in_full()
   await(function()
     twins = {}
     for index, item in ipairs(blink().items or {}) do
-      if item_text(item):find("learns its keys from a table, as the", 1, true) then
+      -- The label is cut short before the words that tell the twins apart.
+      local text = item.documentation and item.documentation.value or ""
+      if text:find("learns its keys from a table, as the", 1, true) then
         table.insert(twins, index)
       end
     end
     return #twins == 2
   end, 3000)
   pause(300)
+  check(#twins == 2, ("the menu offers both blocks that start alike, each with its whole text (found %d)"):format(#twins))
   local docs = require("blink.cmp.completion.windows.documentation")
   for _, ending in ipairs({ "first twin", "second twin" }) do
     local shown = ""
