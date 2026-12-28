@@ -462,8 +462,11 @@ pub fn publish_site_with_options(
 ///
 /// The preview selects and renders pages exactly as publishing does with the same options, so
 /// a page it returns is the page publishing writes, with these differences: it leaves out the
-/// offline service worker, plugin modules, search, the flashcard widget and redirects from old
-/// addresses. Nothing is written. When `serve` returns, so does this function, with the report of the preparation.
+/// offline service worker, plugin modules, the flashcard widget and redirects from old
+/// addresses. With [`SiteOptions::search`], the search files are built on their own thread the
+/// first time a page asks for them, and the search finds every block it would find in the
+/// published site. Nothing is written. When `serve` returns, so does this function, with the
+/// report of the preparation.
 pub fn preview_site(
     root: impl AsRef<Path>,
     format: FilenameFormat,
@@ -471,15 +474,11 @@ pub fn preview_site(
     options: &SiteOptions,
     serve: &mut dyn FnMut(&mut PreviewSite<'_>),
 ) -> Result<SiteReport, SiteError> {
-    let options = SiteOptions {
-        search: None,
-        ..options.clone()
-    };
     build_site(
         root.as_ref(),
         format,
         selection,
-        &options,
+        options,
         Mode::Preview(serve),
     )
 }
@@ -1290,6 +1289,21 @@ fn build_site(
         if let Some(contents) = &stylesheet {
             files.insert("custom.css".to_owned(), contents.clone());
         }
+        // The blocks each page anchors for search, and the search files, built on their own
+        // thread at the first request for one of them.
+        let search_anchors = search
+            .as_ref()
+            .map(|search| search.anchors.clone())
+            .unwrap_or_default();
+        let searched = search.is_some();
+        if searched {
+            files.extend(
+                search_loader()
+                    .into_iter()
+                    .map(|(route, text)| (route, text.into_bytes())),
+            );
+        }
+        let mut search_files: Option<graph::Slot<BTreeMap<String, String>>> = None;
         files.extend(
             [
                 (all_pages::SCRIPT_ROUTE, all_pages::script()),
@@ -1326,6 +1340,9 @@ fn build_site(
         }
         // What publishing adds to a page's head once every page is rendered, in its order.
         let finish = |route: &str, mut html: String| -> String {
+            if searched && loads_search(route) {
+                html = html.replacen("</head>", &(SEARCH_LINK.to_owned() + "</head>"), 1);
+            }
             if html.contains(queries::MARKER) {
                 html = html.replacen("</head>", &(queries::head() + "</head>"), 1);
             }
@@ -1376,6 +1393,24 @@ fn build_site(
             if let Some(bytes) = files.get(route) {
                 return Some(Answer::Ready(bytes.clone()));
             }
+            if route.starts_with("lsg-search-")
+                && let Some(search) = search.take()
+            {
+                search_files = Some(graph::Slot::fill(move || {
+                    search.preview_artifacts(readable)
+                }));
+            }
+            if route.starts_with("lsg-search-")
+                && let Some(slot) = &search_files
+            {
+                if let Some(text) = slot.try_with(|built| built.get(route).cloned()) {
+                    return text.map(|text| Answer::Ready(text.into_bytes()));
+                }
+                let (slot, route) = (slot.clone(), route.to_owned());
+                return Some(Answer::Later(Box::new(move || {
+                    slot.wait_with(|built| built.get(&route).map(|text| text.clone().into_bytes()))
+                })));
+            }
             let mut copied = BTreeMap::new();
             let mut asset = |source: &Path, url: &str| copy_asset(&root, &mut copied, source, url);
             let mut page_files = Vec::new();
@@ -1384,11 +1419,17 @@ fn build_site(
                 .filter(|_| route == "index.html")
                 .and_then(|home| Some((home, *pages.get(home)?)));
             let html = if let Some((home, (title, document))) = home {
-                let page = page_body(title, home, document, None, &mut asset);
+                let page = page_body(title, home, document, search_anchors.get(home), &mut asset);
                 page_files = page.files;
                 html_document(title, &page.body, stylesheet_route, &shell, home, true)
             } else if let Some(&(title, document)) = pages.get(route) {
-                let page = page_body(title, route, document, None, &mut asset);
+                let page = page_body(
+                    title,
+                    route,
+                    document,
+                    search_anchors.get(route),
+                    &mut asset,
+                );
                 page_files = page.files;
                 html_document(title, &page.body, stylesheet_route, &shell, route, false)
             } else if let Some(node) = namespace_pages.get(route) {
@@ -1865,37 +1906,13 @@ fn build_site(
     stopwatch.lap("render");
     if let Some(search) = search {
         let artifacts = search.artifacts(readable);
-        let controller = include_str!("search-ui.mjs");
-        let controller_route = format!("lsg-search-ui-{}.mjs", digest(controller));
-        let startup = include_str!("search-start.mjs")
-            .lines()
-            .map(str::trim)
-            .collect::<Vec<_>>()
-            .join("\n")
-            .replace("__LSG_SEARCH_UI__", &controller_route);
-        let startup_route = format!("lsg-search-start-{}.mjs", digest(&startup));
-        let boot = include_str!("search-boot.js")
-            .lines()
-            .filter(|line| !line.starts_with("//"))
-            .collect::<String>()
-            .replace("__STARTUP__", &startup_route);
-        let link = format!(
-            "<link rel=\"lsg-search\" href=\"{}\"><link rel=\"stylesheet\" href=\"{SEARCH_STYLES_ROUTE}\"><script defer src=\"{SEARCH_BOOT_ROUTE}\"></script>",
-            crate::search::MANIFEST_ROUTE
-        );
         for (route, html) in &mut documents {
-            if is_html(route) && !route.starts_with("_refs/") && !route.starts_with("_graph/") {
-                *html = html.replacen("</head>", &(link.clone() + "</head>"), 1);
+            if loads_search(route) {
+                *html = html.replacen("</head>", &(SEARCH_LINK.to_owned() + "</head>"), 1);
             }
         }
-        documents.insert(
-            SEARCH_STYLES_ROUTE.to_owned(),
-            include_str!("search-ui.css").to_owned(),
-        );
-        documents.insert(SEARCH_BOOT_ROUTE.to_owned(), boot);
+        documents.extend(search_loader());
         documents.extend(artifacts);
-        documents.insert(controller_route, controller.to_owned());
-        documents.insert(startup_route, startup);
     }
     stopwatch.lap("search");
     let neighbourhoods = graph_files.neighbourhoods();
@@ -2267,6 +2284,47 @@ fn collect_contributions(
 /// page folder.
 fn is_html(route: &str) -> bool {
     route.ends_with(".html") || is_readable(route)
+}
+
+/// The tags that load search in the head of a page, when search is published.
+const SEARCH_LINK: &str = concat!(
+    "<link rel=\"lsg-search\" href=\"lsg-search-manifest.json\">",
+    "<link rel=\"stylesheet\" href=\"lsg-search.css\">",
+    "<script defer src=\"lsg-search-boot.js\"></script>"
+);
+
+/// Whether the document at `route` is a page that loads search: every HTML page but the
+/// reference and graph fragments.
+fn loads_search(route: &str) -> bool {
+    is_html(route) && !route.starts_with("_refs/") && !route.starts_with("_graph/")
+}
+
+/// The search files that don't depend on the garden: the styles, the start-up scripts and
+/// the search dialog, by route.
+fn search_loader() -> [(String, String); 4] {
+    let controller = include_str!("search-ui.mjs");
+    let controller_route = format!("lsg-search-ui-{}.mjs", digest(controller));
+    let startup = include_str!("search-start.mjs")
+        .lines()
+        .map(str::trim)
+        .collect::<Vec<_>>()
+        .join("\n")
+        .replace("__LSG_SEARCH_UI__", &controller_route);
+    let startup_route = format!("lsg-search-start-{}.mjs", digest(&startup));
+    let boot = include_str!("search-boot.js")
+        .lines()
+        .filter(|line| !line.starts_with("//"))
+        .collect::<String>()
+        .replace("__STARTUP__", &startup_route);
+    [
+        (
+            SEARCH_STYLES_ROUTE.to_owned(),
+            include_str!("search-ui.css").to_owned(),
+        ),
+        (SEARCH_BOOT_ROUTE.to_owned(), boot),
+        (controller_route, controller.to_owned()),
+        (startup_route, startup),
+    ]
 }
 
 /// Write the generated files on several threads: creating files, not rendering them,
