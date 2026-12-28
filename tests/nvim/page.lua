@@ -46,11 +46,79 @@ say(":Lsg page fruit/pear opened pages/Fruit___Pear.md")
 open("Malus", "pages/Fruit___Apple.md")
 say(":Lsg page Malus opened pages/Fruit___Apple.md, the page with that alias")
 
-local namespace = require("lsg.commands").page_names("", vim.api.nvim_get_current_buf()).namespace
+local commands = require("lsg.commands")
+local apple = vim.api.nvim_get_current_buf()
+local namespace = commands.page_names("", apple).namespace
 if namespace ~= "Fruit/" then
-  fail("the namespace of Fruit/Apple is " .. vim.inspect(namespace))
+  fail("the server gives the namespace of Fruit/Apple as " .. vim.inspect(namespace))
 end
-say("\\P on Fruit/Apple starts the name with Fruit/")
+
+-- `\P` asks the server nothing, so it types the namespace at once while the server is still
+-- reading a large garden (#1570): from the title the server gave the top line, and before that
+-- from the page's file name or `title::`.
+local client = vim.lsp.get_clients({ name = "logseq_gardener", bufnr = apple })[1]
+local asked = 0
+local request, request_sync = client.request, client.request_sync
+client.request = function(...)
+  asked = asked + 1
+  return request(...)
+end
+client.request_sync = function(...)
+  asked = asked + 1
+  return request_sync(...)
+end
+vim.wait(5000, function()
+  return vim.b[apple].lsg_title == "Fruit/Apple"
+end, 50)
+local from_server = commands.page_namespace(apple)
+vim.b[apple].lsg_title = nil
+local from_file = commands.page_namespace(apple)
+client.request, client.request_sync = request, request_sync
+if from_server ~= "Fruit/" or from_file ~= "Fruit/" or asked ~= 0 then
+  fail(("\\P on Fruit/Apple types %q from the server's title and %q from the file name, asking the server %d times"):format(
+    from_server,
+    from_file,
+    asked
+  ))
+end
+local title = require("lsg.title").page_title(apple, { "Title:: Drinks/Old", "title:: Drinks/Tea", "- Green" })
+if title ~= "Drinks/Tea" then
+  fail("the last title:: before the first block gives the title " .. vim.inspect(title))
+end
+say("\\P on Fruit/Apple starts the name with Fruit/ without asking the server")
+
+-- While the server is still reading the garden, completion of a page name answers at once with no
+-- names, and one notice says why, until the server answers again.
+local notices = {}
+local notify = vim.notify
+vim.notify = function(message)
+  notices[#notices + 1] = message
+end
+local timed_out = 0
+client.request_sync = function()
+  timed_out = timed_out + 1
+  return nil, "timeout"
+end
+local first = commands.page_names("Fruit/")
+local started = vim.uv.hrtime()
+local second = commands.page_names("Fruit/")
+local waited = (vim.uv.hrtime() - started) / 1e6
+client.request_sync = request_sync
+local caught_up = vim.wait(5000, function()
+  return #(commands.page_names("Fruit/").names or {}) > 0
+end, 50)
+vim.notify = notify
+if next(first) or next(second) or timed_out ~= 1 or waited > 50 or #notices ~= 1 or not caught_up then
+  fail(("while the server reads the garden, completion gave %s and %s, asked %d times, waited %d ms, noticed %s, caught up %s"):format(
+    vim.inspect(first),
+    vim.inspect(second),
+    timed_out,
+    waited,
+    vim.inspect(notices),
+    tostring(caught_up)
+  ))
+end
+say("while the server reads the garden, completion answers at once and says: " .. notices[1])
 
 for _, page in ipairs({ { "Fruit/Plum", "pages/Fruit___Plum.md" }, { "Fruit/Quince/Seed", "pages/Fruit___Quince___Seed.md" } }) do
   open(page[1], page[2])

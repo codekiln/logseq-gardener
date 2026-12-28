@@ -127,25 +127,43 @@ function M.page(name)
   end
 end
 
+-- The clients still reading the garden, by id. The server answers nothing until it has read every
+-- page, so while a client is listed here `page_names` answers at once with no names.
+local reading = {}
+
 -- The server's answer to `lsg.pageNames`: `names` that complete `typed`, and with `bufnr` the
--- `namespace` of that buffer's page, such as `Fruit/` for `Fruit/Apple`.
+-- `namespace` of that buffer's page, such as `Fruit/` for `Fruit/Apple`. Neovim waits for the
+-- answer, since command-line completion asks for its list and waits. When the server takes longer
+-- than half a second, as it does while it reads a large garden, the answer is empty, and one
+-- notice says why until the server answers again.
 ---@param typed string
 ---@param bufnr? integer
 ---@return { names: string[]?, namespace: string? }
 function M.page_names(typed, bufnr)
   local client = server.client(bufnr) or vim.lsp.get_clients({ name = server.name })[1]
-  if not client or not server.offers(client, "lsg.pageNames") then
+  if not client or not server.offers(client, "lsg.pageNames") or reading[client.id] then
     return {}
   end
   local argument = { typed = typed }
   if bufnr then
     argument.textDocument = { uri = vim.uri_from_bufnr(bufnr) }
   end
-  local response = client:request_sync("workspace/executeCommand", {
-    command = "lsg.pageNames",
-    arguments = { argument },
-  }, 2000, bufnr or 0)
-  return response and response.result or {}
+  local params = { command = "lsg.pageNames", arguments = { argument } }
+  local response, err = client:request_sync("workspace/executeCommand", params, 500, bufnr or 0)
+  if err == "timeout" then
+    reading[client.id] = true
+    vim.notify("lsg is still reading the garden. Page names come once it has read every page.", vim.log.levels.INFO)
+    -- The server answers in the order it was asked, so this answer comes once it has read the garden.
+    client:request("workspace/executeCommand", params, function()
+      reading[client.id] = nil
+    end, bufnr or 0)
+    return {}
+  end
+  if not response or response.err then
+    vim.notify(response and response.err.message or tostring(err), vim.log.levels.WARN)
+    return {}
+  end
+  return response.result or {}
 end
 
 -- Completes the last word of a page name. Neovim replaces only that word, while the server
@@ -164,10 +182,26 @@ local function complete_name(word, typed)
   return items
 end
 
+-- The namespace of the buffer's page, such as `Fruit/` for `Fruit/Apple`, or an empty string for
+-- a page outside any namespace or a journal. It asks the server nothing: it takes the title that
+-- `lsg lsp` gave the top line of the window, and until the server has answered, the title that
+-- the page's `title::` or file name gives.
+---@param bufnr integer
+---@return string
+function M.page_namespace(bufnr)
+  local title = vim.b[bufnr].lsg_title
+  if type(title) ~= "string" then
+    if vim.fn.fnamemodify(vim.api.nvim_buf_get_name(bufnr), ":h:t") == "journals" then
+      return ""
+    end
+    title = require("lsg.title").page_title(bufnr)
+  end
+  return title:match("^(.*/)") or ""
+end
+
 -- Starts `:Lsg page ` on the command line with the current page's namespace typed.
 function M.page_beside()
-  local namespace = M.page_names("", vim.api.nvim_get_current_buf()).namespace or ""
-  vim.api.nvim_feedkeys(":Lsg page " .. namespace, "n", false)
+  vim.api.nvim_feedkeys(":Lsg page " .. M.page_namespace(vim.api.nvim_get_current_buf()), "n", false)
 end
 
 -- Asks the server for a page's name, parent and children with `lsg.namespace`, and calls
