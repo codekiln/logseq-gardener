@@ -181,6 +181,16 @@ https://codekiln.github.io/logseq-gardener/lsg/Keymap/
 	Remember it: P for Page, in LazyVim's `<Space>u` group of switches.
 	Name in |lsg-option-keys|: `toggle_format`.
 
+                                *lsg-<Space>uR* *lsg-keys.toggle_picker_names*
+<Space>uR
+	Turns off, or back on, the page names that start the rows of LazyVim's
+	pickers and the quickfix list for files in the garden. With the names
+	off, each row shows its file's path.
+	Remember it: R for Rows, the rows of a picker or list, in LazyVim's
+	`<Space>u` group of switches. LazyVim's sidekick extra already uses
+	`<Space>uN`, so N for names was taken.
+	Name in |lsg-option-keys|: `toggle_picker_names`.
+
                                *lsg-<Space>uX* *lsg-keys.toggle_strikethrough*
 <Space>uX
 	Turns the line through finished tasks off, or on again.
@@ -604,6 +614,17 @@ keys
 	The keys set in a Logseq graph buffer, by name. A key set to `false`
 	stays unset. |lsg-keys| lists each key with its name. These names have
 	no key until you set one: `toggle_codelens`.
+
+                                                     *lsg-option-picker_names*
+picker_names
+	Start each row of a picker, such as the references `gr` lists, and
+	each quickfix entry with the page's name, such as `Fruit/Citrus/Lemon`
+	or a journal's title, in place of the file's path. The preview's title
+	shows the path. A long name drops its first parts and keeps the page's
+	own name. Rows for files outside the garden look as your config makes
+	them, and the quickfix list gets the names only when your config
+	leaves `'quickfixtextfunc'` empty. `<Space>uR`, R for rows, turns it
+	off and on.
 
                                                     *lsg-option-strikethrough*
 strikethrough

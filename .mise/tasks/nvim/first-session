@@ -223,7 +223,8 @@ send g d
 on_page "Foods___Fruits___Cherry.md"
 sleep 2
 type_text '\u'
-await "03-See-What-Links-Here.md|"
+# Each line starts with the lesson's page name, as lesson 3 says.
+await "03-See-What-Links-Here|"
 # Step 3 says the list has two lines, one for each plain-text mention in the lesson.
 await "This one has the name"
 [ "$(nvim --server "$nvim_sock" --remote-expr 'len(getqflist())')" = 2 ] \
@@ -297,15 +298,15 @@ type_text '\/'
 # The picker's title is cut short at the left, so wait for its match count, 0/0, which shows before any text is typed.
 await "0/0"
 type_text 'Ctrl-o'
-await "Keymap-and-a-Fold.md:"
-grep -qF "Links-Here.md:" <<<"$(screen)" && fail "\\/ on lesson 04 matched lesson 03, outside its namespace"
+await "Keymap-and-a-Fold:"
+grep -qF "Links-Here:" <<<"$(screen)" && fail "\\/ on lesson 04 matched lesson 03, outside its namespace"
 send Escape; sleep 0.5; send Escape; sleep 0.5
 # Start from the top line, which doesn't mention Ctrl-o, so the check below shows that Enter moved the cursor.
 send g g; sleep 0.3
 type_text '1\/'
 await "0/0"
 type_text 'Ctrl-o'
-await "Links-Here.md:"
+await "Links-Here:"
 send Enter
 # The picker lists its rows in the order the search finds them, so the first row can be a line of
 # lesson 04 itself. Either way the cursor lands on a line that mentions Ctrl-o.
@@ -959,8 +960,8 @@ await "Ask Sam which page"
 await "Write the first page"
 sleep 0.5
 shot 08-7-query
-# The picker's preview shows the whole journal, so look only at its list lines, which name the file.
-grep -q "DONE" <<<"$(screen | grep -oE '\.md:[0-9]+ [^│]*')" && fail "the query's picker lists the DONE task"
+# The picker's preview shows the whole journal, so look only at its list lines, which start with the page's name and the line and column.
+grep -q "DONE" <<<"$(screen | grep -oE '[^│ ]:[0-9]+:[0-9]+ [^│]*')" && fail "the query's picker lists the DONE task"
 send Escape; sleep 0.5; send Escape
 sleep 0.5
 on_page "$today.md"
