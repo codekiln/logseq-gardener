@@ -4,13 +4,13 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 - # Tutorial: Track Tasks
 	- ## Introduction
 		- Tasks come up in the middle of a day's thoughts, and you can keep each one where it came up, next to the reason for it.
-		- In today's [[lsg/Journal]], the block `- Read [[lsg/How-To/Install-with-mise]] first` becomes a task that you start and finish, with the time it took. Two new tasks follow it, each with a priority, a query block that lists every task you haven't finished, and a date that puts one task in the list of what's due in the coming days.
+		- In today's [[lsg/Journal]], the block `- Read [[lsg/How-To/Install-with-mise]] first` becomes a task that you start and finish, with the time it took. Two new tasks follow it, each with a priority, a query block that lists every task you haven't finished, a date that puts one task in the list of what's due in the coming days, and starting the other puts it in the list of what's in progress.
 	- ## Prerequisites
 		- [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/07-Tag-and-Reference-Blocks]] is done, and it ended with today's journal in the left window and this lesson in the right one.
 	- ## Learning Goals
 		- You'll turn any block into a task where you wrote it, in the middle of a day's thoughts, and mark it started and done without leaving the keyboard.
 		- You'll see how long each task took, from the start and finish times saved beside it in your journal.
-		- You'll mark which tasks matter most, list every task you haven't finished from one block, and see what's due in the coming days before it's late.
+		- You'll mark which tasks matter most, list every task you haven't finished from one block, see what's due in the coming days before it's late, and see what you're in the middle of.
 	- ## Steps
 		- ### Where you are
 			- In Neovim, in your graph's folder, with today's journal in the left window and this lesson in the right one. Press `Ctrl-w h` (Vim) to move to the left window, in Normal mode: the bottom left of the screen shows `NORMAL`. If it shows `INSERT`, press `Esc`. The journal ends with the blocks you wrote in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/07-Tag-and-Reference-Blocks]], with your own project, person and picture in place of the practice graph's:
@@ -98,7 +98,13 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			- Press [`\js`]([[lsg/Keymap/Backslash-js]]) (logseq-gardener), for **j**ournal **s**cheduled: it sits beside `\jj`, which opens today's journal. The quickfix window ([`:help quickfix`](https://vimhelp.org/quickfix.txt.html#quickfix)) opens across the bottom of the screen. One line ends with `LATER [#B] Write the first page of the project log  SCHEDULED: <2026-12-22 Tue>`, with your date, and the other lines are the blocks of your graph scheduled or due in the coming week that aren't `DONE` or `CANCELED`, with a marker or without one. Press Enter (Vim) on a line to jump to its block, and `:cclose` (Vim) to close the window.
 			- Logseq draws this list under today's journal by itself. In Neovim it appears when I ask for it, so I press `\js` right after `\jj` each morning. A task with a repeater, such as `<2026-12-22 Tue .+1d>`, stays in the list after its day has passed, as it does in Logseq ([`model.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/db/model.cljs#L1302-L1312)). A graph whose `logseq/config.edn` sets `:scheduled/future-days 14` looks two weeks ahead ([`state.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/state.cljs#L526-L529)).
 			- `:Lsg scheduled` (logseq-gardener) does what `\js` does.
-		- ### 9. Save the journal
+		- ### 9. See what's in progress and what's next
+			- Below today's journal, Logseq shows two more lists, titled "NOW" and "NEXT". NOW holds the tasks you've started, marked `NOW` or `DOING`, in the journals of the last two weeks, with priority A first. NEXT holds the tasks marked `NOW`, `LATER` or `TODO` in the journals of the six days after today. Both lists come from the queries Logseq writes into a new graph's `logseq/config.edn`, under `:default-queries` ([`config.edn`](https://github.com/logseq/logseq/blob/0.10.15/src/resources/templates/config.edn#L206-L241)).
+			- Press `\jj` to come back to today's journal, in case Enter in the quickfix list took you to another page. Press `G` to go to the query on the last line, then type `?Ask` (Vim) and press Enter to search back up to `- LATER [#A] Ask Sam which page to read next` ([`:help ?`](https://vimhelp.org/pattern.txt.html#%3F)). Press `\t` to start the task, as in step 2: `LATER` becomes `NOW` (or `TODO` becomes `DOING`), and a logbook with a `CLOCK:` line appears under it.
+			- Press [`\jn`]([[lsg/Keymap/Backslash-jn]]) (logseq-gardener), for **j**ournal **N**OW and **N**EXT, beside `\js`. The quickfix window opens with a line that ends with `NOW: NOW [#A] Ask Sam which page to read next`, and a line for each other task you started in the last two weeks' journals. Each line starts with the name of its list, `NOW:` or `NEXT:`. A `LATER` or `TODO` task in tomorrow's journal, which [`\jt`]([[lsg/Keymap/Backslash-jt]]) (logseq-gardener) opens, shows under `NEXT:`. Press Enter on a line to jump to its task, `:cclose` to close the window, and `\jj` to come back to today's journal.
+			- I press `\jn` after `\js` each morning: `\js` shows what has a date, and `\jn` shows what I'm in the middle of. When a graph's `logseq/config.edn` changes `:default-queries`, Logseq shows other lists, and `\jn` still lists these two.
+			- `:Lsg now` (logseq-gardener) does what `\jn` does.
+		- ### 10. Save the journal
 			- Type `:wall` (Vim) and press Enter, as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/05-Capture-and-Nest-a-Thought]], to save today's journal. The journal ends with:
 				- ```text
 				  - Plan the next step for [[lsg]] with [[Person/Sam-Rivera]]
@@ -108,14 +114,17 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				  │ │ CLOCK: [2026-12-22 Tue 09:14:05]--[2026-12-22 Tue 09:15:16] =>  00:01:11
 				  │ │ :END:
 				  - Sketch of the plan: ![image.png](../assets/image_1797916245513_0.png)
-				  - LATER [#A] Ask Sam which page to read next
+				  - NOW [#A] Ask Sam which page to read next
+				    :LOGBOOK:
+				    CLOCK: [2026-12-22 Tue 09:24:40]
+				    :END:
 				  - LATER [#B] Write the first page of the project log
 				    SCHEDULED: <2026-12-22 Tue>
 				  - {{query (task LATER NOW)}}
 				  ```
 			- Keep these tasks. If you'd rather not keep them, delete the blocks you added with `dd` (Vim). Then, on `- DONE Read [[lsg/How-To/Install-with-mise]] first`, delete `DONE ` and the lines from `:LOGBOOK:` to `:END:` under it, and run `:wall`. In the practice graph, they go when you delete the copy, as [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/05-Capture-and-Nest-a-Thought]] says.
 	- ## What You've Learned
-		- You can now keep track of what to do where you write it. `\t` makes a block a task and moves it on, from `LATER` to `NOW` to `DONE`, or from `TODO` to `DOING` to `DONE` if your graph sets `:preferred-workflow :todo`. When you start and finish a task, logseq-gardener writes both times in the block's logbook. `\d` marks a task `DONE` in one press, and opens a `DONE` task again, as a click on Logseq's checkbox does; on a task whose date repeats, it moves the date forward and keeps the task open. `\T` puts a started task back to `LATER` or `TODO`, as a click on the switch beside Logseq's marker does. On a selection, `\t` moves each block one step. `\a`, `\b` and `\c` give a task its priority, and `:Lsg priority` changes it. `<Space>uX` switches the line through finished tasks off and on. `gr` on a `{{query (task LATER NOW)}}` block lists your unfinished tasks, and `\js` lists the ones scheduled or due in the coming days.
+		- You can now keep track of what to do where you write it. `\t` makes a block a task and moves it on, from `LATER` to `NOW` to `DONE`, or from `TODO` to `DOING` to `DONE` if your graph sets `:preferred-workflow :todo`. When you start and finish a task, logseq-gardener writes both times in the block's logbook. `\d` marks a task `DONE` in one press, and opens a `DONE` task again, as a click on Logseq's checkbox does; on a task whose date repeats, it moves the date forward and keeps the task open. `\T` puts a started task back to `LATER` or `TODO`, as a click on the switch beside Logseq's marker does. On a selection, `\t` moves each block one step. `\a`, `\b` and `\c` give a task its priority, and `:Lsg priority` changes it. `<Space>uX` switches the line through finished tasks off and on. `gr` on a `{{query (task LATER NOW)}}` block lists your unfinished tasks, `\js` lists the ones scheduled or due in the coming days, and `\jn` lists the ones you've started and the ones in the coming week's journals, as Logseq's NOW and NEXT lists do.
 		- Press `Ctrl-w l` (Vim) to move to this lesson's window. Answer from memory, then press `za` (Vim) on a question to check, as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/04-Find-a-Page-a-Keymap-and-a-Fold]]. Each question is a flashcard in the deck of [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], and [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/09-Remember-What-You-Learn]] shows how to write and review cards in your own graph. `za` changes this page, so run `:edit!` (Vim) when you've checked them.
 			- Which keymap makes a block a task, and what does each further press do? #card
 			  collapsed:: true
@@ -144,4 +153,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			- Which keymap lists the tasks scheduled or due in the coming days? #card
 			  collapsed:: true
 				- `\js` (logseq-gardener), for **j**ournal **s**cheduled. It puts the open tasks scheduled or due from today through the next seven days in the quickfix list, as Logseq's list on today's journal shows them.
+			- Which keymap lists the tasks you've started, as Logseq's NOW list below today's journal does? #card
+			  collapsed:: true
+				- `\jn` (logseq-gardener), for **j**ournal **N**OW and **N**EXT. It lists the `NOW` and `DOING` tasks of the last two weeks' journals, then the `NOW`, `LATER` and `TODO` tasks of the coming week's journals, in the quickfix list.
 		- Next you'll turn what you want to remember into flashcards in today's journal, and review them when they're due. In this lesson's window, run `:edit! %:h/lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___09-Remember-What-You-Learn.md` to open [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/09-Remember-What-You-Learn]] in this window, as at the end of [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/07-Tag-and-Reference-Blocks]].
