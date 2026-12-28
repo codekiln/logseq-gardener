@@ -82,6 +82,15 @@ impl Search {
         self.admitted.insert(route.to_owned(), emitted.clone());
     }
 
+    /// Every search file, as [`artifacts`](Self::artifacts) gives them, for a preview that
+    /// renders a page only when it is asked for: every block that asks for an anchor is
+    /// indexed, without waiting for its page to be rendered. A block whose anchor the renderer
+    /// leaves out opens at the top of its page.
+    pub fn preview_artifacts(mut self, readable: bool) -> BTreeMap<String, String> {
+        self.admitted = self.anchors.clone();
+        self.artifacts(readable)
+    }
+
     /// Every search file by route, the manifest at its fixed route among them. A block is
     /// indexed only when the renderer emitted its anchor.
     pub fn artifacts(mut self, readable: bool) -> BTreeMap<String, String> {

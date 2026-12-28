@@ -21,7 +21,7 @@ use logseq_gardener_sdk::{
     index::{ASSETS_DIRECTORY, CONFIG_PATH, NOTE_DIRECTORIES},
     page_urls::PageUrlError,
     publishing::NamespaceSelection,
-    site::{Answer, PageUrls, PreviewSite, SiteError, SiteOptions, preview_site},
+    site::{Answer, PageUrls, PreviewSite, SearchOptions, SiteError, SiteOptions, preview_site},
 };
 use notify::{RecursiveMode, Watcher};
 
@@ -149,6 +149,8 @@ fn serve(root: &Path, shared: &Shared, events: &Receiver<Event>) -> Result<Respo
             page_urls: PageUrls::Readable,
             // Only the person who runs the preview sees it, and they asked for the page.
             every_page: true,
+            // Built the first time a page asks, so a garden that nobody searches costs nothing.
+            search: Some(SearchOptions::default()),
             ..SiteOptions::default()
         };
         let mut changed = false;
