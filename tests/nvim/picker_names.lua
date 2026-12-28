@@ -106,6 +106,44 @@ if not text:find("outside-notes.md", 1, true) then
   fail(("a file outside the garden reads %q"):format(text))
 end
 say("a file outside the garden keeps its path: " .. text)
+
+-- Typing filters the rows by the page name a row shows, and by the file's path as before. A
+-- leading `'` asks snacks.nvim for an exact match, so no fuzzy match through other text counts.
+local function filtered(pattern)
+  -- Typing in the input runs the search; setting its text from a script needs `find` too.
+  picker.input:set(pattern)
+  picker:find()
+  local found
+  vim.wait(5000, function()
+    if picker:is_active() then
+      return false
+    end
+    found = {}
+    for _, item in ipairs(picker:items()) do
+      found[#found + 1] = row(picker, item, 80)
+    end
+    return #found < 4
+  end, 50)
+  return found or {}
+end
+for pattern, want in pairs({
+  ["'Fruit/Citrus"] = "Fruit/Citrus/Lemon/Notes on Lemons and Limes From the Market:",
+  ["'Jan 2nd"] = "Jan 2nd, 2026:",
+  ["'lemon-notes"] = "Fruit/Citrus/Lemon/Notes on Lemons and Limes From the Market:",
+}) do
+  local found = filtered(pattern)
+  if #found ~= 1 or not found[1]:find(want, 1, true) then
+    fail(("typing %q left these rows:\n%s"):format(pattern, table.concat(found, "\n")))
+  end
+  say(("typing %q leaves the row %s"):format(pattern, found[1]))
+end
+-- Copying a row, sorting and the quickfix list read the text the source gave, without the title.
+for _, item in ipairs(picker:items()) do
+  if item.text:find("Jan 2nd", 1, true) then
+    fail(("after matching, a row's text holds its title: %q"):format(item.text))
+  end
+end
+say("after matching, each row's text is the source's own")
 picker:close()
 
 -- `<leader>uR` turns the names off, and back on.
@@ -118,6 +156,11 @@ local off = row(picker, picker:items()[1], 80)
 if not off:find(".md", 1, true) then
   fail(("with page names off, a row reads %q"):format(off))
 end
+local hidden = filtered("'Jan 2nd")
+if #hidden ~= 0 then
+  fail("with page names off, typing a journal's title left these rows:\n" .. table.concat(hidden, "\n"))
+end
+say("with page names off, typing a journal's title leaves no row")
 picker:close()
 vim.api.nvim_feedkeys(vim.keycode("<Space>uR"), "x", false)
 if not require("lsg").config.picker_names or not Snacks.toggle.get("lsg_picker_names") then
