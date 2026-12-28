@@ -137,6 +137,22 @@ M.actions = {
   -- Writes a Markdown link from the selection, as Logseq's `mod+l` does. `:` adds the `'<,'>`.
   link_selection = { "x", ":Lsg link<cr>", "Link the selection" },
   link_split = { "n", cmd("Lsg split"), "Open link in a split beside" },
+  -- Vim's visual `p` and `P`, which write a link when Logseq's paste would and otherwise run the
+  -- key's own mapping, such as yanky.nvim's.
+  paste = {
+    "x",
+    function()
+      require("lsg.link").put("p")
+    end,
+    "Put (a URL over text makes a link)",
+  },
+  paste_before = {
+    "x",
+    function()
+      require("lsg.link").put("P")
+    end,
+    "Put without yanking (a URL over text makes a link)",
+  },
   -- The `<LeftMouse>` first puts the cursor where the Shift-click landed, in place of Neovim's own
   -- Shift-click, which extends a selection.
   link_shift_click = {

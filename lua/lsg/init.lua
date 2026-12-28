@@ -48,6 +48,10 @@ M.defaults = {
     link_menu = "<localleader>l",
     -- l for link, as Logseq's `mod+l`: in visual mode, makes the selection a Markdown link.
     link_selection = "<localleader>l",
+    -- Vim's put in visual mode: a URL put over selected text, or text over a selected URL, makes
+    -- a Markdown link, as Logseq's paste does. Every other put runs as before.
+    paste = "p",
+    paste_before = "P",
     -- A click on a link opens it, as Logseq does. Set on the button's release, so a drag that
     -- starts on a link still selects text.
     link_click = "<LeftRelease>",
@@ -105,6 +109,9 @@ M.defaults = {
   -- buffer. Logseq completes only pages, tags and properties, and a word in the menu would take the
   -- Enter that starts a new block.
   hide_word_sources = true,
+  -- Make the terminal's paste, such as Cmd-V, write a Markdown link when it puts a URL over
+  -- selected text in a Logseq graph buffer, as Logseq's paste does.
+  paste_link = true,
   -- Keep Marksman and LazyVim's markdownlint linter out of Logseq graph buffers, where they
   -- report Logseq's own Markdown as errors. Markdown outside a Logseq graph keeps both.
   exclude_markdown_tools = true,
@@ -130,6 +137,15 @@ function M.setup(opts)
   require("lsg.display").setup(M.config)
   require("lsg.toggle").register()
   require("lsg.winbar").setup()
+  if M.config.paste_link then
+    require("lsg.link").wrap_paste(function(buf)
+      return #vim.lsp.get_clients({ name = require("lsg.server").name, bufnr = buf }) > 0
+    end)
+  elseif require("lsg.link").wrapped_paste then
+    require("lsg.link").paste_enabled = function()
+      return false
+    end
+  end
   if M.config.editing then
     local server = require("lsg.server")
     local function edit(buf)
