@@ -35,6 +35,16 @@ M.toggles = {
       require("lsg.display").set_highlight(on)
     end,
   },
+  lsg_picker_names = {
+    name = "Page Names in Pickers",
+    action = "toggle_picker_names",
+    get = function()
+      return require("lsg").config.picker_names
+    end,
+    set = function(on)
+      require("lsg.picker").set(on)
+    end,
+  },
   lsg_strikethrough = {
     name = "Line Through Finished Tasks",
     action = "toggle_strikethrough",
