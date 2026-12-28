@@ -313,7 +313,10 @@ fn a_repeating_task_moves_its_date_forward_and_stays_open() {
     let uri = garden.uri(RECIPES);
     let answer = toggle(&mut client, &uri, &text, "Pear tart", 2).unwrap();
     let title = "Mark as DONE and repeat on 2026-12-05 Sat";
-    assert_eq!(answer, json!({"from": "TODO", "to": "TODO", "title": title}));
+    assert_eq!(
+        answer,
+        json!({"from": "TODO", "to": "TODO", "title": title})
+    );
     let params = &edits(&client)[0];
     assert_eq!(params["label"], title);
     client.apply_edit(&params["edit"]);

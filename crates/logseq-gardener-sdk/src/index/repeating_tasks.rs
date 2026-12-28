@@ -4,7 +4,7 @@
 //! open and moves its dates forward instead, in
 //! [`update-timestamps-content!`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L676-L706).
 //! [`repeat_step`] plans that edit; [`next_date`] follows
-//! [`next-timestamp-text`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/repeated.cljs#L84-L107)
+//! [`next-timestamp-text`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/repeated.cljs#L84-L108)
 //! for each kind of repeater.
 
 use super::logbook::{Clock, ClockTime, logbook_edit, logbook_entry_edit};
@@ -233,7 +233,8 @@ pub(super) struct Repeat {
     pub marker: &'static str,
     /// The edits, in the order of the document.
     pub edits: Vec<Replacement>,
-    /// The first date that moves, as it reads after the edit, such as `2026-12-05 Sat`.
+    /// The date and weekday of the first repeating date, as it reads after the edit, such
+    /// as `2026-12-05 Sat`.
     pub next: String,
 }
 
