@@ -110,7 +110,9 @@ say("a file outside the garden keeps its path: " .. text)
 -- Typing filters the rows by the page name a row shows, and by the file's path as before. A
 -- leading `'` asks snacks.nvim for an exact match, so no fuzzy match through other text counts.
 local function filtered(pattern)
+  -- Typing in the input runs the search; setting its text from a script needs `find` too.
   picker.input:set(pattern)
+  picker:find()
   local found
   vim.wait(5000, function()
     if picker:is_active() then
@@ -135,7 +137,6 @@ for pattern, want in pairs({
   end
   say(("typing %q leaves the row %s"):format(pattern, found[1]))
 end
-picker.input:set("")
 picker:close()
 
 -- `<leader>uR` turns the names off, and back on.

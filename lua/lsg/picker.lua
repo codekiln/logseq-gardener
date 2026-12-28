@@ -102,10 +102,13 @@ function M.title(path)
   local title = garden.titles[spelled]
   if not title and spelled:match("%.md$") and not garden.missed[spelled] and vim.uv.now() - garden.asked > ASK_AGAIN then
     garden.missed[spelled] = true
-    local client = vim.lsp.get_client_by_id(garden.client)
-    if client then
-      fetch(client)
-    end
+    -- snacks.nvim's matcher asks for titles in a fast event, where no request may start.
+    vim.schedule(function()
+      local client = vim.lsp.get_client_by_id(garden.client)
+      if client then
+        fetch(client)
+      end
+    end)
   end
   return title
 end
