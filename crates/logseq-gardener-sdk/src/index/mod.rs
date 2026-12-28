@@ -54,6 +54,7 @@ mod namespace_macros;
 mod namespace_place;
 mod new_ids;
 mod new_pages;
+mod now_next;
 mod occurrences;
 mod outline;
 mod planning_dates;
@@ -122,6 +123,7 @@ pub use new_ids::{
     new_block_id,
 };
 pub use new_pages::{NEW_PAGE_TEXT, NewPage};
+pub use now_next::{ListedTask, TaskList};
 pub use occurrences::{
     AssetLink, BlockIdSite, Occurrence, OccurrenceKind, PropertyLine, SourceRange, Target,
     asset_file,
@@ -231,7 +233,11 @@ impl IndexedDocument {
 pub struct Bullet {
     /// The start of the bullet's line, as in [`BlockIdSite::block_start`].
     pub start: usize,
-    /// The first line without its dash, normalized for search.
+    /// Where the block's own text ends: the start of the next bullet or of a heading line
+    /// at the top level, or the end of the source.
+    pub end: usize,
+    /// Every line of the block without its dash and the properties Logseq hides, normalized
+    /// for search, as Logseq's `((` menu searches a block.
     pub searched: String,
 }
 
@@ -623,13 +629,44 @@ impl GardenIndex {
             &parsed.blocks,
             &self.settings.comma_separated_properties,
         );
-        let bullets = crate::outline::Outline::from_blocks(&parsed.blocks)
+        let starts: Vec<usize> = crate::outline::Outline::from_blocks(&parsed.blocks)
             .blocks
             .iter()
             .filter_map(|block| block.start)
-            .map(|start| Bullet {
-                start,
-                searched: crate::search::normalize(&completion::block_text(&source, start)),
+            .collect();
+        let hidden: Vec<usize> = found
+            .properties
+            .iter()
+            .filter(|line| completion::hides_property(&self.settings.hidden_properties, &line.key))
+            .map(|line| line.key_range.start)
+            .collect();
+        // A block's own text ends at the next bullet, or at a heading line at the top level,
+        // which starts a block of its own in Logseq.
+        let mut stops: Vec<usize> = parsed
+            .blocks
+            .iter()
+            .filter_map(|block| match block {
+                crate::ast::Block::Heading {
+                    level: 1,
+                    span: Some(span),
+                    ..
+                } => Some(span.0),
+                _ => None,
+            })
+            .chain(starts.iter().copied())
+            .collect();
+        stops.sort_unstable();
+        let bullets = starts
+            .iter()
+            .map(|&start| {
+                let at = stops.partition_point(|&stop| stop <= start);
+                let end = stops.get(at).copied().unwrap_or(source.len());
+                let lines = completion::block_lines(&source, start, end, &hidden);
+                Bullet {
+                    start,
+                    end,
+                    searched: crate::search::normalize(&lines.join(" ")),
+                }
             })
             .collect();
         let document = GardenDocument {

@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.200](https://github.com/codekiln/logseq-gardener/compare/v0.0.199...v0.0.200) - 2026-12-28
+
+### Added
+
+- *(nvim)* list the NOW and NEXT tasks of today's journal with \jn (#1626)
+- *(lsp)* search all of a block's text in the (( menu (#1644)
+
+## [0.0.199](https://github.com/codekiln/logseq-gardener/compare/v0.0.198...v0.0.199) - 2026-12-28
+
+### Added
+
+- *(nvim)* list the tasks scheduled or due in the coming days with \js (#1612)
+
 ## [0.0.194](https://github.com/codekiln/logseq-gardener/compare/v0.0.193...v0.0.194) - 2026-12-28
 
 ### Added

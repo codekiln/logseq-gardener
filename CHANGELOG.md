@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.200](https://github.com/codekiln/logseq-gardener/compare/v0.0.199...v0.0.200) - 2026-12-28
+
+- Added `\jn` and `:Lsg now` to list the tasks of Logseq's NOW and NEXT lists, which Logseq shows below today's journal, in the quickfix list (#1626)
+- Added the whole selected block to the window beside the `((` menu, so blocks that start with the same words can be told apart (#1644)
+- Added putting a URL over selected text with `p`, `P` or the terminal's paste, which makes the text a Markdown link, as Logseq's paste does (#1628)
+- Improved the `((` menu to find a block by words on any of its lines, as Logseq does, leaving out the properties Logseq hides (#1644)
+
+## [0.0.199](https://github.com/codekiln/logseq-gardener/compare/v0.0.198...v0.0.199) - 2026-12-28
+
+- Added `\js` and `:Lsg scheduled` to list the tasks scheduled or due in the coming days in the quickfix list, as Logseq's list on today's journal does (#1612)
+
 ## [0.0.198](https://github.com/codekiln/logseq-gardener/compare/v0.0.197...v0.0.198) - 2026-12-28
 
 - Fixed `\P` freezing Neovim and leaving out the namespace when pressed soon after opening a page in a large garden (#1621)
