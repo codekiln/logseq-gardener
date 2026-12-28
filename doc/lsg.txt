@@ -126,6 +126,11 @@ is the local leader.
 :Lsg name
 	Copy this page's full name, namespace included.
 
+                                                                   *:Lsg-move*
+:Lsg move [page]
+	Move the block, or each block of a range, with its children, to the
+	end of another page or a new one.
+
                                                                  *:Lsg-status*
 :Lsg status
 	Show the graph the server read and the server's version.
@@ -306,6 +311,16 @@ https://codekiln.github.io/logseq-gardener/lsg/Keymap/
 	selection.
 	Remember it: link.
 	Name in |lsg-option-keys|: `link_menu`, `link_selection`.
+
+                                                      *lsg-\m* *lsg-keys.move*
+\m
+	Moves the block under the cursor, or each selected block, with its
+	children, to the end of another page, as dragging a bullet onto
+	another page does in Logseq. It types `:Lsg move ` for you, with the
+	graph's page names to complete, and a name with no page makes a new
+	one. `:wall` saves both pages.
+	Remember it: move.
+	Name in |lsg-option-keys|: `move`.
 
                                                *lsg-\P* *lsg-keys.page_beside*
 \P
