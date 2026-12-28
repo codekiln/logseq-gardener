@@ -1222,4 +1222,4 @@ type_text ':qa'; send Enter
 sleep 1
 want_end=$'- {{query (task LATER NOW)}}\n- Keymaps to remember are on [[LazyVim/Keymaps]]\n- {{cards [[LazyVim]]}}\n- Coffee with [[Person/Sam-Rivera-Diaz]]'
 [ "$(tail -n 4 "$journal")" = "$want_end" ] || fail "the journal ends with: $(tail -n 4 "$journal")"
-echo "lesson 10: <Space>cr renames and merges, daO, gd and Vp move the cards to their own page, :Lsg cards still counts them, and lsg rename --dry-run writes nothing"
+echo "lesson 10: <Space>cr renames and merges, \\m moves the cards to their own page, :Lsg cards still counts them, and lsg rename --dry-run writes nothing"
