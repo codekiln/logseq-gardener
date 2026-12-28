@@ -2,16 +2,15 @@ tags:: [[Diataxis/Tutorial]]
 see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Ref/Neovim-Cheat-Sheet]]
 
 - # LazyVim Logseq for Ambitious Developers
-	- Keep a Logseq garden in LazyVim, with the Vim editing you already know.
 	- ## What is Logseq?
 		- [[Logseq]] is a set of desktop and mobile applications for keeping a knowledge garden.
 	- ## Why is Logseq awesome?
 		- Logseq's conceptual model is fairly unique in the knowledge gardening world. Logseq is inspired by [Roam Research](https://roamresearch.com/), which pioneered the kind of knowledge garden that lets you nest thoughts as deeply as you like while also linking them together. Logseq translated that to Markdown. Using it has changed the way I write, think, and learn.
-		- The file-based Logseq before 1.0 was local-first and open source. It had, and perhaps still has, a [plugin system](https://logseq.github.io/plugins/) that lets anyone change how Logseq renders and behaves by writing TypeScript.
-		- [[Logseq/Awesome]] says more about what makes Logseq appealing to me: two levels of hierarchy, notes I own as plain text files, and a garden I can publish.
+		- Before 1.0, the file-based Logseq was local-first and open source. Logseq had, and perhaps still has, a [plugin system](https://logseq.github.io/plugins/) that lets anyone change how Logseq renders and behaves by writing TypeScript.
+		- See [[Logseq/Awesome]] for a longer description of what makes Logseq appealing.
 	- ## Why make a new tool?
 		- The performance of Logseq's desktop and mobile applications did not scale to the size of my knowledge gardens. I've created many Logseq graphs, and some of them are so large that opening one on the web on my phone took more than two minutes. Even on my relatively powerful computer, the desktop app sometimes lagged while I typed or completed a Logseq link.
-		- [[Logseq/Original]] seemed to need to process the entire graph before it could take any action. The [[Logseq/App/Desktop]] is an Electron web application, and I thought that by focusing on a slimmer interface like Neovim, and using Rust to parse only the parts of the graph that matter at a time, caching what it has already worked out, I could improve the performance while making it more fun for me to use.
+		- [[Logseq/Original]] seemed to need to process the entire graph before it could take any action. The [[Logseq/App/Desktop]] is an Electron web application, and I thought that by focusing on a slimmer interface like Neovim, and using Rust to parse only the parts of the graph it needs at the moment and cache what it has already worked out, I could improve the performance while making it more fun for me to use.
 	- ## Why `logseq-gardener`?
 		- I live my life in Git, and few databases store their contents in a way that works well with a version control system like Git. I also live in the command line and in Neovim, so this project aims to let me keep using Logseq, keep publishing my graphs to the web (such as [my public knowledge garden](https://codekiln.github.io/logseq-encode-garden/)), and use Logseq's features from Neovim. I hope it's useful to others as well.
 	- ## What is `logseq-gardener`?
@@ -20,10 +19,9 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Ref/Neovim-Cheat-
 			- Part of it is a static site generator which lets you view a Logseq graph on the web. If you visit this tutorial on the web at https://codekiln.github.io/logseq-gardener/lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/, then you're viewing a static site produced by logseq-gardener.
 			- Part of it is a Neovim plugin that works with LazyVim and which lets you keep a knowledge garden, notes you write, link and rearrange over years, in the format of Logseq before 1.0, the file-based 0.10 versions.
 	- ## What is this user guide?
-		- This short book aims to help you learn knowledge gardening in Logseq's format, in LazyVim. I wrote it, with heavy AI assistance, for someone who knows Vim, and ideally Neovim or LazyVim, but may be new to Logseq or to keeping a garden. Each lesson takes one thing people do in a garden, such as writing today's journal or linking one page to another, and shows the keymaps that do it in LazyVim. You can finish the first session in an afternoon.
-		- The book is itself written in a [[Logseq/Graph]], so the pages and links you read in it are ones you can open and follow in LazyVim as you learn.
+		- This short book, which happens to be written inside of a [[Logseq/Graph]], aims to help you learn knowledge gardening in Logseq's format, in LazyVim. I wrote it, with heavy AI assistance, for someone who knows Vim, and ideally Neovim or LazyVim, but may be new to Logseq or to keeping a garden. Each lesson takes one thing people do in a garden, such as writing today's journal or linking one page to another, and shows the keymaps that do it in LazyVim. You can finish the first session in an afternoon.
 	- ## Why Neovim and LazyVim
-		- The [[Logseq/App/Desktop]] of [[Logseq/Original]] is an [[IDE]] for writing [[Logseq-Flavored-Markdown]]. From a certain point of view, a [[Logseq/Graph]] is a codebase, and Vim is a great code editor. So the logseq-gardener Neovim plugin aims to bring the desktop app's features to Neovim, and to make each one feel familiar to a LazyVim user.
+		- The [[Logseq/App/Desktop]] of [[Logseq/Original]] is an [[IDE]] for writing [[Logseq-Flavored-Markdown]]. From a certain point of view, a [[Logseq/Graph]] is a codebase, and Vim is a great code editor. So the logseq-gardener Neovim plugin aims to make Neovim a suitable replacement for the features of the desktop app, and to make those features idiomatic for any LazyVim user.
 		- A key feature for writing code in Neovim is the [[Language Server Protocol]], or _LSP_ for short. With the plugin, [LazyVim's usual LSP keymaps](https://www.lazyvim.org/keymaps#lsp) work on links: [`gd`]([[lsg/Keymap/gd]]) opens the linked page, [`K`]([[lsg/Keymap/Shift-k]]) (that's `Shift+k`) previews it in a small pop-up window, and [`gr`]([[lsg/Keymap/gr]]) lists the places in the graph that link to the page under the cursor. When you type `[[`, the completion menu lists the names of the pages in your graph. A [[lsg/Language-Server]] makes all of this work: it reads every page of your graph, just as a language server for a programming language reads the files of a program.
 	- ## Read the Lessons Beside Your Editor
 		- I read each lesson in a LazyVim split beside the page I'm editing, so the step and the screen it describes are both in view:

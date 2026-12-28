@@ -8,4 +8,4 @@ tags:: [[Diataxis/Explanation]]
 		- sophisticated find and replace
 		- renaming a symbol, such as a function, in one spot and having every use of it in the codebase updated
 	- Examples of this type of editor include VS Code and the JetBrains IDEs, such as IntelliJ IDEA.
-	- Neovim or LazyVim can be configured to provide much the same features, with plugins and a language server for each language that speaks the [[LSP]]. LazyVim comes with many of them set up.
+	- Neovim or LazyVim can be configured to provide much the same features, with plugins and a language server for each language that speaks the [[LSP]]. LazyVim sets many of them up through its [language extras](https://www.lazyvim.org/extras).
