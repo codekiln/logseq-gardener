@@ -39,12 +39,13 @@ The repository root SHALL be a Neovim plugin: `lua/lsg/` holds its modules, `plu
 
 ### Requirement: The Lsg command
 
-`:Lsg` SHALL take the subcommands `journal`, `page`, `hierarchy`, `unlinked`, `status`, `ref`, `embed`, `task`, `done`, `switch`, `priority`, `heading`, `image`, `preview`, `zoom` and `name`, and `:Lsg <Tab>` SHALL list them. `:Lsg` SHALL take a line range, which only `ref`, `embed`, `task`, `done`, `switch`, `priority` and `heading` use. Each SHALL run its server command in the current buffer's `logseq_gardener` client:
+`:Lsg` SHALL take the subcommands `journal`, `page`, `hierarchy`, `unlinked`, `status`, `ref`, `embed`, `task`, `done`, `switch`, `priority`, `heading`, `image`, `preview`, `zoom`, `name` and `move`, and `:Lsg <Tab>` SHALL list them. `:Lsg` SHALL take a line range, which only `ref`, `embed`, `task`, `done`, `switch`, `priority`, `heading` and `move` use. Each SHALL run its server command in the current buffer's `logseq_gardener` client:
 
 - `journal [day]` runs `lsg.openJournal` with the day, `today` when none is given, and the current buffer's URI. The day is `today`, `tomorrow`, `yesterday`, `next`, `previous` or a date.
 - `page [name]` runs `lsg.openPage` with the name. With no name, it types `:Lsg page ` on the command line, as `<localleader>p` does, and the person types the name there. The command line completes names with the server's `lsg.pageNames` answer for the text typed so far.
 - `hierarchy` runs `lsg.namespace` with the current buffer, offers the page's parent and the pages directly under it with `vim.ui.select`, as the requirement "Walk the page's namespace" says, and opens the page picked.
 - `name` copies the current page's full title, as the requirement "Copy the page's full name" says.
+- `move [page]` runs `lsg.moveBlocks` with the page, at the cursor or with a line range, as `Move a block to another page` says. With no page, it types `:Lsg move ` on the command line, keeping the range, and the command line completes page names as it does for `page`.
 - `status` sends `lsg/status` and shows the Logseq graph root, the number of pages and the server's version.
 - `unlinked` runs `lsg.unlinkedReferences` with the current buffer's URI and puts the answer in the quickfix list, or says there are none.
 - `ref` and `embed` run `lsg.blockReference` at the cursor, or with a line range, and put the reference, or the embed, in the unnamed register and the system clipboard. For a range, the unnamed register holds the references as whole lines and the embeds as characters.
@@ -72,7 +73,7 @@ Any other subcommand in a buffer with no `logseq_gardener` client SHALL say so a
 #### Scenario: Complete the subcommands
 
 - **WHEN** a user types `:Lsg ` and presses Tab
-- **THEN** the completion lists `journal`, `page`, `hierarchy`, `unlinked`, `status`, `ref`, `embed`, `task`, `done`, `switch`, `priority`, `heading`, `image`, `preview`, `zoom` and `name`
+- **THEN** the completion lists `journal`, `page`, `hierarchy`, `unlinked`, `status`, `ref`, `embed`, `task`, `done`, `switch`, `priority`, `heading`, `image`, `preview`, `zoom`, `name` and `move`
 
 #### Scenario: Outside a Logseq graph
 
@@ -116,10 +117,11 @@ When the `logseq_gardener` client attaches to a buffer, the plugin SHALL set the
 | `<localleader>v` | normal | `:Lsg preview` |
 | `<localleader>z` | normal | `:Lsg zoom` |
 | `<localleader>Z` | normal | `:Lsg zoom out` |
+| `<localleader>m` | normal, visual | types `:Lsg move `, with the selection's range in visual mode |
 
 When which-key is installed, the plugin SHALL name the group at `<localleader>` `logseq` and the group at `<localleader>j` `journal` and the group at `<localleader>y` `copy` in that buffer. The description of `<localleader>t` SHALL name the task markers of both of Logseq's workflows, `TODO` or `LATER`, `DOING` or `NOW`, and `DONE`, so it is true whichever workflow `:preferred-workflow` sets and a search for "todo" or "task" in LazyVim's keymap picker finds the key. The option `keys` SHALL map each action name to a key, and `false` SHALL leave that key unset. A buffer without the client SHALL have none of these keys.
 
-In visual mode, `<localleader>yr`, `<localleader>ye`, `<localleader>d`, `<localleader>T` and `<localleader>H` SHALL act on the lines of the selection, as `<localleader>t` does.
+In visual mode, `<localleader>yr`, `<localleader>ye`, `<localleader>d`, `<localleader>T`, `<localleader>H` and `<localleader>m` SHALL act on the lines of the selection, as `<localleader>t` does.
 
 #### Scenario: Keys in a Logseq page
 
@@ -1323,3 +1325,24 @@ In a window that shows a Logseq graph buffer with a title, the plugin SHALL set 
 
 - **WHEN** the user selects three `DOING` blocks with `V2j` and types `\T`
 - **THEN** each of the three blocks reads `TODO`
+
+### Requirement: Move a block to another page
+
+`:Lsg move {page}`, at the cursor or with a line range, SHALL run `lsg.moveBlocks` with the page, so the block under the cursor, or each block of the range, goes with its children to the end of that page, as `Move blocks to another page` of `language-server` says. Both pages SHALL change in Neovim without being saved, as a rename with `<Space>cr` changes them, so `:wall` saves them and `u` in each page undoes its half of the move. After the move Neovim SHALL show the answer's title. A refusal SHALL show the server's warning and change nothing.
+
+`<localleader>m`, m for move, SHALL type `:Lsg move ` on the command line in normal mode, and `:'<,'>Lsg move ` in visual mode, so the person types or completes the page name and presses Enter.
+
+#### Scenario: Move a block with the key
+
+- **WHEN** the cursor is on `- Peel four` in the fixture's `pages/Recipes.md`, the user types `\m`, then `Fruit` and Enter
+- **THEN** the buffer of `pages/Recipes.md` no longer holds `- Peel four`, the buffer of `pages/Fruit.md` ends with it, and `:wall` writes both files
+
+#### Scenario: Move a selection to a new page
+
+- **WHEN** the user selects `- Pear tart` and `- Ideas` with `V`, types `\m`, then `Kitchen/Later` and Enter
+- **THEN** a buffer for `pages/Kitchen___Later.md` holds both blocks with their children, and `pages/Recipes.md` keeps only `- Apple cake` and its children
+
+#### Scenario: Complete the page name
+
+- **WHEN** the user types `:Lsg move Fr` and presses Tab
+- **THEN** the completion offers `Fruit`
