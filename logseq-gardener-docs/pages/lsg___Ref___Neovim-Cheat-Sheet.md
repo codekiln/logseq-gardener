@@ -88,6 +88,7 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Tutorial/Neovim/L
 		  | Replace the block reference under the cursor with an embed | [`\re`]([[lsg/Keymap/Backslash-re]]) | Replace with embed |
 		  | Move a block, or each block of a selection, to its next task state | [`\t`]([[lsg/Keymap/Backslash-t]]) | `Ctrl-Enter` |
 		  | Mark a task done, or open a done task again | [`\d`]([[lsg/Keymap/Backslash-d]]) | A click on the checkbox |
+		  | Put a started task back to `TODO` or `LATER`, or start it again | [`\T`]([[lsg/Keymap/Backslash-Shift-t]]) | A click on the switch beside the marker |
 		  | Set a block's priority | [`\a`]([[lsg/Keymap/Backslash-a]]), [`\b`]([[lsg/Keymap/Backslash-b]]), [`\c`]([[lsg/Keymap/Backslash-c]]) | `/A` |
 		  | Set a block's heading, or each selected block's | [`\H`]([[lsg/Keymap/Backslash-Shift-h]]), or `2\H` for heading 2 | The bullet's heading menu |
 		  | Paste the clipboard's image into `assets/` with a link | [`\i`]([[lsg/Keymap/Backslash-i]]) | `Ctrl-v` |

@@ -74,6 +74,11 @@ is the local leader.
 	Mark the task done, or open a done task again, as Logseq's checkbox
 	does.
 
+                                                                 *:Lsg-switch*
+:Lsg switch
+	Put a started task back to `TODO` or `LATER`, or start it again, as
+	Logseq's marker switch does.
+
                                                                *:Lsg-priority*
 :Lsg priority {A,B,C}
 	Set the priority of the block, or of each block of a range.
@@ -336,6 +341,16 @@ https://codekiln.github.io/logseq-gardener/lsg/Keymap/
 	Remember it: s for Logseq's right sidebar, and for the split that
 	takes its place.
 	Name in |lsg-option-keys|: `link_split`.
+
+                                                    *lsg-\T* *lsg-keys.switch*
+\T
+	Puts a started task back: `DOING` becomes `TODO` and `NOW` becomes
+	`LATER`, as a click on the switch beside a marker does in Logseq. On a
+	`TODO` or `LATER` task, it starts the task again. `:Lsg switch` does
+	the same.
+	Remember it: The capital of `\t`, for task: `\t` moves a task forward,
+	and `\T` steps it back.
+	Name in |lsg-option-keys|: `switch`.
 
                                                       *lsg-\t* *lsg-keys.task*
 \t

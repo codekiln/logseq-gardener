@@ -44,11 +44,12 @@ see-also:: [[lsg/Ref/Command-Line]], [[lsg/Ref/Language-Server/Performance]], [[
 				  | `\l` | Show what you can do with the link under the cursor | **l**ink |
 				  | `\t` | Move the block to its next task state | **t**ask |
 				  | `\d` | Mark the task done, or open a done task again | **d**one |
+				  | `\T` | Put a started task back to `TODO` or `LATER`, or start it again | **T**ask, capital because it steps back, as `\Z` steps back from `\z` |
 				  | `\a`, `\b`, `\c` | Set the block's priority | the priority's letter |
 				  | `\H` | Set the block's heading; `2\H` sets heading 2 | **H**eading, capital because `\h` is hierarchy |
 				  | `\i` | Paste the clipboard's image into `assets/` with a link | **i**mage |
 				  | `\v` | View this page in a browser, as the published site shows it | **v**iew |
-			- `\t`, `\d`, `\a`, `\b`, `\c`, `\H`, `\yr` and `\ye` also work on a visual selection, for every block it touches.
+			- `\t`, `\d`, `\T`, `\a`, `\b`, `\c`, `\H`, `\yr` and `\ye` also work on a visual selection, for every block it touches.
 			- In a Logseq graph buffer the plugin also adds Logseq's outline keys. `o` and Enter start a new block. `Shift-Enter` in insert mode adds a line to the block you are typing in, lined up with its text, as Logseq's Shift+Enter does. Neovim can tell `Shift-Enter` from Enter only when the terminal reports it, which kitty, WezTerm and Ghostty do and tmux does when you set `extended-keys on`; where it cannot, use `Alt-Enter`, which does the same. `Tab` and `Shift-Tab` indent and outdent a block with its children, as in Logseq: in insert mode they move the block you are typing in, in normal mode the block under the cursor, and in visual mode every block you selected. `Alt-j` and `Alt-k` move the block with its children down and up. `aO` is a text object for the block under the cursor with its children, O for outline, and `iO` for the block alone, its first line and property lines: `daO` deletes a block and its children, `yaO` copies them, and `vaO` selects them as whole lines. `diO` deletes the block alone and moves its children up into its place. `gq` wraps a long block and keeps the wrapped lines in the block.
 				- In normal mode, `2 Tab` moves the block two levels, `u` undoes the move, and `.` repeats it on another block. `>>` and `<<` still shift one line, for a line in a code block or a property.
 				- `Ctrl-o` and `Ctrl-i` still walk back and forward through the places you jumped to, as long as your terminal sends `Ctrl-i` as a key of its own. Ghostty and kitty do. Inside tmux, also add `set -g extended-keys on` to `tmux.conf`. In a terminal that sends `Ctrl-i` and `Tab` as the same key, `Ctrl-i` indents the block, as `Tab` does. On the page's properties, above the first block, `Tab` jumps forward in every terminal.
@@ -64,6 +65,7 @@ see-also:: [[lsg/Ref/Command-Line]], [[lsg/Ref/Language-Server/Performance]], [[
 				  | `:Lsg replace text`, `:Lsg replace embed` | Replace the block reference under the cursor with the block's text, or with an embed |
 				  | `:Lsg task` | Move the block, or each block of a range, to its next task state |
 				  | `:Lsg done` | Mark the task done, or open a done task again, as Logseq's checkbox does |
+				  | `:Lsg switch` | Put a started task back to `TODO` or `LATER`, or start it again, as Logseq's marker switch does |
 				  | `:Lsg priority {A,B,C}` | Set the priority of the block, or of each block of a range |
 				  | `:Lsg heading [1-6,auto,none]` | Set the heading of the block, or of each block of a range |
 				  | `:Lsg split` | Open the page or block that the link under the cursor names in a split to the right, where Logseq's right sidebar sits |
@@ -85,7 +87,7 @@ see-also:: [[lsg/Ref/Command-Line]], [[lsg/Ref/Language-Server/Performance]], [[
 				      "codekiln/logseq-gardener",
 				      version = "*",
 				      opts = {
-				        keys = { journal_today = "<localleader>T", task = false },
+				        keys = { journal_today = "<localleader>J", task = false },
 				        inlay_hints = false,
 				      },
 				    },
@@ -164,8 +166,8 @@ see-also:: [[lsg/Ref/Command-Line]], [[lsg/Ref/Language-Server/Performance]], [[
 			  | `[[` | Page titles, aliases, namespace pages and journal titles, pages that only links, tags and property values name, the page Logseq makes for each property key, such as `rating` for `rating::`, and the pages Logseq creates in every graph, such as `TODO`, `WAITING`, `A` and `Contents`, as Logseq offers them. Their items say `linked, no file yet`, `property, no file yet` and `built-in page`. After `[[Fruit/` the pages one level beneath `Fruit` come first. `[[2026-01-04` offers that day's journal title in your graph's format, and `[[today`, `[[tomorrow` and `[[yesterday` offer the journal of that day. |
 			  | `#` | The same names. A name with a space is written as `#[[multi word]]`. |
 			  | `((` | Blocks, matched by words from their first line. The item inserts the block's id. After three typed characters the menu also offers blocks without an `id::`. |
-			  | The first letters of a key on a property line | Property keys used in the graph. |
-			  | `key::` | Values already written for that key, as in Logseq. In `tags::`, `alias::` and the keys of `:property/separated-by-commas`, type `#` or `[[` for every page. |
+			  | The first letters of a key on a property line | Property keys used in the graph, in the order Logseq's menu lists them: sorted before you type, then the best match first. |
+			  | `key::` | Values already written for that key, in the order Logseq's menu lists them. In `tags::`, `alias::` and the keys of `:property/separated-by-commas`, type `#` or `[[` for every page. |
 			  | `](../assets/` in a link or an image | The files in your graph's `assets/` folder and its subfolders. The item inserts the file's name and the closing `)`. |
 			  | `SCHEDULED: <` or `DEADLINE: <` on a line of its own under a block | Today, tomorrow and the twelve days after them, written as Logseq writes them, such as `2026-12-04 Fri`. The item inserts the date and the closing `>`. |
 			  | `<` where the text of a line starts, such as `- <` | Logseq's block commands: `Quote`, `Src`, `Query`, `Note`, `Tip`, `Warning` and the rest, matched by the letters after the `<`. The item writes the empty block, such as `#+BEGIN_QUERY` … `#+END_QUERY`, or a code fence for `Src`. |
@@ -279,6 +281,8 @@ see-also:: [[lsg/Ref/Command-Line]], [[lsg/Ref/Language-Server/Performance]], [[
 			- In a range, the server leaves those blocks as they are and changes the others.
 			- To finish a task in one press, as a click on Logseq's checkbox does, press `\d`, for "done", or run `:Lsg done`. `- TODO Pear tart` becomes `- DONE Pear tart`, and a second `\d` puts back `TODO`, or `LATER` unless the graph sets `:preferred-workflow :todo`. `\d` marks `TODO`, `LATER`, `DOING`, `NOW`, `IN-PROGRESS`, `WAIT` and `WAITING` done, and on a running task it closes the clock line, as the step to `DONE` above does. Logseq shows no checkbox on a block without a marker or on a `CANCELED` task, so there the server changes nothing and says why; press `\t` to make the block a task first.
 			- Select lines with `V` and press `\d` to finish every open task among them in one change. When every task in the selection is `DONE` already, `\d` opens them all again.
+			- To put a started task back, as a click on the switch beside a marker in Logseq does, press `\T`, the task key with Shift, or run `:Lsg switch`. `- DOING Pear tart` becomes `- TODO Pear tart` and the open clock line closes, and a second `\T` starts the task again with a new clock line. `LATER` and `NOW` swap the same way. Logseq shows the switch only on `TODO`, `DOING`, `LATER` and `NOW`, so on any other block the server changes nothing and says why.
+			- Select lines with `V` and press `\T` to put every started task among them back in one change. When none of them is started, `\T` starts every `TODO` and `LATER` task among them.
 		- ### 19. Set a block's priority
 			- Logseq's `/A`, `/B` and `/C` commands write the priority `[#A]`, `[#B]` or `[#C]` into a block. Put the cursor anywhere in a block's own lines and press `\a`, `\b` or `\c`, the priority's letter, or run `:Lsg priority A`. `- TODO Pear tart` becomes `- TODO [#A] Pear tart`: the priority goes after the task marker, and after the `#` marks of a heading block. `\c` then writes `[#C]` in place of `[#A]`. Neovim leaves the buffer unsaved, and `u` takes the change back.
 			- To set the priority of several blocks at once, select their lines with `V` and press `\b`, or run `:'<,'>Lsg priority B`. Each block that has a line in the selection gets the priority, and one `u` takes the whole change back.

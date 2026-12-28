@@ -28,6 +28,9 @@ M.defaults = {
     task = "<localleader>t",
     -- d for done: a click on Logseq's checkbox, which marks an open task DONE and opens a DONE one.
     done = "<localleader>d",
+    -- T, the task key with Shift: a click on Logseq's marker switch, which puts a started task back
+    -- to TODO or LATER and starts it again.
+    switch = "<localleader>T",
     priority_a = "<localleader>a",
     priority_b = "<localleader>b",
     priority_c = "<localleader>c",

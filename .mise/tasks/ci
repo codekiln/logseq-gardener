@@ -8,6 +8,7 @@ mise run test
 mise run pr:title-test
 mise run pr:needs-benchmarks-test
 mise run work:claim-test
+mise run release:rerun-starved-test
 mise run build:release
 mise run lsp:nvim-check
 mise run nvim:lazyvim-check

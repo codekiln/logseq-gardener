@@ -480,8 +480,8 @@ function M.replace(how)
   end, bufnr)
 end
 
--- `command` is `lsg.cycleTask` for the next task state, or `lsg.toggleTaskDone` for a click on
--- Logseq's checkbox.
+-- `command` is `lsg.cycleTask` for the next task state, `lsg.toggleTaskDone` for a click on
+-- Logseq's checkbox, or `lsg.switchTask` for a click on its marker switch.
 local function task_command(command, range, line1, line2)
   local bufnr = vim.api.nvim_get_current_buf()
   local client = client_for(bufnr, command)
@@ -502,6 +502,12 @@ end
 -- Checks the task under the cursor, or unchecks a DONE one, as a click on Logseq's checkbox does.
 function M.done(range, line1, line2)
   task_command("lsg.toggleTaskDone", range, line1, line2)
+end
+
+-- Swaps the task under the cursor between TODO and DOING, or LATER and NOW, as a click on
+-- Logseq's marker switch does.
+function M.switch(range, line1, line2)
+  task_command("lsg.switchTask", range, line1, line2)
 end
 
 function M.priority(letter, range, line1, line2)
@@ -729,6 +735,11 @@ M.subcommands = {
       M.done(opts.range, opts.line1, opts.line2)
     end,
   },
+  switch = {
+    run = function(_, opts)
+      M.switch(opts.range, opts.line1, opts.line2)
+    end,
+  },
   cards = {
     run = function(args)
       require("lsg.cards").open(table.concat(args, " "))
@@ -782,7 +793,7 @@ M.subcommands = {
   },
 }
 
-M.order = { "journal", "page", "hierarchy", "search", "unlinked", "status", "ref", "embed", "replace", "task", "done", "priority", "heading", "split", "link", "image", "cards", "preview", "zoom", "name", "move", "tutorial" }
+M.order = { "journal", "page", "hierarchy", "search", "unlinked", "status", "ref", "embed", "replace", "task", "done", "switch", "priority", "heading", "split", "link", "image", "cards", "preview", "zoom", "name", "move", "tutorial" }
 
 -- Runs `:Lsg`.
 function M.run(opts)
