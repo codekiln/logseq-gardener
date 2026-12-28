@@ -22,7 +22,7 @@ fn recent(client: &mut Client, arguments: Value) -> Result<Value, Value> {
 fn the_view_starts_with_today_and_shows_each_journal_with_its_references() {
     let garden = Garden::copy();
     garden.write(DAY_BEFORE, "- Wrote the plan\n");
-    garden.write(PLAN, "- Started on [[Jan 2nd, 2030]]\n");
+    garden.write(PLAN, "- Started on [[Jan 2nd, 2030]] #[[Jan 2nd, 2030]]\n");
     let mut client = Client::start(&garden, Options::default());
     let answer = recent(&mut client, json!([{"date": "2030-01-03", "take": 2}])).unwrap();
     assert_eq!(
@@ -49,7 +49,7 @@ fn the_view_starts_with_today_and_shows_each_journal_with_its_references() {
                         "end": {"line": 0, "character": 30},
                     },
                     "page": "Plan",
-                    "text": "Started on [[Jan 2nd, 2030]]",
+                    "text": "Started on [[Jan 2nd, 2030]] #[[Jan 2nd, 2030]]",
                 }],
             },
         ])

@@ -36,9 +36,10 @@ local function block_argument(client, range, line1, line2)
 end
 
 ---@param day? string today, tomorrow, yesterday, next, previous or a date
-function M.journal(day)
+---@param client? vim.lsp.Client the graph's client, for a buffer no client is attached to
+function M.journal(day, client)
   local bufnr = vim.api.nvim_get_current_buf()
-  local client = server.client(bufnr) or vim.lsp.get_clients({ name = server.name })[1]
+  client = client or server.client(bufnr) or vim.lsp.get_clients({ name = server.name })[1]
   if not client then
     vim.notify("lsg lsp is not running. Open a page of a Logseq graph first.", vim.log.levels.WARN)
     return

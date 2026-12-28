@@ -12,9 +12,10 @@ local M = {}
 M.first = 3
 M.more = 7
 
--- Each view by its buffer: the client it asks, the journals it shows, whether older ones follow,
--- whether a request is out, and for each line of the buffer the place it opens.
----@type table<integer, { client_id: integer, journals: table[], more: boolean, loading: boolean, places: table[] }>
+-- Each view by its buffer: the graph root, the client it asks, the journals it shows, whether older
+-- ones follow, whether a request is out, whether the view needs drawing again from the start once
+-- that request is answered, and for each line of the buffer the place it opens.
+---@type table<integer, { root: string, client_id: integer, journals: table[], more: boolean, loading: boolean, stale: boolean, places: table[] }>
 local views = {}
 
 -- "1 Linked Reference" or "3 Linked References", as Logseq titles the list.
@@ -60,7 +61,7 @@ local function render(journals)
         add("- " .. reference.text, {
           uri = reference.uri,
           line = reference.range.start.line,
-          col = reference.range.start.character,
+          character = reference.range.start.character,
         })
       end
     end
@@ -84,8 +85,17 @@ local load_more
 -- journals it shows when `skip` is 0, after them otherwise.
 local function request(bufnr, skip, take)
   local view = views[bufnr]
-  local client = view and vim.lsp.get_client_by_id(view.client_id)
-  if not client or view.loading then
+  if not view then
+    return
+  end
+  if view.loading then
+    -- Draw the whole view again once the request that is out comes back.
+    view.stale = view.stale or skip == 0
+    return
+  end
+  local client = vim.lsp.get_client_by_id(view.client_id)
+  if not client then
+    vim.notify("lsg lsp has stopped. Open a page of the graph and press \\ja again.", vim.log.levels.WARN)
     return
   end
   view.loading = true
@@ -95,6 +105,11 @@ local function request(bufnr, skip, take)
   }, function(err, result)
     view.loading = false
     if not vim.api.nvim_buf_is_valid(bufnr) or views[bufnr] ~= view then
+      return
+    end
+    if view.stale then
+      view.stale = false
+      request(bufnr, 0, math.max(#view.journals + (skip > 0 and #result.journals or 0), M.first))
       return
     end
     if err or not result or result == vim.NIL then
@@ -147,15 +162,23 @@ function M.follow()
   if not place then
     return
   end
+  local client = vim.lsp.get_client_by_id(view.client_id)
   if place.journal and not place.journal.exists then
-    require("lsg.commands").journal(place.journal.date)
+    require("lsg.commands").journal(place.journal.date, client)
     return
   end
   local uri = place.uri or place.journal.uri
   vim.cmd.edit(vim.fn.fnameescape(vim.uri_to_fname(uri)))
   local target = vim.api.nvim_get_current_buf()
   local line = math.min(place.line + 1, vim.api.nvim_buf_line_count(target))
-  vim.api.nvim_win_set_cursor(0, { line, place.col or 0 })
+  local col = 0
+  if place.character then
+    -- The server counts the column in the position encoding it agreed on, and Neovim in bytes.
+    local text = vim.api.nvim_buf_get_lines(target, line - 1, line, false)[1] or ""
+    local encoding = client and client.offset_encoding or "utf-16"
+    col = math.min(vim.str_byteindex(text, encoding, place.character, false), #text)
+  end
+  vim.api.nvim_win_set_cursor(0, { line, col })
 end
 
 -- Move the cursor to the title of the next journal, or with `backward` the one before, as `]j`
@@ -195,8 +218,11 @@ function M.open()
     vim.notify("The running lsg lacks lsg.recentJournals. Update lsg to use this command.", vim.log.levels.WARN)
     return
   end
+  local root = client.root_dir or vim.fn.getcwd()
   for bufnr, view in pairs(views) do
-    if view.client_id == client.id and vim.api.nvim_buf_is_valid(bufnr) then
+    if view.root == root and vim.api.nvim_buf_is_valid(bufnr) then
+      -- After `lsg lsp` restarts, the view asks the new client.
+      view.client_id = client.id
       vim.api.nvim_win_set_buf(0, bufnr)
       return
     end
@@ -207,10 +233,18 @@ function M.open()
   vim.bo[bufnr].buftype = "nofile"
   vim.bo[bufnr].bufhidden = "hide"
   vim.bo[bufnr].swapfile = false
-  vim.api.nvim_buf_set_name(bufnr, "lsg://journals/" .. vim.fs.basename(client.root_dir or "graph"))
+  vim.api.nvim_buf_set_name(bufnr, "lsg://journals" .. root)
   vim.bo[bufnr].filetype = "markdown"
   vim.bo[bufnr].modifiable = false
-  views[bufnr] = { client_id = client.id, journals = {}, more = false, loading = false, places = {} }
+  views[bufnr] = {
+    root = root,
+    client_id = client.id,
+    journals = {},
+    more = false,
+    loading = false,
+    stale = false,
+    places = {},
+  }
   set_keys(bufnr)
   local group = vim.api.nvim_create_augroup("lsg_journals_" .. bufnr, { clear = true })
   vim.api.nvim_create_autocmd({ "CursorMoved", "WinScrolled", "WinResized" }, {
