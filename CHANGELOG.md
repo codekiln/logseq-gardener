@@ -9,9 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.201](https://github.com/codekiln/logseq-gardener/compare/v0.0.200...v0.0.201) - 2026-12-28
 
-### Added
-
-- *(nvim)* show a block embed's block and children in place (#1350) (#1647)
+- Added the embedded block and its children under each `{{embed ((uuid))}}` in Neovim, as Logseq shows a block embed in place; `<leader>uM` hides and shows them (#1647)
 
 ## [0.0.200](https://github.com/codekiln/logseq-gardener/compare/v0.0.199...v0.0.200) - 2026-12-28
 
