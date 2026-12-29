@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.234](https://github.com/codekiln/logseq-gardener/compare/v0.0.233...v0.0.234) - 2026-12-29
+
+### Added
+
+- *(nvim)* list recently opened pages by title with \R and :Lsg recent (#1872)
+- *(query)* read planning dates and page tags in Datalog (#1865) (#1886)
+- *(nvim)* search every block's text with \k (#1413) (#1877)
+
 ## [0.0.233](https://github.com/codekiln/logseq-gardener/compare/v0.0.232...v0.0.233) - 2026-12-29
 
 - Changed block references in LazyVim to show the block's text in place of `((uuid))`, as Logseq does; the line the cursor is on still shows the id (#1875)
