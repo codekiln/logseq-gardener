@@ -6,9 +6,11 @@
 //! server sends, and applies a `WorkspaceEdit` to the copy to compare the result with an
 //! expected folder.
 //!
-//! Every file the client writes gets the same modified time, [`FILE_TIME`], so a result that
-//! sorts by a file's `updated-at` comes out the same however fast the test wrote the files.
-//! A test that needs one file newer than another says so with [`Garden::set_modified`].
+//! The client sets the modified time of every file it writes, so a result that sorts by a
+//! file's `updated-at` comes out the same however fast the test runs. Each copied fixture
+//! file gets [`FILE_TIME`], and each later write gets a time a whole second after the
+//! write before it. Files therefore get newer in the order the test writes them, and
+//! macOS's poll watcher, which compares times in whole seconds, sees every change.
 //!
 //! A test file includes this module with `#[path = "lsp/client.rs"] mod client;`.
 
@@ -19,7 +21,7 @@ use std::fs;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, ExitStatus, Stdio};
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::mpsc::{Receiver, channel};
 use std::time::{Duration, Instant, UNIX_EPOCH};
 
@@ -28,8 +30,11 @@ use serde_json::{Value, json};
 /// How long a test waits for the server before it fails.
 pub const TIMEOUT: Duration = Duration::from_secs(20);
 
-/// The modified time of every file the client writes: 2026-01-01 00:00 UTC.
+/// The modified time of every copied fixture file: 2026-01-01 00:00 UTC.
 pub const FILE_TIME: Duration = Duration::from_secs(1_767_225_600);
+
+/// The number of seconds past [`FILE_TIME`] that the last written file got.
+static WRITES: AtomicU64 = AtomicU64::new(0);
 
 static NEXT: AtomicUsize = AtomicUsize::new(0);
 
@@ -84,9 +89,9 @@ impl Garden {
         write_file(&path, text);
     }
 
-    /// Set the modified time of a file to `after` past [`FILE_TIME`].
-    pub fn set_modified(&self, relative: &str, after: Duration) {
-        set_time(&self.path(relative), after);
+    /// Make a file newer than every file written before it, as if it were saved now.
+    pub fn touch(&self, relative: &str) {
+        set_time(&self.path(relative), next_time());
     }
 
     pub fn remove(&self, relative: &str) {
@@ -146,10 +151,15 @@ fn copy_folder(from: &Path, to: &Path) {
     }
 }
 
-/// Write `text` to `path` with the modified time [`FILE_TIME`].
+/// Write `text` to `path`, newer than every file written before it.
 fn write_file(path: &Path, text: &str) {
     fs::write(path, text).unwrap();
-    set_time(path, Duration::ZERO);
+    set_time(path, next_time());
+}
+
+/// A whole second after the time the last written file got.
+fn next_time() -> Duration {
+    Duration::from_secs(WRITES.fetch_add(1, Ordering::Relaxed) + 1)
 }
 
 /// Give `path` the modified time `after` past [`FILE_TIME`], so the order of files that sort
