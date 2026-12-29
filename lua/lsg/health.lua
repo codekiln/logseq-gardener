@@ -3,22 +3,10 @@ local server = require("lsg.server")
 
 local M = {}
 
--- The plugin's version: `version` in the `Cargo.toml` at the plugin's root, which each release
--- updates.
+-- The plugin's version: `version` in the `Cargo.toml` at the plugin's root.
 ---@return string?
 function M.plugin_version()
-  local here = debug.getinfo(1, "S").source:sub(2)
-  local root = vim.fs.dirname(vim.fs.dirname(vim.fs.dirname(here)))
-  local ok, lines = pcall(vim.fn.readfile, root .. "/Cargo.toml")
-  if not ok then
-    return nil
-  end
-  for _, line in ipairs(lines) do
-    local version = line:match('^version%s*=%s*"([^"]+)"')
-    if version then
-      return version
-    end
-  end
+  return require("lsg.release").version()
 end
 
 -- The version `lsg --version` prints, or nil.
@@ -34,18 +22,6 @@ function M.lsg_version(cmd)
   return (result.stdout or ""):match("(%d+%.%d+%.%d+)")
 end
 
--- Whether version `a` is older than version `b`.
-function M.older(a, b)
-  local x, y = vim.split(a, ".", { plain = true }), vim.split(b, ".", { plain = true })
-  for i = 1, 3 do
-    local p, q = tonumber(x[i]) or 0, tonumber(y[i]) or 0
-    if p ~= q then
-      return p < q
-    end
-  end
-  return false
-end
-
 function M.check()
   local health = vim.health
   local config = require("lsg").config
@@ -56,20 +32,7 @@ function M.check()
     health.error("lsg needs Neovim 0.12 or newer")
   end
 
-  local cmd = config.cmd[1]
-  local plugin = M.plugin_version()
-  if vim.fn.executable(cmd) == 0 then
-    health.error(cmd .. " is not on PATH", { "Install it, for example with `mise use -g github:codekiln/logseq-gardener`" })
-  else
-    local lsg = M.lsg_version(cmd)
-    if not lsg then
-      health.warn(cmd .. " --version printed no version")
-    elseif plugin and M.older(lsg, plugin) then
-      health.warn(("lsg %s is older than the plugin, %s"):format(lsg, plugin), { "Update lsg" })
-    else
-      health.ok(("lsg %s, plugin %s"):format(lsg, plugin or "unknown"))
-    end
-  end
+  M.check_lsg(config)
 
   -- `:checkhealth` shows its report in a new tab, so the buffer to report on is the current one
   -- of the tab it came from.
@@ -92,6 +55,70 @@ function M.check()
     health.info("This buffer is not in a Logseq graph (no logseq/config.edn at or above it)")
   end
   M.check_local_leader(config)
+end
+
+local sources = {
+  option = "from the cmd option",
+  build = "built in the plugin's folder",
+  release = "downloaded for the plugin's release",
+  path = "on PATH",
+  earlier = "downloaded for an earlier release",
+}
+
+-- Report the `lsg` the plugin runs, where it came from, and whether its version is the plugin's.
+---@param config lsg.Config
+function M.check_lsg(config)
+  local health = vim.health
+  local release = require("lsg.release")
+  local state = release.state
+  local plugin = M.plugin_version()
+  if state.downloading then
+    health.info(("Downloading lsg %s for the plugin"):format(plugin or ""))
+  end
+  if state.error then
+    health.warn("The download of the plugin's lsg failed: " .. state.error, {
+      "Restart Neovim to try again, or run :Lazy build logseq-gardener",
+      "To run an lsg you installed another way, set cmd = { \"lsg\", \"lsp\" }",
+    })
+  end
+  if not release.target() and state.source ~= "option" and state.source ~= "build" then
+    health.info(("lsg publishes no prebuilt lsg for %s on %s, so the plugin runs the lsg on PATH"):format(jit.os, jit.arch))
+  end
+  -- While a download runs, `cmd` is still unset, and the fallback is what would run.
+  local cmd = config.cmd and config.cmd[1]
+  local path = state.path or (cmd and vim.fn.exepath(cmd)) or ""
+  if path == "" or vim.fn.executable(path) == 0 then
+    health.error((cmd or "lsg") .. " is not on PATH", {
+      "Install it, for example with `mise use -g github:codekiln/logseq-gardener`, or with `cargo install --git https://github.com/codekiln/logseq-gardener`",
+    })
+    return
+  end
+  local from = sources[state.source] or "on PATH"
+  local lsg = M.lsg_version(path)
+  if not lsg then
+    health.warn(("lsg %s, at %s, printed no version"):format(from, path))
+  elseif plugin and lsg ~= plugin then
+    local advice
+    if state.source == "option" then
+      advice = { "Remove the cmd option, or update that lsg, so the plugin runs the lsg of its release" }
+    elseif state.source == "build" then
+      advice = { "Run cargo build --release in " .. release.root }
+    elseif release.target() then
+      advice = { "Restart Neovim to download the lsg of the plugin's release, or run :Lazy build logseq-gardener" }
+    else
+      advice = { "Update the lsg on PATH, for example with `mise use -g github:codekiln/logseq-gardener`" }
+    end
+    health.warn(("lsg %s %s, at %s, differs from the plugin's %s"):format(lsg, from, path, plugin), advice)
+  else
+    health.ok(("lsg %s %s, at %s; plugin %s"):format(lsg, from, path, plugin or "unknown"))
+  end
+  local on_path = vim.fn.exepath("lsg")
+  if on_path ~= "" and on_path ~= path then
+    local other = M.lsg_version(on_path)
+    if other and other ~= lsg then
+      health.info(("The lsg on PATH, %s, is %s; the plugin runs its own lsg %s"):format(on_path, other, lsg or ""))
+    end
+  end
 end
 
 -- The local leader the plugin's keys use, as Neovim reads it: `\` when unset.

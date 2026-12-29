@@ -365,9 +365,18 @@ When codekiln has written or rewritten a passage of the book by hand, keep codek
 
 To find codekiln's passages, run `git log --format='%h %s' origin/main -- <page>`: on main, a commit whose subject has no pull request number is one codekiln pushed by hand. Then `git blame origin/main -- <page>` shows which lines are still theirs.
 
+### Say it literally
+
+Write what the reader can do or will see, not an image of it. A figure of speech such as "find your way around", "lose your place" or "at a glance" asks the reader to picture something first and then work out what it stands for, and a garden often has no part that matches the picture. codekiln, on lesson 04's "a garden too big to read from the top": "what does it mean to read a garden 'from the top?'" [Communication style](https://github.com/codekiln/logseq-gardener/blob/main/.rulesync/rules/communication-style.md) says the same about metaphors in all project prose.
+
+- Before: "You can find your way around a garden too big to read from the top."
+- After: "You can find a page, a keymap or a line in a garden with more pages than you could ever scroll through."
+
+The list below holds the figures of speech the book has used, so `mise run docs:check` keeps them out.
+
 ### Phrases codekiln rejected
 
-`mise run docs:check` fails when a Neovim tutorial contains one of these phrases, and prints its rewrite rule. Each line is a phrase codekiln rejected word for word; add a phrase here when codekiln rejects one.
+`mise run docs:check` fails when a Neovim tutorial contains one of these phrases, and prints its rewrite rule. Each line is a phrase codekiln rejected word for word, or a phrase of the same kind that an agent found in the book when it answered codekiln; add a phrase here when codekiln rejects one, and add the others of its kind you find in the lessons.
 
 - "Make a LazyVim that reads its own folders": say what the reader gets and in which LazyVim, such as "Install lsg in the LazyVim you use every day".
 - "Start Neovim once to install everything": say what installs and what the reader sees while it does.
@@ -376,6 +385,13 @@ To find codekiln's passages, run `git log --format='%h %s' origin/main -- <page>
 - "the defaults feel sensible": telling the reader a default feels sensible tells them nothing; ask for feedback on a default, or leave it out.
 - "the same link": quote the link the cursor goes on.
 - "the nested block": quote the text of the block.
+- "read from the top": a garden has no first page to read from; say what the reader can find or do, such as "find a page in a garden with more pages than you could ever scroll through".
+- "find your way": say what the reader finds or opens, such as a page by its name; see Say it literally.
+- "losing your place": say what stays where it was, such as the page you're reading and the cursor on it; see Say it literally.
+- "lose your place": say what stays where it was, such as the page you're reading and the cursor on it; see Say it literally.
+- "at a glance": say what shows the reader the answer, such as which command; see Say it literally.
+- "slips your mind": write "forget"; see Say it literally.
+- "in your head": say what the reader does, such as answer without looking; see Say it literally.
 
 ### Keep humour to the tools
 
