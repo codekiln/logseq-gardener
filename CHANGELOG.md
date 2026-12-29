@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.230](https://github.com/codekiln/logseq-gardener/compare/v0.0.229...v0.0.230) - 2026-12-29
+
+- Added Logseq's `Summary:` block under a `{{cards}}` deck when you finish a review you opened from the deck's line with `\f` (#1857)
+- Fixed the published Page graph card leaving out the journals a page names, and showing "This page has no page graph." on a journal page, when the page was too large for its own graph file (#1863)
+
 ## [0.0.229](https://github.com/codekiln/logseq-gardener/compare/v0.0.228...v0.0.229) - 2026-12-29
 
 - Added running an advanced Datalog query over blocks: `gr` in a `#+BEGIN_QUERY` block lists the tasks or other blocks it finds, with `:inputs` such as `:today` and `:-14d`, and the results show under the query (#1831)

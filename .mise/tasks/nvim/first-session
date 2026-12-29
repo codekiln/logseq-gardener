@@ -1039,6 +1039,16 @@ send Escape; sleep 0.5; send Escape
 sleep 0.5
 on_page "$today.md"
 [ "$(expr 'line(".")')" = "$query_line" ] || fail "closing the picker left the cursor on line $(expr 'line(".")')"
+# \qe opens the query's results in a buffer of their own, and Ctrl-^ comes back to the query.
+type_text '\qe'
+await "# Live query"
+await "Ask Sam which page"
+sleep 0.5
+shot 08-7-query-edit
+send C-^
+sleep 0.5
+on_page "$today.md"
+[ "$(expr 'line(".")')" = "$query_line" ] || fail "Ctrl-^ from the query's results left the cursor on line $(expr 'line(".")')"
 # Step 8: save.
 type_text ':wall'; send Enter
 sleep 1
@@ -1049,7 +1059,7 @@ want_end=$'\t- DONE Read [[lsg/How-To/Install-with-mise]] first\n\t  :LOGBOOK:'
 [ "$(head -n 2 "$work/journal-end")" = "$want_end" ] || fail "the journal's DONE task reads: $(cat "$work/journal-end")"
 want_tail=$'- Sketch of the plan: ![image.png](../assets/'"$asset)"$'\n- LATER [#A] Ask Sam which page to read next\n- LATER [#B] Write the first page of the project log\n- {{query (task LATER NOW)}}'
 [ "$(tail -n 4 "$journal")" = "$want_tail" ] || fail "the journal ends with: $(tail -n 4 "$journal")"
-echo "lesson 08: \\t through LATER, NOW and DONE with the logbook, \\d off and on again, <Space>uX, \\t on a selection, \\a, \\c, :Lsg priority, gr on a query and :wall all work"
+echo "lesson 08: \\t through LATER, NOW and DONE with the logbook, \\d off and on again, <Space>uX, \\t on a selection, \\a, \\c, :Lsg priority, gr and \\qe on a query and :wall all work"
 
 # The end of lesson 08: check a recall card with za, put the page back with :edit!, and open
 # lesson 09 in the lesson's window.

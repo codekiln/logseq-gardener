@@ -5,6 +5,7 @@
 -- writes edited results back to their files. `<CR>` opens the journal or the referencing page at the
 -- line under the cursor. `lsg lsp` answers completion, `K`, `gd` and `gr` in the view as in a page.
 local server = require("lsg.server")
+local pages_view = require("lsg.pages_view")
 
 local M = {}
 
@@ -116,85 +117,15 @@ local function render(journal, last)
   return block
 end
 
--- Replace the buffer's lines with `journals`. The view's own lines can't be undone, so `u` stops
--- at the text the view drew.
+-- Draw the view's journals again. The view's own lines can't be undone, so `u` stops at the text
+-- the view drew.
 local function draw(bufnr)
   local view = views[bufnr]
-  local lines = {}
   view.blocks = {}
   for index, journal in ipairs(view.journals) do
-    local block = render(journal, index == #view.journals)
-    block.row = #lines
-    table.insert(lines, block.title)
-    vim.list_extend(lines, block.body)
-    block.stop_row = #block.tail > 0 and #lines or nil
-    vim.list_extend(lines, block.tail)
-    table.insert(view.blocks, block)
+    table.insert(view.blocks, render(journal, index == #view.journals))
   end
-  local undolevels = vim.bo[bufnr].undolevels
-  vim.bo[bufnr].undolevels = -1
-  vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, lines)
-  vim.bo[bufnr].undolevels = undolevels
-  vim.bo[bufnr].modified = false
-  vim.api.nvim_buf_clear_namespace(bufnr, ns, 0, -1)
-  -- A title's mark stays on its row when the line is replaced, as with `cc`. The mark after a
-  -- journal's text moves down when a line is put above it, as with `:put`, so the new line joins
-  -- the journal.
-  for _, block in ipairs(view.blocks) do
-    block.title_mark = vim.api.nvim_buf_set_extmark(bufnr, ns, block.row, 0, { right_gravity = false })
-    block.stop_mark = block.stop_row and vim.api.nvim_buf_set_extmark(bufnr, ns, block.stop_row, 0, {}) or nil
-  end
-end
-
--- Where each journal is now: its title's row, the row after its lines and the row after the lines
--- that follow them, all counted from 0.
-local function layout(bufnr)
-  local view = views[bufnr]
-  local count = vim.api.nvim_buf_line_count(bufnr)
-  local rows = {}
-  for index, block in ipairs(view.blocks) do
-    local title = vim.api.nvim_buf_get_extmark_by_id(bufnr, ns, block.title_mark, {})[1]
-    rows[index] = { title = title }
-  end
-  for index, block in ipairs(view.blocks) do
-    local finish = rows[index + 1] and rows[index + 1].title or count
-    rows[index].finish = finish
-    rows[index].stop = block.stop_mark and vim.api.nvim_buf_get_extmark_by_id(bufnr, ns, block.stop_mark, {})[1]
-      or finish
-  end
-  return rows
-end
-
--- Each journal's lines as the person left them, or nil and the 1-based row of the first line an
--- edit changed outside a journal's lines: a title, a linked reference or the empty line between two
--- journals.
-local function read(bufnr)
-  local view = views[bufnr]
-  local rows = layout(bufnr)
-  local function get(first, last)
-    return vim.api.nvim_buf_get_lines(bufnr, first, last, false)
-  end
-  if #view.blocks > 0 and rows[1].title ~= 0 then
-    return nil, 1
-  end
-  local bodies = {}
-  for index, block in ipairs(view.blocks) do
-    local row = rows[index]
-    if not (row.title < row.stop and row.stop <= row.finish) then
-      return nil, row.title + 1
-    end
-    if get(row.title, row.title + 1)[1] ~= block.title then
-      return nil, row.title + 1
-    end
-    local tail = get(row.stop, row.finish)
-    for i = 1, math.max(#tail, #block.tail) do
-      if tail[i] ~= block.tail[i] then
-        return nil, row.stop + math.min(i, #tail + 1)
-      end
-    end
-    bodies[index] = get(row.title + 1, row.stop)
-  end
-  return bodies
+  pages_view.draw(bufnr, ns, view)
 end
 
 local load_more
@@ -249,15 +180,9 @@ local function request(bufnr, skip, take)
     end
     view.more = result.more
     -- Keep each window's cursor on its line when the view is drawn again.
-    local cursors = {}
-    for _, win in ipairs(vim.fn.win_findbuf(bufnr)) do
-      cursors[win] = vim.api.nvim_win_get_cursor(win)
-    end
-    draw(bufnr)
-    local count = vim.api.nvim_buf_line_count(bufnr)
-    for win, cursor in pairs(cursors) do
-      pcall(vim.api.nvim_win_set_cursor, win, { math.min(cursor[1], count), cursor[2] })
-    end
+    pages_view.keep_cursors(bufnr, function()
+      draw(bufnr)
+    end)
     load_more(bufnr)
   end)
 end
@@ -288,7 +213,7 @@ function M.write(bufnr)
   if not view then
     return
   end
-  local bodies, row = read(bufnr)
+  local bodies, row = pages_view.read(bufnr, ns, view)
   if not bodies then
     vim.notify(
       ("Line %d is a title, a linked reference or the line between two journals, and it changed. Move your text into a journal's lines, or undo the change, and save again. Nothing was saved."):format(
@@ -298,7 +223,7 @@ function M.write(bufnr)
     )
     return
   end
-  local writes, changed_elsewhere = {}, {}
+  local writes = {}
   for index, block in ipairs(view.blocks) do
     local body = bodies[index]
     -- An empty journal shows as `-`. Text typed after it, as with `o`, replaces it, and a journal
@@ -306,91 +231,56 @@ function M.write(bufnr)
     if block.journal.text:match("^%s*$") then
       if #body > 1 and body[1] == "-" then
         body = vim.list_slice(body, 2)
-        bodies[index] = body
       end
       if #body == 0 and not block.journal.exists then
         body = block.body
-        bodies[index] = body
       end
     end
     if not vim.deep_equal(body, block.body) then
       local journal = block.journal
-      local path = vim.uri_to_fname(journal.uri)
-      local existed = vim.fn.bufexists(path) == 1
-      local file = vim.fn.bufadd(path)
-      local loaded = vim.api.nvim_buf_is_loaded(file)
-      if not loaded then
-        vim.fn.bufload(file)
-      end
-      local shown = journal.exists and text_lines(journal.text) or { "" }
-      local write =
-        { file = file, body = body, existed = existed, loaded = loaded, title = journal.title, block = block }
-      table.insert(writes, write)
-      local lines = vim.api.nvim_buf_get_lines(file, 0, -1, false)
-      -- A buffer with no unsaved change must also match its file, which another program may have
-      -- changed since Neovim read it.
-      local on_disk = vim.uv.fs_stat(path) and vim.fn.readfile(path) or { "" }
-      if not vim.deep_equal(lines, shown) or (not vim.bo[file].modified and not vim.deep_equal(on_disk, lines)) then
-        table.insert(changed_elsewhere, journal.title)
-      end
+      table.insert(writes, {
+        path = vim.uri_to_fname(journal.uri),
+        name = journal.title,
+        block = block,
+        edits = {
+          { first = 0, last = -1, shown = journal.exists and text_lines(journal.text) or { "" }, body = body },
+        },
+      })
     end
   end
-  -- Close each buffer the view loaded only to save, as it was before.
-  local function close(write)
-    if not write.loaded and #vim.fn.win_findbuf(write.file) == 0 then
-      pcall(vim.api.nvim_buf_delete, write.file, { unload = write.existed })
+  view.generation = view.generation + 1
+  local problem = pages_view.save(writes)
+  for _, write in ipairs(writes) do
+    if write.lines then
+      -- Keep the text as saved, after any format-on-save, so the next `:w` compares with it.
+      write.block.journal.text = table.concat(write.lines, "\n") .. "\n"
+      write.block.journal.exists = true
+      write.block.body = write.edits[1].body
     end
   end
-  if #changed_elsewhere > 0 then
-    for _, write in ipairs(writes) do
-      close(write)
-    end
+  if problem and problem.changed then
     vim.notify(
       ("%s changed after the journals view showed it. Open it with <CR> to merge your edit, or undo it here and press \\ja to see the new text. Nothing was saved."):format(
-        table.concat(changed_elsewhere, ", ")
+        table.concat(problem.changed, ", ")
       ),
       vim.log.levels.WARN
     )
     return
   end
-  view.generation = view.generation + 1
-  for _, write in ipairs(writes) do
-    local before = vim.api.nvim_buf_get_lines(write.file, 0, -1, false)
-    vim.api.nvim_buf_set_lines(write.file, 0, -1, false, write.body)
-    local ok, err = pcall(vim.api.nvim_buf_call, write.file, function()
-      vim.cmd("silent keepalt write ++p")
-    end)
-    if not ok then
-      -- Put the journal's buffer back as it was. The journals saved before it now match the view, so
-      -- the next `:w` saves the rest.
-      vim.api.nvim_buf_set_lines(write.file, 0, -1, false, before)
-      vim.bo[write.file].modified = write.loaded and vim.bo[write.file].modified or false
-      close(write)
-      vim.notify(
-        ("Could not save %s: %s. The journals before it were saved; your edit is still in the view."):format(
-          write.title,
-          err
-        ),
-        vim.log.levels.ERROR
-      )
-      return
-    end
-    -- Keep the text as saved, after any format-on-save, so the next `:w` compares with it.
-    local block = write.block
-    block.journal.text = table.concat(vim.api.nvim_buf_get_lines(write.file, 0, -1, false), "\n") .. "\n"
-    block.journal.exists = true
-    block.body = write.body
-    close(write)
+  if problem then
+    vim.notify(
+      ("Could not save %s: %s. The journals before it were saved; your edit is still in the view."):format(
+        problem.failed,
+        problem.err
+      ),
+      vim.log.levels.ERROR
+    )
+    return
   end
   -- Show what was saved, and ask the server again for the references the save changed.
-  local cursors = {}
-  for _, win in ipairs(vim.fn.win_findbuf(bufnr)) do
-    cursors[win] = vim.api.nvim_win_get_cursor(win)
-  end
-  draw(bufnr)
-  for win, cursor in pairs(cursors) do
-    pcall(vim.api.nvim_win_set_cursor, win, { math.min(cursor[1], vim.api.nvim_buf_line_count(bufnr)), cursor[2] })
-  end
+  pages_view.keep_cursors(bufnr, function()
+    draw(bufnr)
+  end)
   vim.defer_fn(function()
     if views[bufnr] == view and vim.api.nvim_buf_is_valid(bufnr) then
       request(bufnr, 0, math.max(#view.journals, M.first))
@@ -401,19 +291,15 @@ end
 -- The place the 1-based `line` of the view opens: its journal at that line, or for a linked
 -- reference the referencing page at its line.
 local function place_at(bufnr, line)
-  local view = views[bufnr]
-  local row = line - 1
-  local rows = layout(bufnr)
-  for index, block in ipairs(view.blocks) do
-    local at = rows[index]
-    if row >= at.title and row < at.finish then
-      if row < at.stop then
-        local journal = block.journal
-        return { journal = journal, line = journal.exists and math.max(row - at.title - 1, 0) or 0 }
-      end
-      return block.tail_places[row - at.stop + 1] or nil
-    end
+  local block, at, in_body = pages_view.block_at(bufnr, ns, views[bufnr], line)
+  if not block then
+    return
   end
+  if in_body then
+    local journal = block.journal
+    return { journal = journal, line = journal.exists and math.max(line - 1 - at.title - 1, 0) or 0 }
+  end
+  return block.tail_places[line - 1 - at.stop + 1] or nil
 end
 
 -- The place of the line under the cursor in the Journals view `bufnr`, shown in the current window,
@@ -449,18 +335,7 @@ function M.follow()
     require("lsg.commands").journal(place.journal.date, client)
     return
   end
-  local uri = place.uri or place.journal.uri
-  vim.cmd.edit(vim.fn.fnameescape(vim.uri_to_fname(uri)))
-  local target = vim.api.nvim_get_current_buf()
-  local line = math.min(place.line + 1, vim.api.nvim_buf_line_count(target))
-  local col = 0
-  if place.character then
-    -- The server counts the column in the position encoding it agreed on, and Neovim in bytes.
-    local text = vim.api.nvim_buf_get_lines(target, line - 1, line, false)[1] or ""
-    local encoding = client and client.offset_encoding or "utf-16"
-    col = math.min(vim.str_byteindex(text, encoding, place.character, false), #text)
-  end
-  vim.api.nvim_win_set_cursor(0, { line, col })
+  pages_view.open(place.uri or place.journal.uri, place.line, place.character, client)
 end
 
 -- Move the cursor to the title of the next journal, or with `backward` the one before, as `]j`
@@ -474,7 +349,7 @@ function M.step(backward)
   local cursor = vim.api.nvim_win_get_cursor(0)[1] - 1
   local titles = vim.tbl_map(function(row)
     return row.title
-  end, layout(bufnr))
+  end, pages_view.layout(bufnr, ns, views[bufnr]))
   for _ = 1, vim.v.count1 do
     local found
     for i = backward and #titles or 1, backward and 1 or #titles, backward and -1 or 1 do
@@ -511,32 +386,6 @@ local function attach(bufnr, client)
   vim.lsp.buf_attach_client(bufnr, client.id)
 end
 
--- Draw snacks.nvim's indent guides in the view, as LazyVim draws them in a page. Logseq 0.10.15
--- draws a journal in its Journals view with the same component as a page, the children's left
--- border included (https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/journal.cljs#L24).
--- snacks.nvim draws guides only in a buffer whose `buftype` is empty, and the view's is `acwrite`,
--- so the view asks snacks.nvim to draw each of its windows while the guides are on. The highlight
--- of the scope under the cursor stays off: snacks.nvim tracks scopes only where `buftype` is empty.
-local guides = vim.api.nvim_create_namespace("lsg_journals_guides")
-vim.api.nvim_set_decoration_provider(guides, {
-  on_win = function(_, win, buf, top, bottom)
-    if not views[buf] then
-      return false
-    end
-    local indent = package.loaded["snacks.indent"]
-    if
-      indent
-      and indent.enabled
-      and type(indent.on_win) == "function"
-      and vim.g.snacks_indent ~= false
-      and vim.b[buf].snacks_indent ~= false
-    then
-      pcall(indent.on_win, win, buf, top + 1, bottom + 1)
-    end
-    return false
-  end,
-})
-
 -- Open the Journals view of the buffer's Logseq graph in the current window.
 ---@param client? vim.lsp.Client the graph's client, for a buffer no client is attached to
 function M.open(client)
@@ -560,14 +409,8 @@ function M.open(client)
     end
   end
   local bufnr = vim.api.nvim_create_buf(true, true)
-  -- `:w` runs the view's own write, which saves each journal to its file.
-  vim.bo[bufnr].buftype = "acwrite"
-  vim.bo[bufnr].bufhidden = "hide"
-  vim.bo[bufnr].swapfile = false
-  vim.api.nvim_buf_set_name(bufnr, "lsg://journals" .. root)
-  vim.bo[bufnr].filetype = "markdown"
-  -- Each journal is formatted as it is saved, through its own buffer.
-  vim.b[bufnr].autoformat = false
+  -- `:w` runs the view's own write, which saves each journal to its file, formatting it there.
+  pages_view.setup_buffer(bufnr, "lsg://journals" .. root)
   views[bufnr] = {
     root = root,
     client_id = client.id,

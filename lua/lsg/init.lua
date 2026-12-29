@@ -110,8 +110,10 @@ M.defaults = {
     -- result does in Logseq. Elsewhere Enter moves down a line, as in Vim.
     query_results = "<CR>",
     -- q for query, on the block of a `{{query}}` or `#+BEGIN_QUERY`: t switches its results between
-    -- a table and a list, s sorts the table by a column, and p chooses the columns, which Logseq
-    -- keeps in `query-properties::`.
+    -- a table and a list, s sorts the table by a column, p chooses the columns, which Logseq
+    -- keeps in `query-properties::`. e edits the query's results in a buffer of their own, where
+    -- `:w` saves each block to its page.
+    query_edit = "<localleader>qe",
     query_table = "<localleader>qt",
     query_sort = "<localleader>qs",
     query_properties = "<localleader>qp",
