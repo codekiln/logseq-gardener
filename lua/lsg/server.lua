@@ -69,8 +69,8 @@ function M.setup(config)
         on_dir(root)
       end
     end,
-    -- The plugin draws each block embed itself, the whole block or, with `embeds` off, its first
-    -- line, so the server leaves out the inlay hint it would show after the embed.
+    -- The plugin draws each embed itself, or with `embeds` off a block embed's first line, so the
+    -- server leaves out the inlay hint it would show after a block embed.
     capabilities = { experimental = { lsgEmbeds = true } },
     handlers = {
       -- The server asks for inlay hints again when a block that an open page shows changes, and an

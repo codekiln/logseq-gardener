@@ -10,7 +10,7 @@ use super::hover::{hidden_lines, numbered_block_lines, shown_children};
 use super::{GardenIndex, IndexedDocument, OccurrenceKind, PageId, SourceRange, Target};
 use crate::ast::Block;
 use crate::outline::Outline;
-use crate::page_names::remove_boundary_slashes;
+use crate::page_names::{page_alias_spellings, reference_key, remove_boundary_slashes};
 use crate::page_properties::is_hidden_page_property;
 
 /// How many embeds Logseq draws nested inside the page's own embed before it shows
@@ -257,8 +257,15 @@ impl GardenIndex {
         lines: &mut Vec<EmbedLine>,
     ) {
         let page = self.page_id(name);
+        // Logseq's `page-embed` finds the page by the name written, with no step from an
+        // alias to its page (`model/get-page`), and an alias's own page has no blocks. So an
+        // embed through an alias shows the alias as its title and nothing more.
         let document = match &page {
-            PageId::Document(path) => self.documents.get(path),
+            PageId::Document(path) => self.documents.get(path).filter(|document| {
+                page_alias_spellings(&document.document, document.title.as_deref().unwrap_or(""))
+                    .iter()
+                    .all(|alias| reference_key(alias) != reference_key(name))
+            }),
             _ => None,
         };
         let title = match (&page, document) {

@@ -628,14 +628,14 @@ embeds
 	`┃`, as Logseq shows an embed in place. A block embed,
 	`{{embed ((uuid))}}`, shows the block and its children. A page embed,
 	`{{embed [[Page]]}}`, shows the page's title, then its page properties
-	and its blocks; a page that has no file, or a page embedded in itself,
-	shows only its title, as in Logseq. Embeds inside it get a frame of
-	their own, down to Logseq's depth limit. The lines are drawn on the
-	screen and aren't in the file, so the cursor skips them; `gd` on the
-	embed opens the block or the page. `<Space>uM`, M for macro, hides
-	them and shows them again. With the option or the switch off, a block
-	embed's first line shows in grey after the embed instead, while
-	`inlay_hints` is on.
+	and its blocks; a page that has no file, a page embedded in itself and
+	an embed written with one of a page's aliases show only the title, as
+	in Logseq. Embeds inside it get a frame of their own, down to Logseq's
+	depth limit. The lines are drawn on the screen and aren't in the file,
+	so the cursor skips them; `gd` on the embed opens the block or the
+	page. `<Space>uM`, M for macro, hides them and shows them again. With
+	the option or the switch off, a block embed's first line shows in grey
+	after the embed instead, while `inlay_hints` is on.
 
                                            *lsg-option-exclude_markdown_tools*
 exclude_markdown_tools

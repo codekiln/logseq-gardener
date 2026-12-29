@@ -1259,24 +1259,25 @@ fn a_page_embed_shows_the_title_then_the_blocks_logseq_shows() {
     let garden = Garden::new(&[
         (
             "pages/Plan.md",
-            "title:: Plan\ntags:: [[Work]]\n\n- Week one\n  id:: 66f1a2b0-0000-4000-8000-000000000003\n\t- Buy apples\n- Folded\n  collapsed:: true\n\t- hidden child\n- Last\n",
+            "title:: Plan\nalias:: Schedule\ntags:: [[Work]]\n\n- Week one\n  id:: 66f1a2b0-0000-4000-8000-000000000003\n\t- Buy apples\n- Folded\n  collapsed:: true\n\t- hidden child\n- Last\n",
         ),
         (
             "pages/Notes.md",
-            "- {{embed [[plan]]}}\n- {{embed [[No File]]}}\n- {{embed [[Notes]]}}\n",
+            "- {{embed [[plan]]}}\n- {{embed [[No File]]}}\n- {{embed [[Notes]]}}\n- {{embed [[schedule]]}}\n",
         ),
     ]);
     let index = garden.load();
     // The title as the page writes it, the page properties Logseq shows as the first block
     // without `title::`, and the blocks without `id::` and `collapsed::`, a collapsed block
-    // hiding its children. A page without a file and the page that holds the embed show only
-    // their titles, as Logseq does.
+    // hiding its children. A page without a file, the page that holds the embed and an alias
+    // show only their titles, as Logseq does.
     assert_eq!(
         embeds(&index, "pages/Notes.md"),
         [
             vec![
                 "┃ Plan",
-                "┃ • tags:: [[Work]]",
+                "┃ • alias:: Schedule",
+                "┃   tags:: [[Work]]",
                 "┃ • Week one",
                 "┃   • Buy apples",
                 "┃ • Folded",
@@ -1284,6 +1285,7 @@ fn a_page_embed_shows_the_title_then_the_blocks_logseq_shows() {
             ],
             vec!["┃ No File"],
             vec!["┃ Notes"],
+            vec!["┃ schedule"],
         ]
     );
     let document = index.document(path("pages/Notes.md")).unwrap();
