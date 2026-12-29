@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.218](https://github.com/codekiln/logseq-gardener/compare/v0.0.217...v0.0.218) - 2026-12-29
+
+### Fixed
+
+- *(nvim)* o starts a block in the Journals view (#1757) (#1769)
+- *(lsp)* read Markdown files outside pages/ and journals/ (#1778)
+
 ## [0.0.217](https://github.com/codekiln/logseq-gardener/compare/v0.0.216...v0.0.217) - 2026-12-29
 
 - Added Enter adding a line to the block and Shift+Enter starting a new block while document mode (`<Space>uO`) is on, as in Logseq; `:shortcut/doc-mode-enter-for-new-block? true` in `logseq/config.edn` keeps Enter starting a block (#1781)
