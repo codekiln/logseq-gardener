@@ -158,7 +158,8 @@ impl GardenIndex {
     /// `None` outside such a macro and for a macro that names no namespace.
     pub fn namespace_at(&self, path: &Path, offset: usize) -> Option<(SourceRange, NamespaceTree)> {
         let document = self.documents.get(path)?;
-        let found = namespace_macro_at(document.source(), offset)?;
+        let found = namespace_macro_at(document.source(), offset)
+            .filter(|found| document.parsed_macro_at(found.range.start))?;
         if found.name.is_empty() {
             return None;
         }

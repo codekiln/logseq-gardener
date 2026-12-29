@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Run lsg's Neovim plugin from the checkout in headless Neovim and check that lsg lsp attaches to a fixture page, that a link to a missing asset file shows a warning until the file appears, that completion after ](../assets/ offers that file, that a block folds with its children, that the fold keys and a click in the fold column write and remove collapsed:: true, that a block embed shows the embedded block and its children under it and follows a change to them in another buffer, that a page embed shows the page's title and blocks under it, and that turning embeds off leaves the block's first line after the embed, that <leader>uW draws an empty row above each block beside a closed fold and a block embed and writes nothing to the file, that completion writes a new block id in another file, that go to definition and a click on a link open the linked file, that \\s, :Lsg split and a Shift-click open it in a split to the right, that :Lsg journal opens a day's journal and ]j and [j the day after and before, that :Lsg ref copies a block reference and writes its id, that :Lsg task moves a block to its next task state, writing a CLOCK line as a task starts and ends, and with a range every block of the range, that :Lsg done checks and unchecks a task, that :Lsg switch starts a task and puts it back, that :Lsg priority sets a block's priority and with a range every block's, that :Lsg heading and \\H set a heading on a block and on each block of a visual selection, that \\yr in visual mode copies a reference for each selected block, that :Lsg search, \\/ and a count before it search the text of a namespace's pages, and of a journal's month or a range of journals, that :Lsg unlinked lists a page's unlinked references in the quickfix list, that the code lens on a referenced block lists its references in the quickfix list, that :Lsg scheduled lists a task scheduled tomorrow in the quickfix list, that :Lsg now lists a task in progress on today's journal under the NOW default query, that :Lsg journals shows today's journal first and the journals before it, and <CR> there opens the journal at the line, that :Lsg page completes page names and opens a page by its title, by an alias and as a new buffer with no file, and asks which name to use for a name that is not URL-safe where the garden asks for URL-safe names, that :Lsg hierarchy offers a page's parent and the pages under it and opens the one picked, that :Lsg name and \\yp copy the page's full name, that the window's top line shows the page's full name and <leader>uB turns it off, that :Lsg image saves the clipboard's image in assets/ and puts in the link Logseq writes, that a code action creates the file of a linked page, that a code action turns a block into a page, that a rename rewrites links and file names, and that a rename to the title of another page merges the two pages and shows the page that received the blocks, and that <localleader>f and :Lsg cards pick a flashcard deck, review its due cards and write the schedule Logseq writes, and that saving a page aligns its table even with vim.b.autoformat = false, that <leader>uP turns that off, and that a Markdown file outside the graph is saved as typed, and that a new page with no file starts lsg lsp and a buffer with no file or no working folder opens with no error"
+#MISE description="Run lsg's Neovim plugin from the checkout in headless Neovim and check that lsg lsp attaches to a fixture page, that a link to a missing asset file shows a warning until the file appears, that completion after ](../assets/ offers that file, that a block folds with its children, that the fold keys and a click in the fold column write and remove collapsed:: true, that a block embed shows the embedded block and its children under it and follows a change to them in another buffer, that a page embed shows the page's title and blocks under it, and that turning embeds off leaves the block's first line after the embed, that <leader>uW draws an empty row above each block beside a closed fold and a block embed and writes nothing to the file, that completion writes a new block id in another file, that go to definition and a click on a link open the linked file, that \\s, :Lsg split and a Shift-click open it in a split to the right, that :Lsg journal opens a day's journal and ]j and [j the day after and before, that :Lsg ref copies a block reference and writes its id, that :Lsg task moves a block to its next task state, writing a CLOCK line as a task starts and ends, and with a range every block of the range, that :Lsg done checks and unchecks a task, that :Lsg switch starts a task and puts it back, that :Lsg priority sets a block's priority and with a range every block's, that :Lsg heading and \\H set a heading on a block and on each block of a visual selection, that \\yr in visual mode copies a reference for each selected block, that :Lsg search, \\/ and a count before it search the text of a namespace's pages, and of a journal's month or a range of journals, that :Lsg unlinked lists a page's unlinked references in the quickfix list, that the code lens on a referenced block lists its references in the quickfix list, that :Lsg scheduled lists a task scheduled tomorrow in the quickfix list, that :Lsg now lists a task in progress on today's journal under the NOW default query, that :Lsg journals shows today's journal first and the journals before it, <CR> there opens the journal at the line, completion works in it and :w saves a journal written there, that :Lsg page completes page names and opens a page by its title, by an alias and as a new buffer with no file, and asks which name to use for a name that is not URL-safe where the garden asks for URL-safe names, that :Lsg hierarchy offers a page's parent and the pages under it and opens the one picked, that :Lsg name and \\yp copy the page's full name, that the window's top line shows the page's full name and <leader>uB turns it off, that :Lsg image saves the clipboard's image in assets/ and puts in the link Logseq writes, that a code action creates the file of a linked page, that a code action turns a block into a page, that a rename rewrites links and file names, and that a rename to the title of another page merges the two pages and shows the page that received the blocks, and that <localleader>f and :Lsg cards pick a flashcard deck, review its due cards and write the schedule Logseq writes, and that saving a page aligns its table even with vim.b.autoformat = false, that <leader>uP turns that off, and that a Markdown file outside the graph is saved as typed, and that a new page with no file starts lsg lsp and a buffer with no file or no working folder opens with no error"
 #USAGE flag "-h --help" help="Show task help"
 set -euo pipefail
 
@@ -474,6 +474,10 @@ vim.cmd("cclose")
 
 -- :Lsg journals shows today's journal, unsaved text included, and then the older journals of
 -- the fixture graph, and <CR> on a line opens the journal at that line.
+local function documents()
+  return client:request_sync("lsg/status", vim.NIL, 20000, 0).result.documents
+end
+local documents_before = documents()
 vim.cmd("Lsg journals")
 local journals_view = vim.api.nvim_get_current_buf()
 local journals_shown = vim.wait(20000, function()
@@ -485,8 +489,9 @@ end, 50)
 if not journals_shown then
   fail((":Lsg journals showed %s"):format(vim.inspect(vim.api.nvim_buf_get_lines(journals_view, 0, 6, false))))
 end
-if vim.bo[journals_view].modifiable or #vim.lsp.get_clients({ bufnr = journals_view }) > 0 then
-  fail(":Lsg journals made a buffer you can change, or one a language server attached to")
+if not vim.bo[journals_view].modifiable or vim.bo[journals_view].buftype ~= "acwrite"
+  or #vim.lsp.get_clients({ name = "logseq_gardener", bufnr = journals_view }) == 0 then
+  fail(":Lsg journals made a buffer you can't change and save, or one lsg lsp did not attach to")
 end
 vim.api.nvim_win_set_cursor(0, { 1, 0 })
 vim.cmd("normal ]j")
@@ -500,6 +505,78 @@ if vim.api.nvim_get_current_buf() ~= today_journal or vim.api.nvim_win_get_curso
   fail(("<CR> in the journals view opened %s"):format(vim.api.nvim_buf_get_name(0)))
 end
 io.stdout:write((":Lsg journals showed today's journal, then %s\n"):format(second_title))
+
+-- In the view, completion after [[ offers page names, and the view's text adds no document to the
+-- graph.
+vim.cmd("Lsg journals")
+if vim.api.nvim_get_current_buf() ~= journals_view then
+  fail(":Lsg journals opened a second view")
+end
+vim.api.nvim_buf_set_lines(journals_view, 2, 2, false, { "- [[Kitch" })
+local completion = client:request_sync("textDocument/completion", {
+  textDocument = { uri = vim.uri_from_bufnr(journals_view) },
+  position = { line = 2, character = #"- [[Kitch" },
+}, 20000, journals_view)
+local completion_items = completion and completion.result and (completion.result.items or completion.result) or {}
+if not vim.iter(completion_items):any(function(item)
+  return item.label:find("Kitchen") ~= nil
+end) then
+  fail(("completion in the journals view offered %s"):format(vim.inspect(completion_items)))
+end
+if documents() ~= documents_before then
+  fail("the journals view's text added a document to the graph")
+end
+vim.api.nvim_buf_set_lines(journals_view, 2, 3, false, {})
+io.stdout:write("completion in the journals view offered Kitchen\n")
+
+-- :w in the view saves the line written under today's journal to its file, and creates the file.
+local today_file = garden .. "/journals/" .. os.date("%Y_%m_%d") .. ".md"
+vim.api.nvim_buf_set_lines(journals_view, 2, 2, false, { "- Wrote in the view" })
+vim.cmd("write")
+if vim.bo[journals_view].modified
+  or not vim.deep_equal(vim.fn.readfile(today_file), { "- NOW Weigh pears", "- Wrote in the view" }) then
+  fail((":w in the journals view saved %s"):format(vim.inspect(vim.uv.fs_stat(today_file) and vim.fn.readfile(today_file))))
+end
+io.stdout:write(":w in the journals view saved today's journal\n")
+
+-- An edit to a title saves nothing and leaves the view modified.
+local journals_title = vim.api.nvim_buf_get_lines(journals_view, 0, 1, false)[1]
+vim.api.nvim_buf_set_lines(journals_view, 0, 1, false, { "# Changed" })
+vim.api.nvim_buf_set_lines(journals_view, 2, 2, false, { "- Not saved" })
+local refused_notify = vim.notify
+local refused_message
+vim.notify = function(message)
+  refused_message = message
+end
+vim.cmd("write")
+vim.notify = refused_notify
+if not vim.bo[journals_view].modified or #vim.fn.readfile(today_file) ~= 2
+  or not (refused_message or ""):find("^Line 1 ") then
+  fail((":w after a title changed saved, or said %s"):format(vim.inspect(refused_message)))
+end
+vim.api.nvim_buf_set_lines(journals_view, 0, 1, false, { journals_title })
+vim.api.nvim_buf_set_lines(journals_view, 2, 3, false, {})
+vim.cmd("write")
+if vim.bo[journals_view].modified then
+  fail(":w after the title was put back left the journals view modified")
+end
+io.stdout:write(":w after a title changed saved nothing\n")
+
+-- When today's journal changes in its own buffer after the view drew it, :w in the view saves
+-- nothing and names the journal.
+vim.api.nvim_buf_set_lines(journals_view, 3, 3, false, { "- From the view" })
+vim.api.nvim_buf_set_lines(today_journal, 0, 0, false, { "- From the journal" })
+local conflict_message
+vim.notify = function(message)
+  conflict_message = message
+end
+vim.cmd("write")
+vim.notify = refused_notify
+if not vim.bo[journals_view].modified or #vim.fn.readfile(today_file) ~= 2
+  or not (conflict_message or ""):find(journals_title:sub(3), 1, true) then
+  fail((":w after today's journal changed elsewhere saved, or said %s"):format(vim.inspect(conflict_message)))
+end
+io.stdout:write(":w after today's journal changed elsewhere saved nothing\n")
 vim.api.nvim_buf_delete(journals_view, { force = true })
 vim.api.nvim_buf_delete(today_journal, { force = true })
 vim.api.nvim_buf_delete(kitchen, { force = true })
