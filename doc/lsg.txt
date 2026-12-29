@@ -801,6 +801,16 @@ ar
 	Remember it: around reference; Logseq calls a link a reference.
 	Name in |lsg-option-keys|: `link_around`.
 
+                                                 *lsg-gx* *lsg-keys.open_link*
+gx
+	Opens the link under the cursor: a URL in your browser, a file in
+	`assets/` in the program your system uses for it, and a PDF highlight
+	from an `hls__` page, or a reference to one, in your PDF reader at the
+	highlight's page.
+	Remember it: go external: the link opens outside Neovim. Neovim gives
+	`gx` no mnemonic of its own.
+	Name in |lsg-option-keys|: `open_link`.
+
                                               *lsg-iO* *lsg-keys.block_inside*
 iO
 	A text object for the block under the cursor without its children:
@@ -902,8 +912,8 @@ zR
 4. OPTIONS                                                       *lsg-options*
 
 Pass options to `require("lsg").setup()`, or in `opts` of the plugin's
-lazy.nvim spec. Each option is on by default, except `cmd`, and an
-option set to `false` stays off.
+lazy.nvim spec. Each option is on by default, except `cmd` and
+`pdf_reader`, and an option set to `false` stays off.
 
                                                        *lsg-option-block_gaps*
 block_gaps
@@ -1040,6 +1050,17 @@ paste_link
 	it pastes a URL over selected text, and `{{video url}}` or
 	`{{twitter url}}` when it pastes a video or tweet URL with nothing
 	selected, as `p` does in a graph.
+
+                                                       *lsg-option-pdf_reader*
+pdf_reader
+	The command that opens a PDF at a page when you press `gx` on a PDF
+	highlight, as a list in which `{file}` becomes the PDF's path and
+	`{page}` the page, such as `{ "zathura", "--page={page}", "{file}" }`.
+	Unset by default, so on Linux the plugin runs the reader your desktop
+	uses for PDFs with its own page flag, when it is Papers, Evince,
+	zathura, Okular, sioyek, Firefox, Chromium or Google Chrome. Any other
+	reader opens the PDF at its first page, and a notice says which page
+	the highlight is on.
 
                                                      *lsg-option-picker_names*
 picker_names
