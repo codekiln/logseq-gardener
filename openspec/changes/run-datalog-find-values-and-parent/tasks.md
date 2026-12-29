@@ -16,4 +16,5 @@
 
 - [x] 3.1 Update the Queries audit rows and gap table, the compatibility page and the `\jn` key page
 - [x] 3.2 Add today's journal entry
-- [ ] 3.3 Try `gr`, `\jn` and the query view with `mise run nvim:try` on logseq-encode-garden
+- [x] 3.3 Try `gr`, `\jn` and the query view with `mise run nvim:try` on logseq-encode-garden
+- [x] 3.4 Show the server's messages from the plugin's client handler, since LazyVim's noice.nvim drops them, and check it in `mise run lsp:nvim-check`

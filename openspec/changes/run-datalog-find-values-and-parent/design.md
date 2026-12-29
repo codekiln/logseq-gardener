@@ -50,6 +50,8 @@ After the transform, a block map first means blocks, a page row first means page
 
 Considered: an error. The query ran; an error would say it failed.
 
+Trying it in LazyVim showed that no server message reached the person: the noice.nvim that LazyVim pins sets `vim.lsp.handlers["window/showMessage"]` to `M._on_message`, which its module never defines. The plugin's client config now has its own handler, which calls `vim.notify`, so `lsg lsp`'s messages show whatever replaces the global handler.
+
 ### `:block/parent` reads the outline the index already has
 
 The garden source's `block_parent` gives a block's parent block; a block without one gets its page. The by-value index a scan builds for a bound page variable works for any entity number, so it also serves `:block/parent` with a bound parent. The variable a `:block/parent` pattern binds is an entity of either kind, so it marks no kind.
