@@ -20,7 +20,7 @@ and a page for one of Logseq's flashcard properties, such as
 export, which runs Logseq's parser without the app, makes those pages.
 
 The script reads the garden and writes none of its files. The report goes to
-target/parity/<UTC time>/lsp-pages.md and .json.
+.try/parity/<UTC time>/lsp-pages.md and .json.
 
 Usage: lsp_pages.py --lsg <binary> --garden <garden> [--export <folder>] [--check]
 """

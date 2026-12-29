@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-PARITY_ROOT = REPO / 'target' / 'parity'
+PARITY_ROOT = REPO / '.try' / 'parity'
 GARDEN_ADDRESS = 'github.com/codekiln/logseq-encode-garden'
 
 

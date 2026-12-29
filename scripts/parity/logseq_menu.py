@@ -8,7 +8,7 @@ SHA-256 must match before it is unpacked into ~/.cache/logseq-gardener/logseq-ap
 The task copies the garden, without `.git` and `assets/`, into a temporary folder, because
 Logseq writes into the folder it opens, and runs logseq-menu/menu.mjs, which opens the copy
 in the app with a throwaway HOME, types `[[` and each query into a block, and reads the
-menu. The report goes to stdout and to target/parity/<UTC time>/logseq-menu.md and .json.
+menu. The report goes to stdout and to .try/parity/<UTC time>/logseq-menu.md and .json.
 """
 import argparse
 import hashlib

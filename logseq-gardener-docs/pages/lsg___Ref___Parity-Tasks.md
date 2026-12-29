@@ -4,7 +4,7 @@ see-also:: [[lsg/How-To/Compare-a-Build-with-Logseq]], [[lsg/How-To/Measure-Perf
 - # Parity Tasks
 	- The `parity:` mise tasks in [`.mise/tasks/parity/`](https://github.com/codekiln/logseq-gardener/tree/main/.mise/tasks/parity) build the whole encode garden with `lsg`, compare it with Logseq's `gh-pages` build, and measure both. `parity:logseq-export` builds Logseq's own export of a garden, the docs graph by default, and compares the text of every page with the `lsg` site. `parity:menu` reads Logseq's `[[` menu in the desktop app. Their Python code is in [`scripts/parity/`](https://github.com/codekiln/logseq-gardener/tree/main/scripts/parity). [[lsg/How-To/Compare-a-Build-with-Logseq]] shows them in order, and `mise run <task> --help` lists each task's flags.
 	- ## The tasks
-		- Every run writes into a new directory, `target/parity/<UTC time>/`. `parity:compare`, `parity:screenshots` and `parity:perf` use the latest run unless you pass `--run <directory>`.
+		- Every run writes into a new directory, `.try/parity/<UTC time>/`. `parity:compare`, `parity:screenshots` and `parity:perf` use the latest run unless you pass `--run <directory>`.
 		- | Task | Writes | What it does |
 		  | --- | --- | --- |
 		  | `parity:build` | `site/`, `settings.json`, `diagnostics.txt` | Builds a release `lsg` and publishes every page and journal with `--include-all`, `--journals` and `--search`. `settings.json` records the garden commit, the `lsg` version and commit, and every option passed. |
