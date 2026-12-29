@@ -9,9 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.216](https://github.com/codekiln/logseq-gardener/compare/v0.0.215...v0.0.216) - 2026-12-29
 
-### Added
-
-- *(nvim)* hide the bullets with the lsg_document_mode switch on <leader>uO (#1774)
+- Added `<leader>uO` and the `document_mode` setting to hide each block's bullet so a page reads as prose, as Logseq's document mode (`t d`) does; the cursor's line and a closed fold keep their bullets, and Zen can turn it on with `toggles = { lsg_document_mode = true }` (#1774)
 
 ## [0.0.215](https://github.com/codekiln/logseq-gardener/compare/v0.0.214...v0.0.215) - 2026-12-29
 
