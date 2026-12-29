@@ -2,6 +2,13 @@
 -- is closed gets `collapsed:: true`, and one whose fold is open loses it. Neovim has no event for a
 -- fold change, so the fold keys are wrapped in the buffer, and a click in the fold column is
 -- noticed when the mouse button comes up.
+--
+-- Only the folds a person changes are written. Vim also opens folds by itself, such as when a `/`
+-- search, `u`, a mark or a quickfix jump lands in a folded block, as `'foldopen'` lists. Logseq
+-- 0.10.15 leaves the file alone when its search lands in a collapsed block: it zooms into the
+-- block instead (`handle-action :open-block` in src/main/frontend/components/cmdk.cljs), and only
+-- a click on the arrow, a shortcut or a menu item writes `collapsed::`. So a fold Vim opened keeps
+-- `collapsed:: true` in the page, even after a fold key runs on another block.
 local M = {}
 
 -- The keys that open or close folds, each run as Neovim's own command with its count. Each
@@ -45,17 +52,65 @@ local function parents(lines)
         last = last + 1
       end
       block.properties_end = last
+      -- The last line of the block and its children: the line before the next block at its indent
+      -- or less, or the last line of the page.
+      block.last = #lines
+      for j = k + 1, #starts do
+        if #starts[j].indent <= #block.indent then
+          block.last = starts[j].lnum - 1
+          break
+        end
+      end
       found[#found + 1] = block
     end
   end
   return found
 end
 
--- Make each block with children agree with its fold in the current window. A block inside a closed
--- fold of its parent shows no fold of its own, and a block has no fold before the server's first
--- folding answer, so either keeps its line. The edits run from the bottom, so the line numbers
--- above them stay right.
-function M.reconcile(buf)
+-- The fold state of each block with children in the current window, by its first line: the value
+-- of `foldclosed()`, which is the line itself for a closed fold, -1 for an open one, and an earlier
+-- line for a block inside a parent's closed fold.
+function M.snapshot(buf)
+  local states = {}
+  for _, block in ipairs(parents(vim.api.nvim_buf_get_lines(buf, 0, -1, false))) do
+    states[block.lnum] = vim.fn.foldclosed(block.lnum)
+  end
+  return states
+end
+
+-- The blocks whose fold the person opened or closed since `before`: each one that shows on the
+-- screen before and after, with its fold open one time and closed the other. A block that comes
+-- out of a parent's closed fold, or goes into one, keeps its own state, so it is left out.
+function M.changed(buf, before)
+  local found = {}
+  for lnum, was in pairs(before) do
+    local now = vim.fn.foldclosed(lnum)
+    local shown = function(value)
+      return value == -1 or value == lnum
+    end
+    if shown(was) and shown(now) and was ~= now then
+      found[lnum] = true
+    end
+  end
+  return found
+end
+
+-- The blocks with children whose lines include `lnum`, from the outermost to the innermost.
+local function around(buf, lnum)
+  local found = {}
+  for _, block in ipairs(parents(vim.api.nvim_buf_get_lines(buf, 0, -1, false))) do
+    if block.lnum <= lnum and lnum <= block.last then
+      found[#found + 1] = block.lnum
+    end
+  end
+  return found
+end
+
+-- Make each block with children agree with its fold in the current window, or only the blocks
+-- whose first lines are keys of `only`. A block inside a closed fold of its parent shows no fold of
+-- its own, and a block has no fold before the server's first folding answer, so either keeps its
+-- line. The edits run from the bottom, so the line numbers above them stay right.
+function M.reconcile(buf, only)
   if not vim.bo[buf].modifiable then
     return
   end
@@ -66,7 +121,7 @@ function M.reconcile(buf)
     local block = blocks[k]
     local closed = vim.fn.foldclosed(block.lnum)
     -- In a zoomed window, the folds around the zoomed block and its own fold are the zoom's.
-    local mine = not zoom.owns(win, block.lnum)
+    local mine = not zoom.owns(win, block.lnum) and (only == nil or only[block.lnum])
     if mine and vim.fn.foldlevel(block.lnum) > 0 and (closed == block.lnum or closed == -1) then
       local line
       for i = block.lnum + 1, block.properties_end do
@@ -184,7 +239,21 @@ end
 
 -- The buffers whose fold-column clicks write `collapsed::`.
 local clicked_buffers = {}
-local release = vim.keycode("<LeftRelease>")
+local press, release = vim.keycode("<LeftMouse>"), vim.keycode("<LeftRelease>")
+-- The fold state of each window that shows one of those buffers, from when the button went down.
+local pressed = {}
+
+local function on_press()
+  pressed = {}
+  for _, win in ipairs(vim.api.nvim_list_wins()) do
+    local buf = vim.api.nvim_win_get_buf(win)
+    if clicked_buffers[buf] then
+      pressed[win] = vim.api.nvim_win_call(win, function()
+        return M.snapshot(buf)
+      end)
+    end
+  end
+end
 
 -- After a click in the column left of the text, make the clicked window's blocks agree with their
 -- folds. Neovim's own fold column and LazyVim's status column each change the fold when the button
@@ -204,8 +273,11 @@ local function on_release()
   if not info or mouse.wincol < 1 or mouse.wincol > info.textoff then
     return
   end
+  local before = pressed[win]
+  pressed = {}
   vim.api.nvim_win_call(win, function()
-    M.reconcile(buf)
+    -- Without the state from the press, such as when a mapping ate it, every block is made to agree.
+    M.reconcile(buf, before and M.changed(buf, before))
   end)
   -- A click opens a fold around a zoomed block as it opens any other; close it again, as after a key.
   require("lsg.zoom").close_outside(win)
@@ -219,11 +291,34 @@ local function watch_clicks()
   watching = true
   -- Compare the key as typed: the `<LeftRelease>` mapping turns `key` into the mapping's command.
   vim.on_key(function(key, typed)
-    if typed == release or key == release then
+    if typed == press or key == press then
+      -- The fold column changes the fold while the press is handled, after this function returns.
+      on_press()
+    elseif typed == release or key == release then
       -- Run after Neovim has handled the click, outside the key handler, where edits are allowed.
       vim.schedule(on_release)
     end
   end, vim.api.nvim_create_namespace("lsg.fold.click"))
+end
+
+-- The blocks a fold key writes: every block for `zM` and `zR`, which act on the whole page.
+-- Otherwise, each block whose fold the key changed, and the folds the key acts on at the cursor:
+-- the innermost for `zc`, `zo` and `za`, and every one around the cursor for `zC`, `zO` and `zA`.
+-- So `zo` on a block that a search opened removes its `collapsed:: true`.
+function M.targets(buf, key, before, cursor)
+  if key == "zM" or key == "zR" then
+    return nil
+  end
+  local only = M.changed(buf, before)
+  local folds = around(buf, cursor)
+  if key:match("^z[COA]$") then
+    for _, lnum in ipairs(folds) do
+      only[lnum] = true
+    end
+  elseif #folds > 0 then
+    only[folds[#folds]] = true
+  end
+  return only
 end
 
 ---@param client vim.lsp.Client
@@ -300,12 +395,13 @@ function M.attach(client, buf)
     vim.keymap.set("n", key, function()
       local count = vim.v.count > 0 and tostring(vim.v.count) or ""
       wait_for_folds(buf)
+      local before, cursor = M.snapshot(buf), vim.api.nvim_win_get_cursor(0)[1]
       local ok, err = pcall(vim.cmd.normal, { count .. key, bang = true })
       if not ok then
         vim.api.nvim_echo({ { (tostring(err):gsub("^.-(E%d+:)", "%1")), "ErrorMsg" } }, true, {})
         return
       end
-      M.reconcile(buf)
+      M.reconcile(buf, M.targets(buf, key, before, cursor))
       require("lsg.zoom").close_outside(vim.api.nvim_get_current_win())
     end, { buffer = buf, desc = desc })
   end
