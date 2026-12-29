@@ -54,6 +54,7 @@ M.actions = {
     "Search this namespace or month",
     "lsg.namespaceFiles",
   },
+  blocks = { "n", cmd("Lsg blocks"), "Search all blocks", "lsg.searchBlocks" },
   unlinked = { "n", cmd("Lsg unlinked"), "Unlinked references", "lsg.unlinkedReferences" },
   scheduled = { "n", cmd("Lsg scheduled"), "Scheduled and deadline", "lsg.scheduledDeadlines" },
   now_next = { "n", cmd("Lsg now"), "Today's queries (NOW, NEXT)", "lsg.nowAndNext" },

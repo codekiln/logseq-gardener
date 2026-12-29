@@ -69,6 +69,7 @@ fn the_server_advertises_the_block_id_command() {
             "lsg.blockReferences",
             "lsg.namespace",
             "lsg.namespaceFiles",
+            "lsg.searchBlocks",
             "lsg.journalFiles",
             "lsg.openPage",
             "lsg.pageNames",

@@ -43,6 +43,8 @@ M.defaults = {
     favorites = "<localleader>F",
     favorite_toggle = false,
     search = "<localleader>/",
+    -- k, as Logseq's own `mod+k` opens its search: the text of every block in the graph.
+    blocks = "<localleader>k",
     unlinked = "<localleader>u",
     ref = "<localleader>yr",
     embed = "<localleader>ye",

@@ -45,6 +45,7 @@ see-also:: [[lsg/Ref/Command-Line]], [[lsg/Ref/Language-Server/Performance]], [[
 				  | [`\h`]([[lsg/Keymap/Backslash-h]]) | Pick a page under this page | **h**ierarchy |
 				  | [`\R`]([[lsg/Keymap/Backslash-Shift-r]]) | Pick a page you opened recently, by its title, newest first | **R**ecent, as Logseq's Recent list |
 				  | [`\F`]([[lsg/Keymap/Backslash-Shift-f]]) | Pick a favorite page, or add this page to the favorites or remove it | **F**avorites, with Shift as in Logseq's `mod+shift+f` |
+				  | [`\k`]([[lsg/Keymap/Backslash-k]]) | Search the text of every block, each shown with its page and parent blocks | Logseq's search box opens with `mod+k` |
 				  | [`\u`]([[lsg/Keymap/Backslash-u]]) | List this page's unlinked references | **u**nlinked |
 				  | [`\yr`]([[lsg/Keymap/Backslash-yr]]), [`\ye`]([[lsg/Keymap/Backslash-ye]]) | Copy a reference to the block, or an embed | **y**ank, as Vim calls copying: **r**eference, **e**mbed |
 				  | [`\rt`]([[lsg/Keymap/Backslash-rt]]), [`\re`]([[lsg/Keymap/Backslash-re]]) | Replace the block reference under the cursor with the block's text, or with an embed | **r**eplace with **t**ext, **e**mbed |
@@ -75,6 +76,7 @@ see-also:: [[lsg/Ref/Command-Line]], [[lsg/Ref/Language-Server/Performance]], [[
 				  | `:Lsg favorites [toggle]` | Pick a favorite page, with a first row that adds or removes this page; `toggle` adds or removes it without the picker |
 				  | `:Lsg graph [journals]` | Pick a page linked to or from this page, as Logseq's Page graph draws them; `journals` adds the journals that link to it |
 				  | `:Lsg search [namespace]` | Search the text of this page and every page under it, or of the namespace you name |
+				  | `:Lsg blocks [words]` | Search the text of every block, each shown with its page and parent blocks, starting with the words you give |
 				  | `:Lsg unlinked` | List this page's unlinked references in the quickfix list |
 				  | `:Lsg scheduled` | List the tasks scheduled or due in the coming days in the quickfix list |
 				  | `:Lsg now` | List the results of the queries below today's journal in the quickfix list |
