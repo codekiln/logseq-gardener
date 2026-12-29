@@ -70,6 +70,8 @@ M.actions = {
     "Set heading (a count of 1-6 sets that level)",
     "lsg.setHeading",
   },
+  -- n for number: in visual mode, every selected block.
+  number_list = { { "n", "x" }, ":Lsg number<cr>", "Number list on or off", "lsg.toggleNumberList" },
   -- The Logseq link under the cursor. These use the server's standard requests, so they need no
   -- server command.
   link_inside = {
