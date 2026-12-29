@@ -448,6 +448,10 @@ impl Line<'_> {
     /// cursor.
     fn query(&self) -> Option<CompletionContext> {
         let (kind, typed) = read_query(self.before)?;
+        // A word that starts with `/` is a `/` command.
+        if typed.starts_with('/') {
+            return None;
+        }
         let tail = self
             .after
             .find(|c: char| !super::query_filters::word_char(c))
@@ -2313,7 +2317,7 @@ mod tests {
         let found = complete(&index, "- {{query (property ty|}}");
         assert_eq!(candidate(&found, "type").insert, "type");
         let found = complete(&index, "- {{query (property type |}}");
-        assert_eq!(labels(&found), ["[[Category]]", "preserve", "recipe"]);
+        assert_eq!(labels(&found), ["Category", "preserve", "recipe"]);
         let (_quoted, index_quoted) = garden(&[("pages/Club.md", "type:: book club\n\n- Hi\n")]);
         let found = complete(&index_quoted, "- {{query (page-property type boo|}}");
         assert_eq!(labels(&found), ["\"book club\""]);
@@ -2346,5 +2350,27 @@ mod tests {
                 .is_empty()
         );
         assert_eq!(at("- {{query (task TODO)}} (ta|"), None);
+        assert_eq!(
+            at("- {{query (and /|").map(|context| context.kind),
+            Some(CompletionKind::SlashCommand)
+        );
+
+        // A property's values as Logseq lists them: each named page on its own.
+        let (_tagged, index_tagged) = garden(&[(
+            "pages/Shelf.md",
+            "genre:: #fiction
+shelf:: [[Top]], [[Low shelf]]
+
+- Hi
+  tags:: blocktag
+",
+        )]);
+        let found = complete(&index_tagged, "- {{query (property genre |}}");
+        assert_eq!(labels(&found), ["fiction"]);
+        let found = complete(&index_tagged, "- {{query (property shelf |}}");
+        assert_eq!(labels(&found), ["\"Low shelf\"", "Top"]);
+        // A block's `tags::` is not a page tag.
+        let found = complete(&index_tagged, "- {{query (page-tags |}}");
+        assert_eq!(labels(&found), ["Fruit", "sweet"]);
     }
 }

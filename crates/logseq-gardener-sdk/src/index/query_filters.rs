@@ -16,6 +16,7 @@ use super::completion::{
 };
 use super::{GardenIndex, SourceRange};
 use crate::journals::JournalDate;
+use crate::query::leading_properties;
 
 /// Each filter's name, an example of it and what it matches: the builder's block filters,
 /// its page filters and its operators, in its order, then `sort-by`, which the parser reads.
@@ -165,7 +166,16 @@ pub(super) fn read_query(before: &str) -> Option<(CompletionKind, &str)> {
         match c {
             '"' => {
                 finish(&mut clauses, &mut word);
-                let end = rest.find('"')?;
+                // A `\"` inside the string is a quote it holds, not its end.
+                let end = rest
+                    .char_indices()
+                    .scan(false, |escaped, (at, c)| {
+                        let found = (c == '"' && !*escaped).then_some(at);
+                        *escaped = c == '\\' && !*escaped;
+                        Some(found)
+                    })
+                    .flatten()
+                    .next()?;
                 if let Some(clause) = clauses.last_mut() {
                     clause.push(format!("\"{}\"", &rest[..end]));
                 }
@@ -268,11 +278,9 @@ fn words(words: &[&str], typed: &str, written: &[String]) -> Vec<Candidate> {
 }
 
 /// A property value as the query text writes it: in double quotes when it holds white
-/// space, a parenthesis or a double quote, as the builder writes a string, except a link,
-/// which the builder writes as it is.
+/// space, a parenthesis or a double quote, as the builder writes a string.
 fn quoted(text: &str) -> String {
-    let link = text.starts_with("[[") && text.ends_with("]]") && !text[2..].contains("[[");
-    if !link && text.contains(|c: char| c.is_whitespace() || matches!(c, '(' | ')' | '"')) {
+    if text.contains(|c: char| c.is_whitespace() || matches!(c, '(' | ')' | '"')) {
         format!("\"{}\"", text.replace('"', "\\\""))
     } else {
         text.to_owned()
@@ -313,8 +321,9 @@ impl GardenIndex {
                 })
                 .collect(),
             ("property" | "page-property", [key]) => counted(
-                self.property_values(key)
-                    .filter(|(value, _)| !value.is_empty()),
+                self.listed_values(key)
+                    .iter()
+                    .map(|(value, count)| (value.as_str(), *count)),
                 typed,
                 CandidateKind::PropertyValue,
                 quoted,
@@ -374,6 +383,22 @@ impl GardenIndex {
         (candidates, false)
     }
 
+    /// The values the garden writes for a key, as Logseq's `get-property-values` lists them:
+    /// each page a value names on its own, without `[[`, `]]` or `#`, and the other values
+    /// whole, with the number of lines that write each.
+    fn listed_values(&self, key: &str) -> BTreeMap<String, usize> {
+        let mut counts = BTreeMap::new();
+        for (text, count) in self.property_values(key) {
+            for entry in list_entries(text) {
+                let name = bare_name(&entry);
+                if !name.is_empty() {
+                    *counts.entry(name.to_owned()).or_default() += count;
+                }
+            }
+        }
+        counts
+    }
+
     /// The namespace parents of the garden's page names, as Logseq's
     /// `get-all-namespace-parents` lists every page that is the namespace of another, each
     /// written `[[parent]]` and spelled as its page is when one has that name.
@@ -408,15 +433,26 @@ impl GardenIndex {
             .collect()
     }
 
-    /// The names written in `tags::` values, without those `written` already holds, each
-    /// written `[[name]]`.
+    /// The names pages write in their own `tags::`, the property that opens a page, as
+    /// Logseq's `get-all-tagged-pages` lists them, without those `written` already holds,
+    /// each written `[[name]]` with the number of pages that write it.
     fn tag_candidates(&self, typed: &str, written: &[String]) -> Vec<Candidate> {
         let written: BTreeSet<String> = written
             .iter()
             .map(|tag| bare_name(tag).to_lowercase())
             .collect();
         let mut counts: BTreeMap<String, (String, usize)> = BTreeMap::new();
-        for (text, count) in self.property_values("tags") {
+        let page_tags: Vec<String> = self
+            .documents()
+            .filter_map(|document| {
+                leading_properties(&document.document)
+                    .into_iter()
+                    .find(|(key, _)| key == "tags")
+                    .map(|(_, value)| value)
+            })
+            .collect();
+        for text in &page_tags {
+            let count = 1;
             for entry in list_entries(text) {
                 for name in entry.split([',', '，']) {
                     let name = bare_name(name);
@@ -498,6 +534,13 @@ mod tests {
         assert_eq!(read("- {{query \"full te"), None);
         assert_eq!(read("- {{query (page-tags #bo"), None);
         assert_eq!(
+            read("- {{query (property title \"say \\\"hi\\\"\" "),
+            Some((
+                value_of("property", &["title", "\"say \\\"hi\\\"\""]),
+                String::new()
+            ))
+        );
+        assert_eq!(
             read("- {{query (namespace Fruit/Ap"),
             Some((value_of("namespace", &[]), "Fruit/Ap".into()))
         );
@@ -550,7 +593,6 @@ mod tests {
         assert_eq!(quoted("novel"), "novel");
         assert_eq!(quoted("book club"), "\"book club\"");
         assert_eq!(quoted("say \"hi\""), "\"say \\\"hi\\\"\"");
-        assert_eq!(quoted("[[How To]]"), "[[How To]]");
     }
 
     #[test]

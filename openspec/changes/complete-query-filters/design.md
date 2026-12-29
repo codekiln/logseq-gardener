@@ -45,10 +45,10 @@ Choosing a name writes the name and a space, and a `)` when none follows, with t
 
 - `task` and `todo`: the markers in Logseq's order, without those the filter already lists.
 - `priority`: `A`, `B` and `C`, without those already listed.
-- `property` and `page-property`: the property keys, as the property key menu lists them; after a key, its values, as the property value menu lists them. A value with white space, a `(` or a `)` is written in double quotes, as the builder's `->dsl` writes a string; a value that is one `[[link]]` is written as it is, as `->dsl` writes a page reference. The builder's "Select all" is the filter without a value, so it has no item.
+- `property` and `page-property`: the property keys, as the property key menu lists them; after a key, its values, as the builder lists them with `get-property-values`: each page a value names on its own, without `[[`, `]]` or `#`. A `#` in a query would turn into a tag, as the parser's `pre-transform` reads it. A value with white space, a `(` or a `)` is written in double quotes, as the builder's `->dsl` writes a string. The builder's "Select all" is the filter without a value, so it has no item.
 - `page`: the page names, ranked by Logseq's page search as after `[[`, written `[[name]]`.
 - `namespace`: the namespace parents, written `[[parent]]`.
-- `page-tags`: the names written in `tags::` values, written `[[name]]`, without those already listed. lsg counts tags written on blocks too, where Logseq lists only page tags; a block's `tags::` is rare, and offering it costs a person one extra item.
+- `page-tags`: the names pages write in their own `tags::`, as the builder's `get-all-tagged-pages` lists them, written `[[name]]`, without those already listed. A block's `tags::` is left out, as Logseq leaves it out.
 - `between`: `today`, `yesterday`, `tomorrow`, `-7d`, `-30d`, `-1y` and `+7d`; first in the clause, also `created-at` and `last-modified-at`, and after one of those, `now`. The builder writes journal links from a date picker; the parser reads the words too, and they keep a query current as days pass, which a fixed date does not. A journal link can still be typed after `[[`.
 - `sample`: the numbers 1 to 100, as the builder lists them.
 - `sort-by`: the property keys, then `asc` and `desc`.
@@ -61,4 +61,3 @@ The menu opens on `(`, already a trigger, and on each typed letter, as LazyVim's
 ## Risks / Trade-offs
 
 - [A query that spans lines is not read] → Logseq writes `{{query …}}` on one line, and the builder does too.
-- [`page-tags` lists block tags too] → Recorded above; an extra item does not make a wrong query.
