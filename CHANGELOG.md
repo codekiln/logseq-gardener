@@ -9,10 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.232](https://github.com/codekiln/logseq-gardener/compare/v0.0.231...v0.0.232) - 2026-12-29
 
-### Added
-
-- *(nvim)* add any file to assets/ with a link (#1417) (#1870)
-- *(query)* run advanced queries that use Datalog rules (#1835) (#1866)
+- Added `:Lsg asset <path>` and `\U` to copy any file into `assets/` and link it, as Logseq's Upload an asset does (#1870)
+- Added dropping a file on the terminal in Normal mode, which copies it into `assets/` and links it (#1870)
+- Added `or`, `not`, `or-join`, `not-join` and rules to advanced queries, so `gr` and `\jn` list the results of a query such as `(task ?b #{"TODO"})` or one with `:rules` (#1866)
+- Fixed `gr` saying the published site doesn't support a query form when `lsg` doesn't run it yet (#1866)
 
 ## [0.0.231](https://github.com/codekiln/logseq-gardener/compare/v0.0.230...v0.0.231) - 2026-12-29
 
