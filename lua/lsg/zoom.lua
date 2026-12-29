@@ -12,7 +12,6 @@ local outline = require("lsg.outline")
 local M = {}
 
 local lsp_foldexpr = "v:lua.vim.lsp.foldexpr()"
-local lsp_foldtext = "v:lua.vim.lsp.foldtext()"
 M.foldexpr_option = "v:lua.require'lsg.zoom'.foldexpr()"
 M.foldtext_option = "v:lua.require'lsg.zoom'.foldtext()"
 
@@ -121,7 +120,7 @@ function M.foldtext()
   local first, last, outline_of = M.range(win)
   local start = vim.v.foldstart
   if not first or (start >= first and start <= last) then
-    return vim.lsp.foldtext()
+    return require("lsg.fold").text()
   end
   if start > last then
     return ""
@@ -152,7 +151,7 @@ function M.options(win)
   if not require("lsg").config.fold then
     return "v:lua.vim.treesitter.foldexpr()", vim.wo[win].foldtext
   end
-  return lsp_foldexpr, lsp_foldtext
+  return lsp_foldexpr, require("lsg.fold").text_option
 end
 
 -- Set a window's fold options without the OptionSet event, which makes Neovim drop the server's
