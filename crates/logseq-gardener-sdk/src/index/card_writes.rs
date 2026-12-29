@@ -18,7 +18,8 @@
 use std::fmt;
 
 use super::completion::{block_text, is_property_line};
-use super::{Replacement, SourceRange};
+use super::outline::TreeBlock;
+use super::{Replacement, SourceRange, block_tree};
 
 /// The replacements that write a card's properties, and where the card's block starts.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -265,6 +266,91 @@ pub fn card_property_edit(
     })
 }
 
+/// The tree block that starts at `start`, at any depth.
+fn tree_block_at(blocks: &[TreeBlock], start: usize) -> Option<&TreeBlock> {
+    blocks.iter().find_map(|block| {
+        if block.range.start == start {
+            Some(block)
+        } else if block.range.start < start && start < block.range.end {
+            tree_block_at(&block.children, start)
+        } else {
+            None
+        }
+    })
+}
+
+/// The white space before a bullet's dash.
+fn indent_at(text: &str, start: usize) -> &str {
+    let rest = &text[start..];
+    &rest[..rest.len() - rest.trim_start_matches([' ', '\t']).len()]
+}
+
+/// The edit that inserts a review summary, `lines` as [`crate::card_schedule::ReviewCounts`]
+/// gives them, as the first child of the `{{cards}}` block whose bullet starts at
+/// `block_start` and whose first line is `first_line`, before any children it has, as
+/// Logseq 0.10.15's `insert-block-tree-after-target` with `sibling?` false inserts it
+/// ([`editor.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L2115-L2123)).
+/// The summary takes the indentation of the block's first child, or the block's own and a
+/// tab, and its two children go one more level deeper, the step the first child takes. The block is found as a card is.
+///
+/// ```
+/// use logseq_gardener_sdk::index::review_summary_edit;
+///
+/// let text = "- {{cards [[vim]]}}\n- After\n";
+/// let lines = ["Summary: 1".to_owned(), "Remembered".to_owned(), "Forgotten".to_owned()];
+/// let edit = review_summary_edit(text, 0, "{{cards [[vim]]}}", &lines).unwrap();
+/// assert_eq!(
+///     edit.apply(text),
+///     "- {{cards [[vim]]}}\n\t- Summary: 1\n\t\t- Remembered\n\t\t- Forgotten\n- After\n"
+/// );
+/// ```
+pub fn review_summary_edit(
+    text: &str,
+    block_start: usize,
+    first_line: &str,
+    lines: &[String; 3],
+) -> Result<CardEdit, CardRefusal> {
+    let block_start = find_card(text, block_start, first_line)?;
+    let tree = block_tree(text);
+    let block = tree_block_at(&tree.blocks, block_start).ok_or_else(|| CardRefusal::Gone {
+        first_line: first_line.to_owned(),
+    })?;
+    let first_end = text[block_start..]
+        .find('\n')
+        .map_or(text.len(), |end| block_start + end);
+    let eol = if text[..first_end].ends_with('\r') {
+        "\r\n"
+    } else {
+        "\n"
+    };
+    let own = indent_at(text, block_start);
+    // One level of the outline: what the first child adds to the block's indentation, or a
+    // tab, Logseq's default, when the block has no children.
+    let (at, step, before, after) = match block.children.first() {
+        Some(child) => {
+            let child_indent = indent_at(text, child.range.start);
+            let step = child_indent
+                .strip_prefix(own)
+                .filter(|step| !step.is_empty())
+                .unwrap_or("\t");
+            (child.range.start, step, "", eol)
+        }
+        None => (block.range.end, "\t", eol, ""),
+    };
+    let indent = format!("{own}{step}");
+    let [summary, remembered, forgotten] = lines;
+    let inserted = format!(
+        "{before}{indent}- {summary}{eol}{indent}{step}- {remembered}{eol}{indent}{step}- {forgotten}{after}"
+    );
+    Ok(CardEdit {
+        block_start,
+        replacements: vec![Replacement {
+            range: SourceRange::new(at, at),
+            text: inserted,
+        }],
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -380,6 +466,50 @@ mod tests {
         assert_eq!(
             edit.apply(text),
             "- Q #card\r\n  id:: 1\r\n  card-last-score:: 5\r\n- Next\r\n"
+        );
+    }
+
+    #[test]
+    fn summary_goes_before_the_children() {
+        let text = "- Intro\n- {{cards [[vim]]}}\n\t- Summary: old\n\t\t- R\n- After\n";
+        let lines = ["S".to_owned(), "R".to_owned(), "F".to_owned()];
+        let edit = review_summary_edit(text, 8, "{{cards [[vim]]}}", &lines).unwrap();
+        assert_eq!(
+            edit.apply(text),
+            "- Intro\n- {{cards [[vim]]}}\n\t- S\n\t\t- R\n\t\t- F\n\t- Summary: old\n\t\t- R\n- After\n"
+        );
+    }
+
+    #[test]
+    fn summary_under_a_nested_deck_at_the_end() {
+        let text = "- Decks\n\t- {{cards}}";
+        let lines = ["S".to_owned(), "R".to_owned(), "F".to_owned()];
+        let edit = review_summary_edit(text, 8, "{{cards}}", &lines).unwrap();
+        assert_eq!(
+            edit.apply(text),
+            "- Decks\n\t- {{cards}}\n\t\t- S\n\t\t\t- R\n\t\t\t- F"
+        );
+    }
+
+    #[test]
+    fn summary_refuses_a_deck_edited_away() {
+        let lines = ["S".to_owned(), "R".to_owned(), "F".to_owned()];
+        assert_eq!(
+            review_summary_edit("- Other\n", 0, "{{cards [[vim]]}}", &lines),
+            Err(CardRefusal::Gone {
+                first_line: "{{cards [[vim]]}}".to_owned()
+            })
+        );
+    }
+
+    #[test]
+    fn summary_indents_with_the_childrens_spaces() {
+        let text = "- {{cards}}\n  - old\n";
+        let lines = ["S".to_owned(), "R".to_owned(), "F".to_owned()];
+        let edit = review_summary_edit(text, 0, "{{cards}}", &lines).unwrap();
+        assert_eq!(
+            edit.apply(text),
+            "- {{cards}}\n  - S\n    - R\n    - F\n  - old\n"
         );
     }
 }

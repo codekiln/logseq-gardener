@@ -1140,6 +1140,8 @@ await "makes a block a task"
 shot 09-4-cloze-shown
 send f
 await "Congrats, you've reviewed all the cards for this query, see you next time!"
+await "Wrote a review summary under the deck."
+shot 09-4-summary
 send q
 sleep 0.5
 on_page "$today.md"
@@ -1150,6 +1152,9 @@ grep -qF $'\t  card-last-score:: 5' "$journal" || fail "the Remembered card has 
 grep -qF $'\t  card-last-score:: 1' "$journal" || fail "the Forgotten card has no card-last-score:: 1"
 grep -qF $'\t  card-last-interval:: 4' "$journal" || fail "the Remembered card's interval isn't 4 days"
 [ -e "$graph/logseq/srs-of-matrix.edn" ] || fail "the review wrote no logseq/srs-of-matrix.edn"
+grep -qE $'^\t- Summary: 2 items, 2 review counts \\[\\[[^]]+\\]\\]$' "$journal" || fail "the review wrote no summary under the deck: $(tail -n 4 "$journal")"
+grep -qF $'\t\t- Remembered:   1 (50%)' "$journal" || fail "the summary has no Remembered:   1 (50%)"
+grep -qF $'\t\t- Forgotten :   1 (50%)' "$journal" || fail "the summary has no Forgotten :   1 (50%)"
 shot 09-5-schedule
 # Step 6: away from the deck, \f opens the picker, and :Lsg cards names the deck, which has
 # nothing due.
@@ -1212,9 +1217,10 @@ send G; sleep 0.5; send k; sleep 0.5
 on_line "? #card"
 send C-w h
 on_page "$today.md"
-tail -n 18 "$journal" | grep -v 'card-' > "$work/journal-end"
-want_end=$'- {{query (task LATER NOW)}}\n- Keymaps to remember in [[LazyVim]]\n\t- Which keymap marks a task done in one press? #card\n\t\t- `\\d`, for **d**one\n\t- `\\t` makes a block a {{cloze task}} #card\n- {{cards [[LazyVim]]}}'
-[ "$(tail -n 6 "$work/journal-end")" = "$want_end" ] || fail "the journal ends with: $(cat "$work/journal-end")"
+# The step 7 review named the deck, so it wrote no second summary.
+tail -n 21 "$journal" | grep -v 'card-' | sed 's/review counts \[\[.*\]\]$/review counts [[today]]/' > "$work/journal-end"
+want_end=$'- {{query (task LATER NOW)}}\n- Keymaps to remember in [[LazyVim]]\n\t- Which keymap marks a task done in one press? #card\n\t\t- `\\d`, for **d**one\n\t- `\\t` makes a block a {{cloze task}} #card\n- {{cards [[LazyVim]]}}\n\t- Summary: 2 items, 2 review counts [[today]]\n\t\t- Remembered:   1 (50%)\n\t\t- Forgotten :   1 (50%)'
+[ "$(tail -n 9 "$work/journal-end")" = "$want_end" ] || fail "the journal ends with: $(cat "$work/journal-end")"
 echo "lesson 09: #card, {{cloze}}, {{cards}}, \\f with s, r and f, the card- lines, :Lsg cards, P, S, n and R, and the book's own cards all work"
 
 # The end of lesson 09: :edit! opens lesson 10 in the lesson's window, beside today's journal.
@@ -1349,6 +1355,7 @@ send C-w h
 on_page "$today.md"
 type_text ':qa'; send Enter
 sleep 1
-want_end=$'- {{query (task LATER NOW)}}\n- Keymaps to remember are on [[LazyVim/Keymaps]]\n- {{cards [[LazyVim]]}}\n- Coffee with [[Person/Sam-Rivera-Diaz]]'
-[ "$(tail -n 4 "$journal")" = "$want_end" ] || fail "the journal ends with: $(tail -n 4 "$journal")"
+want_end=$'- {{query (task LATER NOW)}}\n- Keymaps to remember are on [[LazyVim/Keymaps]]\n- {{cards [[LazyVim]]}}\n\t- Summary: 2 items, 2 review counts [[today]]\n\t\t- Remembered:   1 (50%)\n\t\t- Forgotten :   1 (50%)\n- Coffee with [[Person/Sam-Rivera-Diaz]]'
+journal_end=$(tail -n 7 "$journal" | sed 's/review counts \[\[.*\]\]$/review counts [[today]]/')
+[ "$journal_end" = "$want_end" ] || fail "the journal ends with: $journal_end"
 echo "lesson 10: <Space>cr renames and merges, \\m moves the cards to their own page, :Lsg cards still counts them, and lsg rename --dry-run writes nothing"
