@@ -4,7 +4,7 @@
 //! The blocks come from the same [`QueryGraph`] the simple query language reads, so a
 //! block's marker, priority, properties and references mean the same in both languages.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::path::Path;
 use std::rc::Rc;
 
@@ -33,10 +33,15 @@ struct GardenSource<'a> {
     pages: Vec<Page>,
     page_numbers: BTreeMap<PageId, usize>,
     blocks: Vec<BlockId>,
-    block_numbers: BTreeMap<BlockId, usize>,
+    /// The number of each document's first block, for a document whose blocks are listed.
+    offsets: Vec<Option<usize>>,
 }
 
 impl GardenSource<'_> {
+    fn block_number(&self, id: BlockId) -> Option<usize> {
+        Some(self.offsets.get(id.document).copied()?? + id.block)
+    }
+
     fn page_numbers_of<'p>(&self, pages: impl IntoIterator<Item = &'p PageId>) -> Vec<usize> {
         pages
             .into_iter()
@@ -68,7 +73,7 @@ impl DatalogSource for GardenSource<'_> {
 
     fn block_parent(&self, block: usize) -> Option<usize> {
         let parent = self.graph.block_parent(self.blocks[block])?;
-        self.block_numbers.get(&parent).copied()
+        self.block_number(parent)
     }
 
     fn block_marker(&self, block: usize) -> Option<&str> {
@@ -156,13 +161,11 @@ impl GardenIndex {
 
         // Every titled document, and every page a block names, as records first.
         let mut records: Vec<(PageId, PageRecord, Option<JournalDate>)> = Vec::new();
-        let mut seen: BTreeSet<PageId> = BTreeSet::new();
         for document in self.documents.values() {
             let Some(title) = &document.title else {
                 continue;
             };
             let id = page_of(document.path());
-            seen.insert(id.clone());
             records.push((
                 id,
                 PageRecord {
@@ -173,28 +176,23 @@ impl GardenIndex {
                 document.journal,
             ));
         }
-        for document in 0..index.contributions().len() {
-            for refs in index.expanded_refs(document) {
-                for page in refs {
-                    if !seen.insert(page.clone()) {
-                        continue;
-                    }
-                    let (name, journal) = match page {
-                        PageId::Name(key) => (key.clone(), None),
-                        PageId::Journal(date) => (formats.title.format(*date), Some(*date)),
-                        _ => continue,
-                    };
-                    records.push((
-                        page.clone(),
-                        PageRecord {
-                            key: String::new(),
-                            original_name: name,
-                            properties: Vec::new(),
-                        },
-                        journal,
-                    ));
-                }
-            }
+        // A page a block names by a name or a date has no file; a page with a file is a
+        // document above.
+        for page in index.linked_pages() {
+            let (name, journal) = match page {
+                PageId::Name(key) => (key.clone(), None),
+                PageId::Journal(date) => (formats.title.format(*date), Some(*date)),
+                _ => continue,
+            };
+            records.push((
+                page.clone(),
+                PageRecord {
+                    key: String::new(),
+                    original_name: name,
+                    properties: Vec::new(),
+                },
+                journal,
+            ));
         }
         records.sort_by_cached_key(|(_, record, _)| record.original_name.to_lowercase());
         let pages: Vec<Page> = records
@@ -212,28 +210,34 @@ impl GardenIndex {
             .map(|(position, page)| (page.id.clone(), position))
             .collect();
 
-        let mut blocks: Vec<BlockId> = index
+        // Blocks in path order and then source order; each document's blocks are numbered
+        // from its offset.
+        let mut documents: Vec<usize> = index
             .contributions()
             .iter()
             .enumerate()
             .filter(|(_, contribution)| matches!(contribution.page, PageId::Document(_)))
-            .flat_map(|(document, contribution)| {
-                (0..contribution.blocks.len()).map(move |block| BlockId { document, block })
-            })
+            .map(|(document, _)| document)
             .collect();
-        blocks.sort_by_key(|id| (index.page(*id).clone(), id.block));
-        let block_numbers = blocks
-            .iter()
-            .enumerate()
-            .map(|(position, id)| (*id, position))
-            .collect();
+        documents.sort_by(|a, b| {
+            index.contributions()[*a]
+                .page
+                .cmp(&index.contributions()[*b].page)
+        });
+        let mut offsets = vec![None; index.contributions().len()];
+        let mut blocks: Vec<BlockId> = Vec::new();
+        for document in documents {
+            offsets[document] = Some(blocks.len());
+            let count = index.contributions()[document].blocks.len();
+            blocks.extend((0..count).map(|block| BlockId { document, block }));
+        }
         let source = GardenSource {
             graph: &graph,
             index,
             pages,
             page_numbers,
             blocks,
-            block_numbers,
+            offsets,
         };
 
         let own_block = place.and_then(|(path, start)| {
@@ -247,7 +251,7 @@ impl GardenIndex {
                         .is_some_and(|anchor| anchor <= start)
                 })
                 .max_by_key(|id| index.block(*id).anchor)
-                .and_then(|id| source.block_numbers.get(&id).copied())
+                .and_then(|id| source.block_number(id))
         });
         let page_name = |path: &Path| {
             self.documents
