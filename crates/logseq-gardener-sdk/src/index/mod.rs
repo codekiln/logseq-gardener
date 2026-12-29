@@ -109,8 +109,10 @@ pub use asset_files::asset_destination;
 pub use block_lens::BlockLens;
 pub use block_moves::{BlockMove, MoveRefusal};
 pub use block_pages::BlockPage;
-pub use card_decks::{ALL_CARDS, DeckCount, DeckReview, ReviewCard};
-pub use card_writes::{CardEdit, CardRefusal, card_properties, card_property_edit};
+pub use card_decks::{ALL_CARDS, DeckBlock, DeckCount, DeckReview, ReviewCard};
+pub use card_writes::{
+    CardEdit, CardRefusal, card_properties, card_property_edit, review_summary_edit,
+};
 pub use completion::{
     Candidate, CandidateKind, CompletionContext, CompletionKind, Completions, RelativeDay,
     completion_context, completion_context_with,
