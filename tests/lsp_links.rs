@@ -127,3 +127,40 @@ fn a_link_to_a_file_in_assets_links_to_that_file() {
     assert_eq!(found[0].0["start"], start);
     assert_eq!(client.shutdown().code(), Some(0));
 }
+
+#[test]
+fn a_pdf_highlight_and_a_reference_to_it_link_to_its_page() {
+    let id = "6a3f6744-5403-429d-ad4a-4391e01224ea";
+    let garden = Garden::copy();
+    garden.write("assets/paper_1700000000000_0.pdf", "pdf");
+    garden.write(
+        "pages/hls__paper_1700000000000_0.md",
+        &format!(
+            "file:: [paper.pdf](../assets/paper_1700000000000_0.pdf)\nfile-path:: ../assets/paper_1700000000000_0.pdf\n\n- The key sentence\n  ls-type:: annotation\n  hl-page:: 3\n  id:: {id}\n"
+        ),
+    );
+    let mut client = Client::start(&garden, Options::default());
+    let want = format!("{}#page=3", garden.uri("assets/paper_1700000000000_0.pdf"));
+
+    let page = garden.uri("pages/hls__paper_1700000000000_0.md");
+    let text = garden.read("pages/hls__paper_1700000000000_0.md");
+    client.open(&page, &text);
+    // The `file::` link to the PDF is an asset link, at its first page.
+    let found: Vec<_> = links(&mut client, &page)
+        .into_iter()
+        .filter(|(_, target, _)| target.contains("#page="))
+        .collect();
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].1, want);
+    assert_eq!(found[0].2, "Open paper_1700000000000_0.pdf at page 3");
+    let start = client.at(&page, &text, "The key sentence", 0)["position"].clone();
+    assert_eq!(found[0].0["start"], start);
+
+    let journal = garden.uri("journals/2026_01_02.md");
+    let text = format!("- see (({id}))\n");
+    client.open(&journal, &text);
+    let found = links(&mut client, &journal);
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].1, want);
+    assert_eq!(client.shutdown().code(), Some(0));
+}

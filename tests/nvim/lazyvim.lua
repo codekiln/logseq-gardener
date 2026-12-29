@@ -245,14 +245,14 @@ say("conform keeps LazyVim's Markdown formatters for the Markdown file outside t
 
 -- No default key meets a LazyVim key. The check runs in the Markdown file outside the Logseq graph,
 -- where the plugin sets no key and the stand-in Marksman gives LazyVim's LSP keys; the outline
--- keys replace LazyVim's keys on purpose.
+-- keys replace LazyVim's keys on purpose, and `gx` extends Neovim's own `gx` on purpose.
 -- LazyVim sets its LSP keys after the client attaches; wait for its Code Action key.
 if not vim.wait(10000, function()
   return vim.fn.maparg("<leader>ca", "n") ~= ""
 end, 50) then
   fail("LazyVim set no LSP keys in the Markdown file outside the Logseq graph, so the key check would test nothing")
 end
-local outline = { ["<Tab>"] = true, ["<S-Tab>"] = true, ["<A-j>"] = true, ["<A-k>"] = true }
+local outline = { ["<Tab>"] = true, ["<S-Tab>"] = true, ["<A-j>"] = true, ["<A-k>"] = true, gx = true }
 for action, key in pairs(require("lsg").defaults.keys) do
   if key and not outline[key] then
     local lhs = key:gsub("^<localleader>", "\\")
