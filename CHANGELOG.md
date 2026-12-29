@@ -9,9 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.209](https://github.com/codekiln/logseq-gardener/compare/v0.0.208...v0.0.209) - 2026-12-29
 
-### Fixed
-
-- *(docs)* catch a journal entry that a merge copied (#1708)
+- No changes for people who use `lsg`; the developers changed only how `lsg` is built and tested
 
 ## [0.0.208](https://github.com/codekiln/logseq-gardener/compare/v0.0.207...v0.0.208) - 2026-12-29
 
