@@ -176,6 +176,17 @@ https://codekiln.github.io/logseq-gardener/lsg/Keymap/
 	says how to let it through in Ghostty.
 	Name in |lsg-option-keys|: `link_shift_click`.
 
+                                    *lsg-<Space>u[* *lsg-keys.toggle_brackets*
+<Space>u[
+	Hides or shows the `[[` and `]]` around page links, as Logseq's
+	`mod+c mod+b` does. The line under the cursor shows them, so you edit
+	a link as written, and the file doesn't change. Each graph starts the
+	way `:ui/show-brackets?` in its `logseq/config.edn` says, with the
+	brackets showing unless it is `false`.
+	Remember it: `[` for the brackets themselves. It sits in LazyVim's
+	`<Space>u` group of switches.
+	Name in |lsg-option-keys|: `toggle_brackets`.
+
                                       *lsg-<Space>uB* *lsg-keys.toggle_winbar*
 <Space>uB
 	Turns off, or back on, the page's full name on the window's top line.
@@ -785,6 +796,17 @@ picker_names
 	them, and the quickfix list gets the names only when your config
 	leaves `'quickfixtextfunc'` empty. `<Space>uR`, R for rows, turns it
 	off and on.
+
+                                                    *lsg-option-show_brackets*
+show_brackets
+	Show the `[[` and `]]` around page links. Unset, each graph follows
+	`:ui/show-brackets?` in its `logseq/config.edn`, as Logseq does: the
+	brackets show unless the graph sets it to `false`. Hidden brackets
+	still show on the line under the cursor, so you edit a link as
+	written, and the file doesn't change. With render-markdown.nvim, the
+	plugin has render-markdown draw a page link as Logseq does, without
+	its link icon. `<Space>u[`, `[` for the brackets, hides and shows
+	them.
 
                                                      *lsg-option-start_screen*
 start_screen

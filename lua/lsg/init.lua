@@ -87,6 +87,8 @@ M.defaults = {
     toggle_block_gaps = "<leader>uW",
     -- O for outline, as in `iO`: document mode hides the outline's bullets, as Logseq's `t d` does.
     toggle_document_mode = "<leader>uO",
+    -- [ for the brackets: the `[[` and `]]` around page links, as Logseq's `mod+c mod+b` does.
+    toggle_brackets = "<leader>u[",
     image = "<localleader>i",
     cards = "<localleader>f",
     -- v: view the page in a browser.
@@ -113,6 +115,11 @@ M.defaults = {
   -- and Shift+Enter starts a new block, unless `:shortcut/doc-mode-enter-for-new-block? true` is
   -- set in `logseq/config.edn`.
   document_mode = false,
+  -- Show the `[[` and `]]` around page links. Unset, follow `:ui/show-brackets?` in the graph's
+  -- `logseq/config.edn`, which shows them unless it is `false`, as Logseq does. Hidden brackets
+  -- show on the cursor's line, and the file doesn't change.
+  ---@type boolean?
+  show_brackets = nil,
   -- Show the count of pages under a namespace page on its first line, and, on a line above each
   -- block that other blocks reference, how many blocks reference it.
   codelens = true,
@@ -233,6 +240,7 @@ function M.setup(opts)
         require("lsg.embed").attach(client, args.buf)
         require("lsg.gaps").attach(args.buf)
         require("lsg.document").attach(args.buf)
+        require("lsg.brackets").attach(args.buf)
         require("lsg.format").attach(client, args.buf, M.config)
         require("lsg.winbar").attach(client, args.buf)
         require("lsg.picker").attach(client, args.buf)

@@ -15,6 +15,16 @@ M.toggles = {
       require("lsg.gaps").set(on)
     end,
   },
+  lsg_brackets = {
+    name = "Brackets Around Page Links",
+    action = "toggle_brackets",
+    get = function()
+      return not require("lsg.brackets").hidden(vim.api.nvim_get_current_buf())
+    end,
+    set = function(on)
+      require("lsg.brackets").set(on)
+    end,
+  },
   lsg_codelens = {
     name = "Page and Reference Counts",
     action = "toggle_codelens",
