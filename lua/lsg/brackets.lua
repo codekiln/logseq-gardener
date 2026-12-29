@@ -133,7 +133,10 @@ end
 -- buffer. Without render-markdown.nvim, before it reads the buffer, or with its wiki links turned
 -- off, this does nothing.
 ---@param buf integer
----@param redraw? boolean draw again even when the settings were already set, as after the switch
+-- render-markdown.nvim draws with the new settings at its next update, such as when the cursor
+-- moves. Only the switch asks it to draw at once: asking while the buffer opens reopened the folds
+-- the plugin had just closed over `collapsed:: true` blocks.
+---@param redraw? boolean draw at once, as after the switch
 local function markdown_links(buf, redraw)
   local ok, state = pcall(require, "render-markdown.state")
   local config = ok and type(state.get_config) == "function" and state.get_config(buf)
@@ -144,7 +147,8 @@ local function markdown_links(buf, redraw)
   if wiki.body ~= markdown_link_text then
     wiki.icon = ""
     wiki.body = markdown_link_text
-  elseif not redraw then
+  end
+  if not redraw then
     return
   end
   pcall(function()
