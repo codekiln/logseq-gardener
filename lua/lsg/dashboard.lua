@@ -68,6 +68,12 @@ function M.journal()
   end)
 end
 
+function M.home()
+  M.with_client(function(client)
+    require("lsg.home").open(client)
+  end)
+end
+
 function M.page()
   M.with_client(function(client)
     require("lsg.commands").page(nil, client)
@@ -96,7 +102,7 @@ function M.name(root, file)
 end
 
 -- The dashboard's section for the garden, or nil outside a garden or with `start_screen = false`.
--- With "journal" it shows only that today's journal is opening. snacks.nvim calls it each time it draws the dashboard.
+-- With "journal" or "home" it shows only that today's journal or the home page is opening. snacks.nvim calls it each time it draws the dashboard.
 ---@return snacks.dashboard.Section?
 function M.section()
   local root = M.root()
@@ -108,6 +114,9 @@ function M.section()
   if screen == "journal" then
     -- Today's journal replaces the dashboard once the garden's server is ready.
     return { title = title, padding = 1, { icon = "\u{f073} ", key = "t", desc = "Opening today's journal…", action = M.journal } }
+  end
+  if screen == "home" then
+    return { title = title, padding = 1, { icon = "\u{f015} ", key = "h", desc = "Opening the home page…", action = M.home } }
   end
   local recent = { title = "Recent pages", indent = 2, padding = 1 }
   local dashboard = package.loaded["snacks.dashboard"] or (Snacks and Snacks.dashboard)
@@ -128,6 +137,7 @@ function M.section()
       title = title,
       padding = 1,
       { icon = "\u{f073} ", key = "t", desc = "Today's journal", action = M.journal },
+      { icon = "\u{f015} ", key = "h", desc = "Home page", action = M.home },
       { icon = "\u{f002} ", key = "a", desc = "All pages", action = M.page },
       { icon = "\u{f24d} ", key = "F", desc = "Review flashcards", action = M.cards },
       { icon = "\u{f02d} ", key = "b", desc = "The LazyVim Logseq book", action = M.book },
@@ -161,20 +171,25 @@ function M.extend(opts)
 end
 
 -- With `start_screen = "journal"`, opens today's journal when Neovim starts with no file inside a
--- garden, as Logseq opens a graph on today's journal.
+-- garden, and with `"home"` the garden's home page, as Logseq opens a graph on its home page.
 function M.setup()
   vim.api.nvim_create_autocmd("VimEnter", {
     group = require("lsg").group,
     once = true,
     callback = function()
-      if start_screen() ~= "journal" or vim.fn.argc(-1) > 0 or vim.api.nvim_buf_get_name(0) ~= "" then
+      local screen = start_screen()
+      if (screen ~= "journal" and screen ~= "home") or vim.fn.argc(-1) > 0 or vim.api.nvim_buf_get_name(0) ~= "" then
         return
       end
       if vim.api.nvim_buf_line_count(0) > 1 or vim.api.nvim_buf_get_lines(0, 0, 1, false)[1] ~= "" then
         return
       end
       if M.root() then
-        M.journal()
+        if screen == "home" then
+          M.home()
+        else
+          M.journal()
+        end
       end
     end,
   })

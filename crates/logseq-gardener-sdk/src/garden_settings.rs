@@ -59,6 +59,9 @@ pub struct GardenSettings {
     pub journal_file_name_format: String,
     /// `:ui/show-brackets?`: page references show `[[` and `]]` unless this is `false`.
     pub show_brackets: bool,
+    /// `:default-home {:page …}`: the page Logseq's `g h` opens in place of the Journals
+    /// view. `None` when unset or blank.
+    pub home_page: Option<String>,
     /// `:default-home {:sidebar …}`: the right sidebar's cards on a reader's first visit.
     pub sidebar: Vec<String>,
     /// `:graph/settings`: which pages the graph view draws at first.
@@ -156,6 +159,7 @@ impl Default for GardenSettings {
             journal_title_format: DEFAULT_TITLE_FORMAT.to_owned(),
             journal_file_name_format: DEFAULT_FILE_NAME_FORMAT.to_owned(),
             show_brackets: true,
+            home_page: None,
             sidebar: Vec::new(),
             graph: GraphSettings::default(),
             forces: ForceSettings::default(),
@@ -433,6 +437,14 @@ impl GardenSettings {
                         continue;
                     };
                     for (key, value) in entries {
+                        if matches!(key, Form::Atom(ref k) if k == ":page") {
+                            // Logseq ignores a page that is not a string or is blank.
+                            if let Form::Str(name) = value {
+                                settings.home_page =
+                                    (!name.trim().is_empty()).then(|| name.trim().to_owned());
+                            }
+                            continue;
+                        }
                         if !matches!(key, Form::Atom(ref k) if k == ":sidebar") {
                             continue;
                         }
@@ -1399,11 +1411,26 @@ mod tests {
     }
 
     #[test]
+    fn reads_the_default_home_page_and_leaves_out_a_blank_one() {
+        let (settings, _) = GardenSettings::parse(r#"{:default-home {:page " lsg "}}"#);
+        assert_eq!(settings.home_page.as_deref(), Some("lsg"));
+        for text in [
+            r#"{:default-home {:page ""}}"#,
+            r#"{:default-home {:page 1}}"#,
+            r#"{:default-home {}}"#,
+            "{}",
+        ] {
+            assert_eq!(GardenSettings::parse(text).0.home_page, None, "{text}");
+        }
+    }
+
+    #[test]
     fn reads_default_sidebar_as_string_or_vector() {
         let (settings, diagnostics) =
             GardenSettings::parse(r#"{:default-home {:page "x" :sidebar ["Contents" "tmux"]}}"#);
         assert!(diagnostics.is_empty());
         assert_eq!(settings.sidebar, ["Contents", "tmux"]);
+        assert_eq!(settings.home_page.as_deref(), Some("x"));
         let (settings, _) = GardenSettings::parse(r#"{:default-home {:sidebar "Contents"}}"#);
         assert_eq!(settings.sidebar, ["Contents"]);
         assert!(

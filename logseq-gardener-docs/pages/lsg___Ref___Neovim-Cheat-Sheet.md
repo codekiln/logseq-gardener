@@ -39,6 +39,9 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Tutorial/Neovim/L
 		  | Pick a page this page links to or a page that links to it | [`\g`]([[lsg/Keymap/Backslash-g]]), g for graph, and [`\G`]([[lsg/Keymap/Backslash-Shift-g]]) to add journals | Page graph in the right sidebar |
 		  | Open a favorite page, or add this page to the favorites or remove it | [`\F`]([[lsg/Keymap/Backslash-Shift-f]]), F for favorites; Enter on the first row adds or removes the page | Favorites in the left sidebar, and `mod+shift+f` |
 		  | Copy this page's full name | [`\yp`]([[lsg/Keymap/Backslash-yp]]), yank page | |
+		  | Copy the full path of this page's file | [`\yf`]([[lsg/Keymap/Backslash-yf]]), yank file | Copy file path, a command with no key |
+		  | Open this page's file in the app your system uses for it | [`\o`]([[lsg/Keymap/Backslash-o]]), o for open | `mod+d mod+a` |
+		  | Show this page's file in its folder | [`\O`]([[lsg/Keymap/Backslash-Shift-o]]), the bigger open | `mod+d mod+i` |
 		  | Turn the page's name on the window's top line off or on | [`<Space>uB`]([[lsg/Keymap/Space-u-Shift-b]]), B for breadcrumb | Page title |
 		  | Draw an empty line between blocks, or remove it | [`<Space>uW`]([[lsg/Keymap/Space-u-Shift-w]]), W for whitespace | The space Logseq draws between blocks |
 		  | Hide the bullets so the page reads as prose, or show them | [`<Space>uO`]([[lsg/Keymap/Space-u-Shift-o]]), O for outline | Document mode, `t d` |
@@ -69,10 +72,11 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Tutorial/Neovim/L
 		- | Task | LazyVim | In Logseq |
 		  | --- | --- | --- |
 		  | Open today's journal | [`\jj`]([[lsg/Keymap/Backslash-jj]]) | Journals |
-		  | Start in your graph | `nvim` with no file in the graph's folder, then `t` today's journal, `a` all pages, `F` flashcards, `b` the book, or a number for a recent page | Logseq opens a graph on Journals |
+		  | Start in your graph | `nvim` with no file in the graph's folder, then `t` today's journal, `h` the home page, `a` all pages, `F` flashcards, `b` the book, or a number for a recent page | Logseq opens a graph on its home page, Journals unless `:default-home` names a page |
 		  | Open tomorrow's or yesterday's journal | [`\jt`]([[lsg/Keymap/Backslash-jt]]), [`\jy`]([[lsg/Keymap/Backslash-jy]]) | |
 		  | Open a date's journal | `:Lsg journal 2026-01-04` | |
 		  | Read and write today's journal and the ones before it, one after another | [`\ja`]([[lsg/Keymap/Backslash-ja]]), `:Lsg journals` | Journals |
+		  | Open the graph's home page, with its sidebar pages on the right | [`\~`]([[lsg/Keymap/Backslash-Tilde]]), `:Lsg home` | `g h` |
 		  | List the tasks scheduled or due in the coming days | [`\js`]([[lsg/Keymap/Backslash-js]]), `:Lsg scheduled` | "SCHEDULED AND DEADLINE" on today's journal |
 		  | List the results of the queries below today's journal, NOW and NEXT in a new graph | [`\jn`]([[lsg/Keymap/Backslash-jn]]), `:Lsg now` | The `:default-queries` below today's journal |
 		  | Next or previous day | [`]j`]([[lsg/Keymap/RightBracket-j]]) and [`[j`]([[lsg/Keymap/LeftBracket-j]]) | `g n` and `g p` |

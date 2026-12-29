@@ -416,6 +416,25 @@ local function place_at(bufnr, line)
   end
 end
 
+-- The place of the line under the cursor in the Journals view `bufnr`, shown in the current window,
+-- or nil on a line that opens nothing, such as a heading or a blank line.
+---@param bufnr integer
+function M.place_under_cursor(bufnr)
+  return views[bufnr] and place_at(bufnr, vim.api.nvim_win_get_cursor(0)[1]) or nil
+end
+
+-- The file of the line under the cursor in the Journals view: its journal's file, or for a linked
+-- reference the referencing page's file. Nil off the view, or on a journal with no file.
+---@param bufnr integer
+---@return string?
+function M.file_at(bufnr)
+  local place = M.place_under_cursor(bufnr)
+  if not place or (place.journal and not place.journal.exists and not place.uri) then
+    return nil
+  end
+  return vim.uri_to_fname(place.uri or place.journal.uri)
+end
+
 -- Open the place of the line under the cursor: the journal or the referencing page, at that
 -- line. A journal with no file opens as `\jj` opens one, with the graph's template.
 function M.follow()
@@ -519,8 +538,9 @@ vim.api.nvim_set_decoration_provider(guides, {
 })
 
 -- Open the Journals view of the buffer's Logseq graph in the current window.
-function M.open()
-  local client = server.client(0) or vim.lsp.get_clients({ name = server.name })[1]
+---@param client? vim.lsp.Client the graph's client, for a buffer no client is attached to
+function M.open(client)
+  client = client or server.client(0) or vim.lsp.get_clients({ name = server.name })[1]
   if not client then
     vim.notify("lsg lsp is not running. Open a page of a Logseq graph first.", vim.log.levels.WARN)
     return

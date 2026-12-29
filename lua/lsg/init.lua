@@ -22,6 +22,9 @@ M.defaults = {
     -- a for all: Logseq's Journals view, which Logseq calls all journals, with today's journal and
     -- the ones before it one after another.
     journals = "<localleader>ja",
+    -- ~ for home, as `~` is the home folder in a shell: Logseq's `g h`, which opens the page
+    -- `:default-home` names in `logseq/config.edn`, or the Journals view when it names none.
+    home = "<localleader>~",
     journal_next = "]j",
     journal_previous = "[j",
     page = "<localleader>p",
@@ -42,6 +45,12 @@ M.defaults = {
     embed = "<localleader>ye",
     -- p for page: copies the page's full name.
     name = "<localleader>yp",
+    -- f for file: copies the full path of the page's file.
+    path = "<localleader>yf",
+    -- o for open: the page's file in the app the system uses for it, as Logseq's `mod+d mod+a`.
+    -- O, the bigger open: the folder around the file, as Logseq's `mod+d mod+i`.
+    open_file = "<localleader>o",
+    open_folder = "<localleader>O",
     -- r: replace the block reference under the cursor, with the block's text or an embed.
     replace_text = "<localleader>rt",
     replace_embed = "<localleader>re",
@@ -180,9 +189,10 @@ M.defaults = {
   exclude_markdown_tools = true,
   -- What Neovim shows when it starts with no file inside a Logseq garden. "dashboard" adds the
   -- garden's entry points to LazyVim's dashboard: today's journal, a page, flashcards, the book and
-  -- recent pages. "journal" opens today's journal in its place, as Logseq does. `false` leaves the
-  -- dashboard as LazyVim draws it.
-  ---@type "dashboard"|"journal"|false
+  -- recent pages. "journal" opens today's journal in its place. "home" opens the graph's home page,
+  -- as Logseq opens a graph: the page `:default-home` names, or the Journals view. `false` leaves
+  -- the dashboard as LazyVim draws it.
+  ---@type "dashboard"|"journal"|"home"|false
   start_screen = "dashboard",
 }
 
