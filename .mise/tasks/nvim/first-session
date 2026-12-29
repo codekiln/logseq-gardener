@@ -1169,7 +1169,42 @@ shot 09-6-by-name
 send q
 sleep 0.5
 on_page "$today.md"
-# Step 7: the lesson's own questions are cards.
+# Step 7: P previews the deck though nothing is due, S shuffles and unshuffles, n moves to the
+# cloze card, R resets it, and P again reviews it as due.
+type_text ':Lsg cards [[LazyVim]]'; send Enter
+await "No cards due in [[LazyVim]]."
+await "P Preview"
+send P
+await "Flashcards: [[LazyVim]] · preview 1/2"
+await "Which keymap marks a task done in one press?"
+await "n Next"
+shot 09-7-preview
+send s
+await "s Hide answers"
+send s
+await "s Show answers"
+send S
+await "preview 1/2 · shuffled"
+send S
+send n
+await "Flashcards: [[LazyVim]] · preview 2/2"
+send R
+await "Reset: this card is due now."
+shot 09-7-reset
+sleep 0.5
+grep -qF $'\t  card-repeats:: 0' "$journal" || fail "R left no card-repeats:: 0 in the journal"
+send P
+await "Flashcards: [[LazyVim]] · 1 due"
+send s
+await "s Show clozes"
+send s
+await "r Remembered"
+send r
+await "Congrats, you've reviewed all the cards for this query, see you next time!"
+send q
+sleep 0.5
+on_page "$today.md"
+# Step 8: the lesson's own questions are cards.
 send C-w l
 on_page "$lesson09"
 send G; sleep 0.5; send k; sleep 0.5
@@ -1179,7 +1214,7 @@ on_page "$today.md"
 tail -n 18 "$journal" | grep -v 'card-' > "$work/journal-end"
 want_end=$'- {{query (task LATER NOW)}}\n- Keymaps to remember in [[LazyVim]]\n\t- Which keymap marks a task done in one press? #card\n\t\t- `\\d`, for **d**one\n\t- `\\t` makes a block a {{cloze task}} #card\n- {{cards [[LazyVim]]}}'
 [ "$(tail -n 6 "$work/journal-end")" = "$want_end" ] || fail "the journal ends with: $(cat "$work/journal-end")"
-echo "lesson 09: #card, {{cloze}}, {{cards}}, \\f with s, r and f, the card- lines, :Lsg cards and the book's own cards all work"
+echo "lesson 09: #card, {{cloze}}, {{cards}}, \\f with s, r and f, the card- lines, :Lsg cards, P, S, n and R, and the book's own cards all work"
 
 # The end of lesson 09: :edit! opens lesson 10 in the lesson's window, beside today's journal.
 lesson10=lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___10-Tend-the-Garden.md

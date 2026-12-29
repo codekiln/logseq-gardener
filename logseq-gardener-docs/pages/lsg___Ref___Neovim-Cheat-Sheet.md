@@ -147,6 +147,9 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Tutorial/Neovim/L
 		  | Review one deck, or every card | `:Lsg cards [[deck]]`, `:Lsg cards All` | Switch to |
 		  | Show the answer, then the clozes | `s` | `s` |
 		  | Score Forgotten, Took a while, Remembered | `f`, `t`, `r` | `f`, `t`, `r` |
+		  | Preview every card of the deck, due or not, and go to the next one | `P`, then `n` | Toggle preview mode, then `n` |
+		  | Reset a card's schedule in a preview | `R` | Reset |
+		  | Shuffle the cards still to come | `S` | Toggle random mode |
 		  | Close the review | `q` | `Esc` |
 		- Each score writes the same `card-*` lines Logseq writes. [[lsg/How-To/Review-Flashcards-in-Neovim]] shows how to check them.
 	- ## Find problems

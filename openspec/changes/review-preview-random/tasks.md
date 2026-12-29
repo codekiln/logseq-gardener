@@ -13,10 +13,10 @@
 
 - [x] 3.1 Add `P`, `n` and `R` for preview mode and `S` for random mode to the review window, with the title and footer for each mode
 - [x] 3.2 Test both modes and Reset in `tests/nvim/cards.lua`
-- [ ] 3.3 Try both modes on a copy of a real garden with `mise run nvim:try`
+- [x] 3.3 Try both modes on a copy of a real garden with `mise run nvim:try`
 
 ## 4. Docs
 
-- [ ] 4.1 Update the Flashcards audit row, its Learn it link, and delete its gap row
-- [ ] 4.2 Update lesson 09, checked against the Feedback Ledger and `book-style.md`
-- [ ] 4.3 Update `lsg/How-To/Review-Flashcards-in-Neovim`, `doc/lsg.txt` and the docs journal
+- [x] 4.1 Update the Flashcards audit row, its Learn it link, and delete its gap row
+- [x] 4.2 Update lesson 09, checked against the Feedback Ledger and `book-style.md`
+- [x] 4.3 Update `lsg/How-To/Review-Flashcards-in-Neovim`, `doc/lsg.txt` and the docs journal
