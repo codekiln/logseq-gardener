@@ -28,7 +28,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				  ```
 				- In Neovim, run `:vertical Lsg tutorial 10` (logseq-gardener), then `:setlocal winfixbuf` (Neovim), then press `Ctrl-w h` (Vim) and [`\jj`]([[lsg/Keymap/Backslash-jj]]) (logseq-gardener) to open today's journal.
 		- ### 1. Rename a page
-			- A page's name is the guess you made on the day you first linked it, and some guesses don't last. Rename the person's page you started in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/06-Link-the-Things-You-Keep]]: give it the person's full name, or fix a spelling. If the name is right as it is, add something to it anyway, such as a surname, and rename it back at the end of the lesson. In the practice graph, Sam has told you their full surname, so `Person/Sam-Rivera` becomes `Person/Sam-Rivera-Diaz`.
+			- You choose a page's name on the day you first link it, and sometimes a better name turns up later. Rename the person's page you started in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/06-Link-the-Things-You-Keep]]: give it the person's full name, or fix a spelling. If the name is right as it is, add something to it anyway, such as a surname, and rename it back at the end of the lesson. In the practice graph, Sam has told you their full surname, so `Person/Sam-Rivera` becomes `Person/Sam-Rivera-Diaz`.
 			- Press `gg` (Vim) to go to the top of the journal, type `/Person\/` and press Enter (Vim). The cursor goes to the first link to a page under `Person/`, in the block you wrote in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/06-Link-the-Things-You-Keep]]. If your journal links another person first, press `n` (Vim) until the cursor reaches the person whose page you made. If today's journal has no link to the person, press `G`, `o`, and type `Talk to [[Person/` and their name, then `Esc`:
 				- ```text
 				  - Plan the next step for [[lsg]] with [[Person/Sam-Rivera]]
@@ -88,4 +88,4 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			- How do you see which files a rename would change, without changing them? #card
 			  collapsed:: true
 				- Run `lsg rename --dry-run OLD NEW` in a terminal in your graph's folder, which `Ctrl-/` (LazyVim) opens.
-		- This is the last lesson of the book. Keep [[lsg/Ref/Neovim-Cheat-Sheet]] open beside Neovim while the keymaps settle in, and review the book's deck with `\f` when its cards come due. [[lsg/Ref/Logseq-Desktop-in-Neovim]] lists what else Logseq's app does and how to do each thing in Neovim.
+		- This is the last lesson of the book. Keep [[lsg/Ref/Neovim-Cheat-Sheet]] open beside Neovim while you're still learning the keymaps, and review the book's deck with `\f` when its cards come due. [[lsg/Ref/Logseq-Desktop-in-Neovim]] lists what else Logseq's app does and how to do each thing in Neovim.

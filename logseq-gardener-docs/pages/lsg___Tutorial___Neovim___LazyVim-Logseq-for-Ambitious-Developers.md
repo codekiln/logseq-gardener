@@ -71,7 +71,7 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Ref/Neovim-Cheat-
 			- LazyVim's own keymaps work in a graph as they do in code: [`gd`]([[lsg/Keymap/gd]]) goes to a definition, [`K`]([[lsg/Keymap/Shift-k]]) shows what is under the cursor, [`gr`]([[lsg/Keymap/gr]]) lists references and [`<Space>cr`]([[lsg/Keymap/Space-cr]]) renames. A link's page is its definition.
 			- logseq-gardener's keymaps start with `\`, LazyVim's [[lsg/Local-Leader]], which starts the keymaps of one kind of file. In a Logseq graph, `\` opens a menu named `logseq` that lists them: journals under `\j`, pages under [`\p`]([[lsg/Keymap/Backslash-p]]), tasks under [`\t`]([[lsg/Keymap/Backslash-t]]).
 			- logseq-gardener also maps Enter, [`Tab`]([[lsg/Keymap/Tab]]) and [`Shift-Tab`]([[lsg/Keymap/Shift-Tab]]) in Insert mode to do what they do in Logseq: Enter starts the next [[lsg/Block]], [`Tab`]([[lsg/Keymap/Tab]]) nests it and [`Shift-Tab`]([[lsg/Keymap/Shift-Tab]]) lifts it out.
-		- When a keymap slips your mind, press `\` and read the menu, or press [`<Space>sk`]([[lsg/Keymap/Space-sk]]) and type part of what it does. Finding it again takes a few seconds, and it sticks better than one looked up in a list.
+		- When you forget a keymap, press `\` and read the menu, or press [`<Space>sk`]([[lsg/Keymap/Space-sk]]) and type part of what it does. Finding it again takes a few seconds, and you remember it better than one you looked up in a list.
 	- ## Where This Is Checked
 		- We pressed the lessons' keymaps in LazyVim in a terminal, in a profile and graph made for the purpose, and compared the screen with the lesson. `mise run nvim:first-session` rehearses the lessons and checks what LazyVim shows and what it saves.
 	- ## Clean Up
