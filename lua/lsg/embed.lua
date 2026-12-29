@@ -1,6 +1,7 @@
--- Show each block embed's block and children under the embed, as Logseq 0.10.15 draws
--- `{{embed ((id))}}` in place. `lsg lsp` lays out the lines with its `lsg/blockEmbeds` request; the
--- plugin draws them as virtual lines, which the cursor skips and nothing writes to the file.
+-- Show what each embed holds under the embed, as Logseq 0.10.15 draws `{{embed ((id))}}` and
+-- `{{embed [[Page]]}}` in place: the embedded block and its children, or the embedded page's title
+-- and blocks. `lsg lsp` lays out the lines with its `lsg/embeds` request; the plugin draws them as
+-- virtual lines, which the cursor skips and nothing writes to the file.
 local M = {}
 
 M.ns = vim.api.nvim_create_namespace("lsg.embed")
@@ -8,7 +9,7 @@ M.ns = vim.api.nvim_create_namespace("lsg.embed")
 -- The module's own autocommands, so clearing them for a buffer leaves other modules' alone.
 local group = vim.api.nvim_create_augroup("lsg.embed", { clear = true })
 
--- What `lsg/blockEmbeds` last answered for each buffer, so turning the switch on draws at once.
+-- What `lsg/embeds` last answered for each buffer, so turning the switch on draws at once.
 local answers = {}
 -- A timer for each buffer, so a burst of typing sends one request.
 local timers = {}
@@ -18,10 +19,13 @@ local timers = {}
 local function set_highlight_groups()
   vim.api.nvim_set_hl(0, "LsgEmbedFrame", { link = "NonText", default = true })
   vim.api.nvim_set_hl(0, "LsgEmbed", { link = "LspInlayHint", default = true })
+  -- An embedded page's title, which Logseq shows as a link above the page's blocks.
+  vim.api.nvim_set_hl(0, "LsgEmbedTitle", { link = "Title", default = true })
 end
 
 local groups = {
   text = "LsgEmbed",
+  title = "LsgEmbedTitle",
   tooDeep = "DiagnosticWarn",
   more = "LsgEmbedFrame",
 }
@@ -50,8 +54,8 @@ local function reveal(buf, row, count)
 end
 
 -- Draw the buffer's embeds from the last answer: under the line of each embed and lined up with the
--- text of the block that writes it, or, with the switch off, the block's first line in grey after
--- the embed, as Neovim shows the text of a block reference.
+-- text of the block that writes it, or, with the switch off, a block embed's first line in grey after
+-- the embed, as Neovim shows the text of a block reference, and nothing for a page embed.
 ---@param buf integer
 function M.draw(buf)
   if not vim.api.nvim_buf_is_valid(buf) then
@@ -74,7 +78,7 @@ function M.draw(buf)
       end
       vim.api.nvim_buf_set_extmark(buf, M.ns, row, 0, { virt_lines = virt_lines })
       reveal(buf, row, #virt_lines)
-    elseif row < count and config.inlay_hints and embed.lines[1] and embed.lines[1].text ~= "" then
+    elseif row < count and embed.id and config.inlay_hints and embed.lines[1] and embed.lines[1].text ~= "" then
       local text = embed.lines[1].text:gsub("^#+%s+", "")
       if vim.fn.strchars(text) > FIRST_LINE then
         text = vim.fn.strcharpart(text, 0, FIRST_LINE) .. "…"
@@ -92,7 +96,7 @@ function M.fetch(buf)
     return
   end
   local tick = vim.b[buf].changedtick
-  client:request("lsg/blockEmbeds", { textDocument = { uri = vim.uri_from_bufnr(buf) } }, function(err, result)
+  client:request("lsg/embeds", { textDocument = { uri = vim.uri_from_bufnr(buf) } }, function(err, result)
     -- An answer to a request sent before a later change would draw the embeds at old lines.
     if err or not vim.api.nvim_buf_is_valid(buf) or vim.b[buf].changedtick ~= tick then
       return

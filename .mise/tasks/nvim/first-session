@@ -384,6 +384,11 @@ send k; sleep 0.5
 on_line "#card"
 [ "$(expr 'getline(".")')" = $'\t\t\t- What does `zc` change besides the window? #card' ] || fail "G and k didn't land on the zc question"
 [ "$(expr 'foldclosed(".") == line(".")')" = 1 ] || fail "the recall question under the cursor isn't folded over its answer when the page opens"
+# A folded question keeps its indent on the screen, so the indent guides and the bullet draw on
+# the indent and leave the question whole.
+for question in "- How do you open another page in the same namespace as the one you're on? #card" "- Which keymap finds a keymap by its description? #card"; do
+  grep -qF -- "$question" <<<"$(screen)" || fail "the screen doesn't draw the folded question \"$question\" whole"
+done
 send z o; sleep 1
 [ "$(expr 'foldclosed(".")')" = -1 ] || fail "zo left the answer folded"
 next_line_matches '!(*([[:space:]])collapsed::*)' || fail "zo left collapsed:: true under the question"

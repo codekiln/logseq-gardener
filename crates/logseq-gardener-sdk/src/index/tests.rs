@@ -1172,7 +1172,7 @@ fn embeds(index: &GardenIndex, file: &str) -> Vec<Vec<String>> {
     let document = index.document(path(file)).unwrap();
     let whole = SourceRange::new(0, document.source().len());
     index
-        .block_embeds(path(file), whole)
+        .embeds(path(file), whole)
         .into_iter()
         .map(|embed| {
             assert!(document.source()[embed.offset..].starts_with("{{embed"));
@@ -1250,6 +1250,67 @@ fn an_embed_inside_an_embed_shows_in_its_own_frame_until_logseq_s_depth_limit() 
     let looped = &found[1];
     assert_eq!(looped.len(), EMBED_DEPTH + 2);
     let warning = looped.last().unwrap();
+    assert!(warning.ends_with(EMBED_TOO_DEEP), "{warning}");
+    assert_eq!(warning.matches('┃').count(), EMBED_DEPTH + 1);
+}
+
+#[test]
+fn a_page_embed_shows_the_title_then_the_blocks_logseq_shows() {
+    let garden = Garden::new(&[
+        (
+            "pages/Plan.md",
+            "title:: Plan\nalias:: Schedule\ntags:: [[Work]]\n\n- Week one\n  id:: 66f1a2b0-0000-4000-8000-000000000003\n\t- Buy apples\n- Folded\n  collapsed:: true\n\t- hidden child\n- Last\n",
+        ),
+        (
+            "pages/Notes.md",
+            "- {{embed [[plan]]}}\n- {{embed [[No File]]}}\n- {{embed [[Notes]]}}\n- {{embed [[schedule]]}}\n",
+        ),
+    ]);
+    let index = garden.load();
+    // The title as the page writes it, the page properties Logseq shows as the first block
+    // without `title::`, and the blocks without `id::` and `collapsed::`, a collapsed block
+    // hiding its children. A page without a file, the page that holds the embed and an alias
+    // show only their titles, as Logseq does.
+    assert_eq!(
+        embeds(&index, "pages/Notes.md"),
+        [
+            vec![
+                "┃ Plan",
+                "┃ • alias:: Schedule",
+                "┃   tags:: [[Work]]",
+                "┃ • Week one",
+                "┃   • Buy apples",
+                "┃ • Folded",
+                "┃ • Last",
+            ],
+            vec!["┃ No File"],
+            vec!["┃ Notes"],
+            vec!["┃ schedule"],
+        ]
+    );
+    let document = index.document(path("pages/Notes.md")).unwrap();
+    let whole = SourceRange::new(0, document.source().len());
+    let views = index.embeds(path("pages/Notes.md"), whole);
+    assert_eq!(views[0].target, EmbedTarget::Page("plan".to_owned()));
+    assert_eq!(views[0].lines[0].kind, EmbedLineKind::Title);
+}
+
+#[test]
+fn a_page_embedded_inside_its_own_embed_shows_only_its_title() {
+    let garden = Garden::new(&[
+        ("pages/A.md", "- In A\n\t- {{embed [[A]]}}\n"),
+        ("pages/B.md", "- In B {{embed [[C]]}}\n"),
+        ("pages/C.md", "- In C {{embed [[B]]}}\n"),
+        ("pages/Notes.md", "- {{embed [[A]]}}\n- {{embed [[B]]}}\n"),
+    ]);
+    let index = garden.load();
+    let found = embeds(&index, "pages/Notes.md");
+    assert_eq!(
+        found[0],
+        ["┃ A", "┃ • In A", "┃   • {{embed [[A]]}}", "┃     ┃ A",]
+    );
+    // Two pages that embed each other repeat until Logseq's depth limit, as in Logseq.
+    let warning = found[1].last().unwrap();
     assert!(warning.ends_with(EMBED_TOO_DEEP), "{warning}");
     assert_eq!(warning.matches('┃').count(), EMBED_DEPTH + 1);
 }
@@ -2481,6 +2542,25 @@ fn the_now_list_leaves_a_task_inside_a_listed_task_to_its_parent() {
             s("NOW", "## NOW Plan"),
         ]
     );
+}
+
+#[test]
+fn a_journals_folder_inside_the_pages_folder_is_read_once() {
+    let garden = Garden::new(&[
+        (
+            CONFIG_PATH,
+            "{:pages-directory \"notes\" :journals-directory \"notes/daily\"}\n",
+        ),
+        ("notes/Fruit.md", "- [[Jan 2nd, 2026]]\n"),
+        ("notes/daily/2026_01_02.md", "- [[Fruit]]\n"),
+    ]);
+    let index = garden.load();
+    assert_eq!(index.len(), 2);
+    assert_eq!(
+        index.page_id("Jan 2nd, 2026"),
+        PageId::Document("notes/daily/2026_01_02.md".into())
+    );
+    assert_eq!(index.occurrences_of_page(&index.page_id("Fruit")).len(), 1);
 }
 
 /// The Journals view's titles and whether more follow, and each journal's referencing paths.

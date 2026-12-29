@@ -38,7 +38,7 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Tutorial/Neovim/L
 		  | Pick this page's parent or a page under it | [`\h`]([[lsg/Keymap/Backslash-h]]), h for hierarchy | Hierarchy |
 		  | Copy this page's full name | [`\yp`]([[lsg/Keymap/Backslash-yp]]), yank page | |
 		  | Turn the page's name on the window's top line off or on | [`<Space>uB`]([[lsg/Keymap/Space-u-Shift-b]]), B for breadcrumb | Page title |
-		  | Hide or show the block under each block embed | [`<Space>uM`]([[lsg/Keymap/Space-u-Shift-m]]), M for macro | |
+		  | Hide or show the block or page under each embed | [`<Space>uM`]([[lsg/Keymap/Space-u-Shift-m]]), M for macro | |
 		  | Show file paths, or page names again, in the rows of pickers and the quickfix list | [`<Space>uR`]([[lsg/Keymap/Space-u-Shift-r]]), R for rows | Page names in Linked References |
 		  | List this page's unlinked references | [`\u`]([[lsg/Keymap/Backslash-u]]), then [`]q`]([[lsg/Keymap/RightBracket-q]]) and [`[q`]([[lsg/Keymap/LeftBracket-q]]) | Unlinked references |
 		  | Open the linked page under the cursor in a split | `Ctrl-w ]` | Shift-click a link |
@@ -53,6 +53,8 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Tutorial/Neovim/L
 		  | Search this page and every page under it | [`\/`]([[lsg/Keymap/Backslash-Slash]]) | |
 		  | Search the namespace one or two levels up | `1\/`, `2\/` | |
 		  | Search a namespace by its name | `:Lsg search tuicr` | |
+		  | Search this journal's month, its year, or every journal | [`\/`]([[lsg/Keymap/Backslash-Slash]]), `1\/`, `2\/` on a journal | |
+		  | Search the journals of a month, a year or a span of dates | `:Lsg search 2026-12`, `:Lsg search 2026-11..2026-12` | |
 		- [`\/`]([[lsg/Keymap/Backslash-Slash]]) searches the file of every page in this page's [[lsg/Namespace]]: the page itself and every page under it, including a page whose file name differs from its title and the pages under a parent that has no file. To remember [`\/`]([[lsg/Keymap/Backslash-Slash]]): `/` starts a search in Vim, and `/` joins the parts of a namespaced name.
 	- ## Open journals
 		- | Task | LazyVim | In Logseq |

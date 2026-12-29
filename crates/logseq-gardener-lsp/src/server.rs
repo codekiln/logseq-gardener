@@ -6,7 +6,7 @@ use std::time::Instant;
 
 use crossbeam_channel::{Receiver, never, select};
 use logseq_gardener_sdk::index::{
-    BlockEmbedView, BlockHint, BlockLens, CONFIG_PATH, GardenIndex, IndexedDocument, QueryIndex,
+    BlockHint, BlockLens, CONFIG_PATH, EmbedView, GardenIndex, IndexedDocument, QueryIndex,
 };
 use lsp_server::{Connection, ErrorCode, Message, Notification, Request, RequestId, Response};
 use lsp_types::notification::{LogMessage, Notification as _, ShowMessage};
@@ -48,9 +48,9 @@ pub(crate) struct Server {
     /// The diagnostics last published for each open document and for each document with a
     /// published problem, by path relative to the garden root.
     pub(crate) published: BTreeMap<PathBuf, Vec<Diagnostic>>,
-    /// The inlay hints and the block embeds' lines of each open document after the last
+    /// The inlay hints and the embeds' lines of each open document after the last
     /// change to the index, by path relative to the garden root.
-    pub(crate) hints: BTreeMap<PathBuf, (Vec<BlockHint>, Vec<BlockEmbedView>)>,
+    pub(crate) hints: BTreeMap<PathBuf, (Vec<BlockHint>, Vec<EmbedView>)>,
     /// The block reference lenses of each open document after the last change to the index,
     /// by path relative to the garden root.
     pub(crate) lenses: BTreeMap<PathBuf, Vec<BlockLens>>,
@@ -99,6 +99,29 @@ impl Server {
     fn request_id(&mut self) -> RequestId {
         self.next_request += 1;
         RequestId::from(format!("lsg-{}", self.next_request))
+    }
+
+    /// Watch the note folders the settings name. `again` first stops the watchers that an
+    /// earlier call started, for when the settings move the folders.
+    pub(crate) fn start_watching(&mut self, again: bool) {
+        let sender = self.connection.sender.clone();
+        let mut send = |request: Request| {
+            let _ = sender.send(request.into());
+        };
+        if again && matches!(self.watching, Watching::Client) {
+            let request = self.request_id();
+            watch::stop(&mut send, request);
+        }
+        // Dropping the server's own watcher stops it.
+        self.watching = Watching::Nobody;
+        let request = self.request_id();
+        let folders = self.index.note_folders().clone();
+        let (watching, problem) =
+            watch::start(&self.client, &self.paths, &folders, &mut send, request);
+        self.watching = watching;
+        if let Some(problem) = problem {
+            self.log(&problem);
+        }
     }
 
     /// Read the settings and every file, reporting progress under `title`. Open buffers keep
@@ -261,20 +284,7 @@ pub fn serve(connection: Connection) -> Exit {
         load_milliseconds: milliseconds(started),
         next_request: 0,
     };
-    let request = server.request_id();
-    let sender = server.connection.sender.clone();
-    let (watching, problem) = watch::start(
-        &server.client,
-        &server.paths,
-        &mut |request: Request| {
-            let _ = sender.send(request.into());
-        },
-        request,
-    );
-    server.watching = watching;
-    if let Some(problem) = problem {
-        server.log(&problem);
-    }
+    server.start_watching(false);
     main_loop(&mut server)
 }
 
