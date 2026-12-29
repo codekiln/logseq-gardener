@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.223](https://github.com/codekiln/logseq-gardener/compare/v0.0.222...v0.0.223) - 2026-12-29
+
+### Fixed
+
+- *(nvim)* fold collapsed blocks when a picker opens as the page loads (#1803)
+- *(nvim)* draw indent guides in the Journals view as in a page (#1768) (#1793)
+
 ## [0.0.222](https://github.com/codekiln/logseq-gardener/compare/v0.0.221...v0.0.222) - 2026-12-29
 
 - Added `\F` to list the favorite pages from `:favorites` in `logseq/config.edn` and open one, with a first row that adds or removes the page you're on, as Logseq's Favorites and `mod+shift+f` do (#1795)
