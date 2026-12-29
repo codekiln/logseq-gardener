@@ -321,6 +321,52 @@ function M.targets(buf, key, before, cursor)
   return only
 end
 
+-- The `foldtext` of a Logseq graph window, which draws a closed fold at the screen columns its first
+-- line has when open. Neovim draws each tab in fold text as one space (`:help fold-foldtext`), so a
+-- block indented with tabs would start further left than its open line, while the marks other
+-- plugins draw at the open line's columns, such as LazyVim's indent guides and render-markdown's
+-- bullet, would cover its first characters.
+M.text_option = "v:lua.require'lsg.fold'.text()"
+
+-- `text` with each tab turned into the spaces it fills when the text starts at screen column `col`,
+-- and the column after it.
+local function expand_tabs(text, col)
+  local out = {}
+  for piece, tab in text:gmatch("([^\t]*)(\t?)") do
+    if piece ~= "" then
+      out[#out + 1] = piece
+      col = col + vim.fn.strdisplaywidth(piece, col)
+    end
+    if tab ~= "" then
+      local width = vim.fn.strdisplaywidth("\t", col)
+      out[#out + 1] = (" "):rep(width)
+      col = col + width
+    end
+  end
+  return table.concat(out), col
+end
+
+-- The fold's text from the server, which leaves out the block's indent and bullet, after that
+-- indent and bullet; or the fold's first line when the server gave no text.
+function M.text()
+  local line = vim.fn.getline(vim.v.foldstart)
+  local text = vim.lsp.foldtext()
+  if type(text) == "string" then
+    if text == line then
+      return (expand_tabs(line, 0))
+    end
+    text = { { text } }
+  end
+  local lead, col = expand_tabs(line:match("^%s*%- ") or line:match("^%s*"), 0)
+  local chunks = { { lead } }
+  for _, chunk in ipairs(text) do
+    local piece
+    piece, col = expand_tabs(chunk[1], col)
+    chunks[#chunks + 1] = { piece, chunk[2] }
+  end
+  return chunks
+end
+
 ---@param client vim.lsp.Client
 ---@param buf integer
 function M.attach(client, buf)
