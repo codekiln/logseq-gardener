@@ -16,8 +16,8 @@ M.defaults = {
     -- s for scheduled: the tasks scheduled or due in the coming days, as Logseq lists them on
     -- today's journal.
     scheduled = "<localleader>js",
-    -- n for NOW and NEXT: the tasks in progress and the tasks to do this week, as Logseq lists them
-    -- below today's journal.
+    -- n for NOW and NEXT: the results of the default queries Logseq shows below today's journal,
+    -- which are NOW and NEXT in a new graph.
     now_next = "<localleader>jn",
     -- a for all: Logseq's Journals view, which Logseq calls all journals, with today's journal and
     -- the ones before it one after another.
