@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.235](https://github.com/codekiln/logseq-gardener/compare/v0.0.234...v0.0.235) - 2026-12-29
+
+### Added
+
+- *(nvim)* open a PDF highlight at its page with gx (#1418) (#1885)
+
+### Fixed
+
+- *(lsp)* add the same file twice in one millisecond under the next free name (#1901) (#1902)
+
 ## [0.0.234](https://github.com/codekiln/logseq-gardener/compare/v0.0.233...v0.0.234) - 2026-12-29
 
 - Added `\R` and `:Lsg recent` to pick one of the last 15 pages you opened in a graph, by title, as Logseq's Recent list does (#1872)
