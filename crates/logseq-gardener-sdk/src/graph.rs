@@ -676,8 +676,9 @@ impl<K: Ord + Clone> GraphIndex<K> {
     /// A page's page graph, as Logseq's Page graph card builds it: the page, the pages its
     /// blocks name, the pages that name it and its tags, with the edges among them. With
     /// `journals`, journal pages that name the page are included and flagged
-    /// [`JOURNAL_ONLY`] when nothing else brings them in. A journal page's own page graph is
-    /// the same either way. Returns `None` for a page the index does not hold.
+    /// [`JOURNAL_ONLY`] when nothing else brings them in. Without `journals`, they are left
+    /// out on a journal page too, as Logseq's `get-pages-that-mentioned-page` leaves them
+    /// out. Returns `None` for a page the index does not hold.
     pub fn neighbourhood(&self, page: &K, journals: bool) -> Option<Graph<K>> {
         let centre = self.page_node(page)?;
         let mut stamp = vec![0_u8; self.nodes.len()];
@@ -701,7 +702,6 @@ impl<K: Ord + Clone> GraphIndex<K> {
         const TAG_ONLY: u8 = 4;
         const CENTRE: u8 = 5;
         let other = |mark: u8| mark == OTHER || mark == JOURNAL_MENTION;
-        let centre_journal = self.nodes[centre as usize].journal;
         let mut order = vec![centre];
         stamp[centre as usize] = CENTRE;
         for &node in &self.refs[centre as usize] {
@@ -718,7 +718,9 @@ impl<K: Ord + Clone> GraphIndex<K> {
         }
         let mut mentioned = Vec::new();
         for &node in &self.mentions[centre as usize] {
-            let journal = self.nodes[node as usize].journal && !centre_journal;
+            // Logseq's `get-pages-that-mentioned-page` leaves out every journal while Show
+            // Journals is off, on a journal page too.
+            let journal = self.nodes[node as usize].journal;
             if journal && !journals {
                 continue;
             }
@@ -1234,20 +1236,47 @@ mod tests {
         assert!(on.node("J Oct 23").unwrap().flags & JOURNAL_ONLY != 0);
         assert!(off.node("J Oct 23").is_none());
         assert_eq!(on.without_journal_only(), off);
-        // A journal page's own page graph does not depend on the switch.
-        let journal = "J Oct 23".to_owned();
-        assert_eq!(
-            graphs
-                .neighbourhood(&journal, true)
-                .unwrap()
-                .without_journal_only(),
-            graphs.neighbourhood(&journal, false).unwrap()
-        );
         let all: Vec<_> = graphs
             .neighbourhoods()
             .map(|(page, _)| page.clone())
             .collect();
         assert_eq!(all.len(), 3);
+    }
+
+    #[test]
+    fn journal_page_graph_leaves_out_journals_that_name_it_until_show_journals() {
+        let garden = Garden::new(&[
+            ("J Oct 23", "- Planned on [[J Oct 22]] with [[tmux]]\n"),
+            ("J Oct 22", "- Next [[J Oct 23]]\n"),
+            ("J Oct 21", "- See [[J Oct 22]]\n"),
+            ("tmux", "- Started [[J Oct 22]]\n"),
+        ]);
+        let index = garden.index();
+        let graphs = garden.graph_index(&index);
+        let page = "J Oct 22".to_owned();
+        let on = graphs.neighbourhood(&page, true).unwrap();
+        let off = graphs.neighbourhood(&page, false).unwrap();
+        // A journal that names the journal is left out while Show Journals is off.
+        assert!(off.node("J Oct 21").is_none());
+        assert!(on.has_edge("J Oct 21", "J Oct 22"));
+        assert!(on.node("J Oct 21").unwrap().flags & JOURNAL_ONLY != 0);
+        // A journal the page names stays, as Logseq's referenced pages keep journals.
+        assert!(off.has_edge("J Oct 22", "J Oct 23"));
+        assert!(on.node("J Oct 23").unwrap().flags & JOURNAL_ONLY == 0);
+        // A page that is not a journal and names the journal stays.
+        assert!(off.has_edge("tmux", "J Oct 22"));
+        assert_eq!(on.without_journal_only(), off);
+        // The published card and the Neovim list show the same pages.
+        let mut listed: Vec<_> = graphs
+            .page_links(&page, false)
+            .unwrap()
+            .into_iter()
+            .map(|link| link.title)
+            .collect();
+        listed.sort_unstable();
+        let mut drawn: Vec<_> = off.nodes[1..].iter().map(|n| n.title.clone()).collect();
+        drawn.sort_unstable();
+        assert_eq!(listed, drawn);
     }
 
     #[test]
