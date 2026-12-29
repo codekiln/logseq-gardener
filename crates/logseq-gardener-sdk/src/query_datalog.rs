@@ -107,6 +107,14 @@ enum Target {
     Lit(Value),
 }
 
+/// A `clojure.string` test a clause may call.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum TextTest {
+    Includes,
+    StartsWith,
+    EndsWith,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 enum Clause {
     Data {
@@ -114,11 +122,88 @@ enum Clause {
         attribute: Attribute,
         target: Target,
     },
-    /// `[(get a b) ?out]`, with an optional default as the third argument.
-    Bind(Vec<Operand>, usize),
-    /// `[(contains? a b)]`, `[(= a b)]`, `[(< a b)]` and the like.
+    /// `[(get a b) ?out]`, with an optional default as the third argument, or
+    /// `[(str a) ?out]`.
+    Bind(Builtin, Vec<Operand>, usize),
+    /// `[(contains? a b)]`, `[(= a b)]`, `[(< a b)]`, `[(get m k)]` and the like.
     Predicate(Builtin, Vec<Operand>),
+    /// `[(clojure.string/includes? a b)]` and the like.
+    Text(TextTest, Vec<Operand>),
+    /// `[(missing? $ ?e :attribute)]`.
+    Missing(usize, Attribute),
+    /// `(or …)`, `(or-join …)` and a rule call: each branch is a conjunction.
+    Or(Vec<Vec<Clause>>),
+    /// `(not …)` and `(not-join …)`. `origin` is a slot of the engine's own that numbers
+    /// each binding while the clauses inside run.
+    Not { clauses: Vec<Clause>, origin: usize },
 }
+
+/// A rule: its name, its head's variables and its body.
+#[derive(Clone, Debug)]
+struct Rule {
+    name: String,
+    params: Vec<String>,
+    body: Vec<Form>,
+    /// A rule of Logseq's own, whose offsets point into [`BUILT_IN_RULES`], not the query.
+    built_in: bool,
+}
+
+/// Logseq 0.10.15's query rules, which Logseq adds to a query whose `:where` names one
+/// (<https://github.com/logseq/logseq/blob/0.10.15/deps/db/src/logseq/db/rules.cljc#L68-L159>,
+/// <https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/db/query_custom.cljs#L25-L57>).
+const BUILT_IN_RULES: &str = r#"[
+[(page-property ?p ?key ?val)
+ [?p :block/name]
+ [?p :block/properties ?prop]
+ [(get ?prop ?key) ?v]
+ (or [(= ?v ?val)] [(contains? ?v ?val)])]
+[(has-page-property ?p ?key)
+ [?p :block/name]
+ [?p :block/properties ?prop]
+ [(get ?prop ?key)]]
+[(task ?b ?markers)
+ [?b :block/marker ?marker]
+ [(contains? ?markers ?marker)]]
+[(priority ?b ?priorities)
+ [?b :block/priority ?priority]
+ [(contains? ?priorities ?priority)]]
+[(page-tags ?p ?tags)
+ [?p :block/tags ?t]
+ [?t :block/name ?tag]
+ [(contains? ?tags ?tag)]]
+[(all-page-tags ?p)
+ [_ :block/tags ?p]]
+[(between ?b ?start ?end)
+ [?b :block/page ?p]
+ [?p :block/journal? true]
+ [?p :block/journal-day ?d]
+ [(>= ?d ?start)]
+ [(<= ?d ?end)]]
+[(has-property ?b ?prop)
+ [?b :block/properties ?bp]
+ [(missing? $ ?b :block/name)]
+ [(get ?bp ?prop)]]
+[(block-content ?b ?query)
+ [?b :block/content ?content]
+ [(clojure.string/includes? ?content ?query)]]
+[(page ?b ?page-name)
+ [?b :block/page ?bp]
+ [?bp :block/name ?page-name]]
+[(namespace ?p ?namespace)
+ [?p :block/namespace ?parent]
+ [?parent :block/name ?namespace]]
+[(property ?b ?key ?val)
+ [?b :block/properties ?prop]
+ [(missing? $ ?b :block/name)]
+ [(get ?prop ?key) ?v]
+ [(str ?val) ?str-val]
+ (or [(= ?v ?val)]
+     [(contains? ?v ?val)]
+     [(contains? ?v ?str-val)])]
+[(page-ref ?b ?page-name)
+ [?b :block/path-refs ?br]
+ [?br :block/name ?page-name]]
+]"#;
 
 /// A query in the subset, ready to run.
 #[derive(Clone, Debug, PartialEq)]
@@ -130,6 +215,8 @@ pub struct DatalogQuery {
     find: usize,
     /// The slots `:in $ ?a …` names, in order.
     inputs: Vec<usize>,
+    /// The position in `:inputs` of the value `%` names, when `:inputs` holds it.
+    rules_input: Option<usize>,
     /// The first block attribute a pattern reads, as written.
     block_attribute: Option<String>,
 }
@@ -237,6 +324,12 @@ struct Reading {
     variables: Vec<String>,
     /// Whether a clause read so far binds each slot.
     bound: Vec<bool>,
+    /// The rules the query may call.
+    rules: Vec<Rule>,
+    /// The rules being expanded, innermost last, to find a rule that calls itself.
+    expanding: Vec<String>,
+    /// How many names the engine has made, to make each new one different.
+    made: usize,
 }
 
 impl Reading {
@@ -253,6 +346,24 @@ impl Reading {
         })
     }
 
+    fn is_bound(&self, name: &str) -> bool {
+        self.slot(name).is_some_and(|slot| self.bound[slot])
+    }
+
+    /// A name no query can write, from `base`: a symbol the reader reads never holds a
+    /// space.
+    fn made_name(&mut self, base: &str) -> String {
+        self.made += 1;
+        format!("{base} {}", self.made)
+    }
+
+    /// Which slots are bound, as long as the slot list is now.
+    fn bound_now(&self, before: &[bool]) -> Vec<bool> {
+        let mut bound = before.to_vec();
+        bound.resize(self.variables.len(), false);
+        bound
+    }
+
     fn operand(&self, form: &Form) -> Result<Operand, QueryError> {
         if let Some(name) = is_variable(form) {
             return match self.slot(name) {
@@ -264,9 +375,217 @@ impl Reading {
     }
 }
 
+/// The variables a form names, `?x` and the like.
+fn variables_in(form: &Form, out: &mut BTreeSet<String>) {
+    match &form.kind {
+        FormKind::Symbol(_) => {
+            if let Some(name) = is_variable(form) {
+                out.insert(name.to_owned());
+            }
+        }
+        FormKind::Vector(items) | FormKind::List(items) | FormKind::Set(items) => {
+            for item in items {
+                variables_in(item, out);
+            }
+        }
+        FormKind::Map(pairs) => {
+            for (key, value) in pairs {
+                variables_in(key, out);
+                variables_in(value, out);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// The symbols in vectors and lists of `forms`, as Clojure's `flatten` reaches them, which
+/// is how Logseq's `find-rules-in-where` finds the rules a query names
+/// (<https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/util/datalog.cljc#L4-L13>).
+fn symbols_in(forms: &[Form], out: &mut BTreeSet<String>) {
+    for form in forms {
+        match &form.kind {
+            FormKind::Symbol(name) => {
+                out.insert(name.clone());
+            }
+            FormKind::Vector(items) | FormKind::List(items) => symbols_in(items, out),
+            _ => {}
+        }
+    }
+}
+
+/// `form` with each symbol `names` holds replaced by its form.
+fn substitute(form: &Form, names: &HashMap<String, Form>) -> Form {
+    let kind = match &form.kind {
+        FormKind::Symbol(name) => match names.get(name) {
+            Some(replacement) => return replacement.clone(),
+            None => form.kind.clone(),
+        },
+        FormKind::Vector(items) => {
+            FormKind::Vector(items.iter().map(|f| substitute(f, names)).collect())
+        }
+        FormKind::List(items) => {
+            FormKind::List(items.iter().map(|f| substitute(f, names)).collect())
+        }
+        FormKind::Set(items) => FormKind::Set(items.iter().map(|f| substitute(f, names)).collect()),
+        FormKind::Map(pairs) => FormKind::Map(
+            pairs
+                .iter()
+                .map(|(k, v)| (substitute(k, names), substitute(v, names)))
+                .collect(),
+        ),
+        other => other.clone(),
+    };
+    Form {
+        offset: form.offset,
+        end: form.end,
+        kind,
+    }
+}
+
+/// `form` with every offset moved to `at`, for a built-in rule's body, whose offsets point
+/// into another text.
+fn relocate(form: &Form, at: &Form) -> Form {
+    let kind = match &form.kind {
+        FormKind::Vector(items) => {
+            FormKind::Vector(items.iter().map(|f| relocate(f, at)).collect())
+        }
+        FormKind::List(items) => FormKind::List(items.iter().map(|f| relocate(f, at)).collect()),
+        FormKind::Set(items) => FormKind::Set(items.iter().map(|f| relocate(f, at)).collect()),
+        FormKind::Map(pairs) => FormKind::Map(
+            pairs
+                .iter()
+                .map(|(k, v)| (relocate(k, at), relocate(v, at)))
+                .collect(),
+        ),
+        other => other.clone(),
+    };
+    Form {
+        offset: at.offset,
+        end: at.end,
+        kind,
+    }
+}
+
+/// `shared`, plus a name of its own, at `at`, for each variable of `body` that `shared`
+/// leaves out.
+fn local_names(
+    body: &[Form],
+    shared: &HashMap<String, Form>,
+    reading: &mut Reading,
+    at: (usize, usize),
+) -> HashMap<String, Form> {
+    let mut names = shared.clone();
+    let mut locals = BTreeSet::new();
+    for form in body {
+        variables_in(form, &mut locals);
+    }
+    for local in locals {
+        if let std::collections::hash_map::Entry::Vacant(entry) = names.entry(local) {
+            let made = reading.made_name(entry.key());
+            entry.insert(Form {
+                offset: at.0,
+                end: at.1,
+                kind: FormKind::Symbol(made),
+            });
+        }
+    }
+    names
+}
+
+/// `body` with each variable that `shared` leaves out given a name of its own.
+fn rename_locals(
+    body: &[Form],
+    shared: &HashMap<String, Form>,
+    reading: &mut Reading,
+) -> Vec<Form> {
+    let names = local_names(body, shared, reading, (0, 0));
+    body.iter()
+        .map(|form| {
+            let mut renamed = substitute(form, &names);
+            keep_offsets(&mut renamed, form);
+            renamed
+        })
+        .collect()
+}
+
+/// Copy the offsets of `original` onto `renamed`, which has the same shape.
+fn keep_offsets(renamed: &mut Form, original: &Form) {
+    renamed.offset = original.offset;
+    renamed.end = original.end;
+    match (&mut renamed.kind, &original.kind) {
+        (FormKind::Vector(a), FormKind::Vector(b))
+        | (FormKind::List(a), FormKind::List(b))
+        | (FormKind::Set(a), FormKind::Set(b)) => {
+            for (a, b) in a.iter_mut().zip(b) {
+                keep_offsets(a, b);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Read a vector of rules, each `[(name ?a …) clause …]`. Datascript's `[?a]` for a
+/// variable the caller must bind reads as `?a`.
+fn read_rules(form: &Form, built_in: bool) -> Result<Vec<Rule>, QueryError> {
+    let not_rules = || syntax("the rules are not a vector of rules", form.offset);
+    let FormKind::Vector(items) = &form.kind else {
+        return Err(not_rules());
+    };
+    let mut rules = Vec::new();
+    for item in items {
+        let FormKind::Vector(parts) = &item.kind else {
+            return Err(not_rules());
+        };
+        let Some(Form {
+            kind: FormKind::List(head),
+            ..
+        }) = parts.first()
+        else {
+            return Err(not_rules());
+        };
+        let Some(Form {
+            kind: FormKind::Symbol(name),
+            ..
+        }) = head.first()
+        else {
+            return Err(not_rules());
+        };
+        let mut params = Vec::new();
+        for param in &head[1..] {
+            let mut names = BTreeSet::new();
+            variables_in(param, &mut names);
+            match (&param.kind, is_variable(param)) {
+                (_, Some(name)) => params.push(name.to_owned()),
+                (FormKind::Vector(_), None) => params.extend(names),
+                _ => return Err(unsupported(param.name(), param.offset)),
+            }
+        }
+        rules.push(Rule {
+            name: name.clone(),
+            params,
+            body: parts[1..].to_vec(),
+            built_in,
+        });
+    }
+    Ok(rules)
+}
+
 /// Read a `:query` vector in the subset. An unbound variable is a syntax error; any other
 /// form outside the subset is an unsupported-form error with the form's byte offset.
 pub fn parse_datalog(form: &Form) -> Result<DatalogQuery, QueryError> {
+    parse_datalog_with(form, None, None)
+}
+
+/// Read a `:query` vector with the map's `:rules` and `:inputs`, which give the rules the
+/// query may call, as Logseq 0.10.15 gives them
+/// (<https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/db/query_react.cljs#L94-L106>):
+/// `:rules` joins the inputs after the `:inputs` values, `%` in `:in` names the input that
+/// holds the rules, and a built-in rule's name in the `:where` adds Logseq's definition.
+pub fn parse_datalog_with(
+    form: &Form,
+    rules: Option<&Form>,
+    inputs: Option<&Form>,
+) -> Result<DatalogQuery, QueryError> {
     let FormKind::Vector(items) = &form.kind else {
         return Err(unsupported(form.name(), form.offset));
     };
@@ -301,9 +620,14 @@ pub fn parse_datalog(form: &Form) -> Result<DatalogQuery, QueryError> {
     let mut reading = Reading {
         variables: vec![find_variable.to_owned()],
         bound: vec![false],
+        rules: Vec::new(),
+        expanding: Vec::new(),
+        made: 0,
     };
-    // `:in $ ?a …`
-    let mut inputs = Vec::new();
+    // `:in $ ?a … %`
+    let mut inputs_in = Vec::new();
+    // The position of `%` among the inputs, and its offset.
+    let mut percent: Option<(usize, usize)> = None;
     if matches!(items.get(position).map(|f| &f.kind), Some(FormKind::Keyword(k)) if k == "in") {
         position += 1;
         match items.get(position) {
@@ -318,16 +642,23 @@ pub fn parse_datalog(form: &Form) -> Result<DatalogQuery, QueryError> {
             if matches!(&input.kind, FormKind::Keyword(_)) {
                 break;
             }
+            position += 1;
+            if matches!(&input.kind, FormKind::Symbol(s) if s == "%") {
+                if percent.is_some() {
+                    return Err(syntax(":in names % twice", input.offset));
+                }
+                percent = Some((inputs_in.len(), input.offset));
+                continue;
+            }
             let Some(name) = is_variable(input) else {
                 return Err(unsupported(input.name(), input.offset));
             };
-            if reading.slot(name).is_some_and(|slot| reading.bound[slot]) {
+            if reading.is_bound(name) {
                 return Err(syntax(format!("{name} is already bound"), input.offset));
             }
             let slot = reading.slot_or_new(name);
             reading.bound[slot] = true;
-            inputs.push(slot);
-            position += 1;
+            inputs_in.push(slot);
         }
     }
     match items.get(position).map(|f| &f.kind) {
@@ -338,9 +669,49 @@ pub fn parse_datalog(form: &Form) -> Result<DatalogQuery, QueryError> {
         }
         None => return Err(syntax(":where is missing", form.offset)),
     }
+    let where_clauses = &items[position..];
+    // The built-in rules the `:where` names.
+    let mut named = BTreeSet::new();
+    symbols_in(where_clauses, &mut named);
+    let built_in: Vec<Rule> = read_rules(
+        &crate::query_form::read_form(BUILT_IN_RULES, 0).expect("the built-in rules read"),
+        true,
+    )
+    .expect("the built-in rules are rules")
+    .into_iter()
+    .filter(|rule| named.contains(&rule.name))
+    .collect();
+    let input_items: &[Form] = match inputs.map(|f| &f.kind) {
+        Some(FormKind::Vector(items)) => items,
+        _ => &[],
+    };
+    let mut rules_input = None;
+    match (percent, rules) {
+        (Some((at, _)), _) if at < input_items.len() => {
+            reading.rules = read_rules(&input_items[at], false)?;
+            rules_input = Some(at);
+        }
+        (Some((at, _)), Some(rules)) if at == input_items.len() => {
+            reading.rules = read_rules(rules, false)?;
+        }
+        (Some((_, offset)), _) if built_in.is_empty() => {
+            return Err(syntax("% names no input that holds rules", offset));
+        }
+        (None, Some(rules)) if built_in.is_empty() => {
+            return Err(syntax(":in names no % for the map's :rules", rules.offset));
+        }
+        (None, Some(rules)) => reading.rules = read_rules(rules, false)?,
+        _ => {}
+    }
+    reading.rules.extend(built_in);
     let mut clauses = Vec::new();
     let mut block_attribute = None;
-    for clause in &items[position..] {
+    for clause in where_clauses {
+        if let FormKind::List(parts) = &clause.kind
+            && matches!(parts.first().map(|f| &f.kind), Some(FormKind::Symbol(s)) if s == "and")
+        {
+            return Err(unsupported("and".into(), parts[0].offset));
+        }
         clauses.push(parse_clause(clause, &mut reading, &mut block_attribute)?);
     }
     let kinds = infer_kinds(&clauses, reading.variables.len());
@@ -355,7 +726,8 @@ pub fn parse_datalog(form: &Form) -> Result<DatalogQuery, QueryError> {
         variables: reading.variables,
         kinds,
         find: 0,
-        inputs,
+        inputs: inputs_in,
+        rules_input,
         block_attribute,
     })
 }
@@ -366,14 +738,10 @@ fn parse_clause(
     block_attribute: &mut Option<String>,
 ) -> Result<Clause, QueryError> {
     let FormKind::Vector(parts) = &clause.kind else {
-        // `(or …)`, `(not …)`, `(and …)` and rule calls.
-        return Err(match &clause.kind {
-            FormKind::List(parts) => match parts.first() {
-                Some(head) => unsupported(head.name(), head.offset),
-                None => unsupported(clause.name(), clause.offset),
-            },
-            _ => unsupported(clause.name(), clause.offset),
-        });
+        return match &clause.kind {
+            FormKind::List(parts) => parse_list(clause, parts, reading, block_attribute),
+            _ => Err(unsupported(clause.name(), clause.offset)),
+        };
     };
     let Some(head) = parts.first() else {
         return Err(unsupported(clause.name(), clause.offset));
@@ -382,9 +750,6 @@ fn parse_clause(
         return parse_function(call, head, &parts[1..], reading);
     }
     // A data pattern: `[?e :attribute]` or `[?e :attribute v]`.
-    let Some(subject) = is_variable(head) else {
-        return Err(unsupported(head.name(), head.offset));
-    };
     let Some(attribute_form) = parts.get(1) else {
         return Err(syntax("a data pattern needs an attribute", clause.offset));
     };
@@ -393,6 +758,9 @@ fn parse_clause(
         _ => None,
     }
     .ok_or_else(|| unsupported(attribute_form.name(), attribute_form.offset))?;
+    let Some(subject) = is_variable(head) else {
+        return Err(unsupported(head.name(), head.offset));
+    };
     if parts.len() > 3 {
         return Err(unsupported(parts[3].name(), parts[3].offset));
     }
@@ -420,6 +788,193 @@ fn parse_clause(
     })
 }
 
+/// The clauses of an `or` branch: the clauses of an `(and …)`, or the one clause.
+fn branch(form: &Form) -> Vec<Form> {
+    match &form.kind {
+        FormKind::List(parts) if matches!(parts.first().map(|f| &f.kind), Some(FormKind::Symbol(s)) if s == "and") => {
+            parts[1..].to_vec()
+        }
+        _ => vec![form.clone()],
+    }
+}
+
+/// The variables of `[?a …]` after `or-join` or `not-join`; Datascript's `[?a]` inside
+/// reads as `?a`.
+fn join_variables(form: Option<&Form>, head: &Form) -> Result<HashMap<String, Form>, QueryError> {
+    let Some(
+        form @ Form {
+            kind: FormKind::Vector(_),
+            ..
+        },
+    ) = form
+    else {
+        return Err(syntax(
+            format!("{} needs a vector of variables", head.name()),
+            head.offset,
+        ));
+    };
+    let mut names = BTreeSet::new();
+    variables_in(form, &mut names);
+    Ok(names
+        .into_iter()
+        .map(|name| {
+            let symbol = Form {
+                offset: form.offset,
+                end: form.end,
+                kind: FormKind::Symbol(name.clone()),
+            };
+            (name, symbol)
+        })
+        .collect())
+}
+
+/// `(or …)`, `(or-join …)`, `(not …)`, `(not-join …)` or a rule call.
+fn parse_list(
+    clause: &Form,
+    parts: &[Form],
+    reading: &mut Reading,
+    block_attribute: &mut Option<String>,
+) -> Result<Clause, QueryError> {
+    let Some(head) = parts.first() else {
+        return Err(unsupported(clause.name(), clause.offset));
+    };
+    let FormKind::Symbol(name) = &head.kind else {
+        return Err(unsupported(head.name(), head.offset));
+    };
+    let body = &parts[1..];
+    match name.as_str() {
+        "or" => {
+            let branches = body.iter().map(branch).collect();
+            parse_or(branches, head, reading, block_attribute)
+        }
+        "or-join" => {
+            let shared = join_variables(body.first(), head)?;
+            let branches = body
+                .iter()
+                .skip(1)
+                .map(|form| rename_locals(&branch(form), &shared, reading))
+                .collect();
+            parse_or(branches, head, reading, block_attribute)
+        }
+        "not" => {
+            let mut names = BTreeSet::new();
+            for form in body {
+                variables_in(form, &mut names);
+            }
+            if !names.iter().any(|name| reading.is_bound(name)) {
+                return Err(syntax(
+                    "not needs a variable that a clause before it binds",
+                    head.offset,
+                ));
+            }
+            parse_not(body, reading, block_attribute)
+        }
+        "not-join" => {
+            let shared = join_variables(body.first(), head)?;
+            if let Some(name) = shared.keys().find(|name| !reading.is_bound(name)) {
+                return Err(syntax(
+                    format!("not-join needs {name} bound before it"),
+                    head.offset,
+                ));
+            }
+            let renamed = rename_locals(&body[1..], &shared, reading);
+            parse_not(&renamed, reading, block_attribute)
+        }
+        rule => {
+            if reading.expanding.iter().any(|r| r == rule) {
+                return Err(unsupported(rule.to_owned(), head.offset));
+            }
+            let definitions: Vec<Rule> = reading
+                .rules
+                .iter()
+                .filter(|r| r.name == rule && r.params.len() == body.len())
+                .cloned()
+                .collect();
+            if definitions.is_empty() {
+                return Err(unsupported(rule.to_owned(), head.offset));
+            }
+            let branches = definitions
+                .iter()
+                .map(|definition| {
+                    let shared: HashMap<String, Form> = definition
+                        .params
+                        .iter()
+                        .cloned()
+                        .zip(body.iter().cloned())
+                        .collect();
+                    let rule_body: Vec<Form> = if definition.built_in {
+                        definition.body.iter().map(|f| relocate(f, head)).collect()
+                    } else {
+                        definition.body.clone()
+                    };
+                    let names = local_names(&rule_body, &shared, reading, (head.offset, head.end));
+                    rule_body.iter().map(|f| substitute(f, &names)).collect()
+                })
+                .collect();
+            reading.expanding.push(rule.to_owned());
+            let parsed = parse_or(branches, head, reading, block_attribute);
+            reading.expanding.pop();
+            parsed
+        }
+    }
+}
+
+/// Branches that each hold when all their clauses hold. After them, a variable is bound
+/// when every branch binds it.
+fn parse_or(
+    branches: Vec<Vec<Form>>,
+    head: &Form,
+    reading: &mut Reading,
+    block_attribute: &mut Option<String>,
+) -> Result<Clause, QueryError> {
+    if branches.is_empty() {
+        return Err(syntax(
+            format!("{} needs a clause", head.name()),
+            head.offset,
+        ));
+    }
+    let before = reading.bound.clone();
+    let mut every: Option<Vec<bool>> = None;
+    let mut parsed = Vec::new();
+    for forms in branches {
+        reading.bound = reading.bound_now(&before);
+        let clauses = forms
+            .iter()
+            .map(|form| parse_clause(form, reading, block_attribute))
+            .collect::<Result<Vec<_>, _>>()?;
+        let bound = reading.bound.clone();
+        every = Some(match every {
+            None => bound,
+            Some(every) => {
+                let every = reading.bound_now(&every);
+                every.iter().zip(&bound).map(|(a, b)| *a && *b).collect()
+            }
+        });
+        parsed.push(clauses);
+    }
+    let before = reading.bound_now(&before);
+    let every = reading.bound_now(&every.unwrap_or_default());
+    reading.bound = before.iter().zip(&every).map(|(a, b)| *a || *b).collect();
+    Ok(Clause::Or(parsed))
+}
+
+/// Clauses whose bindings stay inside the `not`.
+fn parse_not(
+    body: &[Form],
+    reading: &mut Reading,
+    block_attribute: &mut Option<String>,
+) -> Result<Clause, QueryError> {
+    let before = reading.bound.clone();
+    let clauses = body
+        .iter()
+        .map(|form| parse_clause(form, reading, block_attribute))
+        .collect::<Result<Vec<_>, _>>()?;
+    reading.bound = reading.bound_now(&before);
+    let origin_name = reading.made_name("not");
+    let origin = reading.slot_or_new(&origin_name);
+    Ok(Clause::Not { clauses, origin })
+}
+
 fn parse_function(
     call: &[Form],
     head: &Form,
@@ -442,10 +997,15 @@ fn parse_function(
             .collect::<Result<Vec<_>, _>>()
     };
     match name.as_str() {
-        "get" if !rest.is_empty() => {
-            if !(2..=3).contains(&arguments.len()) {
-                return Err(syntax("get takes two or three arguments", head.offset));
-            }
+        "get" | "str" if !rest.is_empty() => {
+            let builtin = if name == "get" {
+                if !(2..=3).contains(&arguments.len()) {
+                    return Err(syntax("get takes two or three arguments", head.offset));
+                }
+                Builtin::Get
+            } else {
+                Builtin::Str
+            };
             let operands = operands()?;
             let [output] = rest else {
                 return Err(unsupported(rest[1].name(), rest[1].offset));
@@ -453,7 +1013,7 @@ fn parse_function(
             let Some(variable) = is_variable(output) else {
                 return Err(unsupported(output.name(), output.offset));
             };
-            if reading.slot(variable).is_some() {
+            if reading.is_bound(variable) {
                 return Err(syntax(
                     format!("{variable} is already bound"),
                     output.offset,
@@ -461,7 +1021,52 @@ fn parse_function(
             }
             let slot = reading.slot_or_new(variable);
             reading.bound[slot] = true;
-            Ok(Clause::Bind(operands, slot))
+            Ok(Clause::Bind(builtin, operands, slot))
+        }
+        "get" if rest.is_empty() => {
+            if !(2..=3).contains(&arguments.len()) {
+                return Err(syntax("get takes two or three arguments", head.offset));
+            }
+            Ok(Clause::Predicate(Builtin::Get, operands()?))
+        }
+        "missing?" if rest.is_empty() => {
+            let [source, entity, attribute] = arguments else {
+                return Err(syntax(
+                    "missing? takes $, an entity and an attribute",
+                    function.offset,
+                ));
+            };
+            if !matches!(&source.kind, FormKind::Symbol(s) if s == "$") {
+                return Err(unsupported(source.name(), source.offset));
+            }
+            let Operand::Var(slot) = reading.operand(entity)? else {
+                return Err(unsupported(entity.name(), entity.offset));
+            };
+            let attribute = match &attribute.kind {
+                FormKind::Keyword(k) => Attribute::read(k),
+                _ => None,
+            }
+            .ok_or_else(|| unsupported(attribute.name(), attribute.offset))?;
+            Ok(Clause::Missing(slot, attribute))
+        }
+        "clojure.string/includes?"
+        | "clojure.string/starts-with?"
+        | "clojure.string/ends-with?"
+            if rest.is_empty() =>
+        {
+            let operands = operands()?;
+            if operands.len() != 2 {
+                return Err(syntax(
+                    format!("{name} needs two operands"),
+                    function.offset,
+                ));
+            }
+            let test = match name.as_str() {
+                "clojure.string/includes?" => TextTest::Includes,
+                "clojure.string/starts-with?" => TextTest::StartsWith,
+                _ => TextTest::EndsWith,
+            };
+            Ok(Clause::Text(test, operands))
         }
         "contains?" | "=" | "not=" | "<" | ">" | "<=" | ">=" if rest.is_empty() => {
             let operands = operands()?;
@@ -487,34 +1092,50 @@ fn parse_function(
 }
 
 /// Each slot's kind, from the attributes its patterns use. A variable only
-/// `:block/properties` names is a page, as a page query reads it.
+/// `:block/properties` names is a page, as a page query reads it, unless a `missing?` test
+/// on a name every page has makes it a block.
 fn infer_kinds(clauses: &[Clause], slots: usize) -> Vec<Kind> {
-    let mut kinds = vec![Kind::Value; slots];
-    let mut entity = vec![false; slots];
-    let mark = |kinds: &mut Vec<Kind>, slot: usize, kind: Kind| {
+    fn mark(kinds: &mut [Kind], slot: usize, kind: Kind) {
         kinds[slot] = match kinds[slot] {
             Kind::Value => kind,
             same if same == kind => same,
             _ => Kind::Conflict,
         };
-    };
-    for clause in clauses {
-        if let Clause::Data {
-            subject,
-            attribute,
-            target,
-        } = clause
-        {
-            entity[*subject] = true;
-            if let Some(kind) = attribute.subject() {
-                mark(&mut kinds, *subject, kind);
-            }
-            if let (true, Target::Var(slot)) = (attribute.names_page(), target) {
-                entity[*slot] = true;
-                mark(&mut kinds, *slot, Kind::Page);
+    }
+    fn walk(clauses: &[Clause], kinds: &mut [Kind], entity: &mut [bool]) {
+        for clause in clauses {
+            match clause {
+                Clause::Data {
+                    subject,
+                    attribute,
+                    target,
+                } => {
+                    entity[*subject] = true;
+                    if let Some(kind) = attribute.subject() {
+                        mark(kinds, *subject, kind);
+                    }
+                    if let (true, Target::Var(slot)) = (attribute.names_page(), target) {
+                        entity[*slot] = true;
+                        mark(kinds, *slot, Kind::Page);
+                    }
+                }
+                Clause::Missing(slot, Attribute::Name | Attribute::OriginalName) => {
+                    entity[*slot] = true;
+                    mark(kinds, *slot, Kind::Block);
+                }
+                Clause::Or(branches) => {
+                    for branch in branches {
+                        walk(branch, kinds, entity);
+                    }
+                }
+                Clause::Not { clauses, .. } => walk(clauses, kinds, entity),
+                _ => {}
             }
         }
     }
+    let mut kinds = vec![Kind::Value; slots];
+    let mut entity = vec![false; slots];
+    walk(clauses, &mut kinds, &mut entity);
     for (kind, entity) in kinds.iter_mut().zip(entity) {
         if entity && *kind == Kind::Value {
             *kind = Kind::Page;
@@ -675,9 +1296,14 @@ impl DatalogQuery {
         &self.variables[self.find]
     }
 
-    /// How many inputs `:in` names after `$`.
+    /// How many inputs `:in` names after `$`, leaving out `%`.
     pub fn input_count(&self) -> usize {
         self.inputs.len()
+    }
+
+    /// The position in `:inputs` of the rules `%` names, which are not a value to resolve.
+    pub fn rules_input(&self) -> Option<usize> {
+        self.rules_input
     }
 
     /// The first block attribute the query reads, as written, when any variable is a block.
@@ -712,13 +1338,7 @@ impl DatalogQuery {
         for (slot, value) in self.inputs.iter().zip(inputs) {
             start[*slot] = Some(value.clone());
         }
-        let mut tuples = vec![start];
-        for clause in &self.clauses {
-            tuples = self.step(clause, tuples, source, meter)?;
-            if tuples.is_empty() {
-                break;
-            }
-        }
+        let tuples = self.run_clauses(&self.clauses, vec![start], source, meter)?;
         let found: BTreeSet<usize> = tuples
             .iter()
             .filter_map(|tuple| match &tuple[self.find] {
@@ -730,6 +1350,22 @@ impl DatalogQuery {
             .into_iter()
             .filter_map(|n| entity_of(source, &Value::Num(n as f64)))
             .collect())
+    }
+
+    fn run_clauses(
+        &self,
+        clauses: &[Clause],
+        mut tuples: Vec<Tuple>,
+        source: &dyn DatalogSource,
+        meter: &mut Meter,
+    ) -> Result<Vec<Tuple>, Thrown> {
+        for clause in clauses {
+            if tuples.is_empty() {
+                break;
+            }
+            tuples = self.step(clause, tuples, source, meter)?;
+        }
+        Ok(tuples)
     }
 
     fn value(operand: &Operand, tuple: &Tuple) -> Value {
@@ -817,17 +1453,17 @@ impl DatalogQuery {
                     }
                 }
             }
-            Clause::Bind(operands, output) => {
+            Clause::Bind(builtin, operands, output) => {
                 for mut tuple in tuples {
                     meter.charge(1)?;
                     let arguments: Vec<Value> = operands
                         .iter()
                         .map(|operand| Self::value(operand, &tuple))
                         .collect();
-                    let found = if arguments.len() == 2 {
+                    let found = if *builtin == Builtin::Get && arguments.len() == 2 {
                         get(&arguments[0], &arguments[1])?
                     } else {
-                        call_builtin(Builtin::Get, &arguments, meter)?
+                        call_builtin(*builtin, &arguments, meter)?
                     };
                     if matches!(found, Value::Nil) {
                         continue;
@@ -843,10 +1479,79 @@ impl DatalogQuery {
                         .iter()
                         .map(|operand| Self::value(operand, &tuple))
                         .collect();
-                    if call_builtin(*builtin, &arguments, meter)?.truthy() {
+                    // ClojureScript's `contains?` answers false for a string, a number or a
+                    // boolean, where the transform language throws.
+                    let scalar = *builtin == Builtin::Contains
+                        && matches!(
+                            arguments.first(),
+                            Some(Value::Str(_) | Value::Num(_) | Value::Bool(_))
+                        );
+                    if !scalar && call_builtin(*builtin, &arguments, meter)?.truthy() {
                         out.push(tuple);
                     }
                 }
+            }
+            Clause::Text(test, operands) => {
+                for tuple in tuples {
+                    meter.charge(1)?;
+                    let holds = match (
+                        Self::value(&operands[0], &tuple),
+                        Self::value(&operands[1], &tuple),
+                    ) {
+                        (Value::Str(text), Value::Str(part)) => match test {
+                            TextTest::Includes => text.contains(&*part),
+                            TextTest::StartsWith => text.starts_with(&*part),
+                            TextTest::EndsWith => text.ends_with(&*part),
+                        },
+                        _ => false,
+                    };
+                    if holds {
+                        out.push(tuple);
+                    }
+                }
+            }
+            Clause::Missing(slot, attribute) => {
+                for tuple in tuples {
+                    meter.charge(1)?;
+                    let missing = tuple[*slot]
+                        .as_ref()
+                        .and_then(|value| entity_of(source, value))
+                        .is_some_and(|entity| values(source, entity, *attribute).is_empty());
+                    if missing {
+                        out.push(tuple);
+                    }
+                }
+            }
+            Clause::Or(branches) => {
+                for branch in branches {
+                    out.extend(self.run_clauses(branch, tuples.clone(), source, meter)?);
+                }
+            }
+            Clause::Not { clauses, origin } => {
+                // Number each binding, run the clauses over all of them at once, and keep
+                // the bindings no result came from.
+                let mut numbered = tuples;
+                for (number, tuple) in numbered.iter_mut().enumerate() {
+                    tuple[*origin] = Some(Value::Num(number as f64));
+                }
+                meter.charge(numbered.len() as u64)?;
+                let matched: BTreeSet<usize> = self
+                    .run_clauses(clauses, numbered.clone(), source, meter)?
+                    .iter()
+                    .filter_map(|tuple| match &tuple[*origin] {
+                        Some(Value::Num(n)) => Some(*n as usize),
+                        _ => None,
+                    })
+                    .collect();
+                out = numbered
+                    .into_iter()
+                    .enumerate()
+                    .filter(|(number, _)| !matched.contains(number))
+                    .map(|(_, mut tuple)| {
+                        tuple[*origin] = None;
+                        tuple
+                    })
+                    .collect();
             }
         }
         Ok(out)
@@ -912,13 +1617,20 @@ pub struct InputContext {
 /// (<https://github.com/logseq/logseq/blob/0.10.15/deps/graph-parser/src/logseq/graph_parser/util/db.cljs#L75-L160>).
 /// An input Logseq resolves to a time in milliseconds, or to the query's block, is an
 /// unsupported-form error naming it.
-pub fn resolve_inputs(form: &Form, context: &InputContext) -> Result<Vec<Value>, QueryError> {
+/// `rules` is the position of the rules `%` names, which this leaves out.
+pub fn resolve_inputs(
+    form: &Form,
+    context: &InputContext,
+    rules: Option<usize>,
+) -> Result<Vec<Value>, QueryError> {
     let FormKind::Vector(items) = &form.kind else {
         return Err(unsupported(form.name(), form.offset));
     };
     items
         .iter()
-        .map(|item| match &item.kind {
+        .enumerate()
+        .filter(|(position, _)| Some(*position) != rules)
+        .map(|(_, item)| match &item.kind {
             FormKind::Keyword(name) => resolve_keyword(name, context)
                 .ok_or_else(|| unsupported(format!(":{name}"), item.offset)),
             // Logseq reads `"[[Work]]"` as the page's lowercase name.
@@ -1087,6 +1799,7 @@ mod tests {
         parent: Option<usize>,
         text: &'static str,
         refs: Vec<usize>,
+        properties: Vec<(String, String)>,
     }
 
     /// Pages in name order, and blocks: a marker is the first word when it is one.
@@ -1133,7 +1846,16 @@ mod tests {
                 parent,
                 text,
                 refs: Vec::new(),
+                properties: Vec::new(),
             });
+            self
+        }
+
+        fn props(mut self, properties: &[(&str, &str)]) -> Self {
+            self.blocks.last_mut().unwrap().properties = properties
+                .iter()
+                .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
+                .collect();
             self
         }
 
@@ -1179,6 +1901,14 @@ mod tests {
         fn block_refs(&self, block: usize) -> Vec<usize> {
             self.blocks[block].refs.clone()
         }
+        fn block_path_refs(&self, block: usize) -> Vec<usize> {
+            let mut refs = self.blocks[block].refs.clone();
+            refs.push(self.blocks[block].page);
+            refs
+        }
+        fn block_properties(&self, block: usize) -> Vec<(String, String)> {
+            self.blocks[block].properties.clone()
+        }
     }
 
     fn run(query: &DatalogQuery, source: &Source, inputs: &[Value]) -> Vec<String> {
@@ -1219,9 +1949,6 @@ mod tests {
         assert_eq!(error.offset, source.find("?props").unwrap());
         for (source, name) in [
             ("[:find (pull ?p [*]) :in ?x :where [?p :block/name]]", "?x"),
-            ("[:find (pull ?p [*]) :in $ % :where [?p :block/name]]", "%"),
-            ("[:find (pull ?p [*]) :where (or [?p :block/name])]", "or"),
-            ("[:find (pull ?p [*]) :where (not [?p :block/name])]", "not"),
             ("[:find ?p :where [?p :block/name]]", "?p"),
             (
                 "[:find (pull ?p [:block/name]) :where [?p :block/name]]",
@@ -1229,8 +1956,8 @@ mod tests {
             ),
             ("[:find (count ?p) :where [?p :block/name]]", "("),
             (
-                "[:find (pull ?p [*]) :where [?p :block/name ?n] [(str ?n) ?s]]",
-                "str",
+                "[:find (pull ?p [*]) :where [?p :block/name ?n] [(subs ?n 1) ?s]]",
+                "subs",
             ),
             (
                 "[:find (pull ?p [*]) :where [?p :block/name ?n] [(re-find ?n \"x\")]]",
@@ -1442,6 +2169,7 @@ mod tests {
                 query_page: Some("work".into()),
                 current_page: None,
             },
+            None,
         )
     }
 
@@ -1529,5 +2257,234 @@ mod tests {
                 "{input}"
             );
         }
+    }
+
+    /// Read a query with the map's `:rules` and `:inputs`, as `parse_advanced` passes them.
+    fn parse_map(
+        query: &str,
+        rules: Option<&str>,
+        inputs: Option<&str>,
+    ) -> Result<DatalogQuery, QueryError> {
+        let rules = rules.map(|text| read_form(text, 0).unwrap());
+        let inputs = inputs.map(|text| read_form(text, 0).unwrap());
+        parse_datalog_with(
+            &read_form(query, 0).unwrap(),
+            rules.as_ref(),
+            inputs.as_ref(),
+        )
+    }
+
+    /// A page of tasks and notes, and a page that links `Work`.
+    fn work() -> Source {
+        Source::pages(&[("Home", &[]), ("Work", &[])])
+            .block(1, None, "TODO Write")
+            .block(1, None, "DONE Paid")
+            .block(1, None, "DOING Review")
+            .block(1, None, "LATER Read")
+            .block(0, None, "Plan [[Work]]")
+            .refs(vec![1])
+            .block(0, None, "NOW Draft")
+    }
+
+    #[test]
+    fn not_drops_the_bindings_its_clauses_match() {
+        let query = parse(
+            r#"[:find (pull ?b [*]) :where [?b :block/marker ?m] (not [(contains? #{"DONE" "CANCELED"} ?m)])]"#,
+        )
+        .unwrap();
+        assert_eq!(
+            run(&query, &work(), &[]),
+            ["TODO Write", "DOING Review", "LATER Read", "NOW Draft"]
+        );
+    }
+
+    #[test]
+    fn or_keeps_what_any_branch_matches() {
+        let query = parse(
+            r#"[:find (pull ?b [*]) :where (or [?b :block/marker "TODO"] [?b :block/marker "DOING"])]"#,
+        )
+        .unwrap();
+        assert_eq!(run(&query, &work(), &[]), ["TODO Write", "DOING Review"]);
+    }
+
+    #[test]
+    fn or_join_shares_only_its_variables() {
+        let query = parse(
+            r#"[:find (pull ?b [*]) :where [?b :block/content] (or-join [?b] [?b :block/marker "NOW"] (and [?b :block/refs ?p] [?p :block/name "work"]))]"#,
+        )
+        .unwrap();
+        assert_eq!(run(&query, &work(), &[]), ["Plan [[Work]]", "NOW Draft"]);
+    }
+
+    #[test]
+    fn not_join_tests_a_pages_blocks() {
+        let query = parse(
+            r#"[:find (pull ?p [*]) :where [?p :block/name] (not-join [?p] [?b :block/page ?p] [?b :block/marker "TODO"])]"#,
+        )
+        .unwrap();
+        assert_eq!(run(&query, &work(), &[]), ["Home"]);
+    }
+
+    #[test]
+    fn rules_come_from_the_maps_rules() {
+        let query = parse_map(
+            r#"[:find (pull ?b [*]) :in $ % :where (starts-with ?b "Plan")]"#,
+            Some(
+                r#"[[(starts-with ?b ?substr) [?b :block/content ?content] [(clojure.string/starts-with? ?content ?substr)]]]"#,
+            ),
+            None,
+        )
+        .unwrap();
+        assert_eq!(query.rules_input(), None);
+        assert_eq!(run(&query, &work(), &[]), ["Plan [[Work]]"]);
+    }
+
+    #[test]
+    fn rules_come_from_the_input_percent_names() {
+        let inputs = r#"["TODO" [[(not-task ?b) (not [?b :block/marker _])]]]"#;
+        let query = parse_map(
+            "[:find (pull ?b [*]) :in $ ?query % :where (block-content ?b ?query) (not-task ?b)]",
+            None,
+            Some(inputs),
+        )
+        .unwrap();
+        assert_eq!(query.rules_input(), Some(1));
+        let source = Source::pages(&[("Work", &[])])
+            .block(0, None, "TODO Write")
+            .block(0, None, "Rename TODO lists");
+        let resolved = resolve_inputs(
+            &read_form(inputs, 0).unwrap(),
+            &InputContext {
+                today: JournalDate::new(2026, 12, 28).unwrap(),
+                query_page: None,
+                current_page: None,
+            },
+            query.rules_input(),
+        )
+        .unwrap();
+        assert_eq!(run(&query, &source, &resolved), ["Rename TODO lists"]);
+    }
+
+    #[test]
+    fn logseqs_built_in_rules_join_a_query_that_names_them() {
+        let query = parse(
+            r#"[:find (pull ?b [*]) :in $ ?start ?today :where (task ?b #{"NOW" "DOING"}) (between ?b ?start ?today)]"#,
+        )
+        .unwrap();
+        assert_eq!(
+            run(&query, &tasks(), &[day(2026, 12, 14), day(2026, 12, 28)]),
+            ["DOING [#B] Review", "NOW Child"]
+        );
+        // A block's path references hold its page, so every block on `Work` matches too.
+        let page_ref = parse(r#"[:find (pull ?b [*]) :where (page-ref ?b "work")]"#).unwrap();
+        assert_eq!(
+            run(&page_ref, &work(), &[]),
+            [
+                "TODO Write",
+                "DONE Paid",
+                "DOING Review",
+                "LATER Read",
+                "Plan [[Work]]"
+            ]
+        );
+        let on_page = parse(r#"[:find (pull ?b [*]) :where (page ?b "home")]"#).unwrap();
+        assert_eq!(run(&on_page, &work(), &[]), ["Plan [[Work]]", "NOW Draft"]);
+    }
+
+    #[test]
+    fn the_property_rules_read_blocks_and_pages() {
+        let source = Source::pages(&[("Dune", &[("type", "[[book]]")]), ("Langs", &[])])
+            .block(1, None, "Rust")
+            .props(&[("type", "programming_lang")])
+            .block(1, None, "Notes")
+            .props(&[("type", "notes")]);
+        let property =
+            parse(r#"[:find (pull ?b [*]) :where (property ?b :type "programming_lang")]"#)
+                .unwrap();
+        assert_eq!(run(&property, &source, &[]), ["Rust"]);
+        let has = parse("[:find (pull ?b [*]) :where (has-property ?b :type)]").unwrap();
+        assert_eq!(run(&has, &source, &[]), ["Rust", "Notes"]);
+        let page =
+            parse(r#"[:find (pull ?p [*]) :where (page-property ?p :type "book")]"#).unwrap();
+        assert_eq!(run(&page, &source, &[]), ["Dune"]);
+        let has_page = parse("[:find (pull ?p [*]) :where (has-page-property ?p :type)]").unwrap();
+        assert_eq!(run(&has_page, &source, &[]), ["Dune"]);
+    }
+
+    #[test]
+    fn a_built_in_rule_outside_the_subset_names_the_attribute_at_the_call() {
+        let source = r#"[:find (pull ?p [*]) :where (page-tags ?p #{"book"})]"#;
+        let error = parse(source).unwrap_err();
+        assert_eq!(
+            error.kind,
+            QueryErrorKind::Unsupported(":block/tags".into())
+        );
+        assert_eq!(error.offset, source.find("page-tags").unwrap());
+    }
+
+    #[test]
+    fn rules_that_cannot_run_are_errors() {
+        // A rule the query was not given.
+        let error =
+            parse(r#"[:find (pull ?b [*]) :where (starts-with ?b "https://")]"#).unwrap_err();
+        assert_eq!(
+            error.kind,
+            QueryErrorKind::Unsupported("starts-with".into())
+        );
+        // A rule that calls itself.
+        let error = parse_map(
+            "[:find (pull ?b [*]) :in $ % :where [?b :block/content] (ancestor ?b ?b)]",
+            Some("[[(ancestor ?a ?b) [?a :block/refs ?c] (ancestor ?c ?b)]]"),
+            None,
+        )
+        .unwrap_err();
+        assert_eq!(error.kind, QueryErrorKind::Unsupported("ancestor".into()));
+        // `:rules` with nowhere to go.
+        let error = parse_map(
+            r#"[:find (pull ?b [*]) :where [?b :block/marker "TODO"]]"#,
+            Some("[[(x ?b) [?b :block/content]]]"),
+            None,
+        )
+        .unwrap_err();
+        assert_eq!(
+            error.kind,
+            QueryErrorKind::Syntax(":in names no % for the map's :rules".into())
+        );
+        // `%` with no rules.
+        assert!(matches!(
+            parse("[:find (pull ?p [*]) :in $ % :where [?p :block/name]]")
+                .unwrap_err()
+                .kind,
+            QueryErrorKind::Syntax(_)
+        ));
+    }
+
+    #[test]
+    fn not_and_and_need_their_place() {
+        let error = parse(
+            r#"[:find (pull ?b [*]) :where (not [?b :block/marker "DONE"]) [?b :block/content]]"#,
+        )
+        .unwrap_err();
+        assert!(
+            matches!(&error.kind, QueryErrorKind::Syntax(message) if message.starts_with("not ")),
+            "{error:?}"
+        );
+        let error =
+            parse("[:find (pull ?p [*]) :where [?p :block/name] (not-join [?q] [?q :block/name])]")
+                .unwrap_err();
+        assert!(matches!(&error.kind, QueryErrorKind::Syntax(message) if message.contains("?q")));
+        let error = parse("[:find (pull ?p [*]) :where (and [?p :block/name])]").unwrap_err();
+        assert_eq!(error.kind, QueryErrorKind::Unsupported("and".into()));
+    }
+
+    #[test]
+    fn string_tests_and_missing() {
+        let starts = parse(r#"[:find (pull ?b [*]) :where [?b :block/content ?c] [(clojure.string/ends-with? ?c "Read")]]"#).unwrap();
+        assert_eq!(run(&starts, &work(), &[]), ["LATER Read"]);
+        let unmarked = parse(
+            "[:find (pull ?b [*]) :where [?b :block/content] [(missing? $ ?b :block/marker)]]",
+        )
+        .unwrap();
+        assert_eq!(run(&unmarked, &work(), &[]), ["Plan [[Work]]"]);
     }
 }
