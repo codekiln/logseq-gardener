@@ -83,7 +83,8 @@ fn the_server_advertises_the_block_id_command() {
             "lsg.queryTable",
             "lsg.cardDecks",
             "lsg.deckCards",
-            "lsg.scoreCard"
+            "lsg.scoreCard",
+            "lsg.resetCard"
         ])
     );
     assert_eq!(client.shutdown().code(), Some(0));

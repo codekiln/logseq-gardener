@@ -2,12 +2,15 @@
 //! with due and total counts. `lsg.deckCards` answers with a deck's due cards in Logseq's
 //! order and the text a review shows. `lsg.scoreCard` scores one card as Logseq 0.10.15
 //! does: it sends the edit of the card's six `card-*` lines to the editor and writes
-//! `logseq/srs-of-matrix.edn`.
+//! `logseq/srs-of-matrix.edn`. `lsg.resetCard` writes the values of Logseq's Reset into a
+//! card the same way. `lsg.deckCards` with `all` answers every card, as preview mode shows.
 
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use logseq_gardener_sdk::card_schedule::{MATRIX_FILE, Matrix, Score, score_card};
+use logseq_gardener_sdk::card_schedule::{
+    MATRIX_FILE, Matrix, Score, reset_properties, score_card,
+};
 use logseq_gardener_sdk::cards::Schedule;
 use logseq_gardener_sdk::index::{LineIndex, card_properties, card_property_edit};
 use lsp_types::{MessageType, Position, Range, TextDocumentIdentifier, TextEdit};
@@ -22,6 +25,7 @@ use crate::server::Server;
 pub(crate) const CARD_DECKS: &str = "lsg.cardDecks";
 pub(crate) const DECK_CARDS: &str = "lsg.deckCards";
 pub(crate) const SCORE_CARD: &str = "lsg.scoreCard";
+pub(crate) const RESET_CARD: &str = "lsg.resetCard";
 
 fn now_ms() -> i64 {
     clock::unix_millis() as i64
@@ -65,9 +69,12 @@ pub(crate) fn card_decks(server: &mut Server, arguments: Vec<Value>) -> Answer<O
 #[derive(Debug, Deserialize)]
 struct DeckCards {
     deck: String,
+    /// Every card of the deck, due or not, as Logseq's preview mode shows them.
+    #[serde(default)]
+    all: bool,
 }
 
-/// The due cards of a deck, with what a review shows of each.
+/// The due cards of a deck, or with `all` its every card, with what a review shows of each.
 pub(crate) fn deck_cards(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>> {
     let argument: DeckCards = arguments
         .into_iter()
@@ -79,6 +86,7 @@ pub(crate) fn deck_cards(server: &mut Server, arguments: Vec<Value>) -> Answer<O
         .deck_review(
             &mut server.queries,
             &argument.deck,
+            argument.all,
             clock::today(),
             now_ms().div_euclid(1_000),
         )
@@ -121,6 +129,59 @@ struct ScoreCard {
     score: i64,
 }
 
+/// The argument of `lsg.resetCard`: the card's address, as `lsg.scoreCard` takes it.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ResetCard {
+    path: PathBuf,
+    block_start: usize,
+    first_line: String,
+}
+
+/// The text of a card's file the reader sees: the open buffer's, or the indexed file's, with
+/// the buffer's URI and version.
+fn card_text(server: &Server, path: &Path) -> Result<(String, Option<i32>, String), String> {
+    match open_buffer(server, path) {
+        Some((open_uri, version)) => match server.buffers.get(&open_uri) {
+            Some(text) => Ok((open_uri.clone(), Some(version), text.clone())),
+            None => Err("the card's buffer has no text".to_owned()),
+        },
+        None => match server.index.document(path) {
+            Some(document) => Ok((server.paths.uri(path), None, document.source().to_owned())),
+            None => Err(format!("{} is not in the garden", path.display())),
+        },
+    }
+}
+
+/// The edits that write `properties` into the card, and the card's bullet start.
+fn card_edits(
+    server: &Server,
+    text: &str,
+    block_start: usize,
+    first_line: &str,
+    properties: &[(&str, String)],
+) -> Result<(usize, Vec<TextEdit>), String> {
+    let edit = card_property_edit(text, block_start, first_line, properties)
+        .map_err(|refusal| refusal.to_string())?;
+    let lines = LineIndex::new(text);
+    let edits = edit
+        .replacements
+        .iter()
+        .map(|replacement| TextEdit {
+            range: Range::new(
+                server
+                    .encoding
+                    .position(text, &lines, replacement.range.start),
+                server
+                    .encoding
+                    .position(text, &lines, replacement.range.end),
+            ),
+            new_text: replacement.text.clone(),
+        })
+        .collect();
+    Ok((edit.block_start, edits))
+}
+
 /// Score a card: compute its schedule as Logseq does, send the edit of its `card-*` lines to
 /// the editor, and write the matrix file. Refuses, changing nothing, when the card is no
 /// longer in its file or the matrix file does not read.
@@ -145,26 +206,8 @@ pub(crate) fn score_card_command(
         failed(message)
     };
 
-    // The text the reader sees: the open buffer's, or the indexed file's.
-    let open = open_buffer(server, &argument.path);
-    let (uri, version, text) = match &open {
-        Some((open_uri, version)) => match server.buffers.get(open_uri) {
-            Some(text) => (open_uri.clone(), Some(*version), text.clone()),
-            None => return Err(refuse(server, "the card's buffer has no text".to_owned())),
-        },
-        None => match server.index.document(&argument.path) {
-            Some(document) => (
-                server.paths.uri(&argument.path),
-                None,
-                document.source().to_owned(),
-            ),
-            None => {
-                let reason = format!("{} is not in the garden", argument.path.display());
-                return Err(refuse(server, reason));
-            }
-        },
-    };
-
+    let (uri, version, text) =
+        card_text(server, &argument.path).map_err(|reason| refuse(server, reason))?;
     let matrix_path = server.paths.root().join(MATRIX_FILE);
     let matrix = match read_matrix(&matrix_path) {
         Ok(matrix) => matrix,
@@ -182,31 +225,14 @@ pub(crate) fn score_card_command(
         &matrix,
         server.index.srs_settings(),
     );
-    let properties = values.properties();
-    let edit = card_property_edit(
+    let (block_start, edits) = card_edits(
+        server,
         &text,
         argument.block_start,
         &argument.first_line,
-        &properties,
+        &values.properties(),
     )
-    .map_err(|refusal| refuse(server, refusal.to_string()))?;
-
-    let lines = LineIndex::new(&text);
-    let edits = edit
-        .replacements
-        .iter()
-        .map(|replacement| TextEdit {
-            range: Range::new(
-                server
-                    .encoding
-                    .position(&text, &lines, replacement.range.start),
-                server
-                    .encoding
-                    .position(&text, &lines, replacement.range.end),
-            ),
-            new_text: replacement.text.clone(),
-        })
-        .collect();
+    .map_err(|reason| refuse(server, reason))?;
     // No label: a review scores card after card, and the window shows each result.
     send_edits(server, &uri, version, edits, "")?;
     if let Err(error) = write_matrix(&matrix_path, &next_matrix) {
@@ -217,9 +243,44 @@ pub(crate) fn score_card_command(
     Ok(Some(json!({
         "uri": uri,
         "nextSchedule": values.next_schedule,
-        "blockStart": edit.block_start,
+        "blockStart": block_start,
         "matrix": matrix_path,
     })))
+}
+
+/// Reset a card as Logseq's Reset does: send the edit that writes the six reset values into
+/// its `card-*` lines, and leave the matrix file alone. Refuses, changing nothing, when the
+/// card is no longer in its file.
+pub(crate) fn reset_card_command(
+    server: &mut Server,
+    arguments: Vec<Value>,
+) -> Answer<Option<Value>> {
+    let argument: ResetCard = arguments
+        .into_iter()
+        .next()
+        .and_then(|value| serde_json::from_value(value).ok())
+        .ok_or_else(|| {
+            invalid(format!(
+                "{RESET_CARD} takes one argument with path, blockStart and firstLine"
+            ))
+        })?;
+    let refuse = |server: &Server, reason: String| {
+        let message = format!("lsg lsp reset no card: {reason}.");
+        server.show(MessageType::WARNING, &message);
+        failed(message)
+    };
+    let (uri, version, text) =
+        card_text(server, &argument.path).map_err(|reason| refuse(server, reason))?;
+    let (block_start, edits) = card_edits(
+        server,
+        &text,
+        argument.block_start,
+        &argument.first_line,
+        &reset_properties(),
+    )
+    .map_err(|reason| refuse(server, reason))?;
+    send_edits(server, &uri, version, edits, "")?;
+    Ok(Some(json!({ "uri": uri, "blockStart": block_start })))
 }
 
 fn read_matrix(path: &Path) -> Result<Matrix, String> {
