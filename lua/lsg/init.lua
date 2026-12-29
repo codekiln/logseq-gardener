@@ -135,7 +135,7 @@ M.defaults = {
   },
   -- Fold by block, and close the blocks that write `collapsed:: true` when a page opens.
   fold = true,
-  -- Show a referenced block's text after the reference.
+  -- Show a referenced block's text in place of the reference, whose id shows on the cursor's line.
   inlay_hints = true,
   -- Show the block and children of each block embed under the embed, as Logseq does. `false` shows
   -- the block's first line after the embed instead, with the other inlay hints.
