@@ -1,13 +1,17 @@
-//! What an editor shows under a block embed: the embedded block and the children Logseq
-//! shows with it, as Logseq 0.10.15 draws `{{embed ((id))}}` in place
-//! (`frontend/components/block.cljs`, `block-embed` and `macro-embed-cp`).
+//! What an editor shows under an embed, as Logseq 0.10.15 draws `{{embed ((id))}}` and
+//! `{{embed [[Page]]}}` in place (`frontend/components/block.cljs`, `block-embed`,
+//! `page-embed` and `macro-embed-cp`): the embedded block and the children Logseq shows with
+//! it, or the embedded page's title followed by its blocks.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use super::hover::{hidden_lines, numbered_block_lines, shown_children};
-use super::{GardenIndex, IndexedDocument, OccurrenceKind, SourceRange, Target};
+use super::{GardenIndex, IndexedDocument, OccurrenceKind, PageId, SourceRange, Target};
+use crate::ast::Block;
 use crate::outline::Outline;
+use crate::page_names::remove_boundary_slashes;
+use crate::page_properties::is_hidden_page_property;
 
 /// How many embeds Logseq draws nested inside the page's own embed before it shows
 /// [`EMBED_TOO_DEEP`] instead: `max-depth-of-links` in Logseq's `block.cljs`, which
@@ -21,14 +25,23 @@ pub const EMBED_TOO_DEEP: &str = "Embed depth is too deep";
 /// at a time as the reader scrolls; an editor shows the start of it.
 pub const EMBED_LINES: usize = 200;
 
-/// The lines to show under one block embed.
+/// What an embed names.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct BlockEmbedView {
+pub enum EmbedTarget {
+    /// A block, by its id in lower case.
+    Block(String),
+    /// A page, by the name written.
+    Page(String),
+}
+
+/// The lines to show under one embed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EmbedView {
     /// Where the embed's `{{` starts.
     pub offset: usize,
-    /// The id the embed writes, in lower case.
-    pub id: String,
-    /// The embedded block, its shown children and the embeds inside them, in reading order.
+    pub target: EmbedTarget,
+    /// For a block embed, the embedded block, its shown children and the embeds inside them;
+    /// for a page embed, the page's title and then its blocks; in reading order.
     pub lines: Vec<EmbedLine>,
 }
 
@@ -47,26 +60,82 @@ pub struct EmbedLine {
 pub enum EmbedLineKind {
     /// A line of a block.
     Text,
+    /// The title of an embedded page, which Logseq shows above the page's blocks.
+    Title,
     /// [`EMBED_TOO_DEEP`], in place of an embed nested too deep.
     TooDeep,
     /// `…` after [`EMBED_LINES`] lines.
     More,
 }
 
-/// What the lines of one embedded block need from the page that holds it.
-struct Page<'a> {
-    document: &'a IndexedDocument,
-    outline: &'a Outline,
-    /// The lines that write a property Logseq hides.
-    hidden: &'a BTreeSet<usize>,
-    /// The ids of the block embeds the page writes, by line.
-    embeds: &'a BTreeMap<usize, Vec<&'a str>>,
+/// What the embeds a page writes name, by the line each starts on.
+type EmbedsByLine = BTreeMap<usize, Vec<EmbedTarget>>;
+
+/// Where an embed sits: the document the editor shows, and the pages embedded around it.
+/// Logseq shows only the title of a page embedded in itself, or in its own embed.
+struct Context<'a> {
+    current: &'a Path,
+    enclosing: Vec<PathBuf>,
+}
+
+/// What an embed occurrence names, or `None` for an occurrence that isn't an embed.
+fn embed_target(kind: OccurrenceKind, target: &Target) -> Option<EmbedTarget> {
+    match (kind, target) {
+        (OccurrenceKind::BlockEmbed, Target::Block(id)) => Some(EmbedTarget::Block(id.clone())),
+        (OccurrenceKind::PageEmbed, Target::Page(name)) => Some(EmbedTarget::Page(name.clone())),
+        _ => None,
+    }
+}
+
+/// The lines before a page's first bullet that Logseq shows as the page's first block: its
+/// page properties, without the ones Logseq hides, such as `title::`.
+fn page_properties_lines(
+    document: &IndexedDocument,
+    outline: &Outline,
+    hidden: &BTreeSet<usize>,
+) -> Vec<(usize, String)> {
+    if !matches!(
+        document.document.parsed.blocks.first(),
+        Some(Block::Properties { .. })
+    ) {
+        return Vec::new();
+    }
+    let end = outline
+        .blocks
+        .first()
+        .and_then(|block| block.start)
+        .map_or_else(
+            || document.lines.line_count(),
+            |start| document.lines.position(start).line,
+        );
+    (0..end)
+        .filter(|line| !hidden.contains(line))
+        .filter_map(|line| {
+            let (start, end) = document.lines.line_range(line, document.source());
+            let text = document.source()[start..end].trim();
+            let key = text.split_once("::").map(|(key, _)| key);
+            (!text.is_empty() && !key.is_some_and(is_hidden_page_property))
+                .then(|| (line, text.to_owned()))
+        })
+        .collect()
+}
+
+fn embeds_by_line(document: &IndexedDocument) -> EmbedsByLine {
+    let mut embeds = EmbedsByLine::new();
+    for occurrence in &document.occurrences {
+        if let Some(target) = embed_target(occurrence.kind, &occurrence.target) {
+            let line = document.lines.position(occurrence.range.start).line;
+            embeds.entry(line).or_default().push(target);
+        }
+    }
+    embeds
 }
 
 impl GardenIndex {
-    /// The lines to show under each block embed of a document that starts inside `range`,
-    /// in source order. An embed of an id that no block writes shows nothing, as in Logseq.
-    pub fn block_embeds(&self, path: &Path, range: SourceRange) -> Vec<BlockEmbedView> {
+    /// The lines to show under each embed of a document that starts inside `range`, in
+    /// source order. A block embed of an id that no block writes shows nothing, as in
+    /// Logseq; a page embed always shows at least the page's title.
+    pub fn embeds(&self, path: &Path, range: SourceRange) -> Vec<EmbedView> {
         let Some(document) = self.documents.get(path) else {
             return Vec::new();
         };
@@ -74,16 +143,17 @@ impl GardenIndex {
             .occurrences
             .iter()
             .filter(|occurrence| {
-                occurrence.kind == OccurrenceKind::BlockEmbed
-                    && range.start <= occurrence.range.start
+                range.start <= occurrence.range.start
                     && occurrence.range.start < range.end.max(range.start + 1)
             })
             .filter_map(|occurrence| {
-                let Target::Block(id) = &occurrence.target else {
-                    return None;
-                };
+                let target = embed_target(occurrence.kind, &occurrence.target)?;
                 let mut lines = Vec::new();
-                self.embed_lines(id, 0, "", &mut lines);
+                let mut context = Context {
+                    current: path,
+                    enclosing: Vec::new(),
+                };
+                self.embed_lines(&target, 0, "", &mut context, &mut lines);
                 if lines.is_empty() {
                     return None;
                 }
@@ -95,18 +165,25 @@ impl GardenIndex {
                         kind: EmbedLineKind::More,
                     });
                 }
-                Some(BlockEmbedView {
+                Some(EmbedView {
                     offset: occurrence.range.start,
-                    id: id.clone(),
+                    target,
                     lines,
                 })
             })
             .collect()
     }
 
-    /// Add the lines of the embed of `id` at `level`, 0 for an embed the page writes itself,
-    /// each after `prefix`.
-    fn embed_lines(&self, id: &str, level: usize, prefix: &str, lines: &mut Vec<EmbedLine>) {
+    /// Add the lines of the embed of `target` at `level`, 0 for an embed the page writes
+    /// itself, each after `prefix`.
+    fn embed_lines(
+        &self,
+        target: &EmbedTarget,
+        level: usize,
+        prefix: &str,
+        context: &mut Context<'_>,
+        lines: &mut Vec<EmbedLine>,
+    ) {
         if lines.len() > EMBED_LINES {
             return;
         }
@@ -118,6 +195,23 @@ impl GardenIndex {
             });
             return;
         }
+        match target {
+            EmbedTarget::Block(id) => self.block_lines_of_embed(id, level, prefix, context, lines),
+            EmbedTarget::Page(name) => {
+                self.page_lines_of_embed(name, level, prefix, context, lines)
+            }
+        }
+    }
+
+    /// The block Logseq gives `id` and the children it shows, as `block-embed` draws them.
+    fn block_lines_of_embed(
+        &self,
+        id: &str,
+        level: usize,
+        prefix: &str,
+        context: &mut Context<'_>,
+        lines: &mut Vec<EmbedLine>,
+    ) {
         let Some(location) = self.block(id) else {
             return;
         };
@@ -134,46 +228,97 @@ impl GardenIndex {
             ));
         }
         let hidden = hidden_lines(document);
-        // The ids of the embeds the document writes, by the line each starts on.
-        let mut embeds: BTreeMap<usize, Vec<&str>> = BTreeMap::new();
-        for occurrence in &document.occurrences {
-            if let (OccurrenceKind::BlockEmbed, Target::Block(id)) =
-                (occurrence.kind, &occurrence.target)
-            {
-                let line = document.lines.position(occurrence.range.start).line;
-                embeds.entry(line).or_default().push(id);
-            }
-        }
-        let page = Page {
-            document,
-            outline: &outline,
-            hidden: &hidden,
-            embeds: &embeds,
-        };
+        let embeds = embeds_by_line(document);
         for (depth, position, start) in blocks {
-            self.block_embed_lines(&page, (position, start), depth, level, prefix, lines);
+            let numbered = numbered_block_lines(document, &outline, position, start, &hidden);
+            // Logseq draws an embedded block without text as an empty box.
+            let numbered = if numbered.is_empty() && depth == 0 {
+                vec![(usize::MAX, String::new())]
+            } else {
+                numbered
+            };
+            self.block_embed_lines(&embeds, numbered, depth, level, prefix, context, lines);
         }
     }
 
-    /// Add the lines of one block of an embed, each followed by the embeds it writes.
+    /// The page a name leads to, as `page-embed` draws it: the page's title, then, unless the
+    /// page is the one the editor shows or one embedded around this embed, its blocks.
+    fn page_lines_of_embed(
+        &self,
+        name: &str,
+        level: usize,
+        prefix: &str,
+        context: &mut Context<'_>,
+        lines: &mut Vec<EmbedLine>,
+    ) {
+        let page = self.page_id(name);
+        let document = match &page {
+            PageId::Document(path) => self.documents.get(path),
+            _ => None,
+        };
+        let title = match (&page, document) {
+            (_, Some(document)) => document
+                .title
+                .clone()
+                .unwrap_or_else(|| remove_boundary_slashes(name).to_owned()),
+            (PageId::Journal(date), None) => self.journal_formats.title.format(*date),
+            _ => remove_boundary_slashes(name).to_owned(),
+        };
+        lines.push(EmbedLine {
+            prefix: format!("{prefix}┃ "),
+            text: title,
+            kind: EmbedLineKind::Title,
+        });
+        let Some(document) = document else {
+            return;
+        };
+        let path = document.path().to_path_buf();
+        if path == context.current || context.enclosing.contains(&path) {
+            return;
+        }
+        let outline = Outline::from_blocks(&document.document.parsed.blocks);
+        let hidden = hidden_lines(document);
+        let embeds = embeds_by_line(document);
+        context.enclosing.push(path);
+        let properties = page_properties_lines(document, &outline, &hidden);
+        if !properties.is_empty() {
+            self.block_embed_lines(&embeds, properties, 0, level, prefix, context, lines);
+        }
+        for (position, block) in outline.blocks.iter().enumerate() {
+            if block.depth != 1 {
+                continue;
+            }
+            let rows = std::iter::once((0, position)).chain(
+                shown_children(&outline, position)
+                    .into_iter()
+                    .map(|(depth, child)| (depth + 1, child)),
+            );
+            for (depth, position) in rows {
+                let Some(start) = outline.blocks[position].start else {
+                    continue;
+                };
+                let numbered =
+                    numbered_block_lines(document, &outline, Some(position), start, &hidden);
+                self.block_embed_lines(&embeds, numbered, depth, level, prefix, context, lines);
+            }
+        }
+        context.enclosing.pop();
+    }
+
+    /// Add the lines of one block of an embed, each followed by the embeds `embeds` says the
+    /// line writes.
+    #[allow(clippy::too_many_arguments)]
     fn block_embed_lines(
         &self,
-        page: &Page<'_>,
-        (position, start): (Option<usize>, usize),
+        embeds: &EmbedsByLine,
+        numbered: Vec<(usize, String)>,
         depth: usize,
         level: usize,
         prefix: &str,
+        context: &mut Context<'_>,
         lines: &mut Vec<EmbedLine>,
     ) {
         let indent = "  ".repeat(depth);
-        let numbered =
-            numbered_block_lines(page.document, page.outline, position, start, page.hidden);
-        // Logseq draws an embedded block without text as an empty box.
-        let numbered = if numbered.is_empty() && depth == 0 {
-            vec![(usize::MAX, String::new())]
-        } else {
-            numbered
-        };
         for (k, (line, text)) in numbered.into_iter().enumerate() {
             if lines.len() > EMBED_LINES {
                 return;
@@ -185,8 +330,8 @@ impl GardenIndex {
                 kind: EmbedLineKind::Text,
             });
             let inner = format!("{prefix}┃ {indent}  ");
-            for id in page.embeds.get(&line).into_iter().flatten() {
-                self.embed_lines(id, level + 1, &inner, lines);
+            for target in embeds.get(&line).into_iter().flatten() {
+                self.embed_lines(target, level + 1, &inner, context, lines);
             }
         }
     }

@@ -106,7 +106,7 @@ pub use completion::{
 };
 pub use definition::Destination;
 pub use embeds::{
-    BlockEmbedView, EMBED_DEPTH, EMBED_LINES, EMBED_TOO_DEEP, EmbedLine, EmbedLineKind,
+    EMBED_DEPTH, EMBED_LINES, EMBED_TOO_DEEP, EmbedLine, EmbedLineKind, EmbedTarget, EmbedView,
 };
 pub use headings::{Heading, HeadingRefusal, HeadingStep, HeadingSteps};
 pub use highlights::Highlight;
