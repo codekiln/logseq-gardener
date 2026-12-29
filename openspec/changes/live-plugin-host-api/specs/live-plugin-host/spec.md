@@ -1,0 +1,106 @@
+## ADDED Requirements
+
+### Requirement: Page change events
+
+In the live web view, after the host updates the open page's `<main>` for a change from the editor and reruns `lsg`'s page initializers, the host SHALL call each listener registered with `host.onPageChanged(listener)` once, with `page` (`id`, `title`, `url`), `main`, the page's new `version` and `blocks`. Each entry in `blocks` SHALL hold the block's name, `change` (`added`, `changed` or `removed`), the block's new `element` (`null` when removed) and a `signal`. A block's signal SHALL abort when that block changes again, when it is removed, and before the reader leaves the page. `onPageChanged` SHALL return a function that removes the listener. The live view SHALL never offer a reload because the page changed.
+
+#### Scenario: One block changes
+
+- **WHEN** a plugin has registered an `onPageChanged` listener and the person changes the text of one block in Neovim
+- **THEN** the listener runs once with that block as `changed`, its new element and the page's new version, and no notice offers a reload
+
+#### Scenario: A block's old work ends
+
+- **WHEN** a plugin starts a timer with a changed block's signal and the person then changes that block again
+- **THEN** the first signal aborts and the second change carries a new signal for the block
+
+#### Scenario: A removed block
+
+- **WHEN** the person deletes a block
+- **THEN** the listener receives the block as `removed` with `element` `null`, and its last signal aborts
+
+#### Scenario: Unchanged blocks keep their signal
+
+- **WHEN** a plugin holds a block's signal and the person changes a different block
+- **THEN** the held signal stays unaborted
+
+### Requirement: Version 1 plugins in the live view
+
+In the live web view, after each change to the open page, the host SHALL call the `onPageAdopted` listeners again of every plugin that has registered no `onPageChanged` listener, after aborting the signal it gave that plugin's previous call and with a new signal. The host SHALL keep every plugin's persistent regions across these calls.
+
+#### Scenario: A version 1 plugin redraws
+
+- **WHEN** a plugin written for API version 1, which registers only `onPageAdopted`, marks blocks in `<main>`, and the person changes a block in Neovim
+- **THEN** the plugin's listener runs again on the updated `<main>` with a new signal, and its previous signal is aborted
+
+#### Scenario: A recording keeps playing
+
+- **WHEN** a version 1 plugin's persistent region holds a playing `<audio>` element and the person changes a block
+- **THEN** the same `<audio>` element keeps playing
+
+#### Scenario: A plugin that listens for changes
+
+- **WHEN** a plugin has registered an `onPageChanged` listener and the person changes a block
+- **THEN** the host calls its `onPageChanged` listener and does not call its `onPageAdopted` listener again
+
+### Requirement: Block names in the live view
+
+In the live web view, `host.block(element)` SHALL return `{ uuid, line, version }` for the block that holds `element`, and `null` for an element outside every block. `uuid` SHALL be the block's `id::` value, or `null` when the block has none; `line` SHALL be the number of the block's first line in the page's source, counted from 1; `version` SHALL be the page version that `line` belongs to. The block names in a change event SHALL have the same form.
+
+#### Scenario: A block with an id
+
+- **WHEN** a plugin calls `host.block` on an element inside a block whose properties include `id:: 6512a0f4-0000-4000-8000-000000000001` and whose first line is line 7 of version 12
+- **THEN** it receives `{ uuid: "6512a0f4-0000-4000-8000-000000000001", line: 7, version: 12 }`
+
+#### Scenario: A block without an id
+
+- **WHEN** a plugin calls `host.block` on an element inside a block with no `id::` whose first line is line 3 of version 12
+- **THEN** it receives `{ uuid: null, line: 3, version: 12 }`
+
+#### Scenario: Outside any block
+
+- **WHEN** a plugin calls `host.block` on the page title
+- **THEN** it receives `null`
+
+### Requirement: Edits from a plugin
+
+In the live web view, the host SHALL provide `host.edit({ block, content })`, which asks the editor to replace the named block's own lines, without its children, with `content`, and returns a promise. When the name has no `uuid` and its `version` is older than the page's, the promise SHALL settle with `{ landed: false, reason: "stale" }` without sending an edit. Otherwise the host SHALL resolve a `uuid` to the block's current line, send a `workspace/applyEdit` request that names the page version, and settle the promise from the editor's next change to the page: `{ landed: true, block }` with the block's new name when the change holds the block with `content`, and `{ landed: false, reason: "stale" }` when it does not. The promise SHALL settle with `{ landed: false, reason: "refused" }` when the editor refuses the request, and with `{ landed: false, reason: "timeout" }` when no change arrives within 2 seconds. The editor's `applied: true` answer alone SHALL NOT settle the promise. The edit SHALL leave the buffer unsaved.
+
+#### Scenario: An edit lands
+
+- **WHEN** a plugin calls `host.edit` with the current name of a block and new content
+- **THEN** the Neovim buffer holds the new content unsaved, the page redraws, and the promise settles with `landed: true` and the block's new name
+
+#### Scenario: A name from an older version
+
+- **WHEN** a plugin calls `host.edit` with a name that has no `uuid` and a version older than the page's
+- **THEN** the promise settles with `landed: false` and reason `stale`, and Neovim receives no request
+
+#### Scenario: A block with an id moved
+
+- **WHEN** a plugin holds the name of a block with an `id::`, the person adds two lines above the block, and the plugin calls `host.edit` with the old name
+- **THEN** the edit replaces the block at its new line and the promise settles with `landed: true`
+
+#### Scenario: Neovim drops the edit
+
+- **WHEN** Neovim answers `applied: true` but its next change to the page does not hold the block with the new content
+- **THEN** the promise settles with `landed: false` and reason `stale`
+
+#### Scenario: No change arrives
+
+- **WHEN** Neovim sends no change to the page within 2 seconds of the request
+- **THEN** the promise settles with `landed: false` and reason `timeout`
+
+### Requirement: Live parts load only in the live view
+
+The host SHALL load the code for page change delivery and edits from a separate module, which it imports only when the page metadata marks the page as live. A published page SHALL never request that module.
+
+#### Scenario: Published page
+
+- **WHEN** a reader opens a published page of a site with a plugin
+- **THEN** the page requests no live module and the host stays within its size budget
+
+#### Scenario: Live page
+
+- **WHEN** the live web view serves a page with a plugin turned on
+- **THEN** the host imports the live module once and `host.edit` is a function
