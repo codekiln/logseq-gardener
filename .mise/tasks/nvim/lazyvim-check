@@ -6,6 +6,9 @@ set -euo pipefail
 
 root=$(git rev-parse --show-toplevel)
 fixture="$root/tests/fixtures/lsp-garden"
+# The checks name today's journal and then have lsg or Neovim open it, so keep the whole run on one
+# date: scripts/noon-time-zone/noon-time-zone says why.
+export TZ="$("$root/scripts/noon-time-zone/noon-time-zone")"
 # LazyVim and lazy.nvim at fixed commits, so the check changes only when the plugin changes. The
 # other plugins LazyVim installs follow their latest commits.
 lazyvim_commit=855de2264b7522ee0946c75127acc2ddca674e1b
