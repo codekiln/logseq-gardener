@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.213](https://github.com/codekiln/logseq-gardener/compare/v0.0.212...v0.0.213) - 2026-12-29
+
+- Added writing in the Journals view: type under any journal that `\ja` shows, and `:w` saves each journal you changed to its own file (#1754)
+
 ## [0.0.212](https://github.com/codekiln/logseq-gardener/compare/v0.0.211...v0.0.212) - 2026-12-29
 
 - Fixed page links after a `#+BEGIN_QUERY` written in inline code, mid-line or in a code fence being left out of linked references and completion (#1751)
