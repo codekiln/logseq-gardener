@@ -115,28 +115,31 @@ local function contains(range, pos)
   return at_or_after(pos, range.start) and not at_or_after(pos, range["end"])
 end
 
--- The targets of the server's links to a PDF at a page under the cursor. Neovim's own `gx` turns a
--- `file:` target into a path and drops its `#page=`, so the plugin asks the server itself.
+-- The targets of the server's links under the cursor. A link in a highlight's text, such as a link
+-- to a file, wins over the highlight's own link to its PDF at a page, which covers the whole line.
+-- Neovim's own `gx` turns a `file:` target into a path and drops its `#page=`, so the plugin asks
+-- the server itself.
 ---@return string[]
-function M.page_links_under_cursor()
+function M.links_under_cursor()
   local bufnr = vim.api.nvim_get_current_buf()
-  local found = {}
+  local pages, others = {}, {}
   for _, client in ipairs(vim.lsp.get_clients({ bufnr = bufnr, name = "logseq_gardener" })) do
     local params = { textDocument = vim.lsp.util.make_text_document_params(bufnr) }
     local response = client:request_sync("textDocument/documentLink", params, 2000, bufnr)
     local position = vim.lsp.util.make_position_params(0, client.offset_encoding).position
     for _, link in ipairs(response and response.result or {}) do
-      if link.target and M.page_link(link.target) and contains(link.range, position) then
-        found[#found + 1] = link.target
+      if link.target and contains(link.range, position) then
+        local list = M.page_link(link.target) and pages or others
+        list[#list + 1] = link.target
       end
     end
   end
-  return found
+  return #others > 0 and others or pages
 end
 
 -- Opens each link under the cursor, as Neovim's `gx` does, and a PDF highlight at its page.
 function M.gx()
-  local urls = M.page_links_under_cursor()
+  local urls = M.links_under_cursor()
   if #urls == 0 then
     local ok, got = pcall(function()
       return require("vim.ui")._get_urls()
@@ -144,6 +147,10 @@ function M.gx()
     urls = ok and type(got) == "table" and got or { vim.fn.expand("<cfile>") }
   end
   for _, url in ipairs(urls) do
+    -- As Neovim's own `gx`, which opens a `file:` link by its path.
+    if vim.startswith(url, "file://") and not M.page_link(url) then
+      url = vim.uri_to_fname(url)
+    end
     M.open(url)
   end
 end

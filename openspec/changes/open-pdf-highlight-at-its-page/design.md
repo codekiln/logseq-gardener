@@ -48,4 +48,4 @@ This change adds links to blocks; it decides nothing about which pages `lsg` kno
 
 - [A reader's page flag changes] → Each known reader is one table row; `pdf_reader` lets the person name the command meanwhile.
 - [`gx` is Neovim's own key, now mapped in graph buffers] → The mapping opens every other link as Neovim's `gx` does, and `keys.open_link = false` restores Neovim's own.
-- [A highlight block's first line also holds another link] → `gx` opens both, as Neovim's `gx` opens every link under the cursor. Highlight text rarely holds a link.
+- [A highlight's text holds another link, such as a link to a file] → `gx` opens the link under the cursor and leaves the highlight's PDF closed, as the narrower link is the one the reader points at.

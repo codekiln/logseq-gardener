@@ -10,6 +10,7 @@
 
 use std::path::{Path, PathBuf};
 
+use super::occurrences::percent_decode;
 use super::{
     ASSETS_DIRECTORY, GardenIndex, IndexedDocument, OccurrenceKind, SourceRange, Target, asset_file,
 };
@@ -150,7 +151,14 @@ impl GardenIndex {
         if let Some(relative) = asset_file(value) {
             return Some(PdfLocation::File(self.root().join(relative)));
         }
-        let path = Path::new(value);
+        // A PDF outside the graph: an absolute path, or a `file:` URI, either one with percent
+        // escapes.
+        let local = value
+            .strip_prefix("file://localhost")
+            .or_else(|| value.strip_prefix("file://"))
+            .unwrap_or(value);
+        let local = percent_decode(local).unwrap_or_else(|| local.to_owned());
+        let path = Path::new(&local);
         path.is_absolute()
             .then(|| PdfLocation::File(path.to_owned()))
     }

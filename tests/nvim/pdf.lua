@@ -62,7 +62,7 @@ local function gx_on(text)
   opened, notices = {}, {}
   -- Wait for the server's document links, then press `gx`.
   vim.wait(10000, function()
-    return #require("lsg.pdf").page_links_under_cursor() > 0
+    return #require("lsg.pdf").links_under_cursor() > 0
   end, 100)
   vim.api.nvim_feedkeys(vim.keycode("gx"), "mx", false)
 end
@@ -98,8 +98,20 @@ vim.fn.search("\\[paper.pdf\\]", "cw")
 vim.fn.search("paper.pdf", "c")
 opened = {}
 vim.api.nvim_feedkeys(vim.keycode("gx"), "mx", false)
-if not opened[1] or opened[1][1] ~= "ui.open" or opened[1][2]:find("#page=", 1, true) then
+if #opened ~= 1 or opened[1][1] ~= "ui.open" or opened[1][2]:find("#page=", 1, true) then
   fail("gx on the file:: link opened " .. vim.inspect(opened))
 end
 say("gx on a link to the PDF opened it with vim.ui.open")
+
+-- In a highlight's text, the link under the cursor wins over the highlight's own link.
+vim.fn.search("the paper", "w")
+vim.wait(10000, function()
+  return #vim.lsp.get_clients({ name = "logseq_gardener", bufnr = 0 }) > 0
+end, 50)
+opened = {}
+vim.api.nvim_feedkeys(vim.keycode("gx"), "mx", false)
+if #opened ~= 1 or opened[1][1] ~= "ui.open" or opened[1][2]:find("#page=", 1, true) then
+  fail("gx on a link in a highlight's text opened " .. vim.inspect(opened))
+end
+say("gx on a link in a highlight's text opened that link")
 vim.cmd("qall!")

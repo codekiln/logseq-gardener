@@ -7,7 +7,9 @@ In a Logseq graph buffer, the plugin SHALL map `gx` in Normal mode, the `open_li
 - the command the `pdf_reader` option gives, a list of arguments in which `{file}` becomes the PDF's path and `{page}` the page number; or, when the option is unset,
 - on Linux, the reader that `xdg-mime query default application/pdf` names, when it is one the plugin knows, with that reader's page flag: Papers, Evince, zathura, Okular, sioyek, or Firefox, Chromium or Google Chrome given the `#page` URI.
 
-Otherwise the plugin SHALL open the PDF with `vim.ui.open` and notify `Opened <file name>; the highlight is on page <n>`. Setting `keys.open_link = false` SHALL leave Neovim's own `gx`.
+When the cursor is also on another of the server's links, such as a link to a file in the highlight's text, `gx` SHALL open that link alone.
+
+When no reader is found, the plugin SHALL open the PDF with `vim.ui.open` and notify `Opened <file name>; the highlight is on page <n>`. Setting `keys.open_link = false` SHALL leave Neovim's own `gx`.
 
 #### Scenario: gx on a highlight in Papers
 
@@ -28,3 +30,8 @@ Otherwise the plugin SHALL open the PDF with `vim.ui.open` and notify `Opened <f
 
 - **WHEN** the reader presses `gx` on a link to a web page or to an image in `assets/`
 - **THEN** the link opens with `vim.ui.open`, as with Neovim's own `gx`
+
+#### Scenario: A link in a highlight's text
+
+- **WHEN** a highlight block reads `- Read [the paper](../assets/paper.pdf) again` and the reader presses `gx` with the cursor on `the paper`
+- **THEN** the plugin opens `assets/paper.pdf` with `vim.ui.open`, and starts no reader at the highlight's page

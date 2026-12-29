@@ -3310,3 +3310,28 @@ fn a_reference_to_a_block_that_is_no_highlight_has_no_pdf_link() {
     assert!(pdf_links(&garden, "pages/Notes.md").is_empty());
     assert!(pdf_links(&garden, "journals/2026_01_02.md").is_empty());
 }
+
+#[test]
+fn a_highlight_of_a_pdf_outside_the_garden_links_to_that_file() {
+    let outside = std::env::temp_dir().join(format!("lsg-outside-{}", std::process::id()));
+    fs::create_dir_all(&outside).unwrap();
+    let pdf = outside.join("My Paper.pdf");
+    fs::write(&pdf, "%PDF").unwrap();
+    let encoded = pdf.to_string_lossy().replace(' ', "%20");
+    for file_path in [
+        pdf.to_string_lossy().into_owned(),
+        format!("file://{encoded}"),
+    ] {
+        let garden = Garden::new(&[("pages/hls__My_Paper.md", &highlight_page(Some(&file_path)))]);
+        assert_eq!(
+            pdf_links(&garden, "pages/hls__My_Paper.md"),
+            vec![(
+                "The key sentence".to_owned(),
+                PdfLocation::File(pdf.clone()),
+                3
+            )],
+            "file-path:: {file_path}"
+        );
+    }
+    fs::remove_dir_all(outside).unwrap();
+}

@@ -1301,7 +1301,7 @@ for test in defaults home release options query_edit outline block_object fold f
   if [ "$test" = pdf ]; then
     mkdir -p "$dir/assets"
     printf '%%PDF' >"$dir/assets/paper_1700000000000_0.pdf"
-    printf -- 'file:: [paper.pdf](../assets/paper_1700000000000_0.pdf)\nfile-path:: ../assets/paper_1700000000000_0.pdf\n\n- The key sentence\n  ls-type:: annotation\n  hl-page:: 3\n  id:: 6763a000-0000-4000-8000-0000000000f1\n' >"$dir/pages/hls__paper_1700000000000_0.md"
+    printf -- 'file:: [paper.pdf](../assets/paper_1700000000000_0.pdf)\nfile-path:: ../assets/paper_1700000000000_0.pdf\n\n- The key sentence\n  ls-type:: annotation\n  hl-page:: 3\n  id:: 6763a000-0000-4000-8000-0000000000f1\n- Read [the paper](../assets/paper_1700000000000_0.pdf) again\n  ls-type:: annotation\n  hl-page:: 5\n' >"$dir/pages/hls__paper_1700000000000_0.md"
   fi
   if [ "$test" = home ]; then
     perl -0pi -e 's/^\{/{:default-home {:page "fruit" :sidebar ["Fruit\/Apple" "Contents"]}\n /' "$dir/logseq/config.edn"
