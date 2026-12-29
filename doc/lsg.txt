@@ -466,8 +466,10 @@ https://codekiln.github.io/logseq-gardener/lsg/Keymap/
 	`NOW`, `LATER` or `TODO` on the journals of the six days after today.
 	Each query runs as it does in a `#+BEGIN_QUERY` block, so you can
 	change NOW and NEXT or add a Datalog query of your own over blocks or
-	pages. A Datalog query that uses `or`, `not` or `:rules` shows one
-	line that says `lsg` can't run it yet. `:Lsg now` does the same.
+	pages, with `or`, `not` and rules such as `(task ?b #{"TODO"})`. A
+	Datalog query that reads an attribute `lsg` doesn't read yet, such as
+	`:block/scheduled`, shows one line that says `lsg` can't run it yet.
+	`:Lsg now` does the same.
 	Remember it: journal NOW and NEXT, beside `\js` for the scheduled
 	list.
 	Name in |lsg-option-keys|: `now_next`.
