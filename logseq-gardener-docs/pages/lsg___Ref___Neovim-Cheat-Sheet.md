@@ -42,7 +42,9 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Tutorial/Neovim/L
 		  | Hide or show the block or page under each embed | [`<Space>uM`]([[lsg/Keymap/Space-u-Shift-m]]), M for macro | |
 		  | Show file paths, or page names again, in the rows of pickers and the quickfix list | [`<Space>uR`]([[lsg/Keymap/Space-u-Shift-r]]), R for rows | Page names in Linked References |
 		  | List this page's unlinked references | [`\u`]([[lsg/Keymap/Backslash-u]]), then [`]q`]([[lsg/Keymap/RightBracket-q]]) and [`[q`]([[lsg/Keymap/LeftBracket-q]]) | Unlinked references |
-		  | Open the linked page under the cursor in a split | `Ctrl-w ]` | Shift-click a link |
+		  | Split the window, to open another page beside this one | `Ctrl-w v`, v for vertical | Right sidebar |
+		  | Close the split the cursor is in, or every split but this one | `Ctrl-w c`, c for close, or `Ctrl-w o`, o for only | Close a sidebar panel |
+		  | Open a picker's choice in a split to the right, or below | `Ctrl-v`, v for vertical, or `Ctrl-s`, s for split, in the picker | Shift-Enter in search |
 		  | View this page in a browser, as the published site shows it | [`\v`]([[lsg/Keymap/Backslash-v]]) | |
 		- [`gd`]([[lsg/Keymap/gd]]) on a link to a page with no file opens a new buffer at the path Logseq would create. The file appears when you save it.
 		- [`gr`]([[lsg/Keymap/gr]]) on a journal also lists the tasks scheduled or due that day. On a `{{query …}}` it lists the blocks the query matches.
