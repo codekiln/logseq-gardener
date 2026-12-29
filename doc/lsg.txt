@@ -53,6 +53,11 @@ is the local leader.
 :Lsg page [name]
 	Open or create a page by its name.
 
+                                                                 *:Lsg-recent*
+:Lsg recent
+	Pick one of the last 15 pages you opened in the graph, by title,
+	newest first, as Logseq's Recent list shows them.
+
                                                               *:Lsg-hierarchy*
 :Lsg hierarchy
 	Pick a page under this page.
@@ -623,6 +628,20 @@ https://codekiln.github.io/logseq-gardener/lsg/Keymap/
 	Logseq writes it. `:Lsg query table` does the same.
 	Remember it: query table.
 	Name in |lsg-option-keys|: `query_table`.
+
+                                                    *lsg-\R* *lsg-keys.recent*
+\R
+	Lists the last 15 pages you opened in this graph, by title, newest
+	first, as Logseq's Recent list in the left sidebar shows them, and
+	opens the one you pick. A namespace page shows its full name, such as
+	`Fruit/Apple`, not its file name `Fruit___Apple.md`. The list starts
+	with the pages of this Neovim session and goes on with the files
+	Neovim remembers from earlier ones. `:Lsg recent` does the same, and
+	the numbered recent pages on LazyVim's start screen come from the same
+	list.
+	Remember it: Recent. Lower-case `\r` starts the keys that replace a
+	block reference, such as `\rt`.
+	Name in |lsg-option-keys|: `recent`.
 
                                             *lsg-\re* *lsg-keys.replace_embed*
 \re

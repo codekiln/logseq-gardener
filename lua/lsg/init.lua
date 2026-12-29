@@ -29,6 +29,9 @@ M.defaults = {
     journal_previous = "[j",
     page = "<localleader>p",
     page_beside = "<localleader>P",
+    -- R for recent: the last 15 pages opened, by title, newest first, as Logseq's Recent list in
+    -- the left sidebar shows them. Lowercase r starts the replace keys.
+    recent = "<localleader>R",
     hierarchy = "<localleader>h",
     -- g for graph, as Logseq's `g g` opens the graph view: the pages linked to and from this
     -- page, as the right sidebar's Page graph draws them. G, the larger graph, adds journals.
@@ -244,6 +247,7 @@ function M.setup(opts)
   require("lsg.toggle").register()
   require("lsg.winbar").setup()
   require("lsg.dashboard").setup()
+  require("lsg.recent").setup()
   if M.config.paste_link then
     require("lsg.link").wrap_paste(function(buf)
       return #vim.lsp.get_clients({ name = require("lsg.server").name, bufnr = buf }) > 0
