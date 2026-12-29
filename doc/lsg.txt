@@ -861,9 +861,9 @@ show_brackets
 	brackets show unless the graph sets it to `false`. Hidden brackets
 	still show on the line under the cursor, so you edit a link as
 	written, and the file doesn't change. With render-markdown.nvim, the
-	plugin has render-markdown draw a page link as Logseq does, without
-	its link icon. `<Space>u[`, `[` for the brackets, hides and shows
-	them.
+	plugin draws page links itself, as Logseq does, without
+	render-markdown's link icon. `<Space>u[`, `[` for the brackets, hides
+	and shows them.
 
                                                      *lsg-option-start_screen*
 start_screen

@@ -89,8 +89,10 @@ if not markdown_bullets() or hidden_bullets() ~= 0 then
 end
 say("<leader>uO hides the bullets with render-markdown's icons, and a second <leader>uO brings both back")
 
--- render-markdown.nvim draws each page link as Logseq does: with its brackets and no icon, and
--- without the brackets after `<leader>u[`. Line 6 is `\t- Peel four [[Malus]] from the cellar.`
+-- Each page link shows as Logseq draws it: with its brackets and no icon, and without the brackets
+-- after `<leader>u[`. Line 6 is `\t- Peel four [[Malus]] from the cellar.` The plugin turns
+-- render-markdown.nvim's page links off and draws them itself: render-markdown's text over the link
+-- made Neovim wrap the line after the link, and gave a line that ends in a link an empty row.
 if not Snacks.toggle.get("lsg_brackets") then
   fail("Snacks.toggle.get(lsg_brackets) is nil")
 end
@@ -111,9 +113,31 @@ local function shows(text)
     return screen_line(6):find(text, 1, true) ~= nil
   end, 100)
 end
-if not shows("Peel four [[Malus]] from") then
+if not shows("Peel four [[Malus]] from the cellar.") then
   fail("with the defaults line 6 shows " .. screen_line(6))
 end
+if require("render-markdown.state").get_config(buf).link.wiki.enabled ~= false then
+  fail("render-markdown's page links are on in the Logseq graph")
+end
+-- Line 1 is `type:: [[Category]]`, and line 14 is `\t- [[Fruit/Quince]] jam has no page yet.`
+vim.o.columns = 60
+for _, lnum in ipairs({ 1, 6, 14 }) do
+  local rows = vim.api.nvim_win_text_height(0, { start_row = lnum - 1, end_row = lnum - 1 }).all
+  if rows ~= 1 then
+    fail(("at 60 columns line %d takes %d rows: %s"):format(lnum, rows, screen_line(lnum)))
+  end
+end
+vim.o.columns = 120
+-- Line 3 is `- Apple cake #[[multi word]] #sweet`: a tag shows without its brackets, as in Logseq.
+-- The cursor's line shows its text as written, so the cursor goes to line 6 for the check.
+vim.api.nvim_win_set_cursor(0, { 6, 0 })
+if not vim.wait(3000, function()
+  vim.cmd("doautocmd CursorMoved")
+  return screen_line(3):find("Apple cake #multi word #sweet", 1, true) ~= nil
+end, 100) then
+  fail("line 3 shows " .. screen_line(3))
+end
+vim.api.nvim_win_set_cursor(0, { 3, 0 })
 vim.api.nvim_feedkeys(vim.keycode("<leader>u["), "mx", false)
 if not shows("Peel four Malus from") then
   fail("after <leader>u[ line 6 shows " .. screen_line(6))
@@ -122,7 +146,7 @@ vim.api.nvim_feedkeys(vim.keycode("<leader>u["), "mx", false)
 if not shows("Peel four [[Malus]] from") then
   fail("after a second <leader>u[ line 6 shows " .. screen_line(6))
 end
-say("render-markdown draws page links with their brackets and no icon, and <leader>u[ hides the brackets")
+say("page links show with their brackets and no icon on one row each, a tag without them, and <leader>u[ hides the brackets")
 
 -- Zen sets each toggle in its table while it is open and puts each back when it closes.
 if not lenses() then

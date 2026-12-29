@@ -8,8 +8,8 @@
 -- Two other plugins also hide brackets. Neovim's Tree-sitter highlights for Markdown read `[[x]]`
 -- as a link `[x]` inside brackets and hide the inner `[` and `]`; while the brackets show, the plugin
 -- draws those two again. render-markdown.nvim, which LazyVim's Markdown extra installs, hides all
--- four and draws an icon, which Logseq doesn't; in a Logseq graph buffer the plugin has it draw the
--- link as Logseq does instead.
+-- four and draws an icon, which Logseq doesn't. In a Logseq graph buffer the plugin turns
+-- render-markdown's page links off and draws them itself, tags `#[[x]]` included.
 local M = {}
 
 M.ns = vim.api.nvim_create_namespace("lsg.brackets")
@@ -66,11 +66,13 @@ end
 
 -- Each page link `[[…]]` outside code, as the 0-based row and the byte columns of its `[[` and its
 -- `]]`. A link inside another link keeps its brackets, as in Logseq. A tag `#[[…]]` and the target
--- of a Markdown link `[label]([[…]])` are left out: Logseq draws neither with brackets.
+-- of a Markdown link `[label]([[…]])` are left out: Logseq draws neither with brackets. The tags
+-- come second, in the same form, because Logseq never shows their brackets.
 ---@param lines string[]
----@return {row: integer, open: integer, close: integer}[]
+---@return {row: integer, open: integer, close: integer}[] links
+---@return {row: integer, open: integer, close: integer}[] tags
 function M.links(lines)
-  local links = {}
+  local links, tags = {}, {}
   local fence
   for row, line in ipairs(lines) do
     local text = line:match("^%s*(.-)$")
@@ -82,7 +84,7 @@ function M.links(lines)
     elseif mark then
       fence = mark
     else
-      local depth, open, i = 0, nil, 1
+      local depth, open, tag, i = 0, nil, nil, 1
       while i <= #line do
         local c = line:sub(i, i)
         if c == "`" then
@@ -91,6 +93,7 @@ function M.links(lines)
           if depth == 0 then
             local before = line:sub(math.max(i - 2, 1), i - 1)
             open = (before:sub(-1) ~= "#" and before ~= "](") and i or nil
+            tag = before:sub(-1) == "#" and i or nil
           end
           depth = depth + 1
           i = i + 2
@@ -98,6 +101,8 @@ function M.links(lines)
           depth = depth - 1
           if depth == 0 and open and i > open + 2 then
             links[#links + 1] = { row = row - 1, open = open - 1, close = i - 1 }
+          elseif depth == 0 and tag and i > tag + 2 then
+            tags[#tags + 1] = { row = row - 1, open = tag - 1, close = i - 1 }
           end
           i = i + 2
         else
@@ -108,52 +113,40 @@ function M.links(lines)
       fence = text:match("^%- (```+)") or text:match("^%- (~~~+)")
     end
   end
-  return links
+  return links, tags
 end
 
--- What render-markdown.nvim draws in place of a link: its text, in brackets while they show. A tag
--- `#[[x]]` shows as `#x`, as in Logseq.
----@param ctx {buf: integer, row: integer, start_col: integer, end_col: integer}
----@return string?
-local function markdown_link_text(ctx)
-  if ctx.end_col - ctx.start_col < 4 then
-    return nil
-  end
-  local text = vim.api.nvim_buf_get_text(ctx.buf, ctx.row, ctx.start_col + 2, ctx.row, ctx.end_col - 2, {})[1]
-  local before = ctx.start_col > 0
-    and vim.api.nvim_buf_get_text(ctx.buf, ctx.row, ctx.start_col - 1, ctx.row, ctx.start_col, {})[1]
-  if before == "#" or M.hidden(ctx.buf) then
-    return text
-  end
-  return "[[" .. text .. "]]"
-end
-
--- Have render-markdown.nvim draw each link in a buffer as Logseq does: no icon, and the brackets
--- only while they show. It keeps a copy of its settings for each buffer, so the change stays in this
--- buffer. Without render-markdown.nvim, before it reads the buffer, or with its wiki links turned
--- off, this does nothing.
+-- Turn render-markdown.nvim's page links off in a buffer, so the plugin's own marks draw them alone.
+-- render-markdown draws a link as text over the link it hides, and Neovim counts both when it wraps
+-- the line, so a line can break after a link when the rest fits, as `Read [[lsg/Install]]` with
+-- ` first` on the row below, and a line that ends in a link gets an empty row under it, where
+-- `k` can leave the cursor on the line below. render-markdown also sets `conceallevel` to 3, which
+-- hides the `[` and `]` the plugin draws over Tree-sitter's hidden ones, so the buffer gets 2,
+-- LazyVim's own setting, which hides the same text but shows what the plugin draws in its place.
+-- render-markdown keeps a copy of its settings for each buffer, so the change stays in this buffer,
+-- and it takes effect at render-markdown's next update, such as when the cursor moves.
+-- Asking it to draw at once while the buffer opens reopened the folds the plugin had just closed
+-- over `collapsed:: true` blocks, so only the switch asks. Without render-markdown.nvim, or before
+-- it reads the buffer, this does nothing.
 ---@param buf integer
--- render-markdown.nvim draws with the new settings at its next update, such as when the cursor
--- moves. Only the switch asks it to draw at once: asking while the buffer opens reopened the folds
--- the plugin had just closed over `collapsed:: true` blocks.
 ---@param redraw? boolean draw at once, as after the switch
 local function markdown_links(buf, redraw)
   local ok, state = pcall(require, "render-markdown.state")
   local config = ok and type(state.get_config) == "function" and state.get_config(buf)
   local wiki = type(config) == "table" and type(config.link) == "table" and config.link.wiki
-  if type(wiki) ~= "table" or wiki.enabled == false then
+  if type(wiki) ~= "table" then
     return
   end
-  if wiki.body ~= markdown_link_text then
-    wiki.icon = ""
-    wiki.body = markdown_link_text
+  wiki.enabled = false
+  local level = type(config.win_options) == "table" and config.win_options.conceallevel
+  if type(level) == "table" and level.rendered == 3 then
+    level.rendered = 2
   end
-  if not redraw then
-    return
+  if redraw then
+    pcall(function()
+      require("render-markdown.api").render({ buf = buf })
+    end)
   end
-  pcall(function()
-    require("render-markdown.api").render({ buf = buf })
-  end)
 end
 
 -- Conceal the brackets in a buffer, or show them.
@@ -165,7 +158,14 @@ function M.draw(buf)
   vim.api.nvim_buf_clear_namespace(buf, M.ns, 0, -1)
   local hidden = M.hidden(buf)
   local lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
-  for _, link in ipairs(M.links(lines)) do
+  local links, tags = M.links(lines)
+  -- A tag shows as `#x`, as in Logseq, whatever the setting.
+  for _, tag in ipairs(tags) do
+    for _, col in ipairs({ tag.open, tag.close }) do
+      vim.api.nvim_buf_set_extmark(buf, M.ns, tag.row, col, { end_col = col + 2, conceal = "", priority = 200 })
+    end
+  end
+  for _, link in ipairs(links) do
     if hidden then
       for _, col in ipairs({ link.open, link.close }) do
         vim.api.nvim_buf_set_extmark(buf, M.ns, link.row, col, { end_col = col + 2, conceal = "", priority = 200 })
