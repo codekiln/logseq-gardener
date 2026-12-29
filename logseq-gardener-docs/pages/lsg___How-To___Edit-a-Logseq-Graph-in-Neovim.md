@@ -7,7 +7,7 @@ see-also:: [[lsg/Ref/Command-Line]], [[lsg/Ref/Language-Server/Performance]], [[
 		- With the server attached you can complete page links, tags, block references, properties, the names of asset files, scheduled and deadline dates, Logseq's block commands such as `<query` and its `/` commands such as `/today` as you type, jump from a link to its page or block, list every place that links to a page or a block and the tasks scheduled or due on a journal's day, list the blocks a `{{query …}}` or a `#+BEGIN_QUERY` block matches, see the pages a `{{namespace …}}` lists, read a page or block in a hover window, and open the YouTube video of a `{{youtube-timestamp}}` at its time. You can rename a page or tag and have every link, namespace child and file name follow, merge two pages by renaming one to the other's title, and rename a property key on every line that writes it. You can fold a block with its children, open a page with the blocks Logseq shows collapsed already folded, list a page's blocks and find any page by part of its name. You can link and open the journal of today, tomorrow or yesterday by that word, open or create a page by its name, copy a reference to the block under the cursor, create the file of a page from a link to it, turn a block into a page and move a block to its next task state. The server reports broken block references and repeated block ids as diagnostics, and keeps its index of the graph current while you edit.
 	- ## Prerequisites
 		- Neovim 0.12 or later.
-		- `lsg` on your `PATH`, installed as [[lsg/How-To/Install-with-mise]] shows.
+		- `curl` and `tar`, which the plugin uses to download `lsg`. On a platform without a prebuilt `lsg`, such as Linux on ARM, install `lsg` on your `PATH` instead, as [[lsg/How-To/Install-with-mise]] shows.
 		- A Logseq graph: a folder that holds `logseq/config.edn`.
 	- ## Steps
 		- ### 1. Install the plugin
@@ -17,15 +17,17 @@ see-also:: [[lsg/Ref/Command-Line]], [[lsg/Ref/Language-Server/Performance]], [[
 				    { "codekiln/logseq-gardener", version = "*", opts = {} },
 				  }
 				  ```
-			- `version = "*"` installs the latest release, the same release as the `lsg` that mise installs. `opts = {}` turns the plugin on with its defaults.
+			- `version = "*"` installs the latest release. When lazy.nvim installs the plugin, it also downloads the `lsg` program of the same release from GitHub and checks it against the release's checksum, as blink.cmp does for its fuzzy matcher. `opts = {}` turns the plugin on with its defaults.
+			- To update, run `:Lazy` and press `U`: lazy.nvim updates the plugin and downloads its new `lsg`, so the two stay on one release. Restart Neovim to run them. The plugin keeps its `lsg` in Neovim's data folder, apart from any `lsg` you installed for the command line, such as with mise.
 			- Without lazy.nvim, Neovim's own plugin manager installs it with two lines in `init.lua`:
 				- ```lua
 				  vim.pack.add({ { src = "https://github.com/codekiln/logseq-gardener", version = vim.version.range("*") } })
 				  require("lsg").setup()
 				  ```
+			- `vim.pack` has no build step, so the plugin downloads its `lsg` in the background the first time `setup` runs after an install or update, and starts the server when the download ends.
 			- The plugin starts the server only for a Markdown buffer inside a folder that holds `logseq/config.edn`, and passes that folder to the server as the graph. Markdown files anywhere else keep the servers you already use.
 		- ### 2. Check that the server attached
-			- Open a page of your graph and run `:checkhealth lsg`. The report shows your Neovim version, the version of `lsg`, whether the buffer is in a graph and whether the server attached. When `lsg` is older than the plugin, the report says so; update `lsg` with mise. The report also warns when your local leader is the same key as your leader, or when Marksman runs in a page of your Logseq graph, and each warning gives the line to add to your config.
+			- Open a page of your graph and run `:checkhealth lsg`. The report shows your Neovim version, the `lsg` the plugin runs with its version and where it came from, whether the buffer is in a graph and whether the server attached. When that `lsg` is a different release from the plugin, or its download failed, the report says so and how to fix it. The report also warns when your local leader is the same key as your leader, or when Marksman runs in a page of your Logseq graph, and each warning gives the line to add to your config.
 			- `:Lsg status` shows the graph the server read, how many pages and journals it holds, and the server's version.
 		- ### 3. Learn the keys
 			- In a Logseq graph buffer the plugin adds these keys. `\` is LazyVim's local leader, the key Vim keeps for keys that belong to one kind of file; with another `maplocalleader`, press that key in place of `\`. which-key shows the keys under `\` as the `logseq` group. If you set `maplocalleader` to Space, the same key as LazyVim's leader, the plugin's keys share their first key with LazyVim's Space menus: [`\c`]([[lsg/Keymap/Backslash-c]]) becomes `<Space>c`, beside the code menu. `:checkhealth lsg` warns about this and gives the line that puts `\` back.
@@ -114,7 +116,7 @@ see-also:: [[lsg/Ref/Command-Line]], [[lsg/Ref/Language-Server/Performance]], [[
 				- `hide_word_sources`: turn off blink.cmp's Buffer source in a graph, and any ripgrep, dictionary or spelling source you add, so the menu lists only pages, tags and properties, as Logseq's does. Without it, a word from a file open beside the page can take the Enter that starts a new block.
 				- `paste_link`: make the terminal's paste, such as `Cmd-v`, write `[text](url)` when it pastes a URL over selected text, as [`p`]([[lsg/Keymap/p]]) does in a graph;
 				- `exclude_markdown_tools`: keep Marksman and LazyVim's markdownlint linter out of a Logseq graph, a folder that holds `logseq/config.edn`, where they report Logseq's own Markdown as errors. Markdown files outside a Logseq graph, such as an Obsidian vault, keep both.
-				- `cmd`: the command that starts the server, `{ "lsg", "lsp" }` by default.
+				- `cmd`: the command that starts the server. Unset by default, so the plugin runs the `lsg` of its own release. Set `cmd = { "lsg", "lsp" }` to run the `lsg` on your `PATH` instead, such as one you built yourself; the plugin then downloads nothing.
 			- Turn the line through finished tasks, Logseq's highlights and the page counts on namespace pages off and on while you work, the way LazyVim's `<leader>u` keys turn spelling or wrapping off and on. In a Logseq graph buffer, [`<leader>uX`]([[lsg/Keymap/Space-u-Shift-x]]) turns the line through finished tasks off and on, [`<leader>uH`]([[lsg/Keymap/Space-u-Shift-h]]) does the same for Logseq's highlights, and [`<leader>uP`]([[lsg/Keymap/Space-u-Shift-p]]), P for page, turns lining up tables on save off and on. The page counts have no key until you set `toggle_codelens` in `keys`. With snacks.nvim, which LazyVim installs, which-key shows whether each switch is on.
 				- snacks.nvim names these switches `lsg_strikethrough`, `lsg_highlight`, `lsg_format`, `lsg_embeds` and `lsg_codelens`. Zen mode, `<leader>uz` in LazyVim, sets each switch you list in its `toggles` table while Zen is open, and puts it back when Zen closes. For a quieter page while you write:
 				- ```lua
@@ -316,7 +318,8 @@ see-also:: [[lsg/Ref/Command-Line]], [[lsg/Ref/Language-Server/Performance]], [[
 		- The server writes no file and offers no formatting: Neovim applies each edit the server sends. A rename changes only the names it replaces, so the tab indentation of your outline stays as you wrote it.
 	- ## Troubleshooting
 		- If no client attaches, run `:checkhealth lsg`. It checks that a folder at or above the file holds `logseq/config.edn` and that Neovim can run `lsg`. The buffer's filetype must be `markdown`.
-		- If Neovim reports that `lsg` is not executable, run `command -v lsg` in the shell you start Neovim from. [[lsg/How-To/Install-with-mise]] shows how to put `lsg` on your `PATH`.
+		- If Neovim warns that it could not download `lsg`, the plugin runs the `lsg` on your `PATH`, if there is one, and tries the download again the next time Neovim starts. `:checkhealth lsg` gives the reason. With lazy.nvim, `:Lazy build logseq-gardener` downloads it again now.
+		- If Neovim reports that `lsg` is not executable, run `:checkhealth lsg` to see which `lsg` the plugin tried to run. When you set `cmd`, run `command -v lsg` in the shell you start Neovim from; [[lsg/How-To/Install-with-mise]] shows how to put `lsg` on your `PATH`.
 		- If Marksman or another Markdown server reports every link to a page without a file as an error, run `:checkhealth lsg`. The plugin keeps Marksman out of Logseq graphs unless your config sets its own Marksman `root_dir`; step 4 shows how to start that function with `require("lsg").garden_root`. In Logseq, linking a page is how you create it, so the error is wrong for a Logseq graph.
 		- `:lua vim.cmd.edit(vim.lsp.log.get_filename())` opens the log that holds the server's messages.
 		- If a table's top and bottom borders sit left of its rows, the table is in a nested block and render-markdown.nvim is measuring the tabs before it as one column each. [[lsg/Rendering-in-Neovim]] explains why the fix belongs to the renderer. Until render-markdown.nvim releases a fix, load a fork that carries it:

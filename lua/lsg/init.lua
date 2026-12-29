@@ -4,8 +4,10 @@ local M = {}
 
 ---@class lsg.Config
 M.defaults = {
-  -- The command that starts the language server.
-  cmd = { "lsg", "lsp" },
+  -- The command that starts the language server. Unset, the plugin runs the `lsg` of its own
+  -- release, which it downloads, or the `lsg` built in its folder; see lua/lsg/release.lua.
+  ---@type string[]?
+  cmd = nil,
   -- Keys set in a Logseq graph buffer, by action. `false` leaves a key unset.
   keys = {
     journal_today = "<localleader>jj",
@@ -147,7 +149,10 @@ function M.setup(opts)
   end
   M.config = vim.tbl_deep_extend("force", vim.deepcopy(M.defaults), opts or {})
   M.group = vim.api.nvim_create_augroup("lsg", { clear = true })
-  require("lsg.server").setup(M.config)
+  require("lsg.release").resolve(M.config.cmd, function(cmd)
+    M.config.cmd = cmd
+    require("lsg.server").setup(M.config)
+  end)
   if M.config.exclude_markdown_tools then
     require("lsg.exclude").marksman()
   end

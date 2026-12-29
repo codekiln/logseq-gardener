@@ -9,7 +9,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 		- I wanted it because I write everything else in LazyVim, and switching to the Logseq app to follow one link broke my flow.
 	- ## Prerequisites
 		- LazyVim on Neovim 0.12 or later, and enough Vim to move around and edit: Normal and Insert mode, `A`, `o`, `G` and `Esc`. This book uses those keys without explaining them. If they're new to you, [LazyVim for Ambitious Developers](https://lazyvim-ambitious-devs.phillips.codes/) helps you learn them first.
-		- `lsg` on your `PATH`, as [[lsg/How-To/Install-with-mise]] shows. Check with `lsg --version`. The plugin runs `lsg` in the background to read your graph.
+		- `curl` and `tar`, which most systems already have. The plugin downloads the `lsg` program with them, and runs `lsg` in the background to read your graph. On a platform without a prebuilt `lsg`, such as Linux on ARM, install `lsg` on your `PATH` as [[lsg/How-To/Install-with-mise]] shows, and check it with `lsg --version`.
 		- A Logseq [[lsg/Graph]]. If you've never used Logseq: a graph is a folder of notes, called a graph because its pages link to each other. It looks like this:
 			- ```text
 			  your-graph/
@@ -40,7 +40,8 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				- ```sh
 				  nvim
 				  ```
-			- lazy.nvim opens its window and downloads the plugin's latest release from GitHub. The `lsg` program itself doesn't come with it; that's the one you installed with mise. When lazy.nvim's window shows the install as done, press `q` (LazyVim, lazy.nvim) to close it, and `:qa` (Vim) to quit.
+			- lazy.nvim opens its window and downloads the plugin's latest release from GitHub. Then the plugin's build step downloads the `lsg` program of the same release, the way blink.cmp, LazyVim's completion plugin, downloads its own program. When lazy.nvim's window shows the install as done, press `q` (LazyVim, lazy.nvim) to close it, and `:qa` (Vim) to quit.
+			- Later, `:Lazy` then `U` (LazyVim, lazy.nvim), for **u**pdate, updates the plugin and its `lsg` together. I used to update them in two places, with a script of my own to keep them on one release; now one key does it.
 			- To take the plugin out again later, delete the file and run `:Lazy clean` (LazyVim, lazy.nvim).
 		- ### 3. Open a page in your graph
 			- Change to your graph's folder, the one with `logseq/` in it, and open a page you know:
