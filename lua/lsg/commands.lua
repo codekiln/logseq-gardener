@@ -1322,6 +1322,15 @@ M.subcommands = {
       M.number_list(opts.range, opts.line1, opts.line2)
     end,
   },
+  -- `:Lsg resize +`, `-` or `=`, or a width in pixels, for the image under the cursor.
+  resize = {
+    run = function(args)
+      require("lsg.image").resize(args[1] or "", tonumber(args[2]))
+    end,
+    complete = function()
+      return { "+", "-", "=" }
+    end,
+  },
   priority = {
     run = function(args, opts)
       M.priority(args[1], opts.range, opts.line1, opts.line2)
@@ -1332,7 +1341,7 @@ M.subcommands = {
   },
 }
 
-M.order = { "journal", "journals", "home", "page", "recent", "hierarchy", "graph", "favorites", "search", "blocks", "unlinked", "scheduled", "now", "status", "ref", "embed", "replace", "task", "done", "switch", "priority", "heading", "number", "query", "split", "link", "image", "asset", "cards", "preview", "zoom", "name", "path", "open", "move", "tutorial" }
+M.order = { "journal", "journals", "home", "page", "recent", "hierarchy", "graph", "favorites", "search", "blocks", "unlinked", "scheduled", "now", "status", "ref", "embed", "replace", "task", "done", "switch", "priority", "heading", "number", "query", "split", "link", "image", "resize", "asset", "cards", "preview", "zoom", "name", "path", "open", "move", "tutorial" }
 
 -- Runs `:Lsg`.
 function M.run(opts)

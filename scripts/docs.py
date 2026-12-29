@@ -424,11 +424,12 @@ def check_keymap_coverage():
 # (https://github.com/codekiln/logseq-gardener/issues/1513, give each keymap a page under lsg/Keymap). The docs
 # graph keeps page names URL-safe, and Logseq reads `zc` and `zC` as one page name, so a key page spells out each
 # key that is not a lower-case letter or a digit: `<Space>` is Space, `\` is Backslash, `[` and `]` are LeftBracket
-# and RightBracket, `/` is Slash, `~` is Tilde, `<CR>` is Enter, a capital is Shift- and its letter, and `<C-o>` is Ctrl-o.
+# and RightBracket, `/` is Slash, `~` is Tilde, `+` is Plus, `-` is Minus, `=` is Equals, `<CR>` is Enter, a capital is Shift- and its letter, and `<C-o>` is Ctrl-o.
 # Letters typed in a row stay together, and a hyphen joins the parts: `\jj` is Backslash-jj, `zC` is z-Shift-c.
 KEY_PAGE_PARENT = 'lsg/Keymap'
 KEY_NAMES = {'<space>': 'Space', '<leader>': 'Space', '<localleader>': 'Backslash', '<cr>': 'Enter', '<tab>': 'Tab',
-             '\\': 'Backslash', '[': 'LeftBracket', ']': 'RightBracket', '/': 'Slash', '~': 'Tilde'}
+             '\\': 'Backslash', '[': 'LeftBracket', ']': 'RightBracket', '/': 'Slash', '~': 'Tilde', '+': 'Plus',
+             '-': 'Minus', '=': 'Equals'}
 KEY_MODIFIERS = {'c': 'Ctrl', 's': 'Shift', 'a': 'Alt'}
 LABELLED_KEY_LINK = re.compile(r'\[`([^`]+)`\]\(\[\[(' + KEY_PAGE_PARENT + r'/[^\]]+)\]\]\)')
 
