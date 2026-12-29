@@ -11,9 +11,10 @@ use std::rc::Rc;
 use super::queries::{QueryFailure, QueryIndex, QueryMatches, page_of};
 use super::{GardenIndex, PageId, Reference, SourceRange};
 use crate::journals::JournalDate;
+use crate::page_names::reference_key;
 use crate::query::{AdvancedQuery, QueryGraph, leading_properties};
 use crate::query_advanced::{Shown, run_datalog};
-use crate::query_datalog::{DatalogSource, InputContext};
+use crate::query_datalog::{DatalogSource, InputContext, PageLinks, linked_page_names};
 use crate::query_page::{PageRecord, Row};
 use crate::references::{BlockId, ReferenceIndex};
 
@@ -34,6 +35,7 @@ struct GardenSource<'a> {
     blocks: Vec<BlockId>,
     /// The number of each document's first block, for a document whose blocks are listed.
     offsets: Vec<Option<usize>>,
+    links: PageLinks,
 }
 
 impl GardenSource<'_> {
@@ -99,6 +101,33 @@ impl DatalogSource for GardenSource<'_> {
     fn block_properties(&self, block: usize) -> Vec<(String, String)> {
         self.graph.block_properties(self.blocks[block]).to_vec()
     }
+
+    fn block_scheduled(&self, block: usize) -> Option<JournalDate> {
+        planning_day(self.graph.block_text(self.blocks[block]), "SCHEDULED: <")
+    }
+
+    fn block_deadline(&self, block: usize) -> Option<JournalDate> {
+        planning_day(self.graph.block_text(self.blocks[block]), "DEADLINE: <")
+    }
+
+    fn page_tags(&self, page: usize) -> Vec<usize> {
+        self.links.tags(page)
+    }
+
+    fn page_namespace(&self, page: usize) -> Option<usize> {
+        self.links.namespace(page)
+    }
+}
+
+/// The date of the last planning date in a block's text that `opener` starts, as Logseq
+/// 0.10.15 keeps one date of each kind
+/// (<https://github.com/logseq/logseq/blob/0.10.15/deps/graph-parser/src/logseq/graph_parser/block.cljs#L254-L270>).
+fn planning_day(text: &str, opener: &str) -> Option<JournalDate> {
+    super::planning_dates::dated_planning_dates(text)
+        .into_iter()
+        .filter(|(range, _)| text[..range.start + 1].ends_with(opener))
+        .map(|(_, date)| date)
+        .last()
 }
 
 /// A block's own text as Logseq's `:block/content` holds it: the bullet and the indentation
@@ -194,6 +223,33 @@ impl GardenIndex {
                 journal,
             ));
         }
+        // Logseq creates a page for each name a `tags::` property or a namespace gives.
+        let known: std::collections::BTreeSet<PageId> =
+            records.iter().map(|(id, ..)| id.clone()).collect();
+        let named: Vec<&PageRecord> = records.iter().map(|(_, record, _)| record).collect();
+        for name in linked_page_names(&named) {
+            // An alias is a page of its own in Logseq's database, so a name that resolves
+            // to another page's file still gets a page here.
+            let (id, journal) = match self.query_page(&name) {
+                Some(PageId::Journal(date)) => (PageId::Journal(date), Some(date)),
+                _ => (PageId::Name(reference_key(&name)), None),
+            };
+            if known.contains(&id) {
+                continue;
+            }
+            records.push((
+                id,
+                PageRecord {
+                    key: String::new(),
+                    original_name: match journal {
+                        Some(date) => formats.title.format(date),
+                        None => name,
+                    },
+                    properties: Vec::new(),
+                },
+                journal,
+            ));
+        }
         records.sort_by_cached_key(|(_, record, _)| record.original_name.to_lowercase());
         let pages: Vec<Page> = records
             .into_iter()
@@ -235,6 +291,7 @@ impl GardenIndex {
             let count = index.contributions()[document].blocks.len();
             blocks.extend((0..count).map(|block| BlockId { document, block }));
         }
+        let rows: Vec<Rc<Row>> = pages.iter().map(|page| page.row.clone()).collect();
         let source = GardenSource {
             graph,
             index,
@@ -242,6 +299,7 @@ impl GardenIndex {
             page_numbers,
             blocks,
             offsets,
+            links: PageLinks::new(&rows),
         };
 
         let own_block = place.and_then(|(path, start)| {

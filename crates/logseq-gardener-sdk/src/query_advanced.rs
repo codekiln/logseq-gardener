@@ -30,7 +30,7 @@ use std::rc::Rc;
 
 use crate::query::{AdvancedBody, AdvancedQuery, QueryError, QueryErrorKind};
 use crate::query_datalog::{
-    DatalogQuery, DatalogSource, Found, InputContext, block_of, block_value, resolve_inputs,
+    DatalogQuery, DatalogSource, Found, InputContext, PageLinks, block_of, block_value, resolve_inputs,
 };
 use crate::query_hiccup::{Hiccup, query_hiccup};
 use crate::query_page::{PageRecord, Row};
@@ -110,6 +110,7 @@ fn thrown(stage: Stage, error: &Thrown) -> QueryFailure {
 /// order, and no blocks.
 struct PageRows {
     rows: Vec<Rc<Row>>,
+    links: PageLinks,
 }
 
 impl DatalogSource for PageRows {
@@ -123,6 +124,14 @@ impl DatalogSource for PageRows {
 
     fn journal_day(&self, _page: usize) -> Option<crate::journals::JournalDate> {
         None
+    }
+
+    fn page_tags(&self, page: usize) -> Vec<usize> {
+        self.links.tags(page)
+    }
+
+    fn page_namespace(&self, page: usize) -> Option<usize> {
+        self.links.namespace(page)
     }
 }
 
@@ -178,11 +187,13 @@ pub fn run_advanced(
     let mut meter = Meter::default();
     let mut order: Vec<usize> = (0..pages.len()).collect();
     order.sort_by_cached_key(|&index| pages[index].original_name.to_lowercase());
+    let rows: Vec<Rc<Row>> = order
+        .iter()
+        .map(|&index| Rc::new(Row::new(index, &pages[index])))
+        .collect();
     let source = PageRows {
-        rows: order
-            .iter()
-            .map(|&index| Rc::new(Row::new(index, &pages[index])))
-            .collect(),
+        links: PageLinks::new(&rows),
+        rows,
     };
     let matched = datalog
         .run(&source, &[], &mut meter)

@@ -57,6 +57,35 @@ impl Row {
     pub fn has_properties(&self) -> bool {
         !self.raw.is_empty()
     }
+
+    /// The page names the page's last `tags::` property gives, as written.
+    pub fn tag_names(&self) -> Vec<String> {
+        page_tag_names(&self.raw)
+    }
+}
+
+/// The page names the last `tags::` property of `properties` gives, as written.
+pub fn page_tag_names(properties: &[(String, String)]) -> Vec<String> {
+    properties
+        .iter()
+        .rev()
+        .find(|(key, _)| property_key(key) == "tags")
+        .map_or_else(Vec::new, |(_, value)| tag_names(value))
+}
+
+/// The page names a `tags::` value gives, as written: the pages it links, and each
+/// comma-separated entry without its `#` or brackets. A name may come twice.
+pub fn tag_names(value: &str) -> Vec<String> {
+    let mut names = lsdoc::refs(value, "markdown").page;
+    names.extend(value.split(',').map(|part| {
+        let part = part.trim().trim_start_matches('#');
+        part.strip_prefix("[[")
+            .and_then(|p| p.strip_suffix("]]"))
+            .unwrap_or(part)
+            .to_owned()
+    }));
+    names.retain(|name| !name.trim().is_empty());
+    names
 }
 
 /// The property key as Logseq makes a keyword from it.

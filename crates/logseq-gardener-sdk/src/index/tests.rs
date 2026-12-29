@@ -2825,17 +2825,72 @@ fn a_default_query_runs_or_not_and_rules() {
 }
 
 #[test]
+fn a_default_query_reads_scheduled_deadline_tags_and_namespace() {
+    let garden = Garden::new(&[
+        (
+            CONFIG_PATH,
+            r#"{:default-queries {:journals [
+  {:title "Next" :query [:find (pull ?b [*]) :in $ ?start ?next
+     :where (or [?b :block/scheduled ?d] [?b :block/deadline ?d]) [(> ?d ?start)] [(< ?d ?next)]]
+   :inputs [:today :+7d]}
+  {:title "Books" :query [:find (pull ?p [*]) :where (page-tags ?p #{"book"})]}
+  {:title "Hypotheses" :query [:find (pull ?p [*]) :where (namespace ?p "project/hypothesis")]}
+  {:title "Fiction" :query [:find (pull ?p [*]) :where (page-tags ?p #{"fiction"})]}
+  {:title "Novel" :query [:find (pull ?p [*]) :where (page-tags ?p #{"novel"})]}
+]}}"#,
+        ),
+        (
+            "pages/Work.md",
+            "- TODO Write
+  SCHEDULED: <2026-12-30 Wed>
+- TODO Pay
+  DEADLINE: <2027-01-02 Sat>
+  SCHEDULED: <2026-12-20 Sun>
+- TODO Plan
+  SCHEDULED: <2027-02-01 Mon>
+- TODO Undated
+",
+        ),
+        ("pages/Dune.md", "tags:: [[Book]], sci-fi\n\n- Desert\n"),
+        ("pages/Rust.md", "tags:: language\n\n- Safe\n"),
+        ("pages/project___hypothesis___memory.md", "title:: Project/Hypothesis/Memory\n\n- Open\n"),
+        ("pages/project___other.md", "title:: Project/Other\n\n- Other\n"),
+        ("pages/Notes.md", "- Idea\n  tags:: book\n"),
+        ("pages/Novel.md", "alias:: Fiction\n\n- Long\n"),
+        ("pages/Emma.md", "tags:: Fiction\n\n- Austen\n"),
+    ]);
+    let found = journal_queries(&garden.load(), "2026-12-28");
+    assert_eq!(
+        found,
+        [
+            (
+                "Next".to_owned(),
+                Ok(vec!["TODO Write".to_owned(), "TODO Pay".to_owned()])
+            ),
+            ("Books".to_owned(), Ok(vec!["Dune".to_owned()])),
+            (
+                "Hypotheses".to_owned(),
+                Ok(vec!["Project/Hypothesis/Memory".to_owned()])
+            ),
+            // A tag that names an alias links the alias's own page, as in Logseq's database.
+            ("Fiction".to_owned(), Ok(vec!["Emma".to_owned()])),
+            ("Novel".to_owned(), Ok(vec![])),
+        ]
+    );
+}
+
+#[test]
 fn a_default_query_lsg_cannot_run_yet_names_the_form() {
     let garden = Garden::new(&[(
         CONFIG_PATH,
-        r#"{:default-queries {:journals [{:title "Open" :query [:find (pull ?b [*]) :where [?b :block/scheduled ?d]]}]}}"#,
+        r#"{:default-queries {:journals [{:title "Open" :query [:find (pull ?b [*]) :where [?b :block/parent ?d]]}]}}"#,
     )]);
     let found = journal_queries(&garden.load(), "2026-12-28");
     assert_eq!(
         found,
         [(
             "Open".to_owned(),
-            Err("it uses :block/scheduled".to_owned())
+            Err("it uses :block/parent".to_owned())
         )]
     );
 }
