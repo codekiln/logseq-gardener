@@ -625,7 +625,8 @@ end
 
 -- Makes the terminal's paste, which reaches Neovim through `vim.paste`, write a link over a
 -- selection as Logseq does, and a video or tweet URL pasted with nothing selected as the embed
--- Logseq writes (see `lsg.paste_macro`), in buffers where `enabled(buf)` is true. The approach is
+-- Logseq writes (see `lsg.paste_macro`), and a dropped file's path in Normal mode add the file to
+-- `assets/` (see `lsg.commands.dropped_file`), in buffers where `enabled(buf)` is true. The approach is
 -- markdown.nvim's (https://github.com/tadmccorkle/markdown.nvim, MIT), which wraps `vim.paste`
 -- for the same purpose.
 ---@param enabled fun(buf: integer): boolean
@@ -638,6 +639,25 @@ function M.wrap_paste(enabled)
   local paste = vim.paste
   M.wrapped_paste = paste
   vim.paste = function(lines, phase)
+    -- A terminal delivers a dropped file as a paste of its path. In Normal mode, a paste of one
+    -- line that names an existing file adds the file to `assets/` with its link, as Logseq adds
+    -- a dropped file. The approach is img-clip.nvim's, by Håkon Harnes, MIT licensed, which wraps
+    -- `vim.paste` to embed a dropped image, in Normal mode by default:
+    -- https://github.com/HakonHarnes/img-clip.nvim/blob/99848daf80/plugin/img-clip.lua
+    if
+      phase == -1
+      and (#lines == 1 or (#lines == 2 and lines[2] == ""))
+      and vim.fn.getcmdtype() == ""
+      and vim.api.nvim_get_mode().mode == "n"
+      and M.paste_enabled(vim.api.nvim_get_current_buf())
+    then
+      local commands = require("lsg.commands")
+      local file = commands.dropped_file(lines[1])
+      if file then
+        commands.add_asset(file)
+        return true
+      end
+    end
     if
       phase == -1
       -- A terminal paste that ends in a newline arrives with an empty last line.

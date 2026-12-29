@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.231](https://github.com/codekiln/logseq-gardener/compare/v0.0.230...v0.0.231) - 2026-12-29
+
+- Added `<localleader>qe` and `:Lsg query edit` to edit a query's results in a buffer of their own, where `:w` saves each changed block to its page (#1850)
+- Fixed a line with a block reference breaking early in LazyVim, inside the reference's id, when the reference's grey text didn't fit in the row (#1854)
+
 ## [0.0.230](https://github.com/codekiln/logseq-gardener/compare/v0.0.229...v0.0.230) - 2026-12-29
 
 - Added Logseq's `Summary:` block under a `{{cards}}` deck when you finish a review you opened from the deck's line with `\f` (#1857)

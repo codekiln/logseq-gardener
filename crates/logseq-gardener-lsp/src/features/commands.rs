@@ -25,7 +25,8 @@
 //! `lsg.openPage` shows a page by its name, an alias or the file Logseq would create for
 //! it, and `lsg.pageNames` answers with the names that complete a typed page name.
 //! `lsg.assetLink` answers with the file in `assets/` and the link Logseq would write for a
-//! file pasted into a page. `lsg.links` answers with the range of each Logseq link in a
+//! file pasted into a page, and `lsg.addAsset` copies a file from anywhere on disk into
+//! `assets/` and answers with the same link, as Logseq's Upload an asset does. `lsg.links` answers with the range of each Logseq link in a
 //! document, in order, for the keys that step between links. `lsg.moveBlocks` moves the
 //! block at a position, or the blocks of a range, with their children, to the end of
 //! another page. `lsg.pageTitles` answers with the title of each page and journal file, so
@@ -86,6 +87,7 @@ pub(crate) const JOURNAL_FILES: &str = "lsg.journalFiles";
 pub(crate) const OPEN_PAGE: &str = "lsg.openPage";
 pub(crate) const PAGE_NAMES: &str = "lsg.pageNames";
 pub(crate) const ASSET_LINK: &str = "lsg.assetLink";
+pub(crate) const ADD_ASSET: &str = "lsg.addAsset";
 pub(crate) const LINKS: &str = "lsg.links";
 pub(crate) const MOVE_BLOCKS: &str = "lsg.moveBlocks";
 pub(crate) const PAGE_TITLES: &str = "lsg.pageTitles";
@@ -118,6 +120,7 @@ pub(crate) fn options() -> ExecuteCommandOptions {
             OPEN_PAGE.to_owned(),
             PAGE_NAMES.to_owned(),
             ASSET_LINK.to_owned(),
+            ADD_ASSET.to_owned(),
             LINKS.to_owned(),
             MOVE_BLOCKS.to_owned(),
             PAGE_TITLES.to_owned(),
@@ -189,6 +192,7 @@ pub(crate) fn execute_command(
         OPEN_PAGE => open_page(server, params.arguments),
         PAGE_NAMES => page_names(server, params.arguments),
         ASSET_LINK => asset_link(server, params.arguments),
+        ADD_ASSET => add_asset(server, params.arguments),
         LINKS => links(server, params.arguments),
         MOVE_BLOCKS => move_blocks(server, params.arguments),
         PAGE_TITLES => Ok(Some(page_titles(server))),
@@ -1175,6 +1179,83 @@ fn asset_link(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value
         "uri": server.paths.uri(&path),
         "link": pasted_link(file_name, &document, &path),
     })))
+}
+
+/// The argument of `lsg.addAsset`.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct AddAsset {
+    text_document: TextDocumentIdentifier,
+    source: Value,
+}
+
+/// Copy the file at `source` into the garden's `assets/` folder under the name Logseq gives a
+/// file it uploads, and answer with its `path`, `uri` and `link`, as `lsg.assetLink` answers.
+/// Refuses, copying nothing, when the source is not an absolute path to a readable regular
+/// file or a file already has the copy's name, and leaves no partial copy.
+fn add_asset(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>> {
+    let argument: AddAsset = arguments
+        .into_iter()
+        .next()
+        .and_then(|value| serde_json::from_value(value).ok())
+        .ok_or_else(|| {
+            invalid(format!(
+                "{ADD_ASSET} takes one argument with textDocument and source"
+            ))
+        })?;
+    let source = match &argument.source {
+        Value::String(source) if Path::new(source).is_absolute() => PathBuf::from(source),
+        _ => {
+            return Err(invalid(format!(
+                "{ADD_ASSET} takes a source that is an absolute path"
+            )));
+        }
+    };
+    let uri = argument.text_document.uri.as_str();
+    let document = server
+        .paths
+        .relative_uri(uri)
+        .ok_or_else(|| failed(format!("{uri} is not a file of the garden")))?;
+    if !fs::metadata(&source).is_ok_and(|metadata| metadata.is_file()) {
+        return Err(failed(format!("{} is not a file", source.display())));
+    }
+    let file_name = source
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .ok_or_else(|| failed(format!("{} has no file name", source.display())))?;
+    let name = pasted_file_name(&file_name, clock::unix_millis(), 0);
+    let path = Path::new("assets").join(name);
+    let target = server.paths.root().join(&path);
+    copy_new(&source, &target).map_err(|error| {
+        failed(format!(
+            "could not copy {} to {}: {error}",
+            source.display(),
+            path.display()
+        ))
+    })?;
+    Ok(Some(json!({
+        "path": path.to_string_lossy().replace('\\', "/"),
+        "uri": server.paths.uri(&path),
+        "link": pasted_link(&file_name, &document, &path),
+    })))
+}
+
+/// Copy `source` to `target`, a file that must not exist yet, creating its folder once the
+/// source opens. Removes the partial file when the copy fails.
+fn copy_new(source: &Path, target: &Path) -> std::io::Result<()> {
+    let mut from = fs::File::open(source)?;
+    if let Some(folder) = target.parent() {
+        fs::create_dir_all(folder)?;
+    }
+    let mut to = fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(target)?;
+    std::io::copy(&mut from, &mut to)
+        .and_then(|_| to.sync_all())
+        .inspect_err(|_| {
+            let _ = fs::remove_file(target);
+        })
 }
 
 /// The argument of `lsg.pageNames`.

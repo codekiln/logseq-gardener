@@ -88,7 +88,7 @@ fn a_graphs_own_queries_run_over_blocks_and_one_it_cant_run_says_so() {
  :default-queries
  {:journals [{:title "Waiting" :query (task WAITING)}
              {:title "Doing" :query [:find (pull ?b [*]) :where [?b :block/marker "DOING"]]}
-             {:title "Open" :query [:find (pull ?b [*]) :where (or [?b :block/marker "TODO"])]}]}}
+             {:title "Open" :query [:find (pull ?b [*]) :where [?b :block/scheduled ?d]]}]}}
 "#,
     );
     garden.write(TODAY, "- WAITING Reply\n- NOW Draft\n- DOING Review\n");
@@ -99,7 +99,7 @@ fn a_graphs_own_queries_run_over_blocks_and_one_it_cant_run_says_so() {
     assert_eq!(answer[1]["text"], "Doing: DOING Review");
     assert_eq!(
         answer[2],
-        json!({"text": "Open: lsg can't run this query yet: it uses or"})
+        json!({"text": "Open: lsg can't run this query yet: it uses :block/scheduled"})
     );
     assert_eq!(answer.as_array().unwrap().len(), 3);
     assert_eq!(client.shutdown().code(), Some(0));

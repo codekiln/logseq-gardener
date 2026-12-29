@@ -2792,13 +2792,52 @@ fn a_journal_file_whose_name_is_no_date_does_not_stop_a_block_query() {
 }
 
 #[test]
+fn a_default_query_runs_or_not_and_rules() {
+    let garden = Garden::new(&[
+        (
+            CONFIG_PATH,
+            r#"{:default-queries {:journals [
+  {:title "Open" :query [:find (pull ?b [*]) :where [?b :block/marker ?m] (not [(contains? #{"DONE" "CANCELED"} ?m)])]}
+  {:title "Links" :query [:find (pull ?b [*]) :in $ % :where (links ?b "work")]
+   :rules [[(links ?b ?name) [?b :block/refs ?p] [?p :block/name ?name]]]}
+]}}"#,
+        ),
+        (
+            "pages/Work.md",
+            "- TODO Write
+- DONE Paid
+",
+        ),
+        (
+            "pages/Home.md",
+            "- Plan [[Work]]
+",
+        ),
+    ]);
+    let found = journal_queries(&garden.load(), "2026-12-28");
+    assert_eq!(
+        found,
+        [
+            ("Open".to_owned(), Ok(vec!["TODO Write".to_owned()])),
+            ("Links".to_owned(), Ok(vec!["Plan [[Work]]".to_owned()])),
+        ]
+    );
+}
+
+#[test]
 fn a_default_query_lsg_cannot_run_yet_names_the_form() {
     let garden = Garden::new(&[(
         CONFIG_PATH,
-        r#"{:default-queries {:journals [{:title "Open" :query [:find (pull ?b [*]) :where (or [?b :block/marker "TODO"] [?b :block/marker "DOING"])]}]}}"#,
+        r#"{:default-queries {:journals [{:title "Open" :query [:find (pull ?b [*]) :where [?b :block/scheduled ?d]]}]}}"#,
     )]);
     let found = journal_queries(&garden.load(), "2026-12-28");
-    assert_eq!(found, [("Open".to_owned(), Err("it uses or".to_owned()))]);
+    assert_eq!(
+        found,
+        [(
+            "Open".to_owned(),
+            Err("it uses :block/scheduled".to_owned())
+        )]
+    );
 }
 
 #[test]
