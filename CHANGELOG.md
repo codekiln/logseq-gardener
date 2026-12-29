@@ -9,10 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.212](https://github.com/codekiln/logseq-gardener/compare/v0.0.211...v0.0.212) - 2026-12-29
 
-### Fixed
-
-- *(references)* keep links after a #+BEGIN_QUERY in code (#1743) (#1751)
-- *(release)* hold the release PR until bullets are in (#1747)
+- Fixed page links after a `#+BEGIN_QUERY` written in inline code, mid-line or in a code fence being left out of linked references and completion (#1751)
+- Fixed `gr` and hover treating a `{{query}}`, `{{namespace}}` or `#+BEGIN_QUERY` written in code as a query (#1751)
+- Fixed a release sometimes leaving out the notes of a pull request that merged just before it (#1747)
 
 ## [0.0.211](https://github.com/codekiln/logseq-gardener/compare/v0.0.210...v0.0.211) - 2026-12-29
 
