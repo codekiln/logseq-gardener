@@ -9,7 +9,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 	- ## Prerequisites
 		- [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/02-Follow-a-Link-and-Come-Back]] is done, and its last step opened this page in Neovim.
 	- ## Learning Goals
-		- You'll see every place that links to the page you're reading, and open one of them without losing your place.
+		- You'll see every place that links to the page you're reading, and open one of them, then come back to the line you were on.
 		- You'll find where you wrote a page's name in plain text, often before the page existed, so you can turn each one into a link and see it under the page's Linked References.
 		- You'll open a page under a [[lsg/Namespace]] when you remember the namespace but not the page's name.
 	- ## Steps
@@ -25,7 +25,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 		- ### 2. List what links to the page you're on
 			- Put the cursor on any word of this sentence and press `gr`. With the cursor in plain text, logseq-gardener lists the places that link to the page you're on, this lesson.
 			- Type `02-Follow` and press Enter. You're on the last line of lesson 02, the one that sent you here. Press `Ctrl-o` to come back.
-			- Logseq lists the same places under Linked References at the bottom of the page. In Neovim they're one keymap away from any line, so I press `gr` whenever I wonder where else a page comes up.
+			- Logseq lists the same places under Linked References at the bottom of the page. In Neovim, `gr` lists them from any line, so I press it whenever I wonder where else a page comes up.
 		- ### 3. Find where a page's name is written in plain text
 			- [`gr`]([[lsg/Keymap/gr]]), which you pressed in steps 1 and 2, finds only links: a page's name between `[[` and `]]`. A name written as plain text doesn't count, and my journals are full of those. On many days this December, my journal has a block that says only logseq-gardener, with that day's notes on this tool under it, and I never put brackets around the name. If I made a page called logseq-gardener today, its Linked References in Logseq would be empty, and so would `gr`'s list.
 			- Logseq lists those blocks under Unlinked References, below Linked References: each block where the page's name, or one of its aliases, appears without brackets ([Logseq 0.10.15's code for Unlinked References](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/reference.cljs#L256-L292)). When I make a page, I open its Unlinked References first and turn each block's mention into a link, so the block moves up into Linked References.
@@ -63,4 +63,4 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			  collapsed:: true
 				- `\yp`, for **y**ank **p**age, or `:Lsg name`.
 		- Before you go on, try it on your own: press `gr` on [[lsg/Graph]], open a page that links to it, and come back with `Ctrl-o`.
-		- Next, in the last lesson of the Navigate part, you'll find your way around a long page and a large graph: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/04-Find-a-Page-a-Keymap-and-a-Fold]]. Put the cursor inside that link and press `gd`.
+		- Next, in the last lesson of the Navigate part, you'll find a page by its name, a keymap by what it does, and a block on a long page: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/04-Find-a-Page-a-Keymap-and-a-Fold]]. Put the cursor inside that link and press `gd`.
