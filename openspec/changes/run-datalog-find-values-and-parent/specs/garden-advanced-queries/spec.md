@@ -119,7 +119,7 @@ The SDK SHALL answer a `:find` of variables and aggregates the same way:
 
 - Each distinct tuple of the `:find` variables SHALL count once.
 - Without an aggregate, each tuple SHALL be one result. With one, the tuples SHALL group by the plain variables, and each group SHALL give one tuple.
-- `count` SHALL count the group's tuples, `count-distinct` the distinct values, `sum` and `avg` SHALL add the numbers and divide by their count, and `min` and `max` SHALL take the least and greatest value by ClojureScript's `compare`. `sum`, `avg`, `min` and `max` over a value they can't compare SHALL throw, and the query SHALL fail with the error.
+- `count` SHALL count the group's tuples, `count-distinct` the distinct values, `sum` and `avg` SHALL add the numbers and divide by their count, and `min` and `max` SHALL take the least and greatest value by ClojureScript's `compare`. `avg`, `min` and `max` over a value they can't compare SHALL throw, and the query SHALL fail with the error. `sum` over text SHALL throw too, which differs from Logseq: ClojureScript's `+` joins the text into one string, and a sum of text has no use a person would want.
 - A variable that names a page or a block SHALL give its `:db/id`.
 - The tuples SHALL come in `compare` order of their values, since Datascript's set has no order of its own, and SHALL then flatten into one list for the `:result-transform`.
 - Each result SHALL be shown as its text: a string as written, a number as JavaScript writes it, and any other value as `pr-str` writes it.
@@ -157,7 +157,7 @@ The values are text, not pages, so the page cases of the Logseq parity rule appl
 
 Logseq 0.10.15's graph parser gives each block `:block/parent`: the block it is indented under, or its page when it is at the top of the page ([`block.cljs`](https://github.com/logseq/logseq/blob/0.10.15/deps/graph-parser/src/logseq/graph_parser/block.cljs#L700-L766)). `pull [*]` gives it as a map of its `:db/id`. The input `:current-block` resolves to the `:db/id` of the query's own block and `:parent-block` to that block's parent, and with no block each stays the keyword ([`db.cljs`](https://github.com/logseq/logseq/blob/0.10.15/deps/graph-parser/src/logseq/graph_parser/util/db.cljs#L98-L104), [`db.cljs`](https://github.com/logseq/logseq/blob/0.10.15/deps/graph-parser/src/logseq/graph_parser/util/db.cljs#L149-L160)).
 
-The SDK SHALL give each block `:block/parent` the same way: the block it is a child of in its page's outline, or its page. A pulled block SHALL hold `:block/parent` as a map of its `:db/id`. A pattern whose value variable `:block/parent` binds SHALL find pages and blocks alike. The query's own block SHALL be the block whose text holds the `#+BEGIN_QUERY` line, so `:current-block` names it and `:parent-block` names its parent; a journal default query has no block.
+The SDK SHALL give each block `:block/parent` the same way: the block it is a child of in its page's outline, or its page. A pulled block SHALL hold `:block/parent` as a map of its `:db/id`. A pattern whose value variable `:block/parent` binds SHALL find pages and blocks alike, even when an earlier `:block/properties` clause reads that variable first. The query's own block SHALL be the block whose text holds the `#+BEGIN_QUERY` line, so `:current-block` names it and `:parent-block` names its parent; a journal default query has no block.
 
 `:block/parent` names a page only for a top-level block, and that page always has a file, so the other page cases of the Logseq parity rule do not apply.
 
@@ -172,6 +172,10 @@ The SDK SHALL give each block `:block/parent` the same way: the block it is a ch
 #### Scenario: A top-level block's parent is its page
 - **WHEN** the query is `[:find (pull ?b [*]) :where [?b :block/parent ?p] [?p :block/name "work"]]` and `pages/Work.md` holds `- Top` with the child `- Nested`
 - **THEN** the result is `Top`
+
+#### Scenario: A parent found by its properties
+- **WHEN** the query is `[:find (pull ?b [*]) :where [?p :block/properties ?pr] [(get ?pr :type) ?t] [(= ?t "project")] [?b :block/parent ?p]]`, and `pages/Plan.md` has `type:: project` and holds `- Goals` with `type:: project` and its child `- Ship it`
+- **THEN** the result is `Goals` and `Ship it`
 
 #### Scenario: A default query names the current block
 - **WHEN** a journal default query has `:inputs [:current-block]` and the query `[:find (pull ?b [*]) :in $ ?c :where [?b :block/parent ?c]]`

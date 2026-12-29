@@ -61,7 +61,8 @@ enum Kind {
     Value,
     Page,
     Block,
-    /// Both a page and a block, which no entity is.
+    /// Either a page or a block: a variable used as both, or one that only `:block/parent`
+    /// names. A scan for it reads pages and blocks.
     Conflict,
 }
 
@@ -1437,7 +1438,7 @@ fn infer_kinds(clauses: &[Clause], slots: usize) -> Vec<Kind> {
             _ => Kind::Conflict,
         };
     }
-    fn walk(clauses: &[Clause], kinds: &mut [Kind], entity: &mut [bool]) {
+    fn walk(clauses: &[Clause], kinds: &mut [Kind], entity: &mut [bool], parent: &mut [bool]) {
         for clause in clauses {
             match clause {
                 Clause::Data {
@@ -1454,6 +1455,8 @@ fn infer_kinds(clauses: &[Clause], slots: usize) -> Vec<Kind> {
                         // `:block/parent` names a page or a block, so it decides no kind.
                         if attribute.names_page() {
                             mark(kinds, *slot, Kind::Page);
+                        } else {
+                            parent[*slot] = true;
                         }
                     }
                 }
@@ -1463,7 +1466,7 @@ fn infer_kinds(clauses: &[Clause], slots: usize) -> Vec<Kind> {
                 }
                 Clause::Or(branches) => {
                     for branch in branches {
-                        walk(branch, kinds, entity);
+                        walk(branch, kinds, entity, parent);
                     }
                 }
                 // A `not` tests for absence, so what it reads decides no variable's kind.
@@ -1474,10 +1477,15 @@ fn infer_kinds(clauses: &[Clause], slots: usize) -> Vec<Kind> {
     }
     let mut kinds = vec![Kind::Value; slots];
     let mut entity = vec![false; slots];
-    walk(clauses, &mut kinds, &mut entity);
-    for (kind, entity) in kinds.iter_mut().zip(entity) {
-        if entity && *kind == Kind::Value {
-            *kind = Kind::Page;
+    let mut parent = vec![false; slots];
+    walk(clauses, &mut kinds, &mut entity, &mut parent);
+    for ((kind, entity), parent) in kinds.iter_mut().zip(entity).zip(parent) {
+        if *kind == Kind::Value {
+            if parent {
+                *kind = Kind::Conflict;
+            } else if entity {
+                *kind = Kind::Page;
+            }
         }
     }
     kinds
@@ -1687,7 +1695,8 @@ fn values(source: &dyn DatalogSource, entity: Found, attribute: Attribute) -> Ve
 type Tuple = Vec<Option<Value>>;
 
 impl DatalogQuery {
-    /// The pulled variable's name, for messages.
+    /// The pulled variable's name, or for a values query the first `:find` variable's, for
+    /// messages.
     pub fn find_variable(&self) -> &str {
         let slot = match &self.find {
             Find::Pull(slot) => *slot,
@@ -3247,7 +3256,7 @@ mod tests {
         assert_eq!(run(&markers, &source, &[]), ["3", "5"]);
         let days = parse("[:find (sum ?d) (avg ?d) :where [?p :block/journal-day ?d]]").unwrap();
         assert_eq!(run(&days, &source, &[]), ["40522427", "20261213.5"]);
-        // `sum` of text throws, as Datascript's `+` would fail.
+        // `sum` of text throws. Logseq's `+` would join the text instead; lsg treats it as an error.
         let text = parse("[:find (sum ?n) :where [?p :block/name ?n]]").unwrap();
         assert!(
             text.run(&source, &[], &mut Meter::default()).is_err(),
@@ -3300,6 +3309,16 @@ mod tests {
             entity_value(&source, Found::Block(1))
         );
         assert_eq!(parent_of(&source, 1), Found::Page(1));
+        // A parent read first by its properties is scanned among pages and blocks.
+        let projects = Source::pages(&[("Plan", &[("type", "project")])])
+            .block(0, None, "Goals")
+            .props(&[("type", "project")])
+            .block(0, Some(0), "Ship it");
+        let children = parse(
+            "[:find (pull ?b [*]) :where [?p :block/properties ?pr] [(get ?pr :type) ?t] [(= ?t \"project\")] [?b :block/parent ?p]]",
+        )
+        .unwrap();
+        assert_eq!(run(&children, &projects, &[]), ["Goals", "Ship it"]);
     }
 
     #[test]

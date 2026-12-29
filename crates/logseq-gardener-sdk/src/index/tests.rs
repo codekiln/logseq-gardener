@@ -3392,6 +3392,50 @@ fn a_query_block_counts_its_page_and_lists_its_children() {
 }
 
 #[test]
+fn a_nested_query_block_lists_its_siblings_and_a_count_over_nothing_shows_no_result() {
+    let notes = "- Parent
+  - #+BEGIN_QUERY
+    {:title \"Siblings\" :inputs [:parent-block]
+     :query [:find (pull ?b [*]) :in $ ?parent :where [?b :block/parent ?parent]]}
+    #+END_QUERY
+  - Sibling
+- #+BEGIN_QUERY
+  {:title \"None\" :query [:find (count ?b) :where [?b :block/marker \"WAITING\"]]}
+  #+END_QUERY
+";
+    let garden = Garden::new(&[("pages/notes.md", notes)]);
+    let index = garden.load();
+    let mut queries = QueryIndex::default();
+    let path = Path::new("pages/notes.md");
+    let today = JournalDate::new(2026, 12, 29).unwrap();
+    let at = |nth: usize| notes.match_indices("#+BEGIN_QUERY").nth(nth).unwrap().0 + 3;
+    let QueryMatches::Blocks(siblings) = index
+        .query_matches(&mut queries, path, at(0), today)
+        .unwrap()
+        .unwrap()
+    else {
+        panic!("the siblings are blocks");
+    };
+    let lines: Vec<&str> = siblings
+        .iter()
+        .map(|found| notes[found.range.start..found.range.end].trim())
+        .collect();
+    assert_eq!(lines, ["- Sibling"]);
+
+    let document = index.document(path).unwrap();
+    let views = index.query_views(&mut queries, document, today, 0);
+    let text: Vec<String> = views[1]
+        .lines
+        .iter()
+        .map(|line| format!("{}{}", line.prefix, line.text))
+        .collect();
+    assert!(
+        text.iter().any(|line| line.contains("No matched result")),
+        "{text:?}"
+    );
+}
+
+#[test]
 fn a_default_query_finds_values_and_has_no_block() {
     let garden = Garden::new(&[
         (

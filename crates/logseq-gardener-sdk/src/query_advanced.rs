@@ -304,8 +304,9 @@ fn value_text(value: &Value) -> Option<String> {
 /// (<https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/query/result.cljs#L57-L80>):
 /// resolve the `:inputs`, run the query, leave out `own_block`, give the blocks to the
 /// `:result-transform` as maps, and, unless the map sets `:remove-block-children? false`,
-/// leave out a block whose parent is shown. The `:view` is not run. A transform result
-/// that is neither a page row nor a block's map is left out.
+/// leave out a block whose parent is shown. The `:view` is not run. The first result
+/// decides what the query shows, as Logseq decides: a block's map gives blocks, a page row
+/// gives pages, and anything else gives values. A later result of another kind is left out.
 pub fn run_datalog(
     query: &AdvancedQuery,
     source: &dyn DatalogSource,
