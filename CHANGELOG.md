@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.202](https://github.com/codekiln/logseq-gardener/compare/v0.0.201...v0.0.202) - 2026-12-29
+
+### Fixed
+
+- *(nvim)* a fold Vim opens by itself stays collapsed in the page (#1381) (#1665)
+
 ## [0.0.201](https://github.com/codekiln/logseq-gardener/compare/v0.0.200...v0.0.201) - 2026-12-28
 
 - Added the embedded block and its children under each `{{embed ((uuid))}}` in Neovim, as Logseq shows a block embed in place; `<leader>uM` hides and shows them (#1647)
