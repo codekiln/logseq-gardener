@@ -109,7 +109,9 @@ M.defaults = {
   block_gaps = false,
   -- Logseq's document mode: hide each block's `- ` bullet, so a page reads as prose. The line
   -- under the cursor and a closed fold keep their bullets, and the file doesn't change. Needs
-  -- `conceallevel` 1 or more, which LazyVim sets to 2.
+  -- `conceallevel` 1 or more, which LazyVim sets to 2. While it is on, Enter adds a line to the block
+  -- and Shift+Enter starts a new block, unless `:shortcut/doc-mode-enter-for-new-block? true` is
+  -- set in `logseq/config.edn`.
   document_mode = false,
   -- Show the count of pages under a namespace page on its first line, and, on a line above each
   -- block that other blocks reference, how many blocks reference it.
