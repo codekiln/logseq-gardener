@@ -35,6 +35,8 @@ M.actions = {
   hierarchy = { "n", cmd("Lsg hierarchy"), "Pages above and under this page", "lsg.namespace" },
   graph = { "n", cmd("Lsg graph"), "Pages linked to and from this page", "lsg.pageGraph" },
   graph_journals = { "n", cmd("Lsg graph journals"), "Linked pages with journals", "lsg.pageGraph" },
+  favorites = { "n", cmd("Lsg favorites"), "Favorites, and add or remove this page", "lsg.favorites" },
+  favorite_toggle = { "n", cmd("Lsg favorites toggle"), "Add or remove this page in favorites", "lsg.toggleFavorite" },
   name = { "n", cmd("Lsg name"), "Copy page name", "lsg.namespace" },
   -- The page's file outside Neovim. These read the buffer's file, so they need no server command.
   path = { "n", cmd("Lsg path"), "Copy file path" },

@@ -37,6 +37,7 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Tutorial/Neovim/L
 		  | Open or create a page in this page's namespace | [`\P`]([[lsg/Keymap/Backslash-Shift-p]]) | |
 		  | Pick this page's parent or a page under it | [`\h`]([[lsg/Keymap/Backslash-h]]), h for hierarchy | Hierarchy |
 		  | Pick a page this page links to or a page that links to it | [`\g`]([[lsg/Keymap/Backslash-g]]), g for graph, and [`\G`]([[lsg/Keymap/Backslash-Shift-g]]) to add journals | Page graph in the right sidebar |
+		  | Open a favorite page, or add this page to the favorites or remove it | [`\F`]([[lsg/Keymap/Backslash-Shift-f]]), F for favorites; Enter on the first row adds or removes the page | Favorites in the left sidebar, and `mod+shift+f` |
 		  | Copy this page's full name | [`\yp`]([[lsg/Keymap/Backslash-yp]]), yank page | |
 		  | Copy the full path of this page's file | [`\yf`]([[lsg/Keymap/Backslash-yf]]), yank file | Copy file path, a command with no key |
 		  | Open this page's file in the app your system uses for it | [`\o`]([[lsg/Keymap/Backslash-o]]), o for open | `mod+d mod+a` |

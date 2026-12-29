@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.222](https://github.com/codekiln/logseq-gardener/compare/v0.0.221...v0.0.222) - 2026-12-29
+
+- Added `\F` to list the favorite pages from `:favorites` in `logseq/config.edn` and open one, with a first row that adds or removes the page you're on, as Logseq's Favorites and `mod+shift+f` do (#1795)
+
 ## [0.0.221](https://github.com/codekiln/logseq-gardener/compare/v0.0.220...v0.0.221) - 2026-12-29
 
 - Added `K`, `gd` and `gr` on a link in the Journals view (`\ja`), which now work as they do in a page; `<CR>` still opens the line's journal or page (#1792)
