@@ -347,6 +347,14 @@ fn a_hint_marks_a_value_the_site_would_not_label() {
         "maturity:: seedling, budding\n\n- text\n",
     );
     assert_eq!(diagnostics(&mut client, &uri).len(), 1);
+    // The site reads the last value of a repeated key, so only that line can get a hint.
+    let uri = open(
+        &mut client,
+        &garden,
+        "pages/Repeated.md",
+        "maturity:: ripe\nmaturity:: budding\n\n- text\n",
+    );
+    assert_eq!(diagnostics(&mut client, &uri), [] as [Value; 0]);
     let uri = open(
         &mut client,
         &garden,

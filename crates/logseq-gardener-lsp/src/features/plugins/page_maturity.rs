@@ -88,7 +88,9 @@ pub(super) fn hover(
     document: &IndexedDocument,
     offset: usize,
 ) -> Option<(String, Range)> {
+    // Only the line Logseq reads, the last when the key repeats, has the page's stage.
     let line = line_at(document, offset)
+        .filter(|line| Some(*line) == page_line(document))
         .filter(|line| line.value_range.start <= offset && offset <= line.value_range.end)?;
     let stage = maturity_stage(&line.value)?;
     let (name, description) = maturity_label(stage)?;
@@ -108,9 +110,10 @@ pub(super) fn diagnostics(server: &Server, document: &IndexedDocument) -> Vec<Di
     if hidden {
         return Vec::new();
     }
-    document
-        .page_property_lines()
-        .filter(|line| line.key == KEY && !line.value.is_empty())
+    // The site reads the last line when the key repeats, so only that line gets a hint.
+    page_line(document)
+        .into_iter()
+        .filter(|line| !line.value.is_empty())
         .filter(|line| maturity_stage(&line.value).is_none())
         .map(|line| Diagnostic {
             range: server.encoding.range(document, line.value_range),

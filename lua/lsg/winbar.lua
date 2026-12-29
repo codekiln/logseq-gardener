@@ -63,8 +63,13 @@ function M.render()
     end
   end
   local width = vim.api.nvim_win_get_width(win) - 1 - vim.fn.strdisplaywidth(extra)
+  local fitted = M.fit(title, width)
+  -- A page name wider than the room left is cut at its end, so the added text stays in view.
+  if extra ~= "" and vim.fn.strdisplaywidth(fitted) > width then
+    fitted = vim.fn.strcharpart(fitted, 0, math.max(width - 1, 0)) .. ELLIPSIS
+  end
   -- `%` starts a statusline item, so a `%` in a page name is doubled.
-  return " " .. (M.fit(title, width) .. extra):gsub("%%", "%%%%")
+  return " " .. (fitted .. extra):gsub("%%", "%%%%")
 end
 
 -- Whether the window's top line is free for `lsg`: empty, or `lsg`'s own.
@@ -99,10 +104,14 @@ function M.refresh()
   end
 end
 
--- Updates the windows that show the buffer.
+-- Updates the windows that show the buffer, and redraws their top lines, since a changed title or
+-- stage leaves `winbar` itself unchanged.
 local function update_buffer(buf)
   for _, win in ipairs(vim.fn.win_findbuf(buf)) do
     M.update(win)
+    if not pcall(vim.api.nvim__redraw, { win = win, winbar = true }) then
+      vim.cmd("redrawstatus!")
+    end
   end
 end
 
