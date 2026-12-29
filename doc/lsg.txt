@@ -215,6 +215,15 @@ https://codekiln.github.io/logseq-gardener/lsg/Keymap/
 	`<Space>uN`, so N for names was taken.
 	Name in |lsg-option-keys|: `toggle_picker_names`.
 
+                                  *lsg-<Space>uW* *lsg-keys.toggle_block_gaps*
+<Space>uW
+	Draws an empty line above each block, as Logseq spaces its blocks
+	apart, or removes the lines again. The lines are drawn on the screen
+	and aren't in the file, so the cursor skips them.
+	Remember it: W for Whitespace between blocks. It sits in LazyVim's
+	`<Space>u` group of switches.
+	Name in |lsg-option-keys|: `toggle_block_gaps`.
+
                                *lsg-<Space>uX* *lsg-keys.toggle_strikethrough*
 <Space>uX
 	Turns the line through finished tasks off, or on again.
@@ -623,6 +632,16 @@ Pass options to `require("lsg").setup()`, or in `opts` of the plugin's
 lazy.nvim spec. Each option is on by default, except `cmd`, and an
 option set to `false` stays off.
 
+                                                       *lsg-option-block_gaps*
+block_gaps
+	Draw an empty line above each block, as Logseq spaces its blocks
+	apart. Off unless you set it to `true`. The lines are drawn on the
+	screen and aren't in the file, so the cursor skips them. A line inside
+	a fenced code block, a property line and a block under an empty line
+	get none. A terminal draws every line at the same height, so the lines
+	of one long block stay close together. `<Space>uW`, W for whitespace,
+	turns it on and off.
+
                                                               *lsg-option-cmd*
 cmd
 	The command that starts the server. Unset by default, so the plugin
@@ -733,6 +752,17 @@ picker_names
 	them, and the quickfix list gets the names only when your config
 	leaves `'quickfixtextfunc'` empty. `<Space>uR`, R for rows, turns it
 	off and on.
+
+                                                     *lsg-option-start_screen*
+start_screen
+	What Neovim shows when it starts with no file in a graph's folder.
+	`"dashboard"`, the default, adds a section for the graph to LazyVim's
+	dashboard: `t` opens today's journal, `a` lists all pages, `F` reviews
+	flashcards, `b` opens the book, and numbers reopen the graph's recent
+	pages. `"journal"` opens today's journal in its place, as Logseq does,
+	and `false` leaves the dashboard as LazyVim draws it. A config that
+	sets snacks.nvim's `dashboard.sections` itself can add
+	`require("lsg.dashboard").section` as one of them.
 
                                                     *lsg-option-strikethrough*
 strikethrough
