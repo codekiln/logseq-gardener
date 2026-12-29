@@ -5,6 +5,16 @@ local M = {}
 
 -- By id: the which-key name, the key action in `keys`, and how to read and set the switch.
 M.toggles = {
+  lsg_block_gaps = {
+    name = "Space Between Blocks",
+    action = "toggle_block_gaps",
+    get = function()
+      return require("lsg").config.block_gaps
+    end,
+    set = function(on)
+      require("lsg.gaps").set(on)
+    end,
+  },
   lsg_codelens = {
     name = "Page and Reference Counts",
     action = "toggle_codelens",
