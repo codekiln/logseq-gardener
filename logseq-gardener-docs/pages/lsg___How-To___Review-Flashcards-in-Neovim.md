@@ -16,6 +16,7 @@ see-also:: [[lsg/Ref/Logseq-Desktop-in-Neovim/Flashcards]], [[lsg/Ref/Neovim-Che
 			- A floating window shows the card's page and parent blocks, then its front. Its title counts the cards still due, and its footer lists the keys you can press now.
 			- Recall the answer, then press `s` to show it. A card with `{{cloze}}` hides each cloze as `[...]` until `s` reveals it.
 			- Score the card: `r` when you remembered it, `t` when it took a while, `f` when you forgot it. The next due card appears. `q` closes the window.
+			- When [`\f`]([[lsg/Keymap/Backslash-f]]) opened the review on a `{{cards}}` block, scoring the last card writes a summary under that block, as Logseq does: `Summary: 3 items, 3 review counts [[Dec 29th, 2026]]`, with how many cards you remembered and forgot under it. A review of a deck you named or picked writes none.
 		- ### 3. Preview or shuffle a deck
 			- Press `P`, for **P**review, to read every card of the deck, due or not, as Logseq's `Toggle preview mode` button does. The title shows `preview` and the card's place, such as `preview 2/18`. `s` shows the answers and then hides them, and `n` moves to the next card. A preview gives no scores. Press `P` again to go back to the due cards.
 			- In a preview, press `R`, for **R**eset, to make the card on screen due now. lsg writes the values Logseq's `Reset` button writes: `card-last-interval:: -1`, `card-repeats:: 0`, `card-ease-factor:: 2.5`, and `nil` for the other three `card-*` lines.
@@ -26,4 +27,3 @@ see-also:: [[lsg/Ref/Logseq-Desktop-in-Neovim/Flashcards]], [[lsg/Ref/Neovim-Che
 	- ## Troubleshooting
 		- `No cards due in` the deck means every card is scheduled for later. The window says when the next one is due.
 		- Review in one app at a time. Logseq Desktop keeps `logseq/srs-of-matrix.edn` in memory while the graph is open and writes it when its own review ends, replacing what Neovim wrote. Logseq reads a changed page again, so each card keeps the `card-*` lines of its last review, whichever app wrote them.
-		- The summary block Logseq writes after a deck review is not in Neovim yet. [[lsg/Ref/Logseq-Desktop-in-Neovim/Flashcards]] lists each gap with its issue.

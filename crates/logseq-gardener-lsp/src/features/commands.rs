@@ -130,6 +130,7 @@ pub(crate) fn options() -> ExecuteCommandOptions {
             cards::DECK_CARDS.to_owned(),
             cards::SCORE_CARD.to_owned(),
             cards::RESET_CARD.to_owned(),
+            cards::WRITE_REVIEW_SUMMARY.to_owned(),
         ],
         ..ExecuteCommandOptions::default()
     }
@@ -199,6 +200,9 @@ pub(crate) fn execute_command(
         cards::DECK_CARDS => cards::deck_cards(server, params.arguments),
         cards::SCORE_CARD => cards::score_card_command(server, params.arguments),
         cards::RESET_CARD => cards::reset_card_command(server, params.arguments),
+        cards::WRITE_REVIEW_SUMMARY => {
+            cards::write_review_summary_command(server, params.arguments)
+        }
         command => Err(invalid(format!("lsg lsp has no command {command}"))),
     }
 }

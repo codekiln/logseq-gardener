@@ -22,5 +22,5 @@ see-also:: [[lsg/Ref/Neovim-Cheat-Sheet]], [[lsg/How-To/Edit-a-Logseq-Graph-in-N
 		  | Keyboard shortcuts: find and change keys, go to a page such as All pages, switch what the window shows, and act on the page's file or the graph | Partly | [[lsg/Ref/Logseq-Desktop-in-Neovim/Keyboard-Shortcuts]] |
 		  | Queries: write a simple or advanced query, see its results, the table view and the query builder, and the queries below today's journal | Partly | [[lsg/Ref/Logseq-Desktop-in-Neovim/Queries]] |
 		  | Assets: paste an image, show, open and link a file, add any file, and read a PDF | Partly | [[lsg/Ref/Logseq-Desktop-in-Neovim/Assets]] |
-		  | Flashcards: choose a deck, review and schedule cards, clozes | Partly | [[lsg/Ref/Logseq-Desktop-in-Neovim/Flashcards]] |
+		  | Flashcards: choose a deck, review and schedule cards, clozes | Works | [[lsg/Ref/Logseq-Desktop-in-Neovim/Flashcards]] |
 		  | Help: open the handbook and the documentation, and look up a key | Works | [[lsg/Ref/Logseq-Desktop-in-Neovim/Help]] |
