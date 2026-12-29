@@ -99,7 +99,7 @@ see-also:: [[lsg/Ref/Published-Pages]], [[lsg/Ref/Host-Integration-API]], [[lsg/
 			- The Page graph card shows the same states for its own files.
 		- ### Files
 			- The publisher lays the graph out at build time with Logseq's forces and writes it to `_graph/default.bin`, and the journals graph to `_graph/journals.bin`, both stored gzip-compressed.
-			- `graph.html` loads them through `lsg-graph.js`, and so does a Page graph card whose page has no neighbourhood file. On `graph.html`, `lsg-graph-worker.js` runs a force simulation only when a reader changes a force or drags a node. A Page graph card uses it to lay out each neighbourhood before its first frame.
+			- `graph.html` loads them through `lsg-graph.js`, and so does a Page graph card whose page's neighbourhood is too large for its own file. On `graph.html`, `lsg-graph-worker.js` runs a force simulation only when a reader changes a force or drags a node. A Page graph card uses it to lay out each neighbourhood before its first frame.
 			- The Page graph card reads `_graph/p/<route hash>.json`, the page's neighbourhood. A page whose neighbourhood file would exceed 100 KB gzipped gets a short file instead, listing the journals the page names, and its card draws the neighbourhood from the journals graph file, keeping those journals while Show Journals is off.
 			- Through the SDK, `SiteOptions::layout_cache` keeps layouts between builds in a directory of your choice.
 	- ## Appearance
