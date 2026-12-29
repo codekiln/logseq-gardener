@@ -50,7 +50,7 @@ pub(crate) fn request(server: &mut Server, method: &str, params: Value) -> Optio
         WorkspaceSymbolRequest::METHOD => run(server, params, symbols::workspace_symbol),
         PrepareRenameRequest::METHOD => run(server, params, rename::prepare_rename),
         Rename::METHOD => run(server, params, rename::rename),
-        embeds::BLOCK_EMBEDS => run(server, params, embeds::block_embeds),
+        embeds::EMBEDS => run(server, params, embeds::embeds),
         status::STATUS => run(server, params, status::status),
         status::OCCURRENCE => run(server, params, status::occurrence),
         _ => return None,
