@@ -121,13 +121,23 @@ local p = require("snacks").picker.get()[1]
 if not p then return "none" end
 if vim.api.nvim_get_current_win() ~= p.input.win.win then return "unfocused" end
 if p:is_active() then return "busy" end
+-- The picker reads the input a moment after a key, and until it has, the rows are those of the
+-- text before it: the first row of an unfiltered list, say.
+local typed = vim.trim(p.input:get())
+if p.opts.live then
+  -- The finder takes the filter only when the search runs, a moment after the input sets it.
+  if not p.finder.filter or vim.trim(p.finder.filter.search) ~= typed then return "busy" end
+elseif p.matcher.pattern ~= typed then
+  return "busy"
+end
 local item = p:current()
 if not item then return p.input:get() .. "\t" end
 return p.input:get() .. "\t" .. (item.file or "") .. " " .. (item.line or item.text or "")
 LUA
 picker_state() { nvim --server "$nvim_sock" --remote-expr "luaeval('dofile(\"$work/picker-state.lua\")')" 2>/dev/null || true; }
 # Wait up to 20 seconds for the open picker to take keys, type `filter` into it, and wait until the
-# row under the cursor holds `text` before pressing Enter. A picker draws its title before its
+# row under the cursor holds `text` before pressing Enter. With a third argument, such as
+# `nopress`, leave the picker open without pressing Enter. A picker draws its title before its
 # input takes keys, and gathers its rows a moment later, so Enter pressed at a fixed time can open
 # the wrong row, or none.
 pick() {
@@ -140,7 +150,11 @@ pick() {
   type_text "$1"
   for _ in $(seq 1 100); do
     state=$(picker_state)
-    case "$state" in "$1"$'\t'*"$2"*) echo "picker row: $2"; send Enter; return 0;; esac
+    case "$state" in "$1"$'\t'*"$2"*)
+      echo "picker row: $2"
+      if [ -z "${3:-}" ]; then send Enter; fi
+      return 0;;
+    esac
     sleep 0.2
   done
   fail "after typing \"$1\", the picker's row is: ${state#*$'\t'}"
@@ -295,7 +309,7 @@ send C-o
 on_page "$lesson03"
 echo "lesson 03: gr from a link and from plain text, \\u and \\h all work"
 
-# Lesson 04: \p, \P, <Space>sk, <Space>ss, \/, 1\/, and the fold keys on the folded recall answers.
+# Lesson 04: \p, \P, <Space>sk, <Space>ss, \/, 1\/, \k, and the fold keys on the folded recall answers.
 lesson04=lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___04-Find-a-Page-a-Keymap-and-a-Fold.md
 send G
 search '04-Find'
@@ -350,7 +364,32 @@ on_line "Ctrl-o"
 send C-o
 on_page "$lesson04"
 sleep 1
-echo "lesson 04: \\p, \\P, <Space>sk, <Space>ss, \\/ and 1\\/ all work"
+# Lesson 04, step 6: \k finds the block "Tart, for baking" by two of its words. The lesson's own
+# blocks that hold the words come first, so Ctrl-n moves down to the apple page's block, whose row
+# shows its page and the blocks above it, and Enter opens the apple page at the block.
+type_text '\k'
+await "Search blocks"
+pick 'tart baking' 'Tutorial' nopress
+for _ in $(seq 1 100); do
+  state=$(picker_state)
+  case "$state" in *Foods___Fruits___Apple.md*) break;; esac
+  case "$state" in
+    busy|unfocused|"tart baking"$'\t') sleep 0.2; continue;;
+  esac
+  case "$state" in *Tutorial*) send C-n; sleep 0.3;; *) fail "after Ctrl-n, the picker's row is: ${state#*$'\t'}";; esac
+done
+case "$state" in *Foods___Fruits___Apple.md*"Tart, for baking"*) ;; *) fail "Ctrl-n never reached the apple page's block";; esac
+# The list cuts the row at its width, and the preview shows the apple page around the block, with
+# the other variety's line, which the list doesn't show.
+await "Tart, for baking  (Foods/Fruits/Apple › Varieties"
+await "Sweet and crisp, for eating raw"
+send Enter
+on_page "Foods___Fruits___Apple.md"
+on_line "Tart, for baking"
+send C-o
+on_page "$lesson04"
+sleep 1
+echo "lesson 04: \\p, \\P, <Space>sk, <Space>ss, \\/, 1\\/ and \\k all work"
 # Lesson 04's folds: the recall answers open folded, zo and zc write collapsed::, :edit! puts the page back.
 expr() { nvim --server "$nvim_sock" --remote-expr "$1" 2>/dev/null; }
 # Wait up to 10 seconds for the page to change: logseq-gardener writes collapsed:: a moment after the fold key.
