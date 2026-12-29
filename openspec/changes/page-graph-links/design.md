@@ -28,7 +28,7 @@ Logseq's Page graph panel draws a page, the pages it links to and the pages that
 
 `GraphIndex` already follows Logseq's rules and is tested against the published Page graph. The server builds it from its own `ReferenceIndex`, whose resolver answers only pages with a file, as the publisher's does, so names without a file become reference-only nodes. `PageGraphIndex`, kept in `QueryIndex`, holds that reference index and the built graph between requests, with its own list of changed documents, so asking for a page graph builds no query index. After a change it reads the changed documents again and builds the graph again. A new `GraphIndex::page_links` answers the neighbourhood's pages with the direction of each link, which `neighbourhood` drops when it makes edges undirected.
 
-On logseq-encode-garden, the first `\g` after Neovim starts takes under 3 seconds, and each later one takes a few milliseconds until a page changes.
+The first `\g` after Neovim starts reads the whole garden; later ones read only the pages that changed.
 
 ## Risks / Trade-offs
 

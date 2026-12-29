@@ -2750,3 +2750,32 @@ fn a_page_graph_follows_a_changed_document() {
         2
     );
 }
+
+#[test]
+fn a_page_graph_covers_aliases_properties_journals_and_built_in_pages() {
+    let garden = Garden::new(&[
+        (
+            "pages/Apple.md",
+            "colour:: [[Red]]\n\n- TODO pick on [[Dec 9th, 2026]] with [[Malus]]\n",
+        ),
+        ("pages/Tree.md", "alias:: Malus\n\n- grows apples\n"),
+        ("journals/2026_12_01.md", "- before [[Dec 2nd, 2026]]\n"),
+        ("journals/2026_12_02.md", "- a day\n"),
+    ]);
+    let index = garden.load();
+    let mut queries = QueryIndex::default();
+    let rows = page_graph_rows(&index, &mut queries, "pages/Apple.md", false);
+    let names: Vec<&str> = rows.iter().map(|r| r.0.as_str()).collect();
+    // The alias lists the page it names; a property key and its value become pages; a
+    // journal without a file is listed by its title; TODO is a built-in page.
+    for name in ["Tree", "Red", "colour", "Dec 9th, 2026", "TODO"] {
+        assert!(names.contains(&name), "{name} missing from {names:?}");
+    }
+    assert!(!names.contains(&"Malus"));
+    assert!(rows.iter().any(|r| r.0 == "Dec 9th, 2026" && !r.1 && r.5));
+    // A journal's page graph leaves out the journals that name it until journals are asked for.
+    let day = page_graph_rows(&index, &mut queries, "journals/2026_12_02.md", false);
+    assert!(day.is_empty(), "{day:?}");
+    let day = page_graph_rows(&index, &mut queries, "journals/2026_12_02.md", true);
+    assert!(day.iter().any(|r| r.0 == "Dec 1st, 2026" && r.3));
+}

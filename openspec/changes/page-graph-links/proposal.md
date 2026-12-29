@@ -5,7 +5,7 @@ Logseq Desktop 0.10.15's right sidebar has a Page graph panel that shows the cur
 ## What Changes
 
 - `lsg lsp` answers a new command, `lsg.pageGraph`, with the pages in a page's page graph, as Logseq's `build-page-graph` picks them, and says for each one whether the page links to it, whether it links to the page, and whether it is one of the page's tags.
-- The Neovim plugin adds `:Lsg graph`, on `\g`, which lists those pages in a picker marked with their direction and opens the one picked. `:Lsg graph journals`, on `\G`, adds the journals that link to the page, as Logseq's Show journals switch does.
+- The Neovim plugin adds `:Lsg graph`, on `\g`, which lists those pages in a picker marked with their direction and opens the one picked. `:Lsg graph journals`, on `\G`, adds the journals that link to the page, as Logseq's Show Journals switch does.
 - The drawn graph stays in the browser: `\v` previews the page, and the preview's right sidebar already has the Page graph button.
 
 ## Capabilities

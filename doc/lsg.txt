@@ -299,7 +299,7 @@ https://codekiln.github.io/logseq-gardener/lsg/Keymap/
                                             *lsg-\G* *lsg-keys.graph_journals*
 \G
 	Lists the same pages as `\g`, with the journals that link to the page,
-	as Logseq's Show journals switch adds them to its Page graph.
+	as Logseq's Show Journals switch adds them to its Page graph.
 	`:Lsg graph journals` does the same.
 	Remember it: Graph, with Shift for the larger graph.
 	Name in |lsg-option-keys|: `graph_journals`.

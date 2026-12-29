@@ -53,7 +53,7 @@ pub struct PageGraph {
 impl GardenIndex {
     /// The page graph of the document at `path`, as Logseq 0.10.15's `build-page-graph` picks
     /// its pages. With `journals`, journals that only name the page are included, as Logseq's
-    /// Show journals switch adds them. `None` for a path the index does not hold.
+    /// Show Journals switch adds them. `None` for a path the index does not hold.
     pub fn page_graph(
         &self,
         queries: &mut QueryIndex,

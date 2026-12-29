@@ -807,11 +807,10 @@ impl<K: Ord + Clone> GraphIndex<K> {
     /// The pages of a page's page graph other than the page, the same pages
     /// [`GraphIndex::neighbourhood`] draws, each with the direction of its link to the page,
     /// in the order of the nodes. With `journals`, journal pages that only name the page are
-    /// included, as Logseq's Show journals switch adds them; a journal page lists the journals
-    /// that name it either way. Returns `None` for a page the index does not hold.
+    /// included, as Logseq's Show Journals switch adds them, on a journal page too, as
+    /// Logseq's `get-pages-that-mentioned-page` leaves them out. Returns `None` for a page the index does not hold.
     pub fn page_links(&self, page: &K, journals: bool) -> Option<Vec<PageLink<K>>> {
         let centre = self.page_node(page)? as usize;
-        let centre_journal = self.nodes[centre].journal;
         let mut found: BTreeMap<u32, PageLink<K>> = BTreeMap::new();
         for &node in &self.refs[centre] {
             if node as usize != centre {
@@ -824,7 +823,7 @@ impl<K: Ord + Clone> GraphIndex<K> {
             }
         }
         for &node in &self.mentions[centre] {
-            let journal = self.nodes[node as usize].journal && !centre_journal;
+            let journal = self.nodes[node as usize].journal;
             if node as usize != centre && (journals || !journal) {
                 Self::link(&mut found, &self.nodes, node).from = true;
             }

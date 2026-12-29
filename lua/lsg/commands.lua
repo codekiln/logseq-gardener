@@ -306,7 +306,8 @@ end
 ---@param page table
 ---@return string
 function M.graph_entry(page)
-  local arrow = (page.to and page.from) and "↔" or (page.to and "→" or "←")
+  local to = page.to or page.tag
+  local arrow = (to and page.from) and "↔" or (to and "→" or "←")
   local text = arrow .. " " .. page.name
   if page.tag then
     text = text .. " (tag)"
@@ -315,7 +316,7 @@ function M.graph_entry(page)
 end
 
 -- Offers the pages linked to and from the page, as Logseq's Page graph draws them, and opens the
--- page picked. `journals` adds the journals that link to the page, as Logseq's Show journals
+-- page picked. `journals` adds the journals that link to the page, as Logseq's Show Journals
 -- switch does.
 ---@param journals? boolean
 ---@param bufnr? integer
