@@ -99,6 +99,10 @@ local body = page_title(apple, { "Some text", "title:: Drinks/Tea" })
 if body ~= "Fruit/Apple" then
   fail("a title:: after the page's text gives the title " .. vim.inspect(body))
 end
+local is_journal = require("lsg.title").is_journal
+if not is_journal("/g/daily/2026_12_28.md") or not is_journal("/g/journals/Notes.md") or is_journal("/g/notes/Fruit.md") then
+  fail("a date-named file in any folder, or a file in journals/, should read as a journal before the server answers")
+end
 say("\\P on Fruit/Apple starts the name with Fruit/ without asking the server")
 
 -- While the server is still reading the garden, completion of a page name answers at once with no

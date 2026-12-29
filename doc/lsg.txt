@@ -625,7 +625,10 @@ option set to `false` stays off.
 
                                                               *lsg-option-cmd*
 cmd
-	The command that starts the server, `{ "lsg", "lsp" }` by default.
+	The command that starts the server. Unset by default, so the plugin
+	runs the `lsg` of its own release. Set `cmd = { "lsg", "lsp" }` to run
+	the `lsg` on your `PATH` instead, such as one you built yourself; the
+	plugin then downloads nothing.
 
                                                          *lsg-option-codelens*
 codelens

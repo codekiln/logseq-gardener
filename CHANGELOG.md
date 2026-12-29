@@ -7,8 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.205](https://github.com/codekiln/logseq-gardener/compare/v0.0.204...v0.0.205) - 2026-12-29
+
+- Added `:Lsg search 2026-12` to search the text of a month, a year or a span of journals (#1684)
+- Added `\/` on a journal to search its month, with `1\/` for its year and `2\/` for every journal (#1684)
+- Improved `:checkhealth lsg` to say which `lsg` the plugin runs and where it came from (#1669)
+- Changed the Neovim plugin to download and run the `lsg` of its own release, so `:Lazy` then `U` updates the plugin and `lsg` together; set `cmd = { "lsg", "lsp" }` to keep running the `lsg` on your `PATH` (#1669)
+
 ## [0.0.204](https://github.com/codekiln/logseq-gardener/compare/v0.0.203...v0.0.204) - 2026-12-29
 
+- Added `\ja` and `:Lsg journals` to read today's journal and the ones before it one after another, each with its linked references, as Logseq's Journals view shows them (#1654)
 - Fixed a release sometimes coming out without its `dist-manifest.json` (#1661)
 
 ## [0.0.203](https://github.com/codekiln/logseq-gardener/compare/v0.0.202...v0.0.203) - 2026-12-29

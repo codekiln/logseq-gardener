@@ -6,10 +6,10 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 		- You add to a knowledge garden more often when it's open in the editor you already use all day.
 		- You'll install `lsg`'s Neovim plugin, logseq-gardener, in the LazyVim you use every day, and end with a page of your Logseq graph open and logseq-gardener reading the graph.
 		- Logseq is a note-taking app that keeps each page as a Markdown file. The plugin lets you edit those files in LazyVim and still get what the app gives you: `[[` completes a page name, `gd` follows a link to its page, `K` shows a page without leaving yours, `gr` lists the pages that link here, and `\jj` opens today's journal. Enter, `Tab` and `Shift-Tab` start, nest and lift the outline's bullets as they do in Logseq.
-		- I wanted it because I write everything else in LazyVim, and switching to the Logseq app to follow one link broke my flow.
+		- I wanted it because I write everything else in LazyVim, and switching to the Logseq app to follow one link pulled me away from what I was writing.
 	- ## Prerequisites
 		- LazyVim on Neovim 0.12 or later, and enough Vim to move around and edit: Normal and Insert mode, `A`, `o`, `G` and `Esc`. This book uses those keys without explaining them. If they're new to you, [LazyVim for Ambitious Developers](https://lazyvim-ambitious-devs.phillips.codes/) helps you learn them first.
-		- `lsg` on your `PATH`, as [[lsg/How-To/Install-with-mise]] shows. Check with `lsg --version`. The plugin runs `lsg` in the background to read your graph.
+		- `curl` and `tar`, which most systems already have. The plugin downloads the `lsg` program with them, and runs `lsg` in the background to read your graph. On a platform without a prebuilt `lsg`, such as Linux on ARM, install `lsg` on your `PATH` as [[lsg/How-To/Install-with-mise]] shows, and check it with `lsg --version`.
 		- A Logseq [[lsg/Graph]]. If you've never used Logseq: a graph is a folder of notes, called a graph because its pages link to each other. It looks like this:
 			- ```text
 			  your-graph/
@@ -21,8 +21,8 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 		- Each Markdown file is an outline: every line starts with `- `, and a line indented under another belongs to it. Logseq calls each of those lines a [[lsg/Block]].
 		- If you don't have a graph yet, you can still install the plugin and read the Navigate lessons, which use this documentation graph. When you reach [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/05-Capture-and-Nest-a-Thought]], the first lesson where you write in a graph, it shows how to set up a practice copy.
 	- ## Learning Goals
-		- You'll have your Logseq notes open in the editor you already live in, so you never have to switch apps to follow a thought.
-		- You'll see at a glance whether logseq-gardener has read your whole graph, and you'll bring back a message that vanished before you could read it.
+		- You'll have your Logseq notes open in the editor you use all day, so you never have to switch apps to follow a link.
+		- One command will tell you whether logseq-gardener has read your whole graph, and another will open again a message that closed before you could read it.
 	- ## Steps
 		- ### Where you are
 			- In a terminal, in any folder, with no Neovim open, and this lesson open in a browser. Once the plugin is installed, you can read the later lessons in a LazyVim split, as [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]] shows. Quit any Neovim you have open with `:qa` before step 2.
@@ -40,7 +40,8 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				- ```sh
 				  nvim
 				  ```
-			- lazy.nvim opens its window and downloads the plugin's latest release from GitHub. The `lsg` program itself doesn't come with it; that's the one you installed with mise. When lazy.nvim's window shows the install as done, press `q` (LazyVim, lazy.nvim) to close it, and `:qa` (Vim) to quit.
+			- lazy.nvim opens its window and downloads the plugin's latest release from GitHub. Then it runs the plugin's build step, which downloads the `lsg` program of the same release, the way [blink.cmp](https://github.com/saghen/blink.cmp#installation), the completion plugin [LazyVim uses by default](https://www.lazyvim.org/extras/coding/blink), downloads its own program. When lazy.nvim's window shows the install as done, press `q` (LazyVim, lazy.nvim) to close it, and `:qa` (Vim) to quit.
+			- Later, `:Lazy` then `U` ([lazy.nvim's usage](https://lazy.folke.io/usage)), for **u**pdate, updates the plugin and its `lsg` together. I used to update them in two places, with a script of my own to keep them on one release; now `:Lazy` then `U` does it.
 			- To take the plugin out again later, delete the file and run `:Lazy clean` (LazyVim, lazy.nvim).
 		- ### 3. Open a page in your graph
 			- Change to your graph's folder, the one with `logseq/` in it, and open a page you know:
@@ -50,7 +51,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				  ```
 			- My graphs are ghq clones, so for me that's `cd ~/ghq/github.com/codekiln/logseq-encode-garden`. The page's outline appears, with a bullet on each block.
 		- ### 4. Check that logseq-gardener reads your graph
-			- In Normal mode, run `:Lsg status` (logseq-gardener). A message appears at the top right and closes again after a few seconds. The message is narrow, so a long path loses its end.
+			- In Normal mode, run `:Lsg status` (logseq-gardener). A message appears at the top right and closes again after a few seconds. The message is narrow, so it cuts off the end of a long path.
 			- To read the whole message, press `<Space>snl` (LazyVim, Noice). That's a [[lsg/Keymap]], a short sequence of keys that runs an action: `Space`, then `s`, `n` and `l`, for **s**earch, **n**oice, **l**ast. Noice is the plugin LazyVim shows messages with, and this keymap opens its last message again, wide enough for the path:
 				- ```text
 				  lsg 0.0.136: /home/you/path/to/your-graph
