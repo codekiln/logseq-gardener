@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.225](https://github.com/codekiln/logseq-gardener/compare/v0.0.224...v0.0.225) - 2026-12-29
+
+### Added
+
+- *(lsp)* complete query filters and their values inside {{query}} (#1739) (#1821)
+
+## [0.0.224](https://github.com/codekiln/logseq-gardener/compare/v0.0.223...v0.0.224) - 2026-12-29
+
+### Added
+
+- *(nvim)* open the graph's home page with \~ (#1732) (#1798)
+
 ## [0.0.222](https://github.com/codekiln/logseq-gardener/compare/v0.0.221...v0.0.222) - 2026-12-29
 
 ### Added
