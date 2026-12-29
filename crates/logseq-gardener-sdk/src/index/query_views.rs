@@ -14,7 +14,7 @@ use super::queries::{QueryIndex, QueryMatches, QueryRun};
 use super::{GardenIndex, IndexedDocument, Reference};
 use crate::journals::JournalDate;
 use crate::outline::Outline;
-use crate::query::QueryTitle;
+use crate::query::{QueryTitle, SimpleQuery};
 
 /// What Logseq shows under a query that matches nothing (`:search-item/no-result`).
 pub const QUERY_NO_RESULT: &str = "No matched result";
@@ -114,13 +114,25 @@ impl GardenIndex {
             .collect();
         starts.sort_unstable();
         starts.dedup();
-        starts
-            .into_iter()
-            .filter_map(|start| {
-                let run = self.run_query_at(queries, document, start, today)?;
-                (run.range.start == start).then(|| self.query_view(run))
-            })
-            .collect()
+        if starts.is_empty() {
+            return Vec::new();
+        }
+        // One graph for every query of the page: building it reads every block.
+        self.refresh_queries(queries);
+        let index = queries.index.as_ref().expect("refreshed above");
+        self.with_query_graph(index, today, |graph| {
+            let mut evaluate =
+                |place: Option<(&std::path::Path, usize)>, query: &SimpleQuery, keep: bool| {
+                    self.evaluate_in(Some((index, graph)), place, query, keep)
+                };
+            starts
+                .into_iter()
+                .filter_map(|start| {
+                    let run = self.run_query_at(document, start, today, &mut evaluate)?;
+                    (run.range.start == start).then(|| self.query_view(run))
+                })
+                .collect()
+        })
     }
 
     fn query_view(&self, run: QueryRun) -> QueryView {

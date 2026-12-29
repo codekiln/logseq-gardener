@@ -12,8 +12,10 @@ local group = vim.api.nvim_create_augroup("lsg.query", { clear = true })
 
 -- What `lsg/queries` last answered for each buffer, so turning the switch on draws at once.
 local answers = {}
--- A timer for each buffer, so a burst of typing sends one request.
+-- A timer for each buffer, so a burst of changes sends one request.
 local timers = {}
+-- The buffers changed in Insert mode, whose queries run again when Insert mode ends.
+local pending = {}
 
 -- Logseq draws the results in its own text colours inside the query's box; here the frame and the
 -- titles share the embeds' colours, so a query reads as a box of other pages' text, as an embed does.
@@ -137,6 +139,23 @@ function M.attach(client, buf)
     callback = function(args)
       local method = args.data.method
       if args.data.client_id == client.id and (method == "textDocument/didChange" or method == "textDocument/didSave") then
+        -- Running a query reads the whole graph, so while you type, wait until you leave Insert
+        -- mode: a keystroke's completion never waits behind a query.
+        if vim.api.nvim_get_mode().mode:sub(1, 1) == "i" then
+          pending[buf] = true
+          return
+        end
+        later(buf, 150)
+        M.refresh(client.id, buf)
+      end
+    end,
+  })
+  vim.api.nvim_create_autocmd("InsertLeave", {
+    group = group,
+    buffer = buf,
+    callback = function()
+      if pending[buf] then
+        pending[buf] = nil
         later(buf, 150)
         M.refresh(client.id, buf)
       end
@@ -161,6 +180,7 @@ function M.attach(client, buf)
         return
       end
       answers[buf] = nil
+      pending[buf] = nil
       if timers[buf] then
         timers[buf]:close()
         timers[buf] = nil

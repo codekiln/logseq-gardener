@@ -56,6 +56,11 @@ pub(super) struct QueryRun {
     pub matches: Result<QueryMatches, QueryFailure>,
 }
 
+/// Runs a simple query from where it starts, keeping the matches whose parent also matches
+/// when its last argument is `true`.
+pub(super) type Evaluate<'a> =
+    dyn FnMut(Option<(&Path, usize)>, &SimpleQuery, bool) -> QueryMatches + 'a;
+
 /// Why a query under the cursor has no matches to list.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum QueryFailure {
@@ -337,17 +342,22 @@ impl GardenIndex {
         offset: usize,
         today: JournalDate,
     ) -> Option<Result<QueryMatches, QueryFailure>> {
-        self.run_query_at(queries, document, offset, today)
+        let mut evaluate = |place: Option<(&Path, usize)>, query: &SimpleQuery, keep: bool| {
+            self.evaluate_query(queries, place, query, keep, today)
+        };
+        self.run_query_at(document, offset, today, &mut evaluate)
             .map(|run| run.matches)
     }
 
     /// Run the query at `offset` and keep what Logseq's query box shows besides the matches.
+    /// `evaluate` runs a simple query from where it starts, keeping the matches whose parent
+    /// matches when its last argument is `true`.
     pub(super) fn run_query_at(
         &self,
-        queries: &mut QueryIndex,
         document: &IndexedDocument,
         offset: usize,
         today: JournalDate,
+        evaluate: &mut Evaluate<'_>,
     ) -> Option<QueryRun> {
         let path = document.path();
         let formats = self.journal_formats();
@@ -368,15 +378,9 @@ impl GardenIndex {
                 blank: found.text.trim().is_empty() || found.text.trim() == "(and)",
                 collapsed: false,
                 grouped,
-                matches: parsed.map_err(QueryFailure::from).map(|query| {
-                    self.evaluate_query(
-                        queries,
-                        Some((path, found.range.start)),
-                        &query,
-                        false,
-                        today,
-                    )
-                }),
+                matches: parsed
+                    .map_err(QueryFailure::from)
+                    .map(|query| evaluate(Some((path, found.range.start)), &query, false)),
             });
         }
         let found = query_block_at(document.source(), offset)
@@ -396,12 +400,10 @@ impl GardenIndex {
             matches: parsed
                 .map_err(QueryFailure::from)
                 .and_then(|map| match &map.query {
-                    AdvancedBody::Simple(query) => Ok(self.evaluate_query(
-                        queries,
+                    AdvancedBody::Simple(query) => Ok(evaluate(
                         Some((path, found.range.start)),
                         query,
                         !map.remove_block_children,
-                        today,
                     )),
                     AdvancedBody::Datalog(_) => self.datalog_matches(&map),
                     AdvancedBody::Missing => Ok(QueryMatches::Blocks(Vec::new())),
@@ -457,16 +459,25 @@ impl GardenIndex {
         keep_children: bool,
         today: JournalDate,
     ) -> QueryMatches {
-        let formats = self.journal_formats();
         if query.clause.is_none() {
-            return if query.returns_pages() {
-                QueryMatches::Pages(Vec::new())
-            } else {
-                QueryMatches::Blocks(Vec::new())
-            };
+            return self.evaluate_in(None, place, query, keep_children);
         }
         self.refresh_queries(queries);
         let index = queries.index.as_ref().expect("refreshed above");
+        self.with_query_graph(index, today, |graph| {
+            self.evaluate_in(Some((index, graph)), place, query, keep_children)
+        })
+    }
+
+    /// Call `f` with the garden as a query sees it. Building it reads every block, so a
+    /// caller that runs several queries builds it once.
+    pub(super) fn with_query_graph<R>(
+        &self,
+        index: &ReferenceIndex<PageId>,
+        today: JournalDate,
+        f: impl FnOnce(&QueryGraph<'_, PageId>) -> R,
+    ) -> R {
+        let formats = self.journal_formats();
         let resolve = |name: &str| self.query_page(name);
         let sources: BTreeMap<PageId, &GardenDocument> = self
             .documents
@@ -479,6 +490,25 @@ impl GardenIndex {
             .filter_map(|document| Some((page_of(document.path()), document.journal?)))
             .collect();
         let graph = QueryGraph::new(index, &sources, &journals, &resolve, formats, today);
+        f(&graph)
+    }
+
+    /// What `query` matches in `garden`, the reference index and the graph built from it.
+    /// A query of no clause matches nothing and needs no garden.
+    pub(super) fn evaluate_in(
+        &self,
+        garden: Option<(&ReferenceIndex<PageId>, &QueryGraph<'_, PageId>)>,
+        place: Option<(&Path, usize)>,
+        query: &SimpleQuery,
+        keep_children: bool,
+    ) -> QueryMatches {
+        let (Some((index, graph)), Some(_)) = (garden, &query.clause) else {
+            return if query.returns_pages() {
+                QueryMatches::Pages(Vec::new())
+            } else {
+                QueryMatches::Blocks(Vec::new())
+            };
+        };
         let own_block = place.and_then(|(path, start)| {
             index
                 .blocks_of(&page_of(path))
