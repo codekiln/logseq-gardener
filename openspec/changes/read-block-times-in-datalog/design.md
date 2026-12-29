@@ -42,6 +42,10 @@ A block's `:block/created-at` is the `:created-at` value of the same typed prope
 
 Considered: new `DatalogSource` methods for each time. Every source already gives the properties, so the engine reads them in one place.
 
+### Let a transform read every key of a pulled block
+
+The transform language refuses a `:block/…` keyword it doesn't list, so a misspelled key fails loudly instead of reading nothing. Its list had the content, marker, priority, page and journal day, so the guide's `(get h :block/created-at)` failed to read, and so did `:block/parent`, `:block/scheduled` and `:block/deadline`, which earlier changes added to the pulled block. The list now holds every key a pulled block holds.
+
 ### The query index holds a local clock
 
 A trait `LocalClock` in the SDK answers the current time in milliseconds and the milliseconds of a local date and time of day. `QueryIndex` holds one and hands it to `InputContext`. Its default reads the system time and treats local time as UTC, so the SDK needs no platform code and tests can set a fixed clock. `lsg lsp` gives its `QueryIndex` a clock that uses the operating system's time zone: on Unix, `mktime` with daylight saving left for it to decide, as `clock.rs` already does for the next midnight; elsewhere, today's offset from UTC.

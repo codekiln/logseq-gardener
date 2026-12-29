@@ -4,6 +4,7 @@
 - [x] 1.2 Add the `LocalClock` trait, a UTC default and a fixed clock for tests, and give `InputContext` a clock
 - [x] 1.3 Resolve `:right-now-ms`, the `:today-…` times, the `:±N<unit>-…` times and the older `-ms` forms as Logseq's `db.cljs` does
 - [x] 1.4 Unit tests for the requirement's scenarios: the times of today, a week each way, the current time, a key with `_`, a value that is no number, a page variable, and `:+7d-`
+- [x] 1.5 Let a transform read every key of a pulled block, the times among them
 
 ## 2. Index and server
 
@@ -14,6 +15,6 @@
 
 ## 3. Docs and try
 
-- [ ] 3.1 Update the Queries audit row and gap table and the compatibility page
-- [ ] 3.2 Add today's journal entry
+- [x] 3.1 Update the Queries audit rows and gap table, the area's status, the How-To, the `\jn` key page and the help file; the publishing compatibility page is unchanged, since the site runs no query over blocks or with `:inputs`
+- [x] 3.2 Add today's journal entry
 - [ ] 3.3 Try `gr`, `\jn` and the query view with `mise run nvim:try` on logseq-encode-garden
