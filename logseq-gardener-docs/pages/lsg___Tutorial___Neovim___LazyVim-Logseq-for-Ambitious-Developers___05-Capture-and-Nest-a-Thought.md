@@ -29,7 +29,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				  rm -rf ~/lsg-practice
 				  ```
 	- ## Learning Goals
-		- You'll reach today's journal, or the day before or after, from anywhere in your garden, so a passing thought gets written down before it's gone.
+		- You'll reach today's journal, or the day before or after, from any page of your garden, so you can write a thought down as soon as you have it.
 		- You'll shape your thoughts into an outline as you type, nesting one idea under another and moving an idea along with everything under it.
 		- You'll see that your garden is plain text: each day's journal is a Markdown file you can read in any editor.
 	- ## Steps
