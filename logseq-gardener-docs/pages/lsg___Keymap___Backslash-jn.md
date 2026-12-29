@@ -1,7 +1,7 @@
 tags:: [[Diataxis/Explanation]]
 
 - # Keymap `\jn`
-	- Lists the tasks of Logseq's NOW and NEXT lists, which Logseq shows below today's journal, in the quickfix list. NOW holds the tasks marked `NOW` or `DOING` on the journals of the last two weeks, today included, with priority `A` first. NEXT holds the tasks marked `NOW`, `LATER` or `TODO` on the journals of the six days after today. Each item starts with the name of its list. `:Lsg now` does the same.
+	- Lists the results of the queries Logseq shows below today's journal, the queries listed under `:default-queries {:journals [...]}` in `logseq/config.edn`, in the quickfix list. Each item starts with its query's title. A new graph's config holds NOW and NEXT. NOW holds the tasks marked `NOW` or `DOING` on the journals of the last two weeks, today included, with priority `A` first. NEXT holds the tasks marked `NOW`, `LATER` or `TODO` on the journals of the six days after today. A simple query and a Datalog query over pages run as they do in a `#+BEGIN_QUERY` block. Any other Datalog query, a changed NOW or NEXT among them, shows one line that says `lsg` can't run it yet. `:Lsg now` does the same.
 	- **Remember it:** **j**ournal **N**OW and **N**EXT, beside [`\js`]([[lsg/Keymap/Backslash-js]]) for the scheduled list.
 	- **Comes from:** logseq-gardener ([[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]])
 	- **Learn it in:** [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/08-Track-Tasks]]

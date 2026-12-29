@@ -67,7 +67,8 @@ is the local leader.
 
                                                                     *:Lsg-now*
 :Lsg now
-	List the tasks of Logseq's NOW and NEXT lists in the quickfix list.
+	List the results of the queries below today's journal in the quickfix
+	list.
 
                                                        *:Lsg-ref* *:Lsg-embed*
 :Lsg ref, :Lsg embed
@@ -336,12 +337,17 @@ https://codekiln.github.io/logseq-gardener/lsg/Keymap/
 
                                                  *lsg-\jn* *lsg-keys.now_next*
 \jn
-	Lists the tasks of Logseq's NOW and NEXT lists, which Logseq shows
-	below today's journal, in the quickfix list. NOW holds the tasks
-	marked `NOW` or `DOING` on the journals of the last two weeks, today
-	included, with priority `A` first. NEXT holds the tasks marked `NOW`,
-	`LATER` or `TODO` on the journals of the six days after today. Each
-	item starts with the name of its list. `:Lsg now` does the same.
+	Lists the results of the queries Logseq shows below today's journal,
+	the queries listed under `:default-queries {:journals [...]}` in
+	`logseq/config.edn`, in the quickfix list. Each item starts with its
+	query's title. A new graph's config holds NOW and NEXT. NOW holds the
+	tasks marked `NOW` or `DOING` on the journals of the last two weeks,
+	today included, with priority `A` first. NEXT holds the tasks marked
+	`NOW`, `LATER` or `TODO` on the journals of the six days after today.
+	A simple query and a Datalog query over pages run as they do in a
+	`#+BEGIN_QUERY` block. Any other Datalog query, a changed NOW or NEXT
+	among them, shows one line that says `lsg` can't run it yet.
+	`:Lsg now` does the same.
 	Remember it: journal NOW and NEXT, beside `\js` for the scheduled
 	list.
 	Name in |lsg-option-keys|: `now_next`.

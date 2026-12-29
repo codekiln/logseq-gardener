@@ -49,6 +49,7 @@ mod highlights;
 mod hints;
 mod hover;
 mod journal_files;
+mod journal_queries;
 mod lines;
 mod logbook;
 mod namespace_files;
@@ -117,6 +118,7 @@ pub use hints::{BlockHint, HINT_CHARACTERS};
 pub use hover::{
     BlockSummary, PageSummary, SUMMARY_CHILD_ROWS, SUMMARY_HIERARCHY_ROWS, SUMMARY_LINES, Summary,
 };
+pub use journal_queries::{JournalQuery, QueryItem};
 pub use lines::{LineIndex, LinePosition};
 pub use logbook::{ClockSummary, ClockTime, SUMMARY_CLOCK_LINES};
 pub use namespace_files::{NamespaceFiles, NamespaceStart};
