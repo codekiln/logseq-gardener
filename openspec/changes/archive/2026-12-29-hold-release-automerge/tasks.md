@@ -6,4 +6,4 @@
 
 ## 2. Verify
 
-- [ ] 2.1 After merge, check that the next release pull request had auto-merge turned off and on again by its Prepare release runs, and that its release notes hold every bullet
+- [x] 2.1 After merge, check that the next release pull request had auto-merge turned off and on again by its Prepare release runs, and that its release notes hold every bullet
