@@ -1440,12 +1440,9 @@ impl<'a, K: Ord + Clone> QueryGraph<'a, K> {
             .map_or(&[], |&document| self.page_props[document].as_slice())
     }
 
-    /// The pages a page's `tags::` property names.
+    /// The pages a page's last `tags::` property names.
     fn page_tags(&self, document: usize) -> BTreeSet<K> {
-        let Some((_, value)) = self.page_props[document].iter().find(|(k, _)| k == "tags") else {
-            return BTreeSet::new();
-        };
-        crate::query_page::tag_names(value)
+        crate::query_page::page_tag_names(&self.page_props[document])
             .iter()
             .filter_map(|name| (self.resolve)(name))
             .collect()

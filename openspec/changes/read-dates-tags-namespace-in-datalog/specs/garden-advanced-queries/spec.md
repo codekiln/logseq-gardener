@@ -101,7 +101,7 @@ The page cases of the Logseq parity rule apply only to `:block/page`, `:block/re
 
 ### Requirement: Read planning dates, tags and namespaces as Logseq stores them
 
-Logseq 0.10.15's graph parser gives a block `:block/scheduled` and `:block/deadline`, each the date of its `SCHEDULED: <…>` or `DEADLINE: <…>` line as the number `yyyyMMdd`, keeping the last line of each kind ([`block.cljs`](https://github.com/logseq/logseq/blob/0.10.15/deps/graph-parser/src/logseq/graph_parser/block.cljs#L254-L270)). It gives a page `:block/tags`, the pages its `tags::` property names, each comma-separated entry or page reference a page of its own ([`extract.cljc`](https://github.com/logseq/logseq/blob/0.10.15/deps/graph-parser/src/logseq/graph_parser/extract.cljc#L96-L102)), and `:block/namespace`, the page named by its name up to the last `/` ([`block.cljs`](https://github.com/logseq/logseq/blob/0.10.15/deps/graph-parser/src/logseq/graph_parser/block.cljs#L287-L318)). It creates the page each of those names when no file has it. In a Markdown graph a block has no `:block/tags`: a block's tags come only from an Org heading, and a block's `tags::` property is a reference.
+Logseq 0.10.15's graph parser gives a block `:block/scheduled` and `:block/deadline`, each the date of its `SCHEDULED: <…>` or `DEADLINE: <…>` line as the number `yyyyMMdd`, keeping the last line of each kind ([`block.cljs`](https://github.com/logseq/logseq/blob/0.10.15/deps/graph-parser/src/logseq/graph_parser/block.cljs#L254-L270)). It gives a page `:block/tags`, the pages its `tags::` property names, each comma-separated entry or page reference a page of its own, a comma inside `[[…]]` part of the name ([`extract.cljc`](https://github.com/logseq/logseq/blob/0.10.15/deps/graph-parser/src/logseq/graph_parser/extract.cljc#L96-L102)), and `:block/namespace`, the page named by its name up to the last `/`, after slashes at the name's ends are removed; a URL, a name that starts `./` or `../`, and a name that holds `[[` get none ([`block.cljs`](https://github.com/logseq/logseq/blob/0.10.15/deps/graph-parser/src/logseq/graph_parser/block.cljs#L287-L318), [`text.cljs`](https://github.com/logseq/logseq/blob/0.10.15/deps/graph-parser/src/logseq/graph_parser/text.cljs#L79-L85)). It creates the page each of those names when no file has it. In a Markdown graph a block has no `:block/tags`: a block's tags come only from an Org heading, and a block's `tags::` property is a reference.
 
 The SDK SHALL give pages and blocks these attributes the same way, finding a page by its lower-case name. A planning line SHALL count as `lsg`'s list of scheduled and deadline blocks counts it: a line of the block that is not its bullet and starts with `SCHEDULED: <` or `DEADLINE: <` and a `yyyy-MM-dd` date, outside a fenced code block. Over a garden, a page that a `tags::` property or a namespace names SHALL exist for the query even when no file has it, with its namespace parents. The publisher SHALL link only the published pages, and a name no published page has SHALL link nothing.
 
@@ -112,9 +112,10 @@ Logseq parity cases for the pages `:block/tags` and `:block/namespace` name:
 - A page that only a property value other than `tags::` names gets no `:block/tags` link, as in Logseq, and is a page when another rule makes it one.
 - An alias SHALL be its own page here, as Logseq's database keeps an alias as a page of its own; a tag that names an alias links the alias's page, not its target.
 - A namespace parent with no file SHALL be a page, so `(namespace ?p "project")` finds `Project/Plan` when no file is titled `Project`.
-- A journal named by a tag SHALL be the journal's page, with or without a file.
+- A journal named by a tag SHALL be the journal's page, with or without a file, in any date format Logseq reads as that day, and the journal SHALL stay one page.
 - A name written in a different letter case from the page title SHALL find the page, since names compare in lower case.
-- A page with `public:: false` SHALL be found over the garden, as Logseq's database holds it, and SHALL be absent on the published site, which runs over published pages only. A file under a `:hidden` path in `logseq/config.edn` is read by neither Logseq nor the index, so a tag that names its title gets a page without that file, as Logseq creates one.
+- A page with `public:: false` SHALL be found over the garden, as Logseq's database holds it, and SHALL be absent on the published site, which runs over published pages only.
+- A file under a `:hidden` path in `logseq/config.edn` is read by neither Logseq nor the index, so a tag that names its title gets a page without that file, as Logseq creates one.
 - The pages Logseq makes for property keys and in every graph, such as `TODO`, link only when a `tags::` property or a namespace names them.
 
 #### Scenario: Scheduled or due in the next seven days
@@ -140,6 +141,14 @@ Logseq parity cases for the pages `:block/tags` and `:block/namespace` name:
 #### Scenario: A block's tags property is no tag
 - **WHEN** the query calls `(all-page-tags ?p)` and the only `tags::` in the garden is on a block below a page's first line
 - **THEN** the result is empty
+
+#### Scenario: A journal tag in two spellings
+- **WHEN** `journals/2026_12_29.md` exists, the title format is `MMM do, yyyy`, and `pages/Trip.md` starts with `tags:: [[Dec 29th, 2026]], [[2026-12-29]]`
+- **THEN** `[?t :block/journal? true] [?p :block/tags ?t]` finds `Trip`, `[?p :block/journal? true]` finds the journal once, and no page is named `[[Dec 29th` or `2026]]`
+
+#### Scenario: A URL tag has no namespace
+- **WHEN** a page starts with `tags:: https://x.org/a`
+- **THEN** the page `https://x.org/a` has no `:block/namespace`, and no page `https:` is created
 
 #### Scenario: The children of a namespace
 - **WHEN** the query is `[:find (pull ?p [*]) :where (namespace ?p "omarchy/hypothesis") (page-property ?p :status "open")]`, the advanced form of a query in codekiln's garden, and the garden holds the pages `Omarchy/Hypothesis/Memory` with `status:: open` and `Omarchy/Hypothesis/Theme` with `status:: refuted`, and no file titled `Omarchy/Hypothesis`

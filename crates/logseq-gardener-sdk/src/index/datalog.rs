@@ -224,8 +224,14 @@ impl GardenIndex {
             ));
         }
         // Logseq creates a page for each name a `tags::` property or a namespace gives.
-        let known: std::collections::BTreeSet<PageId> =
+        let mut known: std::collections::BTreeSet<PageId> =
             records.iter().map(|(id, ..)| id.clone()).collect();
+        // A journal's file is keyed by its path, so a journal name in another date format
+        // finds it by its date.
+        let mut known_days: std::collections::BTreeSet<JournalDate> = records
+            .iter()
+            .filter_map(|(_, _, journal)| *journal)
+            .collect();
         let named: Vec<&PageRecord> = records.iter().map(|(_, record, _)| record).collect();
         for name in linked_page_names(&named) {
             // An alias is a page of its own in Logseq's database, so a name that resolves
@@ -234,7 +240,8 @@ impl GardenIndex {
                 Some(PageId::Journal(date)) => (PageId::Journal(date), Some(date)),
                 _ => (PageId::Name(reference_key(&name)), None),
             };
-            if known.contains(&id) {
+            let new_day = journal.is_none_or(|date| known_days.insert(date));
+            if !new_day || !known.insert(id.clone()) {
                 continue;
             }
             records.push((
@@ -292,6 +299,12 @@ impl GardenIndex {
             blocks.extend((0..count).map(|block| BlockId { document, block }));
         }
         let rows: Vec<Rc<Row>> = pages.iter().map(|page| page.row.clone()).collect();
+        let journal_pages: BTreeMap<JournalDate, usize> = pages
+            .iter()
+            .enumerate()
+            .filter_map(|(position, page)| Some((page.journal?, position)))
+            .collect();
+        let page_numbers_for_links = page_numbers.clone();
         let source = GardenSource {
             graph,
             index,
@@ -299,7 +312,11 @@ impl GardenIndex {
             page_numbers,
             blocks,
             offsets,
-            links: PageLinks::new(&rows),
+            links: PageLinks::with_fallback(&rows, |name| match self.query_page(name)? {
+                PageId::Journal(date) => journal_pages.get(&date).copied(),
+                id @ PageId::Name(_) => page_numbers_for_links.get(&id).copied(),
+                _ => None,
+            }),
         };
 
         let own_block = place.and_then(|(path, start)| {

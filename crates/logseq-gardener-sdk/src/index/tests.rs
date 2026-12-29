@@ -2837,6 +2837,8 @@ fn a_default_query_reads_scheduled_deadline_tags_and_namespace() {
   {:title "Hypotheses" :query [:find (pull ?p [*]) :where (namespace ?p "project/hypothesis")]}
   {:title "Fiction" :query [:find (pull ?p [*]) :where (page-tags ?p #{"fiction"})]}
   {:title "Novel" :query [:find (pull ?p [*]) :where (page-tags ?p #{"novel"})]}
+  {:title "Journal tags" :query [:find (pull ?p [*]) :where [?t :block/journal? true] [?p :block/tags ?t]]}
+  {:title "Journals" :query [:find (pull ?p [*]) :where [?p :block/journal? true]]}
 ]}}"#,
         ),
         (
@@ -2864,6 +2866,12 @@ fn a_default_query_reads_scheduled_deadline_tags_and_namespace() {
         ("pages/Notes.md", "- Idea\n  tags:: book\n"),
         ("pages/Novel.md", "alias:: Fiction\n\n- Long\n"),
         ("pages/Emma.md", "tags:: Fiction\n\n- Austen\n"),
+        // One journal written in two date formats, and a comma inside a link.
+        ("journals/2026_12_29.md", "- Today\n"),
+        (
+            "pages/Trip.md",
+            "tags:: [[Dec 29th, 2026]], [[2026-12-29]]\n\n- Pack\n",
+        ),
     ]);
     let found = journal_queries(&garden.load(), "2026-12-28");
     assert_eq!(
@@ -2881,6 +2889,8 @@ fn a_default_query_reads_scheduled_deadline_tags_and_namespace() {
             // A tag that names an alias links the alias's own page, as in Logseq's database.
             ("Fiction".to_owned(), Ok(vec!["Emma".to_owned()])),
             ("Novel".to_owned(), Ok(vec![])),
+            ("Journal tags".to_owned(), Ok(vec!["Trip".to_owned()])),
+            ("Journals".to_owned(), Ok(vec!["Dec 29th, 2026".to_owned()])),
         ]
     );
 }

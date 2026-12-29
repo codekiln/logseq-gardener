@@ -314,14 +314,42 @@ pub struct PageLinks {
     namespaces: Vec<Option<usize>>,
 }
 
+/// The namespace parent Logseq 0.10.15 gives a page name: the name up to its last `/`,
+/// after slashes at its ends are removed, and none for a URL, a name that starts `./` or
+/// `../`, or a name that holds a `[[` (`page-name->map` and `namespace-page?`,
+/// <https://github.com/logseq/logseq/blob/0.10.15/deps/graph-parser/src/logseq/graph_parser/block.cljs#L301-L318>,
+/// <https://github.com/logseq/logseq/blob/0.10.15/deps/graph-parser/src/logseq/graph_parser/text.cljs#L79-L85>).
+pub fn logseq_namespace_parent(name: &str) -> Option<&str> {
+    let name = name.trim_matches('/');
+    if name.contains("[[")
+        || name.starts_with("./")
+        || name.starts_with("../")
+        || name.contains("://")
+    {
+        return None;
+    }
+    namespace_parent(name).filter(|parent| !parent.trim().is_empty())
+}
+
 impl PageLinks {
     pub fn new(rows: &[Rc<Row>]) -> Self {
+        Self::with_fallback(rows, |_| None)
+    }
+
+    /// [`Self::new`], with `fallback` finding the page for a name no page's lower-case name
+    /// matches, such as a journal written in another date format.
+    pub fn with_fallback(rows: &[Rc<Row>], fallback: impl Fn(&str) -> Option<usize>) -> Self {
         let by_name: HashMap<&str, usize> = rows
             .iter()
             .enumerate()
             .map(|(position, row)| (&*row.name, position))
             .collect();
-        let find = |name: &str| by_name.get(name.trim().to_lowercase().as_str()).copied();
+        let find = |name: &str| {
+            by_name
+                .get(name.trim().to_lowercase().as_str())
+                .copied()
+                .or_else(|| fallback(name))
+        };
         let tags = rows
             .iter()
             .map(|row| {
@@ -338,7 +366,7 @@ impl PageLinks {
             .collect();
         let namespaces = rows
             .iter()
-            .map(|row| namespace_parent(&row.original_name).and_then(find))
+            .map(|row| logseq_namespace_parent(&row.original_name).and_then(find))
             .collect();
         Self { tags, namespaces }
     }
@@ -368,7 +396,7 @@ pub fn linked_page_names(records: &[&PageRecord]) -> Vec<String> {
                 return;
             }
             missing.push(name.to_owned());
-            match namespace_parent(name) {
+            match logseq_namespace_parent(name) {
                 Some(parent) => name = parent.trim(),
                 None => return,
             }
@@ -378,7 +406,7 @@ pub fn linked_page_names(records: &[&PageRecord]) -> Vec<String> {
         for tag in page_tag_names(&record.properties) {
             add(&tag, &mut missing);
         }
-        if let Some(parent) = namespace_parent(&record.original_name) {
+        if let Some(parent) = logseq_namespace_parent(&record.original_name) {
             add(parent, &mut missing);
         }
     }
@@ -2661,6 +2689,24 @@ mod tests {
         // `language` names no page, so it links nothing.
         let all = parse("[:find (pull ?p [*]) :where (all-page-tags ?p)]").unwrap();
         assert_eq!(run(&all, &source, &[]), ["Book", "sci-fi"]);
+    }
+
+    #[test]
+    fn a_comma_inside_a_link_belongs_to_the_tag() {
+        assert_eq!(
+            crate::query_page::tag_names("[[Dec 29th, 2026]], sci-fi")
+                .into_iter()
+                .collect::<BTreeSet<_>>(),
+            BTreeSet::from(["Dec 29th, 2026".to_owned(), "sci-fi".to_owned()])
+        );
+    }
+
+    #[test]
+    fn a_url_or_a_relative_path_has_no_namespace() {
+        assert_eq!(logseq_namespace_parent("https://x.org/a"), None);
+        assert_eq!(logseq_namespace_parent("./notes/a"), None);
+        assert_eq!(logseq_namespace_parent("/Project/Plan/"), Some("Project"));
+        assert_eq!(logseq_namespace_parent("[[a]]/b"), None);
     }
 
     #[test]
