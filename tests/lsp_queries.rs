@@ -332,3 +332,273 @@ fn a_query_matches_names_under_the_garden_comma_separated_keys() {
     );
     assert_eq!(client.shutdown().code(), Some(0));
 }
+
+/// Each query's start and end lines, and its lines as prefix then text, with the file and
+/// line each result line opens.
+/// A query's start line, end line, and each line's text with the place it opens.
+type View = (u64, u64, Vec<(String, String)>);
+
+fn views(client: &mut Client, garden: &Garden) -> Vec<View> {
+    let answer = client.request(
+        "lsg/queries",
+        json!({"textDocument": {"uri": garden.uri(QUERIES)}}),
+    );
+    answer
+        .as_array()
+        .unwrap_or_else(|| panic!("{answer}"))
+        .iter()
+        .map(|query| {
+            let lines = query["lines"].as_array().unwrap().iter();
+            (
+                query["position"]["line"].as_u64().unwrap(),
+                query["end"]["line"].as_u64().unwrap(),
+                lines
+                    .map(|line| {
+                        let place = match line["uri"].as_str() {
+                            Some(uri) => format!(
+                                "{}:{}",
+                                relative(garden, &json!({"uri": uri})),
+                                line["line"].as_u64().unwrap()
+                            ),
+                            None => String::new(),
+                        };
+                        (
+                            format!(
+                                "{}{}",
+                                line["prefix"].as_str().unwrap(),
+                                line["text"].as_str().unwrap()
+                            ),
+                            place,
+                        )
+                    })
+                    .collect(),
+            )
+        })
+        .collect()
+}
+
+fn pairs(lines: &[(&str, &str)]) -> Vec<(String, String)> {
+    lines
+        .iter()
+        .map(|(text, place)| (text.to_string(), place.to_string()))
+        .collect()
+}
+
+#[test]
+fn each_query_gets_its_results_under_it_grouped_by_page() {
+    let garden = garden();
+    let mut client = Client::start(&garden, Options::default());
+    let found = views(&mut client, &garden);
+    // Every query of the page, macros and blocks, in source order; a block's lines go under
+    // its `#+END_QUERY` line.
+    let starts: Vec<(u64, u64)> = found.iter().map(|(start, end, _)| (*start, *end)).collect();
+    assert_eq!(
+        starts,
+        [
+            (1, 1),
+            (2, 2),
+            (3, 3),
+            (4, 4),
+            (5, 5),
+            (7, 9),
+            (10, 12),
+            (13, 15),
+            (16, 18),
+            (19, 21),
+            (22, 31)
+        ]
+    );
+    // The title and count, then each page's title above its blocks: journals first, then
+    // pages by title. A block under another shows its parents above it, and a matching
+    // block shows its children.
+    let pear = &found[0].2;
+    assert_eq!(
+        pear[0],
+        ("┃ Live query · 8 results".to_owned(), String::new())
+    );
+    assert_eq!(
+        pear[1..8].to_vec(),
+        pairs(&[
+            ("┃ Jan 2nd, 2026", "journals/2026_01_02.md:0"),
+            (
+                "┃ Baked the pear tart from [[Recipes]].",
+                "journals/2026_01_02.md:0"
+            ),
+            (
+                "┃ • Used [[Pyrus]] from the market #sweet",
+                "journals/2026_01_02.md:2"
+            ),
+            ("┃ Fruit", "pages/Fruit.md:0"),
+            ("┃ Kinds", "pages/Fruit.md:3"),
+            ("┃ • [[Fruit/Pear]]", "pages/Fruit.md:5"),
+            ("┃   • also called [[Pyrus]]", "pages/Fruit.md:6"),
+        ])
+    );
+    // A page's properties before its first bullet show as its first block.
+    let at = pear
+        .iter()
+        .position(|(text, _)| text == "┃ Fruit/Pear")
+        .unwrap();
+    assert_eq!(
+        pear[at + 1..at + 3].to_vec(),
+        pairs(&[
+            ("┃ • alias:: Pyrus", "pages/Fruit___Pear.md:0"),
+            ("┃   tags:: [[Fruit]]", "pages/Fruit___Pear.md:1"),
+        ])
+    );
+    assert_eq!(
+        found[1].2,
+        pairs(&[
+            ("┃ Live query · 1 result", ""),
+            ("┃ Jan 2nd, 2026", "journals/2026_01_02.md:0"),
+            (
+                "┃ • TODO buy more [[fruit/apple]]",
+                "journals/2026_01_02.md:3"
+            ),
+        ])
+    );
+    assert_eq!(
+        found[2].2,
+        pairs(&[
+            ("┃ Live query for pages · 2 results", ""),
+            ("┃ • Fruit", "pages/Fruit.md:0"),
+            ("┃ • Recipes", "pages/Recipes.md:0"),
+        ])
+    );
+    assert_eq!(
+        found[3].2,
+        pairs(&[
+            ("┃ Live query", ""),
+            ("┃ Query failed: unclosed ( at byte 0", ""),
+        ])
+    );
+    // A query of no clause shows its title alone, as in Logseq.
+    assert_eq!(found[4].2, pairs(&[("┃ Live query", "")]));
+    assert_eq!(
+        found[5].2[0],
+        ("┃ Pears · 8 results".to_owned(), String::new())
+    );
+    // A map without `:title` shows only its count.
+    assert_eq!(
+        found[7].2,
+        pairs(&[
+            ("┃ 1 result", ""),
+            ("┃ Jan 2nd, 2026", "journals/2026_01_02.md:0"),
+            (
+                "┃ • TODO buy more [[fruit/apple]]",
+                "journals/2026_01_02.md:3"
+            ),
+        ])
+    );
+    assert!(
+        found[9].2[0].0.starts_with("┃ Query failed: "),
+        "{:?}",
+        found[9]
+    );
+    assert_eq!(
+        found[10].2,
+        pairs(&[
+            ("┃ Categories · 2 results", ""),
+            ("┃ • Fruit", "pages/Fruit.md:0"),
+            ("┃ • Recipes", "pages/Recipes.md:0"),
+        ])
+    );
+    assert_eq!(client.shutdown().code(), Some(0));
+}
+
+#[test]
+fn a_query_that_matches_nothing_says_so() {
+    let garden = Garden::copy();
+    garden.write(QUERIES, "- {{query [[Nothing links here]]}}\n");
+    let mut client = Client::start(&garden, Options::default());
+    assert_eq!(
+        views(&mut client, &garden),
+        [(
+            0,
+            0,
+            pairs(&[("┃ Live query", ""), ("┃ No matched result", "")])
+        )]
+    );
+    assert_eq!(client.shutdown().code(), Some(0));
+}
+
+#[test]
+fn the_results_follow_a_change_in_another_buffer() {
+    let garden = garden();
+    let mut client = Client::start(&garden, Options::default());
+    let todo = |client: &mut Client| views(client, &garden)[1].2.clone();
+    assert_eq!(todo(&mut client)[0].0, "┃ Live query · 1 result");
+    let journal = garden.uri("journals/2026_01_03.md");
+    let mut text = garden.read("journals/2026_01_03.md");
+    client.open(&journal, &text);
+    if !text.ends_with('\n') {
+        text.push('\n');
+    }
+    let line = text.lines().count() as u64;
+    client.notify(
+        "textDocument/didChange",
+        json!({
+            "textDocument": {"uri": journal, "version": 2},
+            "contentChanges": [{"text": format!("{text}- TODO peel the pears\n")}],
+        }),
+    );
+    let after = todo(&mut client);
+    assert_eq!(after[0].0, "┃ Live query · 2 results");
+    assert!(
+        after.contains(&(
+            "┃ • TODO peel the pears".to_owned(),
+            format!("journals/2026_01_03.md:{line}")
+        )),
+        "{after:?}"
+    );
+    assert_eq!(client.shutdown().code(), Some(0));
+}
+
+#[test]
+fn a_page_shows_its_top_level_results_first_and_one_breadcrumb_for_each_parent() {
+    let garden = Garden::copy();
+    garden.write(
+        QUERIES,
+        "- {{query (task WAIT)}}\n- Project X\n\t- WAIT a\n\t- WAIT b\n- WAIT c\n",
+    );
+    let mut client = Client::start(&garden, Options::default());
+    assert_eq!(
+        views(&mut client, &garden),
+        [(
+            0,
+            0,
+            pairs(&[
+                ("┃ Live query · 3 results", ""),
+                ("┃ Queries", "pages/Queries.md:0"),
+                ("┃ • WAIT c", "pages/Queries.md:4"),
+                ("┃ Project X", "pages/Queries.md:1"),
+                ("┃ • WAIT a", "pages/Queries.md:2"),
+                ("┃ • WAIT b", "pages/Queries.md:3"),
+            ])
+        )]
+    );
+    assert_eq!(client.shutdown().code(), Some(0));
+}
+
+#[test]
+fn a_result_transform_lists_the_results_without_grouping_them() {
+    let garden = Garden::copy();
+    garden.write(
+        QUERIES,
+        "- #+BEGIN_QUERY\n  {:query (task WAIT) :result-transform (fn [r] r)}\n  #+END_QUERY\n- Project X\n\t- WAIT a\n",
+    );
+    let mut client = Client::start(&garden, Options::default());
+    assert_eq!(
+        views(&mut client, &garden),
+        [(
+            0,
+            2,
+            pairs(&[
+                ("┃ 1 result", ""),
+                ("┃ Queries › Project X", "pages/Queries.md:3"),
+                ("┃ • WAIT a", "pages/Queries.md:4"),
+            ])
+        )]
+    );
+    assert_eq!(client.shutdown().code(), Some(0));
+}
