@@ -39,7 +39,7 @@ use crate::page_names::{
     page_alias_spellings,
 };
 use crate::page_search::search_normalize;
-use crate::page_search::{self, PageSearch, menu_order};
+use crate::page_search::{self, PageSearch, menu_order, typed_row_place};
 use crate::property_names::valid_property_name;
 use crate::search::{fuzzy_score, normalize};
 
@@ -941,7 +941,32 @@ impl GardenIndex {
                         .is_none_or(|editing| *editing != page_search::page_name_key(&name.name))
             })
             .collect();
-        let ordered = menu_order(found, |at| name_at(at).name.as_str(), typed);
+        let mut ordered = menu_order(found, |at| name_at(at).name.as_str(), typed);
+        // Logseq's menu also lists the typed text, which is the page itself when a page has
+        // that name, even when its search left the page out, as it does for `19/9/4` or `)`.
+        if let Some(place) = typed_row_place(&ordered, |at| name_at(at).name.as_str(), typed) {
+            let lower = typed.trim().to_lowercase();
+            // Logseq names a page in NFC without one `/` at each end, as `page_name_key` does.
+            let key = page_search::page_name_key(typed.trim());
+            let typed_page = [&lower, &key].into_iter().find_map(|wanted| {
+                page_names.places.get(wanted).copied().or_else(|| {
+                    added
+                        .iter()
+                        .position(|name| name.lower == *wanted)
+                        .map(|at| page_names.names.len() + at)
+                })
+            });
+            if let Some(at) = typed_page
+                && dated
+                    .as_ref()
+                    .is_none_or(|dated| dated.lower != name_at(at).lower)
+                && editing
+                    .as_ref()
+                    .is_none_or(|editing| *editing != page_search::page_name_key(&name_at(at).name))
+            {
+                ordered.insert(place, at);
+            }
+        }
 
         let candidate = |name: &Name, filter: String, day: Option<RelativeDay>| {
             let insert = match context.kind {
@@ -1900,6 +1925,24 @@ mod tests {
         );
         let found = complete(&index, "- [[fruit/pe|");
         assert_eq!(labels(&found)[0], "Fruit/Pear");
+    }
+
+    #[test]
+    fn offers_a_page_named_by_the_typed_text_that_the_search_leaves_out() {
+        let (_garden, index) = garden(&[
+            ("pages/1994.md", "- A year\n"),
+            ("journals/2026_01_03.md", "- [[19/9/4]] and [[)]]\n"),
+        ]);
+        // Here the search finds `19/9/4`, so the names come shortest first and add no row.
+        let found = complete(&index, "- [[19/9/4|");
+        assert_eq!(labels(&found), ["1994", "19/9/4"]);
+        // `)` cleans to an empty query, which the search finds nothing for, and the menu
+        // lists the typed text, which is the page `)`.
+        let found = complete(&index, "- [[)|");
+        assert_eq!(labels(&found), [")"]);
+        // Text that names no page adds no row, as an editor keeps the typed text.
+        let found = complete(&index, "- [[19/9/5|");
+        assert!(!labels(&found).contains(&"19/9/5"), "{:?}", labels(&found));
     }
 
     #[test]

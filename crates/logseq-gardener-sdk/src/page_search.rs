@@ -827,8 +827,8 @@ fn starts_with_ignoring_case(name: &[u16], typed_lower: &str, typed_len: usize) 
 /// The `[[` and `#` menus' order for the names [`PageSearch::search`] found: when one name
 /// is the typed text, every name shortest first; otherwise the names that start with the
 /// typed text first, each group shortest first; ties in UTF-16 code unit order. Blank typed
-/// text lists nothing. Logseq's own menu also lists the typed text as a new page; an editor
-/// keeps the typed text, so this order leaves that row out.
+/// text lists nothing. Logseq's menu also lists the typed text as a row of its own;
+/// [`typed_row_place`] says where.
 pub fn menu_order<'a>(
     found: Vec<usize>,
     name: impl Fn(usize) -> &'a str,
@@ -856,6 +856,36 @@ pub fn menu_order<'a>(
     keyed.into_iter().map(|(_, _, _, at)| at).collect()
 }
 
+/// Where the `[[` and `#` menus list the typed text itself among the names [`menu_order`]
+/// gave, or `None` when they leave it out: when the typed text is blank, or when one of the
+/// names is the typed text. Otherwise the row comes first, or second when the first name
+/// starts with the typed text ([`page-search`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/editor.cljs#L105-L148)).
+/// The search can leave out a page whose name is the typed text, such as `19/9/4`, whose
+/// cleaned query `1994` other names match better, or `)`, whose cleaned query is empty.
+/// The row then shows that page, as Logseq labels it `New page` only when no page has the
+/// name.
+pub fn typed_row_place<'a>(
+    ordered: &[usize],
+    name: impl Fn(usize) -> &'a str,
+    typed: &str,
+) -> Option<usize> {
+    if typed.trim().is_empty() {
+        return None;
+    }
+    let typed_key = page_name_key(typed.trim());
+    if ordered
+        .iter()
+        .any(|at| page_name_key(name(*at)) == typed_key)
+    {
+        return None;
+    }
+    let first_starts = ordered.first().is_some_and(|at| {
+        let text: Vec<u16> = name(*at).trim().encode_utf16().collect();
+        starts_with_ignoring_case(&text, &typed.to_lowercase(), typed.encode_utf16().count())
+    });
+    Some(usize::from(first_starts))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -876,6 +906,21 @@ mod tests {
         assert!(result.contains(&"Blog".to_owned()));
         assert!(!result.contains(&"Glow".to_owned()), "{result:?}");
         assert_eq!(result[0], "Log");
+    }
+
+    #[test]
+    fn the_menu_lists_the_typed_text_unless_a_name_is_the_typed_text() {
+        let names = ["Logbook", "Blog", "Log", "Catalog"];
+        let at = |at: usize| names[at];
+        // Blank text, or a name that is the typed text: no row.
+        assert_eq!(typed_row_place(&[0], at, "  "), None);
+        assert_eq!(typed_row_place(&[2, 1], at, "LOG"), None);
+        // Nothing found: the row alone.
+        assert_eq!(typed_row_place(&[], at, ")"), Some(0));
+        // The first name starts with the typed text: the row comes second.
+        assert_eq!(typed_row_place(&[0, 1], at, "logb"), Some(1));
+        // Otherwise the row comes first.
+        assert_eq!(typed_row_place(&[1, 3], at, "og"), Some(0));
     }
 
     #[test]
