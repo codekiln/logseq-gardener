@@ -53,6 +53,9 @@ pub mod journals;
 /// Favorites, feature flags and publishing settings from the garden's `logseq/config.edn`.
 pub mod garden_settings;
 
+/// The folders that hold a garden's pages and journals.
+pub mod note_folders;
+
 /// Bounded EDN reading for `logseq/config.edn`.
 mod garden_config;
 

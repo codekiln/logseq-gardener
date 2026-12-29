@@ -196,7 +196,7 @@ end
 function M.page_namespace(bufnr)
   local title = vim.b[bufnr].lsg_title
   if type(title) ~= "string" then
-    if vim.fn.fnamemodify(vim.api.nvim_buf_get_name(bufnr), ":h:t") == "journals" then
+    if require("lsg.title").is_journal(vim.api.nvim_buf_get_name(bufnr)) then
       return ""
     end
     title = require("lsg.title").page_title(bufnr)
