@@ -13,6 +13,8 @@ use crate::graph::ForceSettings;
 
 /// Bump when the layout changes, so cached positions from older builds are not reused.
 const LAYOUT_VERSION: u32 = 1;
+/// How many layout files a cache folder keeps; the least recently used go first.
+const CACHE_KEEP: usize = 16;
 /// d3's default: alpha falls from 1 to its minimum of 0.001 over 300 ticks.
 const TICKS: usize = 300;
 const ALPHA_MIN: f64 = 0.001;
@@ -83,6 +85,12 @@ pub(super) fn cached_layout(
                 )
             })
             .collect();
+        // Mark the file as used, so pruning keeps it.
+        if let Some(path) = &path
+            && let Ok(file) = fs::File::options().append(true).open(path)
+        {
+            let _ = file.set_modified(std::time::SystemTime::now());
+        }
         return (positions, true);
     }
     let positions = layout(titles.len(), edges, forces);
@@ -95,12 +103,41 @@ pub(super) fn cached_layout(
         if let Some(parent) = path.parent() {
             let _ = fs::create_dir_all(parent);
         }
-        let partial = path.with_extension("partial");
-        if fs::write(&partial, bytes).is_ok() {
-            let _ = fs::rename(&partial, &path);
+        // Named by the process, so two previews writing the same layout never share one file.
+        let partial = path.with_extension(format!("{}.partial", std::process::id()));
+        if fs::write(&partial, bytes).is_ok() && fs::rename(&partial, &path).is_ok() {
+            if let Some(directory) = path.parent() {
+                prune(directory, CACHE_KEEP);
+            }
+        } else {
+            let _ = fs::remove_file(&partial);
         }
     }
     (positions, false)
+}
+
+/// Remove the least recently used layout files in `directory` until `keep` remain. Other
+/// files are left alone, and a file that cannot be read or removed is skipped.
+fn prune(directory: &Path, keep: usize) {
+    let Ok(entries) = fs::read_dir(directory) else {
+        return;
+    };
+    let mut layouts: Vec<(std::time::SystemTime, std::path::PathBuf)> = entries
+        .flatten()
+        .filter(|entry| {
+            let name = entry.file_name();
+            let name = name.to_string_lossy();
+            name.starts_with("graph-layout-") && name.ends_with(".bin")
+        })
+        .filter_map(|entry| Some((entry.metadata().ok()?.modified().ok()?, entry.path())))
+        .collect();
+    if layouts.len() <= keep {
+        return;
+    }
+    layouts.sort();
+    for (_, path) in &layouts[..layouts.len() - keep] {
+        let _ = fs::remove_file(path);
+    }
 }
 
 /// A tiny offset for coincident nodes, fixed by the pair so that runs agree.
@@ -622,6 +659,55 @@ mod tests {
         assert!(!hit, "a changed edge set misses the cache");
         let (_, hit) = cached_layout(None, &titles, &edges, ForceSettings::default());
         assert!(!hit);
+        std::fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn the_cache_keeps_the_most_recently_used_layouts() {
+        let directory =
+            std::env::temp_dir().join(format!("lsg-layout-prune-{}", std::process::id()));
+        let edges = [(0, 1), (1, 2)];
+        let forces = ForceSettings::default();
+        let titled = |n: usize| format!("page {n}");
+        let layout_of = |n: usize| {
+            let first = titled(n);
+            cached_layout(
+                Some(&directory),
+                &[first.as_str(), "b", "c"],
+                &edges,
+                forces,
+            )
+            .1
+        };
+        let files = || {
+            std::fs::read_dir(&directory)
+                .unwrap()
+                .filter(|entry| {
+                    entry
+                        .as_ref()
+                        .unwrap()
+                        .file_name()
+                        .to_string_lossy()
+                        .ends_with(".bin")
+                })
+                .count()
+        };
+        std::fs::create_dir_all(&directory).unwrap();
+        std::fs::write(directory.join("notes.txt"), "kept").unwrap();
+        // The first layout is reused after each new one, so it stays the most recently used.
+        layout_of(0);
+        for n in 1..=CACHE_KEEP + 4 {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+            assert!(!layout_of(n));
+            std::thread::sleep(std::time::Duration::from_millis(5));
+            assert!(
+                layout_of(0),
+                "the layout in use was pruned after {n} others"
+            );
+        }
+        assert_eq!(files(), CACHE_KEEP);
+        assert!(directory.join("notes.txt").exists());
+        assert!(!layout_of(1), "the oldest layout was pruned");
         std::fs::remove_dir_all(directory).unwrap();
     }
 }

@@ -49,6 +49,49 @@ impl Fixture {
         self.root.join("garden")
     }
 
+    /// The cache folder the preview is given, inside the fixture, never the user's own.
+    fn cache(&self) -> PathBuf {
+        self.root.join("cache")
+    }
+
+    /// Stop the server.
+    fn stop(&mut self) {
+        if let Some(mut server) = self.server.take() {
+            let _ = server.kill();
+            let _ = server.wait();
+        }
+    }
+
+    /// Save `text` to `name` dated as a later save, and wait until the garden is prepared
+    /// again.
+    fn edit(&self, name: &str, text: &str) {
+        let (_, _, before) = self.get("/_lsg/revision");
+        self.write(name, text);
+        // On macOS the watcher compares modification times in whole seconds, so a write in the
+        // same second as the server's first look at the file goes unseen until the next write.
+        // Date this write as a later save would be dated; issue #1445 tracks the same-second
+        // save.
+        fs::File::options()
+            .write(true)
+            .open(self.garden().join(name))
+            .unwrap()
+            .set_modified(std::time::SystemTime::now() + Duration::from_secs(2))
+            .unwrap();
+        let started = Instant::now();
+        loop {
+            let (_, _, now) = self.get("/_lsg/revision");
+            if now != before {
+                break;
+            }
+            assert!(
+                started.elapsed() < Duration::from_secs(20),
+                "the revision stayed {}",
+                String::from_utf8_lossy(&before)
+            );
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    }
+
     fn write(&self, name: &str, text: &str) {
         let path = self.garden().join(name);
         fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -59,6 +102,7 @@ impl Fixture {
         let mut server = Command::new(env!("CARGO_BIN_EXE_lsg"))
             .args(["preview", "--graph"])
             .arg(self.garden())
+            .env("XDG_CACHE_HOME", self.cache())
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
@@ -114,10 +158,7 @@ impl Fixture {
 
 impl Drop for Fixture {
     fn drop(&mut self) {
-        if let Some(server) = &mut self.server {
-            let _ = server.kill();
-            let _ = server.wait();
-        }
+        self.stop();
         let _ = fs::remove_dir_all(&self.root);
     }
 }
@@ -328,31 +369,7 @@ fn a_change_on_disk_shows_after_the_garden_is_prepared_again() {
     let pear = fixture.garden().join("pages/Pear.md");
     let (_, page) = fixture.open(&pear);
     assert!(page.contains("A pear"));
-    let (_, _, before) = fixture.get("/_lsg/revision");
-
-    fixture.write("pages/Pear.md", "- A ripe pear.\n");
-    // On macOS the watcher compares modification times in whole seconds, so a write in the
-    // same second as the server's first look at the file goes unseen until the next write.
-    // Date this write as a later save would be dated; issue #1445 tracks the same-second save.
-    fs::File::options()
-        .write(true)
-        .open(&pear)
-        .unwrap()
-        .set_modified(std::time::SystemTime::now() + Duration::from_secs(2))
-        .unwrap();
-    let started = Instant::now();
-    loop {
-        let (_, _, now) = fixture.get("/_lsg/revision");
-        if now != before {
-            break;
-        }
-        assert!(
-            started.elapsed() < Duration::from_secs(20),
-            "the revision stayed {}",
-            String::from_utf8_lossy(&before)
-        );
-        std::thread::sleep(Duration::from_millis(50));
-    }
+    fixture.edit("pages/Pear.md", "- A ripe pear.\n");
     let (_, page) = fixture.open(&pear);
     assert!(page.contains("A ripe pear."), "{page}");
 }
@@ -365,6 +382,7 @@ fn leaves_out_a_title_two_files_share_and_serves_the_rest() {
     let mut server = Command::new(env!("CARGO_BIN_EXE_lsg"))
         .args(["preview", "--graph"])
         .arg(fixture.garden())
+        .env("XDG_CACHE_HOME", fixture.cache())
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -442,4 +460,51 @@ fn answers_a_page_while_the_graph_is_still_being_laid_out() {
         "{:?}",
         &response[..12]
     );
+}
+
+#[test]
+fn reads_the_kept_layout_after_an_edit_and_after_a_restart() {
+    let mut fixture = Fixture::new();
+    fixture.start();
+    let graph = |fixture: &Fixture| {
+        let (status, _, default) = fixture.get("/_graph/default.bin");
+        assert_eq!(status, 200);
+        let (status, _, journals) = fixture.get("/_graph/journals.bin");
+        assert_eq!(status, 200);
+        (default, journals)
+    };
+    let laid_out = graph(&fixture);
+    let kept = fixture.cache().join("lsg").join("graph-layout");
+    let layouts: Vec<PathBuf> = fs::read_dir(&kept)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .collect();
+    assert_eq!(layouts.len(), 2, "{layouts:?}");
+    // Move every kept node to the origin: an answer that follows comes from the cache.
+    for layout in &layouts {
+        let length = fs::metadata(layout).unwrap().len() as usize;
+        fs::write(layout, vec![0; length]).unwrap();
+    }
+
+    // A change to a block's text, with no new link, keeps the nodes and links.
+    fixture.edit("pages/Pear.md", "- A ripe pear, like [[Fruit/Apple]].\n");
+    let after_edit = graph(&fixture);
+    assert_ne!(after_edit, laid_out, "the graph was laid out again");
+
+    fixture.stop();
+    fixture.start();
+    assert_eq!(
+        graph(&fixture),
+        after_edit,
+        "a new run laid the graph out again"
+    );
+
+    // A new link changes the graph, so the preview lays it out and keeps it beside the old.
+    fixture.edit(
+        "pages/Pear.md",
+        "- A ripe pear, like [[Fruit/Apple]] and [[Quince]].\n",
+    );
+    let with_link = graph(&fixture);
+    assert_ne!(with_link.0, after_edit.0);
+    assert_eq!(fs::read_dir(&kept).unwrap().count(), 4);
 }

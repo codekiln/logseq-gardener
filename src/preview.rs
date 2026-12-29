@@ -146,6 +146,7 @@ fn serve(root: &Path, shared: &Shared, events: &Receiver<Event>) -> Result<Respo
             .including_all();
         let options = SiteOptions {
             journals: true,
+            layout_cache: layout_cache(|name| std::env::var_os(name)),
             page_urls: PageUrls::Readable,
             // Only the person who runs the preview sees it, and they asked for the page.
             every_page: true,
@@ -193,6 +194,25 @@ fn serve(root: &Path, shared: &Shared, events: &Receiver<Event>) -> Result<Respo
             },
         }
     }
+}
+
+/// The folder that keeps the graph view's layout between preparations and runs:
+/// `lsg/graph-layout` in `$XDG_CACHE_HOME`, `~/.cache` or, on Windows, `%LOCALAPPDATA%`.
+/// `None` when none of them names an absolute folder, and the graph is laid out every time.
+fn layout_cache(var: impl Fn(&str) -> Option<std::ffi::OsString>) -> Option<PathBuf> {
+    let absolute = |name: &str| {
+        var(name)
+            .map(PathBuf::from)
+            .filter(|path| path.is_absolute())
+    };
+    let base = absolute("XDG_CACHE_HOME").or_else(|| {
+        if cfg!(windows) {
+            absolute("LOCALAPPDATA")
+        } else {
+            absolute("HOME").map(|home| home.join(".cache"))
+        }
+    })?;
+    Some(base.join("lsg").join("graph-layout"))
 }
 
 /// The title to leave out when two pages share a title or a URL: every page with it goes.
@@ -576,5 +596,40 @@ mod tests {
             root,
             Path::new("/home/me/.notes/garden/pages/.Apple.md.swp")
         ));
+    }
+
+    #[test]
+    fn keeps_the_layout_in_the_user_cache_folder() {
+        fn from(
+            pairs: Vec<(&'static str, &'static str)>,
+        ) -> impl Fn(&str) -> Option<std::ffi::OsString> {
+            move |name| {
+                pairs
+                    .iter()
+                    .find(|(key, _)| *key == name)
+                    .map(|(_, value)| std::ffi::OsString::from(value))
+            }
+        }
+        let home = if cfg!(windows) {
+            ("LOCALAPPDATA", "C:\\Users\\me\\AppData\\Local")
+        } else {
+            ("HOME", "/home/me")
+        };
+        let fallback = if cfg!(windows) {
+            PathBuf::from("C:\\Users\\me\\AppData\\Local")
+        } else {
+            PathBuf::from("/home/me/.cache")
+        };
+        let xdg = if cfg!(windows) { "C:\\cache" } else { "/cache" };
+        assert_eq!(
+            layout_cache(from(vec![("XDG_CACHE_HOME", xdg), home])),
+            Some(PathBuf::from(xdg).join("lsg").join("graph-layout"))
+        );
+        assert_eq!(
+            layout_cache(from(vec![("XDG_CACHE_HOME", "relative"), home])),
+            Some(fallback.join("lsg").join("graph-layout")),
+            "a relative XDG_CACHE_HOME is ignored, as the XDG specification says"
+        );
+        assert_eq!(layout_cache(from(vec![])), None);
     }
 }

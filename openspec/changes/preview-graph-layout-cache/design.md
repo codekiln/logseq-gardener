@@ -34,7 +34,7 @@ Alternatives considered:
 
 ### Keep at most 16 layout files, most recently used first
 
-Each change to a link makes a new hash and so a new file, about 8 bytes for each page in the graph (about 90 KB for 11,500 pages), one or two per garden state. Without a limit the folder grows with every edit. After writing a new file, `cached_layout` removes the oldest `graph-layout-*.bin` files by modification time until 16 remain, and it sets a reused file's modification time to now so a layout in use is never the oldest. Sixteen covers both layouts of a few gardens and a few recent states of each, and stays under about 2 MB for gardens of this size.
+Each change to a link makes a new hash and so a new file of 8 bytes for each node in the graph, one per layout and two for a garden with journals. On a copy of logseq-encode-garden each file holds about 170 KB. Without a limit the folder grows with every edit. After writing a new file, `cached_layout` removes the oldest `graph-layout-*.bin` files by modification time until 16 remain, and it sets a reused file's modification time to now so a layout in use is never the oldest. Sixteen covers both layouts of a few gardens and a few recent states of each, and stays under about 3 MB for a garden that size.
 
 The limit lives in `cached_layout`, so `lsg publish` callers that pass a `layout_cache` get it too. No command-line option sets that folder today, so no published site changes.
 
