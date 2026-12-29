@@ -6,7 +6,7 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Architecture]]
 		- the block and children of each block embed, `{{embed ((id))}}`, under the embed's line, as lines on the screen that aren't in the file. [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/07-Tag-and-Reference-Blocks]] shows one, and [[lsg/Keymap/Space-u-Shift-m]] hides them and shows them again;
 		- Logseq's yellow background on highlighted text, `^^text^^` or `==text==`, which [[lsg/Keymap/Space-u-Shift-h]] turns off and on;
 		- the page's full name on the window's top line while you scroll, which [[lsg/Keymap/Space-u-Shift-b]] turns off and on;
-		- the page's name and the parent blocks on one line above a block you zoom into, as Logseq's breadcrumb shows them. [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/04-Find-a-Page-a-Keymap-and-a-Fold]] zooms into a block with `\z`;
+		- the page's name and the parent blocks on one line above a block you zoom into, as Logseq's breadcrumb shows them. [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/04-Find-a-Page-a-Keymap-and-a-Fold]] zooms into a block with [`\z`]([[lsg/Keymap/Backslash-z]]);
 		- the page's name, such as `Fruit/Citrus/Lemon`, at the start of each row of a picker or the quickfix list, in place of the file's path, which [[lsg/Keymap/Space-u-Shift-r]] turns off and on.
 	- ## Where a display problem belongs
 		- Open the same text in a plain `.md` file outside any garden. If the problem shows there too, it belongs to the renderer and gets fixed in the renderer. If it shows only with Logseq syntax, it belongs to `lsg`.
