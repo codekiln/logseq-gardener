@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.216](https://github.com/codekiln/logseq-gardener/compare/v0.0.215...v0.0.216) - 2026-12-29
+
+### Added
+
+- *(nvim)* hide the bullets with the lsg_document_mode switch on <leader>uO (#1774)
+
 ## [0.0.215](https://github.com/codekiln/logseq-gardener/compare/v0.0.214...v0.0.215) - 2026-12-29
 
 - Improved `\ja`: each linked reference shows the whole block that names the day, with its children and a line of its parent blocks, as Logseq does (#1755)
