@@ -4,15 +4,19 @@
 //! does: it sends the edit of the card's six `card-*` lines to the editor and writes
 //! `logseq/srs-of-matrix.edn`. `lsg.resetCard` writes the values of Logseq's Reset into a
 //! card the same way. `lsg.deckCards` with `all` answers every card, as preview mode shows.
+//! `lsg.writeReviewSummary` writes Logseq's `Summary: …` block under a `{{cards}}` block at
+//! the end of a review opened from it.
 
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use logseq_gardener_sdk::card_schedule::{
-    MATRIX_FILE, Matrix, Score, reset_properties, score_card,
+    MATRIX_FILE, Matrix, ReviewCounts, Score, reset_properties, score_card,
 };
 use logseq_gardener_sdk::cards::Schedule;
-use logseq_gardener_sdk::index::{LineIndex, card_properties, card_property_edit};
+use logseq_gardener_sdk::index::{
+    CardEdit, CardRefusal, LineIndex, card_properties, card_property_edit, review_summary_edit,
+};
 use lsp_types::{MessageType, Position, Range, TextDocumentIdentifier, TextEdit};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -26,6 +30,7 @@ pub(crate) const CARD_DECKS: &str = "lsg.cardDecks";
 pub(crate) const DECK_CARDS: &str = "lsg.deckCards";
 pub(crate) const SCORE_CARD: &str = "lsg.scoreCard";
 pub(crate) const RESET_CARD: &str = "lsg.resetCard";
+pub(crate) const WRITE_REVIEW_SUMMARY: &str = "lsg.writeReviewSummary";
 
 fn now_ms() -> i64 {
     clock::unix_millis() as i64
@@ -41,7 +46,7 @@ struct CardDecks {
 
 /// Each deck and `All`, with due and total counts at the server's current time. With a text
 /// document and a position, the answer's `here` names the deck of the `{{cards}}` block at
-/// the position, or is null.
+/// the position, or is null, and `hereBlock` gives that block's address.
 pub(crate) fn card_decks(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>> {
     let at: Option<CardDecks> = arguments
         .into_iter()
@@ -52,8 +57,15 @@ pub(crate) fn card_decks(server: &mut Server, arguments: Vec<Value>) -> Answer<O
         let path = server.paths.relative_uri(uri)?;
         let document = server.document(uri)?;
         let offset = server.encoding.document_offset(document, at.position);
-        server.index.deck_at(&path, offset)
+        server
+            .index
+            .deck_block_at(&path, offset)
+            .map(|deck| (path, deck))
     });
+    let here_block = here.as_ref().map(|(path, deck)| {
+        json!({ "path": path, "blockStart": deck.block_start, "firstLine": deck.first_line })
+    });
+    let here = here.map(|(_, deck)| deck.query);
     let decks = server.index.card_decks(
         &mut server.queries,
         clock::today(),
@@ -63,7 +75,9 @@ pub(crate) fn card_decks(server: &mut Server, arguments: Vec<Value>) -> Answer<O
         .iter()
         .map(|deck| json!({ "query": deck.query, "due": deck.due, "total": deck.total }))
         .collect();
-    Ok(Some(json!({ "decks": decks, "here": here })))
+    Ok(Some(
+        json!({ "decks": decks, "here": here, "hereBlock": here_block }),
+    ))
 }
 
 #[derive(Debug, Deserialize)]
@@ -138,6 +152,20 @@ struct ResetCard {
     first_line: String,
 }
 
+/// The argument of `lsg.writeReviewSummary`: the `{{cards}}` block's address and the review's
+/// counts.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct WriteReviewSummary {
+    path: PathBuf,
+    block_start: usize,
+    first_line: String,
+    cards: usize,
+    forgotten: usize,
+    hard: usize,
+    remembered: usize,
+}
+
 /// The text of a card's file the reader sees: the open buffer's, or the indexed file's, with
 /// the buffer's URI and version.
 fn card_text(server: &Server, path: &Path) -> Result<(String, Option<i32>, String), String> {
@@ -163,6 +191,11 @@ fn card_edits(
 ) -> Result<(usize, Vec<TextEdit>), String> {
     let edit = card_property_edit(text, block_start, first_line, properties)
         .map_err(|refusal| refusal.to_string())?;
+    Ok(text_edits(server, text, edit))
+}
+
+/// The SDK's edit as LSP text edits, with the block's bullet start.
+fn text_edits(server: &Server, text: &str, edit: CardEdit) -> (usize, Vec<TextEdit>) {
     let lines = LineIndex::new(text);
     let edits = edit
         .replacements
@@ -179,7 +212,7 @@ fn card_edits(
             new_text: replacement.text.clone(),
         })
         .collect();
-    Ok((edit.block_start, edits))
+    (edit.block_start, edits)
 }
 
 /// Score a card: compute its schedule as Logseq does, send the edit of its `card-*` lines to
@@ -279,6 +312,59 @@ pub(crate) fn reset_card_command(
         &reset_properties(),
     )
     .map_err(|reason| refuse(server, reason))?;
+    send_edits(server, &uri, version, edits, "")?;
+    Ok(Some(json!({ "uri": uri, "blockStart": block_start })))
+}
+
+/// Write Logseq's review summary as the first child of a `{{cards}}` block, through the
+/// editor, with today's journal title. Refuses, changing nothing, when the block is no longer
+/// in its file.
+pub(crate) fn write_review_summary_command(
+    server: &mut Server,
+    arguments: Vec<Value>,
+) -> Answer<Option<Value>> {
+    let argument: WriteReviewSummary = arguments
+        .into_iter()
+        .next()
+        .and_then(|value| serde_json::from_value(value).ok())
+        .ok_or_else(|| {
+            invalid(format!(
+                "{WRITE_REVIEW_SUMMARY} takes one argument with path, blockStart, firstLine, \
+                 cards, forgotten, hard and remembered"
+            ))
+        })?;
+    let refuse = |server: &Server, reason: String| {
+        let message = format!("lsg lsp wrote no review summary: {reason}.");
+        server.show(MessageType::WARNING, &message);
+        failed(message)
+    };
+    let (uri, version, text) =
+        card_text(server, &argument.path).map_err(|reason| refuse(server, reason))?;
+    let counts = ReviewCounts {
+        cards: argument.cards,
+        forgotten: argument.forgotten,
+        hard: argument.hard,
+        remembered: argument.remembered,
+    };
+    let title = server.index.journal_title(clock::today());
+    let edit = review_summary_edit(
+        &text,
+        argument.block_start,
+        &argument.first_line,
+        &counts.summary_lines(&title),
+    )
+    .map_err(|refusal| {
+        let reason = match refusal {
+            CardRefusal::Gone { first_line } => {
+                format!("the block \"{first_line}\" is no longer in the file")
+            }
+            CardRefusal::Ambiguous { first_line } => format!(
+                "the block \"{first_line}\" moved, and more than one block now reads that way"
+            ),
+        };
+        refuse(server, reason)
+    })?;
+    let (block_start, edits) = text_edits(server, &text, edit);
     send_edits(server, &uri, version, edits, "")?;
     Ok(Some(json!({ "uri": uri, "blockStart": block_start })))
 }
