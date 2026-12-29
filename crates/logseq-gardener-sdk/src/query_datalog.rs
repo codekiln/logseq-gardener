@@ -2151,10 +2151,10 @@ pub struct InputContext {
 
 /// Resolve the `:inputs` vector as Logseq 0.10.15's `resolve-input` does
 /// (<https://github.com/logseq/logseq/blob/0.10.15/deps/graph-parser/src/logseq/graph_parser/util/db.cljs#L75-L160>).
-/// An input Logseq resolves to milliseconds is that local time by `context`'s clock; one
-/// whose shape Logseq accepts but can't resolve, such as `:+7d-`, is an unsupported-form
-/// error naming it. `:current-block` and `:parent-block` stay keywords for a query with no block, as Logseq
-/// leaves an input it can't resolve.
+/// An input Logseq resolves to milliseconds resolves to that local time, read from
+/// `context.clock`. An input whose shape Logseq accepts but can't resolve, such as `:+7d-`,
+/// is an unsupported-form error naming it. `:current-block` and `:parent-block` stay
+/// keywords for a query with no block, as Logseq leaves an input it can't resolve.
 /// `rules` is the position of the rules `%` names, which this leaves out.
 pub fn resolve_inputs(
     form: &Form,
@@ -2188,7 +2188,8 @@ fn page_reference(text: &str) -> Option<&str> {
         .filter(|name| !name.is_empty())
 }
 
-/// A keyword input's value; `None` for one Logseq can't resolve and stops on.
+/// A keyword input's value; `None` for an input on which Logseq throws an error, such as
+/// `:+7d-`.
 fn resolve_keyword(name: &str, context: &InputContext) -> Option<Value> {
     let today = context.today;
     let day = |offset: i64| {
@@ -2242,7 +2243,7 @@ fn resolve_keyword(name: &str, context: &InputContext) -> Option<Value> {
             let after: String = tail.collect();
             match (unit, after.as_str()) {
                 (Some(unit), "") if "dwmy".contains(unit) => {
-                    return amount.parse::<i64>().ok().map(|amount| {
+                    return offset_amount(amount).map(|amount| {
                         Value::Num(journal_day_number(offset_date(today, sign * amount, unit)))
                     });
                 }
@@ -2254,7 +2255,7 @@ fn resolve_keyword(name: &str, context: &InputContext) -> Option<Value> {
                             return None;
                         }
                         if let Some(time) = time_of_day(time_part, Some(sign)) {
-                            let amount = amount.parse::<i64>().ok()?;
+                            let amount = offset_amount(amount)?;
                             return at(offset_date(today, sign * amount, unit), time);
                         }
                     }
@@ -2268,7 +2269,7 @@ fn resolve_keyword(name: &str, context: &InputContext) -> Option<Value> {
         if let Some(count) = name.strip_suffix(suffix)
             && digits(count)
         {
-            let amount = count.parse::<i64>().ok()?;
+            let amount = offset_amount(count)?;
             let time = if sign < 0 {
                 TimeOfDay::START
             } else {
@@ -2288,10 +2289,7 @@ fn resolve_keyword(name: &str, context: &InputContext) -> Option<Value> {
         ),
     };
     if digits(count) {
-        return count
-            .parse::<i64>()
-            .ok()
-            .map(|amount| day(if after { amount } else { -amount }));
+        return offset_amount(count).map(|amount| day(if after { amount } else { -amount }));
     }
     // Logseq hands back a keyword it does not resolve.
     Some(Value::keyword(name))
@@ -2333,6 +2331,15 @@ fn time_of_day(suffix: &str, sign: Option<i64>) -> Option<TimeOfDay> {
         part(4..6, 59),
         part(6..9, 999),
     ))
+}
+
+/// The count of days, weeks, months or years an input such as `:-7d` moves today by. A
+/// count over a million is `None`, an input that can't resolve, so no date arithmetic
+/// overflows; Logseq's own dates stop being valid long before that.
+fn offset_amount(text: &str) -> Option<i64> {
+    text.parse::<i64>()
+        .ok()
+        .filter(|amount| *amount <= 1_000_000)
 }
 
 /// `today` moved by `amount` days, weeks, months or years, a month's day clamped to its last
@@ -2840,7 +2847,15 @@ mod tests {
             ]
         );
         // Logseq reads these as dates or times but can't resolve them.
-        for input in [":+7", ":+7d-", ":-1w-"] {
+        // An offset too large for any date stops the query instead of overflowing.
+        for input in [
+            ":+7",
+            ":+7d-",
+            ":-1w-",
+            ":+200000000000d-ms",
+            ":-9999999999w",
+            ":2000000d",
+        ] {
             assert_eq!(
                 inputs(&format!("[{input}]")).unwrap_err().kind,
                 QueryErrorKind::Unsupported(input.to_owned()),

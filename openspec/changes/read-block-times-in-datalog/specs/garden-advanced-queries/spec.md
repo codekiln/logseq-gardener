@@ -128,7 +128,7 @@ The page cases of the Logseq parity rule do not apply: these attributes hold num
 - **THEN** the result is the block `New`
 
 #### Scenario: A transform sorts by creation time
-- **WHEN** the map's `:result-transform` is `(fn [result] (sort-by (fn [h] (get h :block/created-at)) result))`, as in examples 12 and 13 of Logseq's guide, and the blocks are `TODO b` with `created-at:: 1609244764756` and then `TODO a` with `created-at:: 1609244703085`
+- **WHEN** the map's `:result-transform` is `(fn [result] (sort-by (fn [h] (get h :block/created-at)) result))`, as Logseq's guide does for slipping and stalled tasks, and the blocks are `TODO b` with `created-at:: 1609244764756` and then `TODO a` with `created-at:: 1609244703085`
 - **THEN** the result is `TODO a` and then `TODO b`
 
 #### Scenario: A key written with an underscore

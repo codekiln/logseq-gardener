@@ -1,6 +1,6 @@
 ## Why
 
-Logseq 0.10.15's guide to advanced queries compares a block's `:block/created-at` and `:block/updated-at` with millisecond inputs such as `:-1w-ms`, `:today-start` and `:right-now-ms`, and sorts tasks by `:block/created-at` in its examples 12 and 13 ([Advanced Queries](https://github.com/logseq/docs/blob/master/pages/Advanced%20Queries.md)). In LazyVim, `gr` in such a `#+BEGIN_QUERY` block and `\jn` for such a default query show a warning that names the attribute or the input. [Issue #1896](https://github.com/codekiln/logseq-gardener/issues/1896) is the next gap in the Queries area after [PR #1897](https://github.com/codekiln/logseq-gardener/pull/1897).
+Logseq 0.10.15's guide to advanced queries compares a block's `:block/created-at` and `:block/updated-at` with millisecond inputs such as `:-1w-ms`, `:today-start` and `:right-now-ms`, and sorts slipping and stalled tasks by `:block/created-at` ([Advanced Queries](https://github.com/logseq/docs/blob/master/pages/Advanced%20Queries.md)). In LazyVim, `gr` in such a `#+BEGIN_QUERY` block and `\jn` for such a default query show a warning that names the attribute or the input. [Issue #1896](https://github.com/codekiln/logseq-gardener/issues/1896) is the next gap in the Queries area after [PR #1897](https://github.com/codekiln/logseq-gardener/pull/1897).
 
 ## What Changes
 

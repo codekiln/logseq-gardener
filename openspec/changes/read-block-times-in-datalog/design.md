@@ -16,7 +16,7 @@ How Logseq 0.10.15 handles what this change adds:
 
 Logseq sets the time with JavaScript's `Date.setHours`, which reads the local time zone on the day it sets, so the start of a day before a change to daylight saving time has that day's offset.
 
-Neither of codekiln's gardens holds a `created-at::` property or a millisecond input (searched on 2026-12-29), so the guide's examples 12 and 13 and its list of inputs are the test cases.
+Neither of codekiln's gardens holds a `created-at::` property or a millisecond input (searched on 2026-12-29), so the guide's examples that sort slipping and stalled tasks by creation time, and its list of inputs, are the test cases.
 
 This change modifies requirements that `run-datalog-find-values-and-parent` also modified. That change's cleanup ([Issue #1921](https://github.com/codekiln/logseq-gardener/issues/1921)) synced them into the main specs, and this change's deltas start from the synced text.
 
@@ -48,9 +48,9 @@ The transform language refuses a `:block/…` keyword it doesn't list, so a miss
 
 ### The query index holds a local clock
 
-A trait `LocalClock` in the SDK answers the current time in milliseconds and the milliseconds of a local date and time of day. `QueryIndex` holds one and hands it to `InputContext`. Its default reads the system time and treats local time as UTC, so the SDK needs no platform code and tests can set a fixed clock. `lsg lsp` gives its `QueryIndex` a clock that uses the operating system's time zone: on Unix, `mktime` with daylight saving left for it to decide, as `clock.rs` already does for the next midnight; elsewhere, today's offset from UTC.
+A trait `LocalClock` in the SDK answers the current time in milliseconds and the milliseconds of a local date and time of day. `QueryIndex` holds one and hands it to `InputContext`. Its default reads the system time and treats local time as UTC, so the SDK needs no platform code and tests can set a fixed clock. `lsg lsp` gives its `QueryIndex` a clock that uses the operating system's time zone: on Unix, `mktime`, which decides whether daylight saving time applies on the date, as `clock.rs` already does for the next midnight; elsewhere, today's offset from UTC.
 
-Considered: replacing every `today: JournalDate` parameter with a clock. Thirty functions take today for simple queries and journals, and only the Datalog inputs need the time of day. Considered: a fixed offset from UTC in `InputContext`. A week back across a change to daylight saving time would be an hour off from Logseq.
+Considered: replacing every `today: JournalDate` parameter with a clock. Many functions take today for simple queries and journals, and only the Datalog inputs need the time of day. Considered: a fixed offset from UTC in `InputContext`. A week back across a change to daylight saving time would be an hour off from Logseq.
 
 ### Resolve the inputs by Logseq's own patterns
 
@@ -63,5 +63,6 @@ Specs and tests that showed a query `lsg` can't run used `:block/created-at`. Th
 ## Risks / Trade-offs
 
 - [A garden whose blocks carry `created-at::` written by hand in another form, such as a date] → The value is text, so the block has no time, as in Logseq.
+- [An input that moves today by more than a million days, weeks, months or years, such as `:+200000000000d-ms`] → It is an unsupported-form error naming the input, so no date arithmetic overflows. Logseq's own dates are invalid long before that.
 - [A time on a day the clocks skip, such as 02:30 on the day daylight saving starts] → `mktime` moves it forward, as `Date.setHours` does.
 - [The clock's date and the `today` passed beside it differ for a query run across midnight] → The two are read a moment apart; a query run again shows the new day.

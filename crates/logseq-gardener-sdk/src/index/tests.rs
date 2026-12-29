@@ -3602,7 +3602,7 @@ fn a_highlight_of_a_pdf_outside_the_garden_links_to_that_file() {
     fs::remove_dir_all(outside).unwrap();
 }
 
-/// Examples 12 and 13 of Logseq's guide to advanced queries sort tasks by
+/// Logseq's guide to advanced queries sorts slipping and stalled tasks by
 /// `:block/created-at`, and a block's times compare with the inputs in milliseconds.
 #[test]
 fn a_query_reads_block_times_and_millisecond_inputs() {
