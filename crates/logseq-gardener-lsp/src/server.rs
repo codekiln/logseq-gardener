@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use crossbeam_channel::{Receiver, never, select};
+use logseq_gardener_sdk::first_party::FirstParty;
 use logseq_gardener_sdk::index::{
     BlockHint, BlockLens, CONFIG_PATH, EmbedView, GardenIndex, IndexedDocument, QueryIndex,
 };
@@ -18,6 +19,7 @@ use lsp_types::{
 
 use crate::capabilities::server_capabilities;
 use crate::dispatch;
+use crate::features::plugins;
 use crate::features::rename::Merge;
 use crate::features::watch::{self, Watching};
 use crate::positions::{Encoding, Paths, uri_to_path};
@@ -61,6 +63,8 @@ pub(crate) struct Server {
     /// page's file.
     pub(crate) merge: Option<Merge>,
     pub(crate) watching: Watching,
+    /// The first-party plugins `:lsg/plugins` turns on, in id order.
+    pub(crate) plugins: Vec<FirstParty>,
     pub(crate) load_milliseconds: f64,
     next_request: i32,
 }
@@ -119,6 +123,12 @@ impl Server {
 
     pub(crate) fn notify<N: lsp_types::notification::Notification>(&self, params: N::Params) {
         let notification = Notification::new(N::METHOD.to_owned(), params);
+        let _ = self.connection.sender.send(notification.into());
+    }
+
+    /// Send a notification of `lsg`'s own, which `lsp_types` does not name.
+    pub(crate) fn notify_raw(&self, method: &str, params: serde_json::Value) {
+        let notification = Notification::new(method.to_owned(), params);
         let _ = self.connection.sender.send(notification.into());
     }
 
@@ -335,9 +345,11 @@ pub fn serve(connection: Connection) -> Exit {
         lenses: BTreeMap::new(),
         merge: None,
         watching: Watching::Nobody,
+        plugins: Vec::new(),
         load_milliseconds: milliseconds(started),
         next_request: 0,
     };
+    plugins::read(&mut server, true);
     server.start_watching(false);
     main_loop(&mut server)
 }

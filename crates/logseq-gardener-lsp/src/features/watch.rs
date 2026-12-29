@@ -31,7 +31,7 @@ type GardenWatcher = notify::PollWatcher;
 #[cfg(not(target_os = "macos"))]
 type GardenWatcher = notify::RecommendedWatcher;
 
-use crate::features::{code_lens, diagnostics, inlay_hints, rename, tokens};
+use crate::features::{code_lens, diagnostics, inlay_hints, plugins, rename, tokens};
 use crate::positions::{Paths, path_to_uri, uri_to_path};
 use crate::server::Server;
 
@@ -233,6 +233,7 @@ fn changed(server: &mut Server, paths: BTreeSet<PathBuf>) {
             // The settings moved the note folders, so the watchers follow them.
             server.start_watching(true);
         }
+        plugins::read(server, false);
         diagnostics::refresh(server, &[]);
         inlay_hints::refresh(server, None);
         code_lens::refresh(server, None);

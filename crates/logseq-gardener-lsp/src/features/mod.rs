@@ -14,6 +14,7 @@ pub(crate) mod highlights;
 pub(crate) mod hover;
 pub(crate) mod inlay_hints;
 pub(crate) mod links;
+pub(crate) mod plugins;
 pub(crate) mod queries;
 pub(crate) mod references;
 pub(crate) mod rename;

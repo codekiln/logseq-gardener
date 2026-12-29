@@ -247,6 +247,23 @@ impl IndexedDocument {
         &self.document.source
     }
 
+    /// The `key:: value` lines of the page's own properties: the properties block that opens
+    /// the page, which [`crate::query::leading_properties`] reads for the site. A property of
+    /// a later block is not the page's.
+    pub fn page_property_lines(&self) -> impl Iterator<Item = &PropertyLine> {
+        let span = match self.document.parsed.blocks.first() {
+            Some(crate::ast::Block::Properties {
+                span: Some(span), ..
+            }) => Some(*span),
+            _ => None,
+        };
+        self.properties.iter().filter(move |line| {
+            span.is_some_and(|span| {
+                span.0 <= line.key_range.start && line.value_range.end <= span.1
+            })
+        })
+    }
+
     /// Whether the parser read a macro, such as `{{query …}}`, that opens at `start`. A
     /// macro written in inline code or a code fence is text.
     pub fn parsed_macro_at(&self, start: usize) -> bool {
