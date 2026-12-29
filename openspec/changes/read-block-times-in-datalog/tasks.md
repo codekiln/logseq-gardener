@@ -17,4 +17,4 @@
 
 - [x] 3.1 Update the Queries audit rows and gap table, the area's status, the How-To, the `\jn` key page and the help file; the publishing compatibility page is unchanged, since the site runs no query over blocks or with `:inputs`
 - [x] 3.2 Add today's journal entry
-- [ ] 3.3 Try `gr`, `\jn` and the query view with `mise run nvim:try` on logseq-encode-garden
+- [x] 3.3 Try `gr`, `\jn` and the query view with `mise run nvim:try` on logseq-encode-garden
