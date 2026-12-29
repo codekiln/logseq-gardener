@@ -51,6 +51,7 @@ mod headings;
 mod highlights;
 mod hints;
 mod hover;
+mod image_sizes;
 mod journal_files;
 mod journal_queries;
 mod lines;
@@ -132,6 +133,7 @@ pub use hints::{BlockHint, HINT_CHARACTERS};
 pub use hover::{
     BlockSummary, PageSummary, SUMMARY_CHILD_ROWS, SUMMARY_HIERARCHY_ROWS, SUMMARY_LINES, Summary,
 };
+pub use image_sizes::{ImageSize, ImageSizeEdit, ImageSizeRefusal};
 pub use journal_queries::{JournalQuery, QueryItem};
 pub use lines::{LineIndex, LinePosition};
 pub use logbook::{ClockSummary, ClockTime, SUMMARY_CLOCK_LINES};
@@ -146,8 +148,8 @@ pub use new_ids::{
 pub use new_pages::{NEW_PAGE_TEXT, NewPage};
 pub use number_lists::{NumberListRefusal, NumberListSteps};
 pub use occurrences::{
-    AssetLink, BlockIdSite, Occurrence, OccurrenceKind, PropertyLine, SourceRange, Target,
-    asset_file,
+    AssetLink, BlockIdSite, ImageLink, Occurrence, OccurrenceKind, PropertyLine, SourceRange,
+    Target, asset_file,
 };
 pub use outline::{BlockTree, PageMatch, TreeBlock, block_tree};
 pub use page_graph::{LinkedPage, PageGraph, PageGraphIndex};
@@ -218,6 +220,8 @@ pub struct IndexedDocument {
     pub block_ids: Vec<BlockIdSite>,
     /// Every link and image to a file in the garden's `assets/` folder, in source order.
     pub asset_links: Vec<AssetLink>,
+    /// Every Markdown image link, `![label](target)`, in source order.
+    pub image_links: Vec<ImageLink>,
     /// Every highlight, `^^text^^` or `==text==`, delimiters included, in source order.
     pub highlights: Vec<SourceRange>,
     /// The opening braces and name of every macro, such as `{{query`, and its closing
@@ -907,6 +911,7 @@ impl GardenIndex {
             properties: found.properties,
             block_ids: found.block_ids,
             asset_links: found.asset_links,
+            image_links: found.image_links,
             highlights: found.highlights,
             macros: found.macros,
             block_delimiters: found.block_delimiters,
