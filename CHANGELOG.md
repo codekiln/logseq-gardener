@@ -9,9 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.211](https://github.com/codekiln/logseq-gardener/compare/v0.0.210...v0.0.211) - 2026-12-29
 
-### Fixed
-
-- *(paved)* write task output inside the worktree (#1722) (#1723)
+- No changes for people who use `lsg`; the developers changed only how `lsg` is built and tested
 
 ## [0.0.210](https://github.com/codekiln/logseq-gardener/compare/v0.0.209...v0.0.210) - 2026-12-29
 
