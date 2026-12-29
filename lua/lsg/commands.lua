@@ -397,10 +397,15 @@ function M.search(name, up)
   if not client then
     return
   end
-  local function request(command, argument, on_found)
+  -- `on_error`, when given, answers an error in place of a warning.
+  local function request(command, argument, on_found, on_error)
     client:request("workspace/executeCommand", { command = command, arguments = { argument } }, function(err, found)
       if err then
-        vim.notify(err.message, vim.log.levels.WARN)
+        if on_error then
+          on_error()
+        else
+          vim.notify(err.message, vim.log.levels.WARN)
+        end
         return
       end
       on_found(found ~= vim.NIL and found or nil)
@@ -440,7 +445,7 @@ function M.search(name, up)
         return
       end
       search_found(journals, "No journal falls in %s")
-    end)
+    end, nothing)
   end)
 end
 

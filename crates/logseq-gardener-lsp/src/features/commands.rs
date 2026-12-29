@@ -428,13 +428,7 @@ fn journal_files(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Va
                     format!("journals {}", date.year()),
                     JournalRange::year_of(date),
                 ),
-                _ => (
-                    "journals".to_owned(),
-                    JournalRange {
-                        start: JournalDate::from_unix_days(i64::from(i32::MIN)),
-                        end: JournalDate::from_unix_days(i64::from(i32::MAX)),
-                    },
-                ),
+                _ => ("journals".to_owned(), JournalRange::all()),
             }
         }
         (None, None) => return Ok(Some(Value::Null)),

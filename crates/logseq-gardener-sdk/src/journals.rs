@@ -157,6 +157,14 @@ impl JournalRange {
         (start <= end).then_some(Self { start, end })
     }
 
+    /// Every date, for a search of every journal.
+    pub fn all() -> Self {
+        Self {
+            start: JournalDate::from_unix_days(i64::from(i32::MIN)),
+            end: JournalDate::from_unix_days(i64::from(i32::MAX)),
+        }
+    }
+
     /// The month of `date`.
     pub fn month_of(date: JournalDate) -> Self {
         let start = JournalDate::new(date.year, date.month, 1).expect("first of a month");
