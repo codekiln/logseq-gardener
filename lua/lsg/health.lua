@@ -62,6 +62,49 @@ function M.check()
   end
   M.check_local_leader(config)
   require("lsg.image").check()
+  M.check_plugins(bufnr)
+end
+
+-- For each garden `lsg lsp` serves, the plugins its `:lsg/plugins` turns on, as the latest
+-- `lsg/plugins` notification lists them, with each plugin's parts and whether its Neovim part
+-- runs.
+---@param bufnr integer the buffer the report is about
+function M.check_plugins(bufnr)
+  local health = vim.health
+  local plugins = require("lsg.plugins")
+  health.start("lsg: plugins in :lsg/plugins")
+  local clients = vim.lsp.get_clients({ name = server.name })
+  if #clients == 0 then
+    health.info("No garden is open, so no plugin is on")
+    return
+  end
+  for _, client in ipairs(clients) do
+    local garden = client.root_dir or client.name
+    local list = plugins.lists[client.id]
+    if not list then
+      health.info(garden .. ": lsg lsp has not listed its plugins yet")
+    elseif #list.plugins == 0 then
+      health.info(garden .. ": no plugin is on")
+    else
+      local buffers = plugins.buffers(client)
+      local here = vim.tbl_contains(buffers, bufnr) and bufnr or buffers[1]
+      for _, plugin in ipairs(list.plugins) do
+        local parts = table.concat(plugin.parts or {}, ", ")
+        local line = ("%s: %s, with parts %s"):format(garden, plugin.id, parts)
+        if not vim.tbl_contains(plugin.parts or {}, "neovim") then
+          health.ok(line .. "; no Neovim part")
+        elseif here and plugins.running(here, plugin.id) then
+          health.ok(line .. "; its Neovim part is running")
+        elseif not plugins.part(plugin.id) then
+          health.warn(line .. "; this plugin's Neovim part is missing", {
+            "Update the lsg Neovim plugin to the release of the lsg it runs",
+          })
+        else
+          health.info(line .. "; its Neovim part runs once a page of the garden is open")
+        end
+      end
+    end
+  end
 end
 
 local sources = {

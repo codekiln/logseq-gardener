@@ -22,11 +22,11 @@
 
 ## 4. Neovim plugin
 
-- [ ] 4.1 Handle `lsg/plugins` per `logseq_gardener` client in `lua/lsg/`, keeping each client's list and calling `attach` and `detach` on the modules in `lua/lsg/plugins/`
-- [ ] 4.2 Add a way for a Neovim part to put text after the title in `lua/lsg/winbar.lua`'s `render`, fetched when the title is fetched
-- [ ] 4.3 Write `lua/lsg/plugins/page_maturity.lua`, which adds a `·` and the stage from `lsg.pageMaturity` after the title on `lsg`'s top line and leaves a top line another plugin set
-- [ ] 4.4 Add the plugins section to `lua/lsg/health.lua`
-- [ ] 4.5 Add headless Neovim tests for "Neovim turns parts on from the server", "Show turned-on plugins in checkhealth" and "Stage on Neovim's top line", including two gardens open at once
+- [x] 4.1 Handle `lsg/plugins` per `logseq_gardener` client in `lua/lsg/`, keeping each client's list and calling `attach` and `detach` on the modules in `lua/lsg/plugins/`
+- [x] 4.2 Add a way for a Neovim part to put text after the title in `lua/lsg/winbar.lua`'s `render`, fetched when the title is fetched
+- [x] 4.3 Write `lua/lsg/plugins/page_maturity.lua`, which adds a `·` and the stage from `lsg.pageMaturity` after the title on `lsg`'s top line and leaves a top line another plugin set
+- [x] 4.4 Add the plugins section to `lua/lsg/health.lua`
+- [x] 4.5 Add headless Neovim tests for "Neovim turns parts on from the server", "Show turned-on plugins in checkhealth" and "Stage on Neovim's top line", including two gardens open at once
 
 ## 5. Docs and checks
 
