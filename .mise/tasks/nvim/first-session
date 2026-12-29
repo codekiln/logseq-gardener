@@ -18,6 +18,11 @@ rm -f "$state/state/nvim/blink/cmp/frecency.dat"
 mkdir -p "${XDG_CACHE_HOME:-$HOME/.cache}/lsg-first-session"
 work=$(mktemp -d "${XDG_CACHE_HOME:-$HOME/.cache}/lsg-first-session/run.XXXXXX")
 graph="$work/graph"
+# Run the session in a time zone where it is between noon and one o'clock, so it never crosses
+# midnight. Lesson 09 marks a card Forgotten, which comes due at the next midnight, and a session
+# that crossed it would find the card due in lesson 10. Today's journal would change too.
+offset=$(( (12 - 10#$(date -u +%H) + 36) % 24 - 12 ))
+if [ "$offset" -ge 0 ]; then export TZ="Etc/GMT-$offset"; else export TZ="Etc/GMT+$(( -offset ))"; fi
 cp -R "$root/logseq-gardener-docs" "$graph"
 # The docs graph keeps a project log in journals/, which may already hold today.
 rm -f "$graph/journals/$(date +%Y_%m_%d).md"
