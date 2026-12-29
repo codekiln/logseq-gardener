@@ -36,7 +36,7 @@ The settings decide only where files are, so they change the pages that have a f
 
 #### Scenario: The default folder when the config names another
 - **WHEN** the config holds `:journals-directory "daily"` and the garden also has `journals/Notes.md`
-- **THEN** the garden loader reads `journals/Notes.md` as the page `Notes`, and the index, which reads only the note folders, holds no document for it
+- **THEN** the garden loader and the index read `journals/Notes.md` as the page `Notes`, as they read a Markdown file in any other folder
 
 #### Scenario: A hidden file in a configured folder
 - **WHEN** the config holds `:pages-directory "notes"` and `:hidden ["/notes/private"]`, and the garden has `notes/private.md`

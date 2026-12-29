@@ -94,7 +94,7 @@ use crate::garden_settings::GardenSettings;
 use crate::journals::{JournalDate, JournalFormats, journal_identity, parse_journal_reference};
 use crate::namespaces::{NamespaceEntry, NamespaceIndex};
 use crate::page_names::{
-    Link, PageNameIndex, has_outer_space, is_empty_page, page_aliases, reference_key,
+    Link, PageNameIndex, has_outer_space, is_empty_page, lookup_key, page_aliases, reference_key,
     remove_boundary_slashes,
 };
 use crate::page_titles::page_title;
@@ -359,6 +359,9 @@ pub struct GardenIndex {
     journal_formats: JournalFormats,
     /// The entries of `:hidden`.
     hidden: Vec<String>,
+    /// The Markdown files outside the note folders that Logseq reads, from
+    /// [`crate::garden::outside_note_files`].
+    outside: BTreeSet<PathBuf>,
     documents: BTreeMap<PathBuf, IndexedDocument>,
     /// The paths whose text comes from an editor buffer.
     buffers: BTreeSet<PathBuf>,
@@ -408,6 +411,7 @@ impl GardenIndex {
             settings: GardenSettings::default(),
             journal_formats: JournalFormats::default(),
             hidden: Vec::new(),
+            outside: BTreeSet::new(),
             documents: BTreeMap::new(),
             buffers: BTreeSet::new(),
             names: PageNameIndex::default(),
@@ -458,6 +462,8 @@ impl GardenIndex {
         for folder in self.settings.note_folders.clone().iter() {
             self.list(folder, &mut files)?;
         }
+        self.outside = self.list_outside()?;
+        files.extend(self.outside.iter().cloned());
         files.sort();
         // A folder inside the other, such as `notes/daily` in `notes`, is listed twice.
         files.dedup();
@@ -471,6 +477,51 @@ impl GardenIndex {
         }
         self.rebuild_names();
         Ok(())
+    }
+
+    /// The Markdown files outside the note folders that Logseq reads.
+    fn list_outside(&self) -> Result<BTreeSet<PathBuf>, IndexError> {
+        match crate::garden::outside_note_files(&self.root, &self.settings.note_folders) {
+            Ok(files) => Ok(files.into_iter().collect()),
+            Err(error) => Err(IndexError {
+                path: error.path().to_path_buf(),
+                source: match error {
+                    crate::garden::GardenLoadError::Io { source, .. } => source,
+                    other => io::Error::other(other.to_string()),
+                },
+            }),
+        }
+    }
+
+    /// List the Markdown files outside the note folders again, and read each file that
+    /// joined or left the list. Use it when a Markdown file or a folder outside them was
+    /// created, renamed or deleted, since whether git ignores the file decides whether the
+    /// index holds it.
+    pub fn refresh_outside(&mut self) -> Result<(), IndexError> {
+        let listed = self.list_outside()?;
+        let joined: Vec<PathBuf> = listed.difference(&self.outside).cloned().collect();
+        let left: Vec<PathBuf> = self.outside.difference(&listed).cloned().collect();
+        self.outside = listed;
+        for path in left {
+            self.buffers.remove(&path);
+            if self.documents.contains_key(&path) {
+                self.replace(&path, None);
+            }
+        }
+        for path in joined {
+            self.refresh_file(&path)?;
+        }
+        Ok(())
+    }
+
+    /// The folders, relative to the root, that hold a Markdown file outside the note folders
+    /// that the index holds, so a watcher can watch them.
+    pub fn outside_folders(&self) -> BTreeSet<PathBuf> {
+        self.outside
+            .iter()
+            .filter_map(|path| path.parent())
+            .map(Path::to_path_buf)
+            .collect()
     }
 
     /// List the Markdown files beneath `folder`, a path relative to the root.
@@ -530,8 +581,13 @@ impl GardenIndex {
     }
 
     /// Whether the index holds a document for a path relative to the root when the file
-    /// exists: a visible `.md` file beneath the pages folder or the journals folder.
+    /// exists: a visible `.md` file beneath the pages folder or the journals folder, or a
+    /// Markdown file elsewhere that Logseq reads, as [`crate::garden::outside_note_files`]
+    /// lists them.
     pub fn holds(&self, path: &Path) -> bool {
+        if self.outside.contains(path) {
+            return true;
+        }
         let mut components = path.components();
         self.settings.note_folders.holds(path)
             && components.all(|part| matches!(part, std::path::Component::Normal(_)))
@@ -564,7 +620,7 @@ impl GardenIndex {
     }
 
     /// Use an editor buffer's text for a path until [`Self::close_buffer`]. Returns whether
-    /// the index holds documents for this path; a path outside the note folders changes
+    /// the index holds documents for this path; a path [`Self::holds`] refuses changes
     /// nothing.
     pub fn set_buffer(&mut self, path: &Path, text: String) -> bool {
         if !self.holds(path) {
@@ -608,6 +664,9 @@ impl GardenIndex {
         let in_notes = folders
             .iter()
             .any(|name| folder.starts_with(name) || name.starts_with(folder));
+        if !folders.holds(folder) {
+            self.refresh_outside()?;
+        }
         if in_notes {
             let mut files = Vec::new();
             for name in folders.iter() {
@@ -929,10 +988,21 @@ impl GardenIndex {
     fn rebuild_names(&mut self) {
         let mut names = PageNameIndex::with_journal_formats(self.journal_formats.clone());
         let mut entries = Vec::new();
+        // A file outside the note folders whose title a file in them also has gives no page,
+        // as `lsg publish` leaves it out.
+        let noted: BTreeSet<String> = self
+            .documents
+            .iter()
+            .filter(|(path, _)| !self.outside.contains(*path))
+            .filter_map(|(_, document)| document.title.as_deref().map(lookup_key))
+            .collect();
         for (path, document) in &self.documents {
             let Some(title) = &document.title else {
                 continue;
             };
+            if self.outside.contains(path) && noted.contains(&lookup_key(title)) {
+                continue;
+            }
             names.insert(path.clone(), title, &document.document);
             if let Some(date) = document.journal {
                 names.insert_journal(path.clone(), date);
