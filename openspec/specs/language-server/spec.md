@@ -1410,7 +1410,7 @@ The page `lsg/How-To/Edit-a-Logseq-Graph-in-Neovim` SHALL give `:Lsg heading` an
 
 ### Requirement: Find references on a query block
 
-`textDocument/references` at a position inside a `#+BEGIN_QUERY` block SHALL answer with the locations of the index's matches for the block, in the negotiated position encoding, in place of page references. For a map that does not read, or a Datalog query the index cannot run, the server SHALL answer with an error and send a `window/showMessage` warning that holds the reason.
+`textDocument/references` at a position inside a `#+BEGIN_QUERY` block SHALL answer with the locations of the index's matches for the block, in the negotiated position encoding, in place of page references. When the query finds values instead of blocks or pages, the server SHALL answer with no locations and send a `window/showMessage` info message that holds its values, one per line. For a map that does not read, or a Datalog query the index cannot run, the server SHALL answer with an error and send a `window/showMessage` warning that holds the reason.
 
 #### Scenario: On the bullet of a query block
 
@@ -1427,10 +1427,15 @@ The page `lsg/How-To/Edit-a-Logseq-Graph-in-Neovim` SHALL give `:Lsg heading` an
 - **WHEN** a client asks for references on a block whose `:query` is `[:find (pull ?b [*]) :where (task ?b #{"TODO"})]` and another page holds `- TODO Write`
 - **THEN** the answer holds the location of the line `- TODO Write`
 
+#### Scenario: A Datalog query that counts
+
+- **WHEN** a client asks for references on a block whose `:query` is `[:find (count ?b) :in $ ?current-page :where [?p :block/name ?current-page] [?b :block/page ?p]]` with `:inputs [:current-page]`, on a page of three blocks
+- **THEN** the answer holds no locations, and the server sends an info message that holds `3`
+
 #### Scenario: A Datalog query the index can't run
 
-- **WHEN** a client asks for references on a block whose `:query` reads `:block/parent`
-- **THEN** the server answers with an error whose message names `:block/parent`
+- **WHEN** a client asks for references on a block whose `:query` reads `:block/created-at`
+- **THEN** the server answers with an error whose message names `:block/created-at`
 
 #### Scenario: A map that does not read
 
@@ -3073,7 +3078,7 @@ The `initialize` response SHALL list `lsg.scheduledDeadlines` in `executeCommand
 
 ### Requirement: List the NOW and NEXT tasks
 
-The `initialize` response SHALL list `lsg.nowAndNext` in `executeCommandProvider.commands`. The command SHALL take no argument, or an object whose `date` is a `yyyy-MM-dd` day, and SHALL answer with the results of the index's journal default queries for that day, or for the server's local date without one, query after query in config order. Each block or page a query matches SHALL give an item that holds the `uri` of its file, a `range`, and a `text` made of the query's title, a colon, a space and then the block's first line after the bullet, or the page's title. A block's `range` SHALL run from its bullet to its first line's end; a page's SHALL be the start of its file. A page without a file SHALL give no item. A query `lsg` can't run SHALL give one item with only a `text`: the title, a colon, a space, `lsg can't run this query yet: ` and the reason. The server SHALL read the text of open buffers before it is saved, and SHALL read `logseq/config.edn` again when it changes. An argument that is not an object, and a `date` that is not a `yyyy-MM-dd` day, SHALL get an error.
+The `initialize` response SHALL list `lsg.nowAndNext` in `executeCommandProvider.commands`. The command SHALL take no argument, or an object whose `date` is a `yyyy-MM-dd` day, and SHALL answer with the results of the index's journal default queries for that day, or for the server's local date without one, query after query in config order. Each block or page a query matches SHALL give an item that holds the `uri` of its file, a `range`, and a `text` made of the query's title, a colon, a space and then the block's first line after the bullet, or the page's title. A block's `range` SHALL run from its bullet to its first line's end; a page's SHALL be the start of its file. A page without a file SHALL give no item. Each value a query finds SHALL give an item with only a `text`: the query's title, a colon, a space and the value. A query `lsg` can't run SHALL give one item with only a `text`: the title, a colon, a space, `lsg can't run this query yet: ` and the reason. The server SHALL read the text of open buffers before it is saved, and SHALL read `logseq/config.edn` again when it changes. An argument that is not an object, and a `date` that is not a `yyyy-MM-dd` day, SHALL get an error.
 
 #### Scenario: Read the capability
 
@@ -3087,8 +3092,13 @@ The `initialize` response SHALL list `lsg.nowAndNext` in `executeCommandProvider
 
 #### Scenario: A query the server can't run
 
-- **WHEN** the config's only default query is titled `Open` and its `:query` is a Datalog query that reads `:block/parent`
+- **WHEN** the config's only default query is titled `Open` and its `:query` is a Datalog query that reads `:block/created-at`
 - **THEN** the answer holds one item, with no `uri`, whose text starts `Open: lsg can't run this query yet: `
+
+#### Scenario: A query that finds values
+
+- **WHEN** the config's only default query is titled `Open tasks` and its `:query` is `[:find (count ?b) :where [?b :block/marker "TODO"]]`, and the garden holds two TODO blocks
+- **THEN** the answer holds one item, with no `uri`, whose text is `Open tasks: 2`
 
 #### Scenario: An unsaved buffer
 
@@ -3347,3 +3357,36 @@ A block lives in a file, so only a page or journal with a file can hold one: a p
 
 - **WHEN** a block writes `id:: 66f1a2b0-…` and the query is `66f1a2b0`
 - **THEN** the answer is empty
+
+### Requirement: Write an image's size
+
+`lsg lsp` SHALL offer the command `lsg.resizeImage`, which takes a text document, a position, and either a `width` and a `height` in pixels or neither. It SHALL find the Markdown image link `![label](target)` whose text, with any `{…}` written right after it, holds the position. With a width and a height, it SHALL write the size after the link as Logseq 0.10.15's `resize-image!` does: it merges the size into the map already there and writes the map back as ClojureScript prints it ([`resize-image!`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L1836-L1844)). A map with `:height` and `:width` keeps its order and gets the new values; other keys stay as written; a link with no map gets `{:height H, :width W}`, the order Logseq's saved sizes show. Without a width and height, it SHALL take `:height` and `:width` out of the map, and take the map away when nothing is left. It SHALL send the edit with `workspace/applyEdit` and answer with the size written, or `null` when it took the size away.
+
+The command SHALL refuse, with a message the editor shows, a position that holds no image link, a document outside the garden, and a map it can't read as keys and values, such as `{:a {:b 1}, :width 3}`, which the parser ends at the first `}`, so no key is lost. The command works on any image link, whether its target is in `assets/` or a URL, as Logseq resizes both. A link inside a code span or a code block is text, not an image, and SHALL be refused.
+
+The command acts on a position in a document, not on a page name, so the page cases that decide which pages `lsg` knows do not apply: a page, a journal, a page with no file yet and a hidden page each answer the same way when their document holds the link.
+
+#### Scenario: Resize an image with no saved size
+
+- **WHEN** `pages/Recipes.md` holds `- ![cake](../assets/cake.png)` and the client runs `lsg.resizeImage` with a position inside the link, width 400 and height 300
+- **THEN** the line becomes `- ![cake](../assets/cake.png){:height 300, :width 400}` and the answer is `{"width": 400, "height": 300}`
+
+#### Scenario: Resize an image with a saved size
+
+- **WHEN** the line is `- ![cake](../assets/cake.png){:height 331, :width 397}` and the client sends width 500 and height 417 with the position on the `{`
+- **THEN** the line becomes `- ![cake](../assets/cake.png){:height 417, :width 500}`
+
+#### Scenario: Keep other keys
+
+- **WHEN** the line is `- ![cake](https://example.com/cake.png){:width 397, :title "Cake"}` and the client sends width 200 and height 150
+- **THEN** the line becomes `- ![cake](https://example.com/cake.png){:width 200, :title "Cake", :height 150}`
+
+#### Scenario: Take the size away
+
+- **WHEN** the line is `- ![cake](../assets/cake.png){:height 331, :width 397}` and the client sends no width and height
+- **THEN** the line becomes `- ![cake](../assets/cake.png)` and the answer is `null`
+
+#### Scenario: No image at the position
+
+- **WHEN** the position is on `[[Cake]]` or on a link with no `!`, such as `[paper](../assets/paper.pdf)`
+- **THEN** the command changes nothing and answers with an error that says no image is there

@@ -162,6 +162,12 @@ is the local leader.
 :Lsg asset <path>
 	Copy any file into `assets/` and link it after the cursor.
 
+                                                                 *:Lsg-resize*
+:Lsg resize +, :Lsg resize -, :Lsg resize =, :Lsg resize 400
+	Make the image under the cursor a quarter wider, or narrower by the
+	same step, show it at its own size, or make it 400 pixels wide, and
+	write the size after the link as Logseq does.
+
                                                                   *:Lsg-cards*
 :Lsg cards [deck]
 	Review the due cards of the named deck, of the deck under the cursor,
@@ -339,6 +345,24 @@ https://codekiln.github.io/logseq-gardener/lsg/Keymap/
 	Remember it: previous reference.
 	Name in |lsg-option-keys|: `link_previous`.
 
+                                                *lsg-\+* *lsg-keys.image_grow*
+\+
+	Makes the image under the cursor, or the first image on the line, a
+	quarter wider, and writes its size after the link as Logseq does when
+	you drag the image's edge, such as `{:height 250, :width 500}`. A
+	count repeats it. `:Lsg resize +` does the same.
+	Remember it: + grows, as Vim's `Ctrl-w +` makes a window taller.
+	Name in |lsg-option-keys|: `image_grow`.
+
+                                              *lsg-\-* *lsg-keys.image_shrink*
+\-
+	Makes the image under the cursor, or the first image on the line,
+	narrower by the same step, so it undoes `\+`, and writes its size
+	after the link as Logseq does. A count repeats it. `:Lsg resize -`
+	does the same.
+	Remember it: - shrinks, as Vim's `Ctrl-w -` makes a window shorter.
+	Name in |lsg-option-keys|: `image_shrink`.
+
                                                     *lsg-\/* *lsg-keys.search*
 \/
 	Searches the text of the page you're on and of every page under it in
@@ -348,6 +372,14 @@ https://codekiln.github.io/logseq-gardener/lsg/Keymap/
 	Remember it: `/` starts a search in Vim, and `/` joins the parts of a
 	namespaced name.
 	Name in |lsg-option-keys|: `search`.
+
+                                               *lsg-\=* *lsg-keys.image_reset*
+\=
+	Takes the saved size away from the image under the cursor, so it shows
+	at its own size again. `:Lsg resize =` does the same.
+	Remember it: = sets it back, as Vim's `Ctrl-w =` makes the windows
+	equal.
+	Name in |lsg-option-keys|: `image_reset`.
 
                                                 *lsg-\a* *lsg-keys.priority_a*
 \a
@@ -476,9 +508,11 @@ https://codekiln.github.io/logseq-gardener/lsg/Keymap/
 	Each query runs as it does in a `#+BEGIN_QUERY` block, so you can
 	change NOW and NEXT or add a Datalog query of your own over blocks or
 	pages, with `or`, `not`, rules such as `(task ?b #{"TODO"})` and a
-	task's `:block/scheduled` or `:block/deadline` date. A Datalog query
-	with a form `lsg` doesn't run yet, such as `:block/parent`, shows one
-	line that says `lsg` can't run it yet. `:Lsg now` does the same.
+	task's `:block/scheduled` or `:block/deadline` date. A query that
+	finds values, such as `:find (count ?b)`, gives one line for each
+	value. A Datalog query with a form `lsg` doesn't run yet, such as
+	`:block/created-at`, shows one line that says `lsg` can't run it yet.
+	`:Lsg now` does the same.
 	Remember it: journal NOW and NEXT, beside `\js` for the scheduled
 	list.
 	Name in |lsg-option-keys|: `now_next`.

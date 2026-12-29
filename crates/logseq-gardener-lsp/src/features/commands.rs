@@ -36,7 +36,8 @@
 //! to and from a page, as Logseq's Page graph draws them. `lsg.favorites` answers with the
 //! pages in `:favorites` in `logseq/config.edn`, as Logseq's left sidebar lists them, and
 //! `lsg.toggleFavorite` adds a page to that setting or removes it, as Logseq's
-//! `mod+shift+f` does. `lsg.queryTable` changes a query's table, and `lsg.queryResults`
+//! `mod+shift+f` does. `lsg.resizeImage` writes the size after an image link, as a drag on
+//! the image's edge does in Logseq, or takes it away. `lsg.queryTable` changes a query's table, and `lsg.queryResults`
 //! answers with the blocks a query matches, as [`crate::features::queries`] says.
 
 use std::collections::HashMap;
@@ -45,9 +46,9 @@ use std::path::{Path, PathBuf};
 
 use logseq_gardener_sdk::index::{
     BLOCK_SEARCH_LIMIT, BlockIdWrite, CONFIG_PATH, CompletionContext, CompletionKind,
-    FavoriteChange, Heading, HeadingStep, LineIndex, NamespaceStart, Occurrence, OccurrenceKind,
-    PlacedPage, Priority, PriorityStep, RelativeDay, Replacement, SourceRange, Subject, Target,
-    TaskStep, favorite_edit, id_line_edit,
+    FavoriteChange, Heading, HeadingStep, ImageSize, LineIndex, NamespaceStart, Occurrence,
+    OccurrenceKind, PlacedPage, Priority, PriorityStep, RelativeDay, Replacement, SourceRange,
+    Subject, Target, TaskStep, favorite_edit, id_line_edit,
 };
 use logseq_gardener_sdk::journals::{JournalDate, JournalRange, parse_journal_reference};
 use logseq_gardener_sdk::pasted_assets::{pasted_file_name, pasted_link};
@@ -98,6 +99,7 @@ pub(crate) const PAGE_GRAPH: &str = "lsg.pageGraph";
 pub(crate) const HOME: &str = "lsg.home";
 pub(crate) const FAVORITES: &str = "lsg.favorites";
 pub(crate) const TOGGLE_FAVORITE: &str = "lsg.toggleFavorite";
+pub(crate) const RESIZE_IMAGE: &str = "lsg.resizeImage";
 
 pub(crate) fn options() -> ExecuteCommandOptions {
     ExecuteCommandOptions {
@@ -132,6 +134,7 @@ pub(crate) fn options() -> ExecuteCommandOptions {
             HOME.to_owned(),
             FAVORITES.to_owned(),
             TOGGLE_FAVORITE.to_owned(),
+            RESIZE_IMAGE.to_owned(),
             queries::QUERY_TABLE.to_owned(),
             queries::QUERY_RESULTS.to_owned(),
             cards::CARD_DECKS.to_owned(),
@@ -205,6 +208,7 @@ pub(crate) fn execute_command(
         HOME => Ok(Some(home(server))),
         FAVORITES => favorites(server, params.arguments),
         TOGGLE_FAVORITE => toggle_favorite(server, params.arguments),
+        RESIZE_IMAGE => resize_image(server, params.arguments),
         queries::QUERY_TABLE => queries::query_table(server, params.arguments),
         queries::QUERY_RESULTS => queries::query_results(server, params.arguments),
         cards::CARD_DECKS => cards::card_decks(server, params.arguments),
@@ -828,8 +832,8 @@ fn scheduled_deadlines(server: &mut Server, arguments: Vec<Value>) -> Answer<Opt
 /// as [`scheduled_deadlines`] takes it. Each block or page a query matches gives an item with
 /// the `uri` of its file, a `range`, a block's first line from the bullet or the start of a
 /// page's file, and a `text`: the query's title, a colon and a space, then the block's first
-/// line after the bullet or the page's title. A query `lsg` can't run gives one item with
-/// only a `text` that says why.
+/// line after the bullet or the page's title. A value a query finds, such as a count, gives an
+/// item with only a `text`, and so does a query `lsg` can't run, whose text says why.
 fn now_and_next(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>> {
     let today = day_argument(NOW_AND_NEXT, &arguments)?;
     let found = server.index.journal_queries(&mut server.queries, today);
@@ -838,8 +842,12 @@ fn now_and_next(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Val
     for query in found {
         match query.outcome {
             Ok(matches) => items.extend(matches.into_iter().filter_map(|item| {
-                let place = location(server, &item.path, item.range)?;
                 let text = format!("{}: {}", query.title, item.text);
+                // A value a query finds has no file.
+                let Some(path) = &item.path else {
+                    return Some(json!({ "text": text }));
+                };
+                let place = location(server, path, item.range)?;
                 Some(json!({"uri": place.uri, "range": place.range, "text": text}))
             })),
             Err(reason) => items.push(json!({
@@ -1600,6 +1608,57 @@ pub(crate) fn send_replacements(
         None => (uri, None),
     };
     send_edits(server, &uri, version, edits, label)
+}
+
+/// The argument of `lsg.resizeImage`: a text document, a position, and a width and height in
+/// pixels, or neither to take the size away.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ResizeImage {
+    text_document: TextDocumentIdentifier,
+    position: Position,
+    width: Option<u32>,
+    height: Option<u32>,
+}
+
+/// Write the size after the image link at a position, as a drag on the image's edge does in
+/// Logseq, or take the size away when the argument has no width and height. Answer with the
+/// size written, or `null` when it took the size away.
+fn resize_image(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>> {
+    let takes = || {
+        invalid(format!(
+            "{RESIZE_IMAGE} takes one argument with textDocument, position, and a width and height or neither"
+        ))
+    };
+    let argument: ResizeImage = arguments
+        .into_iter()
+        .next()
+        .and_then(|value| serde_json::from_value(value).ok())
+        .ok_or_else(takes)?;
+    let size = match (argument.width, argument.height) {
+        (Some(width), Some(height)) if width > 0 && height > 0 => Some(ImageSize { width, height }),
+        (None, None) => None,
+        _ => return Err(takes()),
+    };
+    let uri = argument.text_document.uri.as_str();
+    let (Some(path), Some(document)) = (server.paths.relative_uri(uri), server.document(uri))
+    else {
+        return Err(failed(format!("{uri} is not a page of the garden")));
+    };
+    let offset = server.encoding.document_offset(document, argument.position);
+    let planned = match server.index.resize_image(&path, offset, size) {
+        Ok(planned) => planned,
+        Err(refusal) => {
+            let message = format!("lsg lsp resized no image: {refusal}.");
+            server.show(MessageType::WARNING, &message);
+            return Err(failed(message));
+        }
+    };
+    send_replacements(server, &path, &[&planned.edit], &planned.title())?;
+    Ok(Some(match planned.size {
+        Some(size) => json!({"width": size.width, "height": size.height}),
+        None => Value::Null,
+    }))
 }
 
 /// The argument of `lsg.setPriority`: a text document with a position or a range, and the

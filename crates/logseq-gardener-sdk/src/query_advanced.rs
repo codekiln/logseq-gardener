@@ -30,7 +30,7 @@ use std::rc::Rc;
 
 use crate::query::{AdvancedBody, AdvancedQuery, QueryError, QueryErrorKind};
 use crate::query_datalog::{
-    DatalogQuery, DatalogSource, Found, InputContext, PageLinks, block_of, block_value,
+    Answer, DatalogQuery, DatalogSource, Found, InputContext, PageLinks, block_of, block_value,
     resolve_inputs,
 };
 use crate::query_hiccup::{Hiccup, query_hiccup};
@@ -196,19 +196,20 @@ pub fn run_advanced(
         links: PageLinks::new(&rows),
         rows,
     };
-    let matched = datalog
+    let answer = datalog
         .run(&source, &[], &mut meter)
         .map_err(|error| thrown(Stage::Query, &error))?;
     let mut warnings = Vec::new();
-    let mut result = Value::vector(
-        matched
+    let mut result = Value::vector(match answer {
+        Answer::Found(matched) => matched
             .into_iter()
             .filter_map(|found| match found {
                 Found::Page(page) => Some(Value::Row(source.page_row(page))),
                 Found::Block(_) => None,
             })
             .collect(),
-    );
+        Answer::Values(values) => values,
+    });
     if let Some(transform) = transform {
         result = transformed(transform, result, &mut meter, &mut warnings)?;
     }
@@ -223,7 +224,7 @@ pub fn run_advanced(
                     return Err(failure(
                         Stage::Query,
                         format!(
-                            "The :result-transform returned {}, which a table cannot show; add a :view",
+                            "The query found {}, which a table cannot show; add a :view",
                             other.pr_str()
                         ),
                         None,
@@ -276,8 +277,26 @@ pub enum Shown {
 /// What an editor's query found, in the order to show.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DatalogResult {
-    pub shown: Vec<Shown>,
+    pub output: DatalogOutput,
     pub warnings: Vec<String>,
+}
+
+/// The pages and blocks an editor shows, or the text of each value when the first result is
+/// neither, as Logseq 0.10.15's `custom-query-inner` lists it
+/// (<https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/query.cljs#L102-L111>).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum DatalogOutput {
+    Shown(Vec<Shown>),
+    Values(Vec<String>),
+}
+
+/// A value as Logseq's query list writes it with `str`: a string as written, a number as
+/// JavaScript writes it, and anything else as `pr-str` writes it. Logseq leaves out `nil`.
+fn value_text(value: &Value) -> Option<String> {
+    match value {
+        Value::Nil => None,
+        other => Some(other.to_text()),
+    }
 }
 
 /// Run an advanced map's Datalog query over pages and blocks, as Logseq 0.10.15 runs it
@@ -285,8 +304,9 @@ pub struct DatalogResult {
 /// (<https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/query/result.cljs#L57-L80>):
 /// resolve the `:inputs`, run the query, leave out `own_block`, give the blocks to the
 /// `:result-transform` as maps, and, unless the map sets `:remove-block-children? false`,
-/// leave out a block whose parent is shown. The `:view` is not run. A transform result
-/// that is neither a page row nor a block's map is left out.
+/// leave out a block whose parent is shown. The `:view` is not run. The first result
+/// decides what the query shows, as Logseq decides: a block's map gives blocks, a page row
+/// gives pages, and anything else gives values. A later result of another kind is left out.
 pub fn run_datalog(
     query: &AdvancedQuery,
     source: &dyn DatalogSource,
@@ -305,11 +325,11 @@ pub fn run_datalog(
         None => None,
     };
     let mut meter = Meter::default();
-    let matched = datalog
+    let answer = datalog
         .run(source, &inputs, &mut meter)
         .map_err(|error| thrown(Stage::Query, &error))?;
-    let mut result = Value::vector(
-        matched
+    let mut result = Value::vector(match answer {
+        Answer::Found(matched) => matched
             .into_iter()
             .filter(|found| Some(*found) != own_block.map(Found::Block))
             .map(|found| match found {
@@ -317,12 +337,23 @@ pub fn run_datalog(
                 Found::Block(block) => block_value(source, block),
             })
             .collect(),
-    );
+        Answer::Values(values) => values,
+    });
     let mut warnings = Vec::new();
     if let Some(transform) = transform {
         result = transformed(transform, result, &mut meter, &mut warnings)?;
     }
     let sequence = items(&result).map_err(|error| thrown(Stage::Query, &error))?;
+    let entities = match sequence.first() {
+        None | Some(Value::Row(_)) => true,
+        Some(first) => block_of(source, first).is_some(),
+    };
+    if !entities {
+        return Ok(DatalogResult {
+            output: DatalogOutput::Values(sequence.iter().filter_map(value_text).collect()),
+            warnings,
+        });
+    }
     let mut shown: Vec<Shown> = sequence
         .iter()
         .filter_map(|value| match value {
@@ -345,7 +376,10 @@ pub fn run_datalog(
             Shown::Page(_) => true,
         });
     }
-    Ok(DatalogResult { shown, warnings })
+    Ok(DatalogResult {
+        output: DatalogOutput::Shown(shown),
+        warnings,
+    })
 }
 
 fn run_view(
@@ -647,5 +681,33 @@ mod tests {
         );
         assert_eq!(result.count, 16_693);
         assert!(result.steps < 20_000_000 / 2, "{}", result.steps);
+    }
+
+    #[test]
+    fn a_view_gets_the_values_a_query_finds() {
+        // Logseq's guide to advanced queries, example 5, with its view.
+        let source = r##"{:query [:find ?tag-name :where [?tag :block/name ?tag-name]]
+            :view (fn [tags] [:div (for [tag (flatten tags)] [:a.tag.mr-1 {:href (str "#/page/" tag)} (str "#" tag)])])}"##;
+        let pages = [page("Beta", &[]), page("Alpha", &[])];
+        let parsed = parse(source);
+        // The guide's view uses `for` and a tag shorthand, which the view language leaves out.
+        assert!(run_advanced(&parsed, &pages).is_err());
+        let source = r##"{:query [:find ?tag-name :where [?tag :block/name ?tag-name]]
+            :view (fn [tags] (into [:div] (map (fn [tag] [:a {:href (str "#/page/" tag)} (str "#" tag)]) tags)))}"##;
+        let result = run_advanced(&parse(source), &pages).unwrap();
+        assert_eq!(result.count, 2);
+        let mut found = Vec::new();
+        links(result.view.as_deref().unwrap(), &mut found);
+        assert_eq!(
+            found,
+            [
+                ("#/page/alpha".to_owned(), "#alpha".to_owned()),
+                ("#/page/beta".to_owned(), "#beta".to_owned())
+            ]
+        );
+        // Without a view, the values have no table to show in.
+        let source = "{:query [:find (count ?p) :where [?p :block/name]]}";
+        let failure = run_advanced(&parse(source), &pages).unwrap_err();
+        assert!(failure.message.contains("found 2"), "{}", failure.message);
     }
 }

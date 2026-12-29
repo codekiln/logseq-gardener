@@ -1,5 +1,6 @@
 //! `textDocument/references`: every place that names the page or block under the cursor,
 //! the blocks or pages a `{{query …}}` or `#+BEGIN_QUERY` block under the cursor matches,
+//! or, in a message, the values a Datalog query there finds,
 //! the files of the pages a `{{namespace …}}` macro lists, or the current page when the cursor is in plain text.
 //! A buffer the index holds no document for, such as the Journals view, answers from its
 //! text, and is no page, so plain text in it answers nothing.
@@ -37,6 +38,15 @@ pub(crate) fn references(
     {
         let places = match found {
             Ok(QueryMatches::Blocks(places) | QueryMatches::Pages(places)) => places,
+            // A value has no place, so the values go in a message.
+            Ok(QueryMatches::Values(values)) => {
+                let message = match values.is_empty() {
+                    true => "The query found no values.".to_owned(),
+                    false => format!("The query found:\n{}", values.join("\n")),
+                };
+                server.show(MessageType::INFO, &message);
+                return Ok(Some(Vec::new()));
+            }
             Err(error) => {
                 let message = format!("lsg lsp could not run the query: {error}");
                 server.show(MessageType::WARNING, &message);
