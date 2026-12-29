@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.215](https://github.com/codekiln/logseq-gardener/compare/v0.0.214...v0.0.215) - 2026-12-29
+
+- Improved `\ja`: each linked reference shows the whole block that names the day, with its children and a line of its parent blocks, as Logseq does (#1755)
+
+## [0.0.214](https://github.com/codekiln/logseq-gardener/compare/v0.0.213...v0.0.214) - 2026-12-29
+
+- Added a line in `\jn`'s list for each default query `lsg` can't run yet, saying why (#1753)
+- Changed `\jn` to list the queries your graph's `:default-queries` puts below today's journal, each under its own title, instead of always Logseq's built-in NOW and NEXT (#1753)
+- Fixed `[[` completion leaving out a page whose whole name you typed when the name has slashes, underscores or punctuation, such as `19/9/4` or `)` (#1763)
+
 ## [0.0.213](https://github.com/codekiln/logseq-gardener/compare/v0.0.212...v0.0.213) - 2026-12-29
 
 - Added writing in the Journals view: type under any journal that `\ja` shows, and `:w` saves each journal you changed to its own file (#1754)

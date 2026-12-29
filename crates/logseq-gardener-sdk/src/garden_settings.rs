@@ -111,6 +111,9 @@ pub struct GardenSettings {
     /// `:pages-directory` and `:journals-directory`: the folders that hold the garden's
     /// pages and journals.
     pub note_folders: crate::note_folders::NoteFolders,
+    /// `:ref/default-open-blocks-level`: in a linked reference, a block at this depth of its
+    /// page or deeper that has children starts collapsed. Logseq's default is 2.
+    pub reference_open_depth: i64,
     /// The text of each map under `:default-queries {:journals [...]}`, the queries Logseq
     /// shows below today's journal. `None` for a garden without `logseq/config.edn`, which
     /// gets the queries of the config Logseq writes into a new graph.
@@ -172,6 +175,7 @@ impl Default for GardenSettings {
             url_safe_page_names: false,
             srs: crate::card_schedule::SrsSettings::default(),
             note_folders: crate::note_folders::NoteFolders::default(),
+            reference_open_depth: 2,
             journal_queries: None,
         }
     }
@@ -234,8 +238,10 @@ impl GardenSettings {
 
     /// Parse settings from `config.edn` text without evaluating it.
     pub fn parse(text: &str) -> (Self, Vec<String>) {
+        let config = garden_config::parse(text).0;
         let mut settings = Self {
-            hidden_properties: garden_config::parse(text).0.hidden_properties,
+            hidden_properties: config.hidden_properties,
+            reference_open_depth: config.open_depth,
             journal_queries: Some(crate::query::default_journal_queries(text)),
             ..Self::default()
         };

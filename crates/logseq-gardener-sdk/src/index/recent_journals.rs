@@ -13,7 +13,7 @@ use std::collections::BTreeSet;
 use std::path::PathBuf;
 
 use super::references::Subject;
-use super::{GardenIndex, IndexedDocument, PageId, Reference};
+use super::{GardenIndex, IndexedDocument, PageId, Reference, ReferenceBlock};
 use crate::journals::JournalDate;
 
 /// How many journals Logseq's Journals view shows when it opens.
@@ -35,6 +35,8 @@ pub struct RecentJournal<'a> {
     /// Each place in another page or journal that names the journal, in path and then
     /// source order.
     pub references: Vec<Reference>,
+    /// The blocks that hold `references`, as Logseq's linked references show them.
+    pub blocks: Vec<ReferenceBlock>,
 }
 
 /// A part of the Journals view, and whether more journals come after it.
@@ -86,11 +88,12 @@ impl GardenIndex {
             Some(_) => PageId::Document(destination.path.clone()),
             None => PageId::Journal(date),
         };
-        let references = self
+        let references: Vec<Reference> = self
             .references(&Subject::Page(page), false)
             .into_iter()
             .filter(|reference| reference.path != destination.path)
             .collect();
+        let blocks = self.reference_blocks(&references);
         RecentJournal {
             date,
             title: document
@@ -99,6 +102,7 @@ impl GardenIndex {
             path: destination.path,
             document,
             references,
+            blocks,
         }
     }
 }
