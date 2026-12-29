@@ -255,15 +255,15 @@ Use "Look at" or "Notice" for a detail the learner needs later. Pair a detail th
 
 Before:
 
-> Back in `lsg.md`, look under `Get started` for the line `{{embed ((23ecf0c0-bef8-45bf-8fa8-26a273de5901))}}`. Right after it, in a dimmer colour, Neovim shows the first line of the block it embeds. The file contains only the id; the server fills in the text so you can read it in place.
+> Back in `lsg.md`, look under `Get started` for the line `{{embed ((23ecf0c0-bef8-45bf-8fa8-26a273de5901))}}`. Under it, Neovim shows the block it embeds. The file contains only the id; the server fills in the block so you can read it in place.
 
 After:
 
-> Back in `lsg.md`, look under `Get started` for the line `{{embed ((23ecf0c0-bef8-45bf-8fa8-26a273de5901))}}`. Right after the closing braces, in grey, you'll see the first line of the block it embeds.
+> Back in `lsg.md`, look under `Get started` for the line `{{embed ((23ecf0c0-bef8-45bf-8fa8-26a273de5901))}}`. Under it, each line of the embedded block sits behind a heavy bar `┃`.
 >
-> ![An embed line in lsg.md with the embedded block's text shown in grey after it](../assets/tutorial-neovim-embed-hint.png)
+> ![An embed line in lsg.md with the embedded block's lines drawn under it behind a heavy bar](../assets/tutorial-neovim-embed-lines.png)
 >
-> That grey text is drawn by the server; the file contains only the id. Try moving your cursor onto it: the cursor skips past it, because it isn't part of the file.
+> logseq-gardener draws those lines; the file contains only the id. Put the cursor on the `{{embed` line and press `j`: the cursor skips the lines behind the bar, because they aren't part of the file.
 
 ### Use a key from an earlier lesson by name, with a link
 
@@ -416,7 +416,7 @@ Store each image in `logseq-gardener-docs/assets/` with a `tutorial-neovim-` pre
 | 3. Read a page in a hover window | `tutorial-neovim-hover.png` | `lsg.md` with the cursor on `[[lsg/How-To/Install-with-mise]]` and the hover window open, showing the title, the count of linking places and the first lines. |
 | 4. Follow a link | `tutorial-neovim-gd-landing.png` | The install page after `gd`, with the file name `lsg___How-To___Install-with-mise.md` visible in the window's title or status line, and the `see-also::` line visible at the top. |
 | 5. Find your way back | `tutorial-neovim-jump-path.svg` | A diagram of the path taken: `lsg.md` → Install with mise → Install a Release Archive, with `gd` arrows forward, `Ctrl-o` arrows back and `Ctrl-i` arrows forward again. A text listing in the style of the book's Listing 10 works too. |
-| 6. Follow an embedded block | `tutorial-neovim-embed-hint.png` | The `{{embed ((…))}}` line with the grey inline text after it. |
+| 6. Follow an embedded block | `tutorial-neovim-embed-lines.png` | The `{{embed ((…))}}` line with the embedded block's lines drawn under it behind the heavy bar `┃`. |
 | 6. Follow an embedded block | `tutorial-neovim-embed-landing.png` | The install page after `gd` on the id, with the cursor on the block that carries `id:: 23ecf0c0-…`. |
 
 ### How to produce them
