@@ -262,22 +262,26 @@ function M.review(client, deck)
   end)
 end
 
--- The deck queries and `All`, with their counts, from the buffer's server.
+-- The deck queries and `All`, with their counts, from the buffer's server, and `here`, the
+-- deck of the `{{cards}}` block at `position` when one is given and the block has one.
 ---@param client vim.lsp.Client
----@param callback fun(decks: {query: string, due: integer, total: integer}[])
-local function decks(client, callback)
-  client:request("workspace/executeCommand", { command = "lsg.cardDecks", arguments = { {} } }, function(err, answer)
+---@param position? table a text document and a position in it
+---@param callback fun(decks: {query: string, due: integer, total: integer}[], here: string?)
+local function decks(client, position, callback)
+  client:request("workspace/executeCommand", { command = "lsg.cardDecks", arguments = { position or {} } }, function(err, answer)
     vim.schedule(function()
       if err then
         vim.notify(err.message, vim.log.levels.WARN)
         return
       end
-      callback(answer.decks or {})
+      local here = answer.here
+      callback(answer.decks or {}, here ~= vim.NIL and here or nil)
     end)
   end)
 end
 
--- `:Lsg cards [deck]` and `<localleader>f`: review the named deck, or pick one first.
+-- `:Lsg cards [deck]` and `<localleader>f`: review the named deck, or the deck of the
+-- `{{cards}}` block under the cursor, as a click on that block does in Logseq, or pick one.
 ---@param deck? string
 ---@param garden_client? vim.lsp.Client the client to ask, such as the start screen's garden client
 function M.open(deck, garden_client)
@@ -289,7 +293,12 @@ function M.open(deck, garden_client)
     M.review(client, deck)
     return
   end
-  decks(client, function(list)
+  local position = not garden_client and vim.lsp.util.make_position_params(0, client.offset_encoding) or nil
+  decks(client, position, function(list, here)
+    if here then
+      M.review(client, here)
+      return
+    end
     vim.ui.select(list, {
       prompt = "Review flashcards",
       format_item = function(item)
