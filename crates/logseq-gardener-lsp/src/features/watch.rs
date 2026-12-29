@@ -12,14 +12,14 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use crossbeam_channel::{Receiver, unbounded};
-use logseq_gardener_sdk::index::{
-    ASSETS_DIRECTORY, CONFIG_PATH, IndexedDocument, NOTE_DIRECTORIES,
-};
+use logseq_gardener_sdk::index::{ASSETS_DIRECTORY, CONFIG_PATH, IndexedDocument};
+use logseq_gardener_sdk::note_folders::NoteFolders;
 use lsp_server::{Request, RequestId};
-use lsp_types::request::{RegisterCapability, Request as _};
+use lsp_types::request::{RegisterCapability, Request as _, UnregisterCapability};
 use lsp_types::{
     ClientCapabilities, DidChangeWatchedFilesParams, DidChangeWatchedFilesRegistrationOptions,
-    FileSystemWatcher, GlobPattern, OneOf, Registration, RegistrationParams, RelativePattern, Uri,
+    FileSystemWatcher, GlobPattern, OneOf, Registration, RegistrationParams, RelativePattern,
+    Unregistration, UnregistrationParams, Uri,
 };
 use notify::{RecursiveMode, Watcher};
 
@@ -59,11 +59,15 @@ impl Watching {
     }
 }
 
-/// Ask the client to watch the garden when it can register that; otherwise start a watcher
-/// in the server. Returns a message for the log when neither works.
+/// The id of the server's registration of `workspace/didChangeWatchedFiles`.
+const REGISTRATION: &str = "lsg-watch-garden";
+
+/// Ask the client to watch the garden's note folders when it can register that; otherwise
+/// start a watcher in the server. Returns a message for the log when neither works.
 pub(crate) fn start(
     capabilities: &ClientCapabilities,
     paths: &Paths,
+    folders: &NoteFolders,
     send: &mut dyn FnMut(Request),
     request: RequestId,
 ) -> (Watching, Option<String>) {
@@ -74,9 +78,9 @@ pub(crate) fn start(
     if client.is_some_and(|files| files.dynamic_registration == Some(true)) {
         let relative = client.is_some_and(|files| files.relative_pattern_support == Some(true));
         let root_uri = path_to_uri(paths.root());
-        let watchers = NOTE_DIRECTORIES
+        let watchers = folders
             .iter()
-            .map(|folder| format!("{folder}/**/*.md"))
+            .map(|folder| format!("{}/**/*.md", slashes(folder)))
             .chain([CONFIG_PATH.to_owned(), format!("{ASSETS_DIRECTORY}/**")])
             .map(|pattern| FileSystemWatcher {
                 glob_pattern: match root_uri.parse::<Uri>() {
@@ -96,7 +100,7 @@ pub(crate) fn start(
         let options = DidChangeWatchedFilesRegistrationOptions { watchers };
         let params = RegistrationParams {
             registrations: vec![Registration {
-                id: "lsg-watch-garden".to_owned(),
+                id: REGISTRATION.to_owned(),
                 method: "workspace/didChangeWatchedFiles".to_owned(),
                 register_options: serde_json::to_value(options).ok(),
             }],
@@ -108,7 +112,7 @@ pub(crate) fn start(
         ));
         return (Watching::Client, None);
     }
-    match watch(paths.resolved_root()) {
+    match watch(paths.resolved_root(), folders) {
         Ok(watching) => (watching, None),
         Err(error) => (
             Watching::Nobody,
@@ -119,9 +123,29 @@ pub(crate) fn start(
     }
 }
 
-/// Watch `pages/`, `journals/` and `assets/` and their subfolders, and `logseq/` for
-/// `config.edn`.
-fn watch(root: &Path) -> notify::Result<Watching> {
+/// Ask the client to stop the watchers [`start`] registered, before registering new ones.
+pub(crate) fn stop(send: &mut dyn FnMut(Request), request: RequestId) {
+    let params = UnregistrationParams {
+        unregisterations: vec![Unregistration {
+            id: REGISTRATION.to_owned(),
+            method: "workspace/didChangeWatchedFiles".to_owned(),
+        }],
+    };
+    send(Request::new(
+        request,
+        UnregisterCapability::METHOD.to_owned(),
+        params,
+    ));
+}
+
+/// A relative path with `/` between its folders, as a glob pattern writes it.
+fn slashes(path: &Path) -> String {
+    path.to_string_lossy().replace('\\', "/")
+}
+
+/// Watch the pages folder, the journals folder and `assets/` and their subfolders, and
+/// `logseq/` for `config.edn`.
+fn watch(root: &Path, folders: &NoteFolders) -> notify::Result<Watching> {
     let (sender, events) = unbounded();
     let mut watcher = GardenWatcher::new(
         move |event| {
@@ -129,7 +153,7 @@ fn watch(root: &Path) -> notify::Result<Watching> {
         },
         notify::Config::default().with_poll_interval(POLL_INTERVAL),
     )?;
-    for folder in NOTE_DIRECTORIES.into_iter().chain([ASSETS_DIRECTORY]) {
+    for folder in folders.iter().chain([Path::new(ASSETS_DIRECTORY)]) {
         let path = root.join(folder);
         if path.is_dir() {
             watcher.watch(&path, RecursiveMode::Recursive)?;
@@ -180,7 +204,12 @@ fn changed(server: &mut Server, paths: BTreeSet<PathBuf>) {
     if paths.contains(Path::new(CONFIG_PATH)) {
         // New settings can change every title, so everything is read again.
         let before = tokens::token_settings(server);
+        let folders = server.index.note_folders().clone();
         server.load("Reading the garden again");
+        if *server.index.note_folders() != folders {
+            // The settings moved the note folders, so the watchers follow them.
+            server.start_watching(true);
+        }
         diagnostics::refresh(server, &[]);
         inlay_hints::refresh(server, None);
         code_lens::refresh(server, None);
@@ -201,9 +230,9 @@ fn changed(server: &mut Server, paths: BTreeSet<PathBuf>) {
         } else if path.extension().is_none_or(|extension| extension != "md")
             && path.components().count() > 1
         {
-            // A folder beneath `pages/` or `journals/` that was created, renamed or deleted,
-            // or a file that is no page. An event for `pages/` or `journals/` itself says
-            // only that an entry was added or removed, and that entry has its own event.
+            // A folder beneath a note folder that was created, renamed or deleted, or a file
+            // that is no page. An event for a note folder itself says only that an entry was
+            // added or removed, and that entry has its own event.
             let result = server.index.refresh_folder(path);
             server.queries.changed_all();
             let beneath = server.index.documents().map(IndexedDocument::path);

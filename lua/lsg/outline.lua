@@ -790,7 +790,8 @@ function M.attach(buf)
   -- because the server may write a template into it.
   local root = garden_root(buf)
   local name = vim.api.nvim_buf_get_name(buf)
-  if root and vim.startswith(name, root .. "/pages/") then
+  local pages = root and require("lsg.title").note_folders(root).pages
+  if root and vim.startswith(name, root .. "/" .. pages .. "/") then
     vim.schedule(function()
       M.seed_bullet(buf)
     end)

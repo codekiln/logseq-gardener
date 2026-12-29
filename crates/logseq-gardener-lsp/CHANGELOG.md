@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.205](https://github.com/codekiln/logseq-gardener/compare/v0.0.204...v0.0.205) - 2026-12-29
+
+### Added
+
+- *(nvim)* search the text of a range of journals (#1684)
+
 ## [0.0.204](https://github.com/codekiln/logseq-gardener/compare/v0.0.203...v0.0.204) - 2026-12-29
 
 ### Added

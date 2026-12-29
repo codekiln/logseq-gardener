@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+#MISE description="Test that release:tag-missing tags an untagged release commit and leaves a tagged version alone"
+#USAGE flag "-h --help" help="Show task help"
+set -euo pipefail
+
+root=$(git rev-parse --show-toplevel)
+cache="${XDG_CACHE_HOME:-$HOME/.cache}"
+mkdir -p "$cache"
+work=$(mktemp -d "$cache/lsg-tag-missing.XXXXXX")
+trap 'rm -rf "$work"' EXIT
+
+fail() { echo "release:tag-missing-test: $1" >&2; exit 1; }
+git init -q --bare "$work/remote.git"
+git init -q -b main "$work/repo"
+cd "$work/repo"
+commit() { git -c user.name=test -c user.email=test@example.com commit -q --allow-empty "$@"; }
+# The shape of the real Cargo.toml: a workspace, the package version, and dependency lines that
+# repeat the version.
+manifest() {
+  printf '[workspace]\nmembers = ["crates/sdk"]\n\n[package]\nname = "demo"\nversion = "%s"\n\n[dependencies]\nsdk = { path = "crates/sdk", version = "%s" }\n%s' "$1" "$1" "${2:-}" > Cargo.toml
+}
+manifest 0.0.1
+git add Cargo.toml && commit -m "feat: start"
+git tag v0.0.1
+manifest 0.0.2
+git add Cargo.toml && commit -m "release: prepare v0.0.2"
+release=$(git rev-parse HEAD)
+# Later merges, whose Prepare release runs started after the release's run was cancelled. One
+# rewrites Cargo.toml without changing the version.
+commit -m "fix: later"
+manifest 0.0.2 $'serde = "1"\n'
+git add Cargo.toml && commit -m "build: add a dependency"
+git push -q "$work/remote.git" main v0.0.1
+
+# Run this checkout's task file in the test repository, with the flag as mise would pass it.
+run() { (cd "$work/repo" && GIT_TOKEN='' usage_remote="$1" "$root/.mise/tasks/release/tag-missing") 2>&1; }
+
+if run "$work/missing.git" >/dev/null; then
+  fail "a remote it cannot read should fail the task"
+fi
+git rev-parse -q --verify refs/tags/v0.0.2 >/dev/null && fail "a remote it cannot read should leave no tag"
+
+run "$work/remote.git" >/dev/null || fail "tagging the release failed"
+tagged=$(git ls-remote "$work/remote.git" 'refs/tags/v0.0.2^{}' | cut -f1)
+[[ "$tagged" == "$release" ]] || fail "expected v0.0.2 on the release commit $release, got '$tagged'"
+
+before=$(git ls-remote --tags "$work/remote.git")
+output=$(run "$work/remote.git")
+[[ "$before" == "$(git ls-remote --tags "$work/remote.git")" && "$output" == *"already tagged"* ]] \
+  || fail "a second run changed the tags: $output"
+echo "release:tag-missing tags a missing release and leaves a tagged one alone"

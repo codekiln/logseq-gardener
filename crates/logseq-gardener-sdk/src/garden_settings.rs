@@ -108,6 +108,9 @@ pub struct GardenSettings {
     /// `:srs/learning-fraction` and `:srs/initial-interval`, which Logseq's flashcard
     /// scheduler reads, checked as Logseq checks them.
     pub srs: crate::card_schedule::SrsSettings,
+    /// `:pages-directory` and `:journals-directory`: the folders that hold the garden's
+    /// pages and journals.
+    pub note_folders: crate::note_folders::NoteFolders,
 }
 
 /// The rows a page's Hierarchy lists, read from `:lsg/hierarchy-rows`.
@@ -164,6 +167,7 @@ impl Default for GardenSettings {
             hierarchy_rows: HierarchyRows::Logseq,
             url_safe_page_names: false,
             srs: crate::card_schedule::SrsSettings::default(),
+            note_folders: crate::note_folders::NoteFolders::default(),
         }
     }
 }
@@ -238,7 +242,8 @@ impl GardenSettings {
                 );
             }
         };
-        let mut diagnostics = Vec::new();
+        let (note_folders, mut diagnostics) = crate::note_folders::NoteFolders::parse(text);
+        settings.note_folders = note_folders;
         let (mut learning_fraction, mut initial_interval) = (None, None);
         for (key, value) in pairs {
             let Form::Atom(key) = key else {
