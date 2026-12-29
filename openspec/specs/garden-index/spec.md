@@ -489,7 +489,7 @@ The index SHALL search a page marked `public:: false`, because Logseq's menu off
 
 ### Requirement: Block candidates
 
-For a block reference, the index SHALL offer each block id that a block writes, with the text of the block Logseq gives the id and the title of its page. When the typed text holds at least three characters, it SHALL also offer each block that writes no id, with its first line and the title of its page, leaving out the block that holds the cursor. A candidate's label SHALL be the block's first line.
+For a block reference, the index SHALL offer each block id that a block writes, with the text of the block Logseq gives the id and the title of its page. When the typed text holds at least three characters, it SHALL also offer each block that writes no id, with its first line and the title of its page. The index SHALL leave out the block that holds the cursor and each of its parent blocks, with an id or without one, as Logseq 0.10.15's `get-matched-blocks` does ([editor.cljs#L1655-L1668](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L1655-L1668)), so a block never refers to itself or to a block that holds it. A candidate's label SHALL be the block's first line.
 
 A block SHALL match when its text holds every word of the typed text, without regard to letter case. A block's text SHALL be every line of the block up to the next bullet or a heading line at the top level, which Logseq reads as a block of its own, without its children, its indentation, its dash and the property lines whose key Logseq 0.10.15 hides: its hidden built-in keys such as `id`, `collapsed` and `heading`, the card scheduling keys and the keys in `:block-hidden-properties`. Logseq's `((` menu searches the same text: `block->index` indexes a block's content after `remove-built-in-properties` takes those keys out ([`search/db.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/search/db.cljs#L23-L35), [`property.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/util/property.cljs#L361-L377)). Each candidate SHALL carry the block's text as lines. A candidate SHALL insert the id followed by `))`.
 
@@ -524,6 +524,11 @@ The page cases of [Logseq parity](https://github.com/codekiln/logseq-gardener/bl
 
 - **WHEN** the typed text after `((` is `apart pear` in the block `- See ((apart pear`
 - **THEN** no candidate is the block `See ((apart pear`
+
+#### Scenario: The parent blocks of the block being typed
+
+- **WHEN** the typed text after `((` is `roof plan` in a block under `Roof plan parent`, which writes an id and sits under `Roof plan outline`, which also writes one, and `Roof plan sibling` and its child `Roof plan nephew` sit beside `Roof plan parent`
+- **THEN** the candidates are `Roof plan sibling` and `Roof plan nephew`, and none is the block being typed, `Roof plan parent` or `Roof plan outline`
 
 #### Scenario: Short typed text
 
