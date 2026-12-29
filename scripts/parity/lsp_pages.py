@@ -132,7 +132,7 @@ def offered(server, uri, titles):
         places = [at for at, item in enumerate(ordered) if item['label'].strip().lower() == key]
         labels = [ordered[at]['label'] for at in places if at < TOP]
         if labels:
-            found[title] = title if title in labels else labels[0]
+            found[title] = title if title.strip() in (label.strip() for label in labels) else labels[0]
         elif places:
             later.add(title)
     server.notify('textDocument/didClose', {'textDocument': {'uri': uri}})
