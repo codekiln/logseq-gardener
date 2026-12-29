@@ -144,7 +144,7 @@ impl GardenIndex {
             .page_links
             .range(prefix.clone()..)
             .take_while(|(key, _)| key.starts_with(&prefix));
-        self.written_names_in(links)
+        self.written_names_in(links.map(|(key, _)| key), &BTreeSet::new())
             .into_iter()
             .filter(|(key, _)| key.starts_with(&prefix) && !listed.contains(key))
             .map(|(_, name)| Row {

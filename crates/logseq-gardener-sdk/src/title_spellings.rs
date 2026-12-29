@@ -300,7 +300,7 @@ fn for_each_property_name(document: &GardenDocument, visit: &mut dyn FnMut(&str)
 /// `property_page` gives the page Logseq makes for a block's property name, such as `author`
 /// for `Author::`, or `None` when the name makes no page; such a page counts as a name the
 /// block writes, ahead of the names in its text, as in Logseq's
-/// [`get-page-ref-names-from-properties`](https://github.com/logseq/logseq/blob/0.10.15/deps/graph-parser/src/logseq/graph_parser/block.cljs#L166-L187).
+/// [`get-page-ref-names-from-properties`](https://github.com/logseq/logseq/blob/0.10.15/deps/graph-parser/src/logseq/graph_parser/block.cljs#L165-L187).
 pub(crate) fn last_spellings(
     document: &GardenDocument,
     wanted: &HashSet<&str>,

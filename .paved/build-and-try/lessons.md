@@ -2,6 +2,13 @@
 
 Each entry records what an agent ran into while building or trying `lsg`, newest first. Add yours at the top, in the pull request you are on, with the headings below. `mise run try:doctor` prints the latest entries.
 
+## 2026-12-28 An nvim:try --lua script that waited on timers passed without running
+
+- **Symptom:** `mise run nvim:try --garden <path> --lua check.lua` exited 0 and printed nothing. The script typed into a page with `vim.defer_fn` and checked blink.cmp's menu later, as `tests/nvim/completion_order.lua` does.
+- **Cause:** The task runs the script with `-c "lua dofile(…)"` followed by `-c "qa!"`. Neovim quits as soon as the script returns, before any timer fires, and exits 0, so the check never ran.
+- **Paved way:** Make a `--lua` script finish its work before it returns: wait with `vim.wait(timeout, condition)`, which runs timers and language-server replies while it waits, and fail with `assert` or `error`, which the task turns into exit 1. Ask the server through `client:request_sync` rather than reading a menu that keys draw. Print what you checked to stderr, so a pass shows evidence.
+- **Link:** [PR #1674 · fix(lsp): spell a page without a file as Logseq keeps it](https://github.com/codekiln/logseq-gardener/pull/1674)
+
 ## 2026-12-27 nvim:first-session stopped at a different step on each run while the computer was busy
 
 - **Symptom:** Three runs of `mise run nvim:first-session` on the same files stopped in three places: `za on a lesson 05 recall answer didn't change the page`, the same message for lesson 07, and `the cursor's line is:` on a lesson 04 answer line where the task expected the `#card` line. `uptime` showed a load average between 20 and 45, from other agent sessions building at the same time.

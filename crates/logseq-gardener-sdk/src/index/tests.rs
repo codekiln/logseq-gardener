@@ -260,8 +260,12 @@ fn counts_property_keys_and_values() {
 fn a_page_without_a_file_takes_the_spelling_logseq_keeps() {
     let garden = Garden::new(&[
         // Logseq reads the journals first, the newest first, then the pages by path.
-        ("journals/2025_01_01.md", "- [[Gadget]]\n"),
-        ("journals/2026_01_01.md", "- [[gadget]]\n"),
+        ("journals/2025_01_01.md", "- [[Gadget]] [[zsh]]\n"),
+        // A longer name refers to its namespace parent too.
+        (
+            "journals/2026_01_01.md",
+            "- [[gadget]] [[Zsh/Init/File]] [[Now/Page]]\n",
+        ),
         // Logseq names a property key's page in lower case.
         ("pages/A.md", "author:: [[Someone]]\n"),
         ("pages/B.md", "- #Author\n"),
@@ -269,6 +273,9 @@ fn a_page_without_a_file_takes_the_spelling_logseq_keeps() {
         ("pages/C.md", "- [[Lever]]\n- [[lever]]\n"),
         // In one block the property key wins.
         ("pages/D.md", "- Uses [[Sprocket]]\n  sprocket:: 1\n"),
+        // A page-valued property value names its page as written.
+        ("pages/E.md", "tags:: [[Pulley]]\n"),
+        ("pages/F.md", "- [[pulley]]\n"),
     ]);
     let mut index = garden.load();
     let spellings = |index: &GardenIndex| -> BTreeMap<String, String> {
@@ -282,6 +289,10 @@ fn a_page_without_a_file_takes_the_spelling_logseq_keeps() {
     for name in ["gadget", "author", "lever", "sprocket"] {
         assert_eq!(found[name], name, "{found:?}");
     }
+    assert_eq!(found["zsh"], "Zsh");
+    assert_eq!(found["pulley"], "Pulley");
+    // Logseq creates `NOW` in every graph, in its own spelling.
+    assert_eq!(found["now"], "NOW");
     // The publisher spells the same pages alike.
     let documents: Vec<_> = index
         .documents()
@@ -300,6 +311,9 @@ fn a_page_without_a_file_takes_the_spelling_logseq_keeps() {
     for name in ["gadget", "author", "lever", "sprocket"] {
         assert_eq!(published[name], name, "{published:?}");
     }
+    assert_eq!(published["zsh"], "Zsh");
+    assert_eq!(published["pulley"], "Pulley");
+    assert_eq!(published["now"], "NOW");
     // An edit that removes the property key gives the page back the tag's spelling.
     index.set_buffer(path("pages/A.md"), "- [[Someone]]\n".to_owned());
     assert_eq!(spellings(&index)["author"], "Author");

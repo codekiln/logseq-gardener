@@ -837,10 +837,11 @@ impl GardenIndex {
             .collect();
         let links = keys
             .into_iter()
-            .filter_map(|key| self.page_links.get_key_value(key));
+            .filter_map(|key| self.page_links.get_key_value(key))
+            .map(|(key, _)| key);
         let mut names: Vec<Name> = Vec::new();
         let mut seen = BTreeSet::new();
-        for (_, name) in self.written_names_in(links) {
+        for (_, name) in self.written_names_in(links, &BTreeSet::new()) {
             let (name, journal) = match self.page_id(&name) {
                 PageId::Journal(date) => (self.journal_title(date), true),
                 PageId::Name(_) if !left_out.contains(&lookup_key(&name)) => (name, false),

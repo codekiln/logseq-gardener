@@ -9,14 +9,32 @@
 
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::ops::Bound;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use super::{GardenIndex, PageId, SourceRange, Target};
 use crate::block_ids::read_order;
 use crate::journals::JournalDate;
-use crate::page_names::{lookup_key, reference_key, remove_boundary_slashes};
+use crate::page_names::{built_in_page_title, lookup_key, reference_key, remove_boundary_slashes};
 use crate::title_spellings::last_spellings;
+
+/// The entries of `map` whose keys start with `prefix`.
+fn under<'m, V>(
+    map: &'m BTreeMap<String, V>,
+    prefix: &'m str,
+) -> impl Iterator<Item = (&'m String, &'m V)> + 'm {
+    map.range::<str, _>((Bound::Included(prefix), Bound::Unbounded))
+        .take_while(move |(name, _)| name.starts_with(prefix))
+}
+
+/// The first `parts` slash-separated parts of `name`.
+fn first_parts(name: &str, parts: usize) -> &str {
+    match name.match_indices('/').nth(parts - 1) {
+        Some((end, _)) => &name[..end],
+        None => name,
+    }
+}
 
 /// A relative path with `/` separators, as [`read_order`] compares them, without copying a
 /// path that has them already.
@@ -57,11 +75,11 @@ impl PartialEq for LinkOnlyCache {
 
 impl GardenIndex {
     /// Each page name that a link, tag or page-valued property value writes, and each
-    /// namespace parent of one, by its lookup key, in the spelling Logseq keeps: that of the
-    /// first document in Logseq's read order that writes it or a property key of that name. A name with a space at either end is left out, as Logseq keeps it apart from
-    /// every page.
+    /// namespace parent of one, by its lookup key, in the spelling Logseq keeps, as
+    /// `link_spelling` gives it. A name with a space at either end is left out, as Logseq
+    /// keeps it apart from every page.
     pub fn written_page_names(&self) -> BTreeMap<String, String> {
-        self.written_names_in(self.page_links.iter())
+        self.written_names_in(self.page_links.keys(), &BTreeSet::new())
     }
 
     /// The written page names that no file answers to: no page title, alias or journal file
@@ -86,18 +104,12 @@ impl GardenIndex {
         if without.is_empty() {
             return self.link_only_pages();
         }
-        let others: BTreeMap<&String, BTreeSet<PathBuf>> = self
+        let keys = self
             .page_links
             .iter()
-            .filter(|(_, writers)| writers.iter().any(|path| without.contains(path)))
-            .map(|(key, writers)| (key, writers.difference(without).cloned().collect()))
-            .collect();
-        let links = self
-            .page_links
-            .iter()
-            .map(|(key, writers)| (key, others.get(key).unwrap_or(writers)))
-            .filter(|(_, writers)| !writers.is_empty());
-        Arc::new(self.link_only_pages_in(self.written_names_in(links)))
+            .filter(|(_, writers)| writers.iter().any(|path| !without.contains(path)))
+            .map(|(key, _)| key);
+        Arc::new(self.link_only_pages_in(self.written_names_in(keys, without)))
     }
 
     fn find_link_only_pages(&self) -> Vec<LinkOnlyPage> {
@@ -165,81 +177,83 @@ impl GardenIndex {
             .collect()
     }
 
-    /// The spelling Logseq gives the page name `key` that the documents `writers` write,
-    /// without the slashes Logseq drops from its ends. As Logseq does, the first of them in
-    /// Logseq's read order ([`crate::block_ids::read_order`]) spells the name, and so does a
-    /// document that writes a property key whose page is `key`, such as `author::` for
-    /// `author`: Logseq names that page with the key in lower case. Within a document that
-    /// writes the name in several spellings, the spelling Logseq's parser keeps wins
-    /// ([`crate::title_spellings::last_spellings`]). `None` for a name with a space at either
-    /// end, which Logseq keeps apart from every page title.
-    pub(super) fn link_spelling<'a>(
-        &self,
-        key: &str,
-        writers: impl IntoIterator<Item = &'a PathBuf>,
-    ) -> Option<String> {
+    /// The spelling Logseq gives the page name `key`, without the slashes Logseq drops from
+    /// its ends, leaving out what the documents `without` write. As Logseq does, the first
+    /// document in Logseq's read order ([`crate::block_ids::read_order`]) that refers to the
+    /// page spells it. A document refers to the page when it writes the name, a longer name
+    /// under it, such as `Zsh/Init/File` for `zsh`, or a property key whose page it is, such
+    /// as `author::` for `author`: Logseq names that page with the key in lower case. Within a
+    /// document that writes the name in several spellings, the spelling Logseq's parser keeps
+    /// wins ([`crate::title_spellings::last_spellings`]). `None` when no document refers to
+    /// the page, and for a name with a space at either end, which Logseq keeps apart from
+    /// every page title. A page Logseq creates in every graph, such as `NOW`, keeps Logseq's
+    /// spelling.
+    pub(super) fn link_spelling(&self, key: &str, without: &BTreeSet<PathBuf>) -> Option<String> {
+        let child = format!("{key}/");
         let by_property = self
             .property_writers
             .get(key)
             .filter(|_| self.property_key_page(key).as_deref() == Some(key));
-        let earlier = |a: &&PathBuf, b: &&PathBuf| read_order(&order_key(a), &order_key(b));
-        let linked_first: Option<&Path> = writers.into_iter().min_by(earlier).map(PathBuf::as_path);
-        let property_first: Option<&Path> = by_property
-            .and_then(|paths| paths.iter().min_by(earlier))
-            .map(PathBuf::as_path);
-        let first = match (linked_first, property_first) {
-            (Some(a), Some(b)) if read_order(&order_key(b), &order_key(a)).is_lt() => b,
-            (Some(a), _) => a,
-            (None, b) => b?,
-        };
+        let first = self
+            .page_links
+            .get(key)
+            .into_iter()
+            .chain(under(&self.page_links, &child).map(|(_, writers)| writers))
+            .chain(by_property)
+            .flatten()
+            .filter(|path| !without.contains(*path))
+            .min_by(|a, b| read_order(&order_key(a), &order_key(b)))?;
         let document = self.documents.get(first)?;
-        let linked = document.page_spellings.get(key);
-        let property = by_property.is_some_and(|paths| paths.contains(first));
-        match (linked, property) {
-            (None, false) => None,
-            (None, true) => Some(key.to_owned()),
-            (Some(spelling), false) if !document.respelled.contains(key) => Some(spelling.clone()),
-            (Some(spelling), _) => {
-                last_spellings(&document.document, &HashSet::from([key]), &|name| {
-                    self.property_key_page(name)
-                })
-                .remove(key)
-                .or_else(|| Some(spelling.clone()))
-            }
+        // Logseq creates its own pages, such as `NOW`, before it reads any file.
+        if let Some(title) = built_in_page_title(key) {
+            return Some(title.to_owned());
         }
+        // The spellings the document gives the page, and whether it writes one name in
+        // several spellings.
+        let depth = key.matches('/').count() + 1;
+        let mut spellings: BTreeSet<&str> = BTreeSet::new();
+        let mut several = false;
+        if let Some(spelling) = document.page_spellings.get(key) {
+            spellings.insert(spelling);
+            several |= document.respelled.contains(key);
+        }
+        for (name, spelling) in under(&document.page_spellings, &child) {
+            spellings.insert(first_parts(spelling, depth));
+            several |= document.respelled.contains(name);
+        }
+        if by_property.is_some_and(|paths| paths.contains(first)) {
+            spellings.insert(key);
+        }
+        let only = spellings.first().map(|spelling| (*spelling).to_owned());
+        if spellings.len() == 1 && !several {
+            return only;
+        }
+        let property_page = |name: &str| self.property_key_page(name);
+        last_spellings(&document.document, &HashSet::from([key]), &property_page)
+            .remove(key)
+            .or(only)
     }
 
-    /// The names of [`Self::written_page_names`] that the given entries of `page_links` write.
+    /// The names of [`Self::written_page_names`] among the page names `keys` and their
+    /// namespace parents, leaving out what the documents `without` write.
     pub(super) fn written_names_in<'a>(
         &self,
-        links: impl Iterator<Item = (&'a String, &'a BTreeSet<PathBuf>)>,
+        keys: impl Iterator<Item = &'a String>,
+        without: &BTreeSet<PathBuf>,
     ) -> BTreeMap<String, String> {
         let mut found = BTreeMap::new();
-        for (key, writers) in links {
-            if found.contains_key(key) {
-                continue;
-            }
-            let Some(spelling) = self.link_spelling(key, writers) else {
-                continue;
-            };
-            // An ASCII key lower-cases each part of the spelling to the same bytes, so a part's
-            // key is the start of the whole key.
-            let ascii = spelling.is_ascii() && key.len() == spelling.len();
-            let ends = spelling.match_indices('/').map(|(end, _)| end);
-            for end in ends.chain([spelling.len()]) {
-                let part = &spelling[..end];
-                if part.trim().is_empty() {
+        let mut tried = HashSet::new();
+        for key in keys {
+            // Lower-casing keeps each slash, so a parent's key is the start of the key. A
+            // space before a slash stays in the parent's name, as in Logseq.
+            let ends = key.match_indices('/').map(|(end, _)| end);
+            for end in ends.chain([key.len()]) {
+                let part = &key[..end];
+                if part.trim().is_empty() || !tried.insert(part) {
                     continue;
                 }
-                if ascii {
-                    if !found.contains_key(&key[..end]) {
-                        found.insert(key[..end].to_owned(), part.to_owned());
-                    }
-                } else {
-                    // A space before a slash stays in the parent's name, as in Logseq.
-                    found
-                        .entry(reference_key(part))
-                        .or_insert_with(|| part.to_owned());
+                if let Some(spelling) = self.link_spelling(part, without) {
+                    found.insert(part.to_owned(), spelling);
                 }
             }
         }
@@ -306,13 +320,16 @@ impl GardenIndex {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeMap;
     use std::path::Path;
 
     use super::GardenIndex;
+    use crate::page_names::reference_key;
     use crate::reference_only;
 
-    /// The publisher's reference-only pages of a garden that publishes every file, by key.
-    fn published_keys(index: &GardenIndex) -> Vec<String> {
+    /// The publisher's reference-only pages of a garden that publishes every file, by key,
+    /// with their titles. With `property_pages`, the property keys make pages too.
+    fn published(index: &GardenIndex, property_pages: bool) -> BTreeMap<String, String> {
         let documents: Vec<_> = index
             .documents
             .values()
@@ -328,28 +345,51 @@ mod tests {
             },
             &index.journal_formats,
             &[],
-            &|_| None,
+            &|key| {
+                property_pages
+                    .then(|| index.property_key_page(key))
+                    .flatten()
+            },
         )
         .into_iter()
-        .map(|name| name.key)
+        .map(|name| (name.key, name.title))
         .collect()
+    }
+
+    /// The language server's link-only pages, by key, with their names.
+    fn link_only(index: &GardenIndex) -> BTreeMap<String, String> {
+        index
+            .link_only_pages()
+            .iter()
+            .map(|page| (reference_key(&page.name), page.name.clone()))
+            .collect()
+    }
+
+    /// The pages the language server and the publisher both list, spelled differently.
+    fn spelled_apart(index: &GardenIndex) -> Vec<(String, String)> {
+        let titles = published(index, true);
+        link_only(index)
+            .into_iter()
+            .filter_map(|(key, name)| {
+                let title = titles.get(&key)?;
+                (*title != name).then(|| (name, title.clone()))
+            })
+            .collect()
     }
 
     #[test]
     fn the_language_server_and_the_publisher_agree_on_link_only_pages() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/lsp-garden");
         let index = GardenIndex::load(root).unwrap();
-        let link_only: Vec<String> = index
-            .link_only_pages()
-            .iter()
-            .map(|page| crate::page_names::reference_key(&page.name))
-            .collect();
+        let link_only: Vec<String> = link_only(&index).into_keys().collect();
         assert!(
             link_only.contains(&"fruit/quince".to_owned()),
             "{link_only:?}"
         );
         assert!(link_only.contains(&"sweet".to_owned()), "{link_only:?}");
-        assert_eq!(link_only, published_keys(&index));
+        let published: Vec<String> = published(&index, false).into_keys().collect();
+        assert_eq!(link_only, published);
+        assert_eq!(spelled_apart(&index), Vec::<(String, String)>::new());
     }
 
     /// The same agreement on a real garden: `LSG_AGREEMENT_GARDEN=<garden> cargo test --release
@@ -360,13 +400,9 @@ mod tests {
         let root =
             std::env::var("LSG_AGREEMENT_GARDEN").expect("LSG_AGREEMENT_GARDEN names a garden");
         let index = GardenIndex::load(root).unwrap();
-        let link_only: std::collections::BTreeSet<String> = index
-            .link_only_pages()
-            .iter()
-            .map(|page| crate::page_names::reference_key(&page.name))
-            .collect();
+        let link_only: std::collections::BTreeSet<String> = link_only(&index).into_keys().collect();
         let published: std::collections::BTreeSet<String> =
-            published_keys(&index).into_iter().collect();
+            published(&index, false).into_keys().collect();
         let only_server: Vec<_> = link_only.difference(&published).take(20).collect();
         let only_publisher: Vec<_> = published.difference(&link_only).take(20).collect();
         assert!(
@@ -375,5 +411,7 @@ mod tests {
             link_only.len(),
             published.len()
         );
+        let apart = spelled_apart(&index);
+        assert!(apart.is_empty(), "spelled apart: {apart:?}");
     }
 }
