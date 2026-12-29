@@ -16,7 +16,7 @@ fn main() {
         queries.changed(Path::new(&page));
         let document = index.document(Path::new(&page)).unwrap();
         let started = Instant::now();
-        let views = index.query_views(&mut queries, document, today);
+        let views = index.query_views(&mut queries, document, today, 0);
         println!(
             "round {round}: {} queries in {:?}",
             views.len(),

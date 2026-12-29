@@ -3,6 +3,11 @@
 -- title of their page, or the matching pages. `lsg lsp` lays out the lines with its `lsg/queries`
 -- request; the plugin draws them as virtual lines, which the cursor skips and nothing writes to the
 -- file. `<CR>` on the query's line picks a result and opens its page at the result's line.
+--
+-- A query Logseq shows as a table, such as one whose block has `query-table:: true`, gets the
+-- table's lines, its columns lined up by `lsg lsp`. The keys under `<localleader>q` switch a query
+-- between a list and a table, sort its table and choose its columns; `lsg lsp` writes the
+-- properties Logseq writes for each with its `lsg.queryTable` command.
 local M = {}
 
 M.ns = vim.api.nvim_create_namespace("lsg.query")
@@ -36,6 +41,9 @@ local groups = {
   empty = "LsgQueryFrame",
   failed = "DiagnosticWarn",
   more = "LsgQueryFrame",
+  header = "LsgQueryTitle",
+  rule = "LsgQueryFrame",
+  row = "LsgQuery",
 }
 
 -- Scroll each window whose cursor is on the query's last line just enough to show the lines under
@@ -239,9 +247,11 @@ function M.follow()
     if item.kind == "page" then
       page = item.text
     end
-    -- A result's first line, or a page a query for pages matches; not a breadcrumb, a page's
-    -- title above its blocks or a child of a result.
-    if item.uri and item.prefix == "┃ • " and (item.kind == "text" or item.kind == "page") then
+    -- A result's first line, a page a query for pages matches, or a row of a table; not a
+    -- breadcrumb, a page's title above its blocks or a child of a result.
+    if item.uri and item.kind == "row" then
+      items[#items + 1] = { uri = item.uri, line = item.line, label = item.text }
+    elseif item.uri and item.prefix == "┃ • " and (item.kind == "text" or item.kind == "page") then
       local label = item.kind == "page" and item.text or ((page and page .. " › " or "") .. item.text)
       items[#items + 1] = { uri = item.uri, line = item.line, label = label }
     end
@@ -259,6 +269,126 @@ function M.follow()
       open(item)
     end
   end)
+end
+
+-- The query whose block holds line `row`, counted from 0, as the last answer gives it: from the
+-- block's first line to the query's last.
+---@param buf integer
+---@param row integer
+function M.around(buf, row)
+  for _, query in ipairs(answers[buf] or {}) do
+    local block = query.block or { start = query.position.line, ["end"] = query["end"].line }
+    if row >= math.min(block.start, query.position.line) and row <= math.max(block["end"], query["end"].line) then
+      return query
+    end
+  end
+end
+
+-- The query at the cursor and the client that changes it, or nil after a warning.
+local function query_here()
+  local buf = vim.api.nvim_get_current_buf()
+  local client = require("lsg.server").client(buf)
+  if not client then
+    vim.notify("lsg lsp is not attached to this buffer. Open a page of a Logseq graph.", vim.log.levels.WARN)
+    return
+  end
+  if not require("lsg.server").offers(client, "lsg.queryTable") then
+    vim.notify("The running lsg lacks lsg.queryTable. Update lsg to use this command.", vim.log.levels.WARN)
+    return
+  end
+  local query = M.around(buf, vim.api.nvim_win_get_cursor(0)[1] - 1)
+  if not query then
+    vim.notify("Put the cursor on a block with a {{query}} or #+BEGIN_QUERY.", vim.log.levels.WARN)
+    return
+  end
+  return buf, client, query
+end
+
+-- Ask `lsg lsp` to change the table of the query at the cursor. The server shows why it can't.
+local function change(buf, client, argument)
+  local params = vim.lsp.util.make_position_params(0, client.offset_encoding)
+  argument.textDocument = params.textDocument
+  argument.position = params.position
+  client:request("workspace/executeCommand", { command = "lsg.queryTable", arguments = { argument } }, function() end, buf)
+end
+
+-- Switch the query at the cursor between a list and a table, as the switch beside a query's count
+-- does in Logseq. Writes `query-table::`.
+function M.switch_table()
+  local buf, client, query = query_here()
+  if not buf then
+    return
+  end
+  if not query.switch then
+    vim.notify("This query always shows as a table or always as a list.", vim.log.levels.WARN)
+    return
+  end
+  change(buf, client, { change = "switch" })
+end
+
+-- Sort the table of the query at the cursor by `column`, or by a column you pick, as a click on a
+-- column's title does in Logseq: a second time sorts the other way. Writes `query-sort-by::` and
+-- `query-sort-desc::`.
+---@param column? string
+function M.sort(column)
+  local buf, client, query = query_here()
+  if not buf then
+    return
+  end
+  if column then
+    return change(buf, client, { change = "sort", column = column })
+  end
+  if not query.table or #query.columns == 0 then
+    vim.notify("This query shows a list. Switch it to a table first.", vim.log.levels.WARN)
+    return
+  end
+  vim.ui.select(query.columns, {
+    prompt = "Sort by",
+    format_item = function(item)
+      if item == query.sortBy then
+        return item .. (query.descending and "  ↓ (choose again for ↑)" or "  ↑ (choose again for ↓)")
+      end
+      return item
+    end,
+  }, function(item)
+    if item then
+      change(buf, client, { change = "sort", column = item })
+    end
+  end)
+end
+
+-- Show or hide `column` in the table of the query at the cursor, or pick one to show or hide, as
+-- Logseq's settings dialog for a query does. Writes `query-properties::`.
+---@param column? string
+function M.properties(column)
+  local buf, client, query = query_here()
+  if not buf then
+    return
+  end
+  local shown = {}
+  for _, name in ipairs(query.columns) do
+    shown[name] = true
+  end
+  if column then
+    return change(buf, client, { change = "column", column = column, shown = not shown[column] })
+  end
+  vim.ui.select(query.keys, {
+    prompt = "Show or hide a column",
+    format_item = function(item)
+      return (shown[item] and "[x] " or "[ ] ") .. item
+    end,
+  }, function(item)
+    if item then
+      change(buf, client, { change = "column", column = item, shown = not shown[item] })
+    end
+  end)
+end
+
+-- The columns of the query at the cursor, for completing `:Lsg query sort` and `properties`.
+---@param all boolean every column the results offer, not only the ones shown
+function M.column_names(all)
+  local query = M.around(vim.api.nvim_get_current_buf(), vim.api.nvim_win_get_cursor(0)[1] - 1)
+  return query and (all and query.keys or query.columns) or {}
 end
 
 -- Show or hide the results in every buffer.

@@ -106,6 +106,12 @@ M.defaults = {
     -- Enter on a query's line picks one of its results and opens its page there, as a click on a
     -- result does in Logseq. Elsewhere Enter moves down a line, as in Vim.
     query_results = "<CR>",
+    -- q for query, on the block of a `{{query}}` or `#+BEGIN_QUERY`: t switches its results between
+    -- a table and a list, s sorts the table by a column, and p chooses the columns, which Logseq
+    -- keeps in `query-properties::`.
+    query_table = "<localleader>qt",
+    query_sort = "<localleader>qs",
+    query_properties = "<localleader>qp",
     -- R for rows: the page names that start the rows of LazyVim's pickers and the quickfix list.
     toggle_picker_names = "<leader>uR",
     -- W for whitespace: an empty line between blocks, as Logseq spaces them apart.
