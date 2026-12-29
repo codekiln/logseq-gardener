@@ -9,11 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.227](https://github.com/codekiln/logseq-gardener/compare/v0.0.226...v0.0.227) - 2026-12-29
 
-### Added
-
-- *(nvim)* show a query's results as a table with Logseq's columns and sort (#1837)
-- *(query)* run (between created-at …) as Logseq 0.10.15 does (#1745) (#1823)
-- *(nvim)* show linked images in Logseq pages (#1416) (#1829)
+- Added tables for query results: a query whose block has `query-table:: true`, and a query for pages, show Logseq's columns and sort under the query (#1837)
+- Added `\qt` to switch a query between a table and a list, `\qs` to sort its table by a column, and `\qp` to show or hide a column, each writing the property Logseq writes (#1837)
+- Added linked images such as `![photo](../assets/photo.png)`, drawn under their links in a Logseq page and in the Journals view, through snacks.nvim's image module, in a terminal that draws images (#1829)
+- Added the `images` option to turn that off, and an images check in `:checkhealth lsg` (#1829)
+- Fixed `gr` showing an "unsupported" warning on a query with `(between created-at …)` or `(between last-modified-at …)`: it now matches what Logseq 0.10.15 matches, which is no block (#1823)
+- Fixed a published page showing `Query failed:` for `(between created-at …)`: the query box is now empty, as on Logseq's published site (#1823)
 
 ## [0.0.226](https://github.com/codekiln/logseq-gardener/compare/v0.0.225...v0.0.226) - 2026-12-29
 
