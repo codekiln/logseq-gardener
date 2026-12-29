@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>lsg live view prototype</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; margin: 0 auto; max-width: 48em; padding: 1em; }
+  header { color: #666; font-size: 0.85em; margin-bottom: 1em; }
+  .b { position: relative; padding-left: 1em; }
+  .b::before { content: "•"; position: absolute; left: 0; color: #888; }
+  .c { color: #666; padding-left: 1em; }
+  .m { font-size: 0.8em; font-weight: 600; color: #a35d00; }
+  .done .t, .canceled .t, .cancelled .t { text-decoration: line-through; opacity: 0.6; }
+  .ref { color: #1a5fb4; }
+  .t[contenteditable] { outline: 1px solid #1a5fb4; font-family: ui-monospace, monospace; }
+</style>
+</head>
+<body>
+<header id="status">Waiting for Neovim…</header>
+<main id="page"></main>
+<script>
+const page = document.getElementById("page");
+const status = document.getElementById("status");
+let current = null;   // the last message drawn
+let waiting = null;   // a message that arrived while a block was being edited
+const now = () => performance.timeOrigin + performance.now();
+
+function draw(message, received) {
+  current = message;
+  page.innerHTML = message.html;
+  status.textContent = `${decodeURIComponent(message.uri.split("/").pop())} · version ${message.version}`;
+  requestAnimationFrame(() => {
+    fetch("/drawn", { method: "POST", body: JSON.stringify({
+      uri: message.uri, version: message.version,
+      proxy_received_ms: message.proxy_received_ms, proxy_sent_ms: message.proxy_sent_ms,
+      browser_received_ms: received, drawn_ms: now(), bytes: message.html.length,
+    }) });
+  });
+}
+
+new EventSource("/events").onmessage = (event) => {
+  const received = now();
+  const message = JSON.parse(event.data);
+  if (page.querySelector("[contenteditable]")) { waiting = [message, received]; return; }
+  draw(message, received);
+};
+
+page.addEventListener("click", (event) => {
+  const text = event.target.closest(".t");
+  if (!text || text.isContentEditable) return;
+  const block = text.closest(".b");
+  block.querySelector(".m")?.remove();
+  text.textContent = block.dataset.raw;
+  text.contentEditable = "plaintext-only";
+  text.focus();
+});
+
+page.addEventListener("keydown", (event) => {
+  if (event.key === "Enter" && event.target.isContentEditable) { event.preventDefault(); event.target.blur(); }
+  if (event.key === "Escape" && event.target.isContentEditable) { event.target.textContent = event.target.closest(".b").dataset.raw; event.target.blur(); }
+});
+
+page.addEventListener("focusout", (event) => {
+  const text = event.target;
+  if (!text.isContentEditable) return;
+  const block = text.closest(".b");
+  text.removeAttribute("contenteditable");
+  if (text.textContent !== block.dataset.raw) {
+    fetch("/edit", { method: "POST", body: JSON.stringify({
+      uri: current.uri, version: current.version, line: Number(block.dataset.line),
+      text: text.textContent, sent_ms: now(),
+    }) });
+  }
+  if (waiting) { const [m, r] = waiting; waiting = null; draw(m, r); }
+  else draw(current, now());
+});
+</script>
+</body>
+</html>
