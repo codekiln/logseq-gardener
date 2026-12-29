@@ -192,7 +192,7 @@ The task SHALL record the export's log in the run directory. It SHALL list the f
 
 On both sides the task SHALL read the browser's rendered text of the page's blocks, without the page properties box and without Logseq's reference-count badge, and compare the words, ignoring letter case and punctuation and counting repeats. It SHALL read the rows of each build's page properties box as key and value and compare them.
 
-The task SHALL write a JSON report and a Markdown summary into a new directory `target/parity/<UTC time>/`, naming for each page the words only one build shows, the property rows only one build shows, and a page that did not load. It SHALL list the Logseq pages with blocks that the `lsg` build does not publish. It SHALL exit 1 when any page differs and leave the garden's files unchanged.
+The task SHALL write a JSON report and a Markdown summary into a new directory `.try/parity/<UTC time>/`, naming for each page the words only one build shows, the property rows only one build shows, and a page that did not load. It SHALL list the Logseq pages with blocks that the `lsg` build does not publish. It SHALL exit 1 when any page differs and leave the garden's files unchanged.
 
 #### Scenario: Same words in both builds
 - **WHEN** a page's blocks show the same words in both builds

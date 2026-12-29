@@ -19,17 +19,29 @@ jobs:
     if: vars.RELEASE_ENABLED == 'true' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-
       - id: app-token
         name: Create release app token
         uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3.2.0
         with:
           app-id: ${{ secrets.RELEASE_APP_ID }}
           private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+
+      # First, so a release pull request whose bullets this run is about to update can't merge
+      # while the run works: https://github.com/codekiln/logseq-gardener/issues/1717
+      - name: Turn off auto-merge for open release pull requests
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: |
+          gh pr list --repo "$GITHUB_REPOSITORY" --state open --json number,headRefName,autoMergeRequest \
+            --jq '.[] | select((.headRefName | startswith("release-plz-")) and .autoMergeRequest != null) | .number' |
+            while read -r number; do
+              gh pr merge "$number" --repo "$GITHUB_REPOSITORY" --disable-auto
+            done
+
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
 
       - uses: jdx/mise-action@e6a8b3978addb5a52f2b4cd9d91eafa7f0ab959d # v4
         with:
@@ -59,8 +71,17 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: mise run release:write-changelog --pr "${{ steps.prepare.outputs.pr-number }}"
 
+      # Only when main has not moved since this run started. When it has, the run for the newer
+      # commit is queued behind this one; it adds the newer bullets and turns auto-merge on.
       - name: Enable squash auto-merge for the release pull request
         if: steps.prepare.outputs.pr-number != ''
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
-        run: gh pr merge "${{ steps.prepare.outputs.pr-number }}" --auto --squash --delete-branch
+          PR_NUMBER: ${{ steps.prepare.outputs.pr-number }}
+        run: |
+          main=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          if [ "$main" != "$GITHUB_SHA" ]; then
+            echo "::notice::main moved to $main after this run started at $GITHUB_SHA; the run for the newer commit turns auto-merge on"
+            exit 0
+          fi
+          gh pr merge "$PR_NUMBER" --auto --squash --delete-branch
