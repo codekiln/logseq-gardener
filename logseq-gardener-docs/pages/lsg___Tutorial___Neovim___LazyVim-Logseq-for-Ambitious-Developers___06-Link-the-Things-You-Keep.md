@@ -20,6 +20,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				  │ - Nest this under it
 				  - Keep a long thought in one block, even when it runs past the right edge of
 				    the window
+				  - Write the next thought in the Journals view
 				  ```
 			- If today's journal has other blocks too, that's fine: this lesson adds its blocks at the end.
 			- If your screen shows something else, quit with `:qa` (Vim) and open the two windows again:

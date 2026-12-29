@@ -193,6 +193,7 @@ pub fn load_garden_timed(
         hidden: garden_config::hidden_patterns(root),
         checkout: Checkout::read(root, &folders),
         folders: &folders,
+        notes: true,
     };
     let mut files = Vec::new();
     walk.directory(root, "", &mut files)?;
@@ -271,6 +272,33 @@ impl Garden {
         });
         removed
     }
+}
+
+/// The Markdown files outside the note folders that [`load_garden`] reads, as paths relative
+/// to `root`, sorted: each `.md` file Logseq reads from the graph folder, apart from those a
+/// fresh checkout of the garden's repository would not hold.
+///
+/// Logseq 0.10.15 reads every Markdown file beneath the graph folder except dot-paths,
+/// `node_modules`, its own backup folders and `:hidden` entries (`get-files` in
+/// `deps/common/src/logseq/common/graph.cljs` and `remove-hidden-files` in
+/// `src/main/frontend/handler/repo.cljs`), so its pages and `[[` menu include these files.
+pub fn outside_note_files(
+    root: impl AsRef<Path>,
+    folders: &NoteFolders,
+) -> Result<Vec<PathBuf>, GardenLoadError> {
+    let root = root.as_ref();
+    let walk = Walk {
+        root,
+        hidden: garden_config::hidden_patterns(root),
+        checkout: Checkout::read(root, folders),
+        folders,
+        notes: false,
+    };
+    let mut files = Vec::new();
+    walk.directory(root, "", &mut files)?;
+    let mut paths: Vec<PathBuf> = files.into_iter().map(|(path, _)| path).collect();
+    paths.sort();
+    Ok(paths)
 }
 
 /// Folders Logseq keeps its own backups and history in.
@@ -353,6 +381,8 @@ struct Walk<'a> {
     hidden: Vec<String>,
     checkout: Option<Checkout>,
     folders: &'a NoteFolders,
+    /// Whether to read the note folders.
+    notes: bool,
 }
 
 impl Walk<'_> {
@@ -392,7 +422,8 @@ impl Walk<'_> {
                 // A note folder, and a folder that holds one, such as `notes` for
                 // `notes/pages`, escape the git filter, so it cannot skip a note folder.
                 let keep = in_notes || self.folders.iter().any(|f| f.starts_with(child_path));
-                if LOGSEQ_INTERNAL.contains(&child.as_str())
+                if (!self.notes && (in_notes || self.folders.iter().any(|f| f == child_path)))
+                    || LOGSEQ_INTERNAL.contains(&child.as_str())
                     // Every file beneath the folder starts with `/<folder>/`.
                     || self.hidden(&format!("{child}/"))
                     || (!keep
@@ -406,6 +437,7 @@ impl Walk<'_> {
                 self.directory(&path, &child, files)?;
             } else if file_type.is_file() {
                 if path.extension().is_none_or(|extension| extension != "md")
+                    || (in_notes && !self.notes)
                     || self.hidden(&child)
                     || (!in_notes
                         && self

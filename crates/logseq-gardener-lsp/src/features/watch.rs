@@ -62,12 +62,15 @@ impl Watching {
 /// The id of the server's registration of `workspace/didChangeWatchedFiles`.
 const REGISTRATION: &str = "lsg-watch-garden";
 
-/// Ask the client to watch the garden's note folders when it can register that; otherwise
-/// start a watcher in the server. Returns a message for the log when neither works.
+/// Ask the client to watch the garden's Markdown files when it can register that; otherwise
+/// start a watcher in the server, which also watches `outside`, the folders relative to the
+/// root that hold a Markdown file outside the note folders. Returns a message for the log
+/// when neither works.
 pub(crate) fn start(
     capabilities: &ClientCapabilities,
     paths: &Paths,
     folders: &NoteFolders,
+    outside: &BTreeSet<PathBuf>,
     send: &mut dyn FnMut(Request),
     request: RequestId,
 ) -> (Watching, Option<String>) {
@@ -78,10 +81,11 @@ pub(crate) fn start(
     if client.is_some_and(|files| files.dynamic_registration == Some(true)) {
         let relative = client.is_some_and(|files| files.relative_pattern_support == Some(true));
         let root_uri = path_to_uri(paths.root());
-        let watchers = folders
-            .iter()
-            .map(|folder| format!("{}/**/*.md", slashes(folder)))
-            .chain([CONFIG_PATH.to_owned(), format!("{ASSETS_DIRECTORY}/**")])
+        // Logseq reads Markdown files from every folder, so `**/*.md` covers the note
+        // folders too; [`changed`] passes over the files the index does not hold.
+        let watchers = ["**/*.md".to_owned(), CONFIG_PATH.to_owned()]
+            .into_iter()
+            .chain([format!("{ASSETS_DIRECTORY}/**")])
             .map(|pattern| FileSystemWatcher {
                 glob_pattern: match root_uri.parse::<Uri>() {
                     Ok(base) if relative => GlobPattern::Relative(RelativePattern {
@@ -112,7 +116,7 @@ pub(crate) fn start(
         ));
         return (Watching::Client, None);
     }
-    match watch(paths.resolved_root(), folders) {
+    match watch(paths.resolved_root(), folders, outside) {
         Ok(watching) => (watching, None),
         Err(error) => (
             Watching::Nobody,
@@ -138,14 +142,15 @@ pub(crate) fn stop(send: &mut dyn FnMut(Request), request: RequestId) {
     ));
 }
 
-/// A relative path with `/` between its folders, as a glob pattern writes it.
-fn slashes(path: &Path) -> String {
-    path.to_string_lossy().replace('\\', "/")
-}
-
-/// Watch the pages folder, the journals folder and `assets/` and their subfolders, and
-/// `logseq/` for `config.edn`.
-fn watch(root: &Path, folders: &NoteFolders) -> notify::Result<Watching> {
+/// Watch the pages folder, the journals folder and `assets/` and their subfolders,
+/// `logseq/` for `config.edn`, and the root and each folder of `outside` without their
+/// subfolders. A new folder elsewhere, beneath a folder that is not the root, is noticed when
+/// the server starts again.
+fn watch(
+    root: &Path,
+    folders: &NoteFolders,
+    outside: &BTreeSet<PathBuf>,
+) -> notify::Result<Watching> {
     let (sender, events) = unbounded();
     let mut watcher = GardenWatcher::new(
         move |event| {
@@ -161,6 +166,17 @@ fn watch(root: &Path, folders: &NoteFolders) -> notify::Result<Watching> {
     }
     if let Some(folder) = root.join(CONFIG_PATH).parent() {
         watcher.watch(folder, RecursiveMode::NonRecursive)?;
+    }
+    watcher.watch(root, RecursiveMode::NonRecursive)?;
+    for folder in outside {
+        let path = root.join(folder);
+        let covered = folders
+            .iter()
+            .chain([Path::new(ASSETS_DIRECTORY)])
+            .any(|name| folder.starts_with(name));
+        if !covered && !folder.as_os_str().is_empty() && path.is_dir() {
+            watcher.watch(&path, RecursiveMode::NonRecursive)?;
+        }
     }
     Ok(Watching::Server {
         _watcher: watcher,
@@ -197,9 +213,16 @@ pub(crate) fn server_event(server: &mut Server, first: notify::Result<notify::Ev
 /// absolute paths that were created, changed or deleted. A path beneath `assets/` changes
 /// only the diagnostics of the documents that link to it.
 fn changed(server: &mut Server, paths: BTreeSet<PathBuf>) {
+    // Logseq reads nothing beneath a folder or file whose name starts with a dot, such as
+    // `.git`.
     let paths: BTreeSet<PathBuf> = paths
         .iter()
         .filter_map(|path| server.paths.relative(path))
+        .filter(|path| {
+            !path
+                .components()
+                .any(|part| part.as_os_str().as_encoded_bytes().starts_with(b"."))
+        })
         .collect();
     if paths.contains(Path::new(CONFIG_PATH)) {
         // New settings can change every title, so everything is read again.
@@ -216,23 +239,32 @@ fn changed(server: &mut Server, paths: BTreeSet<PathBuf>) {
         tokens::refresh(server, &before);
         return;
     }
+    // A Markdown file outside the note folders that the index does not hold yet may be new;
+    // listing them again tells whether git ignores it.
+    let folders = server.index.note_folders().clone();
+    let markdown = |path: &Path| path.extension().is_some_and(|extension| extension == "md");
+    if paths
+        .iter()
+        .any(|path| markdown(path) && !folders.holds(path) && !server.index.holds(path))
+        && let Err(error) = server.index.refresh_outside()
+    {
+        server.log(&format!("cannot read {error}"));
+    }
     // The documents whose text may have changed.
     let mut documents = Vec::new();
     for path in &paths {
-        if path.starts_with(ASSETS_DIRECTORY) {
-            // The index reads no asset file. The diagnostics below ask again which linked
-            // files exist.
+        if path.starts_with(ASSETS_DIRECTORY) && !markdown(path) {
+            // The index reads no asset file but Markdown. The diagnostics below ask again
+            // which linked files exist.
             continue;
         }
         let result = if server.index.holds(path) {
             documents.push(path.clone());
             server.index.refresh_file(path)
-        } else if path.extension().is_none_or(|extension| extension != "md")
-            && path.components().count() > 1
-        {
-            // A folder beneath a note folder that was created, renamed or deleted, or a file
-            // that is no page. An event for a note folder itself says only that an entry was
-            // added or removed, and that entry has its own event.
+        } else if !markdown(path) && (path.components().count() > 1 || !folders.holds(path)) {
+            // A folder that was created, renamed or deleted, or a file that is no page. An
+            // event for a note folder itself says only that an entry was added or removed,
+            // and that entry has its own event.
             let result = server.index.refresh_folder(path);
             server.queries.changed_all();
             let beneath = server.index.documents().map(IndexedDocument::path);
