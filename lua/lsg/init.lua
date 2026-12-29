@@ -85,6 +85,8 @@ M.defaults = {
     toggle_picker_names = "<leader>uR",
     -- W for whitespace: an empty line between blocks, as Logseq spaces them apart.
     toggle_block_gaps = "<leader>uW",
+    -- O for outline, as in `iO`: document mode hides the outline's bullets, as Logseq's `t d` does.
+    toggle_document_mode = "<leader>uO",
     image = "<localleader>i",
     cards = "<localleader>f",
     -- v: view the page in a browser.
@@ -105,6 +107,10 @@ M.defaults = {
   -- Draw an empty line above each block, as Logseq's own view spaces its blocks apart. The lines
   -- are virtual: the cursor skips them and the file doesn't change.
   block_gaps = false,
+  -- Logseq's document mode: hide each block's `- ` bullet, so a page reads as prose. The line
+  -- under the cursor and a closed fold keep their bullets, and the file doesn't change. Needs
+  -- `conceallevel` 1 or more, which LazyVim sets to 2.
+  document_mode = false,
   -- Show the count of pages under a namespace page on its first line, and, on a line above each
   -- block that other blocks reference, how many blocks reference it.
   codelens = true,
@@ -224,6 +230,7 @@ function M.setup(opts)
         require("lsg.display").attach(client, args.buf, M.config)
         require("lsg.embed").attach(client, args.buf)
         require("lsg.gaps").attach(args.buf)
+        require("lsg.document").attach(args.buf)
         require("lsg.format").attach(client, args.buf, M.config)
         require("lsg.winbar").attach(client, args.buf)
         require("lsg.picker").attach(client, args.buf)
