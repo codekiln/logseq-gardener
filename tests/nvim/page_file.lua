@@ -1,6 +1,6 @@
 -- `\o`, `\O` and `\yf` with the plugin's defaults, on a copy of the LSP fixture garden: open the
 -- page's file in its app, show it in its folder and copy its path, warn `No file found` for a page
--- with no file, and in the Journals view act on the journal under the cursor. Run by
+-- with no file, and in the Journals view act on the journal or linked reference under the cursor. Run by
 -- `mise run lsp:nvim-check`.
 local function fail(message)
   io.stderr:write("error: " .. message .. "\n")
@@ -122,6 +122,47 @@ if not opened[1] or real(opened[1][2]) ~= journal then
   fail(":Lsg open in the Journals view opened " .. vim.inspect(opened))
 end
 say(":Lsg open in the Journals view opened the journal under the cursor")
+
+-- A linked reference from pages/Recipes.md: the page that holds it.
+local recipes = garden .. "/pages/Recipes.md"
+local on_reference = false
+for line = 1, vim.api.nvim_buf_line_count(view) do
+  vim.api.nvim_win_set_cursor(0, { line, 0 })
+  local file = require("lsg.journals").file_at(view)
+  if file and real(file) == recipes then
+    on_reference = true
+    break
+  end
+end
+if not on_reference then
+  fail("no line of the Journals view gave the linked reference in pages/Recipes.md")
+end
+opened = {}
+vim.cmd("Lsg open")
+if not opened[1] or real(opened[1][2]) ~= recipes then
+  fail(":Lsg open on a linked reference opened " .. vim.inspect(opened))
+end
+say(":Lsg open on a linked reference in the Journals view opened pages/Recipes.md")
+
+-- A line that opens nothing, such as the line between two journals, names no page.
+local empty
+for line = 1, vim.api.nvim_buf_line_count(view) do
+  vim.api.nvim_win_set_cursor(0, { line, 0 })
+  if not require("lsg.journals").place_under_cursor(view) then
+    empty = line
+    break
+  end
+end
+if empty then
+  opened, warnings = {}, {}
+  vim.cmd("Lsg open")
+  if #opened > 0 or warnings[1] ~= "No page under the cursor" then
+    fail(("line %d of the Journals view opened %s and warned %s"):format(empty, vim.inspect(opened), vim.inspect(warnings)))
+  end
+  say(":Lsg open on a line of the Journals view that opens nothing warned No page under the cursor")
+else
+  fail("every line of the Journals view opens a page; the test needs a line that opens nothing")
+end
 
 vim.notify = notify
 vim.cmd("qall!")

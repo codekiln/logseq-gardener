@@ -24,9 +24,9 @@ Logseq 0.10.15 has three commands that act on the current page's file: open it i
 - **Keys:** `\o`, o for open, and `\O`, the bigger open, the folder around the file. `\yf`, y for copy and f for file, sits in the copy group beside `\yp` for the page name. Logseq's `mod+d` chords have no mnemonic to keep, and none of these keys is taken in `lsg` or LazyVim.
 - **Commands:** `:Lsg open`, `:Lsg open folder` and `:Lsg path`, beside `:Lsg name`.
 - **In the plugin, not the server:** the buffer already knows its file, and the actions run system programs, so a server command would add a round trip and nothing else. The keys need no server command.
-- **Journals view:** the journal under the cursor, through the place the view already finds for `<CR>`. A journal there with no file warns `No file found`.
+- **Journals view:** the page that `<CR>` would open from the line under the cursor: its journal, or on a linked reference the page that holds it, as Logseq falls back to the page of the block being edited. A journal there with no file warns `No file found`, and a line that opens nothing, such as a heading, warns `No page under the cursor`.
 
 ## Risks / Trade-offs
 
-- [`vim.ui.open` needs Neovim 0.10] → `lsg` already requires 0.10 or later.
+- [`vim.ui.open` needs Neovim 0.10] → `lsg` already requires 0.12 or later.
 - [A buffer whose file was deleted] → the action checks the file on disk and warns `No file found`, as Logseq does for a page with no file.

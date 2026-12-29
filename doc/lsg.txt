@@ -442,7 +442,8 @@ https://codekiln.github.io/logseq-gardener/lsg/Keymap/
 	Shows the page's file in its folder, as Logseq's `mod+d mod+i` does:
 	Finder on macOS and File Explorer on Windows select the file, and
 	elsewhere your file manager opens the folder. In the journals view it
-	shows the journal under the cursor. `:Lsg open folder` does the same.
+	shows the journal under the cursor, or on a linked reference the page
+	that holds it. `:Lsg open folder` does the same.
 	Remember it: the bigger Open, the folder around the file.
 	Name in |lsg-option-keys|: `open_folder`.
 
@@ -450,7 +451,8 @@ https://codekiln.github.io/logseq-gardener/lsg/Keymap/
 \o
 	Opens the page's file in the app your system uses for Markdown files,
 	as Logseq's `mod+d mod+a` does. In the journals view it opens the
-	journal under the cursor. `:Lsg open` does the same.
+	journal under the cursor, or on a linked reference the page that holds
+	it. `:Lsg open` does the same.
 	Remember it: open.
 	Name in |lsg-option-keys|: `open_file`.
 
@@ -535,7 +537,8 @@ https://codekiln.github.io/logseq-gardener/lsg/Keymap/
 \yf
 	Copies the full path of the page's file, as Logseq's copy file path
 	command does. In the journals view it copies the path of the journal
-	under the cursor. `:Lsg path` does the same.
+	under the cursor, or on a linked reference of the page that holds it.
+	`:Lsg path` does the same.
 	Remember it: yank file.
 	Name in |lsg-option-keys|: `path`.
 

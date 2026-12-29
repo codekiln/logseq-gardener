@@ -416,13 +416,19 @@ local function place_at(bufnr, line)
   end
 end
 
+-- The place of the line under the cursor in the Journals view `bufnr`, shown in the current window,
+-- or nil on a line that opens nothing, such as a heading or a blank line.
+---@param bufnr integer
+function M.place_under_cursor(bufnr)
+  return views[bufnr] and place_at(bufnr, vim.api.nvim_win_get_cursor(0)[1]) or nil
+end
+
 -- The file of the line under the cursor in the Journals view: its journal's file, or for a linked
 -- reference the referencing page's file. Nil off the view, or on a journal with no file.
 ---@param bufnr integer
 ---@return string?
 function M.file_at(bufnr)
-  local view = views[bufnr]
-  local place = view and place_at(bufnr, vim.api.nvim_win_get_cursor(0)[1])
+  local place = M.place_under_cursor(bufnr)
   if not place or (place.journal and not place.journal.exists and not place.uri) then
     return nil
   end

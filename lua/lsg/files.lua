@@ -6,15 +6,20 @@
 -- https://github.com/folke/snacks.nvim/blob/f0b53692ff/lua/snacks/explorer/actions.lua#L120-L141
 local M = {}
 
--- The page's file in `bufnr`, or in the Journals view the file of the line under the cursor. Nil,
--- after a `No file found` warning, when the page has no file on disk, as Logseq warns.
----@param bufnr? integer
+-- The page's file in the current buffer, or in the Journals view the file of the line under the
+-- cursor: its journal's, or on a linked reference the referencing page's. Nil, after a warning,
+-- when there is none: `No file found` for a page with no file on disk, as Logseq warns.
 ---@return string?
-function M.file(bufnr)
-  bufnr = bufnr or vim.api.nvim_get_current_buf()
+function M.file()
+  local bufnr = vim.api.nvim_get_current_buf()
   local path
   if vim.startswith(vim.api.nvim_buf_get_name(bufnr), "lsg://journals") then
-    path = require("lsg.journals").file_at(bufnr)
+    local journals = require("lsg.journals")
+    if not journals.place_under_cursor(bufnr) then
+      vim.notify("No page under the cursor", vim.log.levels.WARN)
+      return nil
+    end
+    path = journals.file_at(bufnr)
   elseif vim.bo[bufnr].buftype == "" then
     local name = vim.api.nvim_buf_get_name(bufnr)
     path = name ~= "" and vim.fn.fnamemodify(name, ":p") or nil
@@ -52,7 +57,9 @@ function M.reveal()
   if vim.fn.has("mac") == 1 then
     argv = { "open", "-R", path }
   elseif vim.fn.has("win32") == 1 then
-    argv = { "explorer.exe", "/select," .. path }
+    -- `/select,` as its own argument, so a path with a space is quoted on its own, and with
+    -- backslashes, which `/select,` needs even when 'shellslash' is set.
+    argv = { "explorer.exe", "/select,", (path:gsub("/", "\\")) }
   end
   if not argv then
     open(vim.fn.fnamemodify(path, ":h"))
@@ -71,7 +78,9 @@ function M.copy_path()
     return
   end
   vim.fn.setreg('"', path, "c")
-  pcall(vim.fn.setreg, "+", path, "c")
+  if vim.fn.has("clipboard") == 1 then
+    pcall(vim.fn.setreg, "+", path, "c")
+  end
   vim.notify(("Copied %s"):format(path), vim.log.levels.INFO)
 end
 

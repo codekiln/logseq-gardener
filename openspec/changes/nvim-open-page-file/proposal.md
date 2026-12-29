@@ -7,7 +7,7 @@ In Logseq Desktop 0.10.15, `mod+d mod+a` opens the current page's file in the ap
 - Add `:Lsg open`, on `\o`, which opens the page's file in the app the system uses for it.
 - Add `:Lsg open folder`, on `\O`, which shows the file in its folder in the system's file manager.
 - Add `:Lsg path`, on `\yf`, which copies the file's full path, beside `\yp` that copies the page's name.
-- In the Journals view, each acts on the journal under the cursor.
+- In the Journals view, each acts on the journal under the cursor, or on a linked reference the page that holds it.
 - Update the Keyboard Shortcuts audit row, the cheat sheet and `:help lsg`.
 
 ## Capabilities
