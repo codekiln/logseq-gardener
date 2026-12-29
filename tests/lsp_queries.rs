@@ -29,6 +29,9 @@ const TEXT: &str = "\
 	  {:query [:find (pull ?b [*]) :where [?b :block/marker \"TODO\"]]}
 	  #+END_QUERY
 	- #+BEGIN_QUERY
+	  {:query [:find (pull ?b [*]) :where (not [?b :block/marker \"DONE\"])]}
+	  #+END_QUERY
+	- #+BEGIN_QUERY
 	  {:query (and [[Fruit/Pear]]}
 	  #+END_QUERY
 	- #+BEGIN_QUERY
@@ -283,11 +286,30 @@ fn a_datalog_query_block_lists_the_start_of_each_page_it_matches() {
 }
 
 #[test]
+fn a_datalog_query_block_over_blocks_lists_each_blocks_first_line() {
+    let garden = garden();
+    let mut client = Client::start(&garden, Options::default());
+    assert_eq!(
+        places(
+            &mut client,
+            &garden,
+            "{:query [:find (pull ?b [*]) :where [?b :block/marker",
+            3
+        ),
+        [(
+            "journals/2026_01_02.md".to_owned(),
+            "- TODO buy more [[fruit/apple]]".to_owned()
+        )]
+    );
+    assert_eq!(client.shutdown().code(), Some(0));
+}
+
+#[test]
 fn a_datalog_query_outside_the_subset_or_a_map_that_does_not_read_answers_with_an_error() {
     let garden = garden();
     let mut client = Client::start(&garden, Options::default());
     for (needle, says) in [
-        ("[:find (pull ?b", "(:block/marker)"),
+        ("{:query [:find (pull ?b [*]) :where (not", "(not)"),
         ("{:query (and [[Fruit", "lsg lsp could not run the query"),
     ] {
         let error = request(&mut client, &garden, needle, 3).unwrap_err();

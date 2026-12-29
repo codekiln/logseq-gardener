@@ -2545,16 +2545,23 @@ fn the_scheduled_list_looks_as_far_ahead_as_the_settings_say() {
     assert_eq!(scheduled(&garden.load(), "2026-12-28").len(), 1);
 }
 
-/// The NOW and NEXT lists of `today`, each block as its list's name and its title.
-fn now_next(index: &GardenIndex, today: &str) -> Vec<(&'static str, String)> {
-    let today = crate::journals::DateFormat::parse("yyyy-MM-dd")
-        .unwrap()
-        .read(today)
-        .unwrap();
-    index
-        .now_and_next(today)
+/// The NOW and NEXT lists of `today` in a garden without a config, which gets Logseq's
+/// template queries: each block as its list's name and its title.
+fn now_next(garden: &Garden, today: &str) -> Vec<(&'static str, String)> {
+    garden.delete(CONFIG_PATH);
+    journal_queries(&garden.load(), today)
         .into_iter()
-        .map(|task| (task.list.name(), task.title.to_owned()))
+        .flat_map(|(title, outcome)| {
+            let list = if title.ends_with("NOW") {
+                "NOW"
+            } else {
+                "NEXT"
+            };
+            outcome
+                .expect("the template's queries run")
+                .into_iter()
+                .map(move |text| (list, text))
+        })
         .collect()
 }
 
@@ -2569,7 +2576,7 @@ fn the_now_list_holds_tasks_in_progress_on_the_last_two_weeks_of_journals() {
     ]);
     let s = |list: &'static str, text: &str| (list, text.to_owned());
     assert_eq!(
-        now_next(&garden.load(), "2026-12-28"),
+        now_next(&garden, "2026-12-28"),
         [
             s("NOW", "NOW [#A] Urgent"),
             s("NOW", "DOING [#B] Review"),
@@ -2591,7 +2598,7 @@ fn the_next_list_holds_tasks_to_do_on_the_coming_weeks_journals() {
     ]);
     let s = |list: &'static str, text: &str| (list, text.to_owned());
     assert_eq!(
-        now_next(&garden.load(), "2026-12-28"),
+        now_next(&garden, "2026-12-28"),
         [
             s("NEXT", "TODO Buy milk"),
             s("NEXT", "NOW Soon"),
@@ -2610,7 +2617,7 @@ fn the_now_list_leaves_a_task_inside_a_listed_task_to_its_parent() {
     // Logseq leaves out a block whose direct parent is listed, so the grandchild of a listed
     // block whose own parent is left out stays out too: its parent is in the result.
     assert_eq!(
-        now_next(&garden.load(), "2026-12-28"),
+        now_next(&garden, "2026-12-28"),
         [
             s("NOW", "NOW Parent"),
             s("NOW", "NOW Under notes"),
@@ -2720,6 +2727,7 @@ fn a_graphs_own_default_queries_run_in_config_order() {
 "#,
         ),
         ("pages/Work.md", "- WAITING Reply\n- See [[Work]]\n"),
+        ("pages/Other.md", "- DOING Review\n"),
         (
             "pages/Plan.md",
             "type:: project\n\n- LATER Write [[Work]]\n",
@@ -2748,22 +2756,37 @@ fn a_graphs_own_default_queries_run_in_config_order() {
         ])
     );
     assert_eq!(found[2].1, Ok(vec!["LATER Write [[Work]]".to_owned()]));
-    assert_eq!(found[3].1, Err("it uses :block/marker".to_owned()));
+    assert_eq!(found[3].1, Ok(vec!["DOING Review".to_owned()]));
     assert_eq!(found[4].1, Ok(vec!["Plan".to_owned()]));
     assert_eq!(found[5].1, Err("it doesn't read: unclosed (".to_owned()));
 }
 
 #[test]
-fn a_changed_now_query_is_not_run_as_the_shipped_one() {
+fn a_changed_now_query_runs_as_written() {
     let changed = TEMPLATE_DEFAULT_QUERIES.replacen(":14d", ":30d", 1);
     let garden = Garden::new(&[
         (CONFIG_PATH, changed.as_str()),
         ("journals/2026_12_28.md", "- NOW Draft\n"),
+        ("journals/2026_12_01.md", "- NOW Older\n"),
+        ("journals/2026_11_27.md", "- NOW Too old\n"),
     ]);
     let found = journal_queries(&garden.load(), "2026-12-28");
     assert_eq!(found[0].0, "🔨 NOW");
-    assert!(found[0].1.is_err(), "{:?}", found[0].1);
+    assert_eq!(
+        found[0].1,
+        Ok(vec!["NOW Older".to_owned(), "NOW Draft".to_owned()])
+    );
     assert_eq!(found[1].1, Ok(vec![]));
+}
+
+#[test]
+fn a_default_query_lsg_cannot_run_yet_names_the_form() {
+    let garden = Garden::new(&[(
+        CONFIG_PATH,
+        r#"{:default-queries {:journals [{:title "Open" :query [:find (pull ?b [*]) :where (or [?b :block/marker "TODO"] [?b :block/marker "DOING"])]}]}}"#,
+    )]);
+    let found = journal_queries(&garden.load(), "2026-12-28");
+    assert_eq!(found, [("Open".to_owned(), Err("it uses or".to_owned()))]);
 }
 
 #[test]

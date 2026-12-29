@@ -649,7 +649,8 @@ pub struct AdvancedQuery {
     pub remove_block_children: bool,
     pub table_view: Option<bool>,
     pub breadcrumb_show: Option<bool>,
-    pub inputs: bool,
+    /// The `:inputs` form, read but not yet resolved.
+    pub inputs: Option<crate::query_form::Form>,
     pub rules: bool,
     pub view: Option<Result<Script, QueryError>>,
     pub result_transform: Option<Result<Script, QueryError>>,
@@ -890,7 +891,7 @@ pub fn parse_advanced(
         remove_block_children: true,
         table_view: None,
         breadcrumb_show: None,
-        inputs: false,
+        inputs: None,
         rules: false,
         view: None,
         result_transform: None,
@@ -945,7 +946,10 @@ pub fn parse_advanced(
             "remove-block-children?" => query.remove_block_children = truthy(value),
             "table-view?" => query.table_view = Some(truthy(value)),
             "breadcrumb-show?" => query.breadcrumb_show = Some(truthy(value)),
-            "inputs" => query.inputs = true,
+            "inputs" => {
+                let (start, end) = spans.get(position).copied().unwrap_or((0, 0));
+                query.inputs = Some(read_form(&text[start..end], start)?);
+            }
             "rules" => query.rules = true,
             "view" => query.view = Some(function(position)),
             "result-transform" => query.result_transform = Some(function(position)),
@@ -1597,6 +1601,25 @@ impl<'a, K: Ord + Clone> QueryGraph<'a, K> {
             .map_or("", |fact| fact.text)
     }
 
+    fn fact(&self, id: BlockId) -> Option<&BlockFacts<'a>> {
+        self.facts.get(id.document)?.get(id.block)
+    }
+
+    /// A block's task marker in upper case, for the Datalog `:block/marker`.
+    pub fn block_marker(&self, id: BlockId) -> Option<&str> {
+        self.fact(id)?.marker.as_deref()
+    }
+
+    /// A block's priority letter in upper case, for the Datalog `:block/priority`.
+    pub fn block_priority(&self, id: BlockId) -> Option<&str> {
+        self.fact(id)?.priority.as_deref()
+    }
+
+    /// The block's parent as Logseq reads it, for leaving out a listed block's children.
+    pub fn block_parent(&self, id: BlockId) -> Option<BlockId> {
+        self.parent(id)
+    }
+
     /// Evaluate a simple query. A query whose clauses all return pages returns pages.
     pub fn evaluate(&self, query: &SimpleQuery, options: &EvaluateOptions) -> QueryResults<K> {
         let Some(clause) = &query.clause else {
@@ -1875,18 +1898,25 @@ mod tests {
         let AdvancedBody::Datalog(datalog) = &query.query else {
             panic!()
         };
-        // Blocks are outside the subset: the form is named, with its offset.
-        let error = datalog.as_ref().as_ref().unwrap_err();
+        // A query over blocks is in the subset; `or` is not, and is named with its offset.
         assert_eq!(
-            error.kind,
-            QueryErrorKind::Unsupported(":block/marker".into())
+            datalog.as_ref().as_ref().unwrap().block_attribute(),
+            Some(":block/marker")
         );
-        assert_eq!(
-            error.offset,
-            "{:title \"NOW\" :query [:find (pull ?b [*]) :where [?b ".len()
-        );
+        let source = "{:query [:find (pull ?b [*]) :where (or [?b :block/marker \"TODO\"])]}";
+        let Err(error) = parse_advanced(source, today(), &formats)
+            .map(|map| map.query)
+            .and_then(|body| match body {
+                AdvancedBody::Datalog(datalog) => *datalog,
+                _ => panic!(),
+            })
+        else {
+            panic!()
+        };
+        assert_eq!(error.kind, QueryErrorKind::Unsupported("or".into()));
+        assert_eq!(error.offset, source.find("or ").unwrap());
         assert_eq!(query.title, Some(QueryTitle::Text("NOW".into())));
-        assert!(query.inputs && matches!(query.result_transform, Some(Ok(_))));
+        assert!(query.inputs.is_some() && matches!(query.result_transform, Some(Ok(_))));
         assert_eq!(query.group_by_page, Some(false));
         let query = parse_advanced(
             "{:query \"(task TODO)\" :remove-block-children? false}",

@@ -1,0 +1,320 @@
+//! A Datalog `:query` over the garden's pages and blocks, for a query block and for the
+//! journal default queries.
+//!
+//! The blocks come from the same [`QueryGraph`] the simple query language reads, so a
+//! block's marker, priority, properties and references mean the same in both languages.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
+use std::rc::Rc;
+
+use super::queries::{QueryFailure, QueryIndex, QueryMatches, page_of};
+use super::{GardenIndex, PageId, Reference, SourceRange};
+use crate::garden::GardenDocument;
+use crate::journals::JournalDate;
+use crate::query::{AdvancedQuery, QueryGraph, leading_properties};
+use crate::query_advanced::{Shown, run_datalog};
+use crate::query_datalog::{DatalogSource, InputContext};
+use crate::query_page::{PageRecord, Row};
+use crate::references::BlockId;
+
+/// A page the query can name: a titled document, or a page a block names that has no file.
+struct Page {
+    id: PageId,
+    row: Rc<Row>,
+    journal: Option<JournalDate>,
+}
+
+/// The garden as the Datalog engine reads it. Pages are in lower-case name order, blocks in
+/// path order and then source order.
+struct GardenSource<'a> {
+    graph: &'a QueryGraph<'a, PageId>,
+    index: &'a crate::references::ReferenceIndex<PageId>,
+    pages: Vec<Page>,
+    page_numbers: BTreeMap<PageId, usize>,
+    blocks: Vec<BlockId>,
+    block_numbers: BTreeMap<BlockId, usize>,
+}
+
+impl GardenSource<'_> {
+    fn page_numbers_of<'p>(&self, pages: impl IntoIterator<Item = &'p PageId>) -> Vec<usize> {
+        pages
+            .into_iter()
+            .filter_map(|page| self.page_numbers.get(page).copied())
+            .collect()
+    }
+}
+
+impl DatalogSource for GardenSource<'_> {
+    fn page_count(&self) -> usize {
+        self.pages.len()
+    }
+
+    fn page_row(&self, page: usize) -> Rc<Row> {
+        self.pages[page].row.clone()
+    }
+
+    fn journal_day(&self, page: usize) -> Option<JournalDate> {
+        self.pages[page].journal
+    }
+
+    fn block_count(&self) -> usize {
+        self.blocks.len()
+    }
+
+    fn block_page(&self, block: usize) -> usize {
+        self.page_numbers[self.index.page(self.blocks[block])]
+    }
+
+    fn block_parent(&self, block: usize) -> Option<usize> {
+        let parent = self.graph.block_parent(self.blocks[block])?;
+        self.block_numbers.get(&parent).copied()
+    }
+
+    fn block_marker(&self, block: usize) -> Option<&str> {
+        self.graph.block_marker(self.blocks[block])
+    }
+
+    fn block_priority(&self, block: usize) -> Option<&str> {
+        self.graph.block_priority(self.blocks[block])
+    }
+
+    fn block_content(&self, block: usize) -> String {
+        content(self.graph.block_text(self.blocks[block]))
+    }
+
+    fn block_refs(&self, block: usize) -> Vec<usize> {
+        let id = self.blocks[block];
+        self.page_numbers_of(&self.index.expanded_refs(id.document)[id.block])
+    }
+
+    fn block_path_refs(&self, block: usize) -> Vec<usize> {
+        self.page_numbers_of(&self.index.path_refs(self.blocks[block]))
+    }
+
+    fn block_properties(&self, block: usize) -> Vec<(String, String)> {
+        self.graph.block_properties(self.blocks[block]).to_vec()
+    }
+}
+
+/// A block's own text as Logseq's `:block/content` holds it: the bullet and the indentation
+/// of the block's lines taken off.
+fn content(text: &str) -> String {
+    let mut lines = text.lines();
+    let Some(first) = lines.next() else {
+        return String::new();
+    };
+    let indent = first.len() - first.trim_start().len();
+    let first = first.trim_start();
+    let first = first
+        .strip_prefix("- ")
+        .or_else(|| first.strip_prefix('-'))
+        .unwrap_or(first);
+    let mut out = first.to_owned();
+    for line in lines {
+        let rest = line
+            .get(indent..)
+            .filter(|_| line.is_char_boundary(indent))
+            .unwrap_or(line.trim_start());
+        let rest = rest
+            .strip_prefix("  ")
+            .unwrap_or(rest.trim_start_matches('\t'));
+        out.push('\n');
+        out.push_str(rest);
+    }
+    out.trim_end().to_owned()
+}
+
+impl GardenIndex {
+    /// What a Datalog `:query` matches over the garden's pages and blocks, after its
+    /// `:result-transform`, in the order the transform leaves them. `place` is the document
+    /// and offset where the query block starts, which gives the query's own block and its
+    /// page; a default query has none. Pages answer with the start of their file, blocks
+    /// with their first line.
+    pub(super) fn datalog_matches(
+        &self,
+        queries: &mut QueryIndex,
+        map: &AdvancedQuery,
+        place: Option<(&Path, usize)>,
+        today: JournalDate,
+    ) -> Result<QueryMatches, QueryFailure> {
+        let formats = self.journal_formats();
+        self.refresh_queries(queries);
+        let index = queries.index.as_ref().expect("refreshed above");
+        let resolve = |name: &str| self.query_page(name);
+        let sources: BTreeMap<PageId, &GardenDocument> = self
+            .documents
+            .values()
+            .map(|document| (page_of(document.path()), &document.document))
+            .collect();
+        let journals: BTreeMap<PageId, JournalDate> = self
+            .documents
+            .values()
+            .filter_map(|document| Some((page_of(document.path()), document.journal?)))
+            .collect();
+        let graph = QueryGraph::new(index, &sources, &journals, &resolve, formats, today);
+
+        // Every titled document, and every page a block names, as records first.
+        let mut records: Vec<(PageId, PageRecord, Option<JournalDate>)> = Vec::new();
+        let mut seen: BTreeSet<PageId> = BTreeSet::new();
+        for document in self.documents.values() {
+            let Some(title) = &document.title else {
+                continue;
+            };
+            let id = page_of(document.path());
+            seen.insert(id.clone());
+            records.push((
+                id,
+                PageRecord {
+                    key: String::new(),
+                    original_name: title.clone(),
+                    properties: leading_properties(&document.document),
+                },
+                document.journal,
+            ));
+        }
+        for document in 0..index.contributions().len() {
+            for refs in index.expanded_refs(document) {
+                for page in refs {
+                    if !seen.insert(page.clone()) {
+                        continue;
+                    }
+                    let (name, journal) = match page {
+                        PageId::Name(key) => (key.clone(), None),
+                        PageId::Journal(date) => (formats.title.format(*date), Some(*date)),
+                        _ => continue,
+                    };
+                    records.push((
+                        page.clone(),
+                        PageRecord {
+                            key: String::new(),
+                            original_name: name,
+                            properties: Vec::new(),
+                        },
+                        journal,
+                    ));
+                }
+            }
+        }
+        records.sort_by_cached_key(|(_, record, _)| record.original_name.to_lowercase());
+        let pages: Vec<Page> = records
+            .into_iter()
+            .enumerate()
+            .map(|(position, (id, record, journal))| Page {
+                id,
+                row: Rc::new(Row::new(position, &record)),
+                journal,
+            })
+            .collect();
+        let page_numbers = pages
+            .iter()
+            .enumerate()
+            .map(|(position, page)| (page.id.clone(), position))
+            .collect();
+
+        let mut blocks: Vec<BlockId> = index
+            .contributions()
+            .iter()
+            .enumerate()
+            .filter(|(_, contribution)| matches!(contribution.page, PageId::Document(_)))
+            .flat_map(|(document, contribution)| {
+                (0..contribution.blocks.len()).map(move |block| BlockId { document, block })
+            })
+            .collect();
+        blocks.sort_by_key(|id| (index.page(*id).clone(), id.block));
+        let block_numbers = blocks
+            .iter()
+            .enumerate()
+            .map(|(position, id)| (*id, position))
+            .collect();
+        let source = GardenSource {
+            graph: &graph,
+            index,
+            pages,
+            page_numbers,
+            blocks,
+            block_numbers,
+        };
+
+        let own_block = place.and_then(|(path, start)| {
+            index
+                .blocks_of(&page_of(path))
+                .into_iter()
+                .filter(|id| {
+                    index
+                        .block(*id)
+                        .anchor
+                        .is_some_and(|anchor| anchor <= start)
+                })
+                .max_by_key(|id| index.block(*id).anchor)
+                .and_then(|id| source.block_numbers.get(&id).copied())
+        });
+        let page_name = |path: &Path| {
+            self.documents
+                .get(path)
+                .and_then(|document| document.title.as_ref())
+                .map(|title| title.to_lowercase())
+        };
+        let context = InputContext {
+            today,
+            query_page: place.and_then(|(path, _)| page_name(path)),
+            current_page: place
+                .and_then(|(path, _)| page_name(path))
+                .or_else(|| Some(formats.title.format(today).to_lowercase())),
+        };
+        let result = run_datalog(map, &source, &context, own_block)
+            .map_err(|failure| QueryFailure::Datalog(failure.message))?;
+
+        let blocks_first = matches!(result.shown.first(), Some(Shown::Block(_)));
+        let mut references = Vec::new();
+        for shown in result.shown {
+            match (shown, blocks_first) {
+                (Shown::Page(page), false) => {
+                    if let PageId::Document(path) = &source.pages[page].id {
+                        references.push(Reference {
+                            path: path.clone(),
+                            range: SourceRange::new(0, 0),
+                        });
+                    }
+                }
+                (Shown::Block(block), true) => {
+                    let id = source.blocks[block];
+                    let PageId::Document(path) = index.page(id) else {
+                        continue;
+                    };
+                    let Some(document) = self.documents.get(path) else {
+                        continue;
+                    };
+                    let text = document.source();
+                    let start = index.block(id).anchor.unwrap_or(0);
+                    let end = text[start..].find('\n').map_or(text.len(), |at| start + at);
+                    references.push(Reference {
+                        path: path.clone(),
+                        range: SourceRange::new(start, end),
+                    });
+                }
+                _ => {}
+            }
+        }
+        Ok(if blocks_first {
+            QueryMatches::Blocks(references)
+        } else {
+            QueryMatches::Pages(references)
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::content;
+
+    #[test]
+    fn content_drops_the_bullet_and_the_indentation() {
+        assert_eq!(content("- TODO Write\n"), "TODO Write");
+        assert_eq!(
+            content("\t- NOW Plan\n\t  id:: 1\n\t  more\n"),
+            "NOW Plan\nid:: 1\nmore"
+        );
+        assert_eq!(content("    - a\n      b\n"), "a\nb");
+    }
+}

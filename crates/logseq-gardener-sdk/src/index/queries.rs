@@ -14,11 +14,9 @@ use super::{GardenIndex, IndexedDocument, PageId, Reference, SourceRange};
 use crate::garden::GardenDocument;
 use crate::journals::JournalDate;
 use crate::query::{
-    AdvancedBody, AdvancedQuery, EvaluateOptions, QueryError, QueryGraph, QueryResults,
-    SimpleQuery, leading_properties, parse_advanced, parse_simple, seed,
+    AdvancedBody, EvaluateOptions, QueryError, QueryGraph, QueryResults, SimpleQuery,
+    parse_advanced, parse_simple, seed,
 };
-use crate::query_advanced::run_advanced;
-use crate::query_page::PageRecord;
 use crate::references::{Contribution, PageEntry, ReferenceIndex};
 
 /// A `{{query …}}` macro in a document.
@@ -354,48 +352,12 @@ impl GardenIndex {
                         !map.remove_block_children,
                         today,
                     )),
-                    AdvancedBody::Datalog(_) => self.datalog_matches(&map),
+                    AdvancedBody::Datalog(_) => {
+                        self.datalog_matches(queries, &map, Some((path, found.range.start)), today)
+                    }
                     AdvancedBody::Missing => Ok(QueryMatches::Blocks(Vec::new())),
                 }),
         )
-    }
-
-    /// The pages a Datalog `:query` matches, after its `:result-transform`, in the order
-    /// the transform leaves them. The rows stand in for a `:view`, which an editor cannot
-    /// show.
-    pub(super) fn datalog_matches(
-        &self,
-        map: &AdvancedQuery,
-    ) -> Result<QueryMatches, QueryFailure> {
-        let map = AdvancedQuery {
-            view: None,
-            ..map.clone()
-        };
-        let documents: Vec<_> = self
-            .documents
-            .values()
-            .filter_map(|document| Some((document, document.title.clone()?)))
-            .collect();
-        let pages: Vec<PageRecord> = documents
-            .iter()
-            .map(|(document, title)| PageRecord {
-                key: document.path().to_string_lossy().into_owned(),
-                original_name: title.clone(),
-                properties: leading_properties(&document.document),
-            })
-            .collect();
-        let result =
-            run_advanced(&map, &pages).map_err(|failure| QueryFailure::Datalog(failure.message))?;
-        Ok(QueryMatches::Pages(
-            result
-                .rows
-                .into_iter()
-                .map(|row| Reference {
-                    path: documents[row].0.path().to_path_buf(),
-                    range: SourceRange::new(0, 0),
-                })
-                .collect(),
-        ))
     }
 
     /// What `query` matches. `place` is the document and offset where the query starts, to
