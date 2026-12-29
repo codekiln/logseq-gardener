@@ -51,7 +51,7 @@ The queries are about blocks and the pages a query matches, not about which page
 - **WHEN** the config's `:default-queries` holds a map titled `Open` whose `:query` reads `:block/scheduled`
 - **THEN** the index answers with a query titled `Open` whose outcome is a reason that names `:block/scheduled`
 
-#### Scenario: A default query with or and not
+#### Scenario: A default query with not
 
 - **WHEN** the config's `:default-queries` holds a map titled `Open` whose `:query` is `[:find (pull ?b [*]) :where [?b :block/marker ?m] (not [(contains? #{"DONE" "CANCELED"} ?m)])]` and `pages/Work.md` holds `- TODO Write` and `- DONE Paid`
 - **THEN** the index answers with a query titled `Open` that holds `TODO Write` only

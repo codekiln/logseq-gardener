@@ -1,6 +1,6 @@
 ## Context
 
-[PR #1831 · run an advanced Datalog query over blocks](https://github.com/codekiln/logseq-gardener/pull/1831) made `query_datalog.rs` a join over binding tuples: each clause reads the list of tuples and returns a longer or shorter list. Clauses run in order, and the parser rejects a function that reads a variable no earlier clause binds. `parse_advanced` reads `:query` as soon as it meets the key, before it has seen `:rules` or `:inputs`.
+[PR #1831 · run an advanced Datalog query over blocks](https://github.com/codekiln/logseq-gardener/pull/1831) changed `query_datalog.rs` to keep a list of bindings, each a value for each variable: each clause reads the list and returns a longer or shorter one. Clauses run in order, and the parser rejects a function that reads a variable no earlier clause binds. `parse_advanced` reads `:query` as soon as it meets the key, before it has seen `:rules` or `:inputs`.
 
 What Logseq 0.10.15 adds to a query before Datascript runs it:
 
@@ -31,7 +31,7 @@ Neither of codekiln's gardens holds an advanced query with `or`, `not` or rules 
 
 A rule call becomes `(or (and body₁) (and body₂) …)` over the rule's definitions of that name and arity, with each head variable replaced by the call's argument and each other variable renamed to a name no query can write. The expansion happens on the forms, before the clauses are parsed, so a literal argument such as `#{"TODO"}` lands where the body uses it and the existing checks for bound variables, attributes and kinds see the expanded clauses. A rule met again while it is being expanded is recursive and fails naming the rule.
 
-Considered: evaluating rules at run time with a fixpoint, as Datascript does. It would run recursive rules, which nothing needs yet, and would need its own binding analysis.
+Considered: running rules while the query runs, repeating until no new binding appears, as Datascript does. It would run recursive rules, which nothing needs yet, and would need its own check of which variables are bound.
 
 ### Give `or-join`, `not-join` and rule bodies their own variables by renaming
 
@@ -39,7 +39,7 @@ A variable that a scope does not share with the query gets a fresh name and slot
 
 ### Run `not` and `or` over the whole list of tuples
 
-`or` runs each branch over all tuples and joins the outputs. `not` numbers each tuple in a hidden slot, runs its clauses over all of them, and keeps the tuples whose number no output holds. A pattern inside reads its scan of the garden once per clause, as it does at the top level, instead of once per tuple.
+`or` runs each branch over all bindings and joins the outputs. `not` numbers each binding in a variable of the engine's own, which no query can name, runs its clauses over all of them, and keeps the tuples whose number no output holds. A pattern inside reads its scan of the garden once per clause, as it does at the top level, instead of once per tuple.
 
 ### Read `:query` after the whole map
 
@@ -57,6 +57,10 @@ Every page has `:block/name`, so `[(missing? $ ?b :block/name)]` in the `propert
 
 The `property` rule tests `(contains? ?v ?val)` on a value that is often a string. ClojureScript answers `false`; the `:result-transform` language throws, by an earlier decision. A clause calls `contains?` through a wrapper that answers `false` for a string, number or boolean, and the transform language keeps its behavior.
 
+### A pattern reads the entities that have its attribute
+
+A scan for `:block/marker` reads blocks and one for `:block/name` reads pages, whatever the variable is elsewhere in the query, so `(or [?e :block/name "work"] [?e :block/marker "TODO"])` finds both, as Datascript does. Only `:block/properties`, which both have, needs the variable's kind. What a `not` reads decides no variable's kind, because a `not` tests that something is absent.
+
 ### `or` does not check that its branches use the same variables
 
 Datascript rejects an `or` whose branches bind different variables. The engine runs it, binding what each branch binds. A query Datascript rejects is a user error that Logseq shows as an error; running it is the smaller surprise in an editor that has no Datascript error to copy.
@@ -65,4 +69,4 @@ Datascript rejects an `or` whose branches bind different variables. The engine r
 
 - [A rule's expansion repeats its body at every call] → Bodies are a few clauses, the built-in rules call no rule, and the meter bounds the run.
 - [`or` keeps a tuple once per branch that holds, where Datascript keeps a set] → The result is a set of entities, so duplicates cost steps but never change the answer.
-- [Renamed variables appear in no message] → A message names the form as written, before expansion, because the rule call's offset is kept.
+- [A rule's variables get names of their own] → A message drops the number the engine adds, so it names `?prop`, as the rule wrote it, at the rule call's offset.

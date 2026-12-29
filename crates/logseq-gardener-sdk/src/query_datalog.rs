@@ -368,11 +368,20 @@ impl Reading {
         if let Some(name) = is_variable(form) {
             return match self.slot(name) {
                 Some(slot) if self.bound[slot] => Ok(Operand::Var(slot)),
-                _ => Err(syntax(format!("unbound variable {name}"), form.offset)),
+                _ => Err(syntax(
+                    format!("unbound variable {}", written(name)),
+                    form.offset,
+                )),
             };
         }
         literal(form).map(Operand::Lit)
     }
+}
+
+/// A variable as the query or rule wrote it, without the number the engine adds when it
+/// gives a rule's or a `not-join`'s variable a name of its own.
+fn written(name: &str) -> &str {
+    name.split(' ').next().unwrap_or(name)
 }
 
 /// The variables a form names, `?x` and the like.
@@ -552,11 +561,16 @@ fn read_rules(form: &Form, built_in: bool) -> Result<Vec<Rule>, QueryError> {
         };
         let mut params = Vec::new();
         for param in &head[1..] {
-            let mut names = BTreeSet::new();
-            variables_in(param, &mut names);
             match (&param.kind, is_variable(param)) {
                 (_, Some(name)) => params.push(name.to_owned()),
-                (FormKind::Vector(_), None) => params.extend(names),
+                (FormKind::Vector(items), None) => {
+                    for item in items {
+                        let Some(name) = is_variable(item) else {
+                            return Err(unsupported(item.name(), item.offset));
+                        };
+                        params.push(name.to_owned());
+                    }
+                }
                 _ => return Err(unsupported(param.name(), param.offset)),
             }
         }
@@ -685,6 +699,16 @@ pub fn parse_datalog_with(
         Some(FormKind::Vector(items)) => items,
         _ => &[],
     };
+    // Logseq adds its rules to the `%` input only when `%` ends `:in`; otherwise it passes
+    // them as one more input, which `:in` doesn't name, and Datascript rejects the query.
+    if let (Some((at, offset)), Some(rule)) = (percent, built_in.first())
+        && at != inputs_in.len()
+    {
+        return Err(syntax(
+            format!("Logseq adds its rule {} only when % ends :in", rule.name),
+            offset,
+        ));
+    }
     let mut rules_input = None;
     match (percent, rules) {
         (Some((at, _)), _) if at < input_items.len() => {
@@ -1015,7 +1039,7 @@ fn parse_function(
             };
             if reading.is_bound(variable) {
                 return Err(syntax(
-                    format!("{variable} is already bound"),
+                    format!("{} is already bound", written(variable)),
                     output.offset,
                 ));
             }
@@ -1128,7 +1152,8 @@ fn infer_kinds(clauses: &[Clause], slots: usize) -> Vec<Kind> {
                         walk(branch, kinds, entity);
                     }
                 }
-                Clause::Not { clauses, .. } => walk(clauses, kinds, entity),
+                // A `not` tests for absence, so what it reads decides no variable's kind.
+                Clause::Not { .. } => {}
                 _ => {}
             }
         }
@@ -1307,12 +1332,15 @@ impl DatalogQuery {
     }
 
     /// The first block attribute the query reads, as written, when any variable is a block.
+    /// A `missing?` test on `:block/name` reads blocks through `:block/properties`, so that
+    /// attribute names the query then.
     pub fn block_attribute(&self) -> Option<&str> {
-        self.kinds
-            .iter()
-            .any(|kind| matches!(kind, Kind::Block | Kind::Conflict))
-            .then_some(self.block_attribute.as_deref())
-            .flatten()
+        self.block_attribute.as_deref().or_else(|| {
+            self.kinds
+                .iter()
+                .any(|kind| matches!(kind, Kind::Block | Kind::Conflict))
+                .then_some(":block/properties")
+        })
     }
 
     /// Run over `source` with `inputs` bound to the `:in` variables, charging one step per
@@ -1330,9 +1358,6 @@ impl DatalogQuery {
                 self.inputs.len(),
                 inputs.len()
             )));
-        }
-        if self.kinds.contains(&Kind::Conflict) {
-            return Ok(Vec::new());
         }
         let mut start: Tuple = vec![None; self.variables.len()];
         for (slot, value) in self.inputs.iter().zip(inputs) {
@@ -1375,11 +1400,21 @@ impl DatalogQuery {
         }
     }
 
-    /// The entities of a slot's kind, as the found type.
-    fn entities(&self, source: &dyn DatalogSource, slot: usize) -> Vec<Found> {
-        match self.kinds[slot] {
-            Kind::Block => (0..source.block_count()).map(Found::Block).collect(),
-            _ => (0..source.page_count()).map(Found::Page).collect(),
+    /// The entities a scan for `attribute` reads: those of the kind that has the attribute,
+    /// and for `:block/properties`, which both have, those of the slot's kind. A slot that is
+    /// a page in one branch of an `or` and a block in another reads both.
+    fn entities(
+        &self,
+        source: &dyn DatalogSource,
+        slot: usize,
+        attribute: Attribute,
+    ) -> Vec<Found> {
+        let pages = || (0..source.page_count()).map(Found::Page);
+        let blocks = || (0..source.block_count()).map(Found::Block);
+        match (attribute.subject(), self.kinds[slot]) {
+            (Some(Kind::Block), _) | (None, Kind::Block) => blocks().collect(),
+            (None, Kind::Conflict) => pages().chain(blocks()).collect(),
+            _ => pages().collect(),
         }
     }
 
@@ -1412,7 +1447,7 @@ impl DatalogQuery {
                         continue;
                     }
                     let entries = scan.get_or_insert_with(|| {
-                        self.entities(source, *subject)
+                        self.entities(source, *subject, *attribute)
                             .into_iter()
                             .filter_map(|entity| {
                                 let found = values(source, entity, *attribute);
@@ -2486,5 +2521,68 @@ mod tests {
         )
         .unwrap();
         assert_eq!(run(&unmarked, &work(), &[]), ["Plan [[Work]]"]);
+    }
+
+    #[test]
+    fn a_variable_can_be_a_page_in_one_branch_and_a_block_in_another() {
+        let either = parse(
+            r#"[:find (pull ?e [*]) :where (or [?e :block/name "work"] [?e :block/marker "TODO"])]"#,
+        )
+        .unwrap();
+        assert_eq!(run(&either, &work(), &[]), ["Work", "TODO Write"]);
+        let not_a_page =
+            parse("[:find (pull ?e [*]) :where [?e :block/marker] (not [?e :block/name])]")
+                .unwrap();
+        assert_eq!(run(&not_a_page, &work(), &[]).len(), 5);
+    }
+
+    #[test]
+    fn what_a_not_reads_decides_no_kind() {
+        let source = Source::pages(&[("Dune", &[("type", "book")]), ("Langs", &[])])
+            .block(1, None, "Rust")
+            .props(&[("type", "x")]);
+        let query = parse(
+            r#"[:find (pull ?p [*]) :where [?p :block/properties ?x] (not [?p :block/marker "TODO"])]"#,
+        )
+        .unwrap();
+        assert_eq!(run(&query, &source, &[]), ["Dune"]);
+        // The publisher still sees the block attribute inside the `not`.
+        assert_eq!(query.block_attribute(), Some(":block/marker"));
+    }
+
+    #[test]
+    fn a_rule_head_keeps_its_bracketed_variables_in_order() {
+        let query = parse_map(
+            r#"[:find (pull ?b [*]) :in $ % :where (r ?b "TODO")]"#,
+            Some("[[(r [?z ?a]) [?z :block/marker ?a]]]"),
+            None,
+        )
+        .unwrap();
+        assert_eq!(run(&query, &work(), &[]), ["TODO Write"]);
+    }
+
+    #[test]
+    fn a_message_names_a_rules_variable_as_written() {
+        let error = parse_map(
+            "[:find (pull ?b [*]) :in $ % :where [?b :block/marker] (r ?b)]",
+            Some("[[(r ?b) [(get ?prop :x) ?v]]]"),
+            None,
+        )
+        .unwrap_err();
+        assert_eq!(
+            error.kind,
+            QueryErrorKind::Syntax("unbound variable ?prop".into())
+        );
+    }
+
+    #[test]
+    fn logseqs_rules_need_percent_at_the_end_of_in() {
+        let error = parse_map(
+            r#"[:find (pull ?b [*]) :in $ % ?x :where (task ?b #{"TODO"})]"#,
+            None,
+            Some(r#"[[[(x ?b) [?b :block/content]]] "TODO"]"#),
+        )
+        .unwrap_err();
+        assert!(matches!(&error.kind, QueryErrorKind::Syntax(m) if m.contains("task")));
     }
 }
