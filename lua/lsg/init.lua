@@ -34,6 +34,11 @@ M.defaults = {
     -- page, as the right sidebar's Page graph draws them. G, the larger graph, adds journals.
     graph = "<localleader>g",
     graph_journals = "<localleader>G",
+    -- F for favorites, with Shift as in Logseq's `mod+shift+f`: the pages in `:favorites` in
+    -- `logseq/config.edn`, with a first row that adds or removes this page. `favorite_toggle`
+    -- adds or removes the page with no picker, and has no key by default.
+    favorites = "<localleader>F",
+    favorite_toggle = false,
     search = "<localleader>/",
     unlinked = "<localleader>u",
     ref = "<localleader>yr",

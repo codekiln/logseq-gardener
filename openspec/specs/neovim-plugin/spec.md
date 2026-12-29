@@ -1607,7 +1607,7 @@ The Journals view that `<localleader>ja` and `:Lsg journals` open SHALL be a buf
 
 The titles, the linked references and the empty lines between journals SHALL stay as the view drew them. When an edit changed one of them, `:w` SHALL write no file and SHALL name the first changed line. When a journal's file or open buffer changed after the view drew it, `:w` SHALL write no file and SHALL name the journal. After a save, the view SHALL draw again from the files. While the view holds changes that are not saved, coming back to it SHALL keep them, and more journals SHALL load only after a save.
 
-`lsg lsp` SHALL attach to the view, so completion works in it, and the view's text SHALL add no page, link or reference to the graph. `<CR>` and `gd` SHALL still open the journal or the referencing page at the line under the cursor.
+`lsg lsp` SHALL attach to the view, so completion, `K`, `gd` and `gr` work in it as in a page, and the view's text SHALL add no page, link or reference to the graph. `<CR>` SHALL open the journal or the referencing page at the line under the cursor. The view SHALL leave `gd` to LazyVim, so `gd` follows the link under the cursor.
 
 This requirement keeps the journals the view shows, which the existing journal requirements decide, so the page cases of the Logseq parity rule do not apply.
 
@@ -1636,6 +1636,10 @@ This requirement keeps the journals the view shows, which the existing journal r
 - **WHEN** the person types `[[` in a journal's lines in the view
 - **THEN** `lsg lsp` offers page names, and no page of the graph gains a reference from the view's text
 
+#### Scenario: Follow a link in the view
+
+- **WHEN** the person presses `K` and then `gd` on `[[Fruit/Pear]]` in a journal's lines in the view
+- **THEN** `K` shows the page's hover, as in a page, and `gd` opens `pages/Fruit___Pear.md`, and `<CR>` on the same line still opens the journal at that line
 
 ### Requirement: List the pages linked to and from the page
 
@@ -1655,3 +1659,22 @@ This requirement keeps the journals the view shows, which the existing journal r
 
 - **WHEN** `\g` is pressed in a page that links to nothing and that nothing links to
 - **THEN** the command says `No pages link to or from this page`
+
+### Requirement: List the favorites and add or remove this page
+
+`:Lsg favorites` and its key, `\F` by default, SHALL offer, with `vim.ui.select` and the prompt `Favorites`, a first row that reads `☆ Add <page> to favorites`, or `★ Remove <page> from favorites` when the page is a favorite, followed by the favorites that `lsg.favorites` answers, each by its name, with `(no file)` for a page that has no file yet. Picking the first row SHALL do what `:Lsg favorites toggle` does. Picking a page with a file SHALL open it, and picking a page without a file SHALL open it as `:Lsg page` does. With no favorites and no page, the command SHALL say so. `:Lsg favorites toggle`, and the `favorite_toggle` key, which has no key by default, SHALL run `lsg.toggleFavorite` for the page, save `logseq/config.edn` once the edit lands in its buffer, as Logseq saves the file, and say `Added <page> to favorites` or `Removed <page> from favorites`. While the buffer of `logseq/config.edn` has unsaved changes, the toggle SHALL refuse and ask for a save first, so the server's edit lands on the text it read.
+
+#### Scenario: Add the page from the picker
+
+- **WHEN** `logseq/config.edn` has no favorites and `\F` is pressed in `pages/Recipes.md` and the first row is picked
+- **THEN** the picker offered only `☆ Add Recipes to favorites`, and `logseq/config.edn` is saved with `:favorites ["Recipes"]`
+
+#### Scenario: Open a favorite
+
+- **WHEN** `Recipes` is a favorite and `\F` is pressed in `pages/Fruit___Apple.md` and `Recipes` is picked
+- **THEN** the picker offered `☆ Add Fruit/Apple to favorites` and `Recipes`, and `pages/Recipes.md` opens
+
+#### Scenario: Take the page out without the picker
+
+- **WHEN** `Recipes` is a favorite and `:Lsg favorites toggle` runs in `pages/Recipes.md`
+- **THEN** `logseq/config.edn` is saved with `:favorites []`

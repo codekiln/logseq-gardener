@@ -57,6 +57,11 @@ is the local leader.
 :Lsg hierarchy
 	Pick a page under this page.
 
+                                                              *:Lsg-favorites*
+:Lsg favorites [toggle]
+	Pick a favorite page, with a first row that adds or removes this page;
+	`toggle` adds or removes it without the picker.
+
                                                                   *:Lsg-graph*
 :Lsg graph [journals]
 	Pick a page linked to or from this page, as Logseq's Page graph draws
@@ -322,6 +327,19 @@ https://codekiln.github.io/logseq-gardener/lsg/Keymap/
 	checkbox does. `:Lsg done` does the same.
 	Remember it: done.
 	Name in |lsg-option-keys|: `done`.
+
+                                                 *lsg-\F* *lsg-keys.favorites*
+\F
+	Lists the favorites, the pages in `:favorites` in `logseq/config.edn`,
+	as Logseq's left sidebar lists them, and opens the one you pick. The
+	first row adds the page you're on to the favorites, or removes it when
+	it is one, so `\F` and Enter do what Logseq's `mod+shift+f` does. A
+	new favorite goes first in the list, as in Logseq, and the plugin
+	saves `logseq/config.edn`. `:Lsg favorites` does the same, and
+	`:Lsg favorites toggle` adds or removes the page without the list.
+	Remember it: Favorites, with Shift as in Logseq's `mod+shift+f`.
+	Lower-case `\f` opens flashcards.
+	Name in |lsg-option-keys|: `favorites`.
 
                                                      *lsg-\f* *lsg-keys.cards*
 \f
@@ -828,11 +846,11 @@ keep_format
 	and bullets stay as Logseq writes them, and make `<leader>cf` format
 	the page with `lsg lsp` alone.
 
-                                  *lsg-option-keys* *lsg-keys.toggle_codelens*
+       *lsg-option-keys* *lsg-keys.favorite_toggle* *lsg-keys.toggle_codelens*
 keys
 	The keys set in a Logseq graph buffer, by name. A key set to `false`
 	stays unset. |lsg-keys| lists each key with its name. These names have
-	no key until you set one: `toggle_codelens`.
+	no key until you set one: `favorite_toggle`, `toggle_codelens`.
 
                                                        *lsg-option-paste_link*
 paste_link
