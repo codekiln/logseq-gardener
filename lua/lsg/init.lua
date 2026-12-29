@@ -19,6 +19,9 @@ M.defaults = {
     -- n for NOW and NEXT: the tasks in progress and the tasks to do this week, as Logseq lists them
     -- below today's journal.
     now_next = "<localleader>jn",
+    -- a for all: Logseq's Journals view, which Logseq calls all journals, with today's journal and
+    -- the ones before it one after another.
+    journals = "<localleader>ja",
     journal_next = "]j",
     journal_previous = "[j",
     page = "<localleader>p",

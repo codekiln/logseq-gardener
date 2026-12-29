@@ -1176,6 +1176,64 @@ Logseq 0.10.15 does the same with `mod+l` ([config.cljs](https://github.com/logs
 - **WHEN** the person selects from one line into the next and presses `\l`
 - **THEN** the buffer is unchanged, Neovim stays in Normal mode, and Neovim says to select text on one line
 
+### Requirement: Paste a URL over a selection to make a Markdown link
+
+In a buffer the `logseq_gardener` client is attached to, when a person pastes over a characterwise selection on one line, the plugin SHALL write a Markdown link in one change, as Logseq 0.10.15 does, leaving any spaces at either end of the selection outside the link:
+
+- pasting a URL over selected text that is not a URL SHALL write `[text](url)`;
+- pasting one line of text that is not a URL over a selected URL SHALL write `[text](url)`.
+
+A URL here is one line with no spaces that starts with `http://`, `https://`, `ftp://`, `ws://`, `wss://` or `file://`, the schemes whose URLs have an origin in Electron's Chromium, which is Logseq's test. The paste SHALL replace the selection as Neovim does, with no link, when both the pasted text and the selection are URLs, when either is a URL and the selection lies inside a Markdown link already on the line, when the pasted text has more than one line, and when the selection is linewise, blockwise or over more than one line. After a link is written the cursor SHALL be on its closing `)` in Normal mode.
+
+The rule SHALL apply to a paste through `vim.paste`, which the terminal's paste reaches, while the `paste_link` option is on, as it is by default, and to the `paste` and `paste_before` keys, `p` and `P` in visual mode by default, with a characterwise register and no count. Every other `p` or `P` SHALL run the visual-mode mapping that the key had outside the buffer, such as yanky.nvim's, or Vim's own key when it had none, with the same register and count.
+
+Logseq 0.10.15 does this in `paste-copied-text` ([paste.cljs](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/paste.cljs#L118-L146)), trims the selection in `get-selection-and-format` ([editor.cljs](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L106-L129)), with `html-link-format!` ([editor.cljs](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L170-L199)) and tests a URL with `url?` ([util.cljs](https://github.com/logseq/logseq/blob/0.10.15/deps/graph-parser/src/logseq/graph_parser/util.cljs#L82-L91)). The link is plain text and decides no page that lsg knows, offers, shows or publishes, so the page cases of the Logseq parity rule do not apply.
+
+#### Scenario: A URL pasted over text
+
+- **WHEN** a line reads `- Read the guide today`, the `+` register holds `https://example.com`, and the person selects `the guide` with `v` and presses `p`
+- **THEN** the line reads `- Read [the guide](https://example.com) today`
+
+#### Scenario: Text pasted over a URL
+
+- **WHEN** a line reads `- See https://example.com now`, the register holds `Example`, and the person selects the URL and presses `p`
+- **THEN** the line reads `- See [Example](https://example.com) now`
+
+#### Scenario: The terminal's paste
+
+- **WHEN** the person selects `the guide` and the terminal pastes `https://example.com` through `vim.paste`
+- **THEN** the line reads `- Read [the guide](https://example.com) today`
+
+#### Scenario: Spaces at the ends of the selection
+
+- **WHEN** the person selects `the ` with `vaw` in `- Read the guide today` and pastes `https://example.com`
+- **THEN** the line reads `- Read [the](https://example.com) guide today`
+
+#### Scenario: A URL pasted over a URL
+
+- **WHEN** the person selects `https://a.example` and pastes `https://b.example`
+- **THEN** the selection is replaced by `https://b.example`
+
+#### Scenario: A URL pasted inside a link
+
+- **WHEN** a line reads `- [old](https://a.example)`, and the person selects `old` and pastes `https://b.example`
+- **THEN** the line reads `- [https://b.example](https://a.example)`, as Neovim's paste writes it
+
+#### Scenario: Ordinary text
+
+- **WHEN** the person selects `the guide` and presses `p` with `book` in the register
+- **THEN** the line reads `- Read book today`, as before
+
+#### Scenario: One undo
+
+- **WHEN** the person pastes a URL over `the guide` and presses `u`
+- **THEN** the line reads `- Read the guide today`
+
+#### Scenario: The person's own p mapping
+
+- **WHEN** another plugin maps `p` in visual mode and the person presses `p` over text with `book` in the register
+- **THEN** that plugin's mapping runs
+
 ### Requirement: Search the text of a namespace's pages
 
 `:Lsg search [name]` SHALL run `lsg.namespaceFiles` with the name, or with the current buffer's document when no name is given, and SHALL open the snacks.nvim grep picker limited to the answer's files, titled with `Search` and the page's name. The command line SHALL complete the name with the server's `lsg.pageNames` answer, as `:Lsg page` does. When snacks.nvim is not installed, or on Windows when the files' paths would not fit on `rg`'s command line, which Windows limits to 32,767 characters, it SHALL ask for the text with `vim.ui.input`, search the files for it, and put each match in the quickfix list. When the answer is null, as on a journal, it SHALL say that the page has no namespace to search, and when the answer has no files, it SHALL say that no page in that namespace has a file. `:Lsg <Tab>` SHALL list `search`.
@@ -1397,11 +1455,13 @@ In a window that shows a Logseq graph buffer with a title, the plugin SHALL set 
 
 When `picker_names` is on, its default, each row of a snacks.nvim picker whose file is a page or journal of a garden that a running `logseq_gardener` client serves SHALL show the page's title from `lsg.pageTitles` in place of the file's path, and keep the icon, line, column and text that snacks.nvim draws around it. A title wider than the row's room SHALL lose namespace parts from the front, shown as `…/`, and keep the page's own name whole. The preview of such a row SHALL be titled with the file's path relative to the working folder. Every other row SHALL look as snacks.nvim and the user's config make it.
 
+The text that snacks.nvim matches what the user types against SHALL hold the title of such a row after the text the source gave the item, so typing the title the row shows, or part of it, keeps the row, and typing the file's path keeps it as before. With `picker_names` off, or for a row that shows a path, the matched text SHALL be the source's own.
+
 When the user's config leaves `'quickfixtextfunc'` empty, the plugin SHALL set it, so each quickfix or location list entry in such a garden shows `title|line col N| text`, and every other entry keeps Neovim's own format.
 
 `require("lsg").setup({ picker_names = false })`, and the `Snacks.toggle` with id `lsg_picker_names` on `<leader>uR` in a garden buffer, SHALL turn the names off, and the rows show paths. Without snacks.nvim, `<leader>uR` SHALL flip the setting and say so.
 
-The title is the one Logseq 0.10.15 shows for the page in its Linked References ([`reference.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/reference.cljs#L190-L245)). For the page cases of `.claude/rules/logseq-parity.md`: a page with a file shows its title; an alias, a page that only links, tags or property values name, and a namespace parent with no file have no file, so no row points to them; a journal with a file shows its title in the graph's format, and one without a file has no row; a page written in another letter case shows its file's title; a page with `public:: false` is still a page in the app and shows its title; a file in a folder that `:hidden` in `logseq/config.edn` names is no page in Logseq, so its row keeps its path; the pages Logseq creates in every graph and for property keys have no file unless the graph writes one.
+The title is the one Logseq 0.10.15 shows for the page in its Linked References ([`reference.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/reference.cljs#L190-L245)). The row shows the title, so the title is what a reader types: a row matches by the title it shows, and in another letter case as snacks.nvim's smart case decides. For the page cases of `.claude/rules/logseq-parity.md`: a page with a file shows its title; an alias, a page that only links, tags or property values name, and a namespace parent with no file have no file, so no row points to them; a journal with a file shows its title in the graph's format, and one without a file has no row; a page written in another letter case shows its file's title; a page with `public:: false` is still a page in the app and shows its title; a file in a folder that `:hidden` in `logseq/config.edn` names is no page in Logseq, so its row keeps its path; the pages Logseq creates in every graph and for property keys have no file unless the graph writes one.
 
 #### Scenario: References list pages by name
 
@@ -1418,6 +1478,21 @@ The title is the one Logseq 0.10.15 shows for the page in its Linked References 
 - **WHEN** the first row is selected
 - **THEN** the preview's title is the row's file path, such as `journals/2026_01_02.md`
 
+#### Scenario: Type a title that differs from the file name
+
+- **WHEN** `gr` on `[[Fruit/Apple]]` lists `pages/lemon-notes.md`, titled `Fruit/Citrus/Lemon/Notes on Lemons and Limes From the Market`, and the user types `'Fruit/Citrus`
+- **THEN** that row is the only one left
+
+#### Scenario: Type a journal's title
+
+- **WHEN** the same picker lists `journals/2026_01_02.md` and the user types `'Jan 2nd`
+- **THEN** the journal's row, `Jan 2nd, 2026`, is the only one left
+
+#### Scenario: Type the path
+
+- **WHEN** the user types `'lemon-notes`
+- **THEN** the row for `pages/lemon-notes.md` is the only one left
+
 #### Scenario: A file outside the garden keeps its path
 
 - **WHEN** a picker lists a Markdown file in the folder above the garden
@@ -1427,6 +1502,11 @@ The title is the one Logseq 0.10.15 shows for the page in its Linked References 
 
 - **WHEN** the quickfix list holds an entry at line 1, column 3 of `pages/Fruit___Apple.md`, one at line 4 of `journals/2026_01_02.md` and one in a file outside the garden
 - **THEN** the quickfix window shows `Fruit/Apple|1 col 3| An apple`, `Jan 2nd, 2026|4| TODO buy more` and the third entry's path
+
+#### Scenario: With the names off, a title matches no row
+
+- **WHEN** the user turns the names off with `<leader>uR`, presses `gr` on `[[Fruit/Apple]]` and types `'Jan 2nd`
+- **THEN** no row is left
 
 #### Scenario: Turn the names off
 
@@ -1460,3 +1540,12 @@ The title is the one Logseq 0.10.15 shows for the page in its Linked References 
 
 - **WHEN** a person runs `:Lsg now` in a garden with no task in progress on recent journals and none on the coming week's journals
 - **THEN** the plugin says `Nothing in progress or to do in the coming days`
+
+### Requirement: List a block's references from its code lens
+
+The plugin SHALL answer the lens command `lsg.blockReferences` by running the command on the server and putting the locations in the quickfix list titled `References`, then opening the list, as a click on Logseq's count lists the references below the block. LazyVim's `<leader>cc` runs the lens on the cursor's line. `lsg_codelens` and the `codelens` option SHALL switch these counts as they switch the page counts on namespace pages. `mise run lsp:nvim-check` SHALL check that running the lens on a referenced block of the fixture garden fills the quickfix list.
+
+#### Scenario: Run the lens on a referenced block
+
+- **WHEN** the cursor is on the bullet line of a block of the fixture garden that one block references and `vim.lsp.codelens.run()` runs
+- **THEN** the quickfix list is titled `References` and holds the location of that reference
