@@ -62,6 +62,7 @@ mod now_next;
 mod number_lists;
 mod occurrences;
 mod outline;
+mod page_graph;
 mod planning_dates;
 mod priorities;
 mod problems;
@@ -139,6 +140,7 @@ pub use occurrences::{
     asset_file,
 };
 pub use outline::{BlockTree, PageMatch, TreeBlock, block_tree};
+pub use page_graph::{LinkedPage, PageGraph, PageGraphIndex};
 pub use planning_dates::{PLANNING_DAYS, PlannedBlock};
 pub use priorities::{Priority, PriorityRefusal, PriorityStep, PrioritySteps};
 pub use problems::{Problem, ProblemKind, RelatedLocation, Severity};

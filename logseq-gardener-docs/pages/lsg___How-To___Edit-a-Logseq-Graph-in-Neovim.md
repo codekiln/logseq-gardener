@@ -66,6 +66,7 @@ see-also:: [[lsg/Ref/Command-Line]], [[lsg/Ref/Language-Server/Performance]], [[
 				  | `:Lsg journals` | Show today's journal and the ones before it, newest first, each with its linked references, in a read-only buffer |
 				  | `:Lsg page [name]` | Open or create a page by its name |
 				  | `:Lsg hierarchy` | Pick a page under this page |
+				  | `:Lsg graph [journals]` | Pick a page linked to or from this page, as Logseq's Page graph draws them; `journals` adds the journals that link to it |
 				  | `:Lsg search [namespace]` | Search the text of this page and every page under it, or of the namespace you name |
 				  | `:Lsg unlinked` | List this page's unlinked references in the quickfix list |
 				  | `:Lsg scheduled` | List the tasks scheduled or due in the coming days in the quickfix list |

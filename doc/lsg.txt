@@ -51,6 +51,11 @@ is the local leader.
 :Lsg hierarchy
 	Pick a page under this page.
 
+                                                                  *:Lsg-graph*
+:Lsg graph [journals]
+	Pick a page linked to or from this page, as Logseq's Page graph draws
+	them; `journals` adds the journals that link to it.
+
                                                                  *:Lsg-search*
 :Lsg search [namespace]
 	Search the text of this page and every page under it, or of the
@@ -307,6 +312,24 @@ https://codekiln.github.io/logseq-gardener/lsg/Keymap/
 	one you pick. `:Lsg cards` does the same.
 	Remember it: f for flashcards, the same letter as Logseq's `g f`.
 	Name in |lsg-option-keys|: `cards`.
+
+                                            *lsg-\G* *lsg-keys.graph_journals*
+\G
+	Lists the same pages as `\g`, with the journals that link to the page,
+	as Logseq's Show Journals switch adds them to its Page graph.
+	`:Lsg graph journals` does the same.
+	Remember it: Graph, with Shift for the larger graph.
+	Name in |lsg-option-keys|: `graph_journals`.
+
+                                                     *lsg-\g* *lsg-keys.graph*
+\g
+	Lists the pages the page you're on links to, marked `→`, and the pages
+	that link to it, marked `←`, or `↔` both ways, as the Page graph in
+	Logseq's right sidebar draws them, and opens the one you pick.
+	Journals that link to the page are left out, as Logseq leaves them out
+	at first; `\G` adds them. `:Lsg graph` does the same.
+	Remember it: graph, as Logseq's `g g` opens the graph view.
+	Name in |lsg-option-keys|: `graph`.
 
                                                    *lsg-\H* *lsg-keys.heading*
 \H
