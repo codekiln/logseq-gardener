@@ -38,6 +38,11 @@ is the local leader.
 	Open the journal of `today`, `tomorrow`, `yesterday`, `next`,
 	`previous` or a date.
 
+                                                               *:Lsg-journals*
+:Lsg journals
+	Show today's journal and the ones before it, newest first, each with
+	its linked references, in a read-only buffer.
+
                                                                    *:Lsg-page*
 :Lsg page [name]
 	Open or create a page by its name.
@@ -300,6 +305,18 @@ https://codekiln.github.io/logseq-gardener/lsg/Keymap/
 	puts a link to it after the cursor. `:Lsg image` does the same.
 	Remember it: image.
 	Name in |lsg-option-keys|: `image`.
+
+                                                 *lsg-\ja* *lsg-keys.journals*
+\ja
+	Shows today's journal and the ones before it, newest first, one after
+	another, as Logseq's Journals view does. Each journal ends with its
+	linked references. The view is read-only and shows more journals each
+	time its last line comes into view. `<CR>` or `gd` opens the journal
+	or page of the line under the cursor at that line for you to edit, and
+	the view shows the change when you come back. `]j` and `[j` move
+	between the journals in the view. `:Lsg journals` does the same.
+	Remember it: journals, all.
+	Name in |lsg-option-keys|: `journals`.
 
                                             *lsg-\jj* *lsg-keys.journal_today*
 \jj
