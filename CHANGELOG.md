@@ -9,10 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.237](https://github.com/codekiln/logseq-gardener/compare/v0.0.236...v0.0.237) - 2026-12-29
 
-### Added
-
-- *(query)* run Datalog queries that find values (#1887) (#1897)
-- *(sdk)* render one page from unsaved text (#1904) (#1912)
+- Added Datalog queries that find values or counts, such as `:find ?name` and `:find (count ?b)`, to `gr`, `\jn` and the view under a query block (#1897)
+- Added `:block/parent` and the `:current-block` and `:parent-block` inputs to Datalog queries (#1897)
+- Fixed messages from `lsg lsp`, such as why a query could not run, never showing in LazyVim (#1897)
 
 ## [0.0.236](https://github.com/codekiln/logseq-gardener/compare/v0.0.235...v0.0.236) - 2026-12-29
 
