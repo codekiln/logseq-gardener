@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use super::queries::named_macro_at;
-use super::{GardenIndex, PageId, Reference, SourceRange};
+use super::{GardenIndex, IndexedDocument, PageId, Reference, SourceRange};
 use crate::namespaces::{Row, RowFilter};
 use crate::page_names::lookup_key;
 
@@ -157,7 +157,15 @@ impl GardenIndex {
     /// The `{{namespace …}}` macro at an offset of a document and the pages it lists.
     /// `None` outside such a macro and for a macro that names no namespace.
     pub fn namespace_at(&self, path: &Path, offset: usize) -> Option<(SourceRange, NamespaceTree)> {
-        let document = self.documents.get(path)?;
+        self.namespace_in(self.documents.get(path)?, offset)
+    }
+
+    /// [`Self::namespace_at`] in a document, which may be one [`Self::detached`] made.
+    pub fn namespace_in(
+        &self,
+        document: &IndexedDocument,
+        offset: usize,
+    ) -> Option<(SourceRange, NamespaceTree)> {
         let found = namespace_macro_at(document.source(), offset)
             .filter(|found| document.parsed_macro_at(found.range.start))?;
         if found.name.is_empty() {

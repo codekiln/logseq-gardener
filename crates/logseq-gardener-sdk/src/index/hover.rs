@@ -445,7 +445,15 @@ impl GardenIndex {
     /// [`Self::property_page`]. `None` in plain text and on a property key when property
     /// pages are off.
     pub fn summary_at(&self, path: &Path, offset: usize) -> Option<(SourceRange, Summary)> {
-        let document = self.documents.get(path)?;
+        self.summary_in(self.documents.get(path)?, offset)
+    }
+
+    /// [`Self::summary_at`] in a document, which may be one [`Self::detached`] made.
+    pub fn summary_in(
+        &self,
+        document: &IndexedDocument,
+        offset: usize,
+    ) -> Option<(SourceRange, Summary)> {
         let Some(occurrence) = document.occurrence_at(offset) else {
             let (range, date) = planning_date_at(document.source(), offset)?;
             return Some((range, self.page_summary(&self.journal_title(date))));

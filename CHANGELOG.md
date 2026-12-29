@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.220](https://github.com/codekiln/logseq-gardener/compare/v0.0.219...v0.0.220) - 2026-12-29
+
+- Added `\n` and `:Lsg number`, which number each selected block or take the numbers away, as Logseq's `t n` does (#1787)
+- Fixed `/Number list` leaving a stray carriage return, or mixing line endings, in a page saved with Windows line endings (#1787)
+
 ## [0.0.219](https://github.com/codekiln/logseq-gardener/compare/v0.0.218...v0.0.219) - 2026-12-29
 
 - Added `\g` to list the pages a page links to and the pages that link to it, as Logseq's Page graph shows them, and `\G` to include the journals that link to it (#1766)

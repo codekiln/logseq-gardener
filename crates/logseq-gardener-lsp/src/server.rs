@@ -43,6 +43,9 @@ pub(crate) struct Server {
     pub(crate) encoding: Encoding,
     /// The text of each open document, by URI, including documents the garden does not hold.
     pub(crate) buffers: HashMap<String, String>,
+    /// The parse of each open buffer the index holds no document for, such as the Journals
+    /// view, by URI. The index gains nothing from them.
+    pub(crate) detached: HashMap<String, IndexedDocument>,
     /// The version the client last gave each open document, by URI.
     pub(crate) versions: HashMap<String, i32>,
     /// The diagnostics last published for each open document and for each document with a
@@ -62,7 +65,45 @@ pub(crate) struct Server {
     next_request: i32,
 }
 
+/// The document a request at a URI is about: the indexed document of a file the garden
+/// holds, or else the parse of an open buffer the index holds no document for, so a buffer
+/// such as the Journals view answers as a page does. `None` when neither exists.
+pub(crate) fn open_document<'a>(
+    index: &'a GardenIndex,
+    paths: &Paths,
+    detached: &'a HashMap<String, IndexedDocument>,
+    uri: &str,
+) -> Option<&'a IndexedDocument> {
+    paths
+        .relative_uri(uri)
+        .and_then(|path| index.document(&path))
+        .or_else(|| detached.get(uri))
+}
+
 impl Server {
+    /// The document a request at a URI is about, as [`open_document`] finds it.
+    pub(crate) fn open_document(&self, uri: &str) -> Option<&IndexedDocument> {
+        open_document(&self.index, &self.paths, &self.detached, uri)
+    }
+
+    /// Parse an open buffer again when the index holds no document for it, or forget its
+    /// parse when the index holds one or the buffer is closed.
+    pub(crate) fn detach(&mut self, uri: &str) {
+        let path = self.paths.relative_uri(uri);
+        let indexed = path
+            .as_deref()
+            .is_some_and(|path| self.index.document(path).is_some());
+        match self.buffers.get(uri) {
+            Some(text) if !indexed => {
+                let document = self.index.detached(&path.unwrap_or_default(), text.clone());
+                self.detached.insert(uri.to_owned(), document);
+            }
+            _ => {
+                self.detached.remove(uri);
+            }
+        }
+    }
+
     /// The indexed document a `file:` URI names.
     pub(crate) fn document(&self, uri: &str) -> Option<&IndexedDocument> {
         self.index.document(&self.paths.relative_uri(uri)?)
@@ -142,6 +183,11 @@ impl Server {
             .reload(&mut |done, total| progress.report(done, total));
         progress.end(format!("{} pages and journals", self.index.len()));
         self.queries.changed_all();
+        // The settings may have changed how a buffer parses, or the index may now hold it.
+        let open: Vec<String> = self.buffers.keys().cloned().collect();
+        for uri in open {
+            self.detach(&uri);
+        }
         match result {
             Ok(()) => self.load_milliseconds = milliseconds(started),
             Err(error) => self.log(&format!("cannot read the garden: {error}")),
@@ -282,6 +328,7 @@ pub fn serve(connection: Connection) -> Exit {
         paths,
         encoding,
         buffers: HashMap::new(),
+        detached: HashMap::new(),
         versions: HashMap::new(),
         published: BTreeMap::new(),
         hints: BTreeMap::new(),

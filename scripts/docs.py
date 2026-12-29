@@ -746,9 +746,12 @@ local options = {{}}
 for name in pairs(lsg.defaults) do
   table.insert(options, name)
 end
--- `cmd` is unset by default, so the plugin chooses the `lsg` to run, and has no key in the defaults.
-if lsg.defaults.cmd == nil then
-  table.insert(options, "cmd")
+-- Options unset by default have no key in the defaults: `cmd`, so the plugin chooses the `lsg` to
+-- run, and `show_brackets`, so each graph follows its `logseq/config.edn`.
+for _, name in ipairs({{ "cmd", "show_brackets" }}) do
+  if lsg.defaults[name] == nil then
+    table.insert(options, name)
+  end
 end
 local fold = {{}}
 for _, spec in ipairs(require("lsg.fold").keys) do
