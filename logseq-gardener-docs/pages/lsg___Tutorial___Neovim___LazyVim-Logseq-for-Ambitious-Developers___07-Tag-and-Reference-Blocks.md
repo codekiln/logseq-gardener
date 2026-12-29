@@ -41,6 +41,12 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				  - Works with me on [[lsg]]
 				  - Next step: ((6b2a05b3-c427-4233-9159-00c6e3ac4aae)) Plan the next step for [[lsg]] with [[Person/Sam-Rivera]]
 				  ```
+			- Press `k` (Vim) to move up a line. The id disappears, and the block line reads as Logseq shows it, with the block's text where the reference is:
+				- ```text
+				  - Works with me on [[lsg]]
+				  - Next step: Plan the next step for [[lsg]] with [[Person/Sam-Rivera]]
+				  ```
+			- Press `j` (Vim) to come back. The line the cursor is on shows the reference as written, so you can still change it. If you'd rather see every id, `<Space>uh` (LazyVim), for "UI hints", turns the grey text off, and each reference shows its id again.
 			- The grey text isn't in the file: the file holds only the reference. Logseq draws the block's text in place of the reference ([`block.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/block.cljs#L877-L885)), so when you change the plan in the journal, the person's page shows the new plan. That's why I reference a block instead of copying its text: I write the plan once, in the journal of the day I made it, and every page that references it stays up to date.
 		- ### 3. Read the referenced block and go to it
 			- The cursor is on the last `)` of the reference. Press [`K`]([[lsg/Keymap/Shift-k]]), as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/02-Follow-a-Link-and-Come-Back]]. A window opens under the cursor. Its first line is the block's page, today's journal, written in your graph's date format. Under it are the block's text and how many places reference the block:
