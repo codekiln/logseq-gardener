@@ -6,7 +6,7 @@ Define how the SDK parses Logseq queries and evaluates them over the garden at b
 
 ### Requirement: Parse Logseq queries in the SDK
 
-The SDK SHALL parse the simple query language of `{{query …}}`, with the macro's arguments joined by `, `, and the EDN map of a `#+BEGIN_QUERY` block, after expanding `<% today %>`, `<% yesterday %>` and `<% tomorrow %>` against the build date. The map parser SHALL read `:title`, `:query`, `:collapsed?`, `:group-by-page?`, `:remove-block-children?`, `:table-view?` and `:breadcrumb-show?`, SHALL read `:result-transform` and `:view` as functions in the subset that `garden-advanced-queries` defines, and SHALL record whether `:inputs` and `:rules` are present. A `:query` that is a vector containing `:find` SHALL be read as the Datalog subset; any other `:query` SHALL be parsed as the simple language. A simple query that does not parse SHALL be a parse error, a map that does not read SHALL be an invalid-map error, and a form outside the Datalog or function subset SHALL be an unsupported-form error, each with the byte offset of the problem.
+The SDK SHALL parse the simple query language of `{{query …}}`, with the macro's arguments joined by `, `, and the EDN map of a `#+BEGIN_QUERY` block, after expanding `<% today %>`, `<% yesterday %>` and `<% tomorrow %>` against the build date. The map parser SHALL read `:title`, `:query`, `:collapsed?`, `:group-by-page?`, `:remove-block-children?`, `:table-view?` and `:breadcrumb-show?`, SHALL read `:result-transform` and `:view` as functions in the subset that `garden-advanced-queries` defines, SHALL keep the values of `:inputs`, and SHALL record whether `:rules` is present. A `:query` that is a vector containing `:find` SHALL be read as the Datalog subset; any other `:query` SHALL be parsed as the simple language. A simple query that does not parse SHALL be a parse error, a map that does not read SHALL be an invalid-map error, and a form outside the Datalog or function subset SHALL be an unsupported-form error, each with the byte offset of the problem.
 
 #### Scenario: Simple query
 - **WHEN** the SDK parses `(and [[tmux]] (not [[oh-my-tmux]]))`
@@ -21,8 +21,8 @@ The SDK SHALL parse the simple query language of `{{query …}}`, with the macro
 - **THEN** it returns a runnable Datalog query with its view function and keeps the map's `:title`
 
 #### Scenario: Form outside the subset
-- **WHEN** the SDK parses a map whose `:query` is `[:find (pull ?b [*]) :where [?b :block/marker ?m]]`
-- **THEN** it returns an unsupported-form error naming `:block/marker`
+- **WHEN** the SDK parses a map whose `:query` is `[:find (pull ?b [*]) :where (or [?b :block/marker "TODO"] [?b :block/marker "DOING"])]`
+- **THEN** it returns an unsupported-form error naming `or`
 
 ### Requirement: Evaluate simple queries over the reference index
 
