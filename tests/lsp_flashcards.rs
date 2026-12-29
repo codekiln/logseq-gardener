@@ -1,6 +1,6 @@
 //! End-to-end tests of the flashcard review commands: `lsg.cardDecks` lists decks with their
 //! counts, `lsg.deckCards` lists a deck's due cards, and `lsg.scoreCard` writes a card's
-//! schedule as Logseq 0.10.15 does.
+//! schedule as Logseq 0.10.15 does. `lsg.resetCard` writes the values of Logseq's Reset.
 
 #[path = "lsp/client.rs"]
 mod client;
@@ -250,5 +250,87 @@ fn refuses_an_unreadable_matrix() {
     );
     assert!(edits(&client).is_empty());
     assert_eq!(garden.read(MATRIX), "{1 {2.5");
+    assert_eq!(client.shutdown().code(), Some(0));
+}
+
+#[test]
+fn lists_every_card_on_request() {
+    let garden = garden();
+    let mut client = Client::start(&garden, Options::default());
+    let answer = command(
+        &mut client,
+        "lsg.deckCards",
+        json!({"deck": "[[vim]]", "all": true}),
+    )
+    .unwrap();
+    assert_eq!(answer["total"], 3);
+    let first_lines: Vec<&str> = answer["cards"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|card| card["firstLine"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        first_lines,
+        [
+            "What does zc do? #card [[vim]]",
+            "What does zo do? #card [[vim]]",
+            "What does za do? #card [[vim]]"
+        ]
+    );
+    assert_eq!(client.shutdown().code(), Some(0));
+}
+
+#[test]
+fn resets_a_card_and_leaves_the_matrix() {
+    let garden = garden();
+    garden.write(MATRIX, "{1 {2.5 4.4}}");
+    let mut client = Client::start(&garden, Options::default());
+    command(
+        &mut client,
+        "lsg.resetCard",
+        json!({"path": VIM, "blockStart": 0, "firstLine": "What does za do? #card [[vim]]"}),
+    )
+    .unwrap();
+    let edits = edits(&client);
+    assert_eq!(edits.len(), 1);
+    client.apply_edit(&edits[0]);
+    let text = garden.read(VIM);
+    assert!(
+        text.ends_with(
+            "- What does za do? #card [[vim]]\n  card-repeats:: 0\n  card-next-schedule:: nil\n  card-last-interval:: -1\n  card-ease-factor:: 2.5\n  card-last-reviewed:: nil\n  card-last-score:: nil\n\t- Toggles a fold\n"
+        ),
+        "{text}"
+    );
+    assert_eq!(garden.read(MATRIX), "{1 {2.5 4.4}}");
+    // The reset card is due again once the server reads the saved file.
+    let uri = garden.uri(VIM);
+    client.files_changed(&[(&uri, 2)]);
+    let answer = command(&mut client, "lsg.cardDecks", json!({})).unwrap();
+    assert_eq!(
+        answer["decks"][0],
+        json!({"query": "[[vim]]", "due": 3, "total": 3})
+    );
+    assert_eq!(client.shutdown().code(), Some(0));
+}
+
+#[test]
+fn refuses_to_reset_a_card_edited_away() {
+    let garden = garden();
+    let mut client = Client::start(&garden, Options::default());
+    let refused = command(
+        &mut client,
+        "lsg.resetCard",
+        json!({"path": VIM, "blockStart": 0, "firstLine": "Deleted card #card"}),
+    )
+    .unwrap_err();
+    assert!(
+        refused["message"]
+            .as_str()
+            .unwrap()
+            .contains("Deleted card"),
+        "{refused}"
+    );
+    assert!(edits(&client).is_empty());
     assert_eq!(client.shutdown().code(), Some(0));
 }

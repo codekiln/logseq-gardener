@@ -140,11 +140,14 @@ impl GardenIndex {
     }
 
     /// The due cards of the deck `query`, or of every card for [`ALL_CARDS`] or an empty
-    /// query, in Logseq's due order at `now` (Unix seconds).
+    /// query, in Logseq's due order at `now` (Unix seconds). With `every`, the deck's every
+    /// card, due or not, in the deck's index order, as Logseq's preview mode reviews them
+    /// ([`srs.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/extensions/srs.cljs#L613)).
     pub fn deck_review(
         &self,
         queries: &mut QueryIndex,
         query: &str,
+        every: bool,
         today: JournalDate,
         now: i64,
     ) -> Result<DeckReview, QueryFailure> {
@@ -169,8 +172,8 @@ impl GardenIndex {
                 .filter(|&&position| !found[position].schedule.is_due(now))
                 .filter_map(|&position| found[position].schedule.next.clone())
                 .min();
-            let cards = deck
-                .due
+            let chosen = if every { &deck.cards } else { &deck.due };
+            let cards = chosen
                 .iter()
                 .filter_map(|&position| {
                     let card = &found[position];
@@ -374,5 +377,32 @@ mod tests {
         assert_eq!(index.deck_at(path, at("Decks")), None);
         assert_eq!(index.deck_at(path, at("Plain")), None);
         assert_eq!(index.deck_at(Path::new("pages/None.md"), 0), None);
+    }
+
+    #[test]
+    fn every_card_includes_cards_not_due() {
+        let mut index = GardenIndex::empty(Path::new("garden"));
+        let source = "- New #card
+- Later #card
+  card-repeats:: 1
+  card-next-schedule:: 2099-01-01T00:00:00.000Z
+";
+        assert!(index.set_buffer("pages/Deck.md".as_ref(), source.to_owned()));
+        let mut queries = QueryIndex::default();
+        let today = JournalDate::new(2026, 12, 29).unwrap();
+        let now = 1_798_502_400;
+        let fronts = |review: DeckReview| -> Vec<String> {
+            review.cards.into_iter().map(|card| card.front).collect()
+        };
+        let due = index
+            .deck_review(&mut queries, ALL_CARDS, false, today, now)
+            .unwrap();
+        assert_eq!(due.total, 2);
+        assert_eq!(fronts(due), ["New"]);
+        let every = index
+            .deck_review(&mut queries, ALL_CARDS, true, today, now)
+            .unwrap();
+        assert_eq!(every.total, 2);
+        assert_eq!(fronts(every), ["New", "Later"]);
     }
 }

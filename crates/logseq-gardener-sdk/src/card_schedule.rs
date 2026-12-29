@@ -411,6 +411,20 @@ impl CardValues {
     }
 }
 
+/// The six `card-*` values Logseq 0.10.15's Reset writes, in the order it writes them
+/// ([`reset-block-card-properties!`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/extensions/srs.cljs#L115-L122)).
+/// A reset card is due at any time, and the reset leaves the matrix alone.
+pub fn reset_properties() -> [(&'static str, String); 6] {
+    [
+        ("card-last-interval", "-1".to_owned()),
+        ("card-repeats", "0".to_owned()),
+        ("card-ease-factor", "2.5".to_owned()),
+        ("card-last-reviewed", "nil".to_owned()),
+        ("card-next-schedule", "nil".to_owned()),
+        ("card-last-score", "nil".to_owned()),
+    ]
+}
+
 /// The values Logseq writes when a card with `schedule` is scored at `now_ms` (Unix
 /// milliseconds), and the matrix after the score. `next_midnight_ms` is the start of the next
 /// local day, which Forgotten schedules the card for.
