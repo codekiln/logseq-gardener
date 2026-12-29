@@ -149,8 +149,8 @@ The values are text, not pages, so the page cases of the Logseq parity rule appl
 - **THEN** the result is the value `20261229`
 
 #### Scenario: A view over values on the published site
-- **WHEN** a published page holds Logseq's guide example 5, `[:find ?tag-name :where [?tag :block/name ?tag-name]]` with a `:view` that links each value
-- **THEN** the view gets the published pages' lower-case names
+- **WHEN** a published page holds the query of Logseq's guide example 5, `[:find ?tag-name :where [?tag :block/name ?tag-name]]`, with a `:view` that maps each value to a link
+- **THEN** the view gets the published pages' lower-case names, and the same query without a `:view` fails
 
 
 ### Requirement: Read a block's parent as Logseq stores it

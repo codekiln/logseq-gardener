@@ -2899,12 +2899,15 @@ fn a_default_query_reads_scheduled_deadline_tags_and_namespace() {
 fn a_default_query_lsg_cannot_run_yet_names_the_form() {
     let garden = Garden::new(&[(
         CONFIG_PATH,
-        r#"{:default-queries {:journals [{:title "Open" :query [:find (pull ?b [*]) :where [?b :block/parent ?d]]}]}}"#,
+        r#"{:default-queries {:journals [{:title "Open" :query [:find (pull ?b [*]) :where [?b :block/created-at ?d]]}]}}"#,
     )]);
     let found = journal_queries(&garden.load(), "2026-12-28");
     assert_eq!(
         found,
-        [("Open".to_owned(), Err("it uses :block/parent".to_owned()))]
+        [(
+            "Open".to_owned(),
+            Err("it uses :block/created-at".to_owned())
+        )]
     );
 }
 
@@ -3313,4 +3316,104 @@ fn block_search_puts_the_current_page_first_and_keeps_the_limit() {
     let current = format!("pages/{last}.md");
     assert_eq!(pages(Some(&current))[0], (last, true));
     assert_eq!(index.search_blocks("blue", 1, None).len(), 1);
+}
+
+#[test]
+fn a_query_block_counts_its_page_and_lists_its_children() {
+    // Logseq's guide to advanced queries, examples 19 and 18.
+    let notes = "- #+BEGIN_QUERY
+  {:title \"Count\" :inputs [:current-page]
+   :query [:find (count ?b) :in $ ?current-page :where [?p :block/name ?current-page] [?b :block/page ?p]]}
+  #+END_QUERY
+- Parent
+  - #+BEGIN_QUERY
+    {:title \"Children\" :inputs [:current-block]
+     :query [:find (pull ?b [*]) :in $ ?current-block :where [?b :block/parent ?current-block]]}
+    #+END_QUERY
+    - Child one
+    - Child two
+      - Grandchild
+  - Sibling
+- #+BEGIN_QUERY
+  {:title \"Siblings\" :inputs [:parent-block]
+   :query [:find (pull ?b [*]) :in $ ?parent :where [?b :block/parent ?parent]]}
+  #+END_QUERY
+- #+BEGIN_QUERY
+  {:title \"Text\" :query [:find (pull ?b [*]) :where [?b :block/content ?c] [(clojure.string/starts-with? ?c \"Child\")]]
+   :result-transform (fn [result] (map :block/content result))}
+  #+END_QUERY
+";
+    let garden = Garden::new(&[("pages/notes.md", notes)]);
+    let index = garden.load();
+    let mut queries = QueryIndex::default();
+    let path = Path::new("pages/notes.md");
+    let today = JournalDate::new(2026, 12, 29).unwrap();
+    let at = |nth: usize| notes.match_indices("#+BEGIN_QUERY").nth(nth).unwrap().0 + 3;
+    let mut matches = |offset: usize| {
+        index
+            .query_matches(&mut queries, path, offset, today)
+            .unwrap()
+            .unwrap()
+    };
+    // The page holds nine blocks, the query's own block among them.
+    assert_eq!(matches(at(0)), QueryMatches::Values(vec!["9".to_owned()]));
+    let QueryMatches::Blocks(children) = matches(at(1)) else {
+        panic!("the children are blocks");
+    };
+    let lines: Vec<&str> = children
+        .iter()
+        .map(|found| notes[found.range.start..found.range.end].trim())
+        .collect();
+    assert_eq!(lines, ["- Child one", "- Child two"]);
+    // The third query's block is at the top of the page, so its parent is the page, and
+    // the query lists the page's top-level blocks but its own.
+    let QueryMatches::Blocks(siblings) = matches(at(2)) else {
+        panic!("the siblings are blocks");
+    };
+    assert_eq!(siblings.len(), 3);
+    assert_eq!(
+        matches(at(3)),
+        QueryMatches::Values(vec!["Child one".to_owned(), "Child two".to_owned()])
+    );
+
+    let document = index.document(path).unwrap();
+    let views = index.query_views(&mut queries, document, today, 0);
+    let text = |view: &super::query_views::QueryView| -> Vec<String> {
+        view.lines
+            .iter()
+            .map(|line| format!("{}{}", line.prefix, line.text))
+            .collect()
+    };
+    assert_eq!(text(&views[0]), ["┃ Count · 1 result", "┃ • 9"]);
+    assert_eq!(
+        text(&views[3]),
+        ["┃ Text · 2 results", "┃ • Child one", "┃ • Child two"]
+    );
+}
+
+#[test]
+fn a_default_query_finds_values_and_has_no_block() {
+    let garden = Garden::new(&[
+        (
+            CONFIG_PATH,
+            r#"{:default-queries {:journals [
+  {:title "Open tasks" :query [:find (count ?b) :where [?b :block/marker "TODO"]]}
+  {:title "None" :query [:find (count ?b) :where [?b :block/marker "WAITING"]]}
+  {:title "Children" :inputs [:current-block] :query [:find (pull ?b [*]) :in $ ?c :where [?b :block/parent ?c]]}
+]}}"#,
+        ),
+        (
+            "pages/Work.md",
+            "- TODO Write\n  - TODO Read\n- DONE Paid\n",
+        ),
+    ]);
+    let found = journal_queries(&garden.load(), "2026-12-28");
+    assert_eq!(
+        found,
+        [
+            ("Open tasks".to_owned(), Ok(vec!["2".to_owned()])),
+            ("None".to_owned(), Ok(vec![])),
+            ("Children".to_owned(), Ok(vec![])),
+        ]
+    );
 }

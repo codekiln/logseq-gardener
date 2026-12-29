@@ -2,7 +2,7 @@
 
 ### Requirement: Find references on a query block
 
-`textDocument/references` at a position inside a `#+BEGIN_QUERY` block SHALL answer with the locations of the index's matches for the block, in the negotiated position encoding, in place of page references. When the query finds values instead of blocks or pages, the server SHALL answer with no locations and send a `window/showMessage` info message that holds the query's title and its values, one per line. For a map that does not read, or a Datalog query the index cannot run, the server SHALL answer with an error and send a `window/showMessage` warning that holds the reason.
+`textDocument/references` at a position inside a `#+BEGIN_QUERY` block SHALL answer with the locations of the index's matches for the block, in the negotiated position encoding, in place of page references. When the query finds values instead of blocks or pages, the server SHALL answer with no locations and send a `window/showMessage` info message that holds its values, one per line. For a map that does not read, or a Datalog query the index cannot run, the server SHALL answer with an error and send a `window/showMessage` warning that holds the reason.
 
 #### Scenario: On the bullet of a query block
 
@@ -21,8 +21,8 @@
 
 #### Scenario: A Datalog query that counts
 
-- **WHEN** a client asks for references on a block titled `Blocks here` whose `:query` is `[:find (count ?b) :in $ ?current-page :where [?p :block/name ?current-page] [?b :block/page ?p]]` with `:inputs [:current-page]`, on a page of three blocks
-- **THEN** the answer holds no locations, and the server sends an info message that holds `Blocks here` and `3`
+- **WHEN** a client asks for references on a block whose `:query` is `[:find (count ?b) :in $ ?current-page :where [?p :block/name ?current-page] [?b :block/page ?p]]` with `:inputs [:current-page]`, on a page of three blocks
+- **THEN** the answer holds no locations, and the server sends an info message that holds `3`
 
 #### Scenario: A Datalog query the index can't run
 

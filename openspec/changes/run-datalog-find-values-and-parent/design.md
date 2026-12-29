@@ -46,7 +46,7 @@ After the transform, a block map first means blocks, a page row first means page
 
 ### `gr` shows values in a message
 
-`textDocument/references` can only answer locations. For values it answers none and sends an info message with the title and the values, one per line, so the person sees the answer where `gr` was pressed.
+`textDocument/references` can only answer locations. For values it answers none and sends an info message with the values, one per line, so the person sees the answer where `gr` was pressed.
 
 Considered: an error. The query ran; an error would say it failed.
 
