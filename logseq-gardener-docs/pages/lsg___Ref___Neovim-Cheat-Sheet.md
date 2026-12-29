@@ -68,7 +68,7 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Tutorial/Neovim/L
 		  | Open a date's journal | `:Lsg journal 2026-01-04` | |
 		  | Read and write today's journal and the ones before it, one after another | [`\ja`]([[lsg/Keymap/Backslash-ja]]), `:Lsg journals` | Journals |
 		  | List the tasks scheduled or due in the coming days | [`\js`]([[lsg/Keymap/Backslash-js]]), `:Lsg scheduled` | "SCHEDULED AND DEADLINE" on today's journal |
-		  | List the tasks in progress and the tasks to do this week | [`\jn`]([[lsg/Keymap/Backslash-jn]]), `:Lsg now` | "NOW" and "NEXT" below today's journal |
+		  | List the results of the queries below today's journal, NOW and NEXT in a new graph | [`\jn`]([[lsg/Keymap/Backslash-jn]]), `:Lsg now` | The `:default-queries` below today's journal |
 		  | Next or previous day | [`]j`]([[lsg/Keymap/RightBracket-j]]) and [`[j`]([[lsg/Keymap/LeftBracket-j]]) | `g n` and `g p` |
 	- ## Type links and blocks
 		- Type the trigger and pick from the completion menu.

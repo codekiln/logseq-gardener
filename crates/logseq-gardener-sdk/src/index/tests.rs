@@ -2544,6 +2544,153 @@ fn the_now_list_leaves_a_task_inside_a_listed_task_to_its_parent() {
     );
 }
 
+/// The journal default queries of `today`, each as its title and its items' texts, or the
+/// reason it can't run.
+fn journal_queries(index: &GardenIndex, today: &str) -> Vec<(String, Result<Vec<String>, String>)> {
+    let today = crate::journals::DateFormat::parse("yyyy-MM-dd")
+        .unwrap()
+        .read(today)
+        .unwrap();
+    index
+        .journal_queries(&mut super::QueryIndex::default(), today)
+        .into_iter()
+        .map(|query| {
+            let outcome = query
+                .outcome
+                .map(|items| items.into_iter().map(|item| item.text).collect());
+            (query.title, outcome)
+        })
+        .collect()
+}
+
+/// The `:default-queries` of the config Logseq writes into a new graph, with its comments.
+const TEMPLATE_DEFAULT_QUERIES: &str = r#"{:default-queries
+ {:journals
+  [{:title "🔨 NOW"
+    :query [:find (pull ?h [*])
+            :in $ ?start ?today
+            :where
+            [?h :block/marker ?marker]
+            [(contains? #{"NOW" "DOING"} ?marker)]
+            [?h :block/page ?p]
+            [?p :block/journal? true]
+            [?p :block/journal-day ?d]
+            [(>= ?d ?start)]
+            [(<= ?d ?today)]]
+    :inputs [:14d :today]
+    :result-transform (fn [result]
+                        (sort-by (fn [h]
+                                   (get h :block/priority "Z")) result))
+    :group-by-page? false
+    :collapsed? false}
+   {:title "📅 NEXT"
+    :query [:find (pull ?h [*])
+            :in $ ?start ?next
+            :where
+            [?h :block/marker ?marker]
+            [(contains? #{"NOW" "LATER" "TODO"} ?marker)]
+            [?h :block/page ?p]
+            [?p :block/journal? true]
+            [?p :block/journal-day ?d]
+            [(> ?d ?start)]
+            [(< ?d ?next)]]
+    :inputs [:today :7d-after]
+    :group-by-page? false
+    :collapsed? false}]}}
+"#;
+
+#[test]
+fn a_garden_without_a_config_gets_the_now_and_next_queries_logseq_writes_into_one() {
+    let files = [
+        ("journals/2026_12_28.md", "- NOW Draft\n"),
+        ("journals/2026_12_29.md", "- TODO Buy milk\n"),
+    ];
+    let expected = [
+        ("🔨 NOW".to_owned(), Ok(vec!["NOW Draft".to_owned()])),
+        ("📅 NEXT".to_owned(), Ok(vec!["TODO Buy milk".to_owned()])),
+    ];
+    let garden = Garden::new(&files);
+    garden.delete(CONFIG_PATH);
+    assert_eq!(journal_queries(&garden.load(), "2026-12-28"), expected);
+    let mut with_config = files.to_vec();
+    with_config.push((CONFIG_PATH, TEMPLATE_DEFAULT_QUERIES));
+    assert_eq!(
+        journal_queries(&Garden::new(&with_config).load(), "2026-12-28"),
+        expected
+    );
+}
+
+#[test]
+fn a_config_without_default_queries_gets_none() {
+    let garden = Garden::new(&[
+        (CONFIG_PATH, "{:journal/page-title-format \"yyyy-MM-dd\"}\n"),
+        ("journals/2026_12_28.md", "- NOW Draft\n"),
+    ]);
+    assert_eq!(journal_queries(&garden.load(), "2026-12-28"), []);
+}
+
+#[test]
+fn a_graphs_own_default_queries_run_in_config_order() {
+    let garden = Garden::new(&[
+        (
+            CONFIG_PATH,
+            r#"{:default-queries {:journals [
+  {:title "Waiting" :query (task WAITING)}
+  {:title [:h3 "Work"] :query "[[Work]]"}
+  {:query (task LATER)}
+  {:title "Doing" :query [:find (pull ?b [*]) :where [?b :block/marker "DOING"]]}
+  {:title "Typed" :query [:find (pull ?p [*]) :where [?p :block/properties ?props] [(get ?props :type) ?t] [(= ?t "project")]]}
+  {:title "Broken" :query "(and [[x]]"}
+]}}
+"#,
+        ),
+        ("pages/Work.md", "- WAITING Reply\n- See [[Work]]\n"),
+        (
+            "pages/Plan.md",
+            "type:: project\n\n- LATER Write [[Work]]\n",
+        ),
+    ]);
+    let found = journal_queries(&garden.load(), "2026-12-28");
+    let titles: Vec<&str> = found.iter().map(|(title, _)| title.as_str()).collect();
+    assert_eq!(
+        titles,
+        [
+            "Waiting",
+            "Work",
+            "(task LATER)",
+            "Doing",
+            "Typed",
+            "Broken"
+        ]
+    );
+    assert_eq!(found[0].1, Ok(vec!["WAITING Reply".to_owned()]));
+    assert_eq!(
+        found[1].1,
+        Ok(vec![
+            "LATER Write [[Work]]".to_owned(),
+            "WAITING Reply".to_owned(),
+            "See [[Work]]".to_owned()
+        ])
+    );
+    assert_eq!(found[2].1, Ok(vec!["LATER Write [[Work]]".to_owned()]));
+    assert_eq!(found[3].1, Err("it uses :block/marker".to_owned()));
+    assert_eq!(found[4].1, Ok(vec!["Plan".to_owned()]));
+    assert_eq!(found[5].1, Err("it doesn't read: unclosed (".to_owned()));
+}
+
+#[test]
+fn a_changed_now_query_is_not_run_as_the_shipped_one() {
+    let changed = TEMPLATE_DEFAULT_QUERIES.replacen(":14d", ":30d", 1);
+    let garden = Garden::new(&[
+        (CONFIG_PATH, changed.as_str()),
+        ("journals/2026_12_28.md", "- NOW Draft\n"),
+    ]);
+    let found = journal_queries(&garden.load(), "2026-12-28");
+    assert_eq!(found[0].0, "🔨 NOW");
+    assert!(found[0].1.is_err(), "{:?}", found[0].1);
+    assert_eq!(found[1].1, Ok(vec![]));
+}
+
 #[test]
 fn a_journals_folder_inside_the_pages_folder_is_read_once() {
     let garden = Garden::new(&[
@@ -2624,6 +2771,123 @@ fn the_journals_view_starts_with_today_and_goes_back_newest_first() {
     assert_eq!(
         recent(&index, "2026-12-28", 3, 7),
         (vec![s("Dec 20th, 2026", true, &[])], false)
+    );
+}
+
+/// Each referencing block of the first journal the view shows: its path, breadcrumb, whether
+/// older ancestors are left out, and its lines as `depth bullet text`.
+fn reference_blocks(
+    index: &GardenIndex,
+    today: &str,
+) -> Vec<(String, Vec<String>, bool, Vec<String>)> {
+    let today = crate::journals::DateFormat::parse("yyyy-MM-dd")
+        .unwrap()
+        .read(today)
+        .unwrap();
+    let found = index.recent_journals(today, 0, 1);
+    found.journals[0]
+        .blocks
+        .iter()
+        .map(|block| {
+            (
+                block.path.display().to_string(),
+                block
+                    .breadcrumb
+                    .iter()
+                    .map(|(_, text)| text.clone())
+                    .collect(),
+                block.more_ancestors,
+                block
+                    .lines
+                    .iter()
+                    .map(|line| {
+                        format!(
+                            "{}{}{}",
+                            "  ".repeat(line.depth),
+                            if line.bullet { "- " } else { "" },
+                            line.text
+                        )
+                    })
+                    .collect(),
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn a_journals_linked_references_show_each_whole_block_under_its_breadcrumb() {
+    let garden = Garden::new(&[
+        (
+            "pages/Plan.md",
+            "- Trip\n\t- Flights\n\t\t- Book seats [[Dec 28th, 2026]]\n\t\t  id:: 6576a1b2-0000-4000-8000-000000000001\n\t\t\t- Aisle\n- Review [[Dec 28th, 2026]] twice [[Dec 28th, 2026]]\n\tcollapsed:: true\n\t- Hidden child\n",
+        ),
+        (
+            "pages/Meeting.md",
+            "date:: [[Dec 28th, 2026]]\ntitle:: Meeting\n\n- Notes\n",
+        ),
+        (
+            "journals/2026_12_20.md",
+            "- Plan for [[Dec 28th, 2026]]\n\t- Pack\n\t\t- Socks\n",
+        ),
+        ("pages/Note.md", "Met on [[Dec 28th, 2026]]\n\n- notes\n"),
+        (
+            "journals/2026_12_27.md",
+            "- Deep\n\t- A\n\t\t- B\n\t\t\t- C\n\t\t\t\t- D [[Dec 28th, 2026]]\n",
+        ),
+    ]);
+    let s = |path: &str, crumbs: &[&str], more: bool, lines: &[&str]| {
+        (
+            path.to_owned(),
+            crumbs.iter().map(|c| (*c).to_owned()).collect::<Vec<_>>(),
+            more,
+            lines.iter().map(|l| (*l).to_owned()).collect::<Vec<_>>(),
+        )
+    };
+    // Journals come first, newest first; within a page the top-level blocks come first; a
+    // block that names the day twice shows once; a collapsed block hides its children; the
+    // `id::` and `collapsed::` lines are hidden, as Logseq hides them; a block at the second
+    // level or deeper that has children starts collapsed, as `:ref/default-open-blocks-level`
+    // sets by default; text before the first bullet shows as the page's first block.
+    assert_eq!(
+        reference_blocks(&garden.load(), "2026-12-28"),
+        vec![
+            s(
+                "journals/2026_12_27.md",
+                &["A", "B", "C"],
+                true,
+                &["- D [[Dec 28th, 2026]]"]
+            ),
+            s(
+                "journals/2026_12_20.md",
+                &[],
+                false,
+                &["- Plan for [[Dec 28th, 2026]]", "  - Pack"]
+            ),
+            s(
+                "pages/Meeting.md",
+                &[],
+                false,
+                &["- date:: [[Dec 28th, 2026]]"]
+            ),
+            s(
+                "pages/Note.md",
+                &[],
+                false,
+                &["- Met on [[Dec 28th, 2026]]"]
+            ),
+            s(
+                "pages/Plan.md",
+                &[],
+                false,
+                &["- Review [[Dec 28th, 2026]] twice [[Dec 28th, 2026]]"]
+            ),
+            s(
+                "pages/Plan.md",
+                &["Trip", "Flights"],
+                false,
+                &["- Book seats [[Dec 28th, 2026]]"]
+            ),
+        ]
     );
 }
 

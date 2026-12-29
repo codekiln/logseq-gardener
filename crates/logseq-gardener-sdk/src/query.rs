@@ -955,6 +955,37 @@ pub fn parse_advanced(
     Ok(query)
 }
 
+/// Step through a map's entries, returning the span of the value under `key`.
+fn value_of(reader: &mut EdnReader, key: &str) -> Option<(usize, usize)> {
+    reader.skip();
+    if reader.text.get(reader.pos) != Some(&b'{') {
+        return None;
+    }
+    reader.pos += 1;
+    loop {
+        reader.skip();
+        if reader.text.get(reader.pos) == Some(&b'}') {
+            return None;
+        }
+        let (found, _, _) = reader.form(1).ok()??;
+        let (_, start, end) = reader.form(1).ok()??;
+        if matches!(found, Edn::Keyword(ref k) if k == key) {
+            return Some((start, end));
+        }
+    }
+}
+
+/// The source text of the value under `:key` in the EDN map `text`, such as the `:query`
+/// of a default query. `None` when the map doesn't read or has no such key.
+pub fn map_value_text<'a>(text: &'a str, key: &str) -> Option<&'a str> {
+    let mut reader = EdnReader {
+        text: text.as_bytes(),
+        pos: 0,
+    };
+    let (start, end) = value_of(&mut reader, key)?;
+    text.get(start..end)
+}
+
 /// The source text of each map under `:default-queries {:journals [...]}` in a garden's
 /// `logseq/config.edn`, for [`parse_advanced`]. An unreadable config gives none.
 pub fn default_journal_queries(config: &str) -> Vec<String> {
@@ -963,25 +994,6 @@ pub fn default_journal_queries(config: &str) -> Vec<String> {
         text: bytes,
         pos: 0,
     };
-    // Step through a map's entries, returning the span of the value under `key`.
-    fn value_of(reader: &mut EdnReader, key: &str) -> Option<(usize, usize)> {
-        reader.skip();
-        if reader.text.get(reader.pos) != Some(&b'{') {
-            return None;
-        }
-        reader.pos += 1;
-        loop {
-            reader.skip();
-            if reader.text.get(reader.pos) == Some(&b'}') {
-                return None;
-            }
-            let (found, _, _) = reader.form(1).ok()??;
-            let (_, start, end) = reader.form(1).ok()??;
-            if matches!(found, Edn::Keyword(ref k) if k == key) {
-                return Some((start, end));
-            }
-        }
-    }
     let Some((start, _)) = value_of(&mut reader, "default-queries") else {
         return Vec::new();
     };

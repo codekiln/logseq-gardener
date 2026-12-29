@@ -19,6 +19,12 @@ and a page for one of Logseq's flashcard properties, such as
 `card-repeats`, which the Logseq app registers as built-in and makes no page for. Only the
 export, which runs Logseq's parser without the app, makes those pages.
 
+After it asks, the script also lists apart two kinds of page it does not count as misses: a
+page completion offers past the first ten items, which Logseq's own menu also ranks there,
+because `lsg` sorts the menu as Logseq does; and a page from a Markdown file outside `pages/`
+and `journals/` that a fresh checkout of the garden would not hold, such as a git-ignored
+file, which `lsg` leaves out on purpose.
+
 The script reads the garden and writes none of its files. The report goes to
 .try/parity/<UTC time>/lsp-pages.md and .json.
 
@@ -28,10 +34,12 @@ import argparse
 import collections
 import importlib.util
 import json
+import os
 import re
 import subprocess
 import sys
 import time
+import unicodedata
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -64,6 +72,14 @@ EXPECTED = [
     ('card property', "A flashcard property, such as `card-repeats`. The Logseq app registers these as "
                       "built-in and makes no page for them; only the export, which runs Logseq's parser "
                       "without the app, does."),
+    ('past the first ten', "A page completion offers past the first ten items, in the order Logseq's `[[` "
+                           "menu uses, such as `1/9/9`, which shorter names such as `19/9` come before. "
+                           "Check one in the app with `mise run parity:menu`."),
+    ('outside the checkout', "A page from a Markdown file outside `pages/` and `journals/` that a fresh "
+                             "checkout of the garden's repository would not hold, because git ignores it or "
+                             "it is in a repository nested in the garden. Logseq reads it; `lsg` leaves it "
+                             "out, as [Issue #252](https://github.com/codekiln/logseq-gardener/issues/252) "
+                             "decided."),
 ]
 
 
@@ -96,10 +112,11 @@ def group(title, keys):
 
 def offered(server, uri, titles):
     """For each title whose page completion offers among the first items after `[[` and the
-    title, the label completion gives the page, which may differ from the title in case."""
+    title, the label completion gives the page, which may differ from the title in case; and
+    the titles it offers only further down its list."""
     server.notify('textDocument/didOpen',
                   {'textDocument': {'uri': uri, 'languageId': 'markdown', 'version': 1, 'text': ''}})
-    found = {}
+    found, later = {}, set()
     for version, title in enumerate(titles, start=2):
         text = '- [[' + title
         server.notify('textDocument/didChange', {'textDocument': {'uri': uri, 'version': version},
@@ -109,12 +126,37 @@ def offered(server, uri, titles):
             'position': {'line': 0, 'character': len(text.encode())},
         }).get('result') or []
         items = answer.get('items', []) if isinstance(answer, dict) else answer
-        first = sorted(items, key=lambda item: item.get('sortText') or item['label'])[:TOP]
-        labels = [item['label'] for item in first if item['label'].lower() == title.lower()]
+        ordered = sorted(items, key=lambda item: item.get('sortText') or item['label'])
+        # Logseq's menu trims each name, so the page `MacOS ` shows as `MacOS`.
+        key = title.strip().lower()
+        places = [at for at, item in enumerate(ordered) if item['label'].strip().lower() == key]
+        labels = [ordered[at]['label'] for at in places if at < TOP]
         if labels:
-            found[title] = title if title in labels else labels[0]
+            found[title] = title if title.strip() in (label.strip() for label in labels) else labels[0]
+        elif places:
+            later.add(title)
     server.notify('textDocument/didClose', {'textDocument': {'uri': uri}})
-    return found
+    return found, later
+
+
+def outside_checkout_names(garden):
+    """The page names, by file name in lower case, that only Markdown files outside `pages/` and
+    `journals/` give which a fresh checkout of the garden's repository would not hold: files git
+    ignores, and files in a repository nested inside the garden."""
+    listed = subprocess.run(['git', '-C', str(garden), 'ls-files', '-z', '--cached', '--others',
+                             '--exclude-standard', '--', '*.md'], capture_output=True, text=True)
+    if listed.returncode != 0:
+        return set()
+    # git lists names in NFC; macOS can store them decomposed.
+    checkout = {unicodedata.normalize('NFC', Path(path).stem.lower())
+                for path in listed.stdout.split('\0') if path}
+    names = set()
+    for folder, folders, files in os.walk(garden):
+        folders[:] = [name for name in folders if not name.startswith('.') and name != 'node_modules'
+                      and Path(folder, name) not in (garden / 'pages', garden / 'journals', garden / 'logseq')]
+        names.update(unicodedata.normalize('NFC', Path(name).stem.lower())
+                     for name in files if name.endswith('.md'))
+    return names - checkout
 
 
 def markdown(summary, misses, expected, respelled):
@@ -168,31 +210,38 @@ def main():
         if key := expected_group(title):
             expected[key].append(title)
     titles = [title for title in titles if expected_group(title) is None]
+    total = len(titles) + sum(map(len, expected.values()))
 
     print(f'Asking {args.lsg} for {len(titles)} pages', flush=True)
     server = lsp_perf.Server(str(args.lsg.resolve()), lsp_perf.file_uri(str(garden)))
     server.request('lsg/status', None)
-    found = offered(server, lsp_perf.file_uri(str(garden), 'pages/lsg-parity-pages-unsaved.md'), titles)
+    found, later = offered(server, lsp_perf.file_uri(str(garden), 'pages/lsg-parity-pages-unsaved.md'), titles)
     server.stop()
     if logseq_export.garden_status(garden) != status:
         sys.exit(f'The garden {garden} changed during the run; see `git status`')
 
     respelled = {title: label for title, label in found.items() if label != title}
     keys = property_keys(garden)
+    outside = outside_checkout_names(garden)
     misses = collections.defaultdict(list)
     for title in titles:
-        if title not in found:
+        if title in later:
+            expected['past the first ten'].append(title)
+        elif unicodedata.normalize('NFC', title.strip().lower()) in outside and title not in found:
+            expected['outside the checkout'].append(title)
+        elif title not in found:
             misses[group(title, keys)].append(title)
+    missed = sum(map(len, misses.values()))
     commit = subprocess.run(['git', '-C', str(garden), 'rev-parse', '--short', 'HEAD'],
                             capture_output=True, text=True).stdout.strip()
     summary = {
         'Garden': f'{garden.name}' + (f' at {commit}' if commit else ''),
         'Logseq': f"{logseq_export.SOURCE['tag']} export" + (f' from {args.export}' if args.export else ''),
         'lsg': subprocess.run([str(args.lsg), 'version'], capture_output=True, text=True).stdout.strip(),
-        "Logseq's pages": len(titles) + sum(map(len, expected.values())),
+        "Logseq's pages": total,
         'Expected differences': sum(map(len, expected.values())),
         'Offered by completion': len(found),
-        'Missed': len(titles) - len(found),
+        'Missed': missed,
         'Offered in another spelling': len(respelled),
         'Minutes': round((time.monotonic() - started) / 60, 1),
     }
@@ -202,7 +251,7 @@ def main():
         json.dumps({'summary': summary, 'misses': misses, 'respelled': respelled, 'expected': expected}, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
     print(report)
     print(f"Report: {run_dir / 'lsp-pages.md'}")
-    return 1 if args.check and (len(found) < len(titles) or respelled) else 0
+    return 1 if args.check and (missed or respelled) else 0
 
 
 if __name__ == '__main__':

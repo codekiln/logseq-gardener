@@ -1,7 +1,7 @@
 -- `:Lsg journals`: Logseq's Journals view. A buffer shows today's journal and the ones before it,
--- newest first, each with its blocks and its linked references, and shows more as the end of the
--- buffer comes into view, as Logseq loads more when you scroll down. You write in each journal's
--- lines, and `:w` saves each journal that changed to its own file, as LazyVim's grug-far.nvim
+-- newest first, each with its blocks and its linked references, each the whole block that names
+-- the day with its children, and shows more as the end of the buffer comes into view, as Logseq
+-- loads more when you scroll down. You write in each journal's lines, and `:w` saves each journal that changed to its own file, as LazyVim's grug-far.nvim
 -- writes edited results back to their files. `<CR>` and `gd` open the journal or the referencing
 -- page at the line under the cursor.
 local server = require("lsg.server")
@@ -35,6 +35,50 @@ local function text_lines(text)
   return vim.split(text:gsub("\r", ""):gsub("\n$", ""), "\n", { plain = true })
 end
 
+-- Add the lines of one linked reference: the breadcrumb of its nearest ancestors, unless it is
+-- `previous`'s, as Logseq draws one breadcrumb over blocks with the same parent, then the block
+-- that names the day and the children Logseq shows with it, each line opening its place in the
+-- referencing page.
+local function add_block(add, reference, previous)
+  local function at(line)
+    local place = { uri = reference.uri, line = line }
+    if line == reference.range.start.line then
+      place.character = reference.range.start.character
+    end
+    return place
+  end
+  local crumbs = reference.breadcrumb or {}
+  local parent = #crumbs > 0 and crumbs[#crumbs].line
+  local same_parent = previous
+    and previous.uri == reference.uri
+    and previous.breadcrumb
+    and #previous.breadcrumb > 0
+    and previous.breadcrumb[#previous.breadcrumb].line == parent
+  if parent and not same_parent then
+    local texts = {}
+    if reference.more_ancestors then
+      table.insert(texts, "…")
+    end
+    for _, crumb in ipairs(crumbs) do
+      table.insert(texts, crumb.text)
+    end
+    add(table.concat(texts, " › "), at(crumbs[#crumbs].line))
+  end
+  if not reference.lines then
+    -- A server before whole blocks sends only the line that names the day.
+    add("- " .. reference.text, at(reference.range.start.line))
+    return
+  end
+  for _, line in ipairs(reference.lines) do
+    local indent = ("  "):rep(line.depth)
+    if line.more then
+      add(indent .. line.text, at(line.line))
+    else
+      add(indent .. (line.bullet and "- " or "  ") .. line.text, at(line.line))
+    end
+  end
+end
+
 -- What the view draws for one journal. `last` leaves out the empty line before the next journal.
 local function render(journal, last)
   local block = {
@@ -55,18 +99,15 @@ local function render(journal, last)
   if #references > 0 then
     add("")
     add("## " .. references_title(#references), { journal = journal, line = 0 })
-    local page
+    local page, previous
     for _, reference in ipairs(references) do
       local name = reference.page ~= vim.NIL and reference.page or vim.uri_to_fname(reference.uri)
       if name ~= page then
         page = name
         add("### " .. name, { uri = reference.uri, line = reference.range.start.line })
       end
-      add("- " .. reference.text, {
-        uri = reference.uri,
-        line = reference.range.start.line,
-        character = reference.range.start.character,
-      })
+      add_block(add, reference, previous)
+      previous = reference
     end
   end
   if not last then

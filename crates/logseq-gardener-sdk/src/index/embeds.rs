@@ -91,7 +91,7 @@ fn embed_target(kind: OccurrenceKind, target: &Target) -> Option<EmbedTarget> {
 
 /// The lines before a page's first bullet that Logseq shows as the page's first block: its
 /// page properties, without the ones Logseq hides, such as `title::`.
-fn page_properties_lines(
+pub(super) fn page_properties_lines(
     document: &IndexedDocument,
     outline: &Outline,
     hidden: &BTreeSet<usize>,

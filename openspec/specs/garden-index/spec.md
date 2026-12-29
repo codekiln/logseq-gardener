@@ -404,7 +404,9 @@ When more than one kind applies, an asset file SHALL win, then an open `[[` or `
 
 For a page link or a tag, the index SHALL search every page name Logseq 0.10.15's `[[` menu searches: the title of every page and journal, every alias as its page writes it, every namespace parent of a title, including a parent that has no file, every name that only links, tags and property values write, the pages Logseq makes for property keys and the pages it creates in every graph. A journal's title is its date in the garden's `:journal/page-title-format`. Blank typed text SHALL offer no names, as Logseq's menu shows none. The index SHALL leave out the page being edited, as Logseq's `get-matched-pages` does.
 
-The index SHALL find names with the shared page search, the port of Logseq's `page-search`, and SHALL order them as Logseq's [`[[` menu](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/editor.cljs#L105-L148) does. When a found name equals the typed text, compared without regard to letter case and with one leading and one trailing `/` removed, it SHALL order all found names by length and then by name. Otherwise it SHALL put the names that start with the typed text, without regard to letter case, before the others, and order each group by length and then by name. It SHALL leave out Logseq's "New page" row. An alias candidate SHALL name the page it belongs to and SHALL insert the alias.
+The index SHALL find names with the shared page search, the port of Logseq's `page-search`, and SHALL order them as Logseq's [`[[` menu](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/editor.cljs#L105-L148) does. When a found name equals the typed text, compared without regard to letter case and with one leading and one trailing `/` removed, it SHALL order all found names by length and then by name. Otherwise it SHALL put the names that start with the typed text, without regard to letter case, before the others, and order each group by length and then by name. An alias candidate SHALL name the page it belongs to and SHALL insert the alias.
+
+When no found name equals the typed text, Logseq's menu also lists the typed text as a row: first, or second when the first found name starts with the typed text. The row shows the page that has that name, and reads "New page" only when no page has it ([`item-render`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/editor.cljs#L150-L167)). When the typed text, without the spaces at its ends and without regard to letter case, is a name the index searches, the index SHALL offer that page in the row's place, unless it is the page being edited or the journal offered for the typed date. Otherwise it SHALL leave out the row. This offers a page that the search misses, such as `19/9/4`, whose search text is `1994`, and `)`, whose search text is empty, since the search drops spaces, brackets, slashes, underscores and parentheses. Every kind of page the index searches gets the row the same way, since the row looks the name up among those names: a page with a file, a name that only links, tags or property values write, an alias, a namespace parent without a file, a journal, a name in another letter case, a page marked `public:: false`, and the pages Logseq makes for property keys and in every graph. A file under `:hidden` gives no name, so it gets no row.
 
 When the typed text spells a date in a format Logseq accepts, the index SHALL also offer that date's journal title, whether or not the journal has a file. When the caller gives today's date and the typed text holds at least three characters that start `today`, `tomorrow` or `yesterday`, without regard to letter case, the index SHALL offer the journal title of that day ahead of every other name, whether or not the journal has a file, and SHALL say which day the candidate is for.
 
@@ -431,6 +433,16 @@ The index SHALL search a page marked `public:: false`, because Logseq's menu off
 
 - **WHEN** the typed text after `[[` is `lo` and the garden has the pages `Blog`, `Log` and `Logbook`
 - **THEN** the candidates are `Log`, `Logbook` and `Blog`, in that order
+
+#### Scenario: A page the search leaves out
+
+- **WHEN** a block writes `[[)]]` and the typed text after `[[` is `)`
+- **THEN** the only candidate is `)`
+
+#### Scenario: Typed text that names no page
+
+- **WHEN** the typed text after `[[` is `19/9/5` and no page has that name
+- **THEN** no candidate is `19/9/5`
 
 #### Scenario: An alias in another letter case
 
@@ -2002,22 +2014,32 @@ The garden's future days SHALL be `:scheduled/future-days` from `logseq/config.e
 
 ### Requirement: List the NOW and NEXT tasks of a day
 
-The index SHALL list, for a day, the blocks that Logseq 0.10.15 shows in the NOW and NEXT lists below that day's journal, from the `:default-queries` in the `logseq/config.edn` Logseq writes into a new graph ([`config.edn`](https://github.com/logseq/logseq/blob/0.10.15/src/resources/templates/config.edn#L206-L241)):
+Logseq 0.10.15 shows, below today's journal, each map under `:default-queries {:journals [...]}` in the graph's `logseq/config.edn`, in order, and adds no queries of its own when the key is missing ([`page.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/page.cljs#L211-L226), [`state.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/state.cljs#L335-L345)). It leaves out a query whose result is empty ([`query.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/query.cljs#L188)). The `logseq/config.edn` Logseq writes into a new graph holds two, NOW and NEXT ([`config.edn`](https://github.com/logseq/logseq/blob/0.10.15/src/resources/templates/config.edn#L206-L241)).
 
-- NOW SHALL hold each block marked `NOW` or `DOING` on a journal from 14 days before the day through the day itself, sorted by priority: `[#A]`, then `[#B]`, then `[#C]`, then blocks with no priority.
-- NEXT SHALL hold each block marked `NOW`, `LATER` or `TODO` on a journal after the day and before the day 7 days after it, the six days that follow the day.
+The index SHALL answer, for a day, with each journal default query of the garden in config order, each with its title and its outcome: the blocks or pages it matches, or the reason `lsg` can't run it. A garden with no `logseq/config.edn` SHALL get the two queries of Logseq's template; a config with no `:default-queries`, or none under `:journals`, SHALL get none. The title SHALL be the `:title` string, or the text of a `:title` element, as written, emoji included.
 
-A block counts as on a journal when its file is in `journals/` and its name is a date in the garden's `:journal/file-name-format`. A block's marker SHALL be read as Logseq reads it: the first word of its first line, after a heading's `#` marks. A block whose parent is in the same list SHALL be left out, as Logseq shows it inside its parent ([`tree.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/modules/outliner/tree.cljs#L102-L107)). Each listed block SHALL appear once, with its list, its file, the place of its bullet's `-` and its first line's text after the bullet. Blocks SHALL come in path order and then source order, before NOW's sort by priority, which keeps that order among blocks of one priority.
+A query SHALL run this way:
+
+- A map whose `:query`, `:inputs` and `:result-transform` match the template's NOW or NEXT, ignoring whitespace, SHALL run as that list:
+  - NOW SHALL hold each block marked `NOW` or `DOING` on a journal from 14 days before the day through the day itself, sorted by priority: `[#A]`, then `[#B]`, then `[#C]`, then blocks with no priority.
+  - NEXT SHALL hold each block marked `NOW`, `LATER` or `TODO` on a journal after the day and before the day 7 days after it, the six days that follow the day.
+- A simple query, a `:query` string or list, SHALL run with the evaluator `{{query}}` uses, with the day as today, leaving out a block whose parent matches unless the map sets `:remove-block-children? false`.
+- A Datalog `:query` in the subset over pages SHALL run as a `#+BEGIN_QUERY` block's does, and match pages.
+- Any other query SHALL give the reason it can't run: the query form `lsg` doesn't support yet, or the read error.
+
+For NOW and NEXT, a block counts as on a journal when its file is in `journals/` and its name is a date in the garden's `:journal/file-name-format`. A block's marker SHALL be read as Logseq reads it: the first word of its first line, after a heading's `#` marks. A block whose parent is in the same list SHALL be left out, as Logseq shows it inside its parent ([`tree.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/modules/outliner/tree.cljs#L102-L107)). Each listed block SHALL appear once, with its file, the place of its bullet's `-` and its first line's text after the bullet. Blocks SHALL come in path order and then source order, before NOW's sort by priority, which keeps that order among blocks of one priority.
+
+The queries are about blocks and the pages a query matches, not about which page a name names, so the page cases of the Logseq parity rule apply only through the simple query evaluator, whose own requirements cover them.
 
 #### Scenario: Tasks in progress over the last two weeks
 
-- **WHEN** the day is 2026-12-28 and `journals/2026_12_28.md` holds `- NOW Draft`, `journals/2026_12_14.md` holds `- DOING [#B] Review`, `journals/2026_12_13.md` holds `- NOW Old`, and `pages/Work.md` holds `- NOW Elsewhere`
-- **THEN** NOW holds `DOING [#B] Review` and then `NOW Draft`, and leaves out `NOW Old` and `NOW Elsewhere`
+- **WHEN** the garden has no `logseq/config.edn`, the day is 2026-12-28 and `journals/2026_12_28.md` holds `- NOW Draft`, `journals/2026_12_14.md` holds `- DOING [#B] Review`, `journals/2026_12_13.md` holds `- NOW Old`, and `pages/Work.md` holds `- NOW Elsewhere`
+- **THEN** the query titled `🔨 NOW` holds `DOING [#B] Review` and then `NOW Draft`, and leaves out `NOW Old` and `NOW Elsewhere`
 
 #### Scenario: Tasks to do in the coming week
 
-- **WHEN** the day is 2026-12-28 and `journals/2026_12_29.md` holds `- TODO Buy milk` and `- DONE Paid`, `journals/2027_01_03.md` holds `- LATER Call`, `journals/2027_01_04.md` holds `- TODO Too far`, and `journals/2026_12_28.md` holds `- TODO Today`
-- **THEN** NEXT holds `TODO Buy milk` and `LATER Call` only
+- **WHEN** the garden's config holds Logseq's template queries, the day is 2026-12-28 and `journals/2026_12_29.md` holds `- TODO Buy milk` and `- DONE Paid`, `journals/2027_01_03.md` holds `- LATER Call`, `journals/2027_01_04.md` holds `- TODO Too far`, and `journals/2026_12_28.md` holds `- TODO Today`
+- **THEN** the query titled `📅 NEXT` holds `TODO Buy milk` and `LATER Call` only
 
 #### Scenario: A task inside another task
 
@@ -2028,3 +2050,19 @@ A block counts as on a journal when its file is in `journals/` and its name is a
 
 - **WHEN** the day is 2026-12-28 and `journals/2026_12_28.md` holds `- ## NOW Plan` and `- NOWHERE to go`
 - **THEN** NOW holds `## NOW Plan` and leaves out `NOWHERE to go`
+
+#### Scenario: A graph's own simple query
+
+- **WHEN** the config's `:default-queries` holds `{:journals [{:title "Waiting" :query (task WAITING)}]}` and `pages/Work.md` holds `- WAITING Reply`
+- **THEN** the index answers with one query titled `Waiting` that holds `WAITING Reply`, and with no NOW or NEXT
+
+#### Scenario: A Datalog query over blocks that is not the template's
+
+- **WHEN** the config's `:default-queries` holds a map titled `Doing` whose `:query` is `[:find (pull ?b [*]) :where [?b :block/marker "DOING"]]`
+- **THEN** the index answers with a query titled `Doing` whose outcome is a reason that names the form `lsg` can't run yet
+
+#### Scenario: A config without default queries
+
+- **WHEN** `logseq/config.edn` holds `{:journal/page-title-format "yyyy-MM-dd"}` and today's journal holds `- NOW Draft`
+- **THEN** the index answers with no queries
+
