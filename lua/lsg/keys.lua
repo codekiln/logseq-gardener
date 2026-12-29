@@ -175,6 +175,14 @@ M.actions = {
     "<LeftMouse><cmd>lua require('lsg.link').shift_click()<cr>",
     "Open the Shift-clicked Logseq link in a split",
   },
+  -- Neovim's own `gx`, with a PDF highlight's link opening the PDF at its page.
+  open_link = {
+    "n",
+    function()
+      require("lsg.pdf").gx()
+    end,
+    "Open the link under the cursor (a PDF highlight at its page)",
+  },
   image = { "n", cmd("Lsg image"), "Paste clipboard image", "lsg.assetLink" },
   -- U: Upload an asset, Logseq's name for the command. Types `:Lsg asset ` so the path completes.
   asset = {

@@ -30,9 +30,10 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Tutorial/Neovim/L
 		  | List the places that reference a block, with the cursor on the block's first line | `<Space>cc`, c for code lens | Click the count at a block's right |
 		  | Find a page or journal by part of its name | [`<Space>sS`]([[lsg/Keymap/Space-s-Shift-s]]) | Search |
 		  | List this page's blocks as a tree | [`<Space>ss`]([[lsg/Keymap/Space-ss]]) | |
-		  | Open a Markdown link or a URL in your browser | `gx` | Click the link |
-		  | Open the YouTube video of a `{{youtube-timestamp}}` at its time | `gx` | Click the timestamp |
-		  | Open a file in `assets/` that a link or image names | `gx` | Click the link |
+		  | Open a Markdown link or a URL in your browser | [`gx`]([[lsg/Keymap/gx]]) | Click the link |
+		  | Open the YouTube video of a `{{youtube-timestamp}}` at its time | [`gx`]([[lsg/Keymap/gx]]) | Click the timestamp |
+		  | Open a file in `assets/` that a link or image names | [`gx`]([[lsg/Keymap/gx]]) | Click the link |
+		  | Open a PDF highlight, or a reference to one, at its page in the PDF | [`gx`]([[lsg/Keymap/gx]]) | Click the highlight |
 		  | See a linked image in the page | Drawn under the link in a terminal that draws images; `images = false` turns it off | Shown in place of the link |
 		  | Open or create a page by its name | [`\p`]([[lsg/Keymap/Backslash-p]]) | Search, then Create |
 		  | Open or create a page in this page's namespace | [`\P`]([[lsg/Keymap/Backslash-Shift-p]]) | |

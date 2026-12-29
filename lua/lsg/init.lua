@@ -123,6 +123,8 @@ M.defaults = {
     -- [ for the brackets: the `[[` and `]]` around page links, as Logseq's `mod+c mod+b` does.
     toggle_brackets = "<leader>u[",
     image = "<localleader>i",
+    -- Neovim's own `gx`, which also opens a PDF highlight's PDF at the highlight's page.
+    open_link = "gx",
     asset = "<localleader>U",
     cards = "<localleader>f",
     -- v: view the page in a browser.
@@ -171,6 +173,11 @@ M.defaults = {
   -- the image in place of the link. snacks.nvim's image module draws it, in a terminal that draws
   -- images, such as kitty, Ghostty, WezTerm or tmux with passthrough. Elsewhere the link stays text.
   images = true,
+  -- The command that opens a PDF at a page for `gx` on a PDF highlight, such as
+  -- `{ "zathura", "--page={page}", "{file}" }`. Unset, the plugin runs the system's PDF reader with
+  -- its page flag when it knows the reader, such as Papers, Evince, zathura, Okular or sioyek.
+  ---@type string[]?
+  pdf_reader = nil,
   -- Draw Logseq's highlighted text in the colours Logseq uses.
   highlight = true,
   -- Draw a line through the first line of a DONE, CANCELED or CANCELLED block, as Logseq does.

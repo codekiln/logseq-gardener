@@ -3192,3 +3192,121 @@ fn a_page_graph_covers_aliases_properties_journals_and_built_in_pages() {
     let day = page_graph_rows(&index, &mut queries, "journals/2026_12_02.md", true);
     assert!(day.iter().any(|r| r.0 == "Dec 1st, 2026" && r.3));
 }
+
+const HIGHLIGHT_ID: &str = "6a3f6744-5403-429d-ad4a-4391e01224ea";
+
+fn highlight_page(file_path: Option<&str>) -> String {
+    let properties = file_path
+        .map(|path| format!("file:: [paper.pdf]({path})\nfile-path:: {path}\n\n"))
+        .unwrap_or_default();
+    format!(
+        "{properties}- The key sentence\n  ls-type:: annotation\n  hl-page:: 3\n  hl-color:: yellow\n  id:: {HIGHLIGHT_ID}\n- A note\n  hl-page:: 4\n"
+    )
+}
+
+fn pdf_links(garden: &Garden, path: &str) -> Vec<(String, PdfLocation, u32)> {
+    let index = garden.load();
+    let document = index.document(Path::new(path)).unwrap();
+    index
+        .pdf_highlight_links(document)
+        .into_iter()
+        .map(|link| {
+            (
+                link.range.text(document.source()).to_owned(),
+                link.pdf,
+                link.page,
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn a_pdf_highlight_block_links_to_its_page_and_so_does_a_reference_to_it() {
+    let garden = Garden::new(&[
+        (
+            "pages/hls__paper_1700000000000_0.md",
+            &highlight_page(Some("../assets/paper_1700000000000_0.pdf")),
+        ),
+        ("assets/paper_1700000000000_0.pdf", "%PDF"),
+        (
+            "journals/2026_01_02.md",
+            &format!("- see (({HIGHLIGHT_ID}))\n- {{{{embed (({HIGHLIGHT_ID}))}}}}\n"),
+        ),
+    ]);
+    let pdf = PdfLocation::File(garden.0.join("assets/paper_1700000000000_0.pdf"));
+    assert_eq!(
+        pdf_links(&garden, "pages/hls__paper_1700000000000_0.md"),
+        vec![("The key sentence".to_owned(), pdf.clone(), 3)]
+    );
+    assert_eq!(
+        pdf_links(&garden, "journals/2026_01_02.md"),
+        vec![
+            (format!("(({HIGHLIGHT_ID}))"), pdf.clone(), 3),
+            (format!("{{{{embed (({HIGHLIGHT_ID}))}}}}"), pdf, 3),
+        ]
+    );
+}
+
+#[test]
+fn an_hls_page_without_file_path_names_its_pdf_in_assets() {
+    let garden = Garden::new(&[
+        ("pages/hls__paper.md", &highlight_page(None)),
+        ("assets/paper.pdf", "%PDF"),
+    ]);
+    assert_eq!(
+        pdf_links(&garden, "pages/hls__paper.md"),
+        vec![(
+            "The key sentence".to_owned(),
+            PdfLocation::File(garden.0.join("assets/paper.pdf")),
+            3
+        )]
+    );
+}
+
+#[test]
+fn a_highlight_of_a_missing_pdf_has_no_link() {
+    let garden = Garden::new(&[
+        (
+            "pages/hls__gone.md",
+            &highlight_page(Some("../assets/gone.pdf")),
+        ),
+        (
+            "journals/2026_01_02.md",
+            &format!("- see (({HIGHLIGHT_ID}))\n"),
+        ),
+    ]);
+    assert!(pdf_links(&garden, "pages/hls__gone.md").is_empty());
+    assert!(pdf_links(&garden, "journals/2026_01_02.md").is_empty());
+}
+
+#[test]
+fn a_highlight_of_a_web_pdf_links_to_its_url() {
+    let garden = Garden::new(&[(
+        "pages/hls__paper.md",
+        &highlight_page(Some("https://example.com/paper.pdf")),
+    )]);
+    assert_eq!(
+        pdf_links(&garden, "pages/hls__paper.md"),
+        vec![(
+            "The key sentence".to_owned(),
+            PdfLocation::Url("https://example.com/paper.pdf".to_owned()),
+            3
+        )]
+    );
+}
+
+#[test]
+fn a_reference_to_a_block_that_is_no_highlight_has_no_pdf_link() {
+    let garden = Garden::new(&[
+        (
+            "pages/Notes.md",
+            &format!("- plain\n  hl-page:: 3\n  id:: {HIGHLIGHT_ID}\n"),
+        ),
+        (
+            "journals/2026_01_02.md",
+            &format!("- see (({HIGHLIGHT_ID}))\n"),
+        ),
+    ]);
+    assert!(pdf_links(&garden, "pages/Notes.md").is_empty());
+    assert!(pdf_links(&garden, "journals/2026_01_02.md").is_empty());
+}
