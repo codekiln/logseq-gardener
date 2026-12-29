@@ -9,14 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.228](https://github.com/codekiln/logseq-gardener/compare/v0.0.227...v0.0.228) - 2026-12-29
 
-### Added
-
-- *(nvim)* preview and shuffle a flashcard deck in the review (#1430) (#1839)
-
-### Fixed
-
-- *(publish)* hide journals in a journal's Page graph until asked (#1767) (#1848)
-- *(nvim)* run the Neovim checks on Neovim 0.13 (#1819) (#1842)
+- Added `P` in the flashcard review to preview every card of a deck, with `n` for the next card and `R` to reset a card's schedule (#1839)
+- Added `S` in the flashcard review to shuffle the cards still to come (#1839)
+- Added a `:checkhealth lsg` warning on Neovim 0.12, which breaks a line early when the line has a Markdown link with a hidden address (#1842)
+- Fixed the flashcard review failing on a card whose question holds a character such as `—` before its `#card` tag (#1839)
+- Fixed the published Page graph card showing, on a journal page, the journals that name it while `Show Journals` is off (#1848)
 
 ## [0.0.227](https://github.com/codekiln/logseq-gardener/compare/v0.0.226...v0.0.227) - 2026-12-29
 
