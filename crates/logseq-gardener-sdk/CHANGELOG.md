@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.238](https://github.com/codekiln/logseq-gardener/compare/v0.0.237...v0.0.238) - 2026-12-29
+
+### Added
+
+- *(query)* read block times and millisecond inputs in Datalog (#1896) (#1922)
+
 ## [0.0.237](https://github.com/codekiln/logseq-gardener/compare/v0.0.236...v0.0.237) - 2026-12-29
 
 ### Added

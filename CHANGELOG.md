@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.238](https://github.com/codekiln/logseq-gardener/compare/v0.0.237...v0.0.238) - 2026-12-29
+
+- Added `:block/created-at` and `:block/updated-at` to Datalog queries in `gr`, `\jn` and the view under a query block, read from a block's `created-at::` and `updated-at::` properties (#1922)
+- Added the millisecond inputs, such as `:right-now-ms`, `:today-start` and `:-1w-ms`, to Datalog queries, as times in your time zone (#1922)
+- Fixed a `:result-transform` that reads `:block/parent`, `:block/scheduled` or `:block/deadline` failing to run (#1922)
+
 ## [0.0.237](https://github.com/codekiln/logseq-gardener/compare/v0.0.236...v0.0.237) - 2026-12-29
 
 - Added Datalog queries that find values or counts, such as `:find ?name` and `:find (count ?b)`, to `gr`, `\jn` and the view under a query block (#1897)
