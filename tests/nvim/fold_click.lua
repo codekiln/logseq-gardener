@@ -92,6 +92,30 @@ local function check()
   say("a click in the fold column writes collapsed:: true, and a second click removes it")
   vim.wait(1000)
 
+  -- A fold that a search opened keeps `collapsed:: true` when a click toggles another fold.
+  click(3, 0)
+  expect({ [5] = "" }, "a click at - Apple cake before the search")
+  vim.wait(1000)
+  vim.api.nvim_win_set_cursor(0, { 1, 0 })
+  vim.api.nvim_feedkeys(vim.keycode("/Malus<CR>"), "mtx", false)
+  if vim.fn.foldclosed(3) ~= -1 then
+    fail("the search for Malus did not open the fold at - Apple cake")
+  end
+  click(10, 0)
+  expect({ [5] = "", [10] = "" }, "a click at - Pear tart after the search")
+  vim.wait(1000)
+  click(10, 0)
+  expect({ [5] = "" }, "a second click at - Pear tart after the search")
+  vim.wait(1000)
+  -- The fold is open, so a click closes it and a second click, after a pause that keeps the two
+  -- from making a double click, opens it and removes the line.
+  click(3, 0)
+  vim.wait(1000)
+  click(3, 0)
+  expect({}, "two clicks at - Apple cake after the search")
+  say("a click on one fold leaves collapsed:: true on a fold a search opened")
+  vim.wait(1000)
+
   -- A status column whose click handler toggles the fold, as LazyVim's does.
   vim.wo.foldcolumn = "0"
   vim.wo.statuscolumn = "%@v:lua.lsg_test_click_fold@%l %T"
