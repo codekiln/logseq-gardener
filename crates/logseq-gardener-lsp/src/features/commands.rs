@@ -16,7 +16,8 @@
 //! `lsg.namespacePages` answers with the pages under a page, as its code lens counts them,
 //! and `lsg.namespace` with a page's parent and the pages one level under it.
 //! `lsg.namespaceFiles` answers with the files of a page and every page under it, for a
-//! search of one namespace's text.
+//! search of one namespace's text, and `lsg.journalFiles` with the journal files of a range
+//! of dates, for a search of one month's or year's journals.
 //! `lsg.openPage` shows a page by its name, an alias or the file Logseq would create for
 //! it, and `lsg.pageNames` answers with the names that complete a typed page name.
 //! `lsg.assetLink` answers with the file in `assets/` and the link Logseq would write for a
@@ -35,7 +36,7 @@ use logseq_gardener_sdk::index::{
     NamespaceStart, Occurrence, OccurrenceKind, PlacedPage, Priority, PriorityStep, RelativeDay,
     Replacement, SourceRange, Target, TaskStep, id_line_edit,
 };
-use logseq_gardener_sdk::journals::{JournalDate, parse_journal_reference};
+use logseq_gardener_sdk::journals::{JournalDate, JournalRange, parse_journal_reference};
 use logseq_gardener_sdk::pasted_assets::{pasted_file_name, pasted_link};
 use logseq_gardener_sdk::url_safe_names::{unsafe_parts, url_safe_name};
 use lsp_types::request::{ApplyWorkspaceEdit, ShowDocument};
@@ -68,6 +69,7 @@ pub(crate) const NOW_AND_NEXT: &str = "lsg.nowAndNext";
 pub(crate) const NAMESPACE_PAGES: &str = "lsg.namespacePages";
 pub(crate) const NAMESPACE: &str = "lsg.namespace";
 pub(crate) const NAMESPACE_FILES: &str = "lsg.namespaceFiles";
+pub(crate) const JOURNAL_FILES: &str = "lsg.journalFiles";
 pub(crate) const OPEN_PAGE: &str = "lsg.openPage";
 pub(crate) const PAGE_NAMES: &str = "lsg.pageNames";
 pub(crate) const ASSET_LINK: &str = "lsg.assetLink";
@@ -92,6 +94,7 @@ pub(crate) fn options() -> ExecuteCommandOptions {
             NAMESPACE_PAGES.to_owned(),
             NAMESPACE.to_owned(),
             NAMESPACE_FILES.to_owned(),
+            JOURNAL_FILES.to_owned(),
             OPEN_PAGE.to_owned(),
             PAGE_NAMES.to_owned(),
             ASSET_LINK.to_owned(),
@@ -151,6 +154,7 @@ pub(crate) fn execute_command(
         NAMESPACE_PAGES => namespace_pages(server, params.arguments),
         NAMESPACE => namespace(server, params.arguments),
         NAMESPACE_FILES => namespace_files(server, params.arguments),
+        JOURNAL_FILES => journal_files(server, params.arguments),
         OPEN_PAGE => open_page(server, params.arguments),
         PAGE_NAMES => page_names(server, params.arguments),
         ASSET_LINK => asset_link(server, params.arguments),
@@ -375,6 +379,73 @@ fn namespace_files(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<
         .map(|path| server.paths.uri(path).to_string())
         .collect();
     Ok(Some(json!({ "name": found.name, "files": files })))
+}
+
+/// The argument of `lsg.journalFiles`.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct JournalFilesArgument {
+    range: Option<String>,
+    text_document: Option<TextDocumentIdentifier>,
+    #[serde(default)]
+    up: usize,
+}
+
+/// Answer with the journal files of a `range` of dates, such as `2026-12`, or of the month
+/// of the journal `textDocument` holds, its year with `up` 1, or every journal with `up` 2
+/// or more, newest first. Null for text that is not a range, a document that is not a
+/// journal, or a missing argument.
+fn journal_files(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>> {
+    let argument: JournalFilesArgument = arguments
+        .into_iter()
+        .next()
+        .and_then(|value| serde_json::from_value(value).ok())
+        .ok_or_else(|| {
+            invalid(format!(
+                "{JOURNAL_FILES} takes one argument with a range or a textDocument"
+            ))
+        })?;
+    let (name, range) = match (&argument.range, &argument.text_document) {
+        (Some(text), _) => match JournalRange::parse(text) {
+            Some(range) => (format!("journals {}", text.trim()), range),
+            None => return Ok(Some(Value::Null)),
+        },
+        (None, Some(document)) => {
+            let Some(date) = server
+                .paths
+                .relative_uri(document.uri.as_str())
+                .and_then(|path| server.index.document(&path))
+                .and_then(|document| document.journal)
+            else {
+                return Ok(Some(Value::Null));
+            };
+            match argument.up {
+                0 => (
+                    format!("journals {}-{:02}", date.year(), date.month()),
+                    JournalRange::month_of(date),
+                ),
+                1 => (
+                    format!("journals {}", date.year()),
+                    JournalRange::year_of(date),
+                ),
+                _ => (
+                    "journals".to_owned(),
+                    JournalRange {
+                        start: JournalDate::from_unix_days(i64::from(i32::MIN)),
+                        end: JournalDate::from_unix_days(i64::from(i32::MAX)),
+                    },
+                ),
+            }
+        }
+        (None, None) => return Ok(Some(Value::Null)),
+    };
+    let files: Vec<String> = server
+        .index
+        .journal_files(range)
+        .iter()
+        .map(|path| server.paths.uri(path).to_string())
+        .collect();
+    Ok(Some(json!({ "name": name, "files": files })))
 }
 
 /// Answer with `titles`, the title of each page and journal file of the garden by its URI:

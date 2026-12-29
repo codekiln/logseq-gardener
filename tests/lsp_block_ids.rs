@@ -66,6 +66,7 @@ fn the_server_advertises_the_block_id_command() {
             "lsg.namespacePages",
             "lsg.namespace",
             "lsg.namespaceFiles",
+            "lsg.journalFiles",
             "lsg.openPage",
             "lsg.pageNames",
             "lsg.assetLink",

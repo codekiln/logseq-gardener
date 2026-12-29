@@ -46,6 +46,7 @@ mod headings;
 mod highlights;
 mod hints;
 mod hover;
+mod journal_files;
 mod lines;
 mod logbook;
 mod namespace_files;

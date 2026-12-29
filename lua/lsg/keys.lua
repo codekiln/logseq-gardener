@@ -34,13 +34,14 @@ M.actions = {
   },
   hierarchy = { "n", cmd("Lsg hierarchy"), "Pages above and under this page", "lsg.namespace" },
   name = { "n", cmd("Lsg name"), "Copy page name", "lsg.namespace" },
-  -- With a count, searches the namespace that many levels above the page.
+  -- With a count, searches the namespace that many levels above the page. On a journal, searches
+  -- its month, and with a count its year or every journal.
   search = {
     "n",
     function()
       require("lsg.commands").search(nil, vim.v.count)
     end,
-    "Search this namespace",
+    "Search this namespace or month",
     "lsg.namespaceFiles",
   },
   unlinked = { "n", cmd("Lsg unlinked"), "Unlinked references", "lsg.unlinkedReferences" },
