@@ -64,6 +64,7 @@ fn the_server_advertises_the_block_id_command() {
             "lsg.scheduledDeadlines",
             "lsg.nowAndNext",
             "lsg.namespacePages",
+            "lsg.blockReferences",
             "lsg.namespace",
             "lsg.namespaceFiles",
             "lsg.openPage",
