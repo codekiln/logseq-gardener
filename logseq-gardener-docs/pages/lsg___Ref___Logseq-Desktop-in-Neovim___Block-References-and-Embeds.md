@@ -19,5 +19,6 @@ see-also:: [[lsg/Ref/Logseq-Desktop-in-Neovim]], [[lsg/Ref/Neovim-Cheat-Sheet]],
 	- ## Gaps and plans
 		- | Gap | Plan |
 		  | --- | --- |
+		  | A reference shows its `((uuid))` before the grey text, where Logseq shows only the block's text. | [Issue #1855 · Show a block reference as the block's text in place of its id, as Logseq does](https://github.com/codekiln/logseq-gardener/issues/1855) |
 		  | The grey text after a reference shows one line of the block, where Logseq draws the whole block. | Not planned. Grey text after a reference has room for one line, and [`K`]([[lsg/Keymap/Shift-k]]) shows the block's first lines with its page, parent blocks and children. |
 		  | You can't edit an embedded block or page where the embed shows it, as you can in Logseq. | Not planned. Neovim draws the embed as virtual lines, which the cursor can't enter; [`gd`]([[lsg/Keymap/gd]]) opens the block or the page, and [`\s`]([[lsg/Keymap/Backslash-s]]) opens it beside. |

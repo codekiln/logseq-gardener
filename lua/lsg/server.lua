@@ -73,6 +73,11 @@ function M.setup(config)
     -- server leaves out the inlay hint it would show after a block embed.
     capabilities = { experimental = { lsgEmbeds = true } },
     handlers = {
+      -- Each hint after a word and before a space goes after the space, so the line can break
+      -- before the hint.
+      ["textDocument/inlayHint"] = function(...)
+        return require("lsg.hints").handler(...)
+      end,
       -- The server asks for inlay hints again when a block that an open page shows changes, and an
       -- embed's lines may have changed with it.
       ["workspace/inlayHint/refresh"] = function(err, result, ctx)
