@@ -78,7 +78,7 @@ fn hint_at(position: lsp_types::Position, label: String, tooltip: Option<String>
 }
 
 /// Ask the client to fetch inlay hints again when the last change to the index changed the
-/// hints or the block embeds' lines of an open document. A client that draws block
+/// hints or the embeds' lines of an open document. A client that draws
 /// embeds fetches their lines again when it fetches hints. `edited` is the open document
 /// whose text the client just changed; the client fetches that document's hints without
 /// being asked, so its hints start no request.
@@ -96,7 +96,7 @@ pub(crate) fn refresh(server: &mut Server, edited: Option<&Path>) {
         let whole = SourceRange::new(0, document.source().len());
         let found = (
             server.index.block_hints(&path, whole),
-            server.index.block_embeds(&path, whole),
+            server.index.embeds(&path, whole),
         );
         let same = match server.hints.get(&path) {
             Some(before) => *before == found,
