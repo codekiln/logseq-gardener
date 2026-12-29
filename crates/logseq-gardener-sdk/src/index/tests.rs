@@ -2825,18 +2825,86 @@ fn a_default_query_runs_or_not_and_rules() {
 }
 
 #[test]
+fn a_default_query_reads_scheduled_deadline_tags_and_namespace() {
+    let garden = Garden::new(&[
+        (
+            CONFIG_PATH,
+            r#"{:default-queries {:journals [
+  {:title "Next" :query [:find (pull ?b [*]) :in $ ?start ?next
+     :where (or [?b :block/scheduled ?d] [?b :block/deadline ?d]) [(> ?d ?start)] [(< ?d ?next)]]
+   :inputs [:today :+7d]}
+  {:title "Books" :query [:find (pull ?p [*]) :where (page-tags ?p #{"book"})]}
+  {:title "Hypotheses" :query [:find (pull ?p [*]) :where (namespace ?p "project/hypothesis")]}
+  {:title "Fiction" :query [:find (pull ?p [*]) :where (page-tags ?p #{"fiction"})]}
+  {:title "Novel" :query [:find (pull ?p [*]) :where (page-tags ?p #{"novel"})]}
+  {:title "Journal tags" :query [:find (pull ?p [*]) :where [?t :block/journal? true] [?p :block/tags ?t]]}
+  {:title "Journals" :query [:find (pull ?p [*]) :where [?p :block/journal? true]]}
+]}}"#,
+        ),
+        (
+            "pages/Work.md",
+            "- TODO Write
+  SCHEDULED: <2026-12-30 Wed>
+- TODO Pay
+  DEADLINE: <2027-01-02 Sat>
+  SCHEDULED: <2026-12-20 Sun>
+- TODO Plan
+  SCHEDULED: <2027-02-01 Mon>
+- TODO Undated
+",
+        ),
+        ("pages/Dune.md", "tags:: [[Book]], sci-fi\n\n- Desert\n"),
+        ("pages/Rust.md", "tags:: language\n\n- Safe\n"),
+        (
+            "pages/project___hypothesis___memory.md",
+            "title:: Project/Hypothesis/Memory\n\n- Open\n",
+        ),
+        (
+            "pages/project___other.md",
+            "title:: Project/Other\n\n- Other\n",
+        ),
+        ("pages/Notes.md", "- Idea\n  tags:: book\n"),
+        ("pages/Novel.md", "alias:: Fiction\n\n- Long\n"),
+        ("pages/Emma.md", "tags:: Fiction\n\n- Austen\n"),
+        // One journal written in two date formats, and a comma inside a link.
+        ("journals/2026_12_29.md", "- Today\n"),
+        (
+            "pages/Trip.md",
+            "tags:: [[Dec 29th, 2026]], [[2026-12-29]]\n\n- Pack\n",
+        ),
+    ]);
+    let found = journal_queries(&garden.load(), "2026-12-28");
+    assert_eq!(
+        found,
+        [
+            (
+                "Next".to_owned(),
+                Ok(vec!["TODO Write".to_owned(), "TODO Pay".to_owned()])
+            ),
+            ("Books".to_owned(), Ok(vec!["Dune".to_owned()])),
+            (
+                "Hypotheses".to_owned(),
+                Ok(vec!["Project/Hypothesis/Memory".to_owned()])
+            ),
+            // A tag that names an alias links the alias's own page, as in Logseq's database.
+            ("Fiction".to_owned(), Ok(vec!["Emma".to_owned()])),
+            ("Novel".to_owned(), Ok(vec![])),
+            ("Journal tags".to_owned(), Ok(vec!["Trip".to_owned()])),
+            ("Journals".to_owned(), Ok(vec!["Dec 29th, 2026".to_owned()])),
+        ]
+    );
+}
+
+#[test]
 fn a_default_query_lsg_cannot_run_yet_names_the_form() {
     let garden = Garden::new(&[(
         CONFIG_PATH,
-        r#"{:default-queries {:journals [{:title "Open" :query [:find (pull ?b [*]) :where [?b :block/scheduled ?d]]}]}}"#,
+        r#"{:default-queries {:journals [{:title "Open" :query [:find (pull ?b [*]) :where [?b :block/parent ?d]]}]}}"#,
     )]);
     let found = journal_queries(&garden.load(), "2026-12-28");
     assert_eq!(
         found,
-        [(
-            "Open".to_owned(),
-            Err("it uses :block/scheduled".to_owned())
-        )]
+        [("Open".to_owned(), Err("it uses :block/parent".to_owned()))]
     );
 }
 
@@ -3191,6 +3259,60 @@ fn a_page_graph_covers_aliases_properties_journals_and_built_in_pages() {
     assert!(day.is_empty(), "{day:?}");
     let day = page_graph_rows(&index, &mut queries, "journals/2026_12_02.md", true);
     assert!(day.iter().any(|r| r.0 == "Dec 1st, 2026" && r.3));
+}
+
+fn searched_blocks(index: &GardenIndex, typed: &str, current: Option<&str>) -> Vec<FoundBlock> {
+    index.search_blocks(typed, BLOCK_SEARCH_LIMIT, current.map(Path::new))
+}
+
+#[test]
+fn block_search_shows_each_block_under_its_page_and_parents() {
+    let garden = Garden::new(&[
+        (
+            "pages/Garden___Roof.md",
+            "- Plans\n\t- Meeting notes\n\t  We chose the blue roof.\n\t  id:: 66f1a2b0-0000-4000-8000-0000000000aa\n\t\t- A child\n",
+        ),
+        ("journals/2026_12_01.md", "- The blue sky\n"),
+    ]);
+    let index = garden.load();
+    let found = searched_blocks(&index, "chose blue", None);
+    assert_eq!(found.len(), 1);
+    let block = &found[0];
+    assert_eq!(slashes(&block.path), "pages/Garden___Roof.md");
+    assert_eq!(block.page, "Garden/Roof");
+    assert_eq!(block.parents, ["Plans"]);
+    // The words on the block's second line match, and the hidden `id::` stays out.
+    assert_eq!(block.text, "Meeting notes\nWe chose the blue roof.");
+    assert!(!block.current_page);
+    // A word on the child is the child's.
+    assert_eq!(
+        searched_blocks(&index, "child", None)[0].parents,
+        ["Plans", "Meeting notes"]
+    );
+    assert!(searched_blocks(&index, "", None).is_empty());
+    assert!(searched_blocks(&index, "[[ #", None).is_empty());
+    assert!(searched_blocks(&index, "66f1a2b0", None).is_empty());
+}
+
+#[test]
+fn block_search_puts_the_current_page_first_and_keeps_the_limit() {
+    let garden = Garden::new(&[
+        ("pages/A.md", "- blue blue blue\n"),
+        ("pages/B.md", "- something blue\n"),
+    ]);
+    let index = garden.load();
+    let pages = |current: Option<&str>| -> Vec<(String, bool)> {
+        searched_blocks(&index, "blue", current)
+            .into_iter()
+            .map(|block| (block.page, block.current_page))
+            .collect()
+    };
+    let best = pages(None);
+    assert_eq!(best.len(), 2);
+    let last = best[1].0.clone();
+    let current = format!("pages/{last}.md");
+    assert_eq!(pages(Some(&current))[0], (last, true));
+    assert_eq!(index.search_blocks("blue", 1, None).len(), 1);
 }
 
 const HIGHLIGHT_ID: &str = "6a3f6744-5403-429d-ad4a-4391e01224ea";

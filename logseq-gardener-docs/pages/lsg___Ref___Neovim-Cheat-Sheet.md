@@ -66,7 +66,8 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Tutorial/Neovim/L
 	- ## Search text
 		- | Task | LazyVim | In Logseq |
 		  | --- | --- | --- |
-		  | Search every page and journal for text | `<Space>/` | Search |
+		  | Search every block for text, each shown under its page and parent blocks | [`\k`]([[lsg/Keymap/Backslash-k]]), `:Lsg blocks` | Search (`mod+k`), then Blocks |
+		  | Search every page and journal for text, line by line | `<Space>/` | |
 		  | Search this page for text | `/` | Search, then Current page |
 		  | Search this page and every page under it | [`\/`]([[lsg/Keymap/Backslash-Slash]]) | |
 		  | Search the namespace one or two levels up | `1\/`, `2\/` | |

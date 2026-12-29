@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.233](https://github.com/codekiln/logseq-gardener/compare/v0.0.232...v0.0.233) - 2026-12-29
+
+- Changed block references in LazyVim to show the block's text in place of `((uuid))`, as Logseq does; the line the cursor is on still shows the id (#1875)
+
 ## [0.0.232](https://github.com/codekiln/logseq-gardener/compare/v0.0.231...v0.0.232) - 2026-12-29
 
 - Added `:Lsg asset <path>` and `\U` to copy any file into `assets/` and link it, as Logseq's Upload an asset does (#1870)

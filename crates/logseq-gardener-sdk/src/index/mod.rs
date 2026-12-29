@@ -39,6 +39,7 @@ mod block_commands;
 mod block_lens;
 mod block_moves;
 mod block_pages;
+mod block_search;
 mod card_decks;
 mod card_writes;
 mod completion;
@@ -111,6 +112,7 @@ pub use asset_files::asset_destination;
 pub use block_lens::BlockLens;
 pub use block_moves::{BlockMove, MoveRefusal};
 pub use block_pages::BlockPage;
+pub use block_search::{BLOCK_SEARCH_LIMIT, FoundBlock};
 pub use card_decks::{ALL_CARDS, DeckBlock, DeckCount, DeckReview, ReviewCard};
 pub use card_writes::{
     CardEdit, CardRefusal, card_properties, card_property_edit, review_summary_edit,
