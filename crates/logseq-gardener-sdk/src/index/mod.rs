@@ -69,6 +69,7 @@ mod priorities;
 mod problems;
 mod queries;
 mod query_filters;
+mod query_tables;
 mod query_views;
 mod recent_journals;
 mod reference_blocks;
@@ -151,6 +152,7 @@ pub use problems::{Problem, ProblemKind, RelatedLocation, Severity};
 pub use queries::{
     QueryBlock, QueryFailure, QueryIndex, QueryMacro, QueryMatches, query_block_at, query_macro_at,
 };
+pub use query_tables::{CELL_WIDTH, QueryTableBlock, TableChange, TableRefusal, TableSettings};
 pub use query_views::{QUERY_NO_RESULT, QueryLine, QueryLineKind, QueryView};
 pub use recent_journals::{FIRST_JOURNALS, MORE_JOURNALS, RecentJournal, RecentJournals};
 pub use reference_blocks::{BREADCRUMB_ANCESTORS, ReferenceBlock, ReferenceLine};

@@ -1192,6 +1192,29 @@ M.subcommands = {
       M.move(table.concat(args, " "), opts.range, opts.line1, opts.line2)
     end,
   },
+  -- `:Lsg query table`, `:Lsg query sort [column]` and `:Lsg query properties [column]` change the
+  -- table of the query whose block holds the cursor.
+  query = {
+    run = function(args)
+      local query = require("lsg.query")
+      if args[1] == "table" then
+        query.switch_table()
+      elseif args[1] == "sort" then
+        query.sort(args[2])
+      elseif args[1] == "properties" then
+        query.properties(args[2])
+      else
+        vim.notify("Lsg query: give table, sort or properties", vim.log.levels.WARN)
+      end
+    end,
+    -- After `sort` or `properties`, the columns of the query at the cursor.
+    complete = function(_, words)
+      if words and #words >= 3 and (words[2] == "sort" or words[2] == "properties") then
+        return require("lsg.query").column_names(words[2] == "properties")
+      end
+      return { "table", "sort", "properties" }
+    end,
+  },
   number = {
     run = function(_, opts)
       M.number_list(opts.range, opts.line1, opts.line2)
@@ -1207,7 +1230,7 @@ M.subcommands = {
   },
 }
 
-M.order = { "journal", "journals", "home", "page", "hierarchy", "graph", "favorites", "search", "unlinked", "scheduled", "now", "status", "ref", "embed", "replace", "task", "done", "switch", "priority", "heading", "number", "split", "link", "image", "cards", "preview", "zoom", "name", "path", "open", "move", "tutorial" }
+M.order = { "journal", "journals", "home", "page", "hierarchy", "graph", "favorites", "search", "unlinked", "scheduled", "now", "status", "ref", "embed", "replace", "task", "done", "switch", "priority", "heading", "number", "query", "split", "link", "image", "cards", "preview", "zoom", "name", "path", "open", "move", "tutorial" }
 
 -- Runs `:Lsg`.
 function M.run(opts)
@@ -1257,7 +1280,7 @@ function M.complete_items(arg_lead, cmdline)
   end
   return vim.tbl_filter(function(item)
     return vim.startswith(item:lower(), arg_lead:lower())
-  end, sub.complete(arg_lead))
+  end, sub.complete(arg_lead, words))
 end
 
 return M
