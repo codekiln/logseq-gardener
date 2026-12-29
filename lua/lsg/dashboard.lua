@@ -90,17 +90,6 @@ function M.book()
   require("lsg.tutorial").open()
 end
 
--- A short name for a file of the garden: a page's name, with `___` written as the `/` of its
--- namespace, or a journal's file name, such as `journals/2026_01_02`.
----@param root string
----@param file string
----@return string
-function M.name(root, file)
-  local relative = file:sub(#root + 2):gsub("%.md$", "")
-  local page = relative:match("^pages/(.+)$")
-  return page and (page:gsub("___", "/")) or relative
-end
-
 -- The dashboard's section for the garden, or nil outside a garden or with `start_screen = false`.
 -- With "journal" or "home" it shows only that today's journal or the home page is opening. snacks.nvim calls it each time it draws the dashboard.
 ---@return snacks.dashboard.Section?
@@ -118,18 +107,10 @@ function M.section()
   if screen == "home" then
     return { title = title, padding = 1, { icon = "\u{f015} ", key = "h", desc = "Opening the home page…", action = M.home } }
   end
+  -- The same recent pages as `:Lsg recent`, by title, newest first.
   local recent = { title = "Recent pages", indent = 2, padding = 1 }
-  local dashboard = package.loaded["snacks.dashboard"] or (Snacks and Snacks.dashboard)
-  if dashboard then
-    for file in dashboard.oldfiles({ filter = { [root] = true } }) do
-      local relative = file:sub(#root + 2)
-      if relative:match("^pages/.+%.md$") or relative:match("^journals/.+%.md$") then
-        table.insert(recent, { desc = M.name(root, file), icon = "\u{f15c} ", action = ":e " .. vim.fn.fnameescape(file), autokey = true })
-        if #recent >= 5 then
-          break
-        end
-      end
-    end
+  for _, page in ipairs(require("lsg.recent").pages(root, 5)) do
+    table.insert(recent, { desc = page.title, icon = "\u{f15c} ", action = ":e " .. vim.fn.fnameescape(page.file), autokey = true })
   end
   -- stylua: ignore
   return {

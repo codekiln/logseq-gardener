@@ -32,6 +32,8 @@ M.actions = {
     "Page beside this one",
     "lsg.pageNames",
   },
+  -- Reads the recent files itself, so it needs no server command.
+  recent = { "n", cmd("Lsg recent"), "Recent pages" },
   hierarchy = { "n", cmd("Lsg hierarchy"), "Pages above and under this page", "lsg.namespace" },
   graph = { "n", cmd("Lsg graph"), "Pages linked to and from this page", "lsg.pageGraph" },
   graph_journals = { "n", cmd("Lsg graph journals"), "Linked pages with journals", "lsg.pageGraph" },
