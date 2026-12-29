@@ -30,16 +30,20 @@
 //! block at a position, or the blocks of a range, with their children, to the end of
 //! another page. `lsg.pageTitles` answers with the title of each page and journal file, so
 //! an editor can show a file by its page name. `lsg.pageGraph` answers with the pages linked
-//! to and from a page, as Logseq's Page graph draws them.
+//! to and from a page, as Logseq's Page graph draws them. `lsg.favorites` answers with the
+//! pages in `:favorites` in `logseq/config.edn`, as Logseq's left sidebar lists them, and
+//! `lsg.toggleFavorite` adds a page to that setting or removes it, as Logseq's
+//! `mod+shift+f` does.
 
 use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use logseq_gardener_sdk::index::{
-    BlockIdWrite, CompletionContext, CompletionKind, Heading, HeadingStep, LineIndex,
-    NamespaceStart, Occurrence, OccurrenceKind, PlacedPage, Priority, PriorityStep, RelativeDay,
-    Replacement, SourceRange, Subject, Target, TaskStep, id_line_edit,
+    BlockIdWrite, CONFIG_PATH, CompletionContext, CompletionKind, FavoriteChange, Heading,
+    HeadingStep, LineIndex, NamespaceStart, Occurrence, OccurrenceKind, PlacedPage, Priority,
+    PriorityStep, RelativeDay, Replacement, SourceRange, Subject, Target, TaskStep, favorite_edit,
+    id_line_edit,
 };
 use logseq_gardener_sdk::journals::{JournalDate, JournalRange, parse_journal_reference};
 use logseq_gardener_sdk::pasted_assets::{pasted_file_name, pasted_link};
@@ -85,6 +89,8 @@ pub(crate) const LINKS: &str = "lsg.links";
 pub(crate) const MOVE_BLOCKS: &str = "lsg.moveBlocks";
 pub(crate) const PAGE_TITLES: &str = "lsg.pageTitles";
 pub(crate) const PAGE_GRAPH: &str = "lsg.pageGraph";
+pub(crate) const FAVORITES: &str = "lsg.favorites";
+pub(crate) const TOGGLE_FAVORITE: &str = "lsg.toggleFavorite";
 
 pub(crate) fn options() -> ExecuteCommandOptions {
     ExecuteCommandOptions {
@@ -114,6 +120,8 @@ pub(crate) fn options() -> ExecuteCommandOptions {
             MOVE_BLOCKS.to_owned(),
             PAGE_TITLES.to_owned(),
             PAGE_GRAPH.to_owned(),
+            FAVORITES.to_owned(),
+            TOGGLE_FAVORITE.to_owned(),
             cards::CARD_DECKS.to_owned(),
             cards::DECK_CARDS.to_owned(),
             cards::SCORE_CARD.to_owned(),
@@ -178,6 +186,8 @@ pub(crate) fn execute_command(
         MOVE_BLOCKS => move_blocks(server, params.arguments),
         PAGE_TITLES => Ok(Some(page_titles(server))),
         PAGE_GRAPH => page_graph(server, params.arguments),
+        FAVORITES => favorites(server, params.arguments),
+        TOGGLE_FAVORITE => toggle_favorite(server, params.arguments),
         cards::CARD_DECKS => cards::card_decks(server, params.arguments),
         cards::DECK_CARDS => cards::deck_cards(server, params.arguments),
         cards::SCORE_CARD => cards::score_card_command(server, params.arguments),
@@ -305,6 +315,112 @@ fn page_graph(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value
         })
         .collect();
     Ok(Some(json!({ "name": graph.name, "pages": pages })))
+}
+
+/// The argument of `lsg.favorites` and `lsg.toggleFavorite`: the document of the page.
+#[derive(Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct FavoriteArgument {
+    text_document: Option<TextDocumentIdentifier>,
+}
+
+fn favorite_argument(command: &str, arguments: Vec<Value>) -> Answer<FavoriteArgument> {
+    match arguments.into_iter().next() {
+        None => Ok(FavoriteArgument::default()),
+        Some(value) => serde_json::from_value(value)
+            .map_err(|_| invalid(format!("{command} takes one argument with textDocument"))),
+    }
+}
+
+/// The text of `logseq/config.edn`: the editor's buffer when the editor has it open, or else
+/// the file.
+fn config_text(server: &Server) -> Answer<(String, Option<(String, i32)>)> {
+    let path = Path::new(CONFIG_PATH);
+    if let Some((uri, version)) = open_buffer(server, path)
+        && let Some(text) = server.buffers.get(&uri)
+    {
+        return Ok((text.clone(), Some((uri, version))));
+    }
+    fs::read_to_string(server.paths.root().join(path))
+        .map(|text| (text, None))
+        .map_err(|error| failed(format!("cannot read {CONFIG_PATH}: {error}")))
+}
+
+/// The title of the page at a document's URI, or `None` for a document outside the garden.
+fn document_title(server: &Server, document: Option<&TextDocumentIdentifier>) -> Option<String> {
+    let path = server.paths.relative_uri(document?.uri.as_str())?;
+    server.index.document(&path)?.title.clone()
+}
+
+/// Whether `:favorites` in `config` holds `name`, without regard to letter case, as Logseq's
+/// `toggle-favorite!` compares them.
+fn is_favorite(config: &str, name: &str) -> bool {
+    favorite_edit(config, name).is_ok_and(|edit| edit.change == FavoriteChange::Removed)
+}
+
+/// Answer with the favorites, as Logseq's left sidebar lists them: `pages`, each with its
+/// `name`, the `uri` of its file or of the file Logseq would create, and `exists`. With a
+/// text document, `page` gives the document's page `name` and whether it is a `favorite`,
+/// or is null for a document outside the garden. Writes nothing.
+fn favorites(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>> {
+    let argument = favorite_argument(FAVORITES, arguments)?;
+    let (config, _) = config_text(server)?;
+    let pages: Vec<Value> = server
+        .index
+        .favorites(&config)
+        .into_iter()
+        .map(|page| {
+            json!({
+                "name": page.name,
+                "uri": server.paths.uri(&page.path),
+                "exists": page.exists,
+            })
+        })
+        .collect();
+    let page = document_title(server, argument.text_document.as_ref())
+        .map(|name| json!({ "name": name, "favorite": is_favorite(&config, &name) }));
+    Ok(Some(json!({ "pages": pages, "page": page })))
+}
+
+/// Add the page of a text document to `:favorites` in `logseq/config.edn`, or take it out
+/// when the setting already holds it, and answer with the page's `name` and whether it is
+/// now a `favorite`. The edit goes to the editor, which applies it to the file or to its
+/// open buffer.
+fn toggle_favorite(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>> {
+    let argument = favorite_argument(TOGGLE_FAVORITE, arguments)?;
+    let Some(name) = document_title(server, argument.text_document.as_ref()) else {
+        return Err(invalid(format!(
+            "{TOGGLE_FAVORITE} takes the document of a page of the garden"
+        )));
+    };
+    let (config, open) = config_text(server)?;
+    let edit = favorite_edit(&config, &name)
+        .map_err(|refusal| failed(format!("cannot change the favorites: {refusal}")))?;
+    let lines = LineIndex::new(&config);
+    let edits = edit
+        .replacements
+        .iter()
+        .map(|replacement| TextEdit {
+            range: Range::new(
+                server
+                    .encoding
+                    .position(&config, &lines, replacement.range.start),
+                server
+                    .encoding
+                    .position(&config, &lines, replacement.range.end),
+            ),
+            new_text: replacement.text.clone(),
+        })
+        .collect();
+    let (uri, version) = match open {
+        Some((uri, version)) => (uri, Some(version)),
+        None => (server.paths.uri(Path::new(CONFIG_PATH)), None),
+    };
+    send_edits(server, &uri, version, edits, "")?;
+    Ok(Some(json!({
+        "name": name,
+        "favorite": edit.change == FavoriteChange::Added,
+    })))
 }
 
 /// The pages under the page at a URI, each as its `name`, the `uri` of its file or of the
