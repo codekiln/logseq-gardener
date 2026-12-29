@@ -9,13 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.219](https://github.com/codekiln/logseq-gardener/compare/v0.0.218...v0.0.219) - 2026-12-29
 
-### Added
-
-- *(nvim)* list the pages linked to and from a page (#1415) (#1766)
-
-### Performance
-
-- *(preview)* keep the graph layout between preparations (#1777)
+- Added `\g` to list the pages a page links to and the pages that link to it, as Logseq's Page graph shows them, and `\G` to include the journals that link to it (#1766)
+- Improved `lsg preview` and `\v` to open the graph view at once after an edit that adds no link, or after the preview restarts, by keeping the layout in your cache folder (#1777)
 
 ## [0.0.218](https://github.com/codekiln/logseq-gardener/compare/v0.0.217...v0.0.218) - 2026-12-29
 
