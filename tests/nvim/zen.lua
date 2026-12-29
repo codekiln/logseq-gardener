@@ -89,6 +89,41 @@ if not markdown_bullets() or hidden_bullets() ~= 0 then
 end
 say("<leader>uO hides the bullets with render-markdown's icons, and a second <leader>uO brings both back")
 
+-- render-markdown.nvim draws each page link as Logseq does: with its brackets and no icon, and
+-- without the brackets after `<leader>u[`. Line 6 is `\t- Peel four [[Malus]] from the cellar.`
+if not Snacks.toggle.get("lsg_brackets") then
+  fail("Snacks.toggle.get(lsg_brackets) is nil")
+end
+vim.o.columns = 120
+vim.api.nvim_win_set_cursor(0, { 3, 0 })
+local function screen_line(lnum)
+  vim.cmd("redraw!")
+  local pos = vim.fn.screenpos(0, lnum, 1)
+  local cells = {}
+  for col = 1, 100 do
+    cells[#cells + 1] = vim.fn.screenstring(pos.row, col)
+  end
+  return table.concat(cells)
+end
+local function shows(text)
+  return vim.wait(3000, function()
+    vim.cmd("doautocmd CursorMoved")
+    return screen_line(6):find(text, 1, true) ~= nil
+  end, 100)
+end
+if not shows("Peel four [[Malus]] from") then
+  fail("with the defaults line 6 shows " .. screen_line(6))
+end
+vim.api.nvim_feedkeys(vim.keycode("<leader>u["), "mx", false)
+if not shows("Peel four Malus from") then
+  fail("after <leader>u[ line 6 shows " .. screen_line(6))
+end
+vim.api.nvim_feedkeys(vim.keycode("<leader>u["), "mx", false)
+if not shows("Peel four [[Malus]] from") then
+  fail("after a second <leader>u[ line 6 shows " .. screen_line(6))
+end
+say("render-markdown draws page links with their brackets and no icon, and <leader>u[ hides the brackets")
+
 -- Zen sets each toggle in its table while it is open and puts each back when it closes.
 if not lenses() then
   fail("code lenses are off before Zen")

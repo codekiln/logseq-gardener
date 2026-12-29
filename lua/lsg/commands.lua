@@ -876,6 +876,19 @@ function M.priority(letter, range, line1, line2)
   client:request("workspace/executeCommand", { command = "lsg.setPriority", arguments = { argument } }, function() end, bufnr)
 end
 
+-- Turns a numbered list on or off for the block at the cursor, or for each block of a line range,
+-- as Logseq's `t n` does: when any of the blocks is numbered, each loses its number, and
+-- otherwise each gets `logseq.order-list-type:: number`.
+function M.number_list(range, line1, line2)
+  local bufnr = vim.api.nvim_get_current_buf()
+  local client = client_for(bufnr, "lsg.toggleNumberList")
+  if not client then
+    return
+  end
+  local argument = block_argument(client, range, line1, line2)
+  client:request("workspace/executeCommand", { command = "lsg.toggleNumberList", arguments = { argument } }, function() end, bufnr)
+end
+
 M.headings = { "1", "2", "3", "4", "5", "6", "auto", "none" }
 
 local heading_labels = {
@@ -1162,6 +1175,11 @@ M.subcommands = {
       M.move(table.concat(args, " "), opts.range, opts.line1, opts.line2)
     end,
   },
+  number = {
+    run = function(_, opts)
+      M.number_list(opts.range, opts.line1, opts.line2)
+    end,
+  },
   priority = {
     run = function(args, opts)
       M.priority(args[1], opts.range, opts.line1, opts.line2)
@@ -1172,7 +1190,7 @@ M.subcommands = {
   },
 }
 
-M.order = { "journal", "journals", "page", "hierarchy", "graph", "favorites", "search", "unlinked", "scheduled", "now", "status", "ref", "embed", "replace", "task", "done", "switch", "priority", "heading", "split", "link", "image", "cards", "preview", "zoom", "name", "move", "tutorial" }
+M.order = { "journal", "journals", "page", "hierarchy", "graph", "favorites", "search", "unlinked", "scheduled", "now", "status", "ref", "embed", "replace", "task", "done", "switch", "priority", "heading", "number", "split", "link", "image", "cards", "preview", "zoom", "name", "move", "tutorial" }
 
 -- Runs `:Lsg`.
 function M.run(opts)

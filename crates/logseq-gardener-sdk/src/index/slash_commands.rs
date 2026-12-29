@@ -458,7 +458,7 @@ fn planning_edit(
 /// A block's `logseq.order-list-type` property, as Logseq's `Number list` reads it. The
 /// block's property lines are the first line when it is a property, and the property lines
 /// right after it and after its planning lines.
-struct OrderListType<'a> {
+pub(super) struct OrderListType<'a> {
     /// The text the block is in.
     cut: &'a str,
     /// The property's range in `cut` and its value, when the block has it.
@@ -473,7 +473,7 @@ struct OrderListType<'a> {
 
 /// The `logseq.order-list-type` property of the block whose line starts at `line_start` in
 /// `cut` and whose own lines end at `own_end`.
-fn order_list_type(cut: &str, line_start: usize, own_end: usize) -> OrderListType<'_> {
+pub(super) fn order_list_type(cut: &str, line_start: usize, own_end: usize) -> OrderListType<'_> {
     let line_end = cut[line_start..]
         .find('\n')
         .map_or(cut.len(), |at| line_start + at);
@@ -523,17 +523,24 @@ fn order_list_type(cut: &str, line_start: usize, own_end: usize) -> OrderListTyp
 
 impl OrderListType<'_> {
     /// Whether the block has the property with the value `number`.
-    fn is_number(&self) -> bool {
+    pub(super) fn is_number(&self) -> bool {
         self.found
             .is_some_and(|(_, _, value)| value.eq_ignore_ascii_case("number"))
     }
 
     /// The edit that removes the property, or `None` when the block does not have it.
-    fn removed(&self) -> Option<Replacement> {
+    pub(super) fn removed(&self) -> Option<Replacement> {
         let (at, end, _) = self.found?;
         // The first line keeps its bullet and loses only the property. A later line goes
         // with the line break before it.
-        let start = if at < self.line_end { at } else { at - 1 };
+        // A later line goes with the line break before it, `\r\n` in a file that uses it.
+        let start = if at < self.line_end {
+            at
+        } else if self.cut[..at - 1].ends_with('\r') {
+            at - 2
+        } else {
+            at - 1
+        };
         Some(Replacement {
             range: SourceRange::new(start, end),
             text: String::new(),
@@ -543,7 +550,7 @@ impl OrderListType<'_> {
     /// The edit that gives the property the value `number`: in place of another value, or
     /// on a line after the block's last property line, two spaces past the bullet. `None`
     /// when the value is `number` already.
-    fn numbered(&self) -> Option<Replacement> {
+    pub(super) fn numbered(&self) -> Option<Replacement> {
         if self.is_number() {
             return None;
         }
@@ -557,7 +564,15 @@ impl OrderListType<'_> {
             }
             None => Replacement {
                 range: SourceRange::new(self.last_end, self.last_end),
-                text: format!("\n{}  {ORDER_LIST_TYPE}:: number", self.indent),
+                text: format!(
+                    "{}{}  {ORDER_LIST_TYPE}:: number",
+                    if self.cut[self.last_end..].starts_with('\r') {
+                        "\r\n"
+                    } else {
+                        "\n"
+                    },
+                    self.indent
+                ),
             },
         })
     }

@@ -44,6 +44,7 @@ local expected = {
   ["\\b"] = "Priority B",
   ["\\c"] = "Priority C",
   ["\\H"] = "Set heading (a count of 1-6 sets that level)",
+  ["\\n"] = "Number list on or off",
   ["\\yl"] = "Copy link reference",
   ["\\l"] = "Link actions",
   ["\\s"] = "Open link in a split beside",
@@ -60,15 +61,15 @@ for lhs, desc in pairs(expected) do
     fail(("%s in a Logseq graph buffer is %s, expected a buffer key %q"):format(lhs, vim.inspect(map), desc))
   end
 end
-for _, lhs in ipairs({ "\\t", "\\a", "\\H", "\\yr", "\\ye", "\\m", "]r", "[r" }) do
+for _, lhs in ipairs({ "\\t", "\\a", "\\H", "\\n", "\\yr", "\\ye", "\\m", "]r", "[r" }) do
   if vim.fn.maparg(lhs, "x") == "" then
     fail(lhs .. " has no visual-mode key")
   end
 end
-say("a Logseq graph buffer maps \\jj, \\jt, \\jy, \\js, ]j, [j, \\p, \\P, \\h, \\g, \\G, \\F, \\yp, \\/, \\u, \\yr, \\ye, \\rt, \\re, \\yl, \\l, \\s, Shift-click, \\t, \\a, \\b, \\c, \\H, \\i, \\v, \\m, ]r and [r, with their descriptions")
+say("a Logseq graph buffer maps \\jj, \\jt, \\jy, \\js, ]j, [j, \\p, \\P, \\h, \\g, \\G, \\F, \\yp, \\/, \\u, \\yr, \\ye, \\rt, \\re, \\yl, \\l, \\s, Shift-click, \\t, \\a, \\b, \\c, \\H, \\n, \\i, \\v, \\m, ]r and [r, with their descriptions")
 
 local names = vim.fn.getcompletion("Lsg ", "cmdline")
-local want = { "journal", "journals", "page", "hierarchy", "graph", "favorites", "search", "unlinked", "scheduled", "now", "status", "ref", "embed", "replace", "task", "done", "switch", "priority", "heading", "split", "link", "image", "cards", "preview", "zoom", "name", "move", "tutorial" }
+local want = { "journal", "journals", "page", "hierarchy", "graph", "favorites", "search", "unlinked", "scheduled", "now", "status", "ref", "embed", "replace", "task", "done", "switch", "priority", "heading", "number", "split", "link", "image", "cards", "preview", "zoom", "name", "move", "tutorial" }
 if not vim.deep_equal(names, want) then
   fail(":Lsg completes to " .. vim.inspect(names))
 end
