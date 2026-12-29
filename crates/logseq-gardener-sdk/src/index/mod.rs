@@ -733,7 +733,7 @@ impl GardenIndex {
     /// Parse a text as the document at a path, as the index would hold it, without adding it
     /// to the index. Use it to answer hover, go to definition and find references in an
     /// editor buffer the index holds no file for, such as a view that shows several pages,
-    /// with the `*_in` methods. Nothing the text writes becomes a page or a reference.
+    /// with the `*_in` methods. The index gains no page, link or reference from the text.
     pub fn detached(&self, path: &Path, source: String) -> IndexedDocument {
         let kind = if self.settings.note_folders.is_journal(path) {
             DocumentKind::Journal

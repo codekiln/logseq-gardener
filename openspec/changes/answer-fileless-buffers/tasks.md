@@ -5,7 +5,7 @@
 
 ## 2. Language server
 
-- [x] 2.1 Add `open_document` in `server.rs`: the indexed document of the URI, or the open buffer's text as a detached document
+- [x] 2.1 Keep a detached document for each open buffer the index holds no document for, and add `open_document` in `server.rs`: the indexed document of the URI, or that detached document
 - [x] 2.2 Answer hover, definition, references and document highlights from `open_document`; references in plain text of a detached document answer null
 - [x] 2.3 Test hover, definition, references, highlights and plain text in a `lsg://journals` buffer in `tests/lsp_navigation.rs`
 

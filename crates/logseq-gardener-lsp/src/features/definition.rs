@@ -29,8 +29,8 @@ pub(crate) fn definition(
     let Some(document) = server.open_document(at.text_document.uri.as_str()) else {
         return Ok(None);
     };
-    let offset = server.encoding.document_offset(&document, at.position);
-    if let Some((_, destinations)) = server.index.definition_in(&document, offset) {
+    let offset = server.encoding.document_offset(document, at.position);
+    if let Some((_, destinations)) = server.index.definition_in(document, offset) {
         return Ok(Some(
             destinations
                 .iter()
@@ -40,7 +40,7 @@ pub(crate) fn definition(
     }
     Ok(server
         .index
-        .planning_date_definition_in(&document, offset)
+        .planning_date_definition_in(document, offset)
         .map(|(_, destination)| {
             location(server, &destination.path, destination.range)
                 .into_iter()

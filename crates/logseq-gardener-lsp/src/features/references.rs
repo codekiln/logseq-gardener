@@ -1,10 +1,8 @@
 //! `textDocument/references`: every place that names the page or block under the cursor,
 //! the blocks or pages a `{{query …}}` or `#+BEGIN_QUERY` block under the cursor matches,
 //! the files of the pages a `{{namespace …}}` macro lists, or the current page when the cursor is in plain text.
-//! A buffer the garden holds no file for, such as the Journals view, answers from its text,
-//! and has no page of its own for plain text.
-
-use std::borrow::Cow;
+//! A buffer the index holds no document for, such as the Journals view, answers from its
+//! text, and is no page, so plain text in it answers nothing.
 
 use logseq_gardener_sdk::index::QueryMatches;
 use lsp_types::{Location, MessageType, ReferenceParams};
@@ -20,11 +18,11 @@ pub(crate) fn references(
 ) -> Answer<Option<Vec<Location>>> {
     let at = params.text_document_position;
     let uri = at.text_document.uri.as_str();
-    let Some(document) = open_document(&server.index, &server.paths, &server.buffers, uri) else {
+    let Some(document) = open_document(&server.index, &server.paths, &server.detached, uri) else {
         return Ok(None);
     };
-    let offset = server.encoding.document_offset(&document, at.position);
-    if let Some((_, tree)) = server.index.namespace_in(&document, offset) {
+    let offset = server.encoding.document_offset(document, at.position);
+    if let Some((_, tree)) = server.index.namespace_in(document, offset) {
         return Ok(Some(
             tree.places()
                 .into_iter()
@@ -35,7 +33,7 @@ pub(crate) fn references(
     if let Some(found) =
         server
             .index
-            .query_matches_in(&mut server.queries, &document, offset, clock::today())
+            .query_matches_in(&mut server.queries, document, offset, clock::today())
     {
         let places = match found {
             Ok(QueryMatches::Blocks(places) | QueryMatches::Pages(places)) => places,
@@ -52,10 +50,15 @@ pub(crate) fn references(
                 .collect(),
         ));
     }
-    // Plain text names the page of the file it is in; a buffer with no file has none.
-    let subject = match &document {
-        Cow::Borrowed(document) => server.index.subject_at(document.path(), offset),
-        Cow::Owned(document) => server.index.named_subject_in(document, offset),
+    // Plain text names the page of the document it is in; a buffer the index holds no
+    // document for is no page.
+    let indexed = server
+        .paths
+        .relative_uri(uri)
+        .is_some_and(|path| server.index.document(&path).is_some());
+    let subject = match indexed {
+        true => server.index.subject_at(document.path(), offset),
+        false => server.index.named_subject_in(document, offset),
     };
     let Some(subject) = subject else {
         return Ok(None);

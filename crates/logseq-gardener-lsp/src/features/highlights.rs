@@ -15,8 +15,8 @@ pub(crate) fn document_highlight(
     let Some(document) = server.open_document(at.text_document.uri.as_str()) else {
         return Ok(None);
     };
-    let offset = server.encoding.document_offset(&document, at.position);
-    let found = server.index.highlights_in(&document, offset);
+    let offset = server.encoding.document_offset(document, at.position);
+    let found = server.index.highlights_in(document, offset);
     if found.is_empty() {
         return Ok(None);
     }
@@ -24,7 +24,7 @@ pub(crate) fn document_highlight(
         found
             .into_iter()
             .map(|highlight| DocumentHighlight {
-                range: server.encoding.range(&document, highlight.range),
+                range: server.encoding.range(document, highlight.range),
                 kind: Some(if highlight.declaration {
                     DocumentHighlightKind::WRITE
                 } else {
