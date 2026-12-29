@@ -1,9 +1,7 @@
 ## Purpose
 
 Define the SDK's in-memory index of a garden's documents, the links and properties each document writes, and the queries that resolve them.
-
 ## Requirements
-
 ### Requirement: Filename format setting
 
 `GardenSettings` SHALL read `:file/name-format` from `logseq/config.edn` into a `filename_format` field. The value `:triple-lowbar` SHALL give the triple-lowbar format. An absent key, or any other value, SHALL give the legacy format, as in Logseq.
@@ -491,12 +489,31 @@ The index SHALL search a page marked `public:: false`, because Logseq's menu off
 
 ### Requirement: Block candidates
 
-For a block reference, the index SHALL offer each block id that a block writes, with the text of the block Logseq gives the id and the title of its page. When the typed text holds at least three characters, it SHALL also offer each block that writes no id, with its first line and the title of its page, leaving out the block that holds the cursor. A block SHALL match when its text holds every word of the typed text, without regard to letter case. A candidate SHALL insert the id followed by `))`.
+For a block reference, the index SHALL offer each block id that a block writes, with the text of the block Logseq gives the id and the title of its page. When the typed text holds at least three characters, it SHALL also offer each block that writes no id, with its first line and the title of its page. The index SHALL leave out the block that holds the cursor and each of its parent blocks, with an id or without one, as Logseq 0.10.15's `get-matched-blocks` does ([editor.cljs#L1655-L1668](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L1655-L1668)), so a block never refers to itself or to a block that holds it. A candidate's label SHALL be the block's first line.
+
+A block SHALL match when its text holds every word of the typed text, without regard to letter case. A block's text SHALL be every line of the block up to the next bullet or a heading line at the top level, which Logseq reads as a block of its own, without its children, its indentation, its dash and the property lines whose key Logseq 0.10.15 hides: its hidden built-in keys such as `id`, `collapsed` and `heading`, the card scheduling keys and the keys in `:block-hidden-properties`. Logseq's `((` menu searches the same text: `block->index` indexes a block's content after `remove-built-in-properties` takes those keys out ([`search/db.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/search/db.cljs#L23-L35), [`property.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/util/property.cljs#L361-L377)). Each candidate SHALL carry the block's text as lines. A candidate SHALL insert the id followed by `))`.
+
+The page cases of [Logseq parity](https://github.com/codekiln/logseq-gardener/blob/main/.claude/rules/logseq-parity.md) do not apply: the requirement decides which blocks match, and each candidate names the page of the file that holds the block.
 
 #### Scenario: A block by its text
 
 - **WHEN** the typed text after `((` is `pear ripens`
 - **THEN** the candidate is the block `A pear ripens after picking.` on the page `Fruit/Pear`, and it inserts that block's id and `))`
+
+#### Scenario: Words on a later line of the block
+
+- **WHEN** the typed text after `((` is `blue roof` and the block `- Meeting notes` has the line `We chose the blue roof.` under it
+- **THEN** the candidate's label is `Meeting notes`, and its text is `Meeting notes` and `We chose the blue roof.`
+
+#### Scenario: A child's words
+
+- **WHEN** the typed text after `((` is `child roof` and only a child of `Meeting notes` holds `child`
+- **THEN** the candidate is the child and not `Meeting notes`
+
+#### Scenario: Properties Logseq shows and hides
+
+- **WHEN** a block writes `colour:: red`, `id::`, `card-last-score::` and `secret::`, and `:block-hidden-properties` lists `secret`
+- **THEN** typing `colour red` after `((` offers the block, and typing words of the id, `card` or `secret` with the block's own words offers nothing
 
 #### Scenario: A block without an id
 
@@ -507,6 +524,11 @@ For a block reference, the index SHALL offer each block id that a block writes, 
 
 - **WHEN** the typed text after `((` is `apart pear` in the block `- See ((apart pear`
 - **THEN** no candidate is the block `See ((apart pear`
+
+#### Scenario: The parent blocks of the block being typed
+
+- **WHEN** the typed text after `((` is `roof plan` in a block under `Roof plan parent`, which writes an id and sits under `Roof plan outline`, which also writes one, and `Roof plan sibling` and its child `Roof plan nephew` sit beside `Roof plan parent`
+- **THEN** the candidates are `Roof plan sibling` and `Roof plan nephew`, and none is the block being typed, `Roof plan parent` or `Roof plan outline`
 
 #### Scenario: Short typed text
 
@@ -1289,7 +1311,7 @@ For a range of one document, the index SHALL plan a block's next task state for 
 
 ### Requirement: Plan a click on a task's checkbox
 
-For an offset in a block, the index SHALL plan what a click on the block's checkbox writes in Logseq 0.10.15, whose `check` and `uncheck` functions in [`src/main/frontend/handler/editor.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L708-L731) and `block-checkbox` in [`src/main/frontend/components/block.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/block.cljs#L1829-L1848) define it. A block whose marker is `TODO`, `LATER`, `DOING`, `NOW`, `IN-PROGRESS`, `WAIT` or `WAITING` SHALL get `DONE`. A `DONE` block SHALL get the first marker of the garden's workflow, `LATER` or `TODO`. The marker SHALL be replaced where the next task state replaces it. While time tracking is on, the step from `DOING` or `NOW` to `DONE` SHALL also close the block's open `CLOCK:` line, and no other step SHALL write a clock line. The index SHALL refuse, with the reason, a block without a marker and a `CANCELED` or `CANCELLED` block, which have no checkbox in Logseq, and the positions the next task state refuses.
+For an offset in a block, the index SHALL plan what a click on the block's checkbox writes in Logseq 0.10.15, whose `check` and `uncheck` functions in [`src/main/frontend/handler/editor.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L708-L731) and `block-checkbox` in [`src/main/frontend/components/block.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/block.cljs#L1829-L1848) define it. A block whose marker is `TODO`, `LATER`, `DOING`, `NOW`, `IN-PROGRESS`, `WAIT` or `WAITING` SHALL get `DONE`, unless its date repeats, as the requirement "Move a repeating task forward when its checkbox is clicked" says. A `DONE` block SHALL get the first marker of the garden's workflow, `LATER` or `TODO`. The marker SHALL be replaced where the next task state replaces it. While time tracking is on, the step from `DOING` or `NOW` to `DONE` SHALL also close the block's open `CLOCK:` line, and no other step SHALL write a clock line. The index SHALL refuse, with the reason, a block without a marker and a `CANCELED` or `CANCELLED` block, which have no checkbox in Logseq, and the positions the next task state refuses.
 
 #### Scenario: Check and uncheck a TODO
 
@@ -1318,7 +1340,7 @@ For an offset in a block, the index SHALL plan what a click on the block's check
 
 ### Requirement: Plan a click on the checkboxes of a range
 
-For a range, the index SHALL take the blocks that the next task states of a range take, and plan a checkbox click for each block that has a checkbox. When any of them is open, the plan SHALL hold a step for each open block only, each writing `DONE`; otherwise it SHALL hold a step for each `DONE` block. Logseq has no checkbox for a selection, so the range follows the common rule of a checklist: mark the unfinished tasks done, and open the tasks again only when all are done. The plan's title SHALL be the step's title for one step, and `Mark <count> blocks as <marker>` for more. A range without a checkbox SHALL be refused.
+For a range, the index SHALL take the blocks that the next task states of a range take, and plan a checkbox click for each block that has a checkbox. When any of them is open, the plan SHALL hold a step for each open block only, each writing `DONE` or, for a repeating task, moving it forward; otherwise it SHALL hold a step for each `DONE` block. Logseq has no checkbox for a selection, so the range follows the common rule of a checklist: mark the unfinished tasks done, and open the tasks again only when all are done. The plan's title SHALL be the step's title for one step, and `Mark <count> blocks as <marker>` for more, where a repeating task's step counts as `DONE`. A range without a checkbox SHALL be refused.
 
 #### Scenario: A range with open and finished tasks
 
@@ -1334,6 +1356,11 @@ For a range, the index SHALL take the blocks that the next task states of a rang
 
 - **WHEN** the range holds only `- CANCELED Pie` and `- Ideas`
 - **THEN** the plan is refused
+
+#### Scenario: A range with a repeating task
+
+- **WHEN** the workflow starts with `TODO` and the range holds `- TODO Sow` with `DEADLINE: <2026-12-04 Fri +1w>`, and `- TODO Reap`
+- **THEN** the plan moves `Sow` forward, writes `DONE` on `Reap`, and its title is `Mark 2 blocks as DONE`
 
 ### Requirement: Blocks a range leaves as they are
 
@@ -1775,7 +1802,11 @@ When the index evaluates a `{{query …}}` or a `#+BEGIN_QUERY` block, a block S
 
 ### Requirement: Offer pages that only references create
 
-For a page link, a tag or a page-valued property value, the index SHALL also offer each name a link, tag or page-valued property value writes, and each namespace parent of such a name, when no file answers to it, in the spelling of the first document by path that writes it, or as the journal title for a date. It SHALL leave out a name only the occurrence being typed writes, and SHALL rank these names with the others.
+For a page link, a tag or a page-valued property value, the index SHALL also offer each name a link, tag or page-valued property value writes, and each namespace parent of such a name, when no file answers to it, in the spelling Logseq 0.10.15 keeps, or as the journal title for a date. It SHALL leave out a name only the occurrence being typed writes, and SHALL rank these names with the others.
+
+The spelling Logseq keeps SHALL be that of the first document, in Logseq's read order, that refers to the page: the journals first, newest first, then the other files by path. A document refers to the page when it writes the name, a longer name under it, or a property key whose page it is. A property key names its page in lower case, as Logseq's `extract-properties` lower-cases it ([block.cljs](https://github.com/logseq/logseq/blob/0.10.15/deps/graph-parser/src/logseq/graph_parser/block.cljs#L204-L238)). Within that document, the spelling SHALL follow the requirement "Spell a page without a file as the last block that names it does" in `garden-graph`. A page Logseq creates in every graph, such as `NOW`, SHALL keep Logseq's spelling.
+
+A page with a file, and an alias, take their own titles and are outside this requirement. A file hidden by `:hidden` is not read, so it writes no name; `public:: false` changes what is published, not what the editor offers.
 
 #### Scenario: A page only a link names
 
@@ -1796,6 +1827,36 @@ For a page link, a tag or a page-valued property value, the index SHALL also off
 
 - **WHEN** a buffer holds `- Cake #fru` with the cursor at its end, and nothing else writes `fru`
 - **THEN** no candidate is `fru`
+
+#### Scenario: The newest journal spells the page
+
+- **WHEN** `journals/2025_01_01.md` links `[[Gadget]]`, `journals/2026_01_01.md` links `[[gadget]]`, and no file holds the page
+- **THEN** the candidate reads `gadget`
+
+#### Scenario: A property key read first
+
+- **WHEN** `pages/A.md` has the property `author:: [[Someone]]`, `pages/B.md` tags `#Author`, and no file holds the page
+- **THEN** the candidate reads `author`
+
+#### Scenario: A property value names the page
+
+- **WHEN** `pages/A.md` has `tags:: [[Pulley]]`, `pages/B.md` links `[[pulley]]`, and no file holds the page
+- **THEN** the candidate reads `Pulley`
+
+#### Scenario: One file writes two spellings
+
+- **WHEN** a file's first block links `[[Lever]]`, its second block links `[[lever]]`, and no file holds the page
+- **THEN** the candidate reads `lever`
+
+#### Scenario: A namespace parent written first
+
+- **WHEN** `journals/2025_01_01.md` links `[[zsh]]`, `journals/2026_01_01.md` links `[[Zsh/Init/File]]`, and no file holds `zsh`
+- **THEN** the candidate for `zsh` reads `Zsh`
+
+#### Scenario: A page Logseq creates
+
+- **WHEN** a file links `[[Now/Page]]` and no file holds `NOW`
+- **THEN** the namespace parent reads `NOW`
 
 ### Requirement: List the pages Logseq makes for property keys
 
@@ -1856,3 +1917,114 @@ For a range, the index SHALL take the blocks that the next task states of a rang
 
 - **WHEN** a person reads this requirement for the page cases of `.rulesync/rules/logseq-parity.md`
 - **THEN** none applies: the plan rewrites a marker in a block of an open page and decides no page that `lsg` knows, offers, shows or publishes
+
+### Requirement: Move a repeating task forward when its checkbox is clicked
+
+When a click on a block's checkbox would write `DONE` and the block's own `SCHEDULED:` or `DEADLINE:` date has a repeater, the index SHALL plan what Logseq 0.10.15's [`check`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L708-L718) and [`update-timestamps-content!`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L676-L706) write in place of `DONE`. A repeating date is `<yyyy-MM-dd>`, optionally its weekday and a time `HH:MM`, and a repeater: `+`, `.+` or `++`, a count of one or more, and `h`, `d`, `w`, `m` or `y`. The index SHALL read the first `SCHEDULED:` and the first `DEADLINE:` line among the block's own lines, and SHALL plan:
+
+- each repeating date replaced with its next date, as [`next-timestamp-text`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/repeated.cljs#L84-L108) gives it: `+` adds one step; `.+` adds steps until the date is after the time the caller gives; `++` keeps a date after that time and otherwise adds one step. A month step SHALL keep the day of the month, or take the month's last day when it is shorter. The date SHALL be written as `yyyy-MM-dd EEE`, then the time when it has one, then the repeater;
+- `TODO` for `DOING` and `LATER` for `NOW`, with every other marker kept;
+- the block's open `CLOCK:` line closed, as the step from `DOING` to `DONE` closes it, whether or not time tracking is on;
+- the line `* State "DONE" from "<marker>" [<time>]` added to the block's logbook where the time-tracking requirement adds a `CLOCK:` line, with the marker the block had and the time written as `2026-12-28 Mon 10:30`.
+
+The step's title SHALL read `Mark as DONE and repeat on <date>`, with the date and weekday of the first repeating date, as it reads after the edit. A block whose dates have no repeater, or whose brackets hold other text, SHALL get `DONE` as before. A click on a `DONE` block, `lsg.cycleTask` and the `/done` command SHALL leave the date as it is, as Logseq's `uncheck`, `cycle-todo!` and `/DONE` do.
+
+#### Scenario: A daily task done late
+
+- **WHEN** at 10:30 on 2026-12-28 the checkbox of `- TODO Water plants` with `SCHEDULED: <2026-12-04 Fri .+1d>` is clicked
+- **THEN** the block reads `- TODO Water plants`, the date reads `<2026-12-29 Tue .+1d>`, the logbook holds `* State "DONE" from "TODO" [2026-12-28 Mon 10:30]`, and the title is `Mark as DONE and repeat on 2026-12-29 Tue`
+
+#### Scenario: A started task with both dates
+
+- **WHEN** at 10:30 on 2026-12-28 the checkbox of `- DOING Review` is clicked, with `SCHEDULED: <2026-12-21 Mon 09:00 +1w>`, `DEADLINE: <2026-12-25 Fri ++1w>` and an open `CLOCK:` line from 10:00
+- **THEN** the block reads `- TODO Review`, the dates read `<2026-12-28 Mon 09:00 +1w>` and `<2027-01-01 Fri ++1w>`, the clock line closes with `00:30:00`, and the logbook ends with `* State "DONE" from "DOING" [2026-12-28 Mon 10:30]`
+
+#### Scenario: A monthly date on the last day
+
+- **WHEN** a task with `SCHEDULED: <2026-01-31 Sat +1m>` is checked
+- **THEN** the date reads `<2026-02-28 Sat +1m>`
+
+#### Scenario: A date that does not repeat
+
+- **WHEN** the checkbox of `- TODO Pie` with `SCHEDULED: <2026-12-04 Fri>` is clicked, or a child block holds the repeating date
+- **THEN** the plan writes `DONE`
+
+#### Scenario: Pages that the plan does not decide
+
+- **WHEN** a person reads this requirement for the page cases of `.rulesync/rules/logseq-parity.md`
+- **THEN** none applies: the plan rewrites a task's marker, dates and logbook in an open page and decides no page that `lsg` knows, offers, shows or publishes
+
+### Requirement: List the blocks scheduled or due in the coming days
+
+The index SHALL list, for a day, the blocks that Logseq 0.10.15 shows in the "SCHEDULED AND DEADLINE" list on that day's journal ([`model.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/db/model.cljs#L1285-L1318)). A block SHALL be listed when it has a `SCHEDULED: <…>` or `DEADLINE: <…>` date `d` such that `d` is no later than the day plus the garden's future days, and `d` is the day or later or the block is repeated. A block is repeated when any of its planning dates has a repeater: `+`, `++` or `.+`, a number and one of `h`, `d`, `w`, `m` or `y`, with an optional org-habit limit after a `/`, such as `.+2d/3d`. A block keeps one `SCHEDULED:` and one `DEADLINE:` date, the last one written of each, as Logseq does ([`block.cljs`](https://github.com/logseq/logseq/blob/0.10.15/deps/graph-parser/src/logseq/graph_parser/block.cljs#L254-L271)). A block whose marker is `DONE`, `CANCELED` or `CANCELLED` SHALL NOT be listed; a block with any other marker, or none, SHALL be. Each listed block SHALL appear once, with its file, the place of its bullet's `-`, its first line's text after the bullet and each of its planning dates as written. Blocks SHALL come in path order and then source order.
+
+The garden's future days SHALL be `:scheduled/future-days` from `logseq/config.edn` when it is an integer, and 7 otherwise ([`state.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/state.cljs#L526-L529)).
+
+#### Scenario: Tasks in the coming week
+
+- **WHEN** the day is 2026-12-28 and pages hold `- TODO Pay rent` with `SCHEDULED: <2026-12-28 Mon>`, `- LATER Call` with `DEADLINE: <2027-01-04 Mon>`, and `- TODO Far` with `SCHEDULED: <2027-01-05 Tue>`
+- **THEN** the list holds `TODO Pay rent` and `LATER Call`, and not `TODO Far`
+
+#### Scenario: Finished and past tasks
+
+- **WHEN** the day is 2026-12-28 and pages hold `- DONE Paid` and `- CANCELED Trip` scheduled on 2026-12-29, and `- TODO Late` scheduled on 2026-12-27
+- **THEN** the list is empty
+
+#### Scenario: A repeating task whose date has passed
+
+- **WHEN** the day is 2026-12-28 and a page holds `- TODO Water plants` with `SCHEDULED: <2026-12-20 Sun .+1d>`
+- **THEN** the list holds `TODO Water plants`
+
+#### Scenario: A block without a marker and a block with both dates
+
+- **WHEN** the day is 2026-12-28 and a page holds `- Dentist` with `SCHEDULED: <2026-12-30 Wed>`, and `- NOW Draft` with both `SCHEDULED: <2026-12-29 Tue>` and `DEADLINE: <2026-12-31 Thu>`
+- **THEN** the list holds `Dentist` once and `NOW Draft` once, with both of its dates
+
+#### Scenario: A block with two SCHEDULED lines
+
+- **WHEN** the day is 2026-12-28 and a page holds `- TODO Moved` with `SCHEDULED: <2026-12-29 Tue>` and then `SCHEDULED: <2027-03-01 Mon>`
+- **THEN** the list leaves out `TODO Moved`
+
+#### Scenario: A habit's repeater
+
+- **WHEN** the day is 2026-12-28 and a page holds `- TODO Habit` with `SCHEDULED: <2026-12-01 Tue .+2d/3d>`
+- **THEN** the list holds `TODO Habit`
+
+#### Scenario: A garden that looks further ahead
+
+- **WHEN** `logseq/config.edn` sets `:scheduled/future-days 14` and a task is scheduled 10 days after the day
+- **THEN** the list holds the task
+
+#### Scenario: A date inside a code block
+
+- **WHEN** a fenced code block holds `SCHEDULED: <2026-12-29 Tue>`
+- **THEN** the list leaves the code out
+
+### Requirement: List the NOW and NEXT tasks of a day
+
+The index SHALL list, for a day, the blocks that Logseq 0.10.15 shows in the NOW and NEXT lists below that day's journal, from the `:default-queries` in the `logseq/config.edn` Logseq writes into a new graph ([`config.edn`](https://github.com/logseq/logseq/blob/0.10.15/src/resources/templates/config.edn#L206-L241)):
+
+- NOW SHALL hold each block marked `NOW` or `DOING` on a journal from 14 days before the day through the day itself, sorted by priority: `[#A]`, then `[#B]`, then `[#C]`, then blocks with no priority.
+- NEXT SHALL hold each block marked `NOW`, `LATER` or `TODO` on a journal after the day and before the day 7 days after it, the six days that follow the day.
+
+A block counts as on a journal when its file is in `journals/` and its name is a date in the garden's `:journal/file-name-format`. A block's marker SHALL be read as Logseq reads it: the first word of its first line, after a heading's `#` marks. A block whose parent is in the same list SHALL be left out, as Logseq shows it inside its parent ([`tree.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/modules/outliner/tree.cljs#L102-L107)). Each listed block SHALL appear once, with its list, its file, the place of its bullet's `-` and its first line's text after the bullet. Blocks SHALL come in path order and then source order, before NOW's sort by priority, which keeps that order among blocks of one priority.
+
+#### Scenario: Tasks in progress over the last two weeks
+
+- **WHEN** the day is 2026-12-28 and `journals/2026_12_28.md` holds `- NOW Draft`, `journals/2026_12_14.md` holds `- DOING [#B] Review`, `journals/2026_12_13.md` holds `- NOW Old`, and `pages/Work.md` holds `- NOW Elsewhere`
+- **THEN** NOW holds `DOING [#B] Review` and then `NOW Draft`, and leaves out `NOW Old` and `NOW Elsewhere`
+
+#### Scenario: Tasks to do in the coming week
+
+- **WHEN** the day is 2026-12-28 and `journals/2026_12_29.md` holds `- TODO Buy milk` and `- DONE Paid`, `journals/2027_01_03.md` holds `- LATER Call`, `journals/2027_01_04.md` holds `- TODO Too far`, and `journals/2026_12_28.md` holds `- TODO Today`
+- **THEN** NEXT holds `TODO Buy milk` and `LATER Call` only
+
+#### Scenario: A task inside another task
+
+- **WHEN** the day is 2026-12-28 and `journals/2026_12_28.md` holds `- NOW Parent` with the child `- NOW Child`, and `- Notes` with the child `- NOW Under notes`
+- **THEN** NOW holds `NOW Parent` and `NOW Under notes`, and leaves out `NOW Child`
+
+#### Scenario: A heading task and a word that is not a marker
+
+- **WHEN** the day is 2026-12-28 and `journals/2026_12_28.md` holds `- ## NOW Plan` and `- NOWHERE to go`
+- **THEN** NOW holds `## NOW Plan` and leaves out `NOWHERE to go`

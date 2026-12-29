@@ -9,12 +9,13 @@
 //! A block command such as `<query` writes its block as a snippet with the cursor inside,
 //! when the client takes snippets. A `/` command that changes the block, such as `/TODO`,
 //! removes the typed command and edits the block's first line with `additionalTextEdits`.
+//! A block's item carries every line of the block as its documentation.
 
 use logseq_gardener_sdk::index::{Candidate, CandidateKind, LineIndex, completion_context_with};
 use lsp_types::{
     CompletionItem, CompletionItemKind, CompletionItemLabelDetails, CompletionList,
-    CompletionOptions, CompletionParams, CompletionTextEdit, InsertTextFormat, InsertTextMode,
-    Range, TextEdit,
+    CompletionOptions, CompletionParams, CompletionTextEdit, Documentation, InsertTextFormat,
+    InsertTextMode, MarkupContent, MarkupKind, Range, TextEdit,
 };
 
 use crate::clock;
@@ -178,6 +179,15 @@ fn item(
         _ => None,
     };
     let (new_text, format) = inserted(&candidate, snippets);
+    // A block's every line, which a client shows beside the menu, as LazyVim's blink.cmp
+    // does for the selected item, so two blocks whose labels look the same can be told
+    // apart, and words matched past the first line can be seen.
+    let documentation = candidate.block_text.map(|text| {
+        Documentation::MarkupContent(MarkupContent {
+            kind: MarkupKind::Markdown,
+            value: text,
+        })
+    });
     CompletionItem {
         label: candidate.label,
         kind: Some(match candidate.kind {
@@ -201,6 +211,7 @@ fn item(
             description: Some(page),
         }),
         detail,
+        documentation,
         filter_text: Some(typed.to_owned()),
         // The rank in digits of equal length, so a client that sorts by this text keeps the
         // server's order.

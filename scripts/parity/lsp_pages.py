@@ -6,7 +6,10 @@ built before with `--export`, and takes Logseq's page list from it. It then star
 on the same garden and, for each page, types `[[` and the page's whole title into an unsaved
 buffer and asks for completion. A page whose title is not among the first ten items, in the
 order the server sorts them, is a miss. The misses are grouped by why Logseq has the page:
-a property key, a task marker or priority, or another reason.
+a property key, a task marker or priority, or another reason. A page that completion offers
+in another letter case than Logseq's title, such as `Author` for Logseq's `author`, is listed
+apart as offered in another spelling, since Logseq's `[[` menu shows the title as Logseq keeps
+it.
 
 Some pages are expected differences, which the script does not ask for, lists apart and does
 not count as misses: a page named by a block id, which only a block reference `((uuid))` names
@@ -92,10 +95,11 @@ def group(title, keys):
 
 
 def offered(server, uri, titles):
-    """The titles whose page completion offers among the first items after `[[` and the title."""
+    """For each title whose page completion offers among the first items after `[[` and the
+    title, the label completion gives the page, which may differ from the title in case."""
     server.notify('textDocument/didOpen',
                   {'textDocument': {'uri': uri, 'languageId': 'markdown', 'version': 1, 'text': ''}})
-    found = set()
+    found = {}
     for version, title in enumerate(titles, start=2):
         text = '- [[' + title
         server.notify('textDocument/didChange', {'textDocument': {'uri': uri, 'version': version},
@@ -106,13 +110,14 @@ def offered(server, uri, titles):
         }).get('result') or []
         items = answer.get('items', []) if isinstance(answer, dict) else answer
         first = sorted(items, key=lambda item: item.get('sortText') or item['label'])[:TOP]
-        if any(item['label'].lower() == title.lower() for item in first):
-            found.add(title)
+        labels = [item['label'] for item in first if item['label'].lower() == title.lower()]
+        if labels:
+            found[title] = title if title in labels else labels[0]
     server.notify('textDocument/didClose', {'textDocument': {'uri': uri}})
     return found
 
 
-def markdown(summary, misses, expected):
+def markdown(summary, misses, expected, respelled):
     lines = ['# lsg lsp and Logseq page comparison', '']
     lines += [f'- {key}: {value}' for key, value in summary.items()]
     lines += ['', '| Why Logseq has the page | Missed |', '| --- | ---: |']
@@ -122,6 +127,11 @@ def markdown(summary, misses, expected):
         if misses[key]:
             lines += ['', f'## {label}', '']
             lines += [f'- `{title}`' for title in sorted(misses[key], key=str.lower)]
+    if respelled:
+        lines += ['', '## Offered in another spelling', '',
+                  "Completion offers these pages in another letter case than Logseq's title.", '',
+                  '| Logseq | lsg |', '| --- | --- |']
+        lines += [f'| `{title}` | `{label}` |' for title, label in sorted(respelled.items(), key=lambda item: item[0].lower())]
     for key, reason in EXPECTED:
         if expected.get(key):
             lines += ['', f'## Expected difference: {key}', '', reason, '']
@@ -135,7 +145,8 @@ def main():
     parser.add_argument('--garden', required=True, type=Path, help='garden folder')
     parser.add_argument('--export', type=Path,
                         help="a folder holding Logseq's export of the garden, index.html first; built when left out")
-    parser.add_argument('--check', action='store_true', help='exit 1 when a page is missed')
+    parser.add_argument('--check', action='store_true',
+                        help='exit 1 when a page is missed or offered in another spelling')
     args = parser.parse_args()
     garden = args.garden.resolve()
     if not (garden / 'logseq' / 'config.edn').is_file():
@@ -166,6 +177,7 @@ def main():
     if logseq_export.garden_status(garden) != status:
         sys.exit(f'The garden {garden} changed during the run; see `git status`')
 
+    respelled = {title: label for title, label in found.items() if label != title}
     keys = property_keys(garden)
     misses = collections.defaultdict(list)
     for title in titles:
@@ -181,15 +193,16 @@ def main():
         'Expected differences': sum(map(len, expected.values())),
         'Offered by completion': len(found),
         'Missed': len(titles) - len(found),
+        'Offered in another spelling': len(respelled),
         'Minutes': round((time.monotonic() - started) / 60, 1),
     }
-    report = markdown(summary, misses, expected)
+    report = markdown(summary, misses, expected, respelled)
     (run_dir / 'lsp-pages.md').write_text(report, encoding='utf-8')
     (run_dir / 'lsp-pages.json').write_text(
-        json.dumps({'summary': summary, 'misses': misses, 'expected': expected}, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
+        json.dumps({'summary': summary, 'misses': misses, 'respelled': respelled, 'expected': expected}, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
     print(report)
     print(f"Report: {run_dir / 'lsp-pages.md'}")
-    return 1 if args.check and len(found) < len(titles) else 0
+    return 1 if args.check and (len(found) < len(titles) or respelled) else 0
 
 
 if __name__ == '__main__':

@@ -1,6 +1,8 @@
 name: CI
 
 on:
+  # Pull requests merge without being up to date with main, so the run on main is the first to
+  # test them together. Main health (main-health.yml) reports a failure there as a main-broken issue.
   push:
     branches: [main]
   pull_request:

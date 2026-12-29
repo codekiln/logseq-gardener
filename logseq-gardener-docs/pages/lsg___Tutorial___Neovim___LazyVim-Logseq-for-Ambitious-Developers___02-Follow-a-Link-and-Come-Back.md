@@ -10,8 +10,8 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 		- [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/01-Install-lsg-in-a-Scratch-LazyVim]] is done, and its last step opened this page in Neovim.
 	- ## Learning Goals
 		- You'll read the start of a linked page from where you are, and decide whether to open it.
-		- You'll follow links as far as you like, through text, page properties and an embedded [[lsg/Block]], and always find your way back to the line you left.
-		- You'll keep a linked page open beside the one you're reading, as Logseq's right sidebar does, so you can look something up without losing your place.
+		- You'll follow links as far as you like, through text, page properties and an embedded [[lsg/Block]], and always get back to the line you left.
+		- You'll keep a linked page open beside the one you're reading, as Logseq's right sidebar does, so you can look something up while the page you're reading stays open, with the cursor where you left it.
 		- You'll see a page drawn the way Logseq draws it, with each embedded block in full, to check what a reader of your published garden will see.
 	- ## Steps
 		- ### Where you are
@@ -62,7 +62,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			- The preview draws the file as saved on disk, so in your own graph you save with `:w` before you press `\v`, and the browser tab reloads itself each time you save. I press `\v` when a page holds something Neovim shows as plain Markdown, such as an embed or a table, and I want to see it the way a reader of my published garden will.
 			- If no tab opens and Neovim shows a message that starts `Lsg preview:`, press `<Space>snl` to read the whole message, as you did in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/01-Install-lsg-in-a-Scratch-LazyVim]]. [[lsg/How-To/Preview-a-Page-in-a-Browser]] has more on the preview.
 	- ## What You've Learned
-		- You can move through a garden by its links: `K` shows the start of a linked page, `gd` opens the page or block that a link, a property or an embed names, `Ctrl-o` and `Ctrl-i` carry you back and forward along the way you came, `\s` opens a linked page in a split beside yours, and `\v` shows the page in your browser the way Logseq draws it.
+		- You can move through a garden by its links: `K` shows the start of a linked page, `gd` opens the page or block that a link, a property or an embed names, `Ctrl-o` and `Ctrl-i` take you back and forward through the places you jumped to, `\s` opens a linked page in a split beside yours, and `\v` shows the page in your browser the way Logseq draws it.
 		- Answer from memory, then open the answer to check. Each question is a flashcard in the deck of [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], and [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/09-Remember-What-You-Learn]] shows how to write and review cards in your own graph.
 			- Which key shows a linked page without leaving yours? #card
 			  collapsed:: true

@@ -20,8 +20,9 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use crate::features::{
-    code_actions, code_lens, commands, completion, definition, folding, formatting, highlights,
-    hover, inlay_hints, links, references, rename, status, symbols, sync, tokens, watch,
+    code_actions, code_lens, commands, completion, definition, embeds, folding, formatting,
+    highlights, hover, inlay_hints, links, references, rename, status, symbols, sync, tokens,
+    watch,
 };
 use crate::server::Server;
 
@@ -49,6 +50,7 @@ pub(crate) fn request(server: &mut Server, method: &str, params: Value) -> Optio
         WorkspaceSymbolRequest::METHOD => run(server, params, symbols::workspace_symbol),
         PrepareRenameRequest::METHOD => run(server, params, rename::prepare_rename),
         Rename::METHOD => run(server, params, rename::rename),
+        embeds::EMBEDS => run(server, params, embeds::embeds),
         status::STATUS => run(server, params, status::status),
         status::OCCURRENCE => run(server, params, status::occurrence),
         _ => return None,

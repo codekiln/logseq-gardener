@@ -6,13 +6,23 @@ local M = {}
 -- By id: the which-key name, the key action in `keys`, and how to read and set the switch.
 M.toggles = {
   lsg_codelens = {
-    name = "Namespace Page Counts",
+    name = "Page and Reference Counts",
     action = "toggle_codelens",
     get = function()
       return vim.lsp.codelens.is_enabled({ bufnr = 0 })
     end,
     set = function(on)
       vim.lsp.codelens.enable(on, { bufnr = 0 })
+    end,
+  },
+  lsg_embeds = {
+    name = "Block Embeds in Place",
+    action = "toggle_embeds",
+    get = function()
+      return require("lsg").config.embeds
+    end,
+    set = function(on)
+      require("lsg.embed").set(on)
     end,
   },
   lsg_format = {
@@ -33,6 +43,16 @@ M.toggles = {
     end,
     set = function(on)
       require("lsg.display").set_highlight(on)
+    end,
+  },
+  lsg_picker_names = {
+    name = "Page Names in Pickers",
+    action = "toggle_picker_names",
+    get = function()
+      return require("lsg").config.picker_names
+    end,
+    set = function(on)
+      require("lsg.picker").set(on)
     end,
   },
   lsg_strikethrough = {

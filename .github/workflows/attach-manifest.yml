@@ -1,0 +1,44 @@
+name: Attach dist manifest
+
+# Called by the dist-generated release.yml through `publish-jobs` in dist-workspace.toml, after
+# the host job has created the GitHub Release. The host job uploads `dist-manifest.json` as an
+# artifact and lists the artifacts right after, and GitHub's list can still leave it out,
+# as it did for v0.0.200 (issue #1660). This job runs later, finds the release without the
+# manifest, and attaches it.
+
+on:
+  workflow_call:
+    inputs:
+      plan:
+        description: dist plan manifest passed by release.yml
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  attach:
+    runs-on: ubuntu-22.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ fromJson(inputs.plan).announcement_tag }}
+    steps:
+      - name: Check the release for dist-manifest.json
+        id: check
+        run: |
+          found=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq 'any(.assets[]; .name == "dist-manifest.json")')
+          if [ "$found" = true ]; then
+            echo "missing=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "missing=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Download dist-manifest.json
+        if: steps.check.outputs.missing == 'true'
+        uses: actions/download-artifact@v8
+        with:
+          name: artifacts-dist-manifest
+          path: manifest
+      - name: Attach dist-manifest.json to the release
+        if: steps.check.outputs.missing == 'true'
+        run: gh release upload "$TAG" manifest/dist-manifest.json --repo "$GITHUB_REPOSITORY"

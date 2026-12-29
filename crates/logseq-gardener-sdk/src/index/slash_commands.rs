@@ -859,6 +859,7 @@ impl GardenIndex {
                     write_id: None,
                     cursor,
                     block_edits,
+                    block_text: None,
                 }
             })
             .collect()
