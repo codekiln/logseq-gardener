@@ -9,14 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.206](https://github.com/codekiln/logseq-gardener/compare/v0.0.205...v0.0.206) - 2026-12-29
 
-### Added
-
-- read pages and journals from the folders config.edn names (#1663)
-
-### Fixed
-
-- *(nvim)* draw a closed fold at its open line's indent (#1707)
-- *(release)* tag a release whose Prepare release run was cancelled (#1703)
+- Added support for `:pages-directory` and `:journals-directory` in `logseq/config.edn`: `lsg` reads pages and journals from those folders, and `\jj` and new pages create their files there (#1663)
+- Fixed folded blocks in LazyVim losing their first letters under the indent guides and the bullet: a closed fold now keeps its block's indent (#1707)
+- Fixed release notes leaving out pull requests that merged while GitHub held back the run that tags the release (#1703)
 
 ## [0.0.205](https://github.com/codekiln/logseq-gardener/compare/v0.0.204...v0.0.205) - 2026-12-29
 
