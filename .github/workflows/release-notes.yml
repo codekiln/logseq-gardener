@@ -1,0 +1,35 @@
+name: Release notes
+
+# A release pull request can merge before the Prepare release run that adds a just-merged pull
+# request's Changelog bullet finishes, so the release notes leave the bullet out. This workflow
+# fails when the notes of a recent release miss a bullet of its CHANGELOG.md section, after each
+# release and after each change to CHANGELOG.md on main:
+# https://github.com/codekiln/logseq-gardener/issues/1717
+on:
+  release:
+    types: [published]
+  push:
+    branches: [main]
+    paths: [CHANGELOG.md]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      MISE_AUTO_INSTALL: "false"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: jdx/mise-action@e6a8b3978addb5a52f2b4cd9d91eafa7f0ab959d # v4
+        with:
+          version: 2026.12.4
+          install_args: usage python
+      - name: Check the notes of the newest releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: mise run release:notes-check
