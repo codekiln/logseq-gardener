@@ -367,9 +367,10 @@ impl GardenIndex {
             .filter(|found| document.parsed_macro_at(found.range.start))
         {
             let parsed = parse_simple(&found.text, today, formats);
-            let grouped = parsed
-                .as_ref()
-                .map_or(true, |query| query.group_by_page != Some(false));
+            // Logseq groups no table, as `get-group-by-page` says.
+            let grouped = parsed.as_ref().map_or(true, |query| {
+                query.group_by_page != Some(false) && !query.table
+            });
             return Some(QueryRun {
                 range: found.range,
                 title: None,
@@ -393,9 +394,15 @@ impl GardenIndex {
             simple: false,
             blank: map.is_some_and(|map| matches!(map.query, AdvancedBody::Missing)),
             collapsed: map.is_some_and(|map| map.collapsed),
+            // Logseq's `get-group-by-page`: `:group-by-page?` when the map sets it, otherwise
+            // grouped unless the map has a `:result-transform`, or the query turns grouping off
+            // with `(by-page false)`. A table is never grouped.
             grouped: map.is_none_or(|map| {
-                map.group_by_page != Some(false)
-                    && !matches!(&map.query, AdvancedBody::Simple(query) if query.group_by_page == Some(false))
+                map.table_view != Some(true)
+                    && map.group_by_page.unwrap_or_else(|| {
+                        map.result_transform.is_none()
+                            && !matches!(&map.query, AdvancedBody::Simple(query) if query.group_by_page == Some(false))
+                    })
             }),
             matches: parsed
                 .map_err(QueryFailure::from)

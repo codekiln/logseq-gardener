@@ -16,6 +16,9 @@ use crate::journals::JournalDate;
 use crate::outline::Outline;
 use crate::query::{QueryTitle, SimpleQuery};
 
+/// A matching block's position in its page's outline, if it has one, and where it starts.
+type Placed = (Option<usize>, usize);
+
 /// What Logseq shows under a query that matches nothing (`:search-item/no-result`).
 pub const QUERY_NO_RESULT: &str = "No matched result";
 
@@ -219,9 +222,9 @@ impl GardenIndex {
             })
     }
 
-    /// The matching blocks, each with its breadcrumb and the children Logseq shows, under the
-    /// title of their page when `grouped`: journals newest first, then the other pages by
-    /// title, and each page's blocks in outline order, as Logseq groups them.
+    /// The matching blocks, with the blocks above them and the children Logseq shows. When
+    /// `grouped`, they show under the title of their page, journals newest first as in
+    /// Logseq; Logseq leaves the other pages in no set order, and `lsg` sorts them by title.
     fn block_lines(&self, found: Vec<Reference>, grouped: bool, lines: &mut Vec<QueryLine>) {
         let mut groups: Vec<(PathBuf, Vec<usize>)> = Vec::new();
         for reference in found {
@@ -262,28 +265,53 @@ impl GardenIndex {
             }
             let outline = Outline::from_blocks(&document.document.parsed.blocks);
             let hidden = hidden_lines(document);
+            let position_of = |start: usize| {
+                outline
+                    .blocks
+                    .iter()
+                    .rposition(|block| block.start.is_some_and(|block_start| block_start <= start))
+            };
+            if !grouped {
+                for start in starts {
+                    let position = position_of(start);
+                    self.breadcrumb(document, &outline, &hidden, position, true, lines);
+                    self.result_lines(document, &outline, &hidden, position, start, lines);
+                }
+                continue;
+            }
+            // Logseq groups a page's results by their parent block, the results at the top
+            // level first, and draws one breadcrumb above each group (`->hiccup`).
+            let mut by_parent: Vec<(Option<usize>, Vec<Placed>)> = Vec::new();
             for start in starts {
-                self.result_lines(document, &outline, &hidden, start, grouped, lines);
+                let position = position_of(start);
+                let parent = position.and_then(|position| outline.blocks[position].parent);
+                match by_parent.iter_mut().find(|(key, _)| *key == parent) {
+                    Some((_, results)) => results.push((position, start)),
+                    None => by_parent.push((parent, vec![(position, start)])),
+                }
+            }
+            by_parent.sort_by_key(|(parent, _)| parent.is_some());
+            for (_, results) in by_parent {
+                self.breadcrumb(document, &outline, &hidden, results[0].0, false, lines);
+                for (position, start) in results {
+                    self.result_lines(document, &outline, &hidden, position, start, lines);
+                }
             }
         }
     }
 
-    /// One matching block: the blocks above it, when it has any, then its lines and the
-    /// children Logseq shows. Without grouping, the breadcrumb starts with the page's title.
-    fn result_lines(
+    /// The blocks above the block at `position`, from the top of its page, as one line; with
+    /// `page`, the page's title first. Nothing for a block at the top level without `page`.
+    fn breadcrumb(
         &self,
         document: &IndexedDocument,
         outline: &Outline,
         hidden: &std::collections::BTreeSet<usize>,
-        start: usize,
-        grouped: bool,
+        position: Option<usize>,
+        page: bool,
         lines: &mut Vec<QueryLine>,
     ) {
         let path = document.path().to_path_buf();
-        let position = outline
-            .blocks
-            .iter()
-            .rposition(|block| block.start.is_some_and(|block_start| block_start <= start));
         let first_line = |position: usize| -> Option<String> {
             let block_start = outline.blocks[position].start?;
             numbered_block_lines(document, outline, Some(position), block_start, hidden)
@@ -297,22 +325,37 @@ impl GardenIndex {
             crumbs.push(first_line(at).unwrap_or_default());
             parent = outline.blocks[at].parent;
         }
-        if !grouped {
+        if page {
             crumbs.push(self.page_title_of(&path));
         }
         crumbs.reverse();
-        if !crumbs.is_empty() {
-            let line_of_parent = position
-                .and_then(|position| outline.blocks[position].parent)
-                .and_then(|parent| outline.blocks[parent].start)
-                .map_or(0, |offset| document.lines.position(offset).line);
-            lines.push(line(
-                "┃ ",
-                crumbs.join(" › "),
-                QueryLineKind::Breadcrumb,
-                Some((path.clone(), line_of_parent)),
-            ));
+        if crumbs.is_empty() {
+            return;
         }
+        let line_of_parent = position
+            .and_then(|position| outline.blocks[position].parent)
+            .and_then(|parent| outline.blocks[parent].start)
+            .map_or(0, |offset| document.lines.position(offset).line);
+        lines.push(line(
+            "┃ ",
+            crumbs.join(" › "),
+            QueryLineKind::Breadcrumb,
+            Some((path, line_of_parent)),
+        ));
+    }
+
+    /// One matching block at `position`, starting at `start`: its lines and the children
+    /// Logseq shows.
+    fn result_lines(
+        &self,
+        document: &IndexedDocument,
+        outline: &Outline,
+        hidden: &std::collections::BTreeSet<usize>,
+        position: Option<usize>,
+        start: usize,
+        lines: &mut Vec<QueryLine>,
+    ) {
+        let path = document.path().to_path_buf();
         let mut blocks = vec![(0, position, start)];
         if let Some(position) = position {
             blocks.extend(shown_children(outline, position).into_iter().filter_map(

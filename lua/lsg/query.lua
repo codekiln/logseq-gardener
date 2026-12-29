@@ -115,16 +115,31 @@ local function later(buf, delay)
   end))
 end
 
+-- Whether Neovim is in Insert or Replace mode, where you're typing.
+local function typing()
+  local mode = vim.api.nvim_get_mode().mode:sub(1, 1)
+  return mode == "i" or mode == "R"
+end
+
+-- Run a buffer's queries again a moment from now, or, while you type, once you stop: running a
+-- query reads the whole graph, and a keystroke's completion must not wait behind it.
+local function soon(buf, delay)
+  if typing() then
+    pending[buf] = true
+  else
+    later(buf, delay)
+  end
+end
+
 -- A change in any page can change what a query matches, so after a change, run again the queries of
--- each other buffer that shows results in a window. A buffer with no query asks nothing, which keeps
--- typing fast.
+-- each other buffer that shows results in a window.
 ---@param client_id integer
 ---@param changed integer|nil the buffer that changed, which fetches its own queries
 function M.refresh(client_id, changed)
   local client = vim.lsp.get_client_by_id(client_id)
   for buf in pairs(client and client.attached_buffers or {}) do
     if buf ~= changed and answers[buf] and #answers[buf] > 0 and #vim.fn.win_findbuf(buf) > 0 then
-      later(buf, 300)
+      soon(buf, 300)
     end
   end
 end
@@ -139,24 +154,7 @@ function M.attach(client, buf)
     callback = function(args)
       local method = args.data.method
       if args.data.client_id == client.id and (method == "textDocument/didChange" or method == "textDocument/didSave") then
-        -- Running a query reads the whole graph, so while you type, wait until you leave Insert
-        -- mode: a keystroke's completion never waits behind a query.
-        if vim.api.nvim_get_mode().mode:sub(1, 1) == "i" then
-          pending[buf] = true
-          return
-        end
-        later(buf, 150)
-        M.refresh(client.id, buf)
-      end
-    end,
-  })
-  vim.api.nvim_create_autocmd("InsertLeave", {
-    group = group,
-    buffer = buf,
-    callback = function()
-      if pending[buf] then
-        pending[buf] = nil
-        later(buf, 150)
+        soon(buf, 150)
         M.refresh(client.id, buf)
       end
     end,
@@ -194,12 +192,13 @@ function M.attach(client, buf)
   M.fetch(buf)
 end
 
--- The query whose lines `row`, counted from 0, is part of, as the last answer gives it.
+-- The query that starts on line `row`, counted from 0, as the last answer gives it: the line of a
+-- `{{query}}`, or of `#+BEGIN_QUERY`.
 ---@param buf integer
 ---@param row integer
 function M.at(buf, row)
   for _, query in ipairs(answers[buf] or {}) do
-    if query.position.line <= row and row <= query["end"].line then
+    if query.position.line == row then
       return query
     end
   end
@@ -213,14 +212,26 @@ local function open(item)
   vim.cmd("normal! ^zv")
 end
 
--- On a query's line, pick one of its results and open its page at the result's line. Elsewhere,
--- what `<CR>` does in Vim: go to the first character of the next line.
+-- On a query's first line, pick one of its results and open its page at the result's line.
+-- Elsewhere, or on a query with no results, what `<CR>` does in Vim: go to the first character of
+-- the next line.
 function M.follow()
   local buf = vim.api.nvim_get_current_buf()
-  local query = M.at(buf, vim.api.nvim_win_get_cursor(0)[1] - 1)
-  if not query or not require("lsg").config.queries then
+  local row = vim.api.nvim_win_get_cursor(0)[1] - 1
+  local query = M.at(buf, row)
+  local function vim_enter()
     vim.cmd("normal! " .. vim.v.count1 .. vim.keycode("<CR>"))
-    return
+  end
+  if not query or not require("lsg").config.queries then
+    return vim_enter()
+  end
+  -- The lines stop after the first results of a long query, so `gr`, which lists every result,
+  -- picks among them all. It needs the cursor inside the query.
+  if query.lines[#query.lines].kind == "more" then
+    local line = vim.api.nvim_buf_get_lines(buf, row, row + 1, false)[1]
+    local col = line:lower():find("{{query", 1, true) or line:upper():find("#+BEGIN_QUERY", 1, true)
+    vim.api.nvim_win_set_cursor(0, { row + 1, (col or 1) + 1 })
+    return vim.lsp.buf.references()
   end
   -- A result's lines name its page, so each row in the picker starts with the page's title.
   local items, page = {}, nil
@@ -228,17 +239,15 @@ function M.follow()
     if item.kind == "page" then
       page = item.text
     end
-    -- A block's first line, or a page a query for pages matches; not a breadcrumb or a page's
-    -- title above its blocks.
-    local first = item.prefix:sub(-#"• ") == "• "
-    if item.uri and first and (item.kind == "text" or item.kind == "page") then
+    -- A result's first line, or a page a query for pages matches; not a breadcrumb, a page's
+    -- title above its blocks or a child of a result.
+    if item.uri and item.prefix == "┃ • " and (item.kind == "text" or item.kind == "page") then
       local label = item.kind == "page" and item.text or ((page and page .. " › " or "") .. item.text)
       items[#items + 1] = { uri = item.uri, line = item.line, label = label }
     end
   end
   if #items == 0 then
-    vim.notify("This query has no results to open.", vim.log.levels.INFO, { title = "lsg" })
-    return
+    return vim_enter()
   end
   vim.ui.select(items, {
     prompt = "Open a result",
@@ -263,6 +272,23 @@ end
 
 function M.setup()
   set_highlight_groups()
+  -- Run the queries put off while you typed, once you leave Insert or Replace mode by any key,
+  -- `Ctrl-c` included, which skips `InsertLeave`.
+  vim.api.nvim_clear_autocmds({ group = group, event = "ModeChanged" })
+  vim.api.nvim_create_autocmd("ModeChanged", {
+    group = group,
+    callback = function()
+      if typing() then
+        return
+      end
+      for buf in pairs(pending) do
+        pending[buf] = nil
+        if vim.api.nvim_buf_is_valid(buf) then
+          later(buf, 150)
+        end
+      end
+    end,
+  })
   vim.api.nvim_clear_autocmds({ group = group, event = "ColorScheme" })
   vim.api.nvim_create_autocmd("ColorScheme", {
     group = group,

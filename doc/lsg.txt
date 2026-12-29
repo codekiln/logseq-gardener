@@ -178,9 +178,8 @@ https://codekiln.github.io/logseq-gardener/lsg/Keymap/
 <CR>
 	In Insert mode, starts a new block on the next line with `- `, as
 	Enter does in Logseq. In Normal mode on the line of a `{{query}}` or
-	any line of a `#+BEGIN_QUERY` block, picks one of the results shown
-	under the query and opens its page at the block, as a click on a
-	result does in Logseq.
+	of `#+BEGIN_QUERY`, picks one of the results shown under the query and
+	opens its page at the block, as a click on a result does in Logseq.
 	Remember it: The same key as in Logseq.
 	Name in |lsg-option-keys|: `query_results`.
 
@@ -880,9 +879,10 @@ queries
 	each page's title above its matching blocks, or the matching pages.
 	The lines are on the screen and aren't in the file, so the cursor
 	skips them; Enter on the query's line picks a result and opens its
-	page at the block. The results run again when you leave Insert mode,
-	so typing never waits on a query. `<Space>uQ`, Q for query, hides them
-	and shows them again.
+	page at the block. The results run again after each change to a page;
+	while you type, they wait until you leave Insert mode, so completion
+	never waits behind a query. `<Space>uQ`, Q for query, hides them and
+	shows them again.
 
                                                     *lsg-option-show_brackets*
 show_brackets

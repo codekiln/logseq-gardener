@@ -553,3 +553,52 @@ fn the_results_follow_a_change_in_another_buffer() {
     );
     assert_eq!(client.shutdown().code(), Some(0));
 }
+
+#[test]
+fn a_page_shows_its_top_level_results_first_and_one_breadcrumb_for_each_parent() {
+    let garden = Garden::copy();
+    garden.write(
+        QUERIES,
+        "- {{query (task WAIT)}}\n- Project X\n\t- WAIT a\n\t- WAIT b\n- WAIT c\n",
+    );
+    let mut client = Client::start(&garden, Options::default());
+    assert_eq!(
+        views(&mut client, &garden),
+        [(
+            0,
+            0,
+            pairs(&[
+                ("┃ Live query · 3 results", ""),
+                ("┃ Queries", "pages/Queries.md:0"),
+                ("┃ • WAIT c", "pages/Queries.md:4"),
+                ("┃ Project X", "pages/Queries.md:1"),
+                ("┃ • WAIT a", "pages/Queries.md:2"),
+                ("┃ • WAIT b", "pages/Queries.md:3"),
+            ])
+        )]
+    );
+    assert_eq!(client.shutdown().code(), Some(0));
+}
+
+#[test]
+fn a_result_transform_lists_the_results_without_grouping_them() {
+    let garden = Garden::copy();
+    garden.write(
+        QUERIES,
+        "- #+BEGIN_QUERY\n  {:query (task WAIT) :result-transform (fn [r] r)}\n  #+END_QUERY\n- Project X\n\t- WAIT a\n",
+    );
+    let mut client = Client::start(&garden, Options::default());
+    assert_eq!(
+        views(&mut client, &garden),
+        [(
+            0,
+            2,
+            pairs(&[
+                ("┃ 1 result", ""),
+                ("┃ Queries › Project X", "pages/Queries.md:3"),
+                ("┃ • WAIT a", "pages/Queries.md:4"),
+            ])
+        )]
+    );
+    assert_eq!(client.shutdown().code(), Some(0));
+}
