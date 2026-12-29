@@ -1296,9 +1296,9 @@ Logseq 0.10.15 does this in `paste-copied-text` ([paste.cljs](https://github.com
 
 ### Requirement: Search the text of a namespace's pages
 
-`:Lsg search [name]` SHALL run `lsg.namespaceFiles` with the name, or with the current buffer's document when no name is given, and SHALL open the snacks.nvim grep picker limited to the answer's files, titled with `Search` and the page's name. The command line SHALL complete the name with the server's `lsg.pageNames` answer, as `:Lsg page` does. When snacks.nvim is not installed, or on Windows when the files' paths would not fit on `rg`'s command line, which Windows limits to 32,767 characters, it SHALL ask for the text with `vim.ui.input`, search the files for it, and put each match in the quickfix list. When the answer is null, as on a journal, it SHALL say that the page has no namespace to search, and when the answer has no files, it SHALL say that no page in that namespace has a file. `:Lsg <Tab>` SHALL list `search`.
+`:Lsg search [name]` SHALL run `lsg.journalFiles` with `{ "range": name }` when the name is a range of journal dates as that command reads one, such as `2026-12`, and open the grep picker on the answer's files, titled with `Search` and the answer's name. Otherwise it SHALL run `lsg.namespaceFiles` with the name, or with the current buffer's document when no name is given, and SHALL open the snacks.nvim grep picker limited to the answer's files, titled with `Search` and the page's name. The command line SHALL complete the name with the server's `lsg.pageNames` answer, as `:Lsg page` does. When snacks.nvim is not installed, or on Windows when the files' paths would not fit on `rg`'s command line, which Windows limits to 32,767 characters, it SHALL ask for the text with `vim.ui.input`, search the files for it, and put each match in the quickfix list. When `lsg.namespaceFiles` answers null for the current buffer's document, it SHALL run `lsg.journalFiles` with that document and the same `up`, and search the answer's files, so `\/` on a journal searches the journal's month, `1\/` its year and `2\/` every journal. When both answer null it SHALL say that the page has no namespace to search, when the server answers null for a range, such as `2026-02-30`, it SHALL say that the text is not a range of journal dates, when a range has no journal files it SHALL say that no journal falls in the range, and when the answer has no files, it SHALL say that no page in that namespace has a file. `:Lsg <Tab>` SHALL list `search`.
 
-When the client attaches, the plugin SHALL map `<localleader>/` in normal mode to `:Lsg search`, with the which-key description `Search this namespace`, under the action name `search` of the option `keys`. With a count, `<localleader>/` SHALL search the namespace that many levels above the current page, so `1\/` on `Fruit/Apple/Fuji` searches `Fruit/Apple` and `2\/` searches `Fruit`; a count past the top level searches the top level. The key's mnemonic: `/` starts a search in Vim, and `/` joins the parts of a namespaced page name. `<localleader>/` SHALL be a key that neither LazyVim nor its extras map; `mise run nvim:lazyvim-check` checks this for every default key.
+When the client attaches, the plugin SHALL map `<localleader>/` in normal mode to `:Lsg search`, with the which-key description `Search this namespace or month`, under the action name `search` of the option `keys`. With a count, `<localleader>/` SHALL search the namespace that many levels above the current page, so `1\/` on `Fruit/Apple/Fuji` searches `Fruit/Apple` and `2\/` searches `Fruit`; a count past the top level searches the top level. The key's mnemonic: `/` starts a search in Vim, and `/` joins the parts of a namespaced page name. `<localleader>/` SHALL be a key that neither LazyVim nor its extras map; `mise run nvim:lazyvim-check` checks this for every default key.
 
 #### Scenario: Search from a page in the namespace
 
@@ -1315,9 +1315,19 @@ When the client attaches, the plugin SHALL map `<localleader>/` in normal mode t
 - **WHEN** the user types `:Lsg search fru<Tab>`, completes `Fruit`, presses Enter and types `crisp`
 - **THEN** the grep picker lists the matches in `pages/Fruit.md`, `pages/Fruit___Apple.md` and `pages/Fruit___Apple___Fuji.md`
 
-#### Scenario: A journal
+#### Scenario: A month of journals named on the command line
 
-- **WHEN** the user types `\/` in a journal
+- **WHEN** the garden holds `journals/2026_11_30.md`, `journals/2026_12_01.md` and `journals/2026_12_28.md`, each holding the word `crisp`, and the user runs `:Lsg search 2026-12` and types `crisp`
+- **THEN** the grep picker, titled `Search journals 2026-12`, lists the matches in `journals/2026_12_01.md` and `journals/2026_12_28.md` and none in `journals/2026_11_30.md`
+
+#### Scenario: A journal's month and year
+
+- **WHEN** the user types `\/` in `journals/2026_12_28.md`, then `1\/`, and each time types `crisp`
+- **THEN** the first picker lists the matches in the journals of December 2026, and the second the matches in every journal of 2026
+
+#### Scenario: A page that is neither a namespace page nor a journal
+
+- **WHEN** the user types `\/` in a buffer whose document has no title
 - **THEN** Neovim says the page has no namespace to search and opens no picker
 
 #### Scenario: Without snacks.nvim
@@ -1475,6 +1485,46 @@ In a window that shows a Logseq graph buffer with a title, the plugin SHALL set 
 
 - **WHEN** `\yp` is pressed in `pages/lsg___How-To___Run-a-Release.md` in a narrow window
 - **THEN** the unnamed register holds `lsg/How-To/Run-a-Release`
+
+### Requirement: Open the page's file in its app or folder
+
+`:Lsg open` and its key SHALL open the current page's file in the app the operating system uses for it, as Logseq 0.10.15's `mod+d mod+a` does ([`page.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/page.cljs#L862-L867)). `:Lsg open folder` and its key SHALL show the file in its folder in the system's file manager, selected where the system can select it, as `mod+d mod+i` does ([`page.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/page.cljs#L878-L883)). When the page has no file on disk, each SHALL warn `No file found`, as Logseq does, and open nothing. In the Journals view each SHALL act on the journal under the cursor, or on a linked reference on the page that holds it, as Logseq falls back to the page of the block being edited ([`util/page.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/util/page.cljs#L14-L21)).
+
+The action uses the file of the open buffer, so the page cases that decide which pages `lsg` knows reduce to whether that file exists: a page that only a link, a tag or a property names, an alias target and a namespace parent without a file each open as a buffer with no file, and warn. A journal follows the same rule.
+
+#### Scenario: Open a page in its app
+
+- **WHEN** `\o` is pressed in `pages/Neovim.md`
+- **THEN** Neovim asks the system to open `pages/Neovim.md` with `vim.ui.open`
+
+#### Scenario: Show a page in its folder on macOS
+
+- **WHEN** `\O` is pressed in `pages/Neovim.md` on macOS
+- **THEN** Finder shows the `pages` folder with `Neovim.md` selected
+
+#### Scenario: A page with no file yet
+
+- **WHEN** `\o` is pressed in a buffer that `:Lsg page New Idea` opened and that has not been saved
+- **THEN** Neovim warns `No file found` and opens nothing
+
+#### Scenario: A linked reference in the Journals view
+
+- **WHEN** `\o` is pressed on a linked reference from `pages/Recipes.md` under a journal in the Journals view
+- **THEN** Neovim opens `pages/Recipes.md` in its app
+
+#### Scenario: The journal under the cursor in the Journals view
+
+- **WHEN** `\o` is pressed on a line of the 2026-12-28 journal in the Journals view
+- **THEN** Neovim opens `journals/2026_12_28.md` in its app
+
+### Requirement: Copy the page's file path
+
+`:Lsg path` and its key SHALL copy the full path of the current page's file to the unnamed register, and to the `+` register when Neovim has a clipboard, as Logseq 0.10.15's copy-current-file command does ([`page.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/page.cljs#L869-L876)). When the page has no file on disk, it SHALL warn `No file found` and copy nothing. In the Journals view it SHALL copy the path of the journal under the cursor, or on a linked reference the path of the page that holds it.
+
+#### Scenario: Copy a page's path
+
+- **WHEN** `\yf` is pressed in `pages/lsg___How-To___Run-a-Release.md` of a graph at `~/garden`
+- **THEN** the unnamed register holds the full path `~/garden/pages/lsg___How-To___Run-a-Release.md`, with `~` expanded
 
 ### Requirement: Neovim switches a task between to do and started
 
