@@ -227,6 +227,18 @@ impl IndexedDocument {
         &self.document.source
     }
 
+    /// Whether the parser read a macro, such as `{{query …}}`, that opens at `start`. A
+    /// macro written in inline code or a code fence is text.
+    pub fn parsed_macro_at(&self, start: usize) -> bool {
+        self.macros.iter().any(|range| range.start == start)
+    }
+
+    /// Whether the parser read a block, such as `#+BEGIN_QUERY` … `#+END_QUERY`, whose
+    /// `#+BEGIN_` opens at `start`. One written in a code fence is text.
+    pub fn parsed_block_at(&self, start: usize) -> bool {
+        self.block_delimiters.iter().any(|range| range.start == start)
+    }
+
     /// The occurrence whose whole range holds `offset`. An offset just after an occurrence
     /// counts when no other occurrence starts there, so a cursor at the end of a link finds it.
     pub fn occurrence_at(&self, offset: usize) -> Option<&Occurrence> {

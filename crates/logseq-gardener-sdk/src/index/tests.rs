@@ -2638,3 +2638,27 @@ fn a_journal_lists_no_reference_to_itself() {
         (vec![("Dec 28th, 2026".to_owned(), true, vec![])], false)
     );
 }
+
+#[test]
+fn a_query_or_namespace_in_code_is_no_query() {
+    // Logseq shows a macro in inline code and a block in a code fence as code, so the
+    // cursor finds no query and no namespace there; the same text outside code still runs.
+    let notes = "- `{{query [[Pear]]}}` and `{{namespace Fruit}}`\n- ```\n  #+BEGIN_QUERY\n  {:query [[Pear]]}\n  #+END_QUERY\n  ```\n- {{query [[Pear]]}} {{namespace Fruit}}\n- #+BEGIN_QUERY\n  {:query [[Pear]]}\n  #+END_QUERY\n";
+    let garden = Garden::new(&[
+        ("pages/notes.md", notes),
+        ("pages/Fruit___Pear.md", "- [[Pear]] is a fruit\n"),
+    ]);
+    let index = garden.load();
+    let mut queries = QueryIndex::default();
+    let path = Path::new("pages/notes.md");
+    let today = JournalDate::new(2026, 1, 2).unwrap();
+    let at = |text: &str, nth: usize| notes.match_indices(text).nth(nth).unwrap().0 + 3;
+    let mut matches =
+        |offset: usize| index.query_matches(&mut queries, path, offset, today).is_some();
+    assert!(!matches(at("{{query", 0)));
+    assert!(!matches(at("#+BEGIN_QUERY", 0)));
+    assert!(matches(at("{{query", 1)));
+    assert!(matches(at("#+BEGIN_QUERY", 1)));
+    assert!(index.namespace_at(path, at("{{namespace", 0)).is_none());
+    assert!(index.namespace_at(path, at("{{namespace", 1)).is_some());
+}
