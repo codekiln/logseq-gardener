@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.218](https://github.com/codekiln/logseq-gardener/compare/v0.0.217...v0.0.218) - 2026-12-29
+
+### Fixed
+
+- *(lsp)* read Markdown files outside pages/ and journals/ (#1778)
+
 ## [0.0.215](https://github.com/codekiln/logseq-gardener/compare/v0.0.214...v0.0.215) - 2026-12-29
 
 ### Added

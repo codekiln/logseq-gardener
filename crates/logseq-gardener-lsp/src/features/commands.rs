@@ -28,7 +28,8 @@
 //! document, in order, for the keys that step between links. `lsg.moveBlocks` moves the
 //! block at a position, or the blocks of a range, with their children, to the end of
 //! another page. `lsg.pageTitles` answers with the title of each page and journal file, so
-//! an editor can show a file by its page name.
+//! an editor can show a file by its page name. `lsg.pageGraph` answers with the pages linked
+//! to and from a page, as Logseq's Page graph draws them.
 
 use std::collections::HashMap;
 use std::fs;
@@ -81,6 +82,7 @@ pub(crate) const ASSET_LINK: &str = "lsg.assetLink";
 pub(crate) const LINKS: &str = "lsg.links";
 pub(crate) const MOVE_BLOCKS: &str = "lsg.moveBlocks";
 pub(crate) const PAGE_TITLES: &str = "lsg.pageTitles";
+pub(crate) const PAGE_GRAPH: &str = "lsg.pageGraph";
 
 pub(crate) fn options() -> ExecuteCommandOptions {
     ExecuteCommandOptions {
@@ -108,6 +110,7 @@ pub(crate) fn options() -> ExecuteCommandOptions {
             LINKS.to_owned(),
             MOVE_BLOCKS.to_owned(),
             PAGE_TITLES.to_owned(),
+            PAGE_GRAPH.to_owned(),
             cards::CARD_DECKS.to_owned(),
             cards::DECK_CARDS.to_owned(),
             cards::SCORE_CARD.to_owned(),
@@ -170,6 +173,7 @@ pub(crate) fn execute_command(
         LINKS => links(server, params.arguments),
         MOVE_BLOCKS => move_blocks(server, params.arguments),
         PAGE_TITLES => Ok(Some(page_titles(server))),
+        PAGE_GRAPH => page_graph(server, params.arguments),
         cards::CARD_DECKS => cards::card_decks(server, params.arguments),
         cards::DECK_CARDS => cards::deck_cards(server, params.arguments),
         cards::SCORE_CARD => cards::score_card_command(server, params.arguments),
@@ -243,6 +247,60 @@ fn reference_inside(source: &str, occurrence: &Occurrence) -> SourceRange {
     } else {
         whole
     }
+}
+
+/// The argument of `lsg.pageGraph`: a text document and whether to add the journals that
+/// only name the page.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PageGraphArgument {
+    text_document: TextDocumentIdentifier,
+    #[serde(default)]
+    journals: bool,
+}
+
+/// Answer with the page's `name` and its `pages`: each page linked to or from it, as
+/// Logseq's Page graph draws them, with `name`, the `uri` of its file or of the file Logseq
+/// would create, `exists`, and `to`, `from`, `tag` and `journal`. A document outside the
+/// garden gets null. Writes nothing.
+fn page_graph(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>> {
+    let argument: PageGraphArgument = arguments
+        .into_iter()
+        .next()
+        .and_then(|value| serde_json::from_value(value).ok())
+        .ok_or_else(|| {
+            invalid(format!(
+                "{PAGE_GRAPH} takes one argument with textDocument and journals"
+            ))
+        })?;
+    let Some(path) = server
+        .paths
+        .relative_uri(argument.text_document.uri.as_str())
+    else {
+        return Ok(Some(Value::Null));
+    };
+    let Some(graph) = server
+        .index
+        .page_graph(&mut server.queries, &path, argument.journals)
+    else {
+        return Ok(Some(Value::Null));
+    };
+    let pages: Vec<Value> = graph
+        .pages
+        .iter()
+        .map(|page| {
+            json!({
+                "name": page.name,
+                "uri": server.paths.uri(&page.path),
+                "exists": page.exists,
+                "to": page.to,
+                "from": page.from,
+                "tag": page.tag,
+                "journal": page.journal,
+            })
+        })
+        .collect();
+    Ok(Some(json!({ "name": graph.name, "pages": pages })))
 }
 
 /// The pages under the page at a URI, each as its `name`, the `uri` of its file or of the

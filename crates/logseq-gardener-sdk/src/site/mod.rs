@@ -73,7 +73,9 @@ pub struct SiteOptions {
     /// `SOURCE_DATE_EPOCH`, or of the system clock when that is unset.
     pub build_date: Option<JournalDate>,
     /// Directory that keeps the graph view's layout between builds, keyed by the graph's
-    /// content; `None` lays the graph out on every build. Created when missing.
+    /// content; `None` lays the graph out on every build. Created when missing. It keeps a
+    /// fixed number of the most recently used `graph-layout-*.bin` files and removes older
+    /// ones, so one folder can serve several gardens.
     pub layout_cache: Option<PathBuf>,
     /// Plugin manifest files, checked by [`crate::plugins::read_plugins`] before output is
     /// created, together with the first-party plugins that the garden's `:lsg/plugins` key in

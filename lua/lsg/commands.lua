@@ -302,6 +302,59 @@ function M.hierarchy(bufnr)
   end)
 end
 
+-- The mark before a page in `:Lsg graph`: the direction of its link to the current page.
+---@param page table
+---@return string
+function M.graph_entry(page)
+  local to = page.to or page.tag
+  local arrow = (to and page.from) and "↔" or (to and "→" or "←")
+  local text = arrow .. " " .. page.name
+  if page.tag then
+    text = text .. " (tag)"
+  end
+  return page.exists and text or text .. " (no file)"
+end
+
+-- Offers the pages linked to and from the page, as Logseq's Page graph draws them, and opens the
+-- page picked. `journals` adds the journals that link to the page, as Logseq's Show Journals
+-- switch does.
+---@param journals? boolean
+---@param bufnr? integer
+function M.graph(journals, bufnr)
+  bufnr = bufnr or vim.api.nvim_get_current_buf()
+  local client = client_for(bufnr, "lsg.pageGraph")
+  if not client then
+    return
+  end
+  client:request("workspace/executeCommand", {
+    command = "lsg.pageGraph",
+    arguments = { { textDocument = { uri = vim.uri_from_bufnr(bufnr) }, journals = journals or false } },
+  }, function(err, answer)
+    if err then
+      vim.notify(err.message, vim.log.levels.WARN)
+      return
+    end
+    local pages = answer ~= vim.NIL and answer and answer.pages or {}
+    if #pages == 0 then
+      vim.notify("No pages link to or from this page", vim.log.levels.INFO)
+      return
+    end
+    vim.ui.select(pages, {
+      prompt = answer.name,
+      format_item = M.graph_entry,
+    }, function(page)
+      if not page then
+        return
+      end
+      if page.exists then
+        vim.cmd.edit(vim.fn.fnameescape(vim.uri_to_fname(page.uri)))
+      else
+        M.page(page.name)
+      end
+    end)
+  end, bufnr)
+end
+
 -- Copies the page's full title, as `title::` or the file name gives it, to the unnamed register
 -- and the system clipboard.
 ---@param bufnr? integer
@@ -873,6 +926,18 @@ M.subcommands = {
     end,
   },
   hierarchy = { run = function() M.hierarchy() end },
+  graph = {
+    run = function(args)
+      if args[1] ~= nil and args[1] ~= "journals" then
+        vim.notify("Lsg graph: give journals or nothing", vim.log.levels.WARN)
+        return
+      end
+      M.graph(args[1] == "journals")
+    end,
+    complete = function()
+      return { "journals" }
+    end,
+  },
   name = { run = function() M.name() end },
   search = {
     run = function(args)
@@ -980,7 +1045,7 @@ M.subcommands = {
   },
 }
 
-M.order = { "journal", "journals", "page", "hierarchy", "search", "unlinked", "scheduled", "now", "status", "ref", "embed", "replace", "task", "done", "switch", "priority", "heading", "split", "link", "image", "cards", "preview", "zoom", "name", "move", "tutorial" }
+M.order = { "journal", "journals", "page", "hierarchy", "graph", "search", "unlinked", "scheduled", "now", "status", "ref", "embed", "replace", "task", "done", "switch", "priority", "heading", "split", "link", "image", "cards", "preview", "zoom", "name", "move", "tutorial" }
 
 -- Runs `:Lsg`.
 function M.run(opts)
