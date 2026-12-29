@@ -51,6 +51,7 @@ pub(crate) fn did_close(server: &mut Server, params: DidCloseTextDocumentParams)
     let uri = params.text_document.uri.as_str();
     server.buffers.remove(uri);
     server.versions.remove(uri);
+    server.detach(uri);
     let Some(path) = server.paths.relative_uri(uri) else {
         return;
     };
@@ -76,4 +77,5 @@ fn index_buffer(server: &mut Server, uri: &str) {
         inlay_hints::refresh(server, Some(&path));
         code_lens::refresh(server, Some(&path));
     }
+    server.detach(uri);
 }

@@ -373,9 +373,11 @@ https://codekiln.github.io/logseq-gardener/lsg/Keymap/
 	linked references, each the whole block that names the day, with its
 	children. You write in each journal's lines, and `:w` saves each
 	journal you changed to its own file. The view shows more journals each
-	time its last line comes into view. `<CR>` or `gd` opens the journal
-	or page of the line under the cursor at that line. `]j` and `[j` move
-	between the journals in the view. `:Lsg journals` does the same.
+	time its last line comes into view. `<CR>` opens the journal or page
+	of the line under the cursor at that line. `K`, `gd` and `gr` on a
+	link, a tag or a block reference work as they do in a page. `]j` and
+	`[j` move between the journals in the view. `:Lsg journals` does the
+	same.
 	Remember it: journals, all.
 	Name in |lsg-option-keys|: `journals`.
 
