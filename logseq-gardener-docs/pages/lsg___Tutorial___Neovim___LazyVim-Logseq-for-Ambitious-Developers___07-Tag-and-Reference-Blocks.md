@@ -90,7 +90,8 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				- ```text
 				  - Sketch of the plan: ![image.png](../assets/image_1797916245513_0.png)
 				  ```
-			- Logseq Desktop names the file and writes the link the same way when you paste a picture into a block, so Logseq Desktop shows your picture in this block. In LazyVim you see the link. `:Lsg image` (logseq-gardener) does what `\i` does.
+			- Logseq Desktop names the file and writes the link the same way when you paste a picture into a block, so Logseq Desktop shows your picture in this block. `:Lsg image` (logseq-gardener) does what `\i` does.
+			- Your picture now shows under the link, the way Logseq shows it in the block. [snacks.nvim's image module](https://github.com/folke/snacks.nvim/blob/main/docs/image.md) (LazyVim) draws the picture: LazyVim installs snacks.nvim but leaves the image module off, and logseq-gardener turns it on in your graph's pages and points the link at your graph's `assets/` folder. I see the picture in Ghostty, inside tmux. If you see only the link, your terminal can't draw pictures: run `:checkhealth lsg` (logseq-gardener) to find out why. kitty, Ghostty and WezTerm draw them, inside tmux too. Until then, `gx` (Neovim) on the link opens the picture in your system's image viewer.
 			- If a warning at the top right says `No clipboard tool found`, install `pngpaste` on macOS, `wl-clipboard` on Wayland or `xclip` on X11, and press `\i` again. If it says `The clipboard holds no image.`, the clipboard still holds the embed you copied in step 5: take the screenshot again and press `\i`.
 		- ### 7. Save every page you changed
 			- Type `:wall` (Vim) and press Enter, as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/05-Capture-and-Nest-a-Thought]], to save every page you changed in this lesson: today's journal, the person's page and the project's page. The picture was saved when you pressed `\i`.

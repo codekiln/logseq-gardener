@@ -893,6 +893,17 @@ highlight
 	Give highlighted text, `^^text^^` or `==text==`, Logseq's yellow
 	background.
 
+                                                           *lsg-option-images*
+images
+	Draw each linked image, such as `![photo](../assets/photo.png)`, under
+	its link, as Logseq shows the image in place of the link. A link into
+	`assets/` finds the graph's own `assets/` folder, in the Journals view
+	too. snacks.nvim's image module, by Folke Lemaitre, draws it, in a
+	terminal that supports the kitty graphics protocol, such as kitty,
+	Ghostty or WezTerm, and inside tmux too. In any other terminal, or
+	without snacks.nvim, the link stays text and `gx` opens the image.
+	`:checkhealth lsg` says whether your terminal draws images.
+
                                                       *lsg-option-inlay_hints*
 inlay_hints
 	Show a referenced block's text after the reference.

@@ -77,15 +77,18 @@ fn syntax(message: impl Into<String>, offset: usize) -> QueryError {
     }
 }
 
-/// A date in `(between A B)`.
+/// A date in `(between A B)` or `(between created-at A B)`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum DateTerm {
     Today,
     Yesterday,
     Tomorrow,
+    /// The current moment, which only `(between created-at …)` accepts.
+    Now,
     /// A journal page reference, as written.
     Journal(String),
-    /// ±N days, weeks, months or years from the build date.
+    /// ±N days, weeks, months or years from the build date, and in
+    /// `(between created-at …)` also hours (`h`) and minutes (`n`).
     Offset(i64, char),
 }
 
@@ -106,6 +109,10 @@ pub enum Clause {
     /// `(priority A)`, upper-cased.
     Priority(Vec<String>),
     Between(DateTerm, DateTerm),
+    /// `(between created-at A B)` or `(between last-modified-at A B)`, with the key as
+    /// written. Logseq 0.10.15 looks the key up as a string in a property map keyed by
+    /// keywords, so the clause matches no block; `lsg` does the same.
+    BetweenTimestamp(String, DateTerm, DateTerm),
     /// `(property key value)` or `(property key)` on blocks.
     Property(String, Option<String>),
     /// `(page name)`: blocks on a page.
@@ -129,6 +136,7 @@ impl Clause {
             | Clause::Task(_)
             | Clause::Priority(_)
             | Clause::Between(..)
+            | Clause::BetweenTimestamp(..)
             | Clause::Property(..)
             | Clause::OnPage(_) => true,
             Clause::And(items) | Clause::Or(items) | Clause::Not(items) => {
@@ -184,6 +192,10 @@ impl SimpleQuery {
                 Clause::Between(start, end) => {
                     out.push(format!("between: {} ~ {}", term(start), term(end)))
                 }
+                // Logseq's query builder shows the key where the start date would go.
+                Clause::BetweenTimestamp(key, _, end) => {
+                    out.push(format!("between: {key} ~ {}", term(end)))
+                }
                 Clause::Property(key, value) | Clause::PageProperty(key, value) => {
                     let prefix = if matches!(clause, Clause::Property(..)) {
                         "property"
@@ -206,6 +218,7 @@ impl SimpleQuery {
                 DateTerm::Today => "today".into(),
                 DateTerm::Yesterday => "yesterday".into(),
                 DateTerm::Tomorrow => "tomorrow".into(),
+                DateTerm::Now => "now".into(),
                 DateTerm::Journal(name) => format!("[[{name}]]"),
                 DateTerm::Offset(n, unit) => format!("{n:+}{unit}"),
             }
@@ -421,7 +434,7 @@ pub fn parse_simple(
     }
     let mut clauses = Vec::new();
     for form in &forms {
-        if let Some(clause) = to_clause(form, &mut query)? {
+        if let Some(clause) = to_clause(form, &mut query, formats)? {
             clauses.push(clause);
         }
     }
@@ -486,7 +499,61 @@ fn date_term(form: &Form) -> Result<DateTerm, QueryError> {
     }
 }
 
-fn to_clause(form: &Form, query: &mut SimpleQuery) -> Result<Option<Clause>, QueryError> {
+/// `(between created-at A B)`. Like Logseq 0.10.15's `build-between-three-arg`, the key
+/// may be written `created-at`, `created_at`, `last-modified-at` or `last_modified_at` in
+/// any letter case. Logseq drops the clause, which then filters nothing, when the key is
+/// another one or a date is a page that is not a journal; so does this.
+fn between_timestamp(
+    field: &Form,
+    start: &Form,
+    end: &Form,
+    formats: &JournalFormats,
+) -> Result<Option<Clause>, QueryError> {
+    let Some(key) = name_of(field) else {
+        return Ok(None);
+    };
+    let normalized = key.trim_start_matches(':').to_lowercase().replace('-', "_");
+    if !matches!(normalized.as_str(), "created_at" | "last_modified_at") {
+        return Ok(None);
+    }
+    let (start, end) = (timestamp_term(start)?, timestamp_term(end)?);
+    let is_journal = |term: &DateTerm| match term {
+        DateTerm::Journal(name) => parse_journal_reference(name, formats).is_some(),
+        _ => true,
+    };
+    if !is_journal(&start) || !is_journal(&end) {
+        return Ok(None);
+    }
+    Ok(Some(Clause::BetweenTimestamp(key, start, end)))
+}
+
+/// A date in `(between created-at A B)`: what `(between A B)` takes, plus `now` and
+/// offsets in hours (`-2h`) and minutes (`-30n`), as Logseq's `->timestamp` reads them.
+fn timestamp_term(form: &Form) -> Result<DateTerm, QueryError> {
+    if let Form::Word(word, offset) = form {
+        let word = word.trim_start_matches(':').to_lowercase();
+        if word == "now" {
+            return Ok(DateTerm::Now);
+        }
+        if let Some(unit @ ('h' | 'n')) = word.chars().last() {
+            return word[..word.len() - 1]
+                .trim_start_matches('+')
+                .parse::<i64>()
+                .map(|n| DateTerm::Offset(n, unit))
+                .map_err(|_| QueryError {
+                    kind: QueryErrorKind::Unsupported(format!("between {word}")),
+                    offset: *offset,
+                });
+        }
+    }
+    date_term(form)
+}
+
+fn to_clause(
+    form: &Form,
+    query: &mut SimpleQuery,
+    formats: &JournalFormats,
+) -> Result<Option<Clause>, QueryError> {
     match form {
         Form::Page(name, _) => Ok(Some(Clause::Page(name.clone()))),
         Form::Str(text, _) => Ok(Some(Clause::Text(text.clone()))),
@@ -507,7 +574,7 @@ fn to_clause(form: &Form, query: &mut SimpleQuery) -> Result<Option<Clause>, Que
                 "and" | "or" | "not" => {
                     let mut children = Vec::new();
                     for arg in args {
-                        if let Some(child) = to_clause(arg, query)? {
+                        if let Some(child) = to_clause(arg, query, formats)? {
                             children.push(child);
                         }
                     }
@@ -537,6 +604,10 @@ fn to_clause(form: &Form, query: &mut SimpleQuery) -> Result<Option<Clause>, Que
                 }
                 "between" => match args {
                     [start, end] => Clause::Between(date_term(start)?, date_term(end)?),
+                    [field, start, end] => match between_timestamp(field, start, end, formats)? {
+                        Some(clause) => clause,
+                        None => return Ok(None),
+                    },
                     [field, ..] => {
                         return Err(unsupported(format!(
                             "between {}",
@@ -1333,9 +1404,11 @@ impl<'a, K: Ord + Clone> QueryGraph<'a, K> {
             DateTerm::Today => days(0),
             DateTerm::Yesterday => days(-1),
             DateTerm::Tomorrow => days(1),
+            DateTerm::Now => days(0),
             DateTerm::Journal(name) => parse_journal_reference(name, self.formats),
             DateTerm::Offset(n, 'd') => days(*n),
             DateTerm::Offset(n, 'w') => days(n * 7),
+            DateTerm::Offset(_, 'h' | 'n') => None,
             DateTerm::Offset(n, unit) => {
                 let months = if *unit == 'y' { n * 12 } else { *n };
                 let index = i64::from(today.year()) * 12 + i64::from(today.month()) - 1 + months;
@@ -1491,6 +1564,8 @@ impl<'a, K: Ord + Clone> QueryGraph<'a, K> {
                     .collect();
                 self.blocks_on(&pages)
             }
+            // Logseq 0.10.15 matches no block here; see `Clause::BetweenTimestamp`.
+            Clause::BetweenTimestamp(..) => self.empty(),
             Clause::Property(key, value) => self.scan(|fact| {
                 fact.properties.iter().any(|(k, v)| {
                     k == key
@@ -1837,7 +1912,7 @@ mod tests {
         let error = parse("(and [[a]] (frobnicate x))").unwrap_err();
         assert_eq!(error.kind, QueryErrorKind::Unsupported("frobnicate".into()));
         assert_eq!(error.offset, 11);
-        let error = parse("(between created-at -7d today)").unwrap_err();
+        let error = parse("(between created-at today)").unwrap_err();
         assert_eq!(
             error.kind,
             QueryErrorKind::Unsupported("between created-at".into())
@@ -1846,6 +1921,66 @@ mod tests {
             parse("[[open").unwrap_err().kind,
             QueryErrorKind::Syntax(_)
         ));
+    }
+
+    #[test]
+    fn between_takes_a_timestamp_key_and_each_date_form_logseq_reads() {
+        let clause = |text: &str| parse(text).unwrap().clause;
+        let between =
+            |key: &str, start, end| Some(Clause::BetweenTimestamp(key.into(), start, end));
+        assert_eq!(
+            clause("(between created-at -7d today)"),
+            between("created-at", DateTerm::Offset(-7, 'd'), DateTerm::Today)
+        );
+        assert_eq!(
+            clause("(between last-modified-at yesterday tomorrow)"),
+            between("last-modified-at", DateTerm::Yesterday, DateTerm::Tomorrow)
+        );
+        assert_eq!(
+            clause("(between CREATED_AT [[Oct 1st, 2026]] now)"),
+            between(
+                "CREATED_AT",
+                DateTerm::Journal("Oct 1st, 2026".into()),
+                DateTerm::Now
+            )
+        );
+        assert_eq!(
+            clause("(between :last_modified_at -1y +2m)"),
+            between(
+                ":last_modified_at",
+                DateTerm::Offset(-1, 'y'),
+                DateTerm::Offset(2, 'm')
+            )
+        );
+        assert_eq!(
+            clause("(between created-at -1w -12h)"),
+            between(
+                "created-at",
+                DateTerm::Offset(-1, 'w'),
+                DateTerm::Offset(-12, 'h')
+            )
+        );
+        assert_eq!(
+            clause("(between created-at -30n now)"),
+            between("created-at", DateTerm::Offset(-30, 'n'), DateTerm::Now)
+        );
+        // Logseq drops the clause for another key or a page that is not a journal.
+        assert_eq!(clause("(between updated-at -7d today)"), None);
+        assert_eq!(clause("(between created-at [[tmux]] today)"), None);
+        assert_eq!(
+            clause("(and (task TODO) (between rating -7d today))"),
+            Some(Clause::Task(vec!["TODO".into()]))
+        );
+        assert_eq!(
+            parse("(between created-at -7x today)").unwrap_err().kind,
+            QueryErrorKind::Unsupported("between -7x".into())
+        );
+        assert_eq!(
+            parse("(between created-at -7d today)")
+                .unwrap()
+                .clause_text(),
+            "between: created-at ~ today"
+        );
     }
 
     #[test]
@@ -2015,7 +2150,7 @@ mod tests {
                 document(
                     "journals/2026_10_20.md",
                     DocumentKind::Journal,
-                    "- DOING read about [[tmux]]\n\t- {{query [[tmux]]}}\n",
+                    "- DOING read about [[tmux]]\n  created-at:: 1792800000000\n  last-modified-at:: 1792800000000\n\t- {{query [[tmux]]}}\n",
                 ),
             ),
             (
@@ -2168,6 +2303,14 @@ mod tests {
         assert_eq!(count("(between -30d today)"), 1);
         assert_eq!(count("(between -3m today)"), 3);
         assert_eq!(count("(between [[Oct 20th, 2026]] [[Oct 20th, 2026]])"), 1);
+        // Logseq 0.10.15 matches no block with the timestamp form, even one whose
+        // `created-at::` falls in the range, so `not` around it matches every block.
+        assert_eq!(count("(between created-at -7d today)"), 0);
+        assert_eq!(count("(between last-modified-at -1y tomorrow)"), 0);
+        assert_eq!(
+            count("(not (between created-at -7d today))"),
+            count("(not \"no block has this text\")")
+        );
         // A query of only `not` matches every other block.
         let keep = EvaluateOptions {
             keep_children: true,
