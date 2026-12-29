@@ -25,6 +25,16 @@ M.toggles = {
       vim.lsp.codelens.enable(on, { bufnr = 0 })
     end,
   },
+  lsg_document_mode = {
+    name = "Document Mode",
+    action = "toggle_document_mode",
+    get = function()
+      return require("lsg").config.document_mode
+    end,
+    set = function(on)
+      require("lsg.document").set(on)
+    end,
+  },
   lsg_embeds = {
     name = "Block Embeds in Place",
     action = "toggle_embeds",
