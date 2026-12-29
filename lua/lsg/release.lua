@@ -53,6 +53,10 @@ end
 function M.target(os, arch)
   os, arch = os or jit.os, arch or jit.arch
   if os == "Linux" and arch == "x64" then
+    -- The Linux build links glibc, so a musl system such as Alpine can't run it.
+    if vim.uv.fs_stat("/lib/ld-musl-x86_64.so.1") then
+      return nil
+    end
     return "x86_64-unknown-linux-gnu"
   elseif os == "OSX" and arch == "arm64" then
     return "aarch64-apple-darwin"
@@ -173,13 +177,31 @@ function M.checksum_command(file)
   return nil, function() end
 end
 
--- Remove every release folder but the newest `M.keep`.
+-- Remove every release folder but the newest `M.keep`, and the temporary folder of any download
+-- that started more than a day ago, which a Neovim that quit mid-download left behind.
 function M.prune()
   for i, version in ipairs(M.downloaded()) do
     if i > M.keep then
       vim.fn.delete(vim.fs.joinpath(M.bin_dir(), "v" .. version), "rf")
     end
   end
+  for name, kind in vim.fs.dir(M.bin_dir()) do
+    local folder = vim.fs.joinpath(M.bin_dir(), name)
+    local stat = kind == "directory" and name:match("^%.download%-") and vim.uv.fs_stat(folder)
+    if stat and os.time() - stat.mtime.sec > 86400 then
+      vim.fn.delete(folder, "rf")
+    end
+  end
+end
+
+-- `tar`, which unpacks the `.tar.xz` and, on Windows, the `.zip`. On Windows, the `tar.exe` that
+-- Windows ships reads a `.zip`; Git for Windows' GNU tar, which can come first on `PATH`, can't.
+function M.tar()
+  local system = windows and vim.env.SystemRoot and vim.fs.joinpath(vim.env.SystemRoot, "System32", "tar.exe")
+  if system and vim.uv.fs_stat(system) then
+    return system
+  end
+  return "tar"
 end
 
 -- Download the `lsg` of `version` for `target`, check its checksum, and put it at `M.path(version)`.
@@ -206,7 +228,10 @@ function M.download(version, target, done)
   local name = ("logseq-gardener-%s%s"):format(target, windows and ".zip" or ".tar.xz")
   local url = ("%s/v%s/%s"):format(M.base_url, version, name)
   local archive = vim.fs.joinpath(tmp, name)
-  local curl = { "curl", "--fail", "--location", "--silent", "--show-error", "--output" }
+  -- A network that hangs, such as a stalled connection, fails the download instead of holding the
+  -- server back until curl gives up.
+  local curl = { "curl", "--fail", "--location", "--silent", "--show-error", "--connect-timeout", "15",
+    "--speed-limit", "1024", "--speed-time", "30", "--output" }
   run(vim.list_extend(vim.deepcopy(curl), { archive, url }), function(err)
     if err then
       return finish(("could not download %s: %s"):format(url, err))
@@ -228,11 +253,15 @@ function M.download(version, target, done)
         if not expected or actual:lower() ~= expected:lower() then
           return finish(("the checksum of %s is %s, but the release says %s"):format(name, actual, expected or "nothing"))
         end
-        run({ "tar", "-xf", archive, "-C", tmp }, function(err4)
+        run({ M.tar(), "-xf", archive, "-C", tmp }, function(err4)
           if err4 then
             return finish(("could not unpack %s: %s"):format(name, err4))
           end
+          -- A `.tar.xz` holds the folder `logseq-gardener-<target>/`; a `.zip` holds the files at its root.
           local unpacked = vim.fs.joinpath(tmp, "logseq-gardener-" .. target, M.exe)
+          if not vim.uv.fs_stat(unpacked) then
+            unpacked = vim.fs.joinpath(tmp, M.exe)
+          end
           local out = vim.fs.joinpath(tmp, "v" .. version)
           vim.fn.mkdir(out, "p")
           if not vim.uv.fs_rename(unpacked, vim.fs.joinpath(out, M.exe)) then

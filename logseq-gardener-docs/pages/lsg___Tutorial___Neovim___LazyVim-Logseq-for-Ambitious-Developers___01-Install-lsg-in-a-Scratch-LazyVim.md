@@ -40,8 +40,8 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				- ```sh
 				  nvim
 				  ```
-			- lazy.nvim opens its window and downloads the plugin's latest release from GitHub. Then the plugin's build step downloads the `lsg` program of the same release, the way blink.cmp, LazyVim's completion plugin, downloads its own program. When lazy.nvim's window shows the install as done, press `q` (LazyVim, lazy.nvim) to close it, and `:qa` (Vim) to quit.
-			- Later, `:Lazy` then `U` (LazyVim, lazy.nvim), for **u**pdate, updates the plugin and its `lsg` together. I used to update them in two places, with a script of my own to keep them on one release; now one key does it.
+			- lazy.nvim opens its window and downloads the plugin's latest release from GitHub. Then it runs the plugin's build step, which downloads the `lsg` program of the same release, the way [blink.cmp](https://github.com/saghen/blink.cmp#installation), the completion plugin [LazyVim uses by default](https://www.lazyvim.org/extras/coding/blink), downloads its own program. When lazy.nvim's window shows the install as done, press `q` (LazyVim, lazy.nvim) to close it, and `:qa` (Vim) to quit.
+			- Later, `:Lazy` then `U` ([lazy.nvim's usage](https://lazy.folke.io/usage)), for **u**pdate, updates the plugin and its `lsg` together. I used to update them in two places, with a script of my own to keep them on one release; now `:Lazy` then `U` does it.
 			- To take the plugin out again later, delete the file and run `:Lazy clean` (LazyVim, lazy.nvim).
 		- ### 3. Open a page in your graph
 			- Change to your graph's folder, the one with `logseq/` in it, and open a page you know:

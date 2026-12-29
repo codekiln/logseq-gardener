@@ -5,14 +5,26 @@
 local root = vim.fs.dirname(debug.getinfo(1, "S").source:sub(2))
 local release = dofile(root .. "/lua/lsg/release.lua")
 
+-- lazy.nvim resumes a build that yields on each pass of its loop, so the build yields once with
+-- its message and then suspends until the download calls back.
+local ok, async = pcall(require, "lazy.async")
+local task = ok and async.running and async.running() or nil
+local message = ("Downloading lsg %s"):format(release.version() or "")
+if coroutine.isyieldable() then
+  coroutine.yield({ msg = message, level = vim.log.levels.TRACE })
+end
 local done, failure, path = false, nil, nil
 release.install(function(err, result)
   done, failure, path = true, err, result
+  if task then
+    task:resume()
+  end
 end)
-local message = ("Downloading lsg %s"):format(release.version() or "")
 while not done do
-  if coroutine.isyieldable() then
-    coroutine.yield({ msg = message, level = vim.log.levels.TRACE })
+  if task then
+    task:suspend()
+  elseif coroutine.isyieldable() then
+    coroutine.yield()
   else
     vim.wait(50)
   end

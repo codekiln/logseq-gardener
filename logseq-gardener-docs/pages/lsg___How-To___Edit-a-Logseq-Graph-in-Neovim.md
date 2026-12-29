@@ -17,7 +17,7 @@ see-also:: [[lsg/Ref/Command-Line]], [[lsg/Ref/Language-Server/Performance]], [[
 				    { "codekiln/logseq-gardener", version = "*", opts = {} },
 				  }
 				  ```
-			- `version = "*"` installs the latest release. When lazy.nvim installs the plugin, it also downloads the `lsg` program of the same release from GitHub and checks it against the release's checksum, as blink.cmp does for its fuzzy matcher. `opts = {}` turns the plugin on with its defaults.
+			- `version = "*"` installs the latest release. When lazy.nvim installs the plugin, it also downloads the `lsg` program of the same release from GitHub and checks it against the release's checksum, as LazyVim's completion plugin, blink.cmp, does for its own program. `opts = {}` turns the plugin on with its defaults.
 			- To update, run `:Lazy` and press `U`: lazy.nvim updates the plugin and downloads its new `lsg`, so the two stay on one release. Restart Neovim to run them. The plugin keeps its `lsg` in Neovim's data folder, apart from any `lsg` you installed for the command line, such as with mise.
 			- Without lazy.nvim, Neovim's own plugin manager installs it with two lines in `init.lua`:
 				- ```lua

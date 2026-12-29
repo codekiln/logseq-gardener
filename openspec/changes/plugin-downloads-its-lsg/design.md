@@ -21,7 +21,7 @@ What remains unproven: lsg's release workflow pushes the tag before it uploads t
 
 ### What a release holds
 
-cargo-dist publishes, for each tag `vX.Y.Z`, `logseq-gardener-<target>.tar.xz` (`.zip` on Windows) with a `.sha256` beside it, for the targets in `dist-workspace.toml`: `aarch64-apple-darwin`, `x86_64-apple-darwin`, `x86_64-unknown-linux-gnu` and `x86_64-pc-windows-msvc`. The archive holds the folder `logseq-gardener-<target>/` with `lsg` (`lsg.exe` on Windows) and the docs. `Cargo.toml` at the tag holds `version = "X.Y.Z"`, which the requirement "Release the plugin with lsg" guarantees.
+cargo-dist publishes, for each tag `vX.Y.Z`, `logseq-gardener-<target>.tar.xz` (`.zip` on Windows) with a `.sha256` beside it, for the targets in `dist-workspace.toml`: `aarch64-apple-darwin`, `x86_64-apple-darwin`, `x86_64-unknown-linux-gnu` and `x86_64-pc-windows-msvc`. A `.tar.xz` holds the folder `logseq-gardener-<target>/` with `lsg` and the docs; the Windows `.zip` holds `lsg.exe` and the docs at its root, with no folder. The plugin looks in both places. `Cargo.toml` at the tag holds `version = "X.Y.Z"`, which the requirement "Release the plugin with lsg" guarantees.
 
 ## Goals / Non-Goals
 
@@ -67,14 +67,14 @@ Alternative: a `download = false` option, as blink.cmp has. Rejected: setting `c
 
 ### 4. When the download runs
 
-- **lazy.nvim**: the plugin ships `build.lua` at its root. lazy.nvim runs a plugin's `build.lua` after each install and update when the spec names no `build` ([lazy.nvim's docs, Building](https://lazy.folke.io/developers#building)), so `:Lazy` `U` downloads the new release's `lsg` before Neovim next starts. The build yields to lazy.nvim while it waits, which lazy.nvim's docs describe as the way to show progress without blocking Neovim, and fails the build with the reason when the download fails, so lazy.nvim's window shows it.
+- **lazy.nvim**: the plugin ships `build.lua` at its root. lazy.nvim runs a plugin's `build.lua` after each install and update when the spec names no `build` ([lazy.nvim's docs, Building](https://lazy.folke.io/developers#building)), so `:Lazy` `U` downloads the new release's `lsg` before Neovim next starts. The build yields once with its message, which lazy.nvim's docs describe as the way to show progress, then suspends its lazy.nvim task until the download calls back, so Neovim goes on and lazy.nvim doesn't resume the build on each pass of its loop. It fails the build with the reason when the download fails, so lazy.nvim's window shows it.
 - **Any plugin manager, and a failed build**: when `setup` finds no `lsg` for the release in step 3 and the platform has a prebuilt one, it downloads it in the background, says so with `vim.notify`, and starts the server when the download ends. Until then no `lsg lsp` runs, so a page opened in those seconds gets its client when the download ends: `vim.lsp.enable` attaches to buffers already open. When the download fails, `setup` falls back as step 4 says and warns once, naming `:checkhealth lsg`. Each new Neovim tries again, so a reader who was offline gets the release's `lsg` the next time they start Neovim online.
 
 This also covers the minutes after a tag is pushed and before its archives are uploaded: the build fails, Neovim falls back, and a later start downloads the archive.
 
 ### 5. Where the download goes, and how many stay
 
-Each release goes in its own folder, `stdpath("data")/lsg/bin/vX.Y.Z/`. The download is unpacked into a temporary folder beside it and renamed into place, so two Neovims downloading at once never see half a binary, and a running `lsg` is never overwritten; macOS can kill a process whose binary is changed in place, which is why blink.cmp writes to a temporary file and renames it. After a download, the plugin removes the release folders other than the two newest, so a Neovim still running the previous release keeps its `lsg` if its server restarts. The folder sits beside `stdpath("data")/lsg/docs`, the book's copy, so the plugin's files share one folder, and a plugin manager that deletes and reinstalls the plugin's folder keeps the download.
+Each release goes in its own folder, `stdpath("data")/lsg/bin/vX.Y.Z/`. The download is unpacked into a temporary folder beside it and renamed into place, so two Neovims downloading at once never see half a binary, and a running `lsg` is never overwritten; macOS can kill a process whose binary is changed in place, which is why blink.cmp writes to a temporary file and renames it. A temporary folder that a Neovim left behind when it quit mid-download is removed after a day. After a download, the plugin removes the release folders other than the two newest, so a Neovim still running the previous release keeps its `lsg` if its server restarts. The folder sits beside `stdpath("data")/lsg/docs`, the book's copy, so the plugin's files share one folder, and a plugin manager that deletes and reinstalls the plugin's folder keeps the download.
 
 ### 6. The checksum
 
@@ -82,7 +82,7 @@ The plugin downloads the archive's `.sha256` from the same release and refuses a
 
 ### 7. Platforms without a prebuilt `lsg`
 
-The plugin maps Neovim's `jit.os` and `jit.arch` to a cargo-dist target: Linux x64 to `x86_64-unknown-linux-gnu`, macOS ARM and x64 to the two Apple targets, Windows x64 to `x86_64-pc-windows-msvc`. Any other platform has no download; the plugin runs the `lsg` on `PATH`, and `:checkhealth lsg` says the platform has no prebuilt `lsg` and how to install one, naming mise and `cargo install`.
+The plugin maps Neovim's `jit.os` and `jit.arch` to a cargo-dist target: Linux x64 to `x86_64-unknown-linux-gnu`, macOS ARM and x64 to the two Apple targets, Windows x64 to `x86_64-pc-windows-msvc`. A musl-based Linux, such as Alpine, can't run the glibc build, so the plugin treats it as having no download, as it does any other platform; the plugin runs the `lsg` on `PATH`, and `:checkhealth lsg` says the platform has no prebuilt `lsg` and how to install one, naming mise and `cargo install`.
 
 ### 8. What `:checkhealth lsg` says
 
@@ -95,7 +95,8 @@ The install guide's prerequisites drop "`lsg` on your `PATH`" for Neovim, and st
 ## Risks / Trade-offs
 
 - [A new tag has no archives for some minutes] → The build fails with the reason; Neovim falls back to the `lsg` on `PATH` or the previous download, and the next start downloads the archive.
-- [`curl`, `tar` or a checksum program is missing] → The download fails with the missing program's name, and Neovim falls back. LazyVim already needs `curl` for blink.cmp's download, and Windows 10 and later ship `curl.exe` and `tar.exe`.
+- [The network hangs] → curl gives up when it can't connect within seconds or the download stalls, and Neovim falls back.
+- [`curl`, `tar` or a checksum program is missing] → The download fails with the missing program's name, and Neovim falls back. LazyVim already needs `curl` for blink.cmp's download, and Windows 10 and later ship `curl.exe` and `tar.exe`. On Windows the plugin runs the `tar.exe` in `System32`, since Git for Windows' GNU tar can come first on `PATH` and can't read a `.zip`.
 - [GNU `tar` without `xz`] → The download fails naming `tar`; `:checkhealth lsg` shows the error. Most Linux systems ship `xz`.
 - [A reader relied on mise's `lsg` running in Neovim, such as a newer `lsg` than the plugin] → Behaviour changes after the update. The changelog and the install guide say to set `cmd = { "lsg", "lsp" }` to keep it.
 - [Downloads take space] → Two releases stay; older ones are removed.

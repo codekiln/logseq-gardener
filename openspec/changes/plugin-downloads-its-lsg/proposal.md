@@ -23,7 +23,7 @@ None.
 
 ## Impact
 
-- New `lua/lsg/release.lua` and `build.lua`; changes to `lua/lsg/init.lua`, `lua/lsg/server.lua`, `lua/lsg/preview.lua` and `lua/lsg/health.lua`.
+- New `lua/lsg/release.lua` and `build.lua`; changes to `lua/lsg/init.lua`, `lua/lsg/preview.lua` and `lua/lsg/health.lua`.
 - The plugin now needs `curl` and `tar` to download, and `sha256sum`, `shasum` or `certutil` to check the checksum.
 - Downloads go to `stdpath("data")/lsg/bin/`, beside the book's copy in `stdpath("data")/lsg/`.
 - Docs: `lsg/How-To/Edit-a-Logseq-Graph-in-Neovim`, the book's first lesson, `doc/lsg.txt`.

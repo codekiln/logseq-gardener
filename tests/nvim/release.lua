@@ -30,8 +30,9 @@ end
 local work = vim.fn.tempname()
 local releases = work .. "/releases"
 
--- A release `version` whose `lsg` prints that version. `checksum` replaces the right one.
-local function publish(version, checksum)
+-- A release `version` whose `lsg` prints that version. `checksum` replaces the right one. `flat`
+-- puts the files at the archive's root, as cargo-dist's `.zip` for Windows does.
+local function publish(version, checksum, flat)
   local folder = ("%s/v%s"):format(releases, version)
   local inner = ("%s/logseq-gardener-%s"):format(folder, target)
   vim.fn.mkdir(inner, "p")
@@ -39,7 +40,11 @@ local function publish(version, checksum)
   vim.uv.fs_chmod(inner .. "/lsg", 493)
   vim.fn.writefile({ "notes" }, inner .. "/README.md")
   local name = ("logseq-gardener-%s.tar.xz"):format(target)
-  sh({ "tar", "-cJf", folder .. "/" .. name, "-C", folder, "logseq-gardener-" .. target })
+  if flat then
+    sh({ "tar", "-cJf", folder .. "/" .. name, "-C", inner, "lsg", "README.md" })
+  else
+    sh({ "tar", "-cJf", folder .. "/" .. name, "-C", folder, "logseq-gardener-" .. target })
+  end
   local cmd, parse = release.checksum_command(folder .. "/" .. name)
   local hash = checksum or parse(sh(cmd))
   vim.fn.writefile({ hash .. " *" .. name }, folder .. "/" .. name .. ".sha256")
@@ -163,6 +168,17 @@ if not vim.deep_equal(left, { "9.9.9", "9.9.7" }) then
   fail("after the download, the release folders are " .. vim.inspect(left))
 end
 say("after a download, the two newest release folders stay")
+
+-- An archive with its files at the root, as the Windows `.zip` has.
+plugin_at("9.9.10")
+publish("9.9.10", nil, true)
+err, path = install()
+if err or vim.trim(sh({ release.bin_dir() .. "/v9.9.10/lsg", "--version" })) ~= "lsg 9.9.10" then
+  fail("an archive with lsg at its root gave " .. vim.inspect({ err, path }))
+end
+vim.fn.delete(release.bin_dir() .. "/v9.9.10", "rf")
+plugin_at("9.9.9")
+say("an archive with lsg at its root, as the Windows zip has, downloads too")
 
 -- build.lua, as lazy.nvim runs it: in a coroutine that yields while the download runs.
 vim.fn.delete(release.bin_dir() .. "/v9.9.9", "rf")

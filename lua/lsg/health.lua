@@ -81,12 +81,13 @@ function M.check_lsg(config)
       "To run an lsg you installed another way, set cmd = { \"lsg\", \"lsp\" }",
     })
   end
-  if not state.target and state.source ~= "option" and state.source ~= "build" then
+  if not release.target() and state.source ~= "option" and state.source ~= "build" then
     health.info(("lsg publishes no prebuilt lsg for %s on %s, so the plugin runs the lsg on PATH"):format(jit.os, jit.arch))
   end
+  -- While a download runs, `cmd` is still unset, and the fallback is what would run.
   local cmd = config.cmd and config.cmd[1]
   local path = state.path or (cmd and vim.fn.exepath(cmd)) or ""
-  if not cmd or path == "" or vim.fn.executable(path) == 0 then
+  if path == "" or vim.fn.executable(path) == 0 then
     health.error((cmd or "lsg") .. " is not on PATH", {
       "Install it, for example with `mise use -g github:codekiln/logseq-gardener`, or with `cargo install --git https://github.com/codekiln/logseq-gardener`",
     })
@@ -97,11 +98,15 @@ function M.check_lsg(config)
   if not lsg then
     health.warn(("lsg %s, at %s, printed no version"):format(from, path))
   elseif plugin and lsg ~= plugin then
-    local advice = { "Update that lsg" }
-    if state.source == "option" or state.source == "path" then
+    local advice
+    if state.source == "option" then
       advice = { "Remove the cmd option, or update that lsg, so the plugin runs the lsg of its release" }
     elseif state.source == "build" then
       advice = { "Run cargo build --release in " .. release.root }
+    elseif release.target() then
+      advice = { "Restart Neovim to download the lsg of the plugin's release, or run :Lazy build logseq-gardener" }
+    else
+      advice = { "Update the lsg on PATH, for example with `mise use -g github:codekiln/logseq-gardener`" }
     end
     health.warn(("lsg %s %s, at %s, differs from the plugin's %s"):format(lsg, from, path, plugin), advice)
   else
