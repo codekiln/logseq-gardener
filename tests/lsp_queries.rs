@@ -6,6 +6,7 @@ mod client;
 
 use client::{Client, Garden, Options};
 use serde_json::{Value, json};
+use std::time::Duration;
 
 const QUERIES: &str = "pages/Queries.md";
 const TEXT: &str = "\
@@ -409,6 +410,8 @@ fn pairs(lines: &[(&str, &str)]) -> Vec<(String, String)> {
 #[test]
 fn each_query_gets_its_results_under_it_grouped_by_page() {
     let garden = garden();
+    // The table of pages below sorts by `updated-at`, newest first.
+    garden.set_modified("pages/Recipes.md", Duration::from_secs(60));
     let mut client = Client::start(&garden, Options::default());
     let found = views(&mut client, &garden);
     // Every query of the page, macros and blocks, in source order; a block's lines go under
@@ -500,8 +503,8 @@ fn each_query_gets_its_results_under_it_grouped_by_page() {
     assert_eq!(
         rows,
         [
-            ("┃ Fruit   │ [[Category]]", "pages/Fruit.md:0"),
-            ("┃ Recipes │ [[Category]]", "pages/Recipes.md:0")
+            ("┃ Recipes │ [[Category]]", "pages/Recipes.md:0"),
+            ("┃ Fruit   │ [[Category]]", "pages/Fruit.md:0")
         ]
     );
     assert_eq!(
