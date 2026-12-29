@@ -43,6 +43,12 @@ is the local leader.
 	Show today's journal and the ones before it, newest first, each with
 	its linked references, in a read-only buffer.
 
+                                                                   *:Lsg-home*
+:Lsg home
+	Open the page `:default-home` names in `logseq/config.edn`, or the
+	Journals view when it names none, as Logseq's `g h` does. Its
+	`:sidebar` pages open in a column on the right.
+
                                                                    *:Lsg-page*
 :Lsg page [name]
 	Open or create a page by its name.
@@ -624,6 +630,17 @@ https://codekiln.github.io/logseq-gardener/lsg/Keymap/
 	Remember it: zoom.
 	Name in |lsg-option-keys|: `zoom_in`.
 
+                                                      *lsg-\~* *lsg-keys.home*
+\~
+	Opens the graph's home page, as Logseq's `g h` does: the page that
+	`:default-home {:page "…"}` names in `logseq/config.edn`, or the
+	Journals view, as `\ja` shows it, when it names none. The pages
+	`:default-home {:sidebar [...]}` names, which Logseq opens in its
+	right sidebar when the graph loads, open too, in a column on the
+	right. `:Lsg home` does the same.
+	Remember it: `~` is your home folder in a shell.
+	Name in |lsg-option-keys|: `home`.
+
                                               *lsg-]j* *lsg-keys.journal_next*
 ]j
 	Opens the journal of the day after the one you're on.
@@ -906,12 +923,15 @@ show_brackets
 start_screen
 	What Neovim shows when it starts with no file in a graph's folder.
 	`"dashboard"`, the default, adds a section for the graph to LazyVim's
-	dashboard: `t` opens today's journal, `a` lists all pages, `F` reviews
-	flashcards, `b` opens the book, and numbers reopen the graph's recent
-	pages. `"journal"` opens today's journal in its place, as Logseq does,
-	and `false` leaves the dashboard as LazyVim draws it. A config that
-	sets snacks.nvim's `dashboard.sections` itself can add
-	`require("lsg.dashboard").section` as one of them.
+	dashboard: `t` opens today's journal, `h` the graph's home page, `a`
+	lists all pages, `F` reviews flashcards, `b` opens the book, and
+	numbers reopen the graph's recent pages. `"journal"` opens today's
+	journal in its place. `"home"` opens the graph's home page in its
+	place, as Logseq opens a graph: the page `:default-home` names, or the
+	Journals view, with its `:sidebar` pages on the right. `false` leaves
+	the dashboard as LazyVim draws it. A config that sets snacks.nvim's
+	`dashboard.sections` itself can add `require("lsg.dashboard").section`
+	as one of them.
 
                                                     *lsg-option-strikethrough*
 strikethrough
