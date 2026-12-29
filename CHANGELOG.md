@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.211](https://github.com/codekiln/logseq-gardener/compare/v0.0.210...v0.0.211) - 2026-12-29
+
+### Fixed
+
+- *(paved)* write task output inside the worktree (#1722) (#1723)
+
 ## [0.0.210](https://github.com/codekiln/logseq-gardener/compare/v0.0.209...v0.0.210) - 2026-12-29
 
 - Added a garden section to LazyVim's start screen when Neovim opens in a Logseq garden: `t` opens today's journal, `a` lists all pages, `F` reviews flashcards, `b` opens the book, and numbers reopen the garden's recent pages (#1726)
