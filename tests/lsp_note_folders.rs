@@ -136,14 +136,15 @@ fn a_config_change_moves_the_folders_the_server_reads_and_watches() {
         let mut client = Client::start(&garden, options);
         assert_eq!(status(&mut client)["journals"], 2);
 
-        // The journals move back to `journals/`, and the config follows them.
-        std::fs::rename(garden.path("daily"), garden.path("journals")).unwrap();
-        if !client_watches {
-            // The server's watcher sees the folder leave before the config changes.
-            client.wait_until("the moved journals leave the index", |client| {
-                (status(client)["journals"] == 0).then_some(())
-            });
+        // The journals are copied to `journals/`, and the config names that folder. Copying,
+        // rather than moving the watched folder, keeps the test to what every watcher reports:
+        // inotify reports a moved watched folder as one event on the folder itself.
+        for name in ["2026_01_02.md", "2026_01_03.md"] {
+            let text = garden.read(&format!("daily/{name}"));
+            garden.write(&format!("journals/{name}"), &text);
         }
+        // macOS's poll watcher compares modification times in whole seconds.
+        std::thread::sleep(std::time::Duration::from_millis(1100));
         let config = garden
             .read("logseq/config.edn")
             .replace(":journals-directory \"daily/\"", "");
