@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.224](https://github.com/codekiln/logseq-gardener/compare/v0.0.223...v0.0.224) - 2026-12-29
+
+### Added
+
+- *(nvim)* open the graph's home page with \~ (#1732) (#1798)
+- *(nvim)* open the page's file in its app or folder and copy its path (#1734) (#1804)
+
 ## [0.0.223](https://github.com/codekiln/logseq-gardener/compare/v0.0.222...v0.0.223) - 2026-12-29
 
 - Fixed a page opening with its `collapsed:: true` blocks unfolded when you open a picker, such as `<Space>sk` or `\p`, while the page is still loading (#1803)
