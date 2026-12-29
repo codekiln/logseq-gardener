@@ -511,6 +511,32 @@ local function attach(bufnr, client)
   vim.lsp.buf_attach_client(bufnr, client.id)
 end
 
+-- Draw snacks.nvim's indent guides in the view, as LazyVim draws them in a page. Logseq 0.10.15
+-- draws a journal in its Journals view with the same component as a page, the children's left
+-- border included (https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/journal.cljs#L24).
+-- snacks.nvim draws guides only in a buffer whose `buftype` is empty, and the view's is `acwrite`,
+-- so the view asks snacks.nvim to draw each of its windows while the guides are on. The highlight
+-- of the scope under the cursor stays off: snacks.nvim tracks scopes only where `buftype` is empty.
+local guides = vim.api.nvim_create_namespace("lsg_journals_guides")
+vim.api.nvim_set_decoration_provider(guides, {
+  on_win = function(_, win, buf, top, bottom)
+    if not views[buf] then
+      return false
+    end
+    local indent = package.loaded["snacks.indent"]
+    if
+      indent
+      and indent.enabled
+      and type(indent.on_win) == "function"
+      and vim.g.snacks_indent ~= false
+      and vim.b[buf].snacks_indent ~= false
+    then
+      pcall(indent.on_win, win, buf, top + 1, bottom + 1)
+    end
+    return false
+  end,
+})
+
 -- Open the Journals view of the buffer's Logseq graph in the current window.
 function M.open()
   local client = server.client(0) or vim.lsp.get_clients({ name = server.name })[1]
