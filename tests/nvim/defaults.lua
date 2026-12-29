@@ -127,6 +127,10 @@ say("without snacks.nvim, <leader>uX takes the line off finished tasks and puts 
 
 -- The health check, run from the Logseq graph buffer.
 vim.cmd("checkhealth lsg")
+-- Neovim 0.13 writes the report while the checks run, and sets the buffer's filetype once they end.
+vim.wait(10000, function()
+  return vim.bo.filetype == "checkhealth"
+end, 50)
 local report = table.concat(vim.api.nvim_buf_get_lines(0, 0, -1, false), "\n")
 for _, text in ipairs({ "OK Neovim", "OK lsg ", "OK This buffer is in the Logseq graph", "OK lsg lsp is attached" }) do
   if not report:find(text, 1, true) then
