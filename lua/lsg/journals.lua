@@ -538,8 +538,9 @@ vim.api.nvim_set_decoration_provider(guides, {
 })
 
 -- Open the Journals view of the buffer's Logseq graph in the current window.
-function M.open()
-  local client = server.client(0) or vim.lsp.get_clients({ name = server.name })[1]
+---@param client? vim.lsp.Client the graph's client, for a buffer no client is attached to
+function M.open(client)
+  client = client or server.client(0) or vim.lsp.get_clients({ name = server.name })[1]
   if not client then
     vim.notify("lsg lsp is not running. Open a page of a Logseq graph first.", vim.log.levels.WARN)
     return

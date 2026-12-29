@@ -68,6 +68,7 @@ mod planning_dates;
 mod priorities;
 mod problems;
 mod queries;
+mod query_filters;
 mod recent_journals;
 mod reference_blocks;
 mod reference_replacements;
@@ -1110,6 +1111,28 @@ impl GardenIndex {
                 }
             }
         }
+    }
+
+    /// Whether Logseq has a page named `name`, as its database does when `g h` looks up
+    /// `:default-home {:page …}`: a page with a file or an alias, a page that a link, tag or
+    /// page-valued property names, a namespace parent of one, a property key's page, or a
+    /// page Logseq creates in every graph, such as `Contents`. Letter case is ignored.
+    pub fn knows_page(&self, name: &str) -> bool {
+        if matches!(
+            self.page_id(name),
+            PageId::Document(_) | PageId::Ambiguous(_)
+        ) || crate::page_names::built_in_page_title(name).is_some()
+        {
+            return true;
+        }
+        let key = lookup_key(name.trim());
+        self.link_only_pages()
+            .iter()
+            .any(|page| lookup_key(&page.name) == key)
+            || self
+                .property_key_pages()
+                .iter()
+                .any(|page| lookup_key(page) == key)
     }
 
     /// The documents a page name leads to: one, none, or several for an ambiguous name.

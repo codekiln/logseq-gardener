@@ -89,6 +89,7 @@ pub(crate) const LINKS: &str = "lsg.links";
 pub(crate) const MOVE_BLOCKS: &str = "lsg.moveBlocks";
 pub(crate) const PAGE_TITLES: &str = "lsg.pageTitles";
 pub(crate) const PAGE_GRAPH: &str = "lsg.pageGraph";
+pub(crate) const HOME: &str = "lsg.home";
 pub(crate) const FAVORITES: &str = "lsg.favorites";
 pub(crate) const TOGGLE_FAVORITE: &str = "lsg.toggleFavorite";
 
@@ -120,6 +121,7 @@ pub(crate) fn options() -> ExecuteCommandOptions {
             MOVE_BLOCKS.to_owned(),
             PAGE_TITLES.to_owned(),
             PAGE_GRAPH.to_owned(),
+            HOME.to_owned(),
             FAVORITES.to_owned(),
             TOGGLE_FAVORITE.to_owned(),
             cards::CARD_DECKS.to_owned(),
@@ -186,6 +188,7 @@ pub(crate) fn execute_command(
         MOVE_BLOCKS => move_blocks(server, params.arguments),
         PAGE_TITLES => Ok(Some(page_titles(server))),
         PAGE_GRAPH => page_graph(server, params.arguments),
+        HOME => Ok(Some(home(server))),
         FAVORITES => favorites(server, params.arguments),
         TOGGLE_FAVORITE => toggle_favorite(server, params.arguments),
         cards::CARD_DECKS => cards::card_decks(server, params.arguments),
@@ -1074,6 +1077,50 @@ fn open_page(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>
         "title": title,
         "exists": destination.exists,
     })))
+}
+
+/// Answer with the pages `:default-home` in `logseq/config.edn` names: the `page` Logseq's
+/// `g h` opens, or `null` for the Journals view, and the `sidebar` pages Logseq opens in its
+/// right sidebar when the graph loads, in config order. Each page is its `name`, its file's
+/// `uri` and whether the file `exists`. As in Logseq 0.10.15, a `:page` that names no page
+/// Logseq knows falls back to the Journals view, a sidebar name Logseq knows no page for is
+/// left out, and `Contents` is always known
+/// ([`get-default-home-if-valid` and `main-content`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/container.cljs#L277-L286)).
+/// `journals` is `false` when `:feature/enable-journals? false` turns the Journals view off.
+/// Opens nothing; the client opens the files.
+fn home(server: &Server) -> Value {
+    let settings = server.index.settings();
+    let page = |name: &str| {
+        if !server.index.knows_page(name) {
+            return None;
+        }
+        let destination = server
+            .index
+            .destinations(&Target::Page(name.to_owned()))
+            .into_iter()
+            .next()?;
+        let title = server
+            .index
+            .document(&destination.path)
+            .and_then(|document| document.title.clone())
+            .unwrap_or_else(|| name.trim().to_owned());
+        Some(json!({
+            "name": title,
+            "uri": server.paths.uri(&destination.path),
+            "exists": destination.exists,
+        }))
+    };
+    let sidebar: Vec<Value> = settings
+        .sidebar
+        .iter()
+        .filter(|name| !name.trim().is_empty())
+        .filter_map(|name| page(name))
+        .collect();
+    json!({
+        "page": settings.home_page.as_deref().and_then(page),
+        "sidebar": sidebar,
+        "journals": settings.features.journals,
+    })
 }
 
 /// The argument of `lsg.assetLink`.
