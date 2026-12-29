@@ -38,6 +38,10 @@ M.actions = {
   favorites = { "n", cmd("Lsg favorites"), "Favorites, and add or remove this page", "lsg.favorites" },
   favorite_toggle = { "n", cmd("Lsg favorites toggle"), "Add or remove this page in favorites", "lsg.toggleFavorite" },
   name = { "n", cmd("Lsg name"), "Copy page name", "lsg.namespace" },
+  -- The page's file outside Neovim. These read the buffer's file, so they need no server command.
+  path = { "n", cmd("Lsg path"), "Copy file path" },
+  open_file = { "n", cmd("Lsg open"), "Open file in its app" },
+  open_folder = { "n", cmd("Lsg open folder"), "Show file in its folder" },
   -- With a count, searches the namespace that many levels above the page. On a journal, searches
   -- its month, and with a count its year or every journal.
   search = {
@@ -52,6 +56,7 @@ M.actions = {
   scheduled = { "n", cmd("Lsg scheduled"), "Scheduled and deadline", "lsg.scheduledDeadlines" },
   now_next = { "n", cmd("Lsg now"), "Today's queries (NOW, NEXT)", "lsg.nowAndNext" },
   journals = { "n", cmd("Lsg journals"), "All journals, newest first", "lsg.recentJournals" },
+  home = { "n", cmd("Lsg home"), "Home page (default-home)", "lsg.home" },
   -- In visual mode, one reference or embed for each selected block.
   ref = { { "n", "x" }, ":Lsg ref<cr>", "Copy block reference", "lsg.blockReference" },
   embed = { { "n", "x" }, ":Lsg embed<cr>", "Copy block embed", "lsg.blockReference" },

@@ -43,6 +43,12 @@ is the local leader.
 	Show today's journal and the ones before it, newest first, each with
 	its linked references, in a read-only buffer.
 
+                                                                   *:Lsg-home*
+:Lsg home
+	Open the page `:default-home` names in `logseq/config.edn`, or the
+	Journals view when it names none, as Logseq's `g h` does. Its
+	`:sidebar` pages open in a column on the right.
+
                                                                    *:Lsg-page*
 :Lsg page [name]
 	Open or create a page by its name.
@@ -150,6 +156,15 @@ is the local leader.
                                                                    *:Lsg-name*
 :Lsg name
 	Copy this page's full name, namespace included.
+
+                                                                   *:Lsg-path*
+:Lsg path
+	Copy the full path of this page's file.
+
+                                                                   *:Lsg-open*
+:Lsg open [folder]
+	Open this page's file in the app your system uses for it, or with
+	`folder` show the file in its folder.
 
                                                                    *:Lsg-move*
 :Lsg move [page]
@@ -473,6 +488,25 @@ https://codekiln.github.io/logseq-gardener/lsg/Keymap/
 	Remember it: number.
 	Name in |lsg-option-keys|: `number_list`.
 
+                                               *lsg-\O* *lsg-keys.open_folder*
+\O
+	Shows the page's file in its folder, as Logseq's `mod+d mod+i` does:
+	Finder on macOS and File Explorer on Windows select the file, and
+	elsewhere your file manager opens the folder. In the journals view it
+	shows the journal under the cursor, or on a linked reference the page
+	that holds it. `:Lsg open folder` does the same.
+	Remember it: the bigger Open, the folder around the file.
+	Name in |lsg-option-keys|: `open_folder`.
+
+                                                 *lsg-\o* *lsg-keys.open_file*
+\o
+	Opens the page's file in the app your system uses for Markdown files,
+	as Logseq's `mod+d mod+a` does. In the journals view it opens the
+	journal under the cursor, or on a linked reference the page that holds
+	it. `:Lsg open` does the same.
+	Remember it: open.
+	Name in |lsg-option-keys|: `open_file`.
+
                                                *lsg-\P* *lsg-keys.page_beside*
 \P
 	Opens a page in the same namespace as the page you're on: it types
@@ -550,6 +584,15 @@ https://codekiln.github.io/logseq-gardener/lsg/Keymap/
 	Remember it: yank embed.
 	Name in |lsg-option-keys|: `embed`.
 
+                                                     *lsg-\yf* *lsg-keys.path*
+\yf
+	Copies the full path of the page's file, as Logseq's copy file path
+	command does. In the journals view it copies the path of the journal
+	under the cursor, or on a linked reference of the page that holds it.
+	`:Lsg path` does the same.
+	Remember it: yank file.
+	Name in |lsg-option-keys|: `path`.
+
                                                 *lsg-\yl* *lsg-keys.copy_link*
 \yl
 	Copies the link under the cursor as `[[page]]`, ready to paste into
@@ -586,6 +629,17 @@ https://codekiln.github.io/logseq-gardener/lsg/Keymap/
 	bullet does in Logseq. `:Lsg zoom` does the same.
 	Remember it: zoom.
 	Name in |lsg-option-keys|: `zoom_in`.
+
+                                                      *lsg-\~* *lsg-keys.home*
+\~
+	Opens the graph's home page, as Logseq's `g h` does: the page that
+	`:default-home {:page "…"}` names in `logseq/config.edn`, or the
+	Journals view, as `\ja` shows it, when it names none. The pages
+	`:default-home {:sidebar [...]}` names, which Logseq opens in its
+	right sidebar when the graph loads, open too, in a column on the
+	right. `:Lsg home` does the same.
+	Remember it: `~` is your home folder in a shell.
+	Name in |lsg-option-keys|: `home`.
 
                                               *lsg-]j* *lsg-keys.journal_next*
 ]j
@@ -869,12 +923,15 @@ show_brackets
 start_screen
 	What Neovim shows when it starts with no file in a graph's folder.
 	`"dashboard"`, the default, adds a section for the graph to LazyVim's
-	dashboard: `t` opens today's journal, `a` lists all pages, `F` reviews
-	flashcards, `b` opens the book, and numbers reopen the graph's recent
-	pages. `"journal"` opens today's journal in its place, as Logseq does,
-	and `false` leaves the dashboard as LazyVim draws it. A config that
-	sets snacks.nvim's `dashboard.sections` itself can add
-	`require("lsg.dashboard").section` as one of them.
+	dashboard: `t` opens today's journal, `h` the graph's home page, `a`
+	lists all pages, `F` reviews flashcards, `b` opens the book, and
+	numbers reopen the graph's recent pages. `"journal"` opens today's
+	journal in its place. `"home"` opens the graph's home page in its
+	place, as Logseq opens a graph: the page `:default-home` names, or the
+	Journals view, with its `:sidebar` pages on the right. `false` leaves
+	the dashboard as LazyVim draws it. A config that sets snacks.nvim's
+	`dashboard.sections` itself can add `require("lsg.dashboard").section`
+	as one of them.
 
                                                     *lsg-option-strikethrough*
 strikethrough
