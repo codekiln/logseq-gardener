@@ -1,0 +1,42 @@
+## Context
+
+`\ja` opens the Journals view that [PR #1654 · show recent journals one after another with \ja](https://github.com/codekiln/logseq-gardener/pull/1654) built: a read-only buffer, drawn by `lua/lsg/journals.lua` from the server's `lsg.recentJournals`, with today's journal and the ones before it, each followed by its linked references. Logseq 0.10.15 lets the person edit each journal there and saves as they type ([`journal.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/journal.cljs#L26-L93)). Neovim keeps one file per buffer, so the question in [Issue #1655 · Edit journals in place in the Journals view, as Logseq does](https://github.com/codekiln/logseq-gardener/issues/1655) is how one view saves into several files in a way a LazyVim user already knows.
+
+The options weighed:
+
+- **One buffer that writes back on `:w`.** LazyVim ships grug-far.nvim for search and replace, where you edit result lines and sync them back to their files; oil.nvim, a common LazyVim choice, edits a folder as a buffer and applies the changes on `:w`. Neovim's `buftype=acwrite` exists for this: `:w` runs a `BufWriteCmd` that the plugin owns. The view scrolls as one list, as Logseq's does.
+- **A stack of splits, one per journal.** Each journal stays a real file buffer, so every `lsg` feature works unchanged. But three to ten splits don't scroll as one list, and loading more journals would open more windows, which is unlike anything LazyVim does.
+- **Keep the view read-only.** `<CR>` already opens the journal. This leaves the gap open.
+
+The first option fits best. The server already answers completion for a buffer it holds no file for, and indexes only `file:` buffers (`crates/logseq-gardener-lsp/src/features/sync.rs`, `completion.rs`), so attaching `lsg lsp` to the view gives completion without adding the view's text to the graph.
+
+## Goals / Non-Goals
+
+**Goals:**
+
+- Write a day's notes in the Journals view and save them with `:w`.
+- Keep completion and the outline keys working in the view.
+- Never overwrite a journal that changed elsewhere, and never lose an edit silently.
+
+**Non-Goals:**
+
+- Edit a linked reference in place. The view shows one line of each referencing block; [Issue #1657 · Show each linked reference's whole block in the Journals view, as Logseq does](https://github.com/codekiln/logseq-gardener/issues/1657) shows the whole block first, and editing it can follow.
+- Save as you type, as Logseq does. LazyVim users save with `:w`, and LazyVim's auto-save plugins work on the view as on any buffer.
+
+## Decisions
+
+**The view is an `acwrite` buffer.** `:w` runs the view's `BufWriteCmd`, as grug-far.nvim and oil.nvim do. Each journal's lines sit between its title and its first line after them. Extmarks on those two lines follow the person's edits, so the view knows each journal's lines however many lines are added or removed.
+
+**Titles and references are checked, not locked.** Neovim cannot make part of a buffer read-only. At `:w`, the view compares each title and the lines after each journal with what it drew. A difference means an edit landed outside a journal, so the view writes nothing and names the first changed line; the person moves the text or undoes it. Writing the journals and dropping the other edit would lose text without saying so.
+
+**Each journal saves through its own buffer.** The view loads the journal's file into a buffer, checks that the buffer still holds the text the view drew, replaces its lines and runs `:write ++p` in it, so `lsg lsp` sees the save, the folder is created when needed, and LazyVim's format-on-save runs as it would in the journal. A buffer the view loaded only to save is closed again. When any journal changed since the view drew it, nothing is written, so a save never leaves some journals saved and others not because of a conflict.
+
+**Unsaved edits hold the view still.** While the view has unsaved changes, coming back to it doesn't draw it again and reaching its end doesn't load more journals, because drawing again would replace the edits. After `:w` the view draws again from the files and loads more as before.
+
+**`lsg lsp` attaches by hand.** Neovim's `vim.lsp.enable` skips a buffer with a `buftype`, so the view calls `vim.lsp.buf_attach_client` with the client it asks for journals, and the outline keys attach as they do in a page. The view sets its own `<CR>`, `gd`, `]j` and `[j` again after the language server's keys, so they keep opening and moving between journals. LazyVim's format-on-save is off for the view itself, since each journal is formatted as it is written.
+
+## Risks / Trade-offs
+
+- [A journal file changed on disk by another program after the view drew it] → The view loads the file at `:w` and compares, so the change is found and nothing is written.
+- [A key from `lsg` that runs a server command on the view, such as `\t` to change a task] → The server holds the view's text as an open buffer and answers with edits to the view, which `:w` then saves. A command that needs a file answers with an error message, as it does in a new buffer with no file.
+- [A journal's text that starts a line with `# `] → The view finds journals by extmarks, not by the `# ` prefix, so such a line is ordinary text in its journal.
