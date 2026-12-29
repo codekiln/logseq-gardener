@@ -56,7 +56,7 @@ fn lists_decks_with_counts() {
         json!({"decks": [
             {"query": "[[vim]]", "due": 2, "total": 3},
             {"query": "All", "due": 4, "total": 5},
-        ]})
+        ], "here": null})
     );
     assert_eq!(client.shutdown().code(), Some(0));
 }
@@ -70,8 +70,26 @@ fn a_garden_without_cards_has_only_all() {
     let answer = command(&mut client, "lsg.cardDecks", json!({})).unwrap();
     assert_eq!(
         answer,
-        json!({"decks": [{"query": "All", "due": 0, "total": 0}]})
+        json!({"decks": [{"query": "All", "due": 0, "total": 0}], "here": null})
     );
+    assert_eq!(client.shutdown().code(), Some(0));
+}
+
+#[test]
+fn names_the_deck_under_the_cursor() {
+    let garden = garden();
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri("pages/Decks.md");
+    client.open(&uri, &garden.read("pages/Decks.md"));
+    let at = |line: u32| json!({"textDocument": {"uri": uri}, "position": {"line": line, "character": 3}});
+    let answer = command(&mut client, "lsg.cardDecks", at(0)).unwrap();
+    assert_eq!(answer["here"], "[[vim]]");
+    assert_eq!(answer["decks"][0]["query"], "[[vim]]");
+    // A file outside the garden names no deck, and the decks still come.
+    let elsewhere = json!({"textDocument": {"uri": "file:///elsewhere.md"}, "position": {"line": 0, "character": 0}});
+    let answer = command(&mut client, "lsg.cardDecks", elsewhere).unwrap();
+    assert_eq!(answer["here"], Value::Null);
+    assert_eq!(answer["decks"].as_array().unwrap().len(), 2);
     assert_eq!(client.shutdown().code(), Some(0));
 }
 

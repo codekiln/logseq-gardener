@@ -86,7 +86,7 @@ see-also:: [[lsg/Ref/Command-Line]], [[lsg/Ref/Language-Server/Performance]], [[
 				  | `:Lsg split` | Open the page or block that the link under the cursor names in a split to the right, where Logseq's right sidebar sits |
 				  | `:Lsg link` | Make the selected text a Markdown link to a web page, as `Ctrl-l` does in Logseq |
 				  | `:Lsg image` | Paste the clipboard's image into `assets/` and link it after the cursor |
-				  | `:Lsg cards [deck]` | Pick a flashcard deck and review its due cards; see [[lsg/How-To/Review-Flashcards-in-Neovim]] |
+				  | `:Lsg cards [deck]` | Review the due cards of the named deck, of the deck under the cursor, or of a deck you pick; see [[lsg/How-To/Review-Flashcards-in-Neovim]] |
 				  | `:Lsg preview` | Open this page in a browser, rendered as `lsg publish` renders it; see [[lsg/How-To/Preview-a-Page-in-a-Browser]] |
 				  | `:Lsg zoom [in,out]` | Show only the block under the cursor and its children, or step back out |
 				  | `:Lsg name` | Copy this page's full name, namespace included |

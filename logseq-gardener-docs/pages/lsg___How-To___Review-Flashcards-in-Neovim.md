@@ -7,10 +7,10 @@ see-also:: [[lsg/Ref/Logseq-Desktop-in-Neovim/Flashcards]], [[lsg/Ref/Neovim-Che
 	- ## Prerequisites
 		- LazyVim with `lsg`'s Neovim plugin, set up as [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]] shows, and a page of your graph open.
 		- At least one card: a block with `#card` at its end and the answer in its children. A word written as `{{cloze answer}}` stays hidden until the review reveals it.
-		- To make a deck, write a block such as `{{cards [[vim]]}}` on any page. The deck holds the cards that the query after `cards` matches, here the cards that link to `[[vim]]`.
+		- To make a deck, write a block such as `{{cards [[vim]]}}` on any page. `/cards` and `/cloze` write the braces of a deck and a cloze. The deck holds the cards that the query after `cards` matches, here the cards that link to `[[vim]]`.
 	- ## Steps
 		- ### 1. Choose a deck
-			- Press [`\f`]([[lsg/Keymap/Backslash-f]]), **f** for flashcards, the same letter as Logseq's own `g f`. `\` is LazyVim's [[lsg/Local-Leader]], which starts lsg's keymaps. A picker lists each `{{cards}}` deck of the graph as its query and `due/total`, then `All`. Pick one.
+			- Press [`\f`]([[lsg/Keymap/Backslash-f]]), **f** for flashcards, the same letter as Logseq's own `g f`. `\` is LazyVim's [[lsg/Local-Leader]], which starts lsg's keymaps. With the cursor on a `{{cards}}` block, the review of that deck opens. Anywhere else, a picker lists each `{{cards}}` deck of the graph as its query and `due/total`, then `All`. Pick one.
 			- To skip the picker, type `:Lsg cards [[deck]]` or `:Lsg cards All`. `Tab` completes the deck names.
 		- ### 2. Review each card
 			- A floating window shows the card's page and parent blocks, then its front. Its title counts the cards still due, and its footer lists the keys you can press now.

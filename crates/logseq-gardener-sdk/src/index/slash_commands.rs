@@ -21,6 +21,9 @@
 //! ([`handle-step :editor/input`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/commands.cljs#L502-L513)).
 //! `Template` opens a search of the garden's templates in Logseq; here each template is a
 //! command of its own, such as `Template: Weekly review`, after `Underline`.
+//! `Cards` and `Cloze` come last: Logseq's flashcard extension registers them after the
+//! built-in commands
+//! ([`srs.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/extensions/srs.cljs#L770-L777)).
 //! Other commands that open a picker, such as `Date picker`, are left out.
 
 use super::block_commands::ranked;
@@ -139,6 +142,13 @@ const ADVANCED: [(&str, Writes); 7] = [
     ("Code block", Writes::Lines(&["```", "```"], (0, 3))),
 ];
 
+/// The flashcard commands, which Logseq's flashcard extension adds after the built-in
+/// commands.
+const FLASHCARDS: [(&str, Writes); 2] = [
+    ("Cards", Writes::Text("{{cards }}", 8)),
+    ("Cloze", Writes::Text("{{cloze }}", 8)),
+];
+
 /// Every command's name and what it does, in Logseq's order for a garden's workflow.
 fn slash_commands(workflow: TaskWorkflow) -> Vec<(&'static str, Writes)> {
     let markers = match workflow {
@@ -159,6 +169,7 @@ fn slash_commands(workflow: TaskWorkflow) -> Vec<(&'static str, Writes)> {
     commands.extend(PLANNING);
     commands.extend(PRIORITIES);
     commands.extend(ADVANCED);
+    commands.extend(FLASHCARDS);
     commands
 }
 
@@ -1080,7 +1091,12 @@ mod tests {
         let writes_text = |command: &&(&str, Writes)| matches!(command.1, Writes::Text(..));
         assert_eq!(
             text.len(),
-            BASIC.iter().chain(&ADVANCED).filter(writes_text).count()
+            BASIC
+                .iter()
+                .chain(&ADVANCED)
+                .chain(&FLASHCARDS)
+                .filter(writes_text)
+                .count()
         );
         assert!(!labels(&text).contains(&"Code block"));
         assert!(!labels(&text).contains(&"Today"));
@@ -1533,6 +1549,24 @@ mod tests {
             .position(|name| *name == "Query function")
             .unwrap();
         assert_eq!(names[query + 1], "Calculator");
-        assert_eq!(names.last(), Some(&"Code block"));
+        assert_eq!(names[names.len() - 3], "Code block");
+    }
+
+    #[test]
+    fn the_flashcard_commands_follow_the_code_block() {
+        let names: Vec<&str> = slash_commands(TaskWorkflow::Todo)
+            .into_iter()
+            .map(|(name, _)| name)
+            .collect();
+        assert_eq!(names[names.len() - 3..], ["Code block", "Cards", "Cloze"]);
+    }
+
+    #[test]
+    fn the_flashcard_commands_write_their_macros() {
+        assert_eq!(chosen_with_cursor("- /cards|", "Cards"), "- {{cards ^}}");
+        assert_eq!(
+            chosen_with_cursor("- Use /cloz| to open a fold", "Cloze"),
+            "- Use {{cloze ^}} to open a fold"
+        );
     }
 }
