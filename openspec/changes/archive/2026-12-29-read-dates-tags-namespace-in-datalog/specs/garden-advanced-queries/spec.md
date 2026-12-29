@@ -97,68 +97,6 @@ The page cases of the Logseq parity rule apply only to `:block/page`, `:block/re
 - **WHEN** a published page holds a query that reads `:block/marker`
 - **THEN** the publisher's `Query failed:` line names `:block/marker`
 
-## ADDED Requirements
-
-### Requirement: Read planning dates, tags and namespaces as Logseq stores them
-
-Logseq 0.10.15's graph parser gives a block `:block/scheduled` and `:block/deadline`, each the date of its `SCHEDULED: <…>` or `DEADLINE: <…>` line as the number `yyyyMMdd`, keeping the last line of each kind ([`block.cljs`](https://github.com/logseq/logseq/blob/0.10.15/deps/graph-parser/src/logseq/graph_parser/block.cljs#L254-L270)). It gives a page `:block/tags`, the pages its `tags::` property names, each comma-separated entry or page reference a page of its own, a comma inside `[[…]]` part of the name ([`extract.cljc`](https://github.com/logseq/logseq/blob/0.10.15/deps/graph-parser/src/logseq/graph_parser/extract.cljc#L96-L102)), and `:block/namespace`, the page named by its name up to the last `/`, after slashes at the name's ends are removed; a URL, a name that starts `./` or `../`, and a name that holds `[[` get none ([`block.cljs`](https://github.com/logseq/logseq/blob/0.10.15/deps/graph-parser/src/logseq/graph_parser/block.cljs#L287-L318), [`text.cljs`](https://github.com/logseq/logseq/blob/0.10.15/deps/graph-parser/src/logseq/graph_parser/text.cljs#L79-L85)). It creates the page each of those names when no file has it. In a Markdown graph a block has no `:block/tags`: a block's tags come only from an Org heading, and a block's `tags::` property is a reference.
-
-The SDK SHALL give pages and blocks these attributes the same way, finding a page by its lower-case name. A planning line SHALL count as `lsg`'s list of scheduled and deadline blocks counts it: a line of the block that is not its bullet and starts with `SCHEDULED: <` or `DEADLINE: <` and a `yyyy-MM-dd` date, outside a fenced code block. Over a garden, a page that a `tags::` property or a namespace names SHALL exist for the query even when no file has it, with its namespace parents. The publisher SHALL link only the published pages, and a name no published page has SHALL link nothing.
-
-Logseq parity cases for the pages `:block/tags` and `:block/namespace` name:
-
-- A page with a file, and a page that only links name, SHALL be the tag or namespace parent whose lower-case name matches.
-- A page that only tags name SHALL be a page, as Logseq creates it.
-- A page that only a property value other than `tags::` names gets no `:block/tags` link, as in Logseq, and is a page when another rule makes it one.
-- An alias SHALL be its own page here, as Logseq's database keeps an alias as a page of its own; a tag that names an alias links the alias's page, not its target.
-- A namespace parent with no file SHALL be a page, so `(namespace ?p "project")` finds `Project/Plan` when no file is titled `Project`.
-- A journal named by a tag SHALL be the journal's page, with or without a file, in any date format Logseq reads as that day, and the journal SHALL stay one page.
-- A name written in a different letter case from the page title SHALL find the page, since names compare in lower case.
-- A page with `public:: false` SHALL be found over the garden, as Logseq's database holds it, and SHALL be absent on the published site, which runs over published pages only.
-- A file under a `:hidden` path in `logseq/config.edn` is read by neither Logseq nor the index, so a tag that names its title gets a page without that file, as Logseq creates one.
-- The pages Logseq makes for property keys and in every graph, such as `TODO`, link only when a `tags::` property or a namespace names them.
-
-#### Scenario: Scheduled or due in the next seven days
-- **WHEN** today is 2026-12-29, the query is `[:find (pull ?block [*]) :in $ ?start ?next :where (or [?block :block/scheduled ?d] [?block :block/deadline ?d]) [(> ?d ?start)] [(< ?d ?next)]]` with `:inputs [:today :+7d]`, and `pages/Work.md` holds `- TODO Soon` with `SCHEDULED: <2026-12-30 Wed>`, `- TODO Due` with `DEADLINE: <2027-01-02 Sat>`, `- TODO Later` with `SCHEDULED: <2027-02-01 Mon>` and `- TODO Undated`
-- **THEN** the result is `TODO Soon` and `TODO Due`
-
-#### Scenario: The last planning line of a kind
-- **WHEN** a block holds `SCHEDULED: <2026-12-20 Sun>` and then `SCHEDULED: <2026-12-30 Wed>`
-- **THEN** its `:block/scheduled` is `20261230`
-
-#### Scenario: A pulled block keeps its dates
-- **WHEN** a query pulls a block with `SCHEDULED: <2026-12-30 Wed>` and a `:result-transform` reads `(get b :block/scheduled)`
-- **THEN** the transform reads `20261230`
-
-#### Scenario: Pages with a tag
-- **WHEN** the query is `[:find (pull ?p [*]) :in $ ?tag :where [?t :block/name ?tag] [?p :block/tags ?t]]` with `:inputs ["book"]`, `pages/Dune.md` starts with `tags:: [[Book]], sci-fi` and no file is titled `Book`
-- **THEN** the result is the page `Dune`
-
-#### Scenario: Every page used as a tag
-- **WHEN** the query calls `(all-page-tags ?p)`, `pages/Dune.md` starts with `tags:: [[Book]], sci-fi` and `pages/Rust.md` starts with `tags:: language`
-- **THEN** the result holds `Book`, `language` and `sci-fi`
-
-#### Scenario: A block's tags property is no tag
-- **WHEN** the query calls `(all-page-tags ?p)` and the only `tags::` in the garden is on a block below a page's first line
-- **THEN** the result is empty
-
-#### Scenario: A journal tag in two spellings
-- **WHEN** `journals/2026_12_29.md` exists, the title format is `MMM do, yyyy`, and `pages/Trip.md` starts with `tags:: [[Dec 29th, 2026]], [[2026-12-29]]`
-- **THEN** `[?t :block/journal? true] [?p :block/tags ?t]` finds `Trip`, `[?p :block/journal? true]` finds the journal once, and no page is named `[[Dec 29th` or `2026]]`
-
-#### Scenario: A URL tag has no namespace
-- **WHEN** a page starts with `tags:: https://x.org/a`
-- **THEN** the page `https://x.org/a` has no `:block/namespace`, and no page `https:` is created
-
-#### Scenario: The children of a namespace
-- **WHEN** the query is `[:find (pull ?p [*]) :where (namespace ?p "omarchy/hypothesis") (page-property ?p :status "open")]`, the advanced form of a query in codekiln's garden, and the garden holds the pages `Omarchy/Hypothesis/Memory` with `status:: open` and `Omarchy/Hypothesis/Theme` with `status:: refuted`, and no file titled `Omarchy/Hypothesis`
-- **THEN** the result is the page `Omarchy/Hypothesis/Memory`
-
-#### Scenario: A page's namespace parent
-- **WHEN** the query is `[:find (pull ?parent [*]) :where [?p :block/name "omarchy/hypothesis/theme"] [?p :block/namespace ?parent]]`
-- **THEN** the result is the page `Omarchy/Hypothesis`, which has no file
-
-
 ### Requirement: Run or, not and rules as Datascript does
 
 Logseq 0.10.15 runs an advanced query with Datascript, which reads `and`, `or`, `or-join`, `not`, `not-join` and rules. Logseq passes the map's `:rules` as the last input, after the resolved `:inputs`, and, when the `:where` names one of its built-in query rules, adds that rule's definition: to the last input when `%` ends `:in` and that input is a vector, and otherwise to `:rules`, adding `%` to the end of `:in`, or `:in $ %` when there is no `:in` ([`query_react.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/db/query_react.cljs#L94-L106), [`query_custom.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/db/query_custom.cljs#L25-L57)). The built-in rules are `page-property`, `has-page-property`, `task`, `priority`, `page-tags`, `all-page-tags`, `between`, `has-property`, `block-content`, `page`, `namespace`, `property` and `page-ref` ([`rules.cljc`](https://github.com/logseq/logseq/blob/0.10.15/deps/db/src/logseq/db/rules.cljc#L68-L159)).
@@ -232,3 +170,64 @@ The rules name pages only through `:block/page`, `:block/refs`, `:block/path-ref
 #### Scenario: :rules with nowhere to go
 - **WHEN** the map has `:rules` and its `:query` is `[:find (pull ?b [*]) :where [?b :block/marker "TODO"]]`
 - **THEN** the SDK returns a parse error saying `:in` names no `%`
+
+## ADDED Requirements
+
+### Requirement: Read planning dates, tags and namespaces as Logseq stores them
+
+Logseq 0.10.15's graph parser gives a block `:block/scheduled` and `:block/deadline`, each the date of its `SCHEDULED: <…>` or `DEADLINE: <…>` line as the number `yyyyMMdd`, keeping the last line of each kind ([`block.cljs`](https://github.com/logseq/logseq/blob/0.10.15/deps/graph-parser/src/logseq/graph_parser/block.cljs#L254-L270)). It gives a page `:block/tags`, the pages its `tags::` property names, each comma-separated entry or page reference a page of its own, a comma inside `[[…]]` part of the name ([`extract.cljc`](https://github.com/logseq/logseq/blob/0.10.15/deps/graph-parser/src/logseq/graph_parser/extract.cljc#L96-L102)), and `:block/namespace`, the page named by its name up to the last `/`, after slashes at the name's ends are removed; a URL, a name that starts `./` or `../`, and a name that holds `[[` get none ([`block.cljs`](https://github.com/logseq/logseq/blob/0.10.15/deps/graph-parser/src/logseq/graph_parser/block.cljs#L287-L318), [`text.cljs`](https://github.com/logseq/logseq/blob/0.10.15/deps/graph-parser/src/logseq/graph_parser/text.cljs#L79-L85)). It creates the page each of those names when no file has it. In a Markdown graph a block has no `:block/tags`: a block's tags come only from an Org heading, and a block's `tags::` property is a reference.
+
+The SDK SHALL give pages and blocks these attributes the same way, finding a page by its lower-case name. A planning line SHALL count as `lsg`'s list of scheduled and deadline blocks counts it: a line of the block that is not its bullet and starts with `SCHEDULED: <` or `DEADLINE: <` and a `yyyy-MM-dd` date, outside a fenced code block. Over a garden, a page that a `tags::` property or a namespace names SHALL exist for the query even when no file has it, with its namespace parents. The publisher SHALL link only the published pages, and a name no published page has SHALL link nothing.
+
+Logseq parity cases for the pages `:block/tags` and `:block/namespace` name:
+
+- A page with a file, and a page that only links name, SHALL be the tag or namespace parent whose lower-case name matches.
+- A page that only tags name SHALL be a page, as Logseq creates it.
+- A page that only a property value other than `tags::` names gets no `:block/tags` link, as in Logseq, and is a page when another rule makes it one.
+- An alias SHALL be its own page here, as Logseq's database keeps an alias as a page of its own; a tag that names an alias links the alias's page, not its target.
+- A namespace parent with no file SHALL be a page, so `(namespace ?p "project")` finds `Project/Plan` when no file is titled `Project`.
+- A journal named by a tag SHALL be the journal's page, with or without a file, in any date format Logseq reads as that day, and the journal SHALL stay one page.
+- A name written in a different letter case from the page title SHALL find the page, since names compare in lower case.
+- A page with `public:: false` SHALL be found over the garden, as Logseq's database holds it, and SHALL be absent on the published site, which runs over published pages only.
+- A file under a `:hidden` path in `logseq/config.edn` is read by neither Logseq nor the index, so a tag that names its title gets a page without that file, as Logseq creates one.
+- The pages Logseq makes for property keys and in every graph, such as `TODO`, link only when a `tags::` property or a namespace names them.
+
+#### Scenario: Scheduled or due in the next seven days
+- **WHEN** today is 2026-12-29, the query is `[:find (pull ?block [*]) :in $ ?start ?next :where (or [?block :block/scheduled ?d] [?block :block/deadline ?d]) [(> ?d ?start)] [(< ?d ?next)]]` with `:inputs [:today :+7d]`, and `pages/Work.md` holds `- TODO Soon` with `SCHEDULED: <2026-12-30 Wed>`, `- TODO Due` with `DEADLINE: <2027-01-02 Sat>`, `- TODO Later` with `SCHEDULED: <2027-02-01 Mon>` and `- TODO Undated`
+- **THEN** the result is `TODO Soon` and `TODO Due`
+
+#### Scenario: The last planning line of a kind
+- **WHEN** a block holds `SCHEDULED: <2026-12-20 Sun>` and then `SCHEDULED: <2026-12-30 Wed>`
+- **THEN** its `:block/scheduled` is `20261230`
+
+#### Scenario: A pulled block keeps its dates
+- **WHEN** a query pulls a block with `SCHEDULED: <2026-12-30 Wed>` and a `:result-transform` reads `(get b :block/scheduled)`
+- **THEN** the transform reads `20261230`
+
+#### Scenario: Pages with a tag
+- **WHEN** the query is `[:find (pull ?p [*]) :in $ ?tag :where [?t :block/name ?tag] [?p :block/tags ?t]]` with `:inputs ["book"]`, `pages/Dune.md` starts with `tags:: [[Book]], sci-fi` and no file is titled `Book`
+- **THEN** the result is the page `Dune`
+
+#### Scenario: Every page used as a tag
+- **WHEN** the query calls `(all-page-tags ?p)`, `pages/Dune.md` starts with `tags:: [[Book]], sci-fi` and `pages/Rust.md` starts with `tags:: language`
+- **THEN** the result holds `Book`, `language` and `sci-fi`
+
+#### Scenario: A block's tags property is no tag
+- **WHEN** the query calls `(all-page-tags ?p)` and the only `tags::` in the garden is on a block below a page's first line
+- **THEN** the result is empty
+
+#### Scenario: A journal tag in two spellings
+- **WHEN** `journals/2026_12_29.md` exists, the title format is `MMM do, yyyy`, and `pages/Trip.md` starts with `tags:: [[Dec 29th, 2026]], [[2026-12-29]]`
+- **THEN** `[?t :block/journal? true] [?p :block/tags ?t]` finds `Trip`, `[?p :block/journal? true]` finds the journal once, and no page is named `[[Dec 29th` or `2026]]`
+
+#### Scenario: A URL tag has no namespace
+- **WHEN** a page starts with `tags:: https://x.org/a`
+- **THEN** the page `https://x.org/a` has no `:block/namespace`, and no page `https:` is created
+
+#### Scenario: The children of a namespace
+- **WHEN** the query is `[:find (pull ?p [*]) :where (namespace ?p "omarchy/hypothesis") (page-property ?p :status "open")]`, the advanced form of a query in codekiln's garden, and the garden holds the pages `Omarchy/Hypothesis/Memory` with `status:: open` and `Omarchy/Hypothesis/Theme` with `status:: refuted`, and no file titled `Omarchy/Hypothesis`
+- **THEN** the result is the page `Omarchy/Hypothesis/Memory`
+
+#### Scenario: A page's namespace parent
+- **WHEN** the query is `[:find (pull ?parent [*]) :where [?p :block/name "omarchy/hypothesis/theme"] [?p :block/namespace ?parent]]`
+- **THEN** the result is the page `Omarchy/Hypothesis`, which has no file
