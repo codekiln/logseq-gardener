@@ -80,25 +80,27 @@ fn a_date_that_is_not_a_day_is_refused() {
 }
 
 #[test]
-fn a_graphs_own_queries_run_and_one_it_cant_run_says_so() {
+fn a_graphs_own_queries_run_over_blocks_and_one_it_cant_run_says_so() {
     let garden = Garden::copy();
     garden.write(
         "logseq/config.edn",
         r#"{:journal/file-name-format "yyyy_MM_dd"
  :default-queries
  {:journals [{:title "Waiting" :query (task WAITING)}
-             {:title "Doing" :query [:find (pull ?b [*]) :where [?b :block/marker "DOING"]]}]}}
+             {:title "Doing" :query [:find (pull ?b [*]) :where [?b :block/marker "DOING"]]}
+             {:title "Open" :query [:find (pull ?b [*]) :where (or [?b :block/marker "TODO"])]}]}}
 "#,
     );
-    garden.write(TODAY, "- WAITING Reply\n- NOW Draft\n");
+    garden.write(TODAY, "- WAITING Reply\n- NOW Draft\n- DOING Review\n");
     let mut client = Client::start(&garden, Options::default());
     let answer = now_next(&mut client, json!([{"date": "2026-12-28"}])).unwrap();
     assert_eq!(answer[0]["text"], "Waiting: WAITING Reply");
     assert_eq!(answer[0]["uri"], json!(garden.uri(TODAY)));
+    assert_eq!(answer[1]["text"], "Doing: DOING Review");
     assert_eq!(
-        answer[1],
-        json!({"text": "Doing: lsg can't run this query yet: it uses :block/marker"})
+        answer[2],
+        json!({"text": "Open: lsg can't run this query yet: it uses or"})
     );
-    assert_eq!(answer.as_array().unwrap().len(), 2);
+    assert_eq!(answer.as_array().unwrap().len(), 3);
     assert_eq!(client.shutdown().code(), Some(0));
 }
