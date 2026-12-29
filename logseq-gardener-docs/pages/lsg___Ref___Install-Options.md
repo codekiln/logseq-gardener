@@ -45,7 +45,7 @@ see-also:: [[lsg/How-To/Install-a-Published-Garden-as-an-App]], [[lsg/Ref/Publis
 		- ~~~json
 		  {"name":"Ghost in the Patch","short_name":"GitP","start_url":"./","scope":"./","display":"standalone","theme_color":"#fbfcfd","background_color":"#fbfcfd","icons":[{"src":"lsg-icon.png","type":"image/png","sizes":"512x512","purpose":"any"}]}
 		  ~~~
-		- Non-ASCII characters in the names are written as `\u` escapes, so the file is plain ASCII. `theme_color` and `background_color` are the header colour of the light theme, and the page's two `theme-color` elements use the header colour of each theme.
+		- Non-ASCII characters in the names are written as [`\u`]([[lsg/Keymap/Backslash-u]]) escapes, so the file is plain ASCII. `theme_color` and `background_color` are the header colour of the light theme, and the page's two `theme-color` elements use the header colour of each theme.
 	- ## Scope and identity
 		- `start_url` and `scope` are `./`. A browser resolves them against the manifest's address, so they name the garden's own folder wherever it is hosted: at `/`, at `/gitpa/`, or anywhere else. The manifest is the same bytes at every address.
 		- The manifest has no `id`, so its identity is its start address. Two gardens on one origin, such as `codekiln.github.io/gitpa/` and `codekiln.github.io/logseq-gardener/`, install as two apps. A relative `id` would give every garden on that origin one identity.

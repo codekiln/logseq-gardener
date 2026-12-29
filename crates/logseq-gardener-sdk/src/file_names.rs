@@ -7,13 +7,14 @@
 //!
 //! ```
 //! use logseq_gardener_sdk::file_names::{page_file_name, page_file_path};
+//! use logseq_gardener_sdk::note_folders::NoteFolders;
 //! use logseq_gardener_sdk::page_titles::FilenameFormat::{Legacy, TripleLowbar};
 //!
 //! assert_eq!(page_file_name("Fruit/Apple", TripleLowbar), "Fruit___Apple");
 //! assert_eq!(page_file_name("Fruit/Apple", Legacy), "Fruit%2FApple");
 //! assert_eq!(page_file_name("What?", TripleLowbar), "What%3F");
 //! assert_eq!(
-//!     page_file_path("Fruit/Apple", TripleLowbar).unwrap(),
+//!     page_file_path("Fruit/Apple", TripleLowbar, &NoteFolders::default()).unwrap(),
 //!     std::path::Path::new("pages/Fruit___Apple.md")
 //! );
 //! ```
@@ -24,6 +25,7 @@ use unicode_normalization::UnicodeNormalization;
 
 use crate::garden::{DocumentKind, GardenDocument, parse_document};
 use crate::journals::{JournalDate, JournalFormats};
+use crate::note_folders::NoteFolders;
 use crate::page_names::remove_boundary_slashes;
 use crate::page_titles::{FilenameFormat, page_title};
 
@@ -102,23 +104,33 @@ fn triple_lowbar(title: &str) -> String {
 }
 
 /// The path, relative to the garden root, of the file Logseq creates for a page:
-/// `pages/<file name>.md`. `None` for a title that gives an empty file name.
-pub fn page_file_path(title: &str, format: FilenameFormat) -> Option<PathBuf> {
+/// `<pages folder>/<file name>.md`, the pages folder `pages/` unless `:pages-directory`
+/// names another. `None` for a title that gives an empty file name.
+pub fn page_file_path(
+    title: &str,
+    format: FilenameFormat,
+    folders: &NoteFolders,
+) -> Option<PathBuf> {
     let name = page_file_name(title, format);
-    (!name.trim().is_empty()).then(|| PathBuf::from(format!("pages/{name}.md")))
+    (!name.trim().is_empty()).then(|| folders.page_file(&format!("{name}.md")))
 }
 
 /// The path, relative to the garden root, of the file Logseq creates for a journal:
-/// `journals/<date in :journal/file-name-format>.md`.
-pub fn journal_file_path(date: JournalDate, formats: &JournalFormats) -> PathBuf {
-    PathBuf::from(format!("journals/{}.md", formats.file_name.format(date)))
+/// `<journals folder>/<date in :journal/file-name-format>.md`, the journals folder
+/// `journals/` unless `:journals-directory` names another.
+pub fn journal_file_path(
+    date: JournalDate,
+    formats: &JournalFormats,
+    folders: &NoteFolders,
+) -> PathBuf {
+    folders.journal_file(&format!("{}.md", formats.file_name.format(date)))
 }
 
 /// Whether the file name of a title reads back as another title, so the page needs a
 /// `title::` property to keep its title. Under the legacy format a title with a dot is one:
 /// `Node.js` gets the file `Node.js.md`, which reads as `Node/js`.
 pub fn title_needs_property(title: &str, format: FilenameFormat) -> bool {
-    let Some(path) = page_file_path(title, format) else {
+    let Some(path) = page_file_path(title, format, &NoteFolders::default()) else {
         return true;
     };
     let document = GardenDocument {
@@ -234,7 +246,7 @@ mod tests {
     fn read_back(title: &str, format: FilenameFormat) -> String {
         let source = "- text\n";
         let document = GardenDocument {
-            relative_path: page_file_path(title, format).unwrap(),
+            relative_path: page_file_path(title, format, &NoteFolders::default()).unwrap(),
             kind: DocumentKind::Page,
             source: source.to_owned(),
             parsed: parse_document(source),
@@ -272,16 +284,32 @@ mod tests {
 
     #[test]
     fn paths_name_the_folder_and_the_extension() {
+        let default = NoteFolders::default();
         assert_eq!(
-            page_file_path("Fruit/Quince", TripleLowbar),
+            page_file_path("Fruit/Quince", TripleLowbar, &default),
             Some("pages/Fruit___Quince.md".into())
         );
-        assert_eq!(page_file_path("/", TripleLowbar), None);
-        assert_eq!(page_file_path("  ", Legacy), None);
+        assert_eq!(page_file_path("/", TripleLowbar, &default), None);
+        assert_eq!(page_file_path("  ", Legacy, &default), None);
         let date = JournalDate::new(2026, 1, 4).unwrap();
         assert_eq!(
-            journal_file_path(date, &JournalFormats::default()),
+            journal_file_path(date, &JournalFormats::default(), &default),
             PathBuf::from("journals/2026_01_04.md")
+        );
+    }
+
+    #[test]
+    fn paths_use_the_folders_config_names() {
+        let (folders, _) =
+            NoteFolders::parse(r#"{:pages-directory "notes" :journals-directory "daily"}"#);
+        assert_eq!(
+            page_file_path("Quince", TripleLowbar, &folders),
+            Some("notes/Quince.md".into())
+        );
+        let date = JournalDate::new(2026, 1, 4).unwrap();
+        assert_eq!(
+            journal_file_path(date, &JournalFormats::default(), &folders),
+            PathBuf::from("daily/2026_01_04.md")
         );
     }
 }

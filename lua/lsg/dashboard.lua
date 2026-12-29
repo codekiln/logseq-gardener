@@ -5,11 +5,10 @@ local server = require("lsg.server")
 
 local M = {}
 
--- The garden at or above Neovim's working folder, or nil. `vim.fs.root` searches from a path's
--- parent, so the search starts from a name inside the folder.
+-- The garden at or above Neovim's working folder, or nil.
 ---@return string?
 function M.root()
-  return server.garden_root(vim.fn.getcwd() .. "/.")
+  return server.garden_root(vim.fn.getcwd())
 end
 
 -- The `start_screen` option, read when the dashboard draws, after `setup()` has run.
@@ -30,7 +29,7 @@ function M.client(root)
   end
   local config = vim.deepcopy(vim.lsp.config[server.name] or {})
   if not config.cmd then
-    vim.notify("lsg's Neovim plugin is not set up: call require(\"lsg\").setup()", vim.log.levels.WARN)
+    -- `setup()` gives `vim.lsp.config` the command once it has found the release's `lsg`.
     return nil
   end
   config.name = server.name
@@ -44,15 +43,16 @@ end
 ---@param fn fun(client: vim.lsp.Client)
 function M.with_client(fn)
   local root = M.root()
-  local client = root and M.client(root)
-  if not client then
+  if not root then
     return
   end
+  local client
   local waited = 0
   local function try()
-    if client.initialized then
+    client = client or M.client(root)
+    if client and client.initialized then
       fn(client)
-    elseif client:is_stopped() or waited > 30000 then
+    elseif (client and client:is_stopped()) or waited > 30000 then
       vim.notify("lsg lsp did not start for " .. root, vim.log.levels.WARN)
     else
       waited = waited + 50

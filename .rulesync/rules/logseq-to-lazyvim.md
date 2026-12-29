@@ -13,6 +13,7 @@ Use this rule when you design how a Logseq Desktop feature works in Neovim with 
 | a keyboard shortcut | Vim's own key when Vim already does it, such as `>>` or `zc`; otherwise a buffer-local key under `<localleader>` with a which-key name and a mnemonic, plus a `:Lsg` subcommand |
 | a menu, dialog or search box | a snacks picker through `vim.ui.select`, or a command line with completion |
 | the right sidebar or a references panel | a split or the quickfix list |
+| a view of several pages one after another, such as the Journals view | a read-only buffer that shows them in order, where `<CR>` opens the page under the cursor at that line for editing, and that shows the change when you come back to it |
 | an action that writes to the file, such as `collapsed::` or `id::` | a server command in `lsg lsp`, so the edit lives in Rust and every editor gets it |
 | an operating-system integration, such as the clipboard | the approach of the plugin LazyVim users already use for it, credited, before code of `lsg`'s own |
 | a setting in `config.edn` | the same setting, read from `config.edn` |

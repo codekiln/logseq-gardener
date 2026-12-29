@@ -27,6 +27,7 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Tutorial/Neovim/L
 		  | Go forward | [`Ctrl-i`]([[lsg/Keymap/Ctrl-i]]) | Forward button |
 		  | List every place that names it | [`gr`]([[lsg/Keymap/gr]]) | Linked references |
 		  | Jump to the next or previous mention in this page | `]]` and `[[` | |
+		  | List the places that reference a block, with the cursor on the block's first line | `<Space>cc`, c for code lens | Click the count at a block's right |
 		  | Find a page or journal by part of its name | [`<Space>sS`]([[lsg/Keymap/Space-s-Shift-s]]) | Search |
 		  | List this page's blocks as a tree | [`<Space>ss`]([[lsg/Keymap/Space-ss]]) | |
 		  | Open a Markdown link or a URL in your browser | `gx` | Click the link |
@@ -37,11 +38,14 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Tutorial/Neovim/L
 		  | Pick this page's parent or a page under it | [`\h`]([[lsg/Keymap/Backslash-h]]), h for hierarchy | Hierarchy |
 		  | Copy this page's full name | [`\yp`]([[lsg/Keymap/Backslash-yp]]), yank page | |
 		  | Turn the page's name on the window's top line off or on | [`<Space>uB`]([[lsg/Keymap/Space-u-Shift-b]]), B for breadcrumb | Page title |
+		  | Draw an empty line between blocks, or remove it | [`<Space>uW`]([[lsg/Keymap/Space-u-Shift-w]]), W for whitespace | The space Logseq draws between blocks |
+		  | Hide or show the block or page under each embed | [`<Space>uM`]([[lsg/Keymap/Space-u-Shift-m]]), M for macro | |
+		  | Show file paths, or page names again, in the rows of pickers and the quickfix list | [`<Space>uR`]([[lsg/Keymap/Space-u-Shift-r]]), R for rows | Page names in Linked References |
 		  | List this page's unlinked references | [`\u`]([[lsg/Keymap/Backslash-u]]), then [`]q`]([[lsg/Keymap/RightBracket-q]]) and [`[q`]([[lsg/Keymap/LeftBracket-q]]) | Unlinked references |
 		  | Open the linked page under the cursor in a split | `Ctrl-w ]` | Shift-click a link |
 		  | View this page in a browser, as the published site shows it | [`\v`]([[lsg/Keymap/Backslash-v]]) | |
-		- `gd` on a link to a page with no file opens a new buffer at the path Logseq would create. The file appears when you save it.
-		- `gr` on a journal also lists the tasks scheduled or due that day. On a `{{query …}}` it lists the blocks the query matches.
+		- [`gd`]([[lsg/Keymap/gd]]) on a link to a page with no file opens a new buffer at the path Logseq would create. The file appears when you save it.
+		- [`gr`]([[lsg/Keymap/gr]]) on a journal also lists the tasks scheduled or due that day. On a `{{query …}}` it lists the blocks the query matches.
 	- ## Search text
 		- | Task | LazyVim | In Logseq |
 		  | --- | --- | --- |
@@ -50,7 +54,9 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Tutorial/Neovim/L
 		  | Search this page and every page under it | [`\/`]([[lsg/Keymap/Backslash-Slash]]) | |
 		  | Search the namespace one or two levels up | `1\/`, `2\/` | |
 		  | Search a namespace by its name | `:Lsg search tuicr` | |
-		- `\/` searches the file of every page in this page's [[lsg/Namespace]]: the page itself and every page under it, including a page whose file name differs from its title and the pages under a parent that has no file. To remember `\/`: `/` starts a search in Vim, and `/` joins the parts of a namespaced name.
+		  | Search this journal's month, its year, or every journal | [`\/`]([[lsg/Keymap/Backslash-Slash]]), `1\/`, `2\/` on a journal | |
+		  | Search the journals of a month, a year or a span of dates | `:Lsg search 2026-12`, `:Lsg search 2026-11..2026-12` | |
+		- [`\/`]([[lsg/Keymap/Backslash-Slash]]) searches the file of every page in this page's [[lsg/Namespace]]: the page itself and every page under it, including a page whose file name differs from its title and the pages under a parent that has no file. To remember [`\/`]([[lsg/Keymap/Backslash-Slash]]): `/` starts a search in Vim, and `/` joins the parts of a namespaced name.
 	- ## Open journals
 		- | Task | LazyVim | In Logseq |
 		  | --- | --- | --- |
@@ -58,6 +64,9 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Tutorial/Neovim/L
 		  | Start in your graph | `nvim` with no file in the graph's folder, then `t` today's journal, `a` all pages, `F` flashcards, `b` the book, or a number for a recent page | Logseq opens a graph on Journals |
 		  | Open tomorrow's or yesterday's journal | [`\jt`]([[lsg/Keymap/Backslash-jt]]), [`\jy`]([[lsg/Keymap/Backslash-jy]]) | |
 		  | Open a date's journal | `:Lsg journal 2026-01-04` | |
+		  | Read today's journal and the ones before it, one after another | [`\ja`]([[lsg/Keymap/Backslash-ja]]), `:Lsg journals` | Journals |
+		  | List the tasks scheduled or due in the coming days | [`\js`]([[lsg/Keymap/Backslash-js]]), `:Lsg scheduled` | "SCHEDULED AND DEADLINE" on today's journal |
+		  | List the tasks in progress and the tasks to do this week | [`\jn`]([[lsg/Keymap/Backslash-jn]]), `:Lsg now` | "NOW" and "NEXT" below today's journal |
 		  | Next or previous day | [`]j`]([[lsg/Keymap/RightBracket-j]]) and [`[j`]([[lsg/Keymap/LeftBracket-j]]) | `g n` and `g p` |
 	- ## Type links and blocks
 		- Type the trigger and pick from the completion menu.
@@ -65,13 +74,13 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Tutorial/Neovim/L
 		  | --- | --- | --- |
 		  | [`[[`]([[lsg/Keymap/LeftBracket-LeftBracket]]) | Pages, aliases and journals. `[[tod`, `[[tom` and `[[yes` give today, tomorrow and yesterday. | `[[` |
 		  | `#` | The same names. A name with a space becomes `#[[multi word]]`. | `#` |
-		  | `((` | Blocks, matched by words from their first line. A block without an `id::` gets one. | `((` |
+		  | `((` | Blocks, matched by words from any of their lines. A block without an `id::` gets one. | `((` |
 		  | `key::` | Values already written for that key. | |
 		  | `](../assets/` | Files in `assets/`. | Upload an asset |
 		  | `SCHEDULED: <` or `DEADLINE: <` on the line under a block | Today and the days after it. | Date picker |
 		  | `<` at the start of a block | `Query`, `Src`, `Quote`, `Note` and the other block commands. | `<` |
 		  | `/` at the start of a block or after a space | `Today`, `TODO`, `DONE`, `A`, `Scheduled`, `Number list`, `Code block`, templates and the other `/` commands. | `/` |
-		- To turn text into a Markdown link, select it with `v` and press [`\l`]([[lsg/Keymap/Backslash-l]]), l for link, as Logseq's `mod+l`. The text becomes `[text]()` and you type the URL between the parentheses. A selected URL becomes `[](url)` and you type the label. `:Lsg link` with nothing selected writes `[]()`.
+		- To turn text into a Markdown link, select it with `v` and press [`\l`]([[lsg/Keymap/Backslash-l]]), l for link, as Logseq's `mod+l`. The text becomes `[text]()` and you type the URL between the parentheses. A selected URL becomes `[](url)` and you type the label. `:Lsg link` with nothing selected writes `[]()`. With a URL on the clipboard, select the text and press [`p`]([[lsg/Keymap/p]]) or [`P`]([[lsg/Keymap/Shift-p]]), or use the terminal's paste, to write `[text](url)` in one step, as pasting over selected text does in Logseq. Putting text over a selected URL makes the text its label. With nothing selected, [`p`]([[lsg/Keymap/p]]), [`P`]([[lsg/Keymap/Shift-p]]) or the terminal's paste of a video URL writes `{{video url}}`, and of a Twitter or X URL `{{twitter url}}`, so Logseq plays the video or shows the tweet.
 	- ## Change the garden
 		- | Task | LazyVim | In Logseq |
 		  | --- | --- | --- |
@@ -88,7 +97,7 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Tutorial/Neovim/L
 		  | Replace the block reference under the cursor with the block's text | [`\rt`]([[lsg/Keymap/Backslash-rt]]) | `Ctrl-Shift-r`, or Replace with text |
 		  | Replace the block reference under the cursor with an embed | [`\re`]([[lsg/Keymap/Backslash-re]]) | Replace with embed |
 		  | Move a block, or each block of a selection, to its next task state | [`\t`]([[lsg/Keymap/Backslash-t]]) | `Ctrl-Enter` |
-		  | Mark a task done, or open a done task again | [`\d`]([[lsg/Keymap/Backslash-d]]) | A click on the checkbox |
+		  | Mark a task done, or open a done task again; a repeating task moves to its next date | [`\d`]([[lsg/Keymap/Backslash-d]]) | A click on the checkbox |
 		  | Put a started task back to `TODO` or `LATER`, or start it again | [`\T`]([[lsg/Keymap/Backslash-Shift-t]]) | A click on the switch beside the marker |
 		  | Set a block's priority | [`\a`]([[lsg/Keymap/Backslash-a]]), [`\b`]([[lsg/Keymap/Backslash-b]]), [`\c`]([[lsg/Keymap/Backslash-c]]) | `/A` |
 		  | Set a block's heading, or each selected block's | [`\H`]([[lsg/Keymap/Backslash-Shift-h]]), or `2\H` for heading 2 | The bullet's heading menu |
@@ -99,10 +108,10 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Tutorial/Neovim/L
 		- | Task | LazyVim | In Logseq |
 		  | --- | --- | --- |
 		  | Start a new block | [`o`]([[lsg/Keymap/o]]), or Enter in insert mode | Enter |
-		  | Add a line to the current block | `Shift-Enter` in insert mode, or `Alt-Enter` | Shift+Enter |
+		  | Add a line to the current block | [`Shift-Enter`]([[lsg/Keymap/Shift-Enter]]) in insert mode, or [`Alt-Enter`]([[lsg/Keymap/Alt-Enter]]) | Shift+Enter |
 		  | Indent or outdent a block with its children | [`Tab`]([[lsg/Keymap/Tab]]), [`Shift-Tab`]([[lsg/Keymap/Shift-Tab]]) in insert mode | `Tab`, `Shift-Tab` |
 		  | Move a block with its children down or up | [`Alt-j`]([[lsg/Keymap/Alt-j]]), [`Alt-k`]([[lsg/Keymap/Alt-k]]) | `Mod-Shift-Down`, `Mod-Shift-Up` |
-		  | Continue the block on a new line | Enter, then `Ctrl-u`, in insert mode | `Shift+Enter` |
+		  | Move a block with its children, or the selected blocks, to the end of another page | [`\m`]([[lsg/Keymap/Backslash-m]]) (move), then the page name and Enter; `:wall` saves both pages | Drag the bullet onto a block of the other page |
 		  | Delete, copy or select a block with its children | `daO`, `yaO`, `vaO`, O for outline | `Esc`, then `Backspace`, `Mod-c` or `Shift-Up` |
 		  | Delete, copy or select a block without its children | `diO`, `yiO`, `viO` | |
 		  | Line up a table's columns | Save with `:w`, or `<Space>cf` | |

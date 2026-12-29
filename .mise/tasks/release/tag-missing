@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+#MISE description="Tag the version in Cargo.toml on the commit that set it, when the remote has no tag for it"
+#USAGE flag "--remote <remote>" help="The remote to read and push tags, a name or a URL. Defaults to the repository with GIT_TOKEN in CI, and to origin, with your own login, elsewhere"
+#USAGE flag "-h --help" help="Show task help"
+# GitHub cancels a waiting Prepare release run when a newer push queues one, so the run of a
+# release pull request's merge may never start. release-plz tags only when the newest commit
+# belongs to a release pull request, so that version would stay untagged and be prepared again.
+set -euo pipefail
+
+remote="${usage_remote:-}"
+if [[ -z "$remote" ]]; then
+  if [[ -n "${GIT_TOKEN:-}" && -n "${GITHUB_REPOSITORY:-}" ]]; then
+    # The app's token, so the tag starts the Release workflow; the workflow's own token would not.
+    remote="https://x-access-token:${GIT_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+  else
+    remote=origin
+  fi
+fi
+
+# The package version: the first line of Cargo.toml that starts with `version = `.
+version_at() { git show "$1:Cargo.toml" 2>/dev/null | sed -n 's/^version = "\([^"]*\)"/\1/p' | head -n 1; }
+
+version=$(version_at HEAD)
+if [[ -z "$version" ]]; then
+  echo "release:tag-missing: Cargo.toml names no version" >&2
+  exit 1
+fi
+tag="v$version"
+
+status=0
+git ls-remote --exit-code --tags "$remote" "refs/tags/$tag" >/dev/null || status=$?
+case "$status" in
+  0)
+    echo "release:tag-missing: $tag is already tagged" >&2
+    exit 0
+    ;;
+  2) ;;
+  *)
+    echo "release:tag-missing: cannot read the remote's tags (git ls-remote exited $status)" >&2
+    exit 1
+    ;;
+esac
+
+# The newest commit whose Cargo.toml has this version and whose parent's has another.
+commit=""
+for candidate in $(git log --format=%H -- Cargo.toml); do
+  if [[ "$(version_at "$candidate")" == "$version" && "$(version_at "$candidate^")" != "$version" ]]; then
+    commit="$candidate"
+    break
+  fi
+done
+if [[ -z "$commit" ]]; then
+  echo "release:tag-missing: no commit set version $version in Cargo.toml" >&2
+  exit 1
+fi
+
+bot="logseq-gardener-release[bot]"
+git -c user.name="$bot" -c user.email="350827873+$bot@users.noreply.github.com" \
+  tag -a "$tag" "$commit" -m "chore: Release package logseq-gardener version $version"
+git push "$remote" "refs/tags/$tag"
+echo "release:tag-missing: tagged $tag on ${commit:0:8}" >&2
