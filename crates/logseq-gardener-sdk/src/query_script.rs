@@ -397,11 +397,16 @@ pub const ATTRIBUTES: [&str; 3] = ["block/name", "block/original-name", "block/p
 
 /// The other keys a function may read: those of a block's map and of its page's, as a
 /// Datalog query over blocks gives them.
-pub const BLOCK_KEYS: [&str; 5] = [
+pub const BLOCK_KEYS: [&str; 10] = [
     "block/content",
     "block/marker",
     "block/priority",
     "block/page",
+    "block/parent",
+    "block/scheduled",
+    "block/deadline",
+    "block/created-at",
+    "block/updated-at",
     "block/journal-day",
 ];
 

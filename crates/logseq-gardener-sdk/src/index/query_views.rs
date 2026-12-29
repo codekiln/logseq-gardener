@@ -189,6 +189,7 @@ impl GardenIndex {
         }
         // One graph for every query of the page: building it reads every block.
         self.refresh_queries(queries);
+        let clock = queries.clock();
         let index = queries.index.as_ref().expect("refreshed above");
         self.with_query_graph(index, today, |graph| {
             let mut evaluate =
@@ -196,7 +197,9 @@ impl GardenIndex {
                     Runnable::Simple(query, keep) => {
                         Ok(self.evaluate_in(Some((index, graph)), place, query, keep))
                     }
-                    Runnable::Datalog(map) => self.datalog_in(index, graph, map, place, today),
+                    Runnable::Datalog(map) => {
+                        self.datalog_in(index, graph, map, place, today, clock.clone())
+                    }
                 };
             starts
                 .into_iter()
