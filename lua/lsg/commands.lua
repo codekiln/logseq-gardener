@@ -358,8 +358,38 @@ local function grep_files(title, files)
   end)
 end
 
+-- Whether `text` is a range of journal dates as `lsg.journalFiles` reads one: a year, a month
+-- or a day, written `2026`, `2026-12` or `2026-12-28`, or two of these joined by `..`.
+---@param text string
+local function is_journal_range(text)
+  local function period(part)
+    part = vim.trim(part)
+    return part:match("^%d%d%d%d$") or part:match("^%d%d%d%d%-%d%d$") or part:match("^%d%d%d%d%-%d%d%-%d%d$")
+  end
+  local first, last = text:match("^(.-)%.%.(.*)$")
+  if first then
+    return period(first) ~= nil and period(last) ~= nil
+  end
+  return period(text) ~= nil
+end
+
+-- Searches the files of an answer of `lsg.namespaceFiles` or `lsg.journalFiles`, or says why
+-- there is nothing to search.
+---@param found table
+---@param empty string
+local function search_found(found, empty)
+  if #found.files == 0 then
+    vim.notify(empty:format(found.name), vim.log.levels.INFO)
+    return
+  end
+  grep_files("Search " .. found.name, vim.tbl_map(vim.uri_to_fname, found.files))
+end
+
 -- Searches the text of the namespace `name`, or of the current page and every page under it.
--- With `up`, searches the namespace that many levels above the current page instead.
+-- With `up`, searches the namespace that many levels above the current page instead. A `name`
+-- that is a range of journal dates, such as `2026-12`, searches the journals of the range, and
+-- on a journal the search covers the journal's month, its year with `up` 1 and every journal
+-- with more.
 ---@param name? string
 ---@param up? integer
 function M.search(name, up)
@@ -368,30 +398,56 @@ function M.search(name, up)
   if not client then
     return
   end
+  -- `on_error`, when given, answers an error in place of a warning.
+  local function request(command, argument, on_found, on_error)
+    client:request("workspace/executeCommand", { command = command, arguments = { argument } }, function(err, found)
+      if err then
+        if on_error then
+          on_error()
+        else
+          vim.notify(err.message, vim.log.levels.WARN)
+        end
+        return
+      end
+      on_found(found ~= vim.NIL and found or nil)
+    end, bufnr)
+  end
+  if name and name ~= "" and is_journal_range(name) then
+    request("lsg.journalFiles", { range = name }, function(found)
+      if not found then
+        vim.notify(("%s is not a range of journal dates"):format(name), vim.log.levels.INFO)
+        return
+      end
+      search_found(found, "No journal falls in %s")
+    end)
+    return
+  end
   local argument = { up = up or 0 }
   if name and name ~= "" then
     argument.name = name
   else
     argument.textDocument = { uri = vim.uri_from_bufnr(bufnr) }
   end
-  client:request("workspace/executeCommand", {
-    command = "lsg.namespaceFiles",
-    arguments = { argument },
-  }, function(err, found)
-    if err then
-      vim.notify(err.message, vim.log.levels.WARN)
+  request("lsg.namespaceFiles", argument, function(found)
+    if found then
+      search_found(found, "No page in %s has a file")
       return
     end
-    if not found or found == vim.NIL then
+    local function nothing()
       vim.notify("This page has no namespace to search", vim.log.levels.INFO)
+    end
+    if not argument.textDocument then
+      nothing()
       return
     end
-    if #found.files == 0 then
-      vim.notify(("No page in %s has a file"):format(found.name), vim.log.levels.INFO)
-      return
-    end
-    grep_files("Search " .. found.name, vim.tbl_map(vim.uri_to_fname, found.files))
-  end, bufnr)
+    request("lsg.journalFiles", argument, function(journals)
+      if not journals then
+        nothing()
+        return
+      end
+      search_found(journals, "No journal falls in %s")
+    end, nothing)
+  end)
 end
 
 function M.unlinked()
