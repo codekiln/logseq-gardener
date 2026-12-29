@@ -9,10 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.221](https://github.com/codekiln/logseq-gardener/compare/v0.0.220...v0.0.221) - 2026-12-29
 
-### Added
-
-- *(lsp)* answer hover and go to definition in a buffer with no file (#1792)
-- *(nvim)* show or hide the brackets around page links with <leader>u[ (#1783)
+- Added `K`, `gd` and `gr` on a link in the Journals view (`\ja`), which now work as they do in a page; `<CR>` still opens the line's journal or page (#1792)
+- Added `<leader>u[` to hide or show the `[[` and `]]` around page links, as Logseq's `mod+c mod+b` does, and `show_brackets` in `setup()` (#1783)
+- Added support for `:ui/show-brackets? false` in `logseq/config.edn`, which starts a graph with the brackets hidden (#1783)
+- Changed page links in LazyVim with render-markdown.nvim to show their brackets and no link icon, as Logseq shows them (#1783)
 
 ## [0.0.220](https://github.com/codekiln/logseq-gardener/compare/v0.0.219...v0.0.220) - 2026-12-29
 
