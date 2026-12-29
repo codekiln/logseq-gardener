@@ -76,9 +76,11 @@ vim.fn.setreg("a", "((abc))", "v")
 vim.api.nvim_feedkeys('o\27"ap', "x", false)
 expect({ "- First", "- ((abc))" }, '"ap on the lone - after o and Escape')
 vim.api.nvim_buf_set_lines(0, 2, 2, false, { "-" })
--- Setting 'undolevels' closes the undo step, as a key typed by hand would.
+vim.api.nvim_feedkeys("j", "x", false)
+-- Setting 'undolevels' closes the undo step, as a key typed by hand would. Neovim 0.13 remembers the
+-- cursor for `u` where the step closes, so the cursor goes to the lone `-` first.
 vim.o.undolevels = vim.o.undolevels
-vim.api.nvim_feedkeys("j.", "x", false)
+vim.api.nvim_feedkeys(".", "x", false)
 expect({ "- First", "- ((abc))", "- ((abc))" }, ". on the next lone -")
 vim.api.nvim_feedkeys("u", "x", false)
 expect({ "- First", "- ((abc))", "-" }, "u after . on a lone -")
