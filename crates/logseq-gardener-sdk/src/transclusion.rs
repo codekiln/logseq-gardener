@@ -110,6 +110,20 @@ impl<K: Clone + PartialEq> ReferenceTargets<K> {
         }
     }
 
+    /// Move the blocks that `page` alone owns to where `blocks`, the page's edited outline,
+    /// holds them, with their new content. The edit must keep the page's block ids, so no
+    /// block changes owner.
+    pub fn move_page(&mut self, page: &K, blocks: &[Block]) {
+        for (id, start, content) in page_targets(blocks) {
+            if let Some(Some(target)) = self.targets.get_mut(&id)
+                && &target.page == page
+            {
+                target.start = start;
+                target.content = content;
+            }
+        }
+    }
+
     /// The block a UUID names, in any case; `None` when no single published block owns it.
     pub fn get(&self, id: &str) -> Option<&ReferenceTarget<K>> {
         self.targets.get(&uuid(id)?)?.as_ref()

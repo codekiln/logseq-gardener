@@ -11,8 +11,8 @@ The SDK's `PreviewSite`, which `preview_site` hands its caller once the garden i
 
 #### Scenario: Adding a block moves the page's anchors
 
-- **WHEN** another page links to a block of `pages/Apple.md` by its `id::`, and the new text adds a block above it and a block that links to `[[Banana]]`, a page with a file
-- **THEN** the answer matches the fresh preparation, including the block's new position and the anchors linked references open
+- **WHEN** `pages/Apple.md` holds a block with an `id::` that the page itself refers to, and the new text adds a block above it and a block that links to `[[Banana]]`, a page with a file
+- **THEN** the answer matches the fresh preparation, including the block's new position and the anchors linked references open, with and without search
 
 #### Scenario: A journal
 
@@ -30,11 +30,12 @@ The SDK's `PreviewSite`, which `preview_site` hands its caller once the garden i
 
 - `NotPrepared`: `source` is not a page or journal of the prepared site, such as a new file, a file hidden by `:hidden` in `logseq/config.edn`, or a file that shares its title with another and was left out.
 - `PageProperties`: the page's leading properties change, such as `title::`, `alias::`, `tags::` or `public::`, or whether the page holds `public:: false` anywhere.
-- `PageNames`: the text adds or removes a page name it writes, as a link, a tag, a page-valued property value or a property key whose page Logseq makes, and the name is not this page and resolves to neither a page with a file nor a namespace page.
+- `PageNames`: the text adds or removes a page name it writes, as a link, a tag, a page-valued property value or a property key whose page Logseq makes, and the name is not this page and resolves to neither a page with a file nor a namespace page; or the text changes how Logseq spells the page's own title, such as by reordering blocks that name the page in different letter case.
 - `BlockIds`: the page's `id::` values change, or the prepared page lost an `id::` that an earlier file holds.
+- `Transcluded`: a block that the page's Linked References or Unlinked References list shows blocks of this page, directly or through other pages, by an embed, or by a block reference to a block whose own lines the text changes.
 - `Queries`: the page as rendered from the new text shows a query, including the default journal queries on the build date's journal.
 - `Flashcards`: flashcards are on and the page's card blocks change.
-- `Plugins`: a build plugin placed rows or anchors on the page, or a build plugin runs an external command.
+- `Plugins`: a build plugin placed rows, anchors or metadata on the page, a first-party plugin would place anchors on the page as the new text writes it, or a build plugin runs an external command.
 
 Each case Logseq parity lists, as `.rulesync/rules/logseq-parity.md` names them, is covered as follows. Logseq 0.10.15 makes a page for every name a link, a tag or a page-valued property writes ([Logseq/Concept/Logical-Page](https://github.com/codekiln/logseq-encode-garden/blob/main/pages/Logseq___Concept___Logical-Page.md)), so a name that would make a page answers `PageNames`:
 
@@ -69,6 +70,31 @@ Each case Logseq parity lists, as `.rulesync/rules/logseq-parity.md` names them,
 
 - **WHEN** the new text removes an `id::` from a block
 - **THEN** `render_text` answers `PrepareAgain` with `BlockIds`
+
+#### Scenario: A block reference from a page the references leave out
+
+- **WHEN** `pages/Quotes.md` refers to a block of `pages/Apple.md` by its `id::` and does not link to `Apple`, and the new text changes that block
+- **THEN** `render_text` renders the page, and the answer matches the fresh preparation
+
+#### Scenario: A listed block that shows an unchanged block
+
+- **WHEN** `pages/Quotes.md` links to `[[Apple]]` in a block that refers to a block of `pages/Apple.md`, and the new text changes another block
+- **THEN** `render_text` renders the page, and the answer matches the fresh preparation
+
+#### Scenario: A listed block that shows the changed block
+
+- **WHEN** a block of `pages/Quotes.md` links to `[[Apple]]` and refers to the block of `pages/Apple.md` that the new text changes, or `pages/Board.md` embeds `[[Apple]]`
+- **THEN** `render_text` answers `PrepareAgain` with `Transcluded`
+
+#### Scenario: Reordering how the page names itself
+
+- **WHEN** `pages/Pear.md` holds `- one [[pear]]` and `- two [[PEAR]]`, and the new text swaps the two blocks
+- **THEN** `render_text` answers `PrepareAgain` with `PageNames`
+
+#### Scenario: An outline a first-party plugin starts to serve
+
+- **WHEN** the garden turns on `:podcast-episode`, and the new text of an episode page adds a recording and chapter headings
+- **THEN** `render_text` answers `PrepareAgain` with `Plugins`
 
 #### Scenario: A file the site did not prepare
 

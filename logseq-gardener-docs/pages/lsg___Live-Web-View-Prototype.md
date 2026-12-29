@@ -32,7 +32,15 @@ see-also:: [[lsg/Plugin-System-Analysis]], [[lsg/Ref/Plugin-Host-API]], [[lsg/Ho
 			  | Replace one page's text in the index, on each change `lsg lsp` receives | median 0.15 ms on the journal, 8.6 ms on the largest page |
 			  | Prepare the whole site: read every file and work out each page's links and references, which `lsg preview` does after every save before it can show a page | 4.6 s |
 			  | Render one page of a prepared site with `lsg`'s real renderer | 0.8 ms on the journal, 3.8 ms on the largest page |
-		- `lsg`'s real renderer is fast enough for every keystroke, but today it renders only from a site prepared from the files on disk. A live view needs it to render a page from the index's current text, which includes unsaved buffers. Until then, the fastest path through `lsg preview` is a save, a 4.6 s preparation and the page's once-a-second check for a new version.
+		- `lsg`'s real renderer is fast enough for every keystroke, but at the time of the prototype it rendered only from a site prepared from the files on disk. A live view needs it to render a page from the current text, which includes unsaved buffers, and the fastest path through `lsg preview` was a save, a 4.6 s preparation and the page's once-a-second check for a new version.
+		- ### Rendering one page from new text
+			- A prepared site can now render one of its pages from new text without preparing the site again, through `PreviewSite::render_text` in the SDK, which [Issue #1904 · Render one page from the index's current text without preparing the whole site](https://github.com/codekiln/logseq-gardener/issues/1904) added. `render_text` returns the page a fresh preparation with that text would serve. When the text changes something other pages depend on, such as the page's title or a link to a page the garden does not have yet, `render_text` returns `PrepareAgain` with the reason, and the garden must be prepared again.
+			- Timed on the same garden on 2026-12-29, typing one letter at the end of the page's last line, with the prototype's timing program:
+			- | Page | Prepare the site again | Render from the new text |
+			  | --- | --- | --- |
+			  | Journal page, 31 lines | 5.0 s | median 1.0 ms, 95th percentile 1.3 ms |
+			  | Largest page, 1,602 lines | 5.0 s | median 25 ms, 95th percentile 26 ms |
+			- Both renders matched a fresh preparation of the edited file. On the large page, the time goes to work that grows with the page: working out its own references, comparing the names it writes, parsing it and drawing it.
 	- ## What does the web view need from the host API?
 		- The [[lsg/Ref/Plugin-Host-API]] was built for a site that changes only when it is published again, and the live view changes on every keystroke:
 			- `onPageAdopted` fires when the reader moves to another page. A plugin in the live view also needs to hear when the page it is on changes, with the blocks that changed and a signal that ends listeners belonging to the old content.
@@ -40,6 +48,6 @@ see-also:: [[lsg/Plugin-System-Analysis]], [[lsg/Ref/Plugin-Host-API]], [[lsg/Ho
 			- A plugin and the host need a stable way to name a block, such as its source line or its `id::`. The prototype marks each block with its first line's number, which the edit request then names.
 			- A plugin that changes the page, as Logseq's `logseq.Editor` does, needs to ask the host for an edit and learn whether it landed, which the host knows from Neovim's next change.
 	- ## What comes next
-		- [Issue #1904 · Render one page from the index's current text without preparing the whole site](https://github.com/codekiln/logseq-gardener/issues/1904) comes first, because both the live view and a faster `lsg preview` need it.
+		- [Issue #1904 · Render one page from the index's current text without preparing the whole site](https://github.com/codekiln/logseq-gardener/issues/1904) came first, because both the live view and a faster `lsg preview` need it; the section above has its timings.
 		- [Issue #1905 · Serve a live web view from lsg lsp that stays in sync with Neovim](https://github.com/codekiln/logseq-gardener/issues/1905) builds the view inside `lsg lsp`, sends only changed blocks and confirms browser edits by Neovim's next change.
 		- [Issue #1906 · Add live page events and edits to the Plugin Host API](https://github.com/codekiln/logseq-gardener/issues/1906) adds what a site plugin needs to work in the live view.

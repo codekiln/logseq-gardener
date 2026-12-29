@@ -5,7 +5,7 @@ A live web view has to redraw the page you are editing after each keystroke, fro
 ## What Changes
 
 - The SDK's prepared preview site gains a way to render one of its pages from new text, such as an editor buffer that has not been saved, without preparing the site again. The answer is the HTML that preparing the garden with that text would serve for the page.
-- When the edit changes something that the prepared site or other pages depend on, such as the page's title, aliases, the pages it links to, its block ids, a query on the page, flashcards or a plugin's output for the page, the SDK says the garden must be prepared again and why, instead of rendering a page that would differ from publishing.
+- When the edit changes something that the prepared site or other pages depend on, such as the page's title or aliases, a link to a page the garden does not have, its block ids, a block in its references that shows its text, a query on the page, flashcards or a plugin's output for the page, the SDK says the garden must be prepared again and why, instead of rendering a page that would differ from publishing.
 - Tests compare the fast render with a fresh preparation of the edited garden, and the live web view prototype's timing program measures the speed-up on a copy of logseq-encode-garden.
 - `lsg build`, `lsg publish` and `lsg preview` keep their output and behaviour.
 

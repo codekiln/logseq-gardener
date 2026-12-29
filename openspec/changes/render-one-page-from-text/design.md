@@ -61,23 +61,27 @@ The render answers `PrepareAgain` when:
 | --- | --- | --- |
 | `NotPrepared` | `source` is not a page or journal of the prepared site | It has no route, or a new file makes a new page |
 | `PageProperties` | the page's leading properties change, or whether it holds `public:: false` anywhere | Title, aliases, tags, visibility, entity types and the first-party plugins all read them |
-| `PageNames` | the text adds or removes a written name, including a property key's page, that is not a page with a file or a namespace page other than this one | A new name makes a reference-only page; a removed one can remove it or change its spelling |
+| `PageNames` | the text adds or removes a written name, including a property key's page, that is not a page with a file or a namespace page other than this one, or changes how the page spells its own title | A new name makes a reference-only page; a removed one can remove it or change its spelling; Logseq spells a title as the page's own blocks name it |
 | `BlockIds` | the page's block ids change, or the prepared page lost a duplicated id | Block references and embeds elsewhere resolve through them |
+| `Transcluded` | a block listed in the page's references embeds the page or its blocks, or refers to a block whose own lines change, directly or through other pages | That block shows the page's old text, and the references keep each listed block's render for reuse |
 | `Queries` | the rendered page shows a query, including the default journal queries on today's journal | Query results include the page's own blocks as prepared |
 | `Flashcards` | flashcards are on and the page's card blocks change | The header shows the garden's count of due cards |
-| `Plugins` | a build plugin placed rows or anchors on the page, or a build plugin runs an external command | Plugin output was computed from the prepared text |
+| `Plugins` | a build plugin placed rows, anchors or metadata on the page, a first-party plugin's step run on the edited page alone places anchors, or a build plugin runs an external command | Plugin output was computed from the prepared text, and a first-party plugin chooses pages by their outline too |
 
-Each check compares the edited document with the prepared one, so typing inside a block, adding and removing blocks and linking to existing pages stay fast. A refused edit is correct but slow: the caller prepares the garden again, as `lsg preview` does after a save.
+Each check compares the edited document with the prepared one, so typing inside a block, adding and removing blocks and linking to existing pages stay fast. A block that the page's references do not list does not appear on the page, and a block reference shows only the referenced block's own lines. So the `Transcluded` check looks only at listed blocks, and at a block reference only when those lines change; on logseq-encode-garden this keeps the largest page fast, though a page its Linked References list quotes one of its blocks. A refused edit is correct but slow: the caller prepares the garden again, as `lsg preview` does after a save.
 
 ### Measure with the prototype's timing program
 
 The live web view prototype's `measure` program, outside the workspace, gains a `render_text` timing: it renders the journal and the largest page from their text with one letter added, as the prototype's keystroke test did, and reports the median and 95th percentile. It also checks the render against a fresh preparation of an edited copy, once per page. The numbers go on `lsg/Live-Web-View-Prototype`.
+
+On a copy of logseq-encode-garden, `render_text` met the 50 ms target on both pages and matched a fresh preparation of each; `lsg/Live-Web-View-Prototype` has the timings. On the large page the time goes to work that grows with the page: working out its own references for the anchors, comparing the names it writes, parsing it and drawing it.
 
 ## Risks / Trade-offs
 
 - [A dependency on the page's text that the checks miss gives a page that differs from publishing] → Tests render edits of each kind from a small garden and compare with a fresh preparation; the timing program compares real pages of logseq-encode-garden. A new dependency added to preparation later needs a check here, which a comment at the page body names.
 - [Edits that add a link to a new page are slow] → They are rarer than typing within a block, and the answer names the reason so #1905 can prepare in the background.
 - [Copying the garden's block targets on each keystroke costs time on a page with ids] → Measured on logseq-encode-garden; the copy is made only for pages that hold ids.
+- [The highlighter keeps every code block it has drawn, so a live view that redraws a code block on each keystroke grows that store] → The store grows the same way in `lsg preview` today; #1905 decides whether the live view needs a limit.
 
 ## Migration Plan
 
