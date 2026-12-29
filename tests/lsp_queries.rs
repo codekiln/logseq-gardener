@@ -516,10 +516,7 @@ fn each_query_gets_its_results_under_it_grouped_by_page() {
     // A Datalog query over blocks shows its blocks as a simple query does.
     assert_eq!(found[8].2, found[7].2);
     for failed in &found[9..11] {
-        assert!(
-            failed.2[0].0.starts_with("┃ Query failed: "),
-            "{failed:?}"
-        );
+        assert!(failed.2[0].0.starts_with("┃ Query failed: "), "{failed:?}");
     }
     assert_eq!(
         found[11].2,
