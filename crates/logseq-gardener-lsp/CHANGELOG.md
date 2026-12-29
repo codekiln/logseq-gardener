@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.207](https://github.com/codekiln/logseq-gardener/compare/v0.0.206...v0.0.207) - 2026-12-29
+
+### Added
+
+- *(nvim)* show a page embed's title and blocks in place (#1205) (#1699)
+
+## [0.0.206](https://github.com/codekiln/logseq-gardener/compare/v0.0.205...v0.0.206) - 2026-12-29
+
+### Added
+
+- read pages and journals from the folders config.edn names (#1663)
+
 ## [0.0.205](https://github.com/codekiln/logseq-gardener/compare/v0.0.204...v0.0.205) - 2026-12-29
 
 ### Added
