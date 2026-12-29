@@ -1,39 +1,57 @@
 tags:: [[Diataxis/Explanation]]
 see-also:: [[lsg/Ref/Logseq-Desktop-in-Neovim]], [[lsg/LazyVim-Logseq-Book-Plan]]
 
-- # Plan for a Screen Agent's Parity Check
-	- An agent that sees a computer's screen and uses its mouse and keyboard can use Logseq Desktop and LazyVim side by side, as a person does, which no other agent working on `lsg` can. This plan spends an hour of such an agent on one feature area at a time from [[lsg/Ref/Logseq-Desktop-in-Neovim]], and turns the differences it finds into issues. The agent it plans for is Skydive, in ChatGPT's desktop app. The reasons for this plan are in [Issue #1667 · Plan how to spend a weekly hour of a ChatGPT agent on lsg](https://github.com/codekiln/logseq-gardener/issues/1667).
+- # Compare Logseq and LazyVim with Skydive
+	- The AI agents that work on `lsg` read Logseq's source code and drive LazyVim through tmux. They check LazyVim by looking for text they expect, and none of them can see Logseq Desktop. So they miss what a person notices at a glance. In lesson 04 of the book, folded flashcards were drawn as `o │ o you open…`, with markers over the text, and no agent reported it until codekiln saw it ([Issue #1689 · Folded blocks look garbled: the fold line drops the tab indent, so markers draw over its text](https://github.com/codekiln/logseq-gardener/issues/1689), since fixed).
+	- Skydive, an agent in ChatGPT's desktop app, sees the screen and uses the mouse and keyboard, as a person does. This plan has Skydive spend an hour on one feature area at a time: do each action in Logseq Desktop and in LazyVim side by side, report each difference and anything on screen that looks wrong or is hard to read, and open one GitHub issue with that report. An AI agent working on `lsg` then turns the report into issues. codekiln sets up each session and copies nothing. The reasons for spending Skydive's hour on `lsg` are in [Issue #1667 · Plan how to spend a weekly hour of a ChatGPT agent on lsg](https://github.com/codekiln/logseq-gardener/issues/1667).
 	- ## Skydive's free hour ends on 2 January 2027
-		- ChatGPT Plus includes Skydive free, for up to 60 minutes a week at Default speed, only until 10 a.m. Pacific time on 2 January 2027. After that, Plus loses Skydive, even with minutes left ([Skydive holiday promo](https://help.openai.com/en/articles/20001753-skydive-holiday-promo)).
-		- Your free hour comes back seven days after your current week began, and your first week began when you first used Skydive. If your hour comes back before 10 a.m. Pacific time on 2 January 2027, you have time for two sessions; otherwise, for one.
-		- Run the links and pages session before the promo ends, and the journals session if your hour comes back in time. After the promo, ChatGPT Pro includes Skydive, and beyond Pro's allowance Skydive uses credits ([Skydive setup guide](https://help.openai.com/en/articles/20001745)). Whether to pay for more sessions is codekiln's call; the issues the sessions file are the evidence for it.
-	- ## What Skydive can reach
-		- Skydive works in the ChatGPT desktop app on macOS 26 or later or on Windows. It sees the screen and, with permission, uses the mouse and keyboard ([Skydive setup guide](https://help.openai.com/en/articles/20001745)). Its minutes run while it listens or acts.
-		- It can use Logseq Desktop 0.10.15, the version `lsg` matches, and a terminal running LazyVim with `lsg`'s plugin, at the same time. The other agents that work on `lsg` read Logseq's source and drive LazyVim through tmux; none of them can see Logseq Desktop.
-		- It doesn't file issues: signing it in to GitHub as codekiln would let it act in their name. It writes its findings as a reply in the ChatGPT app, and an agent working on `lsg` files them, as "File the findings" below says.
+		- ChatGPT Plus includes Skydive free, for up to an hour a week at Default speed, only until 10 a.m. Pacific time on 2 January 2027. After that, Plus loses Skydive, even with minutes left ([Skydive holiday promo](https://help.openai.com/en/articles/20001753-skydive-holiday-promo)).
+		- The free hour comes back seven days after the current week began, and the first week began when codekiln first used Skydive. If the hour comes back before 10 a.m. Pacific time on 2 January 2027, there is time for two sessions; otherwise, for one.
+		- After the promo, ChatGPT Pro includes Skydive, and beyond Pro's allowance Skydive uses credits ([Using Skydive on Mac and Windows](https://help.openai.com/en/articles/20001745)). Whether to pay for more sessions is codekiln's call, and the report issues are the evidence for it.
+	- ## What Skydive can do
+		- These facts come from OpenAI's help pages, [Using Skydive on Mac and Windows](https://help.openai.com/en/articles/20001745) and [Skydive holiday promo](https://help.openai.com/en/articles/20001753-skydive-holiday-promo).
+		- Skydive runs in the ChatGPT desktop app on Windows, or on a Mac with macOS 26 or later.
+		- With permission, Skydive sees what is on the screen and clicks and types with its own pointer in an app on the computer. On a Mac, seeing the screen and clicking and typing are separate permissions.
+		- Skydive takes a typed request; speaking is optional.
+		- Its minutes count from when codekiln types the request or Skydive starts listening, and keep counting while it listens, even when nobody speaks.
+		- The first time Skydive has used half of the week's allowance, it pauses the task, stops listening and asks whether to go on.
+		- The help page asks you to watch what Skydive does, especially before it sends a message or shares something sensitive. Pressing Stop, or Esc twice on a Mac, ends a task.
+		- The help pages name no browser. Chrome is an app on the computer, so Skydive can use GitHub in Chrome, where codekiln is signed in, and open an issue as codekiln.
+	- ## What this plan has Skydive do, and why
+		- These are the plan's choices, not limits of Skydive. Each comes with its reason.
+		- | Choice | Reason |
+		  | --- | --- |
+		  | Work on a fresh clone of this repository, with its `logseq-gardener-docs` folder as the graph. | The docs graph has links, namespaces, aliases and journals, so it shows every feature an area covers. Skydive may edit it freely, and never sees codekiln's own garden. |
+		  | Check one feature area per session. | An hour is enough to try each action of one area in both apps, and the area's page lists the actions and the LazyVim keys for them. |
+		  | Report anything on screen that looks wrong or hard to read, in either app. | The other agents look for text they expect, so they missed the garbled fold lines in [Issue #1689](https://github.com/codekiln/logseq-gardener/issues/1689). A person, or Skydive, sees them at once. |
+		  | Use only Logseq Desktop and LazyVim until the report is written. | The minutes go to comparing the apps, not to other windows. |
+		  | Then open one issue in Chrome, on github.com/codekiln/logseq-gardener only, with the whole report. | The findings land on GitHub, where every agent working on `lsg` can read them and the history keeps them, and codekiln copies nothing from the ChatGPT app. |
+		  | Open one report issue, not one issue per difference, and leave out the search for duplicates. | Searching for duplicates takes many minutes in a browser. An AI agent does it from the command line at no cost to Skydive's hour. |
+		  | Start the issue's text with `AI (skydive): `. | codekiln's rule for AI posts from their account asks for it, so people and scripts can tell the issue from one codekiln wrote. |
+		  | Don't ask questions and don't narrate. | Skydive's minutes run while it listens or acts. |
 	- ## What each session checks
-		- Each session takes one feature area. Skydive does each everyday action of the area in Logseq, does the same in LazyVim with the key the area's page names, and reports each difference. Sessions take the areas in this order, which follows [[lsg/Ref/Logseq-Desktop-in-Neovim]]:
+		- Sessions take the areas in this order:
 		- | Area | Why it comes here |
 		  | --- | --- |
 		  | [[lsg/Ref/Logseq-Desktop-in-Neovim/Links-and-Pages]] | Links are what codekiln does most in their journals, and the area is marked Partly. |
+		  | The newest lesson of [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]] | The book comes first in [Standing priorities](https://github.com/codekiln/logseq-gardener/blob/main/.claude/rules/priorities.md). Skydive follows the lesson's main path as a reader does and reports what looks wrong. [Issue #1689](https://github.com/codekiln/logseq-gardener/issues/1689) was this kind of problem, in a lesson the other agents had checked. |
 		  | [[lsg/Ref/Logseq-Desktop-in-Neovim/Journals]] | The area is marked Partly, and the Journals view is the subject of open issues such as [Issue #1393 · Show recent journals one after another, as Logseq's Journals view does](https://github.com/codekiln/logseq-gardener/issues/1393). |
 		  | [[lsg/Ref/Logseq-Desktop-in-Neovim/Tasks]], then [[lsg/Ref/Logseq-Desktop-in-Neovim/Properties]] | Both are marked Partly and are the next most used. |
 		  | The right sidebar | Its page is still to come. Skydive's list of what the sidebar does, with what LazyVim does for each, becomes the draft of that page. |
-		  | A lesson of [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]] | The book comes first in [Standing priorities](https://github.com/codekiln/logseq-gardener/blob/main/.claude/rules/priorities.md), but a lesson needs only LazyVim, which other agents already check through tmux. Skydive's view of Logseq Desktop matters more. |
 	- ## Set up and run a session
-		- Once, on a computer that runs Skydive, install Logseq Desktop 0.10.15, and LazyVim with `lsg`'s plugin as [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]] says. Clone [codekiln/logseq-gardener](https://github.com/codekiln/logseq-gardener) to a new folder. Its `logseq-gardener-docs` folder is the practice graph: it has links, namespaces, aliases and journals, and Skydive never sees your own garden. Open `logseq-gardener-docs` in Logseq Desktop with Add a graph.
+		- Once, on a computer that runs Skydive, install Logseq Desktop 0.10.15, the version `lsg` matches, and LazyVim with `lsg`'s plugin as [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]] says. Clone [codekiln/logseq-gardener](https://github.com/codekiln/logseq-gardener) to a new folder, and open its `logseq-gardener-docs` folder in Logseq Desktop with Add a graph.
 		- Each session, set up before you start Skydive, because its minutes run while it listens or acts:
 		- 1. In the clone, throw away the last session's edits and get the newest pages with `git checkout -- . && git clean -fd && git pull`.
-		  2. Open the practice graph in Logseq Desktop, and open the same folder in LazyVim in a terminal beside it.
-		  3. Set Skydive to Default speed, paste the prompt below as text, and let it act. Typing uses fewer minutes than speaking.
-		  4. Stay near the computer: about halfway through the hour, Skydive pauses and asks whether to go on. Answer yes.
-		  5. Copy Skydive's report from the ChatGPT app and send it to an agent session working on `lsg` with: "File these Skydive findings as lsg/Plan/Screen-Agent-Parity-Check says."
-		- These are the only steps codekiln does by hand. The agent that files the findings also writes the next area's prompt here.
+		  2. Open the graph in Logseq Desktop, and open the same folder in LazyVim in a terminal beside it.
+		  3. Open Chrome, signed in to GitHub, on the repository's [new issue form](https://github.com/codekiln/logseq-gardener/issues/new), and leave it behind the other two windows.
+		  4. Set Skydive to Default speed, paste the prompt below as text, and let it act. Typing uses fewer minutes than speaking.
+		  5. Stay near the computer. About halfway through the hour, Skydive pauses and asks whether to go on: answer yes. At the end, watch it open the issue.
+		- An AI agent working on `lsg` takes the issue from there, as "Turn a report issue into parity issues" below says.
 	- ## The prompt for links and pages
 		- ```text
-		  You are checking where LazyVim with the lsg plugin differs from Logseq Desktop. On the screen are Logseq Desktop showing a graph, and a terminal running LazyVim on the same folder. Use only these two windows. Do not open a browser, a chat or email app, or any other app, and do not send anything anywhere. Both windows show a throwaway copy, so you may edit pages in it.
+		  You are checking where LazyVim with the lsg plugin differs from Logseq Desktop, and anything on screen that looks wrong. On the screen are Logseq Desktop showing a graph, a terminal running LazyVim on the same folder, and Chrome behind them. Until you write the report, use only Logseq and LazyVim. Both show a throwaway copy, so you may edit pages in it.
 		  
-		  Do not ask me questions and do not wait for me. Act without narrating. After about 45 minutes, stop and write the report.
+		  Do not ask me questions and do not wait for me. Act without narrating. After about 45 minutes, stop, write the report and file it as the last step says.
 		  
 		  How to type in LazyVim: press Esc before each key below. To type text, press i, type, then press Esc. To put the cursor on a link, don't click it, because a click opens it: press ]r until the link is selected, or move with the arrow keys. \ is the backslash key, <Space> is the space bar, K is Shift-k, and Ctrl-o goes back. In a list that pops up, Enter opens the selected line and Esc closes the list. After a command that starts with :, press Enter. When Logseq has changed a file that LazyVim shows, type :e! and press Enter.
 		  
@@ -52,7 +70,11 @@ see-also:: [[lsg/Ref/Logseq-Desktop-in-Neovim]], [[lsg/LazyVim-Logseq-Book-Plan]
 		  
 		  Then try anything else you would do with links and pages in Logseq, and do the same in LazyVim.
 		  
-		  Report in this form, one block per difference, most important first:
+		  All the time, in both apps, watch for anything that looks wrong or is hard to read: text drawn over other text, borders or columns that don't line up, garbled fold lines, colours that hide text, a menu or popup cut off. For example, LazyVim once drew a folded block as "o │ o you open…", with markers over its text.
+		  
+		  Write the report in this form, most important first:
+		  
+		  AI (skydive): Compared Logseq Desktop and LazyVim on links and pages.
 		  
 		  ## <one-line summary of the difference>
 		  - Action: <what you did>
@@ -60,15 +82,32 @@ see-also:: [[lsg/Ref/Logseq-Desktop-in-Neovim]], [[lsg/LazyVim-Logseq-Book-Plan]
 		  - LazyVim: <keys you typed, and what LazyVim showed or did>
 		  - Page: <the page you tried it on>
 		  
-		  After the differences, list the rows where LazyVim did the same as Logseq, and the rows you could not try, each with the reason.
+		  ## Looks wrong: <one-line summary>
+		  - App: <Logseq or LazyVim>
+		  - Where: <the page, and the part of the screen>
+		  - Seen: <what was on screen>
+		  - Expected: <what you expected to see>
+		  
+		  After those findings, list the rows where LazyVim did the same as Logseq, and the rows you could not try, each with the reason.
+		  
+		  Last step: switch to Chrome, which shows the new issue form of github.com/codekiln/logseq-gardener. Give the issue the title "Skydive report: links and pages, <today's date>", paste the whole report as its description, add the label parity if the form lets you, and submit it. Do this once. Do not visit any other page or site, and do not comment on or change anything else on GitHub.
 		  ```
-	- ## File the findings
-		- An AI agent working on `lsg` files the report as issues. For each difference in the report:
-		- 1. Look for the difference in the Gaps and plans table of the area's page, and search issues with `gh issue list --state all --search '<words from the summary>'`.
-		  2. When an issue covers it, comment with what the report shows that the issue doesn't, or add nothing.
+	- ## Turn a report issue into parity issues
+		- An AI agent working on `lsg` takes each issue whose title starts with "Skydive report". For each finding in the report:
+		- 1. Look for the problem in the Gaps and plans table of the area's page, and search issues with `gh issue list --state all --search '<words from the summary>'`.
+		  2. When an issue covers it, comment on that issue with what the report shows that the issue doesn't, or add nothing.
 		  3. When a row of the Gaps and plans table marks it Not planned, leave it.
-		  4. Otherwise, check it in the practice graph with `mise run nvim:try --garden <path>`, and open an issue labelled `parity`, named the way the parity issues are, such as "Show how many places reference a block on the block, as Logseq does". Say in the issue that a screen agent found it, and add a row for it to the area page's Gaps and plans table.
-		- In the same pull request, the agent adds a row to Sessions below with the date, the area and the issues filed, and replaces the prompt above with one for the next area, built from that area's page.
+		  4. Otherwise, try it in the graph with `mise run nvim:try --garden <path>`, and open an issue named the way the parity issues are, such as "Show how many places reference a block on the block, as Logseq does". Label a difference from Logseq `parity`, and add a row for it to the area page's Gaps and plans table. Label a problem that looks wrong `bug`. Say in the issue that Skydive found it, and link the report issue.
+		- Then comment on the report issue with a link to each issue opened or updated, and close it. In a pull request, add a row to Sessions below, and replace the prompt above with one for the next area, built from that area's page.
+	- ## Feedback on this plan
+		- codekiln's comments on this plan, each with the change that answers it. All are on [Issue #1686 · Screen agent plan: keep Skydive's findings on GitHub, not in a chat window](https://github.com/codekiln/logseq-gardener/issues/1686).
+		- | Date | codekiln wrote | What changed |
+		  | --- | --- | --- |
+		  | 2026-12-28 | On the line saying Skydive doesn't file issues: "i'm having a hard time understanding thi[s]" | "What Skydive can do" says Skydive can use GitHub in Chrome, and the plan has it open the report issue. |
+		  | 2026-12-28 | On leaving the findings in the ChatGPT app: "why would we want to persist this information NOT in source control" | Skydive files its report as a GitHub issue, and codekiln copies nothing. |
+		  | 2026-12-28 | "update the plan to clearly and simply disambiguate skydive's capabilities from what the plan is hypothetically proposing" | "What Skydive can do" holds only facts from OpenAI's help pages, and "What this plan has Skydive do, and why" holds the choices with their reasons. |
+		  | 2026-12-28 | "'A Screen Agent's Parity Check' is basically cardboard in terms of meaning" | The page is now called Compare Logseq and LazyVim with Skydive. |
+		  | 2026-12-28 | On garbled fold lines in lesson 04: "this is an example of the kind of thing I think skydive might detect" | The prompt asks Skydive to report anything that looks wrong or is hard to read, and a lesson session now comes second. |
 	- ## Sessions
-		- | Date | Area | Issues filed |
+		- | Date | Area | Report issue |
 		  | --- | --- | --- |
