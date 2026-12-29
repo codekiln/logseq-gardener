@@ -1473,7 +1473,7 @@ The index SHALL keep the references a query reads between queries. Before a quer
 
 ### Requirement: Evaluate the query block at an offset
 
-The index SHALL find the `#+BEGIN_QUERY` block that holds an offset, from the start of the line that holds `#+BEGIN_QUERY` to the end of `#+END_QUERY`, in any letter case, where the line holds only a bullet or indentation before `#+BEGIN_QUERY`. It SHALL read the map between the two lines. A simple `:query` SHALL be evaluated as a `{{query …}}` is, keeping blocks whose parent block matches when the map sets `:remove-block-children? false`. A Datalog `:query` SHALL run over every titled document, with its `:result-transform` and without its `:view`, and answer with the start of each page's file.
+The index SHALL find the `#+BEGIN_QUERY` block that holds an offset, from the start of the line that holds `#+BEGIN_QUERY` to the end of `#+END_QUERY`, in any letter case, where the line holds only a bullet or indentation before `#+BEGIN_QUERY`. It SHALL read the map between the two lines. A simple `:query` SHALL be evaluated as a `{{query …}}` is, keeping blocks whose parent block matches when the map sets `:remove-block-children? false`. A Datalog `:query` SHALL run over every page with a file and every page a block names that has no file, and over the blocks of each page with a file, as `garden-advanced-queries` defines, with its `:inputs` and `:result-transform` and without its `:view`, with the query's block as its own block and the query's page as `:query-page`. A query over pages SHALL answer with the start of each page's file, and a query over blocks with each block's first line, from its bullet to the line's end.
 
 #### Scenario: A simple query in a map
 
@@ -1489,6 +1489,11 @@ The index SHALL find the `#+BEGIN_QUERY` block that holds an offset, from the st
 
 - **WHEN** the map's `:query` matches pages whose `type` property holds `Category`, and the map has a `:view`
 - **THEN** the answer is the start of `pages/Fruit.md` and of `pages/Recipes.md`
+
+#### Scenario: A Datalog query over blocks
+
+- **WHEN** the map's `:query` is `[:find (pull ?b [*]) :where [?b :block/marker "TODO"]]` and `pages/Work.md` holds `- TODO Write`
+- **THEN** the answer holds the first line of `- TODO Write` in `pages/Work.md`
 
 #### Scenario: A block without its end line
 
@@ -2040,18 +2045,15 @@ Logseq 0.10.15 shows, below today's journal, each map under `:default-queries {:
 
 The index SHALL answer, for a day, with each journal default query of the garden in config order, each with its title and its outcome: the blocks or pages it matches, or the reason `lsg` can't run it. A garden with no `logseq/config.edn` SHALL get the two queries of Logseq's template; a config with no `:default-queries`, or none under `:journals`, SHALL get none. The title SHALL be the `:title` string, or the text of a `:title` element, as written, emoji included.
 
-A query SHALL run this way:
+A query SHALL run this way, with the day as today:
 
-- A map whose `:query`, `:inputs` and `:result-transform` match the template's NOW or NEXT, ignoring whitespace, SHALL run as that list:
-  - NOW SHALL hold each block marked `NOW` or `DOING` on a journal from 14 days before the day through the day itself, sorted by priority: `[#A]`, then `[#B]`, then `[#C]`, then blocks with no priority.
-  - NEXT SHALL hold each block marked `NOW`, `LATER` or `TODO` on a journal after the day and before the day 7 days after it, the six days that follow the day.
-- A simple query, a `:query` string or list, SHALL run with the evaluator `{{query}}` uses, with the day as today, leaving out a block whose parent matches unless the map sets `:remove-block-children? false`.
-- A Datalog `:query` in the subset over pages SHALL run as a `#+BEGIN_QUERY` block's does, and match pages.
+- A simple query, a `:query` string or list, SHALL run with the evaluator `{{query}}` uses, leaving out a block whose parent matches unless the map sets `:remove-block-children? false`.
+- A Datalog `:query` in the subset SHALL run as a `#+BEGIN_QUERY` block's does, over pages or blocks, with no own block and no query page. Logseq's NOW and NEXT run this way.
 - Any other query SHALL give the reason it can't run: the query form `lsg` doesn't support yet, or the read error.
 
-For NOW and NEXT, a block counts as on a journal when its file is in `journals/` and its name is a date in the garden's `:journal/file-name-format`. A block's marker SHALL be read as Logseq reads it: the first word of its first line, after a heading's `#` marks. A block whose parent is in the same list SHALL be left out, as Logseq shows it inside its parent ([`tree.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/modules/outliner/tree.cljs#L102-L107)). Each listed block SHALL appear once, with its file, the place of its bullet's `-` and its first line's text after the bullet. Blocks SHALL come in path order and then source order, before NOW's sort by priority, which keeps that order among blocks of one priority.
+Each listed block SHALL appear once, with its file, the place of its bullet's `-` and its first line's text after the bullet.
 
-The queries are about blocks and the pages a query matches, not about which page a name names, so the page cases of the Logseq parity rule apply only through the simple query evaluator, whose own requirements cover them.
+The queries are about blocks and the pages a query matches, not about which page a name names, so the page cases of the Logseq parity rule apply only through the evaluators, whose own requirements cover them.
 
 #### Scenario: Tasks in progress over the last two weeks
 
@@ -2080,11 +2082,15 @@ The queries are about blocks and the pages a query matches, not about which page
 
 #### Scenario: A Datalog query over blocks that is not the template's
 
-- **WHEN** the config's `:default-queries` holds a map titled `Doing` whose `:query` is `[:find (pull ?b [*]) :where [?b :block/marker "DOING"]]`
-- **THEN** the index answers with a query titled `Doing` whose outcome is a reason that names the form `lsg` can't run yet
+- **WHEN** the config's `:default-queries` holds a map titled `Doing` whose `:query` is `[:find (pull ?b [*]) :where [?b :block/marker "DOING"]]` and `pages/Work.md` holds `- DOING Review`
+- **THEN** the index answers with a query titled `Doing` that holds `DOING Review`
+
+#### Scenario: A query lsg can't run yet
+
+- **WHEN** the config's `:default-queries` holds a map titled `Open` whose `:query` uses `(or …)`
+- **THEN** the index answers with a query titled `Open` whose outcome is a reason that names `or`
 
 #### Scenario: A config without default queries
 
 - **WHEN** `logseq/config.edn` holds `{:journal/page-title-format "yyyy-MM-dd"}` and today's journal holds `- NOW Draft`
 - **THEN** the index answers with no queries
-
