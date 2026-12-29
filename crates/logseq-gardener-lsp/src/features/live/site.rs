@@ -1,0 +1,427 @@
+//! The live view's site thread: it prepares the garden as `lsg preview` does, answers the
+//! connection threads' requests, renders each page a browser shows from its buffer's text,
+//! and sends each browser what changed.
+
+use std::collections::{BTreeSet, HashMap};
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
+use std::time::{Duration, Instant};
+
+use logseq_gardener_sdk::garden_settings::GardenSettings;
+use logseq_gardener_sdk::publishing::NamespaceSelection;
+use logseq_gardener_sdk::site::serving::{content_type, local_options};
+use logseq_gardener_sdk::site::{Answer, PreviewSite, preview_site};
+use serde_json::{Value, json};
+
+use super::page::Main;
+
+/// How long the garden must be quiet after a change on disk before it is prepared again, as
+/// `lsg preview` waits.
+const QUIET: Duration = Duration::from_millis(150);
+
+/// What the site thread hears.
+pub(crate) enum ToSite {
+    /// A route a browser asks for, answered with the bytes to send.
+    Get(String, Sender<Option<Answer>>),
+    /// The route of a source file, or why it has none.
+    Open(PathBuf, Sender<Result<String, String>>),
+    /// The text and version of an open buffer, by its path in the garden.
+    Snapshot {
+        path: PathBuf,
+        text: String,
+        version: i32,
+    },
+    /// The buffer of a file closed; its page shows the file again.
+    Closed(PathBuf),
+    /// A file of the garden changed on disk.
+    Changed,
+    /// A browser that shows the page at `route`, drawn as render `serial`, waits for updates.
+    Subscribe {
+        route: String,
+        serial: u64,
+        events: Sender<String>,
+    },
+}
+
+/// What a browser was last sent for a page.
+struct Shown {
+    main: Main,
+    /// Counts the renders of the page, so a browser can tell whether it missed one.
+    serial: u64,
+    /// The buffer's version the page was drawn from; `None` when it shows the file.
+    version: Option<i32>,
+    /// Why the newest text is not drawn, until a render succeeds.
+    waiting: Option<String>,
+}
+
+/// What the thread keeps between preparations.
+struct State {
+    token: String,
+    snapshots: HashMap<PathBuf, (String, i32)>,
+    subscribers: Vec<(String, Sender<String>)>,
+    shown: HashMap<String, Shown>,
+    serial: u64,
+}
+
+/// Prepare the garden at `root` and answer `events` until every sender is gone.
+pub(crate) fn run(root: &Path, token: String, events: &Receiver<ToSite>) {
+    let mut state = State {
+        token,
+        snapshots: HashMap::new(),
+        subscribers: Vec::new(),
+        shown: HashMap::new(),
+        serial: 0,
+    };
+    let mut left_out: BTreeSet<String> = BTreeSet::new();
+    loop {
+        let started = Instant::now();
+        let (settings, _) = GardenSettings::read(root);
+        let excluded: Vec<&str> = left_out.iter().map(String::as_str).collect();
+        let Ok(selection) = NamespaceSelection::new(&[], &excluded) else {
+            return;
+        };
+        let selection = selection.including_all();
+        let options = logseq_gardener_sdk::site::SiteOptions {
+            source_anchors: true,
+            ..local_options()
+        };
+        let mut changed = false;
+        let result = preview_site(
+            root,
+            settings.filename_format,
+            &selection,
+            &options,
+            &mut |site| {
+                eprintln!(
+                    "lsg lsp: the live view prepared {} pages in {} ms",
+                    site.report().pages,
+                    started.elapsed().as_millis()
+                );
+                // Each browser gets its page as the new preparation draws it.
+                let routes: BTreeSet<String> = state
+                    .subscribers
+                    .iter()
+                    .map(|(route, _)| route.clone())
+                    .collect();
+                for route in routes {
+                    state.redraw(site, &route);
+                }
+                changed = state.answer(site, events);
+            },
+        );
+        match result {
+            Ok(_) if changed => {}
+            Ok(_) => return,
+            Err(error) => match clashing_title(&error) {
+                Some(title) if left_out.insert(title.clone()) => {
+                    eprintln!("lsg lsp: the live view left out {title}: {error}");
+                }
+                _ => {
+                    eprintln!("lsg lsp: the live view cannot prepare the garden: {error}");
+                    state.fail(&format!("cannot prepare the garden: {error}"));
+                    // Wait for the next change on disk, then try again.
+                    loop {
+                        match events.recv() {
+                            Ok(ToSite::Changed) => break,
+                            Ok(other) => state.keep(other),
+                            Err(_) => return,
+                        }
+                    }
+                }
+            },
+        }
+    }
+}
+
+fn clashing_title(error: &logseq_gardener_sdk::site::SiteError) -> Option<String> {
+    use logseq_gardener_sdk::page_urls::PageUrlError;
+    use logseq_gardener_sdk::site::SiteError;
+    match error {
+        SiteError::Collision { title } => Some(title.clone()),
+        SiteError::PageUrl(PageUrlError::Collision { second, .. }) => Some(second.clone()),
+        SiteError::PageUrl(PageUrlError::Reserved { title, .. }) => Some(title.clone()),
+        _ => None,
+    }
+}
+
+impl State {
+    /// Keep what an event says while no preparation can answer it.
+    fn keep(&mut self, event: ToSite) {
+        match event {
+            ToSite::Snapshot {
+                path,
+                text,
+                version,
+            } => {
+                self.snapshots.insert(path, (text, version));
+            }
+            ToSite::Closed(path) => {
+                self.snapshots.remove(&path);
+            }
+            ToSite::Subscribe { route, events, .. } => self.subscribers.push((route, events)),
+            ToSite::Get(_, reply) => {
+                let _ = reply.send(None);
+            }
+            ToSite::Open(_, reply) => {
+                let _ = reply.send(Err("the live view cannot prepare the garden".to_owned()));
+            }
+            ToSite::Changed => {}
+        }
+    }
+
+    /// Tell every browser that the garden cannot be prepared.
+    fn fail(&mut self, reason: &str) {
+        let message = json!({ "wait": reason }).to_string();
+        self.subscribers
+            .retain(|(_, events)| events.send(message.clone()).is_ok());
+    }
+
+    /// Answer events until a file changes on disk and the garden has been quiet for
+    /// [`QUIET`]. Returns `false` when every sender is gone.
+    fn answer(&mut self, site: &mut PreviewSite<'_>, events: &Receiver<ToSite>) -> bool {
+        let mut changed_at: Option<Instant> = None;
+        loop {
+            let event = match changed_at {
+                Some(at) => match events.recv_timeout(QUIET.saturating_sub(at.elapsed())) {
+                    Ok(event) => event,
+                    Err(RecvTimeoutError::Timeout) => return true,
+                    Err(RecvTimeoutError::Disconnected) => return false,
+                },
+                None => match events.recv() {
+                    Ok(event) => event,
+                    Err(_) => return false,
+                },
+            };
+            // Take every event already waiting, so a burst of changes renders each page once.
+            let mut batch = vec![event];
+            batch.extend(events.try_iter());
+            let mut redraw: BTreeSet<PathBuf> = BTreeSet::new();
+            for event in batch {
+                match event {
+                    ToSite::Changed => changed_at = Some(Instant::now()),
+                    ToSite::Snapshot {
+                        path,
+                        text,
+                        version,
+                    } => {
+                        self.snapshots.insert(path.clone(), (text, version));
+                        redraw.insert(path);
+                    }
+                    ToSite::Closed(path) => {
+                        self.snapshots.remove(&path);
+                        redraw.insert(path);
+                    }
+                    ToSite::Get(route, reply) => {
+                        let _ = reply.send(self.get(site, &route));
+                    }
+                    ToSite::Open(source, reply) => {
+                        let answer = match site.route(&source) {
+                            Some(route) => Ok(route.to_owned()),
+                            None => Err(site.notice(&source).map_or_else(
+                                || {
+                                    format!(
+                                        "{} is not a page of this garden that lsg publishes.",
+                                        source.display()
+                                    )
+                                },
+                                |notice| format!("{}: {notice}.", source.display()),
+                            )),
+                        };
+                        let _ = reply.send(answer);
+                    }
+                    ToSite::Subscribe {
+                        route,
+                        serial,
+                        events,
+                    } => {
+                        // A browser that missed a render gets its page whole.
+                        let missed = self
+                            .shown
+                            .get(&route)
+                            .is_none_or(|shown| shown.serial != serial);
+                        if missed {
+                            self.shown.remove(&route);
+                            self.subscribers.push((route.clone(), events));
+                            self.redraw(site, &route);
+                        } else {
+                            self.subscribers.push((route, events));
+                        }
+                    }
+                }
+            }
+            for path in redraw {
+                if let Some(route) = site.route(&path).map(str::to_owned)
+                    && self.subscribers.iter().any(|(shown, _)| *shown == route)
+                {
+                    self.redraw(site, &route);
+                }
+            }
+        }
+    }
+
+    /// The source path of the open buffer whose page is at `route`.
+    fn source_of(&self, site: &PreviewSite<'_>, route: &str) -> Option<PathBuf> {
+        self.snapshots
+            .keys()
+            .find(|path| site.route(path) == Some(route))
+            .cloned()
+    }
+
+    /// Render the page at `route`: from its buffer when one is open, else from the prepared
+    /// site. Returns the whole page, the cut `<main>`, the version and why the buffer's text
+    /// is not drawn.
+    fn render(
+        &mut self,
+        site: &mut PreviewSite<'_>,
+        route: &str,
+    ) -> Option<(String, Main, Option<i32>, Option<String>)> {
+        if let Some(path) = self.source_of(site, route) {
+            let (text, version) = self.snapshots[&path].clone();
+            match site.render_text(&path, &text) {
+                Ok(bytes) => {
+                    let html = String::from_utf8_lossy(&bytes).into_owned();
+                    let main = Main::of_page(&html, Some(&text))?;
+                    return Some((html, main, Some(version), None));
+                }
+                Err(reason) => {
+                    let html = String::from_utf8_lossy(&site.get(route)?).into_owned();
+                    let main = Main::of_page(&html, None)?;
+                    let waiting = format!("This change shows after you save the page: {reason}.");
+                    return Some((html, main, None, Some(waiting)));
+                }
+            }
+        }
+        let html = String::from_utf8_lossy(&site.get(route)?).into_owned();
+        let main = Main::of_page(&html, None)?;
+        Some((html, main, None, None))
+    }
+
+    /// The bytes of the file at `route`; a page carries the live view's script.
+    fn get(&mut self, site: &mut PreviewSite<'_>, route: &str) -> Option<Answer> {
+        if !content_type(route).starts_with("text/html") {
+            return site.answer(route);
+        }
+        let Some((html, main, version, waiting)) = self.render(site, route) else {
+            return site.answer(route);
+        };
+        self.serial += 1;
+        let serial = self.serial;
+        let source = self.source_of(site, route);
+        let page = page_with_script(
+            &html,
+            &main,
+            &self.token,
+            route,
+            serial,
+            version,
+            source.as_deref(),
+            waiting.as_deref(),
+        );
+        self.shown.insert(
+            route.to_owned(),
+            Shown {
+                main,
+                serial,
+                version,
+                waiting,
+            },
+        );
+        Some(Answer::Ready(page.into_bytes()))
+    }
+
+    /// Render the page at `route` again and send each browser that shows it what changed.
+    fn redraw(&mut self, site: &mut PreviewSite<'_>, route: &str) {
+        let Some((_, main, version, waiting)) = self.render(site, route) else {
+            return;
+        };
+        let source = self.source_of(site, route);
+        let mut update = match self.shown.get(route) {
+            // Keep the last drawing while the newest text waits for a save.
+            Some(shown)
+                if waiting.is_some() && shown.waiting.is_none() && shown.version.is_some() =>
+            {
+                let mut update = serde_json::Map::new();
+                update.insert("wait".to_owned(), json!(waiting));
+                self.send(route, Value::Object(update));
+                if let Some(shown) = self.shown.get_mut(route) {
+                    shown.waiting = waiting;
+                }
+                return;
+            }
+            Some(shown) => shown.main.update(&main),
+            None => {
+                let mut whole = serde_json::Map::new();
+                whole.insert("main".to_owned(), json!(main.html()));
+                whole
+            }
+        };
+        self.serial += 1;
+        update.insert("serial".to_owned(), json!(self.serial));
+        update.insert("version".to_owned(), json!(version));
+        update.insert("wait".to_owned(), json!(waiting));
+        update.insert(
+            "source".to_owned(),
+            json!(source.map(|path| path.to_string_lossy().into_owned())),
+        );
+        self.shown.insert(
+            route.to_owned(),
+            Shown {
+                main,
+                serial: self.serial,
+                version,
+                waiting,
+            },
+        );
+        self.send(route, Value::Object(update));
+    }
+
+    /// Send `update` to each browser that shows `route`, and forget browsers that left.
+    fn send(&mut self, route: &str, update: Value) {
+        let message = update.to_string();
+        self.subscribers
+            .retain(|(shown, events)| shown != route || events.send(message.clone()).is_ok());
+    }
+}
+
+/// The page with its `<main>` as `main` draws it and the live view's script and settings in
+/// its `<head>`, in place of `lsg preview`'s reload script.
+#[allow(clippy::too_many_arguments)]
+fn page_with_script(
+    html: &str,
+    main: &Main,
+    token: &str,
+    route: &str,
+    serial: u64,
+    version: Option<i32>,
+    source: Option<&Path>,
+    waiting: Option<&str>,
+) -> String {
+    let settings = json!({
+        "token": token,
+        "route": route,
+        "serial": serial,
+        "version": version,
+        "source": source.map(|path| path.to_string_lossy().into_owned()),
+        "wait": waiting,
+    });
+    // `</` cannot end the script early inside the JSON.
+    let settings = settings.to_string().replace("</", "<\\/");
+    let head = format!(
+        "<script data-lsg-live type=\"application/json\">{settings}</script><style>{}</style><script data-lsg-live-script>{}</script></head>",
+        super::LIVE_CSS,
+        super::LIVE_JS
+    );
+    let page = match (html.find("<main"), html.rfind("</main>")) {
+        (Some(open), Some(end)) => match html[open..].find('>') {
+            Some(close) => format!(
+                "{}{}{}",
+                &html[..open + close + 1],
+                main.html(),
+                &html[end..]
+            ),
+            None => html.to_owned(),
+        },
+        _ => html.to_owned(),
+    };
+    page.replacen("</head>", &head, 1)
+}

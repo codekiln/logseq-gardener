@@ -1,0 +1,385 @@
+//! The live view's connections: pages and their files from the site thread, a stream of
+//! updates per page, and a block's text and edits from the language server's main loop.
+
+use std::io::{BufRead, BufReader, Read, Write};
+use std::net::{TcpListener, TcpStream};
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::{RecvTimeoutError, Sender, channel};
+use std::time::Duration;
+
+use logseq_gardener_sdk::site::Answer;
+use logseq_gardener_sdk::site::serving::{content_type, percent_decode};
+use serde::Deserialize;
+use serde_json::{Value, json};
+
+use super::site::ToSite;
+
+/// How often an idle update stream writes a comment, so a closed tab ends its thread.
+const KEEP_ALIVE: Duration = Duration::from_secs(15);
+
+/// The longest request body the view reads: an edit of one block.
+const MAX_BODY: usize = 1 << 20;
+
+/// What a connection asks the language server's main loop.
+pub(crate) enum ToMain {
+    /// The own text of the block on `line` of the buffer of `path`, when the buffer is at
+    /// `version`.
+    BlockText {
+        path: PathBuf,
+        line: usize,
+        version: i32,
+        reply: Sender<Result<String, String>>,
+    },
+    /// Replace the own text of that block with `content`; the reply is the edit's result.
+    Edit {
+        path: PathBuf,
+        line: usize,
+        version: i32,
+        content: String,
+        reply: Sender<Value>,
+    },
+}
+
+/// What every connection thread shares.
+#[derive(Clone)]
+pub(crate) struct Shared {
+    /// `127.0.0.1:PORT`, the only `Host` the view answers.
+    pub(crate) host: String,
+    pub(crate) token: String,
+    pub(crate) root: PathBuf,
+    pub(crate) site: Sender<ToSite>,
+    pub(crate) main: crossbeam_channel::Sender<ToMain>,
+}
+
+/// Accept connections on `listener` and answer each on its own thread.
+pub(crate) fn serve(listener: TcpListener, shared: Shared) {
+    for stream in listener.incoming().flatten() {
+        let shared = shared.clone();
+        std::thread::spawn(move || {
+            let _ = respond(stream, &shared);
+        });
+    }
+}
+
+/// A request's line, the headers the view reads and its body.
+struct Request {
+    method: String,
+    path: String,
+    query: String,
+    host: Option<String>,
+    token: Option<String>,
+    body: Vec<u8>,
+}
+
+fn read_request(stream: &TcpStream) -> std::io::Result<Request> {
+    let mut reader = BufReader::new(stream.try_clone()?);
+    let mut line = String::new();
+    reader.read_line(&mut line)?;
+    let mut words = line.split_whitespace();
+    let method = words.next().unwrap_or_default().to_owned();
+    let target = words.next().unwrap_or("/");
+    let (path, query) = target.split_once('?').unwrap_or((target, ""));
+    let (path, query) = (path.to_owned(), query.to_owned());
+    let mut host = None;
+    let mut token = None;
+    let mut length = 0usize;
+    loop {
+        let mut header = String::new();
+        if reader.read_line(&mut header)? <= 2 {
+            break;
+        }
+        let Some((name, value)) = header.split_once(':') else {
+            continue;
+        };
+        let value = value.trim().to_owned();
+        match name.trim().to_ascii_lowercase().as_str() {
+            "host" => host = Some(value),
+            "x-lsg-live-token" => token = Some(value),
+            "content-length" => length = value.parse().unwrap_or(0),
+            _ => {}
+        }
+    }
+    let mut body = vec![0; length.min(MAX_BODY)];
+    reader.read_exact(&mut body)?;
+    Ok(Request {
+        method,
+        path,
+        query,
+        host,
+        token,
+        body,
+    })
+}
+
+fn query_value(query: &str, name: &str) -> Option<String> {
+    query
+        .split('&')
+        .find_map(|pair| pair.strip_prefix(name)?.strip_prefix('='))
+        .map(percent_decode)
+}
+
+fn respond(mut stream: TcpStream, shared: &Shared) -> std::io::Result<()> {
+    let request = read_request(&stream)?;
+    let method = request.method.as_str();
+    // Another host name means a page that resolved some other name to this address.
+    if request.host.as_deref() != Some(shared.host.as_str()) {
+        return send(
+            &mut stream,
+            "403 Forbidden",
+            "text/plain",
+            b"wrong host\n",
+            method,
+        );
+    }
+    let route = request.path.trim_start_matches('/');
+    match (method, route) {
+        ("POST", "_lsg/live/edit") => edit(&mut stream, shared, &request),
+        ("GET", "_lsg/live/block") => block_text(&mut stream, shared, &request),
+        ("GET", "_lsg/live/events") => events(stream, shared, &request),
+        ("GET" | "HEAD", "_lsg/open") => open(&mut stream, shared, &request),
+        ("GET" | "HEAD", _) => file(&mut stream, shared, route, method),
+        _ => send(
+            &mut stream,
+            "405 Method Not Allowed",
+            "text/plain",
+            b"not allowed\n",
+            method,
+        ),
+    }
+}
+
+fn authorized(request: &Request, shared: &Shared) -> bool {
+    request.token.as_deref() == Some(shared.token.as_str())
+}
+
+/// The body of an edit request.
+#[derive(Deserialize)]
+struct EditBody {
+    source: PathBuf,
+    line: usize,
+    version: i32,
+    content: String,
+}
+
+fn edit(stream: &mut TcpStream, shared: &Shared, request: &Request) -> std::io::Result<()> {
+    if !authorized(request, shared) {
+        return send(stream, "403 Forbidden", "text/plain", b"no token\n", "POST");
+    }
+    let Ok(body) = serde_json::from_slice::<EditBody>(&request.body) else {
+        return send(
+            stream,
+            "400 Bad Request",
+            "text/plain",
+            b"bad edit\n",
+            "POST",
+        );
+    };
+    let (reply, answer) = channel();
+    let asked = shared.main.send(ToMain::Edit {
+        path: body.source,
+        line: body.line,
+        version: body.version,
+        content: body.content,
+        reply,
+    });
+    // The main loop settles every edit within its deadline; wait a little longer.
+    let result = asked
+        .ok()
+        .and_then(|()| answer.recv_timeout(Duration::from_secs(5)).ok())
+        .unwrap_or_else(|| json!({ "result": "timeout" }));
+    send(
+        stream,
+        "200 OK",
+        "application/json",
+        result.to_string().as_bytes(),
+        "POST",
+    )
+}
+
+fn block_text(stream: &mut TcpStream, shared: &Shared, request: &Request) -> std::io::Result<()> {
+    if !authorized(request, shared) {
+        return send(stream, "403 Forbidden", "text/plain", b"no token\n", "GET");
+    }
+    let source = query_value(&request.query, "source").map(PathBuf::from);
+    let line = query_value(&request.query, "line").and_then(|line| line.parse().ok());
+    let version = query_value(&request.query, "version").and_then(|version| version.parse().ok());
+    let (Some(path), Some(line), Some(version)) = (source, line, version) else {
+        return send(
+            stream,
+            "400 Bad Request",
+            "text/plain",
+            b"bad block\n",
+            "GET",
+        );
+    };
+    let (reply, answer) = channel();
+    let asked = shared.main.send(ToMain::BlockText {
+        path,
+        line,
+        version,
+        reply,
+    });
+    match asked
+        .ok()
+        .and_then(|()| answer.recv_timeout(Duration::from_secs(5)).ok())
+    {
+        Some(Ok(text)) => send(
+            stream,
+            "200 OK",
+            "application/json",
+            json!({ "text": text }).to_string().as_bytes(),
+            "GET",
+        ),
+        Some(Err(reason)) => send(
+            stream,
+            "409 Conflict",
+            "application/json",
+            json!({ "result": reason }).to_string().as_bytes(),
+            "GET",
+        ),
+        None => send(
+            stream,
+            "503 Service Unavailable",
+            "text/plain",
+            b"busy\n",
+            "GET",
+        ),
+    }
+}
+
+/// Stream updates to the page at `route` as server-sent events until the browser leaves.
+fn events(mut stream: TcpStream, shared: &Shared, request: &Request) -> std::io::Result<()> {
+    let route = query_value(&request.query, "route").unwrap_or_default();
+    let serial = query_value(&request.query, "serial")
+        .and_then(|serial| serial.parse().ok())
+        .unwrap_or(0);
+    let (sender, updates) = channel();
+    if shared
+        .site
+        .send(ToSite::Subscribe {
+            route,
+            serial,
+            events: sender,
+        })
+        .is_err()
+    {
+        return send(
+            &mut stream,
+            "503 Service Unavailable",
+            "text/plain",
+            b"stopping\n",
+            "GET",
+        );
+    }
+    stream.write_all(
+        b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nCache-Control: no-store\r\nConnection: keep-alive\r\n\r\n",
+    )?;
+    stream.flush()?;
+    loop {
+        match updates.recv_timeout(KEEP_ALIVE) {
+            Ok(update) => write!(stream, "data: {update}\n\n")?,
+            Err(RecvTimeoutError::Timeout) => stream.write_all(b": still here\n\n")?,
+            Err(RecvTimeoutError::Disconnected) => return Ok(()),
+        }
+        stream.flush()?;
+    }
+}
+
+fn open(stream: &mut TcpStream, shared: &Shared, request: &Request) -> std::io::Result<()> {
+    let file = PathBuf::from(query_value(&request.query, "file").unwrap_or_default());
+    let relative = relative_to(&file, &shared.root);
+    let (reply, answer) = channel();
+    let asked = shared.site.send(ToSite::Open(relative, reply));
+    match asked.ok().and_then(|()| answer.recv().ok()) {
+        Some(Ok(route)) => {
+            let head = format!(
+                "HTTP/1.1 302 Found\r\nLocation: /{route}\r\nCache-Control: no-store\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+            );
+            stream.write_all(head.as_bytes())
+        }
+        Some(Err(notice)) => send(
+            stream,
+            "404 Not Found",
+            "text/html; charset=utf-8",
+            notice_page(&notice).as_bytes(),
+            &request.method,
+        ),
+        None => send(
+            stream,
+            "503 Service Unavailable",
+            "text/plain",
+            b"the live view is stopping\n",
+            &request.method,
+        ),
+    }
+}
+
+/// `file` relative to the garden root, whichever of them is written through a symbolic link.
+fn relative_to(file: &Path, root: &Path) -> PathBuf {
+    let root = root.canonicalize().unwrap_or_else(|_| root.to_owned());
+    file.canonicalize()
+        .ok()
+        .and_then(|file| file.strip_prefix(&root).ok().map(Path::to_path_buf))
+        .or_else(|| file.strip_prefix(&root).ok().map(Path::to_path_buf))
+        .unwrap_or_else(|| file.to_owned())
+}
+
+fn file(stream: &mut TcpStream, shared: &Shared, route: &str, method: &str) -> std::io::Result<()> {
+    let route = match route {
+        "" => "index.html".to_owned(),
+        route => match route.strip_suffix("/index.html") {
+            Some(folder) => format!("{folder}/"),
+            None => route.to_owned(),
+        },
+    };
+    let (reply, answer) = channel();
+    let asked = shared.site.send(ToSite::Get(route.clone(), reply));
+    let bytes = match asked.ok().and_then(|()| answer.recv().ok()).flatten() {
+        Some(Answer::Ready(bytes)) => Some(bytes),
+        // Wait here, not on the site thread, so other pages answer meanwhile.
+        Some(later @ Answer::Later(_)) => later.wait(),
+        None => None,
+    };
+    match bytes {
+        Some(bytes) => send(stream, "200 OK", content_type(&route), &bytes, method),
+        None => send(
+            stream,
+            "404 Not Found",
+            "text/html; charset=utf-8",
+            notice_page(&format!(
+                "This garden has no page at /{route}. Open a page from Neovim with \\V, or start from the home page at /."
+            ))
+            .as_bytes(),
+            method,
+        ),
+    }
+}
+
+fn send(
+    stream: &mut TcpStream,
+    status: &str,
+    kind: &str,
+    body: &[u8],
+    method: &str,
+) -> std::io::Result<()> {
+    let head = format!(
+        "HTTP/1.1 {status}\r\nContent-Type: {kind}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n",
+        body.len()
+    );
+    stream.write_all(head.as_bytes())?;
+    if method != "HEAD" {
+        stream.write_all(body)?;
+    }
+    stream.flush()
+}
+
+/// A small page that says why there is nothing to show.
+fn notice_page(text: &str) -> String {
+    let text = text
+        .replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;");
+    format!(
+        "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><title>lsg live view</title></head><body style=\"font:16px/1.5 system-ui,sans-serif;max-width:40rem;margin:3rem auto;padding:0 1rem\"><p>{text}</p></body></html>\n"
+    )
+}
