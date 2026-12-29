@@ -1020,12 +1020,16 @@ function M.add_asset(source)
     end
     if vim.api.nvim_get_current_buf() == bufnr then
       put_after_cursor(asset.link)
+    else
+      -- The person moved to another buffer while the file was copied: say where it went.
+      vim.notify(("Added %s. Its link: %s"):format(asset.path, asset.link))
     end
   end, bufnr)
 end
 
--- `:Lsg asset [path]`: adds the file at `path`, with `~` expanded and made absolute from the
--- current folder. Without a path, types `:Lsg asset ` on the command line, where file names
+-- `:Lsg asset [path]`: adds the file at `path`, with a leading `~` expanded and made absolute
+-- from the current folder. The path is not expanded further, so a name with `[`, `*` or `$` names
+-- that file. Without a path, types `:Lsg asset ` on the command line, where file names
 -- complete.
 ---@param path? string
 function M.asset(path)
@@ -1033,7 +1037,16 @@ function M.asset(path)
     vim.api.nvim_feedkeys(":Lsg asset ", "n", false)
     return
   end
-  M.add_asset(vim.fn.fnamemodify(vim.fn.expand(vim.trim(path)), ":p"))
+  local file = vim.fn.fnamemodify((vim.trim(path):gsub("^~/", (vim.env.HOME or "~") .. "/")), ":p")
+  -- Completion escapes `[` and other characters as `fnameescape` does; take a backslash out when
+  -- the path as written names no file.
+  if not vim.uv.fs_stat(file) and file:find("\\") then
+    local unescaped = file:gsub("\\(.)", "%1")
+    if vim.uv.fs_stat(unescaped) then
+      file = unescaped
+    end
+  end
+  M.add_asset(file)
 end
 
 -- The `asset` key: types `:Lsg asset ` on the command line, ahead of any keys typed after it.

@@ -1,6 +1,6 @@
 ## Context
 
-Logseq Desktop 0.10.15 adds a file of any type to a graph in three ways, and all three end in `save-assets!` and `get-asset-file-link`:
+Logseq Desktop 0.10.15 adds a file of any type to a graph through a dialog, a drop or a paste, and each ends in `save-assets!` and `get-asset-file-link`:
 
 - **`/Upload an asset`** opens the system's file dialog ([commands.cljs#L236-L240](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/commands.cljs#L236-L240)), and `upload-asset` inserts a link for each file picked, at the cursor ([editor.cljs#L1530-L1559](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L1530-L1559)).
 - **A drop** on a block that is not being edited adds each file and writes its link in a new block after the target ([block.cljs#L2686-L2713](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/block.cljs#L2686-L2713)). A drop while editing goes through the editor's paste.
@@ -49,4 +49,6 @@ The paste handler acts only in Normal mode, on one line, when the line, after tr
 
 - [A person in Normal mode pastes the path of an existing file as text] → the file is copied instead. The rule needs an absolute path to an existing file, the copy and the link are one `u` and one file to delete, and `paste_link = false` turns it off.
 - [A terminal that delivers a drop without bracketed paste] → Neovim sees typed keys, not a paste, and nothing is added. `:Lsg asset` still works.
+- [A large file, such as a video, takes a while to copy] → the server copies it while handling the request, so completion and diagnostics wait until the copy ends, as Logseq's own copy holds its editor. A copy on another thread can come later if it proves slow.
+- [The person moves to another buffer before the copy ends] → the plugin says where the file went and gives its link, so the file is not left unlinked without a word.
 - [A newer plugin with an older server] → the server lacks `lsg.addAsset`, and the plugin says the running `lsg` is too old for `asset`; a dropped path pastes as text.

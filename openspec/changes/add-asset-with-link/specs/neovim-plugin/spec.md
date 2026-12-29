@@ -2,7 +2,7 @@
 
 ### Requirement: Add any file to assets/ from the command line
 
-`:Lsg asset <path>` SHALL add the file at `<path>` to the current Logseq graph buffer's garden as Logseq 0.10.15's `/Upload an asset` command does ([commands.cljs](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/commands.cljs#L236-L240)). It SHALL expand `~` and make the path absolute from Neovim's current folder, run `lsg.addAsset` with the buffer's URI and that path, and put the answer's `link` after the cursor, as `p` puts text, leaving the cursor on the link's last character, in one undo step. The words after `asset` SHALL form one path, joined by single spaces, and a space written `\ ` SHALL count as part of the path. The command line SHALL complete the path with Neovim's file-name completion. With no path, `:Lsg asset` SHALL type `:Lsg asset ` on the command line, and `:Lsg <Tab>` SHALL list `asset`.
+`:Lsg asset <path>` SHALL add the file at `<path>` to the current Logseq graph buffer's garden as Logseq 0.10.15's `/Upload an asset` command does ([commands.cljs](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/commands.cljs#L236-L240)). It SHALL expand a leading `~/`, expand nothing else, and make the path absolute from Neovim's current folder, run `lsg.addAsset` with the buffer's URI and that path, and put the answer's `link` after the cursor, as `p` puts text, leaving the cursor on the link's last character, in one undo step. The words after `asset` SHALL form one path, joined by single spaces, and a space written `\ ` SHALL count as part of the path. The command line SHALL complete the path with Neovim's file-name completion. With no path, `:Lsg asset` SHALL type `:Lsg asset ` on the command line, and `:Lsg <Tab>` SHALL list `asset`.
 
 In a Logseq graph buffer, `<localleader>U` SHALL type `:Lsg asset ` on the command line, with the which-key description `Upload an asset (any file to assets/)`. Logseq names the command Upload an asset, which gives the key its mnemonic. When the server refuses, the plugin SHALL show the server's message and leave the buffer unchanged.
 
@@ -15,6 +15,11 @@ In a Logseq graph buffer, `<localleader>U` SHALL type `:Lsg asset ` on the comma
 
 - **WHEN** the person presses `\U` in a page of the garden
 - **THEN** the command line reads `:Lsg asset `, and `<Tab>` completes file names
+
+#### Scenario: A name with a space and a bracket
+
+- **WHEN** the person runs `:Lsg asset /elsewhere/My\ photo\ [1].png`, and that file exists
+- **THEN** the line holds `![My photo [1].png](../assets/My_photo_[1]_<ms>_0.png)`, and the bracket is not read as a pattern
 
 #### Scenario: A file that does not exist
 
@@ -32,10 +37,15 @@ The line SHALL count as a file when, with surrounding spaces and one pair of sur
 - **WHEN** the person is in Normal mode in a page of the garden and the terminal pastes `/home/me/Downloads/notes.docx` through `vim.paste`, and that file exists
 - **THEN** `assets/notes_<ms>_0.docx` holds the file and the line holds `[notes.docx](../assets/notes_<ms>_0.docx)` after the cursor
 
-#### Scenario: A file URI with an escaped space
+#### Scenario: A file URI with %20
 
 - **WHEN** the terminal pastes `file:///home/me/My%20photo.png` in Normal mode and the file exists
 - **THEN** the line holds `![My photo.png](../assets/My_photo_<ms>_0.png)`
+
+#### Scenario: Two lines that each name a file
+
+- **WHEN** the terminal pastes two lines, each the path of an existing file, in Normal mode
+- **THEN** the two lines go in as text, and `assets/` is unchanged
 
 #### Scenario: A path pasted while typing
 

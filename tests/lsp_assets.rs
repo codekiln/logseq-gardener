@@ -216,6 +216,14 @@ fn a_source_that_is_not_a_file_is_an_error() {
             "{source}"
         );
     }
+    let outside = client.request_raw(
+        "workspace/executeCommand",
+        json!({
+            "command": "lsg.addAsset",
+            "arguments": [{"textDocument": {"uri": "file:///elsewhere/page.md"}, "source": missing.to_str().unwrap()}],
+        }),
+    );
+    assert!(outside.is_err(), "a document outside the garden");
     assert_eq!(garden.files(), before);
     assert!(!garden.path("assets").exists());
     assert_eq!(client.shutdown().code(), Some(0));

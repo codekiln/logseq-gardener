@@ -20,5 +20,5 @@ The command creates no page: it adds a file to `assets/`, and Logseq reads no pa
 
 #### Scenario: A source that is not a file
 
-- **WHEN** a client runs `lsg.addAsset` with a `source` that does not exist, or that names a folder, or with a relative `source`
+- **WHEN** a client runs `lsg.addAsset` with a `source` that does not exist, or that names a folder, or with a relative `source`, or from a document outside the garden
 - **THEN** the server answers with an error and the garden has no new file

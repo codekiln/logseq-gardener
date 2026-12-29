@@ -34,6 +34,7 @@ end
 local pdf = make("report.pdf", "%PDF-1.4 stand-in\0\1")
 local docx = make("notes.docx", "docx bytes")
 local photo = make("My photo.png", "\137PNG stand-in")
+local bracketed = make("My photo [1].png", "\137PNG bracket")
 
 local warnings = {}
 local notify = vim.notify
@@ -109,6 +110,16 @@ if vim.api.nvim_buf_get_lines(journal, last, last + 1, false)[1] ~= "- See" then
 end
 say(":Lsg asset ~/report.pdf copies the file to assets/" .. name .. " and puts its link after the cursor, undone in one step")
 
+-- A name with a space written `\ ` and a bracket, which is no pattern.
+line = on_new_line(function()
+  vim.cmd("Lsg asset " .. vim.fn.fnameescape(bracketed))
+end)
+ms = line:match("^%- See!%[My photo %[1%]%.png%]%(%.%./assets/My_photo_%[1%]_(%d+)_0%.png%)$")
+if not ms or read(garden .. "/assets/My_photo_[1]_" .. ms .. "_0.png") ~= read(bracketed) then
+  fail(":Lsg asset with an escaped space and a bracket left the line " .. vim.inspect(line) .. ", warnings: " .. vim.inspect(warnings))
+end
+say(":Lsg asset with a backslash before each space and a [1] in the name copies that file")
+
 -- \U types the command, and the path completes.
 if vim.fn.maparg("\\U", "n", false, true).desc ~= "Upload an asset (any file to assets/)" then
   fail("\\U is " .. vim.inspect(vim.fn.maparg("\\U", "n", false, true)))
@@ -129,7 +140,7 @@ if not vim.deep_equal(completion, { vim.fn.fnameescape(pdf) }) then
   fail(":Lsg asset completes " .. vim.inspect(completion))
 end
 local spaced = require("lsg.commands").complete(elsewhere .. "/My", "Lsg asset " .. elsewhere .. "/My")
-if not vim.deep_equal(spaced, { vim.fn.fnameescape(photo) }) then
+if not vim.deep_equal(spaced, { vim.fn.fnameescape(bracketed), vim.fn.fnameescape(photo) }) then
   fail(":Lsg asset completes a name with a space as " .. vim.inspect(spaced))
 end
 say("\\U is mapped as Upload an asset, and :Lsg asset completes file names, escaping a space")
@@ -179,6 +190,12 @@ if not (warnings[1] or ""):find("missing.pdf", 1, true) then
 end
 say(":Lsg asset of a missing file warns with the server's message and changes nothing")
 
+before = vim.api.nvim_buf_get_lines(journal, 0, -1, false)
+vim.paste({ pdf, docx }, -1)
+if #assets() ~= count or #vim.api.nvim_buf_get_lines(journal, 0, -1, false) ~= #before + 1 then
+  fail("a paste of two paths added a file or did not go in as text")
+end
+vim.cmd("silent undo")
 if require("lsg.commands").dropped_file("pages/Recipes.md") then
   fail("a relative path counts as a dropped file")
 end

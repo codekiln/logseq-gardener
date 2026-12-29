@@ -1238,13 +1238,13 @@ fn add_asset(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>
     })))
 }
 
-/// Copy `source` to `target`, a file that must not exist yet, creating its folder. Removes the
-/// partial file when the copy fails.
+/// Copy `source` to `target`, a file that must not exist yet, creating its folder once the
+/// source opens. Removes the partial file when the copy fails.
 fn copy_new(source: &Path, target: &Path) -> std::io::Result<()> {
+    let mut from = fs::File::open(source)?;
     if let Some(folder) = target.parent() {
         fs::create_dir_all(folder)?;
     }
-    let mut from = fs::File::open(source)?;
     let mut to = fs::OpenOptions::new()
         .write(true)
         .create_new(true)
