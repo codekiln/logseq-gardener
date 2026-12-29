@@ -9,13 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.229](https://github.com/codekiln/logseq-gardener/compare/v0.0.228...v0.0.229) - 2026-12-29
 
-### Added
-
-- *(query)* run an advanced Datalog query over blocks (#1741) (#1831)
-
-### Fixed
-
-- *(nvim)* keep completion on the command when Tab moves it (#1817) (#1836)
+- Added running an advanced Datalog query over blocks: `gr` in a `#+BEGIN_QUERY` block lists the tasks or other blocks it finds, with `:inputs` such as `:today` and `:-14d`, and the results show under the query (#1831)
+- Fixed `\jn` showing "lsg can't run this query yet" for a default query over blocks, including a changed NOW or NEXT (#1831)
+- Fixed a `/` command chosen right after `Tab` or `Shift-Tab` keeping its `/` or eating the space after the bullet when the keys were typed without a pause (#1836)
 
 ## [0.0.228](https://github.com/codekiln/logseq-gardener/compare/v0.0.227...v0.0.228) - 2026-12-29
 
