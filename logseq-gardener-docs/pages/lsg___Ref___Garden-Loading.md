@@ -12,6 +12,7 @@ see-also:: [[lsg/Ref/Page-Titles]], [[lsg/How-To/Use-the-Rust-SDK]], [[lsg/Parse
 			- Loading reads every visible file with the lowercase extension `.md` beneath every folder of the root, as Logseq does: `pages/a.md`, `journals/2026_10_28.md`, `tools-docs/PARAMETERS.md` and `assets/report.md` all load.
 			- A file beneath `journals/` is a journal. Every other file is a page; a page outside `pages/` takes its title from its file name, so `tools-docs/PARAMETERS.md` is the page `PARAMETERS`.
 			- Documents come back sorted by relative path, so repeated loads of the same files return them in the same order.
+			- `lsg lsp` reads the same files, so completion, hover, go to definition and references know a page such as `PARAMETERS` too. It notices a new Markdown file outside `pages/` and `journals/` in a folder that already held one, or at the root, without a restart.
 			- Files of other types are skipped.
 		- ### Paths Logseq skips
 			- Loading skips every path with a folder or file name that starts with `.`, every path with a `node_modules` folder, and everything beneath `logseq/bak/`, `logseq/.recycle/` and `logseq/version-files/`, where Logseq keeps its backups and history.

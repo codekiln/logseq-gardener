@@ -62,12 +62,7 @@ fn the_server_reads_and_watches_the_folders_the_config_names() {
     client.wait_for_server_request("client/registerCapability");
     assert_eq!(
         watched_patterns(&client),
-        [
-            "notes/**/*.md",
-            "daily/**/*.md",
-            "logseq/config.edn",
-            "assets/**"
-        ]
+        ["**/*.md", "logseq/config.edn", "assets/**"]
     );
 
     // A link to a journal leads to its file in `daily/`.
@@ -162,7 +157,7 @@ fn a_config_change_moves_the_folders_the_server_reads_and_watches() {
         });
         if client_watches {
             client.wait_for_server_request("client/unregisterCapability");
-            assert_eq!(watched_patterns(&client)[1], "journals/**/*.md");
+            assert_eq!(watched_patterns(&client)[0], "**/*.md");
         } else {
             garden.write("journals/2026_01_04.md", "- A new day.\n");
             client.wait_until("the new journal is indexed", |client| {

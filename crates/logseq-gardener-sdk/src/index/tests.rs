@@ -109,9 +109,11 @@ fn loads_pages_and_journals_and_skips_hidden_paths() {
         GardenIndex::load_with_progress(&garden.0, &mut |done, total| calls.push((done, total)))
             .unwrap();
     let paths: Vec<_> = index.documents().map(|d| slashes(d.path())).collect();
+    // Logseq reads `README.md` too, since it is a Markdown file in the graph folder.
     assert_eq!(
         paths,
         [
+            "README.md",
             "journals/2026_01_02.md",
             "journals/notes.md",
             "pages/Fruit.md",
@@ -120,8 +122,8 @@ fn loads_pages_and_journals_and_skips_hidden_paths() {
         ]
     );
     // `pages/blank.md` is read and holds no page.
-    assert_eq!(calls.first(), Some(&(0, 6)));
-    assert_eq!(calls.last(), Some(&(6, 6)));
+    assert_eq!(calls.first(), Some(&(0, 7)));
+    assert_eq!(calls.last(), Some(&(7, 7)));
     assert_eq!(
         index.settings().filename_format,
         FilenameFormat::TripleLowbar
@@ -390,8 +392,81 @@ fn stays_equal_to_a_fresh_load_after_files_change() {
     change(&mut index, "journals/2026_01_03.md", Some("- [[Fruit]]\n"));
     // Paths the garden leaves out change nothing.
     change(&mut index, "pages/private/more.md", Some("- [[Fruit]]\n"));
-    change(&mut index, "notes/elsewhere.md", Some("- [[Fruit]]\n"));
-    assert_eq!(index.len(), 5);
+    change(
+        &mut index,
+        "node_modules/elsewhere.md",
+        Some("- [[Fruit]]\n"),
+    );
+    assert_eq!(index.len(), 6);
+}
+
+#[test]
+fn a_markdown_file_outside_the_note_folders_is_a_page() {
+    let garden = Garden::new(&[
+        ("pages/Fruit.md", "- [[Report]] and [[README]]\n"),
+        ("README.md", "- About\n"),
+        ("assets/Report.md", "- Findings\n"),
+        ("docs/Fruit.md", "- Another fruit\n"),
+        ("node_modules/tool/Tool.md", "- Not read\n"),
+        ("logseq/bak/pages/Old.md", "- Not read\n"),
+        ("pages/private/Kept.md", "- Hidden\n"),
+    ]);
+    let index = garden.load();
+    assert_eq!(index.page_id("readme"), document("README.md"));
+    assert_eq!(index.page_id("Report"), document("assets/Report.md"));
+    // The page in a note folder keeps its title, as `lsg publish` keeps it.
+    assert_eq!(index.page_id("fruit"), document("pages/Fruit.md"));
+    assert_eq!(index.page_id("Tool"), PageId::Name("tool".into()));
+    assert_eq!(index.page_id("Old"), PageId::Name("old".into()));
+    assert!(index.holds(path("README.md")));
+    assert!(!index.holds(path("node_modules/tool/Tool.md")));
+    assert_eq!(
+        index.outside_folders().into_iter().collect::<Vec<_>>(),
+        [PathBuf::new(), "assets".into(), "docs".into()]
+    );
+    // Logseq's `[[` menu offers the file's page.
+    let text = "- [[READ";
+    let context = completion_context(text, text.len()).unwrap();
+    let found = index.completions(&context, 100);
+    assert!(
+        found
+            .candidates
+            .iter()
+            .any(|candidate| candidate.label == "README"),
+        "{found:?}"
+    );
+}
+
+#[test]
+fn a_file_git_ignores_is_no_page_and_a_new_file_joins_on_refresh() {
+    let garden = Garden::new(&[
+        ("pages/Fruit.md", "- [[Fruit]]\n"),
+        (".gitignore", "ignored/\n"),
+        ("ignored/Ignored.md", "- Not in a fresh checkout\n"),
+        ("docs/Untracked.md", "- Not yet committed\n"),
+    ]);
+    let status = std::process::Command::new("git")
+        .arg("-C")
+        .arg(&garden.0)
+        .args(["init", "-q"])
+        .status()
+        .unwrap();
+    assert!(status.success());
+    let mut index = garden.load();
+    assert_eq!(index.page_id("untracked"), document("docs/Untracked.md"));
+    assert_eq!(index.page_id("ignored"), PageId::Name("ignored".into()));
+    // A new file is unknown until the list is read again.
+    garden.write("docs/Later.md", "- Written later\n");
+    assert!(!index.holds(path("docs/Later.md")));
+    index.refresh_outside().unwrap();
+    assert_eq!(index.page_id("later"), document("docs/Later.md"));
+    assert!(index == garden.load(), "differs from a fresh load");
+    // A folder refresh outside the note folders reads the list again too.
+    fs::rename(garden.0.join("docs"), garden.0.join("notes")).unwrap();
+    index.refresh_folder(path("docs")).unwrap();
+    index.refresh_folder(path("notes")).unwrap();
+    assert!(index == garden.load(), "differs from a fresh load");
+    assert_eq!(index.page_id("later"), document("notes/Later.md"));
 }
 
 #[test]
@@ -442,7 +517,7 @@ fn an_open_buffer_takes_the_place_of_the_file() {
     assert!(index.document(new).is_some());
     index.close_buffer(new).unwrap();
     assert!(index.document(new).is_none());
-    assert!(!index.set_buffer(path("README.md"), "- text\n".into()));
+    assert!(!index.set_buffer(path("node_modules/README.md"), "- text\n".into()));
     assert!(index == garden.load(), "differs from a fresh load");
 }
 

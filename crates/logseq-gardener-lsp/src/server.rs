@@ -116,8 +116,15 @@ impl Server {
         self.watching = Watching::Nobody;
         let request = self.request_id();
         let folders = self.index.note_folders().clone();
-        let (watching, problem) =
-            watch::start(&self.client, &self.paths, &folders, &mut send, request);
+        let outside = self.index.outside_folders();
+        let (watching, problem) = watch::start(
+            &self.client,
+            &self.paths,
+            &folders,
+            &outside,
+            &mut send,
+            request,
+        );
         self.watching = watching;
         if let Some(problem) = problem {
             self.log(&problem);
