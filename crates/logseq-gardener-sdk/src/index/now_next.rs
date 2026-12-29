@@ -2,8 +2,9 @@
 //!
 //! Logseq 0.10.15 writes two `:default-queries` into a new graph's `logseq/config.edn`:
 //! NOW, the tasks in progress on the journals of the last two weeks, and NEXT, the tasks to
-//! do on the journals of the coming week. They are Datalog queries, which `lsg` does not
-//! run, so [`GardenIndex::now_and_next`] builds the two lists from what they ask for.
+//! do on the journals of the coming week. They are Datalog queries over blocks, which
+//! `lsg` does not run, so [`GardenIndex::now_and_next`] builds the two lists from what they
+//! ask for, and [`shipped_list`] says whether a default query is one of the two.
 
 use std::path::Path;
 
@@ -11,6 +12,62 @@ use super::priorities::{Priority, priority_of};
 use super::task_markers::{marker_of, title_at};
 use super::{GardenIndex, TreeBlock, block_tree};
 use crate::journals::JournalDate;
+use crate::query::map_value_text;
+
+/// The `:default-queries {:journals [...]}` maps Logseq 0.10.15 writes into a new graph's
+/// `logseq/config.edn`, NOW and then NEXT, as its template writes them:
+/// <https://github.com/logseq/logseq/blob/0.10.15/src/resources/templates/config.edn#L209-L241>
+pub(super) const SHIPPED_QUERIES: [&str; 2] = [
+    r#"{:title "🔨 NOW"
+    :query [:find (pull ?h [*])
+            :in $ ?start ?today
+            :where
+            [?h :block/marker ?marker]
+            [(contains? #{"NOW" "DOING"} ?marker)]
+            [?h :block/page ?p]
+            [?p :block/journal? true]
+            [?p :block/journal-day ?d]
+            [(>= ?d ?start)]
+            [(<= ?d ?today)]]
+    :inputs [:14d :today]
+    :result-transform (fn [result]
+                        (sort-by (fn [h]
+                                   (get h :block/priority "Z")) result))
+    :group-by-page? false
+    :collapsed? false}"#,
+    r#"{:title "📅 NEXT"
+    :query [:find (pull ?h [*])
+            :in $ ?start ?next
+            :where
+            [?h :block/marker ?marker]
+            [(contains? #{"NOW" "LATER" "TODO"} ?marker)]
+            [?h :block/page ?p]
+            [?p :block/journal? true]
+            [?p :block/journal-day ?d]
+            [(> ?d ?start)]
+            [(< ?d ?next)]]
+    :inputs [:today :7d-after]
+    :group-by-page? false
+    :collapsed? false}"#,
+];
+
+/// The list a default query's map runs as, when its `:query`, `:inputs` and
+/// `:result-transform` are those of the template's NOW or NEXT, whitespace aside.
+pub(super) fn shipped_list(map: &str) -> Option<TaskList> {
+    fn key(text: &str) -> [Option<String>; 3] {
+        ["query", "inputs", "result-transform"].map(|name| {
+            map_value_text(text, name)
+                .map(|value| value.split_whitespace().collect::<Vec<_>>().join(" "))
+        })
+    }
+    let wanted = key(map);
+    wanted[0].as_ref()?;
+    [TaskList::Now, TaskList::Next]
+        .into_iter()
+        .zip(SHIPPED_QUERIES)
+        .find(|(_, shipped)| key(shipped) == wanted)
+        .map(|(list, _)| list)
+}
 
 /// One of the two lists.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -11,8 +11,8 @@
 //! or takes away their heading. `lsg.unlinkedReferences`
 //! answers with the blocks of other pages that name a page without linking it.
 //! `lsg.scheduledDeadlines` answers with the blocks scheduled or due in the coming days, as
-//! Logseq lists them on today's journal. `lsg.nowAndNext` answers with the tasks of the NOW
-//! and NEXT lists that Logseq's default queries show below today's journal.
+//! Logseq lists them on today's journal. `lsg.nowAndNext` answers with the results of the
+//! default queries that Logseq shows below today's journal, NOW and NEXT in a new graph.
 //! `lsg.recentJournals` answers with the journals of Logseq's Journals view, newest first,
 //! each with its text and its linked references.
 //! `lsg.blockReferences` answers with every reference and embed of a block, as its code lens
@@ -569,27 +569,30 @@ fn scheduled_deadlines(server: &mut Server, arguments: Vec<Value>) -> Answer<Opt
     Ok(Some(json!(items)))
 }
 
-/// The NOW list and then the NEXT list that Logseq's default queries show below the journal
-/// of a day. The argument is as [`scheduled_deadlines`] takes it. Each item holds the `uri`
-/// of the block's file, the `range` of its first line from the bullet, and a `text`: the
-/// list's name, a colon and a space, then the first line after the bullet.
+/// The results of the journal default queries that Logseq shows below the journal of a day,
+/// query after query in config order: Logseq's NOW and NEXT for a new graph. The argument is
+/// as [`scheduled_deadlines`] takes it. Each block or page a query matches gives an item with
+/// the `uri` of its file, a `range`, a block's first line from the bullet or the start of a
+/// page's file, and a `text`: the query's title, a colon and a space, then the block's first
+/// line after the bullet or the page's title. A query `lsg` can't run gives one item with
+/// only a `text` that says why.
 fn now_and_next(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>> {
     let today = day_argument(NOW_AND_NEXT, &arguments)?;
+    let found = server.index.journal_queries(&mut server.queries, today);
     let server = &*server;
-    let items: Vec<Value> = server
-        .index
-        .now_and_next(today)
-        .into_iter()
-        .filter_map(|task| {
-            let place = location(
-                server,
-                task.path,
-                SourceRange::new(task.start, task.line_end),
-            )?;
-            let text = format!("{}: {}", task.list.name(), task.title);
-            Some(json!({"uri": place.uri, "range": place.range, "text": text}))
-        })
-        .collect();
+    let mut items = Vec::new();
+    for query in found {
+        match query.outcome {
+            Ok(matches) => items.extend(matches.into_iter().filter_map(|item| {
+                let place = location(server, &item.path, item.range)?;
+                let text = format!("{}: {}", query.title, item.text);
+                Some(json!({"uri": place.uri, "range": place.range, "text": text}))
+            })),
+            Err(reason) => items.push(json!({
+                "text": format!("{}: lsg can't run this query yet: {reason}", query.title)
+            })),
+        }
+    }
     Ok(Some(json!(items)))
 }
 

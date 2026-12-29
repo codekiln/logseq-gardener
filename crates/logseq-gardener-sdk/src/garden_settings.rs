@@ -114,6 +114,10 @@ pub struct GardenSettings {
     /// `:ref/default-open-blocks-level`: in a linked reference, a block at this depth of its
     /// page or deeper that has children starts collapsed. Logseq's default is 2.
     pub reference_open_depth: i64,
+    /// The text of each map under `:default-queries {:journals [...]}`, the queries Logseq
+    /// shows below today's journal. `None` for a garden without `logseq/config.edn`, which
+    /// gets the queries of the config Logseq writes into a new graph.
+    pub journal_queries: Option<Vec<String>>,
 }
 
 /// The rows a page's Hierarchy lists, read from `:lsg/hierarchy-rows`.
@@ -172,6 +176,7 @@ impl Default for GardenSettings {
             srs: crate::card_schedule::SrsSettings::default(),
             note_folders: crate::note_folders::NoteFolders::default(),
             reference_open_depth: 2,
+            journal_queries: None,
         }
     }
 }
@@ -237,6 +242,7 @@ impl GardenSettings {
         let mut settings = Self {
             hidden_properties: config.hidden_properties,
             reference_open_depth: config.open_depth,
+            journal_queries: Some(crate::query::default_journal_queries(text)),
             ..Self::default()
         };
         let pairs = match garden_config::top_level(text) {
@@ -1332,16 +1338,24 @@ mod tests {
         );
     }
 
+    /// The defaults a config gets: a config that names no journal default queries has none.
+    fn parsed_default() -> GardenSettings {
+        GardenSettings {
+            journal_queries: Some(Vec::new()),
+            ..GardenSettings::default()
+        }
+    }
+
     #[test]
     fn malformed_values_use_defaults_with_diagnostics() {
         let (settings, diagnostics) =
             GardenSettings::parse(r#"{:favorites ["ok" :keyword] :feature/enable-journals? 1}"#);
-        assert_eq!(settings, GardenSettings::default());
+        assert_eq!(settings, parsed_default());
         assert_eq!(diagnostics.len(), 2);
         let (settings, diagnostics) = GardenSettings::parse("[1 2]");
-        assert_eq!(settings, GardenSettings::default());
+        assert_eq!(settings, parsed_default());
         assert!(diagnostics[0].contains("EDN map"));
-        assert_eq!(GardenSettings::parse("{}").0, GardenSettings::default());
+        assert_eq!(GardenSettings::parse("{}").0, parsed_default());
     }
 
     #[test]
@@ -1358,7 +1372,7 @@ mod tests {
         let (settings, diagnostics) = GardenSettings::parse(
             r#"{:journal/page-title-format "yyyy QQQ" :journal/file-name-format :yyyy}"#,
         );
-        assert_eq!(settings, GardenSettings::default());
+        assert_eq!(settings, parsed_default());
         assert!(diagnostics[0].contains(":journal/page-title-format"));
         assert!(diagnostics[1].contains(":journal/file-name-format"));
     }
