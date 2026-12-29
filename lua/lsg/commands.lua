@@ -363,13 +363,19 @@ local function config_buffer(client)
   if not root then
     return nil
   end
-  local buf = vim.fn.bufnr(vim.fs.joinpath(root, "logseq", "config.edn"))
-  return (buf ~= -1 and vim.api.nvim_buf_is_loaded(buf)) and buf or nil
+  local path = vim.fs.normalize(vim.fs.joinpath(root, "logseq", "config.edn"))
+  for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+    if vim.api.nvim_buf_is_loaded(buf) and vim.fs.normalize(vim.api.nvim_buf_get_name(buf)) == path then
+      return buf
+    end
+  end
+  return nil
 end
 
 -- Adds the page to `:favorites` in `logseq/config.edn`, or takes it out, as Logseq's
--- `mod+shift+f` does, and saves the file, as Logseq does. Refuses while `config.edn` has
--- unsaved changes, so the server's edit lands on the text it read.
+-- `mod+shift+f` does, and saves the file, as Logseq does. The server plans the edit from the
+-- file, so this refuses while `config.edn` has unsaved changes, and first reads the file again
+-- into a loaded buffer that another program changed.
 ---@param bufnr? integer
 function M.toggle_favorite(bufnr)
   bufnr = bufnr or vim.api.nvim_get_current_buf()
@@ -382,6 +388,11 @@ function M.toggle_favorite(bufnr)
     vim.notify("Save logseq/config.edn first: it has unsaved changes", vim.log.levels.WARN)
     return
   end
+  if before then
+    vim.api.nvim_buf_call(before, function()
+      vim.cmd("silent edit")
+    end)
+  end
   client:request("workspace/executeCommand", {
     command = "lsg.toggleFavorite",
     arguments = { { textDocument = { uri = vim.uri_from_bufnr(bufnr) } } },
@@ -392,11 +403,13 @@ function M.toggle_favorite(bufnr)
     end
     -- The server's edit arrives before its answer, so the buffer holds the edit now.
     local config = config_buffer(client)
-    if config and vim.bo[config].modified then
-      vim.api.nvim_buf_call(config, function()
-        vim.cmd("silent update")
-      end)
+    if not (config and vim.bo[config].modified) then
+      vim.notify("lsg lsp's edit of logseq/config.edn did not apply; the favorites are unchanged", vim.log.levels.WARN)
+      return
     end
+    vim.api.nvim_buf_call(config, function()
+      vim.cmd("silent update")
+    end)
     local message = answer.favorite and "Added %s to favorites" or "Removed %s from favorites"
     vim.notify(message:format(answer.name), vim.log.levels.INFO)
   end, bufnr)

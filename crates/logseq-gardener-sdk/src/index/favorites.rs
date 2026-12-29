@@ -44,9 +44,10 @@ impl std::fmt::Display for FavoriteRefusal {
 impl GardenIndex {
     /// The favorites of `config`, the text of `logseq/config.edn`, as Logseq 0.10.15's left
     /// sidebar lists them: the strings of the vector in their order, each name once without
-    /// regard to letter case, and only a name that names a page. A page here is one Logseq keeps without a
-    /// file too: a name that a link, tag or property value writes, a namespace parent, a
-    /// property key and a page Logseq creates in every graph, such as `Contents`
+    /// regard to letter case, and only a name that names a page. Logseq also keeps a page for
+    /// some names that have no file: a name that a link, tag or property value writes, a
+    /// namespace parent, a property key and a page Logseq creates in every graph, such as
+    /// `Contents`
     /// ([`favorites` in Logseq 0.10.15](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/container.cljs#L202-L227)).
     /// An alias lists under its own spelling and leads to the page it names.
     pub fn favorites(&self, config: &str) -> Vec<PlacedPage> {
@@ -87,7 +88,10 @@ impl GardenIndex {
                 PageId::Name(_) | PageId::Journal(_) | PageId::Ambiguous(_) => {
                     if let Some(title) = built_in_page_title(name) {
                         found.push(self.placed(title));
-                    } else if self.has_page_without_file(&key) || self.is_property_key(&key) {
+                    } else if self.has_page_without_file(&key)
+                        || self.is_property_key(&key)
+                        || !self.page_documents(name).is_empty()
+                    {
                         found.push(self.placed(name));
                     }
                 }
@@ -114,8 +118,9 @@ impl GardenIndex {
 ///
 /// When an entry equals `name` without regard to letter case, the edit removes every such
 /// entry. Otherwise it puts `name` first in the vector, where Logseq's `favorite-page!` puts
-/// it, and writes `:favorites ["name"]` at the end of the map when the setting is missing or
-/// is not a vector. The rest of the file keeps its text, comments included.
+/// it. It writes `:favorites ["name"]` at the end of the map when the setting is missing, and
+/// in place of the value when the value is not a vector. The rest of the file keeps its text,
+/// comments included.
 pub fn favorite_edit(config: &str, name: &str) -> Result<FavoriteEdit, FavoriteRefusal> {
     let name = name.trim();
     if name.is_empty() {
@@ -159,7 +164,8 @@ pub fn favorite_edit(config: &str, name: &str) -> Result<FavoriteEdit, FavoriteR
         }],
         None => {
             let before = config[..layout.map_end].trim_end();
-            let opens_map = before.ends_with('{');
+            // An empty map; any other text, such as a comment, needs a new line after it.
+            let opens_map = before.len() == layout.map_start + 1;
             let text = if opens_map {
                 format!(":favorites [{literal}]")
             } else {
@@ -178,25 +184,36 @@ pub fn favorite_edit(config: &str, name: &str) -> Result<FavoriteEdit, FavoriteR
     })
 }
 
-/// The replacements that take the entries at `matching` out of the vector, each with the
-/// space that separates it from what comes before it, or from what comes after it when it
-/// is the vector's first item.
+/// The replacements that take the entries at `matching` out of the vector. An entry alone on
+/// its line goes with its line. Any other entry goes with the spaces before it on its line,
+/// or, right after `[`, with the spaces after it. A removal never crosses the end of a line,
+/// so a comment before or after an entry keeps the newline that ends it.
 fn removals(config: &str, value: &FavoritesValue, matching: &[usize]) -> Vec<Replacement> {
     let open = value.start + 1;
-    let close = value.end - 1;
+    let horizontal = |c: char| c == ' ' || c == '\t' || c == ',';
     let mut replacements: Vec<Replacement> = Vec::new();
     let mut done = open;
     for &at in matching {
         let entry = &value.entries[at];
-        let before = config[..entry.start].trim_end().len();
-        let range = if before > open {
-            SourceRange::new(before.max(done), entry.end)
+        let line_start = config[..entry.start].rfind('\n').map_or(0, |at| at + 1);
+        let line_end = config[entry.end..]
+            .find('\n')
+            .map_or(config.len(), |at| entry.end + at);
+        let alone = line_start > open
+            && config[line_start..entry.start].chars().all(horizontal)
+            && config[entry.end..line_end].chars().all(horizontal)
+            && line_end < config.len();
+        let range = if alone {
+            SourceRange::new(line_start.max(done), line_end + 1)
         } else {
-            let rest = &config[entry.end..close];
-            SourceRange::new(
-                entry.start,
-                entry.end + (rest.len() - rest.trim_start().len()),
-            )
+            let start = config[..entry.start].trim_end_matches(horizontal).len();
+            if start == open {
+                let rest = &config[entry.end..];
+                let end = entry.end + (rest.len() - rest.trim_start_matches(horizontal).len());
+                SourceRange::new(entry.start, end)
+            } else {
+                SourceRange::new(start.max(done), entry.end)
+            }
         };
         done = range.end;
         replacements.push(Replacement {
@@ -306,6 +323,30 @@ mod tests {
         assert_eq!(
             toggled("{:favorites [\"Apple\" :kw \"apple\" \"Pie\"]}", "Apple").1,
             "{:favorites [:kw \"Pie\"]}"
+        );
+    }
+
+    #[test]
+    fn keeps_comments_in_the_vector_and_the_map_whole() {
+        assert_eq!(
+            toggled("{:favorites [\"Pie\" ;; daily\n \"Apple\"]}", "Apple").1,
+            "{:favorites [\"Pie\" ;; daily\n]}"
+        );
+        assert_eq!(
+            toggled("{:favorites [\n ;; mine\n \"Apple\" \"Pie\"]}", "Apple").1,
+            "{:favorites [\n ;; mine\n \"Pie\"]}"
+        );
+        assert_eq!(
+            toggled("{:favorites [\"Apple\" ;; mine\n \"Pie\"]}", "Apple").1,
+            "{:favorites [;; mine\n \"Pie\"]}"
+        );
+        assert_eq!(
+            toggled("{:favorites [\"Pie\"\n ;; next\n \"Apple\"\n]}", "Apple").1,
+            "{:favorites [\"Pie\"\n ;; next\n]}"
+        );
+        assert_eq!(
+            toggled("{:a 1 ;; see {\n}", "Apple").1,
+            "{:a 1 ;; see {\n :favorites [\"Apple\"]\n}"
         );
     }
 

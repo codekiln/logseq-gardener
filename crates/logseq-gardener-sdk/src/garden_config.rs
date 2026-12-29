@@ -541,6 +541,8 @@ impl Reader<'_> {
 pub(crate) struct FavoritesLayout {
     /// The value of `:favorites`, or `None` when the map has no such key.
     pub value: Option<FavoritesValue>,
+    /// The offset of the `{` that opens the top-level map.
+    pub map_start: usize,
     /// The offset of the `}` that closes the top-level map.
     pub map_end: usize,
 }
@@ -548,7 +550,7 @@ pub(crate) struct FavoritesLayout {
 /// The value of `:favorites` and where it is.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct FavoritesValue {
-    /// The value's start and end, brackets included.
+    /// The value's start and end in the text.
     pub start: usize,
     pub end: usize,
     /// Whether the value is a vector, `[…]`. Anything else, such as `nil`, holds no entries.
@@ -570,6 +572,7 @@ pub(crate) fn favorites_layout(text: &str) -> Option<FavoritesLayout> {
         work: 0,
     };
     reader.whitespace();
+    let map_start = reader.pos;
     reader.open_map()?;
     let mut value = None;
     loop {
@@ -581,8 +584,11 @@ pub(crate) fn favorites_layout(text: &str) -> Option<FavoritesLayout> {
             let map_end = reader.pos;
             reader.pos += 1;
             reader.whitespace();
-            return (reader.pos == reader.input.len())
-                .then_some(FavoritesLayout { value, map_end });
+            return (reader.pos == reader.input.len()).then_some(FavoritesLayout {
+                value,
+                map_start,
+                map_end,
+            });
         };
         reader.whitespace();
         if !matches!(&key, Form::Atom(key) if key == ":favorites") {

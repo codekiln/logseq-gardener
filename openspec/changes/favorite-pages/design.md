@@ -18,15 +18,15 @@ Logseq keeps favorites as page names in the top-level `:favorites` vector of `lo
 
 ### One key, `\F`, whose first row toggles the page
 
-`.claude/rules/logseq-to-lazyvim.md` maps a list to a picker and a setting in `config.edn` to the same setting. A key for the list and another for the toggle would be two keys to learn. Instead `\F` opens the picker, and its first row adds or removes the page you are on, so `\F` then Enter does what Logseq's `mod+shift+f` does, and the row says which of the two it will do. F stands for favorites, with Shift as in `mod+shift+f`; lower-case `\f` already opens flashcards. `:Lsg favorites toggle` and a `favorite_toggle` key, unset by default, serve a person who wants the toggle on its own key.
+`.rulesync/rules/logseq-to-lazyvim.md` maps a list to a picker and a setting in `config.edn` to the same setting. A separate key for the toggle would be one more key to learn. Instead `\F` opens the picker, and its first row adds or removes the page you are on, so `\F` then Enter does what Logseq's `mod+shift+f` does, and the row says which of the two it will do. F stands for favorites, with Shift as in `mod+shift+f`; lower-case `\f` already opens flashcards. `:Lsg favorites toggle` and a `favorite_toggle` key, unset by default, serve a person who wants the toggle on its own key.
 
 ### The edit lives in the server and changes only what it must
 
-Per the same rule, an action that writes a file is a server command, so `lsg.toggleFavorite` plans the edit in Rust and sends it as `workspace/applyEdit`. The SDK finds the vector and its string entries with the EDN reader that rename already uses, then inserts one literal after `[`, removes matching literals with the space before them, or adds `:favorites [...]` before the map's closing `}`. Logseq writes the whole setting back through its EDN rewriter; a narrow edit keeps a person's comments and layout, and gives the same setting.
+Per the same rule, an action that writes a file is a server command, so `lsg.toggleFavorite` plans the edit in Rust and sends it as `workspace/applyEdit`. The SDK finds the vector and its string entries with the EDN reader that rename already uses, then inserts one literal after `[`, removes matching literals with the space beside them on their line, so a comment keeps the newline that ends it, or adds `:favorites [...]` before the map's closing `}`. Logseq writes the whole setting back through its EDN rewriter; a narrow edit keeps a person's comments and layout, and gives the same setting.
 
 ### The plugin saves `logseq/config.edn`
 
-`lsg lsp` does not attach to `logseq/config.edn`, so Neovim loads the file into a buffer to apply the edit and leaves it unsaved. Logseq saves the setting at once, and the next `\F` reads the file, so the plugin saves the buffer when the edit lands. When that buffer already has unsaved changes, the server's offsets would not match it, so the plugin asks for a save first instead of editing.
+`lsg lsp` does not attach to `logseq/config.edn`, so Neovim loads the file into a buffer to apply the edit and leaves it unsaved. Logseq saves the setting at once, and the next `\F` reads the file, so the plugin saves the buffer when the edit lands. The server plans the edit from the file, so when that buffer has unsaved changes the plugin asks for a save first, and when another program changed the file the plugin reads it again before the edit.
 
 ### The list follows Logseq's pages, not `lsg`'s files
 
