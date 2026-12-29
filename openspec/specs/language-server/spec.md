@@ -2742,6 +2742,29 @@ For `textDocument/documentLink`, the server SHALL also answer one link for each 
 - **WHEN** a page holds `[file](../assets/gone.pdf)` and `assets/gone.pdf` does not exist
 - **THEN** the answer holds no link for it
 
+### Requirement: Copy a file into assets/ as Logseq does
+
+The `initialize` response SHALL list `lsg.addAsset` in `executeCommandProvider.commands`. For `workspace/executeCommand` with that command and an argument object holding `textDocument`, the URI of a file of the garden, and `source`, the absolute path of a file anywhere on disk, the server SHALL copy the file into the garden's `assets/` folder, creating the folder when it is missing, as Logseq 0.10.15's `save-assets!` copies a file that `/Upload an asset`, a drop or a paste adds ([editor.cljs#L1405-L1419](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L1405-L1419), [`upload-asset`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L1530-L1559)). It SHALL answer with `path`, `uri` and `link` as `lsg.assetLink` answers for the source's file name, so the copy has the name Logseq gives it, `<stem>_<ms>_0<extension>`, and the link is `![name](path)` for an image, audio, video or PDF file and `[name](path)` for any other file ([assets.cljs#L117-L128](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/assets.cljs#L117-L128)).
+
+The server SHALL answer with an error, and copy nothing, when `source` is missing, is not a string, is not an absolute path, or names something other than a readable regular file, when the URI is outside the garden, and when a file already has the copy's name. A failed copy SHALL leave no partial file.
+
+The command creates no page: it adds a file to `assets/`, and Logseq reads no page from that folder. The link it answers names no page either, so the page cases of the Logseq parity rule do not apply.
+
+#### Scenario: A PDF added to a journal
+
+- **WHEN** a client runs `lsg.addAsset` with `{"textDocument": {"uri": <journals/2026_01_02.md>}, "source": "/elsewhere/report.pdf"}` in a copy of the LSP fixture garden, which has no `assets/` folder, at a time `<ms>` milliseconds since the Unix epoch
+- **THEN** `assets/report_<ms>_0.pdf` holds the bytes of `/elsewhere/report.pdf`, the source is unchanged, and the answer holds that path, its URI and `link` `![report.pdf](../assets/report_<ms>_0.pdf)`
+
+#### Scenario: A document that Logseq links without embedding
+
+- **WHEN** a client runs `lsg.addAsset` from `pages/Recipes.md` with `source` naming `/elsewhere/My budget.xlsx`
+- **THEN** `assets/My_budget_<ms>_0.xlsx` holds the file and `link` is `[My budget.xlsx](../assets/My_budget_<ms>_0.xlsx)`, with no `!`
+
+#### Scenario: A source that is not a file
+
+- **WHEN** a client runs `lsg.addAsset` with a `source` that does not exist, or that names a folder, or with a relative `source`, or from a document outside the garden
+- **THEN** the server answers with an error and the garden has no new file
+
 ### Requirement: Replace a block reference with the block's text or an embed
 
 The `initialize` response SHALL list `refactor.inline` and `refactor.rewrite` among `codeActionProvider.codeActionKinds`. For `textDocument/codeAction`, when the requested range touches a `((id))` whose id a block writes, the server SHALL answer with an action titled `Replace with text`, of the kind `refactor.inline`, and an action titled `Replace with embed`, of the kind `refactor.rewrite`, as Logseq 0.10.15 offers on a reference ([`content.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/content.cljs#L319-L326)).
