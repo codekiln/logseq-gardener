@@ -184,11 +184,13 @@ fn draws_the_unsaved_buffer_and_sends_each_change() {
     client.replace(&uri, 2, &text, "second", "second!");
     let update = next(&updates);
     assert_eq!(update["version"], 2);
-    assert_eq!(update["splice"]["start"], 1, "{update}");
-    assert_eq!(update["splice"]["remove"], 1);
-    let inserted = update["splice"]["insert"].as_array().unwrap();
-    assert_eq!(inserted.len(), 1, "only the changed block travels");
-    assert!(inserted[0].as_str().unwrap().contains("second!"));
+    assert_eq!(update["replace"]["path"], json!([1]), "{update}");
+    let replaced = update["replace"]["html"].as_str().unwrap();
+    assert!(replaced.contains("second!"));
+    assert!(
+        !replaced.contains("first"),
+        "only the changed block travels"
+    );
     client.shutdown();
 }
 

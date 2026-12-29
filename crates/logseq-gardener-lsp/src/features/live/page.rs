@@ -1,166 +1,234 @@
-//! A rendered page's `<main>`, cut into the part before the outline, one part per top-level
-//! block and the part after, so an update sends only the blocks that changed.
+//! A rendered page's `<main>`, held as a tree of its blocks, so an update sends only the
+//! deepest blocks that changed.
 //!
-//! Each block of the outline carries `<span id="source-block-N">`, where `N` is the byte
-//! offset of its bullet, so typing in one block changes the anchors of every block after it.
-//! The parts are compared with each anchor replaced by a placeholder, and the anchors travel
-//! on their own as a list of offsets and lines, which the browser writes back in order.
+//! Each `<li>` of the outline is a node: its own HTML, with each `<li>` nested directly inside
+//! it replaced by a slot, and those nested items as its children. The root holds the rest of
+//! `<main>`. A page whose blocks all sit under one top-level block, as a long podcast note
+//! does, still sends one leaf block when one leaf changes.
+//!
+//! Each block also carries `<span id="source-block-N">`, where `N` is the byte offset of its
+//! bullet, so typing in one block changes the anchors of every block after it. Nodes hold a
+//! placeholder in place of each anchor, and the anchors travel on their own as a list of
+//! offsets and lines, which the browser writes back in order.
 
 use serde_json::{Value, json};
 
 const OUTLINE: &str = "<ul class=\"outline\">";
 const ANCHOR: &str = "<span id=\"source-block-";
 const PLACEHOLDER: &str = "<span data-lsg-source></span>";
+/// Stands for a nested item in its parent's own HTML. It cannot occur in rendered HTML,
+/// which escapes `<`.
+const SLOT: &str = "<lsg-slot>";
 
-/// The inside of a page's `<main>` element, cut at its top-level blocks.
+/// One block, or the root.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Node {
+    own: String,
+    children: Vec<Node>,
+}
+
+impl Node {
+    /// `own` with each run of slots shown as one, so that adding or removing a sibling leaves
+    /// the parent's shape alone.
+    fn shape(&self) -> String {
+        let mut shape = self.own.clone();
+        let double = format!("{SLOT}{SLOT}");
+        while shape.contains(&double) {
+            shape = shape.replace(&double, SLOT);
+        }
+        shape
+    }
+
+    /// The HTML of the node and its children, anchors left as placeholders.
+    fn html(&self, out: &mut String) {
+        let mut children = self.children.iter();
+        let mut rest = self.own.as_str();
+        while let Some(found) = rest.find(SLOT) {
+            out.push_str(&rest[..found]);
+            if let Some(child) = children.next() {
+                child.html(out);
+            }
+            rest = &rest[found + SLOT.len()..];
+        }
+        out.push_str(rest);
+    }
+
+    fn placeholder_html(&self) -> String {
+        let mut out = String::new();
+        self.html(&mut out);
+        out
+    }
+}
+
+/// The inside of a page's `<main>` element, as a tree of its blocks.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Main {
-    /// Everything before the first top-level block, the outline's `<ul>` tag included.
-    before: String,
-    /// Each top-level `<li>` element with its children, anchors replaced by placeholders.
-    blocks: Vec<String>,
-    /// Everything after the last top-level block, the outline's `</ul>` included.
-    after: String,
+    root: Node,
     /// Each placeholder's anchor offset and, when the text is known, the line it starts on,
     /// counted from 1, in document order.
     anchors: Vec<(usize, Option<usize>)>,
-    /// Whether the cut found the outline. Without it, `before` holds all of `<main>`.
+    /// Whether the outline was found and its `<li>` tags balance. Without it, the root holds
+    /// all of `<main>` and updates send it whole.
     cut: bool,
 }
 
 impl Main {
-    /// The inside of `<main>` in a whole page, cut at its blocks. `text` is the text the page
-    /// was rendered from, when known, which gives each block its line. `None` when the page has
-    /// no `<main>`.
+    /// The inside of `<main>` in a whole page. `text` is the text the page was rendered from,
+    /// when known, which gives each block its line. `None` when the page has no `<main>`.
     pub(crate) fn of_page(html: &str, text: Option<&str>) -> Option<Self> {
         let (start, end) = main_range(html)?;
         Some(Self::cut(&html[start..end], text))
     }
 
     fn cut(main: &str, text: Option<&str>) -> Self {
-        let whole = |main: &str| Self {
-            before: main.to_owned(),
-            blocks: Vec::new(),
-            after: String::new(),
-            anchors: Vec::new(),
-            cut: false,
-        };
-        let Some(open) = main.find(OUTLINE) else {
-            return whole(main);
-        };
-        let start = open + OUTLINE.len();
-        let mut blocks = Vec::new();
-        let mut depth = 0usize;
-        let mut block_start = start;
-        let mut at = start;
-        let end = loop {
-            let Some(next) = main[at..].find('<') else {
-                return whole(main);
-            };
-            at += next;
-            let tag = &main[at..];
-            if tag.starts_with("<li") && matches!(tag.as_bytes().get(3), Some(b' ' | b'>')) {
-                if depth == 0 {
-                    block_start = at;
-                }
-                depth += 1;
-                at += 3;
-            } else if tag.starts_with("</li>") {
-                if depth == 0 {
-                    return whole(main);
-                }
-                depth -= 1;
-                at += 5;
-                if depth == 0 {
-                    blocks.push(&main[block_start..at]);
-                }
-            } else if tag.starts_with("</ul>") && depth == 0 {
-                break at;
-            } else if depth == 0 {
-                // Only blocks sit directly inside the outline.
-                return whole(main);
-            } else {
-                at += 1;
-            }
-        };
         let mut anchors = Vec::new();
-        let blocks = blocks
-            .into_iter()
-            .map(|block| take_anchors(block, text, &mut anchors))
-            .collect();
-        Self {
-            before: main[..start].to_owned(),
-            blocks,
-            after: main[end..].to_owned(),
-            anchors,
-            cut: true,
+        let main = take_anchors(main, text, &mut anchors);
+        match tree(&main) {
+            Some(root) => Self {
+                root,
+                anchors,
+                cut: true,
+            },
+            None => Self {
+                root: Node {
+                    own: main,
+                    children: Vec::new(),
+                },
+                anchors,
+                cut: false,
+            },
         }
     }
 
     /// The inside of `<main>` again, each block with its anchor and its `data-lsg-line`.
     pub(crate) fn html(&self) -> String {
-        let mut html = self.before.clone();
+        let placeholders = self.root.placeholder_html();
+        let mut html = String::with_capacity(placeholders.len() + self.anchors.len() * 48);
         let mut anchors = self.anchors.iter();
-        for block in &self.blocks {
-            let mut rest = block.as_str();
-            while let Some(found) = rest.find(PLACEHOLDER) {
-                html.push_str(&rest[..found]);
-                if let Some((offset, line)) = anchors.next() {
-                    if let Some(line) = line
-                        && let Some(item) = open_item(&html)
-                    {
-                        html.insert_str(item + 3, &format!(" data-lsg-line=\"{line}\""));
-                    }
-                    html.push_str(&format!("{ANCHOR}{offset}\"></span>"));
+        let mut rest = placeholders.as_str();
+        while let Some(found) = rest.find(PLACEHOLDER) {
+            html.push_str(&rest[..found]);
+            if let Some((offset, line)) = anchors.next() {
+                if let Some(line) = line
+                    && let Some(item) = open_item(&html)
+                {
+                    html.insert_str(item + 3, &format!(" data-lsg-line=\"{line}\""));
                 }
-                rest = &rest[found + PLACEHOLDER.len()..];
+                html.push_str(&format!("{ANCHOR}{offset}\"></span>"));
             }
-            html.push_str(rest);
+            rest = &rest[found + PLACEHOLDER.len()..];
         }
-        html.push_str(&self.after);
+        html.push_str(rest);
         html
     }
 
-    /// The update that turns `self` into `new`: a splice of the top-level blocks when only
-    /// blocks changed, the whole `<main>` when anything else changed, and the anchors when they
-    /// moved. Empty when nothing changed.
+    /// The update that turns `self` into `new`, as one change at the deepest place where they
+    /// differ, plus the anchors when blocks or anchors changed. Empty when nothing changed.
+    ///
+    /// The change is one of: `main`, the whole `<main>`; `replace`, a block at a path of child
+    /// positions with its new HTML; `splice`, items removed and inserted among the children of
+    /// the block at a path, the empty path naming the outline.
     pub(crate) fn update(&self, new: &Self) -> serde_json::Map<String, Value> {
         let mut update = serde_json::Map::new();
-        if !self.cut || !new.cut || self.before != new.before || self.after != new.after {
-            if self != new {
-                update.insert("main".to_owned(), json!(new.html()));
-            }
+        if self == new {
             return update;
         }
-        if self.blocks != new.blocks {
-            let same_start = self
-                .blocks
-                .iter()
-                .zip(&new.blocks)
-                .take_while(|(old, new)| old == new)
-                .count();
-            let room = self.blocks.len().min(new.blocks.len()) - same_start;
-            let same_end = self
-                .blocks
+        if !self.cut || !new.cut {
+            update.insert("main".to_owned(), json!(new.html()));
+            return update;
+        }
+        let mut path = Vec::new();
+        let (mut old_node, mut new_node) = (&self.root, &new.root);
+        let change = loop {
+            if old_node == new_node {
+                break None;
+            }
+            if old_node.shape() != new_node.shape() {
+                break Some(if path.is_empty() {
+                    json!({ "main": new.html() })
+                } else {
+                    json!({ "replace": { "path": path, "html": new_node.placeholder_html() } })
+                });
+            }
+            let (old, newer) = (&old_node.children, &new_node.children);
+            let same_start = old.iter().zip(newer).take_while(|(a, b)| a == b).count();
+            let room = old.len().min(newer.len()) - same_start;
+            let same_end = old
                 .iter()
                 .rev()
-                .zip(new.blocks.iter().rev())
+                .zip(newer.iter().rev())
                 .take(room)
-                .take_while(|(old, new)| old == new)
+                .take_while(|(a, b)| a == b)
                 .count();
-            update.insert(
-                "splice".to_owned(),
-                json!({
-                    "start": same_start,
-                    "remove": self.blocks.len() - same_start - same_end,
-                    "insert": new.blocks[same_start..new.blocks.len() - same_end],
-                }),
-            );
+            let removed = old.len() - same_start - same_end;
+            let inserted = &newer[same_start..newer.len() - same_end];
+            if removed == 1 && inserted.len() == 1 {
+                path.push(same_start);
+                old_node = &old[same_start];
+                new_node = &newer[same_start];
+                continue;
+            }
+            break Some(json!({ "splice": {
+                "path": path,
+                "start": same_start,
+                "remove": removed,
+                "insert": inserted.iter().map(Node::placeholder_html).collect::<Vec<_>>(),
+            }}));
+        };
+        if let Some(Value::Object(change)) = change {
+            update.extend(change);
         }
-        if self.anchors != new.anchors || update.contains_key("splice") {
+        let structural = update.contains_key("splice") || update.contains_key("replace");
+        if structural || (self.anchors != new.anchors && !update.contains_key("main")) {
             update.insert("anchors".to_owned(), json!(new.anchors));
         }
         update
+    }
+}
+
+/// The outline of `main` as a tree, or `None` when it has no outline or its `<li>` tags do
+/// not balance.
+fn tree(main: &str) -> Option<Node> {
+    let open = main.find(OUTLINE)?;
+    let start = open + OUTLINE.len();
+    let mut stack = vec![Node {
+        own: main[..start].to_owned(),
+        children: Vec::new(),
+    }];
+    let mut at = start;
+    let mut copied = start;
+    loop {
+        at += main[at..].find('<')?;
+        let tag = &main[at..];
+        if tag.starts_with("<li") && matches!(tag.as_bytes().get(3), Some(b' ' | b'>')) {
+            stack.last_mut()?.own.push_str(&main[copied..at]);
+            stack.push(Node {
+                own: String::new(),
+                children: Vec::new(),
+            });
+            copied = at;
+            at += 3;
+        } else if tag.starts_with("</li>") {
+            if stack.len() < 2 {
+                return None;
+            }
+            at += 5;
+            let mut node = stack.pop()?;
+            node.own.push_str(&main[copied..at]);
+            copied = at;
+            let parent = stack.last_mut()?;
+            parent.own.push_str(SLOT);
+            parent.children.push(node);
+        } else if tag.starts_with("</ul>") && stack.len() == 1 {
+            let mut root = stack.pop()?;
+            root.own.push_str(&main[copied..]);
+            return Some(root);
+        } else if stack.len() == 1 {
+            // Only blocks sit directly inside the outline.
+            return None;
+        } else {
+            at += 1;
+        }
     }
 }
 
@@ -181,15 +249,22 @@ fn open_item(html: &str) -> Option<usize> {
     .then_some(item)
 }
 
-/// `block` with each source anchor replaced by a placeholder, adding each anchor's offset and
+/// `html` with each source anchor replaced by a placeholder, adding each anchor's offset and
 /// line to `anchors`.
 fn take_anchors(
-    block: &str,
+    html: &str,
     text: Option<&str>,
     anchors: &mut Vec<(usize, Option<usize>)>,
 ) -> String {
-    let mut out = String::with_capacity(block.len());
-    let mut rest = block;
+    let mut out = String::with_capacity(html.len());
+    let mut rest = html;
+    // Where each line after the first starts, to find an offset's line by binary search.
+    let newlines: Option<Vec<usize>> = text.map(|text| {
+        text.bytes()
+            .enumerate()
+            .filter_map(|(at, byte)| (byte == b'\n').then_some(at))
+            .collect()
+    });
     while let Some(found) = rest.find(ANCHOR) {
         let digits_start = found + ANCHOR.len();
         let tail = &rest[digits_start..];
@@ -204,13 +279,10 @@ fn take_anchors(
             rest = tail;
             continue;
         };
-        let line = text.filter(|text| offset <= text.len()).map(|text| {
-            text.as_bytes()[..offset]
-                .iter()
-                .filter(|&&byte| byte == b'\n')
-                .count()
-                + 1
-        });
+        let line = text
+            .zip(newlines.as_ref())
+            .filter(|(text, _)| offset <= text.len())
+            .map(|(_, newlines)| newlines.partition_point(|&at| at < offset) + 1);
         out.push_str(&rest[..found]);
         out.push_str(PLACEHOLDER);
         anchors.push((offset, line));
@@ -237,12 +309,17 @@ mod tests {
     }
 
     #[test]
-    fn cuts_the_top_level_blocks() {
+    fn holds_the_blocks_as_a_tree() {
         let cut = main(PAGE);
         assert!(cut.cut);
-        assert_eq!(cut.blocks.len(), 3);
-        assert_eq!(cut.before, "<h1>Fruit</h1><ul class=\"outline\">");
-        assert_eq!(cut.after, "</ul><section>refs</section>");
+        assert_eq!(cut.root.children.len(), 3);
+        assert_eq!(cut.root.children[0].children.len(), 1);
+        assert!(
+            cut.root
+                .own
+                .starts_with("<h1>Fruit</h1><ul class=\"outline\">")
+        );
+        assert!(cut.root.own.ends_with("</ul><section>refs</section>"));
     }
 
     #[test]
@@ -270,15 +347,11 @@ mod tests {
     }
 
     #[test]
-    fn a_changed_block_is_one_splice() {
-        let old = main(PAGE);
-        let new = main(&PAGE.replace(">second<", ">second, edited<"));
-        let update = old.update(&new);
-        assert_eq!(update["splice"]["start"], 1);
-        assert_eq!(update["splice"]["remove"], 1);
-        assert_eq!(update["splice"]["insert"].as_array().unwrap().len(), 1);
+    fn a_changed_block_is_replaced_alone() {
+        let update = main(PAGE).update(&main(&PAGE.replace(">second<", ">second, edited<")));
+        assert_eq!(update["replace"]["path"], json!([1]));
         assert!(
-            update["splice"]["insert"][0]
+            update["replace"]["html"]
                 .as_str()
                 .unwrap()
                 .contains("second, edited")
@@ -286,25 +359,40 @@ mod tests {
     }
 
     #[test]
+    fn a_changed_child_is_replaced_without_its_parent() {
+        let update = main(PAGE).update(&main(&PAGE.replace(">child<", ">kid<")));
+        assert_eq!(update["replace"]["path"], json!([0, 0]), "{update:?}");
+        let html = update["replace"]["html"].as_str().unwrap();
+        assert!(html.contains("kid") && !html.contains("first"), "{html}");
+    }
+
+    #[test]
     fn moved_anchors_change_no_block() {
-        let old = main(PAGE);
         let moved = PAGE.replace("source-block-38", "source-block-40");
-        let update = old.update(&main(&moved));
-        assert!(update.get("splice").is_none(), "{update:?}");
+        let update = main(PAGE).update(&main(&moved));
+        assert!(update.get("replace").is_none() && update.get("splice").is_none());
         assert_eq!(update["anchors"][3], json!([40, 5]));
     }
 
     #[test]
     fn an_added_block_removes_nothing() {
-        let old = main(PAGE);
         let added = PAGE.replace(
             "<li class=\"lsg-card\">",
             "<li><span id=\"source-block-17\"></span>new</li><li class=\"lsg-card\">",
         );
-        let update = old.update(&Main::of_page(&added, None).unwrap());
+        let update = main(PAGE).update(&Main::of_page(&added, None).unwrap());
+        assert_eq!(update["splice"]["path"], json!([]));
         assert_eq!(update["splice"]["start"], 1);
         assert_eq!(update["splice"]["remove"], 0);
         assert_eq!(update["splice"]["insert"].as_array().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn an_added_child_is_a_splice_under_its_parent() {
+        let added = PAGE.replace("child</li></ul>", "child</li><li>sibling</li></ul>");
+        let update = main(PAGE).update(&main(&added));
+        assert_eq!(update["splice"]["path"], json!([0]), "{update:?}");
+        assert_eq!(update["splice"]["start"], 1);
     }
 
     #[test]
@@ -340,7 +428,8 @@ mod tests {
         let broken = PAGE.replace("third</li></ul>", "third</ul>");
         let cut = main(&broken);
         assert!(!cut.cut);
-        assert_eq!(cut.html(), inside(&broken));
+        assert!(cut.html().contains("third</ul>"));
+        assert!(cut.html().contains("<li data-lsg-line=\"5\">"));
         assert!(main(PAGE).update(&cut).get("main").is_some());
     }
 }

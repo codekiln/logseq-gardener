@@ -13,6 +13,20 @@
       try { window['logseqGardenerInit' + name]?.(element); } catch (error) { console.error(error); }
     }
   };
+  // The blocks directly under a block, or under the outline: the items whose nearest item
+  // above them is `parent`.
+  const childItems = parent => {
+    const top = parent.tagName === 'LI' ? parent : null;
+    return [...parent.querySelectorAll('li')].filter(item => item.parentElement.closest('li') === top);
+  };
+  // The block at a path of child positions from the outline.
+  const itemAt = path => {
+    let node = outline();
+    for (const index of path) {
+      node = node && childItems(node)[index];
+    }
+    return node ?? null;
+  };
   const parse = html => {
     const template = document.createElement('template');
     template.innerHTML = html;
@@ -37,12 +51,16 @@
     spans.forEach((span, index) => {
       const anchor = anchors[index];
       if (!anchor) return;
-      span.removeAttribute('data-lsg-source');
-      span.id = 'source-block-' + anchor[0];
+      // Only what changed is written, so the browser lays out only what moved.
+      if (span.hasAttribute('data-lsg-source')) span.removeAttribute('data-lsg-source');
+      const id = 'source-block-' + anchor[0];
+      if (span.id !== id) span.id = id;
       const item = span.parentElement;
       if (item?.tagName !== 'LI') return;
-      if (anchor[1] == null) item.removeAttribute('data-lsg-line');
-      else item.dataset.lsgLine = anchor[1];
+      const line = anchor[1] == null ? undefined : String(anchor[1]);
+      if (item.dataset.lsgLine === line) return;
+      if (line === undefined) item.removeAttribute('data-lsg-line');
+      else item.dataset.lsgLine = line;
     });
   };
 
@@ -54,19 +72,34 @@
         init(element);
       }
     }
+    if (update.replace) {
+      const item = itemAt(update.replace.path);
+      if (item) {
+        const fragment = parse(update.replace.html);
+        const added = fragment.firstElementChild;
+        item.replaceWith(fragment);
+        if (added) init(added);
+      }
+    }
     if (update.splice) {
-      const list = outline();
-      if (list) {
-        const { start, remove, insert } = update.splice;
-        const items = [...list.children];
-        const before = items[start + remove] ?? null;
-        items.slice(start, start + remove).forEach(item => item.remove());
+      const { path, start, remove, insert } = update.splice;
+      const parent = path.length ? itemAt(path) : outline();
+      if (parent) {
+        const items = childItems(parent);
+        const fragment = document.createDocumentFragment();
+        const added = [];
         for (const html of insert) {
-          const fragment = parse(html);
-          const added = [...fragment.children];
-          list.insertBefore(fragment, before);
-          added.forEach(init);
+          const parsed = parse(html);
+          added.push(...parsed.children);
+          fragment.append(parsed);
         }
+        const removed = items.slice(start, start + remove);
+        const after = items[start + remove];
+        if (removed.length) removed[0].before(fragment);
+        else if (after) after.before(fragment);
+        else items[start - 1]?.after(fragment);
+        removed.forEach(item => item.remove());
+        added.forEach(init);
       }
     }
     if (update.anchors) placeAnchors(update.anchors);
@@ -120,8 +153,11 @@
   };
 
   // A block's own nodes: everything but its anchors and its children's list.
-  const ownNodes = item => [...item.childNodes].filter(node =>
-    !(node.nodeType === 1 && (node.tagName === 'UL' || (node.tagName === 'SPAN' && (node.id?.startsWith('source-block-') || node.id?.startsWith('block-') || node.hasAttribute('data-lsg-source')))) || node.classList?.contains('lsg-live-result'))));
+  const kept = node => node.nodeType === 1 && (
+    node.tagName === 'UL'
+    || node.classList.contains('lsg-live-result')
+    || (node.tagName === 'SPAN' && (node.id.startsWith('source-block-') || node.id.startsWith('block-') || node.hasAttribute('data-lsg-source'))));
+  const ownNodes = item => [...item.childNodes].filter(node => !kept(node));
 
   const edit = async item => {
     if (item.querySelector(':scope > .lsg-live-editor')) return;

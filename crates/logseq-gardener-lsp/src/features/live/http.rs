@@ -271,6 +271,9 @@ fn events(mut stream: TcpStream, shared: &Shared, request: &Request) -> std::io:
             "GET",
         );
     }
+    // Send each update at once: without it, the last part of a large update waits for the
+    // browser to acknowledge the part before it.
+    stream.set_nodelay(true)?;
     stream.write_all(
         b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nCache-Control: no-store\r\nConnection: keep-alive\r\n\r\n",
     )?;

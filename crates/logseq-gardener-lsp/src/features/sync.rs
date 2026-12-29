@@ -46,8 +46,9 @@ pub(crate) fn did_change(server: &mut Server, params: DidChangeTextDocumentParam
     server
         .versions
         .insert(uri.clone(), params.text_document.version);
-    index_buffer(server, &uri);
+    // The view renders on its own thread while the index catches up here.
     live::snapshot(server, &uri);
+    index_buffer(server, &uri);
     live::settle_changes(server, &uri);
 }
 
