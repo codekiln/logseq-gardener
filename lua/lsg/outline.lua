@@ -104,18 +104,32 @@ local function outline(lines)
   return starts, in_code
 end
 
--- Whether `:editor/logical-outdenting? true` is set in the Logseq graph's `logseq/config.edn`.
-local function logical_outdenting(root)
-  local ok, lines = pcall(vim.fn.readfile, root .. "/logseq/config.edn")
-  if not ok then
+-- Whether `<key> true` is set in the Logseq graph's `logseq/config.edn`, where `key` is a Lua
+-- pattern for the setting's name, such as `":editor/logical%-outdenting%?"`.
+local function config_true(root, key)
+  local ok, lines = pcall(vim.fn.readfile, (root or "") .. "/logseq/config.edn")
+  if not root or not ok then
     return false
   end
   for _, line in ipairs(lines) do
-    if line:gsub(";.*$", ""):match(":editor/logical%-outdenting%?%s+true") then
+    if line:gsub(";.*$", ""):match(key .. "%s+true") then
       return true
     end
   end
   return false
+end
+
+-- Whether `:editor/logical-outdenting? true` is set in the Logseq graph's `logseq/config.edn`.
+local function logical_outdenting(root)
+  return config_true(root, ":editor/logical%-outdenting%?")
+end
+
+-- Whether Enter adds a line to the block and Shift+Enter starts a new block, as in Logseq's
+-- document mode, unless `:shortcut/doc-mode-enter-for-new-block? true` keeps Enter starting a block.
+-- https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/state.cljs#L714-L717
+local function enter_adds_line(buf)
+  return require("lsg").config.document_mode == true
+    and not config_true(garden_root(buf), ":shortcut/doc%-mode%-enter%-for%-new%-block%?")
 end
 
 -- Move the block at line `top`, with its children, one level in or out, as Logseq 0.10.15's
@@ -507,7 +521,8 @@ end
 -- The keys move the cursor to the block's last line, open a line, and write the bullet at the
 -- level `M.indentexpr` gives. Returns nil, and the caller sends Neovim's own key, when the block
 -- is one line long, when `lnum` is above the first block, in a code fence, in a closed fold or on
--- a blank line after the block, or when the block's last line has no indent for `<C-u>` to clear.
+-- a blank line after the block, below a line at the left edge that ends the block, or when the
+-- block's last line has no indent for `<C-u>` to clear.
 local function keys_to_open_below_block(lnum)
   if vim.fn.foldclosed(lnum) > 0 then
     return nil
@@ -528,7 +543,15 @@ local function keys_to_open_below_block(lnum)
     return nil
   end
   local first, after = starts[k], starts[k + 1]
-  local last = after and after.lnum - 1 or #lines
+  -- A block's lines are indented, or empty, as Logseq writes them. A line at the left edge that
+  -- starts no block ends it, such as a journal's `#` title in the Journals view, which follows the
+  -- last block of the journal before it. On a page edited by hand with such a line inside a block,
+  -- `o` below that line falls back to Neovim's own `o`.
+  local stop = after and after.lnum - 1 or #lines
+  local last = first.lnum
+  while last < stop and (lines[last + 1] == "" or lines[last + 1]:match("^%s") or in_code[last + 1]) do
+    last = last + 1
+  end
   while last > first.lnum and lines[last]:match("^%s*$") do
     last = last - 1
   end
@@ -744,6 +767,53 @@ local function global_put(key)
   return key
 end
 
+-- The keys Enter types to start a new block: at the end of a block's first line, after the lines
+-- that stay on the block, such as its properties; anywhere else, Neovim's own Enter, which
+-- splits the block or continues the line as `comments` says. With `any_line`, as Shift+Enter in
+-- document mode, the end of any line of the block starts the new block after the block's lines.
+local function new_block_keys(lnum, any_line)
+  local start = any_line or outline({ vim.fn.getline(lnum) })[1]
+  if vim.fn.pumvisible() == 0 and start and vim.fn.col(".") == #vim.fn.getline(lnum) + 1 then
+    local move, bullet = keys_to_open_below_block(lnum)
+    if move then
+      return move .. "<CR>" .. bullet
+    end
+  end
+  return "<CR>"
+end
+
+-- Add a line to the block under the cursor in insert mode, aligned with the block's text, and move
+-- the text after the cursor onto it. Returns false, and changes nothing, in a code fence or above
+-- the first block.
+local function continue_block()
+  local lnum, col = vim.fn.line("."), vim.fn.col(".") - 1
+  local lines = vim.api.nvim_buf_get_lines(0, 0, -1, false)
+  local starts, in_code = outline(lines)
+  local block
+  for _, start in ipairs(starts) do
+    if start.lnum > lnum then
+      break
+    end
+    block = start
+  end
+  if in_code[lnum] or not block then
+    return false
+  end
+  local indent = lines[block.lnum]:match("^%s*") .. "  "
+  local line = lines[lnum]
+  vim.api.nvim_buf_set_lines(0, lnum - 1, lnum, false, { line:sub(1, col), indent .. line:sub(col + 1) })
+  vim.api.nvim_win_set_cursor(0, { lnum + 1, #indent })
+  return true
+end
+
+-- Enter in document mode: add a line to the block, or, in a code fence or above the first block,
+-- type Enter as outside document mode.
+function M.continue_block()
+  if not continue_block() then
+    vim.api.nvim_feedkeys(vim.keycode(new_block_keys(vim.fn.line("."))), "ni", false)
+  end
+end
+
 M.indent_outdent_block = indent_outdent_block
 M.outline = outline
 M.block_range = block_range
@@ -907,16 +977,14 @@ function M.attach(buf)
     finish_after_insert(buf, count, vim.keycode(bullet), count)
     return move .. "o" .. bullet
   end, { buffer = buf, expr = true, desc = "Open block below" })
+  -- In document mode, Enter adds a line to the block and Shift+Enter starts a new block, as in
+  -- Logseq, unless `:shortcut/doc-mode-enter-for-new-block? true` is set in `logseq/config.edn`.
+  -- https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L2520-L2532
   map("i", "<CR>", function()
-    local lnum = vim.fn.line(".")
-    local start = outline({ vim.fn.getline(lnum) })[1]
-    if vim.fn.pumvisible() == 0 and start and vim.fn.col(".") == #vim.fn.getline(lnum) + 1 then
-      local move, bullet = keys_to_open_below_block(lnum)
-      if move then
-        return move .. "<CR>" .. bullet
-      end
+    if vim.fn.pumvisible() == 0 and enter_adds_line(buf) then
+      return "<Cmd>lua require('lsg.outline').continue_block()<CR>"
     end
-    return "<CR>"
+    return new_block_keys(vim.fn.line("."))
   end, { buffer = buf, expr = true, desc = "New block" })
 
   -- Shift+Enter adds a line to the block under the cursor, as Logseq does, aligned with the
@@ -925,24 +993,11 @@ function M.attach(buf)
   -- completion menu open, in a code fence or above the first block, the key acts as Enter.
   for _, key in ipairs({ "<S-CR>", "<M-CR>" }) do
     map("i", key, function()
-      local lnum, col = vim.fn.line("."), vim.fn.col(".") - 1
-      local lines = vim.api.nvim_buf_get_lines(0, 0, -1, false)
-      local starts, in_code = outline(lines)
-      local block
-      for _, start in ipairs(starts) do
-        if start.lnum > lnum then
-          break
-        end
-        block = start
+      if vim.fn.pumvisible() == 0 and enter_adds_line(buf) then
+        vim.api.nvim_feedkeys(vim.keycode(new_block_keys(vim.fn.line("."), true)), "ni", false)
+      elseif vim.fn.pumvisible() == 1 or not continue_block() then
+        vim.api.nvim_feedkeys(vim.keycode("<CR>"), "mi", false)
       end
-      if vim.fn.pumvisible() == 1 or in_code[lnum] or not block then
-        vim.api.nvim_feedkeys(vim.keycode("<CR>"), "m", false)
-        return
-      end
-      local indent = lines[block.lnum]:match("^%s*") .. "  "
-      local line = lines[lnum]
-      vim.api.nvim_buf_set_lines(0, lnum - 1, lnum, false, { line:sub(1, col), indent .. line:sub(col + 1) })
-      vim.api.nvim_win_set_cursor(0, { lnum + 1, #indent })
     end, { buffer = buf, desc = "Continue block" })
   end
 

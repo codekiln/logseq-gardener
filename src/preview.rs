@@ -255,8 +255,9 @@ fn answer(site: &mut PreviewSite<'_>, shared: &Shared, events: &Receiver<Event>)
     }
 }
 
-/// Watch the pages folder, the journals folder and `assets/` and their subfolders, and
-/// `logseq/` for `config.edn`, as `lsg lsp` does.
+/// Watch the pages folder, the journals folder and `assets/` and their subfolders, `logseq/`
+/// for `config.edn`, and the root and each other folder that holds a Markdown file Logseq
+/// reads, as `lsg lsp` does.
 fn watch(root: &Path, sender: Sender<Event>) -> notify::Result<GardenWatcher> {
     let sender = Mutex::new(sender);
     let garden = root.to_owned();
@@ -282,6 +283,23 @@ fn watch(root: &Path, sender: Sender<Event>) -> notify::Result<GardenWatcher> {
     }
     if let Some(folder) = root.join(CONFIG_PATH).parent() {
         watcher.watch(folder, RecursiveMode::NonRecursive)?;
+    }
+    // The site also has a page for each Markdown file elsewhere that Logseq reads, so watch
+    // the root and the folders that hold one, without their subfolders.
+    watcher.watch(root, RecursiveMode::NonRecursive)?;
+    let outside =
+        logseq_gardener_sdk::garden::outside_note_files(root, &folders).unwrap_or_default();
+    let parents: std::collections::BTreeSet<&Path> =
+        outside.iter().filter_map(|path| path.parent()).collect();
+    for folder in parents {
+        let covered = folders
+            .iter()
+            .chain([Path::new(ASSETS_DIRECTORY)])
+            .any(|name| folder.starts_with(name));
+        let path = root.join(folder);
+        if !covered && !folder.as_os_str().is_empty() && path.is_dir() {
+            watcher.watch(&path, RecursiveMode::NonRecursive)?;
+        }
     }
     Ok(watcher)
 }

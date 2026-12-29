@@ -535,6 +535,36 @@ case "$(expr 'execute("messages")')" in
 esac
 [ -e "$graph/journals/$tomorrow.md" ] && fail "stepping to tomorrow with ]j and then :wall saved a file for tomorrow"
 echo "lesson 05: \\jj, [j and ]j, Enter, Tab, Shift-Tab, Alt-k and Alt-j, gqq and :wall all work"
+# Save the screen as `name` when FIRST_SESSION_SHOTS names a folder, so a writer can compare the
+# lesson's text with the screen.
+shot() { if [ -n "${FIRST_SESSION_SHOTS:-}" ]; then mkdir -p "$FIRST_SESSION_SHOTS"; screen > "$FIRST_SESSION_SHOTS/$1.txt"; fi; }
+# Lesson 05, step 9: \ja shows today's journal first, o after the long thought writes a block there,
+# :w saves it to today's journal, and Enter opens the journal at that line.
+type_text '\ja'
+for _ in $(seq 1 100); do
+  case "$(expr 'bufname()')" in lsg://journals*) [ "$(expr 'getline(1)')" = "# $(date +%Y-%m-%d)" ] && break ;; esac
+  sleep 0.2
+done
+[ "$(expr 'getline(1)')" = "# $(date +%Y-%m-%d)" ] || fail "\\ja's first line is: $(expr 'getline(1)'), in $(expr 'bufname()')"
+[ "$(expr 'getline(2)')" = "- Capture a thought" ] || fail "\\ja's second line is: $(expr 'getline(2)')"
+shot 05-9-view
+search 'the window' '  the window'
+type_text 'oWrite the next thought in the Journals view'
+send Escape
+sleep 0.5
+on_line "- Write the next thought in the Journals view"
+[ "$(expr 'getline(line(".") + 1)')" = "" ] || fail "o in the view left the next line as: $(expr 'getline(line(".") + 1)')"
+type_text ':w'; send Enter
+want_view=$'- Capture a thought\n\t- Nest this under it\n- Keep a long thought in one block, even when it runs past the right edge of\n  the window\n- Write the next thought in the Journals view'
+for _ in $(seq 1 50); do [ "$(cat "$graph/journals/$today.md")" = "$want_view" ] && break; sleep 0.2; done
+[ "$(cat "$graph/journals/$today.md")" = "$want_view" ] || fail ":w in the view saved today's journal as: $(cat -vet "$graph/journals/$today.md")"
+[ "$(expr '&modified')" = 0 ] || fail ":w left the Journals view modified"
+shot 05-9-saved
+send Enter
+on_page "$today.md"
+on_line "- Write the next thought in the Journals view"
+[ "$(expr '&modified')" = 0 ] || fail "today's journal is modified after :w in the view"
+echo "lesson 05, step 9: \\ja, o, :w and Enter write a block in the Journals view and open it in today's journal"
 # The end of lesson 05: move to the lesson's window, check a recall answer with za and put the page back
 # with :edit!, then open lesson 06 there with :edit!.
 lesson06=lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___06-Link-the-Things-You-Keep.md
@@ -556,10 +586,7 @@ echo "lesson 05's ending: Ctrl-w l and :edit! open lesson 06 in the lesson's win
 # Lesson 06 starts at the end of today's journal, as its step 1 says.
 send G
 sleep 0.5
-on_line "  the window"
-# Save the screen as `name` when FIRST_SESSION_SHOTS names a folder, so a writer can compare the
-# lesson's text with the screen.
-shot() { if [ -n "${FIRST_SESSION_SHOTS:-}" ]; then mkdir -p "$FIRST_SESSION_SHOTS"; screen > "$FIRST_SESSION_SHOTS/$1.txt"; fi; }
+on_line "- Write the next thought in the Journals view"
 # The menu follows each letter, so type at a person's pace; a script's burst can outrun it.
 slowly() {
   local i
@@ -688,8 +715,8 @@ case "$(expr 'execute("messages")')" in
   *) fail ":wall's message isn't the one lesson 06 quotes: $(expr 'execute("messages")' | tail -1)" ;;
 esac
 journal=$(ls "$graph"/journals/"$(date +%Y_%m_%d)".md)
-want_journal=$'- Capture a thought\n\t- Nest this under it\n- Keep a long thought in one block, even when it runs past the right edge of\n  the window\n- Plan the next step for [[lsg]] with [[Person/Sam-Rivera]]\n\t- Read [[lsg/How-To/Install-with-mise]] first'
-[ "$(cat "$journal")" = "$want_journal" ] || fail "the journal holds: $(cat -A "$journal")"
+want_journal=$'- Capture a thought\n\t- Nest this under it\n- Keep a long thought in one block, even when it runs past the right edge of\n  the window\n- Write the next thought in the Journals view\n- Plan the next step for [[lsg]] with [[Person/Sam-Rivera]]\n\t- Read [[lsg/How-To/Install-with-mise]] first'
+[ "$(cat "$journal")" = "$want_journal" ] || fail "the journal holds: $(cat -vet "$journal")"
 echo "the journal holds the project, the person and the page completed part by part"
 [ "$(cat "$graph/pages/Person___Sam-Rivera.md")" = "- Works with me on [[lsg]]" ] || fail "Person___Sam-Rivera.md holds: $(cat "$graph/pages/Person___Sam-Rivera.md")"
 echo "lesson 06: [[ completion part by part, K and gd on a new page, ]r and [r, yar and yir, \\yl, \\l and :wall all work"
@@ -848,7 +875,7 @@ sleep 1
 shot 07-7-wall
 sleep 1
 
-want_journal=$'- Capture a thought\n\t- Nest this under it\n- Keep a long thought in one block, even when it runs past the right edge of\n  the window\n- Plan the next step for [[lsg]] with [[Person/Sam-Rivera]]\n  id:: '"$id"$'\n\t- Read [[lsg/How-To/Install-with-mise]] first\n- Sketch of the plan: ![image.png](../assets/'"$asset)"
+want_journal=$'- Capture a thought\n\t- Nest this under it\n- Keep a long thought in one block, even when it runs past the right edge of\n  the window\n- Write the next thought in the Journals view\n- Plan the next step for [[lsg]] with [[Person/Sam-Rivera]]\n  id:: '"$id"$'\n\t- Read [[lsg/How-To/Install-with-mise]] first\n- Sketch of the plan: ![image.png](../assets/'"$asset)"
 [ "$(cat "$journal")" = "$want_journal" ] || fail "the journal holds: $(cat "$journal")"
 want_person=$'tags:: [[Person]]\n- Works with me on [[lsg]]\n- Next step: (('"$id))"
 [ "$(cat "$graph/pages/Person___Sam-Rivera.md")" = "$want_person" ] || fail "Person___Sam-Rivera.md holds: $(cat "$graph/pages/Person___Sam-Rivera.md")"
