@@ -4,7 +4,7 @@
 //! NOW, the tasks in progress on the journals of the last two weeks, and NEXT, the tasks to
 //! do on the journals of the coming week. They are Datalog queries over blocks, which
 //! `lsg` does not run, so [`GardenIndex::now_and_next`] builds the two lists from what they
-//! ask for, and [`shipped_list`] tells a default query that is one of the two.
+//! ask for, and [`shipped_list`] says whether a default query is one of the two.
 
 use std::path::Path;
 

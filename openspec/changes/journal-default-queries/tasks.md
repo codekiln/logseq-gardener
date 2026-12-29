@@ -13,7 +13,7 @@
 
 - [x] 3.1 Show text-only items, and change the quickfix title, the empty message and the which-key description
 - [x] 3.2 Update `mise run lsp:nvim-check` for the new title and text
-- [ ] 3.3 List a garden's default queries in LazyVim on a copy of a garden codekiln keeps
+- [x] 3.3 List a garden's default queries in LazyVim on a copy of a garden codekiln keeps
 
 ## 4. Documentation
 

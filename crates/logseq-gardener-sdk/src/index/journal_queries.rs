@@ -3,14 +3,14 @@
 //!
 //! Logseq 0.10.15 draws the maps the config holds and adds none of its own
 //! (<https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/page.cljs#L211-L226>).
-//! A garden without a config gets the two Logseq writes into a new graph's config, NOW and
-//! NEXT. Those two run as [`GardenIndex::now_and_next`] builds them; a simple query and a
+//! A garden without a config gets the two queries Logseq writes into a new graph's config,
+//! NOW and NEXT. Those two run as [`GardenIndex::now_and_next`] builds them; a simple query and a
 //! Datalog query over pages run as a `#+BEGIN_QUERY` block does; any other query gives the
 //! reason `lsg` can't run it.
 
 use std::path::PathBuf;
 
-use super::now_next::{SHIPPED_QUERIES, shipped_list};
+use super::now_next::{ListedTask, SHIPPED_QUERIES, shipped_list};
 use super::queries::{QueryFailure, QueryIndex, QueryMatches};
 use super::{GardenIndex, SourceRange};
 use crate::journals::JournalDate;
@@ -49,24 +49,27 @@ impl GardenIndex {
             Some(maps) => maps.clone(),
             None => SHIPPED_QUERIES.map(str::to_owned).to_vec(),
         };
+        // Both shipped lists come from one pass over the journals, made when a map needs it.
+        let shipped = std::cell::OnceCell::new();
         maps.iter()
             .map(|map| JournalQuery {
                 title: title_of(map, today, self),
-                outcome: self.run_journal_query(queries, map, today),
+                outcome: self.run_journal_query(queries, map, today, &shipped),
             })
             .collect()
     }
 
-    fn run_journal_query(
-        &self,
+    fn run_journal_query<'a>(
+        &'a self,
         queries: &mut QueryIndex,
         map: &str,
         today: JournalDate,
+        shipped: &std::cell::OnceCell<Vec<ListedTask<'a>>>,
     ) -> Result<Vec<QueryItem>, String> {
         if let Some(list) = shipped_list(map) {
-            return Ok(self
-                .now_and_next(today)
-                .into_iter()
+            return Ok(shipped
+                .get_or_init(|| self.now_and_next(today))
+                .iter()
                 .filter(|task| task.list == list)
                 .map(|task| QueryItem {
                     path: task.path.to_path_buf(),
