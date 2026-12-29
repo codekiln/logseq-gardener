@@ -1429,8 +1429,8 @@ The page `lsg/How-To/Edit-a-Logseq-Graph-in-Neovim` SHALL give `:Lsg heading` an
 
 #### Scenario: A Datalog query the index can't run
 
-- **WHEN** a client asks for references on a block whose `:query` reads `:block/scheduled`
-- **THEN** the server answers with an error whose message names `:block/scheduled`
+- **WHEN** a client asks for references on a block whose `:query` reads `:block/parent`
+- **THEN** the server answers with an error whose message names `:block/parent`
 
 #### Scenario: A map that does not read
 
@@ -3045,7 +3045,7 @@ The `initialize` response SHALL list `lsg.nowAndNext` in `executeCommandProvider
 
 #### Scenario: A query the server can't run
 
-- **WHEN** the config's only default query is titled `Open` and its `:query` is a Datalog query that reads `:block/scheduled`
+- **WHEN** the config's only default query is titled `Open` and its `:query` is a Datalog query that reads `:block/parent`
 - **THEN** the answer holds one item, with no `uri`, whose text starts `Open: lsg can't run this query yet: `
 
 #### Scenario: An unsaved buffer
