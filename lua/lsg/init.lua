@@ -138,6 +138,8 @@ M.defaults = {
     cards = "<localleader>f",
     -- v: view the page in a browser.
     preview = "<localleader>v",
+    -- V: the live view, the same page drawn as you type, beside v for the saved file.
+    live = "<localleader>V",
     -- m: move the block under the cursor, or the selected blocks, to another page.
     move = "<localleader>m",
     -- z zooms, as Vim's z keys fold: show only the block under the cursor, then Z to step back out.

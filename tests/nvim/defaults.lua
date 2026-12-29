@@ -63,6 +63,7 @@ local expected = {
   ["]r"] = "Next Logseq link",
   ["[r"] = "Previous Logseq link",
   ["\\v"] = "View page in browser",
+  ["\\V"] = "Live view in browser",
   ["\\m"] = "Move block to page",
   ["\\R"] = "Recent pages",
 }
@@ -77,10 +78,10 @@ for _, lhs in ipairs({ "\\t", "\\a", "\\H", "\\n", "\\yr", "\\ye", "\\m", "]r", 
     fail(lhs .. " has no visual-mode key")
   end
 end
-say("a Logseq graph buffer maps \\jj, \\jt, \\jy, \\js, \\ja, \\~, ]j, [j, \\p, \\P, \\h, \\g, \\G, \\F, \\yp, \\yf, \\o, \\O, \\/, \\u, \\yr, \\ye, \\rt, \\re, \\yl, \\l, \\s, Shift-click, \\t, \\a, \\b, \\c, \\H, \\n, \\qt, \\qs, \\qp, \\i, \\v, \\m, \\R, ]r and [r, with their descriptions")
+say("a Logseq graph buffer maps \\jj, \\jt, \\jy, \\js, \\ja, \\~, ]j, [j, \\p, \\P, \\h, \\g, \\G, \\F, \\yp, \\yf, \\o, \\O, \\/, \\u, \\yr, \\ye, \\rt, \\re, \\yl, \\l, \\s, Shift-click, \\t, \\a, \\b, \\c, \\H, \\n, \\qt, \\qs, \\qp, \\i, \\v, \\V, \\m, \\R, ]r and [r, with their descriptions")
 
 local names = vim.fn.getcompletion("Lsg ", "cmdline")
-local want = { "journal", "journals", "home", "page", "recent", "hierarchy", "graph", "favorites", "search", "blocks", "unlinked", "scheduled", "now", "status", "ref", "embed", "replace", "task", "done", "switch", "priority", "heading", "number", "query", "split", "link", "image", "resize", "asset", "cards", "preview", "zoom", "name", "path", "open", "move", "tutorial" }
+local want = { "journal", "journals", "home", "page", "recent", "hierarchy", "graph", "favorites", "search", "blocks", "unlinked", "scheduled", "now", "status", "ref", "embed", "replace", "task", "done", "switch", "priority", "heading", "number", "query", "split", "link", "image", "resize", "asset", "cards", "preview", "live", "zoom", "name", "path", "open", "move", "tutorial" }
 if not vim.deep_equal(names, want) then
   fail(":Lsg completes to " .. vim.inspect(names))
 end
@@ -218,4 +219,53 @@ if page.code ~= 0 or not page.stdout:find("<h1>Recipes</h1>", 1, true) or not pa
 end
 require("lsg.preview").stop()
 say(":Lsg preview opened " .. url .. ", which leads to the page Recipes/ rendered as lsg publish renders it")
+
+-- :Lsg live asks the buffer's lsg lsp to start the live view and opens the page's address, which
+-- leads to the page drawn from the unsaved buffer.
+opened = {}
+vim.ui.open = function(address)
+  table.insert(opened, address)
+  return nil, nil
+end
+vim.cmd.buffer(garden_buf)
+vim.api.nvim_buf_set_lines(garden_buf, -1, -1, false, { "- Unsaved plum tart" })
+vim.cmd("Lsg live")
+if not vim.wait(20000, function()
+  return #opened > 0
+end, 50) then
+  fail(":Lsg live opened no address")
+end
+vim.ui.open = ui_open
+local live_url = opened[1]
+if not live_url:find("^http://127%.0%.0%.1:%d+/_lsg/open%?file=") or not live_url:find("Recipes.md", 1, true) then
+  fail(":Lsg live opened " .. live_url)
+end
+local live_page = {}
+if not vim.wait(20000, function()
+  live_page = vim.system({ "curl", "-sS", "-L", live_url }, { text = true }):wait()
+  return live_page.code == 0 and live_page.stdout:find("Unsaved plum tart", 1, true) ~= nil
+end, 200) then
+  fail("the live view answered " .. vim.inspect(live_page))
+end
+say(":Lsg live opened " .. live_url .. ", which leads to the page drawn from the unsaved buffer")
+
+-- Without lsg lsp, :Lsg live says so and opens nothing.
+local scratch = vim.api.nvim_create_buf(true, false)
+vim.api.nvim_set_current_buf(scratch)
+warnings = {}
+opened = {}
+vim.notify = function(message, level)
+  table.insert(warnings, { message = message, level = level })
+end
+vim.ui.open = function(address)
+  table.insert(opened, address)
+  return nil, nil
+end
+vim.cmd("Lsg live")
+vim.notify = notify
+vim.ui.open = ui_open
+if #opened ~= 0 or #warnings ~= 1 or not warnings[1].message:find("needs lsg lsp", 1, true) then
+  fail(":Lsg live without lsg lsp notified " .. vim.inspect(warnings) .. " and opened " .. vim.inspect(opened))
+end
+say("without lsg lsp, :Lsg live warns: " .. warnings[1].message)
 vim.cmd("qall!")
