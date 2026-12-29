@@ -9,13 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.214](https://github.com/codekiln/logseq-gardener/compare/v0.0.213...v0.0.214) - 2026-12-29
 
-### Added
-
-- *(nvim)* list a graph's own :default-queries with \jn (#1753)
-
-### Fixed
-
-- *(lsp)* offer the page the typed text names, as Logseq's [[ menu does (#1763)
+- Added a line in `\jn`'s list for each default query `lsg` can't run yet, saying why (#1753)
+- Changed `\jn` to list the queries your graph's `:default-queries` puts below today's journal, each under its own title, instead of always Logseq's built-in NOW and NEXT (#1753)
+- Fixed `[[` completion leaving out a page whose whole name you typed when the name has slashes, underscores or punctuation, such as `19/9/4` or `)` (#1763)
 
 ## [0.0.213](https://github.com/codekiln/logseq-gardener/compare/v0.0.212...v0.0.213) - 2026-12-29
 
