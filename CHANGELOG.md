@@ -9,10 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.218](https://github.com/codekiln/logseq-gardener/compare/v0.0.217...v0.0.218) - 2026-12-29
 
-### Fixed
-
-- *(nvim)* o starts a block in the Journals view (#1757) (#1769)
-- *(lsp)* read Markdown files outside pages/ and journals/ (#1778)
+- Added a step to lesson 05 of the LazyVim Logseq book that writes the day's notes in the Journals view (#1769)
+- Fixed `o` in the Journals view (`\ja`) adding a broken line to the last block of a journal instead of starting a new block (#1769)
+- Fixed `[[` completion, hover, go to definition and references missing pages whose file is outside `pages/` and `journals/`, such as a README in a tooling folder or a Markdown report under `assets/`, which Logseq shows as pages (#1778)
 
 ## [0.0.217](https://github.com/codekiln/logseq-gardener/compare/v0.0.216...v0.0.217) - 2026-12-29
 
