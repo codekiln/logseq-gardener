@@ -25,10 +25,12 @@
 //! an entity is a page or a block, from the attributes its patterns use.
 use std::collections::{BTreeSet, HashMap};
 use std::rc::Rc;
+use std::sync::Arc;
 
 use crate::journals::JournalDate;
 use crate::page_names::namespace_parent;
 use crate::query::{QueryError, QueryErrorKind};
+use crate::query_clock::{LocalClock, TimeOfDay};
 use crate::query_form::{Form, FormKind};
 use crate::query_page::{PageRecord, Row, page_tag_names, typed_properties};
 use crate::query_script::{Builtin, Meter, Thrown, Value, call_builtin, compare, equal, get};
@@ -52,6 +54,8 @@ pub enum Attribute {
     Tags,
     Namespace,
     Parent,
+    CreatedAt,
+    UpdatedAt,
 }
 
 /// What an entity variable names.
@@ -85,6 +89,8 @@ impl Attribute {
             "block/tags" => Self::Tags,
             "block/namespace" => Self::Namespace,
             "block/parent" => Self::Parent,
+            "block/created-at" => Self::CreatedAt,
+            "block/updated-at" => Self::UpdatedAt,
             _ => return None,
         })
     }
@@ -1551,6 +1557,11 @@ pub fn block_value(source: &dyn DatalogSource, block: usize) -> Value {
         ));
     }
     let properties = source.block_properties(block);
+    for key in ["created-at", "updated-at"] {
+        if let Some(time) = block_time(&properties, key) {
+            pairs.push((Value::keyword(&format!("block/{key}")), time));
+        }
+    }
     if !properties.is_empty() {
         pairs.push((
             Value::keyword("block/properties"),
@@ -1558,6 +1569,19 @@ pub fn block_value(source: &dyn DatalogSource, block: usize) -> Value {
         ));
     }
     Value::Map(Rc::new(pairs))
+}
+
+/// A block's `:block/created-at` or `:block/updated-at`, as Logseq 0.10.15's parser gives it
+/// (<https://github.com/logseq/logseq/blob/0.10.15/deps/graph-parser/src/logseq/graph_parser/block.cljs#L601-L607>):
+/// the property `key` when its typed value is a number, which a value of digits alone is.
+fn block_time(properties: &[(String, String)], key: &str) -> Option<Value> {
+    if properties.is_empty() {
+        return None;
+    }
+    match get(&typed_properties(properties), &Value::keyword(key)) {
+        Ok(number @ Value::Num(_)) => Some(number),
+        _ => None,
+    }
 }
 
 /// A block's `:block/parent`, as Logseq 0.10.15's parser gives it: the block it is a child
@@ -1687,6 +1711,16 @@ fn values(source: &dyn DatalogSource, entity: Found, attribute: Attribute) -> Ve
             } else {
                 vec![typed_properties(&properties)]
             }
+        }
+        (Found::Block(block), Attribute::CreatedAt | Attribute::UpdatedAt) => {
+            let key = if attribute == Attribute::CreatedAt {
+                "created-at"
+            } else {
+                "updated-at"
+            };
+            block_time(&source.block_properties(block), key)
+                .into_iter()
+                .collect()
         }
         _ => Vec::new(),
     }
@@ -2111,12 +2145,15 @@ pub struct InputContext {
     pub current_block: Option<Value>,
     /// The `:db/id` of the parent of the query's own block, for `:parent-block`.
     pub parent_block: Option<Value>,
+    /// The current time and the local time zone, for the inputs in milliseconds.
+    pub clock: Arc<dyn LocalClock>,
 }
 
 /// Resolve the `:inputs` vector as Logseq 0.10.15's `resolve-input` does
 /// (<https://github.com/logseq/logseq/blob/0.10.15/deps/graph-parser/src/logseq/graph_parser/util/db.cljs#L75-L160>).
-/// An input Logseq resolves to a time in milliseconds is an unsupported-form error naming it.
-/// `:current-block` and `:parent-block` stay keywords for a query with no block, as Logseq
+/// An input Logseq resolves to milliseconds is that local time by `context`'s clock; one
+/// whose shape Logseq accepts but can't resolve, such as `:+7d-`, is an unsupported-form
+/// error naming it. `:current-block` and `:parent-block` stay keywords for a query with no block, as Logseq
 /// leaves an input it can't resolve.
 /// `rules` is the position of the rules `%` names, which this leaves out.
 pub fn resolve_inputs(
@@ -2151,13 +2188,16 @@ fn page_reference(text: &str) -> Option<&str> {
         .filter(|name| !name.is_empty())
 }
 
-/// A keyword input's value; `None` for one `lsg` can't resolve yet.
+/// A keyword input's value; `None` for one Logseq can't resolve and stops on.
 fn resolve_keyword(name: &str, context: &InputContext) -> Option<Value> {
     let today = context.today;
     let day = |offset: i64| {
         Value::Num(journal_day_number(JournalDate::from_unix_days(
             today.unix_days() + offset,
         )))
+    };
+    let at = |date: JournalDate, time: TimeOfDay| {
+        Some(Value::Num(context.clock.local_millis(date, time) as f64))
     };
     let page = |name: &Option<String>, keyword: &str| {
         Some(
@@ -2178,23 +2218,20 @@ fn resolve_keyword(name: &str, context: &InputContext) -> Option<Value> {
             };
             return Some(block.clone().unwrap_or_else(|| Value::keyword(name)));
         }
-        "right-now-ms" | "start-of-today-ms" | "end-of-today-ms" => return None,
+        "right-now-ms" => return Some(Value::Num(context.clock.now_millis() as f64)),
+        "start-of-today-ms" => return at(today, TimeOfDay::START),
+        "end-of-today-ms" => return at(today, TimeOfDay::END),
         _ => {}
     }
     let digits = |text: &str| !text.is_empty() && text.bytes().all(|b| b.is_ascii_digit());
-    let time = |text: &str| {
-        matches!(text, "ms" | "start" | "end")
-            || (digits(text) && matches!(text.len(), 2 | 4 | 6 | 9))
-    };
-    // `:today-start`, `:today-1200` and the like are times in milliseconds.
-    if name
-        .strip_prefix("today-")
-        .is_some_and(|rest| rest != "ms" && time(rest))
+    // `:today-start`, `:today-end` and `:today-1200` and the like are today at that time.
+    if let Some(rest) = name.strip_prefix("today-")
+        && let Some(time) = time_of_day(rest, None)
     {
-        return None;
+        return at(today, time);
     }
-    // `:+7d`, `:-2w`, `:+1m`, `:-1y`; `:+7d-start`, `:-1w-1200` and the like are times in
-    // milliseconds.
+    // `:+7d`, `:-2w`, `:+1m`, `:-1y` are dates; `:+7d-ms`, `:-1w-start`, `:+1m-1200` and the
+    // like are that date at a time.
     if let Some(rest) = name.strip_prefix('+').or_else(|| name.strip_prefix('-')) {
         let sign = if name.starts_with('+') { 1 } else { -1 };
         let count = rest.bytes().take_while(u8::is_ascii_digit).count();
@@ -2212,25 +2249,35 @@ fn resolve_keyword(name: &str, context: &InputContext) -> Option<Value> {
                 // Logseq reads `:+7` and `:+7d-` as dates but can't resolve them.
                 (None, _) => return None,
                 (Some(unit), after) if "dwmy".contains(unit) => {
-                    if let Some(time_part) = after.strip_prefix('-')
-                        && (time_part.is_empty() || time(time_part))
-                    {
-                        return None;
+                    if let Some(time_part) = after.strip_prefix('-') {
+                        if time_part.is_empty() {
+                            return None;
+                        }
+                        if let Some(time) = time_of_day(time_part, Some(sign)) {
+                            let amount = amount.parse::<i64>().ok()?;
+                            return at(offset_date(today, sign * amount, unit), time);
+                        }
                     }
                 }
                 _ => {}
             }
         }
     }
-    // The older `:7d`, `:7d-before` and `:7d-after`; `:7d-before-ms` and `:7d-after-ms` are
-    // times in milliseconds.
-    if let Some(count) = name
-        .strip_suffix("d-before-ms")
-        .or_else(|| name.strip_suffix("d-after-ms"))
-        && digits(count)
-    {
-        return None;
+    // The older `:7d-before-ms` and `:7d-after-ms` are `:-7d-ms` and `:+7d-ms`.
+    for (suffix, sign) in [("d-before-ms", -1), ("d-after-ms", 1)] {
+        if let Some(count) = name.strip_suffix(suffix)
+            && digits(count)
+        {
+            let amount = count.parse::<i64>().ok()?;
+            let time = if sign < 0 {
+                TimeOfDay::START
+            } else {
+                TimeOfDay::END
+            };
+            return at(offset_date(today, sign * amount, 'd'), time);
+        }
     }
+    // The older `:7d`, `:7d-before` and `:7d-after`.
     let (count, after) = match name.strip_suffix("d-after") {
         Some(count) => (count, true),
         None => (
@@ -2248,6 +2295,44 @@ fn resolve_keyword(name: &str, context: &InputContext) -> Option<Value> {
     }
     // Logseq hands back a keyword it does not resolve.
     Some(Value::keyword(name))
+}
+
+/// The time a suffix such as `start`, `end`, `ms` or `1230` names, as Logseq's
+/// `get-ts-units` reads it
+/// (<https://github.com/logseq/logseq/blob/0.10.15/deps/graph-parser/src/logseq/graph_parser/util/db.cljs#L53-L74>):
+/// digits padded with zeros to `HHMMSSmmm`, each part capped at its largest value. `ms`
+/// is the start of the day after `-` and its end after `+`, and only follows a date
+/// (`sign` is `Some`). `None` for any other suffix, which Logseq does not read as a time.
+fn time_of_day(suffix: &str, sign: Option<i64>) -> Option<TimeOfDay> {
+    match suffix {
+        "start" => return Some(TimeOfDay::START),
+        "end" => return Some(TimeOfDay::END),
+        "ms" => {
+            return sign.map(|sign| {
+                if sign > 0 {
+                    TimeOfDay::END
+                } else {
+                    TimeOfDay::START
+                }
+            });
+        }
+        _ => {}
+    }
+    if !matches!(suffix.len(), 2 | 4 | 6 | 9) || !suffix.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    let padded = format!("{suffix:0<9}");
+    let part = |range: std::ops::Range<usize>, most: u32| {
+        padded[range]
+            .parse::<u32>()
+            .map_or(most, |value| value.min(most))
+    };
+    Some(TimeOfDay::new(
+        part(0..2, 23),
+        part(2..4, 59),
+        part(4..6, 59),
+        part(6..9, 999),
+    ))
 }
 
 /// `today` moved by `amount` days, weeks, months or years, a month's day clamped to its last
@@ -2506,8 +2591,8 @@ mod tests {
                 "re-find",
             ),
             (
-                "[:find (pull ?p [*]) :where [?p :block/created-at]]",
-                ":block/created-at",
+                "[:find (pull ?p [*]) :where [?p :block/uuid]]",
+                ":block/uuid",
             ),
             (
                 "[:find (pull ?p [*]) :with ?x :where [?p :block/name]]",
@@ -2715,6 +2800,7 @@ mod tests {
                 current_page: None,
                 current_block: None,
                 parent_block: None,
+                clock: Arc::new(crate::query_clock::UtcClock),
             },
             None,
         )
@@ -2753,22 +2839,135 @@ mod tests {
                 Value::Bool(true)
             ]
         );
-        for input in [
-            ":right-now-ms",
-            ":start-of-today-ms",
-            ":today-start",
-            ":-1d-ms",
-            ":+1w-start",
-            ":7d-before-ms",
-            ":today-1200",
-            ":-1w-123456789",
-        ] {
+        // Logseq reads these as dates or times but can't resolve them.
+        for input in [":+7", ":+7d-", ":-1w-"] {
             assert_eq!(
                 inputs(&format!("[{input}]")).unwrap_err().kind,
                 QueryErrorKind::Unsupported(input.to_owned()),
                 "{input}"
             );
         }
+    }
+
+    /// The inputs resolved on 2026-12-29 by a clock stopped at `now`, `utc_offset` seconds
+    /// east of UTC.
+    fn inputs_at(text: &str, now: i64, utc_offset: i64) -> Vec<Value> {
+        resolve_inputs(
+            &read_form(text, 0).unwrap(),
+            &InputContext {
+                today: JournalDate::new(2026, 12, 29).unwrap(),
+                query_page: None,
+                current_page: None,
+                current_block: None,
+                parent_block: None,
+                clock: Arc::new(crate::query_clock::FixedClock { now, utc_offset }),
+            },
+            None,
+        )
+        .unwrap()
+    }
+
+    fn ms(n: i64) -> Value {
+        Value::Num(n as f64)
+    }
+
+    #[test]
+    fn millisecond_inputs_of_today_are_local_times() {
+        assert_eq!(
+            inputs_at(
+                "[:today-start :today-end :start-of-today-ms :end-of-today-ms :today-1230 :today-99]",
+                0,
+                0
+            ),
+            [
+                ms(1798502400000),
+                ms(1798588799999),
+                ms(1798502400000),
+                ms(1798588799999),
+                ms(1798547400000),
+                ms(1798585200000),
+            ]
+        );
+        assert_eq!(
+            inputs_at("[:today-123456 :today-235960999]", 0, 0),
+            [ms(1798547696000), ms(1798588799999),]
+        );
+        // Five hours west of UTC, local midnight is 05:00 UTC.
+        assert_eq!(
+            inputs_at("[:today-start]", 0, -5 * 3_600),
+            [ms(1798520400000)]
+        );
+    }
+
+    #[test]
+    fn millisecond_inputs_from_today_are_local_times() {
+        assert_eq!(
+            inputs_at(
+                "[:-1w-ms :+1w-ms :-1m-start :+1d-1200 :7d-before-ms :2d-after-ms :-1y-end :-1w-123456789]",
+                0,
+                0
+            ),
+            [
+                ms(1797897600000),
+                ms(1799193599999),
+                ms(1795910400000),
+                ms(1798632000000),
+                ms(1797897600000),
+                ms(1798761599999),
+                ms(1767052799999),
+                ms(1797942896789),
+            ]
+        );
+        assert_eq!(
+            inputs_at("[:right-now-ms]", 1_798_545_600_000, 0),
+            [ms(1_798_545_600_000)]
+        );
+    }
+
+    /// A page with blocks whose `created-at::` and `updated-at::` are written in each way
+    /// Logseq reads or ignores.
+    fn timed() -> Source {
+        Source::pages(&[("Work", &[])])
+            .block(0, None, "TODO b")
+            .props(&[
+                ("created-at", "1609244764756"),
+                ("updated-at", "1609246099894"),
+            ])
+            .block(0, None, "TODO a")
+            .props(&[("Created_At", "1609244703085")])
+            .block(0, None, "TODO dated")
+            .props(&[("created-at", "2026-12-29")])
+            .block(0, None, "TODO plain")
+    }
+
+    #[test]
+    fn a_blocks_times_come_from_its_whole_number_properties() {
+        let source = timed();
+        let query =
+            parse("[:find (pull ?b [*]) :where [?b :block/created-at ?t] [(> ?t 1609244703085)]]")
+                .unwrap();
+        assert_eq!(query.block_attribute(), Some(":block/created-at"));
+        assert_eq!(run(&query, &source, &[]), ["TODO b"]);
+        let all = parse("[:find (pull ?b [*]) :where [?b :block/created-at]]").unwrap();
+        assert_eq!(run(&all, &source, &[]), ["TODO b", "TODO a"]);
+        let updated = parse("[:find ?u :where [?b :block/updated-at ?u]]").unwrap();
+        assert_eq!(run(&updated, &source, &[]), ["1609246099894"]);
+        // A pulled block holds its times, and a block without one holds none.
+        let time = |block, key| get(&block_value(&source, block), &Value::keyword(key)).unwrap();
+        assert_eq!(time(0, "block/created-at"), Value::Num(1609244764756.0));
+        assert_eq!(time(0, "block/updated-at"), Value::Num(1609246099894.0));
+        assert_eq!(time(1, "block/created-at"), Value::Num(1609244703085.0));
+        assert_eq!(time(2, "block/created-at"), Value::Nil);
+        assert_eq!(time(3, "block/created-at"), Value::Nil);
+    }
+
+    #[test]
+    fn a_page_has_no_times() {
+        let query = parse(
+            "[:find (pull ?p [*]) :where [?p :block/name \"work\"] [?p :block/created-at ?t]]",
+        )
+        .unwrap();
+        assert!(run(&query, &timed(), &[]).is_empty());
     }
 
     #[test]
@@ -2906,6 +3105,7 @@ mod tests {
                 current_page: None,
                 current_block: None,
                 parent_block: None,
+                clock: Arc::new(crate::query_clock::UtcClock),
             },
             query.rules_input(),
         )
@@ -3329,6 +3529,7 @@ mod tests {
             current_page: None,
             current_block: block.map(Value::Num),
             parent_block: parent.map(Value::Num),
+            clock: Arc::new(crate::query_clock::UtcClock),
         };
         let form = read_form("[:current-block :parent-block]", 0).unwrap();
         assert_eq!(

@@ -9,6 +9,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use logseq_gardener_sdk::index::ClockTime;
 use logseq_gardener_sdk::journals::JournalDate;
+use logseq_gardener_sdk::query_clock::{LocalClock, TimeOfDay, fixed_offset_millis};
 
 /// The local date.
 pub(crate) fn today() -> JournalDate {
@@ -87,6 +88,45 @@ fn unix_next_midnight(now_ms: i64) -> Option<i64> {
     // SAFETY: `mktime` reads and normalizes the `tm` it is given, which is valid for the call.
     let midnight = unsafe { libc::mktime(&mut parts) };
     (midnight != -1).then(|| i64::from(midnight) * 1_000)
+}
+
+/// The operating system's clock and time zone, for a query's inputs in milliseconds.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct SystemClock;
+
+impl LocalClock for SystemClock {
+    fn now_millis(&self) -> i64 {
+        i64::try_from(unix_millis()).unwrap_or(i64::MAX)
+    }
+
+    /// On Unix, `mktime` applies the time zone's rules on `date`, as JavaScript's
+    /// `Date.setHours` does, so a day in daylight saving time gets its own offset. Elsewhere
+    /// this uses today's offset from UTC.
+    fn local_millis(&self, date: JournalDate, time: TimeOfDay) -> i64 {
+        #[cfg(unix)]
+        if let Some(ms) = unix_local_millis(date, time) {
+            return ms;
+        }
+        fixed_offset_millis(date, time, utc_offset())
+    }
+}
+
+#[cfg(unix)]
+// `time_t` is narrower than `i64` on some platforms.
+#[allow(clippy::useless_conversion)]
+fn unix_local_millis(date: JournalDate, time: TimeOfDay) -> Option<i64> {
+    // SAFETY: an all-zero `tm` is valid; every field `mktime` reads is set below.
+    let mut parts: libc::tm = unsafe { std::mem::zeroed() };
+    parts.tm_year = date.year() - 1900;
+    parts.tm_mon = i32::from(date.month()) - 1;
+    parts.tm_mday = i32::from(date.day());
+    parts.tm_hour = i32::try_from(time.hour).ok()?;
+    parts.tm_min = i32::try_from(time.minute).ok()?;
+    parts.tm_sec = i32::try_from(time.second).ok()?;
+    parts.tm_isdst = -1;
+    // SAFETY: `mktime` reads and normalizes the `tm` it is given, which is valid for the call.
+    let seconds = unsafe { libc::mktime(&mut parts) };
+    (seconds != -1).then(|| i64::from(seconds) * 1_000 + i64::from(time.millisecond))
 }
 
 /// The date and time of day in UTC.
@@ -201,6 +241,40 @@ mod tests {
             .args([
                 "--exact",
                 "clock::tests::the_next_midnight_follows_daylight_saving",
+            ])
+            .env("TZ", "America/New_York")
+            .env("LSG_CLOCK_TEST_CHILD", "1")
+            .status()
+            .unwrap();
+        assert!(status.success());
+    }
+
+    /// New York leaves daylight saving time on 2026-11-01, so 2026-10-31 starts at 04:00 UTC
+    /// and 2026-11-03 at 05:00 UTC, as `Date.setHours` gives them in Logseq.
+    #[cfg(unix)]
+    #[test]
+    fn a_local_time_follows_daylight_saving() {
+        if std::env::var_os("LSG_CLOCK_TEST_CHILD").is_some() {
+            let day = |month, day| JournalDate::new(2026, month, day).unwrap();
+            let clock = SystemClock;
+            assert_eq!(
+                clock.local_millis(day(10, 31), TimeOfDay::START),
+                1793419200000
+            );
+            assert_eq!(
+                clock.local_millis(day(11, 3), TimeOfDay::START),
+                1793682000000
+            );
+            assert_eq!(
+                clock.local_millis(day(11, 3), TimeOfDay::new(12, 30, 0, 250)),
+                1793727000250
+            );
+            return;
+        }
+        let status = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "clock::tests::a_local_time_follows_daylight_saving",
             ])
             .env("TZ", "America/New_York")
             .env("LSG_CLOCK_TEST_CHILD", "1")

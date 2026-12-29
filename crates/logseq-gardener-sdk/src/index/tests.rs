@@ -2899,15 +2899,12 @@ fn a_default_query_reads_scheduled_deadline_tags_and_namespace() {
 fn a_default_query_lsg_cannot_run_yet_names_the_form() {
     let garden = Garden::new(&[(
         CONFIG_PATH,
-        r#"{:default-queries {:journals [{:title "Open" :query [:find (pull ?b [*]) :where [?b :block/created-at ?d]]}]}}"#,
+        r#"{:default-queries {:journals [{:title "Open" :query [:find (pull ?b [*]) :where [?b :block/uuid ?d]]}]}}"#,
     )]);
     let found = journal_queries(&garden.load(), "2026-12-28");
     assert_eq!(
         found,
-        [(
-            "Open".to_owned(),
-            Err("it uses :block/created-at".to_owned())
-        )]
+        [("Open".to_owned(), Err("it uses :block/uuid".to_owned()))]
     );
 }
 
@@ -3603,4 +3600,47 @@ fn a_highlight_of_a_pdf_outside_the_garden_links_to_that_file() {
         );
     }
     fs::remove_dir_all(outside).unwrap();
+}
+
+/// Examples 12 and 13 of Logseq's guide to advanced queries sort tasks by
+/// `:block/created-at`, and a block's times compare with the inputs in milliseconds.
+#[test]
+fn a_query_reads_block_times_and_millisecond_inputs() {
+    let notes = "- TODO New
+  created-at:: 1798243200000
+- TODO Old
+  created-at:: 1795910400000
+- TODO Plain
+- #+BEGIN_QUERY
+  {:title \"Week\" :inputs [:-7d-ms :right-now-ms]
+   :query [:find (pull ?b [*]) :in $ ?start ?now :where [?b :block/created-at ?t] [(>= ?t ?start)] [(<= ?t ?now)]]}
+  #+END_QUERY
+- #+BEGIN_QUERY
+  {:title \"Oldest first\" :query [:find (pull ?b [*]) :where [?b :block/marker \"TODO\"]]
+   :result-transform (fn [result] (sort-by (fn [h] (get h :block/created-at)) result))}
+  #+END_QUERY
+";
+    let garden = Garden::new(&[("pages/notes.md", notes)]);
+    let index = garden.load();
+    let mut queries = QueryIndex::with_clock(std::sync::Arc::new(crate::query_clock::FixedClock {
+        now: 1798545600000,
+        utc_offset: 0,
+    }));
+    let path = Path::new("pages/notes.md");
+    let today = JournalDate::new(2026, 12, 29).unwrap();
+    let at = |nth: usize| notes.match_indices("#+BEGIN_QUERY").nth(nth).unwrap().0 + 3;
+    let mut lines = |offset: usize| {
+        let Some(Ok(QueryMatches::Blocks(found))) =
+            index.query_matches(&mut queries, path, offset, today)
+        else {
+            panic!("the query finds blocks");
+        };
+        found
+            .iter()
+            .map(|found| notes[found.range.start..found.range.end].trim().to_owned())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(lines(at(0)), ["- TODO New"]);
+    // Logseq's `sort-by` puts a block with no time, whose key is nil, first.
+    assert_eq!(lines(at(1)), ["- TODO Plain", "- TODO Old", "- TODO New"]);
 }
