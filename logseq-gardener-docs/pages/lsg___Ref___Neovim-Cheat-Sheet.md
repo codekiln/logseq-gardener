@@ -35,6 +35,7 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Tutorial/Neovim/L
 		  | Open a file in `assets/` that a link or image names | [`gx`]([[lsg/Keymap/gx]]) | Click the link |
 		  | Open a PDF highlight, or a reference to one, at its page in the PDF | [`gx`]([[lsg/Keymap/gx]]) | Click the highlight |
 		  | See a linked image in the page | Drawn under the link in a terminal that draws images; `images = false` turns it off | Shown in place of the link |
+		  | Resize a linked image | [`\+`]([[lsg/Keymap/Backslash-Plus]]) and [`\-`]([[lsg/Keymap/Backslash-Minus]]) grow and shrink it, [`\=`]([[lsg/Keymap/Backslash-Equals]]) shows it at its own size | Drag the image's edge |
 		  | Open or create a page by its name | [`\p`]([[lsg/Keymap/Backslash-p]]) | Search, then Create |
 		  | Open or create a page in this page's namespace | [`\P`]([[lsg/Keymap/Backslash-Shift-p]]) | |
 		  | Pick this page's parent or a page under it | [`\h`]([[lsg/Keymap/Backslash-h]]), h for hierarchy | Hierarchy |

@@ -32,6 +32,7 @@ lsdoc, the parser `lsg` uses, reads the `{…}` after a link as the link's `meta
 
 - [snacks.nvim renames `on_update_pre` or the placement fields] → the plugin checks each before it uses it; without them images show as they do today, and the resize keys say the size is unknown. The headless test covers the calls lsg makes.
 - [The plugin's image search on a line is a Lua pattern, the server's is lsdoc] → the plugin only chooses which image and its start; the server refuses a position that isn't an image, and the plugin shows that message.
+- [A terminal where snacks.nvim draws images in a floating window instead of in the page] → that window has its own `on_update_pre`, so the image there shows at snacks.nvim's size. The resize keys still work from a saved size.
 - [The drawn size is rounded to whole cells] → the first resize of an image without a saved size can differ from its proportions by up to a cell; later resizes scale the saved width and height together.
 
 ## Open Questions
