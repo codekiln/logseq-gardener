@@ -319,6 +319,32 @@ def display_width(line):
     return sum(2 if unicodedata.east_asian_width(char) in 'WF' else 1 for char in line.expandtabs(TABSTOP))
 
 
+def journal_blocks(journal):
+    """The top-level blocks of a journal: (line number, text), where a block runs from its `- ` line to the next."""
+    blocks = []
+    for number, line in enumerate(journal.read_text(encoding='utf-8').splitlines(), 1):
+        if line.startswith('- ') or not blocks:
+            blocks.append([number, line])
+        else:
+            blocks[-1][1] += '\n' + line
+    return [(number, text.rstrip()) for number, text in blocks if text.strip()]
+
+
+def check_journal_repeats():
+    """No journal holds the same top-level block twice. Git merges journals by keeping the lines from both sides, so
+    an entry that both sides of a merge carry ends up in the journal twice."""
+    errors = []
+    for journal in sorted((DOCS / 'journals').glob('*.md')):
+        first = {}
+        for number, text in journal_blocks(journal):
+            if text in first:
+                errors.append(f'{journal}:{number}: this entry repeats line {first[text]}, probably copied by a merge that '
+                              f'keeps the lines from both sides; delete this copy')
+            else:
+                first[text] = number
+    return errors
+
+
 def check_drawing_width():
     """In a Neovim tutorial, each line of a drawing in a code block fits in a half-width LazyVim window, counting the
     outline indent in front of it."""
@@ -1026,7 +1052,7 @@ errors = [*check_relative_links([readme, Path('CONTRIBUTING.md'), Path('THIRD_PA
           *check_site_links(readme), *check_hidden(documents), *check_kind_tags(), *check_example_pages(), *check_practice_copy_collapsed(),
           *check_recall_answers_collapsed(), *check_where_you_are(), *check_introduction(), *check_page_names_linked(),
           *check_rejected_phrases(), *check_drawing_width(), *check_keymap_coverage(), *check_key_pages(), *check_key_links(),
-          *check_audit_rows(),
+          *check_audit_rows(), *check_journal_repeats(),
           *check_help_file()]
 if errors:
     raise SystemExit('\n'.join(errors))
