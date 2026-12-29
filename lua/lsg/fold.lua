@@ -205,6 +205,17 @@ local function close_collapsed(buf)
           waiting_for_normal[buf] = nil
           vim.schedule(function()
             if vim.api.nvim_buf_is_valid(buf) then
+              -- An answer that comes in Insert mode makes Neovim wait to build the page's folds
+              -- until Insert mode ends in the page's own buffer. When Insert mode was in a
+              -- picker, that never happens, and the page would show no folds to close. Build
+              -- them now, as Neovim's handler would have, without opening any.
+              if vim._foldupdate then
+                for _, win in ipairs(vim.fn.win_findbuf(buf)) do
+                  if folds_with_server(win) then
+                    vim._foldupdate(win, 0, vim.api.nvim_buf_line_count(buf))
+                  end
+                end
+              end
               close_collapsed(buf)
             end
           end)
