@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.214](https://github.com/codekiln/logseq-gardener/compare/v0.0.213...v0.0.214) - 2026-12-29
+
+### Added
+
+- *(nvim)* list a graph's own :default-queries with \jn (#1753)
+
+### Fixed
+
+- *(lsp)* offer the page the typed text names, as Logseq's [[ menu does (#1763)
+
 ## [0.0.213](https://github.com/codekiln/logseq-gardener/compare/v0.0.212...v0.0.213) - 2026-12-29
 
 - Added writing in the Journals view: type under any journal that `\ja` shows, and `:w` saves each journal you changed to its own file (#1754)
