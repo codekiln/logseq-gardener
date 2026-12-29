@@ -14,7 +14,7 @@ use super::{GardenIndex, IndexedDocument, PageId, Reference, SourceRange};
 use crate::garden::GardenDocument;
 use crate::journals::JournalDate;
 use crate::query::{
-    AdvancedBody, AdvancedQuery, EvaluateOptions, QueryError, QueryGraph, QueryResults,
+    AdvancedBody, AdvancedQuery, EvaluateOptions, QueryError, QueryGraph, QueryResults, QueryTitle,
     SimpleQuery, leading_properties, parse_advanced, parse_simple, seed,
 };
 use crate::query_advanced::run_advanced;
@@ -37,6 +37,23 @@ pub struct QueryBlock {
     pub range: SourceRange,
     /// The text between the two lines: the query's EDN map.
     pub text: String,
+}
+
+/// A query that ran, with what Logseq's query box shows besides the matches.
+pub(super) struct QueryRun {
+    /// The macro's braces, or `#+BEGIN_QUERY` to the end of `#+END_QUERY`.
+    pub range: SourceRange,
+    /// A `#+BEGIN_QUERY` map's `:title`.
+    pub title: Option<QueryTitle>,
+    /// A `{{query …}}` macro, which Logseq titles "Live query".
+    pub simple: bool,
+    /// A query of no clause, which shows nothing.
+    pub blank: bool,
+    /// `:collapsed? true`, which shows the title alone.
+    pub collapsed: bool,
+    /// Whether blocks show under the title of their page.
+    pub grouped: bool,
+    pub matches: Result<QueryMatches, QueryFailure>,
 }
 
 /// Why a query under the cursor has no matches to list.
@@ -320,6 +337,18 @@ impl GardenIndex {
         offset: usize,
         today: JournalDate,
     ) -> Option<Result<QueryMatches, QueryFailure>> {
+        self.run_query_at(queries, document, offset, today)
+            .map(|run| run.matches)
+    }
+
+    /// Run the query at `offset` and keep what Logseq's query box shows besides the matches.
+    pub(super) fn run_query_at(
+        &self,
+        queries: &mut QueryIndex,
+        document: &IndexedDocument,
+        offset: usize,
+        today: JournalDate,
+    ) -> Option<QueryRun> {
         let path = document.path();
         let formats = self.journal_formats();
         // The text lookups also find a query written in inline code or a code fence, which
@@ -327,24 +356,44 @@ impl GardenIndex {
         if let Some(found) = query_macro_at(document.source(), offset)
             .filter(|found| document.parsed_macro_at(found.range.start))
         {
-            return Some(
-                parse_simple(&found.text, today, formats)
-                    .map_err(QueryFailure::from)
-                    .map(|query| {
-                        self.evaluate_query(
-                            queries,
-                            Some((path, found.range.start)),
-                            &query,
-                            false,
-                            today,
-                        )
-                    }),
-            );
+            let parsed = parse_simple(&found.text, today, formats);
+            let grouped = parsed
+                .as_ref()
+                .map_or(true, |query| query.group_by_page != Some(false));
+            return Some(QueryRun {
+                range: found.range,
+                title: None,
+                simple: true,
+                // Logseq shows nothing under a query of no clause, such as `{{query }}`.
+                blank: found.text.trim().is_empty() || found.text.trim() == "(and)",
+                collapsed: false,
+                grouped,
+                matches: parsed.map_err(QueryFailure::from).map(|query| {
+                    self.evaluate_query(
+                        queries,
+                        Some((path, found.range.start)),
+                        &query,
+                        false,
+                        today,
+                    )
+                }),
+            });
         }
         let found = query_block_at(document.source(), offset)
             .filter(|found| document.parsed_block_at(found.range.start))?;
-        Some(
-            parse_advanced(&found.text, today, formats)
+        let parsed = parse_advanced(&found.text, today, formats);
+        let map = parsed.as_ref().ok();
+        Some(QueryRun {
+            range: found.range,
+            title: map.and_then(|map| map.title.clone()),
+            simple: false,
+            blank: map.is_some_and(|map| matches!(map.query, AdvancedBody::Missing)),
+            collapsed: map.is_some_and(|map| map.collapsed),
+            grouped: map.is_none_or(|map| {
+                map.group_by_page != Some(false)
+                    && !matches!(&map.query, AdvancedBody::Simple(query) if query.group_by_page == Some(false))
+            }),
+            matches: parsed
                 .map_err(QueryFailure::from)
                 .and_then(|map| match &map.query {
                     AdvancedBody::Simple(query) => Ok(self.evaluate_query(
@@ -357,7 +406,7 @@ impl GardenIndex {
                     AdvancedBody::Datalog(_) => self.datalog_matches(&map),
                     AdvancedBody::Missing => Ok(QueryMatches::Blocks(Vec::new())),
                 }),
-        )
+        })
     }
 
     /// The pages a Datalog `:query` matches, after its `:result-transform`, in the order

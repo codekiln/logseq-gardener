@@ -185,6 +185,14 @@ M.actions = {
     "lsg.moveBlocks",
   },
   zoom_in = { "n", cmd("Lsg zoom"), "Zoom into block" },
+  -- On a query's line, a picker of its results; elsewhere Vim's own Enter.
+  query_results = {
+    "n",
+    function()
+      require("lsg.query").follow()
+    end,
+    "Open a result of the query",
+  },
   zoom_out = { "n", cmd("Lsg zoom out"), "Zoom out of block" },
 }
 
@@ -194,7 +202,10 @@ M.actions = {
 function M.attach(client, bufnr, keys)
   for action, lhs in pairs(keys) do
     local spec = M.actions[action]
-    if spec and lhs and (not spec[4] or server.offers(client, spec[4])) then
+    -- A view that maps Enter itself, such as the Journals view, keeps its own.
+    local taken = action == "query_results" and vim.fn.maparg(lhs, "n", false, true).buffer == 1
+      and vim.fn.maparg(lhs, "n", false, true).desc ~= spec[3]
+    if spec and lhs and not taken and (not spec[4] or server.offers(client, spec[4])) then
       vim.keymap.set(spec[1], lhs, spec[2], { buffer = bufnr, desc = spec[3], silent = true })
     end
   end
