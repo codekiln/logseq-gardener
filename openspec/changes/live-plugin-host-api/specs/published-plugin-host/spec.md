@@ -2,7 +2,7 @@
 
 ### Requirement: Host API
 
-The host passed to `setup` SHALL provide `apiVersion` (`1`), `document`, `baseURL`, `onPageAdopted(listener)`, `onPageChanged(listener)`, `block(element)` and `persistentRegion(localId)`, and on a published site SHALL NOT provide `edit`. `onPageAdopted` SHALL call the listener synchronously for the current page and after every later adoption, with `page` (`id`, `title`, `url`), `main`, `revision`, the plugin's own `metadata` entry and the page's `signal`, and SHALL return a function that removes the listener. On a published site, `onPageChanged` SHALL never call its listener and SHALL return a function that removes it, and `block` SHALL return `{ uuid, line: null, version: null }` for the block that holds an element, where `uuid` is the block's `id::` value or `null`, and `null` for an element outside every block. `persistentRegion` SHALL return an element outside `<main>` scoped to the calling plugin, kept across navigations, and a `dispose` function. On page unload the host SHALL abort the page signal, call every plugin's cleanup once and remove its regions.
+The host passed to `setup` SHALL provide `apiVersion` (`1`), `document`, `baseURL`, `onPageAdopted(listener)`, `onPageChanged(listener)`, `block(element)` and `persistentRegion(localId)`, and on a published site SHALL NOT provide `edit`. `onPageAdopted` SHALL call the listener synchronously for the current page and after every later adoption, with `page` (`id`, `title`, `url`), `main`, `revision`, the plugin's own `metadata` entry and the page's `signal`, and SHALL return a function that removes the listener. On a published site, `onPageChanged` SHALL never call its listener and SHALL return a function that removes it, and `block` SHALL return `{ uuid, line: null, version: null }` for the block that holds an element when that block carries a `#block-<uuid>` anchor, with `uuid` taken from the anchor, and SHALL return `null` for any other element. `persistentRegion` SHALL return an element outside `<main>` scoped to the calling plugin, kept across navigations, and a `dispose` function. On page unload the host SHALL abort the page signal, call every plugin's cleanup once and remove its regions.
 
 #### Scenario: Listener count stays flat
 
@@ -21,5 +21,5 @@ The host passed to `setup` SHALL provide `apiVersion` (`1`), `document`, `baseUR
 
 #### Scenario: Block name on a published page
 
-- **WHEN** a plugin calls `host.block` on an element inside a published block that has an `id::`
-- **THEN** it receives the block's `uuid` with `line` and `version` `null`
+- **WHEN** a plugin calls `host.block` on an element inside a published block that carries a `#block-<uuid>` anchor, and on an element inside a block without one
+- **THEN** it receives the block's `uuid` with `line` and `version` `null` for the first, and `null` for the second

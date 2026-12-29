@@ -1,13 +1,13 @@
 ## Why
 
-codekiln wants a web view of the garden that stays in sync with LazyVim as they type, and wants Logseq-style plugins to work there. Site plugins already run on published sites, but the host that runs them assumes a page never changes while it is open. A prototype on 2026-12-29 found two problems: a plugin hears about a page only when the reader opens it, and the host would treat each keystroke as a new build and offer a reload. A plugin also has no name for a block that both it and the editor understand, and no way to change the page. Logseq 0.10.15's plugin API answers each need with change events, block identities and editor calls. Planning the additions now lets the live view be built against them, and keeps every existing plugin working unchanged. The design's Context gives the prototype's findings and Logseq's API.
+codekiln wants a web view of the garden that stays in sync with LazyVim as they type, and wants Logseq-style plugins to work there. Site plugins already run on published sites, but the host that runs them assumes a page never changes while it is open. A prototype on 2026-12-29 found what a plugin would miss there: it hears about a page only when the reader opens it, and the host would treat each keystroke as a new build and offer a reload. A plugin also has no name for a block that it and the editor both understand, and no way to change the page. Logseq 0.10.15's plugin API answers each need with change events, block identities and editor calls. A plan written now lets the live view be built against these needs. The design's Context gives the prototype's findings and Logseq's API.
 
 ## What Changes
 
 - Plugins gain `host.onPageChanged(listener)`, called after the live view updates blocks of the open page, with each changed block, its element and a signal that ends listeners belonging to the block's old content. On a published site the listener is never called.
-- Plugins gain `host.block(element)`, which names the block that holds an element by its `id::` when it has one, and otherwise by its first line in a numbered version of the page.
+- Plugins gain `host.block(element)`, which names the block that holds an element by its `id::` when it has one, and otherwise by the line number of its first line, together with the version of the page that number belongs to.
 - In the live view, plugins gain `host.edit({ block, content })`, which asks the editor to replace a block's text and settles once the editor's next change shows whether the edit landed. A published site has no `host.edit`, so a plugin offers an edit only where one can land.
-- In the live view, a plugin that registers no `onPageChanged` listener has its `onPageAdopted` listeners called again after each change, so a plugin written for API version 1 stays correct there.
+- In the live view, a plugin without an `onPageChanged` listener has its `onPageAdopted` listeners called again on a new `<main>` after each change, so a plugin written for API version 1 stays correct there.
 - The host API version stays `1`; every addition is a new member, and the live view never offers a reload when the page changes.
 - This change is a plan. It builds nothing until the live view of [Issue #1905](https://github.com/codekiln/logseq-gardener/issues/1905) exists.
 

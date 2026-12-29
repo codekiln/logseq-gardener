@@ -8,7 +8,7 @@ The live web view prototype of [Issue #1313 · Explore a live web view that stay
 - A new `revision` on every keystroke would make the host offer a reload on every keystroke.
 - The prototype named each block by its first line's number, which the browser's edit request then named. A plugin and the host need a name for a block that both understand.
 - Neovim answers `applied: true` to an edit that names an older version of the buffer, and then drops the edit. Only Neovim's next change shows whether an edit landed.
-- An edit from the browser reached the Neovim buffer in about 3 ms on a journal page and on a 1,602-line page.
+- An edit from the browser reached the Neovim buffer in about 3 ms on a journal page and on the garden's largest page.
 
 Logseq 0.10.15 answers the same needs in [`@logseq/libs`](https://github.com/logseq/logseq/blob/0.10.15/libs/src/LSPlugin.ts):
 
@@ -25,7 +25,7 @@ The live view itself, [Issue #1905 · Serve a live web view from lsg lsp that st
 **Goals:**
 
 - A plugin hears when blocks of the open page change in the live view, and can end work that belongs to a block's old content.
-- A plugin and the host name a block the same way, and the name tells the plugin whether it is still current.
+- A plugin and the host name a block the same way, and the host can tell whether a name is still current.
 - A plugin can ask the editor to change a block, and learns whether the change landed.
 - A plugin can tell whether edits can land, from the host object alone.
 - Every plugin written for API version 1 works unchanged on the published site and stays correct in the live view.
@@ -40,7 +40,7 @@ The live view itself, [Issue #1905 · Serve a live web view from lsg lsp that st
 
 ### Build nothing until the live view exists
 
-Every addition serves a page that changes while it is open, and only the live view has such pages. The parts that would also run on the published site, `onPageChanged` and `block`, would have no caller there: no change ever arrives, and a block name without an edit to send it in helps no plugin today. Building them now would add bytes to every published page with plugins for no reader benefit. So the change is a plan, and its tasks start after [Issue #1905](https://github.com/codekiln/logseq-gardener/issues/1905) serves the live view. Issue #1906 stays open for the implementation. This follows [My/Principle/Simplify/Minimize Surface Area](https://github.com/codekiln/logseq-encode-garden/blob/main/pages/My___Principle___Simplify___Minimize%20Surface%20Area.md).
+Every addition serves a page that changes while it is open, and only the live view has such pages. How the live view sends a change, whole pages or changed blocks, and how it marks blocks, will be settled by [Issue #1905](https://github.com/codekiln/logseq-gardener/issues/1905), and the API may need to change once that is known. The parts that would also run on the published site, `onPageChanged` and `block`, are worth adding there only so a plugin keeps one code path for both views; on their own they serve no plugin today, since no change arrives on a published site and no plugin keeps state per block. So the change is a plan, its tasks start after Issue #1905 serves the live view, and the published members ship with the live ones. Issue #1906 stays open for the implementation. This follows [My/Principle/Simplify/Minimize Surface Area](https://github.com/codekiln/logseq-encode-garden/blob/main/pages/My___Principle___Simplify___Minimize%20Surface%20Area.md).
 
 ### Keep API version 1 and add members
 
@@ -56,7 +56,7 @@ The live view never compares `revision` between keystrokes. Its pages carry one 
 
 ### Hear changes with `onPageChanged`, one page at a time
 
-`host.onPageChanged(listener)` calls the listener after the host has updated the open page's `<main>` and rerun `lsg`'s page initializers on it, with `{ page, main, version, blocks }`. Each entry in `blocks` has the block's name, `change` (`added`, `changed` or `removed`), its new `element` (`null` when removed) and a `signal`. The block's signal aborts when the block changes again, is removed, or the reader leaves the page, so a timer or a document listener that belongs to the block's old content ends with it. The function returns a function that removes the listener, as `onPageAdopted` does.
+`host.onPageChanged(listener)` calls the listener after the host has updated the open page's `<main>` and rerun `lsg`'s page initializers on it, each with a signal of its own that aborts before the next rerun, with `{ page, main, version, blocks }`. Each entry in `blocks` has the block's name, `change` (`added`, `changed` or `removed`), its new `element` (`null` when removed) and a `signal`. The block's signal aborts when the block changes again, is removed, or the reader leaves the page, so a timer or a document listener that belongs to the block's old content ends with it. `onPageChanged` returns a function that removes the listener, as `onPageAdopted` does.
 
 The event is about the open page only, because the live view holds one page in the browser. Logseq's `DB.onChanged` covers the whole graph because Logseq's plugins run beside the whole database; a page-scoped event matches what a browser plugin can see. Per-block signals follow from Logseq's `onBlockChanged`, which also scopes work to one block.
 
@@ -64,16 +64,20 @@ Alternative considered: one signal per change event. Rejected, because a plugin 
 
 ### Keep version 1 plugins correct in the live view
 
-A plugin written for version 1 sets up its work in `onPageAdopted` and expects the page to stay as it found it. In the live view, after each change, the host calls the `onPageAdopted` listeners again of every plugin that has registered no `onPageChanged` listener, with a new signal for that plugin and the previous one aborted. Persistent regions stay, so a playing recording keeps playing. A plugin that registers `onPageChanged` handles changes itself and is not called again.
+A plugin written for version 1 sets up its work in `onPageAdopted` and expects a fresh `<main>` each time it is called; work it added to a block, such as a button, would be added twice if the host called it again on a `<main>` patched in place. So in the live view, while any active plugin has no `onPageChanged` listener, the host replaces `<main>` with a new element on each change, as navigation does, and then calls again the `onPageAdopted` listeners of each plugin without an `onPageChanged` listener, with a new signal for that plugin and the previous one aborted. Plugins that do listen for changes receive every block as `changed` in that case. When every active plugin listens for changes, the host updates only the changed blocks.
 
-Neovim sends at most one change every 150 ms while a person types quickly, so a plugin is called again at most that often.
+Each plugin gets its own `onPageAdopted` signal in the live view, so calling one plugin again aborts none of another's work. The signal of a plugin with an `onPageChanged` listener stays unaborted across changes until the reader leaves the page. Persistent regions stay, so a playing recording keeps playing.
+
+With Neovim's default `debounce_text_changes` of 150 ms, a plugin is called again at most every 150 ms while a person types. If Issue #1905 lowers that setting, the host may need to limit the calls itself.
 
 ### Name a block by its `id::`, or by its first line in a page version
 
 `host.block(element)` returns the name of the block that holds `element`, or `null` outside any block. A name is `{ uuid, line, version }`:
 
-- `uuid` is the block's `id::` when it has one, and `null` otherwise. It is Logseq's name for a block, and the published site already marks such a block with `#block-<uuid>`.
-- `line` is the number of the block's first line in the page's source, counted from 1 as Neovim shows it, and `version` is the page version that line belongs to. On the published site there is no source version, so `line` and `version` are `null`.
+- `uuid` is the UUID of the block's `#block-<uuid>` anchor, which the publisher writes for a block whose `id::` belongs to the page, and `null` otherwise. It is Logseq's name for a block. An element inside an embedded block or a block reference belongs to the block that shows the embed or reference.
+- `line` is the number of the block's first line in the page's source, counted from 1 as Neovim shows it, and `version` is the document version of the page's buffer that Neovim last sent, which `line` belongs to.
+
+On the published site there is no source version, so `line` and `version` are `null`, and `block` returns `null` for a block without a `#block-<uuid>` anchor: a name that identifies no block is never returned.
 
 The host resolves a name with a `uuid` to the block's current line, so a plugin can keep it across changes. A name without a `uuid` holds only for its `version`; after a change, the plugin reads the new name from the event or from `host.block`.
 
@@ -83,21 +87,21 @@ Alternatives considered:
 - A hash of the block's text. Rejected: two blocks with the same text collide, and an edit changes the hash.
 - The block's path of sibling positions. Rejected: inserting a block above it changes the path just as it changes the line, and the path is harder to read.
 
-A line and a version is what Neovim's own edits name: `workspace/applyEdit` names a document version and a line, so the host passes the name through without translating it. The line counts from 1 because a person reading a plugin's diagnostics compares it with the line numbers in Neovim ([My/Principle/Make it Obvious](https://github.com/codekiln/logseq-encode-garden/blob/main/pages/My___Principle___Make%20it%20Obvious.md)).
+The host turns a name into the range `workspace/applyEdit` needs: it subtracts 1 from `line`, finds the block's last line from its marks on the page, and sends `version` as the document version. The name counts from 1 because a person reading a plugin's diagnostics compares it with Neovim's line numbers ([My/Principle/Make it Obvious](https://github.com/codekiln/logseq-encode-garden/blob/main/pages/My___Principle___Make%20it%20Obvious.md)).
 
 ### Ask for an edit with `host.edit`, and settle it on Neovim's next change
 
-`host.edit({ block, content })` replaces the text of the named block, all of its own lines and none of its children's, with `content`, as Logseq's `updateBlock` does. It returns a promise:
+`host.edit({ block, content })` replaces the text of the named block with `content`, as Logseq's `updateBlock` does. `content` is the block's own text without its bullet or indentation, continuation lines and property lines included, children excluded, so a plugin that keeps a block's `id::` keeps its property line in `content`. It returns a promise:
 
 - When the name has no `uuid` and its `version` is older than the page's, the promise settles at once with `{ landed: false, reason: 'stale' }`, and nothing is sent, because Neovim would drop the edit.
-- Otherwise the host sends the edit to Neovim with `workspace/applyEdit`, naming the version. When Neovim's next change to the page holds the block with `content`, the promise settles with `{ landed: true, block }`, where `block` is the block's new name. When the next change does not hold it, the promise settles with `{ landed: false, reason: 'stale' }`.
+- Otherwise the host sends the edit to Neovim with `workspace/applyEdit`, naming the version. The host follows the edit's first line through the ranges of Neovim's next change to the page. When the block that starts there has the text `content`, the promise settles with `{ landed: true, block }`, where `block` is the block's new name. When the next change does not hold it, the promise settles with `{ landed: false, reason: 'stale' }`.
 - When Neovim refuses the edit, the promise settles with `{ landed: false, reason: 'refused' }`. When no change arrives within 2 seconds, it settles with `{ landed: false, reason: 'timeout' }`.
 
 Neovim's `applied: true` alone never settles the promise, because Neovim answers it for an edit it then drops. The edit stays unsaved in the buffer, as if the person had typed it; saving stays with the person, as with any other change in Neovim.
 
 ### Load the live parts only in the live view
 
-The published host stays one module under its 4 KB gzip budget. The live view's code, the change events' delivery and `edit`, goes in a second module that the host imports only when the page metadata says the page is live. A published page never requests it, as [Requirement: No plugin cost without plugins](../../specs/published-plugin-host/spec.md) asks of plugins today.
+The published host stays one module under its 4 KB gzip budget. The live view's code, the change events' delivery and `edit`, goes in a second module that the host imports only when the page metadata says the page is live. A published page never requests it, and the host stays within [Requirement: Plugin budgets](../../specs/published-plugin-host/spec.md).
 
 ### Logseq parity rule
 
@@ -106,7 +110,9 @@ This change decides no page that `lsg` knows, offers, shows or publishes, so the
 ## Risks / Trade-offs
 
 - [A name without a `uuid` goes stale after any change above the block, so an edit sent while the person types above it fails as `stale`.] → The promise says so, and the plugin can read the block's new name and try again. A plugin that must hold a block across changes can ask the person to give the block an `id::`.
-- [Calling a version 1 plugin's `onPageAdopted` after each change repeats its setup while the person types.] → Neovim limits changes to one every 150 ms while typing quickly, and the plugin can register `onPageChanged` to do less.
+- [Calling a version 1 plugin's `onPageAdopted` after each change repeats its setup while the person types.] → With Neovim's default `debounce_text_changes`, changes come at most every 150 ms while a person types, and the plugin can register `onPageChanged` to do less. If Issue #1905 lowers that setting, the host limits the calls itself.
+- [While any plugin lacks `onPageChanged`, every change replaces the whole `<main>`, which the prototype found slow on a very large page.] → First-party plugins move to `onPageChanged` as they are written for the live view, so the slow path lasts only while an older plugin is turned on.
+- [When the person types in the same block before Neovim sends the change that carries an edit, the block no longer equals `content`, and an edit that landed settles as `stale`.] → The plugin reads the block again and decides whether to retry; the result never claims an edit landed when the text says otherwise.
 - [The 2-second timeout is a guess: the prototype measured 3 ms from edit to buffer, but not a busy Neovim.] → The implementation measures it in the live view's tests and adjusts the number in this spec if needed.
 - [Issue #1905 may find that the live view sends changes differently than this plan assumes, such as whole pages before changed blocks.] → The events are defined by what a plugin sees, the changed blocks, not by what the server sends; the host can compute changed blocks from whole pages.
 
