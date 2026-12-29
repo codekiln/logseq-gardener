@@ -587,6 +587,17 @@ keys
 	stays unset. |lsg-keys| lists each key with its name. These names have
 	no key until you set one: `toggle_codelens`.
 
+                                                     *lsg-option-start_screen*
+start_screen
+	What Neovim shows when it starts with no file in a graph's folder.
+	`"dashboard"`, the default, adds a section for the graph to LazyVim's
+	dashboard: `t` opens today's journal, `a` lists all pages, `F` reviews
+	flashcards, `b` opens the book, and numbers reopen the graph's recent
+	pages. `"journal"` opens today's journal in its place, as Logseq does,
+	and `false` leaves the dashboard as LazyVim draws it. A config that
+	sets snacks.nvim's `dashboard.sections` itself can add
+	`require("lsg.dashboard").section` as one of them.
+
                                                     *lsg-option-strikethrough*
 strikethrough
 	Draw a line through the first line of a `DONE`, `CANCELED` or

@@ -42,13 +42,21 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				  ```
 			- lazy.nvim opens its window and downloads the plugin's latest release from GitHub. The `lsg` program itself doesn't come with it; that's the one you installed with mise. When lazy.nvim's window shows the install as done, press `q` (LazyVim, lazy.nvim) to close it, and `:qa` (Vim) to quit.
 			- To take the plugin out again later, delete the file and run `:Lazy clean` (LazyVim, lazy.nvim).
-		- ### 3. Open a page in your graph
-			- Change to your graph's folder, the one with `logseq/` in it, and open a page you know:
+		- ### 3. Open today's journal in your graph
+			- Change to your graph's folder, the one with `logseq/` in it, and start Neovim with no file:
 				- ```sh
 				  cd ~/path/to/your-graph
-				  nvim pages/your-page.md
+				  nvim
 				  ```
-			- My graphs are ghq clones, so for me that's `cd ~/ghq/github.com/codekiln/logseq-encode-garden`. The page's outline appears, with a bullet on each block.
+			- My graphs are ghq clones, so for me that's `cd ~/ghq/github.com/codekiln/logseq-encode-garden`.
+			- LazyVim's start screen, its dashboard, appears. Above LazyVim's own keymaps, such as `f` (LazyVim, snacks.nvim) for **f**ind file, a section named after your graph's folder lists logseq-gardener's keymaps for the screen:
+				- `t`, for **t**oday's journal;
+				- `a`, for Logseq's **A**ll pages, which starts `:Lsg page ` so you can type a page's name;
+				- `F`, for Logseq's **F**lashcards;
+				- `b`, for this **b**ook.
+			- Below them, the graph's pages you opened recently wait on number keys.
+			- To open today's journal, press `t` (logseq-gardener). Logseq Desktop opens a graph on today's journal too, so this is where both apps start. A journal you haven't written yet opens with one empty bullet, and its file appears only when you save.
+			- To open a page you know instead, start Neovim on its file, such as `nvim pages/your-page.md`. The dashboard then stays closed, as it does for any file.
 		- ### 4. Check that logseq-gardener reads your graph
 			- In Normal mode, run `:Lsg status` (logseq-gardener). A message appears at the top right and closes again after a few seconds. The message is narrow, so a long path loses its end.
 			- To read the whole message, press `<Space>snl` (LazyVim, Noice). That's a [[lsg/Keymap]], a short sequence of keys that runs an action: `Space`, then `s`, `n` and `l`, for **s**earch, **n**oice, **l**ast. Noice is the plugin LazyVim shows messages with, and this keymap opens its last message again, wide enough for the path:
@@ -69,11 +77,14 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			- The lesson's outline appears, and the tab bar shows its file name. `:Lsg tutorial` (logseq-gardener) opens the book, and with a lesson's number it opens that lesson. The name echoes Neovim's own tutorial, `:Tutor` (Neovim). Press Tab after `:Lsg tutorial ` to list the lesson numbers.
 			- The lessons match the release of the plugin you installed, so their keymaps match what your plugin does. `:Lsg tutorial` opens them from a copy in Neovim's data folder, so a fold you close or a note you add stays there, and `:Lazy update` (LazyVim, lazy.nvim) still updates the plugin. The next `:Lsg tutorial` after an update brings the new lessons into the copy and keeps your changes, except on lines the new release also changed, where the release's text wins.
 	- ## What You've Learned
-		- The plugin is one file in `lua/plugins`, `:Lsg status` shows whether logseq-gardener reads your graph, `<Space>snl` shows the whole message again, and `:Lsg tutorial` opens the book that came with the plugin.
+		- The plugin is one file in `lua/plugins`, `t` on LazyVim's start screen in your graph's folder opens today's journal, `:Lsg status` shows whether logseq-gardener reads your graph, `<Space>snl` shows the whole message again, and `:Lsg tutorial` opens the book that came with the plugin.
 		- Answer from memory, then open the answer to check. Each question is a flashcard in the deck of [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], and [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/09-Remember-What-You-Learn]] shows how to write and review cards in your own graph.
 			- Where does the plugin file go? #card
 			  collapsed:: true
 				- `~/.config/nvim/lua/plugins/logseq-gardener.lua`.
+			- How do you open today's journal when Neovim starts in your graph's folder? #card
+			  collapsed:: true
+				- Press `t`, for today, on LazyVim's start screen.
 			- What does `:Lsg status` print when things work? #card
 			  collapsed:: true
 				- The `lsg` version and your graph's path, then how many pages and journals it read.

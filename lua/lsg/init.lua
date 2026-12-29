@@ -106,6 +106,12 @@ M.defaults = {
   -- Keep Marksman and LazyVim's markdownlint linter out of Logseq graph buffers, where they
   -- report Logseq's own Markdown as errors. Markdown outside a Logseq graph keeps both.
   exclude_markdown_tools = true,
+  -- What Neovim shows when it starts with no file inside a Logseq garden. "dashboard" adds the
+  -- garden's entry points to LazyVim's dashboard: today's journal, a page, flashcards, the book and
+  -- recent pages. "journal" opens today's journal in its place, as Logseq does. `false` leaves the
+  -- dashboard as LazyVim draws it.
+  ---@type "dashboard"|"journal"|false
+  start_screen = "dashboard",
 }
 
 ---@type lsg.Config
@@ -128,6 +134,7 @@ function M.setup(opts)
   require("lsg.display").setup(M.config)
   require("lsg.toggle").register()
   require("lsg.winbar").setup()
+  require("lsg.dashboard").setup()
   if M.config.editing then
     local server = require("lsg.server")
     local function edit(buf)

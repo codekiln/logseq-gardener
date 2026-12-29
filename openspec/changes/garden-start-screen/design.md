@@ -1,6 +1,6 @@
 ## Context
 
-**Decision:** keep LazyVim's dashboard and add a section for the garden to it when Neovim starts with no file inside a Logseq garden. The section's keys open today's journal, find a page, review flashcards, open the book and reopen recent pages. A `start_screen` option opens today's journal in place of the dashboard, as Logseq does, or turns the section off.
+**Decision:** keep LazyVim's dashboard and add a section for the garden to it when Neovim starts with no file inside a Logseq garden. The section's keys open today's journal, list all pages, review flashcards, open the book and reopen recent pages. A `start_screen` option opens today's journal in place of the dashboard, as Logseq does, or turns the section off.
 
 **What the reader sees today.** LazyVim opens on snacks.nvim's dashboard: a header, keys such as `f` Find File, `g` Find Text and `r` Recent Files, and the startup time. The plugin turns itself on per Markdown buffer inside a garden, so the dashboard buffer, which has no file, gets no `lsg lsp` and no garden keys. Only `:Lsg tutorial` works there.
 
@@ -26,7 +26,7 @@ The journal option stays one setting away, `start_screen = "journal"`, because s
 
 **Non-Goals:**
 
-- Show several journals one after another, as Logseq's Journals view does; [Issue #1393](https://github.com/codekiln/logseq-gardener/issues/1393) plans that, and the `j` key will open it once it exists.
+- Show several journals one after another, as Logseq's Journals view does; [Issue #1393](https://github.com/codekiln/logseq-gardener/issues/1393) plans that, and the `t` key will open it once it exists.
 - Read `:default-home` from `logseq/config.edn`, which names a page Logseq opens in place of the Journals view.
 
 ## Decisions
@@ -41,20 +41,20 @@ Alternative: change `Snacks.config.dashboard` from `setup()` at run time. The da
 
 The section looks for `logseq/config.edn` at or above Neovim's working folder, with the same search a page's buffer uses. Starting Neovim on a file opens no dashboard, so a file argument keeps today's behaviour without a check of its own.
 
-### Keys: `j`, `p`, `F`, `b`, and numbers for recent pages
+### Keys: `t`, `a`, `F`, `b`, and numbers for recent pages
 
-LazyVim's dashboard uses `f`, `n`, `g`, `r`, `c`, `s`, `x`, `l` and `q`. The section takes `j` for journal and `p` for page, the letters of the buffer keys `\jj` and `\p`. Flashcards would take `f`, which is Find File, so it takes `F`, the flashcard key `\f` with Shift. `b` opens the book, as `:Lsg tutorial` does. The garden's recent pages, the files under the garden in Neovim's recent files, take snacks.nvim's automatic keys, `1` to `5`, as LazyVim's recent-files sections do. Logseq's left sidebar lists recent pages the same way.
+LazyVim's dashboard uses `f`, `n`, `g`, `r`, `c`, `s`, `x`, `l` and `q`, and its extras add more, such as `p` for Projects in the snacks_picker extra and `P` in the project extra. snacks.nvim maps a dashboard key with `nowait` in the dashboard buffer, so the section also leaves Vim's motions `h`, `j`, `k` and `l` alone, as snacks.nvim's automatic keys do: `j` would stop moving the cursor down. The section takes `t` for **t**oday's journal. `p`, the letter of the page key `\p`, is taken, so the page picker takes `a`, for Logseq's All pages in its left sidebar. Flashcards would take `f`, which is Find File, so it takes `F`, for Logseq's Flashcards and the flashcard key `\f` with Shift. `b` opens the book, as `:Lsg tutorial` does. The garden's recent pages, the files under `pages/` and `journals/` in Neovim's recent files, show their page names and take automatic keys, `1` to `5`, as snacks.nvim's `recent_files` section does. Logseq's left sidebar lists recent pages the same way.
 
 ### Start the garden's server from the dashboard
 
-The page picker, the journal and the flashcards need `lsg lsp`. A key on the dashboard starts it with `vim.lsp.start(config, { attach = false })`, using the configuration the plugin gave `vim.lsp.config` and the garden as its root. Neovim reuses that client when the first page of the garden opens, because the name and root match. `:Lsg page` and `:Lsg cards` use the garden's running client when the current buffer has none, as `:Lsg journal` already does.
+The page picker, the journal and the flashcards need `lsg lsp`. A key on the dashboard starts it with `vim.lsp.start(config, { attach = false })`, using the configuration the plugin gave `vim.lsp.config` and the garden as its root. Neovim reuses that client when the first page of the garden opens, because the name and root match. The section's keys hand that client to `:Lsg journal`, `:Lsg page` and `:Lsg cards`, so a second garden's running client never answers. Typed by hand in a buffer with no client, `:Lsg page` uses any running client, as `:Lsg journal` already does.
 
 ### `start_screen` in `require("lsg").setup()`
 
-`start_screen = "dashboard"` is the default. `"journal"` opens today's journal when the dashboard would open in a garden, as Logseq opens its Journals view. `false` leaves the dashboard as LazyVim draws it. The option follows the logseq-to-lazyvim rule's row for a display switch, minus the toggle, because a start screen shows once per start.
+`start_screen = "dashboard"` is the default. `"journal"` opens today's journal when Neovim starts with no file in a garden, as Logseq opens its Journals view. The journal opens once the garden's server is ready; until then the dashboard's section shows one line, Opening today's journal… `false` leaves the dashboard as LazyVim draws it. The option follows the logseq-to-lazyvim rule's row for a display switch, minus the toggle, because a start screen shows once per start.
 
 ## Risks / Trade-offs
 
-- [A reader's own snacks.nvim config replaces `dashboard.sections` after `lazy.lua` runs] → The section is missing, and LazyVim's dashboard shows as before; `:help lsg-start-screen` names the generator to add by hand.
+- [A reader's own snacks.nvim config replaces `dashboard.sections` after `lazy.lua` runs] → The section is missing, and LazyVim's dashboard shows as before; `:help lsg-option-start_screen` names the section to add by hand.
 - [snacks.nvim renames its dashboard API] → The check in `mise run nvim:lazyvim-check` draws the dashboard and fails.
 - [Starting `lsg lsp` reads the whole garden before the first key works] → The journal opens when the server is ready, as it does from a page; the start screen itself does not wait.

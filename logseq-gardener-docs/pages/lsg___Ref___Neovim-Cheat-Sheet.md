@@ -55,6 +55,7 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Tutorial/Neovim/L
 		- | Task | LazyVim | In Logseq |
 		  | --- | --- | --- |
 		  | Open today's journal | [`\jj`]([[lsg/Keymap/Backslash-jj]]) | Journals |
+		  | Start in your graph | `nvim` with no file in the graph's folder, then `t` today's journal, `a` all pages, `F` flashcards, `b` the book, or a number for a recent page | Logseq opens a graph on Journals |
 		  | Open tomorrow's or yesterday's journal | [`\jt`]([[lsg/Keymap/Backslash-jt]]), [`\jy`]([[lsg/Keymap/Backslash-jy]]) | |
 		  | Open a date's journal | `:Lsg journal 2026-01-04` | |
 		  | Next or previous day | [`]j`]([[lsg/Keymap/RightBracket-j]]) and [`[j`]([[lsg/Keymap/LeftBracket-j]]) | `g n` and `g p` |

@@ -4,11 +4,16 @@ local server = require("lsg.server")
 local M = {}
 
 -- The buffer's client when it offers `command`, or nil after a warning.
----@param bufnr integer
+---@param bufnr? integer nil for any running client, for a command that takes no document
 ---@param command? string
 ---@return vim.lsp.Client?
 local function client_for(bufnr, command)
-  local client = server.client(bufnr)
+  local client
+  if bufnr then
+    client = server.client(bufnr)
+  else
+    client = vim.lsp.get_clients({ name = server.name })[1]
+  end
   if not client then
     vim.notify("lsg lsp is not attached to this buffer. Open a page of a Logseq graph.", vim.log.levels.WARN)
     return nil
@@ -36,9 +41,10 @@ local function block_argument(client, range, line1, line2)
 end
 
 ---@param day? string today, tomorrow, yesterday, next, previous or a date
-function M.journal(day)
+---@param garden_client? vim.lsp.Client the client to ask, such as the start screen's garden client
+function M.journal(day, garden_client)
   local bufnr = vim.api.nvim_get_current_buf()
-  local client = server.client(bufnr) or vim.lsp.get_clients({ name = server.name })[1]
+  local client = garden_client or server.client(bufnr) or vim.lsp.get_clients({ name = server.name })[1]
   if not client then
     vim.notify("lsg lsp is not running. Open a page of a Logseq graph first.", vim.log.levels.WARN)
     return
@@ -113,8 +119,12 @@ local function open_page(client, name, keep_name)
 end
 
 ---@param name? string
-function M.page(name)
-  local client = client_for(vim.api.nvim_get_current_buf(), "lsg.openPage")
+---@param garden_client? vim.lsp.Client the client to ask, such as the start screen's garden client
+function M.page(name, garden_client)
+  local bufnr = vim.api.nvim_get_current_buf()
+  -- A page name needs no document, so a buffer outside a graph, such as the start screen, uses
+  -- a running client.
+  local client = garden_client or client_for(server.client(bufnr) and bufnr or nil, "lsg.openPage")
   if not client then
     return
   end
