@@ -196,6 +196,31 @@ M.actions = {
     "Upload an asset (any file to assets/)",
     "lsg.addAsset",
   },
+  -- + - =: the image under the cursor, as Vim's CTRL-W + - = resize windows. A count repeats + and -.
+  image_grow = {
+    "n",
+    function()
+      require("lsg.image").resize("+", vim.v.count1)
+    end,
+    "Grow image",
+    "lsg.resizeImage",
+  },
+  image_shrink = {
+    "n",
+    function()
+      require("lsg.image").resize("-", vim.v.count1)
+    end,
+    "Shrink image",
+    "lsg.resizeImage",
+  },
+  image_reset = {
+    "n",
+    function()
+      require("lsg.image").resize("=")
+    end,
+    "Image at its own size",
+    "lsg.resizeImage",
+  },
   -- f: flashcards, as Logseq's own `g f` goes to the flashcards.
   cards = { "n", cmd("Lsg cards"), "Review flashcards", "lsg.cardDecks" },
   -- `lsg preview` serves the page, so the key needs no server command.

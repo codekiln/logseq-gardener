@@ -5,4 +5,4 @@ tags:: [[Diataxis/Explanation]]
 	- A block matches when its text holds every word you type, on any of its lines. The properties Logseq hides, such as `id::`, don't match.
 	- **Remember it:** Logseq opens its search box with `mod+k`.
 	- **Comes from:** logseq-gardener ([[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]])
-	- **Learn it in:** [[lsg/Ref/Neovim-Cheat-Sheet]]
+	- **Learn it in:** [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/04-Find-a-Page-a-Keymap-and-a-Fold]]
