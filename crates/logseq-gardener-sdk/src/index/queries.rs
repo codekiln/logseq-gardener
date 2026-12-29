@@ -51,6 +51,13 @@ pub(super) struct QueryRun {
     pub collapsed: bool,
     /// Whether blocks show under the title of their page.
     pub grouped: bool,
+    /// Whether the query asks for a table: a simple query that ends with `table`, or a map
+    /// with `:table-view? true`. The block's `query-table::` can ask for one too.
+    pub table: bool,
+    /// A map's `:table-view?`, which takes away the switch between a list and a table.
+    pub table_view: Option<bool>,
+    /// A map's `:view`, which Logseq draws in place of a list or a table.
+    pub custom_view: bool,
     pub matches: Result<QueryMatches, QueryFailure>,
 }
 
@@ -385,6 +392,10 @@ impl GardenIndex {
                 blank: found.text.trim().is_empty() || found.text.trim() == "(and)",
                 collapsed: false,
                 grouped,
+                // Logseq checks the text, as `custom-query*` does.
+                table: found.text.trim().ends_with("table"),
+                table_view: None,
+                custom_view: false,
                 matches: parsed.map_err(QueryFailure::from).and_then(|query| {
                     evaluate(
                         Some((path, found.range.start)),
@@ -413,6 +424,12 @@ impl GardenIndex {
                             && !matches!(&map.query, AdvancedBody::Simple(query) if query.group_by_page == Some(false))
                     })
             }),
+            table: map.is_some_and(|map| {
+                map.table_view == Some(true)
+                    || matches!(&map.query, AdvancedBody::Simple(query) if query.table)
+            }),
+            table_view: map.and_then(|map| map.table_view),
+            custom_view: map.is_some_and(|map| map.view.is_some()),
             matches: parsed
                 .map_err(QueryFailure::from)
                 .and_then(|map| match &map.query {

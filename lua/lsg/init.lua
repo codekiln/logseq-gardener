@@ -106,6 +106,12 @@ M.defaults = {
     -- Enter on a query's line picks one of its results and opens its page there, as a click on a
     -- result does in Logseq. Elsewhere Enter moves down a line, as in Vim.
     query_results = "<CR>",
+    -- q for query, on the block of a `{{query}}` or `#+BEGIN_QUERY`: t switches its results between
+    -- a table and a list, s sorts the table by a column, and p chooses the columns, which Logseq
+    -- keeps in `query-properties::`.
+    query_table = "<localleader>qt",
+    query_sort = "<localleader>qs",
+    query_properties = "<localleader>qp",
     -- R for rows: the page names that start the rows of LazyVim's pickers and the quickfix list.
     toggle_picker_names = "<leader>uR",
     -- W for whitespace: an empty line between blocks, as Logseq spaces them apart.
@@ -158,6 +164,10 @@ M.defaults = {
   -- page's name, such as `Fruit/Citrus/Lemon`, in place of the file's path, and show the path in
   -- the preview's title. Rows for files outside a garden keep the format your config gives them.
   picker_names = true,
+  -- Draw each linked image, such as `![photo](../assets/photo.png)`, under its link, as Logseq shows
+  -- the image in place of the link. snacks.nvim's image module draws it, in a terminal that draws
+  -- images, such as kitty, Ghostty, WezTerm or tmux with passthrough. Elsewhere the link stays text.
+  images = true,
   -- Draw Logseq's highlighted text in the colours Logseq uses.
   highlight = true,
   -- Draw a line through the first line of a DONE, CANCELED or CANCELLED block, as Logseq does.
@@ -275,6 +285,7 @@ function M.setup(opts)
         require("lsg.format").attach(client, args.buf, M.config)
         require("lsg.winbar").attach(client, args.buf)
         require("lsg.picker").attach(client, args.buf)
+        require("lsg.image").attach(args.buf, M.config)
       end
     end,
   })

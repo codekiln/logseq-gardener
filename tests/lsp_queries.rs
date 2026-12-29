@@ -480,13 +480,29 @@ fn each_query_gets_its_results_under_it_grouped_by_page() {
             ),
         ])
     );
+    // A query for pages shows a table, as in Logseq, with the dates of each page's file.
+    let pages = &found[2].2;
+    assert_eq!(pages[0].0, "┃ Live query for pages · 2 results");
+    assert!(
+        pages[1]
+            .0
+            .starts_with("┃ page    │ type         │ created-at       │ updated-at ↓"),
+        "{pages:?}"
+    );
+    assert!(
+        pages[2].0.starts_with("┃ ────────┼──────────────┼"),
+        "{pages:?}"
+    );
+    let rows: Vec<(&str, &str)> = pages[3..]
+        .iter()
+        .map(|(text, place)| (&text[..text.find(" │ 20").unwrap()], place.as_str()))
+        .collect();
     assert_eq!(
-        found[2].2,
-        pairs(&[
-            ("┃ Live query for pages · 2 results", ""),
-            ("┃ • Fruit", "pages/Fruit.md:0"),
-            ("┃ • Recipes", "pages/Recipes.md:0"),
-        ])
+        rows,
+        [
+            ("┃ Fruit   │ [[Category]]", "pages/Fruit.md:0"),
+            ("┃ Recipes │ [[Category]]", "pages/Recipes.md:0")
+        ]
     );
     assert_eq!(
         found[3].2,
@@ -622,6 +638,193 @@ fn a_result_transform_lists_the_results_without_grouping_them() {
                 ("┃ • WAIT a", "pages/Queries.md:4"),
             ])
         )]
+    );
+    assert_eq!(client.shutdown().code(), Some(0));
+}
+
+const TABLE: &str = "\
+- {{query [[Quince]]}}
+  query-table:: true
+- notes
+	- A [[Quince]] note
+	  rating:: 3
+	  kind:: fresh
+	- B [[Quince]] note
+	  rating:: 10
+	- C [[Quince]] note
+	  rating:: 9
+	  id:: 66f1a2b0-0000-4000-8000-0000000000aa
+";
+
+/// Run `lsg.queryTable` on the query's block with `change`, apply its edit, and tell the
+/// server the file changed.
+fn change_table(client: &mut Client, garden: &Garden, step: usize, change: Value) -> Value {
+    let uri = garden.uri(QUERIES);
+    let text = garden.read(QUERIES);
+    let mut argument = change;
+    argument["textDocument"] = json!({"uri": uri});
+    argument["position"] = client::position_of(&text, "query-table", 0, client.utf8);
+    let answer = client.request(
+        "workspace/executeCommand",
+        json!({"command": "lsg.queryTable", "arguments": [argument]}),
+    );
+    let params = client
+        .server_requests
+        .iter()
+        .filter(|request| request["method"] == "workspace/applyEdit")
+        .nth(step)
+        .unwrap_or_else(|| panic!("no edit for step {step}"))["params"]
+        .clone();
+    client.apply_edit(&params["edit"]);
+    client.files_changed(&[(&uri, 2)]);
+    answer
+}
+
+#[test]
+fn a_block_with_query_table_shows_its_results_as_a_table() {
+    let garden = Garden::copy();
+    garden.write(QUERIES, TABLE);
+    let mut client = Client::start(&garden, Options::default());
+    let table = |client: &mut Client| views(client, &garden)[0].2.clone();
+    // `block`, `page`, then each property of the results but `id`, in the query's order:
+    // every row has the same `updated-at`.
+    assert_eq!(
+        table(&mut client),
+        pairs(&[
+            ("┃ Live query · 3 results", ""),
+            ("┃ block             │ page    │ rating │ kind", ""),
+            ("┃ ──────────────────┼─────────┼────────┼──────", ""),
+            (
+                "┃ A [[Quince]] note │ Queries │ 3      │ fresh",
+                "pages/Queries.md:3"
+            ),
+            ("┃ B [[Quince]] note │ Queries │ 10", "pages/Queries.md:6"),
+            ("┃ C [[Quince]] note │ Queries │ 9", "pages/Queries.md:8"),
+        ])
+    );
+    let answer = client.request(
+        "lsg/queries",
+        json!({"textDocument": {"uri": garden.uri(QUERIES)}}),
+    );
+    let query = &answer[0];
+    assert_eq!(query["table"], true);
+    assert_eq!(query["switch"], true);
+    assert_eq!(query["keys"], json!(["block", "page", "rating", "kind"]));
+    assert_eq!(query["sortBy"], "updated-at");
+    assert_eq!(query["block"], json!({"start": 0, "end": 1}));
+
+    // A click on a column's title sorts by it, the other way from the table's direction.
+    let answer = change_table(
+        &mut client,
+        &garden,
+        0,
+        json!({"change": "sort", "column": "rating"}),
+    );
+    assert_eq!(answer["title"], "Sort by rating, ascending");
+    assert!(garden.read(QUERIES).starts_with(
+        "- {{query [[Quince]]}}\n  query-table:: true\n  query-sort-by:: rating\n  query-sort-desc:: false\n- notes"
+    ));
+    let sorted = table(&mut client);
+    assert_eq!(
+        sorted[1].0,
+        "┃ block             │ page    │ rating ↑ │ kind"
+    );
+    let order: Vec<&str> = sorted[3..].iter().map(|(text, _)| &text[4..5]).collect();
+    assert_eq!(order, ["A", "C", "B"]);
+
+    // Hiding a column writes every other column into `query-properties::`.
+    change_table(
+        &mut client,
+        &garden,
+        1,
+        json!({"change": "column", "column": "page", "shown": false}),
+    );
+    assert!(
+        garden
+            .read(QUERIES)
+            .contains("  query-properties:: [:block :rating :kind]\n")
+    );
+    assert_eq!(
+        table(&mut client)[1].0,
+        "┃ block             │ rating ↑ │ kind"
+    );
+
+    // The switch goes back to the list.
+    let answer = change_table(&mut client, &garden, 2, json!({"change": "switch"}));
+    assert_eq!(answer["title"], "Switch to list view");
+    assert!(garden.read(QUERIES).contains("  query-table:: false\n"));
+    assert_eq!(table(&mut client)[1].0, "┃ Queries");
+    assert_eq!(client.shutdown().code(), Some(0));
+}
+
+#[test]
+fn the_keys_write_a_query_blocks_properties_before_begin_query() {
+    let garden = Garden::copy();
+    garden.write(
+        QUERIES,
+        "- #+BEGIN_QUERY\n  {:query [[Quince]]}\n  #+END_QUERY\n- A [[Quince]] note\n",
+    );
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(QUERIES);
+    let text = garden.read(QUERIES);
+    client.request(
+        "workspace/executeCommand",
+        json!({"command": "lsg.queryTable", "arguments": [{
+            "textDocument": {"uri": uri},
+            "position": client::position_of(&text, ":query", 0, client.utf8),
+            "change": "switch",
+        }]}),
+    );
+    let params = client
+        .server_requests
+        .iter()
+        .find(|request| request["method"] == "workspace/applyEdit")
+        .expect("an edit")["params"]
+        .clone();
+    client.apply_edit(&params["edit"]);
+    client.files_changed(&[(&uri, 2)]);
+    assert_eq!(
+        garden.read(QUERIES),
+        "- query-table:: true\n  #+BEGIN_QUERY\n  {:query [[Quince]]}\n  #+END_QUERY\n- A [[Quince]] note\n"
+    );
+    let found = views(&mut client, &garden);
+    assert_eq!(found[0].2[1].0, "┃ block             │ page");
+    assert_eq!(client.shutdown().code(), Some(0));
+}
+
+#[test]
+fn a_query_that_ends_with_table_shows_a_table_without_a_property() {
+    let garden = Garden::copy();
+    garden.write(
+        QUERIES,
+        "- {{query (and [[Quince]]) table}}\n- #+BEGIN_QUERY\n  {:query [[Quince]] :table-view? true}\n  #+END_QUERY\n- A [[Quince]] note\n",
+    );
+    let mut client = Client::start(&garden, Options::default());
+    let answer = client.request(
+        "lsg/queries",
+        json!({"textDocument": {"uri": garden.uri(QUERIES)}}),
+    );
+    // A query that ends with `table` stays a table, so it has no switch.
+    assert_eq!(answer[0]["table"], true);
+    assert_eq!(answer[0]["switch"], false);
+    assert_eq!(answer[0]["lines"][1]["kind"], "header");
+    // `:table-view?` keeps the table and takes away the switch too.
+    assert_eq!(answer[1]["table"], true);
+    assert_eq!(answer[1]["switch"], false);
+    let text = garden.read(QUERIES);
+    let error = client
+        .request_raw(
+            "workspace/executeCommand",
+            json!({"command": "lsg.queryTable", "arguments": [{
+                "textDocument": {"uri": garden.uri(QUERIES)},
+                "position": client::position_of(&text, ":table-view?", 0, client.utf8),
+                "change": "switch",
+            }]}),
+        )
+        .expect_err("the map sets :table-view?");
+    assert!(
+        error["message"].as_str().unwrap().contains("always shows"),
+        "{error}"
     );
     assert_eq!(client.shutdown().code(), Some(0));
 }

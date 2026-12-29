@@ -33,6 +33,7 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Tutorial/Neovim/L
 		  | Open a Markdown link or a URL in your browser | `gx` | Click the link |
 		  | Open the YouTube video of a `{{youtube-timestamp}}` at its time | `gx` | Click the timestamp |
 		  | Open a file in `assets/` that a link or image names | `gx` | Click the link |
+		  | See a linked image in the page | Drawn under the link in a terminal that draws images; `images = false` turns it off | Shown in place of the link |
 		  | Open or create a page by its name | [`\p`]([[lsg/Keymap/Backslash-p]]) | Search, then Create |
 		  | Open or create a page in this page's namespace | [`\P`]([[lsg/Keymap/Backslash-Shift-p]]) | |
 		  | Pick this page's parent or a page under it | [`\h`]([[lsg/Keymap/Backslash-h]]), h for hierarchy | Hierarchy |
@@ -49,6 +50,9 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Tutorial/Neovim/L
 		  | Hide or show the block or page under each embed | [`<Space>uM`]([[lsg/Keymap/Space-u-Shift-m]]), M for macro | |
 		  | Hide or show the results under each query | [`<Space>uQ`]([[lsg/Keymap/Space-u-Shift-q]]), Q for query | |
 		  | Open one of a query's results at its block | [Enter]([[lsg/Keymap/Enter]]) on the query's line | Click the result |
+		  | Show a query's results as a table, or as a list again | [`\qt`]([[lsg/Keymap/Backslash-qt]]), query table | The switch beside the query's count |
+		  | Sort a query's table by a column | [`\qs`]([[lsg/Keymap/Backslash-qs]]), query sort | Click the column's title |
+		  | Show or hide a column of a query's table | [`\qp`]([[lsg/Keymap/Backslash-qp]]), query properties | The query's settings |
 		  | Show file paths, or page names again, in the rows of pickers and the quickfix list | [`<Space>uR`]([[lsg/Keymap/Space-u-Shift-r]]), R for rows | Page names in Linked References |
 		  | List this page's unlinked references | [`\u`]([[lsg/Keymap/Backslash-u]]), then [`]q`]([[lsg/Keymap/RightBracket-q]]) and [`[q`]([[lsg/Keymap/LeftBracket-q]]) | Unlinked references |
 		  | Split the window, to open another page beside this one | `Ctrl-w v`, v for vertical | Right sidebar |

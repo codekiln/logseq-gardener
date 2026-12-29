@@ -33,7 +33,8 @@
 //! to and from a page, as Logseq's Page graph draws them. `lsg.favorites` answers with the
 //! pages in `:favorites` in `logseq/config.edn`, as Logseq's left sidebar lists them, and
 //! `lsg.toggleFavorite` adds a page to that setting or removes it, as Logseq's
-//! `mod+shift+f` does.
+//! `mod+shift+f` does. `lsg.queryTable` changes a query's table, as
+//! [`crate::features::queries`] says.
 
 use std::collections::HashMap;
 use std::fs;
@@ -61,7 +62,7 @@ use serde_json::{Value, json};
 use crate::clock;
 use crate::dispatch::{Answer, failed, invalid};
 use crate::features::definition::location;
-use crate::features::{cards, completion};
+use crate::features::{cards, completion, queries};
 use crate::server::Server;
 
 pub(crate) const WRITE_BLOCK_ID: &str = "lsg.writeBlockId";
@@ -124,6 +125,7 @@ pub(crate) fn options() -> ExecuteCommandOptions {
             HOME.to_owned(),
             FAVORITES.to_owned(),
             TOGGLE_FAVORITE.to_owned(),
+            queries::QUERY_TABLE.to_owned(),
             cards::CARD_DECKS.to_owned(),
             cards::DECK_CARDS.to_owned(),
             cards::SCORE_CARD.to_owned(),
@@ -191,6 +193,7 @@ pub(crate) fn execute_command(
         HOME => Ok(Some(home(server))),
         FAVORITES => favorites(server, params.arguments),
         TOGGLE_FAVORITE => toggle_favorite(server, params.arguments),
+        queries::QUERY_TABLE => queries::query_table(server, params.arguments),
         cards::CARD_DECKS => cards::card_decks(server, params.arguments),
         cards::DECK_CARDS => cards::deck_cards(server, params.arguments),
         cards::SCORE_CARD => cards::score_card_command(server, params.arguments),
@@ -1396,7 +1399,7 @@ fn cycle_task(server: &mut Server, arguments: Vec<Value>, command: &str) -> Answ
 
 /// Ask the client to apply replacements to a document of the garden in one step, with the
 /// buffer's version when the client has the document open.
-fn send_replacements(
+pub(crate) fn send_replacements(
     server: &mut Server,
     path: &Path,
     replacements: &[&Replacement],
