@@ -2780,6 +2780,18 @@ fn a_changed_now_query_runs_as_written() {
 }
 
 #[test]
+fn a_journal_file_whose_name_is_no_date_does_not_stop_a_block_query() {
+    let garden = Garden::new(&[
+        ("journals/2026_12_28.md", "- NOW Draft\n"),
+        ("journals/notes.md", "- NOW Not a journal\n"),
+    ]);
+    assert_eq!(
+        now_next(&garden, "2026-12-28"),
+        [("NOW", "NOW Draft".to_owned())]
+    );
+}
+
+#[test]
 fn a_default_query_lsg_cannot_run_yet_names_the_form() {
     let garden = Garden::new(&[(
         CONFIG_PATH,

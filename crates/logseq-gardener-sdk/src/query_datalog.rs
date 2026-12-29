@@ -921,9 +921,21 @@ pub fn resolve_inputs(form: &Form, context: &InputContext) -> Result<Vec<Value>,
         .map(|item| match &item.kind {
             FormKind::Keyword(name) => resolve_keyword(name, context)
                 .ok_or_else(|| unsupported(format!(":{name}"), item.offset)),
+            // Logseq reads `"[[Work]]"` as the page's lowercase name.
+            FormKind::Str(text) => Ok(page_reference(text).map_or_else(
+                || Value::str(text.as_str()),
+                |page| Value::str(&page.to_lowercase()),
+            )),
             _ => literal(item),
         })
         .collect()
+}
+
+/// The page a string such as `"[[Work]]"` names, as Logseq's `page-ref/get-page-name` reads it.
+fn page_reference(text: &str) -> Option<&str> {
+    text.strip_prefix("[[")?
+        .strip_suffix("]]")
+        .filter(|name| !name.is_empty())
 }
 
 /// A keyword input's value; `None` for one `lsg` can't resolve yet.
@@ -950,31 +962,56 @@ fn resolve_keyword(name: &str, context: &InputContext) -> Option<Value> {
         | "end-of-today-ms" => return None,
         _ => {}
     }
-    if name.starts_with("today-") || name.ends_with("-ms") {
+    let digits = |text: &str| !text.is_empty() && text.bytes().all(|b| b.is_ascii_digit());
+    let time = |text: &str| {
+        matches!(text, "ms" | "start" | "end")
+            || (digits(text) && matches!(text.len(), 2 | 4 | 6 | 9))
+    };
+    // `:today-start`, `:today-1200` and the like are times in milliseconds.
+    if name
+        .strip_prefix("today-")
+        .is_some_and(|rest| rest != "ms" && time(rest))
+    {
         return None;
     }
-    // `:+7d`, `:-2w`, `:+1m`, `:-1y`.
-    if let Some((sign, rest)) = name
-        .strip_prefix('+')
-        .map(|rest| (1, rest))
-        .or_else(|| name.strip_prefix('-').map(|rest| (-1, rest)))
-    {
-        if let Some(unit) = rest.chars().last()
-            && let Ok(amount) = rest[..rest.len() - 1].parse::<i64>()
-            && "dwmy".contains(unit)
-        {
-            return Some(Value::Num(journal_day_number(offset_date(
-                today,
-                sign * amount,
-                unit,
-            ))));
-        }
-        // `:+7d-start`, `:-1w-1200` and the like are times in milliseconds.
-        if rest.contains('-') {
-            return None;
+    // `:+7d`, `:-2w`, `:+1m`, `:-1y`; `:+7d-start`, `:-1w-1200` and the like are times in
+    // milliseconds.
+    if let Some(rest) = name.strip_prefix('+').or_else(|| name.strip_prefix('-')) {
+        let sign = if name.starts_with('+') { 1 } else { -1 };
+        let count = rest.bytes().take_while(u8::is_ascii_digit).count();
+        let (amount, tail) = rest.split_at(count);
+        if count > 0 {
+            let mut tail = tail.chars();
+            let unit = tail.next();
+            let after: String = tail.collect();
+            match (unit, after.as_str()) {
+                (Some(unit), "") if "dwmy".contains(unit) => {
+                    return amount.parse::<i64>().ok().map(|amount| {
+                        Value::Num(journal_day_number(offset_date(today, sign * amount, unit)))
+                    });
+                }
+                // Logseq reads `:+7` and `:+7d-` as dates but can't resolve them.
+                (None, _) => return None,
+                (Some(unit), after) if "dwmy".contains(unit) => {
+                    if let Some(time_part) = after.strip_prefix('-')
+                        && (time_part.is_empty() || time(time_part))
+                    {
+                        return None;
+                    }
+                }
+                _ => {}
+            }
         }
     }
-    // The older `:7d`, `:7d-before` and `:7d-after`.
+    // The older `:7d`, `:7d-before` and `:7d-after`; `:7d-before-ms` and `:7d-after-ms` are
+    // times in milliseconds.
+    if let Some(count) = name
+        .strip_suffix("d-before-ms")
+        .or_else(|| name.strip_suffix("d-after-ms"))
+        && digits(count)
+    {
+        return None;
+    }
     let (count, after) = match name.strip_suffix("d-after") {
         Some(count) => (count, true),
         None => (
@@ -984,11 +1021,11 @@ fn resolve_keyword(name: &str, context: &InputContext) -> Option<Value> {
             false,
         ),
     };
-    if !count.is_empty()
-        && count.bytes().all(|b| b.is_ascii_digit())
-        && let Ok(amount) = count.parse::<i64>()
-    {
-        return Some(day(if after { amount } else { -amount }));
+    if digits(count) {
+        return count
+            .parse::<i64>()
+            .ok()
+            .map(|amount| day(if after { amount } else { -amount }));
     }
     // Logseq hands back a keyword it does not resolve.
     Some(Value::keyword(name))
@@ -1448,11 +1485,47 @@ mod tests {
             ":-1d-ms",
             ":+1w-start",
             ":7d-before-ms",
+            ":today-1200",
+            ":-1w-123456789",
             ":current-block",
         ] {
             assert_eq!(
                 inputs(&format!("[{input}]")).unwrap_err().kind,
                 QueryErrorKind::Unsupported(input.to_owned()),
+                "{input}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_page_reference_string_is_the_pages_lowercase_name() {
+        assert_eq!(
+            inputs(r#"["[[Work/Plans]]" "[[]]" "Work"]"#).unwrap(),
+            [
+                Value::str("work/plans"),
+                Value::str("[[]]"),
+                Value::str("Work")
+            ]
+        );
+    }
+
+    #[test]
+    fn a_keyword_logseq_has_no_rule_for_stays_a_keyword() {
+        for input in [
+            "today-foo",
+            "today-ms",
+            "release-ms",
+            "-1w-foo",
+            "+-7d",
+            "++7d",
+            "-é",
+            "+7é",
+            "7é",
+            "-d",
+        ] {
+            assert_eq!(
+                inputs(&format!("[:{input}]")).unwrap(),
+                [Value::keyword(input)],
                 "{input}"
             );
         }

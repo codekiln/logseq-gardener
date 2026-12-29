@@ -204,19 +204,23 @@ impl GardenIndex {
                 journal,
             })
             .collect();
-        let page_numbers = pages
+        let page_numbers: BTreeMap<PageId, usize> = pages
             .iter()
             .enumerate()
             .map(|(position, page)| (page.id.clone(), position))
             .collect();
 
         // Blocks in path order and then source order; each document's blocks are numbered
-        // from its offset.
+        // from its offset. A document with no page, such as a journal file whose name is no
+        // date, has no blocks a query can find.
         let mut documents: Vec<usize> = index
             .contributions()
             .iter()
             .enumerate()
-            .filter(|(_, contribution)| matches!(contribution.page, PageId::Document(_)))
+            .filter(|(_, contribution)| {
+                matches!(contribution.page, PageId::Document(_))
+                    && page_numbers.contains_key(&contribution.page)
+            })
             .map(|(document, _)| document)
             .collect();
         documents.sort_by(|a, b| {

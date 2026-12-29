@@ -65,7 +65,7 @@ With the engine able to run them, `now_next.rs`'s hand-built lists and `shipped_
 
 ## Risks / Trade-offs
 
-- [A large garden makes a scan of every block slow] → A scan starts from the attribute's own list, such as the blocks with a marker, and the meter bounds the work.
+- [A large garden makes a scan of every block slow] → A pattern with an unbound subject reads every block once, and a pattern whose page is already bound reads only that page's blocks. The meter bounds the work, so a query that grows too large stops with an error instead of hanging the server.
 - [`:block/refs` names only pages, where Logseq also names blocks a `((uuid))` points to] → Recorded in the requirement; a query that joins refs to blocks finds nothing.
 - [The publisher reads no journal dates, so `:block/journal?` is `false` for every published page] → The publisher refuses a query over blocks, and a page query on journals is rare; giving the publisher journal dates can come with Datalog over blocks on the site.
 - [Result order differs from Logseq's for a query with no transform] → Logseq's own order is a set's order, so no order matches it reliably; path order is stable.
