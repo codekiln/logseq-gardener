@@ -472,6 +472,37 @@ function M.unlinked()
   end, bufnr)
 end
 
+-- Lists every reference and embed of the block with `id` in the quickfix list, as a click on the
+-- count at a referenced block's right lists them in Logseq. The block's code lens runs this.
+---@param id string
+---@param bufnr? integer
+function M.block_references(id, bufnr)
+  bufnr = bufnr or vim.api.nvim_get_current_buf()
+  local client = client_for(bufnr, "lsg.blockReferences")
+  if not client then
+    return
+  end
+  client:request("workspace/executeCommand", {
+    command = "lsg.blockReferences",
+    arguments = { id },
+  }, function(err, result)
+    if err then
+      vim.notify(("lsg lsp could not list the references: %s"):format(err.message), vim.log.levels.ERROR)
+      return
+    end
+    if not result then
+      return
+    end
+    if #result == 0 then
+      vim.notify("No references", vim.log.levels.INFO)
+      return
+    end
+    local items = vim.lsp.util.locations_to_items(result, client.offset_encoding)
+    vim.fn.setqflist({}, " ", { title = "References", items = items })
+    vim.cmd("copen")
+  end, bufnr)
+end
+
 -- Run a list command of the server for today and put its items in the quickfix list titled
 -- `title`, or say `empty` when it has none.
 local function list_in_quickfix(command, title, empty)

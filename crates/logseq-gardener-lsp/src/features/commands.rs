@@ -13,8 +13,9 @@
 //! `lsg.scheduledDeadlines` answers with the blocks scheduled or due in the coming days, as
 //! Logseq lists them on today's journal. `lsg.nowAndNext` answers with the tasks of the NOW
 //! and NEXT lists that Logseq's default queries show below today's journal.
-//! `lsg.namespacePages` answers with the pages under a page, as its code lens counts them,
-//! and `lsg.namespace` with a page's parent and the pages one level under it.
+//! `lsg.blockReferences` answers with every reference and embed of a block, as its code lens
+//! counts them. `lsg.namespacePages` answers with the pages under a page, as its code lens
+//! counts them, and `lsg.namespace` with a page's parent and the pages one level under it.
 //! `lsg.namespaceFiles` answers with the files of a page and every page under it, for a
 //! search of one namespace's text, and `lsg.journalFiles` with the journal files of a range
 //! of dates, for a search of one month's or year's journals.
@@ -34,7 +35,7 @@ use std::path::{Path, PathBuf};
 use logseq_gardener_sdk::index::{
     BlockIdWrite, CompletionContext, CompletionKind, Heading, HeadingStep, LineIndex,
     NamespaceStart, Occurrence, OccurrenceKind, PlacedPage, Priority, PriorityStep, RelativeDay,
-    Replacement, SourceRange, Target, TaskStep, id_line_edit,
+    Replacement, SourceRange, Subject, Target, TaskStep, id_line_edit,
 };
 use logseq_gardener_sdk::journals::{JournalDate, JournalRange, parse_journal_reference};
 use logseq_gardener_sdk::pasted_assets::{pasted_file_name, pasted_link};
@@ -67,6 +68,7 @@ pub(crate) const UNLINKED_REFERENCES: &str = "lsg.unlinkedReferences";
 pub(crate) const SCHEDULED_DEADLINES: &str = "lsg.scheduledDeadlines";
 pub(crate) const NOW_AND_NEXT: &str = "lsg.nowAndNext";
 pub(crate) const NAMESPACE_PAGES: &str = "lsg.namespacePages";
+pub(crate) const BLOCK_REFERENCES: &str = "lsg.blockReferences";
 pub(crate) const NAMESPACE: &str = "lsg.namespace";
 pub(crate) const NAMESPACE_FILES: &str = "lsg.namespaceFiles";
 pub(crate) const JOURNAL_FILES: &str = "lsg.journalFiles";
@@ -92,6 +94,7 @@ pub(crate) fn options() -> ExecuteCommandOptions {
             SCHEDULED_DEADLINES.to_owned(),
             NOW_AND_NEXT.to_owned(),
             NAMESPACE_PAGES.to_owned(),
+            BLOCK_REFERENCES.to_owned(),
             NAMESPACE.to_owned(),
             NAMESPACE_FILES.to_owned(),
             JOURNAL_FILES.to_owned(),
@@ -152,6 +155,7 @@ pub(crate) fn execute_command(
         SCHEDULED_DEADLINES => scheduled_deadlines(server, params.arguments),
         NOW_AND_NEXT => now_and_next(server, params.arguments),
         NAMESPACE_PAGES => namespace_pages(server, params.arguments),
+        BLOCK_REFERENCES => block_references(server, params.arguments),
         NAMESPACE => namespace(server, params.arguments),
         NAMESPACE_FILES => namespace_files(server, params.arguments),
         JOURNAL_FILES => journal_files(server, params.arguments),
@@ -475,6 +479,24 @@ fn unlinked_references(server: &mut Server, arguments: Vec<Value>) -> Answer<Opt
     let locations: Vec<Location> = server
         .index
         .unlinked_references(&path)
+        .into_iter()
+        .filter_map(|reference| location(server, &reference.path, reference.range))
+        .collect();
+    Ok(Some(json!(locations)))
+}
+
+/// Every block reference and block embed of the block id given as the argument, in path and
+/// then source order, as the block's code lens counts the blocks that hold them.
+fn block_references(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>> {
+    let Some(Value::String(id)) = arguments.first() else {
+        return Err(invalid(format!(
+            "{BLOCK_REFERENCES} takes a block id as its argument"
+        )));
+    };
+    let subject = Subject::Block(id.trim().to_ascii_lowercase());
+    let locations: Vec<Location> = server
+        .index
+        .references(&subject, false)
         .into_iter()
         .filter_map(|reference| location(server, &reference.path, reference.range))
         .collect();

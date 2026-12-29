@@ -6,7 +6,7 @@ local M = {}
 -- By id: the which-key name, the key action in `keys`, and how to read and set the switch.
 M.toggles = {
   lsg_codelens = {
-    name = "Namespace Page Counts",
+    name = "Page and Reference Counts",
     action = "toggle_codelens",
     get = function()
       return vim.lsp.codelens.is_enabled({ bufnr = 0 })
