@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.232](https://github.com/codekiln/logseq-gardener/compare/v0.0.231...v0.0.232) - 2026-12-29
+
+### Added
+
+- *(query)* run advanced queries that use Datalog rules (#1835) (#1866)
+
 ## [0.0.231](https://github.com/codekiln/logseq-gardener/compare/v0.0.230...v0.0.231) - 2026-12-29
 
 ### Added

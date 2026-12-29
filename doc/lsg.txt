@@ -1000,7 +1000,8 @@ images
 
                                                       *lsg-option-inlay_hints*
 inlay_hints
-	Show a referenced block's text after the reference.
+	Show a referenced block's text in place of the reference, whose id
+	shows on the cursor's line.
 
                                                       *lsg-option-keep_format*
 keep_format
