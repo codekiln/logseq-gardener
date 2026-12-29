@@ -136,7 +136,8 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Tutorial/Neovim/L
 	- ## Review flashcards
 		- | Task | LazyVim | In Logseq |
 		  | --- | --- | --- |
-		  | Pick a deck and review its due cards | [`\f`]([[lsg/Keymap/Backslash-f]]) | `g f` |
+		  | Write a deck or a cloze | `/cards`, `/cloze` | `/Cards`, `/Cloze` |
+		  | Review the deck under the cursor, or pick a deck, and review its due cards | [`\f`]([[lsg/Keymap/Backslash-f]]) | `g f`, or a click on the deck |
 		  | Review one deck, or every card | `:Lsg cards [[deck]]`, `:Lsg cards All` | Switch to |
 		  | Show the answer, then the clozes | `s` | `s` |
 		  | Score Forgotten, Took a while, Remembered | `f`, `t`, `r` | `f`, `t`, `r` |

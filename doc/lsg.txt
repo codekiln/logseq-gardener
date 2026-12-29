@@ -134,7 +134,8 @@ is the local leader.
 
                                                                   *:Lsg-cards*
 :Lsg cards [deck]
-	Pick a flashcard deck and review its due cards; see
+	Review the due cards of the named deck, of the deck under the cursor,
+	or of a deck you pick; see
 	https://codekiln.github.io/logseq-gardener/lsg/How-To/Review-Flashcards-in-Neovim/.
 
                                                                 *:Lsg-preview*
@@ -337,8 +338,9 @@ https://codekiln.github.io/logseq-gardener/lsg/Keymap/
 
                                                      *lsg-\f* *lsg-keys.cards*
 \f
-	Lists the graph's flashcard decks, and reviews the due cards of the
-	one you pick. `:Lsg cards` does the same.
+	Reviews the due cards of the `{{cards}}` deck under the cursor.
+	Anywhere else, lists the graph's flashcard decks and reviews the one
+	you pick. `:Lsg cards` does the same.
 	Remember it: f for flashcards, the same letter as Logseq's `g f`.
 	Name in |lsg-option-keys|: `cards`.
 
