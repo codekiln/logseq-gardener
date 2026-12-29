@@ -381,6 +381,7 @@ impl Client {
                             "relativePatternSupport": true,
                         },
                         "inlayHint": {"refreshSupport": options.refreshes_hints},
+                        "codeLens": {"refreshSupport": true},
                         "semanticTokens": {"refreshSupport": options.refreshes_tokens},
                         "workspaceEdit": {
                             "documentChanges": true,

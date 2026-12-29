@@ -98,7 +98,8 @@ M.defaults = {
   -- Show the block and children of each block embed under the embed, as Logseq does. `false` shows
   -- the block's first line after the embed instead, with the other inlay hints.
   embeds = true,
-  -- Show the count of pages under a namespace page on its first line.
+  -- Show the count of pages under a namespace page on its first line, and, on a line above each
+  -- block that other blocks reference, how many blocks reference it.
   codelens = true,
   -- Show the page's full name on the window's top line (`winbar`), shortened from the front in a
   -- narrow window. A top line that another plugin set stays as it is.
@@ -130,7 +131,8 @@ M.defaults = {
   -- Enter that starts a new block.
   hide_word_sources = true,
   -- Make the terminal's paste, such as Cmd-V, write a Markdown link when it puts a URL over
-  -- selected text in a Logseq graph buffer, as Logseq's paste does.
+  -- selected text in a Logseq graph buffer, and `{{video url}}` or `{{twitter url}}` when it puts
+  -- a video or tweet URL with nothing selected, as Logseq's paste does.
   paste_link = true,
   -- Keep Marksman and LazyVim's markdownlint linter out of Logseq graph buffers, where they
   -- report Logseq's own Markdown as errors. Markdown outside a Logseq graph keeps both.

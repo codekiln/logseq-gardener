@@ -628,7 +628,9 @@ cmd
 
                                                          *lsg-option-codelens*
 codelens
-	Show the count of pages under a namespace page on its first line.
+	Show the count of pages under a namespace page on its first line, and,
+	on a line above each block that other blocks reference, how many
+	blocks reference it.
 
                                                           *lsg-option-editing*
 editing
@@ -708,7 +710,9 @@ keys
                                                        *lsg-option-paste_link*
 paste_link
 	Make the terminal's paste, such as `Cmd-v`, write `[text](url)` when
-	it pastes a URL over selected text, as `p` does in a graph.
+	it pastes a URL over selected text, and `{{video url}}` or
+	`{{twitter url}}` when it pastes a video or tweet URL with nothing
+	selected, as `p` does in a graph.
 
                                                      *lsg-option-picker_names*
 picker_names
