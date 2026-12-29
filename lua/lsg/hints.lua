@@ -96,6 +96,24 @@ vim.api.nvim_set_decoration_provider(M.ns, {
   end,
 })
 
+-- When the server stops or the buffer goes, Neovim drops the hints, so the references show again.
+local group = vim.api.nvim_create_augroup("lsg.hints", { clear = true })
+vim.api.nvim_create_autocmd({ "LspDetach", "BufWipeout" }, {
+  group = group,
+  callback = function(args)
+    if args.event == "LspDetach" then
+      local client = vim.lsp.get_client_by_id(args.data.client_id)
+      if not client or client.name ~= require("lsg.server").name then
+        return
+      end
+    end
+    hidden[args.buf] = nil
+    if vim.api.nvim_buf_is_valid(args.buf) then
+      vim.api.nvim_buf_clear_namespace(args.buf, M.ns, 0, -1)
+    end
+  end,
+})
+
 -- The `textDocument/inlayHint` handler: Neovim's own, given the hints in their places, and the
 -- block references hidden behind their text.
 ---@type lsp.Handler

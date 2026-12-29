@@ -39,4 +39,6 @@ The plugin hides only text that matches `((` a uuid `))` and ends where a hint s
 ## Risks / Trade-offs
 
 - [`conceallevel` is 0 in the window] → Nothing hides, and the line looks as it did before. LazyVim sets 2.
+- [`conceallevel` is 1 in the window] → Each hidden reference shows as one space, so the line reads `Kept  Store`. LazyVim sets 2.
+- [The server stops] → Neovim drops the hints, and the plugin clears its marks on `LspDetach`, so the ids show again.
 - [The marks and the hints come from the same answer but are drawn apart] → Both are drawn in the same handler call, and an edit moves the marks with the text until the next answer.

@@ -8,7 +8,7 @@ Logseq 0.10.15 draws a block reference as the referenced block's content ([`bloc
 
 #### Scenario: A reference off the cursor's line
 
-- **WHEN** LazyVim at 60 columns shows the line `- Kept ((66f1a2b0-0000-4000-8000-000000000002)) and some more words.` of the fixture garden, with the cursor on another line
+- **WHEN** LazyVim at 60 columns shows the line `- Kept ((66f1a2b0-0000-4000-8000-000000000002)) and some more words to wrap here.` of the fixture garden, with the cursor on another line
 - **THEN** the screen shows `- Kept Store apart from` and no part of the uuid on that line
 
 #### Scenario: A reference on the cursor's line
