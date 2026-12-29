@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 #MISE description="Build lsg from this checkout and publish the docs graph, with journals, search and readable page URLs, into a new directory; fail on any diagnostic"
-#USAGE flag "--output <dir>" help="Directory to publish into; it must not exist yet (default: target/docs-site/<UTC time>/site)"
+#USAGE flag "--output <dir>" help="Directory to publish into; it must not exist yet (default: .try/docs-site/<UTC time>/site)"
 set -euo pipefail
 output="${usage_output:-}"
 if [ -z "$output" ]; then
-  output="target/docs-site/$(date -u +%Y%m%dT%H%M%SZ)/site"
+  output=".try/docs-site/$(date -u +%Y%m%dT%H%M%SZ)/site"
   mkdir -p "$(dirname "$output")"
 fi
 cargo build --locked --release --bin lsg

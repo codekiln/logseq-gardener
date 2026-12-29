@@ -7,6 +7,7 @@ Use these commands to build `lsg` from your worktree and try it, in a terminal o
 | To | Run |
 |---|---|
 | See your options, the warnings and the latest lessons | `mise run try:doctor` |
+| Check that the paths you are about to write stay in the worktree | `mise run try:doctor <path>...` |
 | Build `lsg` | `mise run build:release` |
 | Run the build | `./target/release/lsg <command>` |
 | Try the build and the plugin in LazyVim on a copy of a garden | `mise run nvim:try [page]` |
@@ -28,8 +29,8 @@ tmux new-window -d -n lsg-try -c "$PWD" "mise run nvim:try journals/2026_12_22.m
 
 ## Where things may go
 
-- The build stays in `target/release/`. Run it there.
+- The build stays in `target/release/`. Run it there. `target/` is Cargo's alone: on a computer with Mr Boxington it links outside the worktree, so write nothing of your own there.
 - A garden to try goes in `.try/gardens/`, through `mise run nvim:try`.
-- Scratch files go in `.try/`, which Git ignores.
+- Your logs, exports and scratch files go in `.try/`, a plain folder that Git ignores, such as `.try/parity-before.log`. The repository's tasks write their output there too: parity runs in `.try/parity/`, the docs site in `.try/docs-site/` and the LazyVim profile in `.try/lazyvim-check/`.
 
 [Guards](guards.md) says what stops at a person and why. [Lessons](lessons.md) holds what earlier agents ran into.

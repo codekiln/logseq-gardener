@@ -31,7 +31,7 @@ jobs:
       # The plugins LazyVim installs for `mise run nvim:lazyvim-check`.
       - uses: actions/cache@v4
         with:
-          path: target/lazyvim-check
+          path: .try/lazyvim-check
           key: lazyvim-check-${{ hashFiles('.mise/tasks/nvim/lazyvim-check') }}
       - run: mise run ci
 

@@ -8,9 +8,9 @@ shopt -s extglob
 root=$(git rev-parse --show-toplevel)
 command -v tmux >/dev/null || { echo "error: tmux is not installed" >&2; exit 1; }
 
-# The LazyVim profile that `nvim:lazyvim-check` builds and keeps in target/.
+# The LazyVim profile that `nvim:lazyvim-check` builds and keeps in .try/lazyvim-check.
 mise run nvim:lazyvim-check >/dev/null
-state="$root/target/lazyvim-check"
+state="$root/.try/lazyvim-check"
 # blink.cmp moves a page up its menu after a person picks it, so start each run without the
 # picks of the last one, and the menu shows the order lesson 06 describes.
 rm -f "$state/state/nvim/blink/cmp/frecency.dat"

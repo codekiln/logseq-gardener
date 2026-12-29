@@ -2,6 +2,13 @@
 
 Each entry records what an agent ran into while building or trying `lsg`, newest first. Add yours at the top, in the pull request you are on, with the headings below. `mise run try:doctor` prints the latest entries.
 
+## 2026-12-28 A parity log written under target/ waited hours for a person
+
+- **Symptom:** The worker on Issue #1675 ran a parity baseline that wrote `target/parity-before.log` and `target/parity-export/`, then sat at a permission prompt for hours.
+- **Cause:** `target/` in a worktree is a symlink into Mr Boxington's shared build cache under `~/Library/Caches`, outside the folders the harness allows. Cargo writes there without asking, but a write the agent types itself asks a person. The repository's own parity, docs-site and LazyVim tasks also kept their output under `target/`, which taught agents to put their files beside it.
+- **Paved way:** Write logs, exports and scratch files in `.try/`, a plain folder in the worktree that Git ignores; the repository's tasks now write there too. Before a write you are unsure of, run `mise run try:doctor <path>`: it says whether the path resolves outside the worktree, and it warns about every top-level link that leads outside.
+- **Link:** [Issue #1722 · Workers stop on a permission prompt when they write under target/, a symlink outside the worktree](https://github.com/codekiln/logseq-gardener/issues/1722)
+
 ## 2026-12-27 nvim:first-session stopped at a different step on each run while the computer was busy
 
 - **Symptom:** Three runs of `mise run nvim:first-session` on the same files stopped in three places: `za on a lesson 05 recall answer didn't change the page`, the same message for lesson 07, and `the cursor's line is:` on a lesson 04 answer line where the task expected the `#card` line. `uptime` showed a load average between 20 and 45, from other agent sessions building at the same time.
