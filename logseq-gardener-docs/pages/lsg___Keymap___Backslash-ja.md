@@ -1,7 +1,7 @@
 tags:: [[Diataxis/Explanation]]
 
 - # Keymap `\ja`
-	- Shows today's journal and the ones before it, newest first, one after another, as Logseq's Journals view does. Each journal ends with its linked references, each the whole block that names the day, with its children. The view is read-only and shows more journals each time its last line comes into view. `<CR>` or [`gd`]([[lsg/Keymap/gd]]) opens the journal or page of the line under the cursor at that line for you to edit, and the view shows the change when you come back. [`]j`]([[lsg/Keymap/RightBracket-j]]) and [`[j`]([[lsg/Keymap/LeftBracket-j]]) move between the journals in the view. `:Lsg journals` does the same.
+	- Shows today's journal and the ones before it, newest first, one after another, as Logseq's Journals view does. Each journal ends with its linked references, each the whole block that names the day, with its children. You write in each journal's lines, and `:w` saves each journal you changed to its own file. The view shows more journals each time its last line comes into view. `<CR>` or [`gd`]([[lsg/Keymap/gd]]) opens the journal or page of the line under the cursor at that line. [`]j`]([[lsg/Keymap/RightBracket-j]]) and [`[j`]([[lsg/Keymap/LeftBracket-j]]) move between the journals in the view. `:Lsg journals` does the same.
 	- **Remember it:** **j**ournals, **a**ll.
 	- **Comes from:** logseq-gardener ([[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]])
 	- **Learn it in:** [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], step 12

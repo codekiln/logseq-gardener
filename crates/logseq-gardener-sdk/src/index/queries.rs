@@ -278,7 +278,11 @@ impl GardenIndex {
     ) -> Option<Result<QueryMatches, QueryFailure>> {
         let document = self.documents.get(path)?;
         let formats = self.journal_formats();
-        if let Some(found) = query_macro_at(document.source(), offset) {
+        // The text lookups also find a query written in inline code or a code fence, which
+        // Logseq shows as code, so each must start where the parser read a macro or a block.
+        if let Some(found) = query_macro_at(document.source(), offset)
+            .filter(|found| document.parsed_macro_at(found.range.start))
+        {
             return Some(
                 parse_simple(&found.text, today, formats)
                     .map_err(QueryFailure::from)
@@ -287,7 +291,8 @@ impl GardenIndex {
                     }),
             );
         }
-        let found = query_block_at(document.source(), offset)?;
+        let found = query_block_at(document.source(), offset)
+            .filter(|found| document.parsed_block_at(found.range.start))?;
         Some(
             parse_advanced(&found.text, today, formats)
                 .map_err(QueryFailure::from)
