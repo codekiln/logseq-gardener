@@ -12,6 +12,10 @@
 //! and a table, sorts its table by a column, or shows or hides a column, writing the
 //! properties Logseq writes: `query-table::`, `query-sort-by::` and `query-sort-desc::`, and
 //! `query-properties::`.
+//!
+//! `lsg.queryResults` answers with the blocks the query at a position matches, each with
+//! its page, the blocks above it and its lines as its page holds them, so a client can show
+//! them for editing and write each one back to its page, as Logseq edits a result in place.
 
 use logseq_gardener_sdk::index::{QueryLineKind, Replacement, TableChange};
 use lsp_types::{MessageType, Position, TextDocumentIdentifier};
@@ -24,6 +28,7 @@ use crate::server::{Server, open_document};
 
 pub(crate) const QUERIES: &str = "lsg/queries";
 pub(crate) const QUERY_TABLE: &str = "lsg.queryTable";
+pub(crate) const QUERY_RESULTS: &str = "lsg.queryResults";
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -204,4 +209,53 @@ pub(crate) fn query_table(server: &mut Server, arguments: Vec<Value>) -> Answer<
     let replacements: Vec<&Replacement> = edits.iter().collect();
     super::commands::send_replacements(server, &path, &replacements, &title)?;
     Ok(Some(json!({ "title": title })))
+}
+
+/// The argument of `lsg.queryResults`: a text document and a position on a query's block.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct QueryResultsArgument {
+    text_document: TextDocumentIdentifier,
+    position: Position,
+}
+
+/// The blocks the query whose block holds a position matches: its title, then for each
+/// block its file's URI, its page's title, the first lines of the blocks above it, its
+/// first line counted from 0 and its lines with its children's. A query that matches pages
+/// or fails answers with `refusal`, which says why.
+pub(crate) fn query_results(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>> {
+    let argument: QueryResultsArgument = arguments
+        .into_iter()
+        .next()
+        .and_then(|value| serde_json::from_value(value).ok())
+        .ok_or_else(|| {
+            invalid(format!(
+                "{QUERY_RESULTS} takes one argument with textDocument and position"
+            ))
+        })?;
+    let uri = argument.text_document.uri.as_str();
+    let Some(document) = open_document(&server.index, &server.paths, &server.detached, uri) else {
+        return Err(failed(format!("{uri} is not a page of the garden")));
+    };
+    let offset = server.encoding.document_offset(document, argument.position);
+    match server
+        .index
+        .query_results(&mut server.queries, document, offset, clock::today())
+    {
+        Ok(results) => Ok(Some(json!({
+            "title": results.title,
+            "blocks": results
+                .blocks
+                .into_iter()
+                .map(|block| json!({
+                    "uri": server.paths.uri(&block.path),
+                    "page": block.page,
+                    "breadcrumb": block.breadcrumb,
+                    "start": block.start,
+                    "lines": block.lines,
+                }))
+                .collect::<Vec<_>>(),
+        }))),
+        Err(refusal) => Ok(Some(json!({ "refusal": refusal.to_string() }))),
+    }
 }

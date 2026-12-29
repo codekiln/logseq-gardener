@@ -208,6 +208,7 @@ M.actions = {
     "Open a result of the query",
   },
   zoom_out = { "n", cmd("Lsg zoom out"), "Zoom out of block" },
+  query_edit = { "n", cmd("Lsg query edit"), "Query: edit results", "lsg.queryResults" },
   query_table = { "n", cmd("Lsg query table"), "Query: table or list", "lsg.queryTable" },
   query_sort = { "n", cmd("Lsg query sort"), "Query: sort table by a column", "lsg.queryTable" },
   query_properties = { "n", cmd("Lsg query properties"), "Query: show or hide a column", "lsg.queryTable" },
