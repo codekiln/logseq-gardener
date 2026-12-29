@@ -682,7 +682,11 @@ document_mode
 	does. The file doesn't change. It needs `conceallevel` 1 or more,
 	which LazyVim sets. With render-markdown.nvim, which LazyVim's
 	Markdown extra installs, it also turns off render-markdown's bullet
-	icons in the page. `<Space>uO`, O for outline, turns it on and off.
+	icons in the page. While document mode is on, Enter adds a line to the
+	block and `Shift-Enter` starts a new block, as in Logseq;
+	`:shortcut/doc-mode-enter-for-new-block? true` in `logseq/config.edn`
+	keeps Enter starting a new block. `<Space>uO`, O for outline, turns it
+	on and off.
 
                                                           *lsg-option-editing*
 editing
