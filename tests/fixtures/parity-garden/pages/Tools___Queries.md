@@ -13,7 +13,7 @@
 	- {{query [[Tools/No Such Page]]}}
 - A query that does not parse
 	- {{query (and [[Tools/tmux]] "x"}}
-- A query on block timestamps, which matches no block in Logseq 0.10.15
+- A query on block timestamps
 	- {{query (between created-at -7d today)}}
 - A collapsed advanced query
 	- #+BEGIN_QUERY
