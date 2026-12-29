@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.228](https://github.com/codekiln/logseq-gardener/compare/v0.0.227...v0.0.228) - 2026-12-29
+
+### Added
+
+- *(nvim)* preview and shuffle a flashcard deck in the review (#1430) (#1839)
+
+### Fixed
+
+- *(publish)* hide journals in a journal's Page graph until asked (#1767) (#1848)
+- *(nvim)* run the Neovim checks on Neovim 0.13 (#1819) (#1842)
+
 ## [0.0.227](https://github.com/codekiln/logseq-gardener/compare/v0.0.226...v0.0.227) - 2026-12-29
 
 - Added tables for query results: a query whose block has `query-table:: true`, and a query for pages, show Logseq's columns and sort under the query (#1837)
