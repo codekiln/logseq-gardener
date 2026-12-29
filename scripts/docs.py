@@ -748,8 +748,9 @@ for name in pairs(lsg.defaults) do
   table.insert(options, name)
 end
 -- Options unset by default have no key in the defaults: `cmd`, so the plugin chooses the `lsg` to
--- run, and `show_brackets`, so each graph follows its `logseq/config.edn`.
-for _, name in ipairs({{ "cmd", "show_brackets" }}) do
+-- run, `show_brackets`, so each graph follows its `logseq/config.edn`, and `pdf_reader`, so the
+-- plugin uses the system's PDF reader.
+for _, name in ipairs({{ "cmd", "show_brackets", "pdf_reader" }}) do
   if lsg.defaults[name] == nil then
     table.insert(options, name)
   end
@@ -907,7 +908,7 @@ def render_help():
 
     out += help_heading('4. OPTIONS', 'lsg-options')
     out += help_paragraph('Pass options to `require("lsg").setup()`, or in `opts` of the plugin\'s lazy.nvim spec. '
-                          'Each option is on by default, except `cmd`, and an option set to `false` stays off.', '') + ['']
+                          'Each option is on by default, except `cmd` and `pdf_reader`, and an option set to `false` stays off.', '') + ['']
     options = how_to_options()
     unset = sorted(name for name, lhs in plugin['keys'].items() if not lhs)
     options['keys'] = ('The keys set in a Logseq graph buffer, by name. A key set to `false` stays unset. '

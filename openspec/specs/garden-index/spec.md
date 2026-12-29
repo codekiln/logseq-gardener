@@ -2087,13 +2087,18 @@ The queries are about blocks and the pages a query matches, not about which page
 
 #### Scenario: A query lsg can't run yet
 
-- **WHEN** the config's `:default-queries` holds a map titled `Open` whose `:query` reads `:block/scheduled`
-- **THEN** the index answers with a query titled `Open` whose outcome is a reason that names `:block/scheduled`
+- **WHEN** the config's `:default-queries` holds a map titled `Open` whose `:query` reads `:block/parent`
+- **THEN** the index answers with a query titled `Open` whose outcome is a reason that names `:block/parent`
 
 #### Scenario: A default query with not
 
 - **WHEN** the config's `:default-queries` holds a map titled `Open` whose `:query` is `[:find (pull ?b [*]) :where [?b :block/marker ?m] (not [(contains? #{"DONE" "CANCELED"} ?m)])]` and `pages/Work.md` holds `- TODO Write` and `- DONE Paid`
 - **THEN** the index answers with a query titled `Open` that holds `TODO Write` only
+
+#### Scenario: A default query over planning dates, tags and namespaces
+
+- **WHEN** the day is 2026-12-28, the config's `:default-queries` holds a map titled `Next` whose `:query` is Logseq's guide example `[:find (pull ?b [*]) :in $ ?start ?next :where (or [?b :block/scheduled ?d] [?b :block/deadline ?d]) [(> ?d ?start)] [(< ?d ?next)]]` with `:inputs [:today :+7d]`, a map titled `Books` whose `:query` calls `(page-tags ?p #{"book"})`, and a map titled `Hypotheses` whose `:query` calls `(namespace ?p "project/hypothesis")`; `pages/Work.md` holds `- TODO Write` with `SCHEDULED: <2026-12-30 Wed>` and `- TODO Plan` with `SCHEDULED: <2027-02-01 Mon>`; `pages/Dune.md` starts with `tags:: [[Book]], sci-fi`; and `pages/project___hypothesis___memory.md` is titled `Project/Hypothesis/Memory`, with no file for `Book` or `Project/Hypothesis`
+- **THEN** `Next` holds `TODO Write` only, `Books` holds `Dune`, and `Hypotheses` holds `Project/Hypothesis/Memory`
 
 #### Scenario: A config without default queries
 
