@@ -279,8 +279,9 @@ end
 
 -- `:Lsg cards [deck]` and `<localleader>f`: review the named deck, or pick one first.
 ---@param deck? string
-function M.open(deck)
-  local client = client_for(vim.api.nvim_get_current_buf())
+---@param garden_client? vim.lsp.Client the client to ask, such as the start screen's garden client
+function M.open(deck, garden_client)
+  local client = garden_client or client_for(vim.api.nvim_get_current_buf())
   if not client then
     return
   end

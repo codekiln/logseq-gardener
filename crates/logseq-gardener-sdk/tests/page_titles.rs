@@ -183,7 +183,6 @@ fn invalid_paths_and_journals_carry_the_source_path() {
         "pages/./A.md",
         "pages//A.md",
         "pages/A.md/",
-        "journals/A.md",
     ] {
         let doc = document(path, "title:: Override\n");
         let error = page_title(&doc, FilenameFormat::Legacy).unwrap_err();
@@ -285,4 +284,13 @@ fn native_windows_paths_preserve_contents_behavior() {
             Err(PageTitleError::InvalidPath { .. })
         ));
     }
+}
+
+#[test]
+fn page_beneath_journals_takes_its_file_name() {
+    // When `:journals-directory` names another folder, `journals/` holds pages.
+    assert_eq!(
+        page_title(&document("journals/Notes.md", ""), FilenameFormat::Legacy).unwrap(),
+        "Notes"
+    );
 }

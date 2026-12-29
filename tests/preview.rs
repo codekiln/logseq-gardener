@@ -204,6 +204,7 @@ fn publish(fixture: &Fixture) -> PathBuf {
             "--include-all",
             "--journals",
             "--readable-urls",
+            "--search",
         ])
         .output()
         .unwrap();
@@ -214,6 +215,9 @@ fn publish(fixture: &Fixture) -> PathBuf {
 #[test]
 fn serves_a_page_as_publish_writes_it_with_the_files_it_names() {
     let mut fixture = Fixture::new();
+    // The preview shows and searches a page publishing withholds, so the search files would
+    // differ by it.
+    fs::remove_file(fixture.garden().join("pages/Secret.md")).unwrap();
     let output = publish(&fixture);
     fixture.start();
 
@@ -239,6 +243,49 @@ fn serves_a_page_as_publish_writes_it_with_the_files_it_names() {
     let (status, head, _) = fixture.get("/_lsg/open?file=pages/Pear.md");
     assert_eq!(status, 302);
     assert!(head.contains("Location: /Pear/"), "{head}");
+}
+
+#[test]
+fn serves_the_search_files_as_publish_writes_them() {
+    let mut fixture = Fixture::new();
+    fs::remove_file(fixture.garden().join("pages/Secret.md")).unwrap();
+    let output = publish(&fixture);
+    fixture.start();
+
+    let (_, page) = fixture.open(&fixture.garden().join("pages/Pear.md"));
+    assert!(page.contains("rel=\"lsg-search\""), "{page}");
+    // The search files are built when a page first asks for one, and match the published
+    // files: the manifest, the engine, the title index, the shards and the block chunks.
+    let mut served = 0;
+    for entry in fs::read_dir(&output).unwrap() {
+        let path = entry.unwrap().path();
+        let name = path.file_name().unwrap().to_string_lossy().into_owned();
+        if name.starts_with("lsg-search") {
+            let (status, _, body) = fixture.get(&format!("/{name}"));
+            assert_eq!(status, 200, "{name}");
+            assert_eq!(body, fs::read(&path).unwrap(), "{name}");
+            served += 1;
+        }
+    }
+    assert!(served > 4, "only {served} search files were published");
+}
+
+#[test]
+fn searches_a_page_publishing_withholds() {
+    let mut fixture = Fixture::new();
+    fixture.start();
+
+    let (status, _, manifest) = fixture.get("/lsg-search-manifest.json");
+    assert_eq!(status, 200);
+    let manifest = String::from_utf8(manifest).unwrap();
+    let digest = manifest
+        .split("\"titles\":\"")
+        .nth(1)
+        .and_then(|rest| rest.split('"').next())
+        .unwrap();
+    let (status, _, titles) = fixture.get(&format!("/lsg-search-titles-{digest}.json"));
+    assert_eq!(status, 200);
+    assert!(String::from_utf8(titles).unwrap().contains("Secret"));
 }
 
 /// The published file for a route: a folder's `index.html`, or the file itself. A route

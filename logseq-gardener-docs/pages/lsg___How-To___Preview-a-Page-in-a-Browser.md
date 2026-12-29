@@ -3,7 +3,7 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/How-To/Publish-Se
 
 - # How To Preview a Page in a Browser
 	- ## Overview
-		- `lsg preview` shows a page of your garden in a browser as `lsg publish` would publish it, from the files on disk in your current checkout. In LazyVim, press `\v`, for **v**iew, on a page of a Logseq graph, and the page opens in your browser.
+		- `lsg preview` shows a page of your garden in a browser as `lsg publish` would publish it, from the files on disk in your current checkout. In LazyVim, press [`\v`]([[lsg/Keymap/Backslash-v]]), for **v**iew, on a page of a Logseq graph, and the page opens in your browser.
 		- The preview reads the garden once, which takes a few seconds on a large garden, and then renders each page the first time you ask for it. A page you have seen comes back at once, and so does the next page you open.
 		- When a file in the garden changes, from Neovim, git, the Logseq app or another program, the preview reads the garden again and the open page reloads itself.
 	- ## Prerequisites
@@ -11,7 +11,7 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/How-To/Publish-Se
 		- A garden with `logseq/config.edn` at its root.
 	- ## Steps
 		- ### 1. Open the page in a browser
-			- Open a page of your garden in LazyVim and press `\v`, or run `:Lsg preview`.
+			- Open a page of your garden in LazyVim and press [`\v`]([[lsg/Keymap/Backslash-v]]), or run `:Lsg preview`.
 			- The first time, the plugin starts `lsg preview` for the garden and opens the page when the server is ready. Later pages in the same garden use the same server, until Neovim exits.
 			- The preview shows the file as it is on disk. Write the buffer with `:w` to see your changes.
 		- ### 2. Keep the page open while you edit
@@ -26,7 +26,11 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/How-To/Publish-Se
 			- Click a link on the page, and the preview shows the page it names, as the published site would. A page with no file shows too: a namespace such as `Fruit` when only `Fruit/Apple` has a file, a page that only links, tags or property values name, and a journal you haven't written. Each shows its title and, below it, the blocks that name it and its Hierarchy, when it has them.
 			- The left sidebar leads to the journals feed, All pages and the graph view. The preview's own address, such as `http://127.0.0.1:40123/`, shows the journals feed, or All pages in a garden without journals.
 			- The first time you open the graph view, the preview lays out the whole garden, which takes about ten seconds on a garden of about 10,000 pages. Other pages still answer meanwhile. The preview keeps the layout in `lsg/graph-layout` under your cache folder, `$XDG_CACHE_HOME` or `~/.cache`, so the graph view opens at once afterwards, even after you restart the preview, until you add or remove a page or a link. Delete that folder at any time to free the space; the preview only lays the graph out again.
+		- ### 5. Search the garden
+			- Click the search button in the page's header, or press Cmd-K on a Mac or Ctrl-K elsewhere, and type. The search dialog lists the pages whose names match and the blocks whose text matches, as the published site's search does. Pick a block, and its page opens at that block.
+			- The first search after a change takes a few seconds on a large garden, while the preview builds the search files. Later searches answer at once.
+			- The search finds pages marked `public:: false` too, because the preview shows them. [[lsg/Ref/Search-Dialog]] describes the dialog's keys and filters.
 	- ## What the preview leaves out
 		- It shows every page, including one marked `public:: false`, because only you see the preview. `lsg publish` still withholds that page.
-		- Search, site plugins, flashcards, offline reading and redirects from a page's old address are left out. [Issue #1563 · Preview: search the garden from a previewed page](https://github.com/codekiln/logseq-gardener/issues/1563) tracks search.
+		- Site plugins, flashcards, offline reading and redirects from a page's old address are left out.
 		- The server listens only on `127.0.0.1`, so only programs on your computer can reach it.

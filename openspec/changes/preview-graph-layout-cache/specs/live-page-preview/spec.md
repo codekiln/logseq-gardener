@@ -2,7 +2,7 @@
 
 ### Requirement: Serve a garden's pages as publishing renders them
 
-`lsg preview [--graph PATH] [--port N]` SHALL serve one garden on `127.0.0.1`. The garden SHALL be the folder `PATH`, or, without `--graph`, the nearest folder at or above the working directory that holds `logseq/config.edn`. The server SHALL listen on port `N`; with `--port 0`, the default, the operating system picks a free port. Once it listens, `lsg preview` SHALL print its address, such as `http://127.0.0.1:40123/`, as the first line on stdout. It SHALL prepare the garden as `lsg publish --include-all --journals --readable-urls` does with the garden's `:file/name-format`. For the route of a page, `GET /ROUTE` SHALL answer with the HTML `lsg publish` writes for that route, plus a script that reloads the page after a change. It SHALL serve each script, stylesheet, reference fragment, data file and asset such a page loads with the content `lsg publish` writes for it, and SHALL write no file other than the graph layout cache that the requirement `Keep the graph view's layout between preparations` describes.
+`lsg preview [--graph PATH] [--port N]` SHALL serve one garden on `127.0.0.1`. The garden SHALL be the folder `PATH`, or, without `--graph`, the nearest folder at or above the working directory that holds `logseq/config.edn`. The server SHALL listen on port `N`; with `--port 0`, the default, the operating system picks a free port. Once it listens, `lsg preview` SHALL print its address, such as `http://127.0.0.1:40123/`, as the first line on stdout. It SHALL prepare the garden as `lsg publish --include-all --journals --readable-urls --search` does with the garden's `:file/name-format`. For the route of a page, `GET /ROUTE` SHALL answer with the HTML `lsg publish` writes for that route, plus a script that reloads the page after a change. It SHALL serve each script, stylesheet, reference fragment, data file and asset such a page loads with the content `lsg publish` writes for it, and SHALL write no file other than the graph layout cache that the requirement `Keep the graph view's layout between preparations` describes.
 
 `lsg preview` SHALL serve each page that `lsg publish --include-all --journals` would publish, which are the pages the Logseq 0.10.15 app shows (see the [local-static-publishing](https://github.com/codekiln/logseq-gardener/tree/main/openspec/specs/local-static-publishing), [published-namespace-hierarchy](https://github.com/codekiln/logseq-gardener/tree/main/openspec/specs/published-namespace-hierarchy) and [published-reference-only-pages](https://github.com/codekiln/logseq-gardener/tree/main/openspec/specs/published-reference-only-pages) specifications, and [Logseq/Concept/Logical-Page](https://github.com/codekiln/logseq-encode-garden/blob/main/pages/Logseq___Concept___Logical-Page.md) for the rule that a reference makes a page), and each page that publishing withholds, as the requirement `Show every page to the person who runs the preview` says. For the cases Logseq parity names:
 
@@ -14,12 +14,12 @@
 - an alias leads to its page's route, as it does in a published page's links, and has no route of its own;
 - a page hidden by `:hidden` in `logseq/config.edn` is not read, as publishing does not read it.
 
-It SHALL also serve the pages publishing writes that belong to no single page: All pages with its paging pages and list data, the journals feed with its earlier pages, the page at `/`, and the graph view with its data files and each page's graph data. It SHALL leave out search, the offline service worker, plugin modules, the flashcard widget and redirects from old addresses.
+It SHALL also serve the pages publishing writes that belong to no single page: All pages with its paging pages and list data, the journals feed with its earlier pages, the page at `/`, and the graph view with its data files and each page's graph data. It SHALL serve search, as the requirement `Search the garden from a previewed page` says, and SHALL leave out the offline service worker, plugin modules, the flashcard widget and redirects from old addresses.
 
 #### Scenario: The page matches the published page
 
 - **WHEN** `lsg preview` serves a garden whose `logseq/config.edn` sets `:publishing/all-pages-public? true`, and a client requests the route of `pages/Fruit___Apple.md`
-- **THEN** the answer, less the reload script, is the file `Fruit/Apple/index.html` that `lsg publish --include-all --journals --readable-urls` writes for the same garden
+- **THEN** the answer, less the reload script, is the file `Fruit/Apple/index.html` that `lsg publish --include-all --journals --readable-urls --search` writes for the same garden
 
 #### Scenario: The files the page loads
 

@@ -1,9 +1,7 @@
 ## Purpose
 
 Define the `lsg lsp` command: its startup and shutdown, document synchronization, file watching, position encodings, status requests, go to definition, find references, hover, diagnostics, completion, rename, documented Neovim setup and the task that measures its response times.
-
 ## Requirements
-
 ### Requirement: Serve over standard input and output
 
 `lsg lsp` SHALL serve the Language Server Protocol over standard input and output until the client ends the session. It SHALL write nothing but protocol messages to standard output. After `shutdown` and then `exit` it SHALL exit with status 0. When the client closes the connection without `shutdown`, it SHALL exit with status 1. `lsg lsp help`, `lsg lsp --help` and `lsg lsp -h` SHALL print the command's documentation, and `lsg help` SHALL list `lsp` among its commands.
@@ -363,6 +361,7 @@ Each item SHALL carry:
 - a `filterText` that is the typed text, the text from the start of the context's replaced range to the cursor, so that a client that ranks or filters the items again finds every item an equal match and keeps the order of `sortText`;
 - a `sortText` that orders the items by rank;
 - a `kind`, a description naming the page for an alias and for a block, and the `detail` `today`, `tomorrow` or `yesterday` for a journal offered for that day.
+- for a block, a Markdown `documentation` holding every line of the block without its indentation, its dash and the properties Logseq hides, which a client such as LazyVim's blink.cmp shows beside the menu for the selected item, as Logseq's `((` menu shows each block whole ([`editor.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/editor.cljs#L178-L205)).
 
 The server SHALL return at most 100 items for one request and SHALL set `isIncomplete` to true on every answer with items, so that a client asks again after each keystroke instead of filtering a kept list against an old `filterText`.
 
@@ -410,6 +409,16 @@ The server SHALL return at most 100 items for one request and SHALL set `isIncom
 
 - **WHEN** `mise run lsp:typing` types after `[[`, `#[[`, `#`, `tags::` and `((` in an unsaved page of the encode garden at the commit CI pins, one character at a time, and times the completion request after each keystroke
 - **THEN** the task fails when the 95th percentile of page name requests is over 20 ms or one is over 50 ms, or when the 95th percentile of block requests is over 50 ms or one is over 100 ms
+
+#### Scenario: A block item's documentation
+
+- **WHEN** a client asks for completion after `((blue roof` and the block `- Meeting notes` has the line `We chose the blue roof.` under it
+- **THEN** the item's label is `Meeting notes`, and its documentation is Markdown that reads `Meeting notes` and `We chose the blue roof.` on two lines
+
+#### Scenario: Two blocks that look the same in the menu
+
+- **WHEN** `mise run nvim:lazyvim-check` types `See ((` and the words two blocks share in their first sixty characters, and selects each block in blink.cmp's menu without writing its text into the line
+- **THEN** blink.cmp's documentation window shows the selected block's whole text, which tells the two blocks apart
 
 ### Requirement: Shut down while other messages arrive
 
@@ -1747,7 +1756,7 @@ The server SHALL advertise a document link provider without resolve. For `textDo
 
 ### Requirement: Namespace macro lists pages that only links name
 
-Hover on a `{{namespace …}}` macro SHALL also list each page name under the namespace that a page link, tag or property value in the garden writes and that no page has as its title, and each namespace parent of that name below the namespace. Each such name SHALL take the spelling of the first document that writes it, in path order, without the slash Logseq drops from each end. A name with a space at either end SHALL stay out. Find references SHALL give such a name no location unless it leads to a page's file, and SHALL list each file once.
+Hover on a `{{namespace …}}` macro SHALL also list each page name under the namespace that a page link, tag or property value in the garden writes and that no page has as its title, and each namespace parent of that name below the namespace. Each such name SHALL take the spelling Logseq 0.10.15 keeps, as the requirement "Offer pages that only references create" in `garden-index` gives it, without the slash Logseq drops from each end. A name with a space at either end SHALL stay out. Find references SHALL give such a name no location unless it leads to a page's file, and SHALL list each file once.
 
 #### Scenario: A linked page and its namespace parent
 
@@ -1768,6 +1777,11 @@ Hover on a `{{namespace …}}` macro SHALL also list each page name under the na
 
 - **WHEN** a client asks for references on `{{namespace Fruit}}` in the garden of the first scenario
 - **THEN** the answer holds the starts of `pages/Fruit___Apple.md`, `pages/Fruit___Apple___Red Delicious.md` and `pages/Fruit___Pear.md`, in that order
+
+#### Scenario: Two files spell a linked page differently
+
+- **WHEN** `journals/2025_01_01.md` writes `[[Fruit/Date]]`, `journals/2026_01_01.md` writes `[[fruit/date]]`, and a client hovers `{{namespace Fruit}}`
+- **THEN** the list holds `- date`, the spelling of the newer journal, which Logseq reads first
 
 ### Requirement: YouTube timestamps after an embedded video
 
@@ -2800,3 +2814,195 @@ The server SHALL list `lsg.namespace` among its commands. Run with an object tha
 
 - **WHEN** a client runs `lsg.namespace` with a journal's text document
 - **THEN** the answer is null
+
+### Requirement: Switch a task between to do and started
+
+The `initialize` response SHALL list `lsg.switchTask` in `executeCommandProvider.commands`. The command SHALL take the argument `lsg.cycleTask` takes, SHALL send its edit as `lsg.cycleTask` does, with the index's plan for a click on a task's marker switch in place of the next task state, and SHALL answer as `lsg.cycleTask` does. For a position or a range the index refuses, the server SHALL answer with an error, send no `workspace/applyEdit` and send a `window/showMessage` warning that holds the reason.
+
+#### Scenario: Read the capability
+
+- **WHEN** a client reads the `initialize` response
+- **THEN** `executeCommandProvider.commands` holds `lsg.switchTask`
+
+#### Scenario: A TODO in a file that is not open
+
+- **WHEN** a client runs `lsg.switchTask` twice on `- TODO Pear tart` in `pages/Recipes.md`, applying each edit
+- **THEN** the answers hold the titles `Mark as DOING` and `Mark as TODO`, and the file ends as it began
+
+#### Scenario: A range in an unsaved buffer
+
+- **WHEN** a client that uses UTF-16 positions types `- TODO Plan 🍎` with the nested blocks `- DOING Sow`, `- DONE Rest` and `- NOW Reap` in an open buffer at version 2, and runs the command on a range over them
+- **THEN** the server sends one edit that carries version 2, holds two replacements and is labelled `Mark 2 blocks as TODO`
+
+#### Scenario: A DONE task
+
+- **WHEN** a client runs the command on `- DONE Pie`
+- **THEN** the server answers with an error and sends a warning that names `TODO`, `DOING`, `LATER` and `NOW`
+
+### Requirement: Move blocks to another page
+
+Logseq 0.10.15 moves a block to another page when a person drags the block's bullet onto a block of that page, such as one open in the right sidebar. The block takes its children, its properties and its `id::` with it, so references to it still work ([`block.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/block.cljs#L2659-L2671), [`dnd.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/dnd.cljs#L11-L58)).
+
+The `initialize` response SHALL list `lsg.moveBlocks` in `executeCommandProvider.commands`. The command's one argument SHALL hold `textDocument`, `position` or `range`, and `page`, the name of the page that receives the blocks.
+
+- For a position, the server SHALL move the deepest block whose lines hold the position, with its children.
+- For a range, it SHALL move each block whose first line starts in the range and whose parent does not, each with its children, in source order. When no block starts in the range, it SHALL move the block that holds the range's start.
+- It SHALL take the moved text out of the document, each block with the line break after it, and add it to the end of the receiving page, each block at the top level: every line loses the indentation of its block's first line. An empty bullet that ends the receiving page SHALL give its place to the blocks, as the "Turn into page" action does. The text of each block, its property lines and its `id::` line SHALL stay as they were.
+- The page name SHALL lead to a page as `[[` does: a title or an alias leads to the page's file, a journal's title to the journal, and a name with outer `[[` and `]]` to the name inside them. A page or journal without a file SHALL get the file Logseq would create for the name, holding the moved blocks.
+
+The server SHALL send one `workspace/applyEdit` that creates the receiving file when it has none and changes both documents, labelled with the title, carrying each open buffer's version and using the negotiated position encoding. It SHALL answer with `name`, the receiving page's title, `uri`, `created`, `blocks`, the number of blocks moved, and `title`: `Move the block to Fruit`, or `Move 2 blocks to Fruit`.
+
+Of the page cases of the Logseq parity rule, the command receives blocks on a page with a file, on a page that only links, tags or a property value name, which has no file and so gets one, through an alias, on a namespace parent with no file, on a journal with or without a file, and through a name in another letter case. A page hidden by `public:: false` or `:hidden` still takes blocks, as Logseq's drag does. A property key's page and a built-in page such as `TODO` have no file, so they get one, as Logseq writes a file for any page that gets a block.
+
+#### Scenario: Read the capability
+
+- **WHEN** a client reads the `initialize` response
+- **THEN** `executeCommandProvider.commands` holds `lsg.moveBlocks`
+
+#### Scenario: Move a block with its children to a page with a file
+
+- **WHEN** a client runs `lsg.moveBlocks` at `- Peel four` in `pages/Recipes.md` with page `fruit` and applies the edit
+- **THEN** `pages/Recipes.md` no longer holds `- Peel four` or the embed under it, `pages/Fruit.md` ends with `- Peel four [[Malus]] from the cellar.` at the top level and the embed one level under it, and the answer's title is `Move the block to Fruit`
+
+#### Scenario: Move through an alias
+
+- **WHEN** a client runs the command at `- Ideas` with page `Pyrus`
+- **THEN** the blocks go to the end of `pages/Fruit___Pear.md`
+
+#### Scenario: Move two blocks to a new page
+
+- **WHEN** a client runs the command on a range over `- Pear tart` and `- Ideas` with page `Kitchen/Later`
+- **THEN** the edit creates `pages/Kitchen___Later.md` holding both blocks with their children, `pages/Recipes.md` keeps only `- Apple cake` and its children after its page properties, and the answer holds `created` true, `blocks` 2 and the title `Move 2 blocks to Kitchen/Later`
+
+#### Scenario: Move to a journal without a file
+
+- **WHEN** a client runs the command at `- Ideas` with page `Jan 5th, 2026`
+- **THEN** the edit creates `journals/2026_01_05.md` holding `- Ideas` and its children
+
+#### Scenario: A block keeps its id
+
+- **WHEN** a client moves a block that has an `id::` line to another page
+- **THEN** the receiving page holds the block's `id::` line under its first line, unchanged
+
+### Requirement: Refuse a move with a reason
+
+The server SHALL answer `lsg.moveBlocks` with an error, send no `workspace/applyEdit`, and send a `window/showMessage` warning that holds the reason, when the position or range holds no block, such as on the page properties above the first block, when the page name is empty, when the name leads to the page that holds the blocks, when several files answer to the name, and when it makes no file name. For a document outside the garden or a missing argument, it SHALL answer with an error and send no edit.
+
+#### Scenario: Move to the same page
+
+- **WHEN** a client runs the command at `- Ideas` in `pages/Recipes.md` with page `recipes`
+- **THEN** the server answers with an error, sends a warning that says the block is already on Recipes, and sends no edit
+
+#### Scenario: Above the first block
+
+- **WHEN** a client runs the command on the line `type:: [[Category]]` of `pages/Recipes.md`
+- **THEN** the server answers with an error, sends a warning that says no block is there, and sends no edit
+
+### Requirement: Answer the page titles command
+
+`workspace/executeCommand` with `lsg.pageTitles` and no argument SHALL answer with `titles`, an object that maps the URI of each page and journal file of the garden to its title: the title Logseq 0.10.15 shows, from the leading `title::` or the name the file name encodes, and for a journal its date in the garden's `:journal/page-title-format`. A file with no title, such as a journal whose file name is not a date, SHALL be left out. An open document's unsaved `title::` SHALL count. The command SHALL write nothing.
+
+#### Scenario: Pages and journals by title
+
+- **WHEN** a garden with `:journal/page-title-format "yyyy-MM-dd EEE"` holds `pages/Fruit___Citrus___Lemon.md`, `pages/lemon-notes.md` with `title:: Fruit/Citrus/Lemon Notes` and `alias:: Zitrone`, `pages/apple.md`, `journals/2026_12_22.md` and `journals/scratch.md`, and the client runs `lsg.pageTitles`
+- **THEN** the answer maps the files to `Fruit/Citrus/Lemon`, `Fruit/Citrus/Lemon Notes`, `apple` and `2026-12-22 Tue`, and holds no entry for `journals/scratch.md` and none for the alias
+
+#### Scenario: An unsaved title
+
+- **WHEN** the client opens `pages/lemon-notes.md` with the text `title:: Lemon Diary` and runs `lsg.pageTitles`
+- **THEN** the answer maps the file to `Lemon Diary`
+
+### Requirement: List the blocks scheduled or due in the coming days
+
+The `initialize` response SHALL list `lsg.scheduledDeadlines` in `executeCommandProvider.commands`. The command SHALL take no argument, or an object whose `date` is a `yyyy-MM-dd` day, and SHALL answer with the index's list for that day, or for the server's local date without one. Each item SHALL hold the `uri` of the block's file, the `range` of the block's first line from its bullet to the line's end, and a `text` made of the first line after the bullet and each planning date as written, separated by two spaces. The server SHALL read the text of open buffers before it is saved. An argument that is not an object, and a `date` that is not a `yyyy-MM-dd` day, SHALL get an error.
+
+#### Scenario: Read the capability
+
+- **WHEN** a client reads the `initialize` response
+- **THEN** `executeCommandProvider.commands` holds `lsg.scheduledDeadlines`
+
+#### Scenario: A task due this week
+
+- **WHEN** a client runs `lsg.scheduledDeadlines` with `{"date": "2026-12-28"}` and `pages/Kitchen.md` holds `- TODO Pay rent` with `DEADLINE: <2026-12-30 Wed>` on the next line
+- **THEN** the answer holds one item with the URI of `pages/Kitchen.md`, the range of line 0, and the text `TODO Pay rent  DEADLINE: <2026-12-30 Wed>`
+
+#### Scenario: An unsaved buffer
+
+- **WHEN** a client opens a buffer, types a task scheduled tomorrow without saving, and runs the command
+- **THEN** the answer holds the task
+
+#### Scenario: A date that is not a day
+
+- **WHEN** a client runs the command with `{"date": "soon"}`
+- **THEN** the server answers with an error
+
+### Requirement: List the NOW and NEXT tasks
+
+The `initialize` response SHALL list `lsg.nowAndNext` in `executeCommandProvider.commands`. The command SHALL take no argument, or an object whose `date` is a `yyyy-MM-dd` day, and SHALL answer with the results of the index's journal default queries for that day, or for the server's local date without one, query after query in config order. Each block or page a query matches SHALL give an item that holds the `uri` of its file, a `range`, and a `text` made of the query's title, a colon, a space and then the block's first line after the bullet, or the page's title. A block's `range` SHALL run from its bullet to its first line's end; a page's SHALL be the start of its file. A page without a file SHALL give no item. A query `lsg` can't run SHALL give one item with only a `text`: the title, a colon, a space, `lsg can't run this query yet: ` and the reason. The server SHALL read the text of open buffers before it is saved, and SHALL read `logseq/config.edn` again when it changes. An argument that is not an object, and a `date` that is not a `yyyy-MM-dd` day, SHALL get an error.
+
+#### Scenario: Read the capability
+
+- **WHEN** a client reads the `initialize` response
+- **THEN** `executeCommandProvider.commands` holds `lsg.nowAndNext`
+
+#### Scenario: A task in progress and a task for tomorrow
+
+- **WHEN** a client runs `lsg.nowAndNext` with `{"date": "2026-12-28"}` in a garden whose config holds Logseq's template queries, `journals/2026_12_28.md` holds `- NOW Draft`, and `journals/2026_12_29.md` holds `- TODO Buy milk`
+- **THEN** the answer holds an item with the URI of `journals/2026_12_28.md`, the range of line 0 and the text `🔨 NOW: NOW Draft`, and then an item with the URI of `journals/2026_12_29.md` and the text `📅 NEXT: TODO Buy milk`
+
+#### Scenario: A query the server can't run
+
+- **WHEN** the config's only default query is titled `Doing` and its `:query` is a Datalog query over blocks that is not the template's
+- **THEN** the answer holds one item, with no `uri`, whose text starts `Doing: lsg can't run this query yet: `
+
+#### Scenario: An unsaved buffer
+
+- **WHEN** a client opens today's journal, types `- NOW Write` without saving, and runs the command
+- **THEN** the answer holds the task
+
+#### Scenario: A date that is not a day
+
+- **WHEN** a client runs the command with `{"date": "soon"}`
+- **THEN** the server answers with an error
+
+### Requirement: Count the references to a block in a code lens
+
+Logseq 0.10.15 shows, at the right of each block that other blocks reference, the number of blocks that reference it, `(count (:block/_refs block))`, and shows nothing when the number is zero ([`block-refs-count` in block.cljs](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/block.cljs#L2378-L2393)). A block's references are the blocks that write `((uuid))` or `{{embed ((uuid))}}` with its id, so a block that writes the reference twice counts once.
+
+For each block of a document that gives a block its id, as `GardenIndex::block` reads the id, `textDocument/codeLens` SHALL answer with a lens on the block's first line when at least one block references the id. The lens SHALL be titled `1 reference` or `N references`, where N is the number of distinct blocks that hold a block reference or block embed of the id, the page properties before a page's first bullet counting as one block. Its command SHALL be `lsg.blockReferences` with the block's id as its argument. A block whose id no block references, and a block whose id an earlier block already gives, SHALL get no lens. The lens on a namespace page's first line SHALL stay as it is.
+
+The lens counts references to blocks and decides no page that `lsg` knows, offers, shows or publishes, so the page cases of the Logseq parity rule do not apply.
+
+#### Scenario: A block that two blocks reference
+
+- **WHEN** a client asks for the code lenses of a page whose block has `id:: 66f1a2b0-0000-4000-8000-0000000000aa`, and one block of another page writes `((66f1a2b0-0000-4000-8000-0000000000aa))` twice while a third block embeds it
+- **THEN** the answer holds a lens on that block's bullet line titled `2 references` whose command is `lsg.blockReferences` with the argument `66f1a2b0-0000-4000-8000-0000000000aa`
+
+#### Scenario: A block no one references
+
+- **WHEN** a client asks for the code lenses of a page whose only block has an `id::` that no block references
+- **THEN** the answer is empty
+
+#### Scenario: An unsaved reference
+
+- **WHEN** an open buffer gains a block that writes a reference to a block of another open page
+- **THEN** the lens of the referenced block counts one more block, and the server sends `workspace/codeLens/refresh` when the client supports it
+
+### Requirement: List the references to a block with a command
+
+`lsg lsp` SHALL list `lsg.blockReferences` in `executeCommandProvider`. Given a block id, the command SHALL answer with the location of every block reference and block embed of the id, in path and then source order, the same locations `textDocument/references` gives on the block's `id::` value without its declaration. An id that no block references SHALL get an empty list.
+
+#### Scenario: Run the lens command
+
+- **WHEN** a client runs `lsg.blockReferences` with the id of a block that one block references and another embeds
+- **THEN** the answer holds two locations, the reference and the embed
+
+### Requirement: Count the blocks that reference a block in its hover
+
+The reference count of a block's hover SHALL count the blocks that reference it, as its code lens does, so a block that writes a reference twice counts once.
+
+#### Scenario: A block that writes a reference twice
+
+- **WHEN** a client hovers a reference to a block that only one block references, and that block writes the reference twice
+- **THEN** the hover ends with `1 reference`
+

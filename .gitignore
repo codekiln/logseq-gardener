@@ -61,7 +61,8 @@ logseq-gardener-docs/logseq/.recycle/
 # fnox cache of the release App credentials, encrypted to one maintainer key
 /fnox.local.toml
 
-# Gardens that `mise run nvim:try` copies to try a build
+# Output of repository tasks and scratch files: garden copies from `mise run nvim:try`,
+# parity runs, the docs site, the LazyVim profile. Never a symlink, unlike Cargo's target/.
 /.try/
 
 # Written by :helptags beside the plugin help file

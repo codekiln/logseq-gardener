@@ -30,7 +30,7 @@ see-also:: [[lsg/Ref/Logseq-Compatibility/Performance]], [[lsg/Ref/Publication-S
 			- ```sh
 			  mise run parity:build
 			  mise run parity:compare   # extracts Logseq's gh-pages build beside the lsg build
-			  mise run parity:perf --search-site target/parity/<run>/site --record
+			  mise run parity:perf --search-site .try/parity/<run>/site --record
 			  uv run --script experiments/pagefind/measure.py
 			  ```
 			- `parity:perf --search-site` fails while any `lsg` value is over its budget and names it. The last command measures Pagefind on the same build, for the comparison on [[lsg/Ref/Logseq-Compatibility/Search-Performance]].

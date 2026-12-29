@@ -4,11 +4,16 @@ local server = require("lsg.server")
 local M = {}
 
 -- The buffer's client when it offers `command`, or nil after a warning.
----@param bufnr integer
+---@param bufnr? integer nil for any running client, for a command that takes no document
 ---@param command? string
 ---@return vim.lsp.Client?
 local function client_for(bufnr, command)
-  local client = server.client(bufnr)
+  local client
+  if bufnr then
+    client = server.client(bufnr)
+  else
+    client = vim.lsp.get_clients({ name = server.name })[1]
+  end
   if not client then
     vim.notify("lsg lsp is not attached to this buffer. Open a page of a Logseq graph.", vim.log.levels.WARN)
     return nil
@@ -36,9 +41,10 @@ local function block_argument(client, range, line1, line2)
 end
 
 ---@param day? string today, tomorrow, yesterday, next, previous or a date
-function M.journal(day)
+---@param client? vim.lsp.Client the graph's client, for a buffer no client is attached to
+function M.journal(day, client)
   local bufnr = vim.api.nvim_get_current_buf()
-  local client = server.client(bufnr) or vim.lsp.get_clients({ name = server.name })[1]
+  client = client or server.client(bufnr) or vim.lsp.get_clients({ name = server.name })[1]
   if not client then
     vim.notify("lsg lsp is not running. Open a page of a Logseq graph first.", vim.log.levels.WARN)
     return
@@ -113,8 +119,12 @@ local function open_page(client, name, keep_name)
 end
 
 ---@param name? string
-function M.page(name)
-  local client = client_for(vim.api.nvim_get_current_buf(), "lsg.openPage")
+---@param garden_client? vim.lsp.Client the client to ask, such as the start screen's garden client
+function M.page(name, garden_client)
+  local bufnr = vim.api.nvim_get_current_buf()
+  -- A page name needs no document, so a buffer outside a graph, such as the start screen, uses
+  -- a running client.
+  local client = garden_client or client_for(server.client(bufnr) and bufnr or nil, "lsg.openPage")
   if not client then
     return
   end
@@ -127,25 +137,47 @@ function M.page(name)
   end
 end
 
+-- The clients still reading the garden, by id. The server answers nothing until it has read every
+-- page, so while a client is listed here `page_names` answers at once with no names.
+local reading = {}
+
 -- The server's answer to `lsg.pageNames`: `names` that complete `typed`, and with `bufnr` the
--- `namespace` of that buffer's page, such as `Fruit/` for `Fruit/Apple`.
+-- `namespace` of that buffer's page, such as `Fruit/` for `Fruit/Apple`. Neovim waits for the
+-- answer, since command-line completion asks for its list and waits. When the server takes longer
+-- than half a second, as it does while it reads a large garden, the answer is empty, and one
+-- notice says why until the server answers again.
 ---@param typed string
 ---@param bufnr? integer
 ---@return { names: string[]?, namespace: string? }
 function M.page_names(typed, bufnr)
   local client = server.client(bufnr) or vim.lsp.get_clients({ name = server.name })[1]
-  if not client or not server.offers(client, "lsg.pageNames") then
+  if not client or not server.offers(client, "lsg.pageNames") or reading[client.id] then
     return {}
   end
   local argument = { typed = typed }
   if bufnr then
     argument.textDocument = { uri = vim.uri_from_bufnr(bufnr) }
   end
-  local response = client:request_sync("workspace/executeCommand", {
-    command = "lsg.pageNames",
-    arguments = { argument },
-  }, 2000, bufnr or 0)
-  return response and response.result or {}
+  local params = { command = "lsg.pageNames", arguments = { argument } }
+  local response, err = client:request_sync("workspace/executeCommand", params, 500, bufnr or 0)
+  if err == "timeout" then
+    reading[client.id] = true
+    vim.notify("lsg is still reading the garden. Page names come once it has read every page.", vim.log.levels.INFO)
+    -- The server answers in the order it was asked, so this answer comes once it has read the garden.
+    client:request("workspace/executeCommand", params, function()
+      reading[client.id] = nil
+    end, bufnr or 0)
+    return {}
+  end
+  -- Ctrl-C while Neovim waits needs no message.
+  if err == "interrupted" then
+    return {}
+  end
+  if not response or response.err then
+    vim.notify(response and response.err.message or tostring(err), vim.log.levels.WARN)
+    return {}
+  end
+  return response.result or {}
 end
 
 -- Completes the last word of a page name. Neovim replaces only that word, while the server
@@ -164,10 +196,26 @@ local function complete_name(word, typed)
   return items
 end
 
+-- The namespace of the buffer's page, such as `Fruit/` for `Fruit/Apple`, or an empty string for
+-- a page outside any namespace or a journal. It asks the server nothing: it takes the title that
+-- `lsg lsp` gave the top line of the window, and until the server has answered, the title that
+-- the page's `title::` or file name gives.
+---@param bufnr integer
+---@return string
+function M.page_namespace(bufnr)
+  local title = vim.b[bufnr].lsg_title
+  if type(title) ~= "string" then
+    if require("lsg.title").is_journal(vim.api.nvim_buf_get_name(bufnr)) then
+      return ""
+    end
+    title = require("lsg.title").page_title(bufnr)
+  end
+  return title:match("^(.*/)") or ""
+end
+
 -- Starts `:Lsg page ` on the command line with the current page's namespace typed.
 function M.page_beside()
-  local namespace = M.page_names("", vim.api.nvim_get_current_buf()).namespace or ""
-  vim.api.nvim_feedkeys(":Lsg page " .. namespace, "n", false)
+  vim.api.nvim_feedkeys(":Lsg page " .. M.page_namespace(vim.api.nvim_get_current_buf()), "n", false)
 end
 
 -- Asks the server for a page's name, parent and children with `lsg.namespace`, and calls
@@ -319,8 +367,38 @@ local function grep_files(title, files)
   end)
 end
 
+-- Whether `text` is a range of journal dates as `lsg.journalFiles` reads one: a year, a month
+-- or a day, written `2026`, `2026-12` or `2026-12-28`, or two of these joined by `..`.
+---@param text string
+local function is_journal_range(text)
+  local function period(part)
+    part = vim.trim(part)
+    return part:match("^%d%d%d%d$") or part:match("^%d%d%d%d%-%d%d$") or part:match("^%d%d%d%d%-%d%d%-%d%d$")
+  end
+  local first, last = text:match("^(.-)%.%.(.*)$")
+  if first then
+    return period(first) ~= nil and period(last) ~= nil
+  end
+  return period(text) ~= nil
+end
+
+-- Searches the files of an answer of `lsg.namespaceFiles` or `lsg.journalFiles`, or says why
+-- there is nothing to search.
+---@param found table
+---@param empty string
+local function search_found(found, empty)
+  if #found.files == 0 then
+    vim.notify(empty:format(found.name), vim.log.levels.INFO)
+    return
+  end
+  grep_files("Search " .. found.name, vim.tbl_map(vim.uri_to_fname, found.files))
+end
+
 -- Searches the text of the namespace `name`, or of the current page and every page under it.
--- With `up`, searches the namespace that many levels above the current page instead.
+-- With `up`, searches the namespace that many levels above the current page instead. A `name`
+-- that is a range of journal dates, such as `2026-12`, searches the journals of the range, and
+-- on a journal the search covers the journal's month, its year with `up` 1 and every journal
+-- with more.
 ---@param name? string
 ---@param up? integer
 function M.search(name, up)
@@ -329,30 +407,56 @@ function M.search(name, up)
   if not client then
     return
   end
+  -- `on_error`, when given, answers an error in place of a warning.
+  local function request(command, argument, on_found, on_error)
+    client:request("workspace/executeCommand", { command = command, arguments = { argument } }, function(err, found)
+      if err then
+        if on_error then
+          on_error()
+        else
+          vim.notify(err.message, vim.log.levels.WARN)
+        end
+        return
+      end
+      on_found(found ~= vim.NIL and found or nil)
+    end, bufnr)
+  end
+  if name and name ~= "" and is_journal_range(name) then
+    request("lsg.journalFiles", { range = name }, function(found)
+      if not found then
+        vim.notify(("%s is not a range of journal dates"):format(name), vim.log.levels.INFO)
+        return
+      end
+      search_found(found, "No journal falls in %s")
+    end)
+    return
+  end
   local argument = { up = up or 0 }
   if name and name ~= "" then
     argument.name = name
   else
     argument.textDocument = { uri = vim.uri_from_bufnr(bufnr) }
   end
-  client:request("workspace/executeCommand", {
-    command = "lsg.namespaceFiles",
-    arguments = { argument },
-  }, function(err, found)
-    if err then
-      vim.notify(err.message, vim.log.levels.WARN)
+  request("lsg.namespaceFiles", argument, function(found)
+    if found then
+      search_found(found, "No page in %s has a file")
       return
     end
-    if not found or found == vim.NIL then
+    local function nothing()
       vim.notify("This page has no namespace to search", vim.log.levels.INFO)
+    end
+    if not argument.textDocument then
+      nothing()
       return
     end
-    if #found.files == 0 then
-      vim.notify(("No page in %s has a file"):format(found.name), vim.log.levels.INFO)
-      return
-    end
-    grep_files("Search " .. found.name, vim.tbl_map(vim.uri_to_fname, found.files))
-  end, bufnr)
+    request("lsg.journalFiles", argument, function(journals)
+      if not journals then
+        nothing()
+        return
+      end
+      search_found(journals, "No journal falls in %s")
+    end, nothing)
+  end)
 end
 
 function M.unlinked()
@@ -376,6 +480,86 @@ function M.unlinked()
     vim.fn.setqflist({}, " ", { title = "Unlinked references", items = items })
     vim.cmd("copen")
   end, bufnr)
+end
+
+-- Lists every reference and embed of the block with `id` in the quickfix list, as a click on the
+-- count at a referenced block's right lists them in Logseq. The block's code lens runs this.
+---@param id string
+---@param bufnr? integer
+function M.block_references(id, bufnr)
+  bufnr = bufnr or vim.api.nvim_get_current_buf()
+  local client = client_for(bufnr, "lsg.blockReferences")
+  if not client then
+    return
+  end
+  client:request("workspace/executeCommand", {
+    command = "lsg.blockReferences",
+    arguments = { id },
+  }, function(err, result)
+    if err then
+      vim.notify(("lsg lsp could not list the references: %s"):format(err.message), vim.log.levels.ERROR)
+      return
+    end
+    if not result then
+      return
+    end
+    if #result == 0 then
+      vim.notify("No references", vim.log.levels.INFO)
+      return
+    end
+    local items = vim.lsp.util.locations_to_items(result, client.offset_encoding)
+    vim.fn.setqflist({}, " ", { title = "References", items = items })
+    vim.cmd("copen")
+  end, bufnr)
+end
+
+-- Run a list command of the server for today and put its items in the quickfix list titled
+-- `title`, or say `empty` when it has none.
+local function list_in_quickfix(command, title, empty)
+  local bufnr = vim.api.nvim_get_current_buf()
+  local client = client_for(bufnr, command)
+  if not client then
+    return
+  end
+  client:request("workspace/executeCommand", {
+    command = command,
+    arguments = {},
+  }, function(err, result)
+    if err then
+      vim.notify(err.message, vim.log.levels.WARN)
+      return
+    end
+    if not result or result == vim.NIL or #result == 0 then
+      vim.notify(empty, vim.log.levels.INFO)
+      return
+    end
+    local items = vim.tbl_map(function(item)
+      -- An item without a place, such as a query lsg can't run, is a line of text.
+      if not item.uri then
+        return { text = item.text, valid = 0 }
+      end
+      return {
+        filename = vim.uri_to_fname(item.uri),
+        lnum = item.range.start.line + 1,
+        col = item.range.start.character + 1,
+        text = item.text,
+      }
+    end, result)
+    vim.fn.setqflist({}, " ", { title = title, items = items })
+    vim.cmd("copen")
+  end, bufnr)
+end
+
+-- The blocks scheduled or due from today through the days `:scheduled/future-days` looks ahead,
+-- as Logseq lists them on today's journal, in the quickfix list.
+function M.scheduled()
+  list_in_quickfix("lsg.scheduledDeadlines", "Scheduled and deadline", "Nothing scheduled or due in the coming days")
+end
+
+-- The results of the default queries that Logseq shows below today's journal, query after query:
+-- NOW and NEXT in a new graph. A query lsg can't run is a line of text that says why.
+function M.now_next()
+  list_in_quickfix("lsg.nowAndNext", "Today's queries", "Today's queries found nothing")
 end
 
 function M.status()
@@ -480,8 +664,8 @@ function M.replace(how)
   end, bufnr)
 end
 
--- `command` is `lsg.cycleTask` for the next task state, or `lsg.toggleTaskDone` for a click on
--- Logseq's checkbox.
+-- `command` is `lsg.cycleTask` for the next task state, `lsg.toggleTaskDone` for a click on
+-- Logseq's checkbox, or `lsg.switchTask` for a click on its marker switch.
 local function task_command(command, range, line1, line2)
   local bufnr = vim.api.nvim_get_current_buf()
   local client = client_for(bufnr, command)
@@ -502,6 +686,12 @@ end
 -- Checks the task under the cursor, or unchecks a DONE one, as a click on Logseq's checkbox does.
 function M.done(range, line1, line2)
   task_command("lsg.toggleTaskDone", range, line1, line2)
+end
+
+-- Swaps the task under the cursor between TODO and DOING, or LATER and NOW, as a click on
+-- Logseq's marker switch does.
+function M.switch(range, line1, line2)
+  task_command("lsg.switchTask", range, line1, line2)
 end
 
 function M.priority(letter, range, line1, line2)
@@ -635,6 +825,39 @@ end
 local days = { "today", "tomorrow", "yesterday", "next", "previous" }
 
 -- Each subcommand: what it runs with the command's arguments, and what completes its argument.
+-- Moves the block at the cursor, or each block of a line range, with its children, to the end of
+-- the page `name` names, as dragging a bullet onto another page does in Logseq. Both pages change
+-- without being saved, as a rename does, and `:wall` saves them. Without a name, types
+-- `:Lsg move ` on the command line, keeping the range, where the page names complete.
+---@param name? string
+function M.move(name, range, line1, line2)
+  local bufnr = vim.api.nvim_get_current_buf()
+  local client = client_for(bufnr, "lsg.moveBlocks")
+  if not client then
+    return
+  end
+  if not name or vim.trim(name) == "" then
+    local lines = (range and range > 0) and ("%d,%d"):format(line1, line2) or ""
+    vim.api.nvim_feedkeys(":" .. lines .. "Lsg move ", "n", false)
+    return
+  end
+  local argument = block_argument(client, range, line1, line2)
+  argument.page = vim.trim(name)
+  client:request("workspace/executeCommand", { command = "lsg.moveBlocks", arguments = { argument } }, function(err)
+    -- The server shows its own warning for a refusal; this covers the other errors.
+    if err and not err.message:find("moved no block", 1, true) then
+      vim.notify(err.message, vim.log.levels.WARN)
+    end
+  end, bufnr)
+end
+
+-- The move key: types `:Lsg move ` on the command line, and `:'<,'>Lsg move ` in visual mode,
+-- where `:` adds the selection's range. The keys go before any typed after the key, so a page name
+-- typed quickly lands after them.
+function M.move_key()
+  vim.api.nvim_feedkeys(":Lsg move ", "ni", false)
+end
+
 M.subcommands = {
   journal = {
     run = function(args)
@@ -657,6 +880,9 @@ M.subcommands = {
     end,
   },
   unlinked = { run = function() M.unlinked() end },
+  scheduled = { run = function() M.scheduled() end },
+  now = { run = function() M.now_next() end },
+  journals = { run = function() require("lsg.journals").open() end },
   status = { run = function() M.status() end },
   preview = { run = function() require("lsg.preview").open() end },
   ref = {
@@ -694,6 +920,11 @@ M.subcommands = {
   done = {
     run = function(_, opts)
       M.done(opts.range, opts.line1, opts.line2)
+    end,
+  },
+  switch = {
+    run = function(_, opts)
+      M.switch(opts.range, opts.line1, opts.line2)
     end,
   },
   cards = {
@@ -734,6 +965,11 @@ M.subcommands = {
       return require("lsg.tutorial").lessons()
     end,
   },
+  move = {
+    run = function(args, opts)
+      M.move(table.concat(args, " "), opts.range, opts.line1, opts.line2)
+    end,
+  },
   priority = {
     run = function(args, opts)
       M.priority(args[1], opts.range, opts.line1, opts.line2)
@@ -744,7 +980,7 @@ M.subcommands = {
   },
 }
 
-M.order = { "journal", "page", "hierarchy", "search", "unlinked", "status", "ref", "embed", "replace", "task", "done", "priority", "heading", "split", "link", "image", "cards", "preview", "zoom", "name", "tutorial" }
+M.order = { "journal", "journals", "page", "hierarchy", "search", "unlinked", "scheduled", "now", "status", "ref", "embed", "replace", "task", "done", "switch", "priority", "heading", "split", "link", "image", "cards", "preview", "zoom", "name", "move", "tutorial" }
 
 -- Runs `:Lsg`.
 function M.run(opts)
@@ -785,7 +1021,7 @@ function M.complete_items(arg_lead, cmdline)
       return vim.startswith(name, arg_lead)
     end, M.order)
   end
-  if words[1] == "page" or words[1] == "search" then
+  if words[1] == "page" or words[1] == "search" or words[1] == "move" then
     return complete_name(arg_lead, cmdline:match("^.-%f[%w]Lsg!?%s+%a+%s+(.*)$") or "")
   end
   local sub = M.subcommands[words[1]]

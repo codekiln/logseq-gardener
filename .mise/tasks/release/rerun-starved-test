@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+#MISE description="Test which Release runs release:rerun-starved reruns"
+#USAGE flag "-h --help" help="Show task help"
+set -euo pipefail
+
+fixtures=tests/fixtures/release-jobs
+expect() {
+  local file="$1" want="$2" got
+  got="$(mise run release:rerun-starved 0 --jobs-json "$fixtures/$file")"
+  if [[ "$got" != "$want" ]]; then
+    echo "release:rerun-starved: $file: expected $want, got $got" >&2
+    exit 1
+  fi
+}
+
+expect success.json success
+# A job that no runner took is rerun.
+expect starved.json starved
+# A job that failed on a runner is never rerun, even beside a starved job.
+expect failed.json failed
+# A job cancelled after a runner took it was stopped on purpose or timed out.
+expect cancelled-on-runner.json failed
+echo "release:rerun-starved classification ok"

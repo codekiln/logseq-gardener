@@ -28,12 +28,12 @@ local function lenses()
   return vim.lsp.codelens.is_enabled({ bufnr = buf })
 end
 
-for _, id in ipairs({ "lsg_codelens", "lsg_highlight", "lsg_strikethrough" }) do
+for _, id in ipairs({ "lsg_block_gaps", "lsg_codelens", "lsg_highlight", "lsg_strikethrough" }) do
   if not Snacks.toggle.get(id) then
     fail("Snacks.toggle.get(" .. id .. ") is nil")
   end
 end
-say("Snacks.toggle.get finds lsg_codelens, lsg_highlight and lsg_strikethrough")
+say("Snacks.toggle.get finds lsg_block_gaps, lsg_codelens, lsg_highlight and lsg_strikethrough")
 
 -- The keys sit beside LazyVim's `<leader>u` switches, in the Logseq graph buffer only.
 for lhs, name in pairs({ ["<leader>uX"] = "Line Through Finished Tasks", ["<leader>uH"] = "Logseq Highlights" }) do
@@ -64,23 +64,56 @@ if hl.bg ~= 0xfef3ac or hl.fg ~= 0x262626 then
 end
 say("<leader>uX and <leader>uH turn the line through finished tasks and Logseq's highlights off and on")
 
+-- Document mode hides the bullets and turns off render-markdown.nvim's bullet icons in this buffer,
+-- which would cover each block's first letter, and a second `<leader>uO` brings both back.
+if not Snacks.toggle.get("lsg_document_mode") then
+  fail("Snacks.toggle.get(lsg_document_mode) is nil")
+end
+local function markdown_bullets()
+  return require("render-markdown.state").get_config(buf).bullet.enabled
+end
+local function hidden_bullets()
+  return #vim.api.nvim_buf_get_extmarks(buf, require("lsg.document").ns, 0, -1, {})
+end
+if not markdown_bullets() or hidden_bullets() ~= 0 then
+  fail("before <leader>uO, render-markdown's bullets are off or lsg hides bullets")
+end
+vim.api.nvim_feedkeys(vim.keycode("<leader>uO"), "mx", false)
+if markdown_bullets() or hidden_bullets() == 0 then
+  fail(("after <leader>uO, render-markdown's bullets are %s and lsg hides %d bullets"):format(
+    tostring(markdown_bullets()), hidden_bullets()))
+end
+vim.api.nvim_feedkeys(vim.keycode("<leader>uO"), "mx", false)
+if not markdown_bullets() or hidden_bullets() ~= 0 then
+  fail("a second <leader>uO left render-markdown's bullets off or bullets hidden")
+end
+say("<leader>uO hides the bullets with render-markdown's icons, and a second <leader>uO brings both back")
+
 -- Zen sets each toggle in its table while it is open and puts each back when it closes.
 if not lenses() then
   fail("code lenses are off before Zen")
 end
-Snacks.zen({ toggles = { lsg_codelens = false, lsg_strikethrough = false } })
+local function gaps()
+  return #vim.api.nvim_buf_get_extmarks(buf, require("lsg.gaps").ns, 0, -1, {}) > 0
+end
+if gaps() then
+  fail("the space between blocks is on before Zen")
+end
+Snacks.zen({ toggles = { lsg_codelens = false, lsg_strikethrough = false, lsg_block_gaps = true } })
 if vim.api.nvim_win_get_buf(0) ~= buf then
   fail("Zen shows another buffer")
 end
-if lenses() or struck() then
-  fail(("inside Zen, code lenses are %s and the line is %s"):format(tostring(lenses()), tostring(struck())))
+if lenses() or struck() or not gaps() then
+  fail(("inside Zen, code lenses are %s, the line is %s and the gaps are %s"):format(
+    tostring(lenses()), tostring(struck()), tostring(gaps())))
 end
 vim.cmd("close")
 vim.wait(1000, function()
-  return lenses() and struck()
+  return lenses() and struck() and not gaps()
 end, 20)
-if not lenses() or not struck() then
-  fail(("after Zen, code lenses are %s and the line is %s"):format(tostring(lenses()), tostring(struck())))
+if not lenses() or not struck() or gaps() then
+  fail(("after Zen, code lenses are %s, the line is %s and the gaps are %s"):format(
+    tostring(lenses()), tostring(struck()), tostring(gaps())))
 end
-say("Zen with lsg_codelens = false and lsg_strikethrough = false turns both off, and closing it turns both on")
+say("Zen with lsg_codelens = false, lsg_strikethrough = false and lsg_block_gaps = true sets all three, and closing it puts them back")
 vim.cmd("qall!")

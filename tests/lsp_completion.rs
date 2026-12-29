@@ -301,6 +301,56 @@ fn a_block_reference_offers_blocks_by_their_text() {
         block["textEdit"]["newText"],
         "66f1a2b0-0000-4000-8000-000000000002))"
     );
+    // The block's every line, without its `id::`, for the client to show beside the menu.
+    assert_eq!(block["documentation"]["kind"], "markdown");
+    assert_eq!(
+        block["documentation"]["value"],
+        "Store apart from [[Fruit/Pear]]."
+    );
+    assert_eq!(buffer.client.shutdown().code(), Some(0));
+}
+
+#[test]
+fn a_block_reference_matches_words_past_the_first_line() {
+    let garden = Garden::copy();
+    garden.write(
+        "pages/Roof.md",
+        "- Meeting notes\n  We chose the blue roof.\n",
+    );
+    let mut buffer = Buffer::open(&garden, Options::default());
+    let (answer, _) = buffer.complete("- See ((blue roof|");
+    assert_eq!(labels(&answer), ["Meeting notes"]);
+    assert_eq!(
+        answer["items"][0]["documentation"]["value"],
+        "Meeting notes\nWe chose the blue roof."
+    );
+    assert_eq!(buffer.client.shutdown().code(), Some(0));
+}
+
+#[test]
+fn a_block_reference_leaves_out_the_block_being_typed_in_and_its_parents() {
+    let garden = Garden::copy();
+    let mut buffer = Buffer::open(&garden, Options::default());
+    // Logseq 0.10.15's `get-matched-blocks` leaves out the block being edited and every
+    // block above it, with an id or without one, so a block never refers to itself or to a
+    // block that holds it. A sibling and a sibling's child are still offered.
+    let outline = "\
+- Roof plan outline
+  id:: 66f1a2b0-0000-4000-8000-0000000000a1
+\t- Roof plan sibling
+\t\t- Roof plan nephew
+\t- Roof plan parent
+\t\tid:: 66f1a2b0-0000-4000-8000-0000000000a2
+\t\t- Roof plan here ((roof plan|
+";
+    let (answer, _) = buffer.complete(outline);
+    let mut offered = labels(&answer);
+    offered.sort_unstable();
+    assert_eq!(
+        offered,
+        ["Roof plan nephew", "Roof plan sibling"],
+        "{answer:#}"
+    );
     assert_eq!(buffer.client.shutdown().code(), Some(0));
 }
 
@@ -333,8 +383,8 @@ fn a_property_line_offers_keys_and_values() {
     // Logseq's card scheduling properties and `:block-hidden-properties` stay out.
     assert!(!keys.contains(&"card-last-score"), "{keys:?}");
     assert!(!keys.contains(&"secret"), "{keys:?}");
-    // The keys written most often come first.
-    assert_eq!(keys[..2], ["id", "type"]);
+    // Before anything is typed, the keys come sorted, as Logseq's menu lists them.
+    assert!(keys.windows(2).all(|pair| pair[0] <= pair[1]), "{keys:?}");
     assert_eq!(answer["isIncomplete"], true);
     // Property.
     assert_eq!(item(&answer, "type")["kind"], 10);
@@ -352,7 +402,7 @@ fn a_property_line_offers_keys_and_values() {
 
     // Values, right after the `:` trigger and after a space.
     let (answer, _) = buffer.complete("- Block\n  type::|");
-    // Two lines write each value, so they come in name order.
+    // Before anything is typed, the values come sorted.
     assert_eq!(labels(&answer), ["[[Category]]", "recipe"]);
     assert_eq!(
         buffer.accept("- Block\n  type::|", "recipe"),

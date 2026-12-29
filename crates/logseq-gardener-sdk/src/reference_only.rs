@@ -144,7 +144,7 @@ pub fn find(
     let mut respelled: HashMap<String, String> = HashMap::new();
     for (index, keys) in respell {
         let wanted: HashSet<&str> = keys.iter().map(String::as_str).collect();
-        respelled.extend(last_spellings(published[index], &wanted, false));
+        respelled.extend(last_spellings(published[index], &wanted, property_key));
     }
     let mut names: Vec<ReferenceOnlyName> = found
         .into_iter()
@@ -311,6 +311,32 @@ mod tests {
         // Within a file the last block wins; within the leading properties the last name.
         let documents = [document("pages/a.md", "- [[langgraph]]\n- [[LangGraph]]\n")];
         assert_eq!(titles(&documents, &["a"]), ["LangGraph"]);
+    }
+
+    #[test]
+    fn a_property_key_names_its_page_in_lower_case() {
+        // Logseq lower-cases a property key and makes a page of it. In one file the last
+        // block that names the page wins, and within a block the property key wins.
+        let key = |name: &str| Some(crate::property_names::logseq_property_key(name));
+        let published = |documents: &[GardenDocument]| -> Vec<String> {
+            let published: Vec<&GardenDocument> = documents.iter().collect();
+            find(
+                &published,
+                &|_| false,
+                &JournalFormats::default(),
+                &[],
+                &key,
+            )
+            .into_iter()
+            .map(|name| name.title)
+            .collect()
+        };
+        let later_block = [document("pages/a.md", "- #Author\n- note\n  Author:: x\n")];
+        assert_eq!(published(&later_block), ["author"]);
+        let same_block = [document("pages/a.md", "- Uses [[Gadget]]\n  gadget:: 1\n")];
+        assert_eq!(published(&same_block), ["gadget"]);
+        let earlier_block = [document("pages/a.md", "- note\n  author:: x\n- #Author\n")];
+        assert_eq!(published(&earlier_block), ["Author"]);
     }
 
     #[test]

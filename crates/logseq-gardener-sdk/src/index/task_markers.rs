@@ -5,12 +5,15 @@
 //! `LATER`, `NOW`, `DONE` and then no marker. [`GardenIndex::next_task_states`] plans one
 //! such edit for every block of a range, as Logseq does for a selection of blocks. While the
 //! garden tracks time, a task that starts or ends also gets its `CLOCK:` line.
+//! [`GardenIndex::toggle_task_done`] and [`GardenIndex::switch_task`] plan what a click on
+//! Logseq's checkbox and on its marker switch write.
 
 use std::fmt;
 use std::path::Path;
 
 use super::completion::is_property_line;
 use super::logbook::{ClockTime, logbook_edit, marker_clock};
+use super::repeating_tasks::repeat_step;
 use super::{GardenIndex, Replacement, SourceRange, TreeBlock, block_tree};
 use crate::garden_settings::TaskWorkflow;
 
@@ -36,14 +39,32 @@ pub struct TaskStep {
     /// The marker the edit writes, or `None` when it removes `DONE`.
     pub to: Option<&'static str>,
     /// The edit to the block's first line, then the edit to its logbook when the step
-    /// writes a `CLOCK:` line, in the order of the document.
+    /// writes a `CLOCK:` line, in the order of the document. A repeating task's step also
+    /// moves its dates.
     pub edits: Vec<Replacement>,
+    /// For a checkbox click on a task whose date repeats, the date and weekday the first
+    /// repeating date moves to, such as `2026-12-29 Tue`. The task stays open, so `to` is
+    /// the marker it keeps.
+    pub repeat: Option<String>,
 }
 
 impl TaskStep {
-    /// What the edit does, as an editor names it: `Mark as DOING` or `Remove the DONE
-    /// marker`.
+    /// The marker a checkbox click means to write: `DONE` for a repeating task, which keeps
+    /// its marker, and otherwise the marker the step writes.
+    fn checkbox_marker(&self) -> Option<&'static str> {
+        if self.repeat.is_some() {
+            Some("DONE")
+        } else {
+            self.to
+        }
+    }
+
+    /// What the edit does, as an editor names it: `Mark as DOING`, `Remove the DONE
+    /// marker`, or `Mark as DONE and repeat on 2026-12-29 Tue`.
     pub fn title(&self) -> String {
+        if let Some(next) = &self.repeat {
+            return format!("Mark as DONE and repeat on {next}");
+        }
         match (self.to, self.from) {
             (Some(to), _) => format!("Mark as {to}"),
             (None, Some(from)) => format!("Remove the {from} marker"),
@@ -77,7 +98,10 @@ impl TaskSteps {
             steps => format!(
                 "Mark {} blocks as {}",
                 steps.len(),
-                steps.first().and_then(|step| step.to).unwrap_or_default()
+                steps
+                    .first()
+                    .and_then(TaskStep::checkbox_marker)
+                    .unwrap_or_default()
             ),
         }
     }
@@ -107,6 +131,19 @@ fn checked(marker: Option<&str>, workflow: TaskWorkflow) -> Option<&'static str>
     }
 }
 
+/// The marker a click on the block's marker switch writes, as Logseq's `marker-switch`
+/// pairs them: `TODO` and `DOING`, `LATER` and `NOW`. Any other block has no switch and
+/// gets `None`.
+fn switched(marker: Option<&str>) -> Option<&'static str> {
+    match marker {
+        Some("TODO") => Some("DOING"),
+        Some("DOING") => Some("TODO"),
+        Some("LATER") => Some("NOW"),
+        Some("NOW") => Some("LATER"),
+        _ => None,
+    }
+}
+
 /// Why a position has no next task state.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TaskRefusal {
@@ -124,6 +161,11 @@ pub enum TaskRefusal {
     NoCheckbox,
     /// No block of the range is a task that Logseq draws a checkbox for.
     NoBlockWithCheckbox,
+    /// The block is no task that Logseq draws a marker switch for: its marker is not
+    /// `TODO`, `DOING`, `LATER` or `NOW`.
+    NoSwitch,
+    /// No block of the range is a task that Logseq draws a marker switch for.
+    NoBlockWithSwitch,
 }
 
 impl fmt::Display for TaskRefusal {
@@ -140,6 +182,14 @@ impl fmt::Display for TaskRefusal {
             Self::NoBlockWithCheckbox => {
                 write!(f, "no block in the range is a task with a checkbox")
             }
+            Self::NoSwitch => write!(
+                f,
+                "the block is no TODO, DOING, LATER or NOW task, the markers Logseq's switch swaps"
+            ),
+            Self::NoBlockWithSwitch => write!(
+                f,
+                "no block in the range is a TODO, DOING, LATER or NOW task, the markers Logseq's switch swaps"
+            ),
         }
     }
 }
@@ -364,6 +414,36 @@ impl GardenIndex {
         let (start, rest) = title_of(source, block)?;
         let from = marker_of(rest);
         let to = checked(from, self.settings.task_workflow).ok_or(TaskRefusal::NoCheckbox)?;
+        if let (Some(from), "DONE") = (from, to)
+            && let Some(repeat) = repeat_step(
+                source,
+                block,
+                (start, rest),
+                from,
+                now,
+                self.settings.clock_seconds,
+            )
+        {
+            return Ok(TaskStep {
+                from: Some(from),
+                to: Some(repeat.marker),
+                edits: repeat.edits,
+                repeat: Some(repeat.next),
+            });
+        }
+        Ok(self.step_to(source, block, (start, rest), from, Some(to), now))
+    }
+
+    /// The edit that a click on `block`'s marker switch makes.
+    fn switch_step(
+        &self,
+        source: &str,
+        block: &TreeBlock,
+        now: ClockTime,
+    ) -> Result<TaskStep, TaskRefusal> {
+        let (start, rest) = title_of(source, block)?;
+        let from = marker_of(rest);
+        let to = switched(from).ok_or(TaskRefusal::NoSwitch)?;
         Ok(self.step_to(source, block, (start, rest), from, Some(to), now))
     }
 
@@ -387,7 +467,12 @@ impl GardenIndex {
         edits.extend(clock.and_then(|clock| {
             logbook_edit(source, block, clock, now, self.settings.clock_seconds)
         }));
-        TaskStep { from, to, edits }
+        TaskStep {
+            from,
+            to,
+            edits,
+            repeat: None,
+        }
     }
 
     /// The edit that a click on the checkbox of the block that holds `offset` makes, as
@@ -427,13 +512,63 @@ impl GardenIndex {
             .into_iter()
             .filter_map(|block| self.checkbox_step(source, block, now).ok())
             .collect();
-        let any_open = steps.iter().any(|step| step.to == Some("DONE"));
+        let checks = |step: &TaskStep| step.checkbox_marker() == Some("DONE");
+        let any_open = steps.iter().any(checks);
         let steps: Vec<TaskStep> = steps
             .into_iter()
-            .filter(|step| (step.to == Some("DONE")) == any_open)
+            .filter(|step| checks(step) == any_open)
             .collect();
         if steps.is_empty() {
             return Err(TaskRefusal::NoBlockWithCheckbox);
+        }
+        Ok(TaskSteps { steps })
+    }
+
+    /// The edit that a click on the marker switch of the block that holds `offset` makes,
+    /// as Logseq's `marker-switch` does: `TODO` gets `DOING` and `DOING` gets `TODO`,
+    /// `LATER` gets `NOW` and `NOW` gets `LATER`, whichever workflow the garden uses. A
+    /// block with any other marker, or none, has no switch and is refused. While the garden
+    /// tracks time, the step to `DOING` or `NOW` opens a `CLOCK:` line and the step back
+    /// closes it, as Logseq's `with-marker-time` does.
+    pub fn switch_task(
+        &self,
+        path: &Path,
+        offset: usize,
+        now: ClockTime,
+    ) -> Result<TaskStep, TaskRefusal> {
+        let document = self.documents.get(path).ok_or(TaskRefusal::NoDocument)?;
+        let source = document.source();
+        let tree = block_tree(source);
+        let block = block_at(&tree.blocks, offset).ok_or(TaskRefusal::NoBlock)?;
+        self.switch_step(source, block, now)
+    }
+
+    /// The edits that click the marker switches of `range`, which takes its blocks as
+    /// [`GardenIndex::next_task_states`] does. When any task of the range is started,
+    /// `DOING` or `NOW`, each started task goes back to `TODO` or `LATER`; otherwise each
+    /// `TODO` and `LATER` task starts. Blocks without a switch stay as they are, and a range
+    /// without one is refused.
+    pub fn switch_tasks(
+        &self,
+        path: &Path,
+        range: SourceRange,
+        now: ClockTime,
+    ) -> Result<TaskSteps, TaskRefusal> {
+        let document = self.documents.get(path).ok_or(TaskRefusal::NoDocument)?;
+        let source = document.source();
+        let tree = block_tree(source);
+        let steps: Vec<TaskStep> = blocks_in_range(source, &tree.blocks, range)
+            .into_iter()
+            .filter_map(|block| self.switch_step(source, block, now).ok())
+            .collect();
+        let started = |step: &TaskStep| matches!(step.from, Some("DOING" | "NOW"));
+        let any_started = steps.iter().any(started);
+        let steps: Vec<TaskStep> = steps
+            .into_iter()
+            .filter(|step| started(step) == any_started)
+            .collect();
+        if steps.is_empty() {
+            return Err(TaskRefusal::NoBlockWithSwitch);
         }
         Ok(TaskSteps { steps })
     }
@@ -476,6 +611,23 @@ mod tests {
         assert_eq!(checked(None, todo), None);
         assert_eq!(checked(Some("CANCELED"), todo), None);
         assert_eq!(checked(Some("CANCELLED"), todo), None);
+    }
+
+    #[test]
+    fn the_switch_follows_logseq() {
+        assert_eq!(switched(Some("TODO")), Some("DOING"));
+        assert_eq!(switched(Some("DOING")), Some("TODO"));
+        assert_eq!(switched(Some("LATER")), Some("NOW"));
+        assert_eq!(switched(Some("NOW")), Some("LATER"));
+        for other in [
+            None,
+            Some("DONE"),
+            Some("WAITING"),
+            Some("IN-PROGRESS"),
+            Some("CANCELED"),
+        ] {
+            assert_eq!(switched(other), None, "{other:?}");
+        }
     }
 
     #[test]

@@ -1,0 +1,4 @@
+{"jobs": [
+  {"name": "plan", "conclusion": "success", "runner_name": "GitHub Actions 1", "steps": [{"name": "Set up job"}]},
+  {"name": "announce", "conclusion": "skipped", "runner_name": null, "steps": []}
+]}

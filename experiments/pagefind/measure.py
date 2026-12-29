@@ -117,8 +117,8 @@ def measure(browser, url, profile, queries):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--site', type=Path, help='lsg site to index (default: the latest parity run\'s site)')
-    parser.add_argument('--output', type=Path, default=REPO / 'target' / 'pagefind',
-                        help='directory for the Pagefind bundle and results (default: target/pagefind)')
+    parser.add_argument('--output', type=Path, default=REPO / '.try' / 'pagefind',
+                        help='directory for the Pagefind bundle and results (default: .try/pagefind)')
     parser.add_argument('--profiles', default='desktop,phone', help='comma-separated parity profiles')
     args = parser.parse_args()
     site = args.site or common.latest_run() / 'site'

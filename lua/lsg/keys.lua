@@ -34,16 +34,20 @@ M.actions = {
   },
   hierarchy = { "n", cmd("Lsg hierarchy"), "Pages above and under this page", "lsg.namespace" },
   name = { "n", cmd("Lsg name"), "Copy page name", "lsg.namespace" },
-  -- With a count, searches the namespace that many levels above the page.
+  -- With a count, searches the namespace that many levels above the page. On a journal, searches
+  -- its month, and with a count its year or every journal.
   search = {
     "n",
     function()
       require("lsg.commands").search(nil, vim.v.count)
     end,
-    "Search this namespace",
+    "Search this namespace or month",
     "lsg.namespaceFiles",
   },
   unlinked = { "n", cmd("Lsg unlinked"), "Unlinked references", "lsg.unlinkedReferences" },
+  scheduled = { "n", cmd("Lsg scheduled"), "Scheduled and deadline", "lsg.scheduledDeadlines" },
+  now_next = { "n", cmd("Lsg now"), "Today's queries (NOW, NEXT)", "lsg.nowAndNext" },
+  journals = { "n", cmd("Lsg journals"), "All journals, newest first", "lsg.recentJournals" },
   -- In visual mode, one reference or embed for each selected block.
   ref = { { "n", "x" }, ":Lsg ref<cr>", "Copy block reference", "lsg.blockReference" },
   embed = { { "n", "x" }, ":Lsg embed<cr>", "Copy block embed", "lsg.blockReference" },
@@ -52,6 +56,7 @@ M.actions = {
   replace_embed = { "n", cmd("Lsg replace embed"), "Replace block reference with an embed" },
   task = { { "n", "x" }, ":Lsg task<cr>", "Next task state (TODO/LATER, DOING/NOW, DONE)", "lsg.cycleTask" },
   done = { { "n", "x" }, ":Lsg done<cr>", "Check or uncheck task (DONE)", "lsg.toggleTaskDone" },
+  switch = { { "n", "x" }, ":Lsg switch<cr>", "Switch task started (TODO/DOING, LATER/NOW)", "lsg.switchTask" },
   priority_a = { { "n", "x" }, ":Lsg priority A<cr>", "Priority A", "lsg.setPriority" },
   priority_b = { { "n", "x" }, ":Lsg priority B<cr>", "Priority B", "lsg.setPriority" },
   priority_c = { { "n", "x" }, ":Lsg priority C<cr>", "Priority C", "lsg.setPriority" },
@@ -136,6 +141,22 @@ M.actions = {
   -- Writes a Markdown link from the selection, as Logseq's `mod+l` does. `:` adds the `'<,'>`.
   link_selection = { "x", ":Lsg link<cr>", "Link the selection" },
   link_split = { "n", cmd("Lsg split"), "Open link in a split beside" },
+  -- Vim's visual `p` and `P`, which write a link when Logseq's paste would and otherwise run the
+  -- key's own mapping, such as yanky.nvim's.
+  paste = {
+    "x",
+    function()
+      require("lsg.link").put("p")
+    end,
+    "Put (a URL over text makes a link)",
+  },
+  paste_before = {
+    "x",
+    function()
+      require("lsg.link").put("P")
+    end,
+    "Put without yanking (a URL over text makes a link)",
+  },
   -- The `<LeftMouse>` first puts the cursor where the Shift-click landed, in place of Neovim's own
   -- Shift-click, which extends a selection.
   link_shift_click = {
@@ -148,6 +169,15 @@ M.actions = {
   cards = { "n", cmd("Lsg cards"), "Review flashcards", "lsg.cardDecks" },
   -- `lsg preview` serves the page, so the key needs no server command.
   preview = { "n", cmd("Lsg preview"), "View page in browser" },
+  -- m: move. Types `:Lsg move ` so the page name completes, as the `page` key does.
+  move = {
+    { "n", "x" },
+    function()
+      require("lsg.commands").move_key()
+    end,
+    "Move block to page",
+    "lsg.moveBlocks",
+  },
   zoom_in = { "n", cmd("Lsg zoom"), "Zoom into block" },
   zoom_out = { "n", cmd("Lsg zoom out"), "Zoom out of block" },
 }

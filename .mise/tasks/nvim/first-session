@@ -8,9 +8,9 @@ shopt -s extglob
 root=$(git rev-parse --show-toplevel)
 command -v tmux >/dev/null || { echo "error: tmux is not installed" >&2; exit 1; }
 
-# The LazyVim profile that `nvim:lazyvim-check` builds and keeps in target/.
+# The LazyVim profile that `nvim:lazyvim-check` builds and keeps in .try/lazyvim-check.
 mise run nvim:lazyvim-check >/dev/null
-state="$root/target/lazyvim-check"
+state="$root/.try/lazyvim-check"
 # blink.cmp moves a page up its menu after a person picks it, so start each run without the
 # picks of the last one, and the menu shows the order lesson 06 describes.
 rm -f "$state/state/nvim/blink/cmp/frecency.dat"
@@ -18,6 +18,11 @@ rm -f "$state/state/nvim/blink/cmp/frecency.dat"
 mkdir -p "${XDG_CACHE_HOME:-$HOME/.cache}/lsg-first-session"
 work=$(mktemp -d "${XDG_CACHE_HOME:-$HOME/.cache}/lsg-first-session/run.XXXXXX")
 graph="$work/graph"
+# Run the session in a time zone where it is between noon and one o'clock, so it never crosses
+# midnight. Lesson 09 marks a card Forgotten, which comes due at the next midnight, and a session
+# that crossed it would find the card due in lesson 10. Today's journal would change too.
+offset=$(( (12 - 10#$(date -u +%H) + 36) % 24 - 12 ))
+if [ "$offset" -ge 0 ]; then export TZ="Etc/GMT-$offset"; else export TZ="Etc/GMT+$(( -offset ))"; fi
 cp -R "$root/logseq-gardener-docs" "$graph"
 # The docs graph keeps a project log in journals/, which may already hold today.
 rm -f "$graph/journals/$(date +%Y_%m_%d).md"
@@ -42,10 +47,14 @@ for tool in wl-copy wl-paste pbcopy pbpaste pngpaste; do
   ln -s "$root/scripts/clipboard-stand-in/clipboard" "$work/bin/$tool"
 done
 clipboard="$work/clipboard"
+# Lesson 10 runs a command in Neovim's terminal, which starts $SHELL. A shell that reads no
+# startup files keeps the person's prompt, plugins and update questions out of the session.
+printf '#!/bin/sh\nexec bash --noprofile --norc "$@"\n' > "$work/bin/plain-shell"
+chmod +x "$work/bin/plain-shell"
 # A script can't take a screenshot, so lesson 07 puts this small PNG on the clipboard instead.
 printf '%s' 'iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAEElEQVR42mP4z8AARwzEcQCukw/xOF6MEQAAAABJRU5ErkJggg==' \
   | base64 --decode > "$work/sketch.png"
-env_prefix="$mise_dirs WAYLAND_DISPLAY=lsg-first-session LSG_CLIPBOARD_DIR='$clipboard' PATH='$work/bin':'$root/target/release':\$PATH XDG_CONFIG_HOME='$state/config' XDG_DATA_HOME='$state/data' XDG_CACHE_HOME='$state/cache' XDG_STATE_HOME='$state/state'"
+env_prefix="$mise_dirs SHELL='$work/bin/plain-shell' WAYLAND_DISPLAY=lsg-first-session LSG_CLIPBOARD_DIR='$clipboard' PATH='$work/bin':'$root/target/release':\$PATH XDG_CONFIG_HOME='$state/config' XDG_DATA_HOME='$state/data' XDG_CACHE_HOME='$state/cache' XDG_STATE_HOME='$state/state'"
 tmux -L "$sock" -f /dev/null new-session -d -s t -x 150 -y 45 -c "$graph" "bash --noprofile --norc"
 send() { tmux -L "$sock" send-keys -t t "$@"; }
 type_text() { tmux -L "$sock" send-keys -t t -l -- "$1"; }
@@ -54,22 +63,46 @@ fail() { echo "error: $1" >&2; echo "--- screen ---" >&2; screen >&2; exit 1; }
 # Wait up to 20 seconds for `text` on the screen.
 await() {
   for _ in $(seq 1 100); do
-    if screen | grep -qF -- "$1"; then echo "screen shows: $1"; return 0; fi
+    if grep -qF -- "$1" <<<"$(screen)"; then echo "screen shows: $1"; return 0; fi
     sleep 0.2
   done
   fail "the screen never showed: $1"
 }
-# Wait up to 20 seconds for Neovim's current buffer to be the file named `name`. The tab bar
-# lists every open buffer, so the screen alone can't say which page the cursor is on.
-nvim_sock="$work/nvim.sock"
-on_page() {
-  local current=
+# Wait up to 20 seconds for a notification that says `text`. snacks.nvim draws notifications with
+# `winblend` 5, so each space shows the text behind it at 5 percent: a person sees only the
+# notification, but tmux's capture holds the character behind each space. Each space in `text`
+# matches any character on the screen.
+await_notice() {
+  local pattern
+  pattern=$(printf '%s' "$1" | sed -e 's/[][\.*^$+?(){}|/]/\\&/g' -e 's/ /./g')
   for _ in $(seq 1 100); do
-    current=$(nvim --server "$nvim_sock" --remote-expr 'expand("%:t")' 2>/dev/null || true)
-    if [ "$current" = "$1" ]; then echo "on page: $1"; return 0; fi
+    if grep -qE -- "$pattern" <<<"$(screen)"; then echo "notification says: $1"; return 0; fi
     sleep 0.2
   done
+  fail "no notification said: $1"
+}
+# Wait up to 20 seconds for Neovim's current buffer to be the file named `name`, with the
+# plugin's keys set in it. The tab bar lists every open buffer, so the screen alone can't say
+# which page the cursor is on. The plugin sets its keys when lsg lsp attaches to the buffer, a
+# moment after the buffer opens, and a key pressed before then does nothing. The buffer's own `[j`
+# stands for all of the plugin's keys, so when `[j` is renamed or turned off, change it here too.
+nvim_sock="$work/nvim.sock"
+on_page() {
+  local current='' keys=''
+  for _ in $(seq 1 100); do
+    current=$(nvim --server "$nvim_sock" --remote-expr 'expand("%:t")' 2>/dev/null || true)
+    keys=$(nvim --server "$nvim_sock" --remote-expr 'get(maparg("[j", "n", 0, 1), "buffer", 0)' 2>/dev/null || true)
+    if [ "$current" = "$1" ] && [ "$keys" = 1 ]; then echo "on page: $1"; return 0; fi
+    sleep 0.2
+  done
+  [ "$current" = "$1" ] && fail "Neovim is on $1, but lsg lsp never set the plugin's keys there"
   fail "Neovim is on $current, not $1"
+}
+# Search with `/pattern` and wait for the cursor to reach a line that holds `text`, which is the
+# pattern itself unless given.
+search() {
+  type_text "/$1"; send Enter
+  on_line "${2:-$1}"
 }
 # Wait up to 20 seconds for the cursor's line to hold `text`.
 on_line() {
@@ -80,6 +113,38 @@ on_line() {
     sleep 0.2
   done
   fail "the cursor's line is: $line"
+}
+# Describe the open snacks.nvim picker in one line: `none` when no picker is open, `unfocused`
+# until its input takes keys, `busy` while it still gathers or filters rows, and otherwise what
+# the input holds, a tab, and the file and line of the row under the cursor.
+cat > "$work/picker-state.lua" <<'LUA'
+local p = require("snacks").picker.get()[1]
+if not p then return "none" end
+if vim.api.nvim_get_current_win() ~= p.input.win.win then return "unfocused" end
+if p:is_active() then return "busy" end
+local item = p:current()
+if not item then return p.input:get() .. "\t" end
+return p.input:get() .. "\t" .. (item.file or "") .. " " .. (item.line or item.text or "")
+LUA
+picker_state() { nvim --server "$nvim_sock" --remote-expr "luaeval('dofile(\"$work/picker-state.lua\")')" 2>/dev/null || true; }
+# Wait up to 20 seconds for the open picker to take keys, type `filter` into it, and wait until the
+# row under the cursor holds `text` before pressing Enter. A picker draws its title before its
+# input takes keys, and gathers its rows a moment later, so Enter pressed at a fixed time can open
+# the wrong row, or none.
+pick() {
+  local state=''
+  for _ in $(seq 1 100); do
+    state=$(picker_state)
+    case "$state" in none|unfocused) sleep 0.2;; *) break;; esac
+  done
+  case "$state" in none|unfocused) fail "the picker never took keys";; esac
+  type_text "$1"
+  for _ in $(seq 1 100); do
+    state=$(picker_state)
+    case "$state" in "$1"$'\t'*"$2"*) echo "picker row: $2"; send Enter; return 0;; esac
+    sleep 0.2
+  done
+  fail "after typing \"$1\", the picker's row is: ${state#*$'\t'}"
 }
 
 # A terminal reads at most 1024 characters of a typed line on macOS, so the shell reads the long
@@ -96,7 +161,7 @@ await "lsg.md"
 for _ in $(seq 1 150); do
   send Escape
   type_text ":Lsg status"; send Enter
-  if screen | grep -q "pages and .* journals"; then break; fi
+  if grep -q "pages and .* journals" <<<"$(screen)"; then break; fi
   sleep 0.4
 done
 await "pages and"
@@ -105,9 +170,9 @@ await "pages and"
 lesson=lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___02-Follow-a-Link-and-Come-Back.md
 type_text ":edit pages/$lesson"; send Enter
 await "02-Follow-a-Link-and-Come-Back"
-sleep 3
-type_text '/with-mise'; send Enter
-sleep 0.5
+# K peeks only once lsg lsp has attached to the page; before then, Neovim's own K runs instead.
+on_page "$lesson"
+search 'with-mise'
 send K
 await "I recommend using"
 send Escape
@@ -118,22 +183,26 @@ send C-o
 on_page "$lesson"
 sleep 1
 send g g
-type_text '/Cheat'; send Enter
-sleep 0.5
+search 'Cheat'
 send g d
 on_page "lsg___Ref___Neovim-Cheat-Sheet.md"
 send C-o
 sleep 1
 # The id alone: LazyVim's mini.pairs closes a ( typed on the command line.
-type_text '/23ecf0c0'; send Enter
-sleep 0.5
+search '23ecf0c0'
+# Step 4: the embedded block shows under the embed behind the heavy bar, and j skips its lines.
+await "┃ • You can install the [[lsg/CLI]]"
+await '┃   • ```sh'
+send j
+on_line "Put the cursor on the"
+send k
+on_line "{{embed ((23ecf0c0"
 send g d
 on_page "lsg___How-To___Install-with-mise.md"
 send C-o
 on_page "$lesson"
 # Step 6: \s opens the cheat sheet in a split to the right, and Ctrl-w c closes it.
-type_text '/Sheet]'; send Enter
-sleep 0.5
+search 'Sheet]'
 type_text '\s'
 on_page "lsg___Ref___Neovim-Cheat-Sheet.md"
 [ "$(nvim --server "$nvim_sock" --remote-expr 'winnr("$")')" = 2 ] || fail "\\s opened no split"
@@ -160,50 +229,40 @@ grep -q 'mise use github:codekiln/logseq-gardener' <<<"$preview" || fail "the pr
 cheat=$(grep -o 'href="[^"]*Neovim-Cheat-Sheet/*"' <<<"$preview" | head -1 | sed 's/^href="//; s/"$//')
 [ -n "$cheat" ] || fail "the preview of lesson 02 has no link to the cheat sheet"
 case "$cheat" in http*) ;; /*) cheat="${opened%%/_lsg/*}$cheat" ;; *) cheat="${opened%%/_lsg/*}/$cheat" ;; esac
-curl -fsSL "$cheat" | grep -q 'Move between pages' || fail "the cheat sheet's link in the preview does not open the cheat sheet"
+grep -q 'Move between pages' <<<"$(curl -fsSL "$cheat")" || fail "the cheat sheet's link in the preview does not open the cheat sheet"
 on_page "$lesson"
 echo "lesson 02: K, gd on a link, a property and an embed, Ctrl-o back, \\s with Ctrl-w c, and \\v, all work"
 
 # Lesson 03: lesson 02 ends on a link to it; gr from a link and from plain text, \u, \h.
 lesson03=lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___03-See-What-Links-Here.md
 send G
-type_text '/03-See'; send Enter
-sleep 0.5
+search '03-See'
 send g d
 on_page "$lesson03"
 sleep 2
-type_text '/Banana]'; send Enter
-sleep 0.5
+search 'Banana]'
 send g r
 await "Lsp References"
-# The picker draws its title before its input takes keys.
-sleep 1
-type_text 'smoothie'
-sleep 1
-send Enter
+pick 'smoothie' 'in a smoothie'
 on_page "Foods___Fruits___Apple.md"
 on_line "in a smoothie"
 send C-o
 on_page "$lesson03"
-type_text '/Put the cursor on any word'; send Enter
-sleep 0.5
+search 'Put the cursor on any word'
 send g r
 await "Lsp References"
-sleep 1
-type_text '02-Follow'
-sleep 1
-send Enter
+pick '02-Follow' '03-See-What-Links-Here'
 on_page "$lesson"
 on_line "03-See-What-Links-Here"
 send C-o
 on_page "$lesson03"
-type_text '/Cherry]'; send Enter
-sleep 0.5
+search 'Cherry]'
 send g d
 on_page "Foods___Fruits___Cherry.md"
 sleep 2
 type_text '\u'
-await "03-See-What-Links-Here.md|"
+# Each line starts with the lesson's page name, as lesson 3 says.
+await "03-See-What-Links-Here|"
 # Step 3 says the list has two lines, one for each plain-text mention in the lesson.
 await "This one has the name"
 [ "$(nvim --server "$nvim_sock" --remote-expr 'len(getqflist())')" = 2 ] \
@@ -223,15 +282,13 @@ send Space; type_text 'xq'; sleep 0.5
 [ "$(qf_open)" != 0 ] || fail "<Space>xq should open the quickfix list again"
 send Space; type_text 'xq'; sleep 0.5
 [ "$(qf_open)" = 0 ] || fail "<Space>xq should close the quickfix list"
-type_text '/Fruits]'; send Enter
-sleep 0.5
+search 'Fruits]'
 send g d
 on_page "Foods___Fruits.md"
 await "3 pages under Foods/Fruits"
 type_text '\h'
 await "↑ Foods"
-sleep 1
-type_text 'Cherry'; sleep 1; send Enter
+pick 'Cherry' 'Cherry'
 on_page "Foods___Fruits___Cherry.md"
 send C-o
 on_page "Foods___Fruits.md"
@@ -242,8 +299,7 @@ echo "lesson 03: gr from a link and from plain text, \\u and \\h all work"
 # Lesson 04: \p, \P, <Space>sk, <Space>ss, \/, 1\/, and the fold keys on the folded recall answers.
 lesson04=lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___04-Find-a-Page-a-Keymap-and-a-Fold.md
 send G
-type_text '/04-Find'; send Enter
-sleep 0.5
+search '04-Find'
 send g d
 on_page "$lesson04"
 sleep 3
@@ -279,15 +335,15 @@ type_text '\/'
 # The picker's title is cut short at the left, so wait for its match count, 0/0, which shows before any text is typed.
 await "0/0"
 type_text 'Ctrl-o'
-await "Keymap-and-a-Fold.md:"
-screen | grep -qF "Links-Here.md:" && fail "\\/ on lesson 04 matched lesson 03, outside its namespace"
+await "Keymap-and-a-Fold:"
+grep -qF "Links-Here:" <<<"$(screen)" && fail "\\/ on lesson 04 matched lesson 03, outside its namespace"
 send Escape; sleep 0.5; send Escape; sleep 0.5
 # Start from the top line, which doesn't mention Ctrl-o, so the check below shows that Enter moved the cursor.
 send g g; sleep 0.3
 type_text '1\/'
 await "0/0"
 type_text 'Ctrl-o'
-await "Links-Here.md:"
+await "Links-Here:"
 send Enter
 # The picker lists its rows in the order the search finds them, so the first row can be a line of
 # lesson 04 itself. Either way the cursor lands on a line that mentions Ctrl-o.
@@ -321,12 +377,25 @@ expr_true() {
   done
   return 1
 }
+# Move to the recall card whose question holds `text`, and check that its answer is folded, as
+# each lesson says the answers open. A `/` search would open the fold it lands in, as Vim's
+# 'foldopen' says, and za would then close it again and leave the page as it was.
+to_card() {
+  type_text ":call search('$1')"; send Enter
+  on_line "$1"
+  expr_true "foldclosed('.') == line('.')" || fail "the recall card \"$1\" isn't folded over its answer"
+}
 send G; sleep 0.5
 [ "$(expr 'line(".") == line("$")')" = 1 ] || fail "G didn't go to the last line"
 send k; sleep 0.5
 on_line "#card"
 [ "$(expr 'getline(".")')" = $'\t\t\t- What does `zc` change besides the window? #card' ] || fail "G and k didn't land on the zc question"
 [ "$(expr 'foldclosed(".") == line(".")')" = 1 ] || fail "the recall question under the cursor isn't folded over its answer when the page opens"
+# A folded question keeps its indent on the screen, so the indent guides and the bullet draw on
+# the indent and leave the question whole.
+for question in "- How do you open another page in the same namespace as the one you're on? #card" "- Which keymap finds a keymap by its description? #card"; do
+  grep -qF -- "$question" <<<"$(screen)" || fail "the screen doesn't draw the folded question \"$question\" whole"
+done
 send z o; sleep 1
 [ "$(expr 'foldclosed(".")')" = -1 ] || fail "zo left the answer folded"
 next_line_matches '!(*([[:space:]])collapsed::*)' || fail "zo left collapsed:: true under the question"
@@ -362,6 +431,9 @@ expr_true "foldclosed(1) == 1 && foldclosedend(1) == 3 && foldclosed(4) == -1" |
 type_text '\Z'
 expr_true "&foldexpr ==# 'v:lua.vim.lsp.foldexpr()'" || fail "the second \\Z didn't zoom out to the whole page"
 [ "$(expr '&modified')" = 0 ] || fail "\\z and \\Z changed the page"
+# The page's folds come back from lsg lsp a moment after \Z. Until the recall answers fold again,
+# k from the last line lands on the last answer instead of its question.
+expr_true "empty(filter(range(1, line('\$')), {_, l -> getline(l) =~# '? #card\$' && foldclosed(l) != l}))" || fail "after \\Z a recall question isn't folded again"
 send G; sleep 0.5; send k; sleep 0.5
 on_line "#card"
 echo "lesson 04: \\z zooms into What You've Learned below a breadcrumb, and \\Z twice zooms out to the whole page"
@@ -381,7 +453,7 @@ on_page "lsg.md"
 for _ in $(seq 1 150); do
   send Escape
   type_text ":Lsg status"; send Enter
-  if screen | grep -q "pages and .* journals"; then break; fi
+  if grep -q "pages and .* journals" <<<"$(screen)"; then break; fi
   sleep 0.4
 done
 await "pages and"
@@ -401,8 +473,6 @@ today=$(date +%Y_%m_%d)
 tomorrow=$(date -d tomorrow +%Y_%m_%d 2>/dev/null || date -v+1d +%Y_%m_%d)
 type_text '\jj'
 on_page "$today.md"
-# A new buffer gets its language server a moment after it opens.
-sleep 4
 type_text ']j'
 on_page "$tomorrow.md"
 type_text '[j'
@@ -470,8 +540,7 @@ echo "lesson 05: \\jj, [j and ]j, Enter, Tab, Shift-Tab, Alt-k and Alt-j, gqq an
 lesson06=lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___06-Link-the-Things-You-Keep.md
 send C-w l
 on_page "$lesson05"
-type_text '/Which keymap opens tomorrow'; send Enter
-sleep 0.5
+to_card 'Which keymap opens tomorrow'
 send z a
 await_modified
 [ "$(expr '&modified')" = 1 ] || fail "za on a lesson 05 recall answer didn't change the page"
@@ -560,7 +629,7 @@ await "lsg/Tutorial"
 sleep 1
 shot 06-4-menu
 # The menu's first entry is lsg, as lesson 06 says: the row right under the typed line.
-screen | grep -A1 -F 'Works with me on [[lsg]]' | tail -n 1 | cut -c1-70 | grep -qE '^ *[^ ]* +lsg *$' || fail "the [[ menu's first entry isn't lsg"
+grep -qE '^ *[^ ]* +lsg *$' <<<"$(screen | grep -A1 -F 'Works with me on [[lsg]]' | tail -n 1 | cut -c1-70)" || fail "the [[ menu's first entry isn't lsg"
 send Enter
 sleep 0.5
 send Escape
@@ -630,8 +699,7 @@ echo "lesson 06: [[ completion part by part, K and gd on a new page, ]r and [r, 
 lesson07=lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___07-Tag-and-Reference-Blocks.md
 send C-w l
 on_page "$lesson06"
-type_text '/How do you make a page for someone new'; send Enter
-sleep 0.5
+to_card 'How do you make a page for someone new'
 send z a
 await_modified
 [ "$(expr '&modified')" = 1 ] || fail "za on a lesson 06 recall answer didn't change the page"
@@ -747,7 +815,9 @@ sleep 0.5
 type_text 'p'
 sleep 1
 on_line "- {{embed (($id))}}"
-await "{{embed (($id))}} Plan"
+# The embedded plan and its next step from lesson 06 show under the embed, in the frame lesson 07 draws.
+await "┃ • Plan the next step for [[lsg]]"
+await "┃   • Read [[lsg/How-To/Install-with-mise]] first"
 shot 07-5-embed
 # G was a jump too, so \jj comes back to the journal in one keymap where Ctrl-o would take two.
 type_text '\jj'
@@ -762,18 +832,9 @@ send Escape
 sleep 0.3
 # Step 6 first presses \i while the clipboard still holds the embed copied in step 5, and waits
 # for the warning the lesson quotes. Then the script puts sketch.png on the clipboard, as a
-# screenshot would, and presses \i again. In some runs the warning never reaches the screen of
-# this tmux session, though snacks.nvim's notifier records it, so the script reads the notifier's
-# history. Issue #1548 tracks the warning that doesn't show.
-notified() { expr 'luaeval("tostring(vim.tbl_contains(vim.tbl_map(function(n) return n.msg end, require(\"snacks\").notifier.get_history()), _A))", "'"$1"'")'; }
+# screenshot would, and presses \i again.
 type_text '\i'
-seen=
-for _ in $(seq 1 50); do
-  [ "$(notified "The clipboard holds no image.")" = true ] && { seen=1; break; }
-  sleep 0.2
-done
-[ -n "$seen" ] || fail "\\i didn't warn: The clipboard holds no image."
-echo "notified: The clipboard holds no image."
+await_notice "The clipboard holds no image."
 LSG_CLIPBOARD_DIR="$clipboard" "$root/scripts/clipboard-stand-in/screenshot" "$work/sketch.png"
 type_text '\i'
 on_line "- Sketch of the plan: ![image.png](../assets/image_"
@@ -800,8 +861,7 @@ echo "lesson 07: tags:: completion, \\yr, \\ye, p puts, K, gd and gr on a refere
 lesson08=lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___08-Track-Tasks.md
 send C-w l
 on_page "$lesson07"
-type_text '/Which keymap copies a reference'; send Enter
-sleep 0.5
+to_card 'Which keymap copies a reference'
 send z a
 await_modified
 [ "$(expr '&modified')" = 1 ] || fail "za on a lesson 07 recall answer didn't change the page"
@@ -827,7 +887,7 @@ line_is() {
 # screen before the next capture.
 said() {
   for _ in $(seq 1 50); do
-    if expr 'execute("messages")' | grep -qF -- "$1"; then echo "messages hold: $1"; return 0; fi
+    if grep -qF -- "$1" <<<"$(expr 'execute("messages")')"; then echo "messages hold: $1"; return 0; fi
     sleep 0.2
   done
   fail "no message said: $1"
@@ -867,8 +927,8 @@ sleep 1
 type_text '\t'
 line_is "$read_line" $'\t- DONE Read [[lsg/How-To/Install-with-mise]] first'
 case "$(expr "getline($((read_line + 2)))")" in $'\t  CLOCK: ['*']--['*'] =>  '*) ;; *) fail "the clock line didn't close: $(expr "getline($((read_line + 2)))")";; esac
-for _ in $(seq 1 50); do screen | grep -qE 'first [0-9]+s' && break; sleep 0.2; done
-screen | grep -qE 'first [0-9]+s' || fail "the DONE line shows no time after its text"
+for _ in $(seq 1 50); do grep -qE 'first [0-9]+s' <<<"$(screen)" && break; sleep 0.2; done
+grep -qE 'first [0-9]+s' <<<"$(screen)" || fail "the DONE line shows no time after its text"
 echo "screen shows the time the task ran"
 shot 08-3-done
 struck=$(expr "luaeval('vim.tbl_contains(vim.tbl_map(function(x) return x.opts and x.opts.hl_group end, vim.inspect_pos(0, $((read_line - 1)), 12).semantic_tokens), \"@lsp.mod.deprecated.markdown\")')")
@@ -947,8 +1007,8 @@ await "Ask Sam which page"
 await "Write the first page"
 sleep 0.5
 shot 08-7-query
-# The picker's preview shows the whole journal, so look only at its list lines, which name the file.
-screen | grep -oE '\.md:[0-9]+ [^│]*' | grep -q "DONE" && fail "the query's picker lists the DONE task"
+# The picker's preview shows the whole journal, so look only at its list lines, which start with the page's name and the line and column.
+grep -q "DONE" <<<"$(screen | grep -oE '[^│ ]:[0-9]+:[0-9]+ [^│]*')" && fail "the query's picker lists the DONE task"
 send Escape; sleep 0.5; send Escape
 sleep 0.5
 on_page "$today.md"
@@ -970,9 +1030,7 @@ echo "lesson 08: \\t through LATER, NOW and DONE with the logbook, \\d off and o
 lesson09=lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___09-Remember-What-You-Learn.md
 send C-w l
 on_page "$lesson08"
-type_text '/Which keymap marks a'; send Enter
-sleep 0.5
-on_line "#card"
+to_card 'Which keymap marks a'
 send z a
 await_modified
 [ "$(expr '&modified')" = 1 ] || fail "za on a lesson 08 recall card didn't change the page"
@@ -1094,8 +1152,7 @@ echo "lesson 09's ending: :edit! opens lesson 10 in the lesson's window, beside 
 
 # Lesson 10, step 1: /Person\/ finds the person's link, <Space>cr renames the page, :wall saves.
 send g g; sleep 0.3
-type_text '/Person\/'; send Enter
-sleep 0.5
+search 'Person\/' 'Person/'
 line_here_is '- Plan the next step for [[lsg]] with [[Person/Sam-Rivera]]'
 # The lesson draws the ^ under the P of Person, the 41st character.
 [ "$(expr 'col(".")')" = 41 ] || fail "the search left the cursor at column $(expr 'col(".")'), not under the P of Person"
@@ -1153,33 +1210,36 @@ await "2 references"
 await "Prefers meetings in the morning"
 shot 10-2-merged
 send Escape; sleep 0.3
-# Step 3: daO, O and a link, gd, Vp, :wall, \jj, and :Lsg cards still counts the deck's cards.
-type_text '/^- Keymaps to'; send Enter
-sleep 0.5
+# Step 3: \m moves the block to a new page, O and a link, :wall, K, and :Lsg cards still counts the
+# deck's cards.
+search '^- Keymaps to' '- Keymaps to'
 line_here_is '- Keymaps to remember in [[LazyVim]]'
-type_text 'daO'; sleep 0.5
+type_text '\m'; sleep 0.5
+[ "$(expr 'getcmdline()')" = 'Lsg move ' ] || fail "\\m left the command line at: $(expr 'getcmdline()')"
+slowly 'LazyVim/Keymaps'
+send Enter
+sleep 1
 line_here_is '- {{cards [[LazyVim]]}}'
+case "$(expr 'execute("messages")' | tail -1)" in
+  *"Move the block to LazyVim/Keymaps"*) echo "\\m says: Move the block to LazyVim/Keymaps" ;;
+  *) fail "\\m's message isn't the one lesson 10 quotes: $(expr 'execute("messages")' | tail -1)" ;;
+esac
 type_text 'O'; sleep 0.5
 slowly 'Keymaps to remember are on [[LazyVim/Keymaps'
 sleep 0.5
 send Escape; sleep 0.5
 line_here_is '- Keymaps to remember are on [[LazyVim/Keymaps]]'
-send K
-await "This page has no file."
-send Escape; sleep 0.3
-send g d
-on_page "LazyVim___Keymaps.md"
-[ "$(expr 'line("$")')" = 1 ] || fail "the new page has more than its one empty bullet"
-type_text 'V'; sleep 0.3; type_text 'p'; sleep 0.5
-[ "$(expr 'getline(1)')" = '- Keymaps to remember in [[LazyVim]]' ] || fail "the new page starts with: $(expr 'getline(1)')"
-shot 10-3-new-page
 type_text ':wall'; send Enter
 sleep 1
+[ "$(head -n 1 "$graph/pages/LazyVim___Keymaps.md")" = '- Keymaps to remember in [[LazyVim]]' ] || fail "the new page's file holds: $(cat "$graph/pages/LazyVim___Keymaps.md")"
 grep -qF $'\t- Which keymap marks a task done in one press? #card' "$graph/pages/LazyVim___Keymaps.md" || fail "the new page's file holds: $(cat "$graph/pages/LazyVim___Keymaps.md")"
 [ "$(grep -c 'card-next-schedule:: ' "$graph/pages/LazyVim___Keymaps.md")" = 2 ] || fail "the cards' card- lines didn't move to the new page"
-type_text '\jj'
+grep -qF 'Keymaps to remember in [[LazyVim]]' "$journal" && fail ":wall left the moved block in the journal"
+send K
+await "Which keymap marks a task done in one press?"
+shot 10-3-new-page
+send Escape; sleep 0.3
 on_page "$today.md"
-line_here_is '- Keymaps to remember are on [[LazyVim/Keymaps]]'
 type_text ':Lsg cards [[LazyVim]]'; send Enter
 await "The deck holds 2 cards."
 shot 10-3-deck
@@ -1214,4 +1274,4 @@ type_text ':qa'; send Enter
 sleep 1
 want_end=$'- {{query (task LATER NOW)}}\n- Keymaps to remember are on [[LazyVim/Keymaps]]\n- {{cards [[LazyVim]]}}\n- Coffee with [[Person/Sam-Rivera-Diaz]]'
 [ "$(tail -n 4 "$journal")" = "$want_end" ] || fail "the journal ends with: $(tail -n 4 "$journal")"
-echo "lesson 10: <Space>cr renames and merges, daO, gd and Vp move the cards to their own page, :Lsg cards still counts them, and lsg rename --dry-run writes nothing"
+echo "lesson 10: <Space>cr renames and merges, \\m moves the cards to their own page, :Lsg cards still counts them, and lsg rename --dry-run writes nothing"

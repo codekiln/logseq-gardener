@@ -7,6 +7,107 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.215](https://github.com/codekiln/logseq-gardener/compare/v0.0.214...v0.0.215) - 2026-12-29
+
+### Added
+
+- *(nvim)* show whole referencing blocks in the Journals view (#1657) (#1755)
+
+## [0.0.214](https://github.com/codekiln/logseq-gardener/compare/v0.0.213...v0.0.214) - 2026-12-29
+
+### Added
+
+- *(nvim)* list a graph's own :default-queries with \jn (#1753)
+
+### Fixed
+
+- *(lsp)* offer the page the typed text names, as Logseq's [[ menu does (#1763)
+
+## [0.0.212](https://github.com/codekiln/logseq-gardener/compare/v0.0.211...v0.0.212) - 2026-12-29
+
+### Fixed
+
+- *(references)* keep links after a #+BEGIN_QUERY in code (#1743) (#1751)
+
+## [0.0.207](https://github.com/codekiln/logseq-gardener/compare/v0.0.206...v0.0.207) - 2026-12-29
+
+### Added
+
+- *(nvim)* show a page embed's title and blocks in place (#1205) (#1699)
+
+## [0.0.206](https://github.com/codekiln/logseq-gardener/compare/v0.0.205...v0.0.206) - 2026-12-29
+
+### Added
+
+- read pages and journals from the folders config.edn names (#1663)
+
+## [0.0.205](https://github.com/codekiln/logseq-gardener/compare/v0.0.204...v0.0.205) - 2026-12-29
+
+### Added
+
+- *(nvim)* search the text of a range of journals (#1684)
+
+## [0.0.204](https://github.com/codekiln/logseq-gardener/compare/v0.0.203...v0.0.204) - 2026-12-29
+
+### Added
+
+- *(nvim)* show recent journals one after another with \ja (#1393) (#1654)
+
+## [0.0.203](https://github.com/codekiln/logseq-gardener/compare/v0.0.202...v0.0.203) - 2026-12-29
+
+### Added
+
+- *(lsp)* leave your block and its parents out of the (( menu (#1656)
+
+## [0.0.201](https://github.com/codekiln/logseq-gardener/compare/v0.0.200...v0.0.201) - 2026-12-28
+
+### Added
+
+- *(nvim)* show a block embed's block and children in place (#1350) (#1647)
+
+## [0.0.200](https://github.com/codekiln/logseq-gardener/compare/v0.0.199...v0.0.200) - 2026-12-28
+
+### Added
+
+- *(nvim)* list the NOW and NEXT tasks of today's journal with \jn (#1626)
+- *(lsp)* search all of a block's text in the (( menu (#1644)
+
+## [0.0.199](https://github.com/codekiln/logseq-gardener/compare/v0.0.198...v0.0.199) - 2026-12-28
+
+### Added
+
+- *(nvim)* list the tasks scheduled or due in the coming days with \js (#1612)
+
+## [0.0.194](https://github.com/codekiln/logseq-gardener/compare/v0.0.193...v0.0.194) - 2026-12-28
+
+### Added
+
+- *(lsp)* move a repeating task's date forward when \d marks it done (#1606)
+
+## [0.0.193](https://github.com/codekiln/logseq-gardener/compare/v0.0.192...v0.0.193) - 2026-12-28
+
+### Added
+
+- *(nvim)* move a block to another page with \m (#1546) (#1583)
+
+## [0.0.192](https://github.com/codekiln/logseq-gardener/compare/v0.0.191...v0.0.192) - 2026-12-28
+
+### Added
+
+- *(nvim)* put a started task back with \T (#1596)
+
+## [0.0.191](https://github.com/codekiln/logseq-gardener/compare/v0.0.190...v0.0.191) - 2026-12-28
+
+### Fixed
+
+- *(lsp)* rank property keys and values as Logseq's menus do (#1597)
+
+## [0.0.188](https://github.com/codekiln/logseq-gardener/compare/v0.0.187...v0.0.188) - 2026-12-28
+
+### Added
+
+- *(preview)* search the garden from a previewed page (#1563) (#1584)
+
 ## [0.0.187](https://github.com/codekiln/logseq-gardener/compare/v0.0.186...v0.0.187) - 2026-12-28
 
 ### Fixed

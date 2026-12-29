@@ -38,7 +38,8 @@ use crate::page_names::{
     has_outer_space, is_linkable_property, linkable_property_names, lookup_key,
     page_alias_spellings,
 };
-use crate::page_search::{self, PageSearch, menu_order};
+use crate::page_search::search_normalize;
+use crate::page_search::{self, PageSearch, menu_order, typed_row_place};
 use crate::property_names::valid_property_name;
 use crate::search::{fuzzy_score, normalize};
 
@@ -200,6 +201,9 @@ pub struct Candidate {
     /// to its children that go with the candidate. Each range ends at or before the start of
     /// [`CompletionContext::replace`] or starts at or after its end, and no two overlap.
     pub block_edits: Vec<Replacement>,
+    /// For a block: every line of it without the properties Logseq hides, the text the
+    /// typed words match, which the label shortens to the first line.
+    pub block_text: Option<String>,
 }
 
 /// The ranked candidates for one context.
@@ -621,8 +625,8 @@ impl GardenIndex {
     }
 
     /// The candidates for a context typed in the document at `path` at the local time `now`.
-    /// The block that holds the cursor is not offered as a block that gets a new id, as
-    /// Logseq leaves the current block out of its block search. With a `now`, a page name
+    /// The block that holds the cursor and every block above it are left out of the `((`
+    /// menu, as Logseq leaves them out of its block search. With a `now`, a page name
     /// that starts `today`, `tomorrow` or `yesterday` offers that day's journal, and the `/`
     /// commands include the days and the time. With `text`, the text the context was read
     /// from, the `/` commands include those that change the block, such as `/TODO`.
@@ -836,10 +840,11 @@ impl GardenIndex {
             .collect();
         let links = keys
             .into_iter()
-            .filter_map(|key| self.page_links.get_key_value(key));
+            .filter_map(|key| self.page_links.get_key_value(key))
+            .map(|(key, _)| key);
         let mut names: Vec<Name> = Vec::new();
         let mut seen = BTreeSet::new();
-        for (_, name) in self.written_names_in(links) {
+        for (_, name) in self.written_names_in(links, &BTreeSet::new()) {
             let (name, journal) = match self.page_id(&name) {
                 PageId::Journal(date) => (self.journal_title(date), true),
                 PageId::Name(_) if !left_out.contains(&lookup_key(&name)) => (name, false),
@@ -936,7 +941,32 @@ impl GardenIndex {
                         .is_none_or(|editing| *editing != page_search::page_name_key(&name.name))
             })
             .collect();
-        let ordered = menu_order(found, |at| name_at(at).name.as_str(), typed);
+        let mut ordered = menu_order(found, |at| name_at(at).name.as_str(), typed);
+        // Logseq's menu also lists the typed text, which is the page itself when a page has
+        // that name, even when its search left the page out, as it does for `19/9/4` or `)`.
+        if let Some(place) = typed_row_place(&ordered, |at| name_at(at).name.as_str(), typed) {
+            let lower = typed.trim().to_lowercase();
+            // Logseq names a page in NFC without one `/` at each end, as `page_name_key` does.
+            let key = page_search::page_name_key(typed.trim());
+            let typed_page = [&lower, &key].into_iter().find_map(|wanted| {
+                page_names.places.get(wanted).copied().or_else(|| {
+                    added
+                        .iter()
+                        .position(|name| name.lower == *wanted)
+                        .map(|at| page_names.names.len() + at)
+                })
+            });
+            if let Some(at) = typed_page
+                && dated
+                    .as_ref()
+                    .is_none_or(|dated| dated.lower != name_at(at).lower)
+                && editing
+                    .as_ref()
+                    .is_none_or(|editing| *editing != page_search::page_name_key(&name_at(at).name))
+            {
+                ordered.insert(place, at);
+            }
+        }
 
         let candidate = |name: &Name, filter: String, day: Option<RelativeDay>| {
             let insert = match context.kind {
@@ -955,6 +985,7 @@ impl GardenIndex {
                 write_id: None,
                 cursor: None,
                 block_edits: Vec::new(),
+                block_text: None,
             }
         };
         dated
@@ -970,9 +1001,10 @@ impl GardenIndex {
             .collect()
     }
 
-    /// Every block that writes an id and whose text holds each typed word, punctuation left
-    /// out, and, once the typed text holds [`NEW_ID_TYPED_CHARS`] characters, every block
-    /// that writes none.
+    /// Every block that writes an id and whose text, on any of its lines, holds each typed
+    /// word, punctuation and the properties Logseq hides left out, and, once the typed text
+    /// holds [`NEW_ID_TYPED_CHARS`] characters, every such block that writes none. The
+    /// block that holds `cursor` and its parent blocks are left out.
     /// Only the best `keep` become candidates: a common word matches tens of thousands of
     /// blocks, so the text, page and new id are made for those alone.
     fn block_candidates(
@@ -1000,16 +1032,40 @@ impl GardenIndex {
                 fuzzy_score(&query, searched)
             }
         };
+        // The block that holds the cursor and every block above it, as Logseq's
+        // `get-matched-blocks` (`frontend/handler/editor.cljs`) leaves them out, so a block
+        // never refers to itself or to a block that holds it.
+        let held: BTreeSet<usize> = cursor
+            .and_then(|(path, offset)| {
+                let document = self.documents.get(path)?;
+                let at = document
+                    .bullets
+                    .partition_point(|bullet| bullet.start <= offset);
+                let current = document.bullets.get(at.checked_sub(1)?)?;
+                Some(
+                    std::iter::successors(Some(current), |bullet| {
+                        bullet_at(document, bullet.parent?)
+                    })
+                    .map(|bullet| bullet.start)
+                    .collect(),
+                )
+            })
+            .unwrap_or_default();
+        let is_held = |document: &super::IndexedDocument, start: usize| {
+            held.contains(&start) && cursor.is_some_and(|(path, _)| path == document.path())
+        };
         let mut found: Vec<Found<'_>> = Vec::new();
         for id in self.block_ids.keys() {
             let Some(location) = self.block(id) else {
                 continue;
             };
             let start = location.site.block_start;
-            let searched = normalize(&block_text(location.document.source(), start));
-            if matches(&searched) {
+            let Some(bullet) = bullet_at(location.document, start) else {
+                continue;
+            };
+            if matches(&bullet.searched) && !is_held(location.document, start) {
                 found.push(Found {
-                    score: score(&searched),
+                    score: score(&bullet.searched),
                     document: location.document,
                     start,
                     id: Some(id),
@@ -1018,24 +1074,16 @@ impl GardenIndex {
         }
         if query.chars().filter(|c| !c.is_whitespace()).count() >= NEW_ID_TYPED_CHARS {
             for document in self.documents() {
-                let mut skipped: BTreeSet<usize> = document
+                let skipped: BTreeSet<usize> = document
                     .block_ids
                     .iter()
                     .map(|site| site.block_start)
                     .collect();
-                // The block that holds the cursor: the last bullet that starts at or before it.
-                if let Some((_, offset)) = cursor.filter(|(path, _)| *path == document.path()) {
-                    let at = document
-                        .bullets
-                        .partition_point(|bullet| bullet.start <= offset);
-                    if let Some(current) = at.checked_sub(1) {
-                        skipped.insert(document.bullets[current].start);
-                    }
-                }
                 for bullet in &document.bullets {
                     if bullet.searched.is_empty()
                         || !matches(&bullet.searched)
                         || skipped.contains(&bullet.start)
+                        || is_held(document, bullet.start)
                     {
                         continue;
                     }
@@ -1071,7 +1119,20 @@ impl GardenIndex {
         found
             .into_iter()
             .filter_map(|block| {
-                let text = block_text(block.document.source(), block.start);
+                let source = block.document.source();
+                let text = block_text(source, block.start);
+                let hidden: Vec<usize> = block
+                    .document
+                    .properties
+                    .iter()
+                    .filter(|line| {
+                        line.block_start == block.start
+                            && hides_property(&self.settings.hidden_properties, &line.key)
+                    })
+                    .map(|line| line.key_range.start)
+                    .collect();
+                let end = bullet_at(block.document, block.start).map_or(source.len(), |b| b.end);
+                let whole = block_lines(source, block.start, end, &hidden).join("\n");
                 let (id, write_id) = match block.id {
                     Some(id) => (id.to_owned(), None),
                     None => {
@@ -1105,6 +1166,7 @@ impl GardenIndex {
                     write_id,
                     cursor: None,
                     block_edits: Vec::new(),
+                    block_text: Some(whole),
                 })
             })
             .collect()
@@ -1120,7 +1182,7 @@ impl GardenIndex {
                 || hidden.iter().any(|hidden| hidden == key)
                 || (*key == query && *count == 1))
         });
-        counted(keys, &query, CandidateKind::PropertyKey, |key| {
+        counted(keys, typed, CandidateKind::PropertyKey, |key| {
             format!("{key}:: ")
         })
     }
@@ -1132,12 +1194,9 @@ impl GardenIndex {
         let values = self
             .property_values(key)
             .filter(|(value, count)| !(value.is_empty() || (*value == typed && *count == 1)));
-        counted(
-            values,
-            &typed.to_lowercase(),
-            CandidateKind::PropertyValue,
-            |value| format!("{space}{value}"),
-        )
+        counted(values, typed, CandidateKind::PropertyValue, |value| {
+            format!("{space}{value}")
+        })
     }
 
     /// The names the garden writes in the values of a key whose value is a list of page
@@ -1157,12 +1216,9 @@ impl GardenIndex {
             .iter()
             .map(|(value, count)| (value.as_str(), *count))
             .filter(|(value, count)| !(value.is_empty() || (*value == typed && *count == 1)));
-        counted(
-            values,
-            &typed.to_lowercase(),
-            CandidateKind::PropertyValue,
-            |value| format!("{space}{value}"),
-        )
+        counted(values, typed, CandidateKind::PropertyValue, |value| {
+            format!("{space}{value}")
+        })
     }
 }
 
@@ -1189,28 +1245,40 @@ fn list_entries(value: &str) -> Vec<String> {
         .collect()
 }
 
-/// Rank counted texts as page names are ranked, then by count.
+/// Rank counted texts as Logseq 0.10.15's property menus do. `property-search` and
+/// `property-value-search` (`frontend/search.cljs`) clean the typed text with `clean-str` and
+/// list every text, sorted, when nothing is left. Otherwise `fuzzy-search` normalizes the
+/// query and each text with `search-normalize`, scores them, drops zeros and sorts by score,
+/// the highest first. Its sort is stable, so equal scores stay in sorted order. Logseq sorts
+/// strings and keywords by UTF-16 code unit.
 fn counted<'a>(
     texts: impl Iterator<Item = (&'a str, usize)>,
-    query: &str,
+    typed: &str,
     kind: CandidateKind,
     insert: impl Fn(&str) -> String,
 ) -> Vec<Candidate> {
-    let mut found: Vec<(u8, f64, usize, &str)> = texts
-        .filter_map(|(text, count)| {
-            let (bucket, score) = matched(query, &text.to_lowercase())?;
-            Some((bucket, score, count, text))
-        })
-        .collect();
-    found.sort_by(|a, b| {
-        a.0.cmp(&b.0)
-            .then_with(|| higher(a.1, b.1))
-            .then_with(|| b.2.cmp(&a.2))
-            .then_with(|| a.3.cmp(b.3))
-    });
+    let mut found: Vec<(&str, usize)> = texts.collect();
+    found.sort_by(|a, b| a.0.encode_utf16().cmp(b.0.encode_utf16()));
+    let cleaned = clean_str(typed);
+    if !cleaned.trim().is_empty() {
+        let query = String::from_utf16_lossy(&search_normalize(&cleaned));
+        let mut scored: Vec<(f64, &str, usize)> = found
+            .into_iter()
+            .map(|(text, count)| {
+                let text_normalized = String::from_utf16_lossy(&search_normalize(text));
+                (fuzzy_score(&query, &text_normalized), text, count)
+            })
+            .filter(|(score, _, _)| *score > 0.0)
+            .collect();
+        scored.sort_by(|a, b| higher(a.0, b.0));
+        found = scored
+            .into_iter()
+            .map(|(_, text, count)| (text, count))
+            .collect();
+    }
     found
         .into_iter()
-        .map(|(_, _, count, text)| Candidate {
+        .map(|(text, count)| Candidate {
             kind,
             label: text.to_owned(),
             insert: insert(text),
@@ -1221,7 +1289,17 @@ fn counted<'a>(
             write_id: None,
             cursor: None,
             block_edits: Vec::new(),
+            block_text: None,
         })
+        .collect()
+}
+
+/// Logseq's `clean-str`: lower case without spaces, brackets, slashes, underscores and
+/// parentheses.
+fn clean_str(text: &str) -> String {
+    text.to_lowercase()
+        .chars()
+        .filter(|c| !"[ \\/_]()".contains(*c))
         .collect()
 }
 
@@ -1235,6 +1313,74 @@ pub(super) fn block_text(source: &str, block_start: usize) -> String {
         .trim();
     let line = line.strip_prefix('-').map_or(line, str::trim_start);
     line.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// The bullet of `document` that starts at `start`.
+fn bullet_at(document: &super::IndexedDocument, start: usize) -> Option<&super::Bullet> {
+    let at = document
+        .bullets
+        .binary_search_by_key(&start, |bullet| bullet.start)
+        .ok()?;
+    document.bullets.get(at)
+}
+
+/// Whether Logseq 0.10.15 leaves a block property out of the text its `((` menu searches:
+/// one of its hidden built-in keys, a card scheduling key or a key of the graph's
+/// `:block-hidden-properties`, `hidden`. `remove-built-in-properties`
+/// (`frontend/util/property.cljs`) takes these keys out of a block's content before
+/// `block->index` (`frontend/search/db.cljs`) indexes it.
+pub(super) fn hides_property(hidden: &[String], key: &str) -> bool {
+    crate::page_properties::is_hidden_block_property(key)
+        || hidden
+            .iter()
+            .any(|hidden| hidden.eq_ignore_ascii_case(key.trim()))
+}
+
+/// The lines of the block from `start` to `end` of `source`, as Logseq's `((` menu searches
+/// and shows them: without the block's indentation and dash, without the property lines whose
+/// key starts at one of the offsets in `hidden`, which are in source order, and without
+/// blank lines at either end.
+pub(super) fn block_lines<'a>(
+    source: &'a str,
+    start: usize,
+    end: usize,
+    hidden: &[usize],
+) -> Vec<&'a str> {
+    let Some(text) = source.get(start..end) else {
+        return Vec::new();
+    };
+    let mut lines = Vec::new();
+    let mut indent = 0;
+    let mut line_start = start;
+    for (at, line) in text.split_inclusive('\n').enumerate() {
+        let line_end = line_start + line.len();
+        let skipped = {
+            let first = hidden.partition_point(|&offset| offset < line_start);
+            hidden.get(first).is_some_and(|&offset| offset < line_end)
+        };
+        line_start = line_end;
+        let line = line.trim_end_matches(['\n', '\r']);
+        let space = line.len() - line.trim_start_matches([' ', '\t']).len();
+        let kept = if at == 0 {
+            indent = space;
+            let line = &line[space..];
+            let line = line.strip_prefix('-').unwrap_or(line);
+            line.strip_prefix(' ').unwrap_or(line)
+        } else {
+            // A later line is indented two spaces past the dash.
+            &line[space.min(indent + 2)..]
+        };
+        if !skipped {
+            lines.push(kept);
+        }
+    }
+    while lines.last().is_some_and(|line| line.trim().is_empty()) {
+        lines.pop();
+    }
+    while lines.first().is_some_and(|line| line.trim().is_empty()) {
+        lines.remove(0);
+    }
+    lines
 }
 
 #[cfg(test)]
@@ -1665,9 +1811,49 @@ mod tests {
         // Otherwise the names that start with the typed text come first, shortest first.
         let found = complete(&index, "- [[lo|");
         assert_eq!(labels(&found)[..3], ["Log", "Logbook", "Blog"]);
-        // A key that starts with the typed text comes before one that holds it.
+        // Property keys rank by Logseq's fuzzy score alone, which puts the shorter key
+        // first when both match one letter.
         let found = complete(&index, "- Block\n  a|");
-        assert_eq!(labels(&found), ["alias", "tags"]);
+        assert_eq!(labels(&found), ["tags", "alias"]);
+    }
+
+    #[test]
+    fn ranks_property_keys_by_score_alone() {
+        let (_garden, index) = garden(&[(
+            "pages/Kinds.md",
+            "- a\n  typewriter-model:: x\n- b\n  subtype:: y\n",
+        )]);
+        let found = complete(&index, "- Block\n  ty|");
+        let keys: Vec<_> = labels(&found)
+            .into_iter()
+            .filter(|key| *key != "type")
+            .collect();
+        assert_eq!(keys, ["subtype", "typewriter-model"]);
+    }
+
+    #[test]
+    fn equal_scores_keep_sorted_order_whatever_the_uses() {
+        let (_garden, index) = garden(&[(
+            "pages/Reading.md",
+            "- a\n  kind:: book\n- b\n  kind:: book\n- c\n  kind:: book\n- d\n  kind:: blog\n",
+        )]);
+        assert_eq!(
+            labels(&complete(&index, "- Block\n  kind:: b|")),
+            ["blog", "book"]
+        );
+        assert_eq!(
+            labels(&complete(&index, "- Block\n  kind:: |")),
+            ["blog", "book"]
+        );
+    }
+
+    #[test]
+    fn accents_do_not_stop_a_property_match() {
+        let (_garden, index) = garden(&[("pages/Trip.md", "- a\n  place:: Café Ana\n")]);
+        assert_eq!(
+            labels(&complete(&index, "- Block\n  place:: cafe|")),
+            ["Café Ana"]
+        );
     }
 
     #[test]
@@ -1739,6 +1925,24 @@ mod tests {
         );
         let found = complete(&index, "- [[fruit/pe|");
         assert_eq!(labels(&found)[0], "Fruit/Pear");
+    }
+
+    #[test]
+    fn offers_a_page_named_by_the_typed_text_that_the_search_leaves_out() {
+        let (_garden, index) = garden(&[
+            ("pages/1994.md", "- A year\n"),
+            ("journals/2026_01_03.md", "- [[19/9/4]] and [[)]]\n"),
+        ]);
+        // Here the search finds `19/9/4`, so the names come shortest first and add no row.
+        let found = complete(&index, "- [[19/9/4|");
+        assert_eq!(labels(&found), ["1994", "19/9/4"]);
+        // `)` cleans to an empty query, which the search finds nothing for, and the menu
+        // lists the typed text, which is the page `)`.
+        let found = complete(&index, "- [[)|");
+        assert_eq!(labels(&found), [")"]);
+        // Text that names no page adds no row, as an editor keeps the typed text.
+        let found = complete(&index, "- [[19/9/5|");
+        assert!(!labels(&found).contains(&"19/9/5"), "{:?}", labels(&found));
     }
 
     #[test]
@@ -1913,6 +2117,64 @@ mod tests {
     }
 
     #[test]
+    fn matches_words_on_every_line_of_a_block() {
+        let (_garden, index) = garden(&[(
+            "pages/Notes.md",
+            "- Meeting notes\n  We chose the blue roof.\n  ```\n  paint roof\n  ```\n  - A child about the roof\n",
+        )]);
+        let found = complete(&index, "- ((blue roof|");
+        assert_eq!(labels(&found), ["Meeting notes"]);
+        assert_eq!(
+            found.candidates[0].block_text.as_deref(),
+            Some("Meeting notes\nWe chose the blue roof.\n```\npaint roof\n```")
+        );
+        // A heading line at the top level is a block of its own.
+        let (_garden, index) = garden(&[(
+            "pages/Sections.md",
+            "- Opening words\n# Section heading\nsection prose\n- Closing words\n",
+        )]);
+        assert!(
+            complete(&index, "- ((opening section|")
+                .candidates
+                .is_empty()
+        );
+        assert_eq!(
+            complete(&index, "- ((opening words|").candidates[0]
+                .block_text
+                .as_deref(),
+            Some("Opening words")
+        );
+        let (_garden, index) = garden(&[(
+            "pages/Notes.md",
+            "- Meeting notes\n  We chose the blue roof.\n  - A child about the roof\n",
+        )]);
+        // A child's text belongs to the child.
+        assert_eq!(
+            labels(&complete(&index, "- ((child roof|")),
+            ["A child about the roof"]
+        );
+    }
+
+    #[test]
+    fn matches_the_properties_logseq_shows_and_not_the_hidden_ones() {
+        let (_garden, index) = garden(&[]);
+        let apple = complete(&index, "- ((colour red|");
+        assert_eq!(labels(&apple), ["An apple is red or green."]);
+        assert_eq!(
+            apple.candidates[0].block_text.as_deref(),
+            Some("An apple is red or green.\ncolour:: red")
+        );
+        // `id::` and `card-last-score::` are built in; `secret::` is hidden by the config.
+        for typed in [
+            "- ((apple id 66f1a2b0|",
+            "- ((apple card|",
+            "- ((apple secret|",
+        ] {
+            assert!(complete(&index, typed).candidates.is_empty(), "{typed}");
+        }
+    }
+
+    #[test]
     fn blocks_without_an_id_wait_for_three_characters() {
         let (_garden, index) = garden(&[]);
         assert!(complete(&index, "- ((ja|").candidates.is_empty());
@@ -1923,8 +2185,9 @@ mod tests {
     fn offers_property_keys_without_hidden_ones() {
         let (_garden, index) = garden(&[]);
         let found = complete(&index, "- Block\n  |");
-        // By count, then by name. `card-last-score` and `secret` are hidden.
-        assert_eq!(labels(&found), ["type", "alias", "id", "colour", "tags"]);
+        // Sorted, as Logseq's menu lists them before you type. `card-last-score` and
+        // `secret` are hidden.
+        assert_eq!(labels(&found), ["alias", "colour", "id", "tags", "type"]);
         let found = complete(&index, "- Block\n  ty|");
         assert_eq!(labels(&found), ["type"]);
         assert_eq!(found.candidates[0].insert, "type:: ");
@@ -1936,7 +2199,7 @@ mod tests {
     fn offers_the_values_of_a_key() {
         let (_garden, index) = garden(&[]);
         let found = complete(&index, "- Block\n  type:: |");
-        assert_eq!(labels(&found), ["[[Category]]", "recipe", "preserve"]);
+        assert_eq!(labels(&found), ["[[Category]]", "preserve", "recipe"]);
         let found = complete(&index, "- Block\n  type:: rec|");
         assert_eq!(labels(&found), ["recipe"]);
         assert_eq!(found.candidates[0].insert, "recipe");

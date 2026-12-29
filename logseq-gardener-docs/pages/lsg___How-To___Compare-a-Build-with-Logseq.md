@@ -12,7 +12,7 @@ see-also:: [[lsg/Ref/Parity-Tasks]], [[lsg/Ref/Logseq-Compatibility/Comparison-H
 		- For screenshots, measurements and `parity:logseq-export`, Playwright's Chromium. The tasks install it through `uv` on first use, into Playwright's shared browser cache.
 	- ## Steps
 		- ### 1. Build the garden with lsg
-			- Run `mise run parity:build` from the repository root. It builds a release `lsg` and publishes every page and journal into a new directory, `target/parity/<UTC time>/`.
+			- Run `mise run parity:build` from the repository root. It builds a release `lsg` and publishes every page and journal into a new directory, `.try/parity/<UTC time>/`.
 		- ### 2. List the pages each build lacks
 			- Run `mise run parity:compare`. It extracts Logseq's build beside the `lsg` build and writes `report.md`, which groups the pages present in one build and missing from the other.
 			- Since 2026-11-01 the garden's `gh-pages` branch holds `lsg`'s site, and `parity:compare` stops because that site has no `static/js/db.gz`. Pass `--logseq-ref 8132c95`, the last `gh-pages` commit Logseq published, from garden commit `083106d`. The run records the commit it extracted in `logseq-build.json`, and `parity:perf` reports that commit.
@@ -24,7 +24,7 @@ see-also:: [[lsg/Ref/Parity-Tasks]], [[lsg/Ref/Logseq-Compatibility/Comparison-H
 			- Run `mise run parity:perf` for load times, transfer sizes, memory and search latency of both builds. A full run takes hours; [[lsg/How-To/Measure-Performance]] shows quicker runs and how to record the results.
 		- `parity:compare`, `parity:screenshots` and `parity:perf` use the latest run directory. Pass `--run <directory>` to use another one.
 	- ## Compare page text with Logseq's own export
-		- Run `mise run parity:logseq-export` from the repository root. It builds Logseq 0.10.15's export of the docs graph and an `lsg` site of it with the options `docs:site` uses, then reads every page of both in headless Chromium. It writes into a new directory, `target/parity/<UTC time>/`, and takes a few minutes.
+		- Run `mise run parity:logseq-export` from the repository root. It builds Logseq 0.10.15's export of the docs graph and an `lsg` site of it with the options `docs:site` uses, then reads every page of both in headless Chromium. It writes into a new directory, `.try/parity/<UTC time>/`, and takes a few minutes.
 		- Logseq's export uses the publishing frontend inside `/Applications/Logseq.app` when that is Logseq 0.10.15. Otherwise the first run downloads the official 0.10.15 release, 202 MB, and keeps the frontend in `~/.cache/logseq-gardener/`. Pass `--static-dir <folder>` to use another Logseq 0.10.15 `app` folder.
 		- Open `logseq-export.md` in the run directory. For each page that differs, it names the words only one build shows and the property rows only one build shows. The task exits 1 when any page differs.
 		- To compare another garden, pass its folder and the `lsg publish` options that select its pages after `--`:

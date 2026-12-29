@@ -212,6 +212,8 @@ pub struct Options {
     pub snippets: bool,
     /// Show code actions that cannot run, with `codeAction.disabledSupport`.
     pub disabled_actions: bool,
+    /// Draw embeds from `lsg/embeds`, with `experimental.lsgEmbeds`.
+    pub draws_embeds: bool,
 }
 
 impl Default for Options {
@@ -227,6 +229,7 @@ impl Default for Options {
             refreshes_tokens: true,
             snippets: false,
             disabled_actions: false,
+            draws_embeds: false,
         }
     }
 }
@@ -378,12 +381,14 @@ impl Client {
                             "relativePatternSupport": true,
                         },
                         "inlayHint": {"refreshSupport": options.refreshes_hints},
+                        "codeLens": {"refreshSupport": true},
                         "semanticTokens": {"refreshSupport": options.refreshes_tokens},
                         "workspaceEdit": {
                             "documentChanges": true,
                             "resourceOperations": operations,
                         },
                     },
+                    "experimental": {"lsgEmbeds": options.draws_embeds},
                 },
             }),
         )

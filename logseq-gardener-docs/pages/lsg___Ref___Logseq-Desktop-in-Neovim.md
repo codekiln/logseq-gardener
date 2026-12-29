@@ -10,17 +10,17 @@ see-also:: [[lsg/Ref/Neovim-Cheat-Sheet]], [[lsg/How-To/Edit-a-Logseq-Graph-in-N
 		- | Feature | Status | Page |
 		  | --- | --- | --- |
 		  | Links and pages: link, follow, hover, references, aliases, create, rename and merge | Partly | [[lsg/Ref/Logseq-Desktop-in-Neovim/Links-and-Pages]] |
-		  | Outline editing: blocks, indent, move, fold, zoom in, headings | Partly | [[lsg/Ref/Logseq-Desktop-in-Neovim/Outline-Editing]] |
+		  | Outline editing: blocks, indent, move, fold, zoom in, headings | Works | [[lsg/Ref/Logseq-Desktop-in-Neovim/Outline-Editing]] |
 		  | Properties: write, complete, hide and rename, tags and aliases | Partly | [[lsg/Ref/Logseq-Desktop-in-Neovim/Properties]] |
 		  | Tasks: markers, time tracking, priorities, and scheduled and deadline dates | Partly | [[lsg/Ref/Logseq-Desktop-in-Neovim/Tasks]] |
 		  | External links: open, write and paste links to web pages and files | Partly | [[lsg/Ref/Logseq-Desktop-in-Neovim/External-Links]] |
 		  | Block references and embeds: copy, search, follow, preview, count, replace, and embed blocks and pages | Partly | [[lsg/Ref/Logseq-Desktop-in-Neovim/Block-References-and-Embeds]] |
 		  | Tags: write, complete, follow and rename tags, and list the blocks and pages that have a tag | Partly | [[lsg/Ref/Logseq-Desktop-in-Neovim/Tags]] |
-		  | Journals: open today's journal, step between days, link dates, journal formats and templates | Partly | [[lsg/Ref/Logseq-Desktop-in-Neovim/Journals]] |
-		  | Search: find pages by name, search text across the garden, in one page or in one namespace | Works | [[lsg/Ref/Logseq-Desktop-in-Neovim/Search]] |
-		  | The right sidebar | Page to come | |
-		  | Keyboard shortcuts | Page to come | |
-		  | Queries | Page to come | |
-		  | Assets | Page to come | |
+		  | Journals: open today's journal, read recent journals one after another, step between days, link dates, journal formats and templates | Partly | [[lsg/Ref/Logseq-Desktop-in-Neovim/Journals]] |
+		  | Search: find pages by name, search text across the garden, in one page, in one namespace or in a range of journals | Works | [[lsg/Ref/Logseq-Desktop-in-Neovim/Search]] |
+		  | The right sidebar: open a page, block or search result beside the page, and the Contents, Help and Page graph panels | Partly | [[lsg/Ref/Logseq-Desktop-in-Neovim/Right-Sidebar]] |
+		  | Keyboard shortcuts: find and change keys, go to a page such as All pages, switch what the window shows, and act on the page's file or the graph | Partly | [[lsg/Ref/Logseq-Desktop-in-Neovim/Keyboard-Shortcuts]] |
+		  | Queries: write a simple or advanced query, see its results, the table view and the query builder, and the queries below today's journal | Partly | [[lsg/Ref/Logseq-Desktop-in-Neovim/Queries]] |
+		  | Assets: paste an image, show, open and link a file, add any file, and read a PDF | Partly | [[lsg/Ref/Logseq-Desktop-in-Neovim/Assets]] |
 		  | Flashcards: choose a deck, review and schedule cards, clozes | Partly | [[lsg/Ref/Logseq-Desktop-in-Neovim/Flashcards]] |
 		  | Help: open the handbook and the documentation, and look up a key | Works | [[lsg/Ref/Logseq-Desktop-in-Neovim/Help]] |

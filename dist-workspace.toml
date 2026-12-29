@@ -24,9 +24,17 @@ cache-builds = true
 plan-jobs = ["./release-checks"]
 # Attach the locked dependency sources from `cargo vendor` to every release.
 global-artifacts-jobs = ["./vendor-sources"]
+# Attach `dist-manifest.json` when the host job's artifact list left it out (issue #1660).
+publish-jobs = ["./attach-manifest"]
 
 include = ["THIRD_PARTY_NOTICES.md", "THIRD_PARTY_LICENSES.txt", "licenses", "logseq-gardener-docs", "docs", "CONTRIBUTING.md"]
 
-# GitHub retires the macos-14 image that dist picks by default for Apple silicon.
+# Build Apple silicon on the Intel Mac runner, which cross-compiles it, so both macOS builds
+# wait on one runner queue. GitHub has cancelled builds that no runner took in both queues,
+# more often for Apple silicon; the Release retry workflow reruns them (issue #1562).
+# The attach-manifest job writes to the GitHub Release.
+[dist.github-custom-job-permissions]
+attach-manifest = { contents = "write" }
+
 [dist.github-custom-runners]
-aarch64-apple-darwin = "macos-15"
+aarch64-apple-darwin = { runner = "macos-15-intel", host = "x86_64-apple-darwin" }

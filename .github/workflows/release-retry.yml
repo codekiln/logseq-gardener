@@ -1,0 +1,36 @@
+name: Release retry
+
+# GitHub sometimes cancels a queued Release job when no hosted runner takes it, which has
+# happened to both macOS queues, and the tag then has no release. When a tag's Release run
+# fails, this workflow reruns the jobs that no runner took and waits, until the run has had
+# four attempts. A run a person cancelled is left alone. It never reruns a job that failed on a runner. See issue #1562.
+on:
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+
+permissions:
+  actions: write
+  contents: read
+
+# One retry loop at a time per Release run, even if a rerun's completion starts this workflow
+# again; the attempt limit counts the run's own attempts, so a later copy does not reset it.
+concurrency:
+  group: release-retry-${{ github.event.workflow_run.id }}
+
+jobs:
+  rerun-starved:
+    if: github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'failure'
+    runs-on: ubuntu-latest
+    # Each attempt waits up to 15 minutes for a runner, and a release build takes about 30.
+    timeout-minutes: 240
+    env:
+      MISE_AUTO_INSTALL: "false"
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jdx/mise-action@e6a8b3978addb5a52f2b4cd9d91eafa7f0ab959d # v4
+        with:
+          version: 2026.12.4
+          install_args: usage python
+      - run: mise run release:rerun-starved "${{ github.event.workflow_run.id }}" --attempts 4

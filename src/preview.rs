@@ -18,10 +18,10 @@ use std::time::{Duration, Instant};
 
 use logseq_gardener_sdk::{
     garden_settings::GardenSettings,
-    index::{ASSETS_DIRECTORY, CONFIG_PATH, NOTE_DIRECTORIES},
+    index::{ASSETS_DIRECTORY, CONFIG_PATH},
     page_urls::PageUrlError,
     publishing::NamespaceSelection,
-    site::{Answer, PageUrls, PreviewSite, SiteError, SiteOptions, preview_site},
+    site::{Answer, PageUrls, PreviewSite, SearchOptions, SiteError, SiteOptions, preview_site},
 };
 use notify::{RecursiveMode, Watcher};
 
@@ -150,6 +150,8 @@ fn serve(root: &Path, shared: &Shared, events: &Receiver<Event>) -> Result<Respo
             page_urls: PageUrls::Readable,
             // Only the person who runs the preview sees it, and they asked for the page.
             every_page: true,
+            // Built the first time a page asks, so a garden that nobody searches costs nothing.
+            search: Some(SearchOptions::default()),
             ..SiteOptions::default()
         };
         let mut changed = false;
@@ -273,8 +275,8 @@ fn answer(site: &mut PreviewSite<'_>, shared: &Shared, events: &Receiver<Event>)
     }
 }
 
-/// Watch `pages/`, `journals/` and `assets/` and their subfolders, and `logseq/` for
-/// `config.edn`, as `lsg lsp` does.
+/// Watch the pages folder, the journals folder and `assets/` and their subfolders, and
+/// `logseq/` for `config.edn`, as `lsg lsp` does.
 fn watch(root: &Path, sender: Sender<Event>) -> notify::Result<GardenWatcher> {
     let sender = Mutex::new(sender);
     let garden = root.to_owned();
@@ -290,7 +292,9 @@ fn watch(root: &Path, sender: Sender<Event>) -> notify::Result<GardenWatcher> {
         },
         notify::Config::default().with_poll_interval(POLL_INTERVAL),
     )?;
-    for folder in NOTE_DIRECTORIES.into_iter().chain([ASSETS_DIRECTORY]) {
+    // The note folders `logseq/config.edn` names when the preview starts.
+    let folders = logseq_gardener_sdk::note_folders::NoteFolders::read(root).0;
+    for folder in folders.iter().chain([Path::new(ASSETS_DIRECTORY)]) {
         let path = root.join(folder);
         if path.is_dir() {
             watcher.watch(&path, RecursiveMode::Recursive)?;
