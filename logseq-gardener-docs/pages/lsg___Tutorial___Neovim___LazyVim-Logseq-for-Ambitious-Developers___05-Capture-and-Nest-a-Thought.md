@@ -127,13 +127,13 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				- ```text
 				  # Dec 17th, 2026
 				  - Capture a thought
-				  > - Nest this under it
+				  │ - Nest this under it
 				  - Keep a long thought in one block, even when it runs past the right edge of
 				    the window
 				  
 				  # Dec 16th, 2026
 				  ```
-			- In the view, Neovim shows the tab before `- Nest this under it` as `>` ([`:help 'listchars'`](https://neovim.io/doc/user/options.html#'listchars')), where the journal's own window draws `│`; see [Issue #1768 · Draw indent guides in the Journals view as in a page](https://github.com/codekiln/logseq-gardener/issues/1768). After an empty line comes the title of the latest journal before today, and that journal's blocks. When other pages link a day, the blocks that name it follow that day's blocks, under a heading such as `## 2 Linked References`. Those blocks are there to read; you write in a journal's own blocks.
+			- The view draws the same `│` before a nested block as the journal's own window. After an empty line comes the title of the latest journal before today, and that journal's blocks. When other pages link a day, the blocks that name it follow that day's blocks, under a heading such as `## 2 Linked References`. Those blocks are there to read; you write in a journal's own blocks.
 			- Type `/the window` and press Enter (Vim) to put the cursor on the last line of the long thought. Press `o` (logseq-gardener), which starts a new block below the block under the cursor, and type `Write the next thought in the Journals view`. Press `Esc` to go back to Normal mode. The tab bar shows `●` after the view's name, because the view has changes you haven't saved. Today's blocks now end with:
 				- ```text
 				  - Keep a long thought in one block, even when it runs past the right edge of
