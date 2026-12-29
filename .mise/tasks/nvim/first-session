@@ -1097,25 +1097,31 @@ type_text 'o'; sleep 0.3; send Tab; sleep 0.3
 type_text '`\d`, for **d**one'
 sleep 0.5; send Escape; sleep 0.5
 line_here_is $'\t\t- `\\d`, for **d**one'
-# Step 2: a cloze card beside the first card.
+# Step 2: a cloze card beside the first card, its braces written by /Cloze.
 type_text 'o'; sleep 0.3; send BTab; sleep 0.3
-type_text '`\t` makes a block a {{cloze task}} #card'
+type_text '`\t` makes a block a '
+slowly '/clo'
+await "{{cloze }}"
+shot 09-2-cloze-menu
+send Enter; sleep 0.5
+type_text 'task'; sleep 0.3; send Escape; sleep 0.5
+type_text 'A'; sleep 0.3; type_text ' #card'
 sleep 0.5; send Escape; sleep 0.5
 line_here_is $'\t- `\\t` makes a block a {{cloze task}} #card'
 # Step 3: the deck, at the left edge, and :w.
 type_text 'o'; sleep 0.3; send BTab; sleep 0.3
-type_text '{{cards [[LazyVim]]}}'
+slowly '/cards'
+await "{{cards }}"
+send Enter; sleep 0.5
+slowly '[[LazyVim]]'
 sleep 0.5; send Escape; sleep 0.5
 line_here_is '- {{cards [[LazyVim]]}}'
 type_text ':w'; send Enter
 sleep 1
 [ "$(expr '&modified')" = 0 ] || fail ":w left the journal modified"
-# Step 4: \f, the picker, the deck's two cards, s, r, the cloze, s, f and the last message.
+# Step 4: \f on the deck reviews it: the deck's two cards, s, r, the cloze, s, f and the last
+# message.
 type_text '\f'
-await "Review flashcards"
-await "[[LazyVim]]  2/2"
-shot 09-4-picker
-slowly '[[LazyVim]]'; sleep 0.5; send Enter
 await "Flashcards: [[LazyVim]] · 2 due"
 await "› Keymaps to remember in [[LazyVim]]"
 await "s Show answers"
@@ -1146,7 +1152,16 @@ grep -qF $'\t  card-last-score:: 1' "$journal" || fail "the Forgotten card has n
 grep -qF $'\t  card-last-interval:: 4' "$journal" || fail "the Remembered card's interval isn't 4 days"
 [ -e "$graph/logseq/srs-of-matrix.edn" ] || fail "the review wrote no logseq/srs-of-matrix.edn"
 shot 09-5-schedule
-# Step 6: :Lsg cards names the deck, which has nothing due.
+# Step 6: away from the deck, \f opens the picker, and :Lsg cards names the deck, which has
+# nothing due.
+send k; sleep 0.5
+on_line "card-last-score:: 1"
+type_text '\f'
+await "Review flashcards"
+await "[[LazyVim]]  0/2"
+shot 09-6-picker
+send Escape; sleep 0.5; send Escape; sleep 0.5
+[ "$(picker_state)" = none ] || fail "two presses of Esc left the picker open"
 type_text ':Lsg cards [[LazyVim]]'; send Enter
 await "No cards due in [[LazyVim]]."
 await "The deck holds 2 cards."

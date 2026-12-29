@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use logseq_gardener_sdk::card_schedule::{MATRIX_FILE, Matrix, Score, score_card};
 use logseq_gardener_sdk::cards::Schedule;
 use logseq_gardener_sdk::index::{LineIndex, card_properties, card_property_edit};
-use lsp_types::{MessageType, Range, TextEdit};
+use lsp_types::{MessageType, Position, Range, TextDocumentIdentifier, TextEdit};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -27,8 +27,29 @@ fn now_ms() -> i64 {
     clock::unix_millis() as i64
 }
 
-/// Each deck and `All`, with due and total counts at the server's current time.
-pub(crate) fn card_decks(server: &mut Server, _arguments: Vec<Value>) -> Answer<Option<Value>> {
+/// The optional argument of `lsg.cardDecks`: a text document and a position in it.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CardDecks {
+    text_document: TextDocumentIdentifier,
+    position: Position,
+}
+
+/// Each deck and `All`, with due and total counts at the server's current time. With a text
+/// document and a position, the answer's `here` names the deck of the `{{cards}}` block at
+/// the position, or is null.
+pub(crate) fn card_decks(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>> {
+    let at: Option<CardDecks> = arguments
+        .into_iter()
+        .next()
+        .and_then(|value| serde_json::from_value(value).ok());
+    let here = at.and_then(|at| {
+        let uri = at.text_document.uri.as_str();
+        let path = server.paths.relative_uri(uri)?;
+        let document = server.document(uri)?;
+        let offset = server.encoding.document_offset(document, at.position);
+        server.index.deck_at(&path, offset)
+    });
     let decks = server.index.card_decks(
         &mut server.queries,
         clock::today(),
@@ -38,7 +59,7 @@ pub(crate) fn card_decks(server: &mut Server, _arguments: Vec<Value>) -> Answer<
         .iter()
         .map(|deck| json!({ "query": deck.query, "due": deck.due, "total": deck.total }))
         .collect();
-    Ok(Some(json!({ "decks": decks })))
+    Ok(Some(json!({ "decks": decks, "here": here })))
 }
 
 #[derive(Debug, Deserialize)]

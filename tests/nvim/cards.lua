@@ -201,6 +201,25 @@ if not text:find("No cards due in [[later]].", 1, true) or not text:find("2999-0
 end
 say("an empty deck showed: " .. text:gsub("\n+", " "))
 press("q")
+-- On a `{{cards}}` block, \f reviews that block's deck with no picker, as a click on the
+-- block does in Logseq.
+cards.current = nil
+listed = nil
+vim.cmd("edit " .. vim.fn.fnameescape(root .. "/pages/Decks.md"))
+local decks_buf = vim.api.nvim_get_current_buf()
+wait_for("the server on Decks.md", function()
+  return #vim.lsp.get_clients({ name = "logseq_gardener", bufnr = decks_buf }) > 0
+end)
+vim.api.nvim_win_set_cursor(0, { 2, 4 })
+press("\\f")
+wait_for("the review of the deck under the cursor", function()
+  return cards.current ~= nil and vim.api.nvim_win_is_valid(cards.current.win)
+end)
+if listed ~= nil or cards.current.deck ~= "[[later]]" then
+  fail("\\f on {{cards [[later]]}} opened " .. vim.inspect(cards.current.deck) .. " after the picker " .. vim.inspect(listed))
+end
+say("\\f on {{cards [[later]]}} opened the review of [[later]] with no picker")
+press("q")
 -- `:Lsg cards ` completes every deck. When a pairing plugin such as LazyVim's mini.pairs has
 -- closed `[[` after the cursor, the completed deck leaves its own `]]` off (#1533).
 local commands = require("lsg.commands")

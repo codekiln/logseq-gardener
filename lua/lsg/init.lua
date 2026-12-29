@@ -101,6 +101,11 @@ M.defaults = {
     toggle_winbar = "<leader>uB",
     -- M for macro: Logseq writes a block embed as the macro `{{embed ((id))}}`.
     toggle_embeds = "<leader>uM",
+    -- Q for query: the results under each `{{query}}` and `#+BEGIN_QUERY`.
+    toggle_queries = "<leader>uQ",
+    -- Enter on a query's line picks one of its results and opens its page there, as a click on a
+    -- result does in Logseq. Elsewhere Enter moves down a line, as in Vim.
+    query_results = "<CR>",
     -- R for rows: the page names that start the rows of LazyVim's pickers and the quickfix list.
     toggle_picker_names = "<leader>uR",
     -- W for whitespace: an empty line between blocks, as Logseq spaces them apart.
@@ -126,6 +131,9 @@ M.defaults = {
   -- Show the block and children of each block embed under the embed, as Logseq does. `false` shows
   -- the block's first line after the embed instead, with the other inlay hints.
   embeds = true,
+  -- Show what each `{{query}}` and `#+BEGIN_QUERY` matches under it, grouped by page with a count,
+  -- as Logseq does. The lines are virtual: the cursor skips them and the file doesn't change.
+  queries = true,
   -- Draw an empty line above each block, as Logseq's own view spaces its blocks apart. The lines
   -- are virtual: the cursor skips them and the file doesn't change.
   block_gaps = false,
@@ -210,6 +218,7 @@ function M.setup(opts)
   end
   require("lsg.display").setup(M.config)
   require("lsg.embed").setup()
+  require("lsg.query").setup()
   require("lsg.toggle").register()
   require("lsg.winbar").setup()
   require("lsg.dashboard").setup()
@@ -259,6 +268,7 @@ function M.setup(opts)
         require("lsg.toggle").attach(args.buf, M.config.keys)
         require("lsg.display").attach(client, args.buf, M.config)
         require("lsg.embed").attach(client, args.buf)
+        require("lsg.query").attach(client, args.buf)
         require("lsg.gaps").attach(args.buf)
         require("lsg.document").attach(args.buf)
         require("lsg.brackets").attach(args.buf)

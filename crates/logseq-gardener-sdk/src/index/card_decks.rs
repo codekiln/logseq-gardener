@@ -3,10 +3,12 @@
 //! are the SDK's ([`crate::cards`]), evaluated over the same query index as `{{query}}`.
 
 use std::collections::BTreeMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
+use super::block_tree;
 use super::completion::{block_text, is_property_line};
 use super::queries::{QueryFailure, QueryIndex, page_of};
+use super::task_markers::block_at;
 use super::{GardenIndex, PageId};
 use crate::card_schedule::SrsSettings;
 use crate::cards::{self, Card, Schedule};
@@ -107,6 +109,33 @@ impl GardenIndex {
                 total: found.len(),
             });
             decks
+        })
+    }
+
+    /// The deck of the `{{cards}}` block at `offset` in the page `path`: the query of the
+    /// first `{{cards}}` macro in the own lines of the deepest block there, written as
+    /// [`Self::card_decks`] writes it, or [`ALL_CARDS`] for a macro with no query. `None` when
+    /// the page is not in the garden, the offset is in no block, or the block has no
+    /// `{{cards}}` macro of its own. Logseq opens a deck's review from a click on its
+    /// `{{cards}}` block
+    /// ([`srs.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/extensions/srs.cljs#L697-L700)).
+    pub fn deck_at(&self, path: &Path, offset: usize) -> Option<String> {
+        let source = self.documents.get(path)?.source();
+        let tree = block_tree(source);
+        let block = block_at(&tree.blocks, offset)?;
+        let own_end = block
+            .children
+            .first()
+            .map_or(block.range.end, |child| child.range.start)
+            .min(source.len());
+        let argument = cards::deck_arguments_in(&source[block.range.start..own_end])
+            .into_iter()
+            .next()?;
+        let argument = argument.trim();
+        Some(if argument.is_empty() {
+            ALL_CARDS.to_owned()
+        } else {
+            argument.to_owned()
         })
     }
 
@@ -315,5 +344,35 @@ mod tests {
         assert_eq!(strip_card_tag("[[card]] Q"), "Q");
         assert_eq!(strip_card_tag("Q #[[card]] again"), "Q again");
         assert_eq!(strip_card_tag("Q #cards"), "Q #cards");
+    }
+
+    #[test]
+    fn finds_the_deck_of_the_block_at_an_offset() {
+        let mut index = GardenIndex::empty(Path::new("garden"));
+        let source = "- Review {{cards [[vim]]}}
+- {{cards}}
+- Decks
+	- {{cards (and [[vim]] [[folds]])}}
+- Plain
+";
+        assert!(index.set_buffer("pages/Decks.md".as_ref(), source.to_owned()));
+        let path = Path::new("pages/Decks.md");
+        let at = |text: &str| source.find(text).unwrap();
+        assert_eq!(
+            index.deck_at(path, at("Review")).as_deref(),
+            Some("[[vim]]")
+        );
+        assert_eq!(
+            index.deck_at(path, at("- {{cards}}")).as_deref(),
+            Some(ALL_CARDS)
+        );
+        assert_eq!(
+            index.deck_at(path, at("(and")).as_deref(),
+            Some("(and [[vim]] [[folds]])")
+        );
+        // A deck in a child block is not its parent's.
+        assert_eq!(index.deck_at(path, at("Decks")), None);
+        assert_eq!(index.deck_at(path, at("Plain")), None);
+        assert_eq!(index.deck_at(Path::new("pages/None.md"), 0), None);
     }
 }
