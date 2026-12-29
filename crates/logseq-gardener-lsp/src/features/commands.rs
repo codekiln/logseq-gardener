@@ -1281,14 +1281,16 @@ fn add_asset(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>
         .file_name()
         .map(|name| name.to_string_lossy().into_owned())
         .ok_or_else(|| failed(format!("{} has no file name", source.display())))?;
-    let name = pasted_file_name(&file_name, clock::unix_millis(), 0);
-    let path = Path::new("assets").join(name);
-    let target = server.paths.root().join(&path);
-    copy_new(&source, &target).map_err(|error| {
+    let path = copy_to_assets(
+        &source,
+        server.paths.root(),
+        &file_name,
+        clock::unix_millis(),
+    )
+    .map_err(|error| {
         failed(format!(
-            "could not copy {} to {}: {error}",
-            source.display(),
-            path.display()
+            "could not copy {} to assets/: {error}",
+            source.display()
         ))
     })?;
     Ok(Some(json!({
@@ -1296,6 +1298,36 @@ fn add_asset(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>
         "uri": server.paths.uri(&path),
         "link": pasted_link(&file_name, &document, &path),
     })))
+}
+
+/// The most names `copy_to_assets` tries before it gives up, so a folder it cannot write to
+/// does not keep it trying forever.
+const ASSET_NAME_TRIES: usize = 1_000;
+
+/// Copy `source` into `assets/` under `root`, named `file_name` as Logseq names an upload at
+/// `millis`, and answer with the copy's path from `root`. The name ends in `_0` unless a file
+/// already has it, as when the same file is added twice in one millisecond; then the count
+/// rises to the first free name. Logseq 0.10.15 writes over a file with the same name, and
+/// `lsg` keeps the earlier file instead. Each name is created only if it is free, so two
+/// copies at once never write the same file.
+fn copy_to_assets(
+    source: &Path,
+    root: &Path,
+    file_name: &str,
+    millis: u128,
+) -> std::io::Result<PathBuf> {
+    let mut taken = None;
+    for index in 0..ASSET_NAME_TRIES {
+        let path = Path::new("assets").join(pasted_file_name(file_name, millis, index));
+        match copy_new(source, &root.join(&path)) {
+            Ok(()) => return Ok(path),
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
+                taken = Some(error);
+            }
+            Err(error) => return Err(error),
+        }
+    }
+    Err(taken.expect("at least one name was tried"))
 }
 
 /// Copy `source` to `target`, a file that must not exist yet, creating its folder once the
@@ -2089,4 +2121,54 @@ fn refuse(server: &Server, argument: &WriteBlockId, reason: String) -> lsp_serve
     );
     server.show(MessageType::WARNING, &message);
     failed(message)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A folder for one test under the system's temporary folder, removed when it drops.
+    struct Folder(PathBuf);
+
+    impl Folder {
+        fn new(name: &str) -> Self {
+            let path =
+                std::env::temp_dir().join(format!("lsg-commands-{name}-{}", std::process::id()));
+            let _ = fs::remove_dir_all(&path);
+            fs::create_dir_all(&path).unwrap();
+            Self(path)
+        }
+    }
+
+    impl Drop for Folder {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    #[test]
+    fn the_same_file_added_twice_in_one_millisecond_gets_the_next_name() {
+        let folder = Folder::new("same-millisecond");
+        let source = folder.0.join("My photo.png");
+        fs::write(&source, b"photo").unwrap();
+        let root = folder.0.join("garden");
+        let first = copy_to_assets(&source, &root, "My photo.png", 7).unwrap();
+        let second = copy_to_assets(&source, &root, "My photo.png", 7).unwrap();
+        let third = copy_to_assets(&source, &root, "My photo.png", 7).unwrap();
+        assert_eq!(first, Path::new("assets/My_photo_7_0.png"));
+        assert_eq!(second, Path::new("assets/My_photo_7_1.png"));
+        assert_eq!(third, Path::new("assets/My_photo_7_2.png"));
+        for path in [first, second, third] {
+            assert_eq!(fs::read(root.join(path)).unwrap(), b"photo");
+        }
+    }
+
+    #[test]
+    fn a_missing_source_copies_nothing() {
+        let folder = Folder::new("missing-source");
+        let root = folder.0.join("garden");
+        let error = copy_to_assets(&folder.0.join("gone.png"), &root, "gone.png", 7).unwrap_err();
+        assert_eq!(error.kind(), std::io::ErrorKind::NotFound);
+        assert!(!root.join("assets").exists());
+    }
 }

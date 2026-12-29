@@ -2747,11 +2747,48 @@ For `textDocument/documentLink`, the server SHALL also answer one link for each 
 - **WHEN** a page holds `[file](../assets/gone.pdf)` and `assets/gone.pdf` does not exist
 - **THEN** the answer holds no link for it
 
+### Requirement: Link a PDF highlight to its page for gx
+
+For `textDocument/documentLink`, the server SHALL also answer a link for each PDF highlight block and for each block reference or block embed of one, as a click on either opens the PDF at the highlight's page in Logseq 0.10.15 ([`block.cljs` reference](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/block.cljs#L868-L922), [`block.cljs` prefix](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/block.cljs#L1975-L2000), [`open-block-ref!`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/extensions/pdf/assets.cljs#L220-L237)).
+
+A PDF highlight block is a block whose `ls-type::` is `annotation` and whose `hl-page::` is a whole number of 1 or more. Its PDF is the one its page's `file-path::` property names: a file of the garden's `assets/` folder, an absolute path or a `file:` URI, either one with percent escapes, or an `http` or `https` URL. A page with no `file-path::` whose title starts with `hls__` names `assets/<rest of the title>.pdf`, as Logseq does. A highlight whose PDF is a local file that does not exist, or that has no PDF, SHALL get no link.
+
+The link for the highlight block SHALL cover the text of the block's bullet line, after the `- `. The link for a reference or embed SHALL cover the whole reference or embed. Each link SHALL target the PDF's `file:` URI, or its URL, followed by `#page=<n>`, and have the tooltip `Open <file name> at page <n>`.
+
+The links name no page, so the page cases of the Logseq parity rule do not apply.
+
+#### Scenario: A highlight block on its hls__ page
+
+- **WHEN** `pages/hls__paper_1700000000000_0.md` holds `file-path:: ../assets/paper_1700000000000_0.pdf` and a block `- The key sentence` with `ls-type:: annotation`, `hl-page:: 3` and an `id::`, the PDF exists, and a client asks for that page's document links
+- **THEN** the answer holds a link over `The key sentence` targeting the PDF's URI with `#page=3`, with the tooltip `Open paper_1700000000000_0.pdf at page 3`
+
+#### Scenario: A reference to a highlight from a journal
+
+- **WHEN** a journal holds `- see ((<id>))` where `<id>` is that highlight block's id
+- **THEN** the journal's document links hold one over `((<id>))` with the same target
+
+#### Scenario: An hls__ page without file-path
+
+- **WHEN** `pages/hls__paper.md` has no `file-path::` and `assets/paper.pdf` exists
+- **THEN** each highlight block on it targets `assets/paper.pdf` with its page
+
+#### Scenario: A PDF that does not exist
+
+- **WHEN** a highlight's page names `../assets/gone.pdf` and the file does not exist
+- **THEN** neither the block nor a reference to it gets a link
+
+#### Scenario: A block without ls-type annotation
+
+- **WHEN** a block has `hl-page:: 3` and no `ls-type:: annotation`, or a reference names a block that is not a highlight
+- **THEN** the answer holds no highlight link for it
+
 ### Requirement: Copy a file into assets/ as Logseq does
 
 The `initialize` response SHALL list `lsg.addAsset` in `executeCommandProvider.commands`. For `workspace/executeCommand` with that command and an argument object holding `textDocument`, the URI of a file of the garden, and `source`, the absolute path of a file anywhere on disk, the server SHALL copy the file into the garden's `assets/` folder, creating the folder when it is missing, as Logseq 0.10.15's `save-assets!` copies a file that `/Upload an asset`, a drop or a paste adds ([editor.cljs#L1405-L1419](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L1405-L1419), [`upload-asset`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L1530-L1559)). It SHALL answer with `path`, `uri` and `link` as `lsg.assetLink` answers for the source's file name, so the copy has the name Logseq gives it, `<stem>_<ms>_0<extension>`, and the link is `![name](path)` for an image, audio, video or PDF file and `[name](path)` for any other file ([assets.cljs#L117-L128](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/assets.cljs#L117-L128)).
 
-The server SHALL answer with an error, and copy nothing, when `source` is missing, is not a string, is not an absolute path, or names something other than a readable regular file, when the URI is outside the garden, and when a file already has the copy's name. A failed copy SHALL leave no partial file.
+The server SHALL answer with an error, and copy nothing, when `source` is missing, is not a string, is not an absolute path, or names something other than a readable regular file, or when the URI is outside the garden. A failed copy SHALL leave no partial file.
+
+When a file in `assets/` already has the copy's name, as when the same file is added twice in one millisecond, the server SHALL raise the count at the end of the name, from `_0` to `_1` and on, and copy the file to the first name no file has. Logseq 0.10.15 writes over a file with the same name ([editor.cljs#L1405-L1451](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L1405-L1451)); the server SHALL keep the earlier file instead. The server SHALL create each name only when no file has it, so two copies at the same moment never write the same file.
 
 The command creates no page: it adds a file to `assets/`, and Logseq reads no page from that folder. The link it answers names no page either, so the page cases of the Logseq parity rule do not apply.
 
@@ -2769,6 +2806,11 @@ The command creates no page: it adds a file to `assets/`, and Logseq reads no pa
 
 - **WHEN** a client runs `lsg.addAsset` with a `source` that does not exist, or that names a folder, or with a relative `source`, or from a document outside the garden
 - **THEN** the server answers with an error and the garden has no new file
+
+#### Scenario: The same file added twice in one millisecond
+
+- **WHEN** a client adds `/elsewhere/My photo.png` to `assets/` three times at the same time `<ms>`
+- **THEN** the copies are `assets/My_photo_<ms>_0.png`, `assets/My_photo_<ms>_1.png` and `assets/My_photo_<ms>_2.png`, each holds the bytes of the source, and no call answers with an error
 
 ### Requirement: Replace a block reference with the block's text or an embed
 
