@@ -18,9 +18,9 @@ see-also:: [[lsg/Ref/Neovim-Cheat-Sheet]], [[lsg/How-To/Edit-a-Logseq-Graph-in-N
 		  | Tags: write, complete, follow and rename tags, and list the blocks and pages that have a tag | Partly | [[lsg/Ref/Logseq-Desktop-in-Neovim/Tags]] |
 		  | Journals: open today's journal, read recent journals one after another, step between days, link dates, journal formats and templates | Partly | [[lsg/Ref/Logseq-Desktop-in-Neovim/Journals]] |
 		  | Search: find pages by name, search text across the garden, in one page, in one namespace or in a range of journals | Works | [[lsg/Ref/Logseq-Desktop-in-Neovim/Search]] |
-		  | The right sidebar | Page to come | |
+		  | The right sidebar: open a page, block or search result beside the page, and the Contents, Help and Page graph panels | Partly | [[lsg/Ref/Logseq-Desktop-in-Neovim/Right-Sidebar]] |
 		  | Keyboard shortcuts | Page to come | |
 		  | Queries | Page to come | |
-		  | Assets | Page to come | |
+		  | Assets: paste an image, show, open and link a file, add any file, and read a PDF | Partly | [[lsg/Ref/Logseq-Desktop-in-Neovim/Assets]] |
 		  | Flashcards: choose a deck, review and schedule cards, clozes | Partly | [[lsg/Ref/Logseq-Desktop-in-Neovim/Flashcards]] |
 		  | Help: open the handbook and the documentation, and look up a key | Works | [[lsg/Ref/Logseq-Desktop-in-Neovim/Help]] |
