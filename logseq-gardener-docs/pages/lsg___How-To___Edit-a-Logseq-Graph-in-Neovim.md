@@ -42,6 +42,7 @@ see-also:: [[lsg/Ref/Command-Line]], [[lsg/Ref/Language-Server/Performance]], [[
 				  | [`\p`]([[lsg/Keymap/Backslash-p]]) | Open or create a page by its name | **p**age |
 				  | [`\P`]([[lsg/Keymap/Backslash-Shift-p]]) | Open or create a page beside this one | **P**age, in this page's namespace |
 				  | [`\h`]([[lsg/Keymap/Backslash-h]]) | Pick a page under this page | **h**ierarchy |
+				  | [`\F`]([[lsg/Keymap/Backslash-Shift-f]]) | Pick a favorite page, or add this page to the favorites or remove it | **F**avorites, with Shift as in Logseq's `mod+shift+f` |
 				  | [`\u`]([[lsg/Keymap/Backslash-u]]) | List this page's unlinked references | **u**nlinked |
 				  | [`\yr`]([[lsg/Keymap/Backslash-yr]]), [`\ye`]([[lsg/Keymap/Backslash-ye]]) | Copy a reference to the block, or an embed | **y**ank, as Vim calls copying: **r**eference, **e**mbed |
 				  | [`\rt`]([[lsg/Keymap/Backslash-rt]]), [`\re`]([[lsg/Keymap/Backslash-re]]) | Replace the block reference under the cursor with the block's text, or with an embed | **r**eplace with **t**ext, **e**mbed |
@@ -65,6 +66,7 @@ see-also:: [[lsg/Ref/Command-Line]], [[lsg/Ref/Language-Server/Performance]], [[
 				  | `:Lsg journals` | Show today's journal and the ones before it, newest first, each with its linked references, in a read-only buffer |
 				  | `:Lsg page [name]` | Open or create a page by its name |
 				  | `:Lsg hierarchy` | Pick a page under this page |
+				  | `:Lsg favorites [toggle]` | Pick a favorite page, with a first row that adds or removes this page; `toggle` adds or removes it without the picker |
 				  | `:Lsg graph [journals]` | Pick a page linked to or from this page, as Logseq's Page graph draws them; `journals` adds the journals that link to it |
 				  | `:Lsg search [namespace]` | Search the text of this page and every page under it, or of the namespace you name |
 				  | `:Lsg unlinked` | List this page's unlinked references in the quickfix list |
