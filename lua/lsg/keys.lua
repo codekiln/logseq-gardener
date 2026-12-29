@@ -38,6 +38,10 @@ M.actions = {
   favorites = { "n", cmd("Lsg favorites"), "Favorites, and add or remove this page", "lsg.favorites" },
   favorite_toggle = { "n", cmd("Lsg favorites toggle"), "Add or remove this page in favorites", "lsg.toggleFavorite" },
   name = { "n", cmd("Lsg name"), "Copy page name", "lsg.namespace" },
+  -- The page's file outside Neovim. These read the buffer's file, so they need no server command.
+  path = { "n", cmd("Lsg path"), "Copy file path" },
+  open_file = { "n", cmd("Lsg open"), "Open file in its app" },
+  open_folder = { "n", cmd("Lsg open folder"), "Show file in its folder" },
   -- With a count, searches the namespace that many levels above the page. On a journal, searches
   -- its month, and with a count its year or every journal.
   search = {

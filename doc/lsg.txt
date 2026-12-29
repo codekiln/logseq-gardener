@@ -157,6 +157,15 @@ is the local leader.
 :Lsg name
 	Copy this page's full name, namespace included.
 
+                                                                   *:Lsg-path*
+:Lsg path
+	Copy the full path of this page's file.
+
+                                                                   *:Lsg-open*
+:Lsg open [folder]
+	Open this page's file in the app your system uses for it, or with
+	`folder` show the file in its folder.
+
                                                                    *:Lsg-move*
 :Lsg move [page]
 	Move the block, or each block of a range, with its children, to the
@@ -479,6 +488,25 @@ https://codekiln.github.io/logseq-gardener/lsg/Keymap/
 	Remember it: number.
 	Name in |lsg-option-keys|: `number_list`.
 
+                                               *lsg-\O* *lsg-keys.open_folder*
+\O
+	Shows the page's file in its folder, as Logseq's `mod+d mod+i` does:
+	Finder on macOS and File Explorer on Windows select the file, and
+	elsewhere your file manager opens the folder. In the journals view it
+	shows the journal under the cursor, or on a linked reference the page
+	that holds it. `:Lsg open folder` does the same.
+	Remember it: the bigger Open, the folder around the file.
+	Name in |lsg-option-keys|: `open_folder`.
+
+                                                 *lsg-\o* *lsg-keys.open_file*
+\o
+	Opens the page's file in the app your system uses for Markdown files,
+	as Logseq's `mod+d mod+a` does. In the journals view it opens the
+	journal under the cursor, or on a linked reference the page that holds
+	it. `:Lsg open` does the same.
+	Remember it: open.
+	Name in |lsg-option-keys|: `open_file`.
+
                                                *lsg-\P* *lsg-keys.page_beside*
 \P
 	Opens a page in the same namespace as the page you're on: it types
@@ -555,6 +583,15 @@ https://codekiln.github.io/logseq-gardener/lsg/Keymap/
 	block. `:Lsg embed` does the same.
 	Remember it: yank embed.
 	Name in |lsg-option-keys|: `embed`.
+
+                                                     *lsg-\yf* *lsg-keys.path*
+\yf
+	Copies the full path of the page's file, as Logseq's copy file path
+	command does. In the journals view it copies the path of the journal
+	under the cursor, or on a linked reference of the page that holds it.
+	`:Lsg path` does the same.
+	Remember it: yank file.
+	Name in |lsg-option-keys|: `path`.
 
                                                 *lsg-\yl* *lsg-keys.copy_link*
 \yl

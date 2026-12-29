@@ -90,6 +90,8 @@ see-also:: [[lsg/Ref/Command-Line]], [[lsg/Ref/Language-Server/Performance]], [[
 				  | `:Lsg preview` | Open this page in a browser, rendered as `lsg publish` renders it; see [[lsg/How-To/Preview-a-Page-in-a-Browser]] |
 				  | `:Lsg zoom [in,out]` | Show only the block under the cursor and its children, or step back out |
 				  | `:Lsg name` | Copy this page's full name, namespace included |
+				  | `:Lsg path` | Copy the full path of this page's file |
+				  | `:Lsg open [folder]` | Open this page's file in the app your system uses for it, or with `folder` show the file in its folder |
 				  | `:Lsg move [page]` | Move the block, or each block of a range, with its children, to the end of another page or a new one |
 				  | `:Lsg status` | Show the graph the server read and the server's version |
 				  | `:Lsg tutorial [lesson]` | Open the LazyVim Logseq book, or a lesson by its number, such as `:Lsg tutorial 05`; works in any buffer |

@@ -45,6 +45,12 @@ M.defaults = {
     embed = "<localleader>ye",
     -- p for page: copies the page's full name.
     name = "<localleader>yp",
+    -- f for file: copies the full path of the page's file.
+    path = "<localleader>yf",
+    -- o for open: the page's file in the app the system uses for it, as Logseq's `mod+d mod+a`.
+    -- O, the bigger open: the folder around the file, as Logseq's `mod+d mod+i`.
+    open_file = "<localleader>o",
+    open_folder = "<localleader>O",
     -- r: replace the block reference under the cursor, with the block's text or an embed.
     replace_text = "<localleader>rt",
     replace_embed = "<localleader>re",
