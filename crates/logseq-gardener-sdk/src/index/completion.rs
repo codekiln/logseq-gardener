@@ -26,6 +26,7 @@ use std::sync::{Arc, Mutex};
 use super::block_commands::block_command_candidates;
 use super::logbook::ClockTime;
 use super::planning_dates::{PLANNING_OPENERS, date_candidates};
+use super::query_filters::{filter_candidates, read_query};
 use super::{
     ASSETS_DIRECTORY, BlockIdWrite, GardenIndex, PageId, Replacement, SourceRange, id_line_edit,
     new_block_id,
@@ -71,6 +72,12 @@ pub enum CompletionKind {
     /// A `/` command such as `/today`, after a `/` that starts the text of a line or follows
     /// white space.
     SlashCommand,
+    /// A filter name such as `task`, typed right after a `(` inside `{{query`. With `close`,
+    /// a chosen name also writes the `)` that ends its clause.
+    QueryFilter { close: bool },
+    /// A value of the filter `filter`, in lower case, inside its parentheses in `{{query`,
+    /// after the values `args` the clause already writes.
+    QueryValue { filter: String, args: Vec<String> },
 }
 
 /// What is being typed at a cursor, and the source a chosen candidate replaces.
@@ -118,6 +125,10 @@ pub enum CandidateKind {
     BlockCommand,
     /// A `/` command, which writes text such as `{{query }}` or a link to today's journal.
     SlashCommand,
+    /// A query filter name, such as `task` in `{{query (task TODO)}}`.
+    QueryFilter,
+    /// A query filter's value that is not a page, such as `TODO` or `-7d`.
+    QueryValue,
 }
 
 /// A day named by its distance from today, as Logseq's `/today`, `/tomorrow` and
@@ -262,6 +273,7 @@ pub fn completion_context_with(
         .or_else(|| line.block_command())
         .or_else(|| line.asset())
         .or_else(|| line.bracket())
+        .or_else(|| line.query())
         .or_else(|| line.slash_command())
         .or_else(|| line.tag())
         .or_else(|| line.property(&text[..line_start]))
@@ -431,6 +443,32 @@ impl Line<'_> {
         Some(self.context(kind, &self.before[at + 2..], tail))
     }
 
+    /// A filter name or a filter's value inside a `{{query` open on the line, as
+    /// [`read_query`] reads it. The replaced range holds the rest of the word after the
+    /// cursor.
+    fn query(&self) -> Option<CompletionContext> {
+        let (kind, typed) = read_query(self.before)?;
+        // A word that starts with `/` is a `/` command.
+        if typed.starts_with('/') {
+            return None;
+        }
+        let tail = self
+            .after
+            .find(|c: char| !super::query_filters::word_char(c))
+            .unwrap_or(self.after.len());
+        let kind = match kind {
+            CompletionKind::QueryFilter { .. } => {
+                // A `)` is written when nothing but the end of the query follows the word.
+                let rest = &self.after[tail..];
+                CompletionKind::QueryFilter {
+                    close: rest.is_empty() || rest.starts_with("}}"),
+                }
+            }
+            other => other,
+        };
+        Some(self.context(kind, typed, tail))
+    }
+
     /// A `#` that starts a tag, and the text after it.
     fn tag(&self) -> Option<CompletionContext> {
         let at = self.before.rfind('#')?;
@@ -547,9 +585,9 @@ fn property_line_follows(above: &str) -> bool {
 #[derive(Debug, Clone)]
 pub(super) struct Name {
     kind: CandidateKind,
-    name: String,
+    pub(super) name: String,
     /// The name in lower case, which tells names apart.
-    lower: String,
+    pub(super) lower: String,
     page: Option<String>,
 }
 
@@ -560,7 +598,7 @@ pub(super) struct Name {
 /// instead of building it again.
 #[derive(Debug, Default)]
 pub(super) struct PageNames {
-    names: Vec<Name>,
+    pub(super) names: Vec<Name>,
     search: PageSearch,
     /// Each name's place in `names`, by the name in lower case.
     places: HashMap<String, usize>,
@@ -672,6 +710,17 @@ impl GardenIndex {
             CompletionKind::BlockCommand { indent } => {
                 (block_command_candidates(&context.typed, indent), false)
             }
+            CompletionKind::QueryFilter { close } => {
+                (filter_candidates(&context.typed, *close), false)
+            }
+            CompletionKind::QueryValue { filter, args } => self.query_value_candidates(
+                path.map(|path| (path, &context.replace)),
+                today,
+                context,
+                filter,
+                args,
+                limit,
+            ),
             CompletionKind::SlashCommand => (
                 self.slash_command_candidates(
                     &context.typed,
@@ -873,7 +922,7 @@ impl GardenIndex {
     /// journal the typed text names by date or by day. `typed_at` is the document and range
     /// of the name being typed, whose own spelling is left out unless something else writes
     /// it, and whose page Logseq leaves out of the menu.
-    fn page_candidates(
+    pub(super) fn page_candidates(
         &self,
         typed_at: Option<(&Path, &SourceRange)>,
         context: &CompletionContext,
@@ -1173,7 +1222,7 @@ impl GardenIndex {
     }
 
     /// The property keys the garden writes, without the hidden ones.
-    fn key_candidates(&self, typed: &str) -> Vec<Candidate> {
+    pub(super) fn key_candidates(&self, typed: &str) -> Vec<Candidate> {
         let query = typed.to_lowercase();
         let hidden = &self.settings.hidden_properties;
         let keys = self.property_keys().filter(|(key, count)| {
@@ -1223,7 +1272,7 @@ impl GardenIndex {
 }
 
 /// The entries Logseq's value menu lists for one written value of a list key.
-fn list_entries(value: &str) -> Vec<String> {
+pub(super) fn list_entries(value: &str) -> Vec<String> {
     let value = value.trim();
     let names = linkable_property_names(value);
     if names.len() <= 1 {
@@ -1251,7 +1300,7 @@ fn list_entries(value: &str) -> Vec<String> {
 /// query and each text with `search-normalize`, scores them, drops zeros and sorts by score,
 /// the highest first. Its sort is stable, so equal scores stay in sorted order. Logseq sorts
 /// strings and keywords by UTF-16 code unit.
-fn counted<'a>(
+pub(super) fn counted<'a>(
     texts: impl Iterator<Item = (&'a str, usize)>,
     typed: &str,
     kind: CandidateKind,
@@ -2253,5 +2302,75 @@ mod tests {
         assert_eq!(found.candidates.len(), 5);
         assert!(found.partial);
         assert!(!index.completions(&keys, 100).partial);
+    }
+
+    #[test]
+    fn completes_query_filters_and_their_values() {
+        let (_garden, index) = garden(&[]);
+        let found = complete(&index, "- {{query (|}}");
+        assert_eq!(labels(&found)[..3], ["property", "task", "priority"]);
+        assert_eq!(candidate(&found, "task").kind, CandidateKind::QueryFilter);
+        let found = complete(&index, "- {{query (ta|)}}");
+        assert_eq!(candidate(&found, "task").insert, "task ");
+
+        // A property key, then its values.
+        let found = complete(&index, "- {{query (property ty|}}");
+        assert_eq!(candidate(&found, "type").insert, "type");
+        let found = complete(&index, "- {{query (property type |}}");
+        assert_eq!(labels(&found), ["Category", "preserve", "recipe"]);
+        let (_quoted, index_quoted) = garden(&[("pages/Club.md", "type:: book club\n\n- Hi\n")]);
+        let found = complete(&index_quoted, "- {{query (page-property type boo|}}");
+        assert_eq!(labels(&found), ["\"book club\""]);
+        let found = complete(&index, "- {{query (sort-by type |}}");
+        assert_eq!(labels(&found), ["asc", "desc"]);
+
+        // Pages, namespace parents and tags, each written as a link.
+        let found = complete(&index, "- {{query (page multi|}}");
+        assert_eq!(candidate(&found, "multi word").insert, "[[multi word]]");
+        let found = complete(&index, "- {{query (namespace |}}");
+        assert_eq!(labels(&found), ["Fruit", "Tools", "Tools/Editor"]);
+        assert_eq!(candidate(&found, "Fruit").insert, "[[Fruit]]");
+        let found = complete(&index, "- {{query (page-tags sweet |}}");
+        assert_eq!(labels(&found), ["Fruit"]);
+        assert_eq!(candidate(&found, "Fruit").insert, "[[Fruit]]");
+
+        // Days, samples and operators.
+        let found = complete(&index, "- {{query (between -7d tod|}}");
+        assert_eq!(labels(&found)[0], "today");
+        let found = complete(&index, "- {{query (between created-at |}}");
+        assert!(labels(&found).contains(&"now"));
+        assert!(labels(&found).contains(&"today"));
+        let found = complete(&index, "- {{query (between -7d today |}}");
+        assert!(found.candidates.is_empty());
+        let found = complete(&index, "- {{query (sample 1|}}");
+        assert_eq!(labels(&found)[..3], ["1", "10", "11"]);
+        assert!(
+            complete(&index, "- {{query (and ta|}}")
+                .candidates
+                .is_empty()
+        );
+        assert_eq!(at("- {{query (task TODO)}} (ta|"), None);
+        assert_eq!(
+            at("- {{query (and /|").map(|context| context.kind),
+            Some(CompletionKind::SlashCommand)
+        );
+
+        // A property's values as Logseq lists them: each named page on its own.
+        let (_tagged, index_tagged) = garden(&[(
+            "pages/Shelf.md",
+            "genre:: #fiction
+shelf:: [[Top]], [[Low shelf]]
+
+- Hi
+  tags:: blocktag
+",
+        )]);
+        let found = complete(&index_tagged, "- {{query (property genre |}}");
+        assert_eq!(labels(&found), ["fiction"]);
+        let found = complete(&index_tagged, "- {{query (property shelf |}}");
+        assert_eq!(labels(&found), ["\"Low shelf\"", "Top"]);
+        // A block's `tags::` is not a page tag.
+        let found = complete(&index_tagged, "- {{query (page-tags |}}");
+        assert_eq!(labels(&found), ["Fruit", "sweet"]);
     }
 }

@@ -665,6 +665,41 @@ fn an_angle_bracket_where_a_line_starts_offers_logseqs_block_commands() {
 }
 
 #[test]
+fn a_parenthesis_in_a_query_offers_its_filters_and_their_values() {
+    let garden = Garden::copy();
+    let mut buffer = Buffer::open(&garden, Options::default());
+    let (answer, _) = buffer.complete("- {{query (|}}");
+    assert_eq!(labels(&answer)[..3], ["property", "task", "priority"]);
+    let task = item(&answer, "task");
+    assert_eq!(task["kind"], 14);
+    assert_eq!(task["detail"], "(task TODO DOING)");
+    assert_eq!(
+        task["documentation"]["value"],
+        "`(task TODO DOING)`\n\nBlocks whose task marker is one of these."
+    );
+    assert_eq!(
+        buffer.accept("- {{query (and (task TODO) (ta|)}}", "task"),
+        "- {{query (and (task TODO) (task )}}"
+    );
+    let (answer, _) = buffer.complete("- {{query (task TODO d|}}");
+    assert_eq!(item(&answer, "DONE")["kind"], 12);
+    assert!(!labels(&answer).contains(&"TODO"));
+    assert_eq!(buffer.client.shutdown().code(), Some(0));
+
+    // A client that takes snippets gets the cursor before the closing parenthesis.
+    let options = Options {
+        snippets: true,
+        ..Options::default()
+    };
+    let mut buffer = Buffer::open(&garden, options);
+    let (answer, _) = buffer.complete("- {{query (ta|}}");
+    let task = item(&answer, "task");
+    assert_eq!(task["insertTextFormat"], 2);
+    assert_eq!(task["textEdit"]["newText"], "task $0)");
+    assert_eq!(buffer.client.shutdown().code(), Some(0));
+}
+
+#[test]
 fn a_slash_after_white_space_offers_logseqs_slash_commands() {
     let garden = Garden::copy();
     let mut buffer = Buffer::open(&garden, Options::default());

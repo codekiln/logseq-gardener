@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.225](https://github.com/codekiln/logseq-gardener/compare/v0.0.224...v0.0.225) - 2026-12-29
+
+- Added completion of query filters, such as `task`, `property` and `between`, and their values inside `{{query (`, as Logseq's query builder lists them (#1821)
+- Fixed a line with a page link breaking early in LazyVim, or getting an empty row under it, since `<Space>u[` arrived (#1811)
+
+## [0.0.224](https://github.com/codekiln/logseq-gardener/compare/v0.0.223...v0.0.224) - 2026-12-29
+
+- Added `\~` and `:Lsg home` to open the page `:default-home` names in `logseq/config.edn`, or the Journals view, with its `:sidebar` pages in a column on the right, as Logseq's `g h` does (#1798)
+- Added `h` to the garden's start screen and `start_screen = "home"` to open the home page when Neovim starts in a graph (#1798)
+- Added `\o` and `:Lsg open` to open the page's file in the app your system uses for it, as Logseq's `mod+d mod+a` does (#1804)
+- Added `\O` and `:Lsg open folder` to show the page's file in its folder, as Logseq's `mod+d mod+i` does (#1804)
+- Added `\yf` and `:Lsg path` to copy the full path of the page's file (#1804)
+
 ## [0.0.223](https://github.com/codekiln/logseq-gardener/compare/v0.0.222...v0.0.223) - 2026-12-29
 
 - Fixed a page opening with its `collapsed:: true` blocks unfolded when you open a picker, such as `<Space>sk` or `\p`, while the page is still loading (#1803)

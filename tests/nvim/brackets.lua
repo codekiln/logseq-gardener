@@ -47,10 +47,15 @@ local function screen_line(lnum)
   return vim.trim(table.concat(cells))
 end
 
--- The links the plugin finds: not a tag, the target of a Markdown link or a link in code.
-local links = {}
-for _, link in ipairs(brackets.links(page)) do
+-- The links the plugin finds: not a tag, the target of a Markdown link or a link in code. Tags
+-- come second.
+local links, tags = {}, {}
+local found, found_tags = brackets.links(page)
+for _, link in ipairs(found) do
   links[#links + 1] = { link.row + 1, link.open, link.close }
+end
+for _, tag in ipairs(found_tags) do
+  tags[#tags + 1] = { tag.row + 1, tag.open, tag.close }
 end
 local want = {
   { 1, 7, 17 }, { 6, 13, 20 }, { 8, 25, 38 }, { 11, 11, 23 }, { 12, 17, 32 }, { 12, 45, 57 }, { 14, 3, 17 },
@@ -58,33 +63,52 @@ local want = {
 if not vim.deep_equal(links, want) then
   fail("the links are " .. vim.inspect(links) .. ", expected " .. vim.inspect(want))
 end
-local nested = brackets.links({ "- [[a [[b]] c]] and ``x [[y]]`` and #[[t]] and [[z", "```", "[[w]]", "```" })
+if not vim.deep_equal(tags, { { 3, 14, 26 } }) then
+  fail("the tags are " .. vim.inspect(tags))
+end
+local nested, nested_tags =
+  brackets.links({ "- [[a [[b]] c]] and ``x [[y]]`` and #[[t]] and [[z", "```", "[[w]]", "```" })
 if not vim.deep_equal(nested, { { row = 0, open = 2, close = 13 } }) then
   fail("in the nested link line the links are " .. vim.inspect(nested))
 end
-say("the plugin finds each page link, and leaves out tags, Markdown link targets and code")
+if not vim.deep_equal(nested_tags, { { row = 0, open = 37, close = 40 } }) then
+  fail("in the nested link line the tags are " .. vim.inspect(nested_tags))
+end
+say("the plugin finds each page link and tag, and leaves out Markdown link targets and code")
+
+-- A tag's brackets are hidden whatever the setting, so `#[[multi word]]` shows as `#multi word`,
+-- as in Logseq.
+local tag_marks = { { 3, 14, 16 }, { 3, 26, 28 } }
 
 
 -- Shown by default, as in Logseq, with the key in the Logseq graph buffer.
+vim.api.nvim_win_set_cursor(0, { 6, 0 })
+if not screen_line(3):find("Apple cake #multi word #sweet", 1, true) then
+  fail("with the defaults the screen shows line 3 as " .. screen_line(3))
+end
 vim.api.nvim_win_set_cursor(0, { 3, 0 })
-if #concealed() ~= 0 or not screen_line(6):find("Peel four [[Malus]] from", 1, true) then
+if not vim.deep_equal(concealed(), tag_marks) or not screen_line(6):find("Peel four [[Malus]] from", 1, true) then
   fail("with the defaults the screen shows line 6 as " .. screen_line(6) .. " and hides " .. vim.inspect(concealed()))
 end
 local map = vim.fn.maparg(vim.keycode("<leader>u["), "n", false, true)
 if map.buffer ~= 1 or map.desc ~= "Toggle Brackets Around Page Links" then
   fail("<leader>u[ is " .. vim.inspect(map))
 end
-say("the brackets show by default, Tree-sitter's hidden ones included, and <leader>u[ is set")
+say("the brackets show by default, Tree-sitter's hidden ones included, a tag shows without them, and <leader>u[ is set")
 
 vim.api.nvim_feedkeys(vim.keycode("<leader>u["), "mx", false)
 if require("lsg").config.show_brackets ~= false then
   fail("<leader>u[ did not hide the brackets")
 end
-local marks = {}
+local marks = vim.deepcopy(tag_marks)
 for _, link in ipairs(want) do
   marks[#marks + 1] = { link[1], link[2], link[2] + 2 }
   marks[#marks + 1] = { link[1], link[3], link[3] + 2 }
 end
+-- In the order Neovim lists the marks: by line, then by column.
+table.sort(marks, function(a, b)
+  return a[1] < b[1] or (a[1] == b[1] and a[2] < b[2])
+end)
 if not vim.deep_equal(concealed(), marks) then
   fail("hidden brackets are " .. vim.inspect(concealed()) .. ", expected " .. vim.inspect(marks))
 end
@@ -114,7 +138,7 @@ say("a new link hides its brackets as it is written")
 
 -- Shown again: the brackets come back, and the file never changed.
 vim.api.nvim_feedkeys(vim.keycode("<leader>u["), "mx", false)
-if #concealed() ~= 0 or require("lsg").config.show_brackets ~= true then
+if not vim.deep_equal(concealed(), tag_marks) or require("lsg").config.show_brackets ~= true then
   fail("a second <leader>u[ left brackets hidden: " .. vim.inspect(concealed()))
 end
 if not vim.deep_equal(vim.api.nvim_buf_get_lines(buf, 0, -1, false), page) then
@@ -133,7 +157,7 @@ if not vim.deep_equal(concealed(), marks) then
   fail("with :ui/show-brackets? false, hidden brackets are " .. vim.inspect(concealed()))
 end
 vim.api.nvim_feedkeys(vim.keycode("<leader>u["), "mx", false)
-if #concealed() ~= 0 then
+if not vim.deep_equal(concealed(), tag_marks) then
   fail("<leader>u[ did not show the brackets the config hides")
 end
 say(":ui/show-brackets? false in config.edn hides the brackets, and <leader>u[ shows them")

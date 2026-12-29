@@ -9,7 +9,8 @@
 //! A block command such as `<query` writes its block as a snippet with the cursor inside,
 //! when the client takes snippets. A `/` command that changes the block, such as `/TODO`,
 //! removes the typed command and edits the block's first line with `additionalTextEdits`.
-//! A block's item carries every line of the block as its documentation.
+//! A block's item carries every line of the block as its documentation. Inside `{{query (`,
+//! a filter name's item carries an example as its detail and its meaning as documentation.
 
 use logseq_gardener_sdk::index::{Candidate, CandidateKind, LineIndex, completion_context_with};
 use lsp_types::{
@@ -165,6 +166,13 @@ fn item(
                 .find(|line| !line.is_empty())
                 .map(str::to_owned)
         }
+        // A query filter's example, such as `(task TODO DOING)`, the first line of its
+        // documentation.
+        (CandidateKind::QueryFilter, ..) => candidate
+            .block_text
+            .as_deref()
+            .and_then(|text| text.lines().next())
+            .map(|line| line.trim_matches('`').to_owned()),
         _ if candidate.day.is_some() => candidate.day.map(|day| day.word().to_owned()),
         (CandidateKind::Alias, Some(page), _) => Some(format!("alias of {page}")),
         (_, Some(page), _) => Some(page.clone()),
@@ -201,7 +209,8 @@ fn item(
             CandidateKind::Alias => CompletionItemKind::REFERENCE,
             CandidateKind::Block => CompletionItemKind::TEXT,
             CandidateKind::PropertyKey => CompletionItemKind::PROPERTY,
-            CandidateKind::PropertyValue => CompletionItemKind::VALUE,
+            CandidateKind::PropertyValue | CandidateKind::QueryValue => CompletionItemKind::VALUE,
+            CandidateKind::QueryFilter => CompletionItemKind::KEYWORD,
             CandidateKind::BlockCommand | CandidateKind::SlashCommand => {
                 CompletionItemKind::SNIPPET
             }
