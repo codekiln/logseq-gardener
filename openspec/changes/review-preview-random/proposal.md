@@ -26,7 +26,7 @@ None.
 - `crates/logseq-gardener-sdk/src/card_schedule.rs` and `src/index/card_decks.rs`: the reset values and the deck's every card.
 - `crates/logseq-gardener-lsp/src/features/cards.rs` and `commands.rs`: `all` and `lsg.resetCard`. An older plugin sends no `all` and gets the due cards as before. A newer plugin talking to an older server gets the due cards in preview and a message that Reset needs a newer `lsg`.
 - `lua/lsg/cards.lua`: the keys and the two modes.
-- Docs: the Flashcards audit page, lesson 09, `lsg/How-To/Review-Flashcards-in-Neovim`, `doc/lsg.txt` and the docs journal.
+- Docs: the Flashcards audit page, lesson 09, `lsg/How-To/Review-Flashcards-in-Neovim`, the Neovim cheat sheet, the book's rehearsal and the docs journal.
 
 ## Citations
 

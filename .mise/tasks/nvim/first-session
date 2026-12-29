@@ -1195,9 +1195,10 @@ sleep 0.5
 grep -qF $'\t  card-repeats:: 0' "$journal" || fail "R left no card-repeats:: 0 in the journal"
 send P
 await "Flashcards: [[LazyVim]] · 1 due"
-send s
+await "makes a block a ..."
 await "s Show clozes"
 send s
+await "makes a block a task"
 await "r Remembered"
 send r
 await "Congrats, you've reviewed all the cards for this query, see you next time!"

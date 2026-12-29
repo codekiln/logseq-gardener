@@ -19,4 +19,4 @@
 
 - [x] 4.1 Update the Flashcards audit row, its Learn it link, and delete its gap row
 - [x] 4.2 Update lesson 09, checked against the Feedback Ledger and `book-style.md`
-- [x] 4.3 Update `lsg/How-To/Review-Flashcards-in-Neovim`, `doc/lsg.txt` and the docs journal
+- [x] 4.3 Update `lsg/How-To/Review-Flashcards-in-Neovim`, the Neovim cheat sheet and the docs journal

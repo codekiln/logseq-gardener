@@ -32,7 +32,11 @@ Alternatives: a `<leader>u` toggle, as LazyVim's display switches have, fits a s
 
 ### Shuffle once, keep the place
 
-Random mode shuffles the cards still to come, once, when it turns on, and puts them back in the deck's order when it turns off. The card on screen and the cards already passed stay where they are. Logseq's reshuffle on every redraw is a side effect of where it calls `shuffle`, and it can repeat or skip a card, which no reader would want; shuffling once gives the intended result, a pass through every card in a random order.
+Random mode shuffles the cards still to come, once, when it turns on, and puts them back in the deck's order when it turns off. The card on screen and the cards already passed stay where they are. Logseq's reshuffle on every redraw is a side effect of where it calls `shuffle`, so a card can come up twice or not at all. Shuffling once gives the intended result, a pass through every card in a random order.
+
+### Count the card on screen from 1
+
+In preview, Logseq's header shows how many cards came before the one on screen, so its first card reads `0/total` ([`srs.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/extensions/srs.cljs#L646-L652)). The Neovim title shows the place of the card on screen, `1/total` for the first, which a reader can match to the card without counting.
 
 ### Every card from the server, on request
 
