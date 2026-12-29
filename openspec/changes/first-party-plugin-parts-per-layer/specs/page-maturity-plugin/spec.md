@@ -2,7 +2,7 @@
 
 ### Requirement: Complete and explain stages in the editor
 
-When a garden turns on `page-maturity`, `lsg lsp` SHALL offer `seedling`, `budding` and `evergreen` as completion items for the value of `maturity::` in a page's first property block, after the server's own items for that value. Hover on a recognised `maturity::` value SHALL add a section that names the stage and gives the same description the published label gives. The server SHALL decide which values count as a stage with the rule the site part uses, so the editor and the site agree on every value. A `maturity::` property outside a page's first property block SHALL get no item and no section.
+When a garden turns on `page-maturity`, `lsg lsp` SHALL offer `seedling`, `budding` and `evergreen` as completion items for the value of `maturity::` in a page's first property block, after the server's own items for that value. Hover on a recognised `maturity::` value SHALL add a section that names the stage and repeats the description on the published label. The server SHALL decide which values count as a stage with the rule the site part uses, so the editor and the site agree on every value. A `maturity::` property outside a page's first property block SHALL get no item and no section.
 
 #### Scenario: Completion of a stage
 

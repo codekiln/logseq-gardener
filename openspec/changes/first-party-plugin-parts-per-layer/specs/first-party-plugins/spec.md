@@ -47,7 +47,7 @@ Each first-party plugin SHALL declare which parts it has: a site part, a server 
 #### Scenario: Part added after the server's results
 
 - **WHEN** a garden turns on `page-maturity` and the editor asks for hover on the value of `maturity:: seedling`
-- **THEN** the hover holds the plugin's section after any text the server gives for that position without the plugin
+- **THEN** the hover holds the plugin's section after any text the server returns for that position without the plugin
 
 ### Requirement: Tell the editor which plugins are on
 
