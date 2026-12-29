@@ -320,7 +320,13 @@ impl GardenIndex {
                 parse_simple(&found.text, today, formats)
                     .map_err(QueryFailure::from)
                     .map(|query| {
-                        self.evaluate_query(queries, path, found.range.start, &query, false, today)
+                        self.evaluate_query(
+                            queries,
+                            Some((path, found.range.start)),
+                            &query,
+                            false,
+                            today,
+                        )
                     }),
             );
         }
@@ -332,8 +338,7 @@ impl GardenIndex {
                 .and_then(|map| match &map.query {
                     AdvancedBody::Simple(query) => Ok(self.evaluate_query(
                         queries,
-                        path,
-                        found.range.start,
+                        Some((path, found.range.start)),
                         query,
                         !map.remove_block_children,
                         today,
@@ -347,7 +352,10 @@ impl GardenIndex {
     /// The pages a Datalog `:query` matches, after its `:result-transform`, in the order
     /// the transform leaves them. The rows stand in for a `:view`, which an editor cannot
     /// show.
-    fn datalog_matches(&self, map: &AdvancedQuery) -> Result<QueryMatches, QueryFailure> {
+    pub(super) fn datalog_matches(
+        &self,
+        map: &AdvancedQuery,
+    ) -> Result<QueryMatches, QueryFailure> {
         let map = AdvancedQuery {
             view: None,
             ..map.clone()
@@ -379,13 +387,12 @@ impl GardenIndex {
         ))
     }
 
-    /// What `query` matches. `start` is where the query starts in the document at `path`,
-    /// to find the query's own block.
-    fn evaluate_query(
+    /// What `query` matches. `place` is the document and offset where the query starts, to
+    /// find the query's own block; a query of no block, such as a default query, has none.
+    pub(super) fn evaluate_query(
         &self,
         queries: &mut QueryIndex,
-        path: &Path,
-        start: usize,
+        place: Option<(&Path, usize)>,
         query: &SimpleQuery,
         keep_children: bool,
         today: JournalDate,
@@ -412,22 +419,26 @@ impl GardenIndex {
             .filter_map(|document| Some((page_of(document.path()), document.journal?)))
             .collect();
         let graph = QueryGraph::new(index, &sources, &journals, &resolve, formats, today);
-        let own_block = index
-            .blocks_of(&page_of(path))
-            .into_iter()
-            .filter(|id| {
-                index
-                    .block(*id)
-                    .anchor
-                    .is_some_and(|anchor| anchor <= start)
-            })
-            .max_by_key(|id| index.block(*id).anchor);
+        let own_block = place.and_then(|(path, start)| {
+            index
+                .blocks_of(&page_of(path))
+                .into_iter()
+                .filter(|id| {
+                    index
+                        .block(*id)
+                        .anchor
+                        .is_some_and(|anchor| anchor <= start)
+                })
+                .max_by_key(|id| index.block(*id).anchor)
+        });
         let results = graph.evaluate(
             query,
             &EvaluateOptions {
                 own_block,
                 keep_children,
-                seed: seed(&format!("{}#{}", path.display(), start)),
+                seed: seed(&place.map_or_else(String::new, |(path, start)| {
+                    format!("{}#{}", path.display(), start)
+                })),
             },
         );
         match results {

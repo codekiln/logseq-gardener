@@ -49,6 +49,7 @@ mod highlights;
 mod hints;
 mod hover;
 mod journal_files;
+mod journal_queries;
 mod lines;
 mod logbook;
 mod namespace_files;
@@ -66,6 +67,7 @@ mod priorities;
 mod problems;
 mod queries;
 mod recent_journals;
+mod reference_blocks;
 mod reference_replacements;
 mod references;
 mod rename;
@@ -118,6 +120,7 @@ pub use hints::{BlockHint, HINT_CHARACTERS};
 pub use hover::{
     BlockSummary, PageSummary, SUMMARY_CHILD_ROWS, SUMMARY_HIERARCHY_ROWS, SUMMARY_LINES, Summary,
 };
+pub use journal_queries::{JournalQuery, QueryItem};
 pub use lines::{LineIndex, LinePosition};
 pub use logbook::{ClockSummary, ClockTime, SUMMARY_CLOCK_LINES};
 pub use namespace_files::{NamespaceFiles, NamespaceStart};
@@ -143,6 +146,7 @@ pub use queries::{
     QueryBlock, QueryFailure, QueryIndex, QueryMacro, QueryMatches, query_block_at, query_macro_at,
 };
 pub use recent_journals::{FIRST_JOURNALS, MORE_JOURNALS, RecentJournal, RecentJournals};
+pub use reference_blocks::{BREADCRUMB_ANCESTORS, ReferenceBlock, ReferenceLine};
 pub use reference_replacements::ReferenceReplacements;
 pub use references::{NamedBy, PageReference, Reference, Subject};
 pub use rename::{

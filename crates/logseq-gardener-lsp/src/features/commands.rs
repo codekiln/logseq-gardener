@@ -11,8 +11,8 @@
 //! or takes away their heading. `lsg.unlinkedReferences`
 //! answers with the blocks of other pages that name a page without linking it.
 //! `lsg.scheduledDeadlines` answers with the blocks scheduled or due in the coming days, as
-//! Logseq lists them on today's journal. `lsg.nowAndNext` answers with the tasks of the NOW
-//! and NEXT lists that Logseq's default queries show below today's journal.
+//! Logseq lists them on today's journal. `lsg.nowAndNext` answers with the results of the
+//! default queries that Logseq shows below today's journal, NOW and NEXT in a new graph.
 //! `lsg.recentJournals` answers with the journals of Logseq's Journals view, newest first,
 //! each with its text and its linked references.
 //! `lsg.blockReferences` answers with every reference and embed of a block, as its code lens
@@ -627,27 +627,30 @@ fn scheduled_deadlines(server: &mut Server, arguments: Vec<Value>) -> Answer<Opt
     Ok(Some(json!(items)))
 }
 
-/// The NOW list and then the NEXT list that Logseq's default queries show below the journal
-/// of a day. The argument is as [`scheduled_deadlines`] takes it. Each item holds the `uri`
-/// of the block's file, the `range` of its first line from the bullet, and a `text`: the
-/// list's name, a colon and a space, then the first line after the bullet.
+/// The results of the journal default queries that Logseq shows below the journal of a day,
+/// query after query in config order: Logseq's NOW and NEXT for a new graph. The argument is
+/// as [`scheduled_deadlines`] takes it. Each block or page a query matches gives an item with
+/// the `uri` of its file, a `range`, a block's first line from the bullet or the start of a
+/// page's file, and a `text`: the query's title, a colon and a space, then the block's first
+/// line after the bullet or the page's title. A query `lsg` can't run gives one item with
+/// only a `text` that says why.
 fn now_and_next(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>> {
     let today = day_argument(NOW_AND_NEXT, &arguments)?;
+    let found = server.index.journal_queries(&mut server.queries, today);
     let server = &*server;
-    let items: Vec<Value> = server
-        .index
-        .now_and_next(today)
-        .into_iter()
-        .filter_map(|task| {
-            let place = location(
-                server,
-                task.path,
-                SourceRange::new(task.start, task.line_end),
-            )?;
-            let text = format!("{}: {}", task.list.name(), task.title);
-            Some(json!({"uri": place.uri, "range": place.range, "text": text}))
-        })
-        .collect();
+    let mut items = Vec::new();
+    for query in found {
+        match query.outcome {
+            Ok(matches) => items.extend(matches.into_iter().filter_map(|item| {
+                let place = location(server, &item.path, item.range)?;
+                let text = format!("{}: {}", query.title, item.text);
+                Some(json!({"uri": place.uri, "range": place.range, "text": text}))
+            })),
+            Err(reason) => items.push(json!({
+                "text": format!("{}: lsg can't run this query yet: {reason}", query.title)
+            })),
+        }
+    }
     Ok(Some(json!(items)))
 }
 
@@ -676,10 +679,13 @@ fn count_argument(command: &str, arguments: &[Value], key: &str, default: usize)
 ///
 /// The answer's `journals` each hold the journal's `date` written `yyyy-MM-dd`, its `title`,
 /// the `uri` of its file or of the file Logseq would create, whether the file `exists`, its
-/// `text`, and its `references`: each line of another file that names the journal, once, as
-/// a `uri`, the `range` of the first name on the line, the `page` title of that file and the
-/// `text` of the line. `more` says whether
-/// older journals follow.
+/// `text`, and its `references`: each block of another file that names the journal, once, as
+/// Logseq's linked references show it. A reference has the `uri` of its file, the `range` of
+/// the first name in the block, the `page` title of that file, the `text` of the block's first
+/// line, the `breadcrumb` of its nearest ancestors as `line` and `text`, whether
+/// `more_ancestors` come before them, and its `lines` and those of its shown children, each a
+/// `line` of the file, a `depth`, whether it starts a block (`bullet`), its `text`, and whether
+/// it stands for `more` lines left out. `more` says whether older journals follow.
 fn recent_journals(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>> {
     let today = day_argument(RECENT_JOURNALS, &arguments)?;
     let skip = count_argument(RECENT_JOURNALS, &arguments, "skip", 0)?;
@@ -697,31 +703,38 @@ fn recent_journals(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<
         .journals
         .iter()
         .map(|journal| {
-            // A line that names the day more than once shows once, as Logseq shows its block once.
-            let mut lines_seen = std::collections::HashSet::new();
             let references: Vec<Value> = journal
-                .references
+                .blocks
                 .iter()
-                .filter_map(|reference| {
-                    let document = server.index.document(&reference.path)?;
-                    let place = location(server, &reference.path, reference.range)?;
-                    let source = document.source();
-                    let start = source[..reference.range.start]
-                        .rfind('\n')
-                        .map_or(0, |n| n + 1);
-                    let end = source[reference.range.start..]
-                        .find('\n')
-                        .map_or(source.len(), |n| reference.range.start + n);
-                    if !lines_seen.insert((&reference.path, start)) {
-                        return None;
-                    }
-                    let line = source[start..end].trim();
-                    let text = line.strip_prefix("- ").unwrap_or(line);
+                .filter_map(|block| {
+                    let document = server.index.document(&block.path)?;
+                    let place = location(server, &block.path, block.reference.range)?;
+                    let breadcrumb: Vec<Value> = block
+                        .breadcrumb
+                        .iter()
+                        .map(|(line, text)| json!({"line": line, "text": text}))
+                        .collect();
+                    let lines: Vec<Value> = block
+                        .lines
+                        .iter()
+                        .map(|line| {
+                            json!({
+                                "line": line.line,
+                                "depth": line.depth,
+                                "bullet": line.bullet,
+                                "text": line.text,
+                                "more": line.more,
+                            })
+                        })
+                        .collect();
                     Some(json!({
                         "uri": place.uri,
                         "range": place.range,
                         "page": document.title,
-                        "text": text,
+                        "text": block.lines.first().map_or("", |line| line.text.as_str()),
+                        "breadcrumb": breadcrumb,
+                        "more_ancestors": block.more_ancestors,
+                        "lines": lines,
                     }))
                 })
                 .collect();
