@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.209](https://github.com/codekiln/logseq-gardener/compare/v0.0.208...v0.0.209) - 2026-12-29
+
+### Fixed
+
+- *(docs)* catch a journal entry that a merge copied (#1708)
+
 ## [0.0.208](https://github.com/codekiln/logseq-gardener/compare/v0.0.207...v0.0.208) - 2026-12-29
 
 - Added `<leader>uW` and the `block_gaps` setting to draw an empty line between Logseq blocks, as Logseq's own view spaces them, without changing the file; Zen can turn it on with `toggles = { lsg_block_gaps = true }` (#1713)
