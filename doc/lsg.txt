@@ -914,10 +914,10 @@ show_brackets
 	`:ui/show-brackets?` in its `logseq/config.edn`, as Logseq does: the
 	brackets show unless the graph sets it to `false`. Hidden brackets
 	still show on the line under the cursor, so you edit a link as
-	written, and the file doesn't change. With render-markdown.nvim, the
-	plugin has render-markdown draw a page link as Logseq does, without
-	its link icon. `<Space>u[`, `[` for the brackets, hides and shows
-	them.
+	written, and the file doesn't change. A tag such as `#[[multi word]]`
+	shows as `#multi word`, as in Logseq. With render-markdown.nvim, page
+	links show as written, without render-markdown's link icon.
+	`<Space>u[`, `[` for the brackets, hides and shows them.
 
                                                      *lsg-option-start_screen*
 start_screen
