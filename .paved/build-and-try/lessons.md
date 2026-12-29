@@ -8,6 +8,14 @@ Each entry records what an agent ran into while building or trying `lsg`, newest
 - **Cause:** The task runs the script with `-c "lua dofile(…)"` followed by `-c "qa!"`. Neovim quits as soon as the script returns, before any timer fires, and exits 0, so the check never ran.
 - **Paved way:** Make a `--lua` script finish its work before it returns: wait with `vim.wait(timeout, condition)`, which runs timers and language-server replies while it waits, and fail with `assert` or `error`, which the task turns into exit 1. Ask the server through `client:request_sync` rather than reading a menu that keys draw. Print what you checked to stderr, so a pass shows evidence.
 - **Link:** [PR #1674 · fix(lsp): spell a page without a file as Logseq keeps it](https://github.com/codekiln/logseq-gardener/pull/1674)
+||||||| f31d1ad5
+
+## 2026-12-28 Typing in LazyVim lagged on a large graph while lsg lsp answered in a few milliseconds
+
+- **Symptom:** On logseq-encode-garden, completion after `[[AI/` reached Neovim about 70 ms after each key, while `mise run lsp:typing` timed the server's answer at under 6 ms. Answering cancelled requests sooner in the server changed nothing.
+- **Cause:** Neovim's own main loop was busy. The plugin's `garden_root` listed every file in `pages/` each time blink.cmp asked whether a source was on, several times per keystroke.
+- **Paved way:** When typing lags in `mise run nvim:try`, profile Neovim before you change the server: run `:lua require('jit.p').start('Fl12', '<file>')`, type, then `:lua require('jit.p').stop()`. The report names the Lua functions that held the main loop and who called them.
+- **Link:** [Issue #1294 · Letters typed after `[[AI/` don't appear while the `[[` menu is open on a large garden](https://github.com/codekiln/logseq-gardener/issues/1294)
 
 ## 2026-12-27 nvim:first-session stopped at a different step on each run while the computer was busy
 

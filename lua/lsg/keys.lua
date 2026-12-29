@@ -44,6 +44,8 @@ M.actions = {
     "lsg.namespaceFiles",
   },
   unlinked = { "n", cmd("Lsg unlinked"), "Unlinked references", "lsg.unlinkedReferences" },
+  scheduled = { "n", cmd("Lsg scheduled"), "Scheduled and deadline", "lsg.scheduledDeadlines" },
+  now_next = { "n", cmd("Lsg now"), "NOW and NEXT", "lsg.nowAndNext" },
   -- In visual mode, one reference or embed for each selected block.
   ref = { { "n", "x" }, ":Lsg ref<cr>", "Copy block reference", "lsg.blockReference" },
   embed = { { "n", "x" }, ":Lsg embed<cr>", "Copy block embed", "lsg.blockReference" },
@@ -137,6 +139,22 @@ M.actions = {
   -- Writes a Markdown link from the selection, as Logseq's `mod+l` does. `:` adds the `'<,'>`.
   link_selection = { "x", ":Lsg link<cr>", "Link the selection" },
   link_split = { "n", cmd("Lsg split"), "Open link in a split beside" },
+  -- Vim's visual `p` and `P`, which write a link when Logseq's paste would and otherwise run the
+  -- key's own mapping, such as yanky.nvim's.
+  paste = {
+    "x",
+    function()
+      require("lsg.link").put("p")
+    end,
+    "Put (a URL over text makes a link)",
+  },
+  paste_before = {
+    "x",
+    function()
+      require("lsg.link").put("P")
+    end,
+    "Put without yanking (a URL over text makes a link)",
+  },
   -- The `<LeftMouse>` first puts the cursor where the Shift-click landed, in place of Neovim's own
   -- Shift-click, which extends a selection.
   link_shift_click = {
@@ -149,6 +167,15 @@ M.actions = {
   cards = { "n", cmd("Lsg cards"), "Review flashcards", "lsg.cardDecks" },
   -- `lsg preview` serves the page, so the key needs no server command.
   preview = { "n", cmd("Lsg preview"), "View page in browser" },
+  -- m: move. Types `:Lsg move ` so the page name completes, as the `page` key does.
+  move = {
+    { "n", "x" },
+    function()
+      require("lsg.commands").move_key()
+    end,
+    "Move block to page",
+    "lsg.moveBlocks",
+  },
   zoom_in = { "n", cmd("Lsg zoom"), "Zoom into block" },
   zoom_out = { "n", cmd("Lsg zoom out"), "Zoom out of block" },
 }

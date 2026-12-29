@@ -63,6 +63,19 @@ await() {
   done
   fail "the screen never showed: $1"
 }
+# Wait up to 20 seconds for a notification that says `text`. snacks.nvim draws notifications with
+# `winblend` 5, so each space shows the text behind it at 5 percent: a person sees only the
+# notification, but tmux's capture holds the character behind each space. Each space in `text`
+# matches any character on the screen.
+await_notice() {
+  local pattern
+  pattern=$(printf '%s' "$1" | sed -e 's/[][\.*^$+?(){}|/]/\\&/g' -e 's/ /./g')
+  for _ in $(seq 1 100); do
+    if grep -qE -- "$pattern" <<<"$(screen)"; then echo "notification says: $1"; return 0; fi
+    sleep 0.2
+  done
+  fail "no notification said: $1"
+}
 # Wait up to 20 seconds for Neovim's current buffer to be the file named `name`, with the
 # plugin's keys set in it. The tab bar lists every open buffer, so the screen alone can't say
 # which page the cursor is on. The plugin sets its keys when lsg lsp attaches to the buffer, a
@@ -210,7 +223,8 @@ send g d
 on_page "Foods___Fruits___Cherry.md"
 sleep 2
 type_text '\u'
-await "03-See-What-Links-Here.md|"
+# Each line starts with the lesson's page name, as lesson 3 says.
+await "03-See-What-Links-Here|"
 # Step 3 says the list has two lines, one for each plain-text mention in the lesson.
 await "This one has the name"
 [ "$(nvim --server "$nvim_sock" --remote-expr 'len(getqflist())')" = 2 ] \
@@ -284,15 +298,15 @@ type_text '\/'
 # The picker's title is cut short at the left, so wait for its match count, 0/0, which shows before any text is typed.
 await "0/0"
 type_text 'Ctrl-o'
-await "Keymap-and-a-Fold.md:"
-grep -qF "Links-Here.md:" <<<"$(screen)" && fail "\\/ on lesson 04 matched lesson 03, outside its namespace"
+await "Keymap-and-a-Fold:"
+grep -qF "Links-Here:" <<<"$(screen)" && fail "\\/ on lesson 04 matched lesson 03, outside its namespace"
 send Escape; sleep 0.5; send Escape; sleep 0.5
 # Start from the top line, which doesn't mention Ctrl-o, so the check below shows that Enter moved the cursor.
 send g g; sleep 0.3
 type_text '1\/'
 await "0/0"
 type_text 'Ctrl-o'
-await "Links-Here.md:"
+await "Links-Here:"
 send Enter
 # The picker lists its rows in the order the search finds them, so the first row can be a line of
 # lesson 04 itself. Either way the cursor lands on a line that mentions Ctrl-o.
@@ -756,7 +770,9 @@ sleep 0.5
 type_text 'p'
 sleep 1
 on_line "- {{embed (($id))}}"
-await "{{embed (($id))}} Plan"
+# The embedded plan and its next step from lesson 06 show under the embed, in the frame lesson 07 draws.
+await "┃ • Plan the next step for [[lsg]]"
+await "┃   • Read [[lsg/How-To/Install-with-mise]] first"
 shot 07-5-embed
 # G was a jump too, so \jj comes back to the journal in one keymap where Ctrl-o would take two.
 type_text '\jj'
@@ -771,18 +787,9 @@ send Escape
 sleep 0.3
 # Step 6 first presses \i while the clipboard still holds the embed copied in step 5, and waits
 # for the warning the lesson quotes. Then the script puts sketch.png on the clipboard, as a
-# screenshot would, and presses \i again. In some runs the warning never reaches the screen of
-# this tmux session, though snacks.nvim's notifier records it, so the script reads the notifier's
-# history. Issue #1548 tracks the warning that doesn't show.
-notified() { expr 'luaeval("tostring(vim.tbl_contains(vim.tbl_map(function(n) return n.msg end, require(\"snacks\").notifier.get_history()), _A))", "'"$1"'")'; }
+# screenshot would, and presses \i again.
 type_text '\i'
-seen=
-for _ in $(seq 1 50); do
-  [ "$(notified "The clipboard holds no image.")" = true ] && { seen=1; break; }
-  sleep 0.2
-done
-[ -n "$seen" ] || fail "\\i didn't warn: The clipboard holds no image."
-echo "notified: The clipboard holds no image."
+await_notice "The clipboard holds no image."
 LSG_CLIPBOARD_DIR="$clipboard" "$root/scripts/clipboard-stand-in/screenshot" "$work/sketch.png"
 type_text '\i'
 on_line "- Sketch of the plan: ![image.png](../assets/image_"
@@ -955,8 +962,8 @@ await "Ask Sam which page"
 await "Write the first page"
 sleep 0.5
 shot 08-7-query
-# The picker's preview shows the whole journal, so look only at its list lines, which name the file.
-grep -q "DONE" <<<"$(screen | grep -oE '\.md:[0-9]+ [^│]*')" && fail "the query's picker lists the DONE task"
+# The picker's preview shows the whole journal, so look only at its list lines, which start with the page's name and the line and column.
+grep -q "DONE" <<<"$(screen | grep -oE '[^│ ]:[0-9]+:[0-9]+ [^│]*')" && fail "the query's picker lists the DONE task"
 send Escape; sleep 0.5; send Escape
 sleep 0.5
 on_page "$today.md"
@@ -1158,32 +1165,36 @@ await "2 references"
 await "Prefers meetings in the morning"
 shot 10-2-merged
 send Escape; sleep 0.3
-# Step 3: daO, O and a link, gd, Vp, :wall, \jj, and :Lsg cards still counts the deck's cards.
+# Step 3: \m moves the block to a new page, O and a link, :wall, K, and :Lsg cards still counts the
+# deck's cards.
 search '^- Keymaps to' '- Keymaps to'
 line_here_is '- Keymaps to remember in [[LazyVim]]'
-type_text 'daO'; sleep 0.5
+type_text '\m'; sleep 0.5
+[ "$(expr 'getcmdline()')" = 'Lsg move ' ] || fail "\\m left the command line at: $(expr 'getcmdline()')"
+slowly 'LazyVim/Keymaps'
+send Enter
+sleep 1
 line_here_is '- {{cards [[LazyVim]]}}'
+case "$(expr 'execute("messages")' | tail -1)" in
+  *"Move the block to LazyVim/Keymaps"*) echo "\\m says: Move the block to LazyVim/Keymaps" ;;
+  *) fail "\\m's message isn't the one lesson 10 quotes: $(expr 'execute("messages")' | tail -1)" ;;
+esac
 type_text 'O'; sleep 0.5
 slowly 'Keymaps to remember are on [[LazyVim/Keymaps'
 sleep 0.5
 send Escape; sleep 0.5
 line_here_is '- Keymaps to remember are on [[LazyVim/Keymaps]]'
-send K
-await "This page has no file."
-send Escape; sleep 0.3
-send g d
-on_page "LazyVim___Keymaps.md"
-[ "$(expr 'line("$")')" = 1 ] || fail "the new page has more than its one empty bullet"
-type_text 'V'; sleep 0.3; type_text 'p'; sleep 0.5
-[ "$(expr 'getline(1)')" = '- Keymaps to remember in [[LazyVim]]' ] || fail "the new page starts with: $(expr 'getline(1)')"
-shot 10-3-new-page
 type_text ':wall'; send Enter
 sleep 1
+[ "$(head -n 1 "$graph/pages/LazyVim___Keymaps.md")" = '- Keymaps to remember in [[LazyVim]]' ] || fail "the new page's file holds: $(cat "$graph/pages/LazyVim___Keymaps.md")"
 grep -qF $'\t- Which keymap marks a task done in one press? #card' "$graph/pages/LazyVim___Keymaps.md" || fail "the new page's file holds: $(cat "$graph/pages/LazyVim___Keymaps.md")"
 [ "$(grep -c 'card-next-schedule:: ' "$graph/pages/LazyVim___Keymaps.md")" = 2 ] || fail "the cards' card- lines didn't move to the new page"
-type_text '\jj'
+grep -qF 'Keymaps to remember in [[LazyVim]]' "$journal" && fail ":wall left the moved block in the journal"
+send K
+await "Which keymap marks a task done in one press?"
+shot 10-3-new-page
+send Escape; sleep 0.3
 on_page "$today.md"
-line_here_is '- Keymaps to remember are on [[LazyVim/Keymaps]]'
 type_text ':Lsg cards [[LazyVim]]'; send Enter
 await "The deck holds 2 cards."
 shot 10-3-deck
@@ -1218,4 +1229,4 @@ type_text ':qa'; send Enter
 sleep 1
 want_end=$'- {{query (task LATER NOW)}}\n- Keymaps to remember are on [[LazyVim/Keymaps]]\n- {{cards [[LazyVim]]}}\n- Coffee with [[Person/Sam-Rivera-Diaz]]'
 [ "$(tail -n 4 "$journal")" = "$want_end" ] || fail "the journal ends with: $(tail -n 4 "$journal")"
-echo "lesson 10: <Space>cr renames and merges, daO, gd and Vp move the cards to their own page, :Lsg cards still counts them, and lsg rename --dry-run writes nothing"
+echo "lesson 10: <Space>cr renames and merges, \\m moves the cards to their own page, :Lsg cards still counts them, and lsg rename --dry-run writes nothing"

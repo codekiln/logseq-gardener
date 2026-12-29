@@ -35,11 +35,13 @@
 
 mod asset_files;
 mod block_commands;
+mod block_moves;
 mod block_pages;
 mod card_decks;
 mod card_writes;
 mod completion;
 mod definition;
+mod embeds;
 mod headings;
 mod highlights;
 mod hints;
@@ -52,6 +54,7 @@ mod namespace_macros;
 mod namespace_place;
 mod new_ids;
 mod new_pages;
+mod now_next;
 mod occurrences;
 mod outline;
 mod planning_dates;
@@ -61,6 +64,7 @@ mod queries;
 mod reference_replacements;
 mod references;
 mod rename;
+mod repeating_tasks;
 mod slash_commands;
 mod task_markers;
 mod templates;
@@ -90,6 +94,7 @@ use crate::page_names::{
 use crate::page_titles::page_title;
 
 pub use asset_files::asset_destination;
+pub use block_moves::{BlockMove, MoveRefusal};
 pub use block_pages::BlockPage;
 pub use card_decks::{ALL_CARDS, DeckCount, DeckReview, ReviewCard};
 pub use card_writes::{CardEdit, CardRefusal, card_properties, card_property_edit};
@@ -98,6 +103,9 @@ pub use completion::{
     completion_context, completion_context_with,
 };
 pub use definition::Destination;
+pub use embeds::{
+    BlockEmbedView, EMBED_DEPTH, EMBED_LINES, EMBED_TOO_DEEP, EmbedLine, EmbedLineKind,
+};
 pub use headings::{Heading, HeadingRefusal, HeadingStep, HeadingSteps};
 pub use highlights::Highlight;
 pub use hints::{BlockHint, HINT_CHARACTERS};
@@ -115,12 +123,13 @@ pub use new_ids::{
     new_block_id,
 };
 pub use new_pages::{NEW_PAGE_TEXT, NewPage};
+pub use now_next::{ListedTask, TaskList};
 pub use occurrences::{
     AssetLink, BlockIdSite, Occurrence, OccurrenceKind, PropertyLine, SourceRange, Target,
     asset_file,
 };
 pub use outline::{BlockTree, PageMatch, TreeBlock, block_tree};
-pub use planning_dates::PLANNING_DAYS;
+pub use planning_dates::{PLANNING_DAYS, PlannedBlock};
 pub use priorities::{Priority, PriorityRefusal, PriorityStep, PrioritySteps};
 pub use problems::{Problem, ProblemKind, RelatedLocation, Severity};
 pub use queries::{
@@ -231,7 +240,13 @@ impl IndexedDocument {
 pub struct Bullet {
     /// The start of the bullet's line, as in [`BlockIdSite::block_start`].
     pub start: usize,
-    /// The first line without its dash, normalized for search.
+    /// Where the block's own text ends: the start of the next bullet or of a heading line
+    /// at the top level, or the end of the source.
+    pub end: usize,
+    /// The start of the bullet's parent block, or `None` at the top level.
+    pub parent: Option<usize>,
+    /// Every line of the block without its dash and the properties Logseq hides, normalized
+    /// for search, as Logseq's `((` menu searches a block.
     pub searched: String,
 }
 
@@ -633,13 +648,53 @@ impl GardenIndex {
             &parsed.blocks,
             &self.settings.comma_separated_properties,
         );
-        let bullets = crate::outline::Outline::from_blocks(&parsed.blocks)
+        // Each bullet's start, and the start of the nearest block above it in the outline
+        // that has a bullet.
+        let outline = crate::outline::Outline::from_blocks(&parsed.blocks);
+        let starts: Vec<(usize, Option<usize>)> = outline
             .blocks
             .iter()
-            .filter_map(|block| block.start)
-            .map(|start| Bullet {
-                start,
-                searched: crate::search::normalize(&completion::block_text(&source, start)),
+            .filter_map(|block| {
+                let start = block.start?;
+                let parent = std::iter::successors(block.parent, |&at| outline.blocks[at].parent)
+                    .find_map(|at| outline.blocks[at].start);
+                Some((start, parent))
+            })
+            .collect();
+        let hidden: Vec<usize> = found
+            .properties
+            .iter()
+            .filter(|line| completion::hides_property(&self.settings.hidden_properties, &line.key))
+            .map(|line| line.key_range.start)
+            .collect();
+        // A block's own text ends at the next bullet, or at a heading line at the top level,
+        // which starts a block of its own in Logseq.
+        let mut stops: Vec<usize> = parsed
+            .blocks
+            .iter()
+            .filter_map(|block| match block {
+                crate::ast::Block::Heading {
+                    level: 1,
+                    span: Some(span),
+                    ..
+                } => Some(span.0),
+                _ => None,
+            })
+            .chain(starts.iter().map(|&(start, _)| start))
+            .collect();
+        stops.sort_unstable();
+        let bullets = starts
+            .iter()
+            .map(|&(start, parent)| {
+                let at = stops.partition_point(|&stop| stop <= start);
+                let end = stops.get(at).copied().unwrap_or(source.len());
+                let lines = completion::block_lines(&source, start, end, &hidden);
+                Bullet {
+                    start,
+                    end,
+                    parent,
+                    searched: crate::search::normalize(&lines.join(" ")),
+                }
             })
             .collect();
         let document = GardenDocument {

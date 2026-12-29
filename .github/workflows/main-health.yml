@@ -1,0 +1,39 @@
+name: Main health
+
+# Pull requests can merge without being up to date with main, so two pull requests that each
+# passed on their own can break main together. After each CI run for a push to main, this
+# workflow opens one issue labelled main-broken when CI failed, comments on it when CI fails
+# again, and closes it when CI passes: https://github.com/codekiln/logseq-gardener/issues/1335
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+  issues: write
+
+# One report at a time, in the order the runs finish.
+concurrency:
+  group: main-health
+  cancel-in-progress: false
+
+jobs:
+  report:
+    if: github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    env:
+      MISE_AUTO_INSTALL: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jdx/mise-action@e6a8b3978addb5a52f2b4cd9d91eafa7f0ab959d # v4
+        with:
+          version: 2026.12.4
+          install_args: usage
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+        run: mise run main:report-ci --sha "$SHA" --conclusion "$CONCLUSION" --run-url "$RUN_URL"

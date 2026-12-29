@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Run lsg's Neovim plugin from the checkout in headless Neovim and check that lsg lsp attaches to a fixture page, that a link to a missing asset file shows a warning until the file appears, that completion after ](../assets/ offers that file, that a block folds with its children, that the fold keys and a click in the fold column write and remove collapsed:: true, that an inlay hint shows a referenced block's text and follows a change to that block in another buffer, that completion writes a new block id in another file, that go to definition and a click on a link open the linked file, that \\s, :Lsg split and a Shift-click open it in a split to the right, that :Lsg journal opens a day's journal and ]j and [j the day after and before, that :Lsg ref copies a block reference and writes its id, that :Lsg task moves a block to its next task state, writing a CLOCK line as a task starts and ends, and with a range every block of the range, that :Lsg done checks and unchecks a task, that :Lsg switch starts a task and puts it back, that :Lsg priority sets a block's priority and with a range every block's, that :Lsg heading and \\H set a heading on a block and on each block of a visual selection, that \\yr in visual mode copies a reference for each selected block, that :Lsg search, \\/ and a count before it search the text of a namespace's pages, that :Lsg unlinked lists a page's unlinked references in the quickfix list, that :Lsg page completes page names and opens a page by its title, by an alias and as a new buffer with no file, and asks which name to use for a name that is not URL-safe where the garden asks for URL-safe names, that :Lsg hierarchy offers a page's parent and the pages under it and opens the one picked, that :Lsg name and \\yp copy the page's full name, that the window's top line shows the page's full name and <leader>uB turns it off, that :Lsg image saves the clipboard's image in assets/ and puts in the link Logseq writes, that a code action creates the file of a linked page, that a code action turns a block into a page, that a rename rewrites links and file names, and that a rename to the title of another page merges the two pages and shows the page that received the blocks, and that <localleader>f and :Lsg cards pick a flashcard deck, review its due cards and write the schedule Logseq writes, and that saving a page aligns its table even with vim.b.autoformat = false, that <leader>uP turns that off, and that a Markdown file outside the graph is saved as typed"
+#MISE description="Run lsg's Neovim plugin from the checkout in headless Neovim and check that lsg lsp attaches to a fixture page, that a link to a missing asset file shows a warning until the file appears, that completion after ](../assets/ offers that file, that a block folds with its children, that the fold keys and a click in the fold column write and remove collapsed:: true, that a block embed shows the embedded block and its children under it and follows a change to them in another buffer, and that turning embeds off leaves the block's first line after the embed, that completion writes a new block id in another file, that go to definition and a click on a link open the linked file, that \\s, :Lsg split and a Shift-click open it in a split to the right, that :Lsg journal opens a day's journal and ]j and [j the day after and before, that :Lsg ref copies a block reference and writes its id, that :Lsg task moves a block to its next task state, writing a CLOCK line as a task starts and ends, and with a range every block of the range, that :Lsg done checks and unchecks a task, that :Lsg switch starts a task and puts it back, that :Lsg priority sets a block's priority and with a range every block's, that :Lsg heading and \\H set a heading on a block and on each block of a visual selection, that \\yr in visual mode copies a reference for each selected block, that :Lsg search, \\/ and a count before it search the text of a namespace's pages, that :Lsg unlinked lists a page's unlinked references in the quickfix list, that :Lsg scheduled lists a task scheduled tomorrow in the quickfix list, that :Lsg now lists a task in progress on today's journal, that :Lsg page completes page names and opens a page by its title, by an alias and as a new buffer with no file, and asks which name to use for a name that is not URL-safe where the garden asks for URL-safe names, that :Lsg hierarchy offers a page's parent and the pages under it and opens the one picked, that :Lsg name and \\yp copy the page's full name, that the window's top line shows the page's full name and <leader>uB turns it off, that :Lsg image saves the clipboard's image in assets/ and puts in the link Logseq writes, that a code action creates the file of a linked page, that a code action turns a block into a page, that a rename rewrites links and file names, and that a rename to the title of another page merges the two pages and shows the page that received the blocks, and that <localleader>f and :Lsg cards pick a flashcard deck, review its due cards and write the schedule Logseq writes, and that saving a page aligns its table even with vim.b.autoformat = false, that <leader>uP turns that off, and that a Markdown file outside the graph is saved as typed, and that a new page with no file starts lsg lsp and a buffer with no file or no working folder opens with no error"
 #USAGE flag "-h --help" help="Show task help"
 set -euo pipefail
 
@@ -142,27 +142,48 @@ end
 vim.cmd("normal! zR")
 io.stdout:write("the fold at - Apple cake closes lines 3 to 8\n")
 
--- The inlay hint setting shows the referenced block's first line after the embed on line 7.
+-- The embed on line 7 shows the embedded block under it as virtual lines, lined up with the text
+-- of the block that writes the embed, and no inlay hint repeats the block's first line.
 if not vim.lsp.inlay_hint.is_enabled({ bufnr = recipes }) then
   fail("the inlay hint setting did not turn inlay hints on in pages/Recipes.md")
 end
-local function shown()
-  return vim.lsp.inlay_hint.get({ bufnr = recipes })
+local embed_ns = vim.api.nvim_get_namespaces()["lsg.embed"]
+-- Each embed's row and its virtual lines, each as one string.
+local function embeds()
+  local found = {}
+  for _, mark in ipairs(vim.api.nvim_buf_get_extmarks(recipes, embed_ns, 0, -1, { details = true })) do
+    local texts = {}
+    for _, chunks in ipairs(mark[4].virt_lines or {}) do
+      local text = ""
+      for _, chunk in ipairs(chunks) do
+        text = text .. chunk[1]
+      end
+      texts[#texts + 1] = text
+    end
+    found[#found + 1] = { row = mark[2], lines = texts }
+  end
+  return found
 end
-local hinted = vim.wait(20000, function()
-  return #shown() > 0
-end, 50)
-if not hinted then
-  fail("the server gave pages/Recipes.md no inlay hints")
+local function shows(want)
+  return vim.wait(20000, function()
+    local found = embeds()
+    return #found == 1 and found[1].row == 6 and vim.deep_equal(found[1].lines, want)
+  end, 50)
 end
-local hint = shown()[1].inlay_hint
-if #shown() ~= 1 or hint.position.line ~= 6 or hint.label ~= "Store apart from [[Fruit/Pear]]." then
-  fail("unexpected inlay hints in pages/Recipes.md: " .. vim.inspect(shown()))
+-- The virtual lines start where the text after `\t\t- ` starts on the screen.
+local pad = string.rep(" ", vim.fn.strdisplaywidth("\t\t- "))
+local store = pad .. "┃ • Store apart from [[Fruit/Pear]]."
+if not shows({ store }) then
+  fail("the embed on line 7 of pages/Recipes.md shows " .. vim.inspect(embeds()))
 end
-io.stdout:write(("line %d shows the inlay hint %s\n"):format(hint.position.line + 1, hint.label))
+vim.wait(500)
+if #vim.lsp.inlay_hint.get({ bufnr = recipes }) ~= 0 then
+  fail("an inlay hint repeats the embedded block: " .. vim.inspect(vim.lsp.inlay_hint.get({ bufnr = recipes })))
+end
+io.stdout:write("line 7 shows the embedded block under it: " .. store .. "\n")
 
--- The hint follows the referenced block: after a change to the block in a buffer of
--- pages/Fruit___Apple.md, the server asks Neovim to fetch the hints of pages/Recipes.md again.
+-- The embed follows the embedded block: after a change to the block in a buffer of
+-- pages/Fruit___Apple.md, including a new child, pages/Recipes.md draws the new lines.
 local cellar = vim.fn.bufadd(garden .. "/pages/Fruit___Apple.md")
 vim.fn.bufload(cellar)
 local loaded = vim.wait(20000, function()
@@ -171,26 +192,34 @@ end, 50)
 if not loaded then
   fail("no logseq_gardener client attached to pages/Fruit___Apple.md")
 end
-local function follows(line, label)
-  local lines = vim.api.nvim_buf_get_lines(cellar, 0, -1, false)
-  local at = vim.fn.index(lines, "\t- Store apart from [[Fruit/Pear]].")
-  if at == -1 then
-    at = vim.fn.index(lines, "\t- Store in the dark.")
-  end
-  if at == -1 then
-    fail("pages/Fruit___Apple.md has no block about storing")
-  end
-  vim.api.nvim_buf_set_lines(cellar, at, at + 1, false, { line })
-  local fetched = vim.wait(20000, function()
-    return #shown() == 1 and shown()[1].inlay_hint.label == label
-  end, 50)
-  if not fetched then
-    fail(("after the referenced block became %s, pages/Recipes.md shows %s"):format(label, vim.inspect(shown())))
-  end
+local before = vim.api.nvim_buf_get_lines(cellar, 0, -1, false)
+local at = vim.fn.index(before, "\t- Store apart from [[Fruit/Pear]].")
+if at == -1 then
+  fail("pages/Fruit___Apple.md has no block about storing")
 end
-follows("\t- Store in the dark.", "Store in the dark.")
-io.stdout:write("a change to the referenced block in another buffer changed the inlay hint to Store in the dark.\n")
-follows("\t- Store apart from [[Fruit/Pear]].", "Store apart from [[Fruit/Pear]].")
+vim.api.nvim_buf_set_lines(cellar, at, at + 1, false, { "\t- Store in the dark." })
+vim.api.nvim_buf_set_lines(cellar, -1, -1, false, { "\t\t- Not beside bananas." })
+local want = { pad .. "┃ • Store in the dark.", pad .. "┃   • Not beside bananas." }
+if not shows(want) then
+  fail("after a change to the embedded block, pages/Recipes.md shows " .. vim.inspect(embeds()))
+end
+io.stdout:write("a change to the embedded block in another buffer, and a new child, changed the embed's lines\n")
+
+-- <leader>uM hides the embed's lines, leaving the block's first line in grey after the embed, and
+-- shows them again.
+require("lsg.embed").set(false)
+local off = vim.api.nvim_buf_get_extmarks(recipes, embed_ns, 0, -1, { details = true })
+if #off ~= 1 or off[1][4].virt_lines or not off[1][4].virt_text or off[1][4].virt_text[1][1] ~= "Store in the dark." then
+  fail("with embeds off, pages/Recipes.md shows " .. vim.inspect(off))
+end
+require("lsg.embed").set(true)
+if not shows(want) then
+  fail("with embeds on again, pages/Recipes.md shows " .. vim.inspect(embeds()))
+end
+vim.api.nvim_buf_set_lines(cellar, 0, -1, false, before)
+if not shows({ store }) then
+  fail("after the change was undone, pages/Recipes.md shows " .. vim.inspect(embeds()))
+end
 
 -- Go to definition from a link in pages/Recipes.md opens the file the link leads to.
 local function follow(link, expected)
@@ -365,6 +394,62 @@ if #unlinked_items ~= 1 or unlinked_name:sub(-#"/pages/Kitchen.md") ~= "/pages/K
 end
 io.stdout:write((":Lsg unlinked listed pages/Kitchen.md:%d:%d\n"):format(unlinked_items[1].lnum, unlinked_items[1].col))
 vim.cmd("cclose")
+
+-- :Lsg scheduled lists the tasks scheduled or due in the coming days. The unsaved buffer of
+-- pages/Kitchen.md gets a task scheduled tomorrow.
+local tomorrow = os.time() + 24 * 60 * 60
+vim.api.nvim_buf_set_lines(kitchen, 0, -1, false, {
+  "- TODO Buy pears",
+  "  SCHEDULED: <" .. os.date("%Y-%m-%d %a", tomorrow) .. ">",
+})
+vim.fn.setqflist({}, "r")
+-- The change reaches the server after Neovim's debounce, so ask again until the list fills.
+local scheduled_notify = vim.notify
+vim.notify = function() end
+local scheduled_listed = vim.wait(20000, function()
+  vim.cmd("Lsg scheduled")
+  return vim.wait(500, function()
+    return #vim.fn.getqflist() > 0
+  end, 50)
+end, 50)
+vim.notify = scheduled_notify
+if not scheduled_listed then
+  fail(":Lsg scheduled filled no quickfix list")
+end
+local scheduled_items = vim.fn.getqflist()
+local scheduled_name = vim.api.nvim_buf_get_name(scheduled_items[1].bufnr)
+if #scheduled_items ~= 1 or scheduled_name:sub(-#"/pages/Kitchen.md") ~= "/pages/Kitchen.md"
+  or scheduled_items[1].lnum ~= 1 or not scheduled_items[1].text:find("^TODO Buy pears  SCHEDULED: <") then
+  fail((":Lsg scheduled listed %s"):format(vim.inspect(scheduled_items)))
+end
+io.stdout:write((":Lsg scheduled listed %s\n"):format(scheduled_items[1].text))
+vim.cmd("cclose")
+
+-- :Lsg now lists the tasks in progress on recent journals and the tasks to do on the coming
+-- week's. The unsaved buffer of today's journal gets a task in progress.
+vim.cmd("edit " .. vim.fn.fnameescape("journals/" .. os.date("%Y_%m_%d") .. ".md"))
+local today_journal = vim.api.nvim_get_current_buf()
+vim.api.nvim_buf_set_lines(today_journal, 0, -1, false, { "- NOW Weigh pears" })
+vim.fn.setqflist({}, "r")
+vim.notify = function() end
+local now_listed = vim.wait(20000, function()
+  vim.cmd("Lsg now")
+  return vim.wait(500, function()
+    return #vim.fn.getqflist() > 0
+  end, 50)
+end, 50)
+vim.notify = scheduled_notify
+if not now_listed then
+  fail(":Lsg now filled no quickfix list")
+end
+local now_items = vim.fn.getqflist()
+if #now_items ~= 1 or now_items[1].bufnr ~= today_journal or now_items[1].lnum ~= 1
+  or now_items[1].text ~= "NOW: NOW Weigh pears" then
+  fail((":Lsg now listed %s"):format(vim.inspect(now_items)))
+end
+io.stdout:write((":Lsg now listed %s\n"):format(now_items[1].text))
+vim.cmd("cclose")
+vim.api.nvim_buf_delete(today_journal, { force = true })
 vim.api.nvim_buf_delete(kitchen, { force = true })
 
 -- :Lsg hierarchy offers the pages under the page in the buffer. pages/Fruit.md has Fruit/Apple,
@@ -878,7 +963,7 @@ vim.cmd("qall!")
 LUA
 
 # The plugin's own keys, completion, warnings, health check and options, each on a fresh copy.
-for test in defaults options outline block_object fold fold_click zoom page namespace winbar url_safe exclude link link_step link_click link_split link_selection replace_reference paste_image cards format tutorial; do
+for test in defaults options outline block_object fold fold_click zoom page namespace winbar quickfix_names url_safe exclude root_dir garden_root link link_step link_click link_split link_selection paste_link paste_embed replace_reference move paste_image cards format tutorial; do
   rm -rf "$work/plugin"
   dir="$work/plugin"
   if [ "$test" = page ]; then
