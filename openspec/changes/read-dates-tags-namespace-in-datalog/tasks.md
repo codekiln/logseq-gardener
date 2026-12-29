@@ -14,6 +14,6 @@
 
 ## 3. Docs and try
 
-- [ ] 3.1 Update the Queries audit rows and gap table, the compatibility page and the `\jn` key page
-- [ ] 3.2 Add today's journal entry
-- [ ] 3.3 Try `gr` and `\jn` with `mise run nvim:try` on logseq-encode-garden
+- [x] 3.1 Update the Queries audit rows and gap table, the compatibility page and the `\jn` key page
+- [x] 3.2 Add today's journal entry
+- [x] 3.3 Try `gr` and `\jn` with `mise run nvim:try` on logseq-encode-garden
