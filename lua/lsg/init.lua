@@ -47,6 +47,8 @@ M.defaults = {
     priority_c = "<localleader>c",
     -- H for heading; `h` opens the pages under this page. `2\H` sets heading 2.
     heading = "<localleader>H",
+    -- n for number: Logseq's `t n`, which numbers the blocks or takes their numbers away.
+    number_list = "<localleader>n",
     link_inside = "ir",
     link_around = "ar",
     -- O for outline: a Logseq block, beside LazyVim's `io` and `ao` for a code block. `iO` takes

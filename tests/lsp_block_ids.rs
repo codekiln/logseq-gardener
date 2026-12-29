@@ -60,6 +60,7 @@ fn the_server_advertises_the_block_id_command() {
             "lsg.switchTask",
             "lsg.setPriority",
             "lsg.setHeading",
+            "lsg.toggleNumberList",
             "lsg.unlinkedReferences",
             "lsg.scheduledDeadlines",
             "lsg.nowAndNext",

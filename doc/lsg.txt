@@ -102,6 +102,11 @@ is the local leader.
 :Lsg heading [1-6,auto,none]
 	Set the heading of the block, or of each block of a range.
 
+                                                                 *:Lsg-number*
+:Lsg number
+	Number the block, or each block of a range, or take their numbers
+	away, as Logseq's `t n` does.
+
                                                                   *:Lsg-split*
 :Lsg split
 	Open the page or block that the link under the cursor names in a split
@@ -404,6 +409,15 @@ https://codekiln.github.io/logseq-gardener/lsg/Keymap/
 	one. `:wall` saves both pages.
 	Remember it: move.
 	Name in |lsg-option-keys|: `move`.
+
+                                               *lsg-\n* *lsg-keys.number_list*
+\n
+	Turns a numbered list on or off for the block under the cursor, or for
+	each selected block, as Logseq's `t n` does. When any of the blocks
+	has `logseq.order-list-type:: number`, each loses it; otherwise each
+	gets it. `:Lsg number` does the same.
+	Remember it: number.
+	Name in |lsg-option-keys|: `number_list`.
 
                                                *lsg-\P* *lsg-keys.page_beside*
 \P

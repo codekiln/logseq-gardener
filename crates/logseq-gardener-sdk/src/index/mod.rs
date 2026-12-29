@@ -59,6 +59,7 @@ mod namespace_place;
 mod new_ids;
 mod new_pages;
 mod now_next;
+mod number_lists;
 mod occurrences;
 mod outline;
 mod planning_dates;
@@ -132,6 +133,7 @@ pub use new_ids::{
 };
 pub use new_pages::{NEW_PAGE_TEXT, NewPage};
 pub use now_next::{ListedTask, TaskList};
+pub use number_lists::{NumberListRefusal, NumberListSteps};
 pub use occurrences::{
     AssetLink, BlockIdSite, Occurrence, OccurrenceKind, PropertyLine, SourceRange, Target,
     asset_file,
