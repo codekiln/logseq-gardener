@@ -38,7 +38,8 @@ try {
   await win.goto(win.url().split('#')[0] + '#/repo/add');
   const choose = win.getByText('Choose a folder', { exact: true });
   await choose.waitFor({ timeout: START_TIMEOUT_MS });
-  await choose.click();
+  // Choosing the folder starts the parse, which holds up navigation; the loop below waits for it.
+  await choose.click({ noWaitAfter: true });
 
   // Logseq has parsed the folder when its parsing state for the graph is empty and the
   // number of pages it knows stops changing.
