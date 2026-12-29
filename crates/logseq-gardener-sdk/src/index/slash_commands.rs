@@ -483,6 +483,10 @@ pub(super) struct BlockProperty<'a> {
     last_end: usize,
     /// The white space before the block's bullet.
     indent: &'a str,
+    /// Where the block's text starts after its bullet, when its first line starts a block
+    /// such as `#+BEGIN_QUERY` or a code fence, which is no title: a new property goes
+    /// there, before the first line, as Logseq's `insert-property` puts it.
+    untitled: Option<usize>,
 }
 
 /// The `logseq.order-list-type` property of the block whose line starts at `line_start` in
@@ -537,6 +541,10 @@ pub(super) fn block_property<'a>(
         last_end = start + text.len();
         start = end + 1;
     }
+    let opens_block = first
+        .get(..8)
+        .is_some_and(|start| start.eq_ignore_ascii_case("#+BEGIN_"))
+        || first.starts_with("```");
     BlockProperty {
         cut,
         key,
@@ -544,6 +552,7 @@ pub(super) fn block_property<'a>(
         line_end,
         last_end,
         indent: &line[..line.len() - line.trim_start_matches([' ', '\t']).len()],
+        untitled: (opens_block && last_end == line_end).then(|| line_end - first.len()),
     }
 }
 
@@ -597,6 +606,22 @@ impl BlockProperty<'_> {
                 Replacement {
                     range: SourceRange::new(at + colons, end),
                     text: format!(" {value}"),
+                }
+            }
+            None if self.untitled.is_some() => {
+                let at = self.untitled.expect("checked above");
+                Replacement {
+                    range: SourceRange::new(at, at),
+                    text: format!(
+                        "{}:: {value}{}{}  ",
+                        self.key,
+                        if self.cut[self.line_end..].starts_with('\r') {
+                            "\r\n"
+                        } else {
+                            "\n"
+                        },
+                        self.indent
+                    ),
                 }
             }
             None => Replacement {

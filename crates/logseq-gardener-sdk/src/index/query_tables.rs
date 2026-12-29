@@ -116,7 +116,7 @@ pub struct TableSettings {
     /// Whether the results show as a table.
     pub table: bool,
     /// Whether the query can switch between a list and a table: not for a query of pages,
-    /// a map with `:table-view?`, or a map with `:view`.
+    /// a `{{query … table}}`, a map with `:table-view?`, or a map with `:view`.
     pub switch: bool,
     /// The columns the table shows, in order.
     pub columns: Vec<String>,
@@ -338,7 +338,9 @@ pub(super) fn settings(
     });
     TableSettings {
         table: !custom_view && (pages || run_table || block.table == Some(true)),
-        switch: !custom_view && table_view.is_none() && !pages,
+        // A query that asks for a table itself stays one whatever `query-table::` says, so
+        // it gets no switch.
+        switch: !custom_view && table_view.is_none() && !pages && !run_table,
         columns,
         keys,
         sort_by: block
@@ -662,24 +664,31 @@ mod tests {
         }
     }
 
+    fn settings_of(rows: &[Row], shape: QueryShape) -> TableSettings {
+        settings(&QueryTableBlock::default(), rows, shape, &[])
+    }
+
     #[test]
     fn a_table_of_blocks_shows_block_page_and_each_property() {
         let rows = [
             row("A", &[("type", "x"), ("id", "1")]),
             row("B", &[("rating", "2")]),
         ];
-        let settings = settings(
-            &QueryTableBlock::default(),
-            &rows,
-            QueryShape {
-                table: true,
-                ..QueryShape::default()
-            },
-            &[],
-        );
+        let block = QueryTableBlock {
+            table: Some(true),
+            ..QueryTableBlock::default()
+        };
+        let settings = settings(&block, &rows, QueryShape::default(), &[]);
         assert_eq!(settings.columns, ["block", "page", "type", "rating"]);
         assert_eq!(settings.sort_by.as_deref(), Some("updated-at"));
         assert!(settings.descending && settings.switch && settings.table);
+        // A query that asks for a table itself has no switch.
+        let asked = QueryShape {
+            table: true,
+            ..QueryShape::default()
+        };
+        let asked = settings_of(&rows, asked);
+        assert!(asked.table && !asked.switch);
     }
 
     #[test]
@@ -833,6 +842,39 @@ mod tests {
         assert_eq!(
             edits(source, &block, &pages, &TableChange::Switch),
             Err(TableRefusal::NoSwitch)
+        );
+    }
+
+    #[test]
+    fn a_query_block_gets_its_property_before_begin_query() {
+        let source = "- #+BEGIN_QUERY\n  {:query (task TODO)}\n  #+END_QUERY\n- next\n";
+        let block = QueryTableBlock::read(source, 0, source.find("- next").unwrap());
+        let list = TableSettings {
+            switch: true,
+            keys: vec!["block".into()],
+            ..TableSettings::default()
+        };
+        let (written, _) = edits(source, &block, &list, &TableChange::Switch).unwrap();
+        let switched = apply(source, &written);
+        assert_eq!(
+            switched,
+            "- query-table:: true\n  #+BEGIN_QUERY\n  {:query (task TODO)}\n  #+END_QUERY\n- next\n"
+        );
+        // The next property joins it, after the property lines.
+        let block = QueryTableBlock::read(&switched, 0, switched.find("- next").unwrap());
+        assert_eq!(block.table, Some(true));
+        let (sorted, _) =
+            edits(&switched, &block, &list, &TableChange::Sort("block".into())).unwrap();
+        assert_eq!(
+            apply(&switched, &sorted),
+            "- query-table:: true\n  query-sort-by:: block\n  query-sort-desc:: true\n  #+BEGIN_QUERY\n  {:query (task TODO)}\n  #+END_QUERY\n- next\n"
+        );
+        // Both at once on a block with none: one insert before `#+BEGIN_QUERY`.
+        let fresh = QueryTableBlock::read(source, 0, source.find("- next").unwrap());
+        let (both, _) = edits(source, &fresh, &list, &TableChange::Sort("block".into())).unwrap();
+        assert_eq!(
+            apply(source, &both),
+            "- query-sort-by:: block\n  query-sort-desc:: true\n  #+BEGIN_QUERY\n  {:query (task TODO)}\n  #+END_QUERY\n- next\n"
         );
     }
 

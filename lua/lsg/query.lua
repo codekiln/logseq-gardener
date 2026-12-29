@@ -370,6 +370,8 @@ function M.properties(column)
     shown[name] = true
   end
   if column then
+    -- `lsg lsp` reads a column's name as Logseq does, in lower case and without a leading `:`.
+    column = column:gsub("^:", ""):lower()
     return change(buf, client, { change = "column", column = column, shown = not shown[column] })
   end
   vim.ui.select(query.keys, {

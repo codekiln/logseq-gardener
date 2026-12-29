@@ -735,6 +735,41 @@ fn a_block_with_query_table_shows_its_results_as_a_table() {
 }
 
 #[test]
+fn the_keys_write_a_query_blocks_properties_before_begin_query() {
+    let garden = Garden::copy();
+    garden.write(
+        QUERIES,
+        "- #+BEGIN_QUERY\n  {:query [[Quince]]}\n  #+END_QUERY\n- A [[Quince]] note\n",
+    );
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(QUERIES);
+    let text = garden.read(QUERIES);
+    client.request(
+        "workspace/executeCommand",
+        json!({"command": "lsg.queryTable", "arguments": [{
+            "textDocument": {"uri": uri},
+            "position": client::position_of(&text, ":query", 0, client.utf8),
+            "change": "switch",
+        }]}),
+    );
+    let params = client
+        .server_requests
+        .iter()
+        .find(|request| request["method"] == "workspace/applyEdit")
+        .expect("an edit")["params"]
+        .clone();
+    client.apply_edit(&params["edit"]);
+    client.files_changed(&[(&uri, 2)]);
+    assert_eq!(
+        garden.read(QUERIES),
+        "- query-table:: true\n  #+BEGIN_QUERY\n  {:query [[Quince]]}\n  #+END_QUERY\n- A [[Quince]] note\n"
+    );
+    let found = views(&mut client, &garden);
+    assert_eq!(found[0].2[1].0, "┃ block             │ page");
+    assert_eq!(client.shutdown().code(), Some(0));
+}
+
+#[test]
 fn a_query_that_ends_with_table_shows_a_table_without_a_property() {
     let garden = Garden::copy();
     garden.write(
@@ -746,10 +781,11 @@ fn a_query_that_ends_with_table_shows_a_table_without_a_property() {
         "lsg/queries",
         json!({"textDocument": {"uri": garden.uri(QUERIES)}}),
     );
+    // A query that ends with `table` stays a table, so it has no switch.
     assert_eq!(answer[0]["table"], true);
-    assert_eq!(answer[0]["switch"], true);
+    assert_eq!(answer[0]["switch"], false);
     assert_eq!(answer[0]["lines"][1]["kind"], "header");
-    // `:table-view?` keeps the table and takes away the switch.
+    // `:table-view?` keeps the table and takes away the switch too.
     assert_eq!(answer[1]["table"], true);
     assert_eq!(answer[1]["switch"], false);
     let text = garden.read(QUERIES);
