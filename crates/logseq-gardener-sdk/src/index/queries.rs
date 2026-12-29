@@ -10,7 +10,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::path::{Path, PathBuf};
 
-use super::{GardenIndex, PageId, Reference, SourceRange};
+use super::{GardenIndex, IndexedDocument, PageId, Reference, SourceRange};
 use crate::garden::GardenDocument;
 use crate::journals::JournalDate;
 use crate::query::{
@@ -309,7 +309,18 @@ impl GardenIndex {
         offset: usize,
         today: JournalDate,
     ) -> Option<Result<QueryMatches, QueryFailure>> {
-        let document = self.documents.get(path)?;
+        self.query_matches_in(queries, self.documents.get(path)?, offset, today)
+    }
+
+    /// [`Self::query_matches`] in a document, which may be one [`Self::detached`] made.
+    pub fn query_matches_in(
+        &self,
+        queries: &mut QueryIndex,
+        document: &IndexedDocument,
+        offset: usize,
+        today: JournalDate,
+    ) -> Option<Result<QueryMatches, QueryFailure>> {
+        let path = document.path();
         let formats = self.journal_formats();
         // The text lookups also find a query written in inline code or a code fence, which
         // Logseq shows as code, so each must start where the parser read a macro or a block.

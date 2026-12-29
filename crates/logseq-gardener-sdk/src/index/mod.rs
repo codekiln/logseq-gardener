@@ -725,6 +725,16 @@ impl GardenIndex {
 
     /// Parse a text and add its document to every map but the name index.
     fn insert(&mut self, path: &Path, source: String) -> &IndexedDocument {
+        let indexed = self.detached(path, source);
+        self.count(&indexed, true);
+        self.documents.entry(path.to_path_buf()).or_insert(indexed)
+    }
+
+    /// Parse a text as the document at a path, as the index would hold it, without adding it
+    /// to the index. Use it to answer hover, go to definition and find references in an
+    /// editor buffer the index holds no file for, such as a view that shows several pages,
+    /// with the `*_in` methods. Nothing the text writes becomes a page or a reference.
+    pub fn detached(&self, path: &Path, source: String) -> IndexedDocument {
         let kind = if self.settings.note_folders.is_journal(path) {
             DocumentKind::Journal
         } else {
@@ -867,7 +877,7 @@ impl GardenIndex {
                 Some((key.clone(), spelling))
             })
             .collect();
-        let indexed = IndexedDocument {
+        IndexedDocument {
             page_spellings,
             kept_spellings,
             property_names,
@@ -887,9 +897,7 @@ impl GardenIndex {
             drawers: found.drawers,
             bullets,
             document,
-        };
-        self.count(&indexed, true);
-        self.documents.entry(path.to_path_buf()).or_insert(indexed)
+        }
     }
 
     /// Take a path's document out of every map but the name index.

@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 
 use super::planning_dates::planning_date_at;
-use super::{GardenIndex, Occurrence, PageId, SourceRange, Target};
+use super::{GardenIndex, IndexedDocument, Occurrence, PageId, SourceRange, Target};
 use crate::file_names::{journal_file_path, page_file_path};
 use crate::journals::JournalDate;
 
@@ -148,7 +148,16 @@ impl GardenIndex {
         path: &Path,
         offset: usize,
     ) -> Option<(&Occurrence, Vec<Destination>)> {
-        let (_, occurrence) = self.occurrence_at(path, offset)?;
+        self.definition_in(self.documents.get(path)?, offset)
+    }
+
+    /// [`Self::definition_at`] in a document, which may be one [`Self::detached`] made.
+    pub fn definition_in<'a>(
+        &self,
+        document: &'a IndexedDocument,
+        offset: usize,
+    ) -> Option<(&'a Occurrence, Vec<Destination>)> {
+        let occurrence = document.occurrence_at(offset)?;
         Some((occurrence, self.destinations(&occurrence.target)))
     }
 
@@ -161,7 +170,16 @@ impl GardenIndex {
         path: &Path,
         offset: usize,
     ) -> Option<(SourceRange, Destination)> {
-        let document = self.documents.get(path)?;
+        self.planning_date_definition_in(self.documents.get(path)?, offset)
+    }
+
+    /// [`Self::planning_date_definition`] in a document, which may be one [`Self::detached`]
+    /// made.
+    pub fn planning_date_definition_in(
+        &self,
+        document: &IndexedDocument,
+        offset: usize,
+    ) -> Option<(SourceRange, Destination)> {
         let (range, date) = planning_date_at(document.source(), offset)?;
         Some((range, self.journal_destination(date)))
     }

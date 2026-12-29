@@ -1,5 +1,6 @@
 //! Startup, the main loop and shutdown.
 
+use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
@@ -62,7 +63,31 @@ pub(crate) struct Server {
     next_request: i32,
 }
 
+/// The document a request at a URI is about: the indexed document of a file the garden
+/// holds, or else the text of an open buffer, parsed and left out of the index, so a buffer
+/// with no file of the garden, such as the Journals view, answers as a page does. `None`
+/// when the garden holds no file for the URI and no buffer is open for it.
+pub(crate) fn open_document<'a>(
+    index: &'a GardenIndex,
+    paths: &Paths,
+    buffers: &HashMap<String, String>,
+    uri: &str,
+) -> Option<Cow<'a, IndexedDocument>> {
+    let path = paths.relative_uri(uri);
+    if let Some(document) = path.as_deref().and_then(|path| index.document(path)) {
+        return Some(Cow::Borrowed(document));
+    }
+    let text = buffers.get(uri)?;
+    let path = path.unwrap_or_default();
+    Some(Cow::Owned(index.detached(&path, text.clone())))
+}
+
 impl Server {
+    /// The document a request at a URI is about, as [`open_document`] finds it.
+    pub(crate) fn open_document(&self, uri: &str) -> Option<Cow<'_, IndexedDocument>> {
+        open_document(&self.index, &self.paths, &self.buffers, uri)
+    }
+
     /// The indexed document a `file:` URI names.
     pub(crate) fn document(&self, uri: &str) -> Option<&IndexedDocument> {
         self.index.document(&self.paths.relative_uri(uri)?)
