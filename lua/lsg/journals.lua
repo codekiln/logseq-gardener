@@ -1,6 +1,7 @@
 -- `:Lsg journals`: Logseq's Journals view. A read-only buffer shows today's journal and the ones
 -- before it, newest first, each with its blocks and its linked references, and shows more as the
--- end of the buffer comes into view, as Logseq loads more when you scroll down. `<CR>` and `gd`
+-- end of the buffer comes into view, as Logseq loads more when you scroll down. Each linked
+-- reference is the whole block that names the day, under its nearest ancestors, with its children. `<CR>` and `gd`
 -- open the journal or the referencing page at the line under the cursor, where you edit it with
 -- the rest of `lsg`; coming back to the view shows the change.
 local server = require("lsg.server")
@@ -21,6 +22,43 @@ local views = {}
 -- "1 Linked Reference" or "3 Linked References", as Logseq titles the list.
 local function references_title(count)
   return ("%d Linked Reference%s"):format(count, count == 1 and "" or "s")
+end
+
+-- Add the lines of one linked reference: the breadcrumb of its nearest ancestors, then the
+-- block that names the day and the children Logseq shows with it, each line opening its place
+-- in the referencing page.
+local function add_block(add, reference)
+  local function at(line)
+    local place = { uri = reference.uri, line = line }
+    if line == reference.range.start.line then
+      place.character = reference.range.start.character
+    end
+    return place
+  end
+  local crumbs = reference.breadcrumb or {}
+  if #crumbs > 0 then
+    local texts = {}
+    if reference.more_ancestors then
+      table.insert(texts, "…")
+    end
+    for _, crumb in ipairs(crumbs) do
+      table.insert(texts, crumb.text)
+    end
+    add(table.concat(texts, " › "), at(crumbs[#crumbs].line))
+  end
+  if not reference.lines then
+    -- A server before whole blocks sends only the line that names the day.
+    add("- " .. reference.text, at(reference.range.start.line))
+    return
+  end
+  for _, line in ipairs(reference.lines) do
+    local indent = ("  "):rep(line.depth)
+    if line.more then
+      add(indent .. line.text, at(line.line))
+    else
+      add(indent .. (line.bullet and "- " or "  ") .. line.text, at(line.line))
+    end
+  end
 end
 
 -- The buffer's lines and the place each line opens, for `journals`.
@@ -58,11 +96,7 @@ local function render(journals)
           page = name
           add("### " .. name, { uri = reference.uri, line = reference.range.start.line })
         end
-        add("- " .. reference.text, {
-          uri = reference.uri,
-          line = reference.range.start.line,
-          character = reference.range.start.character,
-        })
+        add_block(add, reference)
       end
     end
   end

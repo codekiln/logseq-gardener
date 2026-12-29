@@ -1,5 +1,5 @@
 //! End-to-end tests of `lsg.recentJournals`, which answers with the journals of Logseq's
-//! Journals view, newest first, each with its text and its linked references.
+//! Journals view, newest first, each with its text and the whole blocks of its linked references.
 
 #[path = "lsp/client.rs"]
 mod client;
@@ -22,7 +22,10 @@ fn recent(client: &mut Client, arguments: Value) -> Result<Value, Value> {
 fn the_view_starts_with_today_and_shows_each_journal_with_its_references() {
     let garden = Garden::copy();
     garden.write(DAY_BEFORE, "- Wrote the plan\n");
-    garden.write(PLAN, "- Started on [[Jan 2nd, 2030]] #[[Jan 2nd, 2030]]\n");
+    garden.write(
+        PLAN,
+        "- Trip\n\t- Started on [[Jan 2nd, 2030]] #[[Jan 2nd, 2030]]\n\t\t- Packed\n",
+    );
     let mut client = Client::start(&garden, Options::default());
     let answer = recent(&mut client, json!([{"date": "2030-01-03", "take": 2}])).unwrap();
     assert_eq!(
@@ -45,11 +48,23 @@ fn the_view_starts_with_today_and_shows_each_journal_with_its_references() {
                 "references": [{
                     "uri": garden.uri(PLAN),
                     "range": {
-                        "start": {"line": 0, "character": 13},
-                        "end": {"line": 0, "character": 30},
+                        "start": {"line": 1, "character": 14},
+                        "end": {"line": 1, "character": 31},
                     },
                     "page": "Plan",
                     "text": "Started on [[Jan 2nd, 2030]] #[[Jan 2nd, 2030]]",
+                    "breadcrumb": [{"line": 0, "text": "Trip"}],
+                    "more_ancestors": false,
+                    "lines": [
+                        {
+                            "line": 1,
+                            "depth": 0,
+                            "bullet": true,
+                            "text": "Started on [[Jan 2nd, 2030]] #[[Jan 2nd, 2030]]",
+                            "more": false,
+                        },
+                        {"line": 2, "depth": 1, "bullet": true, "text": "Packed", "more": false},
+                    ],
                 }],
             },
         ])

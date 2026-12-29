@@ -618,10 +618,13 @@ fn count_argument(command: &str, arguments: &[Value], key: &str, default: usize)
 ///
 /// The answer's `journals` each hold the journal's `date` written `yyyy-MM-dd`, its `title`,
 /// the `uri` of its file or of the file Logseq would create, whether the file `exists`, its
-/// `text`, and its `references`: each line of another file that names the journal, once, as
-/// a `uri`, the `range` of the first name on the line, the `page` title of that file and the
-/// `text` of the line. `more` says whether
-/// older journals follow.
+/// `text`, and its `references`: each block of another file that names the journal, once, as
+/// Logseq's linked references show it. A reference has the `uri` of its file, the `range` of
+/// the first name in the block, the `page` title of that file, the `text` of the block's first
+/// line, the `breadcrumb` of its nearest ancestors as `line` and `text`, whether
+/// `more_ancestors` come before them, and its `lines` and those of its shown children, each a
+/// `line` of the file, a `depth`, whether it starts a block (`bullet`), its `text`, and whether
+/// it stands for `more` lines left out. `more` says whether older journals follow.
 fn recent_journals(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>> {
     let today = day_argument(RECENT_JOURNALS, &arguments)?;
     let skip = count_argument(RECENT_JOURNALS, &arguments, "skip", 0)?;
@@ -639,31 +642,38 @@ fn recent_journals(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<
         .journals
         .iter()
         .map(|journal| {
-            // A line that names the day more than once shows once, as Logseq shows its block once.
-            let mut lines_seen = std::collections::HashSet::new();
             let references: Vec<Value> = journal
-                .references
+                .blocks
                 .iter()
-                .filter_map(|reference| {
-                    let document = server.index.document(&reference.path)?;
-                    let place = location(server, &reference.path, reference.range)?;
-                    let source = document.source();
-                    let start = source[..reference.range.start]
-                        .rfind('\n')
-                        .map_or(0, |n| n + 1);
-                    let end = source[reference.range.start..]
-                        .find('\n')
-                        .map_or(source.len(), |n| reference.range.start + n);
-                    if !lines_seen.insert((&reference.path, start)) {
-                        return None;
-                    }
-                    let line = source[start..end].trim();
-                    let text = line.strip_prefix("- ").unwrap_or(line);
+                .filter_map(|block| {
+                    let document = server.index.document(&block.path)?;
+                    let place = location(server, &block.path, block.reference.range)?;
+                    let breadcrumb: Vec<Value> = block
+                        .breadcrumb
+                        .iter()
+                        .map(|(line, text)| json!({"line": line, "text": text}))
+                        .collect();
+                    let lines: Vec<Value> = block
+                        .lines
+                        .iter()
+                        .map(|line| {
+                            json!({
+                                "line": line.line,
+                                "depth": line.depth,
+                                "bullet": line.bullet,
+                                "text": line.text,
+                                "more": line.more,
+                            })
+                        })
+                        .collect();
                     Some(json!({
                         "uri": place.uri,
                         "range": place.range,
                         "page": document.title,
-                        "text": text,
+                        "text": block.lines.first().map_or("", |line| line.text.as_str()),
+                        "breadcrumb": breadcrumb,
+                        "more_ancestors": block.more_ancestors,
+                        "lines": lines,
                     }))
                 })
                 .collect();

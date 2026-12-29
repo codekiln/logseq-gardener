@@ -2627,6 +2627,114 @@ fn the_journals_view_starts_with_today_and_goes_back_newest_first() {
     );
 }
 
+/// Each referencing block of the first journal the view shows: its path, breadcrumb, whether
+/// older ancestors are left out, and its lines as `depth bullet text`.
+fn reference_blocks(
+    index: &GardenIndex,
+    today: &str,
+) -> Vec<(String, Vec<String>, bool, Vec<String>)> {
+    let today = crate::journals::DateFormat::parse("yyyy-MM-dd")
+        .unwrap()
+        .read(today)
+        .unwrap();
+    let found = index.recent_journals(today, 0, 1);
+    found.journals[0]
+        .blocks
+        .iter()
+        .map(|block| {
+            (
+                block.path.display().to_string(),
+                block
+                    .breadcrumb
+                    .iter()
+                    .map(|(_, text)| text.clone())
+                    .collect(),
+                block.more_ancestors,
+                block
+                    .lines
+                    .iter()
+                    .map(|line| {
+                        format!(
+                            "{}{}{}",
+                            "  ".repeat(line.depth),
+                            if line.bullet { "- " } else { "" },
+                            line.text
+                        )
+                    })
+                    .collect(),
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn a_journals_linked_references_show_each_whole_block_under_its_breadcrumb() {
+    let garden = Garden::new(&[
+        (
+            "pages/Plan.md",
+            "- Trip\n\t- Flights\n\t\t- Book seats [[Dec 28th, 2026]]\n\t\t  id:: 6576a1b2-0000-4000-8000-000000000001\n\t\t\t- Aisle\n- Review [[Dec 28th, 2026]] twice [[Dec 28th, 2026]]\n\tcollapsed:: true\n\t- Hidden child\n",
+        ),
+        (
+            "pages/Meeting.md",
+            "date:: [[Dec 28th, 2026]]\ntitle:: Meeting\n\n- Notes\n",
+        ),
+        (
+            "journals/2026_12_20.md",
+            "- Plan for [[Dec 28th, 2026]]\n\t- Pack\n",
+        ),
+        (
+            "journals/2026_12_27.md",
+            "- Deep\n\t- A\n\t\t- B\n\t\t\t- C\n\t\t\t\t- D [[Dec 28th, 2026]]\n",
+        ),
+    ]);
+    let s = |path: &str, crumbs: &[&str], more: bool, lines: &[&str]| {
+        (
+            path.to_owned(),
+            crumbs.iter().map(|c| (*c).to_owned()).collect::<Vec<_>>(),
+            more,
+            lines.iter().map(|l| (*l).to_owned()).collect::<Vec<_>>(),
+        )
+    };
+    // Journals come first, newest first; within a page the top-level blocks come first; a
+    // block that names the day twice shows once; a collapsed block hides its children; the
+    // `id::` and `collapsed::` lines are hidden, as Logseq hides them.
+    assert_eq!(
+        reference_blocks(&garden.load(), "2026-12-28"),
+        vec![
+            s(
+                "journals/2026_12_27.md",
+                &["A", "B", "C"],
+                true,
+                &["- D [[Dec 28th, 2026]]"]
+            ),
+            s(
+                "journals/2026_12_20.md",
+                &[],
+                false,
+                &["- Plan for [[Dec 28th, 2026]]", "  - Pack"]
+            ),
+            s(
+                "pages/Meeting.md",
+                &[],
+                false,
+                &["- date:: [[Dec 28th, 2026]]"]
+            ),
+            s(
+                "pages/Plan.md",
+                &[],
+                false,
+                &["- Review [[Dec 28th, 2026]] twice [[Dec 28th, 2026]]"]
+            ),
+            s(
+                "pages/Plan.md",
+                &["Trip", "Flights"],
+                false,
+                &["- Book seats [[Dec 28th, 2026]]", "  - Aisle"]
+            ),
+        ]
+    );
+}
+
 #[test]
 fn a_journal_lists_no_reference_to_itself() {
     let garden = Garden::new(&[(
