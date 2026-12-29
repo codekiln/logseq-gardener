@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.232](https://github.com/codekiln/logseq-gardener/compare/v0.0.231...v0.0.232) - 2026-12-29
+
+- Added `:Lsg asset <path>` and `\U` to copy any file into `assets/` and link it, as Logseq's Upload an asset does (#1870)
+- Added dropping a file on the terminal in Normal mode, which copies it into `assets/` and links it (#1870)
+- Added `or`, `not`, `or-join`, `not-join` and rules to advanced queries, so `gr` and `\jn` list the results of a query such as `(task ?b #{"TODO"})` or one with `:rules` (#1866)
+- Fixed `gr` saying the published site doesn't support a query form when `lsg` doesn't run it yet (#1866)
+
 ## [0.0.231](https://github.com/codekiln/logseq-gardener/compare/v0.0.230...v0.0.231) - 2026-12-29
 
 - Added `<localleader>qe` and `:Lsg query edit` to edit a query's results in a buffer of their own, where `:w` saves each changed block to its page (#1850)
