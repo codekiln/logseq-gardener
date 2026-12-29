@@ -1079,6 +1079,22 @@ M.subcommands = {
     end,
   },
   name = { run = function() M.name() end },
+  -- `:Lsg open` opens the page's file in its app, and `:Lsg open folder` shows it in its folder.
+  open = {
+    run = function(args)
+      if args[1] == "folder" then
+        require("lsg.files").reveal()
+      elseif args[1] == nil then
+        require("lsg.files").open()
+      else
+        vim.notify("Lsg open: give folder or nothing", vim.log.levels.WARN)
+      end
+    end,
+    complete = function()
+      return { "folder" }
+    end,
+  },
+  path = { run = function() require("lsg.files").copy_path() end },
   search = {
     run = function(args)
       M.search(table.concat(args, " "))
@@ -1190,7 +1206,7 @@ M.subcommands = {
   },
 }
 
-M.order = { "journal", "journals", "page", "hierarchy", "graph", "favorites", "search", "unlinked", "scheduled", "now", "status", "ref", "embed", "replace", "task", "done", "switch", "priority", "heading", "number", "split", "link", "image", "cards", "preview", "zoom", "name", "move", "tutorial" }
+M.order = { "journal", "journals", "page", "hierarchy", "graph", "favorites", "search", "unlinked", "scheduled", "now", "status", "ref", "embed", "replace", "task", "done", "switch", "priority", "heading", "number", "split", "link", "image", "cards", "preview", "zoom", "name", "path", "open", "move", "tutorial" }
 
 -- Runs `:Lsg`.
 function M.run(opts)
