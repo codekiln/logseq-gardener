@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.229](https://github.com/codekiln/logseq-gardener/compare/v0.0.228...v0.0.229) - 2026-12-29
+
+- Added running an advanced Datalog query over blocks: `gr` in a `#+BEGIN_QUERY` block lists the tasks or other blocks it finds, with `:inputs` such as `:today` and `:-14d`, and the results show under the query (#1831)
+- Fixed `\jn` showing "lsg can't run this query yet" for a default query over blocks, including a changed NOW or NEXT (#1831)
+- Fixed a `/` command chosen right after `Tab` or `Shift-Tab` keeping its `/` or eating the space after the bullet when the keys were typed without a pause (#1836)
+
 ## [0.0.228](https://github.com/codekiln/logseq-gardener/compare/v0.0.227...v0.0.228) - 2026-12-29
 
 - Added `P` in the flashcard review to preview every card of a deck, with `n` for the next card and `R` to reset a card's schedule (#1839)

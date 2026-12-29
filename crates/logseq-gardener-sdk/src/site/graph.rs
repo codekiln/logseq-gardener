@@ -14,7 +14,8 @@ use flate2::write::GzEncoder;
 use super::graph_layout::cached_layout;
 use super::render::escape;
 use crate::graph::{
-    ForceSettings, Graph, GraphIndex, GraphNode, GraphSettings, GraphSource, REFERENCE_ONLY,
+    ForceSettings, Graph, GraphIndex, GraphNode, GraphSettings, GraphSource, JOURNAL, JOURNAL_ONLY,
+    REFERENCE_ONLY,
 };
 
 /// The graph view page.
@@ -158,6 +159,37 @@ pub(super) fn neighbourhood_json<K>(graph: &Graph<K>) -> String {
     serde_json::json!({"v": FORMAT_VERSION, "t": titles, "f": flags, "e": edges}).to_string()
 }
 
+/// A page's neighbourhood file, from its neighbourhood with journals: the neighbourhood when its
+/// gzip size is at most `limit`. A larger neighbourhood in a garden with journals gets a small
+/// file instead, `j` with the titles of the journals the page names or tags, so that the card
+/// draws the page from `journals.bin` and keeps those journals with Show Journals off, as
+/// Logseq's `get-page-referenced-pages` keeps them. `None` when neither fits, or in a garden
+/// without journals, whose card draws the page from `default.bin`.
+pub(super) fn neighbourhood_file<K: Clone>(
+    graph: &Graph<K>,
+    journals: bool,
+    limit: usize,
+) -> Option<String> {
+    let json = if journals {
+        neighbourhood_json(graph)
+    } else {
+        neighbourhood_json(&graph.without_journal_only())
+    };
+    if gzip_len(json.as_bytes()) <= limit {
+        return Some(json);
+    }
+    if !journals {
+        return None;
+    }
+    let named: Vec<&str> = graph.nodes[1..]
+        .iter()
+        .filter(|node| node.flags & (JOURNAL | JOURNAL_ONLY) == JOURNAL)
+        .map(|node| node.title.as_str())
+        .collect();
+    let json = serde_json::json!({"v": FORMAT_VERSION, "j": named}).to_string();
+    (gzip_len(json.as_bytes()) <= limit).then_some(json)
+}
+
 /// A data file is stored gzip-compressed, so that it transfers at its compressed size from
 /// any host; the script decompresses it with `DecompressionStream`.
 pub(super) fn gzip(bytes: &[u8]) -> Vec<u8> {
@@ -277,15 +309,9 @@ impl Pending {
         let neighbourhoods = Slot::fill(move || {
             let mut files = Vec::new();
             for (route, graph) in index.neighbourhoods() {
-                let graph = if journals {
-                    graph
-                } else {
-                    graph.without_journal_only()
-                };
-                let json = neighbourhood_json(&graph);
                 // Named by the title's digest in both layouts, as the page graph looks it up.
                 if let Some(hash) = crate::page_urls::stem(route).strip_prefix("p-")
-                    && gzip_len(json.as_bytes()) <= NEIGHBOURHOOD_LIMIT
+                    && let Some(json) = neighbourhood_file(&graph, journals, NEIGHBOURHOOD_LIMIT)
                 {
                     files.push((format!("{NEIGHBOURHOODS}/{hash}.json"), json));
                 }
@@ -657,6 +683,56 @@ pub(super) mod tests {
         assert_eq!(value["t"][0], "tmux");
         assert_eq!(value["f"][1], 64);
         assert_eq!(value["e"].as_array().unwrap().len(), 8);
+    }
+
+    /// A journal page that names `2026-10-01 Thu`, tags `2026-10-02 Fri`, is named by
+    /// `2026-10-03 Sat` and by many pages.
+    fn hub() -> Graph<String> {
+        let node = |title: String, flags: u8| GraphNode {
+            page: Some(title.clone()),
+            title,
+            degree: 1,
+            flags,
+        };
+        let mut nodes = vec![
+            node("2026-10-04 Sun".to_owned(), JOURNAL),
+            node("2026-10-01 Thu".to_owned(), JOURNAL),
+            node("2026-10-02 Fri".to_owned(), JOURNAL | crate::graph::TAG),
+            node("2026-10-03 Sat".to_owned(), JOURNAL | JOURNAL_ONLY),
+        ];
+        nodes.extend((0..400).map(|at| node(format!("Page {at}"), 0)));
+        let edges = (1..nodes.len() as u32).map(|at| (0, at)).collect();
+        Graph {
+            links: nodes.len() - 1,
+            nodes,
+            edges,
+        }
+    }
+
+    #[test]
+    fn a_neighbourhood_within_the_limit_is_written_whole() {
+        let file = neighbourhood_file(&hub(), true, NEIGHBOURHOOD_LIMIT).unwrap();
+        assert_eq!(file, neighbourhood_json(&hub()));
+        // Without journals, journals that only name the page are left out.
+        let file = neighbourhood_file(&hub(), false, NEIGHBOURHOOD_LIMIT).unwrap();
+        assert!(!file.contains("2026-10-03 Sat"));
+        assert!(file.contains("2026-10-01 Thu"));
+    }
+
+    #[test]
+    fn a_neighbourhood_over_the_limit_names_the_journals_the_page_names() {
+        let limit = gzip_len(neighbourhood_json(&hub()).as_bytes()) - 1;
+        let file = neighbourhood_file(&hub(), true, limit).unwrap();
+        let value: serde_json::Value = serde_json::from_str(&file).unwrap();
+        assert_eq!(
+            value,
+            serde_json::json!({"v": FORMAT_VERSION, "j": ["2026-10-01 Thu", "2026-10-02 Fri"]})
+        );
+        // A garden without journals has no journals file to draw the page from.
+        let limit = gzip_len(neighbourhood_json(&hub().without_journal_only()).as_bytes()) - 1;
+        assert_eq!(neighbourhood_file(&hub(), false, limit), None);
+        // A list of journals over the limit leaves the page to the global file alone.
+        assert_eq!(neighbourhood_file(&hub(), true, 10), None);
     }
 
     #[test]
