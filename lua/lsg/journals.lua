@@ -22,7 +22,7 @@ local ns = vim.api.nvim_create_namespace("lsg_journals")
 -- that request is answered, and for each journal what the view drew: its title line, its lines,
 -- the lines after them up to the next journal (its linked references and the empty line before
 -- the next title), the place each of those lines opens, and the ids of its two marks.
----@type table<integer, { root: string, client_id: integer, journals: table[], more: boolean, loading: boolean, stale: boolean, blocks: table[] }>
+---@type table<integer, { root: string, client_id: integer, journals: table[], more: boolean, loading: boolean, stale: boolean, generation: integer, blocks: table[] }>
 local views = {}
 
 -- "1 Linked Reference" or "3 Linked References", as Logseq titles the list.
@@ -176,6 +176,7 @@ local function request(bufnr, skip, take)
     return
   end
   view.loading = true
+  local generation = view.generation
   client:request("workspace/executeCommand", {
     command = "lsg.recentJournals",
     arguments = { { skip = skip, take = take } },
@@ -189,9 +190,11 @@ local function request(bufnr, skip, take)
       view.stale = false
       return
     end
-    if view.stale then
+    -- A reply asked for before the last save shows the text from before it, so ask again.
+    if view.stale or generation ~= view.generation then
       view.stale = false
-      request(bufnr, 0, math.max(#view.journals + (skip > 0 and result and #result.journals or 0), M.first))
+      local more = skip > 0 and type(result) == "table" and #result.journals or 0
+      request(bufnr, 0, math.max(#view.journals + more, M.first))
       return
     end
     if err or not result or result == vim.NIL then
@@ -257,6 +260,18 @@ function M.write(bufnr)
   local writes, changed_elsewhere = {}, {}
   for index, block in ipairs(view.blocks) do
     local body = bodies[index]
+    -- An empty journal shows as `-`. Text typed after it, as with `o`, replaces it, and a journal
+    -- with no file whose lines are all gone gets no file.
+    if block.journal.text:match("^%s*$") then
+      if #body > 1 and body[1] == "-" then
+        body = vim.list_slice(body, 2)
+        bodies[index] = body
+      end
+      if #body == 0 and not block.journal.exists then
+        body = block.body
+        bodies[index] = body
+      end
+    end
     if not vim.deep_equal(body, block.body) then
       local journal = block.journal
       local path = vim.uri_to_fname(journal.uri)
@@ -267,9 +282,14 @@ function M.write(bufnr)
         vim.fn.bufload(file)
       end
       local shown = journal.exists and text_lines(journal.text) or { "" }
-      local write = { file = file, body = body, existed = existed, loaded = loaded, title = journal.title }
+      local write =
+        { file = file, body = body, existed = existed, loaded = loaded, title = journal.title, block = block }
       table.insert(writes, write)
-      if not vim.deep_equal(vim.api.nvim_buf_get_lines(file, 0, -1, false), shown) then
+      local lines = vim.api.nvim_buf_get_lines(file, 0, -1, false)
+      -- A buffer with no unsaved change must also match its file, which another program may have
+      -- changed since Neovim read it.
+      local on_disk = vim.uv.fs_stat(path) and vim.fn.readfile(path) or { "" }
+      if not vim.deep_equal(lines, shown) or (not vim.bo[file].modified and not vim.deep_equal(on_disk, lines)) then
         table.insert(changed_elsewhere, journal.title)
       end
     end
@@ -292,24 +312,36 @@ function M.write(bufnr)
     )
     return
   end
+  view.generation = view.generation + 1
   for _, write in ipairs(writes) do
+    local before = vim.api.nvim_buf_get_lines(write.file, 0, -1, false)
     vim.api.nvim_buf_set_lines(write.file, 0, -1, false, write.body)
     local ok, err = pcall(vim.api.nvim_buf_call, write.file, function()
       vim.cmd("silent keepalt write ++p")
     end)
-    close(write)
     if not ok then
-      vim.notify(("Could not save %s: %s"):format(write.title, err), vim.log.levels.ERROR)
+      -- Put the journal's buffer back as it was. The journals saved before it now match the view, so
+      -- the next `:w` saves the rest.
+      vim.api.nvim_buf_set_lines(write.file, 0, -1, false, before)
+      vim.bo[write.file].modified = write.loaded and vim.bo[write.file].modified or false
+      close(write)
+      vim.notify(
+        ("Could not save %s: %s. The journals before it were saved; your edit is still in the view."):format(
+          write.title,
+          err
+        ),
+        vim.log.levels.ERROR
+      )
       return
     end
+    -- Keep the text as saved, after any format-on-save, so the next `:w` compares with it.
+    local block = write.block
+    block.journal.text = table.concat(vim.api.nvim_buf_get_lines(write.file, 0, -1, false), "\n") .. "\n"
+    block.journal.exists = true
+    block.body = write.body
+    close(write)
   end
-  -- Show what was saved now, and ask the server again for the references the save changed.
-  for index, block in ipairs(view.blocks) do
-    if not vim.deep_equal(bodies[index], block.body) then
-      block.journal.text = table.concat(bodies[index], "\n") .. "\n"
-      block.journal.exists = true
-    end
-  end
+  -- Show what was saved, and ask the server again for the references the save changed.
   local cursors = {}
   for _, win in ipairs(vim.fn.win_findbuf(bufnr)) do
     cursors[win] = vim.api.nvim_win_get_cursor(win)
@@ -320,7 +352,7 @@ function M.write(bufnr)
   end
   vim.defer_fn(function()
     if views[bufnr] == view and vim.api.nvim_buf_is_valid(bufnr) then
-      request(bufnr, 0, #view.journals)
+      request(bufnr, 0, math.max(#view.journals, M.first))
     end
   end, 300)
 end
@@ -456,6 +488,7 @@ function M.open()
     more = false,
     loading = false,
     stale = false,
+    generation = 0,
     blocks = {},
   }
   set_keys(bufnr)
@@ -475,8 +508,8 @@ function M.open()
     callback = function()
       set_keys(bufnr)
       local view = views[bufnr]
-      if view and #view.journals > 0 and not vim.bo[bufnr].modified then
-        request(bufnr, 0, #view.journals)
+      if view and not vim.bo[bufnr].modified then
+        request(bufnr, 0, math.max(#view.journals, M.first))
       end
     end,
   })
@@ -495,6 +528,7 @@ function M.open()
     group = group,
     buffer = bufnr,
     callback = function()
+      set_keys(bufnr)
       vim.defer_fn(function()
         if vim.api.nvim_buf_is_valid(bufnr) then
           set_keys(bufnr)

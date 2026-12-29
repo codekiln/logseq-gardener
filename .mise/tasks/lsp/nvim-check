@@ -475,6 +475,10 @@ vim.cmd("cclose")
 
 -- :Lsg journals shows today's journal, unsaved text included, and then the older journals of
 -- the fixture graph, and <CR> on a line opens the journal at that line.
+local function documents()
+  return client:request_sync("lsg/status", vim.NIL, 20000, 0).result.documents
+end
+local documents_before = documents()
 vim.cmd("Lsg journals")
 local journals_view = vim.api.nvim_get_current_buf()
 local journals_shown = vim.wait(20000, function()
@@ -509,10 +513,6 @@ vim.cmd("Lsg journals")
 if vim.api.nvim_get_current_buf() ~= journals_view then
   fail(":Lsg journals opened a second view")
 end
-local function documents()
-  return client:request_sync("lsg/status", vim.NIL, 20000, 0).result.documents
-end
-local documents_before = documents()
 vim.api.nvim_buf_set_lines(journals_view, 2, 2, false, { "- [[Kitch" })
 local completion = client:request_sync("textDocument/completion", {
   textDocument = { uri = vim.uri_from_bufnr(journals_view) },
@@ -562,6 +562,22 @@ if vim.bo[journals_view].modified then
   fail(":w after the title was put back left the journals view modified")
 end
 io.stdout:write(":w after a title changed saved nothing\n")
+
+-- When today's journal changes in its own buffer after the view drew it, :w in the view saves
+-- nothing and names the journal.
+vim.api.nvim_buf_set_lines(journals_view, 3, 3, false, { "- From the view" })
+vim.api.nvim_buf_set_lines(today_journal, 0, 0, false, { "- From the journal" })
+local conflict_message
+vim.notify = function(message)
+  conflict_message = message
+end
+vim.cmd("write")
+vim.notify = refused_notify
+if not vim.bo[journals_view].modified or #vim.fn.readfile(today_file) ~= 2
+  or not (conflict_message or ""):find(journals_title:sub(3), 1, true) then
+  fail((":w after today's journal changed elsewhere saved, or said %s"):format(vim.inspect(conflict_message)))
+end
+io.stdout:write(":w after today's journal changed elsewhere saved nothing\n")
 vim.api.nvim_buf_delete(journals_view, { force = true })
 vim.api.nvim_buf_delete(today_journal, { force = true })
 vim.api.nvim_buf_delete(kitchen, { force = true })

@@ -13,7 +13,7 @@ Use this rule when you design how a Logseq Desktop feature works in Neovim with 
 | a keyboard shortcut | Vim's own key when Vim already does it, such as `>>` or `zc`; otherwise a buffer-local key under `<localleader>` with a which-key name and a mnemonic, plus a `:Lsg` subcommand |
 | a menu, dialog or search box | a snacks picker through `vim.ui.select`, or a command line with completion |
 | the right sidebar or a references panel | a split or the quickfix list |
-| a view of several pages one after another, such as the Journals view | one buffer that shows them in order, where you write in each page's lines and `:w` saves each page you changed to its own file, as grug-far.nvim writes edited results back, with `lsg lsp` attached for completion; the lines the pages don't own, such as linked references, are checked at `:w`, and `<CR>` opens the page under the cursor at that line |
+| a view of several pages one after another, such as the Journals view | one buffer that shows them in order, with `lsg lsp` attached for completion. You write in each page's lines, and `:w` saves each page you changed to its own file, as grug-far.nvim writes edited results back. `:w` saves nothing when a line between the pages changed, such as a linked reference. `<CR>` opens the page under the cursor at that line, and the view shows saved changes when you come back to it |
 | an action that writes to the file, such as `collapsed::` or `id::` | a server command in `lsg lsp`, so the edit lives in Rust and every editor gets it |
 | an operating-system integration, such as the clipboard | the approach of the plugin LazyVim users already use for it, credited, before code of `lsg`'s own |
 | a setting in `config.edn` | the same setting, read from `config.edn` |
