@@ -533,7 +533,14 @@ impl OrderListType<'_> {
         let (at, end, _) = self.found?;
         // The first line keeps its bullet and loses only the property. A later line goes
         // with the line break before it.
-        let start = if at < self.line_end { at } else { at - 1 };
+        // A later line goes with the line break before it, `\r\n` in a file that uses it.
+        let start = if at < self.line_end {
+            at
+        } else if self.cut[..at - 1].ends_with('\r') {
+            at - 2
+        } else {
+            at - 1
+        };
         Some(Replacement {
             range: SourceRange::new(start, end),
             text: String::new(),
@@ -557,7 +564,15 @@ impl OrderListType<'_> {
             }
             None => Replacement {
                 range: SourceRange::new(self.last_end, self.last_end),
-                text: format!("\n{}  {ORDER_LIST_TYPE}:: number", self.indent),
+                text: format!(
+                    "{}{}  {ORDER_LIST_TYPE}:: number",
+                    if self.cut[self.last_end..].starts_with('\r') {
+                        "\r\n"
+                    } else {
+                        "\n"
+                    },
+                    self.indent
+                ),
             },
         })
     }

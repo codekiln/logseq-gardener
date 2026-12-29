@@ -53,7 +53,7 @@ impl fmt::Display for NumberListRefusal {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::NoDocument => write!(f, "the file is not in the garden"),
-            Self::NoBlock => write!(f, "the cursor is in no block"),
+            Self::NoBlock => write!(f, "the cursor or selection is in no block"),
         }
     }
 }
@@ -182,6 +182,19 @@ mod tests {
                 "two"
             ),
             "- one\n  logseq.order-list-type:: number\n- two\n  logseq.order-list-type:: number\n"
+        );
+    }
+
+    #[test]
+    fn a_file_with_crlf_keeps_its_line_breaks() {
+        let numbered = "- one\r\n  id:: 1\r\n  logseq.order-list-type:: number\r\n- two\r\n";
+        assert_eq!(
+            toggled("- one\r\n  id:: 1\r\n- two\r\n", "one", "one"),
+            numbered
+        );
+        assert_eq!(
+            toggled(numbered, "one", "one"),
+            "- one\r\n  id:: 1\r\n- two\r\n"
         );
     }
 
