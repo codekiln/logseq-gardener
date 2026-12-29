@@ -2665,3 +2665,88 @@ fn a_query_or_namespace_in_code_is_no_query() {
     assert!(index.namespace_at(path, at("{{namespace", 0)).is_none());
     assert!(index.namespace_at(path, at("{{namespace", 1)).is_some());
 }
+
+/// Each page of `path`'s page graph as `(name, exists, to, from, tag, journal)`.
+fn page_graph_rows(
+    index: &GardenIndex,
+    queries: &mut QueryIndex,
+    path: &str,
+    journals: bool,
+) -> Vec<(String, bool, bool, bool, bool, bool)> {
+    index
+        .page_graph(queries, Path::new(path), journals)
+        .unwrap()
+        .pages
+        .into_iter()
+        .map(|p| (p.name, p.exists, p.to, p.from, p.tag, p.journal))
+        .collect()
+}
+
+#[test]
+fn a_page_graph_lists_pages_in_each_direction() {
+    let garden = Garden::new(&[
+        (
+            "pages/Apple.md",
+            "tags:: Plant\n\n- [[Fruit]] is sweet, grown in [[Orchard]]\n- [[Basket/Small]]\n",
+        ),
+        ("pages/Fruit.md", "- a food\n"),
+        ("pages/Pie.md", "- made of [[apple]]\n"),
+        ("journals/2026_12_01.md", "- ate an [[Apple]]\n"),
+    ]);
+    let index = garden.load();
+    let mut queries = QueryIndex::default();
+    let rows = page_graph_rows(&index, &mut queries, "pages/Apple.md", false);
+    let row = |name: &str| rows.iter().find(|r| r.0 == name).cloned();
+    assert_eq!(
+        row("Fruit"),
+        Some(("Fruit".into(), true, true, false, false, false))
+    );
+    assert_eq!(
+        row("Pie"),
+        Some(("Pie".into(), true, false, true, false, false))
+    );
+    assert_eq!(
+        row("Orchard"),
+        Some(("Orchard".into(), false, true, false, false, false))
+    );
+    assert!(row("Plant").is_some_and(|r| r.4 && !r.1));
+    assert!(row("Basket/Small").is_some_and(|r| r.2));
+    assert!(row("Basket").is_some_and(|r| r.2 && !r.1));
+    assert!(row("Dec 1st, 2026").is_none());
+    assert!(!rows.iter().any(|r| r.0 == "Apple"));
+    let with_journals = page_graph_rows(&index, &mut queries, "pages/Apple.md", true);
+    assert!(
+        with_journals
+            .iter()
+            .any(|r| r.0 == "Dec 1st, 2026" && r.1 && r.3 && r.5)
+    );
+    let place = index
+        .page_graph(&mut queries, Path::new("pages/Apple.md"), false)
+        .unwrap();
+    assert_eq!(place.name, "Apple");
+    let orchard = place.pages.iter().find(|p| p.name == "Orchard").unwrap();
+    assert_eq!(orchard.path, Path::new("pages/Orchard.md"));
+}
+
+#[test]
+fn a_page_graph_follows_a_changed_document() {
+    let garden = Garden::new(&[
+        ("pages/Apple.md", "- [[Fruit]]\n"),
+        ("pages/Fruit.md", "- a food\n"),
+    ]);
+    let mut index = garden.load();
+    let mut queries = QueryIndex::default();
+    assert_eq!(
+        page_graph_rows(&index, &mut queries, "pages/Apple.md", false).len(),
+        1
+    );
+    index.set_buffer(
+        Path::new("pages/Apple.md"),
+        "- [[Fruit]] and [[Pear]]\n".to_owned(),
+    );
+    queries.changed(Path::new("pages/Apple.md"));
+    assert_eq!(
+        page_graph_rows(&index, &mut queries, "pages/Apple.md", false).len(),
+        2
+    );
+}

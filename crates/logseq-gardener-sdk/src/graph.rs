@@ -317,6 +317,23 @@ impl<K: Clone> Graph<K> {
     }
 }
 
+/// A page of a page graph and how it links to the page at the centre.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PageLink<K> {
+    /// The page's title as its file or first reference spells it.
+    pub title: String,
+    /// The page's key; `None` for a page without a file.
+    pub page: Option<K>,
+    /// The centre page names this page, or a page under it.
+    pub to: bool,
+    /// This page names the centre page.
+    pub from: bool,
+    /// This page is in the centre page's `tags::`.
+    pub tag: bool,
+    /// This page is a journal.
+    pub journal: bool,
+}
+
 /// What a graph is computed from besides the reference index.
 pub struct GraphSource<'a, K> {
     /// The index of the published pages.
@@ -785,6 +802,52 @@ impl<K: Ord + Clone> GraphIndex<K> {
             nodes,
             edges,
         }
+    }
+
+    /// The pages of a page's page graph other than the page, the same pages
+    /// [`GraphIndex::neighbourhood`] draws, each with the direction of its link to the page,
+    /// in the order of the nodes. With `journals`, journal pages that only name the page are
+    /// included, as Logseq's Show journals switch adds them; a journal page lists the journals
+    /// that name it either way. Returns `None` for a page the index does not hold.
+    pub fn page_links(&self, page: &K, journals: bool) -> Option<Vec<PageLink<K>>> {
+        let centre = self.page_node(page)? as usize;
+        let centre_journal = self.nodes[centre].journal;
+        let mut found: BTreeMap<u32, PageLink<K>> = BTreeMap::new();
+        for &node in &self.refs[centre] {
+            if node as usize != centre {
+                Self::link(&mut found, &self.nodes, node).to = true;
+            }
+        }
+        for &node in &self.tags[centre] {
+            if node as usize != centre {
+                Self::link(&mut found, &self.nodes, node).tag = true;
+            }
+        }
+        for &node in &self.mentions[centre] {
+            let journal = self.nodes[node as usize].journal && !centre_journal;
+            if node as usize != centre && (journals || !journal) {
+                Self::link(&mut found, &self.nodes, node).from = true;
+            }
+        }
+        Some(found.into_values().collect())
+    }
+
+    fn link<'f>(
+        found: &'f mut BTreeMap<u32, PageLink<K>>,
+        nodes: &[NodeInfo<K>],
+        node: u32,
+    ) -> &'f mut PageLink<K> {
+        found.entry(node).or_insert_with(|| {
+            let info = &nodes[node as usize];
+            PageLink {
+                title: info.title.clone(),
+                page: info.page.clone(),
+                to: false,
+                from: false,
+                tag: false,
+                journal: info.journal,
+            }
+        })
     }
 
     /// The node for a title, ignoring case.

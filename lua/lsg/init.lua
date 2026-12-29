@@ -27,6 +27,10 @@ M.defaults = {
     page = "<localleader>p",
     page_beside = "<localleader>P",
     hierarchy = "<localleader>h",
+    -- g for graph, as Logseq's `g g` opens the graph view: the pages linked to and from this
+    -- page, as the right sidebar's Page graph draws them. G, the larger graph, adds journals.
+    graph = "<localleader>g",
+    graph_journals = "<localleader>G",
     search = "<localleader>/",
     unlinked = "<localleader>u",
     ref = "<localleader>yr",

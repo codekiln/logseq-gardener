@@ -26,11 +26,12 @@ Logseq's Page graph panel draws a page, the pages it links to and the pages that
 
 ### Reuse `GraphIndex` in the server
 
-`GraphIndex` already follows Logseq's rules and is tested against the published Page graph. The server builds it from a second `ReferenceIndex` whose resolver answers only pages with a file, as the publisher's does, so names without a file become reference-only nodes. `QueryIndex` keeps this index between requests and updates it from the same list of changed documents as the query index. A new `GraphIndex::page_links` answers the neighbourhood's pages with the direction of each link, which `neighbourhood` drops when it makes edges undirected.
+`GraphIndex` already follows Logseq's rules and is tested against the published Page graph. The server builds it from its own `ReferenceIndex`, whose resolver answers only pages with a file, as the publisher's does, so names without a file become reference-only nodes. `PageGraphIndex`, kept in `QueryIndex`, holds that reference index and the built graph between requests, with its own list of changed documents, so asking for a page graph builds no query index. After a change it reads the changed documents again and builds the graph again. A new `GraphIndex::page_links` answers the neighbourhood's pages with the direction of each link, which `neighbourhood` drops when it makes edges undirected.
 
-Building `GraphIndex` on each request reads every page's relations once. On codekiln's garden that is well under the time a picker takes to open; caching it can come later if a larger garden needs it.
+On logseq-encode-garden, the first `\g` after Neovim starts takes under 3 seconds, and each later one takes a few milliseconds until a page changes.
 
 ## Risks / Trade-offs
 
 - [The page graph of a page that hundreds of journals name is long] → the picker filters as the reader types, and without `journals` the list leaves those journals out, as Logseq does.
-- [A second reference index uses memory] → it is built only when a reader first asks for a page graph.
+- [A second reference index and the graph use memory] → they are built only when a reader first asks for a page graph.
+- [The first page graph after a start or a rename waits for the whole garden to be read] → the wait happens once; later page graphs read only the changed documents.

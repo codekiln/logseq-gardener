@@ -33,6 +33,8 @@ M.actions = {
     "lsg.pageNames",
   },
   hierarchy = { "n", cmd("Lsg hierarchy"), "Pages above and under this page", "lsg.namespace" },
+  graph = { "n", cmd("Lsg graph"), "Pages linked to and from this page", "lsg.pageGraph" },
+  graph_journals = { "n", cmd("Lsg graph journals"), "Linked pages with journals", "lsg.pageGraph" },
   name = { "n", cmd("Lsg name"), "Copy page name", "lsg.namespace" },
   -- With a count, searches the namespace that many levels above the page. On a journal, searches
   -- its month, and with a count its year or every journal.

@@ -12,6 +12,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 		- You'll see every place that links to the page you're reading, and open one of them, then come back to the line you were on.
 		- You'll find where you wrote a page's name in plain text, often before the page existed, so you can turn each one into a link and see it under the page's Linked References.
 		- You'll open a page under a [[lsg/Namespace]] when you remember the namespace but not the page's name.
+		- You'll move from a page to the pages it links to, and to the pages that link to it, as Logseq's Page graph shows them.
 	- ## Steps
 		- ### Where you are
 			- In Neovim, on this page, in Normal mode: the bottom left shows `NORMAL`. The tab bar shows `lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___03-See-What-Links-Here.md`. You came here with [`gd`]([[lsg/Keymap/gd]]) from the end of lesson 02.
@@ -44,8 +45,14 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			- Press `\h`, for **h**ierarchy. The picker carries the page's name as its title. It lists `↑ Foods`, the page one level up, and then the three fruit pages. `:Lsg hierarchy` does the same. Type `Cherry` and press Enter to open [[Foods/Fruits/Cherry]].
 			- Press `\yp`, for **y**ank **p**age, to copy this page's full name, namespace included, ready to paste between `[[` and `]]`. `:Lsg name` does the same. In Vim, `y` copies, and logseq-gardener's keys that copy start with `\y`.
 			- Press `Ctrl-o` twice: once back to [[Foods/Fruits]], and once back here.
+		- ### 5. See the pages linked to and from a page
+			- `gr` lists the places that link to a page, but not the pages the page links to. Logseq shows both in its right sidebar: the Page graph button draws the page, the pages it links to and the pages that link to it ([Logseq 0.10.15's code for the Page graph](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/page.cljs#L876-L889)).
+			- The banana page is [[Foods/Fruits/Banana]]. Type `/Banana]` and press Enter. The cursor lands inside that link. Press `gd`.
+			- Press [`\g`]([[lsg/Keymap/Backslash-g]]), for **g**raph, as Logseq's `g g` opens its graph view. A picker titled with the banana page's name lists the pages the Page graph would draw around the banana page. The arrow before each name says which way the link goes: `→` for a page the banana page links to, `←` for a page that links to the banana page, and `↔` for both. `↔ Foods/Fruits/Apple` is there because each of the two pages links to the other. `(tag)` marks a page in the banana page's `tags::`, and `(no file)` a page that only links name. `:Lsg graph` does the same.
+			- Type `Apple` and press Enter to open [[Foods/Fruits/Apple]]. Press `Ctrl-o` twice: once back to the banana page, and once back here.
+			- Logseq's Page graph leaves out the journals that link to a page until you turn on its Show journals switch. [`\G`]([[lsg/Keymap/Backslash-Shift-g]]), with Shift for the larger graph, adds them. To see the graph drawn, press [`\v`]([[lsg/Keymap/Backslash-v]]) to view the page in a browser, where the right sidebar has the Page graph button.
 	- ## What You've Learned
-		- `gr` lists the places that link to a page, from its link or from anywhere on the page itself; `\u` lists the places that name it without a link, in the quickfix list, where `]q` and `[q` step through them; `\h` lists the pages under a namespace and the page one level up; and `\yp` copies a page's full name.
+		- `gr` lists the places that link to a page, from its link or from anywhere on the page itself; `\u` lists the places that name it without a link, in the quickfix list, where `]q` and `[q` step through them; `\h` lists the pages under a namespace and the page one level up; `\g` lists the pages linked to and from a page; and `\yp` copies a page's full name.
 		- Answer from memory, then open the answer to check. Each question is a flashcard in the deck of [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], and [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/09-Remember-What-You-Learn]] shows how to write and review cards in your own graph.
 			- Which keymap lists the places that link to the page you're on? #card
 			  collapsed:: true
@@ -59,6 +66,9 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			- How do you open a page under a namespace when you don't remember its name? #card
 			  collapsed:: true
 				- `\h`, for **h**ierarchy, on the namespace page, or `:Lsg hierarchy`, and choose the page in the picker.
+			- Which keymap lists the pages a page links to and the pages that link to it? #card
+			  collapsed:: true
+				- `\g`, for **g**raph, or `:Lsg graph`. `\G` adds the journals that link to the page.
 			- Which keymap copies the full name of the page you're on? #card
 			  collapsed:: true
 				- `\yp`, for **y**ank **p**age, or `:Lsg name`.
