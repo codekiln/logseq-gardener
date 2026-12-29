@@ -36,9 +36,10 @@ local function block_argument(client, range, line1, line2)
 end
 
 ---@param day? string today, tomorrow, yesterday, next, previous or a date
-function M.journal(day)
+---@param client? vim.lsp.Client the graph's client, for a buffer no client is attached to
+function M.journal(day, client)
   local bufnr = vim.api.nvim_get_current_buf()
-  local client = server.client(bufnr) or vim.lsp.get_clients({ name = server.name })[1]
+  client = client or server.client(bufnr) or vim.lsp.get_clients({ name = server.name })[1]
   if not client then
     vim.notify("lsg lsp is not running. Open a page of a Logseq graph first.", vim.log.levels.WARN)
     return
@@ -812,6 +813,7 @@ M.subcommands = {
   unlinked = { run = function() M.unlinked() end },
   scheduled = { run = function() M.scheduled() end },
   now = { run = function() M.now_next() end },
+  journals = { run = function() require("lsg.journals").open() end },
   status = { run = function() M.status() end },
   preview = { run = function() require("lsg.preview").open() end },
   ref = {
@@ -909,7 +911,7 @@ M.subcommands = {
   },
 }
 
-M.order = { "journal", "page", "hierarchy", "search", "unlinked", "scheduled", "now", "status", "ref", "embed", "replace", "task", "done", "switch", "priority", "heading", "split", "link", "image", "cards", "preview", "zoom", "name", "move", "tutorial" }
+M.order = { "journal", "journals", "page", "hierarchy", "search", "unlinked", "scheduled", "now", "status", "ref", "embed", "replace", "task", "done", "switch", "priority", "heading", "split", "link", "image", "cards", "preview", "zoom", "name", "move", "tutorial" }
 
 -- Runs `:Lsg`.
 function M.run(opts)
