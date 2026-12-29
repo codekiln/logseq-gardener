@@ -81,6 +81,19 @@ fn failure(stage: Stage, message: impl Into<String>, offset: Option<usize>) -> Q
     }
 }
 
+/// The failure an editor shows for a form it can't read: an editor is no published site,
+/// so a form outside the subset is one `lsg` doesn't run yet.
+fn editor_failure(stage: Stage, error: &QueryError) -> QueryFailure {
+    match &error.kind {
+        QueryErrorKind::Unsupported(form) => failure(
+            stage,
+            format!("lsg doesn't run the query form {form} yet"),
+            Some(error.offset),
+        ),
+        _ => read_failure(stage, error),
+    }
+}
+
 fn read_failure(stage: Stage, error: &QueryError) -> QueryFailure {
     let message = match &error.kind {
         QueryErrorKind::Unsupported(_) => error.to_string(),
@@ -114,7 +127,10 @@ impl DatalogSource for PageRows {
 }
 
 /// The Datalog query of an advanced map, or the failure that stops it.
-fn datalog_of(query: &AdvancedQuery) -> Result<&DatalogQuery, QueryFailure> {
+fn datalog_of(
+    query: &AdvancedQuery,
+    read_failure: fn(Stage, &QueryError) -> QueryFailure,
+) -> Result<&DatalogQuery, QueryFailure> {
     match &query.query {
         AdvancedBody::Datalog(datalog) => match datalog.as_ref() {
             Ok(datalog) => Ok(datalog),
@@ -132,7 +148,7 @@ pub fn run_advanced(
     query: &AdvancedQuery,
     pages: &[PageRecord],
 ) -> Result<AdvancedResult, QueryFailure> {
-    let datalog = datalog_of(query)?;
+    let datalog = datalog_of(query, read_failure)?;
     if query.inputs.is_some() || query.rules {
         return Err(failure(
             Stage::Query,
@@ -265,18 +281,14 @@ pub fn run_datalog(
     context: &InputContext,
     own_block: Option<usize>,
 ) -> Result<DatalogResult, QueryFailure> {
-    let datalog = datalog_of(query)?;
-    if query.rules {
-        return Err(failure(Stage::Query, "lsg does not run :rules yet", None));
-    }
+    let datalog = datalog_of(query, editor_failure)?;
     let inputs = match &query.inputs {
-        Some(form) => {
-            resolve_inputs(form, context).map_err(|error| read_failure(Stage::Query, &error))?
-        }
+        Some(form) => resolve_inputs(form, context, datalog.rules_input())
+            .map_err(|error| editor_failure(Stage::Query, &error))?,
         None => Vec::new(),
     };
     let transform = match &query.result_transform {
-        Some(Err(error)) => return Err(read_failure(Stage::Query, error)),
+        Some(Err(error)) => return Err(editor_failure(Stage::Query, error)),
         Some(Ok(script)) => Some(script),
         None => None,
     };

@@ -28,7 +28,7 @@ use crate::ast::Block;
 use crate::garden::GardenDocument;
 use crate::journals::{JournalDate, JournalFormats, parse_journal_reference};
 use crate::page_names::{lookup_key, namespace_parent, reference_key};
-use crate::query_datalog::{DatalogQuery, parse_datalog};
+use crate::query_datalog::{DatalogQuery, parse_datalog_with};
 use crate::query_form::read_form;
 use crate::query_script::{Script, parse_script};
 use crate::references::{BlockId, ReferenceIndex};
@@ -974,6 +974,8 @@ pub fn parse_advanced(
             .ok_or_else(|| invalid("the value is missing", text.len()))?;
         parse_script(&read_form(&text[start..end], start)?)
     };
+    let mut datalog_at = None;
+    let mut rules = None;
     for (position, (key, value)) in pairs.iter().enumerate() {
         let Edn::Keyword(key) = key else { continue };
         match key.as_str() {
@@ -997,10 +999,9 @@ pub fn parse_advanced(
             "query" => {
                 let datalog = matches!(value, Edn::Vector(items) if items.iter().any(|item| matches!(item, Edn::Keyword(k) if k == "find")));
                 query.query = if datalog {
-                    let (start, end) = spans.get(position).copied().unwrap_or((0, 0));
-                    AdvancedBody::Datalog(Box::new(
-                        read_form(&text[start..end], start).and_then(|form| parse_datalog(&form)),
-                    ))
+                    // Read after the whole map, with its `:rules` and `:inputs`.
+                    datalog_at = spans.get(position).copied();
+                    AdvancedBody::Missing
                 } else {
                     let source = match value {
                         Edn::Str(text) => text.clone(),
@@ -1021,11 +1022,21 @@ pub fn parse_advanced(
                 let (start, end) = spans.get(position).copied().unwrap_or((0, 0));
                 query.inputs = Some(read_form(&text[start..end], start)?);
             }
-            "rules" => query.rules = true,
+            "rules" => {
+                query.rules = true;
+                let (start, end) = spans.get(position).copied().unwrap_or((0, 0));
+                rules = Some(read_form(&text[start..end], start)?);
+            }
             "view" => query.view = Some(function(position)),
             "result-transform" => query.result_transform = Some(function(position)),
             _ => {}
         }
+    }
+    if let Some((start, end)) = datalog_at {
+        query.query = AdvancedBody::Datalog(Box::new(
+            read_form(&text[start..end], start)
+                .and_then(|form| parse_datalog_with(&form, rules.as_ref(), query.inputs.as_ref())),
+        ));
     }
     Ok(query)
 }
@@ -1996,6 +2007,18 @@ mod tests {
     }
 
     #[test]
+    fn a_maps_rules_after_its_query_still_reach_the_query() {
+        let formats = JournalFormats::default();
+        let source = r#"{:query [:find (pull ?b [*]) :in $ % :where (x ?b)] :rules [[(x ?b) [?b :block/content]]]}"#;
+        let query = parse_advanced(source, today(), &formats).unwrap();
+        let AdvancedBody::Datalog(datalog) = &query.query else {
+            panic!()
+        };
+        assert!(datalog.as_ref().is_ok(), "{datalog:?}");
+        assert!(query.rules);
+    }
+
+    #[test]
     fn advanced_maps() {
         let formats = JournalFormats::default();
         let query = parse_advanced(
@@ -2033,12 +2056,12 @@ mod tests {
         let AdvancedBody::Datalog(datalog) = &query.query else {
             panic!()
         };
-        // A query over blocks is in the subset; `or` is not, and is named with its offset.
+        // A query over blocks is in the subset; an attribute outside it is named with its offset.
         assert_eq!(
             datalog.as_ref().as_ref().unwrap().block_attribute(),
             Some(":block/marker")
         );
-        let source = "{:query [:find (pull ?b [*]) :where (or [?b :block/marker \"TODO\"])]}";
+        let source = "{:query [:find (pull ?b [*]) :where [?b :block/scheduled ?d]]}";
         let Err(error) = parse_advanced(source, today(), &formats)
             .map(|map| map.query)
             .and_then(|body| match body {
@@ -2048,8 +2071,11 @@ mod tests {
         else {
             panic!()
         };
-        assert_eq!(error.kind, QueryErrorKind::Unsupported("or".into()));
-        assert_eq!(error.offset, source.find("or ").unwrap());
+        assert_eq!(
+            error.kind,
+            QueryErrorKind::Unsupported(":block/scheduled".into())
+        );
+        assert_eq!(error.offset, source.find(":block/scheduled").unwrap());
         assert_eq!(query.title, Some(QueryTitle::Text("NOW".into())));
         assert!(query.inputs.is_some() && matches!(query.result_transform, Some(Ok(_))));
         assert_eq!(query.group_by_page, Some(false));

@@ -150,7 +150,37 @@ local link_rows = vim.api.nvim_win_text_height(0, { start_row = 1, end_row = 1 }
 if link_rows ~= 1 then
   fail(("at 60 columns the Markdown link line takes %d rows: %s"):format(link_rows, screen_line(2)))
 end
+-- A block reference shows the block's first line after it as an inlay hint, and the line breaks at
+-- the space before the hint when the hint doesn't fit in the row. With 'linebreak' on, Neovim won't
+-- break a line between a word and a hint drawn right after it, so the plugin draws the hint after
+-- the space. Before, this line broke at a `-` inside the uuid and left the first row short.
+vim.api.nvim_buf_set_lines(buf, 1, 2, false, {
+  "- Kept ((66f1a2b0-0000-4000-8000-000000000002)) and some more words.",
+})
+vim.api.nvim_win_set_cursor(0, { 3, 0 })
+if not vim.wo.linebreak then
+  fail("'linebreak' is off in the Logseq graph buffer, so the block reference check tests nothing")
+end
+local function screen_row(lnum, offset)
+  vim.cmd("redraw!")
+  local pos = vim.fn.screenpos(0, lnum, 1)
+  local cells = {}
+  for col = 1, vim.o.columns do
+    cells[#cells + 1] = vim.fn.screenstring(pos.row + offset, col)
+  end
+  return table.concat(cells)
+end
+if not vim.wait(5000, function()
+  return (screen_row(2, 0) .. screen_row(2, 1)):find("Store apart from", 1, true) ~= nil
+end, 100) then
+  fail("the block reference line shows no hint: " .. screen_row(2, 0) .. "|" .. screen_row(2, 1))
+end
+local first, second = screen_row(2, 0), screen_row(2, 1)
+if not first:find("0002))", 1, true) or not vim.trim(second):find("^Store apart from") then
+  fail(("at 60 columns the block reference line breaks inside the reference:\n%s|\n%s|"):format(first, second))
+end
 vim.api.nvim_buf_set_lines(buf, 1, 2, false, { "" })
+say("a line with a block reference breaks at the space before the reference's hint")
 vim.o.columns = 120
 -- Line 3 is `- Apple cake #[[multi word]] #sweet`: a tag shows without its brackets, as in Logseq.
 -- The cursor's line shows its text as written, so the cursor goes to line 6 for the check.
