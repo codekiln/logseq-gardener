@@ -9,9 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.215](https://github.com/codekiln/logseq-gardener/compare/v0.0.214...v0.0.215) - 2026-12-29
 
-### Added
-
-- *(nvim)* show whole referencing blocks in the Journals view (#1657) (#1755)
+- Improved `\ja`: each linked reference shows the whole block that names the day, with its children and a line of its parent blocks, as Logseq does (#1755)
 
 ## [0.0.214](https://github.com/codekiln/logseq-gardener/compare/v0.0.213...v0.0.214) - 2026-12-29
 
