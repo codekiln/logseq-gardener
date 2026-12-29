@@ -13,5 +13,5 @@
 ## 3. Docs and trial
 
 - [x] 3.1 Try it with `mise run nvim:try` on a copy of a garden codekiln keeps
-- [ ] 3.2 Update the Queries audit page row, its Learn it link and its gaps table, and the book lesson that covers queries
-- [ ] 3.3 Add the docs journal entry
+- [x] 3.2 Update the Queries audit page row, its Learn it link and its gaps table, and the book lesson that covers queries
+- [x] 3.3 Add the docs journal entry
