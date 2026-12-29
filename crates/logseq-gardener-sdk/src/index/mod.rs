@@ -66,6 +66,7 @@ mod priorities;
 mod problems;
 mod queries;
 mod recent_journals;
+mod reference_blocks;
 mod reference_replacements;
 mod references;
 mod rename;
@@ -143,6 +144,7 @@ pub use queries::{
     QueryBlock, QueryFailure, QueryIndex, QueryMacro, QueryMatches, query_block_at, query_macro_at,
 };
 pub use recent_journals::{FIRST_JOURNALS, MORE_JOURNALS, RecentJournal, RecentJournals};
+pub use reference_blocks::{BREADCRUMB_ANCESTORS, ReferenceBlock, ReferenceLine};
 pub use reference_replacements::ReferenceReplacements;
 pub use references::{NamedBy, PageReference, Reference, Subject};
 pub use rename::{
