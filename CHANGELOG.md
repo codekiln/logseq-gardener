@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.226](https://github.com/codekiln/logseq-gardener/compare/v0.0.225...v0.0.226) - 2026-12-29
+
+### Added
+
+- *(nvim)* show a query's results under it, as Logseq does (#1812)
+- *(cards)* write decks and clozes from the slash menu (#1432) (#1815)
+
 ## [0.0.225](https://github.com/codekiln/logseq-gardener/compare/v0.0.224...v0.0.225) - 2026-12-29
 
 - Added completion of query filters, such as `task`, `property` and `between`, and their values inside `{{query (`, as Logseq's query builder lists them (#1821)
