@@ -8,10 +8,10 @@
 ## 2. Checks
 
 - [x] 2.1 Add `tests/nvim/dashboard.lua` to `mise run nvim:lazyvim-check`: draw the dashboard in a garden and outside one, read its lines and keys, press `a` from cold and open a page, press `t` and a recent page's number, check no key meets LazyVim's, and keep `logseq/` files out of recent pages, and check `start_screen = false`
-- [ ] 2.2 Try it with `mise run nvim:try --garden` on logseq-encode-garden and look at the screen
+- [x] 2.2 Try it with `mise run nvim:try --garden` on logseq-encode-garden and look at the screen
 
 ## 3. Docs
 
 - [x] 3.1 Describe the start screen and `start_screen` in `doc/lsg.txt`
 - [x] 3.2 Add the start screen to the Journals audit page, the Neovim Cheat Sheet and book lesson 01
-- [ ] 3.3 Changelog bullet in the pull request, docs journal entry, cleanup sub-issue
+- [x] 3.3 Changelog bullet in the pull request, docs journal entry, cleanup sub-issue
