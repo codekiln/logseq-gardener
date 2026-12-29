@@ -1332,16 +1332,24 @@ mod tests {
         );
     }
 
+    /// The defaults a config gets: a config that names no journal default queries has none.
+    fn parsed_default() -> GardenSettings {
+        GardenSettings {
+            journal_queries: Some(Vec::new()),
+            ..GardenSettings::default()
+        }
+    }
+
     #[test]
     fn malformed_values_use_defaults_with_diagnostics() {
         let (settings, diagnostics) =
             GardenSettings::parse(r#"{:favorites ["ok" :keyword] :feature/enable-journals? 1}"#);
-        assert_eq!(settings, GardenSettings::default());
+        assert_eq!(settings, parsed_default());
         assert_eq!(diagnostics.len(), 2);
         let (settings, diagnostics) = GardenSettings::parse("[1 2]");
-        assert_eq!(settings, GardenSettings::default());
+        assert_eq!(settings, parsed_default());
         assert!(diagnostics[0].contains("EDN map"));
-        assert_eq!(GardenSettings::parse("{}").0, GardenSettings::default());
+        assert_eq!(GardenSettings::parse("{}").0, parsed_default());
     }
 
     #[test]
@@ -1358,7 +1366,7 @@ mod tests {
         let (settings, diagnostics) = GardenSettings::parse(
             r#"{:journal/page-title-format "yyyy QQQ" :journal/file-name-format :yyyy}"#,
         );
-        assert_eq!(settings, GardenSettings::default());
+        assert_eq!(settings, parsed_default());
         assert!(diagnostics[0].contains(":journal/page-title-format"));
         assert!(diagnostics[1].contains(":journal/file-name-format"));
     }
