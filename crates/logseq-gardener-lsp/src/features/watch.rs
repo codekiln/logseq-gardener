@@ -31,7 +31,7 @@ type GardenWatcher = notify::PollWatcher;
 #[cfg(not(target_os = "macos"))]
 type GardenWatcher = notify::RecommendedWatcher;
 
-use crate::features::{diagnostics, inlay_hints, rename, tokens};
+use crate::features::{code_lens, diagnostics, inlay_hints, rename, tokens};
 use crate::positions::{Paths, path_to_uri, uri_to_path};
 use crate::server::Server;
 
@@ -183,6 +183,7 @@ fn changed(server: &mut Server, paths: BTreeSet<PathBuf>) {
         server.load("Reading the garden again");
         diagnostics::refresh(server, &[]);
         inlay_hints::refresh(server, None);
+        code_lens::refresh(server, None);
         tokens::refresh(server, &before);
         return;
     }
@@ -224,6 +225,7 @@ fn changed(server: &mut Server, paths: BTreeSet<PathBuf>) {
     }
     diagnostics::refresh(server, &documents);
     inlay_hints::refresh(server, None);
+    code_lens::refresh(server, None);
     for path in &paths {
         rename::show_merged(server, path);
     }

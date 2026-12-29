@@ -807,6 +807,51 @@ When no tool applies, the plugin SHALL warn with the tools it looks for and chan
 - **WHEN** neither `WAYLAND_DISPLAY` nor `DISPLAY` is set on Linux
 - **THEN** the plugin warns, naming `wl-paste`, `xclip`, `pngpaste` and `powershell.exe`, and the buffer is unchanged
 
+### Requirement: Paste a video or tweet URL as an embed
+
+In a Logseq graph buffer, when a person puts or pastes text that is a video URL or a tweet URL, with nothing selected, the plugin SHALL write the embed Logseq 0.10.15 writes, in one change:
+
+- `{{video url}}` for a URL that one of Logseq's YouTube, Loom, Vimeo or Bilibili patterns matches;
+- `{{twitter url}}` for a URL that starts with `https://twitter.com` or `https://x.com`.
+
+The text SHALL be one line that starts with `http://` or `https://`, which Logseq's `url?` test needs, and the match SHALL be case-sensitive, as Logseq's is. Every other text SHALL go in as Neovim puts it.
+
+The rule SHALL apply to `p` and `P` in Normal mode with a characterwise register, in a Markdown buffer of a garden while the `editing` option is on, leaving the register as it was, with a count putting the embed that many times and `.` repeating the put. It SHALL also apply to a paste of one line through `vim.paste`, which the terminal's paste reaches, in Insert, Normal or Replace mode, in a buffer the `logseq_gardener` client is attached to, while the `paste_link` option is on, as it is by default; a paste into the command line SHALL stay as it is. `paste_link = false` turns off the terminal's paste only, not `p` and `P`. A `p` or `P` with a linewise or blockwise register SHALL do what it did before.
+
+Logseq 0.10.15 does this in `wrap-macro-url` ([paste.cljs](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/paste.cljs#L49-L57)), called from `paste-copied-text` ([paste.cljs](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/paste.cljs#L164-L166)), and matches a video with `get-matched-video` ([text.cljs](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/util/text.cljs#L12-L23)). The embed is plain text and decides no page that lsg knows, offers, shows or publishes, so the page cases of the Logseq parity rule do not apply.
+
+#### Scenario: A YouTube URL put with p
+
+- **WHEN** a line reads `- Watch` and a space, register `a` holds `https://www.youtube.com/watch?v=dQw4w9WgXcQ`, and the person presses `"ap` on the last character
+- **THEN** the line reads `- Watch {{video https://www.youtube.com/watch?v=dQw4w9WgXcQ}}`
+- **AND** register `a` still holds the bare URL
+
+#### Scenario: An X URL put with P
+
+- **WHEN** a line reads `- See it`, the register holds `https://x.com/logseq/status/1`, and the person presses `P` on `i`
+- **THEN** the line reads `- See {{twitter https://x.com/logseq/status/1}}it`
+
+#### Scenario: The terminal's paste
+
+- **WHEN** the person is in Insert mode at the end of `- Watch` and a space, and the terminal pastes `https://youtu.be/dQw4w9WgXcQ` through `vim.paste`
+- **THEN** the line reads `- Watch {{video https://youtu.be/dQw4w9WgXcQ}}`
+
+#### Scenario: Repeat and undo
+
+- **WHEN** the person puts a tweet URL with `p` and presses `.`
+- **THEN** the line holds the embed twice
+- **AND** `u` removes one put at a time
+
+#### Scenario: A URL Logseq does not wrap
+
+- **WHEN** the register holds `https://example.com` or `youtube.com/watch?v=dQw4w9WgXcQ`, and the person presses `p`
+- **THEN** the text goes in as written
+
+#### Scenario: A linewise register
+
+- **WHEN** the register holds a video URL as a whole line, and the person presses `p`
+- **THEN** the URL goes in on a new line, as before
+
 ### Requirement: Continue a block on a new line with Shift+Enter
 
 Unless the option `editing` is `false`, `<S-CR>` and `<M-CR>` in insert mode in a Logseq graph buffer SHALL write a new line that continues the block under the cursor, indented two spaces further than the line that holds the block's bullet, with no bullet. With the completion menu open, in a code fence, or above the first block, the keys SHALL keep their own meaning.
@@ -1410,11 +1455,13 @@ In a window that shows a Logseq graph buffer with a title, the plugin SHALL set 
 
 When `picker_names` is on, its default, each row of a snacks.nvim picker whose file is a page or journal of a garden that a running `logseq_gardener` client serves SHALL show the page's title from `lsg.pageTitles` in place of the file's path, and keep the icon, line, column and text that snacks.nvim draws around it. A title wider than the row's room SHALL lose namespace parts from the front, shown as `…/`, and keep the page's own name whole. The preview of such a row SHALL be titled with the file's path relative to the working folder. Every other row SHALL look as snacks.nvim and the user's config make it.
 
+The text that snacks.nvim matches what the user types against SHALL hold the title of such a row after the text the source gave the item, so typing the title the row shows, or part of it, keeps the row, and typing the file's path keeps it as before. With `picker_names` off, or for a row that shows a path, the matched text SHALL be the source's own.
+
 When the user's config leaves `'quickfixtextfunc'` empty, the plugin SHALL set it, so each quickfix or location list entry in such a garden shows `title|line col N| text`, and every other entry keeps Neovim's own format.
 
 `require("lsg").setup({ picker_names = false })`, and the `Snacks.toggle` with id `lsg_picker_names` on `<leader>uR` in a garden buffer, SHALL turn the names off, and the rows show paths. Without snacks.nvim, `<leader>uR` SHALL flip the setting and say so.
 
-The title is the one Logseq 0.10.15 shows for the page in its Linked References ([`reference.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/reference.cljs#L190-L245)). For the page cases of `.claude/rules/logseq-parity.md`: a page with a file shows its title; an alias, a page that only links, tags or property values name, and a namespace parent with no file have no file, so no row points to them; a journal with a file shows its title in the graph's format, and one without a file has no row; a page written in another letter case shows its file's title; a page with `public:: false` is still a page in the app and shows its title; a file in a folder that `:hidden` in `logseq/config.edn` names is no page in Logseq, so its row keeps its path; the pages Logseq creates in every graph and for property keys have no file unless the graph writes one.
+The title is the one Logseq 0.10.15 shows for the page in its Linked References ([`reference.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/reference.cljs#L190-L245)). The row shows the title, so the title is what a reader types: a row matches by the title it shows, and in another letter case as snacks.nvim's smart case decides. For the page cases of `.claude/rules/logseq-parity.md`: a page with a file shows its title; an alias, a page that only links, tags or property values name, and a namespace parent with no file have no file, so no row points to them; a journal with a file shows its title in the graph's format, and one without a file has no row; a page written in another letter case shows its file's title; a page with `public:: false` is still a page in the app and shows its title; a file in a folder that `:hidden` in `logseq/config.edn` names is no page in Logseq, so its row keeps its path; the pages Logseq creates in every graph and for property keys have no file unless the graph writes one.
 
 #### Scenario: References list pages by name
 
@@ -1431,6 +1478,21 @@ The title is the one Logseq 0.10.15 shows for the page in its Linked References 
 - **WHEN** the first row is selected
 - **THEN** the preview's title is the row's file path, such as `journals/2026_01_02.md`
 
+#### Scenario: Type a title that differs from the file name
+
+- **WHEN** `gr` on `[[Fruit/Apple]]` lists `pages/lemon-notes.md`, titled `Fruit/Citrus/Lemon/Notes on Lemons and Limes From the Market`, and the user types `'Fruit/Citrus`
+- **THEN** that row is the only one left
+
+#### Scenario: Type a journal's title
+
+- **WHEN** the same picker lists `journals/2026_01_02.md` and the user types `'Jan 2nd`
+- **THEN** the journal's row, `Jan 2nd, 2026`, is the only one left
+
+#### Scenario: Type the path
+
+- **WHEN** the user types `'lemon-notes`
+- **THEN** the row for `pages/lemon-notes.md` is the only one left
+
 #### Scenario: A file outside the garden keeps its path
 
 - **WHEN** a picker lists a Markdown file in the folder above the garden
@@ -1440,6 +1502,11 @@ The title is the one Logseq 0.10.15 shows for the page in its Linked References 
 
 - **WHEN** the quickfix list holds an entry at line 1, column 3 of `pages/Fruit___Apple.md`, one at line 4 of `journals/2026_01_02.md` and one in a file outside the garden
 - **THEN** the quickfix window shows `Fruit/Apple|1 col 3| An apple`, `Jan 2nd, 2026|4| TODO buy more` and the third entry's path
+
+#### Scenario: With the names off, a title matches no row
+
+- **WHEN** the user turns the names off with `<leader>uR`, presses `gr` on `[[Fruit/Apple]]` and types `'Jan 2nd`
+- **THEN** no row is left
 
 #### Scenario: Turn the names off
 
