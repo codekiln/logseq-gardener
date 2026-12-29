@@ -4,17 +4,52 @@
 //! Logseq 0.10.15 draws the maps the config holds and adds none of its own
 //! (<https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/page.cljs#L211-L226>).
 //! A garden without a config gets the two queries Logseq writes into a new graph's config,
-//! NOW and NEXT. Those two run as [`GardenIndex::now_and_next`] builds them; a simple query and a
-//! Datalog query over pages run as a `#+BEGIN_QUERY` block does; any other query gives the
-//! reason `lsg` can't run it.
+//! NOW and NEXT. A simple query and a Datalog query run as a `#+BEGIN_QUERY` block's do,
+//! with no block of their own; any other query gives the reason `lsg` can't run it.
 
 use std::path::PathBuf;
 
-use super::now_next::{ListedTask, SHIPPED_QUERIES, shipped_list};
 use super::queries::{QueryFailure, QueryIndex, QueryMatches};
 use super::{GardenIndex, SourceRange};
 use crate::journals::JournalDate;
 use crate::query::{AdvancedBody, QueryErrorKind, QueryTitle, map_value_text, parse_advanced};
+
+/// The `:default-queries {:journals [...]}` maps Logseq 0.10.15 writes into a new graph's
+/// `logseq/config.edn`, NOW and then NEXT, as its template writes them:
+/// <https://github.com/logseq/logseq/blob/0.10.15/src/resources/templates/config.edn#L209-L241>
+pub(super) const SHIPPED_QUERIES: [&str; 2] = [
+    r#"{:title "🔨 NOW"
+    :query [:find (pull ?h [*])
+            :in $ ?start ?today
+            :where
+            [?h :block/marker ?marker]
+            [(contains? #{"NOW" "DOING"} ?marker)]
+            [?h :block/page ?p]
+            [?p :block/journal? true]
+            [?p :block/journal-day ?d]
+            [(>= ?d ?start)]
+            [(<= ?d ?today)]]
+    :inputs [:14d :today]
+    :result-transform (fn [result]
+                        (sort-by (fn [h]
+                                   (get h :block/priority "Z")) result))
+    :group-by-page? false
+    :collapsed? false}"#,
+    r#"{:title "📅 NEXT"
+    :query [:find (pull ?h [*])
+            :in $ ?start ?next
+            :where
+            [?h :block/marker ?marker]
+            [(contains? #{"NOW" "LATER" "TODO"} ?marker)]
+            [?h :block/page ?p]
+            [?p :block/journal? true]
+            [?p :block/journal-day ?d]
+            [(> ?d ?start)]
+            [(< ?d ?next)]]
+    :inputs [:today :7d-after]
+    :group-by-page? false
+    :collapsed? false}"#,
+];
 
 /// A default query and what it gives for a day.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -49,35 +84,20 @@ impl GardenIndex {
             Some(maps) => maps.clone(),
             None => SHIPPED_QUERIES.map(str::to_owned).to_vec(),
         };
-        // Both shipped lists come from one pass over the journals, made when a map needs it.
-        let shipped = std::cell::OnceCell::new();
         maps.iter()
             .map(|map| JournalQuery {
                 title: title_of(map, today, self),
-                outcome: self.run_journal_query(queries, map, today, &shipped),
+                outcome: self.run_journal_query(queries, map, today),
             })
             .collect()
     }
 
-    fn run_journal_query<'a>(
-        &'a self,
+    fn run_journal_query(
+        &self,
         queries: &mut QueryIndex,
         map: &str,
         today: JournalDate,
-        shipped: &std::cell::OnceCell<Vec<ListedTask<'a>>>,
     ) -> Result<Vec<QueryItem>, String> {
-        if let Some(list) = shipped_list(map) {
-            return Ok(shipped
-                .get_or_init(|| self.now_and_next(today))
-                .iter()
-                .filter(|task| task.list == list)
-                .map(|task| QueryItem {
-                    path: task.path.to_path_buf(),
-                    range: SourceRange::new(task.start, task.line_end),
-                    text: task.title.to_owned(),
-                })
-                .collect());
-        }
         let parsed = parse_advanced(map, today, self.journal_formats())
             .map_err(|error| reason(&QueryFailure::Read(error)))?;
         let matches = match &parsed.query {
@@ -88,7 +108,7 @@ impl GardenIndex {
                 if let Err(error) = datalog.as_ref() {
                     return Err(reason(&QueryFailure::Read(error.clone())));
                 }
-                self.datalog_matches(&parsed)
+                self.datalog_matches(queries, &parsed, None, today)
                     .map_err(|failure| reason(&failure))?
             }
             AdvancedBody::Missing => return Ok(Vec::new()),

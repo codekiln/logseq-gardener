@@ -42,6 +42,7 @@ mod block_pages;
 mod card_decks;
 mod card_writes;
 mod completion;
+mod datalog;
 mod definition;
 mod embeds;
 mod favorites;
@@ -59,7 +60,6 @@ mod namespace_macros;
 mod namespace_place;
 mod new_ids;
 mod new_pages;
-mod now_next;
 mod number_lists;
 mod occurrences;
 mod outline;
@@ -140,7 +140,6 @@ pub use new_ids::{
     new_block_id,
 };
 pub use new_pages::{NEW_PAGE_TEXT, NewPage};
-pub use now_next::{ListedTask, TaskList};
 pub use number_lists::{NumberListRefusal, NumberListSteps};
 pub use occurrences::{
     AssetLink, BlockIdSite, Occurrence, OccurrenceKind, PropertyLine, SourceRange, Target,

@@ -892,6 +892,11 @@ impl<K: Ord + Clone> ReferenceIndex<K> {
         self.linked.get(page).map_or(&[], Vec::as_slice)
     }
 
+    /// Every page some block refers to, outside the page itself.
+    pub fn linked_pages(&self) -> impl Iterator<Item = &K> {
+        self.linked.keys()
+    }
+
     /// Logseq's linked references of a page whose alias group holds other pages: the blocks
     /// [`Self::linked`] lists for the page and for each page in `aliases`, outside the page
     /// itself, each once, in document order (`get-page-referenced-blocks` in Logseq's

@@ -15,10 +15,8 @@ use crate::garden::GardenDocument;
 use crate::journals::JournalDate;
 use crate::query::{
     AdvancedBody, AdvancedQuery, EvaluateOptions, QueryError, QueryGraph, QueryResults, QueryTitle,
-    SimpleQuery, leading_properties, parse_advanced, parse_simple, seed,
+    SimpleQuery, parse_advanced, parse_simple, seed,
 };
-use crate::query_advanced::run_advanced;
-use crate::query_page::PageRecord;
 use crate::references::{Contribution, PageEntry, ReferenceIndex};
 
 /// A `{{query …}}` macro in a document.
@@ -63,10 +61,16 @@ pub(super) struct QueryRun {
     pub matches: Result<QueryMatches, QueryFailure>,
 }
 
-/// Runs a simple query from where it starts, keeping the matches whose parent also matches
-/// when its last argument is `true`.
+/// A query [`Evaluate`] runs: a simple query, keeping the matches whose parent also matches
+/// when its flag is `true`, or an advanced map's Datalog query.
+pub(super) enum Runnable<'q> {
+    Simple(&'q SimpleQuery, bool),
+    Datalog(&'q AdvancedQuery),
+}
+
+/// Runs a query from where it starts.
 pub(super) type Evaluate<'a> =
-    dyn FnMut(Option<(&Path, usize)>, &SimpleQuery, bool) -> QueryMatches + 'a;
+    dyn FnMut(Option<(&Path, usize)>, Runnable<'_>) -> Result<QueryMatches, QueryFailure> + 'a;
 
 /// Why a query under the cursor has no matches to list.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -349,16 +353,18 @@ impl GardenIndex {
         offset: usize,
         today: JournalDate,
     ) -> Option<Result<QueryMatches, QueryFailure>> {
-        let mut evaluate = |place: Option<(&Path, usize)>, query: &SimpleQuery, keep: bool| {
-            self.evaluate_query(queries, place, query, keep, today)
+        let mut evaluate = |place: Option<(&Path, usize)>, query: Runnable<'_>| match query {
+            Runnable::Simple(query, keep) => {
+                Ok(self.evaluate_query(queries, place, query, keep, today))
+            }
+            Runnable::Datalog(map) => self.datalog_matches(queries, map, place, today),
         };
         self.run_query_at(document, offset, today, &mut evaluate)
             .map(|run| run.matches)
     }
 
     /// Run the query at `offset` and keep what Logseq's query box shows besides the matches.
-    /// `evaluate` runs a simple query from where it starts, keeping the matches whose parent
-    /// matches when its last argument is `true`.
+    /// `evaluate` runs the simple or Datalog query from where it starts.
     pub(super) fn run_query_at(
         &self,
         document: &IndexedDocument,
@@ -390,9 +396,12 @@ impl GardenIndex {
                 table: found.text.trim().ends_with("table"),
                 table_view: None,
                 custom_view: false,
-                matches: parsed
-                    .map_err(QueryFailure::from)
-                    .map(|query| evaluate(Some((path, found.range.start)), &query, false)),
+                matches: parsed.map_err(QueryFailure::from).and_then(|query| {
+                    evaluate(
+                        Some((path, found.range.start)),
+                        Runnable::Simple(&query, false),
+                    )
+                }),
             });
         }
         let found = query_block_at(document.source(), offset)
@@ -424,53 +433,16 @@ impl GardenIndex {
             matches: parsed
                 .map_err(QueryFailure::from)
                 .and_then(|map| match &map.query {
-                    AdvancedBody::Simple(query) => Ok(evaluate(
+                    AdvancedBody::Simple(query) => evaluate(
                         Some((path, found.range.start)),
-                        query,
-                        !map.remove_block_children,
-                    )),
-                    AdvancedBody::Datalog(_) => self.datalog_matches(&map),
+                        Runnable::Simple(query, !map.remove_block_children),
+                    ),
+                    AdvancedBody::Datalog(_) => {
+                        evaluate(Some((path, found.range.start)), Runnable::Datalog(&map))
+                    }
                     AdvancedBody::Missing => Ok(QueryMatches::Blocks(Vec::new())),
                 }),
         })
-    }
-
-    /// The pages a Datalog `:query` matches, after its `:result-transform`, in the order
-    /// the transform leaves them. The rows stand in for a `:view`, which an editor cannot
-    /// show.
-    pub(super) fn datalog_matches(
-        &self,
-        map: &AdvancedQuery,
-    ) -> Result<QueryMatches, QueryFailure> {
-        let map = AdvancedQuery {
-            view: None,
-            ..map.clone()
-        };
-        let documents: Vec<_> = self
-            .documents
-            .values()
-            .filter_map(|document| Some((document, document.title.clone()?)))
-            .collect();
-        let pages: Vec<PageRecord> = documents
-            .iter()
-            .map(|(document, title)| PageRecord {
-                key: document.path().to_string_lossy().into_owned(),
-                original_name: title.clone(),
-                properties: leading_properties(&document.document),
-            })
-            .collect();
-        let result =
-            run_advanced(&map, &pages).map_err(|failure| QueryFailure::Datalog(failure.message))?;
-        Ok(QueryMatches::Pages(
-            result
-                .rows
-                .into_iter()
-                .map(|row| Reference {
-                    path: documents[row].0.path().to_path_buf(),
-                    range: SourceRange::new(0, 0),
-                })
-                .collect(),
-        ))
     }
 
     /// What `query` matches. `place` is the document and offset where the query starts, to
