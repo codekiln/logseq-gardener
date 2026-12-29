@@ -6,8 +6,9 @@
 --
 -- Each result shows under a title line with its page and the blocks above it, then its lines and
 -- its children's, as its page holds them, less the result's own indentation. The view is built on
--- `lsg.pages_view`, as the Journals view is: `:w` saves nothing when a title changed or a page
--- changed after the view showed it. `<CR>` opens the page at the line under the cursor.
+-- `lsg.pages_view`, as the Journals view is: `:w` saves nothing when a title changed, a page
+-- changed after the view showed it, or a page holds unsaved edits. `<CR>` opens the page at the
+-- line under the cursor.
 local pages_view = require("lsg.pages_view")
 local server = require("lsg.server")
 
@@ -17,7 +18,7 @@ local ns = vim.api.nvim_create_namespace("lsg_query_edit")
 
 -- Each view by its buffer: the client it asks, the query's page and line, the query's title and
 -- the results it drew.
----@type table<integer, { client_id: integer, uri: string, line: integer, title: string, results: table[], head?: string[], blocks: table[] }>
+---@type table<integer, { client_id: integer, uri: string, line: integer, text: string, title: string, results: table[], head?: string[], blocks: table[] }>
 local views = {}
 
 -- The leading white space every line of `lines` that has text starts with, taken from the first.
@@ -36,7 +37,8 @@ local function render(result, last)
   local indent = common_indent(result.lines)
   local body = {}
   for _, line in ipairs(result.lines) do
-    table.insert(body, line:sub(1, #indent) == indent and line:sub(#indent + 1) or line)
+    -- A line with no text shows as the page holds it, so saving puts it back unchanged.
+    table.insert(body, line:match("%S") and line:sub(#indent + 1) or line)
   end
   local title = table.concat(vim.list_extend({ result.page }, result.breadcrumb or {}), " › ")
   return {
@@ -64,17 +66,22 @@ local function draw(bufnr)
 end
 
 -- Ask `lsg lsp` for the results of the query on the 0-based `line` of `uri`, and pass the answer,
--- or nil after a warning, to `done`.
-local function request(client, uri, line, done)
+-- or nil after a warning, to `done`. `quiet` leaves out the warning.
+local function request(client, uri, line, done, quiet)
   client:request("workspace/executeCommand", {
     command = "lsg.queryResults",
     arguments = { { textDocument = { uri = uri }, position = { line = line, character = 0 } } },
   }, function(err, result)
     if err or type(result) ~= "table" then
-      vim.notify(err and err.message or "lsg lsp sent no results", vim.log.levels.WARN)
+      if not quiet then
+        vim.notify(err and err.message or "lsg lsp sent no results", vim.log.levels.WARN)
+      end
       return done(nil)
     end
     if result.refusal then
+      if quiet then
+        return done(nil)
+      end
       vim.notify(("Lsg query edit: %s."):format(result.refusal), vim.log.levels.WARN)
       return done(nil)
     end
@@ -82,20 +89,46 @@ local function request(client, uri, line, done)
   end)
 end
 
--- Show the query's results again, unless the view holds edits you have not saved.
+-- The 0-based line of the query's page that holds the query's text now, the line it was on
+-- first, or nil when no line holds it.
+local function query_line(view)
+  local path = vim.uri_to_fname(view.uri)
+  local source = vim.fn.bufnr(path)
+  local lines = source ~= -1 and vim.api.nvim_buf_is_loaded(source) and vim.api.nvim_buf_get_lines(source, 0, -1, false)
+    or (vim.uv.fs_stat(path) and vim.fn.readfile(path) or {})
+  if lines[view.line + 1] == view.text then
+    return view.line
+  end
+  local best
+  for i, line in ipairs(lines) do
+    if line == view.text and (not best or math.abs(i - 1 - view.line) < math.abs(best - view.line)) then
+      best = i - 1
+    end
+  end
+  return best
+end
+
+-- Show the query's results again, unless the view holds edits you have not saved. The view finds
+-- its query by the query's line, which may have moved, and keeps what it shows when the query is
+-- gone.
 local function refresh(bufnr)
   local view = views[bufnr]
   local client = view and vim.lsp.get_client_by_id(view.client_id)
   if not client or vim.bo[bufnr].modified then
     return
   end
+  local line = query_line(view)
+  if not line then
+    return
+  end
+  view.line = line
   request(client, view.uri, view.line, function(result)
     if not result or views[bufnr] ~= view or not vim.api.nvim_buf_is_valid(bufnr) or vim.bo[bufnr].modified then
       return
     end
     view.title, view.results = result.title, result.blocks
     draw(bufnr)
-  end)
+  end, true)
 end
 
 -- Save each result whose lines changed to its page, all of one page's results in one save.
@@ -120,7 +153,8 @@ function M.write(bufnr)
     if not vim.deep_equal(bodies[index], block.body) then
       local body = {}
       for _, line in ipairs(bodies[index]) do
-        table.insert(body, line == "" and "" or block.indent .. line)
+        -- A line with no text keeps what you typed, as the view showed it.
+        table.insert(body, line:match("%S") and block.indent .. line or line)
       end
       local path = vim.uri_to_fname(block.result.uri)
       local write = by_path[path]
@@ -130,7 +164,10 @@ function M.write(bufnr)
         table.insert(writes, write)
       end
       local first = block.result.start
-      table.insert(write.edits, { first = first, last = first + #block.shown, shown = block.shown, body = body })
+      table.insert(
+        write.edits,
+        { first = first, last = first + #block.shown, shown = block.shown, body = body, index = index }
+      )
     end
   end
   if #writes == 0 then
@@ -138,6 +175,34 @@ function M.write(bufnr)
     return
   end
   local problem = pages_view.save(writes)
+  -- Keep what each saved page now holds, so the next `:w` compares with it: each saved result
+  -- holds its lines as saved, after any format-on-save, and the results below it in its page move
+  -- with them.
+  for _, write in ipairs(writes) do
+    if write.lines then
+      local edits = vim.list_extend({}, write.edits)
+      table.sort(edits, function(a, b)
+        return a.first < b.first
+      end)
+      for _, block in ipairs(view.blocks) do
+        local result = block.result
+        if vim.uri_to_fname(result.uri) == write.path then
+          local shift = 0
+          for _, edit in ipairs(edits) do
+            if edit.first < result.start then
+              shift = shift + #edit.body - #edit.shown
+            elseif edit.first == result.start then
+              local start = result.start + shift
+              result.lines = vim.list_slice(write.lines, start + 1, start + #edit.body)
+              block.shown = result.lines
+              block.body = bodies[edit.index]
+            end
+          end
+          result.start = result.start + shift
+        end
+      end
+    end
+  end
   if problem and problem.changed then
     vim.notify(
       ("%s changed after this view showed it. Open it with <CR> to merge your edit, or undo it here and open the view again to see the new text. Nothing was saved."):format(
@@ -147,31 +212,31 @@ function M.write(bufnr)
     )
     return
   end
-  if problem then
+  if problem and problem.unsaved then
     vim.notify(
-      ("Could not save %s: %s. Your edit is still in the view."):format(problem.failed, problem.err),
-      vim.log.levels.ERROR
+      ("%s has unsaved edits, which saving here would write too. Save or undo them in that page, then save here again. Nothing was saved."):format(
+        table.concat(problem.unsaved, ", ")
+      ),
+      vim.log.levels.WARN
     )
     return
   end
-  -- Keep what was saved, so a second `:w` before the answer below compares with it: each saved
-  -- result holds its new lines, and the results below it in its page move with them.
-  local moves = {}
-  for _, write in ipairs(writes) do
-    for _, edit in ipairs(write.edits) do
-      table.insert(moves, { path = write.path, first = edit.first, by = #edit.body - #edit.shown, body = edit.body })
-    end
+  if problem and problem.overlap then
+    vim.notify(
+      ("Two results of %s share lines. Edit one of them, and save again. Nothing was saved."):format(problem.overlap),
+      vim.log.levels.WARN
+    )
+    return
   end
-  for _, block in ipairs(view.blocks) do
-    local result = block.result
-    local path, start = vim.uri_to_fname(result.uri), result.start
-    for _, move in ipairs(moves) do
-      if move.path == path and move.first == start then
-        result.lines = move.body
-      elseif move.path == path and move.first < start then
-        result.start = result.start + move.by
-      end
-    end
+  if problem then
+    vim.notify(
+      ("Could not save %s: %s. The pages before it were saved; your edit is still in the view."):format(
+        problem.failed,
+        problem.err
+      ),
+      vim.log.levels.ERROR
+    )
+    return
   end
   draw(bufnr)
   -- Ask again: a saved block may now match the query or not.
@@ -205,7 +270,7 @@ function M.follow()
   end
 end
 
-local function create(client, uri, line)
+local function create(client, uri, line, text)
   -- The name is the view's URI for `lsg lsp`, so the page's path keeps its percent-encoding, as a
   -- space in a URI must.
   local name = ("lsg://query%s:%d"):format((uri:gsub("^file://", "")), line + 1)
@@ -215,7 +280,7 @@ local function create(client, uri, line)
   end
   local bufnr = vim.api.nvim_create_buf(true, true)
   pages_view.setup_buffer(bufnr, name)
-  views[bufnr] = { client_id = client.id, uri = uri, line = line, title = "", results = {}, blocks = {} }
+  views[bufnr] = { client_id = client.id, uri = uri, line = line, text = text, title = "", results = {}, blocks = {} }
   vim.keymap.set("n", "<CR>", M.follow, { buffer = bufnr, desc = "Open this line's page", silent = true })
   local group = vim.api.nvim_create_augroup("lsg_query_edit_" .. bufnr, { clear = true })
   vim.api.nvim_create_autocmd("BufWriteCmd", {
@@ -275,14 +340,18 @@ function M.open()
       vim.notify("Lsg query edit: the query matches no blocks.", vim.log.levels.INFO)
       return
     end
-    local bufnr = create(client, uri, line)
+    local text = vim.api.nvim_buf_is_valid(source) and vim.api.nvim_buf_get_lines(source, line, line + 1, false)[1] or ""
+    local bufnr = create(client, uri, line, text)
     local view = views[bufnr]
     if not vim.bo[bufnr].modified then
       view.title, view.results = result.title, result.blocks
       draw(bufnr)
     end
+    -- `:buffer` sets the alternate file and the jump list, so `Ctrl-^` and `Ctrl-o` come back.
     if vim.api.nvim_win_is_valid(win) then
-      vim.api.nvim_win_set_buf(win, bufnr)
+      vim.api.nvim_win_call(win, function()
+        vim.cmd.buffer(bufnr)
+      end)
     end
   end)
 end

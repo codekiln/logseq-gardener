@@ -102,41 +102,51 @@ impl GardenIndex {
             Ok(QueryMatches::Pages(_)) => return Err(QueryResultsRefusal::Pages),
             Err(failure) => return Err(QueryResultsRefusal::Failed(failure.to_string())),
         };
+        let groups = self.result_groups(matched, found.grouped);
+        // Every result's lines by page, so a result inside another of its page is left out,
+        // in whatever order the query lists them.
+        let mut ranges: std::collections::HashMap<PathBuf, Vec<SourceRange>> =
+            std::collections::HashMap::new();
+        for (path, starts) in &groups {
+            let Some(page_document) = self.documents.get(path) else {
+                continue;
+            };
+            let source = page_document.source();
+            let tree = block_tree(source);
+            let found = ranges.entry(path.clone()).or_default();
+            found.extend(
+                starts
+                    .iter()
+                    .map(|&start| result_range(source, &tree, start)),
+            );
+        }
+        let mut emitted: Vec<(PathBuf, SourceRange)> = Vec::new();
         let mut blocks = Vec::new();
-        for (path, starts) in self.result_groups(matched, found.grouped) {
+        for (path, starts) in groups {
             let Some(page_document) = self.documents.get(&path) else {
                 continue;
             };
             let source = page_document.source();
             let tree = block_tree(source);
-            let line_start = |at: usize| {
-                source[..at.min(source.len())]
-                    .rfind('\n')
-                    .map_or(0, |n| n + 1)
-            };
             let line_end = |at: usize| {
                 source[at.min(source.len())..]
                     .find('\n')
                     .map_or(source.len(), |n| at + n)
             };
-            // The lines each result of this page takes, so a result inside another is left out.
-            let mut taken: Vec<SourceRange> = Vec::new();
             // Logseq shows a page's results by their parent block, the results at the top
             // level first (`->hiccup`).
             let mut by_parent: Vec<(Option<usize>, Vec<QueryResultBlock>)> = Vec::new();
             for start in starts {
-                let first = line_start(start);
-                let range = match block_starting(&tree.blocks, first) {
-                    Some(block) => block.range,
-                    None => SourceRange::new(first, line_end(start)),
-                };
-                if taken
-                    .iter()
-                    .any(|other| other.start <= range.start && range.end <= other.end)
-                {
+                let range = result_range(source, &tree, start);
+                let inside = ranges.get(&path).is_some_and(|others| {
+                    others.iter().any(|other| {
+                        *other != range && other.start <= range.start && range.end <= other.end
+                    })
+                });
+                if inside || emitted.contains(&(path.clone(), range)) {
                     continue;
                 }
-                taken.push(range);
+                emitted.push((path.clone(), range));
                 let text = &source[range.start..line_end(range.end)];
                 let lines = text
                     .split('\n')
@@ -161,6 +171,28 @@ impl GardenIndex {
         }
         Ok(QueryResults { title, blocks })
     }
+}
+
+/// The lines of the result that starts at `start`: its block with its children, the page's
+/// properties for a result before the first bullet, or else its one line.
+fn result_range(source: &str, tree: &super::BlockTree, start: usize) -> SourceRange {
+    let first = source[..start.min(source.len())]
+        .rfind('\n')
+        .map_or(0, |n| n + 1);
+    if let Some(block) = block_starting(&tree.blocks, first) {
+        return block.range;
+    }
+    if let Some(properties) = tree.properties
+        && properties.start <= start
+        && start <= properties.end
+    {
+        let from = source[..properties.start].rfind('\n').map_or(0, |n| n + 1);
+        return SourceRange::new(from, properties.end);
+    }
+    let end = source[start.min(source.len())..]
+        .find('\n')
+        .map_or(source.len(), |n| start + n);
+    SourceRange::new(first, end)
 }
 
 /// The first line of each block above the block that starts at `start`, from the top, and

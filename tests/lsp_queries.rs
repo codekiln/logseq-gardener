@@ -890,3 +890,47 @@ fn query_results_refuse_a_query_for_pages() {
     );
     assert_eq!(client.shutdown().code(), Some(0));
 }
+
+#[test]
+fn query_results_show_a_nested_result_once_when_the_query_does_not_group_by_page() {
+    let garden = Garden::copy();
+    garden.write(
+        QUERIES,
+        "- #+BEGIN_QUERY\n  {:query (task WAIT) :result-transform (fn [r] r) :remove-block-children? false}\n  #+END_QUERY\n- WAIT parent\n\t- WAIT child\n",
+    );
+    let mut client = Client::start(&garden, Options::default());
+    let answer = results(&mut client, &garden, "#+BEGIN_QUERY");
+    let lines: Vec<Value> = answer["blocks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|block| block["lines"].clone())
+        .collect();
+    assert_eq!(
+        lines,
+        [json!(["- WAIT parent", "\t- WAIT child"])],
+        "{answer}"
+    );
+    assert_eq!(client.shutdown().code(), Some(0));
+}
+
+#[test]
+fn query_results_give_a_page_properties_result_with_every_property_line() {
+    let garden = Garden::copy();
+    garden.write(
+        "pages/Book.md",
+        "type:: waiting\nauthor:: Ann\n\n- First block\n",
+    );
+    garden.write(QUERIES, "- {{query (property type waiting)}}\n");
+    let mut client = Client::start(&garden, Options::default());
+    let answer = results(&mut client, &garden, "{{query");
+    let book: Vec<&Value> = answer["blocks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|block| relative(&garden, block) == "pages/Book.md")
+        .collect();
+    assert_eq!(book.len(), 1, "{answer}");
+    assert_eq!(book[0]["lines"], json!(["type:: waiting", "author:: Ann"]));
+    assert_eq!(client.shutdown().code(), Some(0));
+}

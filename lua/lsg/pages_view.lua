@@ -64,15 +64,17 @@ function M.read(bufnr, ns, view)
     return vim.api.nvim_buf_get_lines(bufnr, first, last, false)
   end
   local head = view.head or {}
-  if #view.blocks > 0 then
-    if rows[1].title ~= #head then
-      return nil, 1
-    end
-    local shown = get(0, #head)
-    for i, line in ipairs(head) do
-      if shown[i] ~= line then
-        return nil, i
-      end
+  if #view.blocks > 0 and rows[1].title ~= #head then
+    return nil, 1
+  end
+  -- With no parts, the buffer holds the heading lines and nothing after them.
+  if #view.blocks == 0 and vim.api.nvim_buf_line_count(bufnr) > math.max(#head, 1) then
+    return nil, #head + 1
+  end
+  local shown = get(0, #head)
+  for i, line in ipairs(head) do
+    if shown[i] ~= line then
+      return nil, i
     end
   end
   local bodies = {}
@@ -114,15 +116,27 @@ end
 -- for the end of the file), which the view drew as `shown` and now become `body`.
 --
 -- Nothing is saved when a page changed after the view drew it: its buffer no longer holds `shown`
--- there, or a buffer with no unsaved edits no longer matches its file. Unsaved edits in a page's
--- buffer stay; the save keeps them.
+-- there, or a buffer with no unsaved edits no longer matches its file. An edit of part of a page
+-- also leaves alone a page whose buffer holds unsaved edits, which the save would write too.
 --
 -- Returns nil once every page is saved, with each write's `lines` set to its file's lines after
--- the save; `{ changed = names }` when pages changed after the view drew them; or
+-- the save; `{ changed = names }` when pages changed after the view drew them; `{ unsaved = names }`
+-- when pages hold unsaved edits; `{ overlap = name }` when two edits of a page share a line; or
 -- `{ failed = name, err = message }` when a page could not be saved, after the pages before it.
 ---@param writes table[]
 function M.save(writes)
-  local changed = {}
+  for _, write in ipairs(writes) do
+    local edits = vim.list_extend({}, write.edits)
+    table.sort(edits, function(a, b)
+      return a.first < b.first
+    end)
+    for i = 2, #edits do
+      if edits[i - 1].last == -1 or edits[i].first < edits[i - 1].last then
+        return { overlap = write.name }
+      end
+    end
+  end
+  local changed, unsaved = {}, {}
   for _, write in ipairs(writes) do
     write.existed = vim.fn.bufexists(write.path) == 1
     write.file = vim.fn.bufadd(write.path)
@@ -139,8 +153,14 @@ function M.save(writes)
     -- A buffer with no unsaved change must also match its file, which another program may have
     -- changed since Neovim read it.
     local on_disk = vim.uv.fs_stat(write.path) and vim.fn.readfile(write.path) or { "" }
+    local part = false
+    for _, edit in ipairs(write.edits) do
+      part = part or edit.last ~= -1
+    end
     if not same or (not vim.bo[write.file].modified and not vim.deep_equal(on_disk, lines)) then
       table.insert(changed, write.name)
+    elseif part and vim.bo[write.file].modified then
+      table.insert(unsaved, write.name)
     end
   end
   -- Close each buffer the view loaded only to save, as it was before.
@@ -149,11 +169,11 @@ function M.save(writes)
       pcall(vim.api.nvim_buf_delete, write.file, { unload = write.existed })
     end
   end
-  if #changed > 0 then
+  if #changed > 0 or #unsaved > 0 then
     for _, write in ipairs(writes) do
       close(write)
     end
-    return { changed = changed }
+    return #changed > 0 and { changed = changed } or { unsaved = unsaved }
   end
   for _, write in ipairs(writes) do
     local before = vim.api.nvim_buf_get_lines(write.file, 0, -1, false)
