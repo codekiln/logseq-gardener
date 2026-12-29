@@ -43,6 +43,7 @@ pub enum ImageSizeRefusal {
     NoDocument,
     NoImage,
     NoSize,
+    UnreadableMap,
 }
 
 impl fmt::Display for ImageSizeRefusal {
@@ -51,6 +52,9 @@ impl fmt::Display for ImageSizeRefusal {
             Self::NoDocument => "the document is not a page of the garden",
             Self::NoImage => "no image link, such as ![photo](../assets/photo.png), is there",
             Self::NoSize => "the image has no saved size",
+            Self::UnreadableMap => {
+                "the map after the image holds a value lsg can't read, such as another map"
+            }
         })
     }
 }
@@ -89,11 +93,12 @@ fn size_edit(
     let range = link
         .map
         .unwrap_or(SourceRange::new(link.range.end, link.range.end));
-    // Logseq reads a map it can't parse as no map, and writes the size in its place.
-    let mut pairs = link
-        .map
-        .and_then(|map| map_pairs(map.text(source)))
-        .unwrap_or_default();
+    // The parser ends a map at its first `}`, as Logseq's does, so a map that holds another
+    // map is cut short. Writing over the part read would leave the rest after the new map.
+    let mut pairs = match link.map {
+        Some(map) => map_pairs(map.text(source)).ok_or(ImageSizeRefusal::UnreadableMap)?,
+        None => Vec::new(),
+    };
     match size {
         Some(size) => {
             set(&mut pairs, ":height", size.height.to_string());
@@ -322,10 +327,16 @@ mod tests {
     }
 
     #[test]
-    fn writes_a_new_size_over_a_map_logseq_cannot_read() {
-        assert_eq!(
-            resized("- ^![cake](a.png){:width}\n", Some((20, 10))).unwrap(),
-            "- ![cake](a.png){:height 10, :width 20}\n"
-        );
+    fn refuses_a_map_it_cannot_read() {
+        for marked in [
+            "- ^![cake](a.png){:width}\n",
+            "- ^![cake](a.png){:a {:b 1}, :width 3}\n",
+        ] {
+            assert_eq!(
+                resized(marked, Some((20, 10))).unwrap_err(),
+                ImageSizeRefusal::UnreadableMap,
+                "{marked}"
+            );
+        }
     }
 }

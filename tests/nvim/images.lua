@@ -27,6 +27,12 @@ local attached = {}
 local own_updates = 0
 local snacks = {
   image = {
+    -- The image's own size is 60 by 30 cells.
+    util = {
+      fit = function()
+        return { width = 60, height = 30 }
+      end,
+    },
     -- A terminal whose cells are 10 by 20 pixels, at a scale of 1.
     terminal = {
       size = function()
@@ -134,6 +140,7 @@ end
 vim.api.nvim_win_set_cursor(0, { row, 2 })
 -- With no saved size, the first resize starts from the drawn size: 40 by 10 cells are 400 by 200 pixels.
 placement._state = { loc = { width = 40, height = 10 } }
+placement.img = { file = garden .. "/assets/cake.png" }
 vim.cmd("normal \\+")
 wait_line("- A cake ![cake](../assets/cake.png){:height 250, :width 500} to bake", "\\+")
 vim.cmd("normal \\-")
@@ -144,6 +151,14 @@ vim.cmd("Lsg resize 128")
 wait_line("- A cake ![cake](../assets/cake.png){:height 64, :width 128} to bake", ":Lsg resize 128")
 vim.cmd("normal \\=")
 wait_line("- A cake ![cake](../assets/cake.png) to bake", "\\=")
+-- \+ stops at the image's own width, 60 cells or 600 pixels, the widest snacks.nvim draws it.
+vim.cmd("normal 3\\+")
+wait_line("- A cake ![cake](../assets/cake.png){:height 300, :width 600} to bake", "3\\+ past the image's own width")
+vim.cmd("normal \\+")
+vim.wait(300)
+wait_line("- A cake ![cake](../assets/cake.png){:height 300, :width 600} to bake", "\\+ at the image's own width")
+vim.cmd("normal \\=")
+wait_line("- A cake ![cake](../assets/cake.png) to bake", "\\= after 3\\+")
 -- Not drawn and no saved size: nothing is written.
 placement.closed = true
 vim.cmd("normal \\+")

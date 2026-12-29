@@ -164,9 +164,9 @@ is the local leader.
 
                                                                  *:Lsg-resize*
 :Lsg resize +, :Lsg resize -, :Lsg resize =, :Lsg resize 400
-	Make the image under the cursor a quarter wider or narrower, show it
-	at its own size, or make it 400 pixels wide, and write the size after
-	the link as Logseq does.
+	Make the image under the cursor a quarter wider, or narrower by the
+	same step, show it at its own size, or make it 400 pixels wide, and
+	write the size after the link as Logseq does.
 
                                                                   *:Lsg-cards*
 :Lsg cards [deck]
@@ -356,10 +356,10 @@ https://codekiln.github.io/logseq-gardener/lsg/Keymap/
 
                                               *lsg-\-* *lsg-keys.image_shrink*
 \-
-	Makes the image under the cursor, or the first image on the line, a
-	quarter narrower, so it undoes `\+`, and writes its size after the
-	link as Logseq does. A count repeats it. `:Lsg resize -` does the
-	same.
+	Makes the image under the cursor, or the first image on the line,
+	narrower by the same step, so it undoes `\+`, and writes its size
+	after the link as Logseq does. A count repeats it. `:Lsg resize -`
+	does the same.
 	Remember it: - shrinks, as Vim's `Ctrl-w -` makes a window shorter.
 	Name in |lsg-option-keys|: `image_shrink`.
 

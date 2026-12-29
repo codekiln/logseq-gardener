@@ -214,11 +214,12 @@ function M.attach(bufnr, config)
   doc.attach(bufnr)
 end
 
--- The size in pixels snacks.nvim drew the image link at `link` of line `row` in, or nil.
+-- The size in pixels snacks.nvim drew the image link at `link` of line `row` in, and the image's own
+-- width in the same pixels, the widest snacks.nvim draws it; nil when snacks.nvim hasn't drawn it.
 ---@param bufnr integer
 ---@param row integer 1-based
 ---@param link {first: integer, stop: integer}
----@return number?, number?
+---@return number?, number?, number?
 local function drawn_size(bufnr, row, link)
   local image = module()
   local cell = image and terminal(image)
@@ -229,7 +230,11 @@ local function drawn_size(bufnr, row, link)
     local range, state = p.opts and p.opts.range, p._state
     if not p.closed and range and state and state.loc and range[1] == row and range[2] < link.stop and range[4] >= link.first then
       local loc = state.loc
-      return loc.width * cell.cell_width / cell.scale, loc.height * cell.cell_height / cell.scale
+      local ok, own = pcall(function()
+        return image.util.fit(p.img.file, { width = 100000, height = 100000 }, { info = p.img.info })
+      end)
+      local own_width = ok and type(own) == "table" and own.width and own.width * cell.cell_width / cell.scale or nil
+      return loc.width * cell.cell_width / cell.scale, loc.height * cell.cell_height / cell.scale, own_width
     end
   end
 end
@@ -267,7 +272,7 @@ function M.resize(how, count)
   local size
   if how ~= "=" then
     local width, height = M.saved_size(link.map)
-    local drawn_width, drawn_height = drawn_size(bufnr, row, link)
+    local drawn_width, drawn_height, own_width = drawn_size(bufnr, row, link)
     if not (width and height) then
       if width and drawn_width then
         height = width * drawn_height / drawn_width
@@ -277,12 +282,21 @@ function M.resize(how, count)
     end
     if not (width and height) then
       vim.notify(
-        "lsg can't tell this image's size until snacks.nvim draws it. Run :checkhealth lsg to see whether this terminal draws images",
+        "lsg can't tell this image's size until snacks.nvim draws it in the page, as kitty and Ghostty do. Run :checkhealth lsg to see whether this terminal draws images",
         vim.log.levels.WARN
       )
       return
     end
     local factor = width_given and width_given / width or M.step ^ ((how == "+" and 1 or -1) * (count or 1))
+    -- snacks.nvim never draws an image larger than its own size, so a wider saved width would change
+    -- nothing on the screen.
+    if own_width and factor > 1 and width * factor > own_width then
+      if width >= own_width - 0.5 then
+        vim.notify("This image already shows at its own size, the largest snacks.nvim draws it", vim.log.levels.INFO)
+        return
+      end
+      factor = own_width / width
+    end
     size = {
       width = math.max(1, math.floor(width * factor + 0.5)),
       height = math.max(1, math.floor(height * factor + 0.5)),

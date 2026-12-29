@@ -23,11 +23,11 @@ The saved size belongs to the link, not to a page, so the page cases that decide
 
 ### Requirement: Resize the image under the cursor
 
-In a Logseq graph buffer, `\+` SHALL make the image under the cursor a quarter wider, `\-` SHALL make it as much narrower, so `\-` after `\+` gives back the size, and `\=` SHALL take its saved size away. A count SHALL repeat `\+` and `\-`. The keys stand for Vim's `CTRL-W +`, `CTRL-W -` and `CTRL-W =`, which resize windows. `:Lsg resize +`, `:Lsg resize -` and `:Lsg resize =` SHALL do the same, and `:Lsg resize 400` SHALL make the image 400 pixels wide. Each SHALL keep the image's proportions and write the size through `lsg.resizeImage`, so the line holds `{:height H, :width W}` as Logseq writes it after a drag. Logseq has no key for this; a drag on the image's edge is its only way.
+In a Logseq graph buffer, `\+` SHALL make the image under the cursor a quarter wider, `\-` SHALL divide its width by the same 1.25, so `\-` after `\+` gives back the size, and `\=` SHALL take its saved size away. A count SHALL repeat `\+` and `\-`. The keys stand for Vim's `CTRL-W +`, `CTRL-W -` and `CTRL-W =`, which resize windows. `:Lsg resize +`, `:Lsg resize -` and `:Lsg resize =` SHALL do the same, and `:Lsg resize 400` SHALL make the image 400 pixels wide. Each SHALL keep the image's proportions and write the size through `lsg.resizeImage`, so the line holds `{:height H, :width W}` as Logseq writes it after a drag. Logseq has no key for this; a drag on the image's edge is its only way.
 
 The image under the cursor SHALL be the image link the cursor is on, or else the first image link on the cursor's line. The size to grow or shrink from SHALL be the saved size when the link has one, and otherwise the size snacks.nvim draws the image at, in the same pixels. When the link has no saved size and snacks.nvim hasn't drawn the image, such as in a terminal that can't draw images, the plugin SHALL write nothing and say why. A line with no image link SHALL get a message that says so.
 
-The keys work in a buffer of a page or journal file. The Journals view's buffer has no file of its own, so there the plugin SHALL say to open the journal to resize the image.
+`\+` SHALL not grow an image past the width snacks.nvim can draw it at, its own size, and SHALL say so when the image is already that wide. The keys work in a buffer of a page or journal file. The Journals view's buffer has no file of its own, so there the plugin SHALL say to open the journal to resize the image.
 
 #### Scenario: Grow an image with no saved size
 
