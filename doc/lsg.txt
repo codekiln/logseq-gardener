@@ -429,10 +429,10 @@ https://codekiln.github.io/logseq-gardener/lsg/Keymap/
 	tasks marked `NOW` or `DOING` on the journals of the last two weeks,
 	today included, with priority `A` first. NEXT holds the tasks marked
 	`NOW`, `LATER` or `TODO` on the journals of the six days after today.
-	A simple query and a Datalog query over pages run as they do in a
-	`#+BEGIN_QUERY` block. Any other Datalog query, a changed NOW or NEXT
-	among them, shows one line that says `lsg` can't run it yet.
-	`:Lsg now` does the same.
+	Each query runs as it does in a `#+BEGIN_QUERY` block, so you can
+	change NOW and NEXT or add a Datalog query of your own over blocks or
+	pages. A Datalog query that uses `or`, `not` or `:rules` shows one
+	line that says `lsg` can't run it yet. `:Lsg now` does the same.
 	Remember it: journal NOW and NEXT, beside `\js` for the scheduled
 	list.
 	Name in |lsg-option-keys|: `now_next`.

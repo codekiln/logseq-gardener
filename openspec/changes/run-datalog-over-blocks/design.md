@@ -20,11 +20,11 @@ Other sessions work on queries at the same time: [PR #1812 · show a query's res
 **Goals:**
 
 - Run Logseq's NOW and NEXT, and queries shaped like them, through one engine, in `gr` and in `\jn`.
-- Keep the publisher's page queries returning the same rows, in the same order, at the same step cost.
+- Keep the publisher's page queries returning the same rows, in the same order.
 
 **Non-Goals:**
 
-- Support `or`, `not`, `not-join` and `:rules` in the Datalog subset. Tracked in a follow-up issue.
+- Support `or`, `not`, `not-join` and `:rules` in the Datalog subset: [Issue #1835 · Run or, not and :rules in an advanced Datalog query, as Logseq does](https://github.com/codekiln/logseq-gardener/issues/1835).
 - Run Datalog over blocks on the published site, where a block result needs its own rendering.
 
 ## Decisions
@@ -41,7 +41,11 @@ A variable is a page when a page attribute names it as subject or `:block/page`,
 
 ### Blocks reach the transform as maps; pages stay rows
 
-A pulled block is a `Value::Map` of the keys Logseq's `pull [*]` gives that the subset can fill, with `:block/page` as Logseq's `with-pages` writes it. A page stays a `Value::Row`, so the publisher's transforms and views see what they saw before. The editor maps a result back to a block by its `:db/id`.
+A pulled block is a `Value::Map` of the keys Logseq's `pull [*]` gives that the subset can fill, with `:block/page` as Logseq's `with-pages` writes it. A page stays a `Value::Row`, so the publisher's transforms and views see what they saw before. The editor maps a result back to a block by its `:db/id`. The function language, which rejected every `:block/…` keyword but a page row's three when it read a function, now also accepts the keys of a block's map, so the template's `(get h :block/priority "Z")` reads; `:db/id` stays rejected there.
+
+### Build the block source once per query, and cheaply
+
+On codekiln's encode garden on 2026-12-29, the first draft took about 400 ms a query, most of it cloning each block's references. The source now reads the pages a block names from the reference index's list of linked pages and numbers blocks by document offset, which brings a query to about 90 ms, of which about 60 ms is the `QueryGraph` a simple query also builds.
 
 ### Block facts come from `QueryGraph`
 
@@ -63,4 +67,5 @@ With the engine able to run them, `now_next.rs`'s hand-built lists and `shipped_
 
 - [A large garden makes a scan of every block slow] → A scan starts from the attribute's own list, such as the blocks with a marker, and the meter bounds the work.
 - [`:block/refs` names only pages, where Logseq also names blocks a `((uuid))` points to] → Recorded in the requirement; a query that joins refs to blocks finds nothing.
+- [The publisher reads no journal dates, so `:block/journal?` is `false` for every published page] → The publisher refuses a query over blocks, and a page query on journals is rare; giving the publisher journal dates can come with Datalog over blocks on the site.
 - [Result order differs from Logseq's for a query with no transform] → Logseq's own order is a set's order, so no order matches it reliably; path order is stable.
