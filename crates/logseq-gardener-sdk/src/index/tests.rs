@@ -1296,22 +1296,21 @@ fn a_page_embed_shows_the_title_then_the_blocks_logseq_shows() {
 #[test]
 fn a_page_embedded_inside_its_own_embed_shows_only_its_title() {
     let garden = Garden::new(&[
-        ("pages/A.md", "- In A\n\t- {{embed [[B]]}}\n"),
-        ("pages/B.md", "- In B {{embed [[A]]}}\n"),
-        ("pages/Notes.md", "- {{embed [[A]]}}\n"),
+        ("pages/A.md", "- In A\n\t- {{embed [[A]]}}\n"),
+        ("pages/B.md", "- In B {{embed [[C]]}}\n"),
+        ("pages/C.md", "- In C {{embed [[B]]}}\n"),
+        ("pages/Notes.md", "- {{embed [[A]]}}\n- {{embed [[B]]}}\n"),
     ]);
     let index = garden.load();
+    let found = embeds(&index, "pages/Notes.md");
     assert_eq!(
-        embeds(&index, "pages/Notes.md"),
-        [vec![
-            "┃ A",
-            "┃ • In A",
-            "┃   • {{embed [[B]]}}",
-            "┃     ┃ B",
-            "┃     ┃ • In B {{embed [[A]]}}",
-            "┃     ┃   ┃ A",
-        ]]
+        found[0],
+        ["┃ A", "┃ • In A", "┃   • {{embed [[A]]}}", "┃     ┃ A",]
     );
+    // Two pages that embed each other repeat until Logseq's depth limit, as in Logseq.
+    let warning = found[1].last().unwrap();
+    assert!(warning.ends_with(EMBED_TOO_DEEP), "{warning}");
+    assert_eq!(warning.matches('┃').count(), EMBED_DEPTH + 1);
 }
 
 #[test]

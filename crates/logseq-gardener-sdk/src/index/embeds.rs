@@ -71,11 +71,13 @@ pub enum EmbedLineKind {
 /// What the embeds a page writes name, by the line each starts on.
 type EmbedsByLine = BTreeMap<usize, Vec<EmbedTarget>>;
 
-/// Where an embed sits: the document the editor shows, and the pages embedded around it.
-/// Logseq shows only the title of a page embedded in itself, or in its own embed.
+/// Where an embed sits: the document the editor shows, and the page of the embed directly
+/// around it, when that embed is a page embed. Logseq shows only the title of a page embedded
+/// in either one (`page-embed` compares the name with the current page and with the `:id` the
+/// nearest embed sets); a longer cycle runs until the depth limit, as in Logseq.
 struct Context<'a> {
     current: &'a Path,
-    enclosing: Vec<PathBuf>,
+    enclosing: Option<PathBuf>,
 }
 
 /// What an embed occurrence names, or `None` for an occurrence that isn't an embed.
@@ -151,7 +153,7 @@ impl GardenIndex {
                 let mut lines = Vec::new();
                 let mut context = Context {
                     current: path,
-                    enclosing: Vec::new(),
+                    enclosing: None,
                 };
                 self.embed_lines(&target, 0, "", &mut context, &mut lines);
                 if lines.is_empty() {
@@ -229,6 +231,7 @@ impl GardenIndex {
         }
         let hidden = hidden_lines(document);
         let embeds = embeds_by_line(document);
+        let enclosing = context.enclosing.take();
         for (depth, position, start) in blocks {
             let numbered = numbered_block_lines(document, &outline, position, start, &hidden);
             // Logseq draws an embedded block without text as an empty box.
@@ -239,10 +242,12 @@ impl GardenIndex {
             };
             self.block_embed_lines(&embeds, numbered, depth, level, prefix, context, lines);
         }
+        context.enclosing = enclosing;
     }
 
     /// The page a name leads to, as `page-embed` draws it: the page's title, then, unless the
-    /// page is the one the editor shows or one embedded around this embed, its blocks.
+    /// page is the one the editor shows or the page of the embed directly around this one, its
+    /// blocks.
     fn page_lines_of_embed(
         &self,
         name: &str,
@@ -273,13 +278,13 @@ impl GardenIndex {
             return;
         };
         let path = document.path().to_path_buf();
-        if path == context.current || context.enclosing.contains(&path) {
+        if path == context.current || context.enclosing.as_ref() == Some(&path) {
             return;
         }
         let outline = Outline::from_blocks(&document.document.parsed.blocks);
         let hidden = hidden_lines(document);
         let embeds = embeds_by_line(document);
-        context.enclosing.push(path);
+        let enclosing = context.enclosing.replace(path);
         let properties = page_properties_lines(document, &outline, &hidden);
         if !properties.is_empty() {
             self.block_embed_lines(&embeds, properties, 0, level, prefix, context, lines);
@@ -302,7 +307,7 @@ impl GardenIndex {
                 self.block_embed_lines(&embeds, numbered, depth, level, prefix, context, lines);
             }
         }
-        context.enclosing.pop();
+        context.enclosing = enclosing;
     }
 
     /// Add the lines of one block of an embed, each followed by the embeds `embeds` says the

@@ -186,9 +186,10 @@ https://codekiln.github.io/logseq-gardener/lsg/Keymap/
 
                                       *lsg-<Space>uM* *lsg-keys.toggle_embeds*
 <Space>uM
-	Hides, or shows again, the embedded block and its children that show
-	under each `{{embed ((uuid))}}`. While they're hidden, the block's
-	first line shows in grey after the embed.
+	Hides, or shows again, the lines that show under each embed: the
+	embedded block and its children under `{{embed ((uuid))}}`, and the
+	page's title and blocks under `{{embed [[Page]]}}`. While they're
+	hidden, a block embed's first line shows in grey after the embed.
 	Remember it: M for Macro: Logseq writes an embed as the macro
 	`{{embed}}`. It sits in LazyVim's `<Space>u` group of switches.
 	Name in |lsg-option-keys|: `toggle_embeds`.
@@ -623,14 +624,18 @@ editing
 
                                                            *lsg-option-embeds*
 embeds
-	Show the block and the children of each block embed under the embed's
-	line, behind a heavy bar `┃`, as Logseq shows an embed in place.
-	Embeds inside it get a frame of their own, down to Logseq's depth
-	limit. The lines are drawn on the screen and aren't in the file, so
-	the cursor skips them; `gd` on the embed opens the block. `<Space>uM`,
-	M for macro, hides them and shows them again. With the option or the
-	switch off, the block's first line shows in grey after the embed
-	instead, while `inlay_hints` is on.
+	Show what each embed holds under the embed's line, behind a heavy bar
+	`┃`, as Logseq shows an embed in place. A block embed,
+	`{{embed ((uuid))}}`, shows the block and its children. A page embed,
+	`{{embed [[Page]]}}`, shows the page's title, then its page properties
+	and its blocks; a page that has no file, or a page embedded in itself,
+	shows only its title, as in Logseq. Embeds inside it get a frame of
+	their own, down to Logseq's depth limit. The lines are drawn on the
+	screen and aren't in the file, so the cursor skips them; `gd` on the
+	embed opens the block or the page. `<Space>uM`, M for macro, hides
+	them and shows them again. With the option or the switch off, a block
+	embed's first line shows in grey after the embed instead, while
+	`inlay_hints` is on.
 
                                            *lsg-option-exclude_markdown_tools*
 exclude_markdown_tools
