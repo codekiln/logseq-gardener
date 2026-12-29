@@ -9,10 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.226](https://github.com/codekiln/logseq-gardener/compare/v0.0.225...v0.0.226) - 2026-12-29
 
-### Added
-
-- *(nvim)* show a query's results under it, as Logseq does (#1812)
-- *(cards)* write decks and clozes from the slash menu (#1432) (#1815)
+- Added the results of each `{{query}}` and `#+BEGIN_QUERY` under the query, grouped by page with a count, as Logseq shows them; `<leader>uQ` hides them (#1812)
+- Added `<CR>` on a query's line to pick one of its results and open its page at that block (#1812)
+- Added `Cards` and `Cloze` to the `/` menu, which write `{{cards }}` and `{{cloze }}` as Logseq does (#1815)
+- Made `<localleader>f` on a `{{cards}}` block review that block's deck directly, as a click on the block does in Logseq (#1815)
 
 ## [0.0.225](https://github.com/codekiln/logseq-gardener/compare/v0.0.224...v0.0.225) - 2026-12-29
 
