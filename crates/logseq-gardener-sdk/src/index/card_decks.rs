@@ -17,6 +17,15 @@ use crate::journals::JournalDate;
 use crate::query::QueryGraph;
 use crate::references::ReferenceIndex;
 
+/// A `{{cards}}` block: its deck query, where its bullet starts and its first line without
+/// the dash.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DeckBlock {
+    pub query: String,
+    pub block_start: usize,
+    pub first_line: String,
+}
+
 /// `All`, the deck of every card, as Logseq's `Switch to` menu names it.
 pub const ALL_CARDS: &str = "All";
 
@@ -120,6 +129,13 @@ impl GardenIndex {
     /// `{{cards}}` block
     /// ([`srs.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/extensions/srs.cljs#L697-L700)).
     pub fn deck_at(&self, path: &Path, offset: usize) -> Option<String> {
+        self.deck_block_at(path, offset).map(|deck| deck.query)
+    }
+
+    /// The `{{cards}}` block at `offset` in the page `path`, as [`Self::deck_at`] finds it,
+    /// with where its bullet starts and its first line, the address a review summary is
+    /// written under.
+    pub fn deck_block_at(&self, path: &Path, offset: usize) -> Option<DeckBlock> {
         let source = self.documents.get(path)?.source();
         let tree = block_tree(source);
         let block = block_at(&tree.blocks, offset)?;
@@ -132,10 +148,14 @@ impl GardenIndex {
             .into_iter()
             .next()?;
         let argument = argument.trim();
-        Some(if argument.is_empty() {
-            ALL_CARDS.to_owned()
-        } else {
-            argument.to_owned()
+        Some(DeckBlock {
+            query: if argument.is_empty() {
+                ALL_CARDS.to_owned()
+            } else {
+                argument.to_owned()
+            },
+            block_start: block.range.start,
+            first_line: block_text(source, block.range.start),
         })
     }
 
@@ -381,6 +401,14 @@ mod tests {
             Some("(and [[vim]] [[folds]])")
         );
         // A deck in a child block is not its parent's.
+        assert_eq!(
+            index.deck_block_at(path, at("Review")),
+            Some(DeckBlock {
+                query: "[[vim]]".to_owned(),
+                block_start: 0,
+                first_line: "Review {{cards [[vim]]}}".to_owned(),
+            })
+        );
         assert_eq!(index.deck_at(path, at("Decks")), None);
         assert_eq!(index.deck_at(path, at("Plain")), None);
         assert_eq!(index.deck_at(Path::new("pages/None.md"), 0), None);

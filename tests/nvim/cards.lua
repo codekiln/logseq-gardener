@@ -1,5 +1,5 @@
 -- `<localleader>f` and `:Lsg cards`: pick a deck, review its due cards with Logseq's keys,
--- preview and shuffle a deck, and check what each score and reset writes, on a copy of the LSP fixture garden with the flashcard pages
+-- preview and shuffle a deck, and check what each score, reset and review summary writes, on a copy of the LSP fixture garden with the flashcard pages
 -- `mise run lsp:nvim-check` adds. Run by `mise run lsp:nvim-check`.
 local function fail(message)
   io.stderr:write("error: " .. message .. "\n")
@@ -278,6 +278,11 @@ if not shown():find(cards.finished, 1, true) then
 end
 say("S shuffled the preview, and n showed each card of [[vim]] once")
 press("q")
+-- A review of a deck picked or named on the command line writes no summary, as Logseq's
+-- review from `g f` writes none.
+if disk("pages/Decks.md"):find("Summary:", 1, true) then
+  fail("a review of a named deck wrote a summary: " .. disk("pages/Decks.md"))
+end
 -- On a `{{cards}}` block, \f reviews that block's deck with no picker, as a click on the
 -- block does in Logseq.
 cards.current = nil
@@ -296,6 +301,30 @@ if listed ~= nil or cards.current.deck ~= "[[later]]" then
   fail("\\f on {{cards [[later]]}} opened " .. vim.inspect(cards.current.deck) .. " after the picker " .. vim.inspect(listed))
 end
 say("\\f on {{cards [[later]]}} opened the review of [[later]] with no picker")
+-- Scoring the deck's last card writes Logseq's summary under the block and saves the page.
+press("s")
+press("r")
+wait_for("the review summary", function()
+  return not cards.current.busy and (cards.current.notice or ""):find("review summary", 1, true) ~= nil
+end)
+page = disk("pages/Decks.md")
+if
+  not page:find(
+    "- {{cards [[later]]}}\n\t- Summary: 1 items, 1 review counts [[",
+    1,
+    true
+  ) or not page:find("]]\n\t\t- Remembered:   1 (100%)\n\t\t- Forgotten :   0 (0%)", 1, true)
+then
+  fail("the summary reads " .. page)
+end
+if vim.bo[decks_buf].modified then
+  fail("the summary left Decks.md unsaved")
+end
+text = shown()
+if not text:find(cards.finished, 1, true) or not text:find("Wrote a review summary under {{cards [[later]]}}.", 1, true) then
+  fail("after the summary the window shows " .. vim.inspect(text))
+end
+say("the last score of the [[later]] review wrote Logseq's summary under {{cards [[later]]}}")
 press("q")
 -- `:Lsg cards ` completes every deck. When a pairing plugin such as LazyVim's mini.pairs has
 -- closed `[[` after the cursor, the completed deck leaves its own `]]` off (#1533).

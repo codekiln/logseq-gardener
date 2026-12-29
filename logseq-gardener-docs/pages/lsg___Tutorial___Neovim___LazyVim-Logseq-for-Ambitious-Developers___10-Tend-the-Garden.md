@@ -13,13 +13,16 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 		- You'll give a topic a page of its own when it outgrows the page it started on, and leave a link where it was.
 	- ## Steps
 		- ### Where you are
-			- In Neovim, in your graph's folder, with today's journal in the left window and this lesson in the right one. Press `Ctrl-w h` (Vim) to move to the left window, in Normal mode: the bottom left of the screen shows `NORMAL`. If it shows `INSERT`, press `Esc`. The journal ends with the cards and the deck you wrote in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/09-Remember-What-You-Learn]]. Under each card, logseq-gardener wrote six `card-` lines, left out here. If you deleted the cards, write one block `Keymaps to remember in [[LazyVim]]` with a `#card` block under it, as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/09-Remember-What-You-Learn]] step 1, so step 3 has a topic to move:
+			- In Neovim, in your graph's folder, with today's journal in the left window and this lesson in the right one. Press `Ctrl-w h` (Vim) to move to the left window, in Normal mode: the bottom left of the screen shows `NORMAL`. If it shows `INSERT`, press `Esc`. The journal ends with the cards and the deck you wrote in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/09-Remember-What-You-Learn]], and the summary of your review under the deck. Under each card, logseq-gardener wrote six `card-` lines, left out here. If you deleted the cards, write one block `Keymaps to remember in [[LazyVim]]` with a `#card` block under it, as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/09-Remember-What-You-Learn]] step 1, so step 3 has a topic to move:
 				- ```text
 				  - Keymaps to remember in [[LazyVim]]
 				  │ - Which keymap marks a task done in one press? #card
 				  │ │ - `\d`, for **d**one
 				  │ - `\t` makes a block a {{cloze task}} #card
 				  - {{cards [[LazyVim]]}}
+				  │ - Summary: 2 items, 2 review counts [[Dec 22nd, 2026]]
+				  │ │ - Remembered:   1 (50%)
+				  │ │ - Forgotten :   1 (50%)
 				  ```
 			- If your screen shows something else, quit with `:qa` (Vim) and open the two windows again:
 				- ```sh
@@ -54,6 +57,9 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				- ```text
 				  - Keymaps to remember are on [[LazyVim/Keymaps]]
 				  - {{cards [[LazyVim]]}}
+				  │ - Summary: 2 items, 2 review counts [[Dec 22nd, 2026]]
+				  │ │ - Remembered:   1 (50%)
+				  │ │ - Forgotten :   1 (50%)
 				  ```
 			- The move changed both pages without saving them, as the rename in step 1 did. Run `:wall` to save the journal and the new page. Then put the cursor inside `[[LazyVim/Keymaps]]` and press `K`: the window shows `- Keymaps to remember in [[LazyVim]]` with both cards under it. Press `Esc` to close the window.
 			- The cards still belong to the deck: they sit under a block that links `[[LazyVim]]`, wherever that block is. Type `:Lsg cards [[LazyVim]]` and press Enter, as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/09-Remember-What-You-Learn]]. The window shows `The deck holds 2 cards.`, and the cards come due on the days their `card-` lines say, because the lines moved with them. If a card has come due since lesson 09, such as the card you marked Forgotten, which comes due at midnight, the window shows that card instead, with `LazyVim/Keymaps ›` at the start of its top line: the page the card is on now. Press `q` to close the window.

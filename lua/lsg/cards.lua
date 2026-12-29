@@ -3,7 +3,8 @@
 -- `R` to reset a card's schedule, and `S` shuffles the cards still to come, as the two
 -- switches in the header of Logseq's review do. `lsg lsp` computes each schedule as Logseq
 -- 0.10.15 does and sends the edit of the card's `card-*` lines, so Logseq Desktop agrees with
--- every score and reset given here.
+-- every score and reset given here. A review opened from a `{{cards}}` block ends, as in
+-- Logseq, by writing a `Summary: …` block under it.
 local server = require("lsg.server")
 
 local M = {}
@@ -86,6 +87,9 @@ local function render(review)
     end
   elseif not card then
     lines = { M.finished }
+    if review.notice then
+      vim.list_extend(lines, { "", review.notice })
+    end
   else
     table.insert(lines, table.concat(card.breadcrumb or {}, " › "))
     table.insert(lines, "")
@@ -155,17 +159,26 @@ local function close(review)
   end
 end
 
--- After the server's edit reached the card's buffer: save a buffer that had no unsaved
+-- Whether the file of `uri` has a loaded buffer, and unsaved changes, before an edit.
+local function buffer_state(uri)
+  local buf = vim.fn.bufnr(vim.uri_to_fname(uri))
+  local loaded = buf ~= -1 and vim.api.nvim_buf_is_loaded(buf)
+  return { loaded = loaded, modified = loaded and vim.bo[buf].modified }
+end
+
+-- After the server's edit reached the page's buffer: save a buffer that had no unsaved
 -- changes, unload one the edit loaded, and leave one with unsaved changes as it is. Saving
--- skips autocommands, so a format-on-save leaves the rest of the page alone.
-local function save_card_page(review, card, before)
-  local fname = vim.uri_to_fname(card.uri)
+-- skips autocommands, so a format-on-save leaves the rest of the page alone. `what` names
+-- the change for the message about unsaved changes.
+local function save_page(review, uri, before, what)
+  local fname = vim.uri_to_fname(uri)
   local buf = vim.fn.bufnr(fname)
   review.notice = nil
   if buf ~= -1 and vim.api.nvim_buf_is_loaded(buf) then
     if before.modified then
-      review.notice = ("%s has unsaved changes, so the schedule is saved when you save that page."):format(
-        vim.fn.fnamemodify(fname, ":t")
+      review.notice = ("%s has unsaved changes, so %s is saved when you save that page."):format(
+        vim.fn.fnamemodify(fname, ":t"),
+        what
       )
     else
       vim.api.nvim_buf_call(buf, function()
@@ -176,10 +189,56 @@ local function save_card_page(review, card, before)
       end
     end
   end
+end
+
+local function save_card_page(review, card, before)
+  save_page(review, card.uri, before, "the schedule")
   local matrix = vim.fn.bufnr(review.root .. "/logseq/srs-of-matrix.edn")
   if matrix ~= -1 and vim.api.nvim_buf_is_loaded(matrix) then
     vim.cmd("checktime " .. matrix)
   end
+end
+
+-- After the last score of a review opened from a `{{cards}}` block, write Logseq's
+-- `Summary: …` block under it, as Logseq's review does when its last card is scored.
+local function write_summary(review)
+  local block = review.block
+  if not block or review.preview or not server.offers(review.client, "lsg.writeReviewSummary") then
+    return
+  end
+  local before = buffer_state(vim.uri_from_fname(review.root .. "/" .. block.path))
+  local kept = review.notice
+  review.busy = true
+  review.client:request("workspace/executeCommand", {
+    command = "lsg.writeReviewSummary",
+    arguments = {
+      {
+        path = block.path,
+        blockStart = block.blockStart,
+        firstLine = block.firstLine,
+        cards = #review.cards,
+        forgotten = review.counts[1],
+        hard = review.counts[3],
+        remembered = review.counts[5],
+      },
+    },
+  }, function(err, answer)
+    vim.schedule(function()
+      review.busy = false
+      local notes = { kept }
+      if err then
+        notes[#notes + 1] = err.message
+      else
+        save_page(review, answer.uri, before, "the summary")
+        table.insert(notes, ("Wrote a review summary under %s."):format(block.firstLine))
+        notes[#notes + 1] = review.notice
+      end
+      review.notice = table.concat(vim.tbl_filter(function(note)
+        return note ~= nil
+      end, notes), " ")
+      draw(review)
+    end)
+  end)
 end
 
 local function score(review, key)
@@ -187,10 +246,7 @@ local function score(review, key)
   if review.preview or review.busy or not card or next_phase(card, review.phase) ~= FRONT then
     return
   end
-  local fname = vim.uri_to_fname(card.uri)
-  local buf = vim.fn.bufnr(fname)
-  local loaded = buf ~= -1 and vim.api.nvim_buf_is_loaded(buf)
-  local before = { loaded = loaded, modified = loaded and vim.bo[buf].modified }
+  local before = buffer_state(card.uri)
   review.busy = true
   review.client:request("workspace/executeCommand", {
     command = "lsg.scoreCard",
@@ -206,9 +262,13 @@ local function score(review, key)
         return
       end
       save_card_page(review, card, before)
+      review.counts[scores[key][1]] = review.counts[scores[key][1]] + 1
       review.index = review.index + 1
       review.phase = FRONT
       draw(review)
+      if review.index > #review.cards then
+        write_summary(review)
+      end
     end)
   end)
 end
@@ -278,10 +338,7 @@ local function reset(review)
     draw(review)
     return
   end
-  local fname = vim.uri_to_fname(card.uri)
-  local buf = vim.fn.bufnr(fname)
-  local loaded = buf ~= -1 and vim.api.nvim_buf_is_loaded(buf)
-  local before = { loaded = loaded, modified = loaded and vim.bo[buf].modified }
+  local before = buffer_state(card.uri)
   review.busy = true
   review.client:request("workspace/executeCommand", {
     command = "lsg.resetCard",
@@ -304,11 +361,16 @@ end
 -- Opens the review window for a deck's due cards.
 ---@param client vim.lsp.Client
 ---@param deck string a `{{cards}}` query, or `All`
-function M.review(client, deck)
+---@param block? table the `{{cards}}` block the review was opened from, as `lsg.cardDecks`
+--- gives it, which gets the summary at the end of the review
+function M.review(client, deck, block)
   local review = {
     client = client,
     root = client.root_dir or client.config.root_dir,
     deck = deck,
+    block = block,
+    -- The scores the server accepted, by Logseq's score: 1, 3 and 5.
+    counts = { [1] = 0, [3] = 0, [5] = 0 },
     preview = false,
     random = false,
     source = {},
@@ -408,7 +470,7 @@ end
 -- deck of the `{{cards}}` block at `position` when one is given and the block has one.
 ---@param client vim.lsp.Client
 ---@param position? table a text document and a position in it
----@param callback fun(decks: {query: string, due: integer, total: integer}[], here: string?)
+---@param callback fun(decks: {query: string, due: integer, total: integer}[], here: string?, here_block: table?)
 local function decks(client, position, callback)
   client:request("workspace/executeCommand", { command = "lsg.cardDecks", arguments = { position or {} } }, function(err, answer)
     vim.schedule(function()
@@ -417,7 +479,12 @@ local function decks(client, position, callback)
         return
       end
       local here = answer.here
-      callback(answer.decks or {}, here ~= vim.NIL and here or nil)
+      local here_block = answer.hereBlock
+      callback(
+        answer.decks or {},
+        here ~= vim.NIL and here or nil,
+        here_block ~= nil and here_block ~= vim.NIL and here_block or nil
+      )
     end)
   end, vim.api.nvim_get_current_buf())
 end
@@ -436,9 +503,9 @@ function M.open(deck, garden_client)
     return
   end
   local position = not garden_client and vim.lsp.util.make_position_params(0, client.offset_encoding) or nil
-  decks(client, position, function(list, here)
+  decks(client, position, function(list, here, here_block)
     if here then
-      M.review(client, here)
+      M.review(client, here, here_block)
       return
     end
     vim.ui.select(list, {
