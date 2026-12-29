@@ -13,13 +13,13 @@ use std::path::PathBuf;
 
 use super::embeds::{EMBED_LINES, page_properties_lines};
 use super::hover::{hidden_lines, numbered_block_lines, shown_children};
-use super::queries::{QueryIndex, QueryMatches, QueryRun, page_of};
+use super::queries::{QueryIndex, QueryMatches, QueryRun, Runnable, page_of};
 use super::query_tables::{self, QueryShape, QueryTableBlock, Row, TableSettings};
 use super::{GardenIndex, IndexedDocument, PageId, Reference};
 use crate::journals::JournalDate;
 use crate::outline::Outline;
 use crate::query::QueryGraph;
-use crate::query::{QueryTitle, SimpleQuery};
+use crate::query::QueryTitle;
 use crate::references::ReferenceIndex;
 
 /// A matching block's position in its page's outline, if it has one, and where it starts.
@@ -192,8 +192,11 @@ impl GardenIndex {
         let index = queries.index.as_ref().expect("refreshed above");
         self.with_query_graph(index, today, |graph| {
             let mut evaluate =
-                |place: Option<(&std::path::Path, usize)>, query: &SimpleQuery, keep: bool| {
-                    self.evaluate_in(Some((index, graph)), place, query, keep)
+                |place: Option<(&std::path::Path, usize)>, query: Runnable<'_>| match query {
+                    Runnable::Simple(query, keep) => {
+                        Ok(self.evaluate_in(Some((index, graph)), place, query, keep))
+                    }
+                    Runnable::Datalog(map) => self.datalog_in(index, graph, map, place, today),
                 };
             starts
                 .into_iter()

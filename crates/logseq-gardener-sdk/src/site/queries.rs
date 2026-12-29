@@ -888,7 +888,7 @@ impl<'r, 'a> Queries<'r, 'a> {
             AdvancedBody::Simple(simple) => Some(simple),
             AdvancedBody::Missing => None,
         };
-        let failure = if query.inputs || query.rules {
+        let failure = if query.inputs.is_some() || query.rules {
             Some((
                 "Query failed:",
                 "This published site does not support :inputs or :rules.",
