@@ -131,6 +131,10 @@ M.defaults = {
     -- Neovim's own `gx`, which also opens a PDF highlight's PDF at the highlight's page.
     open_link = "gx",
     asset = "<localleader>U",
+    -- + - =: grow, shrink or reset the image under the cursor, as `<C-w>+ - =` resize windows.
+    image_grow = "<localleader>+",
+    image_shrink = "<localleader>-",
+    image_reset = "<localleader>=",
     cards = "<localleader>f",
     -- v: view the page in a browser.
     preview = "<localleader>v",
