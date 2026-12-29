@@ -1193,18 +1193,21 @@ M.subcommands = {
     end,
   },
   -- `:Lsg query table`, `:Lsg query sort [column]` and `:Lsg query properties [column]` change the
-  -- table of the query whose block holds the cursor.
+  -- table of the query whose block holds the cursor, and `:Lsg query edit` opens its results for
+  -- editing.
   query = {
     run = function(args)
       local query = require("lsg.query")
-      if args[1] == "table" then
+      if args[1] == "edit" then
+        require("lsg.query_edit").open()
+      elseif args[1] == "table" then
         query.switch_table()
       elseif args[1] == "sort" then
         query.sort(args[2])
       elseif args[1] == "properties" then
         query.properties(args[2])
       else
-        vim.notify("Lsg query: give table, sort or properties", vim.log.levels.WARN)
+        vim.notify("Lsg query: give edit, table, sort or properties", vim.log.levels.WARN)
       end
     end,
     -- After `sort` or `properties`, the columns of the query at the cursor.
@@ -1212,7 +1215,7 @@ M.subcommands = {
       if words and #words >= 3 and (words[2] == "sort" or words[2] == "properties") then
         return require("lsg.query").column_names(words[2] == "properties")
       end
-      return { "table", "sort", "properties" }
+      return { "edit", "table", "sort", "properties" }
     end,
   },
   number = {

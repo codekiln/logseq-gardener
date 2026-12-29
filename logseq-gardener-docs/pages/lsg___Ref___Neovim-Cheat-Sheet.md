@@ -50,6 +50,7 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Tutorial/Neovim/L
 		  | Hide or show the block or page under each embed | [`<Space>uM`]([[lsg/Keymap/Space-u-Shift-m]]), M for macro | |
 		  | Hide or show the results under each query | [`<Space>uQ`]([[lsg/Keymap/Space-u-Shift-q]]), Q for query | |
 		  | Open one of a query's results at its block | [Enter]([[lsg/Keymap/Enter]]) on the query's line | Click the result |
+		  | Edit a query's results, and save each to its page | [`\qe`]([[lsg/Keymap/Backslash-qe]]), query edit | Click the result and type |
 		  | Show a query's results as a table, or as a list again | [`\qt`]([[lsg/Keymap/Backslash-qt]]), query table | The switch beside the query's count |
 		  | Sort a query's table by a column | [`\qs`]([[lsg/Keymap/Backslash-qs]]), query sort | Click the column's title |
 		  | Show or hide a column of a query's table | [`\qp`]([[lsg/Keymap/Backslash-qp]]), query properties | The query's settings |
