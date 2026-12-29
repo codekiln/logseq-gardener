@@ -2,7 +2,7 @@
 
 ### Requirement: Answer completion of a query filter name
 
-For `textDocument/completion` on a word typed right after a `(` inside a `{{query` that is open on the cursor's line, outside `[[`, `]]` and double quotes, the server SHALL answer with the filter names of Logseq 0.10.15's query builder and query parser, as the query text spells them, in this order when nothing is typed: `property`, `task`, `priority`, `page`, `between`, `sample`, `all-page-tags`, `namespace`, `page-tags`, `page-property`, `and`, `or`, `not`, `sort-by` ([`builder.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/query/builder.cljs#L11-L25), [`query_dsl.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/db/query_dsl.cljs#L377-L450)). Typed letters SHALL rank them as Logseq's fuzzy search does. Each item SHALL have the kind `Keyword`, an example of the filter as `detail`, and documentation that says what the filter matches. Its text edit SHALL replace the typed word with the name and a space, and a `)` when no `)` follows the word, with the cursor after the space when the client takes snippets; for `all-page-tags`, with no space and the cursor after the `)`. The page cases of the Logseq parity rule do not apply: filter names are not pages.
+For `textDocument/completion` on a word typed right after a `(` inside a `{{query` that is open on the cursor's line, outside `[[`, `]]` and double quotes, the server SHALL answer with the filter names of Logseq 0.10.15's query builder and query parser, as the query text spells them, in this order when nothing is typed: `property`, `task`, `priority`, `page`, `between`, `sample`, `all-page-tags`, `namespace`, `page-tags`, `page-property`, `and`, `or`, `not`, `sort-by` ([`builder.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/query/builder.cljs#L11-L25), [`query_dsl.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/db/query_dsl.cljs#L377-L450)). Typed letters SHALL rank them as Logseq's fuzzy search does. Each item SHALL have the kind `Keyword`, an example of the filter as `detail`, and documentation that says what the filter matches. Its text edit SHALL replace the typed word with the name and a space, and a `)` when nothing but `}}` or the end of the line follows the word, with the cursor after the space when the client takes snippets; for `all-page-tags`, with no space and the cursor after the `)`. The page cases of the Logseq parity rule do not apply: filter names are not pages.
 
 #### Scenario: Every filter after a bare parenthesis
 
@@ -12,7 +12,7 @@ For `textDocument/completion` on a word typed right after a `(` inside a `{{quer
 #### Scenario: A typed filter and its closing parenthesis
 
 - **WHEN** a client that takes snippets applies the item `task` in `- {{query (ta}}` with the cursor after `ta`
-- **THEN** the item inserts `task $0)`, and in `- {{query (ta)}}` it inserts `task $0`
+- **THEN** the item inserts `task $0)`, and in `- {{query (ta)}}` it inserts `task `
 
 #### Scenario: A nested filter
 
@@ -31,7 +31,7 @@ For `textDocument/completion` on a word typed after a filter name and a space in
 - `task` and `todo`: the markers `NOW`, `LATER`, `DOING`, `DONE`, `CANCELED`, `CANCELLED`, `IN-PROGRESS`, `TODO`, `WAIT`, `WAITING`, without those the clause already writes, in any letter case;
 - `priority`: `A`, `B`, `C`, without those the clause already writes;
 - `property`, `page-property` and `sort-by`, first value: the property keys the property key menu offers, written as the bare key;
-- `property` and `page-property`, second value: the values the garden writes for that key, written in double quotes when a value holds white space, `(`, `)` or `"`;
+- `property` and `page-property`, second value: the values the garden writes for that key, written in double quotes when a value holds white space, `(`, `)` or `"`, and as it is when the value is one `[[link]]`;
 - `sort-by`, second value: `asc` and `desc`;
 - `page`: the page names that `[[` offers for the typed text, written `[[name]]`;
 - `namespace`: the namespace parents of the garden's page names, written `[[parent]]`;
@@ -46,7 +46,7 @@ For the pages it offers, `page` SHALL follow the page completion after `[[`, so 
 #### Scenario: The task markers
 
 - **WHEN** a buffer holds `- {{query (task TODO d}}` with the cursor after `d` and the client asks for completion
-- **THEN** the items start with `DOING` and `DONE`, and `TODO` is not among them
+- **THEN** the items start with `DONE` and `DOING`, and `TODO` is not among them
 
 #### Scenario: A property key and its value
 

@@ -45,7 +45,7 @@ Choosing a name writes the name and a space, and a `)` when none follows, with t
 
 - `task` and `todo`: the markers in Logseq's order, without those the filter already lists.
 - `priority`: `A`, `B` and `C`, without those already listed.
-- `property` and `page-property`: the property keys, as the property key menu lists them; after a key, its values, as the property value menu lists them. A value with white space, a `(` or a `)` is written in double quotes, as the builder's `->dsl` writes a string. The builder's "Select all" is the filter without a value, so it has no item.
+- `property` and `page-property`: the property keys, as the property key menu lists them; after a key, its values, as the property value menu lists them. A value with white space, a `(` or a `)` is written in double quotes, as the builder's `->dsl` writes a string; a value that is one `[[link]]` is written as it is, as `->dsl` writes a page reference. The builder's "Select all" is the filter without a value, so it has no item.
 - `page`: the page names, ranked by Logseq's page search as after `[[`, written `[[name]]`.
 - `namespace`: the namespace parents, written `[[parent]]`.
 - `page-tags`: the names written in `tags::` values, written `[[name]]`, without those already listed. lsg counts tags written on blocks too, where Logseq lists only page tags; a block's `tags::` is rare, and offering it costs a person one extra item.

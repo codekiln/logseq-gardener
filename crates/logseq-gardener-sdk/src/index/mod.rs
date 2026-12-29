@@ -68,6 +68,7 @@ mod planning_dates;
 mod priorities;
 mod problems;
 mod queries;
+mod query_filters;
 mod recent_journals;
 mod reference_blocks;
 mod reference_replacements;
