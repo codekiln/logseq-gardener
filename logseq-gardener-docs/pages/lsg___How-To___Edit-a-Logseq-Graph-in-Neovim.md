@@ -101,7 +101,7 @@ see-also:: [[lsg/Ref/Command-Line]], [[lsg/Ref/Language-Server/Performance]], [[
 				    },
 				  }
 				  ```
-			- In Neovim, `:help lsg-keys` lists each key with its name, such as `journal_today` for [`\jj`]([[lsg/Keymap/Backslash-jj]]). These options are on unless you turn them off, and `cmd` names the command that starts the server:
+			- In Neovim, `:help lsg-keys` lists each key with its name, such as `journal_today` for [`\jj`]([[lsg/Keymap/Backslash-jj]]). These options are on unless you turn them off, except `block_gaps`, and `cmd` names the command that starts the server:
 				- `fold`: fold by block, close the blocks that write `collapsed:: true` when a page opens, and write or remove that line when a fold key closes or opens a block;
 				- `inlay_hints`: show a referenced block's text after the reference;
 				- `embeds`: show the block and the children of each block embed under the embed's line, behind a heavy bar `┃`, as Logseq shows an embed in place. Embeds inside it get a frame of their own, down to Logseq's depth limit. The lines are drawn on the screen and aren't in the file, so the cursor skips them; [`gd`]([[lsg/Keymap/gd]]) on the embed opens the block. [`<Space>uM`]([[lsg/Keymap/Space-u-Shift-m]]), M for macro, hides them and shows them again. With the option or the switch off, the block's first line shows in grey after the embed instead, while `inlay_hints` is on;
@@ -118,14 +118,15 @@ see-also:: [[lsg/Ref/Command-Line]], [[lsg/Ref/Language-Server/Performance]], [[
 				- `hide_word_sources`: turn off blink.cmp's Buffer source in a graph, and any ripgrep, dictionary or spelling source you add, so the menu lists only pages, tags and properties, as Logseq's does. Without it, a word from a file open beside the page can take the Enter that starts a new block.
 				- `paste_link`: make the terminal's paste, such as `Cmd-v`, write `[text](url)` when it pastes a URL over selected text, and `{{video url}}` or `{{twitter url}}` when it pastes a video or tweet URL with nothing selected, as [`p`]([[lsg/Keymap/p]]) does in a graph;
 				- `exclude_markdown_tools`: keep Marksman and LazyVim's markdownlint linter out of a Logseq graph, a folder that holds `logseq/config.edn`, where they report Logseq's own Markdown as errors. Markdown files outside a Logseq graph, such as an Obsidian vault, keep both.
+				- `block_gaps`: draw an empty line above each block, as Logseq spaces its blocks apart. Off unless you set it to `true`. The lines are drawn on the screen and aren't in the file, so the cursor skips them. A line inside a fenced code block, a property line and a block under an empty line get none. A terminal draws every line at the same height, so the lines of one long block stay close together. [`<Space>uW`]([[lsg/Keymap/Space-u-Shift-w]]), W for whitespace, turns it on and off;
 				- `cmd`: the command that starts the server. Unset by default, so the plugin runs the `lsg` of its own release. Set `cmd = { "lsg", "lsp" }` to run the `lsg` on your `PATH` instead, such as one you built yourself; the plugin then downloads nothing.
-			- Turn the line through finished tasks, Logseq's highlights and the counts of pages and references off and on while you work, the way LazyVim's `<leader>u` keys turn spelling or wrapping off and on. In a Logseq graph buffer, [`<leader>uX`]([[lsg/Keymap/Space-u-Shift-x]]) turns the line through finished tasks off and on, [`<leader>uH`]([[lsg/Keymap/Space-u-Shift-h]]) does the same for Logseq's highlights, and [`<leader>uP`]([[lsg/Keymap/Space-u-Shift-p]]), P for page, turns lining up tables on save off and on. The counts have no key until you set `toggle_codelens` in `keys`. With snacks.nvim, which LazyVim installs, which-key shows whether each switch is on.
-				- snacks.nvim names these switches `lsg_strikethrough`, `lsg_highlight`, `lsg_format`, `lsg_embeds` and `lsg_codelens`. Zen mode, `<leader>uz` in LazyVim, sets each switch you list in its `toggles` table while Zen is open, and puts it back when Zen closes. For a quieter page while you write:
+			- Turn the line through finished tasks, Logseq's highlights and the counts of pages and references off and on while you work, the way LazyVim's `<leader>u` keys turn spelling or wrapping off and on. In a Logseq graph buffer, [`<leader>uX`]([[lsg/Keymap/Space-u-Shift-x]]) turns the line through finished tasks off and on, [`<leader>uH`]([[lsg/Keymap/Space-u-Shift-h]]) does the same for Logseq's highlights, [`<leader>uP`]([[lsg/Keymap/Space-u-Shift-p]]), P for page, turns lining up tables on save off and on, and [`<leader>uW`]([[lsg/Keymap/Space-u-Shift-w]]), W for whitespace, draws an empty line between blocks or removes it. The counts have no key until you set `toggle_codelens` in `keys`. With snacks.nvim, which LazyVim installs, which-key shows whether each switch is on.
+				- snacks.nvim names these switches `lsg_strikethrough`, `lsg_highlight`, `lsg_format`, `lsg_embeds`, `lsg_block_gaps` and `lsg_codelens`. Zen mode, `<leader>uz` in LazyVim, sets each switch you list in its `toggles` table while Zen is open, and puts it back when Zen closes. For a quieter page while you write, with space between the blocks as Logseq draws them:
 				- ```lua
 				  {
 				    "folke/snacks.nvim",
 				    opts = {
-				      zen = { toggles = { lsg_codelens = false, lsg_strikethrough = false } },
+				      zen = { toggles = { lsg_codelens = false, lsg_strikethrough = false, lsg_block_gaps = true } },
 				    },
 				  }
 				  ```
