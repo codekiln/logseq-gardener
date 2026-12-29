@@ -43,11 +43,11 @@ if screen:find("Logseq graph", 1, true) > screen:find("Find File", 1, true) then
 end
 -- The section's keys meet none of LazyVim's dashboard keys.
 for _, item in ipairs(Snacks.config.dashboard.preset.keys) do
-  if vim.list_contains({ "t", "a", "F", "b" }, item.key) then
+  if vim.list_contains({ "t", "h", "a", "F", "b" }, item.key) then
     fail("the garden section's key " .. item.key .. " is LazyVim's " .. tostring(item.desc))
   end
 end
-for _, key in ipairs({ "t", "a", "F", "b", "f", "g", "r", "1", "2" }) do
+for _, key in ipairs({ "t", "h", "a", "F", "b", "f", "g", "r", "1", "2" }) do
   if vim.fn.maparg(key, "n", false, true).buffer ~= 1 then
     fail("the dashboard has no key " .. key)
   end

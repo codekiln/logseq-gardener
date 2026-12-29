@@ -50,6 +50,7 @@ M.actions = {
   scheduled = { "n", cmd("Lsg scheduled"), "Scheduled and deadline", "lsg.scheduledDeadlines" },
   now_next = { "n", cmd("Lsg now"), "Today's queries (NOW, NEXT)", "lsg.nowAndNext" },
   journals = { "n", cmd("Lsg journals"), "All journals, newest first", "lsg.recentJournals" },
+  home = { "n", cmd("Lsg home"), "Home page (default-home)", "lsg.home" },
   -- In visual mode, one reference or embed for each selected block.
   ref = { { "n", "x" }, ":Lsg ref<cr>", "Copy block reference", "lsg.blockReference" },
   embed = { { "n", "x" }, ":Lsg embed<cr>", "Copy block embed", "lsg.blockReference" },
