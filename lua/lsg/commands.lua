@@ -355,6 +355,106 @@ function M.graph(journals, bufnr)
   end, bufnr)
 end
 
+-- The buffer that holds the garden's `logseq/config.edn`, when Neovim has it loaded.
+---@param client vim.lsp.Client
+---@return integer?
+local function config_buffer(client)
+  local root = client.root_dir or client.config.root_dir
+  if not root then
+    return nil
+  end
+  local buf = vim.fn.bufnr(vim.fs.joinpath(root, "logseq", "config.edn"))
+  return (buf ~= -1 and vim.api.nvim_buf_is_loaded(buf)) and buf or nil
+end
+
+-- Adds the page to `:favorites` in `logseq/config.edn`, or takes it out, as Logseq's
+-- `mod+shift+f` does, and saves the file, as Logseq does. Refuses while `config.edn` has
+-- unsaved changes, so the server's edit lands on the text it read.
+---@param bufnr? integer
+function M.toggle_favorite(bufnr)
+  bufnr = bufnr or vim.api.nvim_get_current_buf()
+  local client = client_for(bufnr, "lsg.toggleFavorite")
+  if not client then
+    return
+  end
+  local before = config_buffer(client)
+  if before and vim.bo[before].modified then
+    vim.notify("Save logseq/config.edn first: it has unsaved changes", vim.log.levels.WARN)
+    return
+  end
+  client:request("workspace/executeCommand", {
+    command = "lsg.toggleFavorite",
+    arguments = { { textDocument = { uri = vim.uri_from_bufnr(bufnr) } } },
+  }, function(err, answer)
+    if err then
+      vim.notify(err.message, vim.log.levels.WARN)
+      return
+    end
+    -- The server's edit arrives before its answer, so the buffer holds the edit now.
+    local config = config_buffer(client)
+    if config and vim.bo[config].modified then
+      vim.api.nvim_buf_call(config, function()
+        vim.cmd("silent update")
+      end)
+    end
+    local message = answer.favorite and "Added %s to favorites" or "Removed %s from favorites"
+    vim.notify(message:format(answer.name), vim.log.levels.INFO)
+  end, bufnr)
+end
+
+-- A row of `:Lsg favorites`: a favorite page, or the row that adds or removes this page.
+---@param item table
+---@return string
+function M.favorite_entry(item)
+  if item.toggle then
+    local text = item.favorite and "★ Remove %s from favorites" or "☆ Add %s to favorites"
+    return text:format(item.name)
+  end
+  return item.exists and item.name or item.name .. " (no file)"
+end
+
+-- Offers the favorites, as Logseq's left sidebar lists them, and opens the page picked. The first
+-- row adds this page to the favorites, or removes it, so `\F` and Enter do what Logseq's
+-- `mod+shift+f` does.
+---@param bufnr? integer
+function M.favorites(bufnr)
+  bufnr = bufnr or vim.api.nvim_get_current_buf()
+  local client = client_for(bufnr, "lsg.favorites")
+  if not client then
+    return
+  end
+  client:request("workspace/executeCommand", {
+    command = "lsg.favorites",
+    arguments = { { textDocument = { uri = vim.uri_from_bufnr(bufnr) } } },
+  }, function(err, answer)
+    if err then
+      vim.notify(err.message, vim.log.levels.WARN)
+      return
+    end
+    local items = {}
+    if answer.page ~= vim.NIL and answer.page then
+      items[1] = { toggle = true, name = answer.page.name, favorite = answer.page.favorite }
+    end
+    vim.list_extend(items, answer.pages)
+    if #items == 0 then
+      vim.notify("No favorites: :favorites in logseq/config.edn names no page", vim.log.levels.INFO)
+      return
+    end
+    vim.ui.select(items, { prompt = "Favorites", format_item = M.favorite_entry }, function(item)
+      if not item then
+        return
+      end
+      if item.toggle then
+        M.toggle_favorite(bufnr)
+      elseif item.exists then
+        vim.cmd.edit(vim.fn.fnameescape(vim.uri_to_fname(item.uri)))
+      else
+        M.page(item.name)
+      end
+    end)
+  end, bufnr)
+end
+
 -- Copies the page's full title, as `title::` or the file name gives it, to the unnamed register
 -- and the system clipboard.
 ---@param bufnr? integer
@@ -938,6 +1038,20 @@ M.subcommands = {
       return { "journals" }
     end,
   },
+  favorites = {
+    run = function(args)
+      if args[1] == "toggle" then
+        M.toggle_favorite()
+      elseif args[1] == nil then
+        M.favorites()
+      else
+        vim.notify("Lsg favorites: give toggle or nothing", vim.log.levels.WARN)
+      end
+    end,
+    complete = function()
+      return { "toggle" }
+    end,
+  },
   name = { run = function() M.name() end },
   search = {
     run = function(args)
@@ -1045,7 +1159,7 @@ M.subcommands = {
   },
 }
 
-M.order = { "journal", "journals", "page", "hierarchy", "graph", "search", "unlinked", "scheduled", "now", "status", "ref", "embed", "replace", "task", "done", "switch", "priority", "heading", "split", "link", "image", "cards", "preview", "zoom", "name", "move", "tutorial" }
+M.order = { "journal", "journals", "page", "hierarchy", "graph", "favorites", "search", "unlinked", "scheduled", "now", "status", "ref", "embed", "replace", "task", "done", "switch", "priority", "heading", "split", "link", "image", "cards", "preview", "zoom", "name", "move", "tutorial" }
 
 -- Runs `:Lsg`.
 function M.run(opts)

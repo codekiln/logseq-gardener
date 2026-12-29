@@ -44,6 +44,7 @@ mod card_writes;
 mod completion;
 mod definition;
 mod embeds;
+mod favorites;
 mod headings;
 mod highlights;
 mod hints;
@@ -114,6 +115,7 @@ pub use definition::Destination;
 pub use embeds::{
     EMBED_DEPTH, EMBED_LINES, EMBED_TOO_DEEP, EmbedLine, EmbedLineKind, EmbedTarget, EmbedView,
 };
+pub use favorites::{FavoriteChange, FavoriteEdit, FavoriteRefusal, favorite_edit};
 pub use headings::{Heading, HeadingRefusal, HeadingStep, HeadingSteps};
 pub use highlights::Highlight;
 pub use hints::{BlockHint, HINT_CHARACTERS};

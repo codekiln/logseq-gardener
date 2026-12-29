@@ -535,6 +535,100 @@ impl Reader<'_> {
     }
 }
 
+/// Where the top-level `:favorites` setting sits in `logseq/config.edn`, for an edit that
+/// adds or removes one of its entries without touching the rest of the file.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct FavoritesLayout {
+    /// The value of `:favorites`, or `None` when the map has no such key.
+    pub value: Option<FavoritesValue>,
+    /// The offset of the `}` that closes the top-level map.
+    pub map_end: usize,
+}
+
+/// The value of `:favorites` and where it is.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct FavoritesValue {
+    /// The value's start and end, brackets included.
+    pub start: usize,
+    pub end: usize,
+    /// Whether the value is a vector, `[…]`. Anything else, such as `nil`, holds no entries.
+    pub vector: bool,
+    /// The vector's string entries in order, with their ranges.
+    pub entries: Vec<ConfigName>,
+}
+
+/// Find the top-level `:favorites` value and the end of the top-level map. `None` when the
+/// config does not parse. When the map writes `:favorites` more than once, the last one wins,
+/// as it does for each other setting `lsg` reads.
+pub(crate) fn favorites_layout(text: &str) -> Option<FavoritesLayout> {
+    if text.len() > MAX_BYTES {
+        return None;
+    }
+    let mut reader = Reader {
+        input: text.as_bytes(),
+        pos: 0,
+        work: 0,
+    };
+    reader.whitespace();
+    reader.open_map()?;
+    let mut value = None;
+    loop {
+        let Some(key) = reader.map_key() else {
+            reader.whitespace();
+            if reader.input.get(reader.pos) != Some(&b'}') {
+                return None;
+            }
+            let map_end = reader.pos;
+            reader.pos += 1;
+            reader.whitespace();
+            return (reader.pos == reader.input.len())
+                .then_some(FavoritesLayout { value, map_end });
+        };
+        reader.whitespace();
+        if !matches!(&key, Form::Atom(key) if key == ":favorites") {
+            reader.form(1).ok()??;
+            continue;
+        }
+        // Discarded forms before the value belong to no setting.
+        while reader.input.get(reader.pos..reader.pos + 2) == Some(b"#_") {
+            reader.pos += 2;
+            reader.form(2).ok()??;
+            reader.whitespace();
+        }
+        let start = reader.pos;
+        if reader.input.get(reader.pos) == Some(&b'[') {
+            reader.pos += 1;
+            let mut entries = Vec::new();
+            loop {
+                reader.whitespace();
+                match reader.input.get(reader.pos) {
+                    Some(b']') => {
+                        reader.pos += 1;
+                        break;
+                    }
+                    None => return None,
+                    _ => {}
+                }
+                reader.string_item(ConfigSetting::Favorites, &mut entries)?;
+            }
+            value = Some(FavoritesValue {
+                start,
+                end: reader.pos,
+                vector: true,
+                entries,
+            });
+        } else {
+            reader.form(1).ok()??;
+            value = Some(FavoritesValue {
+                start,
+                end: reader.pos,
+                vector: false,
+                entries: Vec::new(),
+            });
+        }
+    }
+}
+
 pub(crate) fn read(root: &Path) -> (ReferenceConfig, Vec<String>) {
     match read_text(root) {
         Ok(None) => (ReferenceConfig::default(), Vec::new()),
@@ -755,6 +849,27 @@ mod tests {
         );
         assert_eq!(default_home_page("{:a {:page \"x\"}}"), None);
         assert_eq!(default_home_page("{:default-home"), None);
+    }
+
+    #[test]
+    fn finds_the_favorites_vector_its_entries_and_the_end_of_the_map() {
+        let text = "{:a 1\n :favorites [\"Fruit\" :x \"Pie\"] ; note\n}\n";
+        let layout = favorites_layout(text).unwrap();
+        let value = layout.value.unwrap();
+        assert!(value.vector);
+        assert_eq!(&text[value.start..value.end], "[\"Fruit\" :x \"Pie\"]");
+        let names: Vec<&str> = value.entries.iter().map(|e| e.name.as_str()).collect();
+        assert_eq!(names, ["Fruit", "Pie"]);
+        assert_eq!(&text[layout.map_end..], "}\n");
+
+        let layout = favorites_layout("{:favorites nil :b 2}").unwrap();
+        let value = layout.value.unwrap();
+        assert!(!value.vector);
+        assert_eq!((value.start, value.end), (12, 15));
+
+        assert_eq!(favorites_layout("{:b 2}").unwrap().value, None);
+        assert_eq!(favorites_layout("{:favorites [\"a\"").map(|_| ()), None);
+        assert_eq!(favorites_layout("{} {}").map(|_| ()), None);
     }
 
     #[test]
