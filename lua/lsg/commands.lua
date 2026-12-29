@@ -1186,6 +1186,11 @@ M.subcommands = {
     end,
   },
   unlinked = { run = function() M.unlinked() end },
+  blocks = {
+    run = function(args)
+      require("lsg.blocks").search(table.concat(args, " "))
+    end,
+  },
   scheduled = { run = function() M.scheduled() end },
   now = { run = function() M.now_next() end },
   journals = { run = function() require("lsg.journals").open() end },
@@ -1326,7 +1331,7 @@ M.subcommands = {
   },
 }
 
-M.order = { "journal", "journals", "home", "page", "hierarchy", "graph", "favorites", "search", "unlinked", "scheduled", "now", "status", "ref", "embed", "replace", "task", "done", "switch", "priority", "heading", "number", "query", "split", "link", "image", "asset", "cards", "preview", "zoom", "name", "path", "open", "move", "tutorial" }
+M.order = { "journal", "journals", "home", "page", "hierarchy", "graph", "favorites", "search", "blocks", "unlinked", "scheduled", "now", "status", "ref", "embed", "replace", "task", "done", "switch", "priority", "heading", "number", "query", "split", "link", "image", "asset", "cards", "preview", "zoom", "name", "path", "open", "move", "tutorial" }
 
 -- Runs `:Lsg`.
 function M.run(opts)

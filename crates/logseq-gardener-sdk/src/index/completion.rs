@@ -1069,18 +1069,10 @@ impl GardenIndex {
             start: usize,
             id: Option<&'a str>,
         }
-        let query = normalize(typed);
-        // The typed words without punctuation, as Logseq's `((` menu matches them: `apt,
-        // pacman,` finds `[[apt]], [[pacman]]`, where a comma never follows `apt`.
-        let words: Vec<&str> = crate::search::words(&query).collect();
-        let matches = |searched: &str| words.iter().all(|word| searched.contains(word));
-        let score = |searched: &str| {
-            if query.is_empty() {
-                0.0
-            } else {
-                fuzzy_score(&query, searched)
-            }
-        };
+        let search = BlockQuery::new(typed);
+        let query = &search.query;
+        let matches = |searched: &str| search.matches(searched);
+        let score = |searched: &str| search.score(searched);
         // The block that holds the cursor and every block above it, as Logseq's
         // `get-matched-blocks` (`frontend/handler/editor.cljs`) leaves them out, so a block
         // never refers to itself or to a block that holds it.
@@ -1170,18 +1162,7 @@ impl GardenIndex {
             .filter_map(|block| {
                 let source = block.document.source();
                 let text = block_text(source, block.start);
-                let hidden: Vec<usize> = block
-                    .document
-                    .properties
-                    .iter()
-                    .filter(|line| {
-                        line.block_start == block.start
-                            && hides_property(&self.settings.hidden_properties, &line.key)
-                    })
-                    .map(|line| line.key_range.start)
-                    .collect();
-                let end = bullet_at(block.document, block.start).map_or(source.len(), |b| b.end);
-                let whole = block_lines(source, block.start, end, &hidden).join("\n");
+                let whole = self.shown_block_text(block.document, block.start);
                 let (id, write_id) = match block.id {
                     Some(id) => (id.to_owned(), None),
                     None => {
@@ -1364,8 +1345,69 @@ pub(super) fn block_text(source: &str, block_start: usize) -> String {
     line.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
+impl GardenIndex {
+    /// Every line of the block of `document` that starts at `start`, as Logseq's `((` menu
+    /// and search box show it: without the dash and the properties Logseq hides.
+    pub(super) fn shown_block_text(
+        &self,
+        document: &super::IndexedDocument,
+        start: usize,
+    ) -> String {
+        let source = document.source();
+        let hidden: Vec<usize> = document
+            .properties
+            .iter()
+            .filter(|line| {
+                line.block_start == start
+                    && hides_property(&self.settings.hidden_properties, &line.key)
+            })
+            .map(|line| line.key_range.start)
+            .collect();
+        let end = bullet_at(document, start).map_or(source.len(), |b| b.end);
+        block_lines(source, start, end, &hidden).join("\n")
+    }
+}
+
+/// The words typed into a block search, matched as Logseq 0.10.15's `((` menu matches them.
+pub(super) struct BlockQuery {
+    /// The typed text, normalized for search.
+    pub(super) query: String,
+    /// The typed words without punctuation: `apt, pacman,` finds `[[apt]], [[pacman]]`,
+    /// where a comma never follows `apt`.
+    words: Vec<String>,
+}
+
+impl BlockQuery {
+    pub(super) fn new(typed: &str) -> Self {
+        let query = normalize(typed);
+        let words = crate::search::words(&query).map(str::to_owned).collect();
+        Self { query, words }
+    }
+
+    /// Whether the typed text holds no word, such as `#` or `[[` alone.
+    pub(super) fn has_no_words(&self) -> bool {
+        self.words.is_empty()
+    }
+
+    /// Whether a block's [`super::Bullet::searched`] text holds every typed word.
+    pub(super) fn matches(&self, searched: &str) -> bool {
+        self.words
+            .iter()
+            .all(|word| searched.contains(word.as_str()))
+    }
+
+    /// How well a block's searched text matches, higher first; 0 for empty typed text.
+    pub(super) fn score(&self, searched: &str) -> f64 {
+        if self.query.is_empty() {
+            0.0
+        } else {
+            fuzzy_score(&self.query, searched)
+        }
+    }
+}
+
 /// The bullet of `document` that starts at `start`.
-fn bullet_at(document: &super::IndexedDocument, start: usize) -> Option<&super::Bullet> {
+pub(super) fn bullet_at(document: &super::IndexedDocument, start: usize) -> Option<&super::Bullet> {
     let at = document
         .bullets
         .binary_search_by_key(&start, |bullet| bullet.start)
