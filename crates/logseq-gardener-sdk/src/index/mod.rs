@@ -238,6 +238,8 @@ pub struct Bullet {
     /// Where the block's own text ends: the start of the next bullet or of a heading line
     /// at the top level, or the end of the source.
     pub end: usize,
+    /// The start of the bullet's parent block, or `None` at the top level.
+    pub parent: Option<usize>,
     /// Every line of the block without its dash and the properties Logseq hides, normalized
     /// for search, as Logseq's `((` menu searches a block.
     pub searched: String,
@@ -631,10 +633,18 @@ impl GardenIndex {
             &parsed.blocks,
             &self.settings.comma_separated_properties,
         );
-        let starts: Vec<usize> = crate::outline::Outline::from_blocks(&parsed.blocks)
+        // Each bullet's start, and the start of the nearest block above it in the outline
+        // that has a bullet.
+        let outline = crate::outline::Outline::from_blocks(&parsed.blocks);
+        let starts: Vec<(usize, Option<usize>)> = outline
             .blocks
             .iter()
-            .filter_map(|block| block.start)
+            .filter_map(|block| {
+                let start = block.start?;
+                let parent = std::iter::successors(block.parent, |&at| outline.blocks[at].parent)
+                    .find_map(|at| outline.blocks[at].start);
+                Some((start, parent))
+            })
             .collect();
         let hidden: Vec<usize> = found
             .properties
@@ -655,18 +665,19 @@ impl GardenIndex {
                 } => Some(span.0),
                 _ => None,
             })
-            .chain(starts.iter().copied())
+            .chain(starts.iter().map(|&(start, _)| start))
             .collect();
         stops.sort_unstable();
         let bullets = starts
             .iter()
-            .map(|&start| {
+            .map(|&(start, parent)| {
                 let at = stops.partition_point(|&stop| stop <= start);
                 let end = stops.get(at).copied().unwrap_or(source.len());
                 let lines = completion::block_lines(&source, start, end, &hidden);
                 Bullet {
                     start,
                     end,
+                    parent,
                     searched: crate::search::normalize(&lines.join(" ")),
                 }
             })
