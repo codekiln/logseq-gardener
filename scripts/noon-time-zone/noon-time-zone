@@ -11,6 +11,7 @@
 set -euo pipefail
 
 if [ "${1:-}" = "--at" ]; then
+  [ $# -ge 2 ] || { echo "usage: noon-time-zone [--at <unix-seconds>]" >&2; exit 2; }
   hour=$(( ($2 % 86400) / 3600 ))
 else
   hour=$(( 10#$(date -u +%H) ))
