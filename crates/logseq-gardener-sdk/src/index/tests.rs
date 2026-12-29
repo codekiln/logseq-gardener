@@ -3153,3 +3153,57 @@ fn a_page_graph_covers_aliases_properties_journals_and_built_in_pages() {
     let day = page_graph_rows(&index, &mut queries, "journals/2026_12_02.md", true);
     assert!(day.iter().any(|r| r.0 == "Dec 1st, 2026" && r.3));
 }
+
+fn searched_blocks(index: &GardenIndex, typed: &str, current: Option<&str>) -> Vec<FoundBlock> {
+    index.search_blocks(typed, BLOCK_SEARCH_LIMIT, current.map(Path::new))
+}
+
+#[test]
+fn block_search_shows_each_block_under_its_page_and_parents() {
+    let garden = Garden::new(&[
+        (
+            "pages/Garden___Roof.md",
+            "- Plans\n\t- Meeting notes\n\t  We chose the blue roof.\n\t  id:: 66f1a2b0-0000-4000-8000-0000000000aa\n\t\t- A child\n",
+        ),
+        ("journals/2026_12_01.md", "- The blue sky\n"),
+    ]);
+    let index = garden.load();
+    let found = searched_blocks(&index, "chose blue", None);
+    assert_eq!(found.len(), 1);
+    let block = &found[0];
+    assert_eq!(slashes(&block.path), "pages/Garden___Roof.md");
+    assert_eq!(block.page, "Garden/Roof");
+    assert_eq!(block.parents, ["Plans"]);
+    // The words on the block's second line match, and the hidden `id::` stays out.
+    assert_eq!(block.text, "Meeting notes\nWe chose the blue roof.");
+    assert!(!block.current_page);
+    // A word on the child is the child's.
+    assert_eq!(
+        searched_blocks(&index, "child", None)[0].parents,
+        ["Plans", "Meeting notes"]
+    );
+    assert!(searched_blocks(&index, "", None).is_empty());
+    assert!(searched_blocks(&index, "[[ #", None).is_empty());
+    assert!(searched_blocks(&index, "66f1a2b0", None).is_empty());
+}
+
+#[test]
+fn block_search_puts_the_current_page_first_and_keeps_the_limit() {
+    let garden = Garden::new(&[
+        ("pages/A.md", "- blue blue blue\n"),
+        ("pages/B.md", "- something blue\n"),
+    ]);
+    let index = garden.load();
+    let pages = |current: Option<&str>| -> Vec<(String, bool)> {
+        searched_blocks(&index, "blue", current)
+            .into_iter()
+            .map(|block| (block.page, block.current_page))
+            .collect()
+    };
+    let best = pages(None);
+    assert_eq!(best.len(), 2);
+    let last = best[1].0.clone();
+    let current = format!("pages/{last}.md");
+    assert_eq!(pages(Some(&current))[0], (last, true));
+    assert_eq!(index.search_blocks("blue", 1, None).len(), 1);
+}

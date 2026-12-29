@@ -19,6 +19,8 @@
 //! `lsg.blockReferences` answers with every reference and embed of a block, as its code lens
 //! counts them. `lsg.namespacePages` answers with the pages under a page, as its code lens
 //! counts them, and `lsg.namespace` with a page's parent and the pages one level under it.
+//! `lsg.searchBlocks` answers with the blocks whose text holds typed words, each with its
+//! page and parent blocks, as Logseq's search box finds them.
 //! `lsg.namespaceFiles` answers with the files of a page and every page under it, for a
 //! search of one namespace's text, and `lsg.journalFiles` with the journal files of a range
 //! of dates, for a search of one month's or year's journals.
@@ -41,10 +43,10 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use logseq_gardener_sdk::index::{
-    BlockIdWrite, CONFIG_PATH, CompletionContext, CompletionKind, FavoriteChange, Heading,
-    HeadingStep, LineIndex, NamespaceStart, Occurrence, OccurrenceKind, PlacedPage, Priority,
-    PriorityStep, RelativeDay, Replacement, SourceRange, Subject, Target, TaskStep, favorite_edit,
-    id_line_edit,
+    BLOCK_SEARCH_LIMIT, BlockIdWrite, CONFIG_PATH, CompletionContext, CompletionKind,
+    FavoriteChange, Heading, HeadingStep, LineIndex, NamespaceStart, Occurrence, OccurrenceKind,
+    PlacedPage, Priority, PriorityStep, RelativeDay, Replacement, SourceRange, Subject, Target,
+    TaskStep, favorite_edit, id_line_edit,
 };
 use logseq_gardener_sdk::journals::{JournalDate, JournalRange, parse_journal_reference};
 use logseq_gardener_sdk::pasted_assets::{pasted_file_name, pasted_link};
@@ -82,6 +84,7 @@ pub(crate) const NAMESPACE_PAGES: &str = "lsg.namespacePages";
 pub(crate) const BLOCK_REFERENCES: &str = "lsg.blockReferences";
 pub(crate) const NAMESPACE: &str = "lsg.namespace";
 pub(crate) const NAMESPACE_FILES: &str = "lsg.namespaceFiles";
+pub(crate) const SEARCH_BLOCKS: &str = "lsg.searchBlocks";
 pub(crate) const JOURNAL_FILES: &str = "lsg.journalFiles";
 pub(crate) const OPEN_PAGE: &str = "lsg.openPage";
 pub(crate) const PAGE_NAMES: &str = "lsg.pageNames";
@@ -114,6 +117,7 @@ pub(crate) fn options() -> ExecuteCommandOptions {
             BLOCK_REFERENCES.to_owned(),
             NAMESPACE.to_owned(),
             NAMESPACE_FILES.to_owned(),
+            SEARCH_BLOCKS.to_owned(),
             JOURNAL_FILES.to_owned(),
             OPEN_PAGE.to_owned(),
             PAGE_NAMES.to_owned(),
@@ -185,6 +189,7 @@ pub(crate) fn execute_command(
         BLOCK_REFERENCES => block_references(server, params.arguments),
         NAMESPACE => namespace(server, params.arguments),
         NAMESPACE_FILES => namespace_files(server, params.arguments),
+        SEARCH_BLOCKS => search_blocks(server, params.arguments),
         JOURNAL_FILES => journal_files(server, params.arguments),
         OPEN_PAGE => open_page(server, params.arguments),
         PAGE_NAMES => page_names(server, params.arguments),
@@ -533,6 +538,59 @@ fn namespace(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>
         "parent": place.parent.as_ref().map(page),
         "children": children,
     })))
+}
+
+/// The argument of `lsg.searchBlocks`.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SearchBlocksArgument {
+    query: String,
+    /// The page the search starts from, whose blocks come first.
+    text_document: Option<TextDocumentIdentifier>,
+}
+
+/// The blocks whose text holds every typed word, at most [`BLOCK_SEARCH_LIMIT`] as Logseq's
+/// search box shows, the current page's first. Each has the range of its first line, its
+/// page, the first line of each block above it, its text without the properties Logseq
+/// hides, and whether it is on the current page.
+fn search_blocks(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>> {
+    let argument: SearchBlocksArgument = arguments
+        .into_iter()
+        .next()
+        .and_then(|value| serde_json::from_value(value).ok())
+        .ok_or_else(|| invalid(format!("{SEARCH_BLOCKS} takes one argument with a query")))?;
+    let current = argument
+        .text_document
+        .and_then(|document| server.paths.relative_uri(document.uri.as_str()));
+    let found = server
+        .index
+        .search_blocks(&argument.query, BLOCK_SEARCH_LIMIT, current.as_deref());
+    let blocks: Vec<Value> = found
+        .into_iter()
+        .filter_map(|block| {
+            let source = server.index.document(&block.path)?.source();
+            let end = source[block.start..]
+                .find('\n')
+                .map_or(source.len(), |at| block.start + at);
+            let location = location(
+                server,
+                &block.path,
+                SourceRange {
+                    start: block.start,
+                    end,
+                },
+            )?;
+            Some(json!({
+                "uri": location.uri,
+                "range": location.range,
+                "page": block.page,
+                "parents": block.parents,
+                "text": block.text,
+                "currentPage": block.current_page,
+            }))
+        })
+        .collect();
+    Ok(Some(Value::Array(blocks)))
 }
 
 /// The argument of `lsg.namespaceFiles`.

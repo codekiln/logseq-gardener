@@ -88,6 +88,10 @@ nvim --headless "pages/Recipes.md" \
 rm -rf "$work/garden" "$work/outside-notes.md" && cp -R "$fixture" "$work/garden" && cd "$work/garden"
 nvim --headless "pages/Recipes.md" \
   -c "lua local ok, err = pcall(dofile, '$root/tests/nvim/picker_names.lua') if not ok then io.stderr:write('error: ' .. tostring(err) .. '\\n') vim.cmd('cquit 1') end"
+# The block search picker that `\k` opens, on a fresh copy.
+rm -rf "$work/garden" && cp -R "$fixture" "$work/garden" && cd "$work/garden"
+nvim --headless "pages/Recipes.md" \
+  -c "lua local ok, err = pcall(dofile, '$root/tests/nvim/block_search.lua') if not ok then io.stderr:write('error: ' .. tostring(err) .. '\\n') vim.cmd('cquit 1') end"
 # The order of blink.cmp's completion menu, on a fresh copy with pages whose names match the
 # typed text in several ways: an alias in another letter case, and longer names that start alike.
 rm -rf "$work/garden" && cp -R "$fixture" "$work/garden" && cd "$work/garden"
