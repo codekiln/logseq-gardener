@@ -73,7 +73,7 @@ A reference-only page SHALL be part of the publication whenever a published bloc
 
 ### Requirement: Title reference-only pages as Logseq does
 
-A reference-only page SHALL take the spelling of the first reference to it that Logseq reads, by the rules the SDK already applies to alias names, after dropping one slash at each end of the name. A name that spells a date SHALL take the journal title format's title for that date and count as a journal. A name of a page Logseq creates in every graph SHALL take Logseq's spelling. A space before a slash SHALL stay in the parent's title.
+A reference-only page SHALL take the spelling of the first reference to it that Logseq reads, by the rules the SDK already applies to alias names, after dropping one slash at each end of the name. A property key whose page the garden's settings allow SHALL count as a reference to its page in lower case; when the file Logseq reads first writes the name in several spellings, the spelling SHALL follow the requirement "Spell a page without a file as the last block that names it does" in `garden-graph`, property keys included. A name that spells a date SHALL take the journal title format's title for that date and count as a journal. A name of a page Logseq creates in every graph SHALL take Logseq's spelling. A space before a slash SHALL stay in the parent's title.
 
 #### Scenario: Two spellings
 
@@ -94,6 +94,16 @@ A reference-only page SHALL take the spelling of the first reference to it that 
 
 - **WHEN** `Mac/OS/App` links `[[MacOS /Applications Folder]]` and neither it nor `MacOS ` has a file
 - **THEN** `MacOS /Applications Folder` and `MacOS ` are reference-only pages, and `MacOS ` keeps its trailing space
+
+#### Scenario: A tag and a later property key in one file
+
+- **WHEN** the only published file has a block that tags `#Author` and a later block with the property `Author:: 1`
+- **THEN** the reference-only page is titled `author`
+
+#### Scenario: A property key and a later tag in one file
+
+- **WHEN** the only published file has a block with the property `author:: 1` and a later block that tags `#Author`
+- **THEN** the reference-only page is titled `Author`
 
 ### Requirement: Resolve links to every published page
 
