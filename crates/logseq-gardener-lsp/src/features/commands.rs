@@ -8,7 +8,8 @@
 //! unchecks their tasks, as a click on Logseq's checkbox does, and `lsg.switchTask` swaps them
 //! between to do and started, as a click on Logseq's marker switch does. `lsg.setPriority` writes a priority
 //! into the block at a position, or into every block of a range, and `lsg.setHeading` sets
-//! or takes away their heading. `lsg.unlinkedReferences`
+//! or takes away their heading. `lsg.toggleNumberList` turns a numbered list on or off for
+//! them, as Logseq's `t n` does. `lsg.unlinkedReferences`
 //! answers with the blocks of other pages that name a page without linking it.
 //! `lsg.scheduledDeadlines` answers with the blocks scheduled or due in the coming days, as
 //! Logseq lists them on today's journal. `lsg.nowAndNext` answers with the results of the
@@ -67,6 +68,7 @@ pub(crate) const TOGGLE_TASK_DONE: &str = "lsg.toggleTaskDone";
 pub(crate) const SWITCH_TASK: &str = "lsg.switchTask";
 pub(crate) const SET_PRIORITY: &str = "lsg.setPriority";
 pub(crate) const SET_HEADING: &str = "lsg.setHeading";
+pub(crate) const TOGGLE_NUMBER_LIST: &str = "lsg.toggleNumberList";
 pub(crate) const UNLINKED_REFERENCES: &str = "lsg.unlinkedReferences";
 pub(crate) const SCHEDULED_DEADLINES: &str = "lsg.scheduledDeadlines";
 pub(crate) const NOW_AND_NEXT: &str = "lsg.nowAndNext";
@@ -95,6 +97,7 @@ pub(crate) fn options() -> ExecuteCommandOptions {
             SWITCH_TASK.to_owned(),
             SET_PRIORITY.to_owned(),
             SET_HEADING.to_owned(),
+            TOGGLE_NUMBER_LIST.to_owned(),
             UNLINKED_REFERENCES.to_owned(),
             SCHEDULED_DEADLINES.to_owned(),
             NOW_AND_NEXT.to_owned(),
@@ -158,6 +161,7 @@ pub(crate) fn execute_command(
         SWITCH_TASK => cycle_task(server, params.arguments, SWITCH_TASK),
         SET_PRIORITY => set_priority(server, params.arguments),
         SET_HEADING => set_heading(server, params.arguments),
+        TOGGLE_NUMBER_LIST => toggle_number_list(server, params.arguments),
         UNLINKED_REFERENCES => unlinked_references(server, params.arguments),
         SCHEDULED_DEADLINES => scheduled_deadlines(server, params.arguments),
         NOW_AND_NEXT => now_and_next(server, params.arguments),
@@ -1387,6 +1391,65 @@ fn set_heading(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Valu
     let replacements: Vec<&Replacement> = steps.iter().flat_map(|step| &step.edits).collect();
     send_replacements(server, &path, &replacements, &title)?;
     Ok(Some(answer))
+}
+
+/// The argument of `lsg.toggleNumberList`: a text document with a position or a range.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ToggleNumberList {
+    text_document: TextDocumentIdentifier,
+    position: Option<Position>,
+    range: Option<Range>,
+}
+
+/// Turn a numbered list on or off for the block that holds a position, or for every block
+/// that has a line of its own in a range, in one edit, as Logseq's `t n` does: when any of
+/// the blocks has `logseq.order-list-type:: number`, remove the property from each,
+/// and otherwise write it on each.
+fn toggle_number_list(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>> {
+    let takes = || {
+        invalid(format!(
+            "{TOGGLE_NUMBER_LIST} takes one argument with textDocument and position or range"
+        ))
+    };
+    let argument: ToggleNumberList = arguments
+        .into_iter()
+        .next()
+        .and_then(|value| serde_json::from_value(value).ok())
+        .ok_or_else(takes)?;
+    let uri = argument.text_document.uri.as_str();
+    let (Some(path), Some(document)) = (server.paths.relative_uri(uri), server.document(uri))
+    else {
+        return Err(failed(format!("{uri} is not a page of the garden")));
+    };
+    let offset = |position| server.encoding.document_offset(document, position);
+    let range = match (argument.range, argument.position) {
+        (Some(range), _) => {
+            let (start, end) = (offset(range.start), offset(range.end));
+            SourceRange::new(start.min(end), start.max(end))
+        }
+        (None, Some(position)) => {
+            let at = offset(position);
+            SourceRange::new(at, at)
+        }
+        (None, None) => return Err(takes()),
+    };
+    let steps = match server.index.toggle_number_list(&path, range) {
+        Ok(steps) => steps,
+        Err(refusal) => {
+            let message = format!("lsg lsp changed no number list: {refusal}.");
+            server.show(MessageType::WARNING, &message);
+            return Err(failed(message));
+        }
+    };
+    let title = steps.title();
+    let replacements: Vec<&Replacement> = steps.edits.iter().collect();
+    send_replacements(server, &path, &replacements, &title)?;
+    Ok(Some(json!({
+        "numbered": steps.numbered,
+        "blocks": steps.blocks,
+        "title": title,
+    })))
 }
 
 /// A heading as `lsg.setHeading` answers it: `1` to `6`, `auto`, or `none`.
