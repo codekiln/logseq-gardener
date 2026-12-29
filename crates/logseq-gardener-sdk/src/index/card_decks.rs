@@ -363,7 +363,7 @@ mod tests {
             Some("[[vim]]")
         );
         assert_eq!(
-            index.deck_at(path, at("- {{cards}}") + 4).as_deref(),
+            index.deck_at(path, at("- {{cards}}")).as_deref(),
             Some(ALL_CARDS)
         );
         assert_eq!(

@@ -23,9 +23,9 @@ The SDK's list of `/` commands is in Logseq's order, and Logseq appends extensio
 
 ### Find the deck under the cursor in the server
 
-The plugin could match `{{cards …}}` on the cursor's line in Lua. The server already parses macros and knows a block's extent, so it finds the macro in a block whose first line wraps, and it writes the query exactly as the deck list writes it, so the deck it names always matches a deck the server reviews. The plugin sends the position with the request it already makes, and the answer gains one field, `here`. One request serves both outcomes: the review of `here`, or the picker from the same answer.
+The plugin could match `{{cards …}}` on the cursor's line in Lua. The server already parses macros and knows a block's extent, so it finds the macro in a block that spans several lines, and it writes the query exactly as the deck list writes it, so the deck it names always matches a deck the server reviews. The plugin sends the position with the request it already makes, and the answer gains one field, `here`. One request serves both outcomes: the review of `here`, or the picker from the same answer.
 
-The deck counts for the deepest block that holds the cursor, from that block's own lines, not its children, so a cursor on a parent block opens the picker: in Logseq, only the `{{cards}}` block itself opens its deck.
+The server looks only at the deepest block that holds the cursor, from that block's own lines, not its children, so a cursor on a parent block opens the picker: in Logseq, only the `{{cards}}` block itself opens its deck.
 
 ### Keep one key
 

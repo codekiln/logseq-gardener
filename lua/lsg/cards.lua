@@ -277,7 +277,7 @@ local function decks(client, position, callback)
       local here = answer.here
       callback(answer.decks or {}, here ~= vim.NIL and here or nil)
     end)
-  end)
+  end, vim.api.nvim_get_current_buf())
 end
 
 -- `:Lsg cards [deck]` and `<localleader>f`: review the named deck, or the deck of the
