@@ -125,6 +125,7 @@ M.defaults = {
     -- [ for the brackets: the `[[` and `]]` around page links, as Logseq's `mod+c mod+b` does.
     toggle_brackets = "<leader>u[",
     image = "<localleader>i",
+    asset = "<localleader>U",
     cards = "<localleader>f",
     -- v: view the page in a browser.
     preview = "<localleader>v",

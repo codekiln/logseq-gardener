@@ -153,6 +153,10 @@ is the local leader.
 	Paste the clipboard's image into `assets/` and link it after the
 	cursor.
 
+                                                                  *:Lsg-asset*
+:Lsg asset <path>
+	Copy any file into `assets/` and link it after the cursor.
+
                                                                   *:Lsg-cards*
 :Lsg cards [deck]
 	Review the due cards of the named deck, of the deck under the cursor,
@@ -660,6 +664,17 @@ https://codekiln.github.io/logseq-gardener/lsg/Keymap/
 	of `LATER` and `NOW`. `:Lsg task` does the same.
 	Remember it: task.
 	Name in |lsg-option-keys|: `task`.
+
+                                                     *lsg-\U* *lsg-keys.asset*
+\U
+	Types `:Lsg asset ` on the command line, where you type or complete
+	the path of any file on your computer. Enter copies the file into the
+	graph's `assets/` folder, under the name Logseq gives it, and puts a
+	link to it after the cursor. Dropping a file on the terminal in Normal
+	mode does the same.
+	Remember it: Upload an asset, Logseq's name for the command. It's a
+	capital because `\u` lists unlinked references.
+	Name in |lsg-option-keys|: `asset`.
 
                                                   *lsg-\u* *lsg-keys.unlinked*
 \u
