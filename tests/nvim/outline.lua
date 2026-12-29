@@ -169,6 +169,18 @@ vim.api.nvim_win_set_cursor(0, { 1, 0 })
 type_keys("A<CR>Quince<Esc>")
 expect({ "- DOING Write", "  :LOGBOOK:", "  CLOCK: [2026-12-19 Sat 18:44:27]", "  :END:", "- Quince", "- Next" }, "Enter at the end of - DOING with a logbook")
 io.stdout:write("o and Enter on a block with a logbook write the new block after it\n")
+-- In the Journals view a journal's `#` title follows the last block of the journal before it. `o`
+-- on that block's last line opens the new block above the title, not as a line of the block.
+local view = { "# Dec 29th, 2026", "- Apple", "  more", "", "# Dec 28th, 2026", "- Plum" }
+reset(view)
+vim.api.nvim_win_set_cursor(0, { 3, 0 })
+type_keys("oQuince<Esc>")
+expect({ "# Dec 29th, 2026", "- Apple", "  more", "- Quince", "", "# Dec 28th, 2026", "- Plum" }, "o on the last line of - Apple before a title")
+reset(view)
+vim.api.nvim_win_set_cursor(0, { 2, 0 })
+type_keys("oQuince<Esc>")
+expect({ "# Dec 29th, 2026", "- Apple", "  more", "- Quince", "", "# Dec 28th, 2026", "- Plum" }, "o on - Apple before a title")
+io.stdout:write("o before a journal's title in the Journals view writes a new block\n")
 -- Shift+Enter and Alt+Enter add a line to the block, aligned with its text.
 reset({ "- Apple", "\t- Pear" })
 vim.api.nvim_win_set_cursor(0, { 1, 0 })

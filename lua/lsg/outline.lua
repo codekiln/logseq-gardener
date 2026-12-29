@@ -528,7 +528,14 @@ local function keys_to_open_below_block(lnum)
     return nil
   end
   local first, after = starts[k], starts[k + 1]
-  local last = after and after.lnum - 1 or #lines
+  -- A block's lines are indented, or empty. A line at the left edge that starts no block ends it,
+  -- such as a journal's `#` title in the Journals view, which follows the last block of the
+  -- journal before it.
+  local stop = after and after.lnum - 1 or #lines
+  local last = first.lnum
+  while last < stop and (lines[last + 1] == "" or lines[last + 1]:match("^%s") or in_code[last + 1]) do
+    last = last + 1
+  end
   while last > first.lnum and lines[last]:match("^%s*$") do
     last = last - 1
   end
