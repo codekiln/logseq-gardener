@@ -304,7 +304,13 @@ fn strip_card_tag(text: &str) -> String {
     let mut rest = text;
     'scan: while !rest.is_empty() {
         for tag in ["#[[card]]", "[[card]]", "#card"] {
-            if rest.len() >= tag.len() && rest[..tag.len()].eq_ignore_ascii_case(tag) {
+            // Compare bytes: a tag is ASCII, so a match ends on a character boundary, while
+            // slicing the text at the tag's length can fall inside a character such as `—`.
+            if rest
+                .as_bytes()
+                .get(..tag.len())
+                .is_some_and(|start| start.eq_ignore_ascii_case(tag.as_bytes()))
+            {
                 let after = &rest[tag.len()..];
                 let ends = tag.ends_with("]]")
                     || after
@@ -347,6 +353,7 @@ mod tests {
         assert_eq!(strip_card_tag("[[card]] Q"), "Q");
         assert_eq!(strip_card_tag("Q #[[card]] again"), "Q again");
         assert_eq!(strip_card_tag("Q #cards"), "Q #cards");
+        assert_eq!(strip_card_tag("A — B #card"), "A — B");
     }
 
     #[test]
