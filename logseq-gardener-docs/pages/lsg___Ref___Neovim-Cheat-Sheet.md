@@ -27,6 +27,7 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Tutorial/Neovim/L
 		  | Go forward | [`Ctrl-i`]([[lsg/Keymap/Ctrl-i]]) | Forward button |
 		  | List every place that names it | [`gr`]([[lsg/Keymap/gr]]) | Linked references |
 		  | Jump to the next or previous mention in this page | `]]` and `[[` | |
+		  | List the places that reference a block, with the cursor on the block's first line | `<Space>cc`, c for code lens | Click the count at a block's right |
 		  | Find a page or journal by part of its name | [`<Space>sS`]([[lsg/Keymap/Space-s-Shift-s]]) | Search |
 		  | List this page's blocks as a tree | [`<Space>ss`]([[lsg/Keymap/Space-ss]]) | |
 		  | Open a Markdown link or a URL in your browser | `gx` | Click the link |
@@ -74,7 +75,7 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Tutorial/Neovim/L
 		  | `SCHEDULED: <` or `DEADLINE: <` on the line under a block | Today and the days after it. | Date picker |
 		  | `<` at the start of a block | `Query`, `Src`, `Quote`, `Note` and the other block commands. | `<` |
 		  | `/` at the start of a block or after a space | `Today`, `TODO`, `DONE`, `A`, `Scheduled`, `Number list`, `Code block`, templates and the other `/` commands. | `/` |
-		- To turn text into a Markdown link, select it with `v` and press [`\l`]([[lsg/Keymap/Backslash-l]]), l for link, as Logseq's `mod+l`. The text becomes `[text]()` and you type the URL between the parentheses. A selected URL becomes `[](url)` and you type the label. `:Lsg link` with nothing selected writes `[]()`. With a URL on the clipboard, select the text and press [`p`]([[lsg/Keymap/p]]) or [`P`]([[lsg/Keymap/Shift-p]]), or use the terminal's paste, to write `[text](url)` in one step, as pasting over selected text does in Logseq. Putting text over a selected URL makes the text its label.
+		- To turn text into a Markdown link, select it with `v` and press [`\l`]([[lsg/Keymap/Backslash-l]]), l for link, as Logseq's `mod+l`. The text becomes `[text]()` and you type the URL between the parentheses. A selected URL becomes `[](url)` and you type the label. `:Lsg link` with nothing selected writes `[]()`. With a URL on the clipboard, select the text and press [`p`]([[lsg/Keymap/p]]) or [`P`]([[lsg/Keymap/Shift-p]]), or use the terminal's paste, to write `[text](url)` in one step, as pasting over selected text does in Logseq. Putting text over a selected URL makes the text its label. With nothing selected, [`p`]([[lsg/Keymap/p]]), [`P`]([[lsg/Keymap/Shift-p]]) or the terminal's paste of a video URL writes `{{video url}}`, and of a Twitter or X URL `{{twitter url}}`, so Logseq plays the video or shows the tweet.
 	- ## Change the garden
 		- | Task | LazyVim | In Logseq |
 		  | --- | --- | --- |

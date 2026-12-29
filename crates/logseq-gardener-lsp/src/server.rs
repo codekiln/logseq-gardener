@@ -6,7 +6,7 @@ use std::time::Instant;
 
 use crossbeam_channel::{Receiver, never, select};
 use logseq_gardener_sdk::index::{
-    BlockEmbedView, BlockHint, CONFIG_PATH, GardenIndex, IndexedDocument, QueryIndex,
+    BlockEmbedView, BlockHint, BlockLens, CONFIG_PATH, GardenIndex, IndexedDocument, QueryIndex,
 };
 use lsp_server::{Connection, ErrorCode, Message, Notification, Request, RequestId, Response};
 use lsp_types::notification::{LogMessage, Notification as _, ShowMessage};
@@ -51,6 +51,9 @@ pub(crate) struct Server {
     /// The inlay hints and the block embeds' lines of each open document after the last
     /// change to the index, by path relative to the garden root.
     pub(crate) hints: BTreeMap<PathBuf, (Vec<BlockHint>, Vec<BlockEmbedView>)>,
+    /// The block reference lenses of each open document after the last change to the index,
+    /// by path relative to the garden root.
+    pub(crate) lenses: BTreeMap<PathBuf, Vec<BlockLens>>,
     /// The merge the last rename answered with, until the editor has deleted the renamed
     /// page's file.
     pub(crate) merge: Option<Merge>,
@@ -275,6 +278,7 @@ pub fn serve(connection: Connection) -> Exit {
         versions: HashMap::new(),
         published: BTreeMap::new(),
         hints: BTreeMap::new(),
+        lenses: BTreeMap::new(),
         merge: None,
         watching: Watching::Nobody,
         load_milliseconds: milliseconds(started),

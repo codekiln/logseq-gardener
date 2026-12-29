@@ -625,8 +625,8 @@ impl GardenIndex {
     }
 
     /// The candidates for a context typed in the document at `path` at the local time `now`.
-    /// The block that holds the cursor is not offered as a block that gets a new id, as
-    /// Logseq leaves the current block out of its block search. With a `now`, a page name
+    /// The block that holds the cursor and every block above it are left out of the `((`
+    /// menu, as Logseq leaves them out of its block search. With a `now`, a page name
     /// that starts `today`, `tomorrow` or `yesterday` offers that day's journal, and the `/`
     /// commands include the days and the time. With `text`, the text the context was read
     /// from, the `/` commands include those that change the block, such as `/TODO`.
@@ -840,10 +840,11 @@ impl GardenIndex {
             .collect();
         let links = keys
             .into_iter()
-            .filter_map(|key| self.page_links.get_key_value(key));
+            .filter_map(|key| self.page_links.get_key_value(key))
+            .map(|(key, _)| key);
         let mut names: Vec<Name> = Vec::new();
         let mut seen = BTreeSet::new();
-        for (_, name) in self.written_names_in(links) {
+        for (_, name) in self.written_names_in(links, &BTreeSet::new()) {
             let (name, journal) = match self.page_id(&name) {
                 PageId::Journal(date) => (self.journal_title(date), true),
                 PageId::Name(_) if !left_out.contains(&lookup_key(&name)) => (name, false),
@@ -977,7 +978,8 @@ impl GardenIndex {
 
     /// Every block that writes an id and whose text, on any of its lines, holds each typed
     /// word, punctuation and the properties Logseq hides left out, and, once the typed text
-    /// holds [`NEW_ID_TYPED_CHARS`] characters, every such block that writes none.
+    /// holds [`NEW_ID_TYPED_CHARS`] characters, every such block that writes none. The
+    /// block that holds `cursor` and its parent blocks are left out.
     /// Only the best `keep` become candidates: a common word matches tens of thousands of
     /// blocks, so the text, page and new id are made for those alone.
     fn block_candidates(
@@ -1005,6 +1007,28 @@ impl GardenIndex {
                 fuzzy_score(&query, searched)
             }
         };
+        // The block that holds the cursor and every block above it, as Logseq's
+        // `get-matched-blocks` (`frontend/handler/editor.cljs`) leaves them out, so a block
+        // never refers to itself or to a block that holds it.
+        let held: BTreeSet<usize> = cursor
+            .and_then(|(path, offset)| {
+                let document = self.documents.get(path)?;
+                let at = document
+                    .bullets
+                    .partition_point(|bullet| bullet.start <= offset);
+                let current = document.bullets.get(at.checked_sub(1)?)?;
+                Some(
+                    std::iter::successors(Some(current), |bullet| {
+                        bullet_at(document, bullet.parent?)
+                    })
+                    .map(|bullet| bullet.start)
+                    .collect(),
+                )
+            })
+            .unwrap_or_default();
+        let is_held = |document: &super::IndexedDocument, start: usize| {
+            held.contains(&start) && cursor.is_some_and(|(path, _)| path == document.path())
+        };
         let mut found: Vec<Found<'_>> = Vec::new();
         for id in self.block_ids.keys() {
             let Some(location) = self.block(id) else {
@@ -1014,7 +1038,7 @@ impl GardenIndex {
             let Some(bullet) = bullet_at(location.document, start) else {
                 continue;
             };
-            if matches(&bullet.searched) {
+            if matches(&bullet.searched) && !is_held(location.document, start) {
                 found.push(Found {
                     score: score(&bullet.searched),
                     document: location.document,
@@ -1025,24 +1049,16 @@ impl GardenIndex {
         }
         if query.chars().filter(|c| !c.is_whitespace()).count() >= NEW_ID_TYPED_CHARS {
             for document in self.documents() {
-                let mut skipped: BTreeSet<usize> = document
+                let skipped: BTreeSet<usize> = document
                     .block_ids
                     .iter()
                     .map(|site| site.block_start)
                     .collect();
-                // The block that holds the cursor: the last bullet that starts at or before it.
-                if let Some((_, offset)) = cursor.filter(|(path, _)| *path == document.path()) {
-                    let at = document
-                        .bullets
-                        .partition_point(|bullet| bullet.start <= offset);
-                    if let Some(current) = at.checked_sub(1) {
-                        skipped.insert(document.bullets[current].start);
-                    }
-                }
                 for bullet in &document.bullets {
                     if bullet.searched.is_empty()
                         || !matches(&bullet.searched)
                         || skipped.contains(&bullet.start)
+                        || is_held(document, bullet.start)
                     {
                         continue;
                     }

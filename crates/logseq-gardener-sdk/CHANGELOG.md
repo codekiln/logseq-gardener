@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.203](https://github.com/codekiln/logseq-gardener/compare/v0.0.202...v0.0.203) - 2026-12-29
+
+### Added
+
+- *(lsp)* leave your block and its parents out of the (( menu (#1656)
+
 ## [0.0.201](https://github.com/codekiln/logseq-gardener/compare/v0.0.200...v0.0.201) - 2026-12-28
 
 ### Added
