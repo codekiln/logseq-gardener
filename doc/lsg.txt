@@ -123,6 +123,14 @@ is the local leader.
 	Number the block, or each block of a range, or take their numbers
 	away, as Logseq's `t n` does.
 
+                                                                  *:Lsg-query*
+:Lsg query {table,sort,properties} [column]
+	Change the table of the query on the cursor's block, as Logseq's
+	switch, column titles and settings dialog do: `table` switches between
+	a table and a list, `sort` sorts by a column, the other way when it
+	sorts by that column already, and `properties` shows or hides a
+	column.
+
                                                                   *:Lsg-split*
 :Lsg split
 	Open the page or block that the link under the cursor names in a split
@@ -541,6 +549,42 @@ https://codekiln.github.io/logseq-gardener/lsg/Keymap/
 	Remember it: page.
 	Name in |lsg-option-keys|: `page`.
 
+                                         *lsg-\qp* *lsg-keys.query_properties*
+\qp
+	Shows or hides a column of the table of the query on the cursor's
+	block, as Logseq's settings dialog for a query does. The picker lists
+	every column the results offer, each marked `[x]` when the table shows
+	it. It writes the columns into `query-properties::`, such as
+	`query-properties:: [:block :type]`. `:Lsg query properties` does the
+	same.
+	Remember it: query properties, the property Logseq keeps the columns
+	in.
+	Name in |lsg-option-keys|: `query_properties`.
+
+                                               *lsg-\qs* *lsg-keys.query_sort*
+\qs
+	Sorts the table of the query on the cursor's block by a column you
+	pick, as a click on a column's title does in Logseq. It writes
+	`query-sort-by::` with the column and `query-sort-desc::` with the
+	other direction from the table's, so picking the same column again
+	sorts the other way. The sorted column's title ends in `↓` or `↑`.
+	`:Lsg query sort` does the same, and `:Lsg query sort rating` sorts by
+	`rating` without the picker.
+	Remember it: query sort.
+	Name in |lsg-option-keys|: `query_sort`.
+
+                                              *lsg-\qt* *lsg-keys.query_table*
+\qt
+	Switches the query on the cursor's block between a table and a list,
+	as the switch beside a query's count does in Logseq. It writes
+	`query-table:: true` or `query-table:: false` on the block. A query
+	for pages, a `{{query … table}}`, and a `#+BEGIN_QUERY` map with
+	`:table-view?` or `:view` always show one way, and the key says so. On
+	a `#+BEGIN_QUERY` block, the property goes before `#+BEGIN_QUERY`, as
+	Logseq writes it. `:Lsg query table` does the same.
+	Remember it: query table.
+	Name in |lsg-option-keys|: `query_table`.
+
                                             *lsg-\re* *lsg-keys.replace_embed*
 \re
 	Replaces the block reference under the cursor with an embed of the
@@ -893,6 +937,17 @@ highlight
 	Give highlighted text, `^^text^^` or `==text==`, Logseq's yellow
 	background.
 
+                                                           *lsg-option-images*
+images
+	Draw each linked image, such as `![photo](../assets/photo.png)`, under
+	its link, as Logseq shows the image in place of the link. A link into
+	`assets/` finds the graph's own `assets/` folder, in the Journals view
+	too. snacks.nvim's image module, by Folke Lemaitre, draws it, in a
+	terminal that supports the kitty graphics protocol, such as kitty,
+	Ghostty or WezTerm, and inside tmux too. In any other terminal, or
+	without snacks.nvim, the link stays text and `gx` opens the image.
+	`:checkhealth lsg` says whether your terminal draws images.
+
                                                       *lsg-option-inlay_hints*
 inlay_hints
 	Show a referenced block's text after the reference.
@@ -938,7 +993,19 @@ queries
 	page at the block. The results run again after each change to a page;
 	while you type, they wait until you leave Insert mode, so completion
 	never waits behind a query. `<Space>uQ`, Q for query, hides them and
-	shows them again.
+	shows them again. Where Logseq shows a query as a table, `lsg` does
+	too, with the columns lined up. That is a query whose block has
+	`query-table:: true`, a `{{query … table}}`, a map with
+	`:table-view? true`, and a query for pages. The columns are `block`,
+	`page` and each property of the results, or for pages `page`, each
+	property, `created-at` and `updated-at`, from the page's file;
+	`query-properties::` chooses others. The rows sort by `updated-at`,
+	newest first, or by `query-sort-by::` in the direction
+	`query-sort-desc::` gives. On the query's block, `\qt`, query table,
+	switches between the table and the list, `\qs`, query sort, sorts by a
+	column you pick and the other way when you pick it again, and `\qp`,
+	query properties, shows or hides a column. Each writes the property
+	Logseq writes, so Logseq shows the same table.
 
                                                     *lsg-option-show_brackets*
 show_brackets

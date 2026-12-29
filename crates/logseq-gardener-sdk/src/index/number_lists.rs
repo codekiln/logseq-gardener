@@ -12,7 +12,7 @@
 use std::fmt;
 use std::path::Path;
 
-use super::slash_commands::{OrderListType, order_list_type};
+use super::slash_commands::{BlockProperty, order_list_type};
 use super::task_markers::blocks_in_range;
 use super::{GardenIndex, Replacement, SourceRange, TreeBlock, block_tree};
 
@@ -78,7 +78,7 @@ impl GardenIndex {
 /// [`GardenIndex::toggle_number_list`] on `source`.
 fn toggle(source: &str, range: SourceRange) -> Result<NumberListSteps, NumberListRefusal> {
     let tree = block_tree(source);
-    let blocks: Vec<OrderListType> = blocks_in_range(source, &tree.blocks, range)
+    let blocks: Vec<BlockProperty> = blocks_in_range(source, &tree.blocks, range)
         .into_iter()
         .map(|block| order_list_type(source, block.range.start, own_end(source, block)))
         .collect();
@@ -86,7 +86,7 @@ fn toggle(source: &str, range: SourceRange) -> Result<NumberListSteps, NumberLis
         return Err(NumberListRefusal::NoBlock);
     }
     // As Logseq does: one numbered block removes the property from every block.
-    let numbered = !blocks.iter().any(OrderListType::is_number);
+    let numbered = !blocks.iter().any(BlockProperty::is_number);
     let edits: Vec<Replacement> = blocks
         .iter()
         .filter_map(|block| {

@@ -49,6 +49,9 @@ local expected = {
   ["\\c"] = "Priority C",
   ["\\H"] = "Set heading (a count of 1-6 sets that level)",
   ["\\n"] = "Number list on or off",
+  ["\\qt"] = "Query: table or list",
+  ["\\qs"] = "Query: sort table by a column",
+  ["\\qp"] = "Query: show or hide a column",
   ["\\yl"] = "Copy link reference",
   ["\\l"] = "Link actions",
   ["\\s"] = "Open link in a split beside",
@@ -70,10 +73,10 @@ for _, lhs in ipairs({ "\\t", "\\a", "\\H", "\\n", "\\yr", "\\ye", "\\m", "]r", 
     fail(lhs .. " has no visual-mode key")
   end
 end
-say("a Logseq graph buffer maps \\jj, \\jt, \\jy, \\js, \\ja, \\~, ]j, [j, \\p, \\P, \\h, \\g, \\G, \\F, \\yp, \\yf, \\o, \\O, \\/, \\u, \\yr, \\ye, \\rt, \\re, \\yl, \\l, \\s, Shift-click, \\t, \\a, \\b, \\c, \\H, \\n, \\i, \\v, \\m, ]r and [r, with their descriptions")
+say("a Logseq graph buffer maps \\jj, \\jt, \\jy, \\js, \\ja, \\~, ]j, [j, \\p, \\P, \\h, \\g, \\G, \\F, \\yp, \\yf, \\o, \\O, \\/, \\u, \\yr, \\ye, \\rt, \\re, \\yl, \\l, \\s, Shift-click, \\t, \\a, \\b, \\c, \\H, \\n, \\qt, \\qs, \\qp, \\i, \\v, \\m, ]r and [r, with their descriptions")
 
 local names = vim.fn.getcompletion("Lsg ", "cmdline")
-local want = { "journal", "journals", "home", "page", "hierarchy", "graph", "favorites", "search", "unlinked", "scheduled", "now", "status", "ref", "embed", "replace", "task", "done", "switch", "priority", "heading", "number", "split", "link", "image", "cards", "preview", "zoom", "name", "path", "open", "move", "tutorial" }
+local want = { "journal", "journals", "home", "page", "hierarchy", "graph", "favorites", "search", "unlinked", "scheduled", "now", "status", "ref", "embed", "replace", "task", "done", "switch", "priority", "heading", "number", "query", "split", "link", "image", "cards", "preview", "zoom", "name", "path", "open", "move", "tutorial" }
 if not vim.deep_equal(names, want) then
   fail(":Lsg completes to " .. vim.inspect(names))
 end
