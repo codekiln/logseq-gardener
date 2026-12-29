@@ -26,8 +26,14 @@ function M.check()
   local health = vim.health
   local config = require("lsg").config
   health.start("lsg")
-  if vim.fn.has("nvim-0.12") == 1 then
+  if vim.fn.has("nvim-0.13") == 1 then
     health.ok("Neovim " .. tostring(vim.version()))
+  elseif vim.fn.has("nvim-0.12") == 1 then
+    -- Neovim 0.13 wraps a line by the text it shows, leaving out the text it hides (`:help news`).
+    health.warn(
+      "Neovim " .. tostring(vim.version()) .. " breaks a line early when the line has a link whose address Neovim hides",
+      { "Upgrade to Neovim 0.13 or newer, which wraps a line by the text it shows" }
+    )
   else
     health.error("lsg needs Neovim 0.12 or newer")
   end

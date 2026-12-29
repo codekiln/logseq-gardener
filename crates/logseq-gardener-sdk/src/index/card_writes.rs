@@ -314,6 +314,31 @@ mod tests {
     }
 
     #[test]
+    fn reset_keeps_positions_and_due() {
+        let text = "- Q #card\n  card-last-interval:: 4\n  card-repeats:: 1\n  card-ease-factor:: 2.6\n  card-next-schedule:: 2099-01-01T00:00:00.000Z\n  card-last-reviewed:: 2026-12-21T15:00:00.000Z\n  card-last-score:: 5\n";
+        let reset = crate::card_schedule::reset_properties();
+        let edit = card_property_edit(text, 0, "Q #card", &reset).unwrap();
+        let after = edit.apply(text);
+        assert_eq!(
+            after,
+            "- Q #card\n  card-last-interval:: -1\n  card-repeats:: 0\n  card-ease-factor:: 2.5\n  card-next-schedule:: nil\n  card-last-reviewed:: nil\n  card-last-score:: nil\n"
+        );
+        let (_, properties) = card_properties(&after, 0, "Q #card").unwrap();
+        assert!(crate::cards::Schedule::from_properties(&properties).is_due(0));
+    }
+
+    #[test]
+    fn reset_adds_lines_in_logseq_order() {
+        let text = "- Q #card\n";
+        let reset = crate::card_schedule::reset_properties();
+        let edit = card_property_edit(text, 0, "Q #card", &reset).unwrap();
+        assert_eq!(
+            edit.apply(text),
+            "- Q #card\n  card-last-interval:: -1\n  card-repeats:: 0\n  card-ease-factor:: 2.5\n  card-last-reviewed:: nil\n  card-next-schedule:: nil\n  card-last-score:: nil\n"
+        );
+    }
+
+    #[test]
     fn finds_a_moved_card() {
         let text = "- New block\n- Q #card\n";
         let edit = card_property_edit(text, 0, "Q #card", &values(&SIX[5..])).unwrap();

@@ -503,14 +503,15 @@ def check_key_pages():
 # - in a table column about Logseq itself, such as Logseq Desktop or In Logseq, where the key is Logseq's;
 # - as `[[`, which the docs mostly write as Logseq's link syntax, not as the key that opens completion;
 # - as a key in KEY_LINK_WHERE_IT_MEANS_ITS_PAGE, which does other things in other places, such as `Tab` completing a
-#   command line or `Enter` choosing in a picker. A writer links such a key only where it does what its page says;
+#   command line, `Enter` choosing in a picker or `P` previewing a deck in the flashcard review window. A writer links
+#   such a key only where it does what its page says;
 # - on a page in KEY_LINK_PLAIN_PAGES, for the reason it gives.
 KEY_LINK_PLAIN_PAGES = {
     'lsg/Ref/Logseq-Compatibility/Slides': "lists reveal.js's keys, such as `o` for the overview",
     'lsg/Ref/Site-Navigation': "lists the published site's keys, such as `o` for every slide",
 }
 KEY_LINK_SYNTAX = {'[['}
-KEY_LINK_WHERE_IT_MEANS_ITS_PAGE = {'Tab', '<Tab>', 'Enter', '<CR>'}
+KEY_LINK_WHERE_IT_MEANS_ITS_PAGE = {'Tab', '<Tab>', 'Enter', '<CR>', 'P'}
 MARKDOWN_LINK = re.compile(r'\[(?:[^\[\]]|\[[^\[\]]*\])*\]\((?:\[\[[^\]]*\]\]|[^)]*)\)')
 QUOTATION = re.compile(r'^\t*(?:- )?>')
 
