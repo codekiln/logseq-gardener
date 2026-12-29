@@ -75,7 +75,7 @@ mod written_names;
 pub use written_names::LinkOnlyPage;
 
 use std::cmp::Ordering;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::fmt;
 use std::fs;
 use std::io;
@@ -177,6 +177,16 @@ pub struct IndexedDocument {
     /// How the document first spells each page name it writes, by [`reference_key`], without
     /// the slashes Logseq drops from its ends. A name with a space at either end is left out.
     pub page_spellings: BTreeMap<String, String>,
+    /// The spelling Logseq's parser keeps for each page the document refers to, by
+    /// [`reference_key`]: each name it writes, each namespace parent of one, and the page of
+    /// each property key it writes, which Logseq names in lower case. Where the document
+    /// spells a page in more than one way, the last block that names the page gives the
+    /// spelling, and within a block a property key wins. A name with a space at either end is
+    /// left out, and so are its namespace parents.
+    pub kept_spellings: BTreeMap<String, String>,
+    /// Each property key the document writes, in the form Logseq stores it, such as `due-date`
+    /// for `Due_Date::`.
+    pub property_names: BTreeSet<String>,
     /// Every `key:: value` line, in source order.
     pub properties: Vec<PropertyLine>,
     /// Every block that writes a valid id, in source order.
@@ -345,6 +355,8 @@ pub struct GardenIndex {
     /// The blocks that write each id, in the order Logseq reads them.
     block_ids: BTreeMap<String, BTreeSet<SiteKey>>,
     property_keys: BTreeMap<String, usize>,
+    /// The documents that write each property key, in the form Logseq stores it.
+    property_writers: BTreeMap<String, BTreeSet<PathBuf>>,
     property_values: BTreeMap<String, BTreeMap<String, usize>>,
 }
 
@@ -385,6 +397,7 @@ impl GardenIndex {
             block_links: BTreeMap::new(),
             block_ids: BTreeMap::new(),
             property_keys: BTreeMap::new(),
+            property_writers: BTreeMap::new(),
             property_values: BTreeMap::new(),
         }
     }
@@ -601,11 +614,18 @@ impl GardenIndex {
             )
         };
         let before = old.as_ref().map(identity);
-        let written_before = old.map(|document| document.page_spellings);
+        let written = |document: &IndexedDocument| {
+            (
+                document.page_spellings.clone(),
+                document.kept_spellings.clone(),
+                document.property_names.clone(),
+            )
+        };
+        let written_before = old.as_ref().map(written);
         let inserted = text
             .filter(|text| !text.trim().is_empty())
             .map(|text| self.insert(path, text))
-            .map(|document| (identity(document), document.page_spellings.clone()));
+            .map(|document| (identity(document), written(document)));
         let (after, written_after) = inserted.unzip();
         if before != after {
             self.rebuild_names();
@@ -701,19 +721,71 @@ impl GardenIndex {
             .as_deref()
             .map(|title| page_aliases(&document, title))
             .unwrap_or_default();
-        let mut page_spellings = BTreeMap::new();
+        let mut page_spellings: BTreeMap<String, String> = BTreeMap::new();
+        // Every spelling the document gives each page it refers to, its namespace parents
+        // included.
+        let mut written: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
         for occurrence in &found.occurrences {
-            if let Target::Page(written) = &occurrence.target {
-                let name = remove_boundary_slashes(written);
-                if !has_outer_space(name) {
-                    page_spellings
-                        .entry(reference_key(written))
-                        .or_insert_with(|| name.to_owned());
+            if let Target::Page(written_name) = &occurrence.target {
+                let name = remove_boundary_slashes(written_name);
+                if has_outer_space(name) {
+                    continue;
+                }
+                let key = reference_key(written_name);
+                page_spellings
+                    .entry(key.clone())
+                    .or_insert_with(|| name.to_owned());
+                // Lower-casing keeps each slash, so a parent's key is the start of the key.
+                let ends = name.match_indices('/').map(|(end, _)| end);
+                for end in ends.chain([name.len()]) {
+                    let part = &name[..end];
+                    if part.trim().is_empty() {
+                        continue;
+                    }
+                    let part_key = match name.is_ascii() && key.len() == name.len() {
+                        true => key[..end].to_owned(),
+                        false => reference_key(part),
+                    };
+                    written.entry(part_key).or_default().insert(part.to_owned());
                 }
             }
         }
+        let property_names: BTreeSet<String> = found
+            .properties
+            .iter()
+            .map(|line| crate::property_names::logseq_property_key(&line.key))
+            .collect();
+        for name in &property_names {
+            if let Some(page) = self.property_key_page(name) {
+                written.entry(page.clone()).or_default().insert(page);
+            }
+        }
+        let contested: HashSet<&str> = written
+            .iter()
+            .filter(|(_, spellings)| spellings.len() > 1)
+            .map(|(key, _)| key.as_str())
+            .collect();
+        let mut kept = if contested.is_empty() {
+            Default::default()
+        } else {
+            crate::title_spellings::last_spellings(&document, &contested, &|name| {
+                self.property_key_page(name)
+            })
+        };
+        let kept_spellings = written
+            .iter()
+            .filter_map(|(key, spellings)| {
+                let spelling = match kept.remove(key) {
+                    Some(spelling) => spelling,
+                    None => spellings.first()?.clone(),
+                };
+                Some((key.clone(), spelling))
+            })
+            .collect();
         let indexed = IndexedDocument {
             page_spellings,
+            kept_spellings,
+            property_names,
             lines: LineIndex::new(&document.source),
             planning_dates: planning_dates::dated_planning_dates(&document.source),
             empty: is_empty_page(&document),
@@ -787,6 +859,9 @@ impl GardenIndex {
                     self.block_ids.remove(&site.id);
                 }
             }
+        }
+        for name in &document.property_names {
+            mark(&mut self.property_writers, name.clone(), path, add);
         }
         for line in &document.properties {
             if add {
