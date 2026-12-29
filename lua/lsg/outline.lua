@@ -666,34 +666,63 @@ function M.repeat_indent_outdent()
   indent_outdent_in_normal_mode(state.indent, vim.v.count > 0 and vim.v.count or state.count)
 end
 
--- What `.` repeats after `p` or `P` on a lone `-`: the register and the count. lsg clears it before
--- the `g@l` that records the put for `.`, as `repeat_state` does for `o`.
+-- What `.` repeats after `p` or `P` on a lone `-` or with a video or tweet URL: the key, the
+-- register and the count. lsg clears it before the `g@l` that records the put for `.`, as
+-- `repeat_state` does for `o`.
 local put_repeat
 
--- Put `count` copies of register `reg` as the text of the cursor's block. On a lone `-` the text
--- goes after a space, as typing does, so `-` with `[[Page]]` becomes `- [[Page]]`. `.` repeats the
--- put on the next block.
-function M.put_on_bullet(reg, count)
+-- Put `count` copies of register `reg` with `key`, `p` or `P`, for the two puts that Logseq's paste
+-- changes. On a lone `-` the text goes after a space, as typing does, so `-` with `[[Page]]`
+-- becomes `- [[Page]]`. A video or tweet URL goes in as the embed that Logseq's paste writes, such
+-- as `{{video https://youtu.be/…}}` (see `lsg.paste_macro`), and the register keeps the bare URL. `.`
+-- repeats the put.
+function M.logseq_put(reg, count, key)
+  local typed = key
   local line = vim.api.nvim_get_current_line()
   if line:match("^%s*%-$") then
     vim.api.nvim_set_current_line(line .. " ")
     vim.fn.cursor(vim.fn.line("."), #line + 1)
+    key = "p"
   end
-  vim.cmd(("normal! \"%s%sp"):format(reg, count > 0 and count or ""))
+  local embed = require("lsg.paste_macro").macro(vim.fn.getreg(reg))
+  if embed then
+    local lnum, col = unpack(vim.api.nvim_win_get_cursor(0))
+    local text = vim.api.nvim_get_current_line()
+    -- `p` puts after the character under the cursor, and `P` before it.
+    local at = col
+    if key == "p" and #text > 0 then
+      at = vim.str_utf_end(text, col + 1) + col + 1
+    end
+    local put = embed:rep(math.max(count, 1))
+    vim.api.nvim_buf_set_text(0, lnum - 1, at, lnum - 1, at, { put })
+    -- The cursor ends on the last character put, and `'[` and `']` mark the text put, as after
+    -- Vim's own `p`. This put skips a global `p` mapping, such as yanky.nvim's, so yanky's
+    -- highlight and its cycling through earlier yanks don't follow it.
+    vim.api.nvim_win_set_cursor(0, { lnum, at + #put - 1 })
+    vim.api.nvim_buf_set_mark(0, "[", lnum, at, {})
+    vim.api.nvim_buf_set_mark(0, "]", lnum, at + #put - 1, {})
+  else
+    vim.cmd(("normal! \"%s%s%s"):format(reg, count > 0 and count or "", key))
+  end
+  -- `g@l` moves the `'[` and `']` marks onto one character, so lsg sets them back on the text
+  -- put, as Vim's `p` leaves them for `` `[v`] ``.
+  local first, last = vim.api.nvim_buf_get_mark(0, "["), vim.api.nvim_buf_get_mark(0, "]")
   put_repeat = nil
   vim.go.operatorfunc = "v:lua.require'lsg.outline'.repeat_put"
   vim.cmd("normal! g@l")
-  put_repeat = { reg = reg, count = count }
+  vim.api.nvim_buf_set_mark(0, "[", first[1], first[2], {})
+  vim.api.nvim_buf_set_mark(0, "]", last[1], last[2], {})
+  put_repeat = { reg = reg, count = count, key = typed }
 end
 
--- The `operatorfunc` that `.` calls after `p` or `P` on a lone `-`. A count given to `.` replaces
+-- The `operatorfunc` that `.` calls after a put by `M.logseq_put`. A count given to `.` replaces
 -- the count of the put.
 function M.repeat_put()
   local state = put_repeat
   if not state then
     return
   end
-  M.put_on_bullet(state.reg, vim.v.count > 0 and vim.v.count or state.count)
+  M.logseq_put(state.reg, vim.v.count > 0 and vim.v.count or state.count, state.key)
 end
 
 -- Returns the keys that run `key`'s global mapping, such as the one LazyVim's yanky.nvim extra
@@ -781,12 +810,19 @@ function M.attach(buf)
   })
   -- `p` and `P` on a lone `-` put the text after a space, as typing does. Escape after `o` leaves
   -- `-` without the space that `o` wrote, and Neovim's own `p` would put `-[[Page]]`, which Logseq
-  -- doesn't read as a block. Logseq pastes into an empty block's text. Elsewhere, and for a register
-  -- that holds whole lines, the keys do what they do without lsg, yanky.nvim's put included.
+  -- doesn't read as a block. Logseq pastes into an empty block's text. `p` and `P` of a video or
+  -- tweet URL put the embed that Logseq's paste writes. Otherwise, and for a register that holds
+  -- whole lines, the keys do what they do without lsg, yanky.nvim's put included.
   for _, key in ipairs({ "p", "P" }) do
     map("n", key, function()
-      if vim.api.nvim_get_current_line():match("^%s*%-$") and vim.fn.getregtype(vim.v.register) == "v" then
-        return ("<Cmd>lua require('lsg.outline').put_on_bullet(%q, %d)<CR>"):format(vim.v.register, vim.v.count)
+      local reg = vim.v.register
+      if
+        vim.fn.getregtype(reg) == "v"
+        and (
+          vim.api.nvim_get_current_line():match("^%s*%-$") or require("lsg.paste_macro").macro(vim.fn.getreg(reg))
+        )
+      then
+        return ("<Cmd>lua require('lsg.outline').logseq_put(%q, %d, %q)<CR>"):format(reg, vim.v.count, key)
       end
       return global_put(key)
     end, { buffer = buf, expr = true, remap = true, desc = key == "p" and "Put after" or "Put before" })
