@@ -8,7 +8,7 @@ This throwaway prototype shows a page of a garden in a browser and keeps it in s
 - `src/page.html`: the browser page. Click a block to edit its Markdown; Enter sends it, Escape cancels.
 - `src/bin/measure.rs`: times `lsg`'s real index and renderer on a garden.
 - `edit.lua`: a headless Neovim that opens a page, starts the prototype and types into the page, logging when.
-- `stats.py`: joins the logs into the timings on the findings page.
+- `stats.py`: joins the logs into the timings for edits made in Neovim. The timings for a browser edit come from the `web_edit`, `applied` and `outside_change` events in `proxy.jsonl` and `nvim.jsonl`.
 
 ## Run it
 
@@ -20,7 +20,7 @@ cargo build --release --manifest-path experiments/live-web-view/Cargo.toml --tar
 git clone --shared "$(ghq list --full-path --exact github.com/codekiln/logseq-encode-garden)" .try/gardens/logseq-encode-garden
 ```
 
-Time the real renderer. `LSG_LEAVE_OUT` names titles to leave out when two pages clash, as `lsg preview` does:
+Time the real renderer. `LSG_LEAVE_OUT` lists page titles to skip, for a garden where two files have the same title, which `lsg preview` also skips:
 
 ```sh
 LSG_LEAVE_OUT=README target/experiments/release/measure .try/gardens/logseq-encode-garden journals/2026_12_28.md
@@ -34,9 +34,9 @@ LSG_LIVE_DIR=$run LSG_LIVE_PAGE=$PWD/.try/gardens/logseq-encode-garden/journals/
   LSG_LIVE_PROXY=$PWD/target/experiments/release/lsg-live-web-view-prototype LSG_LIVE_LSG=$PWD/target/release/lsg \
   nvim --headless --clean -i NONE -n -c "luafile experiments/live-web-view/edit.lua" &
 cat "$run/address"         # open it in a browser
-touch "$run/go"            # type 30 letters, 250 ms apart
+touch "$run/go"            # add or remove a letter 30 times, 250 ms apart
 python3 experiments/live-web-view/stats.py "$run"
 touch "$run/stop"
 ```
 
-To try it by hand in LazyVim instead, point the language server at the prototype with `cmd = { "<path>/lsg-live-web-view-prototype", "lsp" }` and set `LSG_LIVE_LSG` to the `lsg` to run.
+To try it by hand in LazyVim instead, point the language server at the prototype with `cmd = { "<path>/lsg-live-web-view-prototype", "lsp" }` and set `LSG_LIVE_LSG` to the `lsg` to run. Set `LSG_LIVE_PORT` or `LSG_LIVE_ADDR_FILE` too, so you know which address to open: otherwise the address goes only to Neovim's language server log.
