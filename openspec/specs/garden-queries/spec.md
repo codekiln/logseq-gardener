@@ -21,8 +21,8 @@ The SDK SHALL parse the simple query language of `{{query …}}`, with the macro
 - **THEN** it returns a runnable Datalog query with its view function and keeps the map's `:title`
 
 #### Scenario: Form outside the subset
-- **WHEN** the SDK parses a map whose `:query` is `[:find (pull ?b [*]) :where [?b :block/parent ?d]]`
-- **THEN** it returns an unsupported-form error naming `:block/parent`
+- **WHEN** the SDK parses a map whose `:query` is `[:find (pull ?b [*]) :where [?b :block/created-at ?t]]`
+- **THEN** it returns an unsupported-form error naming `:block/created-at`
 
 ### Requirement: Evaluate simple queries over the reference index
 
