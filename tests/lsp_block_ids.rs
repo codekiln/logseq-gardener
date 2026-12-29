@@ -73,6 +73,7 @@ fn the_server_advertises_the_block_id_command() {
             "lsg.openPage",
             "lsg.pageNames",
             "lsg.assetLink",
+            "lsg.addAsset",
             "lsg.links",
             "lsg.moveBlocks",
             "lsg.pageTitles",

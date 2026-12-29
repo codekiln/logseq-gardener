@@ -176,6 +176,15 @@ M.actions = {
     "Open the Shift-clicked Logseq link in a split",
   },
   image = { "n", cmd("Lsg image"), "Paste clipboard image", "lsg.assetLink" },
+  -- U: Upload an asset, Logseq's name for the command. Types `:Lsg asset ` so the path completes.
+  asset = {
+    "n",
+    function()
+      require("lsg.commands").asset_key()
+    end,
+    "Upload an asset (any file to assets/)",
+    "lsg.addAsset",
+  },
   -- f: flashcards, as Logseq's own `g f` goes to the flashcards.
   cards = { "n", cmd("Lsg cards"), "Review flashcards", "lsg.cardDecks" },
   -- `lsg preview` serves the page, so the key needs no server command.

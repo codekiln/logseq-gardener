@@ -1001,6 +1001,78 @@ function M.image()
   end, bufnr)
 end
 
+-- Copies the file at the absolute path `source` into the graph's `assets/` folder with
+-- `lsg.addAsset`, as Logseq's Upload an asset does, and puts the link after the cursor.
+---@param source string
+function M.add_asset(source)
+  local bufnr = vim.api.nvim_get_current_buf()
+  local client = client_for(bufnr, "lsg.addAsset")
+  if not client then
+    return
+  end
+  client:request("workspace/executeCommand", {
+    command = "lsg.addAsset",
+    arguments = { { textDocument = { uri = vim.uri_from_bufnr(bufnr) }, source = source } },
+  }, function(err, asset)
+    if err or not asset then
+      vim.notify(err and err.message or "lsg lsp added no file.", vim.log.levels.WARN)
+      return
+    end
+    if vim.api.nvim_get_current_buf() == bufnr then
+      put_after_cursor(asset.link)
+    end
+  end, bufnr)
+end
+
+-- `:Lsg asset [path]`: adds the file at `path`, with `~` expanded and made absolute from the
+-- current folder. Without a path, types `:Lsg asset ` on the command line, where file names
+-- complete.
+---@param path? string
+function M.asset(path)
+  if not path or vim.trim(path) == "" then
+    vim.api.nvim_feedkeys(":Lsg asset ", "n", false)
+    return
+  end
+  M.add_asset(vim.fn.fnamemodify(vim.fn.expand(vim.trim(path)), ":p"))
+end
+
+-- The `asset` key: types `:Lsg asset ` on the command line, ahead of any keys typed after it.
+function M.asset_key()
+  vim.api.nvim_feedkeys(":Lsg asset ", "ni", false)
+end
+
+-- The absolute path of the existing regular file that pasted `text` names, or nil: a `file://`
+-- URI, an absolute path or a path that starts with `~/`, after surrounding spaces and one pair of
+-- quotes are removed, as img-clip.nvim's `sanitize_input` removes them. A terminal escapes a
+-- space in a dropped path with a backslash, so a path that names no file is tried again with
+-- each backslash escape removed. A relative path is text a person means to paste.
+---@param text string
+---@return string?
+function M.dropped_file(text)
+  local line = vim.trim(text)
+  line = line:match('^"(.*)"$') or line:match("^'(.*)'$") or line
+  if #line == 0 or #line > 4096 or line:find("[\r\n]") then
+    return nil
+  end
+  local candidates = {}
+  if line:match("^file://") then
+    local ok, path = pcall(vim.uri_to_fname, line)
+    if ok then
+      candidates = { path }
+    end
+  elseif line:match("^/") or line:match("^~/") or line:match("^%a:[\\/]") then
+    local path = line:gsub("^~", vim.env.HOME or "~")
+    candidates = { path, (path:gsub("\\(.)", "%1")) }
+  end
+  for _, path in ipairs(candidates) do
+    local stat = vim.uv.fs_stat(path)
+    if stat and stat.type == "file" then
+      return path
+    end
+  end
+  return nil
+end
+
 local days = { "today", "tomorrow", "yesterday", "next", "previous" }
 
 -- Each subcommand: what it runs with the command's arguments, and what completes its argument.
@@ -1126,6 +1198,14 @@ M.subcommands = {
     end,
   },
   image = { run = function() M.image() end },
+  asset = {
+    run = function(args)
+      M.asset(table.concat(args, " "))
+    end,
+    complete = function(arg_lead)
+      return vim.tbl_map(vim.fn.fnameescape, vim.fn.getcompletion(arg_lead, "file"))
+    end,
+  },
   split = { run = function() require("lsg.link").split() end },
   link = {
     run = function(_, opts)
@@ -1230,7 +1310,7 @@ M.subcommands = {
   },
 }
 
-M.order = { "journal", "journals", "home", "page", "hierarchy", "graph", "favorites", "search", "unlinked", "scheduled", "now", "status", "ref", "embed", "replace", "task", "done", "switch", "priority", "heading", "number", "query", "split", "link", "image", "cards", "preview", "zoom", "name", "path", "open", "move", "tutorial" }
+M.order = { "journal", "journals", "home", "page", "hierarchy", "graph", "favorites", "search", "unlinked", "scheduled", "now", "status", "ref", "embed", "replace", "task", "done", "switch", "priority", "heading", "number", "query", "split", "link", "image", "asset", "cards", "preview", "zoom", "name", "path", "open", "move", "tutorial" }
 
 -- Runs `:Lsg`.
 function M.run(opts)
