@@ -44,6 +44,7 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Tutorial/Neovim/L
 		  | Turn the page's name on the window's top line off or on | [`<Space>uB`]([[lsg/Keymap/Space-u-Shift-b]]), B for breadcrumb | Page title |
 		  | Draw an empty line between blocks, or remove it | [`<Space>uW`]([[lsg/Keymap/Space-u-Shift-w]]), W for whitespace | The space Logseq draws between blocks |
 		  | Hide the bullets so the page reads as prose, or show them | [`<Space>uO`]([[lsg/Keymap/Space-u-Shift-o]]), O for outline | Document mode, `t d` |
+		  | Hide the brackets around page links, or show them | [`<Space>u[`]([[lsg/Keymap/Space-u-LeftBracket]]), `[` for the brackets | Show brackets, `mod+c mod+b` |
 		  | Hide or show the block or page under each embed | [`<Space>uM`]([[lsg/Keymap/Space-u-Shift-m]]), M for macro | |
 		  | Show file paths, or page names again, in the rows of pickers and the quickfix list | [`<Space>uR`]([[lsg/Keymap/Space-u-Shift-r]]), R for rows | Page names in Linked References |
 		  | List this page's unlinked references | [`\u`]([[lsg/Keymap/Backslash-u]]), then [`]q`]([[lsg/Keymap/RightBracket-q]]) and [`[q`]([[lsg/Keymap/LeftBracket-q]]) | Unlinked references |
@@ -108,6 +109,7 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Tutorial/Neovim/L
 		  | Put a started task back to `TODO` or `LATER`, or start it again | [`\T`]([[lsg/Keymap/Backslash-Shift-t]]) | A click on the switch beside the marker |
 		  | Set a block's priority | [`\a`]([[lsg/Keymap/Backslash-a]]), [`\b`]([[lsg/Keymap/Backslash-b]]), [`\c`]([[lsg/Keymap/Backslash-c]]) | `/A` |
 		  | Set a block's heading, or each selected block's | [`\H`]([[lsg/Keymap/Backslash-Shift-h]]), or `2\H` for heading 2 | The bullet's heading menu |
+		  | Number a block, or each selected block, or take the numbers away | [`\n`]([[lsg/Keymap/Backslash-n]]) | `t n` |
 		  | Paste the clipboard's image into `assets/` with a link | [`\i`]([[lsg/Keymap/Backslash-i]]) | `Ctrl-v` |
 		  | Undo the last change in this buffer | `u` | `Ctrl-z` |
 		- A rename writes the renamed files at once and leaves the other changed files unsaved, so run `:wall` after it. A merge deletes a file that `u` cannot bring back; commit the garden before you merge.

@@ -1607,7 +1607,7 @@ The Journals view that `<localleader>ja` and `:Lsg journals` open SHALL be a buf
 
 The titles, the linked references and the empty lines between journals SHALL stay as the view drew them. When an edit changed one of them, `:w` SHALL write no file and SHALL name the first changed line. When a journal's file or open buffer changed after the view drew it, `:w` SHALL write no file and SHALL name the journal. After a save, the view SHALL draw again from the files. While the view holds changes that are not saved, coming back to it SHALL keep them, and more journals SHALL load only after a save.
 
-`lsg lsp` SHALL attach to the view, so completion works in it, and the view's text SHALL add no page, link or reference to the graph. `<CR>` and `gd` SHALL still open the journal or the referencing page at the line under the cursor.
+`lsg lsp` SHALL attach to the view, so completion, `K`, `gd` and `gr` work in it as in a page, and the view's text SHALL add no page, link or reference to the graph. `<CR>` SHALL open the journal or the referencing page at the line under the cursor. The view SHALL leave `gd` to LazyVim, so `gd` follows the link under the cursor.
 
 This requirement keeps the journals the view shows, which the existing journal requirements decide, so the page cases of the Logseq parity rule do not apply.
 
@@ -1636,3 +1636,26 @@ This requirement keeps the journals the view shows, which the existing journal r
 - **WHEN** the person types `[[` in a journal's lines in the view
 - **THEN** `lsg lsp` offers page names, and no page of the graph gains a reference from the view's text
 
+#### Scenario: Follow a link in the view
+
+- **WHEN** the person presses `K` and then `gd` on `[[Fruit/Pear]]` in a journal's lines in the view
+- **THEN** `K` shows the page's hover, as in a page, and `gd` opens `pages/Fruit___Pear.md`, and `<CR>` on the same line still opens the journal at that line
+
+### Requirement: List the pages linked to and from the page
+
+`:Lsg graph` and its key, `\g` by default, SHALL offer, with `vim.ui.select` and the page's title as the prompt, the pages that `lsg.pageGraph` answers for the current page, each marked `→` when the page links to it or tags it, `←` when it links to the page, `↔` both ways, followed by `(tag)` for one of the page's tags and `(no file)` for a page that has no file yet. `:Lsg graph journals` and its key, `\G` by default, SHALL do the same with the journals that link to the page, as Logseq's Show Journals switch adds them. Picking a page with a file SHALL open it, and picking a page without a file SHALL open it as `:Lsg page` does. A page with no linked pages SHALL say `No pages link to or from this page`.
+
+#### Scenario: Follow a page the page links to
+
+- **WHEN** `\g` is pressed in `pages/Apple.md`, which links to `Fruit`, and `→ Fruit` is picked
+- **THEN** `pages/Fruit.md` opens
+
+#### Scenario: Add the journals
+
+- **WHEN** `journals/2026_12_01.md` links to `Apple` and `\G` is pressed in `pages/Apple.md`
+- **THEN** the picker offers `← Dec 1st, 2026`, which `\g` leaves out
+
+#### Scenario: Nothing linked
+
+- **WHEN** `\g` is pressed in a page that links to nothing and that nothing links to
+- **THEN** the command says `No pages link to or from this page`

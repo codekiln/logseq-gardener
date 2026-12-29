@@ -2,8 +2,8 @@
 -- newest first, each with its blocks and its linked references, each the whole block that names
 -- the day with its children, and shows more as the end of the buffer comes into view, as Logseq
 -- loads more when you scroll down. You write in each journal's lines, and `:w` saves each journal that changed to its own file, as LazyVim's grug-far.nvim
--- writes edited results back to their files. `<CR>` and `gd` open the journal or the referencing
--- page at the line under the cursor.
+-- writes edited results back to their files. `<CR>` opens the journal or the referencing page at the
+-- line under the cursor. `lsg lsp` answers completion, `K`, `gd` and `gr` in the view as in a page.
 local server = require("lsg.server")
 
 local M = {}
@@ -496,7 +496,6 @@ local function set_keys(bufnr)
     vim.keymap.set("n", lhs, rhs, { buffer = bufnr, desc = desc, silent = true })
   end
   map("<CR>", M.follow, "Open this line's journal or page")
-  map("gd", M.follow, "Open this line's journal or page")
   map("]j", function()
     M.step(false)
   end, "Next journal")
@@ -505,8 +504,9 @@ local function set_keys(bufnr)
   end, "Previous journal")
 end
 
--- Attach `lsg lsp` to the view, so completion works in it. Neovim starts no language server for a
--- buffer with a `buftype`, and the server adds no page or link for a buffer it holds no file for.
+-- Attach `lsg lsp` to the view, so completion, hover, go to definition and find references work in
+-- it. Neovim starts no language server for a buffer with a `buftype`, and the server adds no page or
+-- link for a buffer it holds no file for.
 local function attach(bufnr, client)
   vim.lsp.buf_attach_client(bufnr, client.id)
 end
@@ -580,20 +580,13 @@ function M.open()
       M.write(bufnr)
     end,
   })
-  -- The language server's keys come after the view's: lsg's `]j` as it attaches, and LazyVim's `gd`
-  -- once snacks.nvim's keymaps catch up, which they do 100 ms after the last LSP event. `lsg lsp`
-  -- finds no definition in a buffer with no file, so set the view's keys again after that, and each
-  -- time you come back to the view.
+  -- lsg's `]j` for a journal comes as the language server attaches, after the view's, so set the
+  -- view's keys again then, and each time you come back to the view.
   vim.api.nvim_create_autocmd("LspAttach", {
     group = group,
     buffer = bufnr,
     callback = function()
       set_keys(bufnr)
-      vim.defer_fn(function()
-        if vim.api.nvim_buf_is_valid(bufnr) then
-          set_keys(bufnr)
-        end
-      end, 300)
     end,
   })
   vim.api.nvim_create_autocmd("BufWipeout", {

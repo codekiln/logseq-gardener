@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.221](https://github.com/codekiln/logseq-gardener/compare/v0.0.220...v0.0.221) - 2026-12-29
+
+- Added `K`, `gd` and `gr` on a link in the Journals view (`\ja`), which now work as they do in a page; `<CR>` still opens the line's journal or page (#1792)
+- Added `<leader>u[` to hide or show the `[[` and `]]` around page links, as Logseq's `mod+c mod+b` does, and `show_brackets` in `setup()` (#1783)
+- Added support for `:ui/show-brackets? false` in `logseq/config.edn`, which starts a graph with the brackets hidden (#1783)
+- Changed page links in LazyVim with render-markdown.nvim to show their brackets and no link icon, as Logseq shows them (#1783)
+
+## [0.0.220](https://github.com/codekiln/logseq-gardener/compare/v0.0.219...v0.0.220) - 2026-12-29
+
+- Added `\n` and `:Lsg number`, which number each selected block or take the numbers away, as Logseq's `t n` does (#1787)
+- Fixed `/Number list` leaving a stray carriage return, or mixing line endings, in a page saved with Windows line endings (#1787)
+
+## [0.0.219](https://github.com/codekiln/logseq-gardener/compare/v0.0.218...v0.0.219) - 2026-12-29
+
+- Added `\g` to list the pages a page links to and the pages that link to it, as Logseq's Page graph shows them, and `\G` to include the journals that link to it (#1766)
+- Improved `lsg preview` and `\v` to open the graph view at once after an edit that adds no link, or after the preview restarts, by keeping the layout in your cache folder (#1777)
+
 ## [0.0.218](https://github.com/codekiln/logseq-gardener/compare/v0.0.217...v0.0.218) - 2026-12-29
 
 - Added a step to lesson 05 of the LazyVim Logseq book that writes the day's notes in the Journals view (#1769)
