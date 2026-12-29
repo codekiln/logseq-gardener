@@ -79,7 +79,7 @@ The preview SHALL keep each graph layout it computes in the folder `lsg/graph-la
 
 #### Scenario: An edit that adds a link
 
-- **WHEN** another program adds `[[Apple]]` to `pages/Pear.md` and a client then opens `/_graph/default.bin`
+- **WHEN** another program adds `[[Quince]]` to `pages/Pear.md` and a client then opens `/_graph/default.bin`
 - **THEN** the preview lays the graph out again and keeps the new layout beside the old one
 
 #### Scenario: No cache directory

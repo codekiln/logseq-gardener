@@ -15,6 +15,8 @@ use crate::graph::ForceSettings;
 const LAYOUT_VERSION: u32 = 1;
 /// How many layout files a cache folder keeps; the least recently used go first.
 const CACHE_KEEP: usize = 16;
+/// How old a partial file left by a writer that stopped must be before pruning removes it.
+const PARTIAL_AGE: std::time::Duration = std::time::Duration::from_secs(600);
 /// d3's default: alpha falls from 1 to its minimum of 0.001 over 300 ticks.
 const TICKS: usize = 300;
 const ALPHA_MIN: f64 = 0.001;
@@ -103,8 +105,14 @@ pub(super) fn cached_layout(
         if let Some(parent) = path.parent() {
             let _ = fs::create_dir_all(parent);
         }
-        // Named by the process, so two previews writing the same layout never share one file.
-        let partial = path.with_extension(format!("{}.partial", std::process::id()));
+        // Named by the process and a count, so two writers of the same layout never share one
+        // partial file.
+        static WRITES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let partial = path.with_extension(format!(
+            "{}-{}.partial",
+            std::process::id(),
+            WRITES.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+        ));
         if fs::write(&partial, bytes).is_ok() && fs::rename(&partial, &path).is_ok() {
             if let Some(directory) = path.parent() {
                 prune(directory, CACHE_KEEP);
@@ -116,21 +124,34 @@ pub(super) fn cached_layout(
     (positions, false)
 }
 
-/// Remove the least recently used layout files in `directory` until `keep` remain. Other
-/// files are left alone, and a file that cannot be read or removed is skipped.
+/// Remove the least recently used layout files in `directory` until `keep` remain, and the
+/// partial files that writers which stopped left behind. Other files are left alone, and a
+/// file that cannot be read or removed is skipped.
 fn prune(directory: &Path, keep: usize) {
     let Ok(entries) = fs::read_dir(directory) else {
         return;
     };
-    let mut layouts: Vec<(std::time::SystemTime, std::path::PathBuf)> = entries
-        .flatten()
-        .filter(|entry| {
-            let name = entry.file_name();
-            let name = name.to_string_lossy();
-            name.starts_with("graph-layout-") && name.ends_with(".bin")
-        })
-        .filter_map(|entry| Some((entry.metadata().ok()?.modified().ok()?, entry.path())))
-        .collect();
+    let now = std::time::SystemTime::now();
+    let mut layouts: Vec<(std::time::SystemTime, std::path::PathBuf)> = Vec::new();
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        let name = name.to_string_lossy();
+        if !name.starts_with("graph-layout-") {
+            continue;
+        }
+        let Some(modified) = entry.metadata().ok().and_then(|m| m.modified().ok()) else {
+            continue;
+        };
+        if name.ends_with(".bin") {
+            layouts.push((modified, entry.path()));
+        } else if name.ends_with(".partial")
+            && now
+                .duration_since(modified)
+                .is_ok_and(|age| age > PARTIAL_AGE)
+        {
+            let _ = fs::remove_file(entry.path());
+        }
+    }
     if layouts.len() <= keep {
         return;
     }
@@ -694,12 +715,22 @@ mod tests {
         };
         std::fs::create_dir_all(&directory).unwrap();
         std::fs::write(directory.join("notes.txt"), "kept").unwrap();
+        let stale = directory.join("graph-layout-0.1-0.partial");
+        let fresh = directory.join("graph-layout-0.2-0.partial");
+        std::fs::write(&stale, "").unwrap();
+        std::fs::write(&fresh, "").unwrap();
+        std::fs::File::options()
+            .write(true)
+            .open(&stale)
+            .unwrap()
+            .set_modified(std::time::SystemTime::now() - PARTIAL_AGE * 2)
+            .unwrap();
         // The first layout is reused after each new one, so it stays the most recently used.
         layout_of(0);
         for n in 1..=CACHE_KEEP + 4 {
-            std::thread::sleep(std::time::Duration::from_millis(5));
+            std::thread::sleep(std::time::Duration::from_millis(20));
             assert!(!layout_of(n));
-            std::thread::sleep(std::time::Duration::from_millis(5));
+            std::thread::sleep(std::time::Duration::from_millis(20));
             assert!(
                 layout_of(0),
                 "the layout in use was pruned after {n} others"
@@ -707,6 +738,8 @@ mod tests {
         }
         assert_eq!(files(), CACHE_KEEP);
         assert!(directory.join("notes.txt").exists());
+        assert!(!stale.exists(), "a partial file left long ago is removed");
+        assert!(fresh.exists(), "a partial file being written is kept");
         assert!(!layout_of(1), "the oldest layout was pruned");
         std::fs::remove_dir_all(directory).unwrap();
     }
