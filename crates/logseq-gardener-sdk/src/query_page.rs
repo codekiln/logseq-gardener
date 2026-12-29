@@ -57,6 +57,60 @@ impl Row {
     pub fn has_properties(&self) -> bool {
         !self.raw.is_empty()
     }
+
+    /// The page names the page's last `tags::` property gives, as written.
+    pub fn tag_names(&self) -> Vec<String> {
+        page_tag_names(&self.raw)
+    }
+}
+
+/// The page names the last `tags::` property of `properties` gives, as written.
+pub fn page_tag_names(properties: &[(String, String)]) -> Vec<String> {
+    properties
+        .iter()
+        .rev()
+        .find(|(key, _)| property_key(key) == "tags")
+        .map_or_else(Vec::new, |(_, value)| tag_names(value))
+}
+
+/// The page names a `tags::` value gives, as written: the pages it links, and each
+/// comma-separated entry without its `#` or brackets. A comma inside `[[…]]` belongs to
+/// the name, as in `[[Dec 29th, 2026]]`. A name may come twice.
+pub fn tag_names(value: &str) -> Vec<String> {
+    let mut names = lsdoc::refs(value, "markdown").page;
+    names.extend(split_outside_brackets(value).into_iter().map(|part| {
+        let part = part.trim().trim_start_matches('#');
+        part.strip_prefix("[[")
+            .and_then(|p| p.strip_suffix("]]"))
+            .unwrap_or(part)
+            .to_owned()
+    }));
+    names.retain(|name| !name.trim().is_empty());
+    names
+}
+
+/// `value` split at each comma that no `[[…]]` holds.
+fn split_outside_brackets(value: &str) -> Vec<&str> {
+    let bytes = value.as_bytes();
+    let mut parts = Vec::new();
+    let (mut depth, mut start, mut at) = (0usize, 0, 0);
+    while at < bytes.len() {
+        if bytes[at..].starts_with(b"[[") {
+            depth += 1;
+            at += 2;
+        } else if bytes[at..].starts_with(b"]]") {
+            depth = depth.saturating_sub(1);
+            at += 2;
+        } else {
+            if bytes[at] == b',' && depth == 0 {
+                parts.push(&value[start..at]);
+                start = at + 1;
+            }
+            at += 1;
+        }
+    }
+    parts.push(&value[start..]);
+    parts
 }
 
 /// The property key as Logseq makes a keyword from it.

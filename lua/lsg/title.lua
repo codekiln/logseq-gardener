@@ -57,8 +57,17 @@ end
 ---@param lines? string[] the buffer's lines, when the caller has them already
 ---@return string
 function M.page_title(buf, lines)
+  return M.file_title(vim.api.nvim_buf_get_name(buf), lines or vim.api.nvim_buf_get_lines(buf, 0, -1, false))
+end
+
+-- The title of the page in the file at `path` whose first lines are `lines`, as `page_title`
+-- gives it for a buffer.
+---@param path string
+---@param lines string[]
+---@return string
+function M.file_title(path, lines)
   local title
-  for _, line in ipairs(lines or vim.api.nvim_buf_get_lines(buf, 0, -1, false)) do
+  for _, line in ipairs(lines) do
     -- The page properties end at the first block, or at the first line that is not a property.
     if line:match("^%s*%-") or (line:match("%S") and not line:match("^[^%s:]+::")) then
       break
@@ -71,7 +80,6 @@ function M.page_title(buf, lines)
   if title then
     return title
   end
-  local path = vim.api.nvim_buf_get_name(buf)
   local name = vim.fn.fnamemodify(path, ":t:r")
   if M.is_journal(path) then
     return (name:gsub("_", "-"))

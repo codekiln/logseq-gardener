@@ -53,6 +53,11 @@ is the local leader.
 :Lsg page [name]
 	Open or create a page by its name.
 
+                                                                 *:Lsg-recent*
+:Lsg recent
+	Pick one of the last 15 pages you opened in the graph, by title,
+	newest first, as Logseq's Recent list shows them.
+
                                                               *:Lsg-hierarchy*
 :Lsg hierarchy
 	Pick a page under this page.
@@ -470,10 +475,10 @@ https://codekiln.github.io/logseq-gardener/lsg/Keymap/
 	`NOW`, `LATER` or `TODO` on the journals of the six days after today.
 	Each query runs as it does in a `#+BEGIN_QUERY` block, so you can
 	change NOW and NEXT or add a Datalog query of your own over blocks or
-	pages, with `or`, `not` and rules such as `(task ?b #{"TODO"})`. A
-	Datalog query that reads an attribute `lsg` doesn't read yet, such as
-	`:block/scheduled`, shows one line that says `lsg` can't run it yet.
-	`:Lsg now` does the same.
+	pages, with `or`, `not`, rules such as `(task ?b #{"TODO"})` and a
+	task's `:block/scheduled` or `:block/deadline` date. A Datalog query
+	with a form `lsg` doesn't run yet, such as `:block/parent`, shows one
+	line that says `lsg` can't run it yet. `:Lsg now` does the same.
 	Remember it: journal NOW and NEXT, beside `\js` for the scheduled
 	list.
 	Name in |lsg-option-keys|: `now_next`.
@@ -623,6 +628,20 @@ https://codekiln.github.io/logseq-gardener/lsg/Keymap/
 	Logseq writes it. `:Lsg query table` does the same.
 	Remember it: query table.
 	Name in |lsg-option-keys|: `query_table`.
+
+                                                    *lsg-\R* *lsg-keys.recent*
+\R
+	Lists the last 15 pages you opened in this graph, by title, newest
+	first, as Logseq's Recent list in the left sidebar shows them, and
+	opens the one you pick. A namespace page shows its full name, such as
+	`Fruit/Apple`, not its file name `Fruit___Apple.md`. The list starts
+	with the pages of this Neovim session and goes on with the files
+	Neovim remembers from earlier ones. `:Lsg recent` does the same, and
+	the numbered recent pages on LazyVim's start screen come from the same
+	list.
+	Remember it: Recent. Lower-case `\r` starts the keys that replace a
+	block reference, such as `\rt`.
+	Name in |lsg-option-keys|: `recent`.
 
                                             *lsg-\re* *lsg-keys.replace_embed*
 \re

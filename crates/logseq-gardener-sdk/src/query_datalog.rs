@@ -27,9 +27,10 @@ use std::collections::{BTreeSet, HashMap};
 use std::rc::Rc;
 
 use crate::journals::JournalDate;
+use crate::page_names::namespace_parent;
 use crate::query::{QueryError, QueryErrorKind};
 use crate::query_form::{Form, FormKind};
-use crate::query_page::{Row, typed_properties};
+use crate::query_page::{PageRecord, Row, page_tag_names, typed_properties};
 use crate::query_script::{Builtin, Meter, Thrown, Value, call_builtin, equal, get};
 
 /// An attribute a data pattern may match.
@@ -46,6 +47,10 @@ pub enum Attribute {
     Page,
     Refs,
     PathRefs,
+    Scheduled,
+    Deadline,
+    Tags,
+    Namespace,
 }
 
 /// What an entity variable names.
@@ -73,14 +78,25 @@ impl Attribute {
             "block/page" => Self::Page,
             "block/refs" => Self::Refs,
             "block/path-refs" => Self::PathRefs,
+            "block/scheduled" => Self::Scheduled,
+            "block/deadline" => Self::Deadline,
+            "block/tags" => Self::Tags,
+            "block/namespace" => Self::Namespace,
             _ => return None,
         })
     }
 
-    /// The kind of entity that has the attribute; `None` for one both kinds have.
+    /// The kind of entity that has the attribute; `None` for one both kinds have. In a
+    /// Markdown graph only a page has `:block/tags`: Logseq 0.10.15 fills it from the page's
+    /// `tags::` property, and a block's tags come only from an Org heading.
     fn subject(self) -> Option<Kind> {
         match self {
-            Self::Name | Self::OriginalName | Self::Journal | Self::JournalDay => Some(Kind::Page),
+            Self::Name
+            | Self::OriginalName
+            | Self::Journal
+            | Self::JournalDay
+            | Self::Tags
+            | Self::Namespace => Some(Kind::Page),
             Self::Properties => None,
             _ => Some(Kind::Block),
         }
@@ -88,7 +104,10 @@ impl Attribute {
 
     /// Whether the attribute's value is a page.
     fn names_page(self) -> bool {
-        matches!(self, Self::Page | Self::Refs | Self::PathRefs)
+        matches!(
+            self,
+            Self::Page | Self::Refs | Self::PathRefs | Self::Tags | Self::Namespace
+        )
     }
 }
 
@@ -268,6 +287,130 @@ pub trait DatalogSource {
     fn block_properties(&self, _block: usize) -> Vec<(String, String)> {
         Vec::new()
     }
+    /// The date written in the block's last `SCHEDULED: <…>`.
+    fn block_scheduled(&self, _block: usize) -> Option<JournalDate> {
+        None
+    }
+    /// The date written in the block's last `DEADLINE: <…>`.
+    fn block_deadline(&self, _block: usize) -> Option<JournalDate> {
+        None
+    }
+    /// The pages the page's `tags::` property names.
+    fn page_tags(&self, page: usize) -> Vec<usize>;
+    /// The page whose name is the page's name up to its last `/`.
+    fn page_namespace(&self, page: usize) -> Option<usize>;
+}
+
+/// Each page's `:block/tags` and `:block/namespace`, found by lower-case page name among
+/// the pages a query runs over, as Logseq 0.10.15 links them: a page's tags are the pages
+/// its `tags::` property names
+/// (<https://github.com/logseq/logseq/blob/0.10.15/deps/graph-parser/src/logseq/graph_parser/extract.cljc#L96-L102>),
+/// and its namespace is the page named by its name up to the last `/`
+/// (<https://github.com/logseq/logseq/blob/0.10.15/deps/graph-parser/src/logseq/graph_parser/block.cljs#L287-L318>).
+/// A name no page has links nothing.
+#[derive(Clone, Debug, Default)]
+pub struct PageLinks {
+    tags: Vec<Vec<usize>>,
+    namespaces: Vec<Option<usize>>,
+}
+
+/// The namespace parent Logseq 0.10.15 gives a page name: the name up to its last `/`,
+/// after slashes at its ends are removed, and none for a URL, a name that starts `./` or
+/// `../`, or a name that holds a `[[` (`page-name->map` and `namespace-page?`,
+/// <https://github.com/logseq/logseq/blob/0.10.15/deps/graph-parser/src/logseq/graph_parser/block.cljs#L301-L318>,
+/// <https://github.com/logseq/logseq/blob/0.10.15/deps/graph-parser/src/logseq/graph_parser/text.cljs#L79-L85>).
+pub fn logseq_namespace_parent(name: &str) -> Option<&str> {
+    let name = name.trim_matches('/');
+    if name.contains("[[")
+        || name.starts_with("./")
+        || name.starts_with("../")
+        || name.contains("://")
+    {
+        return None;
+    }
+    namespace_parent(name).filter(|parent| !parent.trim().is_empty())
+}
+
+impl PageLinks {
+    pub fn new(rows: &[Rc<Row>]) -> Self {
+        Self::with_fallback(rows, |_| None)
+    }
+
+    /// [`Self::new`], with `fallback` finding the page for a name no page's lower-case name
+    /// matches, such as a journal written in another date format.
+    pub fn with_fallback(rows: &[Rc<Row>], fallback: impl Fn(&str) -> Option<usize>) -> Self {
+        let by_name: HashMap<&str, usize> = rows
+            .iter()
+            .enumerate()
+            .map(|(position, row)| (&*row.name, position))
+            .collect();
+        let find = |name: &str| {
+            by_name
+                .get(name.trim().to_lowercase().as_str())
+                .copied()
+                .or_else(|| fallback(name))
+        };
+        let tags = rows
+            .iter()
+            .map(|row| {
+                let mut pages: Vec<usize> = Vec::new();
+                for name in row.tag_names() {
+                    if let Some(page) = find(&name)
+                        && !pages.contains(&page)
+                    {
+                        pages.push(page);
+                    }
+                }
+                pages
+            })
+            .collect();
+        let namespaces = rows
+            .iter()
+            .map(|row| logseq_namespace_parent(&row.original_name).and_then(find))
+            .collect();
+        Self { tags, namespaces }
+    }
+
+    pub fn tags(&self, page: usize) -> Vec<usize> {
+        self.tags.get(page).cloned().unwrap_or_default()
+    }
+
+    pub fn namespace(&self, page: usize) -> Option<usize> {
+        self.namespaces.get(page).copied().flatten()
+    }
+}
+
+/// The page names `:block/tags` and `:block/namespace` need that `names` lacks, as written:
+/// the tags and namespace parents of each page, and the parents of those, as Logseq creates
+/// a page for each. Lower-case names compare.
+pub fn linked_page_names(records: &[&PageRecord]) -> Vec<String> {
+    let mut known: std::collections::HashSet<String> = records
+        .iter()
+        .map(|record| record.original_name.to_lowercase())
+        .collect();
+    let mut missing = Vec::new();
+    let mut add = |name: &str, missing: &mut Vec<String>| {
+        let mut name = name.trim();
+        loop {
+            if name.is_empty() || !known.insert(name.to_lowercase()) {
+                return;
+            }
+            missing.push(name.to_owned());
+            match logseq_namespace_parent(name) {
+                Some(parent) => name = parent.trim(),
+                None => return,
+            }
+        }
+    };
+    for record in records {
+        for tag in page_tag_names(&record.properties) {
+            add(&tag, &mut missing);
+        }
+        if let Some(parent) = logseq_namespace_parent(&record.original_name) {
+            add(parent, &mut missing);
+        }
+    }
+    missing
 }
 
 fn unsupported(name: String, offset: usize) -> QueryError {
@@ -782,8 +925,15 @@ fn parse_clause(
         _ => None,
     }
     .ok_or_else(|| unsupported(attribute_form.name(), attribute_form.offset))?;
-    let Some(subject) = is_variable(head) else {
-        return Err(unsupported(head.name(), head.offset));
+    // `_` as the subject, as in Logseq's `all-page-tags` rule, is a variable of its own.
+    let wildcard;
+    let subject = match is_variable(head) {
+        Some(name) => name,
+        None if is_wildcard(head) => {
+            wildcard = reading.made_name("_");
+            &wildcard
+        }
+        None => return Err(unsupported(head.name(), head.offset)),
     };
     if parts.len() > 3 {
         return Err(unsupported(parts[3].name(), parts[3].offset));
@@ -1209,6 +1359,18 @@ pub fn block_value(source: &dyn DatalogSource, block: usize) -> Value {
     if let Some(priority) = source.block_priority(block) {
         pairs.push((Value::keyword("block/priority"), Value::str(priority)));
     }
+    if let Some(day) = source.block_scheduled(block) {
+        pairs.push((
+            Value::keyword("block/scheduled"),
+            Value::Num(journal_day_number(day)),
+        ));
+    }
+    if let Some(day) = source.block_deadline(block) {
+        pairs.push((
+            Value::keyword("block/deadline"),
+            Value::Num(journal_day_number(day)),
+        ));
+    }
     let properties = source.block_properties(block);
     if !properties.is_empty() {
         pairs.push((
@@ -1274,6 +1436,26 @@ fn values(source: &dyn DatalogSource, entity: Found, attribute: Attribute) -> Ve
         }
         (Found::Page(page), Attribute::JournalDay) => source
             .journal_day(page)
+            .map(|day| Value::Num(journal_day_number(day)))
+            .into_iter()
+            .collect(),
+        (Found::Page(page), Attribute::Tags) => source
+            .page_tags(page)
+            .into_iter()
+            .map(page_number)
+            .collect(),
+        (Found::Page(page), Attribute::Namespace) => source
+            .page_namespace(page)
+            .map(page_number)
+            .into_iter()
+            .collect(),
+        (Found::Block(block), Attribute::Scheduled) => source
+            .block_scheduled(block)
+            .map(|day| Value::Num(journal_day_number(day)))
+            .into_iter()
+            .collect(),
+        (Found::Block(block), Attribute::Deadline) => source
+            .block_deadline(block)
             .map(|day| Value::Num(journal_day_number(day)))
             .into_iter()
             .collect(),
@@ -1835,6 +2017,8 @@ mod tests {
         text: &'static str,
         refs: Vec<usize>,
         properties: Vec<(String, String)>,
+        scheduled: Option<JournalDate>,
+        deadline: Option<JournalDate>,
     }
 
     /// Pages in name order, and blocks: a marker is the first word when it is one.
@@ -1882,6 +2066,8 @@ mod tests {
                 text,
                 refs: Vec::new(),
                 properties: Vec::new(),
+                scheduled: None,
+                deadline: None,
             });
             self
         }
@@ -1896,6 +2082,18 @@ mod tests {
 
         fn refs(mut self, refs: Vec<usize>) -> Self {
             self.blocks.last_mut().unwrap().refs = refs;
+            self
+        }
+
+        fn planned(
+            mut self,
+            scheduled: Option<(i32, u8, u8)>,
+            deadline: Option<(i32, u8, u8)>,
+        ) -> Self {
+            let day = |d: Option<(i32, u8, u8)>| d.and_then(|(y, m, d)| JournalDate::new(y, m, d));
+            let block = self.blocks.last_mut().unwrap();
+            block.scheduled = day(scheduled);
+            block.deadline = day(deadline);
             self
         }
     }
@@ -1943,6 +2141,18 @@ mod tests {
         }
         fn block_properties(&self, block: usize) -> Vec<(String, String)> {
             self.blocks[block].properties.clone()
+        }
+        fn block_scheduled(&self, block: usize) -> Option<JournalDate> {
+            self.blocks[block].scheduled
+        }
+        fn block_deadline(&self, block: usize) -> Option<JournalDate> {
+            self.blocks[block].deadline
+        }
+        fn page_tags(&self, page: usize) -> Vec<usize> {
+            PageLinks::new(&self.rows).tags(page)
+        }
+        fn page_namespace(&self, page: usize) -> Option<usize> {
+            PageLinks::new(&self.rows).namespace(page)
         }
     }
 
@@ -2427,6 +2637,100 @@ mod tests {
     }
 
     #[test]
+    fn scheduled_and_deadline_hold_the_planning_day() {
+        let source = Source::pages(&[("Work", &[])])
+            .block(0, None, "TODO Soon")
+            .planned(Some((2026, 12, 30)), None)
+            .block(0, None, "TODO Due")
+            .planned(None, Some((2027, 1, 2)))
+            .block(0, None, "TODO Later")
+            .planned(Some((2027, 2, 1)), None)
+            .block(0, None, "TODO Undated");
+        // Logseq's guide: "Next 7 days' deadline or schedule".
+        let query = parse(
+            "[:find (pull ?block [*]) :in $ ?start ?next :where \
+             (or [?block :block/scheduled ?d] [?block :block/deadline ?d]) \
+             [(> ?d ?start)] [(< ?d ?next)]]",
+        )
+        .unwrap();
+        assert_eq!(query.block_attribute(), Some(":block/scheduled"));
+        assert_eq!(
+            run(&query, &source, &[day(2026, 12, 29), day(2027, 1, 5)]),
+            ["TODO Soon", "TODO Due"]
+        );
+        let pulled = block_value(&source, 0);
+        assert_eq!(
+            get(&pulled, &Value::keyword("block/scheduled")).unwrap(),
+            day(2026, 12, 30)
+        );
+        assert_eq!(
+            get(&block_value(&source, 3), &Value::keyword("block/scheduled")).unwrap(),
+            Value::Nil
+        );
+    }
+
+    #[test]
+    fn tags_link_a_page_to_the_pages_its_tags_property_names() {
+        let source = Source::pages(&[
+            ("Book", &[]),
+            ("Dune", &[("tags", "[[Book]], sci-fi")]),
+            ("Rust", &[("tags", "language")]),
+            ("sci-fi", &[]),
+        ]);
+        // Logseq's guide: "All pages that have a tag", with the name pulled.
+        let pattern = parse(
+            "[:find (pull ?p [*]) :in $ ?tag :where [?t :block/name ?tag] [?p :block/tags ?t]]",
+        )
+        .unwrap();
+        assert_eq!(pattern.block_attribute(), None);
+        assert_eq!(run(&pattern, &source, &[Value::str("book")]), ["Dune"]);
+        let tags = parse(r#"[:find (pull ?p [*]) :where (page-tags ?p #{"sci-fi" "x"})]"#).unwrap();
+        assert_eq!(run(&tags, &source, &[]), ["Dune"]);
+        // `language` names no page, so it links nothing.
+        let all = parse("[:find (pull ?p [*]) :where (all-page-tags ?p)]").unwrap();
+        assert_eq!(run(&all, &source, &[]), ["Book", "sci-fi"]);
+    }
+
+    #[test]
+    fn a_comma_inside_a_link_belongs_to_the_tag() {
+        assert_eq!(
+            crate::query_page::tag_names("[[Dec 29th, 2026]], sci-fi")
+                .into_iter()
+                .collect::<BTreeSet<_>>(),
+            BTreeSet::from(["Dec 29th, 2026".to_owned(), "sci-fi".to_owned()])
+        );
+    }
+
+    #[test]
+    fn a_url_or_a_relative_path_has_no_namespace() {
+        assert_eq!(logseq_namespace_parent("https://x.org/a"), None);
+        assert_eq!(logseq_namespace_parent("./notes/a"), None);
+        assert_eq!(logseq_namespace_parent("/Project/Plan/"), Some("Project"));
+        assert_eq!(logseq_namespace_parent("[[a]]/b"), None);
+    }
+
+    #[test]
+    fn namespace_links_a_page_to_its_parent() {
+        let source = Source::pages(&[
+            ("Omarchy", &[]),
+            ("Omarchy/Hypothesis", &[]),
+            ("Omarchy/Hypothesis/Memory", &[("status", "open")]),
+            ("Omarchy/Hypothesis/Theme", &[("status", "refuted")]),
+        ]);
+        // The advanced form of `(and (namespace "Omarchy/Hypothesis") (page-property :status "open"))`.
+        let query = parse(
+            r#"[:find (pull ?p [*]) :where (namespace ?p "omarchy/hypothesis") (page-property ?p :status "open")]"#,
+        )
+        .unwrap();
+        assert_eq!(run(&query, &source, &[]), ["Omarchy/Hypothesis/Memory"]);
+        let parent = parse(
+            r#"[:find (pull ?parent [*]) :where [?p :block/name "omarchy/hypothesis/theme"] [?p :block/namespace ?parent]]"#,
+        )
+        .unwrap();
+        assert_eq!(run(&parent, &source, &[]), ["Omarchy/Hypothesis"]);
+    }
+
+    #[test]
     fn the_property_rules_read_blocks_and_pages() {
         let source = Source::pages(&[("Dune", &[("type", "[[book]]")]), ("Langs", &[])])
             .block(1, None, "Rust")
@@ -2447,14 +2751,14 @@ mod tests {
     }
 
     #[test]
-    fn a_built_in_rule_outside_the_subset_names_the_attribute_at_the_call() {
-        let source = r#"[:find (pull ?p [*]) :where (page-tags ?p #{"book"})]"#;
+    fn an_error_in_a_built_in_rule_points_into_the_call() {
+        let source = "[:find (pull ?b [*]) :where (between ?b ?start ?end)]";
         let error = parse(source).unwrap_err();
-        assert_eq!(
-            error.kind,
-            QueryErrorKind::Unsupported(":block/tags".into())
+        assert!(
+            matches!(&error.kind, QueryErrorKind::Syntax(message) if message.contains("?start")),
+            "{error:?}"
         );
-        assert_eq!(error.offset, source.find("page-tags").unwrap());
+        assert_eq!(error.offset, source.find("?start").unwrap());
     }
 
     #[test]

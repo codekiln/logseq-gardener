@@ -32,7 +32,7 @@ const TEXT: &str = "\
 	  {:query [:find (pull ?b [*]) :where (task ?b #{\"TODO\"})]}
 	  #+END_QUERY
 	- #+BEGIN_QUERY
-	  {:query [:find (pull ?b [*]) :where [?b :block/scheduled ?d]]}
+	  {:query [:find (pull ?b [*]) :where [?b :block/parent ?d]]}
 	  #+END_QUERY
 	- #+BEGIN_QUERY
 	  {:query (and [[Fruit/Pear]]}
@@ -332,8 +332,8 @@ fn a_datalog_query_outside_the_subset_or_a_map_that_does_not_read_answers_with_a
     let mut client = Client::start(&garden, Options::default());
     for (needle, says) in [
         (
-            "{:query [:find (pull ?b [*]) :where [?b :block/scheduled",
-            ":block/scheduled",
+            "{:query [:find (pull ?b [*]) :where [?b :block/parent",
+            ":block/parent",
         ),
         ("{:query (and [[Fruit", "lsg lsp could not run the query"),
     ] {

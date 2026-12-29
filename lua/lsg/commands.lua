@@ -1136,6 +1136,7 @@ M.subcommands = {
       M.page(table.concat(args, " "))
     end,
   },
+  recent = { run = function() require("lsg.recent").pick() end },
   hierarchy = { run = function() M.hierarchy() end },
   graph = {
     run = function(args)
@@ -1331,7 +1332,7 @@ M.subcommands = {
   },
 }
 
-M.order = { "journal", "journals", "home", "page", "hierarchy", "graph", "favorites", "search", "blocks", "unlinked", "scheduled", "now", "status", "ref", "embed", "replace", "task", "done", "switch", "priority", "heading", "number", "query", "split", "link", "image", "asset", "cards", "preview", "zoom", "name", "path", "open", "move", "tutorial" }
+M.order = { "journal", "journals", "home", "page", "recent", "hierarchy", "graph", "favorites", "search", "blocks", "unlinked", "scheduled", "now", "status", "ref", "embed", "replace", "task", "done", "switch", "priority", "heading", "number", "query", "split", "link", "image", "asset", "cards", "preview", "zoom", "name", "path", "open", "move", "tutorial" }
 
 -- Runs `:Lsg`.
 function M.run(opts)
