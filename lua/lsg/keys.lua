@@ -199,6 +199,9 @@ M.actions = {
     "Open a result of the query",
   },
   zoom_out = { "n", cmd("Lsg zoom out"), "Zoom out of block" },
+  query_table = { "n", cmd("Lsg query table"), "Query: table or list", "lsg.queryTable" },
+  query_sort = { "n", cmd("Lsg query sort"), "Query: sort table by a column", "lsg.queryTable" },
+  query_properties = { "n", cmd("Lsg query properties"), "Query: show or hide a column", "lsg.queryTable" },
 }
 
 ---@param client vim.lsp.Client
@@ -226,6 +229,7 @@ function M.attach(client, bufnr, keys)
       { "<localleader>j", group = "journal", buffer = bufnr },
       { "<localleader>y", group = "copy", buffer = bufnr },
       { "<localleader>r", group = "replace", buffer = bufnr },
+      { "<localleader>q", group = "query", buffer = bufnr },
     })
   end
 end

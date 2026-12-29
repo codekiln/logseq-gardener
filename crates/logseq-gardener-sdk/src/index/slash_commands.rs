@@ -327,7 +327,7 @@ fn block_change(
         return Some(placed(cut, replace, edit));
     }
     if let Change::NumberChildren = change {
-        let children: Vec<OrderListType> = children
+        let children: Vec<BlockProperty> = children
             .iter()
             .map(|&(start, end)| order_list_type(cut, start, end))
             .collect();
@@ -335,7 +335,7 @@ fn block_change(
             return None;
         }
         // As Logseq does: one numbered child removes the property from every child.
-        let numbered = children.iter().any(OrderListType::is_number);
+        let numbered = children.iter().any(BlockProperty::is_number);
         let edits = children
             .iter()
             .filter_map(|child| {
@@ -466,12 +466,15 @@ fn planning_edit(
     }
 }
 
-/// A block's `logseq.order-list-type` property, as Logseq's `Number list` reads it. The
-/// block's property lines are the first line when it is a property, and the property lines
-/// right after it and after its planning lines.
-pub(super) struct OrderListType<'a> {
+/// One property of a block, as Logseq reads a block's properties: the first line when it is a
+/// property, and the property lines right after it and after its planning lines. Logseq's
+/// `Number list` reads `logseq.order-list-type` this way, and a query's table reads
+/// `query-table` and the properties beside it.
+pub(super) struct BlockProperty<'a> {
     /// The text the block is in.
     cut: &'a str,
+    /// The property's key, in lower case.
+    key: &'a str,
     /// The property's range in `cut` and its value, when the block has it.
     found: Option<(usize, usize, &'a str)>,
     /// Where the block's first line ends.
@@ -480,11 +483,26 @@ pub(super) struct OrderListType<'a> {
     last_end: usize,
     /// The white space before the block's bullet.
     indent: &'a str,
+    /// Where the block's text starts after its bullet, when its first line starts a block
+    /// such as `#+BEGIN_QUERY` or a code fence, which is no title: a new property goes
+    /// there, before the first line, as Logseq's `insert-property` puts it.
+    untitled: Option<usize>,
 }
 
 /// The `logseq.order-list-type` property of the block whose line starts at `line_start` in
 /// `cut` and whose own lines end at `own_end`.
-pub(super) fn order_list_type(cut: &str, line_start: usize, own_end: usize) -> OrderListType<'_> {
+pub(super) fn order_list_type(cut: &str, line_start: usize, own_end: usize) -> BlockProperty<'_> {
+    block_property(cut, line_start, own_end, ORDER_LIST_TYPE)
+}
+
+/// The property `key` of the block whose line starts at `line_start` in `cut` and whose own
+/// lines end at `own_end`.
+pub(super) fn block_property<'a>(
+    cut: &'a str,
+    line_start: usize,
+    own_end: usize,
+    key: &'a str,
+) -> BlockProperty<'a> {
     let line_end = cut[line_start..]
         .find('\n')
         .map_or(cut.len(), |at| line_start + at);
@@ -497,7 +515,7 @@ pub(super) fn order_list_type(cut: &str, line_start: usize, own_end: usize) -> O
         .trim_start();
     let mut last_end = line_end;
     let mut found = None;
-    if let Some(value) = property_value(first, ORDER_LIST_TYPE) {
+    if let Some(value) = property_value(first, key) {
         let at = line_end - first.len();
         found = Some((at, line_end, value));
     }
@@ -516,23 +534,34 @@ pub(super) fn order_list_type(cut: &str, line_start: usize, own_end: usize) -> O
             break;
         }
         if found.is_none()
-            && let Some(value) = property_value(trimmed, ORDER_LIST_TYPE)
+            && let Some(value) = property_value(trimmed, key)
         {
             found = Some((start, start + text.len(), value));
         }
         last_end = start + text.len();
         start = end + 1;
     }
-    OrderListType {
+    let opens_block = first
+        .get(..8)
+        .is_some_and(|start| start.eq_ignore_ascii_case("#+BEGIN_"))
+        || first.starts_with("```");
+    BlockProperty {
         cut,
+        key,
         found,
         line_end,
         last_end,
         indent: &line[..line.len() - line.trim_start_matches([' ', '\t']).len()],
+        untitled: (opens_block && last_end == line_end).then(|| line_end - first.len()),
     }
 }
 
-impl OrderListType<'_> {
+impl BlockProperty<'_> {
+    /// The property's value, when the block has it.
+    pub(super) fn value(&self) -> Option<&str> {
+        self.found.map(|(_, _, value)| value)
+    }
+
     /// Whether the block has the property with the value `number`.
     pub(super) fn is_number(&self) -> bool {
         self.found
@@ -565,27 +594,50 @@ impl OrderListType<'_> {
         if self.is_number() {
             return None;
         }
-        Some(match self.found {
+        Some(self.set("number"))
+    }
+
+    /// The edit that gives the property `value`: in place of the value it has, or on a line
+    /// after the block's last property line, two spaces past the bullet.
+    pub(super) fn set(&self, value: &str) -> Replacement {
+        match self.found {
             Some((at, end, _)) => {
                 let colons = self.cut[at..end].find("::").map_or(0, |colons| colons + 2);
                 Replacement {
                     range: SourceRange::new(at + colons, end),
-                    text: " number".to_owned(),
+                    text: format!(" {value}"),
+                }
+            }
+            None if self.untitled.is_some() => {
+                let at = self.untitled.expect("checked above");
+                Replacement {
+                    range: SourceRange::new(at, at),
+                    text: format!(
+                        "{}:: {value}{}{}  ",
+                        self.key,
+                        if self.cut[self.line_end..].starts_with('\r') {
+                            "\r\n"
+                        } else {
+                            "\n"
+                        },
+                        self.indent
+                    ),
                 }
             }
             None => Replacement {
                 range: SourceRange::new(self.last_end, self.last_end),
                 text: format!(
-                    "{}{}  {ORDER_LIST_TYPE}:: number",
+                    "{}{}  {}:: {value}",
                     if self.cut[self.last_end..].starts_with('\r') {
                         "\r\n"
                     } else {
                         "\n"
                     },
-                    self.indent
+                    self.indent,
+                    self.key
                 ),
             },
-        })
+        }
     }
 }
 
