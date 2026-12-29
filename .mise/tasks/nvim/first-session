@@ -190,6 +190,13 @@ send C-o
 sleep 1
 # The id alone: LazyVim's mini.pairs closes a ( typed on the command line.
 search '23ecf0c0'
+# Step 4: the embedded block shows under the embed behind the heavy bar, and j skips its lines.
+await "┃ • You can install the [[lsg/CLI]]"
+await '┃   • ```sh'
+send j
+on_line "Put the cursor on the"
+send k
+on_line "{{embed ((23ecf0c0"
 send g d
 on_page "lsg___How-To___Install-with-mise.md"
 send C-o
