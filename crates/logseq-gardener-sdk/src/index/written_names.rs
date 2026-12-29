@@ -7,20 +7,31 @@
 //! `{{namespace}}` hover both list pages from it, and the publisher's reference-only pages in
 //! [`crate::reference_only`] name the same pages.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::borrow::Cow;
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use super::{GardenIndex, PageId, SourceRange, Target};
+use crate::block_ids::read_order;
 use crate::journals::JournalDate;
 use crate::page_names::{lookup_key, reference_key, remove_boundary_slashes};
+use crate::title_spellings::last_spellings;
+
+/// A relative path with `/` separators, as [`read_order`] compares them, without copying a
+/// path that has them already.
+fn order_key(path: &Path) -> Cow<'_, str> {
+    match path.to_string_lossy() {
+        Cow::Borrowed(text) if !text.contains('\\') => Cow::Borrowed(text),
+        text => Cow::Owned(text.replace('\\', "/")),
+    }
+}
 
 /// A page that no file holds and that a link, tag or page-valued property value names, or a
 /// namespace parent of such a name.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LinkOnlyPage {
-    /// The first spelling a document writes, or the journal title for a name that spells a
-    /// date.
+    /// The spelling Logseq keeps, or the journal title for a name that spells a date.
     pub name: String,
     /// The date, for a journal without a file.
     pub journal: Option<JournalDate>,
@@ -46,8 +57,8 @@ impl PartialEq for LinkOnlyCache {
 
 impl GardenIndex {
     /// Each page name that a link, tag or page-valued property value writes, and each
-    /// namespace parent of one, by its lookup key, in the spelling of the first document that
-    /// writes it. A name with a space at either end is left out, as Logseq keeps it apart from
+    /// namespace parent of one, by its lookup key, in the spelling Logseq keeps: that of the
+    /// first document in Logseq's read order that writes it or a property key of that name. A name with a space at either end is left out, as Logseq keeps it apart from
     /// every page.
     pub fn written_page_names(&self) -> BTreeMap<String, String> {
         self.written_names_in(self.page_links.iter())
@@ -152,6 +163,50 @@ impl GardenIndex {
             })
             .map(|(key, _)| key.to_owned())
             .collect()
+    }
+
+    /// The spelling Logseq gives the page name `key` that the documents `writers` write,
+    /// without the slashes Logseq drops from its ends. As Logseq does, the first of them in
+    /// Logseq's read order ([`crate::block_ids::read_order`]) spells the name, and so does a
+    /// document that writes a property key whose page is `key`, such as `author::` for
+    /// `author`: Logseq names that page with the key in lower case. Within a document that
+    /// writes the name in several spellings, the spelling Logseq's parser keeps wins
+    /// ([`crate::title_spellings::last_spellings`]). `None` for a name with a space at either
+    /// end, which Logseq keeps apart from every page title.
+    pub(super) fn link_spelling<'a>(
+        &self,
+        key: &str,
+        writers: impl IntoIterator<Item = &'a PathBuf>,
+    ) -> Option<String> {
+        let by_property = self
+            .property_writers
+            .get(key)
+            .filter(|_| self.property_key_page(key).as_deref() == Some(key));
+        let earlier = |a: &&PathBuf, b: &&PathBuf| read_order(&order_key(a), &order_key(b));
+        let linked_first: Option<&Path> = writers.into_iter().min_by(earlier).map(PathBuf::as_path);
+        let property_first: Option<&Path> = by_property
+            .and_then(|paths| paths.iter().min_by(earlier))
+            .map(PathBuf::as_path);
+        let first = match (linked_first, property_first) {
+            (Some(a), Some(b)) if read_order(&order_key(b), &order_key(a)).is_lt() => b,
+            (Some(a), _) => a,
+            (None, b) => b?,
+        };
+        let document = self.documents.get(first)?;
+        let linked = document.page_spellings.get(key);
+        let property = by_property.is_some_and(|paths| paths.contains(first));
+        match (linked, property) {
+            (None, false) => None,
+            (None, true) => Some(key.to_owned()),
+            (Some(spelling), false) if !document.respelled.contains(key) => Some(spelling.clone()),
+            (Some(spelling), _) => {
+                last_spellings(&document.document, &HashSet::from([key]), &|name| {
+                    self.property_key_page(name)
+                })
+                .remove(key)
+                .or_else(|| Some(spelling.clone()))
+            }
+        }
     }
 
     /// The names of [`Self::written_page_names`] that the given entries of `page_links` write.

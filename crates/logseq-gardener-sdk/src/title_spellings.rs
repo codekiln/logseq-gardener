@@ -126,7 +126,7 @@ pub(crate) fn spell_titles_as_logseq(documents: &mut [GardenDocument]) {
         if keys.is_empty() {
             continue;
         }
-        let here = last_spellings(document, &keys, false);
+        let here = last_spellings(document, &keys, &|_| None);
         for (key, title) in &titles[index] {
             if here.contains_key(key) {
                 own.push((index, key.clone(), title.clone()));
@@ -148,7 +148,7 @@ pub(crate) fn spell_titles_as_logseq(documents: &mut [GardenDocument]) {
         if hits.is_empty() {
             continue;
         }
-        for (key, spelling) in last_spellings(&documents[index], &hits, false) {
+        for (key, spelling) in last_spellings(&documents[index], &hits, &|_| None) {
             first.entry(key).or_insert(spelling);
         }
     }
@@ -183,7 +183,9 @@ pub(crate) fn spell_titles_as_logseq(documents: &mut [GardenDocument]) {
         if hits.is_empty() {
             continue;
         }
-        for (key, spelling) in last_spellings(&documents[index], &hits, true) {
+        for (key, spelling) in last_spellings(&documents[index], &hits, &|name| {
+            property_page(name).then(|| name.to_owned())
+        }) {
             first_alias.entry(key).or_insert(spelling);
         }
     }
@@ -294,12 +296,15 @@ fn for_each_property_name(document: &GardenDocument, visit: &mut dyn FnMut(&str)
     }
 }
 
-/// The spelling the file gives each name in `wanted` that its blocks refer to. With
-/// `property_names`, a block's property names count as written names.
+/// The spelling the file gives each name in `wanted` that its blocks refer to.
+/// `property_page` gives the page Logseq makes for a block's property name, such as `author`
+/// for `Author::`, or `None` when the name makes no page; such a page counts as a name the
+/// block writes, ahead of the names in its text, as in Logseq's
+/// [`get-page-ref-names-from-properties`](https://github.com/logseq/logseq/blob/0.10.15/deps/graph-parser/src/logseq/graph_parser/block.cljs#L166-L187).
 pub(crate) fn last_spellings(
     document: &GardenDocument,
     wanted: &HashSet<&str>,
-    property_names: bool,
+    property_page: &dyn Fn(&str) -> Option<String>,
 ) -> HashMap<String, String> {
     let names =
         Contribution::from_document(String::new(), document, &|name| Some(name.to_owned()), None);
@@ -312,6 +317,13 @@ pub(crate) fn last_spellings(
             .unwrap_or(document.source.len());
         let text = document.source.get(start..end).unwrap_or_default();
         let direct = &names.graph_refs()[position].direct;
+        // The pages of the block's property names, which win over the names in its text.
+        let pages: Vec<String> = names.graph_refs()[position]
+            .property_names
+            .iter()
+            .filter_map(|name| property_page(name))
+            .filter(|page| wanted.contains(page.as_str()))
+            .collect();
         let mut by_key: HashMap<String, Vec<&String>> = HashMap::new();
         for name in &block.refs {
             let key = reference_key(name);
@@ -319,12 +331,8 @@ pub(crate) fn last_spellings(
                 by_key.entry(key).or_default().push(name);
             }
         }
-        if property_names {
-            for name in &names.graph_refs()[position].property_names {
-                if property_page(name) && wanted.contains(name.as_str()) {
-                    by_key.entry(name.clone()).or_default().push(name);
-                }
-            }
+        for page in &pages {
+            by_key.entry(page.clone()).or_default().push(page);
         }
         for (key, names) in by_key {
             // A namespace parent comes after the written names; among those, the first

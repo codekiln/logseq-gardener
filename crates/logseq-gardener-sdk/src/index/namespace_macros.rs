@@ -154,19 +154,6 @@ impl GardenIndex {
             .collect()
     }
 
-    /// How the first document that writes the page name `key` spells it, without the
-    /// slashes Logseq drops from its ends. `None` for a name with a space at either end,
-    /// which Logseq keeps apart from every page title.
-    pub(super) fn link_spelling<'a>(
-        &self,
-        key: &str,
-        writers: impl IntoIterator<Item = &'a PathBuf>,
-    ) -> Option<String> {
-        writers
-            .into_iter()
-            .find_map(|path| self.documents.get(path)?.page_spellings.get(key).cloned())
-    }
-
     /// The `{{namespace …}}` macro at an offset of a document and the pages it lists.
     /// `None` outside such a macro and for a macro that names no namespace.
     pub fn namespace_at(&self, path: &Path, offset: usize) -> Option<(SourceRange, NamespaceTree)> {

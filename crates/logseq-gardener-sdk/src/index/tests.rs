@@ -257,6 +257,55 @@ fn counts_property_keys_and_values() {
 }
 
 #[test]
+fn a_page_without_a_file_takes_the_spelling_logseq_keeps() {
+    let garden = Garden::new(&[
+        // Logseq reads the journals first, the newest first, then the pages by path.
+        ("journals/2025_01_01.md", "- [[Gadget]]\n"),
+        ("journals/2026_01_01.md", "- [[gadget]]\n"),
+        // Logseq names a property key's page in lower case.
+        ("pages/A.md", "author:: [[Someone]]\n"),
+        ("pages/B.md", "- #Author\n"),
+        // In one file the last block that names the page wins.
+        ("pages/C.md", "- [[Lever]]\n- [[lever]]\n"),
+        // In one block the property key wins.
+        ("pages/D.md", "- Uses [[Sprocket]]\n  sprocket:: 1\n"),
+    ]);
+    let mut index = garden.load();
+    let spellings = |index: &GardenIndex| -> BTreeMap<String, String> {
+        index
+            .link_only_pages()
+            .iter()
+            .map(|page| (page.name.to_lowercase(), page.name.clone()))
+            .collect()
+    };
+    let found = spellings(&index);
+    for name in ["gadget", "author", "lever", "sprocket"] {
+        assert_eq!(found[name], name, "{found:?}");
+    }
+    // The publisher spells the same pages alike.
+    let documents: Vec<_> = index
+        .documents()
+        .map(|document| &document.document)
+        .collect();
+    let published: BTreeMap<String, String> = crate::reference_only::find(
+        &documents,
+        &|name| !matches!(index.page_id(name), PageId::Name(_)),
+        &index.journal_formats,
+        &[],
+        &|key| index.property_key_page(key),
+    )
+    .into_iter()
+    .map(|name| (name.key, name.title))
+    .collect();
+    for name in ["gadget", "author", "lever", "sprocket"] {
+        assert_eq!(published[name], name, "{published:?}");
+    }
+    // An edit that removes the property key gives the page back the tag's spelling.
+    index.set_buffer(path("pages/A.md"), "- [[Someone]]\n".to_owned());
+    assert_eq!(spellings(&index)["author"], "Author");
+}
+
+#[test]
 fn stays_equal_to_a_fresh_load_after_files_change() {
     let garden = sample();
     let mut index = garden.load();

@@ -168,6 +168,13 @@ pub struct IndexedDocument {
     /// How the document first spells each page name it writes, by [`reference_key`], without
     /// the slashes Logseq drops from its ends. A name with a space at either end is left out.
     pub page_spellings: BTreeMap<String, String>,
+    /// The keys of [`Self::page_spellings`] that the document writes in more than one
+    /// spelling, for which Logseq's parser keeps the spelling of the last block that names
+    /// the page.
+    pub respelled: BTreeSet<String>,
+    /// Each property key the document writes, in the form Logseq stores it, such as `due-date`
+    /// for `Due_Date::`.
+    pub property_names: BTreeSet<String>,
     /// Every `key:: value` line, in source order.
     pub properties: Vec<PropertyLine>,
     /// Every block that writes a valid id, in source order.
@@ -330,6 +337,8 @@ pub struct GardenIndex {
     /// The blocks that write each id, in the order Logseq reads them.
     block_ids: BTreeMap<String, BTreeSet<SiteKey>>,
     property_keys: BTreeMap<String, usize>,
+    /// The documents that write each property key, in the form Logseq stores it.
+    property_writers: BTreeMap<String, BTreeSet<PathBuf>>,
     property_values: BTreeMap<String, BTreeMap<String, usize>>,
 }
 
@@ -370,6 +379,7 @@ impl GardenIndex {
             block_links: BTreeMap::new(),
             block_ids: BTreeMap::new(),
             property_keys: BTreeMap::new(),
+            property_writers: BTreeMap::new(),
             property_values: BTreeMap::new(),
         }
     }
@@ -586,11 +596,18 @@ impl GardenIndex {
             )
         };
         let before = old.as_ref().map(identity);
-        let written_before = old.map(|document| document.page_spellings);
+        let written = |document: &IndexedDocument| {
+            (
+                document.page_spellings.clone(),
+                document.respelled.clone(),
+                document.property_names.clone(),
+            )
+        };
+        let written_before = old.as_ref().map(written);
         let inserted = text
             .filter(|text| !text.trim().is_empty())
             .map(|text| self.insert(path, text))
-            .map(|document| (identity(document), document.page_spellings.clone()));
+            .map(|document| (identity(document), written(document)));
         let (after, written_after) = inserted.unzip();
         if before != after {
             self.rebuild_names();
@@ -646,19 +663,34 @@ impl GardenIndex {
             .as_deref()
             .map(|title| page_aliases(&document, title))
             .unwrap_or_default();
-        let mut page_spellings = BTreeMap::new();
+        let mut page_spellings: BTreeMap<String, String> = BTreeMap::new();
+        let mut respelled = BTreeSet::new();
         for occurrence in &found.occurrences {
             if let Target::Page(written) = &occurrence.target {
                 let name = remove_boundary_slashes(written);
                 if !has_outer_space(name) {
-                    page_spellings
-                        .entry(reference_key(written))
-                        .or_insert_with(|| name.to_owned());
+                    let key = reference_key(written);
+                    match page_spellings.get(&key) {
+                        Some(first) if first != name => {
+                            respelled.insert(key);
+                        }
+                        Some(_) => {}
+                        None => {
+                            page_spellings.insert(key, name.to_owned());
+                        }
+                    }
                 }
             }
         }
+        let property_names = found
+            .properties
+            .iter()
+            .map(|line| crate::property_names::logseq_property_key(&line.key))
+            .collect();
         let indexed = IndexedDocument {
             page_spellings,
+            respelled,
+            property_names,
             lines: LineIndex::new(&document.source),
             planning_dates: planning_dates::dated_planning_dates(&document.source),
             empty: is_empty_page(&document),
@@ -732,6 +764,9 @@ impl GardenIndex {
                     self.block_ids.remove(&site.id);
                 }
             }
+        }
+        for name in &document.property_names {
+            mark(&mut self.property_writers, name.clone(), path, add);
         }
         for line in &document.properties {
             if add {
