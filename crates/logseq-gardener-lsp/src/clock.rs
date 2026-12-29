@@ -22,6 +22,22 @@ pub(crate) fn now() -> ClockTime {
         .unwrap_or_else(|| ClockTime::new(date, 0, 0, 0).expect("midnight is a time of day"))
 }
 
+/// How many seconds the local time is ahead of UTC, to the minute: `0` where the operating
+/// system gives no local time.
+pub(crate) fn utc_offset() -> i64 {
+    let seconds = |(date, hour, minute, second): (JournalDate, u8, u8, u8)| {
+        date.unix_days() * 86_400
+            + i64::from(hour) * 3_600
+            + i64::from(minute) * 60
+            + i64::from(second)
+    };
+    let Some(local) = local() else {
+        return 0;
+    };
+    let difference = seconds(local) - seconds(utc());
+    (difference as f64 / 60.0).round() as i64 * 60
+}
+
 /// The milliseconds since the Unix epoch, as JavaScript's `Date.now()` gives them, which
 /// Logseq writes into the name of a pasted file.
 pub(crate) fn unix_millis() -> u128 {
