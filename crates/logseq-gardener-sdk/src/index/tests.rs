@@ -2653,8 +2653,11 @@ fn a_query_or_namespace_in_code_is_no_query() {
     let path = Path::new("pages/notes.md");
     let today = JournalDate::new(2026, 1, 2).unwrap();
     let at = |text: &str, nth: usize| notes.match_indices(text).nth(nth).unwrap().0 + 3;
-    let mut matches =
-        |offset: usize| index.query_matches(&mut queries, path, offset, today).is_some();
+    let mut matches = |offset: usize| {
+        index
+            .query_matches(&mut queries, path, offset, today)
+            .is_some()
+    };
     assert!(!matches(at("{{query", 0)));
     assert!(!matches(at("#+BEGIN_QUERY", 0)));
     assert!(matches(at("{{query", 1)));
