@@ -2,13 +2,19 @@
 
 Each entry records what an agent ran into while building or trying `lsg`, newest first. Add yours at the top, in the pull request you are on, with the headings below. `mise run try:doctor` prints the latest entries.
 
+## 2026-12-28 A parity log written under target/ waited hours for a person
+
+- **Symptom:** The worker on Issue #1675 ran a parity baseline that wrote `target/parity-before.log` and `target/parity-export/`, then sat at a permission prompt for hours.
+- **Cause:** `target/` in a worktree is a symlink into Mr Boxington's shared build cache under `~/Library/Caches`, outside the folders the harness allows. Cargo writes there without asking, but a write the agent types itself asks a person. The repository's own parity, docs-site and LazyVim tasks also kept their output under `target/`, which taught agents to put their files beside it.
+- **Paved way:** Write logs, exports and scratch files in `.try/`, a plain folder in the worktree that Git ignores; the repository's tasks now write there too. Before a write you are unsure of, run `mise run try:doctor <path>`: it says whether the path resolves outside the worktree, and it warns about every top-level link that leads outside.
+- **Link:** [Issue #1722 · Workers stop on a permission prompt when they write under target/, a symlink outside the worktree](https://github.com/codekiln/logseq-gardener/issues/1722)
+
 ## 2026-12-28 An nvim:try --lua script that waited on timers passed without running
 
 - **Symptom:** `mise run nvim:try --garden <path> --lua check.lua` exited 0 and printed nothing. The script typed into a page with `vim.defer_fn` and checked blink.cmp's menu later, as `tests/nvim/completion_order.lua` does.
 - **Cause:** The task runs the script with `-c "lua dofile(…)"` followed by `-c "qa!"`. Neovim quits as soon as the script returns, before any timer fires, and exits 0, so the check never ran.
 - **Paved way:** Make a `--lua` script finish its work before it returns: wait with `vim.wait(timeout, condition)`, which runs timers and language-server replies while it waits, and fail with `assert` or `error`, which the task turns into exit 1. Ask the server through `client:request_sync` rather than reading the completion menu. Print what you checked to stderr, so a pass shows evidence.
 - **Link:** [PR #1674 · fix(lsp): spell a page without a file as Logseq keeps it](https://github.com/codekiln/logseq-gardener/pull/1674)
-||||||| f31d1ad5
 
 ## 2026-12-28 Typing in LazyVim lagged on a large graph while lsg lsp answered in a few milliseconds
 

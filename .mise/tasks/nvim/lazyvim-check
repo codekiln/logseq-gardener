@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #MISE description="Run lsg's Neovim plugin inside LazyVim, with its Markdown extra and a second spec that gives nvim-lspconfig an init, and check that lsg lsp attaches to a fixture page, that the garden keys exist and open today's journal, that the window folds with the server and that LazyVim will not format the page on save, that blink.cmp's Path source is off, that Tab indents a block with its children, that Marksman and markdownlint stay out of the Logseq graph, that no default key meets a LazyVim key, that blink.cmp lists completion items in the server's order after `[[`, `#[[`, `tags::` and `((`, that blink.cmp's menu after `:Lsg page ` lists the server's best name for the whole typed name first, that LazyVim's keymap picker finds the task key by \"todo\" and \"task\", and that `/todo` and `/t` list and write TODO, and that typing (( and a block's words in a small Logseq graph shows the block in blink.cmp's menu, writes a reference and the block's id, and that gd and <C-o> go to the block and back, and that a page opens with its collapsed block folded and folds it again after :checktime reads it again, and that with a Markdown file of words open beside today's journal, Enter after a word starts a new block and `[[` lists only the server's page names, and that gr lists each reference by its page name with the file's path in the preview's title and <leader>uR turns the names off, and that <leader>cf in the Logseq graph aligns a table with lsg lsp alone while conform keeps LazyVim's Markdown formatters outside it, and that LazyVim's dashboard in a garden shows the garden's start screen, whose keys open today's journal and pages, and that start_screen = \"journal\" opens today's journal at start"
 #USAGE flag "-h --help" help="Show task help"
-#USAGE flag "--profile-only" help="Build lsg and the LazyVim profile in target/lazyvim-check, then stop before the checks, as nvim:try does"
+#USAGE flag "--profile-only" help="Build lsg and the LazyVim profile in .try/lazyvim-check, then stop before the checks, as nvim:try does"
 set -euo pipefail
 
 root=$(git rev-parse --show-toplevel)
@@ -14,8 +14,8 @@ lazy_commit=85c7ff3711b730b4030d03144f6db6375044ae82
 cargo build --locked --release --bin lsg
 export PATH="$root/target/release:$PATH"
 
-# Plugins stay in target/ between runs, and CI caches the folder.
-state="$root/target/lazyvim-check"
+# Plugins stay in .try/lazyvim-check between runs, and CI caches the folder.
+state="$root/.try/lazyvim-check"
 mkdir -p "$state/config/nvim" "$state/data" "$state/cache" "$state/state"
 export XDG_CONFIG_HOME="$state/config" XDG_DATA_HOME="$state/data" XDG_CACHE_HOME="$state/cache" XDG_STATE_HOME="$state/state"
 
@@ -65,7 +65,7 @@ cp -R "$fixture" "$work/garden"
 
 # Delete lazy.nvim's cached copy of the plugin's lazy.lua, so the check reads lazy.lua from the
 # checkout. lazy.nvim keeps that copy in pkg-cache.lua after the checkout changes, and CI restores
-# target/lazyvim-check, pkg-cache.lua included, from its cache on each run.
+# .try/lazyvim-check, pkg-cache.lua included, from its cache on each run.
 rm -f "$state/state/nvim/lazy/pkg-cache.lua"
 # Install the plugins once, then run the check.
 nvim --headless "+Lazy! install" +qa >/dev/null 2>&1 || true

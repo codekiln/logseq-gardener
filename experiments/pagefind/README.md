@@ -11,7 +11,7 @@ This experiment indexes an `lsg` parity build with [Pagefind](https://github.com
    uv run --script experiments/pagefind/measure.py
    ```
 
-The script runs Pagefind 1.5.2 through `mise exec npm:pagefind@1.5.2`, so nothing is installed into the project. It writes the Pagefind files and `results.json` to `target/pagefind/` and leaves the parity build unchanged. Pass `--site <path>` to index another build, `--output <path>` to write elsewhere and `--profiles desktop` to skip the phone profile.
+The script runs Pagefind 1.5.2 through `mise exec npm:pagefind@1.5.2`, so nothing is installed into the project. It writes the Pagefind files and `results.json` to `.try/pagefind/` and leaves the parity build unchanged. Pass `--site <path>` to index another build, `--output <path>` to write elsewhere and `--profiles desktop` to skip the phone profile.
 
 ## What it measures
 
