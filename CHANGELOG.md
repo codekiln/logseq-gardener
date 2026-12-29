@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.223](https://github.com/codekiln/logseq-gardener/compare/v0.0.222...v0.0.223) - 2026-12-29
+
+- Fixed a page opening with its `collapsed:: true` blocks unfolded when you open a picker, such as `<Space>sk` or `\p`, while the page is still loading (#1803)
+- Fixed the Journals view (`\ja`) showing `>` before a nested block where a page shows LazyVim's indent guide `│` (#1793)
+
 ## [0.0.222](https://github.com/codekiln/logseq-gardener/compare/v0.0.221...v0.0.222) - 2026-12-29
 
 - Added `\F` to list the favorite pages from `:favorites` in `logseq/config.edn` and open one, with a first row that adds or removes the page you're on, as Logseq's Favorites and `mod+shift+f` do (#1795)
