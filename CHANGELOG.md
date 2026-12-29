@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.232](https://github.com/codekiln/logseq-gardener/compare/v0.0.231...v0.0.232) - 2026-12-29
+
+### Added
+
+- *(nvim)* add any file to assets/ with a link (#1417) (#1870)
+- *(query)* run advanced queries that use Datalog rules (#1835) (#1866)
+
 ## [0.0.231](https://github.com/codekiln/logseq-gardener/compare/v0.0.230...v0.0.231) - 2026-12-29
 
 - Added `<localleader>qe` and `:Lsg query edit` to edit a query's results in a buffer of their own, where `:w` saves each changed block to its page (#1850)
