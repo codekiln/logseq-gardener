@@ -81,6 +81,7 @@ fn the_server_advertises_the_block_id_command() {
             "lsg.favorites",
             "lsg.toggleFavorite",
             "lsg.queryTable",
+            "lsg.queryResults",
             "lsg.cardDecks",
             "lsg.deckCards",
             "lsg.scoreCard"

@@ -101,7 +101,7 @@ fn timestamp(properties: &[(String, String)], key: &str) -> Option<i64> {
 
 /// The block that holds the query at `start`, with its table properties. A query in a
 /// page's properties, before the first bullet, has no block.
-fn query_block(document: &IndexedDocument, start: usize) -> QueryTableBlock {
+pub(super) fn query_block(document: &IndexedDocument, start: usize) -> QueryTableBlock {
     let source = document.source();
     let outline = Outline::from_blocks(&document.document.parsed.blocks);
     let line_start = |offset: usize| {
@@ -151,6 +151,19 @@ impl GardenIndex {
         today: JournalDate,
         utc_offset: i64,
     ) -> Vec<QueryView> {
+        self.query_runs(queries, document, today, |run, index, graph| {
+            Some(self.query_view(run, document, index, graph, utc_offset))
+        })
+    }
+
+    /// Run each query of a document, in source order, and keep what `f` makes of each.
+    pub(super) fn query_runs<R>(
+        &self,
+        queries: &mut QueryIndex,
+        document: &IndexedDocument,
+        today: JournalDate,
+        mut f: impl FnMut(QueryRun, &ReferenceIndex<PageId>, &QueryGraph<'_, PageId>) -> Option<R>,
+    ) -> Vec<R> {
         let source = document.source();
         let mut starts: Vec<usize> = document
             .macros
@@ -186,8 +199,10 @@ impl GardenIndex {
                 .into_iter()
                 .filter_map(|start| {
                     let run = self.run_query_at(document, start, today, &mut evaluate)?;
-                    (run.range.start == start)
-                        .then(|| self.query_view(run, document, index, graph, utc_offset))
+                    if run.range.start != start {
+                        return None;
+                    }
+                    f(run, index, graph)
                 })
                 .collect()
         })
@@ -407,7 +422,7 @@ impl GardenIndex {
     }
 
     /// A page's title, or its file's name for a page with none.
-    fn page_title_of(&self, path: &std::path::Path) -> String {
+    pub(super) fn page_title_of(&self, path: &std::path::Path) -> String {
         self.documents
             .get(path)
             .and_then(|document| document.title.clone())
@@ -418,10 +433,14 @@ impl GardenIndex {
             })
     }
 
-    /// The matching blocks, with the blocks above them and the children Logseq shows. When
-    /// `grouped`, they show under the title of their page, journals newest first as in
-    /// Logseq; Logseq leaves the other pages in no set order, and `lsg` sorts them by title.
-    fn block_lines(&self, found: Vec<Reference>, grouped: bool, lines: &mut Vec<QueryLine>) {
+    /// The matching blocks' starts by page, in the order Logseq shows them. When `grouped`,
+    /// each page's blocks come together, journals newest first as in Logseq; Logseq leaves
+    /// the other pages in no set order, and `lsg` sorts them by title.
+    pub(super) fn result_groups(
+        &self,
+        found: Vec<Reference>,
+        grouped: bool,
+    ) -> Vec<(PathBuf, Vec<usize>)> {
         let mut groups: Vec<(PathBuf, Vec<usize>)> = Vec::new();
         for reference in found {
             match groups.iter_mut().find(|(path, _)| *path == reference.path) {
@@ -444,7 +463,13 @@ impl GardenIndex {
                 }
             });
         }
-        for (path, starts) in groups {
+        groups
+    }
+
+    /// The matching blocks, with the blocks above them and the children Logseq shows, in
+    /// the order of [`Self::result_groups`].
+    fn block_lines(&self, found: Vec<Reference>, grouped: bool, lines: &mut Vec<QueryLine>) {
+        for (path, starts) in self.result_groups(found, grouped) {
             if lines.len() > EMBED_LINES {
                 return;
             }

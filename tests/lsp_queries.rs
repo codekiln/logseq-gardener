@@ -805,3 +805,88 @@ fn a_query_that_ends_with_table_shows_a_table_without_a_property() {
     );
     assert_eq!(client.shutdown().code(), Some(0));
 }
+
+/// Run `lsg.queryResults` on the query that `needle` starts in the queries page.
+fn results(client: &mut Client, garden: &Garden, needle: &str) -> Value {
+    let text = garden.read(QUERIES);
+    client.request(
+        "workspace/executeCommand",
+        json!({"command": "lsg.queryResults", "arguments": [{
+            "textDocument": {"uri": garden.uri(QUERIES)},
+            "position": client::position_of(&text, needle, 0, client.utf8),
+        }]}),
+    )
+}
+
+#[test]
+fn query_results_give_each_block_with_its_children_as_its_page_holds_them() {
+    let garden = Garden::copy();
+    garden.write(
+        QUERIES,
+        "- {{query (task WAIT)}}\n- Project X\n\t- WAIT a\n\t  note:: kept\n\t\t- a child\n\t\t\t- WAIT nested\n\t- WAIT b\n- WAIT c\n",
+    );
+    let mut client = Client::start(&garden, Options::default());
+    let answer = results(&mut client, &garden, "{{query");
+    assert_eq!(answer["title"], "Live query");
+    let blocks: Vec<(String, Value, u64, Value)> = answer["blocks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|block| {
+            (
+                relative(&garden, block),
+                block["breadcrumb"].clone(),
+                block["start"].as_u64().unwrap(),
+                block["lines"].clone(),
+            )
+        })
+        .collect();
+    // In the order Logseq shows them: the top-level results first. `WAIT nested` shows inside
+    // `WAIT a`, so it is not a block of its own.
+    assert_eq!(
+        blocks,
+        [
+            (
+                "pages/Queries.md".to_owned(),
+                json!([]),
+                7,
+                json!(["- WAIT c"])
+            ),
+            (
+                "pages/Queries.md".to_owned(),
+                json!(["Project X"]),
+                2,
+                json!([
+                    "\t- WAIT a",
+                    "\t  note:: kept",
+                    "\t\t- a child",
+                    "\t\t\t- WAIT nested"
+                ])
+            ),
+            (
+                "pages/Queries.md".to_owned(),
+                json!(["Project X"]),
+                6,
+                json!(["\t- WAIT b"])
+            ),
+        ]
+    );
+    assert_eq!(answer["blocks"][0]["page"], "Queries");
+    assert_eq!(client.shutdown().code(), Some(0));
+}
+
+#[test]
+fn query_results_refuse_a_query_for_pages() {
+    let garden = Garden::copy();
+    garden.write(QUERIES, "- {{query (page-property type [[Category]])}}\n");
+    let mut client = Client::start(&garden, Options::default());
+    let answer = results(&mut client, &garden, "{{query");
+    assert!(
+        answer["refusal"]
+            .as_str()
+            .unwrap()
+            .contains("matches pages"),
+        "{answer}"
+    );
+    assert_eq!(client.shutdown().code(), Some(0));
+}
