@@ -3,10 +3,13 @@
 //! - loading the garden's index, which `lsg lsp` does once at start;
 //! - replacing one page's text in the index, which `lsg lsp` does on every `didChange`;
 //! - preparing the whole site, which `lsg preview` does after every save today;
-//! - rendering one page of a prepared site with `lsg`'s real renderer.
+//! - rendering one page of a prepared site with `lsg`'s real renderer;
+//! - rendering one page of a prepared site from new text with `PreviewSite::render_text`, as a
+//!   live view would after each keystroke, and checking it against a fresh preparation.
 //!
 //! Usage: `measure <garden> <page> [<page>…]`, each page relative to the garden root.
-//! Prints one JSON object.
+//! Prints one JSON object. The check writes each edited page into the garden and puts the
+//! file back afterwards, so run it on a copy.
 
 use std::path::{Path, PathBuf};
 use std::time::Instant;
@@ -25,6 +28,20 @@ fn summary(mut samples: Vec<f64>) -> serde_json::Value {
     samples.sort_by(f64::total_cmp);
     let at = |q: f64| samples[((samples.len() - 1) as f64 * q).round() as usize];
     json!({"n": samples.len(), "median_ms": at(0.5), "p95_ms": at(0.95), "max_ms": at(1.0)})
+}
+
+/// The page's text with one letter typed at the end of its last line that holds no property,
+/// as the prototype's keystroke test typed.
+fn typed(text: &str) -> String {
+    let mut lines: Vec<String> = text.lines().map(str::to_owned).collect();
+    if let Some(line) = lines
+        .iter_mut()
+        .rev()
+        .find(|line| !line.contains("::") && !line.trim().is_empty())
+    {
+        line.push('x');
+    }
+    lines.join("\n") + "\n"
 }
 
 fn main() {
@@ -84,6 +101,10 @@ fn main() {
     let started = Instant::now();
     let mut prepare_ms = 0.0;
     let mut renders = Vec::new();
+    let mut text_renders = Vec::new();
+    // Each page as `render_text` drew it with one letter typed, to compare with a fresh
+    // preparation of the edited file.
+    let mut fast_pages: Vec<(PathBuf, String, Option<Vec<u8>>)> = Vec::new();
     preview_site(
         &root,
         settings.filename_format,
@@ -91,6 +112,36 @@ fn main() {
         &options,
         &mut |site| {
             prepare_ms = ms(started);
+            for page in &pages {
+                let Some(route) = site.route(Path::new(page)).map(str::to_owned) else {
+                    continue;
+                };
+                let text = std::fs::read_to_string(root.join(page)).expect("page text");
+                let edited = typed(&text);
+                let unchanged = site.render_text(page, &text).ok() == site.get(&route);
+                let mut samples = Vec::new();
+                let mut refused = None;
+                for i in 0..40 {
+                    let next = if i % 2 == 0 { &edited } else { &text };
+                    let started = Instant::now();
+                    let answer = site.render_text(page, next);
+                    samples.push(ms(started));
+                    if let Err(reason) = answer {
+                        refused = Some(reason.to_string());
+                    }
+                }
+                fast_pages.push((
+                    page.clone(),
+                    edited.clone(),
+                    site.render_text(page, &edited).ok(),
+                ));
+                text_renders.push(json!({
+                    "page": page,
+                    "same_as_prepared_without_edit": unchanged,
+                    "prepare_again": refused,
+                    "render_text": summary(samples),
+                }));
+            }
             for page in &pages {
                 let Some(route) = site.route(Path::new(page)).map(str::to_owned) else {
                     renders.push(json!({"page": page, "error": "no route"}));
@@ -115,6 +166,27 @@ fn main() {
     )
     .expect("prepare the site");
 
+    // Prepare the garden again with each edited page in its file, and compare.
+    for ((page, edited, fast), report) in fast_pages.into_iter().zip(&mut text_renders) {
+        let path = root.join(&page);
+        let original = std::fs::read_to_string(&path).expect("page text");
+        std::fs::write(&path, &edited).expect("write the edited page");
+        let mut fresh = None;
+        let prepared = preview_site(
+            &root,
+            settings.filename_format,
+            &selection,
+            &options,
+            &mut |site| {
+                let route = site.route(&page).map(str::to_owned);
+                fresh = route.and_then(|route| site.get(&route));
+            },
+        );
+        std::fs::write(&path, original).expect("put the page back");
+        prepared.expect("prepare the edited garden");
+        report["same_as_fresh_preparation"] = json!(fast.is_some() && fast == fresh);
+    }
+
     println!(
         "{}",
         serde_json::to_string_pretty(&json!({
@@ -123,6 +195,7 @@ fn main() {
             "set_buffer": set_buffer,
             "site_prepare_ms": prepare_ms,
             "page_render": renders,
+            "page_render_from_text": text_renders,
         }))
         .expect("json")
     );

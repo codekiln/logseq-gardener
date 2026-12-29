@@ -6,7 +6,7 @@ This throwaway prototype shows a page of a garden in a browser and keeps it in s
 
 - `src/main.rs`: Neovim starts this program in place of `lsg lsp`. It starts `lsg lsp`, passes every message through, keeps each open buffer's text, and serves the buffer Neovim changed last to a browser. A browser edit goes back to Neovim as `workspace/applyEdit`.
 - `src/page.html`: the browser page. Click a block to edit its Markdown; Enter sends it, Escape cancels.
-- `src/bin/measure.rs`: times `lsg`'s real index and renderer on a garden.
+- `src/bin/measure.rs`: times `lsg`'s real index and renderer on a garden, including rendering a page from new text, which it checks against a fresh preparation of the edited file. The check writes each edited page into the garden and puts it back, so give it a copy.
 - `edit.lua`: a headless Neovim that opens a page, starts the prototype and types into the page, logging when.
 - `stats.py`: joins the logs into the timings for edits made in Neovim. The timings for a browser edit come from the `web_edit`, `applied` and `outside_change` events in `proxy.jsonl` and `nvim.jsonl`.
 
