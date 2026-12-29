@@ -30,7 +30,7 @@ local function draw()
 end
 
 local screen = draw()
-for _, text in ipairs({ "Logseq graph garden", "Today's journal", "All pages", "Review flashcards", "The LazyVim Logseq book", "Recipes", "journals/2026_01_02", "Find File" }) do
+for _, text in ipairs({ "Logseq graph garden", "Today's journal", "All pages", "Review flashcards", "The LazyVim Logseq book", "Recipes", "2026-01-02", "Find File" }) do
   if not screen:find(text, 1, true) then
     fail("the dashboard in the garden lacks " .. text .. ":\n" .. screen)
   end
