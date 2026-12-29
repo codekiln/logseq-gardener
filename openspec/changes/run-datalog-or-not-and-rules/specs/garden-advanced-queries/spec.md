@@ -1,0 +1,159 @@
+## MODIFIED Requirements
+
+### Requirement: Read a Datalog subset over pages
+
+The SDK SHALL read a `:query` of the form `[:find (pull ?x [*]) :in $ ?a … % :where …]`, where `:in` is optional and names the `$` source, then one variable for each of the map's `:inputs`, and `%` at most once for a value that holds rules. Its clauses SHALL be data patterns `[?e :attribute]` or `[?e :attribute v]`, where `v` is a variable, a literal or the wildcard `_`; binding clauses `[(get ?m :key) ?out]` and `[(str a) ?out]`; predicate clauses `[(contains? a b)]`, `[(= a b)]`, `[(not= a b)]`, `[(< a b)]`, `[(> a b)]`, `[(<= a b)]`, `[(>= a b)]`, `[(get ?m :key)]`, `[(missing? $ ?e :attribute)]`, `[(clojure.string/includes? a b)]`, `[(clojure.string/starts-with? a b)]` and `[(clojure.string/ends-with? a b)]` over bound variables and literals, a literal set such as `#{"NOW" "DOING"}` included; the combining clauses `(and …)`, `(or …)`, `(or-join [?a …] …)`, `(not …)` and `(not-join [?a …] …)`; and rule calls `(name a …)`. The attributes SHALL be the page attributes `:block/name`, `:block/original-name`, `:block/journal?` and `:block/journal-day`; the block attributes `:block/marker`, `:block/priority`, `:block/content`, `:block/page`, `:block/refs` and `:block/path-refs`; and `:block/properties`, which belongs to a page unless the same variable has a block attribute or a `missing?` test on `:block/name` or `:block/original-name`. A clause that reads an unbound variable, a `not` none of whose variables is bound before it, and a `not-join` whose join variables are not all bound before it SHALL be parse errors. Any other attribute, clause, `:find` shape, `:with`, a call to a rule the query has not been given, or a rule that calls itself, directly or through another rule, SHALL be an unsupported-form error naming the form and its byte offset.
+
+#### Scenario: Gitpa-form query
+- **WHEN** the SDK reads a query with the clauses `[?p :block/name]`, `[?p :block/properties ?props]`, `[(get ?props :kind) ?kinds]`, `[(contains? ?kinds "Kind/A")]`, `[(get ?props :public) ?public]` and `[(= ?public true)]`
+- **THEN** it returns a runnable query over pages
+
+#### Scenario: Unbound variable
+- **WHEN** the SDK reads a query whose first clause is `[(get ?props :kind) ?kinds]`
+- **THEN** it returns a parse error naming `?props`
+
+#### Scenario: Block attribute
+- **WHEN** the SDK reads a query with the clause `[?b :block/marker ?m]`
+- **THEN** it returns a runnable query over blocks
+
+#### Scenario: Logseq's NOW template
+- **WHEN** the SDK reads the NOW query that Logseq 0.10.15 writes into a new graph's `config.edn`, with `:in $ ?start ?today` and the clauses `[?h :block/marker ?marker]`, `[(contains? #{"NOW" "DOING"} ?marker)]`, `[?h :block/page ?p]`, `[?p :block/journal? true]`, `[?p :block/journal-day ?d]`, `[(>= ?d ?start)]` and `[(<= ?d ?today)]`
+- **THEN** it returns a runnable query over blocks with two inputs
+
+#### Scenario: A form outside the subset
+- **WHEN** the SDK reads a query with the clause `[?b :block/scheduled ?d]`
+- **THEN** it returns an unsupported-form error naming `:block/scheduled`
+
+#### Scenario: A rule the query was not given
+- **WHEN** the SDK reads a query that calls `(starts-with ?b "https://")` and the map has no `:rules`
+- **THEN** it returns an unsupported-form error naming `starts-with`
+
+#### Scenario: A rule that calls itself
+- **WHEN** the map's `:rules` defines `(ancestor ?a ?b)` with a body that calls `(ancestor ?c ?b)`, and the query calls `ancestor`
+- **THEN** it returns an unsupported-form error naming `ancestor`
+
+#### Scenario: A not with nothing bound
+- **WHEN** the SDK reads a query whose first clause is `(not [?b :block/marker "DONE"])`
+- **THEN** it returns a parse error naming `not`
+
+
+### Requirement: Run a Datalog query over blocks
+
+Logseq 0.10.15 runs an advanced query's `:query` over its database, resolves each of the map's `:inputs` first ([`query_react.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/db/query_react.cljs#L19-L30), [`db.cljs`](https://github.com/logseq/logseq/blob/0.10.15/deps/graph-parser/src/logseq/graph_parser/util/db.cljs#L75-L160)), removes the query's own block, gives each block its page as `:db/id`, `:block/name`, `:block/original-name` and `:block/journal-day`, runs the `:result-transform`, and then, unless the map sets `:remove-block-children? false`, leaves out a block whose parent is in the result ([`result.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/query/result.cljs#L57-L80), [`model.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/db/model.cljs)). It lists the blocks under the query ([`query.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/query.cljs#L146-L163)).
+
+The SDK SHALL run a Datalog query in the subset over the pages and blocks of the selected visible documents the same way, with these values:
+
+- `:block/journal?` SHALL be `true` for a journal page and `false` for any other page; `:block/journal-day` SHALL be a journal's date as the number `yyyyMMdd`.
+- `:block/marker` SHALL be a block's task marker in upper case and `:block/priority` its priority letter, each absent when the block has none. `:block/content` SHALL be the block's own text after its bullet. `:block/page` SHALL be the block's page. `:block/refs` SHALL be the pages the block names and `:block/path-refs` those of the block and its ancestors, with its page, as the simple query evaluator reads them. `:block/properties` SHALL be the block's properties, typed as a page's are, and absent when it has none.
+- Each input SHALL resolve as Logseq resolves it: `:today`, `:yesterday` and `:tomorrow` to a `yyyyMMdd` number; `:+Nd`, `:-Nd`, `:+Nw`, `:-Nm`, `:+Ny` and the like, and the older `:Nd`, `:Nd-before` and `:Nd-after`, to the date that far from today, months clamped to the month's last day; `:query-page` to the lower-case name of the query's page; `:current-page` to the lower-case name of the query's page, or of today's journal for a query with no page. A string that is a page reference, such as `"[[Work]]"`, SHALL resolve to the page's lower-case name, `"work"`. Any other string, number or boolean SHALL pass through, and a keyword Logseq does not resolve SHALL stay a keyword. An input Logseq resolves to a time in milliseconds, `:current-block` or `:parent-block` SHALL be an unsupported-form error naming it. The value that `%` names, from `:inputs` or `:rules`, SHALL hold rules and SHALL not resolve as an input.
+- Before the transform, blocks SHALL come in path order and then source order, and pages in lower-case page-name order. Each block SHALL reach the transform as a map of `:db/id`, `:block/content`, `:block/page` and, when present, `:block/marker`, `:block/priority` and `:block/properties`.
+
+The SDK SHALL answer with the blocks or pages left after these steps, in the transform's order, and SHALL drop a transform result that is no block of the garden. The publisher SHALL keep running Datalog only over pages: a query over blocks SHALL fail with a message that names the first block attribute it reads.
+
+The page cases of the Logseq parity rule apply only to `:block/page`, `:block/refs` and `:block/path-refs`. `:block/page` is always a page with a file, since only a file holds blocks. `:block/refs` and `:block/path-refs` name pages as the simple query evaluator resolves them, whose requirements cover the page cases. A journal without a file has no blocks, so no block query finds it.
+
+#### Scenario: Tasks in progress
+- **WHEN** the query is `[:find (pull ?b [*]) :where [?b :block/marker "DOING"]]` and `pages/Work.md` holds `- DOING Review` and `- TODO Later`
+- **THEN** the result is the block `DOING Review`
+
+#### Scenario: Relative-date inputs
+- **WHEN** today is 2026-12-28, the query is Logseq's NOW template with `:inputs [:14d :today]`, and `journals/2026_12_14.md` holds `- NOW Old enough` and `journals/2026_12_13.md` holds `- NOW Too old`
+- **THEN** the result holds `NOW Old enough` and leaves out `NOW Too old`
+
+#### Scenario: A transform sorts the blocks
+- **WHEN** the map's `:result-transform` is `(fn [result] (sort-by (fn [h] (get h :block/priority "Z")) result))` and the blocks are `NOW [#B] b` and then `NOW [#A] a`
+- **THEN** the result is `NOW [#A] a` and then `NOW [#B] b`
+
+#### Scenario: A block's page
+- **WHEN** the query joins `[?b :block/page ?p]` and `[?p :block/name "work"]`
+- **THEN** the result holds only blocks on the page titled `Work`
+
+#### Scenario: A child of a listed block
+- **WHEN** `- TODO Parent` holds the child `- TODO Child` and the query matches both
+- **THEN** the result holds `TODO Parent` only, and holds both when the map sets `:remove-block-children? false`
+
+#### Scenario: The query's own block
+- **WHEN** the query block itself starts with `TODO` and the query matches TODO blocks
+- **THEN** the result leaves out the query's own block
+
+#### Scenario: A page reference as an input
+- **WHEN** the map's `:inputs` is `["[[Work]]"]` and the query compares `?name` to the input
+- **THEN** the input is the string `"work"`, so it matches the page named `Work`
+
+#### Scenario: A keyword Logseq has no rule for
+- **WHEN** the map's `:inputs` is `[:today-foo]`
+- **THEN** the input stays the keyword `:today-foo`
+
+#### Scenario: An input lsg can't resolve
+- **WHEN** the map's `:inputs` is `[:right-now-ms]`
+- **THEN** the query fails with an unsupported-form error naming `:right-now-ms`
+
+#### Scenario: The publisher meets a query over blocks
+- **WHEN** a published page holds a query that reads `:block/marker`
+- **THEN** the publisher's `Query failed:` line names `:block/marker`
+
+## ADDED Requirements
+
+### Requirement: Run or, not and rules as Datascript does
+
+Logseq 0.10.15 runs an advanced query with Datascript, which reads `and`, `or`, `or-join`, `not`, `not-join` and rules. Logseq passes the map's `:rules` as the last input, after the resolved `:inputs`, and, when the `:where` names one of its built-in query rules, adds that rule's definition: to the `:inputs` value `%` names when it is a vector, and otherwise to `:rules`, adding `%` to the end of `:in`, or `:in $ %` when there is no `:in` ([`query_react.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/db/query_react.cljs#L94-L106), [`query_custom.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/db/query_custom.cljs#L25-L57)). The built-in rules are `page-property`, `has-page-property`, `task`, `priority`, `page-tags`, `all-page-tags`, `between`, `has-property`, `block-content`, `page`, `namespace`, `property` and `page-ref` ([`rules.cljc`](https://github.com/logseq/logseq/blob/0.10.15/deps/db/src/logseq/db/rules.cljc#L68-L159)).
+
+The SDK SHALL take a query's rules the same way: the map's `:rules` joins the inputs after the `:inputs` values, `%` in `:in` names the input that holds the rules, and a built-in rule's name anywhere in the `:where` adds Logseq's definition of it. A query that has `:rules` but names no `%` and calls no built-in rule SHALL be a parse error, as Datascript rejects an input `:in` does not name. A built-in rule whose body reads an attribute outside the subset, such as `page-tags` with `:block/tags`, SHALL be an unsupported-form error naming that attribute when the query calls it.
+
+The SDK SHALL run the clauses as Datascript does:
+
+- `(and c …)` SHALL hold when every clause holds; it SHALL appear only inside `or` and `or-join`.
+- `(or c …)` SHALL keep each binding once for each branch that holds for it, with the variables each branch binds.
+- `(or-join [?a …] c …)` SHALL do the same with only the named variables shared with the query; the branches' other variables SHALL be their own.
+- `(not c …)` SHALL drop a binding for which every clause inside holds; `(not-join [?a …] c …)` SHALL do the same with only the named variables shared.
+- A rule call SHALL hold when any of the rule's definitions of that name and arity holds, with each head variable taking the call's argument, a variable or a literal, and the definition's other variables its own.
+- `[(missing? $ ?e :attribute)]` SHALL hold when the entity has no value for the attribute. `[(get ?m :key)]` SHALL hold when the map has a value for the key other than `nil` and `false`. The `clojure.string` tests SHALL compare strings as written, case included, and SHALL hold for no other value. `[(str a) ?out]` SHALL bind the text of a value as ClojureScript's `str` writes it.
+- `contains?` in a clause SHALL be false for a string, a number or a boolean, as ClojureScript's is, where the `:result-transform` language throws.
+
+Each clause SHALL charge the meter once per binding it reads, so a query whose rules multiply bindings stops at the step limit.
+
+The rules name pages only through `:block/page`, `:block/refs`, `:block/path-refs` and `:block/name`, so the page cases of the Logseq parity rule apply through those attributes, which the requirement on running a query over blocks covers.
+
+#### Scenario: Tasks that are not done
+- **WHEN** the query is `[:find (pull ?b [*]) :where [?b :block/marker ?m] (not [(contains? #{"DONE" "CANCELED"} ?m)])]` and `pages/Work.md` holds `- TODO Write`, `- DONE Paid` and `- CANCELED Trip`
+- **THEN** the result is the block `TODO Write`
+
+#### Scenario: Either of two markers
+- **WHEN** the query is `[:find (pull ?b [*]) :where (or [?b :block/marker "TODO"] [?b :block/marker "DOING"])]` and `pages/Work.md` holds `- TODO Write`, `- DOING Review` and `- LATER Read`
+- **THEN** the result is `TODO Write` and `DOING Review`
+
+#### Scenario: Or-join with a branch of its own
+- **WHEN** the query is `[:find (pull ?b [*]) :where [?b :block/content] (or-join [?b] [?b :block/marker "NOW"] (and [?b :block/refs ?p] [?p :block/name "work"]))]` and the garden holds `- NOW Draft` and `- Plan [[Work]]`
+- **THEN** the result is `NOW Draft` and `Plan [[Work]]`
+
+#### Scenario: A not-join on a page's blocks
+- **WHEN** the query is `[:find (pull ?p [*]) :where [?p :block/name] (not-join [?p] [?b :block/page ?p] [?b :block/marker "TODO"])]` and `pages/Work.md` holds `- TODO Write` and `pages/Home.md` holds `- Notes`
+- **THEN** the result holds `Home` and leaves out `Work`
+
+#### Scenario: Rules from :rules
+- **WHEN** the map's `:query` is `[:find (pull ?b [*]) :in $ % :where (starts-with ?b "https://")]`, its `:rules` is `[[(starts-with ?b ?substr) [?b :block/content ?content] [(clojure.string/starts-with? ?content ?substr)]]]`, and the garden holds `- https://example.com` and `- see https://example.com`
+- **THEN** the result is `https://example.com`
+
+#### Scenario: Rules as an input
+- **WHEN** the map's `:query` is `[:find (pull ?b [*]) :in $ ?query % :where (block-content ?b ?query) (not-task ?b)]`, its `:inputs` is `["TODO" [[(not-task ?b) (not [?b :block/marker _])]]]`, and the garden holds `- TODO Write` and `- Rename TODO lists`
+- **THEN** the result is `Rename TODO lists`
+
+#### Scenario: Logseq's built-in rules
+- **WHEN** today is 2026-12-28, the query is `[:find (pull ?b [*]) :in $ ?start ?today :where (task ?b #{"NOW" "DOING"}) (between ?b ?start ?today)]` with `:inputs [:-2w :today]`, and `journals/2026_12_20.md` holds `- NOW Draft` and `- TODO Later`
+- **THEN** the result is `NOW Draft`
+
+#### Scenario: A block property through the built-in rule
+- **WHEN** the query is `[:find (pull ?b [*]) :where (property ?b :type "programming_lang")]` and `pages/Langs.md` holds a block `- Rust` with `type:: programming_lang` and a block `- Notes` with `type:: notes`
+- **THEN** the result is the block `Rust`
+
+#### Scenario: A page property through the built-in rule
+- **WHEN** the query is `[:find (pull ?p [*]) :where (page-property ?p :type "book")]` and `pages/Dune.md` starts with `type:: [[book]]`
+- **THEN** the result is the page `Dune`
+
+#### Scenario: A built-in rule outside the subset
+- **WHEN** the query calls `(page-tags ?p #{"book"})`
+- **THEN** the query fails with an unsupported-form error naming `:block/tags`
+
+#### Scenario: :rules with nowhere to go
+- **WHEN** the map has `:rules` and its `:query` is `[:find (pull ?b [*]) :where [?b :block/marker "TODO"]]`
+- **THEN** the SDK returns a parse error saying `:in` names no `%`
