@@ -9,7 +9,7 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::PathBuf;
 
 use super::embeds::page_properties_lines;
-use super::hover::{hidden_lines, numbered_block_lines, shown_children};
+use super::hover::{hidden_lines, numbered_block_lines};
 use super::{EMBED_LINES, GardenIndex, IndexedDocument, Reference};
 use crate::outline::Outline;
 
@@ -49,6 +49,7 @@ pub struct ReferenceLine {
 
 /// A page's outline and the lines Logseq hides, read once for every reference in it.
 struct Page<'a> {
+    rank: usize,
     document: &'a IndexedDocument,
     outline: Outline,
     hidden: BTreeSet<usize>,
@@ -71,15 +72,13 @@ impl GardenIndex {
             let page = pages.entry(&reference.path).or_insert_with(|| {
                 order.push(&reference.path);
                 Page {
+                    rank: order.len() - 1,
                     document,
                     outline: Outline::from_blocks(&document.document.parsed.blocks),
                     hidden: hidden_lines(document),
                 }
             });
-            let rank = order
-                .iter()
-                .position(|path| *path == &reference.path)
-                .expect("pushed above");
+            let rank = page.rank;
             // The innermost block holds the reference: the last bullet that starts before it.
             // A name before the first bullet sits in the page's properties.
             let position = page.outline.blocks.iter().rposition(|block| {
@@ -106,7 +105,13 @@ impl GardenIndex {
             .into_iter()
             .map(|(rank, _, start, position, reference)| {
                 let page = &pages[order[rank]];
-                reference_block(page, position, start, reference)
+                reference_block(
+                    page,
+                    position,
+                    start,
+                    reference,
+                    self.settings.reference_open_depth,
+                )
             })
             .collect()
     }
@@ -118,19 +123,24 @@ fn reference_block(
     position: Option<usize>,
     start: usize,
     reference: &Reference,
+    open_depth: i64,
 ) -> ReferenceBlock {
     let Page {
         document,
         outline,
         hidden,
+        ..
     } = page;
     let mut lines = Vec::new();
     let mut breadcrumb = Vec::new();
     let mut more_ancestors = false;
     match position {
         None => {
-            let properties = page_properties_lines(document, outline, hidden);
-            push_block(&mut lines, 0, properties);
+            push_block(
+                &mut lines,
+                0,
+                first_block_lines(document, outline, hidden, reference),
+            );
         }
         Some(position) => {
             let ancestors: Vec<usize> = outline.ancestors(position).collect();
@@ -155,7 +165,7 @@ fn reference_block(
                 numbered
             };
             push_block(&mut lines, 0, numbered);
-            for (depth, child) in shown_children(outline, position) {
+            for (depth, child) in open_children(outline, position, open_depth) {
                 if lines.len() > EMBED_LINES {
                     break;
                 }
@@ -198,4 +208,71 @@ fn push_block(lines: &mut Vec<ReferenceLine>, depth: usize, numbered: Vec<(usize
             more: false,
         });
     }
+}
+
+/// The lines before a page's first bullet, which Logseq shows as the page's first block: its
+/// page properties without the hidden ones, or else its text. Never empty, so the reference
+/// always shows a line.
+fn first_block_lines(
+    document: &IndexedDocument,
+    outline: &Outline,
+    hidden: &BTreeSet<usize>,
+    reference: &Reference,
+) -> Vec<(usize, String)> {
+    let mut lines = page_properties_lines(document, outline, hidden);
+    if lines.is_empty() {
+        let end = outline
+            .blocks
+            .first()
+            .and_then(|block| block.start)
+            .map_or_else(
+                || document.lines.line_count(),
+                |start| document.lines.position(start).line,
+            );
+        lines = (0..end)
+            .filter(|line| !hidden.contains(line))
+            .filter_map(|line| {
+                let (start, end) = document.lines.line_range(line, document.source());
+                let text = document.source()[start..end].trim();
+                (!text.is_empty()).then(|| (line, text.to_owned()))
+            })
+            .collect();
+    }
+    if lines.is_empty() {
+        lines.push((
+            document.lines.position(reference.range.start).line,
+            String::new(),
+        ));
+    }
+    lines
+}
+
+/// The children Logseq shows under a referencing block, each with its depth below the block.
+/// Logseq starts a block collapsed in a linked reference when it says `collapsed:: true`, or
+/// when it has children and sits at `open_depth` or deeper in its page
+/// ([`block-default-collapsed?`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L3808-L3820)).
+fn open_children(outline: &Outline, position: usize, open_depth: i64) -> Vec<(usize, usize)> {
+    let starts_collapsed = |index: usize| {
+        let block = &outline.blocks[index];
+        block.collapsed
+            || (block.has_children && i64::try_from(block.depth).unwrap_or(i64::MAX) >= open_depth)
+    };
+    let base = outline.blocks[position].depth;
+    let mut shown = Vec::new();
+    if starts_collapsed(position) {
+        return shown;
+    }
+    // The depth below which a collapsed block hides what follows.
+    let mut hidden_below: Option<usize> = None;
+    for (index, block) in outline.blocks.iter().enumerate().skip(position + 1) {
+        if block.depth <= base {
+            break;
+        }
+        if hidden_below.is_some_and(|depth| block.depth > depth) {
+            continue;
+        }
+        shown.push((block.depth - base - 1, index));
+        hidden_below = starts_collapsed(index).then_some(block.depth);
+    }
+    shown
 }

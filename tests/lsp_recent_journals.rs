@@ -24,7 +24,7 @@ fn the_view_starts_with_today_and_shows_each_journal_with_its_references() {
     garden.write(DAY_BEFORE, "- Wrote the plan\n");
     garden.write(
         PLAN,
-        "- Trip\n\t- Started on [[Jan 2nd, 2030]] #[[Jan 2nd, 2030]]\n\t\t- Packed\n",
+        "- Trip\n\t- Started on [[Jan 2nd, 2030]] #[[Jan 2nd, 2030]]\n",
     );
     let mut client = Client::start(&garden, Options::default());
     let answer = recent(&mut client, json!([{"date": "2030-01-03", "take": 2}])).unwrap();
@@ -63,7 +63,6 @@ fn the_view_starts_with_today_and_shows_each_journal_with_its_references() {
                             "text": "Started on [[Jan 2nd, 2030]] #[[Jan 2nd, 2030]]",
                             "more": false,
                         },
-                        {"line": 2, "depth": 1, "bullet": true, "text": "Packed", "more": false},
                     ],
                 }],
             },

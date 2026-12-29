@@ -2680,8 +2680,9 @@ fn a_journals_linked_references_show_each_whole_block_under_its_breadcrumb() {
         ),
         (
             "journals/2026_12_20.md",
-            "- Plan for [[Dec 28th, 2026]]\n\t- Pack\n",
+            "- Plan for [[Dec 28th, 2026]]\n\t- Pack\n\t\t- Socks\n",
         ),
+        ("pages/Note.md", "Met on [[Dec 28th, 2026]]\n\n- notes\n"),
         (
             "journals/2026_12_27.md",
             "- Deep\n\t- A\n\t\t- B\n\t\t\t- C\n\t\t\t\t- D [[Dec 28th, 2026]]\n",
@@ -2697,7 +2698,9 @@ fn a_journals_linked_references_show_each_whole_block_under_its_breadcrumb() {
     };
     // Journals come first, newest first; within a page the top-level blocks come first; a
     // block that names the day twice shows once; a collapsed block hides its children; the
-    // `id::` and `collapsed::` lines are hidden, as Logseq hides them.
+    // `id::` and `collapsed::` lines are hidden, as Logseq hides them; a block at the second
+    // level or deeper that has children starts collapsed, as `:ref/default-open-blocks-level`
+    // sets by default; text before the first bullet shows as the page's first block.
     assert_eq!(
         reference_blocks(&garden.load(), "2026-12-28"),
         vec![
@@ -2720,6 +2723,12 @@ fn a_journals_linked_references_show_each_whole_block_under_its_breadcrumb() {
                 &["- date:: [[Dec 28th, 2026]]"]
             ),
             s(
+                "pages/Note.md",
+                &[],
+                false,
+                &["- Met on [[Dec 28th, 2026]]"]
+            ),
+            s(
                 "pages/Plan.md",
                 &[],
                 false,
@@ -2729,7 +2738,7 @@ fn a_journals_linked_references_show_each_whole_block_under_its_breadcrumb() {
                 "pages/Plan.md",
                 &["Trip", "Flights"],
                 false,
-                &["- Book seats [[Dec 28th, 2026]]", "  - Aisle"]
+                &["- Book seats [[Dec 28th, 2026]]"]
             ),
         ]
     );

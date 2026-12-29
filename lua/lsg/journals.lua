@@ -1,7 +1,8 @@
 -- `:Lsg journals`: Logseq's Journals view. A read-only buffer shows today's journal and the ones
 -- before it, newest first, each with its blocks and its linked references, and shows more as the
 -- end of the buffer comes into view, as Logseq loads more when you scroll down. Each linked
--- reference is the whole block that names the day, under its nearest ancestors, with its children. `<CR>` and `gd`
+-- reference is the whole block that names the day, with its children, under a line naming its
+-- nearest parent blocks. `<CR>` and `gd`
 -- open the journal or the referencing page at the line under the cursor, where you edit it with
 -- the rest of `lsg`; coming back to the view shows the change.
 local server = require("lsg.server")
@@ -24,10 +25,11 @@ local function references_title(count)
   return ("%d Linked Reference%s"):format(count, count == 1 and "" or "s")
 end
 
--- Add the lines of one linked reference: the breadcrumb of its nearest ancestors, then the
--- block that names the day and the children Logseq shows with it, each line opening its place
--- in the referencing page.
-local function add_block(add, reference)
+-- Add the lines of one linked reference: the breadcrumb of its nearest ancestors, unless it is
+-- `previous`'s, as Logseq draws one breadcrumb over blocks with the same parent, then the block
+-- that names the day and the children Logseq shows with it, each line opening its place in the
+-- referencing page.
+local function add_block(add, reference, previous)
   local function at(line)
     local place = { uri = reference.uri, line = line }
     if line == reference.range.start.line then
@@ -36,7 +38,13 @@ local function add_block(add, reference)
     return place
   end
   local crumbs = reference.breadcrumb or {}
-  if #crumbs > 0 then
+  local parent = #crumbs > 0 and crumbs[#crumbs].line
+  local same_parent = previous
+    and previous.uri == reference.uri
+    and previous.breadcrumb
+    and #previous.breadcrumb > 0
+    and previous.breadcrumb[#previous.breadcrumb].line == parent
+  if parent and not same_parent then
     local texts = {}
     if reference.more_ancestors then
       table.insert(texts, "…")
@@ -89,14 +97,15 @@ local function render(journals)
     if #references > 0 then
       add("")
       add("## " .. references_title(#references), start)
-      local page
+      local page, previous
       for _, reference in ipairs(references) do
         local name = reference.page ~= vim.NIL and reference.page or vim.uri_to_fname(reference.uri)
         if name ~= page then
           page = name
           add("### " .. name, { uri = reference.uri, line = reference.range.start.line })
         end
-        add_block(add, reference)
+        add_block(add, reference, previous)
+        previous = reference
       end
     end
   end
