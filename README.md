@@ -39,6 +39,8 @@ The Neovim plugin needs Neovim 0.12 or later. If you install plugins with lazy.n
 return { { "codekiln/logseq-gardener", version = "*", opts = {} } }
 ```
 
+When lazy.nvim installs the plugin, the plugin downloads the `lsg` of the same release on x64 Linux, macOS and Windows, and on Apple silicon Macs, so Neovim needs no `lsg` on your `PATH`. In lazy.nvim, `:Lazy` then `U` updates the plugin and its `lsg` together.
+
 [Install with mise](https://codekiln.github.io/logseq-gardener/lsg/How-To/Install-with-mise/) shows how to pin `lsg` for one project and how mise checks each download. [Install a Release Archive](https://codekiln.github.io/logseq-gardener/lsg/How-To/Install-a-Release-Archive/) and [Build from Source](https://codekiln.github.io/logseq-gardener/lsg/How-To/Build-from-Source/) install it without mise.
 
 ## What you can do with it

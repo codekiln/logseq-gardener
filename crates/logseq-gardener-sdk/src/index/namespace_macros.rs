@@ -144,7 +144,7 @@ impl GardenIndex {
             .page_links
             .range(prefix.clone()..)
             .take_while(|(key, _)| key.starts_with(&prefix));
-        self.written_names_in(links)
+        self.written_names_in(links.map(|(key, _)| key), &BTreeSet::new())
             .into_iter()
             .filter(|(key, _)| key.starts_with(&prefix) && !listed.contains(key))
             .map(|(_, name)| Row {
@@ -154,24 +154,12 @@ impl GardenIndex {
             .collect()
     }
 
-    /// How the first document that writes the page name `key` spells it, without the
-    /// slashes Logseq drops from its ends. `None` for a name with a space at either end,
-    /// which Logseq keeps apart from every page title.
-    pub(super) fn link_spelling<'a>(
-        &self,
-        key: &str,
-        writers: impl IntoIterator<Item = &'a PathBuf>,
-    ) -> Option<String> {
-        writers
-            .into_iter()
-            .find_map(|path| self.documents.get(path)?.page_spellings.get(key).cloned())
-    }
-
     /// The `{{namespace …}}` macro at an offset of a document and the pages it lists.
     /// `None` outside such a macro and for a macro that names no namespace.
     pub fn namespace_at(&self, path: &Path, offset: usize) -> Option<(SourceRange, NamespaceTree)> {
         let document = self.documents.get(path)?;
-        let found = namespace_macro_at(document.source(), offset)?;
+        let found = namespace_macro_at(document.source(), offset)
+            .filter(|found| document.parsed_macro_at(found.range.start))?;
         if found.name.is_empty() {
             return None;
         }

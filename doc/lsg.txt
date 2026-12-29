@@ -38,6 +38,11 @@ is the local leader.
 	Open the journal of `today`, `tomorrow`, `yesterday`, `next`,
 	`previous` or a date.
 
+                                                               *:Lsg-journals*
+:Lsg journals
+	Show today's journal and the ones before it, newest first, each with
+	its linked references, in a read-only buffer.
+
                                                                    *:Lsg-page*
 :Lsg page [name]
 	Open or create a page by its name.
@@ -54,6 +59,15 @@ is the local leader.
                                                                *:Lsg-unlinked*
 :Lsg unlinked
 	List this page's unlinked references in the quickfix list.
+
+                                                              *:Lsg-scheduled*
+:Lsg scheduled
+	List the tasks scheduled or due in the coming days in the quickfix
+	list.
+
+                                                                    *:Lsg-now*
+:Lsg now
+	List the tasks of Logseq's NOW and NEXT lists in the quickfix list.
 
                                                        *:Lsg-ref* *:Lsg-embed*
 :Lsg ref, :Lsg embed
@@ -121,6 +135,11 @@ is the local leader.
 :Lsg name
 	Copy this page's full name, namespace included.
 
+                                                                   *:Lsg-move*
+:Lsg move [page]
+	Move the block, or each block of a range, with its children, to the
+	end of another page or a new one.
+
                                                                  *:Lsg-status*
 :Lsg status
 	Show the graph the server read and the server's version.
@@ -170,11 +189,40 @@ https://codekiln.github.io/logseq-gardener/lsg/Keymap/
 	switches for what the screen shows.
 	Name in |lsg-option-keys|: `toggle_highlight`.
 
+                                      *lsg-<Space>uM* *lsg-keys.toggle_embeds*
+<Space>uM
+	Hides, or shows again, the lines that show under each embed: the
+	embedded block and its children under `{{embed ((uuid))}}`, and the
+	page's title and blocks under `{{embed [[Page]]}}`. While they're
+	hidden, a block embed's first line shows in grey after the embed.
+	Remember it: M for Macro: Logseq writes an embed as the macro
+	`{{embed}}`. It sits in LazyVim's `<Space>u` group of switches.
+	Name in |lsg-option-keys|: `toggle_embeds`.
+
                                       *lsg-<Space>uP* *lsg-keys.toggle_format*
 <Space>uP
 	Turns off, or back on, lining up a page's tables each time you save.
 	Remember it: P for Page, in LazyVim's `<Space>u` group of switches.
 	Name in |lsg-option-keys|: `toggle_format`.
+
+                                *lsg-<Space>uR* *lsg-keys.toggle_picker_names*
+<Space>uR
+	Turns off, or back on, the page names that start the rows of LazyVim's
+	pickers and the quickfix list for files in the garden. With the names
+	off, each row shows its file's path.
+	Remember it: R for Rows, the rows of a picker or list, in LazyVim's
+	`<Space>u` group of switches. LazyVim's sidekick extra already uses
+	`<Space>uN`, so N for names was taken.
+	Name in |lsg-option-keys|: `toggle_picker_names`.
+
+                                  *lsg-<Space>uW* *lsg-keys.toggle_block_gaps*
+<Space>uW
+	Draws an empty line above each block, as Logseq spaces its blocks
+	apart, or removes the lines again. The lines are drawn on the screen
+	and aren't in the file, so the cursor skips them.
+	Remember it: W for Whitespace between blocks. It sits in LazyVim's
+	`<Space>u` group of switches.
+	Name in |lsg-option-keys|: `toggle_block_gaps`.
 
                                *lsg-<Space>uX* *lsg-keys.toggle_strikethrough*
 <Space>uX
@@ -229,7 +277,10 @@ https://codekiln.github.io/logseq-gardener/lsg/Keymap/
                                                       *lsg-\d* *lsg-keys.done*
 \d
 	Marks a task `DONE`. On a `DONE` task, it puts back `LATER`, or `TODO`
-	in a graph that uses `TODO`. `:Lsg done` does the same.
+	in a graph that uses `TODO`. On a task whose date repeats, such as
+	`SCHEDULED: <2026-12-04 Fri .+1d>`, it keeps the task open, moves the
+	date forward and records the change in the logbook, as Logseq's
+	checkbox does. `:Lsg done` does the same.
 	Remember it: done.
 	Name in |lsg-option-keys|: `done`.
 
@@ -264,11 +315,47 @@ https://codekiln.github.io/logseq-gardener/lsg/Keymap/
 	Remember it: image.
 	Name in |lsg-option-keys|: `image`.
 
+                                                 *lsg-\ja* *lsg-keys.journals*
+\ja
+	Shows today's journal and the ones before it, newest first, one after
+	another, as Logseq's Journals view does. Each journal ends with its
+	linked references. You write in each journal's lines, and `:w` saves
+	each journal you changed to its own file. The view shows more journals
+	each time its last line comes into view. `<CR>` or `gd` opens the
+	journal or page of the line under the cursor at that line. `]j` and
+	`[j` move between the journals in the view. `:Lsg journals` does the
+	same.
+	Remember it: journals, all.
+	Name in |lsg-option-keys|: `journals`.
+
                                             *lsg-\jj* *lsg-keys.journal_today*
 \jj
 	Opens today's journal. `:Lsg journal today` does the same.
 	Remember it: journal, just today.
 	Name in |lsg-option-keys|: `journal_today`.
+
+                                                 *lsg-\jn* *lsg-keys.now_next*
+\jn
+	Lists the tasks of Logseq's NOW and NEXT lists, which Logseq shows
+	below today's journal, in the quickfix list. NOW holds the tasks
+	marked `NOW` or `DOING` on the journals of the last two weeks, today
+	included, with priority `A` first. NEXT holds the tasks marked `NOW`,
+	`LATER` or `TODO` on the journals of the six days after today. Each
+	item starts with the name of its list. `:Lsg now` does the same.
+	Remember it: journal NOW and NEXT, beside `\js` for the scheduled
+	list.
+	Name in |lsg-option-keys|: `now_next`.
+
+                                                *lsg-\js* *lsg-keys.scheduled*
+\js
+	Lists the blocks scheduled or due in the coming days in the quickfix
+	list, as Logseq's "SCHEDULED AND DEADLINE" list on today's journal
+	does. The list looks as many days ahead as `:scheduled/future-days` in
+	`logseq/config.edn` says, seven unless the graph sets it. A finished
+	task is left out, and a task with a repeater stays after its day has
+	passed. `:Lsg scheduled` does the same.
+	Remember it: journal scheduled, beside `\jj` for today's journal.
+	Name in |lsg-option-keys|: `scheduled`.
 
                                          *lsg-\jt* *lsg-keys.journal_tomorrow*
 \jt
@@ -290,6 +377,16 @@ https://codekiln.github.io/logseq-gardener/lsg/Keymap/
 	selection.
 	Remember it: link.
 	Name in |lsg-option-keys|: `link_menu`, `link_selection`.
+
+                                                      *lsg-\m* *lsg-keys.move*
+\m
+	Moves the block under the cursor, or each selected block, with its
+	children, to the end of another page, as dragging a bullet onto
+	another page does in Logseq. It types `:Lsg move ` for you, with the
+	graph's page names to complete, and a name with no page makes a new
+	one. `:wall` saves both pages.
+	Remember it: move.
+	Name in |lsg-option-keys|: `move`.
 
                                                *lsg-\P* *lsg-keys.page_beside*
 \P
@@ -446,6 +543,27 @@ ir
 	Remember it: inside reference.
 	Name in |lsg-option-keys|: `link_inside`.
 
+                                               *lsg-P* *lsg-keys.paste_before*
+P
+	In Visual mode in a Logseq graph, putting a URL over selected text on
+	one line writes `[text](url)`, and putting other text on one line over
+	a selected URL writes `[text](url)`, as pasting over selected text
+	does in Logseq. Any other put, or a put with a count, runs the `P` you
+	had before, such as yanky.nvim's, or Vim's own. When it replaces the
+	selection, it leaves the register as it was, as Vim's `P` does.
+	Remember it: put, Vim's name for paste.
+	Name in |lsg-option-keys|: `paste_before`.
+
+                                                      *lsg-p* *lsg-keys.paste*
+p
+	In Visual mode in a Logseq graph, putting a URL over selected text on
+	one line writes `[text](url)`, and putting other text on one line over
+	a selected URL writes `[text](url)`, as pasting over selected text
+	does in Logseq. Any other put, or a put with a count, runs the `p` you
+	had before, such as yanky.nvim's, or Vim's own.
+	Remember it: put, Vim's name for paste.
+	Name in |lsg-option-keys|: `paste`.
+
                                                                       *lsg-zA*
 zA
 	Opens or closes every fold around the cursor at once, up to the block
@@ -515,19 +633,49 @@ Pass options to `require("lsg").setup()`, or in `opts` of the plugin's
 lazy.nvim spec. Each option is on by default, except `cmd`, and an
 option set to `false` stays off.
 
+                                                       *lsg-option-block_gaps*
+block_gaps
+	Draw an empty line above each block, as Logseq spaces its blocks
+	apart. Off unless you set it to `true`. The lines are drawn on the
+	screen and aren't in the file, so the cursor skips them. A line inside
+	a fenced code block, a property line and a block under an empty line
+	get none. A terminal draws every line at the same height, so the lines
+	of one long block stay close together. `<Space>uW`, W for whitespace,
+	turns it on and off.
+
                                                               *lsg-option-cmd*
 cmd
-	The command that starts the server, `{ "lsg", "lsp" }` by default.
+	The command that starts the server. Unset by default, so the plugin
+	runs the `lsg` of its own release. Set `cmd = { "lsg", "lsp" }` to run
+	the `lsg` on your `PATH` instead, such as one you built yourself; the
+	plugin then downloads nothing.
 
                                                          *lsg-option-codelens*
 codelens
-	Show the count of pages under a namespace page on its first line.
+	Show the count of pages under a namespace page on its first line, and,
+	on a line above each block that other blocks reference, how many
+	blocks reference it.
 
                                                           *lsg-option-editing*
 editing
 	Logseq's outline keys: `o` and Enter start a new block, `Tab` and
 	`Shift-Tab` indent and outdent a block, `Alt-j` and `Alt-k` move it
 	down and up, and `gq` wraps it.
+
+                                                           *lsg-option-embeds*
+embeds
+	Show what each embed holds under the embed's line, behind a heavy bar
+	`┃`, as Logseq shows an embed in place. A block embed,
+	`{{embed ((uuid))}}`, shows the block and its children. A page embed,
+	`{{embed [[Page]]}}`, shows the page's title, then its page properties
+	and its blocks; a page that has no file, a page embedded in itself and
+	an embed written with one of a page's aliases show only the title, as
+	in Logseq. Embeds inside it get a frame of their own, down to Logseq's
+	depth limit. The lines are drawn on the screen and aren't in the file,
+	so the cursor skips them; `gd` on the embed opens the block or the
+	page. `<Space>uM`, M for macro, hides them and shows them again. With
+	the option or the switch off, a block embed's first line shows in grey
+	after the embed instead, while `inlay_hints` is on.
 
                                            *lsg-option-exclude_markdown_tools*
 exclude_markdown_tools
@@ -586,6 +734,36 @@ keys
 	The keys set in a Logseq graph buffer, by name. A key set to `false`
 	stays unset. |lsg-keys| lists each key with its name. These names have
 	no key until you set one: `toggle_codelens`.
+
+                                                       *lsg-option-paste_link*
+paste_link
+	Make the terminal's paste, such as `Cmd-v`, write `[text](url)` when
+	it pastes a URL over selected text, and `{{video url}}` or
+	`{{twitter url}}` when it pastes a video or tweet URL with nothing
+	selected, as `p` does in a graph.
+
+                                                     *lsg-option-picker_names*
+picker_names
+	Start each row of a picker, such as the references `gr` lists, and
+	each quickfix entry with the page's name, such as `Fruit/Citrus/Lemon`
+	or a journal's title, in place of the file's path. The preview's title
+	shows the path. A long name drops its first parts and keeps the page's
+	own name. Typing in the picker matches the page's name as well as the
+	path. Rows for files outside the garden look as your config makes
+	them, and the quickfix list gets the names only when your config
+	leaves `'quickfixtextfunc'` empty. `<Space>uR`, R for rows, turns it
+	off and on.
+
+                                                     *lsg-option-start_screen*
+start_screen
+	What Neovim shows when it starts with no file in a graph's folder.
+	`"dashboard"`, the default, adds a section for the graph to LazyVim's
+	dashboard: `t` opens today's journal, `a` lists all pages, `F` reviews
+	flashcards, `b` opens the book, and numbers reopen the graph's recent
+	pages. `"journal"` opens today's journal in its place, as Logseq does,
+	and `false` leaves the dashboard as LazyVim draws it. A config that
+	sets snacks.nvim's `dashboard.sections` itself can add
+	`require("lsg.dashboard").section` as one of them.
 
                                                     *lsg-option-strikethrough*
 strikethrough

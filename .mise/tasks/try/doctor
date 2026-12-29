@@ -2,10 +2,13 @@
 #MISE description="Say how to build and try a change to lsg from this checkout: check the build, list the paved commands, what stops at a person and why, and the latest lessons from earlier agents. Exits 1 when something needs fixing before a try"
 #USAGE flag "--lessons <count>" default="3" help="How many of the newest lessons to print"
 #USAGE flag "-h --help" help="Show task help"
+#USAGE arg "[path]..." var=#true help="Paths you are about to write, such as a log or an export; the doctor says which ones lie outside the worktree"
 set -euo pipefail
 
 root=$(git rev-parse --show-toplevel)
 if [ -n "${usage_help:-}" ]; then mise tasks info try:doctor; exit 0; fi
+# usage shell-quotes the variadic paths into one string.
+eval "paths=(${usage_path:-})"
 paved="$root/.paved/build-and-try"
 bin="$root/target/release/lsg"
 act=0
@@ -34,10 +37,37 @@ else
   fix "There is no build at target/release/lsg. Run: mise run build:release"
 fi
 
+# Where a path lands once symlinks are followed, for a path that may not exist yet: resolve the
+# nearest folder that exists and add the rest.
+resolve() {
+  local dir=$1 rest=""
+  case "$dir" in /*) ;; *) dir="$PWD/$dir" ;; esac
+  while [ ! -d "$dir" ]; do rest="/$(basename "$dir")$rest"; dir=$(dirname "$dir"); done
+  printf '%s%s\n' "$(cd "$dir" && pwd -P)" "$rest"
+}
+root_real=$(cd "$root" && pwd -P)
+inside() { case "$1/" in "$root_real"/*) return 0 ;; *) return 1 ;; esac; }
+
 target_real=$(cd "$root/target" 2>/dev/null && pwd -P || true)
-if [ -n "$target_real" ] && [ "${target_real#"$root"}" = "$target_real" ]; then
-  note "target/ links to $target_real, Mr Boxington's shared build cache. Run ./target/release/lsg in place; never copy it out."
+if [ -n "$target_real" ] && ! inside "$target_real"; then
+  warn "target/ links to $target_real, Mr Boxington's shared build cache, outside the worktree. Cargo writes there. Run ./target/release/lsg in place and never copy it out. Write your own logs, exports and scratch files in .try/, never under target/: a write there stops at a person."
 fi
+for entry in "$root"/* "$root"/.[!.]*; do
+  [ -L "$entry" ] && [ "$entry" != "$root/target" ] || continue
+  if ! inside "$(resolve "$entry")"; then
+    warn "${entry#"$root"/} links outside the worktree, to $(resolve "$entry"). A write there stops at a person."
+  fi
+done
+if [ -e "$root/.try" ] && ! inside "$(resolve "$root/.try")"; then
+  fix ".try/ resolves to $(resolve "$root/.try"), outside the worktree. Make it a plain folder: rm .try, then mkdir .try"
+fi
+for path in ${paths[@]+"${paths[@]}"}; do
+  if inside "$(resolve "$path")"; then
+    ok "$path stays inside the worktree."
+  else
+    fix "$path resolves to $(resolve "$path"), outside the worktree, so a write there stops at a person. Write it under .try/ instead."
+  fi
+done
 
 free_gib=$(df -Pk "$root" | awk 'NR == 2 { printf "%d", $4 / 1048576 }')
 if [ "$free_gib" -lt 30 ]; then

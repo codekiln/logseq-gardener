@@ -201,6 +201,9 @@ pub struct Candidate {
     /// to its children that go with the candidate. Each range ends at or before the start of
     /// [`CompletionContext::replace`] or starts at or after its end, and no two overlap.
     pub block_edits: Vec<Replacement>,
+    /// For a block: every line of it without the properties Logseq hides, the text the
+    /// typed words match, which the label shortens to the first line.
+    pub block_text: Option<String>,
 }
 
 /// The ranked candidates for one context.
@@ -622,8 +625,8 @@ impl GardenIndex {
     }
 
     /// The candidates for a context typed in the document at `path` at the local time `now`.
-    /// The block that holds the cursor is not offered as a block that gets a new id, as
-    /// Logseq leaves the current block out of its block search. With a `now`, a page name
+    /// The block that holds the cursor and every block above it are left out of the `((`
+    /// menu, as Logseq leaves them out of its block search. With a `now`, a page name
     /// that starts `today`, `tomorrow` or `yesterday` offers that day's journal, and the `/`
     /// commands include the days and the time. With `text`, the text the context was read
     /// from, the `/` commands include those that change the block, such as `/TODO`.
@@ -837,10 +840,11 @@ impl GardenIndex {
             .collect();
         let links = keys
             .into_iter()
-            .filter_map(|key| self.page_links.get_key_value(key));
+            .filter_map(|key| self.page_links.get_key_value(key))
+            .map(|(key, _)| key);
         let mut names: Vec<Name> = Vec::new();
         let mut seen = BTreeSet::new();
-        for (_, name) in self.written_names_in(links) {
+        for (_, name) in self.written_names_in(links, &BTreeSet::new()) {
             let (name, journal) = match self.page_id(&name) {
                 PageId::Journal(date) => (self.journal_title(date), true),
                 PageId::Name(_) if !left_out.contains(&lookup_key(&name)) => (name, false),
@@ -981,6 +985,7 @@ impl GardenIndex {
                 write_id: None,
                 cursor: None,
                 block_edits: Vec::new(),
+                block_text: None,
             }
         };
         dated
@@ -996,9 +1001,10 @@ impl GardenIndex {
             .collect()
     }
 
-    /// Every block that writes an id and whose text holds each typed word, punctuation left
-    /// out, and, once the typed text holds [`NEW_ID_TYPED_CHARS`] characters, every block
-    /// that writes none.
+    /// Every block that writes an id and whose text, on any of its lines, holds each typed
+    /// word, punctuation and the properties Logseq hides left out, and, once the typed text
+    /// holds [`NEW_ID_TYPED_CHARS`] characters, every such block that writes none. The
+    /// block that holds `cursor` and its parent blocks are left out.
     /// Only the best `keep` become candidates: a common word matches tens of thousands of
     /// blocks, so the text, page and new id are made for those alone.
     fn block_candidates(
@@ -1026,16 +1032,40 @@ impl GardenIndex {
                 fuzzy_score(&query, searched)
             }
         };
+        // The block that holds the cursor and every block above it, as Logseq's
+        // `get-matched-blocks` (`frontend/handler/editor.cljs`) leaves them out, so a block
+        // never refers to itself or to a block that holds it.
+        let held: BTreeSet<usize> = cursor
+            .and_then(|(path, offset)| {
+                let document = self.documents.get(path)?;
+                let at = document
+                    .bullets
+                    .partition_point(|bullet| bullet.start <= offset);
+                let current = document.bullets.get(at.checked_sub(1)?)?;
+                Some(
+                    std::iter::successors(Some(current), |bullet| {
+                        bullet_at(document, bullet.parent?)
+                    })
+                    .map(|bullet| bullet.start)
+                    .collect(),
+                )
+            })
+            .unwrap_or_default();
+        let is_held = |document: &super::IndexedDocument, start: usize| {
+            held.contains(&start) && cursor.is_some_and(|(path, _)| path == document.path())
+        };
         let mut found: Vec<Found<'_>> = Vec::new();
         for id in self.block_ids.keys() {
             let Some(location) = self.block(id) else {
                 continue;
             };
             let start = location.site.block_start;
-            let searched = normalize(&block_text(location.document.source(), start));
-            if matches(&searched) {
+            let Some(bullet) = bullet_at(location.document, start) else {
+                continue;
+            };
+            if matches(&bullet.searched) && !is_held(location.document, start) {
                 found.push(Found {
-                    score: score(&searched),
+                    score: score(&bullet.searched),
                     document: location.document,
                     start,
                     id: Some(id),
@@ -1044,24 +1074,16 @@ impl GardenIndex {
         }
         if query.chars().filter(|c| !c.is_whitespace()).count() >= NEW_ID_TYPED_CHARS {
             for document in self.documents() {
-                let mut skipped: BTreeSet<usize> = document
+                let skipped: BTreeSet<usize> = document
                     .block_ids
                     .iter()
                     .map(|site| site.block_start)
                     .collect();
-                // The block that holds the cursor: the last bullet that starts at or before it.
-                if let Some((_, offset)) = cursor.filter(|(path, _)| *path == document.path()) {
-                    let at = document
-                        .bullets
-                        .partition_point(|bullet| bullet.start <= offset);
-                    if let Some(current) = at.checked_sub(1) {
-                        skipped.insert(document.bullets[current].start);
-                    }
-                }
                 for bullet in &document.bullets {
                     if bullet.searched.is_empty()
                         || !matches(&bullet.searched)
                         || skipped.contains(&bullet.start)
+                        || is_held(document, bullet.start)
                     {
                         continue;
                     }
@@ -1097,7 +1119,20 @@ impl GardenIndex {
         found
             .into_iter()
             .filter_map(|block| {
-                let text = block_text(block.document.source(), block.start);
+                let source = block.document.source();
+                let text = block_text(source, block.start);
+                let hidden: Vec<usize> = block
+                    .document
+                    .properties
+                    .iter()
+                    .filter(|line| {
+                        line.block_start == block.start
+                            && hides_property(&self.settings.hidden_properties, &line.key)
+                    })
+                    .map(|line| line.key_range.start)
+                    .collect();
+                let end = bullet_at(block.document, block.start).map_or(source.len(), |b| b.end);
+                let whole = block_lines(source, block.start, end, &hidden).join("\n");
                 let (id, write_id) = match block.id {
                     Some(id) => (id.to_owned(), None),
                     None => {
@@ -1131,6 +1166,7 @@ impl GardenIndex {
                     write_id,
                     cursor: None,
                     block_edits: Vec::new(),
+                    block_text: Some(whole),
                 })
             })
             .collect()
@@ -1253,6 +1289,7 @@ fn counted<'a>(
             write_id: None,
             cursor: None,
             block_edits: Vec::new(),
+            block_text: None,
         })
         .collect()
 }
@@ -1276,6 +1313,74 @@ pub(super) fn block_text(source: &str, block_start: usize) -> String {
         .trim();
     let line = line.strip_prefix('-').map_or(line, str::trim_start);
     line.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// The bullet of `document` that starts at `start`.
+fn bullet_at(document: &super::IndexedDocument, start: usize) -> Option<&super::Bullet> {
+    let at = document
+        .bullets
+        .binary_search_by_key(&start, |bullet| bullet.start)
+        .ok()?;
+    document.bullets.get(at)
+}
+
+/// Whether Logseq 0.10.15 leaves a block property out of the text its `((` menu searches:
+/// one of its hidden built-in keys, a card scheduling key or a key of the graph's
+/// `:block-hidden-properties`, `hidden`. `remove-built-in-properties`
+/// (`frontend/util/property.cljs`) takes these keys out of a block's content before
+/// `block->index` (`frontend/search/db.cljs`) indexes it.
+pub(super) fn hides_property(hidden: &[String], key: &str) -> bool {
+    crate::page_properties::is_hidden_block_property(key)
+        || hidden
+            .iter()
+            .any(|hidden| hidden.eq_ignore_ascii_case(key.trim()))
+}
+
+/// The lines of the block from `start` to `end` of `source`, as Logseq's `((` menu searches
+/// and shows them: without the block's indentation and dash, without the property lines whose
+/// key starts at one of the offsets in `hidden`, which are in source order, and without
+/// blank lines at either end.
+pub(super) fn block_lines<'a>(
+    source: &'a str,
+    start: usize,
+    end: usize,
+    hidden: &[usize],
+) -> Vec<&'a str> {
+    let Some(text) = source.get(start..end) else {
+        return Vec::new();
+    };
+    let mut lines = Vec::new();
+    let mut indent = 0;
+    let mut line_start = start;
+    for (at, line) in text.split_inclusive('\n').enumerate() {
+        let line_end = line_start + line.len();
+        let skipped = {
+            let first = hidden.partition_point(|&offset| offset < line_start);
+            hidden.get(first).is_some_and(|&offset| offset < line_end)
+        };
+        line_start = line_end;
+        let line = line.trim_end_matches(['\n', '\r']);
+        let space = line.len() - line.trim_start_matches([' ', '\t']).len();
+        let kept = if at == 0 {
+            indent = space;
+            let line = &line[space..];
+            let line = line.strip_prefix('-').unwrap_or(line);
+            line.strip_prefix(' ').unwrap_or(line)
+        } else {
+            // A later line is indented two spaces past the dash.
+            &line[space.min(indent + 2)..]
+        };
+        if !skipped {
+            lines.push(kept);
+        }
+    }
+    while lines.last().is_some_and(|line| line.trim().is_empty()) {
+        lines.pop();
+    }
+    while lines.first().is_some_and(|line| line.trim().is_empty()) {
+        lines.remove(0);
+    }
+    lines
 }
 
 #[cfg(test)]
@@ -2008,6 +2113,64 @@ mod tests {
                 )],
                 "{typed}"
             );
+        }
+    }
+
+    #[test]
+    fn matches_words_on_every_line_of_a_block() {
+        let (_garden, index) = garden(&[(
+            "pages/Notes.md",
+            "- Meeting notes\n  We chose the blue roof.\n  ```\n  paint roof\n  ```\n  - A child about the roof\n",
+        )]);
+        let found = complete(&index, "- ((blue roof|");
+        assert_eq!(labels(&found), ["Meeting notes"]);
+        assert_eq!(
+            found.candidates[0].block_text.as_deref(),
+            Some("Meeting notes\nWe chose the blue roof.\n```\npaint roof\n```")
+        );
+        // A heading line at the top level is a block of its own.
+        let (_garden, index) = garden(&[(
+            "pages/Sections.md",
+            "- Opening words\n# Section heading\nsection prose\n- Closing words\n",
+        )]);
+        assert!(
+            complete(&index, "- ((opening section|")
+                .candidates
+                .is_empty()
+        );
+        assert_eq!(
+            complete(&index, "- ((opening words|").candidates[0]
+                .block_text
+                .as_deref(),
+            Some("Opening words")
+        );
+        let (_garden, index) = garden(&[(
+            "pages/Notes.md",
+            "- Meeting notes\n  We chose the blue roof.\n  - A child about the roof\n",
+        )]);
+        // A child's text belongs to the child.
+        assert_eq!(
+            labels(&complete(&index, "- ((child roof|")),
+            ["A child about the roof"]
+        );
+    }
+
+    #[test]
+    fn matches_the_properties_logseq_shows_and_not_the_hidden_ones() {
+        let (_garden, index) = garden(&[]);
+        let apple = complete(&index, "- ((colour red|");
+        assert_eq!(labels(&apple), ["An apple is red or green."]);
+        assert_eq!(
+            apple.candidates[0].block_text.as_deref(),
+            Some("An apple is red or green.\ncolour:: red")
+        );
+        // `id::` and `card-last-score::` are built in; `secret::` is hidden by the config.
+        for typed in [
+            "- ((apple id 66f1a2b0|",
+            "- ((apple card|",
+            "- ((apple secret|",
+        ] {
+            assert!(complete(&index, typed).candidates.is_empty(), "{typed}");
         }
     }
 

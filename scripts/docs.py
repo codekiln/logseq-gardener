@@ -319,6 +319,32 @@ def display_width(line):
     return sum(2 if unicodedata.east_asian_width(char) in 'WF' else 1 for char in line.expandtabs(TABSTOP))
 
 
+def journal_blocks(journal):
+    """The top-level blocks of a journal: (line number, text), where a block runs from its `- ` line to the next."""
+    blocks = []
+    for number, line in enumerate(journal.read_text(encoding='utf-8').splitlines(), 1):
+        if line.startswith('- ') or not blocks:
+            blocks.append([number, line])
+        else:
+            blocks[-1][1] += '\n' + line
+    return [(number, text.rstrip()) for number, text in blocks if text.strip()]
+
+
+def check_journal_repeats():
+    """No journal holds the same top-level block twice. Git merges journals by keeping the lines from both sides, so
+    an entry that both sides of a merge carry ends up in the journal twice."""
+    errors = []
+    for journal in sorted((DOCS / 'journals').glob('*.md')):
+        first = {}
+        for number, text in journal_blocks(journal):
+            if text in first:
+                errors.append(f'{journal}:{number}: this entry repeats line {first[text]}, probably copied by a merge that '
+                              f'keeps the lines from both sides; delete this copy')
+            else:
+                first[text] = number
+    return errors
+
+
 def check_drawing_width():
     """In a Neovim tutorial, each line of a drawing in a code block fits in a half-width LazyVim window, counting the
     outline indent in front of it."""
@@ -401,8 +427,8 @@ def check_keymap_coverage():
 # and RightBracket, `/` is Slash, `<CR>` is Enter, a capital is Shift- and its letter, and `<C-o>` is Ctrl-o.
 # Letters typed in a row stay together, and a hyphen joins the parts: `\jj` is Backslash-jj, `zC` is z-Shift-c.
 KEY_PAGE_PARENT = 'lsg/Keymap'
-KEY_NAMES = {'<space>': 'Space', '<cr>': 'Enter', '<tab>': 'Tab', '\\': 'Backslash', '[': 'LeftBracket',
-             ']': 'RightBracket', '/': 'Slash'}
+KEY_NAMES = {'<space>': 'Space', '<leader>': 'Space', '<localleader>': 'Backslash', '<cr>': 'Enter', '<tab>': 'Tab',
+             '\\': 'Backslash', '[': 'LeftBracket', ']': 'RightBracket', '/': 'Slash'}
 KEY_MODIFIERS = {'c': 'Ctrl', 's': 'Shift', 'a': 'Alt'}
 LABELLED_KEY_LINK = re.compile(r'\[`([^`]+)`\]\(\[\[(' + KEY_PAGE_PARENT + r'/[^\]]+)\]\]\)')
 
@@ -467,6 +493,113 @@ def check_key_pages():
     return errors
 
 
+# A key the docs graph names in prose links to its page under lsg/Keymap, as [`\v`]([[lsg/Keymap/Backslash-v]]), so a
+# reader in LazyVim can press gd on it and a reader on the site can click it. codekiln asked for this in Issue #1614,
+# "Link each key the docs mention to its page under lsg/Keymap, beyond the book's lessons"
+# (https://github.com/codekiln/logseq-gardener/issues/1614). A key stays a plain code span:
+# - in a lesson of the book, which links a key only where it comes back after the lesson that introduced it;
+# - on the key's own page, and on a line that already links the key's page as [[lsg/Keymap/...]];
+# - in a quotation, a line that starts with > or words between double quotes, where the words are someone else's;
+# - in a table column about Logseq itself, such as Logseq Desktop or In Logseq, where the key is Logseq's;
+# - as `[[`, which the docs mostly write as Logseq's link syntax, not as the key that opens completion;
+# - as a key in KEY_LINK_WHERE_IT_MEANS_ITS_PAGE, which does other things in other places, such as `Tab` completing a
+#   command line or `Enter` choosing in a picker. A writer links such a key only where it does what its page says;
+# - on a page in KEY_LINK_PLAIN_PAGES, for the reason it gives.
+KEY_LINK_PLAIN_PAGES = {
+    'lsg/Ref/Logseq-Compatibility/Slides': "lists reveal.js's keys, such as `o` for the overview",
+    'lsg/Ref/Site-Navigation': "lists the published site's keys, such as `o` for every slide",
+}
+KEY_LINK_SYNTAX = {'[['}
+KEY_LINK_WHERE_IT_MEANS_ITS_PAGE = {'Tab', '<Tab>', 'Enter', '<CR>'}
+MARKDOWN_LINK = re.compile(r'\[(?:[^\[\]]|\[[^\[\]]*\])*\]\((?:\[\[[^\]]*\]\]|[^)]*)\)')
+QUOTATION = re.compile(r'^\t*(?:- )?>')
+
+
+def key_link_pages():
+    """The prose pages of the docs graph whose keys link to their pages: every page and journal but the lessons."""
+    for page in sorted([*(DOCS / 'pages').glob('*.md'), *(DOCS / 'journals').glob('*.md')]):
+        title = page_title(page, page_properties(page.read_text(encoding='utf-8')))
+        if not title.startswith(BOOK + '/') and title not in KEY_LINK_PLAIN_PAGES:
+            yield page, title
+
+
+def bare_keys(line, key_titles, page_title_lower, logseq_columns):
+    """The code spans of a line that name a key with a page under lsg/Keymap and are not linked to it, as
+    (start, end, key, page), leaving out the spans the comment above KEY_LINK_PLAIN_PAGES keeps plain."""
+    if QUOTATION.match(line):
+        return []
+    linked = {target.lower() for target in PAGE_LINK.findall(line)}
+    inside_links = [match.span() for match in MARKDOWN_LINK.finditer(line)]
+    spans = [match.span() for match in re.finditer(r'(`+)(.+?)\1', line)]
+    bars = [match.start() for match in re.finditer(r'(?<!\\)\|', line)
+            if not any(start <= match.start() < end for start, end in spans)] if logseq_columns else []
+    # A label such as [`]r`] has a bracket in it, so MARKDOWN_LINK misses it; the key's page is then in `linked`.
+    # A " inside a code span, such as `{:journals "Daily"}`, opens no quotation.
+    masked = re.sub(r'(`+)(.+?)\1', lambda match: ' ' * len(match[0]), line)
+    quoted = [match.span() for match in re.finditer(r'"[^"]*"|“[^”]*”', masked)]
+    found = []
+    for match in re.finditer(r'(`+)(.+?)\1', line):
+        key = match[2]
+        if key in KEY_LINK_SYNTAX | KEY_LINK_WHERE_IT_MEANS_ITS_PAGE or any(
+                start <= match.start() < end for start, end in [*inside_links, *quoted]):
+            continue
+        if logseq_columns and sum(1 for bar in bars if bar < match.start()) - 1 in logseq_columns:
+            continue
+        try:
+            target = key_page(key)
+        except KeyError:
+            continue
+        lower = target.lower()
+        if lower in key_titles and lower != page_title_lower and lower not in linked:
+            found.append((match.start(), match.end(), key, key_titles[lower]))
+    return found
+
+
+def key_link_lines():
+    """Each prose line outside code blocks with a key to link, as (page, line number, line, bare keys)."""
+    key_titles = {}
+    for page in (DOCS / 'pages').glob('*.md'):
+        title = page_title(page, page_properties(page.read_text(encoding='utf-8')))
+        if title.lower().startswith(KEY_PAGE_PARENT.lower() + '/'):
+            key_titles[title.lower()] = title
+    for page, title in key_link_pages():
+        header, logseq_columns = None, set()
+        for number, line in lines_outside_code_blocks(page):
+            cells = table_cells(line)
+            if cells is None:
+                header, logseq_columns = None, set()
+            elif header is None:
+                header = cells
+                logseq_columns = {index for index, cell in enumerate(cells)
+                                  if 'logseq' in cell.lower() and not re.search(r'lsg|neovim', cell.lower())}
+            keys = bare_keys(line, key_titles, title.lower(), logseq_columns)
+            if keys:
+                yield page, number, line, keys
+
+
+def check_key_links():
+    """A key named in prose links to its page under lsg/Keymap."""
+    return [f'{page}:{number}: link `{key}` to its page, as [`{key}`]([[{target}]]); '
+            f'`python3 scripts/docs.py --link-keys` links every key'
+            for page, number, _, keys in key_link_lines() for _, _, key, target in keys]
+
+
+def link_keys():
+    """Link each key that check_key_links reports, in place, and return the pages changed."""
+    changes = {}
+    for page, number, line, keys in key_link_lines():
+        for start, end, key, target in reversed(keys):
+            line = f'{line[:start]}[{line[start:end]}]([[{target}]]){line[end:]}'
+        changes.setdefault(page, {})[number] = line
+    for page, lines in changes.items():
+        text = page.read_text(encoding='utf-8')
+        out = text.split('\n')
+        for number, line in lines.items():
+            out[number - 1] = line
+        page.write_text('\n'.join(out), encoding='utf-8')
+    return sorted(changes)
+
+
 # The Logseq Desktop audit: each page under lsg/Ref/Logseq-Desktop-in-Neovim compares Logseq Desktop features with
 # the way to do each one in Neovim, gives its status and links where a reader learns it. docs:check fails when a row
 # has no valid status or no Learn it link, and when the plugin adds a key that no Works or Partly row names. codekiln
@@ -484,8 +617,6 @@ KEYS_AWAITING_AUDIT_PAGE = {
     # Tasks and priorities: PR #1341, "docs(audit): add properties and tasks to the Logseq Desktop audit"
     # (https://github.com/codekiln/logseq-gardener/pull/1341), adds their page. Remove these once it merges.
     ':Lsg task', ':Lsg priority',
-    # Assets: the page is still to come.
-    '\\i', ':Lsg image',
     # The link under the cursor: the Links and Pages page has no row yet for selecting or copying a link.
     'ar', 'ir', '\\yl',
 }
@@ -614,6 +745,10 @@ local lsg = require("lsg")
 local options = {{}}
 for name in pairs(lsg.defaults) do
   table.insert(options, name)
+end
+-- `cmd` is unset by default, so the plugin chooses the `lsg` to run, and has no key in the defaults.
+if lsg.defaults.cmd == nil then
+  table.insert(options, "cmd")
 end
 local fold = {{}}
 for _, spec in ipairs(require("lsg.fold").keys) do
@@ -885,6 +1020,8 @@ def run_commands(file):
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--write-help', action='store_true', help=f'write {HELP} from the plugin and the docs graph')
+parser.add_argument('--link-keys', action='store_true',
+                    help='link each key the docs graph names in prose to its page under lsg/Keymap')
 parser.add_argument('--remote', action='store_true', help='check README web links (requires network)')
 args = parser.parse_args()
 readme = Path('README.md')
@@ -893,6 +1030,10 @@ if args.remote:
     if failures:
         raise SystemExit('\n'.join(failures))
     print('README web links, including its links to the documentation site, checked')
+    raise SystemExit
+if args.link_keys:
+    for page in link_keys():
+        print(f'linked keys in {page}')
     raise SystemExit
 if args.write_help:
     help_text, help_errors = render_help()
@@ -908,7 +1049,8 @@ errors = [*check_relative_links([readme, Path('CONTRIBUTING.md'), Path('THIRD_PA
                                 *other_documents]),
           *check_site_links(readme), *check_hidden(documents), *check_kind_tags(), *check_example_pages(), *check_practice_copy_collapsed(),
           *check_recall_answers_collapsed(), *check_where_you_are(), *check_introduction(), *check_page_names_linked(),
-          *check_rejected_phrases(), *check_drawing_width(), *check_keymap_coverage(), *check_key_pages(), *check_audit_rows(),
+          *check_rejected_phrases(), *check_drawing_width(), *check_keymap_coverage(), *check_key_pages(), *check_key_links(),
+          *check_audit_rows(), *check_journal_repeats(),
           *check_help_file()]
 if errors:
     raise SystemExit('\n'.join(errors))

@@ -8,4 +8,4 @@ see-also:: [[lsg/Graph]]
 		  	- A child block, indented one tab under its parent
 		  - The next block
 		  ```
-	- Logseq indents with one tab per level. Moving a block, such as nesting it with `Tab`, moves its child blocks with it. A block can carry properties, `key:: value` lines under its first line, and an id that other blocks refer to as `((id))`.
+	- Logseq indents with one tab per level. Moving a block, such as nesting it with [`Tab`]([[lsg/Keymap/Tab]]), moves its child blocks with it. A block can carry properties, `key:: value` lines under its first line, and an id that other blocks refer to as `((id))`.

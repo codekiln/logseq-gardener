@@ -130,5 +130,38 @@ class RewriteTest(unittest.TestCase):
         self.assertIn('- [**breaking**] Renamed `lsg x` to `lsg y` (#5)', out)
 
 
+
+NOTES_CHANGELOG = '''# Changelog
+
+## [Unreleased]
+
+## [0.0.204](https://github.com/codekiln/logseq-gardener/compare/v0.0.203...v0.0.204) - 2026-12-29
+
+- Added `\\ja` to read recent journals one after another (#1654)
+- Fixed a release sometimes coming out without its `dist-manifest.json` (#1661)
+
+## [0.0.203](https://github.com/codekiln/logseq-gardener/compare/v0.0.202...v0.0.203) - 2026-12-29
+
+- Added a code lens (#1649)
+'''
+
+
+class ReleaseNotesTest(unittest.TestCase):
+    def test_notes_that_leave_out_a_bullet_report_it(self):
+        notes = '## Release Notes\n\n- Fixed a release sometimes coming out without its `dist-manifest.json` (#1661)\n'
+        self.assertEqual(changelog.missing_notes(NOTES_CHANGELOG, '0.0.204', notes),
+                         ['- Added `\\ja` to read recent journals one after another (#1654)'])
+
+    def test_notes_with_every_bullet_pass(self):
+        notes = '## Release Notes\n\n- Added a code lens (#1649)\n\n## Download logseq-gardener 0.0.203\n'
+        self.assertEqual(changelog.missing_notes(NOTES_CHANGELOG, '0.0.203', notes), [])
+
+    def test_a_version_with_no_section_has_no_bullets(self):
+        self.assertEqual(changelog.version_bullets(NOTES_CHANGELOG, '0.0.20'), [])
+
+    def test_released_versions_skip_unreleased(self):
+        self.assertEqual(changelog.released_versions(NOTES_CHANGELOG), ['0.0.204', '0.0.203'])
+
+
 if __name__ == '__main__':
     unittest.main()
