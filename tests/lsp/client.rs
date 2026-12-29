@@ -6,6 +6,12 @@
 //! server sends, and applies a `WorkspaceEdit` to the copy to compare the result with an
 //! expected folder.
 //!
+//! The client sets the modified time of every file it writes, so a result that sorts by a
+//! file's `updated-at` comes out the same however fast the test runs. Each copied fixture
+//! file gets [`FILE_TIME`], and each later write gets a time a whole second after the
+//! write before it. Files therefore get newer in the order the test writes them, and
+//! macOS's poll watcher, which compares times in whole seconds, sees every change.
+//!
 //! A test file includes this module with `#[path = "lsp/client.rs"] mod client;`.
 
 #![allow(dead_code)]
@@ -15,14 +21,20 @@ use std::fs;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, ExitStatus, Stdio};
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::mpsc::{Receiver, channel};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, UNIX_EPOCH};
 
 use serde_json::{Value, json};
 
 /// How long a test waits for the server before it fails.
 pub const TIMEOUT: Duration = Duration::from_secs(20);
+
+/// The modified time of every copied fixture file: 2026-01-01 00:00 UTC.
+pub const FILE_TIME: Duration = Duration::from_secs(1_767_225_600);
+
+/// The number of seconds past [`FILE_TIME`] that the last written file got.
+static WRITES: AtomicU64 = AtomicU64::new(0);
 
 static NEXT: AtomicUsize = AtomicUsize::new(0);
 
@@ -74,7 +86,12 @@ impl Garden {
     pub fn write(&self, relative: &str, text: &str) {
         let path = self.path(relative);
         fs::create_dir_all(path.parent().unwrap()).unwrap();
-        fs::write(path, text).unwrap();
+        write_file(&path, text);
+    }
+
+    /// Make a file newer than every file written before it, as if it were saved now.
+    pub fn touch(&self, relative: &str) {
+        set_time(&self.path(relative), next_time());
     }
 
     pub fn remove(&self, relative: &str) {
@@ -128,9 +145,32 @@ fn copy_folder(from: &Path, to: &Path) {
         if entry.file_type().unwrap().is_dir() {
             copy_folder(&entry.path(), &target);
         } else {
-            fs::copy(entry.path(), target).unwrap();
+            fs::copy(entry.path(), &target).unwrap();
+            set_time(&target, Duration::ZERO);
         }
     }
+}
+
+/// Write `text` to `path`, newer than every file written before it.
+fn write_file(path: &Path, text: &str) {
+    fs::write(path, text).unwrap();
+    set_time(path, next_time());
+}
+
+/// A whole second after the time the last written file got.
+fn next_time() -> Duration {
+    Duration::from_secs(WRITES.fetch_add(1, Ordering::Relaxed) + 1)
+}
+
+/// Give `path` the modified time `after` past [`FILE_TIME`], so the order of files that sort
+/// by it never depends on when the test wrote them.
+fn set_time(path: &Path, after: Duration) {
+    fs::File::options()
+        .write(true)
+        .open(path)
+        .unwrap()
+        .set_modified(UNIX_EPOCH + FILE_TIME + after)
+        .unwrap();
 }
 
 fn list_files(root: &Path, folder: &Path, files: &mut Vec<(String, String)>) {
@@ -578,7 +618,7 @@ impl Client {
                         && change["options"]["overwrite"] != true
                         && path.exists();
                     if !keep {
-                        fs::write(path, "").unwrap();
+                        write_file(&path, "");
                     }
                 }
                 Some("rename") => {
@@ -616,7 +656,7 @@ impl Client {
         for (start, end, new_text) in ranges {
             text.replace_range(start..end, new_text);
         }
-        fs::write(path, text).unwrap();
+        write_file(&path, &text);
     }
 
     /// Send `shutdown` and `exit` and return the process's exit status.
