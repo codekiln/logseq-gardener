@@ -78,6 +78,7 @@ function M.setup(config)
       ["workspace/inlayHint/refresh"] = function(err, result, ctx)
         local answer = vim.lsp.handlers["workspace/inlayHint/refresh"](err, result, ctx)
         require("lsg.embed").refresh(ctx.client_id)
+        require("lsg.query").refresh(ctx.client_id)
         return answer
       end,
     },

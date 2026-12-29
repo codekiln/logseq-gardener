@@ -10,13 +10,12 @@ use std::rc::Rc;
 
 use super::queries::{QueryFailure, QueryIndex, QueryMatches, page_of};
 use super::{GardenIndex, PageId, Reference, SourceRange};
-use crate::garden::GardenDocument;
 use crate::journals::JournalDate;
 use crate::query::{AdvancedQuery, QueryGraph, leading_properties};
 use crate::query_advanced::{Shown, run_datalog};
 use crate::query_datalog::{DatalogSource, InputContext};
 use crate::query_page::{PageRecord, Row};
-use crate::references::BlockId;
+use crate::references::{BlockId, ReferenceIndex};
 
 /// A page the query can name: a titled document, or a page a block names that has no file.
 struct Page {
@@ -29,7 +28,7 @@ struct Page {
 /// path order and then source order.
 struct GardenSource<'a> {
     graph: &'a QueryGraph<'a, PageId>,
-    index: &'a crate::references::ReferenceIndex<PageId>,
+    index: &'a ReferenceIndex<PageId>,
     pages: Vec<Page>,
     page_numbers: BTreeMap<PageId, usize>,
     blocks: Vec<BlockId>,
@@ -143,22 +142,23 @@ impl GardenIndex {
         place: Option<(&Path, usize)>,
         today: JournalDate,
     ) -> Result<QueryMatches, QueryFailure> {
-        let formats = self.journal_formats();
         self.refresh_queries(queries);
         let index = queries.index.as_ref().expect("refreshed above");
-        let resolve = |name: &str| self.query_page(name);
-        let sources: BTreeMap<PageId, &GardenDocument> = self
-            .documents
-            .values()
-            .map(|document| (page_of(document.path()), &document.document))
-            .collect();
-        let journals: BTreeMap<PageId, JournalDate> = self
-            .documents
-            .values()
-            .filter_map(|document| Some((page_of(document.path()), document.journal?)))
-            .collect();
-        let graph = QueryGraph::new(index, &sources, &journals, &resolve, formats, today);
+        self.with_query_graph(index, today, |graph| {
+            self.datalog_in(index, graph, map, place, today)
+        })
+    }
 
+    /// [`Self::datalog_matches`] with the reference index and the graph built from it.
+    pub(super) fn datalog_in(
+        &self,
+        index: &ReferenceIndex<PageId>,
+        graph: &QueryGraph<'_, PageId>,
+        map: &AdvancedQuery,
+        place: Option<(&Path, usize)>,
+        today: JournalDate,
+    ) -> Result<QueryMatches, QueryFailure> {
+        let formats = self.journal_formats();
         // Every titled document, and every page a block names, as records first.
         let mut records: Vec<(PageId, PageRecord, Option<JournalDate>)> = Vec::new();
         for document in self.documents.values() {
@@ -232,7 +232,7 @@ impl GardenIndex {
             blocks.extend((0..count).map(|block| BlockId { document, block }));
         }
         let source = GardenSource {
-            graph: &graph,
+            graph,
             index,
             pages,
             page_numbers,

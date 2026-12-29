@@ -55,6 +55,16 @@ M.toggles = {
       require("lsg.embed").set(on)
     end,
   },
+  lsg_queries = {
+    name = "Query Results in Place",
+    action = "toggle_queries",
+    get = function()
+      return require("lsg").config.queries
+    end,
+    set = function(on)
+      require("lsg.query").set(on)
+    end,
+  },
   lsg_format = {
     name = "Format Logseq Page on Save",
     action = "toggle_format",

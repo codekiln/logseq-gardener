@@ -43,3 +43,10 @@ Each entry records what an agent ran into while building or trying `lsg`, newest
 - **Cause:** It built its own LazyVim profile under `~/.cache` with `XDG_*` pointing there. Mr Boxington had deleted `target/release/lsg`, most likely to free space on a nearly full disk, so `lsg lsp` fell back to mise, which read its settings from the new `XDG_*` folders and trusted nothing. The worker then copied the build somewhere stable, outside the worktree, and the harness asked a person.
 - **Paved way:** `mise run nvim:try`, which builds right before the try, keeps the garden copy in `.try/`, and pins mise's folders.
 - **Link:** [Issue #1504 · Give workers one paved way to build and try lsg](https://github.com/codekiln/logseq-gardener/issues/1504)
+
+## 2026-12-29 Keys sent to a try pane in one burst gave results a person never sees
+
+- **Symptom:** In a `mise run nvim:try` session driven with `tmux send-keys`, `o Tab '/query'` sent at once left `-{{query }}` with the space eaten, and `Escape` followed at once by `:` stopped the pane taking commands, with `^[` pending in the status line.
+- **Cause:** Neovim reads an `Escape` followed at once by another key as an Alt chord, and a completion request sent before the server saw the indent edit answered with a range one column off. A person's typing has gaps that hide both.
+- **Paved way:** Send each key that changes the buffer or the mode in its own `tmux send-keys` call with a pause of a second after it, and check what the server sees with `--lua` and `request_sync` before deciding a feature is broken. Report a race you find as a bug of its own.
+- **Link:** [Issue #1817 · Completion after Tab or Shift-Tab replaces a range one column off when typed without a pause](https://github.com/codekiln/logseq-gardener/issues/1817)

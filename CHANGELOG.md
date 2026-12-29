@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.225](https://github.com/codekiln/logseq-gardener/compare/v0.0.224...v0.0.225) - 2026-12-29
+
+- Added completion of query filters, such as `task`, `property` and `between`, and their values inside `{{query (`, as Logseq's query builder lists them (#1821)
+- Fixed a line with a page link breaking early in LazyVim, or getting an empty row under it, since `<Space>u[` arrived (#1811)
+
 ## [0.0.224](https://github.com/codekiln/logseq-gardener/compare/v0.0.223...v0.0.224) - 2026-12-29
 
 - Added `\~` and `:Lsg home` to open the page `:default-home` names in `logseq/config.edn`, or the Journals view, with its `:sidebar` pages in a column on the right, as Logseq's `g h` does (#1798)
