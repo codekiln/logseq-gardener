@@ -1140,7 +1140,7 @@ await "makes a block a task"
 shot 09-4-cloze-shown
 send f
 await "Congrats, you've reviewed all the cards for this query, see you next time!"
-await "Wrote a review summary under {{cards [[LazyVim]]}}."
+await "Wrote a review summary under the deck."
 shot 09-4-summary
 send q
 sleep 0.5

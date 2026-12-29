@@ -291,7 +291,7 @@ fn indent_at(text: &str, start: usize) -> &str {
 /// Logseq 0.10.15's `insert-block-tree-after-target` with `sibling?` false inserts it
 /// ([`editor.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L2115-L2123)).
 /// The summary takes the indentation of the block's first child, or the block's own and a
-/// tab, and its two children go a tab deeper. The block is found as a card is.
+/// tab, and its two children go one more level deeper, the step the first child takes. The block is found as a card is.
 ///
 /// ```
 /// use logseq_gardener_sdk::index::review_summary_edit;
@@ -323,23 +323,24 @@ pub fn review_summary_edit(
     } else {
         "\n"
     };
-    let (at, indent, before, after) = match block.children.first() {
-        Some(child) => (
-            child.range.start,
-            indent_at(text, child.range.start).to_owned(),
-            "",
-            eol,
-        ),
-        None => (
-            block.range.end,
-            format!("{}\t", indent_at(text, block_start)),
-            eol,
-            "",
-        ),
+    let own = indent_at(text, block_start);
+    // One level of the outline: what the first child adds to the block's indentation, or a
+    // tab, Logseq's default, when the block has no children.
+    let (at, step, before, after) = match block.children.first() {
+        Some(child) => {
+            let child_indent = indent_at(text, child.range.start);
+            let step = child_indent
+                .strip_prefix(own)
+                .filter(|step| !step.is_empty())
+                .unwrap_or("\t");
+            (child.range.start, step, "", eol)
+        }
+        None => (block.range.end, "\t", eol, ""),
     };
+    let indent = format!("{own}{step}");
     let [summary, remembered, forgotten] = lines;
     let inserted = format!(
-        "{before}{indent}- {summary}{eol}{indent}\t- {remembered}{eol}{indent}\t- {forgotten}{after}"
+        "{before}{indent}- {summary}{eol}{indent}{step}- {remembered}{eol}{indent}{step}- {forgotten}{after}"
     );
     Ok(CardEdit {
         block_start,
@@ -498,6 +499,17 @@ mod tests {
             Err(CardRefusal::Gone {
                 first_line: "{{cards [[vim]]}}".to_owned()
             })
+        );
+    }
+
+    #[test]
+    fn summary_indents_with_the_childrens_spaces() {
+        let text = "- {{cards}}\n  - old\n";
+        let lines = ["S".to_owned(), "R".to_owned(), "F".to_owned()];
+        let edit = review_summary_edit(text, 0, "{{cards}}", &lines).unwrap();
+        assert_eq!(
+            edit.apply(text),
+            "- {{cards}}\n  - S\n    - R\n    - F\n  - old\n"
         );
     }
 }

@@ -53,15 +53,15 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			- A window opens in the middle of the screen. Its title reads `Flashcards: [[LazyVim]] · 2 due`: two cards, both due, because a new card is due at once. If your graph already had cards that link `[[LazyVim]]`, the count includes them, and the review shows them among yours. The first line is the card's path, such as `2026-12-22 › Keymaps to remember in [[LazyVim]]`, with today's date written as your graph writes a journal's title. Under it is the question, `Which keymap marks a task done in one press?`, without its tag. The window's bottom edge lists the keys you can press now: `s Show answers`, `P Preview`, `S Shuffle` and `q Close`. Step 7 comes back to the capital letters.
 			- Answer the question without looking. Then press `s` (logseq-gardener), for **s**how. The answer, `\d, for done`, appears under the question as a Markdown bullet, and the bottom edge now lists `f Forgotten`, `t Took a while to recall` and `r Remembered`. These are the keys of Logseq's own review, each the first letter of its button ([`srs.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/extensions/srs.cljs#L456-L499)): **f**orgotten, **t**ook a while and **r**emembered. Press `r`.
 			- The cloze card appears, and the title reads `1 due`. The gap shows as three dots: `\t makes a block a ...`. The bottom edge lists `s Show clozes`. Recall the hidden word, and press `s`. The dots become the word `task`. This time, pretend you forgot: press `f`, for **f**orgotten.
-			- The window shows `Congrats, you've reviewed all the cards for this query, see you next time! 💯`, Logseq's own message, and under it `Wrote a review summary under {{cards [[LazyVim]]}}.` Press `q`, for **q**uit, to close the window.
+			- The window shows `Congrats, you've reviewed all the cards for this query, see you next time! 💯`, Logseq's own message, and under it `Wrote a review summary under the deck.` Press `q`, for **q**uit, to close the window.
 			- Under the deck's line, logseq-gardener wrote the summary Logseq Desktop writes when you finish a review you opened from a deck ([`srs.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/extensions/srs.cljs#L366-L383)), and saved the journal. The date is today's, written as your graph writes a journal's title:
 				- ```text
 				  - {{cards [[LazyVim]]}}
-				  │ - Summary: 2 items, 2 review counts [[Dec 22nd, 2026]]
+				  │ - Summary: 2 items, 2 review counts [[2026-12-22]]
 				  │ │ - Remembered:   1 (50%)
 				  │ │ - Forgotten :   1 (50%)
 				  ```
-			- `Remembered` counts both `r` and `t`. Each review you finish from the deck's line adds a summary at the top, so the newest comes first. I read a deck's summaries to see whether the deck is sticking. A review of a deck you name or pick, as in step 6, writes no summary, as Logseq's review from `g f` writes none.
+			- `Remembered` counts both `r` and `t`. Each review you finish from the deck's line adds a summary at the top, so the newest comes first. I read a deck's summaries to see whether I still remember its cards. A review of a deck you name or pick, as in step 6, writes no summary, as Logseq's review from `g f` writes none.
 		- ### 5. See when each card comes back
 			- Look at the journal. Under each card's first line, logseq-gardener wrote six lines that start with `card-`, and saved the journal. Your dates differ from these:
 				- ```text

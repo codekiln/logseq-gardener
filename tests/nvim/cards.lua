@@ -321,7 +321,7 @@ if vim.bo[decks_buf].modified then
   fail("the summary left Decks.md unsaved")
 end
 text = shown()
-if not text:find(cards.finished, 1, true) or not text:find("Wrote a review summary under {{cards [[later]]}}.", 1, true) then
+if not text:find(cards.finished, 1, true) or not text:find("Wrote a review summary under the deck.", 1, true) then
   fail("after the summary the window shows " .. vim.inspect(text))
 end
 say("the last score of the [[later]] review wrote Logseq's summary under {{cards [[later]]}}")

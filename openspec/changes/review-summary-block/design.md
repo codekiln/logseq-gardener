@@ -29,7 +29,7 @@ The plugin writes the summary when the review knows its `{{cards}}` block: when 
 
 ### Find the block by its address, as a card is found
 
-`lsg.cardDecks` answers `hereBlock`, the path, block start and first line of the `{{cards}}` block under the cursor, beside `here`. `lsg.writeReviewSummary` takes that address with the review's counts, finds the block as `lsg.scoreCard` finds a card, at its start when its first line still matches and otherwise by its first line alone, and refuses when the block is gone or ambiguous. The server formats the text and today's journal title from the garden's `:journal/page-title-format`, so every editor writes the same text.
+`lsg.cardDecks` answers `hereBlock`, the path, block start and first line of the `{{cards}}` block under the cursor, beside `here`. `lsg.writeReviewSummary` takes that address with the review's counts, finds the block as `lsg.scoreCard` finds a card, at its start when its first line still matches and otherwise by its first line alone, and refuses when the block is gone or ambiguous. Each score writes `card-` lines, so a deck below its cards in the same file moves during the review. The plugin keeps a Neovim extmark on the deck's line and sends the line's offset as it is when the review ends, so the block is found at its new place even when another block has the same first line. The server formats the text and today's journal title from the garden's `:journal/page-title-format`, so every editor writes the same text.
 
 ### Count what the review saw
 
@@ -37,7 +37,7 @@ The plugin counts each score the server accepted: Forgotten, Took a while and Re
 
 ### Indent the summary as the block's children are indented
 
-The summary takes the indentation of the block's first child when it has one, and otherwise the block's own indentation plus a tab, which is what Logseq writes. Its two children go one tab deeper.
+The summary takes the indentation of the block's first child when it has one, and otherwise the block's own indentation plus a tab, Logseq's default. Its two children go one level deeper, by the step from the block to its first child, so a garden indented with spaces stays indented with spaces.
 
 ### Save the block's page as a score saves the card's page
 

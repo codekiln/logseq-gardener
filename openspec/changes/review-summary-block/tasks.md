@@ -14,7 +14,7 @@
 
 - [x] 3.1 Keep the deck block's address and count the accepted scores in the review window, and write the summary after the last score of a review opened from a `{{cards}}` block
 - [x] 3.2 Test the summary from the deck's line, and no summary for a named deck, in `tests/nvim/cards.lua`
-- [ ] 3.3 Try the summary on a copy of a real garden with `mise run nvim:try`
+- [x] 3.3 Try the summary on a copy of a real garden with `mise run nvim:try`
 
 ## 4. Docs
 

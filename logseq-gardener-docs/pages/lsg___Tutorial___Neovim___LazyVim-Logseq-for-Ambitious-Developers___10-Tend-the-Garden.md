@@ -20,7 +20,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				  │ │ - `\d`, for **d**one
 				  │ - `\t` makes a block a {{cloze task}} #card
 				  - {{cards [[LazyVim]]}}
-				  │ - Summary: 2 items, 2 review counts [[Dec 22nd, 2026]]
+				  │ - Summary: 2 items, 2 review counts [[2026-12-22]]
 				  │ │ - Remembered:   1 (50%)
 				  │ │ - Forgotten :   1 (50%)
 				  ```
@@ -57,7 +57,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				- ```text
 				  - Keymaps to remember are on [[LazyVim/Keymaps]]
 				  - {{cards [[LazyVim]]}}
-				  │ - Summary: 2 items, 2 review counts [[Dec 22nd, 2026]]
+				  │ - Summary: 2 items, 2 review counts [[2026-12-22]]
 				  │ │ - Remembered:   1 (50%)
 				  │ │ - Forgotten :   1 (50%)
 				  ```

@@ -9,6 +9,10 @@ local server = require("lsg.server")
 
 local M = {}
 
+-- The extmark that keeps the place of the `{{cards}}` line a review was opened from, as the
+-- scores of cards above it in the same file add lines.
+local deck_ns = vim.api.nvim_create_namespace("lsg_cards_deck")
+
 M.finished = "Congrats, you've reviewed all the cards for this query, see you next time! 💯"
 
 -- The phases of a card, as Logseq's review dialog has them.
@@ -206,7 +210,17 @@ local function write_summary(review)
   if not block or review.preview or not server.offers(review.client, "lsg.writeReviewSummary") then
     return
   end
-  local before = buffer_state(vim.uri_from_fname(review.root .. "/" .. block.path))
+  local block_start, before = block.blockStart, nil
+  local buf = block.bufnr
+  if buf and vim.api.nvim_buf_is_loaded(buf) then
+    before = { loaded = true, modified = vim.bo[buf].modified }
+    local mark = vim.api.nvim_buf_get_extmark_by_id(buf, deck_ns, block.mark, {})
+    if mark[1] then
+      block_start = vim.api.nvim_buf_get_offset(buf, mark[1])
+    end
+  else
+    before = buffer_state(vim.uri_from_fname(review.root .. "/" .. block.path))
+  end
   local kept = review.notice
   review.busy = true
   review.client:request("workspace/executeCommand", {
@@ -214,7 +228,7 @@ local function write_summary(review)
     arguments = {
       {
         path = block.path,
-        blockStart = block.blockStart,
+        blockStart = block_start,
         firstLine = block.firstLine,
         cards = #review.cards,
         forgotten = review.counts[1],
@@ -225,17 +239,25 @@ local function write_summary(review)
   }, function(err, answer)
     vim.schedule(function()
       review.busy = false
-      local notes = { kept }
+      local notes = {}
       if err then
-        notes[#notes + 1] = err.message
+        notes = { kept, err.message }
       else
         save_page(review, answer.uri, before, "the summary")
-        table.insert(notes, ("Wrote a review summary under %s."):format(block.firstLine))
-        notes[#notes + 1] = review.notice
+        local unsaved = review.notice
+        if unsaved and kept and kept:gsub("the schedule is saved", "the summary is saved") == unsaved then
+          -- One page holds the last card and the deck: say so once.
+          kept, unsaved = nil, kept:gsub("the schedule is saved", "the schedule and the summary are saved")
+        end
+        notes = { kept, "Wrote a review summary under the deck.", unsaved }
       end
-      review.notice = table.concat(vim.tbl_filter(function(note)
-        return note ~= nil
-      end, notes), " ")
+      local shown = {}
+      for i = 1, 3 do
+        if notes[i] then
+          shown[#shown + 1] = notes[i]
+        end
+      end
+      review.notice = table.concat(shown, " ")
       draw(review)
     end)
   end)
@@ -503,8 +525,18 @@ function M.open(deck, garden_client)
     return
   end
   local position = not garden_client and vim.lsp.util.make_position_params(0, client.offset_encoding) or nil
+  local buf = vim.api.nvim_get_current_buf()
   decks(client, position, function(list, here, here_block)
     if here then
+      if here_block and vim.api.nvim_buf_is_loaded(buf) then
+        local row = vim.api.nvim_buf_call(buf, function()
+          return vim.fn.byte2line(here_block.blockStart + 1)
+        end)
+        if row > 0 then
+          here_block.bufnr = buf
+          here_block.mark = vim.api.nvim_buf_set_extmark(buf, deck_ns, row - 1, 0, {})
+        end
+      end
       M.review(client, here, here_block)
       return
     end
