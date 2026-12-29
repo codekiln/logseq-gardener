@@ -33,8 +33,8 @@
 //! to and from a page, as Logseq's Page graph draws them. `lsg.favorites` answers with the
 //! pages in `:favorites` in `logseq/config.edn`, as Logseq's left sidebar lists them, and
 //! `lsg.toggleFavorite` adds a page to that setting or removes it, as Logseq's
-//! `mod+shift+f` does. `lsg.queryTable` changes a query's table, as
-//! [`crate::features::queries`] says.
+//! `mod+shift+f` does. `lsg.queryTable` changes a query's table, and `lsg.queryResults`
+//! answers with the blocks a query matches, as [`crate::features::queries`] says.
 
 use std::collections::HashMap;
 use std::fs;
@@ -126,6 +126,7 @@ pub(crate) fn options() -> ExecuteCommandOptions {
             FAVORITES.to_owned(),
             TOGGLE_FAVORITE.to_owned(),
             queries::QUERY_TABLE.to_owned(),
+            queries::QUERY_RESULTS.to_owned(),
             cards::CARD_DECKS.to_owned(),
             cards::DECK_CARDS.to_owned(),
             cards::SCORE_CARD.to_owned(),
@@ -196,6 +197,7 @@ pub(crate) fn execute_command(
         FAVORITES => favorites(server, params.arguments),
         TOGGLE_FAVORITE => toggle_favorite(server, params.arguments),
         queries::QUERY_TABLE => queries::query_table(server, params.arguments),
+        queries::QUERY_RESULTS => queries::query_results(server, params.arguments),
         cards::CARD_DECKS => cards::card_decks(server, params.arguments),
         cards::DECK_CARDS => cards::deck_cards(server, params.arguments),
         cards::SCORE_CARD => cards::score_card_command(server, params.arguments),

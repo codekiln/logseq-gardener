@@ -124,12 +124,14 @@ is the local leader.
 	away, as Logseq's `t n` does.
 
                                                                   *:Lsg-query*
-:Lsg query {table,sort,properties} [column]
-	Change the table of the query on the cursor's block, as Logseq's
-	switch, column titles and settings dialog do: `table` switches between
-	a table and a list, `sort` sorts by a column, the other way when it
-	sorts by that column already, and `properties` shows or hides a
-	column.
+:Lsg query {edit,table,sort,properties} [column]
+	`edit` opens the blocks the query on the cursor's block matches in a
+	buffer of their own, where `:w` saves each one you changed to its
+	page, as Logseq edits a result in place. The others change the query's
+	table, as Logseq's switch, column titles and settings dialog do:
+	`table` switches between a table and a list, `sort` sorts by a column,
+	the other way when it sorts by that column already, and `properties`
+	shows or hides a column.
 
                                                                   *:Lsg-split*
 :Lsg split
@@ -548,6 +550,21 @@ https://codekiln.github.io/logseq-gardener/lsg/Keymap/
 	makes a page that doesn't exist yet. It types `:Lsg page ` for you.
 	Remember it: page.
 	Name in |lsg-option-keys|: `page`.
+
+                                               *lsg-\qe* *lsg-keys.query_edit*
+\qe
+	Opens the blocks that the query on the cursor's block matches in a
+	buffer of their own, so you can edit them, as Logseq lets you edit a
+	query's results in place. Each result shows under a line with its page
+	and the blocks above it, followed by its own lines and its children's.
+	`:w` saves each result you changed to its page. Nothing is saved when
+	you changed a title line, when a page changed after the buffer showed
+	it, or when a page has unsaved edits in its own buffer, which the save
+	would write too; a message names the page. Enter opens the page at the
+	line under the cursor. A query for pages has no blocks to edit, and
+	`\qe` shows a message saying so. `:Lsg query edit` does the same.
+	Remember it: query edit.
+	Name in |lsg-option-keys|: `query_edit`.
 
                                          *lsg-\qp* *lsg-keys.query_properties*
 \qp
@@ -990,11 +1007,13 @@ queries
 	each page's title above its matching blocks, or the matching pages.
 	The lines are on the screen and aren't in the file, so the cursor
 	skips them; Enter on the query's line picks a result and opens its
-	page at the block. The results run again after each change to a page;
-	while you type, they wait until you leave Insert mode, so completion
-	never waits behind a query. `<Space>uQ`, Q for query, hides them and
-	shows them again. Where Logseq shows a query as a table, `lsg` does
-	too, with the columns lined up. That is a query whose block has
+	page at the block, and `\qe`, query edit, opens the results in a
+	buffer of their own, where `:w` saves each result you changed to its
+	page. The results run again after each change to a page; while you
+	type, they wait until you leave Insert mode, so completion never waits
+	behind a query. `<Space>uQ`, Q for query, hides them and shows them
+	again. Where Logseq shows a query as a table, `lsg` does too, with the
+	columns lined up. That is a query whose block has
 	`query-table:: true`, a `{{query … table}}`, a map with
 	`:table-view? true`, and a query for pages. The columns are `block`,
 	`page` and each property of the results, or for pages `page`, each
