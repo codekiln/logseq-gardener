@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.203](https://github.com/codekiln/logseq-gardener/compare/v0.0.202...v0.0.203) - 2026-12-29
+
+- Fixed the `((` menu offering the block you type in, when it has an `id::`, and the blocks above it, which Logseq leaves out (#1656)
+
 ## [0.0.202](https://github.com/codekiln/logseq-gardener/compare/v0.0.201...v0.0.202) - 2026-12-29
 
 - Fixed a fold that a `/` search, `u` or a jump opened losing its `collapsed:: true` the next time a fold key or a fold-column click changed another block (#1665)
