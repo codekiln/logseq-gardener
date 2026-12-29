@@ -91,6 +91,27 @@ type_keys("zc")
 expect({ [6] = "\t" }, "zc on - Peel four")
 io.stdout:write("zc on a nested block writes a tab and two spaces before collapsed:: true\n")
 
+-- The closed fold draws its text at the columns the open line has: the tab's width of spaces,
+-- then the bullet. Neovim draws a tab in fold text as one space, so a fold text that kept the tab
+-- would start further left, under the indent guides and the bullet other plugins draw there.
+local tab = (" "):rep(vim.fn.strdisplaywidth("\t"))
+local folded = vim.fn.foldtextresult(6)
+if folded:sub(1, #tab + 11) ~= tab .. "- Peel four" then
+  fail("the fold at - Peel four reads '" .. folded .. "', not the block at its indent")
+end
+vim.cmd("redraw!")
+local row = vim.fn.screenpos(0, 6, 1).row
+local textoff = vim.fn.getwininfo(vim.api.nvim_get_current_win())[1].textoff
+local cells = {}
+for col = textoff + 1, textoff + #tab + 11 do
+  cells[#cells + 1] = vim.fn.screenstring(row, col)
+end
+local drawn = table.concat(cells)
+if drawn ~= tab .. "- Peel four" then
+  fail("the screen draws the fold at - Peel four as '" .. drawn .. "'")
+end
+io.stdout:write("the fold at - Peel four draws '" .. vim.trim(drawn) .. "' at the open line's columns\n")
+
 -- `zM` writes it on every top-level block with children, and leaves the nested block's line,
 -- whose fold sits inside its parent's closed fold. `zR` removes every line.
 type_keys("zM")
