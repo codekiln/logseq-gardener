@@ -4,10 +4,11 @@ see-also:: [[lsg/Ref/Plugin-Host-API]], [[lsg/Ref/Build-Plugin-Protocol]], [[lsg
 - # First-Party Plugins Reference
 	- ## Overview
 		- `lsg` ships plugins inside its binary. A garden turns them on with one top-level key in its own `logseq/config.edn`, so every site that turns a plugin on runs the same code at the same `lsg` version. Logseq ignores the key.
+		- The same key turns a plugin on wherever it has code: in the published site, in `lsg lsp`, and in the Neovim plugin. You change nothing in your LazyVim configuration.
 		- ~~~clojure
 		  :lsg/plugins [:podcast-episode :sequence-header]
 		  ~~~
-		- A garden without the key, or with `:lsg/plugins []`, builds the same site as an `lsg` without these plugins: no page carries plugin metadata and no page loads plugin code.
+		- A garden without the key, or with `:lsg/plugins []`, builds the same site as an `lsg` without these plugins: no page carries plugin metadata and no page loads plugin code. `lsg lsp` gives the same answers as without the key, and Neovim runs no plugin code.
 		- The key is the only switch. `lsg publish` has no flag for first-party plugins, and Rust callers of `publish_site_with_options` get the plugins the key names.
 	- ## The key
 		- The value is a vector of keywords. Each keyword is the id of a plugin this `lsg` ships. Order has no effect: plugins run in id order.
@@ -21,6 +22,19 @@ see-also:: [[lsg/Ref/Plugin-Host-API]], [[lsg/Ref/Build-Plugin-Protocol]], [[lsg
 		  logseq/config.edn: :lsg/plugins names :podcast-epsiode, which lsg 0.0.39 does not ship. It ships :ableton-set, :page-maturity, :podcast-episode and :sequence-header.
 		  ~~~
 		- The same key inside a nested map has no effect.
+		- `lsg lsp` reads the key with the same rules when it starts and each time you save `logseq/config.edn`. It keeps running when the value has a problem: it turns on every entry it can use and shows one warning in Neovim that names each problem in the words above. When the value is not a vector, it turns on no plugin.
+	- ## Parts in each layer
+		- Each plugin has a part for each layer that needs one. A plugin with no part in a layer does nothing there.
+		- | Plugin | Published site | `lsg lsp` | Neovim |
+		  | --- | --- | --- | --- |
+		  | `ableton-set` | Track view | none | none |
+		  | `page-maturity` | Stage label | Stage completion, hover and hint, and the `lsg.pageMaturity` command | Stage on the top line |
+		  | `podcast-episode` | Player | none | none |
+		  | `sequence-header` | Header links | none | none |
+		- A server part only adds to what `lsg lsp` answers. Its completion items, hover text and diagnostics come after the server's own, and the menu lists each value once.
+		- `lsg lsp` tells Neovim which plugins are on with the `lsg/plugins` notification, `{ "plugins": [{ "id": "page-maturity", "parts": ["site", "server", "neovim"] }] }`, when it starts and whenever the list changes. The Neovim plugin turns each listed plugin's Neovim part on or off in that garden's buffers. Two gardens open in one Neovim each follow their own list.
+		- `:checkhealth lsg` lists, for each garden, the plugins that are on, their parts, and whether each Neovim part is running.
+		- Code from outside `lsg`, such as a `--plugin` manifest, runs only in the published site. `lsg lsp` and Neovim never load it, and `:lsg/plugins [:recorder]` with the id of such a plugin gets the warning for a plugin this `lsg` does not ship.
 	- ## What a turned-on plugin adds
 		- Its module and stylesheet in `plugins/<id>/`, and an entry in the `plugins` list of `lsg-site.json` with the `lsg` version as its version. The build reads no file outside the garden for a first-party plugin.
 		- A metadata element on every page except the graph view, and the plugin host, which loads after first paint, as [[lsg/Ref/Plugin-Host-API]] describes.
@@ -110,6 +124,12 @@ see-also:: [[lsg/Ref/Plugin-Host-API]], [[lsg/Ref/Build-Plugin-Protocol]], [[lsg
 			- The module puts a `<p class="lsg-maturity lsg-maturity-<stage>">` right after the page title. The label shows the stage name; a screen reader also hears the stage's description, and hovering shows it.
 			- After each navigation the module draws the new page's label, or none when the page has no entry. Back shows the earlier page's label again.
 			- When the module is absent or fails, the page shows no label, and the `maturity` property row still shows the value unless the garden hides it.
+		- ### In Neovim
+			- After `maturity::` in a page's properties, completion offers `seedling`, `budding` and `evergreen`, after the values the garden already uses. [`K`]([[lsg/Keymap/Shift-k]]) on a stage shows the label's description.
+			- A value the site would not label, such as `maturity:: ripe` or `seedling, budding`, gets a hint that names the three stages. A garden that hides `maturity` with `:block-hidden-properties` gets no hint.
+			- The page's stage follows its title on the window's top line, as `Notes/Rust · Budding`, and changes when you save the page. A journal has no top line, so Neovim shows no stage on a journal. With the top line off, by [`<leader>uB`]([[lsg/Keymap/Space-u-Shift-b]]) or `winbar = false`, the stage is off too.
+			- Namespace selection and `public:: false` change only what gets published, so a private page shows its stage in Neovim too.
+			- The `lsg.pageMaturity` command takes a page's URI and answers `{ "stage": "budding", "name": "Budding", "description": "A note that has been revised and clarified." }`, or `null` when the page has no stage the site would label.
 		- ### Budget
 			- The `[plugins.page-maturity]` table of [`scripts/parity/budgets.toml`](https://github.com/codekiln/logseq-gardener/blob/main/scripts/parity/budgets.toml): at most 1.5 KB gzip of module and stylesheet, 0.5 KB gzip of added page size, 0.1 MB of added phone heap, and 0.05 ms of added build time per published page.
 	- ## podcast-episode
