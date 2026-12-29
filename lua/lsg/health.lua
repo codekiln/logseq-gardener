@@ -61,6 +61,7 @@ function M.check()
     health.info("This buffer is not in a Logseq graph (no logseq/config.edn at or above it)")
   end
   M.check_local_leader(config)
+  require("lsg.image").check()
 end
 
 local sources = {
