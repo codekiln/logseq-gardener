@@ -2,7 +2,7 @@
 
 ### Requirement: Record main-loop stalls while typing
 
-While a person is in insert mode in a buffer that a `logseq_gardener` client is attached to, the plugin SHALL notice when Neovim's main loop stops for one second or more, and SHALL write one line to `lsg-stalls.log` in `stdpath("log")` for that stall, with the local time, the stall's length in milliseconds, the mode `nvim_get_mode` gave when the loop ran again, whether Neovim was blocked waiting for input, Neovim's resident memory in MB, and the buffer's file name. It SHALL keep the session's stalls in memory for `:checkhealth lsg`. The first stall of two seconds or more in a session SHALL show one warning with `vim.notify` that gives the stall's length, mode and memory and names `:checkhealth lsg`. The watch SHALL run only while such a buffer is in insert mode, so Neovim does no extra work while idle. The `stall_log` option, `true` by default, SHALL turn the watch off when `false`.
+While a person is in insert mode in a buffer that a `logseq_gardener` client is attached to, including a command run from insert mode with `<C-o>` and a Press ENTER prompt reached from it, the plugin SHALL notice when Neovim's main loop stops for one second or more, and SHALL write one line to `lsg-stalls.log` in `stdpath("log")` for that stall, with the local time, the stall's length in milliseconds, the mode `nvim_get_mode` gave when the loop ran again, whether Neovim was blocked waiting for input, Neovim's resident memory in MB, and the buffer's file name. It SHALL keep the session's stalls in memory for `:checkhealth lsg`. The first stall of two seconds or more in a session SHALL show one warning with `vim.notify` that gives the stall's length, mode and memory and names `:checkhealth lsg`. The watch SHALL stop when Neovim enters any other mode, so Neovim does no extra work while idle. The `stall_log` option, `true` by default, SHALL turn the watch off when `false`.
 
 A stall that the record helps explain is the one in [Issue #1638](https://github.com/codekiln/logseq-gardener/issues/1638), where typed letters never appeared: a mode of `r` or memory in the hundreds of MB points to a held Press ENTER prompt, and a mode of `i` with normal memory points to work done on the main loop.
 
@@ -27,6 +27,11 @@ A stall that the record helps explain is the one in [Issue #1638](https://github
 
 - **WHEN** Neovim is in normal mode, or in insert mode in a Markdown file outside a Logseq graph
 - **THEN** the plugin runs no timer and records no stall
+
+#### Scenario: A command run from insert mode
+
+- **WHEN** a person in insert mode in a page presses `<C-o>`, runs a command that holds the main loop for 2.5 s, and is back in insert mode
+- **THEN** `lsg-stalls.log` gains a line for the stall, and the watch keeps running after the command
 
 #### Scenario: Turned off
 
