@@ -832,8 +832,8 @@ fn scheduled_deadlines(server: &mut Server, arguments: Vec<Value>) -> Answer<Opt
 /// as [`scheduled_deadlines`] takes it. Each block or page a query matches gives an item with
 /// the `uri` of its file, a `range`, a block's first line from the bullet or the start of a
 /// page's file, and a `text`: the query's title, a colon and a space, then the block's first
-/// line after the bullet or the page's title. A query `lsg` can't run gives one item with
-/// only a `text` that says why.
+/// line after the bullet or the page's title. A value a query finds, such as a count, gives an
+/// item with only a `text`, and so does a query `lsg` can't run, whose text says why.
 fn now_and_next(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>> {
     let today = day_argument(NOW_AND_NEXT, &arguments)?;
     let found = server.index.journal_queries(&mut server.queries, today);
@@ -842,8 +842,12 @@ fn now_and_next(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Val
     for query in found {
         match query.outcome {
             Ok(matches) => items.extend(matches.into_iter().filter_map(|item| {
-                let place = location(server, &item.path, item.range)?;
                 let text = format!("{}: {}", query.title, item.text);
+                // A value a query finds has no file.
+                let Some(path) = &item.path else {
+                    return Some(json!({ "text": text }));
+                };
+                let place = location(server, path, item.range)?;
                 Some(json!({"uri": place.uri, "range": place.range, "text": text}))
             })),
             Err(reason) => items.push(json!({

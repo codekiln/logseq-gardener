@@ -13,8 +13,10 @@ use super::{GardenIndex, PageId, Reference, SourceRange};
 use crate::journals::JournalDate;
 use crate::page_names::reference_key;
 use crate::query::{AdvancedQuery, QueryGraph, leading_properties};
-use crate::query_advanced::{Shown, run_datalog};
-use crate::query_datalog::{DatalogSource, InputContext, PageLinks, linked_page_names};
+use crate::query_advanced::{DatalogOutput, Shown, run_datalog};
+use crate::query_datalog::{
+    DatalogSource, Found, InputContext, PageLinks, entity_value, linked_page_names, parent_of,
+};
 use crate::query_page::{PageRecord, Row};
 use crate::references::{BlockId, ReferenceIndex};
 
@@ -344,13 +346,19 @@ impl GardenIndex {
             current_page: place
                 .and_then(|(path, _)| page_name(path))
                 .or_else(|| Some(formats.title.format(today).to_lowercase())),
+            current_block: own_block.map(|block| entity_value(&source, Found::Block(block))),
+            parent_block: own_block.map(|block| entity_value(&source, parent_of(&source, block))),
         };
         let result = run_datalog(map, &source, &context, own_block)
             .map_err(|failure| QueryFailure::Datalog(failure.message))?;
 
-        let blocks_first = matches!(result.shown.first(), Some(Shown::Block(_)));
+        let shown = match result.output {
+            DatalogOutput::Shown(shown) => shown,
+            DatalogOutput::Values(values) => return Ok(QueryMatches::Values(values)),
+        };
+        let blocks_first = matches!(shown.first(), Some(Shown::Block(_)));
         let mut references = Vec::new();
-        for shown in result.shown {
+        for shown in shown {
             match (shown, blocks_first) {
                 (Shown::Page(page), false) => {
                     if let PageId::Document(path) = &source.pages[page].id {

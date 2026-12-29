@@ -31,7 +31,7 @@ use crate::page_names::namespace_parent;
 use crate::query::{QueryError, QueryErrorKind};
 use crate::query_form::{Form, FormKind};
 use crate::query_page::{PageRecord, Row, page_tag_names, typed_properties};
-use crate::query_script::{Builtin, Meter, Thrown, Value, call_builtin, equal, get};
+use crate::query_script::{Builtin, Meter, Thrown, Value, call_builtin, compare, equal, get};
 
 /// An attribute a data pattern may match.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -51,6 +51,7 @@ pub enum Attribute {
     Deadline,
     Tags,
     Namespace,
+    Parent,
 }
 
 /// What an entity variable names.
@@ -60,7 +61,8 @@ enum Kind {
     Value,
     Page,
     Block,
-    /// Both a page and a block, which no entity is.
+    /// Either a page or a block: a variable used as both, or one that only `:block/parent`
+    /// names. A scan for it reads pages and blocks.
     Conflict,
 }
 
@@ -82,6 +84,7 @@ impl Attribute {
             "block/deadline" => Self::Deadline,
             "block/tags" => Self::Tags,
             "block/namespace" => Self::Namespace,
+            "block/parent" => Self::Parent,
             _ => return None,
         })
     }
@@ -109,6 +112,105 @@ impl Attribute {
             Self::Page | Self::Refs | Self::PathRefs | Self::Tags | Self::Namespace
         )
     }
+
+    /// Whether the attribute's value is an entity: a page, or for `:block/parent` a page or
+    /// a block.
+    fn names_entity(self) -> bool {
+        self.names_page() || self == Self::Parent
+    }
+}
+
+/// A Datascript aggregate a `:find` may call.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Aggregate {
+    Count,
+    CountDistinct,
+    Sum,
+    Avg,
+    Min,
+    Max,
+}
+
+impl Aggregate {
+    fn read(name: &str) -> Option<Self> {
+        Some(match name {
+            "count" => Self::Count,
+            "count-distinct" => Self::CountDistinct,
+            "sum" => Self::Sum,
+            "avg" => Self::Avg,
+            "min" => Self::Min,
+            "max" => Self::Max,
+            _ => return None,
+        })
+    }
+
+    /// The aggregate of a group's values, as Datascript 1.5.3 computes it.
+    fn apply(self, values: &[Value], meter: &mut Meter) -> Result<Value, Thrown> {
+        meter.charge(values.len() as u64)?;
+        let numbers = || {
+            values
+                .iter()
+                .map(|value| match value {
+                    Value::Num(n) => Ok(*n),
+                    other => Err(Thrown::Error(format!("{} is not a number", other.pr_str()))),
+                })
+                .collect::<Result<Vec<f64>, Thrown>>()
+        };
+        Ok(match self {
+            Self::Count => Value::Num(values.len() as f64),
+            Self::CountDistinct => {
+                let distinct: BTreeSet<String> = values.iter().map(Value::pr_str).collect();
+                Value::Num(distinct.len() as f64)
+            }
+            Self::Sum => Value::Num(numbers()?.iter().sum()),
+            Self::Avg => {
+                let numbers = numbers()?;
+                Value::Num(numbers.iter().sum::<f64>() / numbers.len() as f64)
+            }
+            Self::Min | Self::Max => {
+                let mut best = values[0].clone();
+                for value in &values[1..] {
+                    let order = compare(value, &best)?;
+                    if (self == Self::Min && order < 0.0) || (self == Self::Max && order > 0.0) {
+                        best = value.clone();
+                    }
+                }
+                best
+            }
+        })
+    }
+}
+
+/// One element of a `:find` that finds values.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum FindElement {
+    Var(usize),
+    Aggregate(Aggregate, usize),
+}
+
+impl FindElement {
+    fn slot(self) -> usize {
+        match self {
+            Self::Var(slot) | Self::Aggregate(_, slot) => slot,
+        }
+    }
+}
+
+/// What a `:find` returns.
+#[derive(Clone, Debug, PartialEq)]
+enum Find {
+    /// `(pull ?x [*])`, by the slot it pulls.
+    Pull(usize),
+    /// Variables and aggregates.
+    Values(Vec<FindElement>),
+}
+
+/// What a query found: the pages and blocks a pull names, or the values of a `:find` of
+/// variables and aggregates, each tuple's values one after another, as Logseq flattens them.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Answer {
+    Found(Vec<Found>),
+    Values(Vec<Value>),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -230,8 +332,7 @@ pub struct DatalogQuery {
     clauses: Vec<Clause>,
     variables: Vec<String>,
     kinds: Vec<Kind>,
-    /// The slot `:find (pull ?x [*])` pulls.
-    find: usize,
+    find: Find,
     /// The slots `:in $ ?a …` names, in order.
     inputs: Vec<usize>,
     /// The position in `:inputs` of the value `%` names, when `:inputs` holds it.
@@ -756,30 +857,81 @@ pub fn parse_datalog_with(
             ));
         }
     }
-    // `:find (pull ?x [*])`
-    let Some(pull) = items.get(position) else {
-        return Err(syntax(":find needs (pull ?x [*])", form.offset));
-    };
-    position += 1;
-    let pulled = match &pull.kind {
-        FormKind::List(parts)
-            if parts.len() == 3
-                && matches!(&parts[0].kind, FormKind::Symbol(s) if s == "pull")
-                && matches!(&parts[2].kind, FormKind::Vector(w) if w.len() == 1 && matches!(&w[0].kind, FormKind::Symbol(s) if s == "*")) =>
-        {
-            is_variable(&parts[1]).map(|name| (name, parts[1].offset))
-        }
-        _ => None,
-    };
-    let Some((find_variable, find_offset)) = pulled else {
-        return Err(unsupported(pull.name(), pull.offset));
-    };
+    // `:find (pull ?x [*])`, or variables and aggregates.
     let mut reading = Reading {
-        variables: vec![find_variable.to_owned()],
-        bound: vec![false],
+        variables: Vec::new(),
+        bound: Vec::new(),
         rules: Vec::new(),
         expanding: Vec::new(),
         made: 0,
+    };
+    let find_start = position;
+    while let Some(element) = items.get(position) {
+        if matches!(&element.kind, FormKind::Keyword(_)) {
+            break;
+        }
+        position += 1;
+    }
+    let elements = &items[find_start..position];
+    let Some(first) = elements.first() else {
+        return Err(syntax(
+            ":find needs (pull ?x [*]) or a variable",
+            form.offset,
+        ));
+    };
+    let pull_of = |element: &Form| match &element.kind {
+        FormKind::List(parts) if matches!(parts.first().map(|f| &f.kind), Some(FormKind::Symbol(s)) if s == "pull") => {
+            Some(parts.clone())
+        }
+        _ => None,
+    };
+    // Each variable `:find` names, with its offset, for the check after `:where`.
+    let mut find_slots: Vec<(usize, usize)> = Vec::new();
+    let find = if let Some(parts) = pull_of(first) {
+        let star = parts.len() == 3
+            && matches!(&parts[2].kind, FormKind::Vector(w) if w.len() == 1 && matches!(&w[0].kind, FormKind::Symbol(s) if s == "*"));
+        let Some(name) = parts.get(1).and_then(is_variable).filter(|_| star) else {
+            return Err(unsupported(first.name(), first.offset));
+        };
+        if let Some(other) = elements.get(1) {
+            return Err(unsupported(other.name(), other.offset));
+        }
+        let slot = reading.slot_or_new(name);
+        find_slots.push((slot, parts[1].offset));
+        Find::Pull(slot)
+    } else {
+        let mut found = Vec::new();
+        for element in elements {
+            let found_element = match &element.kind {
+                FormKind::Symbol(_) => match is_variable(element) {
+                    Some(name) => {
+                        let slot = reading.slot_or_new(name);
+                        find_slots.push((slot, element.offset));
+                        FindElement::Var(slot)
+                    }
+                    None => return Err(unsupported(element.name(), element.offset)),
+                },
+                FormKind::List(parts) => {
+                    let aggregate = match parts.first().map(|f| &f.kind) {
+                        Some(FormKind::Symbol(s)) => Aggregate::read(s),
+                        _ => None,
+                    };
+                    let (Some(aggregate), [_, argument]) = (aggregate, parts.as_slice()) else {
+                        let head = parts.first().unwrap_or(element);
+                        return Err(unsupported(head.name(), head.offset));
+                    };
+                    let Some(name) = is_variable(argument) else {
+                        return Err(unsupported(argument.name(), argument.offset));
+                    };
+                    let slot = reading.slot_or_new(name);
+                    find_slots.push((slot, argument.offset));
+                    FindElement::Aggregate(aggregate, slot)
+                }
+                _ => return Err(unsupported(element.name(), element.offset)),
+            };
+            found.push(found_element);
+        }
+        Find::Values(found)
     };
     // `:in $ ?a … %`
     let mut inputs_in = Vec::new();
@@ -882,17 +1034,27 @@ pub fn parse_datalog_with(
         clauses.push(parse_clause(clause, &mut reading, &mut block_attribute)?);
     }
     let kinds = infer_kinds(&clauses, reading.variables.len());
-    if kinds[0] == Kind::Value {
-        return Err(syntax(
-            format!("no data pattern binds {find_variable}"),
-            find_offset,
-        ));
+    for &(slot, offset) in &find_slots {
+        let unbound = match find {
+            Find::Pull(_) => kinds[slot] == Kind::Value,
+            Find::Values(_) => !reading.bound[slot],
+        };
+        if unbound {
+            let name = written(&reading.variables[slot]).to_owned();
+            return Err(syntax(
+                match find {
+                    Find::Pull(_) => format!("no data pattern binds {name}"),
+                    Find::Values(_) => format!("no clause binds {name}"),
+                },
+                offset,
+            ));
+        }
     }
     Ok(DatalogQuery {
         clauses,
         variables: reading.variables,
         kinds,
-        find: 0,
+        find,
         inputs: inputs_in,
         rules_input,
         block_attribute,
@@ -1276,7 +1438,7 @@ fn infer_kinds(clauses: &[Clause], slots: usize) -> Vec<Kind> {
             _ => Kind::Conflict,
         };
     }
-    fn walk(clauses: &[Clause], kinds: &mut [Kind], entity: &mut [bool]) {
+    fn walk(clauses: &[Clause], kinds: &mut [Kind], entity: &mut [bool], parent: &mut [bool]) {
         for clause in clauses {
             match clause {
                 Clause::Data {
@@ -1288,9 +1450,14 @@ fn infer_kinds(clauses: &[Clause], slots: usize) -> Vec<Kind> {
                     if let Some(kind) = attribute.subject() {
                         mark(kinds, *subject, kind);
                     }
-                    if let (true, Target::Var(slot)) = (attribute.names_page(), target) {
+                    if let (true, Target::Var(slot)) = (attribute.names_entity(), target) {
                         entity[*slot] = true;
-                        mark(kinds, *slot, Kind::Page);
+                        // `:block/parent` names a page or a block, so it decides no kind.
+                        if attribute.names_page() {
+                            mark(kinds, *slot, Kind::Page);
+                        } else {
+                            parent[*slot] = true;
+                        }
                     }
                 }
                 Clause::Missing(slot, Attribute::Name | Attribute::OriginalName) => {
@@ -1299,7 +1466,7 @@ fn infer_kinds(clauses: &[Clause], slots: usize) -> Vec<Kind> {
                 }
                 Clause::Or(branches) => {
                     for branch in branches {
-                        walk(branch, kinds, entity);
+                        walk(branch, kinds, entity, parent);
                     }
                 }
                 // A `not` tests for absence, so what it reads decides no variable's kind.
@@ -1310,10 +1477,15 @@ fn infer_kinds(clauses: &[Clause], slots: usize) -> Vec<Kind> {
     }
     let mut kinds = vec![Kind::Value; slots];
     let mut entity = vec![false; slots];
-    walk(clauses, &mut kinds, &mut entity);
-    for (kind, entity) in kinds.iter_mut().zip(entity) {
-        if entity && *kind == Kind::Value {
-            *kind = Kind::Page;
+    let mut parent = vec![false; slots];
+    walk(clauses, &mut kinds, &mut entity, &mut parent);
+    for ((kind, entity), parent) in kinds.iter_mut().zip(entity).zip(parent) {
+        if *kind == Kind::Value {
+            if parent {
+                *kind = Kind::Conflict;
+            } else if entity {
+                *kind = Kind::Page;
+            }
         }
     }
     kinds
@@ -1352,6 +1524,13 @@ pub fn block_value(source: &dyn DatalogSource, block: usize) -> Value {
             Value::str(&source.block_content(block)),
         ),
         (Value::keyword("block/page"), Value::Map(Rc::new(page_map))),
+        (
+            Value::keyword("block/parent"),
+            Value::Map(Rc::new(vec![(
+                Value::keyword("db/id"),
+                entity_value(source, parent_of(source, block)),
+            )])),
+        ),
     ];
     if let Some(marker) = source.block_marker(block) {
         pairs.push((Value::keyword("block/marker"), Value::str(marker)));
@@ -1379,6 +1558,20 @@ pub fn block_value(source: &dyn DatalogSource, block: usize) -> Value {
         ));
     }
     Value::Map(Rc::new(pairs))
+}
+
+/// A block's `:block/parent`, as Logseq 0.10.15's parser gives it: the block it is a child
+/// of, or its page for a block at the top of the page
+/// (<https://github.com/logseq/logseq/blob/0.10.15/deps/graph-parser/src/logseq/graph_parser/block.cljs#L700-L766>).
+pub fn parent_of(source: &dyn DatalogSource, block: usize) -> Found {
+    source
+        .block_parent(block)
+        .map_or_else(|| Found::Page(source.block_page(block)), Found::Block)
+}
+
+/// The `:db/id` of a page or block, as a query reads it.
+pub fn entity_value(source: &dyn DatalogSource, found: Found) -> Value {
+    Value::Num(entity_number(source, found) as f64)
 }
 
 /// The `:db/id` of a page or block.
@@ -1473,6 +1666,10 @@ fn values(source: &dyn DatalogSource, entity: Found, attribute: Attribute) -> Ve
             vec![Value::str(&source.block_content(block))]
         }
         (Found::Block(block), Attribute::Page) => vec![page_number(source.block_page(block))],
+        (Found::Block(block), Attribute::Parent) => vec![Value::Num(entity_number(
+            source,
+            parent_of(source, block),
+        ) as f64)],
         (Found::Block(block), Attribute::Refs) => source
             .block_refs(block)
             .into_iter()
@@ -1498,9 +1695,14 @@ fn values(source: &dyn DatalogSource, entity: Found, attribute: Attribute) -> Ve
 type Tuple = Vec<Option<Value>>;
 
 impl DatalogQuery {
-    /// The pulled variable's name, for messages.
+    /// The pulled variable's name, or for a values query the first `:find` variable's, for
+    /// messages.
     pub fn find_variable(&self) -> &str {
-        &self.variables[self.find]
+        let slot = match &self.find {
+            Find::Pull(slot) => *slot,
+            Find::Values(elements) => elements[0].slot(),
+        };
+        written(&self.variables[slot])
     }
 
     /// How many inputs `:in` names after `$`, leaving out `%`.
@@ -1526,14 +1728,16 @@ impl DatalogQuery {
     }
 
     /// Run over `source` with `inputs` bound to the `:in` variables, charging one step per
-    /// binding each clause reads and per entity a scan looks at. Returns each page and
-    /// block the pulled variable names, once each, pages first, each kind in source order.
+    /// binding each clause reads and per entity a scan looks at. A pull answers with each
+    /// page and block the pulled variable names, once each, pages first, each kind in source
+    /// order. A `:find` of variables and aggregates answers with its tuples' values, as
+    /// [`Self::values_of`] gives them.
     pub fn run(
         &self,
         source: &dyn DatalogSource,
         inputs: &[Value],
         meter: &mut Meter,
-    ) -> Result<Vec<Found>, Thrown> {
+    ) -> Result<Answer, Thrown> {
         if inputs.len() != self.inputs.len() {
             return Err(Thrown::Error(format!(
                 "the query's :in names {} inputs and :inputs gives {}",
@@ -1546,17 +1750,92 @@ impl DatalogQuery {
             start[*slot] = Some(value.clone());
         }
         let tuples = self.run_clauses(&self.clauses, vec![start], source, meter)?;
-        let found: BTreeSet<usize> = tuples
+        let elements = match &self.find {
+            Find::Pull(slot) => {
+                let found: BTreeSet<usize> = tuples
+                    .iter()
+                    .filter_map(|tuple| match &tuple[*slot] {
+                        Some(Value::Num(n)) => Some(*n as usize),
+                        _ => None,
+                    })
+                    .collect();
+                return Ok(Answer::Found(
+                    found
+                        .into_iter()
+                        .filter_map(|n| entity_of(source, &Value::Num(n as f64)))
+                        .collect(),
+                ));
+            }
+            Find::Values(elements) => elements,
+        };
+        Self::values_of(elements, &tuples, meter).map(Answer::Values)
+    }
+
+    /// The values of a `:find` of variables and aggregates, as Datascript 1.5.3 gives them:
+    /// each distinct tuple of the `:find` variables once, grouped by the plain variables when
+    /// there is an aggregate, one tuple per group. Datascript's set has no order, so the
+    /// tuples come in `compare` order, and then flat, as Logseq flattens them.
+    fn values_of(
+        elements: &[FindElement],
+        tuples: &[Tuple],
+        meter: &mut Meter,
+    ) -> Result<Vec<Value>, Thrown> {
+        let mut seen = BTreeSet::new();
+        let mut rows: Vec<Vec<Value>> = Vec::new();
+        for tuple in tuples {
+            meter.charge(1)?;
+            let Some(row) = elements
+                .iter()
+                .map(|element| tuple[element.slot()].clone())
+                .collect::<Option<Vec<Value>>>()
+            else {
+                continue;
+            };
+            if seen.insert(Value::vector(row.clone()).pr_str()) {
+                rows.push(row);
+            }
+        }
+        let aggregated = elements
             .iter()
-            .filter_map(|tuple| match &tuple[self.find] {
-                Some(Value::Num(n)) => Some(*n as usize),
-                _ => None,
-            })
-            .collect();
-        Ok(found
-            .into_iter()
-            .filter_map(|n| entity_of(source, &Value::Num(n as f64)))
-            .collect())
+            .any(|element| matches!(element, FindElement::Aggregate(..)));
+        if aggregated {
+            let plain: Vec<usize> = (0..elements.len())
+                .filter(|&at| matches!(elements[at], FindElement::Var(_)))
+                .collect();
+            let mut groups: Vec<(String, Vec<Vec<Value>>)> = Vec::new();
+            let mut group_of: HashMap<String, usize> = HashMap::new();
+            for row in rows {
+                let key = Value::vector(plain.iter().map(|&at| row[at].clone()).collect()).pr_str();
+                let at = *group_of.entry(key.clone()).or_insert_with(|| {
+                    groups.push((key, Vec::new()));
+                    groups.len() - 1
+                });
+                groups[at].1.push(row);
+            }
+            rows = Vec::new();
+            for (_, members) in groups {
+                let mut row = Vec::new();
+                for (at, element) in elements.iter().enumerate() {
+                    row.push(match element {
+                        FindElement::Var(_) => members[0][at].clone(),
+                        FindElement::Aggregate(aggregate, _) => {
+                            let column: Vec<Value> =
+                                members.iter().map(|member| member[at].clone()).collect();
+                            aggregate.apply(&column, meter)?
+                        }
+                    });
+                }
+                rows.push(row);
+            }
+        }
+        rows.sort_by(|a, b| {
+            let (a, b) = (Value::vector(a.clone()), Value::vector(b.clone()));
+            match compare(&a, &b) {
+                Ok(order) => order.partial_cmp(&0.0).unwrap_or(std::cmp::Ordering::Equal),
+                Err(_) => a.pr_str().cmp(&b.pr_str()),
+            }
+        });
+        Ok(rows.into_iter().flatten().collect())
     }
 
     fn run_clauses(
@@ -1639,7 +1918,7 @@ impl DatalogQuery {
                     });
                     meter.charge(entries.len() as u64)?;
                     let bound_page = match target {
-                        Target::Var(slot) if attribute.names_page() => match &tuple[*slot] {
+                        Target::Var(slot) if attribute.names_entity() => match &tuple[*slot] {
                             Some(Value::Num(n)) => Some(*n as u64),
                             Some(_) => continue,
                             None => None,
@@ -1828,12 +2107,17 @@ pub struct InputContext {
     pub query_page: Option<String>,
     /// The lower-case name of the page `:current-page` names.
     pub current_page: Option<String>,
+    /// The `:db/id` of the query's own block, for `:current-block`.
+    pub current_block: Option<Value>,
+    /// The `:db/id` of the parent of the query's own block, for `:parent-block`.
+    pub parent_block: Option<Value>,
 }
 
 /// Resolve the `:inputs` vector as Logseq 0.10.15's `resolve-input` does
 /// (<https://github.com/logseq/logseq/blob/0.10.15/deps/graph-parser/src/logseq/graph_parser/util/db.cljs#L75-L160>).
-/// An input Logseq resolves to a time in milliseconds, or to the query's block, is an
-/// unsupported-form error naming it.
+/// An input Logseq resolves to a time in milliseconds is an unsupported-form error naming it.
+/// `:current-block` and `:parent-block` stay keywords for a query with no block, as Logseq
+/// leaves an input it can't resolve.
 /// `rules` is the position of the rules `%` names, which this leaves out.
 pub fn resolve_inputs(
     form: &Form,
@@ -1887,8 +2171,14 @@ fn resolve_keyword(name: &str, context: &InputContext) -> Option<Value> {
         "tomorrow" => return Some(day(1)),
         "query-page" => return page(&context.query_page, name),
         "current-page" => return page(&context.current_page, name),
-        "current-block" | "parent-block" | "right-now-ms" | "start-of-today-ms"
-        | "end-of-today-ms" => return None,
+        "current-block" | "parent-block" => {
+            let block = match name {
+                "current-block" => &context.current_block,
+                _ => &context.parent_block,
+            };
+            return Some(block.clone().unwrap_or_else(|| Value::keyword(name)));
+        }
+        "right-now-ms" | "start-of-today-ms" | "end-of-today-ms" => return None,
         _ => {}
     }
     let digits = |text: &str| !text.is_empty() && text.bytes().all(|b| b.is_ascii_digit());
@@ -2156,16 +2446,19 @@ mod tests {
         }
     }
 
+    /// The names of the pages and the text of the blocks a pull finds, or the text of each
+    /// value a `:find` of variables and aggregates finds.
     fn run(query: &DatalogQuery, source: &Source, inputs: &[Value]) -> Vec<String> {
-        query
-            .run(source, inputs, &mut Meter::default())
-            .unwrap()
-            .into_iter()
-            .map(|found| match found {
-                Found::Page(page) => source.rows[page].original_name.to_string(),
-                Found::Block(block) => source.blocks[block].text.to_owned(),
-            })
-            .collect()
+        match query.run(source, inputs, &mut Meter::default()).unwrap() {
+            Answer::Found(found) => found
+                .into_iter()
+                .map(|found| match found {
+                    Found::Page(page) => source.rows[page].original_name.to_string(),
+                    Found::Block(block) => source.blocks[block].text.to_owned(),
+                })
+                .collect(),
+            Answer::Values(values) => values.iter().map(Value::to_text).collect(),
+        }
     }
 
     fn day(y: i32, m: u8, d: u8) -> Value {
@@ -2194,12 +2487,16 @@ mod tests {
         assert_eq!(error.offset, source.find("?props").unwrap());
         for (source, name) in [
             ("[:find (pull ?p [*]) :in ?x :where [?p :block/name]]", "?x"),
-            ("[:find ?p :where [?p :block/name]]", "?p"),
             (
                 "[:find (pull ?p [:block/name]) :where [?p :block/name]]",
                 "(",
             ),
-            ("[:find (count ?p) :where [?p :block/name]]", "("),
+            (
+                "[:find (median ?d) :where [?p :block/journal-day ?d]]",
+                "median",
+            ),
+            ("[:find ?n . :where [?p :block/name ?n]]", "."),
+            ("[:find (pull ?p [*]) ?n :where [?p :block/name ?n]]", "?n"),
             (
                 "[:find (pull ?p [*]) :where [?p :block/name ?n] [(subs ?n 1) ?s]]",
                 "subs",
@@ -2209,8 +2506,8 @@ mod tests {
                 "re-find",
             ),
             (
-                "[:find (pull ?p [*]) :where [?p :block/parent]]",
-                ":block/parent",
+                "[:find (pull ?p [*]) :where [?p :block/created-at]]",
+                ":block/created-at",
             ),
             (
                 "[:find (pull ?p [*]) :with ?x :where [?p :block/name]]",
@@ -2322,7 +2619,10 @@ mod tests {
         let query = parse("[:find (pull ?p [*]) :where [?p :block/name]]").unwrap();
         let mut meter = Meter::default();
         let found = query.run(&source, &[], &mut meter).unwrap();
-        assert_eq!(found, [Found::Page(0), Found::Page(1), Found::Page(2)]);
+        assert_eq!(
+            found,
+            Answer::Found(vec![Found::Page(0), Found::Page(1), Found::Page(2)])
+        );
         assert_eq!(meter.steps(), 4);
         let mut meter = Meter::with_limit(2);
         assert_eq!(
@@ -2413,6 +2713,8 @@ mod tests {
                 today: JournalDate::new(2026, 1, 31).unwrap(),
                 query_page: Some("work".into()),
                 current_page: None,
+                current_block: None,
+                parent_block: None,
             },
             None,
         )
@@ -2460,7 +2762,6 @@ mod tests {
             ":7d-before-ms",
             ":today-1200",
             ":-1w-123456789",
-            ":current-block",
         ] {
             assert_eq!(
                 inputs(&format!("[{input}]")).unwrap_err().kind,
@@ -2603,6 +2904,8 @@ mod tests {
                 today: JournalDate::new(2026, 12, 28).unwrap(),
                 query_page: None,
                 current_page: None,
+                current_block: None,
+                parent_block: None,
             },
             query.rules_input(),
         )
@@ -2888,5 +3191,157 @@ mod tests {
         )
         .unwrap_err();
         assert!(matches!(&error.kind, QueryErrorKind::Syntax(m) if m.contains("task")));
+    }
+
+    #[test]
+    fn find_names_values_once_each_in_order() {
+        let source = Source::pages(&[
+            ("programming", &[]),
+            ("Python", &[("tags", "programming")]),
+            ("Rust", &[("tags", "programming")]),
+            ("Home", &[]),
+        ]);
+        // Logseq's guide, example 6: "All pages have a programming tag".
+        let tagged = parse(
+            "[:find ?name :in $ ?tag :where [?t :block/name ?tag] [?p :block/tags ?t] [?p :block/name ?name]]",
+        )
+        .unwrap();
+        assert_eq!(
+            run(&tagged, &source, &[Value::str("programming")]),
+            ["python", "rust"]
+        );
+        // Example 5: every page's name.
+        let names = parse("[:find ?tag-name :where [?tag :block/name ?tag-name]]").unwrap();
+        assert_eq!(
+            run(&names, &source, &[]),
+            ["home", "programming", "python", "rust"]
+        );
+        assert_eq!(names.find_variable(), "?tag-name");
+        // Two variables flatten, tuple after tuple.
+        let pairs = parse(
+            "[:find ?name ?tag :where [?p :block/tags ?t] [?p :block/name ?name] [?t :block/name ?tag]]",
+        )
+        .unwrap();
+        assert_eq!(
+            run(&pairs, &source, &[]),
+            ["python", "programming", "rust", "programming"]
+        );
+    }
+
+    #[test]
+    fn aggregates_count_each_group() {
+        let source = tasks();
+        // Logseq's guide, example 19: the blocks of the current page.
+        let count = parse(
+            "[:find (count ?b) :in $ ?current-page :where [?p :block/name ?current-page] [?b :block/page ?p]]",
+        )
+        .unwrap();
+        assert_eq!(count.block_attribute(), Some(":block/page"));
+        assert_eq!(run(&count, &source, &[Value::str("dec 14th, 2026")]), ["3"]);
+        let per_page = parse(
+            "[:find ?name (count ?b) :where [?b :block/marker] [?b :block/page ?p] [?p :block/name ?name]]",
+        )
+        .unwrap();
+        assert_eq!(
+            run(&per_page, &source, &[]),
+            ["dec 13th, 2026", "1", "dec 14th, 2026", "3", "work", "1"]
+        );
+        // Over no match, an aggregate gives no tuple.
+        let none = parse("[:find (count ?b) :where [?b :block/marker \"WAITING\"]]").unwrap();
+        assert!(run(&none, &source, &[]).is_empty());
+        let latest = parse("[:find (max ?d) (min ?d) :where [?p :block/journal-day ?d]]").unwrap();
+        assert_eq!(run(&latest, &source, &[]), ["20261214", "20261213"]);
+        let markers =
+            parse("[:find (count-distinct ?m) (count ?b) :where [?b :block/marker ?m]]").unwrap();
+        assert_eq!(run(&markers, &source, &[]), ["3", "5"]);
+        let days = parse("[:find (sum ?d) (avg ?d) :where [?p :block/journal-day ?d]]").unwrap();
+        assert_eq!(run(&days, &source, &[]), ["40522427", "20261213.5"]);
+        // `sum` of text throws. Logseq's `+` would join the text instead; lsg treats it as an error.
+        let text = parse("[:find (sum ?n) :where [?p :block/name ?n]]").unwrap();
+        assert!(
+            text.run(&source, &[], &mut Meter::default()).is_err(),
+            "sum of names throws"
+        );
+    }
+
+    #[test]
+    fn a_find_variable_needs_a_clause_that_binds_it() {
+        let error = parse("[:find ?x :where [?p :block/name]]").unwrap_err();
+        assert_eq!(
+            error.kind,
+            QueryErrorKind::Syntax("no clause binds ?x".into())
+        );
+        // An input binds a variable as a clause does.
+        assert!(parse("[:find ?x :in $ ?x :where [?p :block/name ?x]]").is_ok());
+    }
+
+    #[test]
+    fn a_blocks_parent_is_a_block_or_its_page() {
+        let source = tasks();
+        // `DOING [#B] Review` is block 1; its child `NOW Child` is block 2.
+        let review = entity_value(&source, Found::Block(1));
+        let children = parse(
+            "[:find (pull ?b [*]) :in $ ?current-block :where [?b :block/parent ?current-block]]",
+        )
+        .unwrap();
+        assert_eq!(children.block_attribute(), Some(":block/parent"));
+        assert_eq!(run(&children, &source, &[review]), ["NOW Child"]);
+        let top = parse(
+            "[:find (pull ?b [*]) :where [?b :block/parent ?p] [?p :block/name \"dec 14th, 2026\"]]",
+        )
+        .unwrap();
+        assert_eq!(run(&top, &source, &[]), ["DOING [#B] Review", "TODO Later"]);
+        // The parent's own kind comes from what else reads it.
+        let parents =
+            parse("[:find (pull ?p [*]) :where [?b :block/marker \"NOW\"] [?b :block/parent ?p]]")
+                .unwrap();
+        assert_eq!(
+            run(&parents, &source, &[]),
+            ["Dec 13th, 2026", "Work", "DOING [#B] Review"]
+        );
+        let pulled = block_value(&source, 2);
+        assert_eq!(
+            get(
+                &get(&pulled, &Value::keyword("block/parent")).unwrap(),
+                &Value::keyword("db/id")
+            )
+            .unwrap(),
+            entity_value(&source, Found::Block(1))
+        );
+        assert_eq!(parent_of(&source, 1), Found::Page(1));
+        // A parent read first by its properties is scanned among pages and blocks.
+        let projects = Source::pages(&[("Plan", &[("type", "project")])])
+            .block(0, None, "Goals")
+            .props(&[("type", "project")])
+            .block(0, Some(0), "Ship it");
+        let children = parse(
+            "[:find (pull ?b [*]) :where [?p :block/properties ?pr] [(get ?pr :type) ?t] [(= ?t \"project\")] [?b :block/parent ?p]]",
+        )
+        .unwrap();
+        assert_eq!(run(&children, &projects, &[]), ["Goals", "Ship it"]);
+    }
+
+    #[test]
+    fn the_query_block_inputs_resolve_from_the_context() {
+        let context = |block: Option<f64>, parent: Option<f64>| InputContext {
+            today: JournalDate::new(2026, 12, 29).unwrap(),
+            query_page: None,
+            current_page: None,
+            current_block: block.map(Value::Num),
+            parent_block: parent.map(Value::Num),
+        };
+        let form = read_form("[:current-block :parent-block]", 0).unwrap();
+        assert_eq!(
+            resolve_inputs(&form, &context(Some(7.0), Some(3.0)), None).unwrap(),
+            [Value::Num(7.0), Value::Num(3.0)]
+        );
+        // With no block, as for a journal default query, each stays a keyword.
+        assert_eq!(
+            resolve_inputs(&form, &context(None, None), None).unwrap(),
+            [
+                Value::keyword("current-block"),
+                Value::keyword("parent-block")
+            ]
+        );
     }
 }

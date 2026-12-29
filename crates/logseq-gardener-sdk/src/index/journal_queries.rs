@@ -61,14 +61,14 @@ pub struct JournalQuery {
     pub outcome: Result<Vec<QueryItem>, String>,
 }
 
-/// A block or a page a default query matches.
+/// A block, a page or a value a default query finds.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct QueryItem {
-    /// The file, relative to the garden root.
-    pub path: PathBuf,
+    /// The file, relative to the garden root; `None` for a value, which has no place.
+    pub path: Option<PathBuf>,
     /// A block's first line from its bullet's `-`, or the start of a page's file.
     pub range: SourceRange,
-    /// A block's first line after the bullet, or a page's title.
+    /// A block's first line after the bullet, a page's title, or a value's text.
     pub text: String,
 }
 
@@ -122,7 +122,7 @@ impl GardenIndex {
                     let text = line.trim_start().strip_prefix('-').unwrap_or(line).trim();
                     Some(QueryItem {
                         text: text.to_owned(),
-                        path: block.path,
+                        path: Some(block.path),
                         range: block.range,
                     })
                 })
@@ -133,9 +133,17 @@ impl GardenIndex {
                     let title = self.documents.get(&page.path)?.title.clone()?;
                     Some(QueryItem {
                         text: title,
-                        path: page.path,
+                        path: Some(page.path),
                         range: page.range,
                     })
+                })
+                .collect(),
+            QueryMatches::Values(values) => values
+                .into_iter()
+                .map(|text| QueryItem {
+                    text,
+                    path: None,
+                    range: SourceRange::new(0, 0),
                 })
                 .collect(),
         })

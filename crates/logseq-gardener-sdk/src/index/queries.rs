@@ -103,6 +103,9 @@ pub enum QueryMatches {
     Blocks(Vec<Reference>),
     /// The start of each matching page's file. A page without a file has no place.
     Pages(Vec<Reference>),
+    /// The text of each value a Datalog query finds, such as a count or a page's name, which
+    /// has no place.
+    Values(Vec<String>),
 }
 
 /// The end of the macro that opens at `start`, after its closing braces, counting the
