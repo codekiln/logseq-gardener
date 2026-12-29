@@ -11,16 +11,15 @@ local group = vim.api.nvim_create_augroup("lsg.gaps", { clear = true })
 -- The Logseq graph buffers the module draws in.
 local buffers = {}
 
--- The rows that start a Logseq block: a line whose first text is the `-` bullet, outside a fenced
--- code block. The first line of the buffer is left out, because Neovim shows a line above it only
--- after the window scrolls up, and so is a block under an empty line, which already has its space.
+-- Each Logseq block's bullet: a line whose first text is the `-` bullet, outside a fenced code
+-- block. Gives the 0-based row and byte column of each bullet, in order. Document mode hides these.
 ---@param lines string[]
----@return integer[]
-function M.rows(lines)
-  local rows = {}
+---@return {row: integer, col: integer}[]
+function M.bullets(lines)
+  local bullets = {}
   local fence
   for i, line in ipairs(lines) do
-    local text = line:match("^%s*(.-)$")
+    local indent, text = line:match("^(%s*)(.-)$")
     -- Inside a block, a fence follows the block's indent, such as `  ```lua`.
     local mark = text:match("^(```+)") or text:match("^(~~~+)")
     if fence then
@@ -30,11 +29,24 @@ function M.rows(lines)
     elseif mark then
       fence = mark
     elseif text == "-" or text:match("^%- ") then
-      if i > 1 and lines[i - 1]:match("%S") then
-        rows[#rows + 1] = i - 1
-      end
+      bullets[#bullets + 1] = { row = i - 1, col = #indent }
       -- A block that starts with a fence on its bullet's line, such as `- ```lua`.
       fence = text:match("^%- (```+)") or text:match("^%- (~~~+)")
+    end
+  end
+  return bullets
+end
+
+-- The rows that start a Logseq block, less the first line of the buffer, because Neovim shows a
+-- line above it only after the window scrolls up, and a block under an empty line, which already
+-- has its space.
+---@param lines string[]
+---@return integer[]
+function M.rows(lines)
+  local rows = {}
+  for _, bullet in ipairs(M.bullets(lines)) do
+    if bullet.row > 0 and lines[bullet.row]:match("%S") then
+      rows[#rows + 1] = bullet.row
     end
   end
   return rows
