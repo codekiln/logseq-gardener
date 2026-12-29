@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Print a TZ value in which the local time is now between noon and one o'clock.
+#
+# A check that reads today's date more than once, such as a test that names today's journal
+# and then asks `lsg` or Neovim to open it, fails when it runs across midnight. Run it with
+# `export TZ=$(scripts/noon-time-zone/noon-time-zone)` and the date stays the same for at least
+# eleven hours, whenever the check starts. `lsg`, Neovim's os.date and date(1) all follow TZ.
+#
+# Usage: noon-time-zone [--at <unix-seconds>]
+#   --at  Use this moment instead of now, so a test can try a clock just before midnight.
+set -euo pipefail
+
+if [ "${1:-}" = "--at" ]; then
+  [ $# -ge 2 ] || { echo "usage: noon-time-zone [--at <unix-seconds>]" >&2; exit 2; }
+  hour=$(( ($2 % 86400) / 3600 ))
+else
+  hour=$(( 10#$(date -u +%H) ))
+fi
+# The offset from UTC, from -12 to +11 hours, that puts the local hour at 12.
+offset=$(( (12 - hour + 36) % 24 - 12 ))
+# The Etc/GMT names count the other way round: Etc/GMT-5 is five hours ahead of UTC.
+if [ "$offset" -ge 0 ]; then echo "Etc/GMT-$offset"; else echo "Etc/GMT+$(( -offset ))"; fi
