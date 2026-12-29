@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.217](https://github.com/codekiln/logseq-gardener/compare/v0.0.216...v0.0.217) - 2026-12-29
+
+### Added
+
+- *(nvim)* make Enter add a line to the block in document mode (#1781)
+
 ## [0.0.216](https://github.com/codekiln/logseq-gardener/compare/v0.0.215...v0.0.216) - 2026-12-29
 
 - Added `<leader>uO` and the `document_mode` setting to hide each block's bullet so a page reads as prose, as Logseq's document mode (`t d`) does; the cursor's line and a closed fold keep their bullets, and Zen can turn it on with `toggles = { lsg_document_mode = true }` (#1774)
