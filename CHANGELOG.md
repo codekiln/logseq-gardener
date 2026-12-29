@@ -9,10 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.223](https://github.com/codekiln/logseq-gardener/compare/v0.0.222...v0.0.223) - 2026-12-29
 
-### Fixed
-
-- *(nvim)* fold collapsed blocks when a picker opens as the page loads (#1803)
-- *(nvim)* draw indent guides in the Journals view as in a page (#1768) (#1793)
+- Fixed a page opening with its `collapsed:: true` blocks unfolded when you open a picker, such as `<Space>sk` or `\p`, while the page is still loading (#1803)
+- Fixed the Journals view (`\ja`) showing `>` before a nested block where a page shows LazyVim's indent guide `│` (#1793)
 
 ## [0.0.222](https://github.com/codekiln/logseq-gardener/compare/v0.0.221...v0.0.222) - 2026-12-29
 
