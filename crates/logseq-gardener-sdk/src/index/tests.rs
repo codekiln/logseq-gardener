@@ -2482,3 +2482,79 @@ fn the_now_list_leaves_a_task_inside_a_listed_task_to_its_parent() {
         ]
     );
 }
+
+/// The Journals view's titles and whether more follow, and each journal's referencing paths.
+fn recent(
+    index: &GardenIndex,
+    today: &str,
+    skip: usize,
+    take: usize,
+) -> (Vec<(String, bool, Vec<String>)>, bool) {
+    let today = crate::journals::DateFormat::parse("yyyy-MM-dd")
+        .unwrap()
+        .read(today)
+        .unwrap();
+    let found = index.recent_journals(today, skip, take);
+    let journals = found
+        .journals
+        .into_iter()
+        .map(|journal| {
+            let paths = journal
+                .references
+                .iter()
+                .map(|reference| reference.path.display().to_string())
+                .collect();
+            (journal.title, journal.document.is_some(), paths)
+        })
+        .collect();
+    (journals, found.more)
+}
+
+#[test]
+fn the_journals_view_starts_with_today_and_goes_back_newest_first() {
+    let garden = Garden::new(&[
+        ("journals/2026_12_26.md", "- Boxing day\n"),
+        ("journals/2026_12_29.md", "- Tomorrow\n"),
+        ("journals/2026_12_20.md", "- A week ago\n"),
+        (
+            "pages/Plan.md",
+            "- Review [[Dec 24th, 2026]] and [[Dec 26th, 2026]]\n",
+        ),
+    ]);
+    let index = garden.load();
+    let s = |title: &str, file: bool, refs: &[&str]| {
+        (
+            title.to_owned(),
+            file,
+            refs.iter().map(|r| (*r).to_owned()).collect::<Vec<_>>(),
+        )
+    };
+    // Today has no file, Dec 24th only a link, and Dec 29th is after today.
+    assert_eq!(
+        recent(&index, "2026-12-28", 0, 3),
+        (
+            vec![
+                s("Dec 28th, 2026", false, &[]),
+                s("Dec 26th, 2026", true, &["pages/Plan.md"]),
+                s("Dec 24th, 2026", false, &["pages/Plan.md"]),
+            ],
+            true
+        )
+    );
+    assert_eq!(
+        recent(&index, "2026-12-28", 3, 7),
+        (vec![s("Dec 20th, 2026", true, &[])], false)
+    );
+}
+
+#[test]
+fn a_journal_lists_no_reference_to_itself() {
+    let garden = Garden::new(&[(
+        "journals/2026_12_28.md",
+        "- See [[Dec 28th, 2026]]\n- SCHEDULED: <2026-12-28 Mon>\n",
+    )]);
+    assert_eq!(
+        recent(&garden.load(), "2026-12-28", 0, 3),
+        (vec![("Dec 28th, 2026".to_owned(), true, vec![])], false)
+    );
+}

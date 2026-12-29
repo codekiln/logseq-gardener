@@ -60,6 +60,7 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Tutorial/Neovim/L
 		  | Open today's journal | [`\jj`]([[lsg/Keymap/Backslash-jj]]) | Journals |
 		  | Open tomorrow's or yesterday's journal | [`\jt`]([[lsg/Keymap/Backslash-jt]]), [`\jy`]([[lsg/Keymap/Backslash-jy]]) | |
 		  | Open a date's journal | `:Lsg journal 2026-01-04` | |
+		  | Read today's journal and the ones before it, one after another | [`\ja`]([[lsg/Keymap/Backslash-ja]]), `:Lsg journals` | Journals |
 		  | List the tasks scheduled or due in the coming days | [`\js`]([[lsg/Keymap/Backslash-js]]), `:Lsg scheduled` | "SCHEDULED AND DEADLINE" on today's journal |
 		  | List the tasks in progress and the tasks to do this week | [`\jn`]([[lsg/Keymap/Backslash-jn]]), `:Lsg now` | "NOW" and "NEXT" below today's journal |
 		  | Next or previous day | [`]j`]([[lsg/Keymap/RightBracket-j]]) and [`[j`]([[lsg/Keymap/LeftBracket-j]]) | `g n` and `g p` |
