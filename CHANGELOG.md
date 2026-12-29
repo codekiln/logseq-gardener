@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.237](https://github.com/codekiln/logseq-gardener/compare/v0.0.236...v0.0.237) - 2026-12-29
+
+### Added
+
+- *(query)* run Datalog queries that find values (#1887) (#1897)
+- *(sdk)* render one page from unsaved text (#1904) (#1912)
+
 ## [0.0.236](https://github.com/codekiln/logseq-gardener/compare/v0.0.235...v0.0.236) - 2026-12-29
 
 - Added linked images drawn at the width Logseq saved after the link, such as `{:height 331, :width 397}`, in kitty and Ghostty (#1882)
