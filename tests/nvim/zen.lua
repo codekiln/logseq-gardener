@@ -120,6 +120,11 @@ if require("render-markdown.state").get_config(buf).link.wiki.enabled ~= false t
   fail("render-markdown's page links are on in the Logseq graph")
 end
 -- Line 1 is `type:: [[Category]]`, and line 14 is `\t- [[Fruit/Quince]] jam has no page yet.`
+-- Each line takes one row when 'wrap' is off, so the row checks need it on, as LazyVim sets it for
+-- Markdown.
+if not vim.wo.wrap then
+  fail("'wrap' is off in the Logseq graph buffer, so the row checks test nothing")
+end
 vim.o.columns = 60
 for _, lnum in ipairs({ 1, 6, 14 }) do
   local rows = vim.api.nvim_win_text_height(0, { start_row = lnum - 1, end_row = lnum - 1 }).all
@@ -127,6 +132,25 @@ for _, lnum in ipairs({ 1, 6, 14 }) do
     fail(("at 60 columns line %d takes %d rows: %s"):format(lnum, rows, screen_line(lnum)))
   end
 end
+-- A Markdown link shows only its label, and its line takes the rows that the shown text needs.
+-- Neovim before 0.13 wrapped a line as if the hidden address still took room, so this line, whose
+-- shown text fits in 60 columns and whose full text doesn't, took two rows. The line stands in for
+-- the empty line 2 while the check runs.
+vim.api.nvim_buf_set_lines(buf, 1, 2, false, {
+  "- Read [the guide](https://example.com/a/long/address/that/hides/behind/its/label.html) first.",
+})
+vim.api.nvim_win_set_cursor(0, { 3, 0 })
+if not vim.wait(3000, function()
+  vim.cmd("doautocmd CursorMoved")
+  return screen_line(2):find("the guide", 1, true) ~= nil
+end, 100) then
+  fail("the Markdown link line shows " .. screen_line(2))
+end
+local link_rows = vim.api.nvim_win_text_height(0, { start_row = 1, end_row = 1 }).all
+if link_rows ~= 1 then
+  fail(("at 60 columns the Markdown link line takes %d rows: %s"):format(link_rows, screen_line(2)))
+end
+vim.api.nvim_buf_set_lines(buf, 1, 2, false, { "" })
 vim.o.columns = 120
 -- Line 3 is `- Apple cake #[[multi word]] #sweet`: a tag shows without its brackets, as in Logseq.
 -- The cursor's line shows its text as written, so the cursor goes to line 6 for the check.
