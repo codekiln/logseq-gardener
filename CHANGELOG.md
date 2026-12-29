@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.208](https://github.com/codekiln/logseq-gardener/compare/v0.0.207...v0.0.208) - 2026-12-29
+
+### Added
+
+- *(nvim)* space Logseq blocks apart with the lsg_block_gaps switch (#1713)
+
 ## [0.0.207](https://github.com/codekiln/logseq-gardener/compare/v0.0.206...v0.0.207) - 2026-12-29
 
 - Added the embedded page's title and blocks under each `{{embed [[Page]]}}` in Neovim, as Logseq shows a page embed in place; `<leader>uM` hides and shows them with block embeds (#1699)
