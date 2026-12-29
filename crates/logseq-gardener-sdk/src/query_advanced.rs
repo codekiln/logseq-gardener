@@ -30,7 +30,8 @@ use std::rc::Rc;
 
 use crate::query::{AdvancedBody, AdvancedQuery, QueryError, QueryErrorKind};
 use crate::query_datalog::{
-    DatalogQuery, DatalogSource, Found, InputContext, PageLinks, block_of, block_value, resolve_inputs,
+    DatalogQuery, DatalogSource, Found, InputContext, PageLinks, block_of, block_value,
+    resolve_inputs,
 };
 use crate::query_hiccup::{Hiccup, query_hiccup};
 use crate::query_page::{PageRecord, Row};

@@ -2853,8 +2853,14 @@ fn a_default_query_reads_scheduled_deadline_tags_and_namespace() {
         ),
         ("pages/Dune.md", "tags:: [[Book]], sci-fi\n\n- Desert\n"),
         ("pages/Rust.md", "tags:: language\n\n- Safe\n"),
-        ("pages/project___hypothesis___memory.md", "title:: Project/Hypothesis/Memory\n\n- Open\n"),
-        ("pages/project___other.md", "title:: Project/Other\n\n- Other\n"),
+        (
+            "pages/project___hypothesis___memory.md",
+            "title:: Project/Hypothesis/Memory\n\n- Open\n",
+        ),
+        (
+            "pages/project___other.md",
+            "title:: Project/Other\n\n- Other\n",
+        ),
         ("pages/Notes.md", "- Idea\n  tags:: book\n"),
         ("pages/Novel.md", "alias:: Fiction\n\n- Long\n"),
         ("pages/Emma.md", "tags:: Fiction\n\n- Austen\n"),
@@ -2888,10 +2894,7 @@ fn a_default_query_lsg_cannot_run_yet_names_the_form() {
     let found = journal_queries(&garden.load(), "2026-12-28");
     assert_eq!(
         found,
-        [(
-            "Open".to_owned(),
-            Err("it uses :block/parent".to_owned())
-        )]
+        [("Open".to_owned(), Err("it uses :block/parent".to_owned()))]
     );
 }
 

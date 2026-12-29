@@ -125,9 +125,9 @@ impl DatalogSource for GardenSource<'_> {
 fn planning_day(text: &str, opener: &str) -> Option<JournalDate> {
     super::planning_dates::dated_planning_dates(text)
         .into_iter()
-        .filter(|(range, _)| text[..range.start + 1].ends_with(opener))
+        .rev()
+        .find(|(range, _)| text[..range.start + 1].ends_with(opener))
         .map(|(_, date)| date)
-        .last()
 }
 
 /// A block's own text as Logseq's `:block/content` holds it: the bullet and the indentation

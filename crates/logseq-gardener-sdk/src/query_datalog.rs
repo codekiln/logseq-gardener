@@ -1411,12 +1411,16 @@ fn values(source: &dyn DatalogSource, entity: Found, attribute: Attribute) -> Ve
             .map(|day| Value::Num(journal_day_number(day)))
             .into_iter()
             .collect(),
-        (Found::Page(page), Attribute::Tags) => {
-            source.page_tags(page).into_iter().map(page_number).collect()
-        }
-        (Found::Page(page), Attribute::Namespace) => {
-            source.page_namespace(page).map(page_number).into_iter().collect()
-        }
+        (Found::Page(page), Attribute::Tags) => source
+            .page_tags(page)
+            .into_iter()
+            .map(page_number)
+            .collect(),
+        (Found::Page(page), Attribute::Namespace) => source
+            .page_namespace(page)
+            .map(page_number)
+            .into_iter()
+            .collect(),
         (Found::Block(block), Attribute::Scheduled) => source
             .block_scheduled(block)
             .map(|day| Value::Num(journal_day_number(day)))
@@ -2053,7 +2057,11 @@ mod tests {
             self
         }
 
-        fn planned(mut self, scheduled: Option<(i32, u8, u8)>, deadline: Option<(i32, u8, u8)>) -> Self {
+        fn planned(
+            mut self,
+            scheduled: Option<(i32, u8, u8)>,
+            deadline: Option<(i32, u8, u8)>,
+        ) -> Self {
             let day = |d: Option<(i32, u8, u8)>| d.and_then(|(y, m, d)| JournalDate::new(y, m, d));
             let block = self.blocks.last_mut().unwrap();
             block.scheduled = day(scheduled);
