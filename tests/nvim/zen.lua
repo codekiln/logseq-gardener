@@ -91,8 +91,8 @@ say("<leader>uO hides the bullets with render-markdown's icons, and a second <le
 
 -- Each page link shows as Logseq draws it: with its brackets and no icon, and without the brackets
 -- after `<leader>u[`. Line 6 is `\t- Peel four [[Malus]] from the cellar.` The plugin turns
--- render-markdown.nvim's page links off and draws them itself: render-markdown's text over the link
--- made Neovim wrap the line after the link, and gave a line that ends in a link an empty row.
+-- render-markdown.nvim's page links off: render-markdown's text over the link made Neovim wrap the
+-- line after the link, and gave a line that ends in a link an empty row.
 if not Snacks.toggle.get("lsg_brackets") then
   fail("Snacks.toggle.get(lsg_brackets) is nil")
 end

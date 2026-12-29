@@ -116,18 +116,18 @@ function M.links(lines)
   return links, tags
 end
 
--- Turn render-markdown.nvim's page links off in a buffer, so the plugin's own marks draw them alone.
--- render-markdown draws a link as text over the link it hides, and Neovim counts both when it wraps
--- the line, so a line can break after a link when the rest fits, as `Read [[lsg/Install]]` with
--- ` first` on the row below, and a line that ends in a link gets an empty row under it, where
--- `k` can leave the cursor on the line below. render-markdown also sets `conceallevel` to 3, which
--- hides the `[` and `]` the plugin draws over Tree-sitter's hidden ones, so the buffer gets 2,
--- LazyVim's own setting, which hides the same text but shows what the plugin draws in its place.
--- render-markdown keeps a copy of its settings for each buffer, so the change stays in this buffer,
--- and it takes effect at render-markdown's next update, such as when the cursor moves.
--- Asking it to draw at once while the buffer opens reopened the folds the plugin had just closed
--- over `collapsed:: true` blocks, so only the switch asks. Without render-markdown.nvim, or before
--- it reads the buffer, this does nothing.
+-- Turn render-markdown.nvim's page links off in a buffer, so the plugin's own marks show them.
+-- render-markdown draws a link as its text over the link it hides, and Neovim then lays the line out
+-- wider than it shows: a line can break after a link when the rest fits, as `Read [[lsg/Install]]`
+-- with ` first` on the row below, and a line that ends in a link can get an empty row under it.
+-- render-markdown also sets `conceallevel` to 3, which hides the `[` and `]` the plugin draws over
+-- Tree-sitter's hidden ones, so the buffer gets 2, LazyVim's own setting, which shows them.
+-- render-markdown keeps a copy of its settings for each buffer, so the change stays in this buffer.
+-- render-markdown draws its marks again only after the buffer changes, so when it has already drawn
+-- the buffer, the plugin marks its copy out of date, and its next update, such as when the cursor
+-- moves, draws the links without the icon. Asking it to draw at once while the buffer opens reopened
+-- the folds the plugin had just closed over `collapsed:: true` blocks, so only the switch asks.
+-- Without render-markdown.nvim, or before it reads the buffer, this does nothing.
 ---@param buf integer
 ---@param redraw? boolean draw at once, as after the switch
 local function markdown_links(buf, redraw)
@@ -137,6 +137,7 @@ local function markdown_links(buf, redraw)
   if type(wiki) ~= "table" then
     return
   end
+  local was_on = wiki.enabled ~= false
   wiki.enabled = false
   local level = type(config.win_options) == "table" and config.win_options.conceallevel
   if type(level) == "table" and level.rendered == 3 then
@@ -145,6 +146,15 @@ local function markdown_links(buf, redraw)
   if redraw then
     pcall(function()
       require("render-markdown.api").render({ buf = buf })
+    end)
+  elseif was_on then
+    -- render-markdown compares its copy's changedtick with the buffer's, and a copy that hasn't
+    -- drawn yet has none.
+    pcall(function()
+      local copy = require("render-markdown.core.ui").cache[buf]
+      if copy and copy.tick then
+        copy.tick = -1
+      end
     end)
   end
 end
