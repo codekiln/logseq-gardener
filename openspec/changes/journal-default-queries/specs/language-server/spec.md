@@ -1,0 +1,30 @@
+## MODIFIED Requirements
+
+### Requirement: List the NOW and NEXT tasks
+
+The `initialize` response SHALL list `lsg.nowAndNext` in `executeCommandProvider.commands`. The command SHALL take no argument, or an object whose `date` is a `yyyy-MM-dd` day, and SHALL answer with the results of the index's journal default queries for that day, or for the server's local date without one, query after query in config order. Each block or page a query matches SHALL give an item that holds the `uri` of its file, a `range`, and a `text` made of the query's title, a colon, a space and then the block's first line after the bullet, or the page's title. A block's `range` SHALL run from its bullet to its first line's end; a page's SHALL be the start of its file. A page without a file SHALL give no item. A query `lsg` can't run SHALL give one item with only a `text`: the title, a colon, a space, `lsg can't run this query yet: ` and the reason. The server SHALL read the text of open buffers before it is saved, and SHALL read `logseq/config.edn` again when it changes. An argument that is not an object, and a `date` that is not a `yyyy-MM-dd` day, SHALL get an error.
+
+#### Scenario: Read the capability
+
+- **WHEN** a client reads the `initialize` response
+- **THEN** `executeCommandProvider.commands` holds `lsg.nowAndNext`
+
+#### Scenario: A task in progress and a task for tomorrow
+
+- **WHEN** a client runs `lsg.nowAndNext` with `{"date": "2026-12-28"}` in a garden whose config holds Logseq's template queries, `journals/2026_12_28.md` holds `- NOW Draft`, and `journals/2026_12_29.md` holds `- TODO Buy milk`
+- **THEN** the answer holds an item with the URI of `journals/2026_12_28.md`, the range of line 0 and the text `🔨 NOW: NOW Draft`, and then an item with the URI of `journals/2026_12_29.md` and the text `📅 NEXT: TODO Buy milk`
+
+#### Scenario: A query the server can't run
+
+- **WHEN** the config's only default query is titled `Doing` and its `:query` is a Datalog query over blocks that is not the template's
+- **THEN** the answer holds one item, with no `uri`, whose text starts `Doing: lsg can't run this query yet: `
+
+#### Scenario: An unsaved buffer
+
+- **WHEN** a client opens today's journal, types `- NOW Write` without saving, and runs the command
+- **THEN** the answer holds the task
+
+#### Scenario: A date that is not a day
+
+- **WHEN** a client runs the command with `{"date": "soon"}`
+- **THEN** the server answers with an error

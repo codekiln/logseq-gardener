@@ -534,6 +534,10 @@ local function list_in_quickfix(command, title, empty)
       return
     end
     local items = vim.tbl_map(function(item)
+      -- An item without a place, such as a query lsg can't run, is a line of text.
+      if not item.uri then
+        return { text = item.text, valid = 0 }
+      end
       return {
         filename = vim.uri_to_fname(item.uri),
         lnum = item.range.start.line + 1,
@@ -552,10 +556,10 @@ function M.scheduled()
   list_in_quickfix("lsg.scheduledDeadlines", "Scheduled and deadline", "Nothing scheduled or due in the coming days")
 end
 
--- The tasks of the NOW and NEXT lists that Logseq's default queries show below today's journal:
--- tasks in progress on the last two weeks' journals, then tasks to do on the coming week's.
+-- The results of the default queries that Logseq shows below today's journal, query after query:
+-- NOW and NEXT in a new graph. A query lsg can't run is a line of text that says why.
 function M.now_next()
-  list_in_quickfix("lsg.nowAndNext", "NOW and NEXT", "Nothing in progress or to do in the coming days")
+  list_in_quickfix("lsg.nowAndNext", "Today's queries", "Today's queries found nothing")
 end
 
 function M.status()
