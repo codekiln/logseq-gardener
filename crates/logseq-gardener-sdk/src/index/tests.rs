@@ -2500,6 +2500,7 @@ fn a_journals_folder_inside_the_pages_folder_is_read_once() {
         PageId::Document("notes/daily/2026_01_02.md".into())
     );
     assert_eq!(index.occurrences_of_page(&index.page_id("Fruit")).len(), 1);
+}
 
 /// The Journals view's titles and whether more follow, and each journal's referencing paths.
 fn recent(
