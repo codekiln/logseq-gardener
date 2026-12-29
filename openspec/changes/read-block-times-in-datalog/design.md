@@ -18,7 +18,7 @@ Logseq sets the time with JavaScript's `Date.setHours`, which reads the local ti
 
 Neither of codekiln's gardens holds a `created-at::` property or a millisecond input (searched on 2026-12-29), so the guide's examples 12 and 13 and its list of inputs are the test cases.
 
-This change modifies requirements that `run-datalog-find-values-and-parent` also modified. That change's cleanup ([Issue #1921](https://github.com/codekiln/logseq-gardener/issues/1921)) syncs them into the main specs first, and this change's deltas start from the synced text.
+This change modifies requirements that `run-datalog-find-values-and-parent` also modified. That change's cleanup ([Issue #1921](https://github.com/codekiln/logseq-gardener/issues/1921)) synced them into the main specs, and this change's deltas start from the synced text.
 
 ## Goals / Non-Goals
 
