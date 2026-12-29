@@ -838,6 +838,37 @@ function M.seed_bullet(buf)
   vim.bo[buf].modified = false
 end
 
+-- Runs `edit(...)` in insert mode and returns what it returns. When the edit moves the text before
+-- the cursor, as a change of indent or a block move does, a completion answer asked for before the
+-- edit would replace the wrong columns or the wrong line: blink.cmp moves only the end of the
+-- answer's range, by as many columns as the cursor moved. So the completion asks again.
+local function keep_completion(edit, ...)
+  local row, col = unpack(vim.api.nvim_win_get_cursor(0))
+  local before = vim.api.nvim_get_current_line():sub(1, col)
+  local result = { edit(...) }
+  local blink = package.loaded["blink.cmp"]
+  if blink and blink.is_active() then
+    local row_after, col_after = unpack(vim.api.nvim_win_get_cursor(0))
+    if row_after ~= row or vim.api.nvim_get_current_line():sub(1, col_after) ~= before then
+      require("blink.cmp.completion.trigger").hide()
+      blink.show()
+    end
+  end
+  return unpack(result)
+end
+
+-- Insert-mode Tab and Shift+Tab: the next snippet field while a snippet is active, otherwise the
+-- block's indent, as normal-mode Tab changes it, otherwise the key's own meaning.
+---@param indent boolean
+function M.indent_in_insert_mode(indent)
+  local direction = indent and 1 or -1
+  if vim.snippet.active({ direction = direction }) then
+    vim.snippet.jump(direction)
+  elseif not keep_completion(indent_outdent_block, indent) then
+    vim.api.nvim_feedkeys(vim.keycode(indent and "<Tab>" or "<S-Tab>"), "ni", false)
+  end
+end
+
 -- Set the editing options and keys in a Logseq graph buffer.
 ---@param buf integer
 function M.attach(buf)
@@ -1024,14 +1055,12 @@ function M.attach(buf)
         vim.cmd("normal! " .. count .. "\t")
       end
     end, { buffer = buf, desc = indent and "Indent block" or "Outdent block" })
+    -- An `expr` key that returns a `<Cmd>` key, so that blink.cmp, which wraps Tab, runs it before
+    -- the keys typed after it. blink.cmp schedules a wrapped key that is not an `expr`, and the
+    -- schedule waits for the keys already typed: `/query` typed right after Tab would land first.
     map("i", key, function()
-      local direction = indent and 1 or -1
-      if vim.snippet.active({ direction = direction }) then
-        vim.snippet.jump(direction)
-      elseif not indent_outdent_block(indent) then
-        vim.api.nvim_feedkeys(vim.keycode(key), "ni", false)
-      end
-    end, { buffer = buf, desc = indent and "Indent block" or "Outdent block" })
+      return ("<Cmd>lua require('lsg.outline').indent_in_insert_mode(%s)<CR>"):format(indent)
+    end, { buffer = buf, expr = true, desc = indent and "Indent block" or "Outdent block" })
     map("x", key, function()
       local count = vim.v.count1
       local top, bottom = vim.fn.line("v"), vim.fn.line(".")
@@ -1073,7 +1102,7 @@ function M.attach(buf)
       end
     end, { buffer = buf, desc = desc })
     map("i", key, function()
-      if not move_block(up) then
+      if not keep_completion(move_block, up) then
         local line_move = up and "<esc><cmd>m .-2<cr>==gi" or "<esc><cmd>m .+1<cr>==gi"
         vim.api.nvim_feedkeys(vim.keycode(line_move), "ni", false)
       end
