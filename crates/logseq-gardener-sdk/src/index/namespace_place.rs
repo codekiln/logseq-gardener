@@ -106,7 +106,7 @@ impl GardenIndex {
 
     /// A page by name: its title and file when it has one, or else the spelling of its
     /// first reference and the file Logseq would create.
-    fn placed(&self, name: &str) -> PlacedPage {
+    pub(super) fn placed(&self, name: &str) -> PlacedPage {
         if let PageId::Document(path) = self.page_id(name) {
             let title = self
                 .documents

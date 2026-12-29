@@ -176,6 +176,8 @@ pub fn query_block_at(source: &str, offset: usize) -> Option<QueryBlock> {
 #[derive(Default)]
 pub struct QueryIndex {
     pub(super) index: Option<ReferenceIndex<PageId>>,
+    /// The page graph's own copy, kept apart so a page graph builds no query index.
+    pub(super) page_graph: super::page_graph::PageGraphIndex,
     /// Each document's title and aliases when the index was built. A change to them can
     /// change what any link names, so it builds the index again.
     names: BTreeMap<PathBuf, (Option<String>, Vec<String>)>,
@@ -187,11 +189,13 @@ impl QueryIndex {
     /// Read one document again before the next query.
     pub fn changed(&mut self, path: &Path) {
         self.changed.insert(path.to_path_buf());
+        self.page_graph.changed.insert(path.to_path_buf());
     }
 
     /// Read every document again before the next query.
     pub fn changed_all(&mut self) {
         self.index = None;
+        self.page_graph = Default::default();
     }
 }
 
@@ -219,7 +223,26 @@ impl GardenIndex {
         )
     }
 
-    fn query_names(&self) -> BTreeMap<PathBuf, (Option<String>, Vec<String>)> {
+    /// A document's references for the page graph: a name resolves only to a page with a
+    /// file, as the publisher's graph reads them.
+    pub(super) fn graph_contribution(
+        &self,
+        document: &super::IndexedDocument,
+    ) -> Contribution<PageId> {
+        let resolve = |name: &str| match self.page_id(name) {
+            PageId::Document(path) => Some(PageId::Document(path)),
+            _ => None,
+        };
+        Contribution::from_document_with_keys(
+            page_of(document.path()),
+            &document.document,
+            &resolve,
+            None,
+            &self.settings.comma_separated_properties,
+        )
+    }
+
+    pub(super) fn query_names(&self) -> BTreeMap<PathBuf, (Option<String>, Vec<String>)> {
         self.documents
             .iter()
             .map(|(path, document)| {
@@ -231,16 +254,26 @@ impl GardenIndex {
             .collect()
     }
 
-    /// Bring `queries` up to date with the documents marked as changed.
-    pub(super) fn refresh_queries(&self, queries: &mut QueryIndex) {
-        let changed = std::mem::take(&mut queries.changed);
-        let renamed = changed.iter().any(|path| {
+    /// Whether a changed document now has another title or aliases than `names` recorded,
+    /// or is new or gone, which can change what any link names.
+    pub(super) fn renamed(
+        &self,
+        changed: &BTreeSet<PathBuf>,
+        names: &BTreeMap<PathBuf, (Option<String>, Vec<String>)>,
+    ) -> bool {
+        changed.iter().any(|path| {
             let now = self
                 .documents
                 .get(path)
                 .map(|document| (document.title.clone(), document.aliases.clone()));
-            now != queries.names.get(path).cloned()
-        });
+            now != names.get(path).cloned()
+        })
+    }
+
+    /// Bring `queries` up to date with the documents marked as changed.
+    pub(super) fn refresh_queries(&self, queries: &mut QueryIndex) {
+        let changed = std::mem::take(&mut queries.changed);
+        let renamed = self.renamed(&changed, &queries.names);
         if let (Some(index), false) = (&mut queries.index, renamed) {
             for path in &changed {
                 if let Some(document) = self.documents.get(path) {

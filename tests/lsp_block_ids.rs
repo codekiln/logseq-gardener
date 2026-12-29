@@ -75,6 +75,7 @@ fn the_server_advertises_the_block_id_command() {
             "lsg.links",
             "lsg.moveBlocks",
             "lsg.pageTitles",
+            "lsg.pageGraph",
             "lsg.cardDecks",
             "lsg.deckCards",
             "lsg.scoreCard"
