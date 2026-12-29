@@ -624,7 +624,8 @@ function M.put(key)
 end
 
 -- Makes the terminal's paste, which reaches Neovim through `vim.paste`, write a link over a
--- selection as Logseq does, in buffers where `enabled(buf)` is true. The approach is
+-- selection as Logseq does, and a video or tweet URL pasted with nothing selected as the embed
+-- Logseq writes (see `lsg.paste_macro`), in buffers where `enabled(buf)` is true. The approach is
 -- markdown.nvim's (https://github.com/tadmccorkle/markdown.nvim, MIT), which wraps `vim.paste`
 -- for the same purpose.
 ---@param enabled fun(buf: integer): boolean
@@ -645,6 +646,20 @@ function M.wrap_paste(enabled)
       and M.paste_over_selection(lines[1])
     then
       return true
+    end
+    -- Logseq writes the embed only with nothing selected; over a selection it writes a link or
+    -- the URL as it is. A paste into the command line stays as it is too; Neovim's own `vim.paste`
+    -- tells the command line by `getcmdtype()`, because the mode doesn't always start with `c`.
+    if
+      phase == -1
+      and #lines == 1
+      and vim.fn.getcmdtype() == ""
+      and vim.api.nvim_get_mode().mode:match("^[niR]")
+    then
+      local embed = require("lsg.paste_macro").macro(lines[1])
+      if embed and M.paste_enabled(vim.api.nvim_get_current_buf()) then
+        return paste({ embed }, phase)
+      end
     end
     return paste(lines, phase)
   end
