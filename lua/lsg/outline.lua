@@ -507,7 +507,8 @@ end
 -- The keys move the cursor to the block's last line, open a line, and write the bullet at the
 -- level `M.indentexpr` gives. Returns nil, and the caller sends Neovim's own key, when the block
 -- is one line long, when `lnum` is above the first block, in a code fence, in a closed fold or on
--- a blank line after the block, or when the block's last line has no indent for `<C-u>` to clear.
+-- a blank line after the block, below a line at the left edge that ends the block, or when the
+-- block's last line has no indent for `<C-u>` to clear.
 local function keys_to_open_below_block(lnum)
   if vim.fn.foldclosed(lnum) > 0 then
     return nil
@@ -528,9 +529,10 @@ local function keys_to_open_below_block(lnum)
     return nil
   end
   local first, after = starts[k], starts[k + 1]
-  -- A block's lines are indented, or empty. A line at the left edge that starts no block ends it,
-  -- such as a journal's `#` title in the Journals view, which follows the last block of the
-  -- journal before it.
+  -- A block's lines are indented, or empty, as Logseq writes them. A line at the left edge that
+  -- starts no block ends it, such as a journal's `#` title in the Journals view, which follows the
+  -- last block of the journal before it. On a page edited by hand with such a line inside a block,
+  -- `o` below that line falls back to Neovim's own `o`.
   local stop = after and after.lnum - 1 or #lines
   local last = first.lnum
   while last < stop and (lines[last + 1] == "" or lines[last + 1]:match("^%s") or in_code[last + 1]) do

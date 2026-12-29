@@ -123,25 +123,25 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			- That file is the whole journal. It's plain Markdown in your graph's `journals/` folder, so you can read it in any editor, search it with `grep` and keep it in Git, and Logseq shows the same blocks when it opens the graph.
 		- ### 9. Write in the Journals view
 			- When you start Logseq, it shows its Journals view: today's journal first, and the journals before it under it, newest first, each with its linked references ([`route.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/route.cljs#L205-L212), [`journal.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/journal.cljs#L26-L93)). If you come from Logseq, that's where you're used to writing the day's notes.
-			- Press `\ja` (logseq-gardener), for **j**ournals, **a**ll. It runs `:Lsg journals` (logseq-gardener). The left window shows the Journals view, and the tab bar names it after your graph's folder. The first line is today's title, in the date format your graph's `logseq/config.edn` sets, and today's blocks follow it:
+			- Press `\ja` (logseq-gardener), for **j**ournals, **a**ll. It runs `:Lsg journals` (logseq-gardener). The left window shows the Journals view, and the tab bar names it after your graph's folder. The first line is today's title, in the date format your graph's `logseq/config.edn` sets, such as `# Dec 17th, 2026` in Logseq's default format, and today's blocks follow it:
 				- ```text
-				  # 2026-12-17
+				  # Dec 17th, 2026
 				  - Capture a thought
 				  > - Nest this under it
 				  - Keep a long thought in one block, even when it runs past the right edge of
 				    the window
 				  
-				  # 2026-12-16
+				  # Dec 16th, 2026
 				  ```
-			- In the view, LazyVim marks the indent of `- Nest this under it` with `>`, where the journal's own window draws `│`; see [Issue #1768 · Draw indent guides in the Journals view as in a page](https://github.com/codekiln/logseq-gardener/issues/1768). After an empty line comes the title of the latest journal before today, and that journal's blocks. When other pages link a day, their lines follow that day's blocks, under a heading such as `## 2 Linked References`. Those lines are there to read; you write in a journal's own blocks.
-			- Type `/the window` and press Enter (Vim) to put the cursor on the last line of the long thought. Press `o` (logseq-gardener), as in step 3, and type `Write the next thought in the Journals view`. Press `Esc` to go back to Normal mode. Today's blocks now end with:
+			- In the view, Neovim shows the tab before `- Nest this under it` as `>` ([`:help 'listchars'`](https://neovim.io/doc/user/options.html#'listchars')), where the journal's own window draws `│`; see [Issue #1768 · Draw indent guides in the Journals view as in a page](https://github.com/codekiln/logseq-gardener/issues/1768). After an empty line comes the title of the latest journal before today, and that journal's blocks. When other pages link a day, their lines follow that day's blocks, under a heading such as `## 2 Linked References`. Those lines are there to read; you write in a journal's own blocks.
+			- Type `/the window` and press Enter (Vim) to put the cursor on the last line of the long thought. Press `o` (logseq-gardener), which starts a new block below the block under the cursor, and type `Write the next thought in the Journals view`. Press `Esc` to go back to Normal mode. The tab bar shows `●` after the view's name, because the view has changes you haven't saved. Today's blocks now end with:
 				- ```text
 				  - Keep a long thought in one block, even when it runs past the right edge of
 				    the window
 				  - Write the next thought in the Journals view
 				  ```
-			- Type `:w` (Vim) and press Enter to save. In the view, `:w` saves each journal you changed to its own file, so this one saves today's journal. The `●` after the view's name in the tab bar goes away. The titles and the linked references aren't part of any journal: when one of them changed, `:w` saves nothing and its message names the line, so press `u` (Vim) to undo the change and save again.
-			- With the cursor still on `- Write the next thought in the Journals view`, press Enter (logseq-gardener). The left window shows today's journal, the tab bar shows its file name, and the cursor is on `- Write the next thought in the Journals view`, the block you wrote in the view. Enter opens the journal or page of the line under the cursor, at that line. [`Ctrl-o`]([[lsg/Keymap/Ctrl-o]]) (Vim) brings you back to the view, as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/02-Follow-a-Link-and-Come-Back]], and the view shows any change you saved in the journal.
+			- Type `:w` (Vim) and press Enter to save. In the view, `:w` saves each journal you changed to its own file, so this `:w` saves today's journal. The `●` after the view's name goes away. The titles and the linked references aren't part of any journal: when one of them changed, `:w` saves nothing and its message names the line, so press `u` (Vim) to undo the change and save again.
+			- With the cursor still on `- Write the next thought in the Journals view`, press Enter (logseq-gardener). The left window shows today's journal, the tab bar shows its file name, and the cursor is on `- Write the next thought in the Journals view`, the block you wrote in the view. Enter opens the journal or page of the line under the cursor, at that line. [`Ctrl-o`]([[lsg/Keymap/Ctrl-o]]) (Vim) brings you back to the view, as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/02-Follow-a-Link-and-Come-Back]], and the view shows any change you saved in the journal. If you try it, press Enter on `- Write the next thought in the Journals view` again to come back to today's journal.
 			- Stay in today's journal; in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/06-Link-the-Things-You-Keep]] you add blocks to it that link a project and a person.
 	- ## What You've Learned
 		- You can now get to any day's journal and write in it as an outline. `\jj` opens today's journal, and `[j` and `]j` step through the days. Enter starts the next block, `Tab` and `Shift-Tab` nest and lift it, `Alt-k` and `Alt-j` move it with its children, `yaO` and `daO` copy and delete it with its children, `\H` makes it a heading, `gqq` wraps it, and `:wall` saves. `\ja` shows today's journal above the days before it, where you write and save with `:w`.

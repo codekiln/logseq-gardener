@@ -557,7 +557,7 @@ on_line "- Write the next thought in the Journals view"
 type_text ':w'; send Enter
 want_view=$'- Capture a thought\n\t- Nest this under it\n- Keep a long thought in one block, even when it runs past the right edge of\n  the window\n- Write the next thought in the Journals view'
 for _ in $(seq 1 50); do [ "$(cat "$graph/journals/$today.md")" = "$want_view" ] && break; sleep 0.2; done
-[ "$(cat "$graph/journals/$today.md")" = "$want_view" ] || fail ":w in the view saved today's journal as: $(cat -A "$graph/journals/$today.md")"
+[ "$(cat "$graph/journals/$today.md")" = "$want_view" ] || fail ":w in the view saved today's journal as: $(cat -vet "$graph/journals/$today.md")"
 [ "$(expr '&modified')" = 0 ] || fail ":w left the Journals view modified"
 shot 05-9-saved
 send Enter
@@ -716,7 +716,7 @@ case "$(expr 'execute("messages")')" in
 esac
 journal=$(ls "$graph"/journals/"$(date +%Y_%m_%d)".md)
 want_journal=$'- Capture a thought\n\t- Nest this under it\n- Keep a long thought in one block, even when it runs past the right edge of\n  the window\n- Write the next thought in the Journals view\n- Plan the next step for [[lsg]] with [[Person/Sam-Rivera]]\n\t- Read [[lsg/How-To/Install-with-mise]] first'
-[ "$(cat "$journal")" = "$want_journal" ] || fail "the journal holds: $(cat -A "$journal")"
+[ "$(cat "$journal")" = "$want_journal" ] || fail "the journal holds: $(cat -vet "$journal")"
 echo "the journal holds the project, the person and the page completed part by part"
 [ "$(cat "$graph/pages/Person___Sam-Rivera.md")" = "- Works with me on [[lsg]]" ] || fail "Person___Sam-Rivera.md holds: $(cat "$graph/pages/Person___Sam-Rivera.md")"
 echo "lesson 06: [[ completion part by part, K and gd on a new page, ]r and [r, yar and yir, \\yl, \\l and :wall all work"
