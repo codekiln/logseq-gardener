@@ -33,6 +33,7 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Tutorial/Neovim/L
 		  | Open a Markdown link or a URL in your browser | `gx` | Click the link |
 		  | Open the YouTube video of a `{{youtube-timestamp}}` at its time | `gx` | Click the timestamp |
 		  | Open a file in `assets/` that a link or image names | `gx` | Click the link |
+		  | See a linked image in the page | Drawn under the link in a terminal that draws images; `images = false` turns it off | Shown in place of the link |
 		  | Open or create a page by its name | [`\p`]([[lsg/Keymap/Backslash-p]]) | Search, then Create |
 		  | Open or create a page in this page's namespace | [`\P`]([[lsg/Keymap/Backslash-Shift-p]]) | |
 		  | Pick this page's parent or a page under it | [`\h`]([[lsg/Keymap/Backslash-h]]), h for hierarchy | Hierarchy |

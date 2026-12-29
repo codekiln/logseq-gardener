@@ -164,6 +164,10 @@ M.defaults = {
   -- page's name, such as `Fruit/Citrus/Lemon`, in place of the file's path, and show the path in
   -- the preview's title. Rows for files outside a garden keep the format your config gives them.
   picker_names = true,
+  -- Draw each linked image, such as `![photo](../assets/photo.png)`, under its link, as Logseq shows
+  -- the image in place of the link. snacks.nvim's image module draws it, in a terminal that draws
+  -- images, such as kitty, Ghostty, WezTerm or tmux with passthrough. Elsewhere the link stays text.
+  images = true,
   -- Draw Logseq's highlighted text in the colours Logseq uses.
   highlight = true,
   -- Draw a line through the first line of a DONE, CANCELED or CANCELLED block, as Logseq does.
@@ -281,6 +285,7 @@ function M.setup(opts)
         require("lsg.format").attach(client, args.buf, M.config)
         require("lsg.winbar").attach(client, args.buf)
         require("lsg.picker").attach(client, args.buf)
+        require("lsg.image").attach(args.buf, M.config)
       end
     end,
   })

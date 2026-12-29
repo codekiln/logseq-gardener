@@ -13,7 +13,7 @@
 	- {{query [[Tools/No Such Page]]}}
 - A query that does not parse
 	- {{query (and [[Tools/tmux]] "x"}}
-- A query with a form the build does not support
+- A query on block timestamps
 	- {{query (between created-at -7d today)}}
 - A collapsed advanced query
 	- #+BEGIN_QUERY
