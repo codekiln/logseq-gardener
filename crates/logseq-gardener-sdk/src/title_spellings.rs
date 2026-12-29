@@ -335,12 +335,13 @@ pub(crate) fn last_spellings(
             by_key.entry(page.clone()).or_default().push(page);
         }
         for (key, names) in by_key {
-            // A namespace parent comes after the written names; among those, the first
+            // A property key's page wins, even when the text writes the same name. Then a
+            // namespace parent, which comes after the written names; among those, the first
             // written comes last.
             let spelling = names
                 .iter()
-                .rev()
-                .find(|name| !direct.contains(**name))
+                .find(|name| pages.contains(**name))
+                .or_else(|| names.iter().rev().find(|name| !direct.contains(**name)))
                 .or_else(|| match block.anchor {
                     // The properties before the first bullet: the last name written wins, as
                     // in `alias:: [[homebrew]], [[Homebrew]]`.

@@ -1,9 +1,9 @@
 ## 1. Spelling rule
 
 - [x] 1.1 Let `last_spellings` in `crates/logseq-gardener-sdk/src/title_spellings.rs` take the page of each property name from its caller, and pass the garden's property-page settings from `reference_only::find`
-- [x] 1.2 Record each document's property keys and the names it writes in several spellings in `crates/logseq-gardener-sdk/src/index/mod.rs`, and clear the link-only list when they change
+- [x] 1.2 Record each document's property keys and the spelling it keeps for each page it refers to in `crates/logseq-gardener-sdk/src/index/mod.rs`, and clear the link-only list when they change
 - [x] 1.3 Spell a link-only page and its namespace parents from the first document in Logseq's read order, counting longer names and property keys, in `crates/logseq-gardener-sdk/src/index/written_names.rs`
-- [x] 1.4 Test the newest journal, a property key, a property value, one file's two spellings, a namespace parent and `NOW` in `crates/logseq-gardener-sdk/src/index/tests.rs` and `reference_only.rs`
+- [x] 1.4 Test the newest journal, a property key, a property value, one file's two spellings, a reordering edit, a name with an outer space, a namespace parent and `NOW` in `crates/logseq-gardener-sdk/src/index/tests.rs` and `reference_only.rs`
 - [x] 1.5 Make the agreement tests between the index and the publisher compare spellings
 
 ## 2. Parity task

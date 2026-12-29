@@ -6,7 +6,7 @@ Each entry records what an agent ran into while building or trying `lsg`, newest
 
 - **Symptom:** `mise run nvim:try --garden <path> --lua check.lua` exited 0 and printed nothing. The script typed into a page with `vim.defer_fn` and checked blink.cmp's menu later, as `tests/nvim/completion_order.lua` does.
 - **Cause:** The task runs the script with `-c "lua dofile(…)"` followed by `-c "qa!"`. Neovim quits as soon as the script returns, before any timer fires, and exits 0, so the check never ran.
-- **Paved way:** Make a `--lua` script finish its work before it returns: wait with `vim.wait(timeout, condition)`, which runs timers and language-server replies while it waits, and fail with `assert` or `error`, which the task turns into exit 1. Ask the server through `client:request_sync` rather than reading a menu that keys draw. Print what you checked to stderr, so a pass shows evidence.
+- **Paved way:** Make a `--lua` script finish its work before it returns: wait with `vim.wait(timeout, condition)`, which runs timers and language-server replies while it waits, and fail with `assert` or `error`, which the task turns into exit 1. Ask the server through `client:request_sync` rather than reading the completion menu. Print what you checked to stderr, so a pass shows evidence.
 - **Link:** [PR #1674 · fix(lsp): spell a page without a file as Logseq keeps it](https://github.com/codekiln/logseq-gardener/pull/1674)
 ||||||| f31d1ad5
 

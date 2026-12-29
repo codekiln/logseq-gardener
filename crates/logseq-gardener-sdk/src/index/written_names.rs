@@ -17,7 +17,6 @@ use super::{GardenIndex, PageId, SourceRange, Target};
 use crate::block_ids::read_order;
 use crate::journals::JournalDate;
 use crate::page_names::{built_in_page_title, lookup_key, reference_key, remove_boundary_slashes};
-use crate::title_spellings::last_spellings;
 
 /// The entries of `map` whose keys start with `prefix`.
 fn under<'m, V>(
@@ -26,14 +25,6 @@ fn under<'m, V>(
 ) -> impl Iterator<Item = (&'m String, &'m V)> + 'm {
     map.range::<str, _>((Bound::Included(prefix), Bound::Unbounded))
         .take_while(move |(name, _)| name.starts_with(prefix))
-}
-
-/// The first `parts` slash-separated parts of `name`.
-fn first_parts(name: &str, parts: usize) -> &str {
-    match name.match_indices('/').nth(parts - 1) {
-        Some((end, _)) => &name[..end],
-        None => name,
-    }
 }
 
 /// A relative path with `/` separators, as [`read_order`] compares them, without copying a
@@ -182,9 +173,9 @@ impl GardenIndex {
     /// document in Logseq's read order ([`crate::block_ids::read_order`]) that refers to the
     /// page spells it. A document refers to the page when it writes the name, a longer name
     /// under it, such as `Zsh/Init/File` for `zsh`, or a property key whose page it is, such
-    /// as `author::` for `author`: Logseq names that page with the key in lower case. Within a
-    /// document that writes the name in several spellings, the spelling Logseq's parser keeps
-    /// wins ([`crate::title_spellings::last_spellings`]). `None` when no document refers to
+    /// as `author::` for `author`: Logseq names that page with the key in lower case. That
+    /// document gives the spelling its parser keeps, which the index records when it reads
+    /// the document ([`super::IndexedDocument::kept_spellings`]). `None` when no document refers to
     /// the page, and for a name with a space at either end, which Logseq keeps apart from
     /// every page title. A page Logseq creates in every graph, such as `NOW`, keeps Logseq's
     /// spelling.
@@ -208,30 +199,7 @@ impl GardenIndex {
         if let Some(title) = built_in_page_title(key) {
             return Some(title.to_owned());
         }
-        // The spellings the document gives the page, and whether it writes one name in
-        // several spellings.
-        let depth = key.matches('/').count() + 1;
-        let mut spellings: BTreeSet<&str> = BTreeSet::new();
-        let mut several = false;
-        if let Some(spelling) = document.page_spellings.get(key) {
-            spellings.insert(spelling);
-            several |= document.respelled.contains(key);
-        }
-        for (name, spelling) in under(&document.page_spellings, &child) {
-            spellings.insert(first_parts(spelling, depth));
-            several |= document.respelled.contains(name);
-        }
-        if by_property.is_some_and(|paths| paths.contains(first)) {
-            spellings.insert(key);
-        }
-        let only = spellings.first().map(|spelling| (*spelling).to_owned());
-        if spellings.len() == 1 && !several {
-            return only;
-        }
-        let property_page = |name: &str| self.property_key_page(name);
-        last_spellings(&document.document, &HashSet::from([key]), &property_page)
-            .remove(key)
-            .or(only)
+        document.kept_spellings.get(key).cloned()
     }
 
     /// The names of [`Self::written_page_names`] among the page names `keys` and their

@@ -314,6 +314,26 @@ fn a_page_without_a_file_takes_the_spelling_logseq_keeps() {
     assert_eq!(published["zsh"], "Zsh");
     assert_eq!(published["pulley"], "Pulley");
     assert_eq!(published["now"], "NOW");
+    // A name with a space at either end names no page.
+    index.set_buffer(path("pages/G.md"), "- [[Release Notes ]]\n".to_owned());
+    assert!(!spellings(&index).contains_key("release notes "));
+    // An edit that only reorders the blocks of a file can change the spelling it keeps.
+    index.set_buffer(
+        path("pages/C.md"),
+        "- [[Lever]]\n- [[lever]]\n- [[Lever]]\n".to_owned(),
+    );
+    assert_eq!(spellings(&index)["lever"], "Lever");
+    index.set_buffer(
+        path("pages/C.md"),
+        "- [[Lever]]\n- [[Lever]]\n- [[lever]]\n".to_owned(),
+    );
+    assert_eq!(spellings(&index)["lever"], "lever");
+    // In one block a property key wins, even when the text writes the key's name too.
+    index.set_buffer(
+        path("pages/D.md"),
+        "- [[Sprocket]] [[sprocket]]\n  sprocket:: 1\n".to_owned(),
+    );
+    assert_eq!(spellings(&index)["sprocket"], "sprocket");
     // An edit that removes the property key gives the page back the tag's spelling.
     index.set_buffer(path("pages/A.md"), "- [[Someone]]\n".to_owned());
     assert_eq!(spellings(&index)["author"], "Author");
