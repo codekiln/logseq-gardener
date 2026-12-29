@@ -1,0 +1,126 @@
+## ADDED Requirements
+
+### Requirement: Start the live view from the language server
+
+`lsg lsp` SHALL answer the `workspace/executeCommand` command `lsg.liveView`, whose one argument is the URI of a document, with `{ url }`, the address of that document's page in the live web view. The first call SHALL start the view: a server that listens on `127.0.0.1` on a port the operating system picks, and a thread that prepares the garden as `lsg preview` does. Later calls SHALL reuse the running view. The view SHALL stop when `lsg lsp` exits. The address SHALL open the page of the document; when the document is not a page the view publishes, the address SHALL answer with a page that says why, as `lsg preview` does. Preparing the garden and rendering pages SHALL run off the language server's main thread, so completion and every other request answer while the view works.
+
+#### Scenario: First call starts the view
+
+- **WHEN** Neovim sends `lsg.liveView` with the URI of `pages/Fruit.md` and no view runs
+- **THEN** `lsg lsp` answers with an address on `127.0.0.1`, and a request to that address answers with the page of `pages/Fruit.md`
+
+#### Scenario: A second call reuses the view
+
+- **WHEN** Neovim sends `lsg.liveView` again with the URI of another page
+- **THEN** the answer names the same host and port as the first
+
+#### Scenario: Requests answer while the view prepares the garden
+
+- **WHEN** the view is preparing the garden and Neovim asks for completion
+- **THEN** the completion answer arrives without waiting for the preparation
+
+### Requirement: Draw the page from the buffer
+
+The live view SHALL serve the pages that `lsg preview` serves, at the same routes, with the same HTML, except that a page whose file is open in Neovim SHALL be rendered from the buffer's current text, as `PreviewSite::render_text` renders it, and every page SHALL carry the live view's script instead of `lsg preview`'s reload script. Which pages exist follows the requirement `Serve a garden's pages as publishing renders them` in the live-page-preview specification, so the page cases of Logseq parity behave as they do there: the live view adds no page and hides none. Each block of a page's own outline SHALL carry `data-lsg-line`, the number of its first line in the text the page was drawn from, counted from 1.
+
+#### Scenario: Unsaved text shows
+
+- **WHEN** the buffer of `pages/Fruit.md` holds an unsaved block `- pear` and the browser requests the page's route
+- **THEN** the page shows the block `pear`
+
+#### Scenario: Blocks carry their line
+
+- **WHEN** the buffer holds `- first\n\t- child\n- second\n  continued\n- third\n`
+- **THEN** the blocks `first`, `child`, `second` and `third` carry `data-lsg-line` 1, 2, 3 and 5
+
+#### Scenario: A page that is not open
+
+- **WHEN** the browser follows a link to a page whose file no buffer holds
+- **THEN** the page is the one `lsg preview` serves from the file on disk, with the live view's script
+
+### Requirement: Send each change to the browser
+
+After Neovim sends `lsg lsp` a change to an open buffer, the live view SHALL render the buffer's page again and send each browser that shows that page an update over a server-sent event stream. An update SHALL carry the buffer's version and SHALL replace only the top-level blocks of the page's outline that differ from the previous update, plus the rest of `<main>` only when it differs. The browser SHALL apply the update in place, keep its scroll position, and run `lsg`'s page initializers on the elements it replaced. When changes arrive faster than the view renders, the view SHALL render only the newest text. The language server SHALL never wait on the view to answer a request or handle a change.
+
+#### Scenario: A keystroke reaches the browser
+
+- **WHEN** the browser shows `pages/Fruit.md` and the person types a letter in the block `second`
+- **THEN** the browser shows the letter, and the update holds only the block `second`
+
+#### Scenario: A new block
+
+- **WHEN** the person adds a block between `first` and `second`
+- **THEN** the browser shows the new block in its place and keeps the other blocks' elements
+
+#### Scenario: Two browsers
+
+- **WHEN** two browser tabs show the same page and the person types
+- **THEN** both tabs show the change
+
+### Requirement: Wait for a save when the garden must be prepared again
+
+When `render_text` answers `PrepareAgain` for a change, the browser SHALL keep the last page it drew and SHALL show a notice that names the reason and says the change shows after the page is saved. After a file of the garden changes on disk, the view SHALL prepare the garden again, render each page that a browser shows from its buffer's text, send each browser its page and remove the notice when the render succeeds. A browser SHALL never be offered a reload because the garden was prepared again.
+
+#### Scenario: A link to a new page
+
+- **WHEN** the person types `[[Plum]]` and no page is named `Plum`
+- **THEN** the browser keeps the previous page and shows a notice that the change shows after a save
+
+#### Scenario: The save shows the change
+
+- **WHEN** the person then saves the page
+- **THEN** the browser shows the block with the link to `Plum` and the notice goes away
+
+### Requirement: Edit a block from the browser
+
+In the live view, clicking the text of a block of the page's own outline, away from a link, a checkbox or a button, SHALL open an editor that holds the block's own text: its first line without the bullet and its continuation lines, without its indentation and without its children. Enter SHALL send the text and Escape SHALL close the editor without a change; Shift+Enter SHALL add a line. The browser SHALL send the edit with the block's line and the version the page was drawn from. `lsg lsp` SHALL refuse an edit whose version is older than the buffer's, as `stale`, without asking Neovim. Otherwise it SHALL send Neovim a `workspace/applyEdit` request that replaces the block's own lines, naming the version, and keeps the block's bullet and indentation. The edit SHALL leave the buffer unsaved.
+
+`lsg lsp` SHALL report the edit's result to the browser from Neovim's next change to the buffer, following the block's first line through that change: `landed` when the block that starts there holds the sent text, `stale` when it does not, `refused` when Neovim answers that it did not apply the edit, and `timeout` when no change arrives within 2 seconds. Neovim's `applied: true` alone SHALL NOT report the edit as landed. The browser SHALL show a result other than `landed` beside the block.
+
+#### Scenario: An edit lands
+
+- **WHEN** the person clicks the block `second`, changes the text to `second, edited` and presses Enter
+- **THEN** the Neovim buffer holds `- second, edited` with the block's continuation lines gone, unsaved, and the browser shows the new text
+
+#### Scenario: An edit from an older version
+
+- **WHEN** the person types in Neovim after the browser drew the page, and then sends an edit from that drawing
+- **THEN** the browser shows that the edit did not land because the page changed, and Neovim receives no request
+
+#### Scenario: Neovim drops the edit
+
+- **WHEN** Neovim answers `applied: true` but its next change does not hold the sent text at the block's line
+- **THEN** the browser reports the edit as `stale`
+
+#### Scenario: A child block keeps its place
+
+- **WHEN** the person edits a block that has children
+- **THEN** the children keep their lines and indentation in the buffer
+
+### Requirement: Accept requests only from the live view's own pages
+
+The live view SHALL answer only requests whose `Host` header names its own address. It SHALL accept an edit only with the token that the view writes into its own pages, sent in a request header, so a page from another site cannot edit a buffer.
+
+#### Scenario: An edit without the token
+
+- **WHEN** a request posts an edit without the token
+- **THEN** the view answers `403` and Neovim receives no request
+
+#### Scenario: Another host name
+
+- **WHEN** a request names a `Host` other than the view's address
+- **THEN** the view answers `403`
+
+### Requirement: Open the live view from Neovim
+
+The Neovim plugin SHALL provide `:Lsg live`, which asks the buffer's `lsg lsp` for `lsg.liveView` with the buffer's URI and opens the answer with `vim.ui.open`, and the buffer-local key `<localleader>V`, named "Live view in browser" in which-key, set from the `keys.live` option, which `false` turns off. In a buffer outside a Logseq graph, or with no `lsg lsp` attached, `:Lsg live` SHALL say so and open nothing.
+
+#### Scenario: The key opens the page
+
+- **WHEN** the person presses `<localleader>V` in the buffer of `pages/Fruit.md`
+- **THEN** the browser opens the live view of `pages/Fruit.md`
+
+#### Scenario: No language server
+
+- **WHEN** the person runs `:Lsg live` in a buffer with no `lsg lsp` attached
+- **THEN** Neovim shows a message that the live view needs `lsg lsp`, and opens nothing
