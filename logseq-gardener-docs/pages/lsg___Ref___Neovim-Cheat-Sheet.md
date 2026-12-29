@@ -39,6 +39,7 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Tutorial/Neovim/L
 		  | Copy this page's full name | [`\yp`]([[lsg/Keymap/Backslash-yp]]), yank page | |
 		  | Turn the page's name on the window's top line off or on | [`<Space>uB`]([[lsg/Keymap/Space-u-Shift-b]]), B for breadcrumb | Page title |
 		  | Draw an empty line between blocks, or remove it | [`<Space>uW`]([[lsg/Keymap/Space-u-Shift-w]]), W for whitespace | The space Logseq draws between blocks |
+		  | Hide the bullets so the page reads as prose, or show them | [`<Space>uO`]([[lsg/Keymap/Space-u-Shift-o]]), O for outline | Document mode, `t d` |
 		  | Hide or show the block or page under each embed | [`<Space>uM`]([[lsg/Keymap/Space-u-Shift-m]]), M for macro | |
 		  | Show file paths, or page names again, in the rows of pickers and the quickfix list | [`<Space>uR`]([[lsg/Keymap/Space-u-Shift-r]]), R for rows | Page names in Linked References |
 		  | List this page's unlinked references | [`\u`]([[lsg/Keymap/Backslash-u]]), then [`]q`]([[lsg/Keymap/RightBracket-q]]) and [`[q`]([[lsg/Keymap/LeftBracket-q]]) | Unlinked references |

@@ -200,6 +200,17 @@ https://codekiln.github.io/logseq-gardener/lsg/Keymap/
 	`{{embed}}`. It sits in LazyVim's `<Space>u` group of switches.
 	Name in |lsg-option-keys|: `toggle_embeds`.
 
+                               *lsg-<Space>uO* *lsg-keys.toggle_document_mode*
+<Space>uO
+	Turns document mode on or off, as Logseq's `t d` does. Document mode
+	hides each block's `- ` so the page reads as prose. The line under the
+	cursor and a closed fold keep their bullets, and the file doesn't
+	change.
+	Remember it: O for Outline, as in `iO`: document mode hides the
+	outline's bullets. It sits in LazyVim's `<Space>u` group of switches,
+	where `d` and `D` were taken.
+	Name in |lsg-option-keys|: `toggle_document_mode`.
+
                                       *lsg-<Space>uP* *lsg-keys.toggle_format*
 <Space>uP
 	Turns off, or back on, lining up a page's tables each time you save.
@@ -661,6 +672,17 @@ codelens
 	Show the count of pages under a namespace page on its first line, and,
 	on a line above each block that other blocks reference, how many
 	blocks reference it.
+
+                                                    *lsg-option-document_mode*
+document_mode
+	Hide each block's `- `, as Logseq's document mode does, so a page
+	reads as prose. Off unless you set it to `true`. The line under the
+	cursor shows its bullet, as a block in Logseq shows its bullet under
+	the mouse, and a closed fold keeps its bullet, as a collapsed block
+	does. The file doesn't change. It needs `conceallevel` 1 or more,
+	which LazyVim sets. With render-markdown.nvim, which LazyVim's
+	Markdown extra installs, it also turns off render-markdown's bullet
+	icons in the page. `<Space>uO`, O for outline, turns it on and off.
 
                                                           *lsg-option-editing*
 editing

@@ -64,6 +64,31 @@ if hl.bg ~= 0xfef3ac or hl.fg ~= 0x262626 then
 end
 say("<leader>uX and <leader>uH turn the line through finished tasks and Logseq's highlights off and on")
 
+-- Document mode hides the bullets and turns off render-markdown.nvim's bullet icons in this buffer,
+-- which would cover each block's first letter, and a second `<leader>uO` brings both back.
+if not Snacks.toggle.get("lsg_document_mode") then
+  fail("Snacks.toggle.get(lsg_document_mode) is nil")
+end
+local function markdown_bullets()
+  return require("render-markdown.state").get_config(buf).bullet.enabled
+end
+local function hidden_bullets()
+  return #vim.api.nvim_buf_get_extmarks(buf, require("lsg.document").ns, 0, -1, {})
+end
+if not markdown_bullets() or hidden_bullets() ~= 0 then
+  fail("before <leader>uO, render-markdown's bullets are off or lsg hides bullets")
+end
+vim.api.nvim_feedkeys(vim.keycode("<leader>uO"), "mx", false)
+if markdown_bullets() or hidden_bullets() == 0 then
+  fail(("after <leader>uO, render-markdown's bullets are %s and lsg hides %d bullets"):format(
+    tostring(markdown_bullets()), hidden_bullets()))
+end
+vim.api.nvim_feedkeys(vim.keycode("<leader>uO"), "mx", false)
+if not markdown_bullets() or hidden_bullets() ~= 0 then
+  fail("a second <leader>uO left render-markdown's bullets off or bullets hidden")
+end
+say("<leader>uO hides the bullets with render-markdown's icons, and a second <leader>uO brings both back")
+
 -- Zen sets each toggle in its table while it is open and puts each back when it closes.
 if not lenses() then
   fail("code lenses are off before Zen")
