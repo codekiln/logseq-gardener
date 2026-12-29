@@ -36,6 +36,10 @@ M.actions = {
   graph = { "n", cmd("Lsg graph"), "Pages linked to and from this page", "lsg.pageGraph" },
   graph_journals = { "n", cmd("Lsg graph journals"), "Linked pages with journals", "lsg.pageGraph" },
   name = { "n", cmd("Lsg name"), "Copy page name", "lsg.namespace" },
+  -- The page's file outside Neovim. These read the buffer's file, so they need no server command.
+  path = { "n", cmd("Lsg path"), "Copy file path" },
+  open_file = { "n", cmd("Lsg open"), "Open file in its app" },
+  open_folder = { "n", cmd("Lsg open folder"), "Show file in its folder" },
   -- With a count, searches the namespace that many levels above the page. On a journal, searches
   -- its month, and with a count its year or every journal.
   search = {

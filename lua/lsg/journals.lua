@@ -416,6 +416,19 @@ local function place_at(bufnr, line)
   end
 end
 
+-- The file of the line under the cursor in the Journals view: its journal's file, or for a linked
+-- reference the referencing page's file. Nil off the view, or on a journal with no file.
+---@param bufnr integer
+---@return string?
+function M.file_at(bufnr)
+  local view = views[bufnr]
+  local place = view and place_at(bufnr, vim.api.nvim_win_get_cursor(0)[1])
+  if not place or (place.journal and not place.journal.exists and not place.uri) then
+    return nil
+  end
+  return vim.uri_to_fname(place.uri or place.journal.uri)
+end
+
 -- Open the place of the line under the cursor: the journal or the referencing page, at that
 -- line. A journal with no file opens as `\jj` opens one, with the graph's template.
 function M.follow()

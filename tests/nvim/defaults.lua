@@ -32,6 +32,9 @@ local expected = {
   ["\\g"] = "Pages linked to and from this page",
   ["\\G"] = "Linked pages with journals",
   ["\\yp"] = "Copy page name",
+  ["\\yf"] = "Copy file path",
+  ["\\o"] = "Open file in its app",
+  ["\\O"] = "Show file in its folder",
   ["\\/"] = "Search this namespace or month",
   ["\\u"] = "Unlinked references",
   ["\\yr"] = "Copy block reference",
@@ -64,10 +67,10 @@ for _, lhs in ipairs({ "\\t", "\\a", "\\H", "\\yr", "\\ye", "\\m", "]r", "[r" })
     fail(lhs .. " has no visual-mode key")
   end
 end
-say("a Logseq graph buffer maps \\jj, \\jt, \\jy, \\js, ]j, [j, \\p, \\P, \\h, \\g, \\G, \\yp, \\/, \\u, \\yr, \\ye, \\rt, \\re, \\yl, \\l, \\s, Shift-click, \\t, \\a, \\b, \\c, \\H, \\i, \\v, \\m, ]r and [r, with their descriptions")
+say("a Logseq graph buffer maps \\jj, \\jt, \\jy, \\js, ]j, [j, \\p, \\P, \\h, \\g, \\G, \\yp, \\yf, \\o, \\O, \\/, \\u, \\yr, \\ye, \\rt, \\re, \\yl, \\l, \\s, Shift-click, \\t, \\a, \\b, \\c, \\H, \\i, \\v, \\m, ]r and [r, with their descriptions")
 
 local names = vim.fn.getcompletion("Lsg ", "cmdline")
-local want = { "journal", "journals", "page", "hierarchy", "graph", "search", "unlinked", "scheduled", "now", "status", "ref", "embed", "replace", "task", "done", "switch", "priority", "heading", "split", "link", "image", "cards", "preview", "zoom", "name", "move", "tutorial" }
+local want = { "journal", "journals", "page", "hierarchy", "graph", "search", "unlinked", "scheduled", "now", "status", "ref", "embed", "replace", "task", "done", "switch", "priority", "heading", "split", "link", "image", "cards", "preview", "zoom", "name", "path", "open", "move", "tutorial" }
 if not vim.deep_equal(names, want) then
   fail(":Lsg completes to " .. vim.inspect(names))
 end
