@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.227](https://github.com/codekiln/logseq-gardener/compare/v0.0.226...v0.0.227) - 2026-12-29
+
+### Added
+
+- *(nvim)* show a query's results as a table with Logseq's columns and sort (#1837)
+- *(query)* run (between created-at …) as Logseq 0.10.15 does (#1745) (#1823)
+- *(nvim)* show linked images in Logseq pages (#1416) (#1829)
+
 ## [0.0.226](https://github.com/codekiln/logseq-gardener/compare/v0.0.225...v0.0.226) - 2026-12-29
 
 - Added the results of each `{{query}}` and `#+BEGIN_QUERY` under the query, grouped by page with a count, as Logseq shows them; `<leader>uQ` hides them (#1812)
