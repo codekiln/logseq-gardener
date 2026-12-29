@@ -9,11 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.234](https://github.com/codekiln/logseq-gardener/compare/v0.0.233...v0.0.234) - 2026-12-29
 
-### Added
-
-- *(nvim)* list recently opened pages by title with \R and :Lsg recent (#1872)
-- *(query)* read planning dates and page tags in Datalog (#1865) (#1886)
-- *(nvim)* search every block's text with \k (#1413) (#1877)
+- Added `\R` and `:Lsg recent` to pick one of the last 15 pages you opened in a graph, by title, as Logseq's Recent list does (#1872)
+- Added `:block/scheduled`, `:block/deadline`, `:block/tags` and `:block/namespace` to advanced queries, so `gr` and `\jn` list the results of Logseq's "next 7 days' deadline or schedule" example and of `(page-tags ?p #{"book"})`, `(all-page-tags ?p)` and `(namespace ?p "project")` (#1886)
+- Added `\k` and `:Lsg blocks` to search the text of every block in a picker, as Logseq's `mod+k` does: each block shows with your words highlighted and its page and parent blocks, and Enter opens the page at the block (#1877)
+- Fixed the start screen's recent pages showing a journal as `journals/2026_01_02` instead of its date (#1872)
+- Fixed `{{query (page-tags …)}}` reading a page's first `tags::` line where Logseq reads the last (#1886)
 
 ## [0.0.233](https://github.com/codekiln/logseq-gardener/compare/v0.0.232...v0.0.233) - 2026-12-29
 
