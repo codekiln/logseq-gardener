@@ -13,7 +13,7 @@ How Logseq 0.10.15 handles what this change adds:
 
 Neither of codekiln's gardens holds an advanced query with these forms (searched on 2026-12-29), so the guide's examples 5, 6, 18 and 19 are the test cases.
 
-This change modifies two requirements that the unarchived change `read-dates-tags-namespace-in-datalog` also modifies. Its cleanup ([Issue #1892](https://github.com/codekiln/logseq-gardener/issues/1892)) syncs first; this change's deltas start from its text.
+This change modifies two requirements that `read-dates-tags-namespace-in-datalog` also modified. That change's cleanup ([Issue #1892](https://github.com/codekiln/logseq-gardener/issues/1892)) synced them into the main specs first, and this change's deltas start from the synced text.
 
 ## Goals / Non-Goals
 
