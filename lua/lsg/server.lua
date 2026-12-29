@@ -73,8 +73,8 @@ function M.setup(config)
     -- server leaves out the inlay hint it would show after a block embed.
     capabilities = { experimental = { lsgEmbeds = true } },
     handlers = {
-      -- Each hint after a word and before a space goes after the space, so the line can break
-      -- before the hint.
+      -- A block reference shows its block's text in place of its id, and each other hint after a
+      -- word and before a space goes after the space, so the line can break before the hint.
       ["textDocument/inlayHint"] = function(...)
         return require("lsg.hints").handler(...)
       end,
