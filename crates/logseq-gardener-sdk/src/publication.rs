@@ -122,7 +122,7 @@ pub struct Publication<'a> {
     pub notices: Vec<Notice>,
 }
 
-/// Remove documents whose titles repeat a page in `pages/` or `journals/`, as Logseq does, and
+/// Remove documents whose titles repeat a page in the note folders, as Logseq does, and
 /// return a notice for each. Call this before [`select`].
 pub fn remove_shadowed(
     garden: &mut Garden,
@@ -131,13 +131,17 @@ pub fn remove_shadowed(
 ) -> Vec<Notice> {
     let journal_formats = JournalFormats::from_settings(settings);
     garden
-        .remove_shadowed_documents(|document| {
+        .remove_shadowed_documents(&settings.note_folders, |document| {
             document_title(document, format, &journal_formats).map(|title| lookup_key(&title))
         })
         .into_iter()
         .map(|source| Notice {
             source,
-            message: "Page skipped: a page in pages/ or journals/ has the same title".to_owned(),
+            message: format!(
+                "Page skipped: a page in {}/ or {}/ has the same title",
+                settings.note_folders.pages().display(),
+                settings.note_folders.journals().display()
+            ),
         })
         .collect()
 }

@@ -22,7 +22,7 @@ pub enum FilenameFormat {
 pub enum PageTitleError {
     /// Journal identity requires date-format configuration.
     UnsupportedJournal { path: PathBuf },
-    /// The relative path is not a normal Markdown path outside `journals/`.
+    /// The relative path is not a normal relative Markdown path.
     InvalidPath { path: PathBuf },
     /// The final filename stem cannot be interpreted as UTF-8.
     NonUtf8Stem { path: PathBuf },
@@ -46,9 +46,7 @@ impl fmt::Display for PageTitleError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let reason = match self {
             Self::UnsupportedJournal { .. } => "journal titles require date-format configuration",
-            Self::InvalidPath { .. } => {
-                "expected a normal relative path outside journals/ ending in .md"
-            }
+            Self::InvalidPath { .. } => "expected a normal relative path ending in .md",
             Self::NonUtf8Stem { .. } => "page filename stem is not UTF-8",
             Self::EmptyTitle { .. } => "page title is empty or whitespace-only",
         };
@@ -110,9 +108,9 @@ pub(crate) fn written_title(
     let normal_spelling = bytes
         .split(|byte| is_separator(*byte))
         .all(|segment| !segment.is_empty() && segment != b"." && segment != b"..");
-    // Logseq reads pages from every folder but `journals/`; a file name alone is a page too.
+    // Logseq reads pages from every folder; a file name alone is a page too. The kind, not
+    // the folder, tells a journal from a page, since `:journals-directory` can name any folder.
     if !normal_spelling
-        || components.clone().next() == Some(Component::Normal("journals".as_ref()))
         || components.clone().next().is_none()
         || !components.all(|component| matches!(component, Component::Normal(_)))
         || path.extension().is_none_or(|extension| extension != "md")

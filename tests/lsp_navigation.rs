@@ -659,7 +659,7 @@ fn help_describes_definition_references_and_hover() {
     let help = String::from_utf8(output.stdout).unwrap();
     for phrase in [
         "Go to definition",
-        "pages/<file name>.md",
+        "<pages folder>/<file name>.md",
         "Find references",
         "Hover shows",
     ] {
