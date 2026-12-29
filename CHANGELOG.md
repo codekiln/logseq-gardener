@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.203](https://github.com/codekiln/logseq-gardener/compare/v0.0.202...v0.0.203) - 2026-12-29
 
+- Added a count above each block that other blocks reference, such as `2 references`, and `<Space>cc` on the block lists the references in the quickfix list (#1649)
+- Changed `K`'s reference count on a block to count the blocks that reference it, as Logseq does (#1649)
 - Fixed the `((` menu offering the block you type in, when it has an `id::`, and the blocks above it, which Logseq leaves out (#1656)
 
 ## [0.0.202](https://github.com/codekiln/logseq-gardener/compare/v0.0.201...v0.0.202) - 2026-12-29
