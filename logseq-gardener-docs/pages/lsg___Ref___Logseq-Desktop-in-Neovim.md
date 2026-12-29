@@ -19,7 +19,7 @@ see-also:: [[lsg/Ref/Neovim-Cheat-Sheet]], [[lsg/How-To/Edit-a-Logseq-Graph-in-N
 		  | Journals: open today's journal, read recent journals one after another, step between days, link dates, journal formats and templates | Partly | [[lsg/Ref/Logseq-Desktop-in-Neovim/Journals]] |
 		  | Search: find pages by name, search text across the garden, in one page, in one namespace or in a range of journals | Works | [[lsg/Ref/Logseq-Desktop-in-Neovim/Search]] |
 		  | The right sidebar: open a page, block or search result beside the page, and the Contents, Help and Page graph panels | Partly | [[lsg/Ref/Logseq-Desktop-in-Neovim/Right-Sidebar]] |
-		  | Keyboard shortcuts | Page to come | |
+		  | Keyboard shortcuts: find and change keys, go to a page such as All pages, switch what the window shows, and act on the page's file or the graph | Partly | [[lsg/Ref/Logseq-Desktop-in-Neovim/Keyboard-Shortcuts]] |
 		  | Queries | Page to come | |
 		  | Assets: paste an image, show, open and link a file, add any file, and read a PDF | Partly | [[lsg/Ref/Logseq-Desktop-in-Neovim/Assets]] |
 		  | Flashcards: choose a deck, review and schedule cards, clozes | Partly | [[lsg/Ref/Logseq-Desktop-in-Neovim/Flashcards]] |
