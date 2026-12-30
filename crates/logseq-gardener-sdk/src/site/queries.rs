@@ -96,8 +96,11 @@ pub(super) struct Queries<'r, 'a> {
     /// every page that embeds it, so the query runs once, its fragment files are written
     /// once, its diagnostics are reported once, and its number on its own page doesn't
     /// depend on which pages embed it.
-    boxes: RefCell<BTreeMap<(bool, String, Option<usize>, String), String>>,
+    boxes: RefCell<BTreeMap<BoxKey, String>>,
 }
+
+/// A query box: whether it is advanced, its page, its block and its text.
+type BoxKey = (bool, String, Option<usize>, String);
 
 /// How one box shows its results.
 struct View {
