@@ -28,6 +28,9 @@ cache-builds = true
 local-artifacts-jobs = ["./release-checks"]
 # Attach the locked dependency sources from `cargo vendor` to every release.
 global-artifacts-jobs = ["./vendor-sources"]
+# Install dist with retries before each build, and fail when it didn't install. dist's own
+# `Install dist` step passes when its download fails (issue #2070).
+github-build-setup = "../dist-build-setup.yml"
 # Attach `dist-manifest.json` when the host job's artifact list left it out (issue #1660).
 publish-jobs = ["./attach-manifest"]
 

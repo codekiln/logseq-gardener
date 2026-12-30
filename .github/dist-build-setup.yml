@@ -1,0 +1,18 @@
+# Steps that `dist generate` puts into the Release workflow's build-local-artifacts job, before
+# the job's own `Install dist` step. dist-workspace.toml names this file as `github-build-setup`.
+#
+# dist's own step runs `curl … | sh` without `pipefail`, so when the download fails the step
+# still passes and the next step stops with `dist: command not found` (issue #2070). This step
+# installs dist first, retries the download, and fails when dist doesn't run afterwards. The
+# Windows build installs dist with PowerShell, which already stops when the download fails.
+- name: Install dist, retrying the download
+  if: runner.os != 'Windows'
+  shell: bash
+  run: |
+    version=$(sed -n 's/^cargo-dist-version = "\(.*\)"$/\1/p' dist-workspace.toml)
+    installer="$RUNNER_TEMP/cargo-dist-installer.sh"
+    curl --proto '=https' --tlsv1.2 -LsSf --retry 5 --retry-all-errors --retry-delay 10 \
+      -o "$installer" \
+      "https://github.com/axodotdev/cargo-dist/releases/download/v${version}/cargo-dist-installer.sh"
+    sh "$installer"
+    dist --version
