@@ -9,7 +9,9 @@
 //! `gx` on a link such as `[report](../assets/report.pdf)` would otherwise hand `../assets/…` to
 //! the system, which resolves it from Neovim's working directory. Logseq resolves it from the
 //! garden, so the server answers with the file's own `file:` URI. A file that does not exist
-//! gets no link, as the missing file already has a warning.
+//! gets no link, as the missing file already has a warning. A link to a file outside `assets/`,
+//! such as `[plan](../notes/plan.txt)`, works the same way: Logseq drops the leading `./` and
+//! `../` and looks for the file from the graph's folder, so the server does too.
 //!
 //! A PDF highlight block, and each reference to one, links to its PDF with `#page=<n>`, as a
 //! click on either opens the PDF at that page in Logseq. The Neovim plugin's `gx` tells the
@@ -42,16 +44,26 @@ pub(crate) fn document_link(
             })
         })
         .collect();
-    links.extend(document.asset_links.iter().filter_map(|link| {
-        if !server.shared.index.root().join(&link.path).is_file() {
+    let files = document
+        .asset_links
+        .iter()
+        .map(|link| (link.range, &link.path))
+        .chain(
+            document
+                .file_links
+                .iter()
+                .map(|link| (link.range, &link.path)),
+        );
+    links.extend(files.filter_map(|(range, path)| {
+        if !server.shared.index.root().join(path).is_file() {
             return None;
         }
         Some(DocumentLink {
-            range: server.session.encoding.range(document, link.range),
-            target: Some(server.session.paths.uri(&link.path).parse::<Uri>().ok()?),
+            range: server.session.encoding.range(document, range),
+            target: Some(server.session.paths.uri(path).parse::<Uri>().ok()?),
             tooltip: Some(format!(
                 "Open {}",
-                link.path.to_string_lossy().replace('\\', "/")
+                path.to_string_lossy().replace('\\', "/")
             )),
             data: None,
         })

@@ -150,8 +150,8 @@ pub use new_ids::{
 pub use new_pages::{NEW_PAGE_TEXT, NewPage};
 pub use number_lists::{NumberListRefusal, NumberListSteps};
 pub use occurrences::{
-    AssetLink, BlockIdSite, ImageLink, Occurrence, OccurrenceKind, PropertyLine, SourceRange,
-    Target, asset_file,
+    AssetLink, BlockIdSite, FileLink, ImageLink, Occurrence, OccurrenceKind, PropertyLine,
+    SourceRange, Target, asset_file, graph_file,
 };
 pub use outline::{BlockTree, PageMatch, TreeBlock, block_tree};
 pub use page_graph::{LinkedPage, PageGraph, PageGraphIndex};
@@ -232,6 +232,9 @@ pub struct IndexedDocument {
     pub block_ids: Vec<BlockIdSite>,
     /// Every link and image to a file in the garden's `assets/` folder, in source order.
     pub asset_links: Vec<AssetLink>,
+    /// Every link to a file outside `assets/` written relative to the garden, such as
+    /// `[plan](../notes/plan.txt)`, in source order.
+    pub file_links: Vec<FileLink>,
     /// Every Markdown image link, `![label](target)`, in source order.
     pub image_links: Vec<ImageLink>,
     /// Every highlight, `^^text^^` or `==text==`, delimiters included, in source order.
@@ -1050,6 +1053,7 @@ impl GardenIndex {
             properties: found.properties,
             block_ids: found.block_ids,
             asset_links: found.asset_links,
+            file_links: found.file_links,
             image_links: found.image_links,
             highlights: found.highlights,
             macros: found.macros,

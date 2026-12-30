@@ -129,6 +129,24 @@ fn a_link_to_a_file_in_assets_links_to_that_file() {
 }
 
 #[test]
+fn a_relative_link_to_a_file_links_to_that_file_in_the_garden() {
+    let garden = Garden::copy();
+    garden.write("notes/plan.txt", "plan");
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri("pages/Files.md");
+    let text = "- Read [the plan](../notes/plan.txt) or [again](file:./notes/plan.txt)\n- Missing [file](../notes/gone.txt)\n";
+    client.open(&uri, text);
+    let found = links(&mut client, &uri);
+    let targets: Vec<&str> = found.iter().map(|(_, target, _)| target.as_str()).collect();
+    let want = garden.uri("notes/plan.txt");
+    assert_eq!(targets, [want.as_str(), want.as_str()]);
+    assert_eq!(found[0].2, "Open notes/plan.txt");
+    let start = client.at(&uri, text, "[the plan]", 0)["position"].clone();
+    assert_eq!(found[0].0["start"], start);
+    assert_eq!(client.shutdown().code(), Some(0));
+}
+
+#[test]
 fn a_pdf_highlight_and_a_reference_to_it_link_to_its_page() {
     let id = "6a3f6744-5403-429d-ad4a-4391e01224ea";
     let garden = Garden::copy();

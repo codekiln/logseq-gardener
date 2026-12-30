@@ -114,6 +114,16 @@ pub struct AssetLink {
     pub path: PathBuf,
 }
 
+/// A link to a file outside the garden's `assets/` folder, written relative to the garden,
+/// such as `[plan](../notes/plan.txt)` or `[plan](file:./notes/plan.txt)`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FileLink {
+    /// The whole link, such as `[plan](../notes/plan.txt)`.
+    pub range: SourceRange,
+    /// The file's path relative to the garden root, such as `notes/plan.txt`.
+    pub path: PathBuf,
+}
+
 /// A Markdown image link, `![label](target)`, with the map of settings Logseq may write right
 /// after it, such as the size `{:height 331, :width 397}` that a drag on the image saves.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -153,6 +163,50 @@ pub fn asset_file(destination: &str) -> Option<PathBuf> {
     (path.components().count() > 1).then_some(path)
 }
 
+/// The path, relative to the garden root, of the file a link destination names when the
+/// destination is written relative to the garden, as Logseq 0.10.15 reads it.
+///
+/// Logseq drops a leading `file:`, then any run of `.` and `/`, and looks for the rest in the
+/// graph's folder, whatever page the link is on, so `../notes/plan.txt`, `./notes/plan.txt`,
+/// `notes/plan.txt` and `file:./notes/plan.txt` all name `notes/plan.txt`. A destination
+/// with another protocol, such as `https:` or `mailto:`, one without a `.`, which names a
+/// page, and one that starts with `/`, which already names a file on the computer, give
+/// `None`, as does one that climbs out of the garden with `..` after its first name. Percent
+/// escapes are decoded when they spell UTF-8.
+pub fn graph_file(destination: &str) -> Option<PathBuf> {
+    let rest = destination.strip_prefix("file:").unwrap_or(destination);
+    if rest.starts_with('/') || rest.starts_with('#') || !rest.contains('.') {
+        return None;
+    }
+    if let Some(colon) = rest.find(':') {
+        let protocol = &rest[..colon];
+        if protocol.len() >= 2
+            && protocol
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || "_+-.".contains(c))
+        {
+            return None;
+        }
+    }
+    let rest = rest.trim_start_matches(['.', '/']);
+    let decoded = percent_decode(rest);
+    let rest = decoded.as_deref().unwrap_or(rest);
+    let mut path = PathBuf::new();
+    for segment in rest.split('/') {
+        match segment {
+            "" | "." => {}
+            ".." => {
+                if !path.pop() {
+                    return None;
+                }
+            }
+            name if name.chars().any(char::is_control) => return None,
+            name => path.push(name),
+        }
+    }
+    (path.components().count() > 0).then_some(path)
+}
+
 /// `text` with each `%XX` as the byte it spells, or `None` when an escape is malformed or
 /// the result is not UTF-8.
 pub(super) fn percent_decode(text: &str) -> Option<String> {
@@ -180,6 +234,7 @@ pub(crate) struct Extracted {
     pub properties: Vec<PropertyLine>,
     pub block_ids: Vec<BlockIdSite>,
     pub asset_links: Vec<AssetLink>,
+    pub file_links: Vec<FileLink>,
     pub image_links: Vec<ImageLink>,
     pub highlights: Vec<SourceRange>,
     pub macros: Vec<SourceRange>,
@@ -205,6 +260,10 @@ pub(crate) fn extract(source: &str, blocks: &[Block], comma_separated: &[String]
     reader
         .found
         .asset_links
+        .sort_by_key(|link| (link.range.start, link.range.end));
+    reader
+        .found
+        .file_links
         .sort_by_key(|link| (link.range.start, link.range.end));
     reader
         .found
@@ -427,6 +486,15 @@ impl Reader<'_> {
                             range: SourceRange::new(base + span.0, base + span.1),
                             path,
                         });
+                    } else if let (Some(span), false, Url::Search { v }) = (span, *image, url) {
+                        // A click on an image shows it in Logseq rather than opening its file,
+                        // and a link to a `.md` file is a link to its page.
+                        if let Some(path) = graph_file(v) {
+                            self.found.file_links.push(FileLink {
+                                range: SourceRange::new(base + span.0, base + span.1),
+                                path,
+                            });
+                        }
                     }
                     self.inlines(label, base, depth + 1);
                 }
@@ -976,6 +1044,49 @@ mod tests {
         assert_eq!(
             assets(
                 "- [site](https://example.com/assets/a.png) [page]([[assets/a]]) [note](../pages/Note.md)\n- [up](../assets/../logseq/config.edn) [folder](../assets/) `![code](../assets/code.png)`\n- ```\n  ![fenced](../assets/fenced.png)\n  ```\n"
+            ),
+            Vec::<(String, String)>::new()
+        );
+    }
+
+    /// Each file link of `source` as its text and the file it names.
+    fn files(source: &str) -> Vec<(String, String)> {
+        read(source)
+            .file_links
+            .iter()
+            .map(|link| {
+                (
+                    link.range.text(source).to_owned(),
+                    link.path.to_string_lossy().replace('\\', "/"),
+                )
+            })
+            .collect()
+    }
+
+    #[test]
+    fn reads_links_to_files_from_the_garden_folder() {
+        let found = files(
+            "- [plan](../notes/plan.txt) and [same](./notes/plan.txt) [top](notes/a%20b.txt)\n\t- [org](file:./notes/x.org) [deep](../../notes/y.csv) [up](../notes/../draft.txt)\n",
+        );
+        assert_eq!(
+            found,
+            [
+                ("[plan](../notes/plan.txt)", "notes/plan.txt"),
+                ("[same](./notes/plan.txt)", "notes/plan.txt"),
+                ("[top](notes/a%20b.txt)", "notes/a b.txt"),
+                ("[org](file:./notes/x.org)", "notes/x.org"),
+                ("[deep](../../notes/y.csv)", "notes/y.csv"),
+                ("[up](../notes/../draft.txt)", "draft.txt"),
+            ]
+            .map(|(text, path)| (text.to_owned(), path.to_owned()))
+        );
+    }
+
+    #[test]
+    fn leaves_out_links_that_name_no_file_in_the_garden() {
+        assert_eq!(
+            files(
+                "- [site](https://example.com/a.txt) [mail](mailto:a@b.co) [page](Some Page) [note](../pages/Note.md) [abs](/home/me/a.txt) [home](file:///home/me/a.txt)\n- [asset](../assets/a.pdf) ![image](../images/a.png) [out](notes/../../a.txt) [anchor](#a.b)\n"
             ),
             Vec::<(String, String)>::new()
         );
