@@ -31,3 +31,16 @@ pub(crate) fn release_freed() {
         libc::malloc_trim(0);
     }
 }
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn giving_memory_back_keeps_what_is_still_in_use() {
+        let kept: Vec<Vec<u8>> = (0..1000).map(|at| vec![at as u8; 1000]).collect();
+        drop((0..100_000).map(|at| vec![at as u8; 100]).collect::<Vec<_>>());
+        super::release_freed();
+        for (at, block) in kept.iter().enumerate() {
+            assert!(block.iter().all(|byte| *byte == at as u8));
+        }
+    }
+}
