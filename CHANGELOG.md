@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.249](https://github.com/codekiln/logseq-gardener/compare/v0.0.248...v0.0.249) - 2026-12-30
+
+- Changed every keymap description the Neovim plugin sets to start with `Logseq`, so typing `logseq` in `<Space>sk` lists all of logseq-gardener's keymaps and nothing else (#1991)
+- Reduced the memory `lsg lsp` keeps after a large rename, such as from 415 MB to 290 MB on Linux on a garden of 11,500 pages (#1989)
+- Reduced the memory `lsg lsp` keeps for `[[` completion (#1989)
+
 ## [0.0.248](https://github.com/codekiln/logseq-gardener/compare/v0.0.247...v0.0.248) - 2026-12-30
 
 - Changed `:Lsg status` to open a window that shows the whole graph folder and stays until you press `q`, instead of a notification that cut a long path off (#1988)
