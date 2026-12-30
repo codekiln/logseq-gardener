@@ -24,6 +24,7 @@ use crate::journals::{JournalDate, JournalFormats, journal_identity, parse_journ
 use crate::outline::Outline;
 use crate::page_names::{
     Generated, PageNameIndex, lookup_key, page_alias_spellings, page_aliases, reference_key,
+    tag_names,
 };
 use crate::page_titles::{FilenameFormat, PageTitleError, document_title, page_title};
 use crate::page_urls::{
@@ -193,6 +194,49 @@ pub fn select_with_urls<'a>(
     select_pages(garden, format, selection, settings, journals, urls, true)
 }
 
+/// The lookup keys a page's tag may have to carry one of `tags`: each tag, and the title and
+/// aliases of the page it names. A name that is one page's title and another's alias names
+/// the titled page, as a link does; a name that is only aliases names each page that has it.
+fn tag_keys(
+    garden: &Garden,
+    format: FilenameFormat,
+    journal_formats: &JournalFormats,
+    tags: &[String],
+) -> BTreeSet<String> {
+    if tags.is_empty() {
+        return BTreeSet::new();
+    }
+    let pages: Vec<(String, Vec<String>)> = garden
+        .documents
+        .iter()
+        .filter_map(|document| {
+            let title = document_title(document, format, journal_formats)?;
+            let aliases = page_aliases(document, &title);
+            Some((lookup_key(&title), aliases))
+        })
+        .collect();
+    let mut keys = BTreeSet::new();
+    for tag in tags {
+        let tag = lookup_key(tag);
+        let titled: Vec<&(String, Vec<String>)> =
+            pages.iter().filter(|(title, _)| *title == tag).collect();
+        let named = if titled.is_empty() {
+            pages
+                .iter()
+                .filter(|(_, aliases)| aliases.contains(&tag))
+                .collect()
+        } else {
+            titled
+        };
+        for (title, aliases) in named {
+            keys.insert(title.clone());
+            keys.extend(aliases.iter().cloned());
+        }
+        keys.insert(tag);
+    }
+    keys
+}
+
 /// [`select_with_urls`], or with `withhold` false, every selected page as if it were marked
 /// `public:: true`, `public:: false` included.
 pub(crate) fn select_pages<'a>(
@@ -221,6 +265,7 @@ pub(crate) fn select_pages<'a>(
             document_title(document, format, &journal_formats).map(|title| (title, document))
         }))
     };
+    let selected_tags = tag_keys(garden, format, &journal_formats, selection.tags());
     let mut journal_dates = BTreeMap::new();
     // The date of every journal file, published or not: no reference-only journal shares one.
     let mut garden_dates = BTreeSet::new();
@@ -261,7 +306,11 @@ pub(crate) fn select_pages<'a>(
         if private || unmarked {
             withheld.insert(lookup_key(&title));
         }
-        if journal.is_none() && !selection.includes(&title) {
+        let tagged = !selected_tags.is_empty()
+            && tag_names(document)
+                .iter()
+                .any(|tag| selected_tags.contains(&lookup_key(tag)));
+        if journal.is_none() && !selection.includes_page(&title, tagged) {
             continue;
         }
         if private || unmarked {

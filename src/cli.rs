@@ -107,6 +107,8 @@ struct PublishArgs {
     #[arg(long)]
     include_all: bool,
     #[arg(long)]
+    include_tag: Vec<String>,
+    #[arg(long)]
     exclude: Vec<String>,
     #[arg(long)]
     plugin: Vec<PathBuf>,
@@ -441,7 +443,9 @@ fn publish(args: PublishArgs, format: Format) -> Result<Response, Failure> {
     );
     let included: Vec<&str> = args.include.iter().map(String::as_str).collect();
     let excluded: Vec<&str> = args.exclude.iter().map(String::as_str).collect();
+    let tags: Vec<&str> = args.include_tag.iter().map(String::as_str).collect();
     let selection = NamespaceSelection::new(&included, &excluded)
+        .and_then(|selection| selection.including_tags(&tags))
         .map_err(|error| Failure::from(format!("{error}; each slash-separated segment must be nonempty, have no surrounding whitespace or control characters; use 'lsg publish help'")))?;
     let selection = if args.include_all {
         selection.including_all()
