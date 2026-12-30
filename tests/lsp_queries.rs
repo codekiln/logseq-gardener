@@ -32,7 +32,7 @@ const TEXT: &str = "\
 	  {:query [:find (pull ?b [*]) :where (task ?b #{\"TODO\"})]}
 	  #+END_QUERY
 	- #+BEGIN_QUERY
-	  {:query [:find (pull ?b [*]) :where [?b :block/scheduled ?d]]}
+	  {:query [:find (pull ?b [*]) :where [?b :block/uuid ?d]]}
 	  #+END_QUERY
 	- #+BEGIN_QUERY
 	  {:query (and [[Fruit/Pear]]}
@@ -332,8 +332,8 @@ fn a_datalog_query_outside_the_subset_or_a_map_that_does_not_read_answers_with_a
     let mut client = Client::start(&garden, Options::default());
     for (needle, says) in [
         (
-            "{:query [:find (pull ?b [*]) :where [?b :block/scheduled",
-            ":block/scheduled",
+            "{:query [:find (pull ?b [*]) :where [?b :block/uuid",
+            ":block/uuid",
         ),
         ("{:query (and [[Fruit", "lsg lsp could not run the query"),
     ] {
@@ -985,5 +985,30 @@ fn query_results_give_a_page_properties_result_with_every_property_line() {
         .collect();
     assert_eq!(book.len(), 1, "{answer}");
     assert_eq!(book[0]["lines"], json!(["type:: waiting", "author:: Ann"]));
+    assert_eq!(client.shutdown().code(), Some(0));
+}
+
+#[test]
+fn references_on_a_query_that_counts_show_the_count_in_a_message() {
+    // Logseq's guide to advanced queries, example 19: count the blocks of the current page.
+    const COUNT: &str = "pages/Count.md";
+    const COUNT_TEXT: &str = "\
+- #+BEGIN_QUERY
+  {:inputs [:current-page]
+   :query [:find (count ?b) :in $ ?current-page :where [?p :block/name ?current-page] [?b :block/page ?p]]}
+  #+END_QUERY
+- One
+- Two
+";
+    let garden = Garden::copy();
+    garden.write(COUNT, COUNT_TEXT);
+    let mut client = Client::start(&garden, Options::default());
+    let mut params = client.at(&garden.uri(COUNT), COUNT_TEXT, "#+BEGIN_QUERY", 3);
+    params["context"] = json!({"includeDeclaration": false});
+    let answer = client.request("textDocument/references", params);
+    assert_eq!(answer, json!([]));
+    let shown = client.wait_for_notification("window/showMessage");
+    assert_eq!(shown["type"], 3, "an info message");
+    assert_eq!(shown["message"], "The query found:\n3");
     assert_eq!(client.shutdown().code(), Some(0));
 }

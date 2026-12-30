@@ -42,6 +42,8 @@ pub enum QueryResultsRefusal {
     NoQuery,
     /// The query matches pages, which Logseq lists by name and edits nowhere in the list.
     Pages,
+    /// The query finds values, such as a count, which belong to no block.
+    Values,
     /// The query could not run, and why.
     Failed(String),
 }
@@ -53,6 +55,10 @@ impl std::fmt::Display for QueryResultsRefusal {
             Self::Pages => write!(
                 f,
                 "the query matches pages, and Logseq edits only blocks in a query's results"
+            ),
+            Self::Values => write!(
+                f,
+                "the query finds values, and Logseq edits only blocks in a query's results"
             ),
             Self::Failed(why) => write!(f, "the query failed: {why}"),
         }
@@ -100,6 +106,7 @@ impl GardenIndex {
         let matched = match found.matches {
             Ok(QueryMatches::Blocks(matched)) => matched,
             Ok(QueryMatches::Pages(_)) => return Err(QueryResultsRefusal::Pages),
+            Ok(QueryMatches::Values(_)) => return Err(QueryResultsRefusal::Values),
             Err(failure) => return Err(QueryResultsRefusal::Failed(failure.to_string())),
         };
         let groups = self.result_groups(matched, found.grouped);

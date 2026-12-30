@@ -7,6 +7,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.238](https://github.com/codekiln/logseq-gardener/compare/v0.0.237...v0.0.238) - 2026-12-29
+
+### Added
+
+- *(query)* read block times and millisecond inputs in Datalog (#1896) (#1922)
+
+## [0.0.237](https://github.com/codekiln/logseq-gardener/compare/v0.0.236...v0.0.237) - 2026-12-29
+
+### Added
+
+- *(query)* run Datalog queries that find values (#1887) (#1897)
+- *(sdk)* render one page from unsaved text (#1904) (#1912)
+
+## [0.0.236](https://github.com/codekiln/logseq-gardener/compare/v0.0.235...v0.0.236) - 2026-12-29
+
+### Added
+
+- *(nvim)* resize a linked image to the size Logseq saves (#1828) (#1882)
+
+## [0.0.235](https://github.com/codekiln/logseq-gardener/compare/v0.0.234...v0.0.235) - 2026-12-29
+
+### Added
+
+- *(nvim)* open a PDF highlight at its page with gx (#1418) (#1885)
+
+## [0.0.234](https://github.com/codekiln/logseq-gardener/compare/v0.0.233...v0.0.234) - 2026-12-29
+
+### Added
+
+- *(query)* read planning dates and page tags in Datalog (#1865) (#1886)
+- *(nvim)* search every block's text with \k (#1413) (#1877)
+
 ## [0.0.232](https://github.com/codekiln/logseq-gardener/compare/v0.0.231...v0.0.232) - 2026-12-29
 
 ### Added

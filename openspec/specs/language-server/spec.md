@@ -1410,7 +1410,7 @@ The page `lsg/How-To/Edit-a-Logseq-Graph-in-Neovim` SHALL give `:Lsg heading` an
 
 ### Requirement: Find references on a query block
 
-`textDocument/references` at a position inside a `#+BEGIN_QUERY` block SHALL answer with the locations of the index's matches for the block, in the negotiated position encoding, in place of page references. For a map that does not read, or a Datalog query the index cannot run, the server SHALL answer with an error and send a `window/showMessage` warning that holds the reason.
+`textDocument/references` at a position inside a `#+BEGIN_QUERY` block SHALL answer with the locations of the index's matches for the block, in the negotiated position encoding, in place of page references. When the query finds values instead of blocks or pages, the server SHALL answer with no locations and send a `window/showMessage` info message that holds its values, one per line. For a map that does not read, or a Datalog query the index cannot run, the server SHALL answer with an error and send a `window/showMessage` warning that holds the reason.
 
 #### Scenario: On the bullet of a query block
 
@@ -1422,10 +1422,20 @@ The page `lsg/How-To/Edit-a-Logseq-Graph-in-Neovim` SHALL give `:Lsg heading` an
 - **WHEN** a client asks for references on a block whose `:query` is `[:find (pull ?b [*]) :where [?b :block/marker "TODO"]]` and another page holds `- TODO Write`
 - **THEN** the answer holds the location of the line `- TODO Write`
 
+#### Scenario: A Datalog query with a rule
+
+- **WHEN** a client asks for references on a block whose `:query` is `[:find (pull ?b [*]) :where (task ?b #{"TODO"})]` and another page holds `- TODO Write`
+- **THEN** the answer holds the location of the line `- TODO Write`
+
+#### Scenario: A Datalog query that counts
+
+- **WHEN** a client asks for references on a block whose `:query` is `[:find (count ?b) :in $ ?current-page :where [?p :block/name ?current-page] [?b :block/page ?p]]` with `:inputs [:current-page]`, on a page of three blocks
+- **THEN** the answer holds no locations, and the server sends an info message that holds `3`
+
 #### Scenario: A Datalog query the index can't run
 
-- **WHEN** a client asks for references on a block whose `:query` uses `(not …)`
-- **THEN** the server answers with an error whose message names `not`
+- **WHEN** a client asks for references on a block whose `:query` reads `:block/created-at`
+- **THEN** the server answers with an error whose message names `:block/created-at`
 
 #### Scenario: A map that does not read
 
@@ -2742,11 +2752,48 @@ For `textDocument/documentLink`, the server SHALL also answer one link for each 
 - **WHEN** a page holds `[file](../assets/gone.pdf)` and `assets/gone.pdf` does not exist
 - **THEN** the answer holds no link for it
 
+### Requirement: Link a PDF highlight to its page for gx
+
+For `textDocument/documentLink`, the server SHALL also answer a link for each PDF highlight block and for each block reference or block embed of one, as a click on either opens the PDF at the highlight's page in Logseq 0.10.15 ([`block.cljs` reference](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/block.cljs#L868-L922), [`block.cljs` prefix](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/block.cljs#L1975-L2000), [`open-block-ref!`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/extensions/pdf/assets.cljs#L220-L237)).
+
+A PDF highlight block is a block whose `ls-type::` is `annotation` and whose `hl-page::` is a whole number of 1 or more. Its PDF is the one its page's `file-path::` property names: a file of the garden's `assets/` folder, an absolute path or a `file:` URI, either one with percent escapes, or an `http` or `https` URL. A page with no `file-path::` whose title starts with `hls__` names `assets/<rest of the title>.pdf`, as Logseq does. A highlight whose PDF is a local file that does not exist, or that has no PDF, SHALL get no link.
+
+The link for the highlight block SHALL cover the text of the block's bullet line, after the `- `. The link for a reference or embed SHALL cover the whole reference or embed. Each link SHALL target the PDF's `file:` URI, or its URL, followed by `#page=<n>`, and have the tooltip `Open <file name> at page <n>`.
+
+The links name no page, so the page cases of the Logseq parity rule do not apply.
+
+#### Scenario: A highlight block on its hls__ page
+
+- **WHEN** `pages/hls__paper_1700000000000_0.md` holds `file-path:: ../assets/paper_1700000000000_0.pdf` and a block `- The key sentence` with `ls-type:: annotation`, `hl-page:: 3` and an `id::`, the PDF exists, and a client asks for that page's document links
+- **THEN** the answer holds a link over `The key sentence` targeting the PDF's URI with `#page=3`, with the tooltip `Open paper_1700000000000_0.pdf at page 3`
+
+#### Scenario: A reference to a highlight from a journal
+
+- **WHEN** a journal holds `- see ((<id>))` where `<id>` is that highlight block's id
+- **THEN** the journal's document links hold one over `((<id>))` with the same target
+
+#### Scenario: An hls__ page without file-path
+
+- **WHEN** `pages/hls__paper.md` has no `file-path::` and `assets/paper.pdf` exists
+- **THEN** each highlight block on it targets `assets/paper.pdf` with its page
+
+#### Scenario: A PDF that does not exist
+
+- **WHEN** a highlight's page names `../assets/gone.pdf` and the file does not exist
+- **THEN** neither the block nor a reference to it gets a link
+
+#### Scenario: A block without ls-type annotation
+
+- **WHEN** a block has `hl-page:: 3` and no `ls-type:: annotation`, or a reference names a block that is not a highlight
+- **THEN** the answer holds no highlight link for it
+
 ### Requirement: Copy a file into assets/ as Logseq does
 
 The `initialize` response SHALL list `lsg.addAsset` in `executeCommandProvider.commands`. For `workspace/executeCommand` with that command and an argument object holding `textDocument`, the URI of a file of the garden, and `source`, the absolute path of a file anywhere on disk, the server SHALL copy the file into the garden's `assets/` folder, creating the folder when it is missing, as Logseq 0.10.15's `save-assets!` copies a file that `/Upload an asset`, a drop or a paste adds ([editor.cljs#L1405-L1419](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L1405-L1419), [`upload-asset`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L1530-L1559)). It SHALL answer with `path`, `uri` and `link` as `lsg.assetLink` answers for the source's file name, so the copy has the name Logseq gives it, `<stem>_<ms>_0<extension>`, and the link is `![name](path)` for an image, audio, video or PDF file and `[name](path)` for any other file ([assets.cljs#L117-L128](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/assets.cljs#L117-L128)).
 
-The server SHALL answer with an error, and copy nothing, when `source` is missing, is not a string, is not an absolute path, or names something other than a readable regular file, when the URI is outside the garden, and when a file already has the copy's name. A failed copy SHALL leave no partial file.
+The server SHALL answer with an error, and copy nothing, when `source` is missing, is not a string, is not an absolute path, or names something other than a readable regular file, or when the URI is outside the garden. A failed copy SHALL leave no partial file.
+
+When a file in `assets/` already has the copy's name, as when the same file is added twice in one millisecond, the server SHALL raise the count at the end of the name, from `_0` to `_1` and on, and copy the file to the first name no file has. Logseq 0.10.15 writes over a file with the same name ([editor.cljs#L1405-L1451](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L1405-L1451)); the server SHALL keep the earlier file instead. The server SHALL create each name only when no file has it, so two copies at the same moment never write the same file.
 
 The command creates no page: it adds a file to `assets/`, and Logseq reads no page from that folder. The link it answers names no page either, so the page cases of the Logseq parity rule do not apply.
 
@@ -2764,6 +2811,11 @@ The command creates no page: it adds a file to `assets/`, and Logseq reads no pa
 
 - **WHEN** a client runs `lsg.addAsset` with a `source` that does not exist, or that names a folder, or with a relative `source`, or from a document outside the garden
 - **THEN** the server answers with an error and the garden has no new file
+
+#### Scenario: The same file added twice in one millisecond
+
+- **WHEN** a client adds `/elsewhere/My photo.png` to `assets/` three times at the same time `<ms>`
+- **THEN** the copies are `assets/My_photo_<ms>_0.png`, `assets/My_photo_<ms>_1.png` and `assets/My_photo_<ms>_2.png`, each holds the bytes of the source, and no call answers with an error
 
 ### Requirement: Replace a block reference with the block's text or an embed
 
@@ -3026,7 +3078,7 @@ The `initialize` response SHALL list `lsg.scheduledDeadlines` in `executeCommand
 
 ### Requirement: List the NOW and NEXT tasks
 
-The `initialize` response SHALL list `lsg.nowAndNext` in `executeCommandProvider.commands`. The command SHALL take no argument, or an object whose `date` is a `yyyy-MM-dd` day, and SHALL answer with the results of the index's journal default queries for that day, or for the server's local date without one, query after query in config order. Each block or page a query matches SHALL give an item that holds the `uri` of its file, a `range`, and a `text` made of the query's title, a colon, a space and then the block's first line after the bullet, or the page's title. A block's `range` SHALL run from its bullet to its first line's end; a page's SHALL be the start of its file. A page without a file SHALL give no item. A query `lsg` can't run SHALL give one item with only a `text`: the title, a colon, a space, `lsg can't run this query yet: ` and the reason. The server SHALL read the text of open buffers before it is saved, and SHALL read `logseq/config.edn` again when it changes. An argument that is not an object, and a `date` that is not a `yyyy-MM-dd` day, SHALL get an error.
+The `initialize` response SHALL list `lsg.nowAndNext` in `executeCommandProvider.commands`. The command SHALL take no argument, or an object whose `date` is a `yyyy-MM-dd` day, and SHALL answer with the results of the index's journal default queries for that day, or for the server's local date without one, query after query in config order. Each block or page a query matches SHALL give an item that holds the `uri` of its file, a `range`, and a `text` made of the query's title, a colon, a space and then the block's first line after the bullet, or the page's title. A block's `range` SHALL run from its bullet to its first line's end; a page's SHALL be the start of its file. A page without a file SHALL give no item. Each value a query finds SHALL give an item with only a `text`: the query's title, a colon, a space and the value. A query `lsg` can't run SHALL give one item with only a `text`: the title, a colon, a space, `lsg can't run this query yet: ` and the reason. The server SHALL read the text of open buffers before it is saved, and SHALL read `logseq/config.edn` again when it changes. An argument that is not an object, and a `date` that is not a `yyyy-MM-dd` day, SHALL get an error.
 
 #### Scenario: Read the capability
 
@@ -3040,8 +3092,13 @@ The `initialize` response SHALL list `lsg.nowAndNext` in `executeCommandProvider
 
 #### Scenario: A query the server can't run
 
-- **WHEN** the config's only default query is titled `Open` and its `:query` is a Datalog query that uses `or`
+- **WHEN** the config's only default query is titled `Open` and its `:query` is a Datalog query that reads `:block/created-at`
 - **THEN** the answer holds one item, with no `uri`, whose text starts `Open: lsg can't run this query yet: `
+
+#### Scenario: A query that finds values
+
+- **WHEN** the config's only default query is titled `Open tasks` and its `:query` is `[:find (count ?b) :where [?b :block/marker "TODO"]]`, and the garden holds two TODO blocks
+- **THEN** the answer holds one item, with no `uri`, whose text is `Open tasks: 2`
 
 #### Scenario: An unsaved buffer
 
@@ -3279,3 +3336,57 @@ For the pages it offers, `page` SHALL follow the page completion after `[[`, so 
 
 - **WHEN** a buffer holds `- {{query (and ta}}` with the cursor after `ta` and the client asks for completion
 - **THEN** the answer holds no items
+
+### Requirement: Search the text of every block
+
+`lsg lsp` SHALL answer `workspace/executeCommand` for `lsg.searchBlocks`, whose argument is an object with `query`, the typed text, and an optional `textDocument`, the page the search starts from. It SHALL answer with the blocks of every page and journal with a file whose text holds every word of the query, matched as the `((` menu matches a block: on any line of the block, without the dash and the properties Logseq hides, punctuation left out. Logseq 0.10.15's search box finds blocks this way and asks for at most 100 ([`cmdk.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/cmdk.cljs#L275-L311)), so the answer SHALL hold at most 100 blocks, best match first, with the blocks of the `textDocument`'s page before the rest, as Logseq's "Current page" group comes before "Blocks". Each block SHALL carry `uri`, the `range` of its first line, `page`, the title of its page, `parents`, the first line of each block above it with the outermost first, `text`, its lines without the properties Logseq hides, and `currentPage`. A query with no word, such as `#` alone, SHALL find nothing, and an argument without `query` SHALL be an error. The command SHALL read an open buffer's text in place of its file.
+
+A block lives in a file, so only a page or journal with a file can hold one: a page that only links, tags, property values, aliases or a namespace name, and a journal without a file, hold no block and have no results. A page hidden by `:hidden` is not in the index and has no results. `public:: false` hides a page only from publishing, so its blocks are found, as in Logseq's app. The pages Logseq makes for property keys and in every graph, such as `TODO` and `Contents`, hold blocks only when they have a file, and then they are searched like any page. The letter case of a page's name does not apply, since the search matches block text, not page names.
+
+#### Scenario: A word on a block's later line
+
+- **WHEN** `pages/Roof.md` holds `- Plans` with a child block whose lines are `Meeting notes` and `We chose the zinc roof.`, and the client runs `lsg.searchBlocks` with `{ "query": "chose zinc" }`
+- **THEN** the answer holds that block with `page` `Roof`, `parents` `["Plans"]` and `text` `Meeting notes\nWe chose the zinc roof.`
+
+#### Scenario: The current page comes first
+
+- **WHEN** `pages/Shed.md` and `pages/Roof.md` both hold a block with `zinc`, and the client runs `lsg.searchBlocks` with `query` `zinc` and the `textDocument` of `pages/Shed.md`
+- **THEN** the first block is on `Shed`, with `currentPage` true, and the next has `currentPage` false
+
+#### Scenario: Hidden properties don't match
+
+- **WHEN** a block writes `id:: 66f1a2b0-…` and the query is `66f1a2b0`
+- **THEN** the answer is empty
+
+### Requirement: Write an image's size
+
+`lsg lsp` SHALL offer the command `lsg.resizeImage`, which takes a text document, a position, and either a `width` and a `height` in pixels or neither. It SHALL find the Markdown image link `![label](target)` whose text, with any `{…}` written right after it, holds the position. With a width and a height, it SHALL write the size after the link as Logseq 0.10.15's `resize-image!` does: it merges the size into the map already there and writes the map back as ClojureScript prints it ([`resize-image!`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L1836-L1844)). A map with `:height` and `:width` keeps its order and gets the new values; other keys stay as written; a link with no map gets `{:height H, :width W}`, the order Logseq's saved sizes show. Without a width and height, it SHALL take `:height` and `:width` out of the map, and take the map away when nothing is left. It SHALL send the edit with `workspace/applyEdit` and answer with the size written, or `null` when it took the size away.
+
+The command SHALL refuse, with a message the editor shows, a position that holds no image link, a document outside the garden, and a map it can't read as keys and values, such as `{:a {:b 1}, :width 3}`, which the parser ends at the first `}`, so no key is lost. The command works on any image link, whether its target is in `assets/` or a URL, as Logseq resizes both. A link inside a code span or a code block is text, not an image, and SHALL be refused.
+
+The command acts on a position in a document, not on a page name, so the page cases that decide which pages `lsg` knows do not apply: a page, a journal, a page with no file yet and a hidden page each answer the same way when their document holds the link.
+
+#### Scenario: Resize an image with no saved size
+
+- **WHEN** `pages/Recipes.md` holds `- ![cake](../assets/cake.png)` and the client runs `lsg.resizeImage` with a position inside the link, width 400 and height 300
+- **THEN** the line becomes `- ![cake](../assets/cake.png){:height 300, :width 400}` and the answer is `{"width": 400, "height": 300}`
+
+#### Scenario: Resize an image with a saved size
+
+- **WHEN** the line is `- ![cake](../assets/cake.png){:height 331, :width 397}` and the client sends width 500 and height 417 with the position on the `{`
+- **THEN** the line becomes `- ![cake](../assets/cake.png){:height 417, :width 500}`
+
+#### Scenario: Keep other keys
+
+- **WHEN** the line is `- ![cake](https://example.com/cake.png){:width 397, :title "Cake"}` and the client sends width 200 and height 150
+- **THEN** the line becomes `- ![cake](https://example.com/cake.png){:width 200, :title "Cake", :height 150}`
+
+#### Scenario: Take the size away
+
+- **WHEN** the line is `- ![cake](../assets/cake.png){:height 331, :width 397}` and the client sends no width and height
+- **THEN** the line becomes `- ![cake](../assets/cake.png)` and the answer is `null`
+
+#### Scenario: No image at the position
+
+- **WHEN** the position is on `[[Cake]]` or on a link with no `!`, such as `[paper](../assets/paper.pdf)`
+- **THEN** the command changes nothing and answers with an error that says no image is there

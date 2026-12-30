@@ -73,6 +73,14 @@ function M.setup(config)
     -- server leaves out the inlay hint it would show after a block embed.
     capabilities = { experimental = { lsgEmbeds = true } },
     handlers = {
+      -- The server's messages, such as the values a query finds when `gr` runs on it, go to
+      -- `vim.notify`. LazyVim's noice.nvim replaces Neovim's own handler with one that drops them.
+      ["window/showMessage"] = function(_, params)
+        local levels = vim.log.levels
+        local level = ({ levels.ERROR, levels.WARN, levels.INFO, levels.DEBUG })[params.type]
+        vim.notify(params.message, level or levels.INFO, { title = "lsg" })
+        return params
+      end,
       -- A block reference shows its block's text in place of its id, and each other hint after a
       -- word and before a space goes after the space, so the line can break before the hint.
       ["textDocument/inlayHint"] = function(...)

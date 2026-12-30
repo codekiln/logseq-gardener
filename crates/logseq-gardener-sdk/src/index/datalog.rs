@@ -7,13 +7,18 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use super::queries::{QueryFailure, QueryIndex, QueryMatches, page_of};
 use super::{GardenIndex, PageId, Reference, SourceRange};
 use crate::journals::JournalDate;
+use crate::page_names::reference_key;
 use crate::query::{AdvancedQuery, QueryGraph, leading_properties};
-use crate::query_advanced::{Shown, run_datalog};
-use crate::query_datalog::{DatalogSource, InputContext};
+use crate::query_advanced::{DatalogOutput, Shown, run_datalog};
+use crate::query_clock::LocalClock;
+use crate::query_datalog::{
+    DatalogSource, Found, InputContext, PageLinks, entity_value, linked_page_names, parent_of,
+};
 use crate::query_page::{PageRecord, Row};
 use crate::references::{BlockId, ReferenceIndex};
 
@@ -34,6 +39,7 @@ struct GardenSource<'a> {
     blocks: Vec<BlockId>,
     /// The number of each document's first block, for a document whose blocks are listed.
     offsets: Vec<Option<usize>>,
+    links: PageLinks,
 }
 
 impl GardenSource<'_> {
@@ -99,6 +105,33 @@ impl DatalogSource for GardenSource<'_> {
     fn block_properties(&self, block: usize) -> Vec<(String, String)> {
         self.graph.block_properties(self.blocks[block]).to_vec()
     }
+
+    fn block_scheduled(&self, block: usize) -> Option<JournalDate> {
+        planning_day(self.graph.block_text(self.blocks[block]), "SCHEDULED: <")
+    }
+
+    fn block_deadline(&self, block: usize) -> Option<JournalDate> {
+        planning_day(self.graph.block_text(self.blocks[block]), "DEADLINE: <")
+    }
+
+    fn page_tags(&self, page: usize) -> Vec<usize> {
+        self.links.tags(page)
+    }
+
+    fn page_namespace(&self, page: usize) -> Option<usize> {
+        self.links.namespace(page)
+    }
+}
+
+/// The date of the last planning date in a block's text that `opener` starts, as Logseq
+/// 0.10.15 keeps one date of each kind
+/// (<https://github.com/logseq/logseq/blob/0.10.15/deps/graph-parser/src/logseq/graph_parser/block.cljs#L254-L270>).
+fn planning_day(text: &str, opener: &str) -> Option<JournalDate> {
+    super::planning_dates::dated_planning_dates(text)
+        .into_iter()
+        .rev()
+        .find(|(range, _)| text[..range.start + 1].ends_with(opener))
+        .map(|(_, date)| date)
 }
 
 /// A block's own text as Logseq's `:block/content` holds it: the bullet and the indentation
@@ -143,9 +176,10 @@ impl GardenIndex {
         today: JournalDate,
     ) -> Result<QueryMatches, QueryFailure> {
         self.refresh_queries(queries);
+        let clock = queries.clock();
         let index = queries.index.as_ref().expect("refreshed above");
         self.with_query_graph(index, today, |graph| {
-            self.datalog_in(index, graph, map, place, today)
+            self.datalog_in(index, graph, map, place, today, clock)
         })
     }
 
@@ -157,6 +191,7 @@ impl GardenIndex {
         map: &AdvancedQuery,
         place: Option<(&Path, usize)>,
         today: JournalDate,
+        clock: Arc<dyn LocalClock>,
     ) -> Result<QueryMatches, QueryFailure> {
         let formats = self.journal_formats();
         // Every titled document, and every page a block names, as records first.
@@ -189,6 +224,40 @@ impl GardenIndex {
                 PageRecord {
                     key: String::new(),
                     original_name: name,
+                    properties: Vec::new(),
+                },
+                journal,
+            ));
+        }
+        // Logseq creates a page for each name a `tags::` property or a namespace gives.
+        let mut known: std::collections::BTreeSet<PageId> =
+            records.iter().map(|(id, ..)| id.clone()).collect();
+        // A journal's file is keyed by its path, so a journal name in another date format
+        // finds it by its date.
+        let mut known_days: std::collections::BTreeSet<JournalDate> = records
+            .iter()
+            .filter_map(|(_, _, journal)| *journal)
+            .collect();
+        let named: Vec<&PageRecord> = records.iter().map(|(_, record, _)| record).collect();
+        for name in linked_page_names(&named) {
+            // An alias is a page of its own in Logseq's database, so a name that resolves
+            // to another page's file still gets a page here.
+            let (id, journal) = match self.query_page(&name) {
+                Some(PageId::Journal(date)) => (PageId::Journal(date), Some(date)),
+                _ => (PageId::Name(reference_key(&name)), None),
+            };
+            let new_day = journal.is_none_or(|date| known_days.insert(date));
+            if !new_day || !known.insert(id.clone()) {
+                continue;
+            }
+            records.push((
+                id,
+                PageRecord {
+                    key: String::new(),
+                    original_name: match journal {
+                        Some(date) => formats.title.format(date),
+                        None => name,
+                    },
                     properties: Vec::new(),
                 },
                 journal,
@@ -235,6 +304,13 @@ impl GardenIndex {
             let count = index.contributions()[document].blocks.len();
             blocks.extend((0..count).map(|block| BlockId { document, block }));
         }
+        let rows: Vec<Rc<Row>> = pages.iter().map(|page| page.row.clone()).collect();
+        let journal_pages: BTreeMap<JournalDate, usize> = pages
+            .iter()
+            .enumerate()
+            .filter_map(|(position, page)| Some((page.journal?, position)))
+            .collect();
+        let page_numbers_for_links = page_numbers.clone();
         let source = GardenSource {
             graph,
             index,
@@ -242,6 +318,11 @@ impl GardenIndex {
             page_numbers,
             blocks,
             offsets,
+            links: PageLinks::with_fallback(&rows, |name| match self.query_page(name)? {
+                PageId::Journal(date) => journal_pages.get(&date).copied(),
+                id @ PageId::Name(_) => page_numbers_for_links.get(&id).copied(),
+                _ => None,
+            }),
         };
 
         let own_block = place.and_then(|(path, start)| {
@@ -269,13 +350,20 @@ impl GardenIndex {
             current_page: place
                 .and_then(|(path, _)| page_name(path))
                 .or_else(|| Some(formats.title.format(today).to_lowercase())),
+            current_block: own_block.map(|block| entity_value(&source, Found::Block(block))),
+            parent_block: own_block.map(|block| entity_value(&source, parent_of(&source, block))),
+            clock,
         };
         let result = run_datalog(map, &source, &context, own_block)
             .map_err(|failure| QueryFailure::Datalog(failure.message))?;
 
-        let blocks_first = matches!(result.shown.first(), Some(Shown::Block(_)));
+        let shown = match result.output {
+            DatalogOutput::Shown(shown) => shown,
+            DatalogOutput::Values(values) => return Ok(QueryMatches::Values(values)),
+        };
+        let blocks_first = matches!(shown.first(), Some(Shown::Block(_)));
         let mut references = Vec::new();
-        for shown in result.shown {
+        for shown in shown {
             match (shown, blocks_first) {
                 (Shown::Page(page), false) => {
                     if let PageId::Document(path) = &source.pages[page].id {

@@ -36,7 +36,8 @@
 //! to and from a page, as Logseq's Page graph draws them. `lsg.favorites` answers with the
 //! pages in `:favorites` in `logseq/config.edn`, as Logseq's left sidebar lists them, and
 //! `lsg.toggleFavorite` adds a page to that setting or removes it, as Logseq's
-//! `mod+shift+f` does. `lsg.queryTable` changes a query's table, and `lsg.queryResults`
+//! `mod+shift+f` does. `lsg.resizeImage` writes the size after an image link, as a drag on
+//! the image's edge does in Logseq, or takes it away. `lsg.queryTable` changes a query's table, and `lsg.queryResults`
 //! answers with the blocks a query matches, as [`crate::features::queries`] says.
 
 use std::collections::HashMap;
@@ -45,9 +46,9 @@ use std::path::{Path, PathBuf};
 
 use logseq_gardener_sdk::index::{
     BLOCK_SEARCH_LIMIT, BlockIdWrite, CONFIG_PATH, CompletionContext, CompletionKind,
-    FavoriteChange, Heading, HeadingStep, LineIndex, NamespaceStart, Occurrence, OccurrenceKind,
-    PlacedPage, Priority, PriorityStep, RelativeDay, Replacement, SourceRange, Subject, Target,
-    TaskStep, favorite_edit, id_line_edit,
+    FavoriteChange, Heading, HeadingStep, ImageSize, LineIndex, NamespaceStart, Occurrence,
+    OccurrenceKind, PlacedPage, Priority, PriorityStep, RelativeDay, Replacement, SourceRange,
+    Subject, Target, TaskStep, favorite_edit, id_line_edit,
 };
 use logseq_gardener_sdk::journals::{JournalDate, JournalRange, parse_journal_reference};
 use logseq_gardener_sdk::pasted_assets::{pasted_file_name, pasted_link};
@@ -98,6 +99,7 @@ pub(crate) const PAGE_GRAPH: &str = "lsg.pageGraph";
 pub(crate) const HOME: &str = "lsg.home";
 pub(crate) const FAVORITES: &str = "lsg.favorites";
 pub(crate) const TOGGLE_FAVORITE: &str = "lsg.toggleFavorite";
+pub(crate) const RESIZE_IMAGE: &str = "lsg.resizeImage";
 
 pub(crate) fn options() -> ExecuteCommandOptions {
     ExecuteCommandOptions {
@@ -132,6 +134,7 @@ pub(crate) fn options() -> ExecuteCommandOptions {
             HOME.to_owned(),
             FAVORITES.to_owned(),
             TOGGLE_FAVORITE.to_owned(),
+            RESIZE_IMAGE.to_owned(),
             queries::QUERY_TABLE.to_owned(),
             queries::QUERY_RESULTS.to_owned(),
             cards::CARD_DECKS.to_owned(),
@@ -208,6 +211,7 @@ pub(crate) fn execute_command(
         HOME => Ok(Some(home(server))),
         FAVORITES => favorites(server, params.arguments),
         TOGGLE_FAVORITE => toggle_favorite(server, params.arguments),
+        RESIZE_IMAGE => resize_image(server, params.arguments),
         queries::QUERY_TABLE => queries::query_table(server, params.arguments),
         queries::QUERY_RESULTS => queries::query_results(server, params.arguments),
         cards::CARD_DECKS => cards::card_decks(server, params.arguments),
@@ -832,8 +836,8 @@ fn scheduled_deadlines(server: &mut Server, arguments: Vec<Value>) -> Answer<Opt
 /// as [`scheduled_deadlines`] takes it. Each block or page a query matches gives an item with
 /// the `uri` of its file, a `range`, a block's first line from the bullet or the start of a
 /// page's file, and a `text`: the query's title, a colon and a space, then the block's first
-/// line after the bullet or the page's title. A query `lsg` can't run gives one item with
-/// only a `text` that says why.
+/// line after the bullet or the page's title. A value a query finds, such as a count, gives an
+/// item with only a `text`, and so does a query `lsg` can't run, whose text says why.
 fn now_and_next(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>> {
     let today = day_argument(NOW_AND_NEXT, &arguments)?;
     let found = server.index.journal_queries(&mut server.queries, today);
@@ -842,8 +846,12 @@ fn now_and_next(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Val
     for query in found {
         match query.outcome {
             Ok(matches) => items.extend(matches.into_iter().filter_map(|item| {
-                let place = location(server, &item.path, item.range)?;
                 let text = format!("{}: {}", query.title, item.text);
+                // A value a query finds has no file.
+                let Some(path) = &item.path else {
+                    return Some(json!({ "text": text }));
+                };
+                let place = location(server, path, item.range)?;
                 Some(json!({"uri": place.uri, "range": place.range, "text": text}))
             })),
             Err(reason) => items.push(json!({
@@ -1285,14 +1293,16 @@ fn add_asset(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>
         .file_name()
         .map(|name| name.to_string_lossy().into_owned())
         .ok_or_else(|| failed(format!("{} has no file name", source.display())))?;
-    let name = pasted_file_name(&file_name, clock::unix_millis(), 0);
-    let path = Path::new("assets").join(name);
-    let target = server.paths.root().join(&path);
-    copy_new(&source, &target).map_err(|error| {
+    let path = copy_to_assets(
+        &source,
+        server.paths.root(),
+        &file_name,
+        clock::unix_millis(),
+    )
+    .map_err(|error| {
         failed(format!(
-            "could not copy {} to {}: {error}",
-            source.display(),
-            path.display()
+            "could not copy {} to assets/: {error}",
+            source.display()
         ))
     })?;
     Ok(Some(json!({
@@ -1300,6 +1310,36 @@ fn add_asset(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>
         "uri": server.paths.uri(&path),
         "link": pasted_link(&file_name, &document, &path),
     })))
+}
+
+/// The most names `copy_to_assets` tries before it gives up, so a folder it cannot write to
+/// does not keep it trying forever.
+const ASSET_NAME_TRIES: usize = 1_000;
+
+/// Copy `source` into `assets/` under `root`, named `file_name` as Logseq names an upload at
+/// `millis`, and answer with the copy's path from `root`. The name ends in `_0` unless a file
+/// already has it, as when the same file is added twice in one millisecond; then the count
+/// rises to the first free name. Logseq 0.10.15 writes over a file with the same name, and
+/// `lsg` keeps the earlier file instead. Each name is created only if it is free, so two
+/// copies at once never write the same file.
+fn copy_to_assets(
+    source: &Path,
+    root: &Path,
+    file_name: &str,
+    millis: u128,
+) -> std::io::Result<PathBuf> {
+    let mut taken = None;
+    for index in 0..ASSET_NAME_TRIES {
+        let path = Path::new("assets").join(pasted_file_name(file_name, millis, index));
+        match copy_new(source, &root.join(&path)) {
+            Ok(()) => return Ok(path),
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
+                taken = Some(error);
+            }
+            Err(error) => return Err(error),
+        }
+    }
+    Err(taken.expect("at least one name was tried"))
 }
 
 /// Copy `source` to `target`, a file that must not exist yet, creating its folder once the
@@ -1572,6 +1612,57 @@ pub(crate) fn send_replacements(
         None => (uri, None),
     };
     send_edits(server, &uri, version, edits, label)
+}
+
+/// The argument of `lsg.resizeImage`: a text document, a position, and a width and height in
+/// pixels, or neither to take the size away.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ResizeImage {
+    text_document: TextDocumentIdentifier,
+    position: Position,
+    width: Option<u32>,
+    height: Option<u32>,
+}
+
+/// Write the size after the image link at a position, as a drag on the image's edge does in
+/// Logseq, or take the size away when the argument has no width and height. Answer with the
+/// size written, or `null` when it took the size away.
+fn resize_image(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>> {
+    let takes = || {
+        invalid(format!(
+            "{RESIZE_IMAGE} takes one argument with textDocument, position, and a width and height or neither"
+        ))
+    };
+    let argument: ResizeImage = arguments
+        .into_iter()
+        .next()
+        .and_then(|value| serde_json::from_value(value).ok())
+        .ok_or_else(takes)?;
+    let size = match (argument.width, argument.height) {
+        (Some(width), Some(height)) if width > 0 && height > 0 => Some(ImageSize { width, height }),
+        (None, None) => None,
+        _ => return Err(takes()),
+    };
+    let uri = argument.text_document.uri.as_str();
+    let (Some(path), Some(document)) = (server.paths.relative_uri(uri), server.document(uri))
+    else {
+        return Err(failed(format!("{uri} is not a page of the garden")));
+    };
+    let offset = server.encoding.document_offset(document, argument.position);
+    let planned = match server.index.resize_image(&path, offset, size) {
+        Ok(planned) => planned,
+        Err(refusal) => {
+            let message = format!("lsg lsp resized no image: {refusal}.");
+            server.show(MessageType::WARNING, &message);
+            return Err(failed(message));
+        }
+    };
+    send_replacements(server, &path, &[&planned.edit], &planned.title())?;
+    Ok(Some(match planned.size {
+        Some(size) => json!({"width": size.width, "height": size.height}),
+        None => Value::Null,
+    }))
 }
 
 /// The argument of `lsg.setPriority`: a text document with a position or a range, and the
@@ -2093,4 +2184,54 @@ fn refuse(server: &Server, argument: &WriteBlockId, reason: String) -> lsp_serve
     );
     server.show(MessageType::WARNING, &message);
     failed(message)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A folder for one test under the system's temporary folder, removed when it drops.
+    struct Folder(PathBuf);
+
+    impl Folder {
+        fn new(name: &str) -> Self {
+            let path =
+                std::env::temp_dir().join(format!("lsg-commands-{name}-{}", std::process::id()));
+            let _ = fs::remove_dir_all(&path);
+            fs::create_dir_all(&path).unwrap();
+            Self(path)
+        }
+    }
+
+    impl Drop for Folder {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    #[test]
+    fn the_same_file_added_twice_in_one_millisecond_gets_the_next_name() {
+        let folder = Folder::new("same-millisecond");
+        let source = folder.0.join("My photo.png");
+        fs::write(&source, b"photo").unwrap();
+        let root = folder.0.join("garden");
+        let first = copy_to_assets(&source, &root, "My photo.png", 7).unwrap();
+        let second = copy_to_assets(&source, &root, "My photo.png", 7).unwrap();
+        let third = copy_to_assets(&source, &root, "My photo.png", 7).unwrap();
+        assert_eq!(first, Path::new("assets/My_photo_7_0.png"));
+        assert_eq!(second, Path::new("assets/My_photo_7_1.png"));
+        assert_eq!(third, Path::new("assets/My_photo_7_2.png"));
+        for path in [first, second, third] {
+            assert_eq!(fs::read(root.join(path)).unwrap(), b"photo");
+        }
+    }
+
+    #[test]
+    fn a_missing_source_copies_nothing() {
+        let folder = Folder::new("missing-source");
+        let root = folder.0.join("garden");
+        let error = copy_to_assets(&folder.0.join("gone.png"), &root, "gone.png", 7).unwrap_err();
+        assert_eq!(error.kind(), std::io::ErrorKind::NotFound);
+        assert!(!root.join("assets").exists());
+    }
 }

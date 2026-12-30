@@ -1153,6 +1153,42 @@ In a buffer the `lsg lsp` client is attached to, the plugin SHALL set the `link_
 - **WHEN** the person Shift-clicks plain text
 - **THEN** the cursor moves there and no window opens
 
+### Requirement: Open a PDF highlight at its page with gx
+
+In a Logseq graph buffer, the plugin SHALL map `gx` in Normal mode, the `open_link` key, to open each link under the cursor as Neovim's own `gx` does, except a `file:` URI of a `.pdf` file followed by `#page=<n>`, such as the server's link for a PDF highlight. For that link the plugin SHALL start a PDF reader at page `<n>`:
+
+- the command the `pdf_reader` option gives, a list of arguments in which `{file}` becomes the PDF's path and `{page}` the page number; or, when the option is unset,
+- on Linux, the reader that `xdg-mime query default application/pdf` names, when it is one the plugin knows, with that reader's page flag: Papers, Evince, zathura, Okular, sioyek, or Firefox, Chromium or Google Chrome given the `#page` URI.
+
+When the cursor is also on another of the server's links, such as a link to a file in the highlight's text, `gx` SHALL open that link alone.
+
+When no reader is found, the plugin SHALL open the PDF with `vim.ui.open` and notify `Opened <file name>; the highlight is on page <n>`. Setting `keys.open_link = false` SHALL leave Neovim's own `gx`.
+
+#### Scenario: gx on a highlight in Papers
+
+- **WHEN** the desktop's PDF reader is Papers and the cursor is on a highlight block whose link targets `file:///g/assets/paper.pdf#page=3`, and the reader presses `gx`
+- **THEN** the plugin runs `papers --page-index=3 /g/assets/paper.pdf`
+
+#### Scenario: A reader the plugin doesn't know
+
+- **WHEN** the default PDF reader is unknown and the reader presses `gx` on the same link
+- **THEN** the PDF opens with `vim.ui.open` and a notice says the highlight is on page 3
+
+#### Scenario: pdf_reader set
+
+- **WHEN** `pdf_reader = { "zathura", "-P", "{page}", "{file}" }` and the reader presses `gx` on the same link
+- **THEN** the plugin runs `zathura -P 3 /g/assets/paper.pdf`
+
+#### Scenario: Any other link
+
+- **WHEN** the reader presses `gx` on a link to a web page or to an image in `assets/`
+- **THEN** the link opens with `vim.ui.open`, as with Neovim's own `gx`
+
+#### Scenario: A link in a highlight's text
+
+- **WHEN** a highlight block reads `- Read [the paper](../assets/paper.pdf) again` and the reader presses `gx` with the cursor on `the paper`
+- **THEN** the plugin opens `assets/paper.pdf` with `vim.ui.open`, and starts no reader at the highlight's page
+
 ### Requirement: Zoom into a block and out again
 
 Logseq 0.10.15 shows only a block and its children when a person clicks the block's bullet or presses `alt+right`, below a breadcrumb of the page and the block's parents, and `alt+left` zooms out to the parent block, or to the page from a top-level block, keeping the cursor on the same block ([`editor.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L1188-L1220), [`config.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/modules/shortcut/config.cljs#L349-L353)).
@@ -1913,3 +1949,88 @@ Logseq 0.10.15 draws a block reference as the referenced block's content ([`bloc
 
 - **WHEN** `require("lsg.hints").place` gets a hint at the end of `see ((66f1a2b0-0000-4000-8000-000000000002))` and a hint at the end of `x,((66f1a2b0-0000-4000-8000-000000000002))`
 - **THEN** it returns the first hint with padding before it and a range to hide that starts at the space after `see`, and the second hint with no padding before it and a range to hide that starts at `((`
+
+### Requirement: Search the text of every block in a picker
+
+`:Lsg blocks [words]` SHALL open a snacks.nvim picker titled `Search blocks` that runs `lsg.searchBlocks` with the typed text and the current buffer's document each time the text changes, starting with `words` typed when they are given. Each row SHALL show the block's text on one line, with each typed word highlighted, then its page and the first line of each block above it in parentheses, joined by ` › `, each parent cut to 32 characters. The picker SHALL preview the block's file, and Enter SHALL open the page at the block's first line with its folds open. When snacks.nvim is not installed, the command SHALL ask for the words with `vim.ui.input` when none are given and offer the blocks with `vim.ui.select`, and choosing one SHALL open it the same way. When the server lacks `lsg.searchBlocks`, the command SHALL say to update `lsg`. `:Lsg <Tab>` SHALL list `blocks`.
+
+When the client attaches, the plugin SHALL map `<localleader>k` in normal mode to `:Lsg blocks`, with the which-key description `Search all blocks`, under the action name `blocks` of the option `keys`. The key's mnemonic: Logseq opens its search box with `mod+k`. `<localleader>k` SHALL be a key that neither LazyVim nor its extras map.
+
+#### Scenario: Find a child block from another page
+
+- **WHEN** LazyVim opens `pages/Fruit.md` of the fixture garden, the user types `\k` and then `cellar four`
+- **THEN** the picker shows `Peel four [[Malus]] from the cellar.  (Recipes › Apple cake #[[multi word]] #swe…)` with `four` and `cellar` highlighted, and Enter opens `pages/Recipes.md` with the cursor on that block
+
+#### Scenario: Without snacks.nvim
+
+- **WHEN** Neovim without snacks.nvim runs `:Lsg blocks serves 8` on the fixture garden
+- **THEN** `vim.ui.select` offers `Apple cake #[[multi word]] #sweet type:: recipe serves:: 8  (Recipes)`
+
+### Requirement: Show a linked image at its saved size
+
+In a Logseq graph buffer, when snacks.nvim draws an image whose link is followed by a map with `:width`, such as `![photo](../assets/photo.png){:height 331, :width 397}`, the plugin SHALL ask snacks.nvim to draw the image that many pixels wide, as Logseq 0.10.15 sets the image's width from the saved `:width` ([`resizable-image`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/block.cljs#L265-L300)). It SHALL turn the width into terminal columns the way snacks.nvim turns an image's own width into columns, so an image saved at half its own width shows at half the width snacks.nvim gives the image without a saved size. The image SHALL keep its proportions, and SHALL fit in the window. The saved width SHALL take the place of snacks.nvim's `doc.max_width` for that image. An image without a saved width SHALL show as snacks.nvim draws it now, and an image whose saved size is taken away SHALL go back to that size.
+
+The saved size belongs to the link, not to a page, so the page cases that decide which pages `lsg` knows reduce to which buffer holds the link, as for [Show a linked image in the page](#requirement-show-a-linked-image-in-the-page). The Journals view follows the same rule.
+
+#### Scenario: An image with a saved width
+
+- **WHEN** `pages/Recipes.md` holds `- ![cake](../assets/cake.png){:height 200, :width 400}`, in a terminal that draws images
+- **THEN** snacks.nvim draws `assets/cake.png` 400 pixels wide, in columns as snacks.nvim counts them
+
+#### Scenario: A saved width wider than the window
+
+- **WHEN** the saved width needs more columns than the window has
+- **THEN** the image fits in the window's width
+
+#### Scenario: A link with no saved size
+
+- **WHEN** the link is `- ![cake](../assets/cake.png)`
+- **THEN** snacks.nvim draws the image as its own settings allow
+
+### Requirement: Resize the image under the cursor
+
+In a Logseq graph buffer, `\+` SHALL make the image under the cursor a quarter wider, `\-` SHALL divide its width by the same 1.25, so `\-` after `\+` gives back the size, and `\=` SHALL take its saved size away. A count SHALL repeat `\+` and `\-`. The keys stand for Vim's `CTRL-W +`, `CTRL-W -` and `CTRL-W =`, which resize windows. `:Lsg resize +`, `:Lsg resize -` and `:Lsg resize =` SHALL do the same, and `:Lsg resize 400` SHALL make the image 400 pixels wide. Each SHALL keep the image's proportions and write the size through `lsg.resizeImage`, so the line holds `{:height H, :width W}` as Logseq writes it after a drag. Logseq has no key for this; a drag on the image's edge is its only way.
+
+The image under the cursor SHALL be the image link the cursor is on, or else the first image link on the cursor's line. The size to grow or shrink from SHALL be the saved size when the link has one, and otherwise the size snacks.nvim draws the image at, in the same pixels. When the link has no saved size and snacks.nvim hasn't drawn the image, such as in a terminal that can't draw images, the plugin SHALL write nothing and say why. A line with no image link SHALL get a message that says so.
+
+`\+` SHALL not grow an image past the width snacks.nvim can draw it at, its own size, and SHALL say so when the image is already that wide. The keys work in a buffer of a page or journal file. The Journals view's buffer has no file of its own, so there the plugin SHALL say to open the journal to resize the image.
+
+#### Scenario: Grow an image with no saved size
+
+- **WHEN** snacks.nvim draws `![cake](../assets/cake.png)` 40 columns wide in a terminal whose columns are 10 pixels wide at a scale of 1, and the cursor is on the link
+- **AND** the reader presses `\+`
+- **THEN** the line becomes `![cake](../assets/cake.png){:height H, :width 500}`, with `H` the drawn height in the same pixels times 1.25
+
+#### Scenario: Shrink an image with a saved size
+
+- **WHEN** the line is `![cake](../assets/cake.png){:height 400, :width 500}` and the reader presses `\-`
+- **THEN** the line becomes `![cake](../assets/cake.png){:height 320, :width 400}`
+
+#### Scenario: Set a width
+
+- **WHEN** the line is `![cake](../assets/cake.png){:height 400, :width 500}` and the reader runs `:Lsg resize 250`
+- **THEN** the line becomes `![cake](../assets/cake.png){:height 200, :width 250}`
+
+#### Scenario: Back to the image's own size
+
+- **WHEN** the line is `![cake](../assets/cake.png){:height 400, :width 500}` and the reader presses `\=`
+- **THEN** the line becomes `![cake](../assets/cake.png)`
+
+#### Scenario: An image that isn't drawn
+
+- **WHEN** the terminal can't draw images, the line is `![cake](../assets/cake.png)` and the reader presses `\+`
+- **THEN** the line stays the same and a message says the image's size is unknown until snacks.nvim draws it
+
+### Requirement: Show the server's messages
+
+The plugin SHALL show each `window/showMessage` notification from `lsg lsp` with `vim.notify`, at the level of its type: an error as `ERROR`, a warning as `WARN`, information as `INFO` and a log message as `DEBUG`, titled `lsg`. It SHALL do so through the client's own handler, so a message reaches the person when another plugin replaces Neovim's global handler. noice.nvim, which LazyVim turns on, sets that handler to a function it never defines, and Neovim then drops every message, such as the values `gr` shows for a Datalog query that counts.
+
+#### Scenario: Values from gr
+
+- **WHEN** a person presses `gr` on a `#+BEGIN_QUERY` block whose query is `[:find (count ?b) :where [?b :block/marker "TODO"]]` in LazyVim, and the garden holds three TODO blocks
+- **THEN** a notification titled `lsg` shows `The query found:` and `3`
+
+#### Scenario: Another plugin replaced the global handler
+
+- **WHEN** `vim.lsp.handlers["window/showMessage"]` is `nil` and the server sends an information message
+- **THEN** `vim.notify` gets the message at the `INFO` level

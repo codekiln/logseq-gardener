@@ -1440,20 +1440,9 @@ impl<'a, K: Ord + Clone> QueryGraph<'a, K> {
             .map_or(&[], |&document| self.page_props[document].as_slice())
     }
 
-    /// The pages a page's `tags::` property names.
+    /// The pages a page's last `tags::` property names.
     fn page_tags(&self, document: usize) -> BTreeSet<K> {
-        let Some((_, value)) = self.page_props[document].iter().find(|(k, _)| k == "tags") else {
-            return BTreeSet::new();
-        };
-        let mut names = lsdoc::refs(value, "markdown").page;
-        names.extend(value.split(',').map(|part| {
-            let part = part.trim().trim_start_matches('#');
-            part.strip_prefix("[[")
-                .and_then(|p| p.strip_suffix("]]"))
-                .unwrap_or(part)
-                .to_owned()
-        }));
-        names
+        crate::query_page::page_tag_names(&self.page_props[document])
             .iter()
             .filter_map(|name| (self.resolve)(name))
             .collect()
@@ -2061,7 +2050,7 @@ mod tests {
             datalog.as_ref().as_ref().unwrap().block_attribute(),
             Some(":block/marker")
         );
-        let source = "{:query [:find (pull ?b [*]) :where [?b :block/scheduled ?d]]}";
+        let source = "{:query [:find (pull ?b [*]) :where [?b :block/uuid ?d]]}";
         let Err(error) = parse_advanced(source, today(), &formats)
             .map(|map| map.query)
             .and_then(|body| match body {
@@ -2073,9 +2062,9 @@ mod tests {
         };
         assert_eq!(
             error.kind,
-            QueryErrorKind::Unsupported(":block/scheduled".into())
+            QueryErrorKind::Unsupported(":block/uuid".into())
         );
-        assert_eq!(error.offset, source.find(":block/scheduled").unwrap());
+        assert_eq!(error.offset, source.find(":block/uuid").unwrap());
         assert_eq!(query.title, Some(QueryTitle::Text("NOW".into())));
         assert!(query.inputs.is_some() && matches!(query.result_transform, Some(Ok(_))));
         assert_eq!(query.group_by_page, Some(false));

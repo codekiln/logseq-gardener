@@ -189,6 +189,7 @@ impl GardenIndex {
         }
         // One graph for every query of the page: building it reads every block.
         self.refresh_queries(queries);
+        let clock = queries.clock();
         let index = queries.index.as_ref().expect("refreshed above");
         self.with_query_graph(index, today, |graph| {
             let mut evaluate =
@@ -196,7 +197,9 @@ impl GardenIndex {
                     Runnable::Simple(query, keep) => {
                         Ok(self.evaluate_in(Some((index, graph)), place, query, keep))
                     }
-                    Runnable::Datalog(map) => self.datalog_in(index, graph, map, place, today),
+                    Runnable::Datalog(map) => {
+                        self.datalog_in(index, graph, map, place, today, clock.clone())
+                    }
                 };
             starts
                 .into_iter()
@@ -274,6 +277,7 @@ impl GardenIndex {
         );
         let count = match (&run.matches, shown) {
             (Ok(QueryMatches::Blocks(found) | QueryMatches::Pages(found)), true) => found.len(),
+            (Ok(QueryMatches::Values(values)), true) => values.len(),
             _ => 0,
         };
         let pages = matches!(run.matches, Ok(QueryMatches::Pages(_)));
@@ -341,6 +345,23 @@ impl GardenIndex {
                     }
                 }
                 Ok(QueryMatches::Blocks(found)) => self.block_lines(found, run.grouped, &mut lines),
+                Ok(QueryMatches::Values(values)) if values.is_empty() => lines.push(line(
+                    frame,
+                    QUERY_NO_RESULT.to_owned(),
+                    QueryLineKind::Empty,
+                    None,
+                )),
+                // Logseq lists each value as an item of a list.
+                Ok(QueryMatches::Values(values)) => {
+                    for value in values {
+                        lines.push(line(
+                            &format!("{frame}• "),
+                            value,
+                            QueryLineKind::Text,
+                            None,
+                        ));
+                    }
+                }
             }
         }
         if lines.len() > EMBED_LINES {

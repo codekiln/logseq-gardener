@@ -424,11 +424,12 @@ def check_keymap_coverage():
 # (https://github.com/codekiln/logseq-gardener/issues/1513, give each keymap a page under lsg/Keymap). The docs
 # graph keeps page names URL-safe, and Logseq reads `zc` and `zC` as one page name, so a key page spells out each
 # key that is not a lower-case letter or a digit: `<Space>` is Space, `\` is Backslash, `[` and `]` are LeftBracket
-# and RightBracket, `/` is Slash, `~` is Tilde, `<CR>` is Enter, a capital is Shift- and its letter, and `<C-o>` is Ctrl-o.
+# and RightBracket, `/` is Slash, `~` is Tilde, `+` is Plus, `-` is Minus, `=` is Equals, `<CR>` is Enter, a capital is Shift- and its letter, and `<C-o>` is Ctrl-o.
 # Letters typed in a row stay together, and a hyphen joins the parts: `\jj` is Backslash-jj, `zC` is z-Shift-c.
 KEY_PAGE_PARENT = 'lsg/Keymap'
 KEY_NAMES = {'<space>': 'Space', '<leader>': 'Space', '<localleader>': 'Backslash', '<cr>': 'Enter', '<tab>': 'Tab',
-             '\\': 'Backslash', '[': 'LeftBracket', ']': 'RightBracket', '/': 'Slash', '~': 'Tilde'}
+             '\\': 'Backslash', '[': 'LeftBracket', ']': 'RightBracket', '/': 'Slash', '~': 'Tilde', '+': 'Plus',
+             '-': 'Minus', '=': 'Equals'}
 KEY_MODIFIERS = {'c': 'Ctrl', 's': 'Shift', 'a': 'Alt'}
 LABELLED_KEY_LINK = re.compile(r'\[`([^`]+)`\]\(\[\[(' + KEY_PAGE_PARENT + r'/[^\]]+)\]\]\)')
 
@@ -748,8 +749,9 @@ for name in pairs(lsg.defaults) do
   table.insert(options, name)
 end
 -- Options unset by default have no key in the defaults: `cmd`, so the plugin chooses the `lsg` to
--- run, and `show_brackets`, so each graph follows its `logseq/config.edn`.
-for _, name in ipairs({{ "cmd", "show_brackets" }}) do
+-- run, `show_brackets`, so each graph follows its `logseq/config.edn`, and `pdf_reader`, so the
+-- plugin uses the system's PDF reader.
+for _, name in ipairs({{ "cmd", "show_brackets", "pdf_reader" }}) do
   if lsg.defaults[name] == nil then
     table.insert(options, name)
   end
@@ -907,7 +909,7 @@ def render_help():
 
     out += help_heading('4. OPTIONS', 'lsg-options')
     out += help_paragraph('Pass options to `require("lsg").setup()`, or in `opts` of the plugin\'s lazy.nvim spec. '
-                          'Each option is on by default, except `cmd`, and an option set to `false` stays off.', '') + ['']
+                          'Each option is on by default, except `cmd` and `pdf_reader`, and an option set to `false` stays off.', '') + ['']
     options = how_to_options()
     unset = sorted(name for name, lhs in plugin['keys'].items() if not lhs)
     options['keys'] = ('The keys set in a Logseq graph buffer, by name. A key set to `false` stays unset. '

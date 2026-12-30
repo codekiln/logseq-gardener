@@ -7,6 +7,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.238](https://github.com/codekiln/logseq-gardener/compare/v0.0.237...v0.0.238) - 2026-12-29
+
+- Added `:block/created-at` and `:block/updated-at` to Datalog queries in `gr`, `\jn` and the view under a query block, read from a block's `created-at::` and `updated-at::` properties (#1922)
+- Added the millisecond inputs, such as `:right-now-ms`, `:today-start` and `:-1w-ms`, to Datalog queries, as times in your time zone (#1922)
+- Fixed a `:result-transform` that reads `:block/parent`, `:block/scheduled` or `:block/deadline` failing to run (#1922)
+
+## [0.0.237](https://github.com/codekiln/logseq-gardener/compare/v0.0.236...v0.0.237) - 2026-12-29
+
+- Added Datalog queries that find values or counts, such as `:find ?name` and `:find (count ?b)`, to `gr`, `\jn` and the view under a query block (#1897)
+- Added `:block/parent` and the `:current-block` and `:parent-block` inputs to Datalog queries (#1897)
+- Fixed messages from `lsg lsp`, such as why a query could not run, never showing in LazyVim (#1897)
+
+## [0.0.236](https://github.com/codekiln/logseq-gardener/compare/v0.0.235...v0.0.236) - 2026-12-29
+
+- Added linked images drawn at the width Logseq saved after the link, such as `{:height 331, :width 397}`, in kitty and Ghostty (#1882)
+- Added `\+`, `\-` and `\=` to grow, shrink or reset the image under the cursor, and `:Lsg resize`, which write the size as Logseq does when you drag an image's edge (#1882)
+
+## [0.0.235](https://github.com/codekiln/logseq-gardener/compare/v0.0.234...v0.0.235) - 2026-12-29
+
+- Added `gx` on a PDF highlight from an `hls__` page, or on a reference to one, to open the PDF at the highlight's page in your PDF reader (#1885)
+- Added the `pdf_reader` option to name the command that opens a PDF at a page (#1885)
+- Fixed adding the same file to `assets/` twice within one millisecond failing with `File exists`; the second copy now gets the next free name (#1902)
+
+## [0.0.234](https://github.com/codekiln/logseq-gardener/compare/v0.0.233...v0.0.234) - 2026-12-29
+
+- Added `\R` and `:Lsg recent` to pick one of the last 15 pages you opened in a graph, by title, as Logseq's Recent list does (#1872)
+- Added `:block/scheduled`, `:block/deadline`, `:block/tags` and `:block/namespace` to advanced queries, so `gr` and `\jn` list the results of Logseq's "next 7 days' deadline or schedule" example and of `(page-tags ?p #{"book"})`, `(all-page-tags ?p)` and `(namespace ?p "project")` (#1886)
+- Added `\k` and `:Lsg blocks` to search the text of every block in a picker, as Logseq's `mod+k` does: each block shows with your words highlighted and its page and parent blocks, and Enter opens the page at the block (#1877)
+- Fixed the start screen's recent pages showing a journal as `journals/2026_01_02` instead of its date (#1872)
+- Fixed `{{query (page-tags …)}}` reading a page's first `tags::` line where Logseq reads the last (#1886)
+
 ## [0.0.233](https://github.com/codekiln/logseq-gardener/compare/v0.0.232...v0.0.233) - 2026-12-29
 
 - Changed block references in LazyVim to show the block's text in place of `((uuid))`, as Logseq does; the line the cursor is on still shows the id (#1875)

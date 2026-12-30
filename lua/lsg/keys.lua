@@ -32,6 +32,8 @@ M.actions = {
     "Page beside this one",
     "lsg.pageNames",
   },
+  -- Reads the recent files itself, so it needs no server command.
+  recent = { "n", cmd("Lsg recent"), "Recent pages" },
   hierarchy = { "n", cmd("Lsg hierarchy"), "Pages above and under this page", "lsg.namespace" },
   graph = { "n", cmd("Lsg graph"), "Pages linked to and from this page", "lsg.pageGraph" },
   graph_journals = { "n", cmd("Lsg graph journals"), "Linked pages with journals", "lsg.pageGraph" },
@@ -176,6 +178,14 @@ M.actions = {
     "<LeftMouse><cmd>lua require('lsg.link').shift_click()<cr>",
     "Open the Shift-clicked Logseq link in a split",
   },
+  -- Neovim's own `gx`, with a PDF highlight's link opening the PDF at its page.
+  open_link = {
+    "n",
+    function()
+      require("lsg.pdf").gx()
+    end,
+    "Open the link under the cursor (a PDF highlight at its page)",
+  },
   image = { "n", cmd("Lsg image"), "Paste clipboard image", "lsg.assetLink" },
   -- U: Upload an asset, Logseq's name for the command. Types `:Lsg asset ` so the path completes.
   asset = {
@@ -185,6 +195,31 @@ M.actions = {
     end,
     "Upload an asset (any file to assets/)",
     "lsg.addAsset",
+  },
+  -- + - =: the image under the cursor, as Vim's CTRL-W + - = resize windows. A count repeats + and -.
+  image_grow = {
+    "n",
+    function()
+      require("lsg.image").resize("+", vim.v.count1)
+    end,
+    "Grow image",
+    "lsg.resizeImage",
+  },
+  image_shrink = {
+    "n",
+    function()
+      require("lsg.image").resize("-", vim.v.count1)
+    end,
+    "Shrink image",
+    "lsg.resizeImage",
+  },
+  image_reset = {
+    "n",
+    function()
+      require("lsg.image").resize("=")
+    end,
+    "Image at its own size",
+    "lsg.resizeImage",
   },
   -- f: flashcards, as Logseq's own `g f` goes to the flashcards.
   cards = { "n", cmd("Lsg cards"), "Review flashcards", "lsg.cardDecks" },

@@ -30,14 +30,17 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Tutorial/Neovim/L
 		  | List the places that reference a block, with the cursor on the block's first line | `<Space>cc`, c for code lens | Click the count at a block's right |
 		  | Find a page or journal by part of its name | [`<Space>sS`]([[lsg/Keymap/Space-s-Shift-s]]) | Search |
 		  | List this page's blocks as a tree | [`<Space>ss`]([[lsg/Keymap/Space-ss]]) | |
-		  | Open a Markdown link or a URL in your browser | `gx` | Click the link |
-		  | Open the YouTube video of a `{{youtube-timestamp}}` at its time | `gx` | Click the timestamp |
-		  | Open a file in `assets/` that a link or image names | `gx` | Click the link |
+		  | Open a Markdown link or a URL in your browser | [`gx`]([[lsg/Keymap/gx]]) | Click the link |
+		  | Open the YouTube video of a `{{youtube-timestamp}}` at its time | [`gx`]([[lsg/Keymap/gx]]) | Click the timestamp |
+		  | Open a file in `assets/` that a link or image names | [`gx`]([[lsg/Keymap/gx]]) | Click the link |
+		  | Open a PDF highlight, or a reference to one, at its page in the PDF | [`gx`]([[lsg/Keymap/gx]]) | Click the highlight |
 		  | See a linked image in the page | Drawn under the link in a terminal that draws images; `images = false` turns it off | Shown in place of the link |
+		  | Resize a linked image | [`\+`]([[lsg/Keymap/Backslash-Plus]]) and [`\-`]([[lsg/Keymap/Backslash-Minus]]) grow and shrink it, [`\=`]([[lsg/Keymap/Backslash-Equals]]) shows it at its own size | Drag the image's edge |
 		  | Open or create a page by its name | [`\p`]([[lsg/Keymap/Backslash-p]]) | Search, then Create |
 		  | Open or create a page in this page's namespace | [`\P`]([[lsg/Keymap/Backslash-Shift-p]]) | |
 		  | Pick this page's parent or a page under it | [`\h`]([[lsg/Keymap/Backslash-h]]), h for hierarchy | Hierarchy |
 		  | Pick a page this page links to or a page that links to it | [`\g`]([[lsg/Keymap/Backslash-g]]), g for graph, and [`\G`]([[lsg/Keymap/Backslash-Shift-g]]) to add journals | Page graph in the right sidebar |
+		  | Open a page you opened recently, by its title | [`\R`]([[lsg/Keymap/Backslash-Shift-r]]), R for recent | Recent in the left sidebar, and `mod+k` with nothing typed |
 		  | Open a favorite page, or add this page to the favorites or remove it | [`\F`]([[lsg/Keymap/Backslash-Shift-f]]), F for favorites; Enter on the first row adds or removes the page | Favorites in the left sidebar, and `mod+shift+f` |
 		  | Copy this page's full name | [`\yp`]([[lsg/Keymap/Backslash-yp]]), yank page | |
 		  | Copy the full path of this page's file | [`\yf`]([[lsg/Keymap/Backslash-yf]]), yank file | Copy file path, a command with no key |

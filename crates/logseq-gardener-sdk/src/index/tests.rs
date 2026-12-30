@@ -2825,18 +2825,86 @@ fn a_default_query_runs_or_not_and_rules() {
 }
 
 #[test]
+fn a_default_query_reads_scheduled_deadline_tags_and_namespace() {
+    let garden = Garden::new(&[
+        (
+            CONFIG_PATH,
+            r#"{:default-queries {:journals [
+  {:title "Next" :query [:find (pull ?b [*]) :in $ ?start ?next
+     :where (or [?b :block/scheduled ?d] [?b :block/deadline ?d]) [(> ?d ?start)] [(< ?d ?next)]]
+   :inputs [:today :+7d]}
+  {:title "Books" :query [:find (pull ?p [*]) :where (page-tags ?p #{"book"})]}
+  {:title "Hypotheses" :query [:find (pull ?p [*]) :where (namespace ?p "project/hypothesis")]}
+  {:title "Fiction" :query [:find (pull ?p [*]) :where (page-tags ?p #{"fiction"})]}
+  {:title "Novel" :query [:find (pull ?p [*]) :where (page-tags ?p #{"novel"})]}
+  {:title "Journal tags" :query [:find (pull ?p [*]) :where [?t :block/journal? true] [?p :block/tags ?t]]}
+  {:title "Journals" :query [:find (pull ?p [*]) :where [?p :block/journal? true]]}
+]}}"#,
+        ),
+        (
+            "pages/Work.md",
+            "- TODO Write
+  SCHEDULED: <2026-12-30 Wed>
+- TODO Pay
+  DEADLINE: <2027-01-02 Sat>
+  SCHEDULED: <2026-12-20 Sun>
+- TODO Plan
+  SCHEDULED: <2027-02-01 Mon>
+- TODO Undated
+",
+        ),
+        ("pages/Dune.md", "tags:: [[Book]], sci-fi\n\n- Desert\n"),
+        ("pages/Rust.md", "tags:: language\n\n- Safe\n"),
+        (
+            "pages/project___hypothesis___memory.md",
+            "title:: Project/Hypothesis/Memory\n\n- Open\n",
+        ),
+        (
+            "pages/project___other.md",
+            "title:: Project/Other\n\n- Other\n",
+        ),
+        ("pages/Notes.md", "- Idea\n  tags:: book\n"),
+        ("pages/Novel.md", "alias:: Fiction\n\n- Long\n"),
+        ("pages/Emma.md", "tags:: Fiction\n\n- Austen\n"),
+        // One journal written in two date formats, and a comma inside a link.
+        ("journals/2026_12_29.md", "- Today\n"),
+        (
+            "pages/Trip.md",
+            "tags:: [[Dec 29th, 2026]], [[2026-12-29]]\n\n- Pack\n",
+        ),
+    ]);
+    let found = journal_queries(&garden.load(), "2026-12-28");
+    assert_eq!(
+        found,
+        [
+            (
+                "Next".to_owned(),
+                Ok(vec!["TODO Write".to_owned(), "TODO Pay".to_owned()])
+            ),
+            ("Books".to_owned(), Ok(vec!["Dune".to_owned()])),
+            (
+                "Hypotheses".to_owned(),
+                Ok(vec!["Project/Hypothesis/Memory".to_owned()])
+            ),
+            // A tag that names an alias links the alias's own page, as in Logseq's database.
+            ("Fiction".to_owned(), Ok(vec!["Emma".to_owned()])),
+            ("Novel".to_owned(), Ok(vec![])),
+            ("Journal tags".to_owned(), Ok(vec!["Trip".to_owned()])),
+            ("Journals".to_owned(), Ok(vec!["Dec 29th, 2026".to_owned()])),
+        ]
+    );
+}
+
+#[test]
 fn a_default_query_lsg_cannot_run_yet_names_the_form() {
     let garden = Garden::new(&[(
         CONFIG_PATH,
-        r#"{:default-queries {:journals [{:title "Open" :query [:find (pull ?b [*]) :where [?b :block/scheduled ?d]]}]}}"#,
+        r#"{:default-queries {:journals [{:title "Open" :query [:find (pull ?b [*]) :where [?b :block/uuid ?d]]}]}}"#,
     )]);
     let found = journal_queries(&garden.load(), "2026-12-28");
     assert_eq!(
         found,
-        [(
-            "Open".to_owned(),
-            Err("it uses :block/scheduled".to_owned())
-        )]
+        [("Open".to_owned(), Err("it uses :block/uuid".to_owned()))]
     );
 }
 
@@ -3245,4 +3313,334 @@ fn block_search_puts_the_current_page_first_and_keeps_the_limit() {
     let current = format!("pages/{last}.md");
     assert_eq!(pages(Some(&current))[0], (last, true));
     assert_eq!(index.search_blocks("blue", 1, None).len(), 1);
+}
+
+#[test]
+fn a_query_block_counts_its_page_and_lists_its_children() {
+    // Logseq's guide to advanced queries, examples 19 and 18.
+    let notes = "- #+BEGIN_QUERY
+  {:title \"Count\" :inputs [:current-page]
+   :query [:find (count ?b) :in $ ?current-page :where [?p :block/name ?current-page] [?b :block/page ?p]]}
+  #+END_QUERY
+- Parent
+  - #+BEGIN_QUERY
+    {:title \"Children\" :inputs [:current-block]
+     :query [:find (pull ?b [*]) :in $ ?current-block :where [?b :block/parent ?current-block]]}
+    #+END_QUERY
+    - Child one
+    - Child two
+      - Grandchild
+  - Sibling
+- #+BEGIN_QUERY
+  {:title \"Siblings\" :inputs [:parent-block]
+   :query [:find (pull ?b [*]) :in $ ?parent :where [?b :block/parent ?parent]]}
+  #+END_QUERY
+- #+BEGIN_QUERY
+  {:title \"Text\" :query [:find (pull ?b [*]) :where [?b :block/content ?c] [(clojure.string/starts-with? ?c \"Child\")]]
+   :result-transform (fn [result] (map :block/content result))}
+  #+END_QUERY
+";
+    let garden = Garden::new(&[("pages/notes.md", notes)]);
+    let index = garden.load();
+    let mut queries = QueryIndex::default();
+    let path = Path::new("pages/notes.md");
+    let today = JournalDate::new(2026, 12, 29).unwrap();
+    let at = |nth: usize| notes.match_indices("#+BEGIN_QUERY").nth(nth).unwrap().0 + 3;
+    let mut matches = |offset: usize| {
+        index
+            .query_matches(&mut queries, path, offset, today)
+            .unwrap()
+            .unwrap()
+    };
+    // The page holds nine blocks, the query's own block among them.
+    assert_eq!(matches(at(0)), QueryMatches::Values(vec!["9".to_owned()]));
+    let QueryMatches::Blocks(children) = matches(at(1)) else {
+        panic!("the children are blocks");
+    };
+    let lines: Vec<&str> = children
+        .iter()
+        .map(|found| notes[found.range.start..found.range.end].trim())
+        .collect();
+    assert_eq!(lines, ["- Child one", "- Child two"]);
+    // The third query's block is at the top of the page, so its parent is the page, and
+    // the query lists the page's top-level blocks but its own.
+    let QueryMatches::Blocks(siblings) = matches(at(2)) else {
+        panic!("the siblings are blocks");
+    };
+    assert_eq!(siblings.len(), 3);
+    assert_eq!(
+        matches(at(3)),
+        QueryMatches::Values(vec!["Child one".to_owned(), "Child two".to_owned()])
+    );
+
+    let document = index.document(path).unwrap();
+    let views = index.query_views(&mut queries, document, today, 0);
+    let text = |view: &super::query_views::QueryView| -> Vec<String> {
+        view.lines
+            .iter()
+            .map(|line| format!("{}{}", line.prefix, line.text))
+            .collect()
+    };
+    assert_eq!(text(&views[0]), ["┃ Count · 1 result", "┃ • 9"]);
+    assert_eq!(
+        text(&views[3]),
+        ["┃ Text · 2 results", "┃ • Child one", "┃ • Child two"]
+    );
+}
+
+#[test]
+fn a_nested_query_block_lists_its_siblings_and_a_count_over_nothing_shows_no_result() {
+    let notes = "- Parent
+  - #+BEGIN_QUERY
+    {:title \"Siblings\" :inputs [:parent-block]
+     :query [:find (pull ?b [*]) :in $ ?parent :where [?b :block/parent ?parent]]}
+    #+END_QUERY
+  - Sibling
+- #+BEGIN_QUERY
+  {:title \"None\" :query [:find (count ?b) :where [?b :block/marker \"WAITING\"]]}
+  #+END_QUERY
+";
+    let garden = Garden::new(&[("pages/notes.md", notes)]);
+    let index = garden.load();
+    let mut queries = QueryIndex::default();
+    let path = Path::new("pages/notes.md");
+    let today = JournalDate::new(2026, 12, 29).unwrap();
+    let at = |nth: usize| notes.match_indices("#+BEGIN_QUERY").nth(nth).unwrap().0 + 3;
+    let QueryMatches::Blocks(siblings) = index
+        .query_matches(&mut queries, path, at(0), today)
+        .unwrap()
+        .unwrap()
+    else {
+        panic!("the siblings are blocks");
+    };
+    let lines: Vec<&str> = siblings
+        .iter()
+        .map(|found| notes[found.range.start..found.range.end].trim())
+        .collect();
+    assert_eq!(lines, ["- Sibling"]);
+
+    let document = index.document(path).unwrap();
+    let views = index.query_views(&mut queries, document, today, 0);
+    let text: Vec<String> = views[1]
+        .lines
+        .iter()
+        .map(|line| format!("{}{}", line.prefix, line.text))
+        .collect();
+    assert!(
+        text.iter().any(|line| line.contains("No matched result")),
+        "{text:?}"
+    );
+}
+
+#[test]
+fn a_default_query_finds_values_and_has_no_block() {
+    let garden = Garden::new(&[
+        (
+            CONFIG_PATH,
+            r#"{:default-queries {:journals [
+  {:title "Open tasks" :query [:find (count ?b) :where [?b :block/marker "TODO"]]}
+  {:title "None" :query [:find (count ?b) :where [?b :block/marker "WAITING"]]}
+  {:title "Children" :inputs [:current-block] :query [:find (pull ?b [*]) :in $ ?c :where [?b :block/parent ?c]]}
+]}}"#,
+        ),
+        (
+            "pages/Work.md",
+            "- TODO Write\n  - TODO Read\n- DONE Paid\n",
+        ),
+    ]);
+    let found = journal_queries(&garden.load(), "2026-12-28");
+    assert_eq!(
+        found,
+        [
+            ("Open tasks".to_owned(), Ok(vec!["2".to_owned()])),
+            ("None".to_owned(), Ok(vec![])),
+            ("Children".to_owned(), Ok(vec![])),
+        ]
+    );
+}
+
+const HIGHLIGHT_ID: &str = "6a3f6744-5403-429d-ad4a-4391e01224ea";
+
+fn highlight_page(file_path: Option<&str>) -> String {
+    let properties = file_path
+        .map(|path| format!("file:: [paper.pdf]({path})\nfile-path:: {path}\n\n"))
+        .unwrap_or_default();
+    format!(
+        "{properties}- The key sentence\n  ls-type:: annotation\n  hl-page:: 3\n  hl-color:: yellow\n  id:: {HIGHLIGHT_ID}\n- A note\n  hl-page:: 4\n"
+    )
+}
+
+fn pdf_links(garden: &Garden, path: &str) -> Vec<(String, PdfLocation, u32)> {
+    let index = garden.load();
+    let document = index.document(Path::new(path)).unwrap();
+    index
+        .pdf_highlight_links(document)
+        .into_iter()
+        .map(|link| {
+            (
+                link.range.text(document.source()).to_owned(),
+                link.pdf,
+                link.page,
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn a_pdf_highlight_block_links_to_its_page_and_so_does_a_reference_to_it() {
+    let garden = Garden::new(&[
+        (
+            "pages/hls__paper_1700000000000_0.md",
+            &highlight_page(Some("../assets/paper_1700000000000_0.pdf")),
+        ),
+        ("assets/paper_1700000000000_0.pdf", "%PDF"),
+        (
+            "journals/2026_01_02.md",
+            &format!("- see (({HIGHLIGHT_ID}))\n- {{{{embed (({HIGHLIGHT_ID}))}}}}\n"),
+        ),
+    ]);
+    let pdf = PdfLocation::File(garden.0.join("assets/paper_1700000000000_0.pdf"));
+    assert_eq!(
+        pdf_links(&garden, "pages/hls__paper_1700000000000_0.md"),
+        vec![("The key sentence".to_owned(), pdf.clone(), 3)]
+    );
+    assert_eq!(
+        pdf_links(&garden, "journals/2026_01_02.md"),
+        vec![
+            (format!("(({HIGHLIGHT_ID}))"), pdf.clone(), 3),
+            (format!("{{{{embed (({HIGHLIGHT_ID}))}}}}"), pdf, 3),
+        ]
+    );
+}
+
+#[test]
+fn an_hls_page_without_file_path_names_its_pdf_in_assets() {
+    let garden = Garden::new(&[
+        ("pages/hls__paper.md", &highlight_page(None)),
+        ("assets/paper.pdf", "%PDF"),
+    ]);
+    assert_eq!(
+        pdf_links(&garden, "pages/hls__paper.md"),
+        vec![(
+            "The key sentence".to_owned(),
+            PdfLocation::File(garden.0.join("assets/paper.pdf")),
+            3
+        )]
+    );
+}
+
+#[test]
+fn a_highlight_of_a_missing_pdf_has_no_link() {
+    let garden = Garden::new(&[
+        (
+            "pages/hls__gone.md",
+            &highlight_page(Some("../assets/gone.pdf")),
+        ),
+        (
+            "journals/2026_01_02.md",
+            &format!("- see (({HIGHLIGHT_ID}))\n"),
+        ),
+    ]);
+    assert!(pdf_links(&garden, "pages/hls__gone.md").is_empty());
+    assert!(pdf_links(&garden, "journals/2026_01_02.md").is_empty());
+}
+
+#[test]
+fn a_highlight_of_a_web_pdf_links_to_its_url() {
+    let garden = Garden::new(&[(
+        "pages/hls__paper.md",
+        &highlight_page(Some("https://example.com/paper.pdf")),
+    )]);
+    assert_eq!(
+        pdf_links(&garden, "pages/hls__paper.md"),
+        vec![(
+            "The key sentence".to_owned(),
+            PdfLocation::Url("https://example.com/paper.pdf".to_owned()),
+            3
+        )]
+    );
+}
+
+#[test]
+fn a_reference_to_a_block_that_is_no_highlight_has_no_pdf_link() {
+    let garden = Garden::new(&[
+        (
+            "pages/Notes.md",
+            &format!("- plain\n  hl-page:: 3\n  id:: {HIGHLIGHT_ID}\n"),
+        ),
+        (
+            "journals/2026_01_02.md",
+            &format!("- see (({HIGHLIGHT_ID}))\n"),
+        ),
+    ]);
+    assert!(pdf_links(&garden, "pages/Notes.md").is_empty());
+    assert!(pdf_links(&garden, "journals/2026_01_02.md").is_empty());
+}
+
+#[test]
+fn a_highlight_of_a_pdf_outside_the_garden_links_to_that_file() {
+    let outside = std::env::temp_dir().join(format!("lsg-outside-{}", std::process::id()));
+    fs::create_dir_all(&outside).unwrap();
+    let pdf = outside.join("My Paper.pdf");
+    fs::write(&pdf, "%PDF").unwrap();
+    let encoded = pdf.to_string_lossy().replace(' ', "%20");
+    for file_path in [
+        pdf.to_string_lossy().into_owned(),
+        format!("file://{encoded}"),
+    ] {
+        let garden = Garden::new(&[("pages/hls__My_Paper.md", &highlight_page(Some(&file_path)))]);
+        assert_eq!(
+            pdf_links(&garden, "pages/hls__My_Paper.md"),
+            vec![(
+                "The key sentence".to_owned(),
+                PdfLocation::File(pdf.clone()),
+                3
+            )],
+            "file-path:: {file_path}"
+        );
+    }
+    fs::remove_dir_all(outside).unwrap();
+}
+
+/// Logseq's guide to advanced queries sorts slipping and stalled tasks by
+/// `:block/created-at`, and a block's times compare with the inputs in milliseconds.
+#[test]
+fn a_query_reads_block_times_and_millisecond_inputs() {
+    let notes = "- TODO New
+  created-at:: 1798243200000
+- TODO Old
+  created-at:: 1795910400000
+- TODO Plain
+- #+BEGIN_QUERY
+  {:title \"Week\" :inputs [:-7d-ms :right-now-ms]
+   :query [:find (pull ?b [*]) :in $ ?start ?now :where [?b :block/created-at ?t] [(>= ?t ?start)] [(<= ?t ?now)]]}
+  #+END_QUERY
+- #+BEGIN_QUERY
+  {:title \"Oldest first\" :query [:find (pull ?b [*]) :where [?b :block/marker \"TODO\"]]
+   :result-transform (fn [result] (sort-by (fn [h] (get h :block/created-at)) result))}
+  #+END_QUERY
+";
+    let garden = Garden::new(&[("pages/notes.md", notes)]);
+    let index = garden.load();
+    let mut queries = QueryIndex::with_clock(std::sync::Arc::new(crate::query_clock::FixedClock {
+        now: 1798545600000,
+        utc_offset: 0,
+    }));
+    let path = Path::new("pages/notes.md");
+    let today = JournalDate::new(2026, 12, 29).unwrap();
+    let at = |nth: usize| notes.match_indices("#+BEGIN_QUERY").nth(nth).unwrap().0 + 3;
+    let mut lines = |offset: usize| {
+        let Some(Ok(QueryMatches::Blocks(found))) =
+            index.query_matches(&mut queries, path, offset, today)
+        else {
+            panic!("the query finds blocks");
+        };
+        found
+            .iter()
+            .map(|found| notes[found.range.start..found.range.end].trim().to_owned())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(lines(at(0)), ["- TODO New"]);
+    // Logseq's `sort-by` puts a block with no time, whose key is nil, first.
+    assert_eq!(lines(at(1)), ["- TODO Plain", "- TODO Old", "- TODO New"]);
 }

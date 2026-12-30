@@ -88,7 +88,8 @@ fn a_graphs_own_queries_run_over_blocks_and_one_it_cant_run_says_so() {
  :default-queries
  {:journals [{:title "Waiting" :query (task WAITING)}
              {:title "Doing" :query [:find (pull ?b [*]) :where [?b :block/marker "DOING"]]}
-             {:title "Open" :query [:find (pull ?b [*]) :where [?b :block/scheduled ?d]]}]}}
+             {:title "Open" :query [:find (pull ?b [*]) :where [?b :block/uuid ?d]]}
+             {:title "Doing count" :query [:find (count ?b) :where [?b :block/marker "DOING"]]}]}}
 "#,
     );
     garden.write(TODAY, "- WAITING Reply\n- NOW Draft\n- DOING Review\n");
@@ -99,8 +100,10 @@ fn a_graphs_own_queries_run_over_blocks_and_one_it_cant_run_says_so() {
     assert_eq!(answer[1]["text"], "Doing: DOING Review");
     assert_eq!(
         answer[2],
-        json!({"text": "Open: lsg can't run this query yet: it uses :block/scheduled"})
+        json!({"text": "Open: lsg can't run this query yet: it uses :block/uuid"})
     );
-    assert_eq!(answer.as_array().unwrap().len(), 3);
+    // A value has no file, so its item has only a text.
+    assert_eq!(answer[3], json!({"text": "Doing count: 1"}));
+    assert_eq!(answer.as_array().unwrap().len(), 4);
     assert_eq!(client.shutdown().code(), Some(0));
 }

@@ -9,6 +9,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use super::{GardenIndex, IndexedDocument, PageId, Reference, SourceRange};
 use crate::garden::GardenDocument;
@@ -17,6 +18,7 @@ use crate::query::{
     AdvancedBody, AdvancedQuery, EvaluateOptions, QueryError, QueryGraph, QueryResults, QueryTitle,
     SimpleQuery, parse_advanced, parse_simple, seed,
 };
+use crate::query_clock::{LocalClock, UtcClock};
 use crate::references::{Contribution, PageEntry, ReferenceIndex};
 
 /// A `{{query …}}` macro in a document.
@@ -103,6 +105,9 @@ pub enum QueryMatches {
     Blocks(Vec<Reference>),
     /// The start of each matching page's file. A page without a file has no place.
     Pages(Vec<Reference>),
+    /// The text of each value a Datalog query finds, such as a count or a page's name, which
+    /// has no place.
+    Values(Vec<String>),
 }
 
 /// The end of the macro that opens at `start`, after its closing braces, counting the
@@ -216,9 +221,24 @@ pub struct QueryIndex {
     names: BTreeMap<PathBuf, (Option<String>, Vec<String>)>,
     /// The documents that changed since the last query.
     changed: BTreeSet<PathBuf>,
+    /// The clock for a Datalog query's inputs in milliseconds; [`UtcClock`] when unset.
+    clock: Option<Arc<dyn LocalClock>>,
 }
 
 impl QueryIndex {
+    /// A query index whose Datalog queries read the time from `clock`.
+    pub fn with_clock(clock: Arc<dyn LocalClock>) -> Self {
+        Self {
+            clock: Some(clock),
+            ..Self::default()
+        }
+    }
+
+    /// The clock for a Datalog query's inputs in milliseconds.
+    pub(super) fn clock(&self) -> Arc<dyn LocalClock> {
+        self.clock.clone().unwrap_or_else(|| Arc::new(UtcClock))
+    }
+
     /// Read one document again before the next query.
     pub fn changed(&mut self, path: &Path) {
         self.changed.insert(path.to_path_buf());

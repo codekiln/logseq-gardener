@@ -53,6 +53,11 @@ is the local leader.
 :Lsg page [name]
 	Open or create a page by its name.
 
+                                                                 *:Lsg-recent*
+:Lsg recent
+	Pick one of the last 15 pages you opened in the graph, by title,
+	newest first, as Logseq's Recent list shows them.
+
                                                               *:Lsg-hierarchy*
 :Lsg hierarchy
 	Pick a page under this page.
@@ -156,6 +161,12 @@ is the local leader.
                                                                   *:Lsg-asset*
 :Lsg asset <path>
 	Copy any file into `assets/` and link it after the cursor.
+
+                                                                 *:Lsg-resize*
+:Lsg resize +, :Lsg resize -, :Lsg resize =, :Lsg resize 400
+	Make the image under the cursor a quarter wider, or narrower by the
+	same step, show it at its own size, or make it 400 pixels wide, and
+	write the size after the link as Logseq does.
 
                                                                   *:Lsg-cards*
 :Lsg cards [deck]
@@ -334,6 +345,24 @@ https://codekiln.github.io/logseq-gardener/lsg/Keymap/
 	Remember it: previous reference.
 	Name in |lsg-option-keys|: `link_previous`.
 
+                                                *lsg-\+* *lsg-keys.image_grow*
+\+
+	Makes the image under the cursor, or the first image on the line, a
+	quarter wider, and writes its size after the link as Logseq does when
+	you drag the image's edge, such as `{:height 250, :width 500}`. A
+	count repeats it. `:Lsg resize +` does the same.
+	Remember it: + grows, as Vim's `Ctrl-w +` makes a window taller.
+	Name in |lsg-option-keys|: `image_grow`.
+
+                                              *lsg-\-* *lsg-keys.image_shrink*
+\-
+	Makes the image under the cursor, or the first image on the line,
+	narrower by the same step, so it undoes `\+`, and writes its size
+	after the link as Logseq does. A count repeats it. `:Lsg resize -`
+	does the same.
+	Remember it: - shrinks, as Vim's `Ctrl-w -` makes a window shorter.
+	Name in |lsg-option-keys|: `image_shrink`.
+
                                                     *lsg-\/* *lsg-keys.search*
 \/
 	Searches the text of the page you're on and of every page under it in
@@ -343,6 +372,14 @@ https://codekiln.github.io/logseq-gardener/lsg/Keymap/
 	Remember it: `/` starts a search in Vim, and `/` joins the parts of a
 	namespaced name.
 	Name in |lsg-option-keys|: `search`.
+
+                                               *lsg-\=* *lsg-keys.image_reset*
+\=
+	Takes the saved size away from the image under the cursor, so it shows
+	at its own size again. `:Lsg resize =` does the same.
+	Remember it: = sets it back, as Vim's `Ctrl-w =` makes the windows
+	equal.
+	Name in |lsg-option-keys|: `image_reset`.
 
                                                 *lsg-\a* *lsg-keys.priority_a*
 \a
@@ -470,9 +507,12 @@ https://codekiln.github.io/logseq-gardener/lsg/Keymap/
 	`NOW`, `LATER` or `TODO` on the journals of the six days after today.
 	Each query runs as it does in a `#+BEGIN_QUERY` block, so you can
 	change NOW and NEXT or add a Datalog query of your own over blocks or
-	pages, with `or`, `not` and rules such as `(task ?b #{"TODO"})`. A
-	Datalog query that reads an attribute `lsg` doesn't read yet, such as
-	`:block/scheduled`, shows one line that says `lsg` can't run it yet.
+	pages, with `or`, `not`, rules such as `(task ?b #{"TODO"})` and a
+	task's `:block/scheduled` or `:block/deadline` date, and a block's
+	`:block/created-at`, compared with inputs such as `:-1w-ms`. A query
+	that finds values, such as `:find (count ?b)`, gives one line for each
+	value. A Datalog query with a form `lsg` doesn't run yet, such as
+	`:block/uuid`, shows one line that says `lsg` can't run it yet.
 	`:Lsg now` does the same.
 	Remember it: journal NOW and NEXT, beside `\js` for the scheduled
 	list.
@@ -623,6 +663,20 @@ https://codekiln.github.io/logseq-gardener/lsg/Keymap/
 	Logseq writes it. `:Lsg query table` does the same.
 	Remember it: query table.
 	Name in |lsg-option-keys|: `query_table`.
+
+                                                    *lsg-\R* *lsg-keys.recent*
+\R
+	Lists the last 15 pages you opened in this graph, by title, newest
+	first, as Logseq's Recent list in the left sidebar shows them, and
+	opens the one you pick. A namespace page shows its full name, such as
+	`Fruit/Apple`, not its file name `Fruit___Apple.md`. The list starts
+	with the pages of this Neovim session and goes on with the files
+	Neovim remembers from earlier ones. `:Lsg recent` does the same, and
+	the numbered recent pages on LazyVim's start screen come from the same
+	list.
+	Remember it: Recent. Lower-case `\r` starts the keys that replace a
+	block reference, such as `\rt`.
+	Name in |lsg-option-keys|: `recent`.
 
                                             *lsg-\re* *lsg-keys.replace_embed*
 \re
@@ -782,6 +836,16 @@ ar
 	Remember it: around reference; Logseq calls a link a reference.
 	Name in |lsg-option-keys|: `link_around`.
 
+                                                 *lsg-gx* *lsg-keys.open_link*
+gx
+	Opens the link under the cursor: a URL in your browser, a file in
+	`assets/` in the program your system uses for it, and a PDF highlight
+	from an `hls__` page, or a reference to one, in your PDF reader at the
+	highlight's page.
+	Remember it: go external: the link opens outside Neovim. Neovim gives
+	`gx` no mnemonic of its own.
+	Name in |lsg-option-keys|: `open_link`.
+
                                               *lsg-iO* *lsg-keys.block_inside*
 iO
 	A text object for the block under the cursor without its children:
@@ -883,8 +947,8 @@ zR
 4. OPTIONS                                                       *lsg-options*
 
 Pass options to `require("lsg").setup()`, or in `opts` of the plugin's
-lazy.nvim spec. Each option is on by default, except `cmd`, and an
-option set to `false` stays off.
+lazy.nvim spec. Each option is on by default, except `cmd` and
+`pdf_reader`, and an option set to `false` stays off.
 
                                                        *lsg-option-block_gaps*
 block_gaps
@@ -1021,6 +1085,17 @@ paste_link
 	it pastes a URL over selected text, and `{{video url}}` or
 	`{{twitter url}}` when it pastes a video or tweet URL with nothing
 	selected, as `p` does in a graph.
+
+                                                       *lsg-option-pdf_reader*
+pdf_reader
+	The command that opens a PDF at a page when you press `gx` on a PDF
+	highlight, as a list in which `{file}` becomes the PDF's path and
+	`{page}` the page, such as `{ "zathura", "--page={page}", "{file}" }`.
+	Unset by default, so on Linux the plugin runs the reader your desktop
+	uses for PDFs with its own page flag, when it is Papers, Evince,
+	zathura, Okular, sioyek, Firefox, Chromium or Google Chrome. Any other
+	reader opens the PDF at its first page, and a notice says which page
+	the highlight is on.
 
                                                      *lsg-option-picker_names*
 picker_names

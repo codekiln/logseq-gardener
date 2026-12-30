@@ -29,6 +29,9 @@ M.defaults = {
     journal_previous = "[j",
     page = "<localleader>p",
     page_beside = "<localleader>P",
+    -- R for recent: the last 15 pages opened, by title, newest first, as Logseq's Recent list in
+    -- the left sidebar shows them. Lowercase r starts the replace keys.
+    recent = "<localleader>R",
     hierarchy = "<localleader>h",
     -- g for graph, as Logseq's `g g` opens the graph view: the pages linked to and from this
     -- page, as the right sidebar's Page graph draws them. G, the larger graph, adds journals.
@@ -125,7 +128,13 @@ M.defaults = {
     -- [ for the brackets: the `[[` and `]]` around page links, as Logseq's `mod+c mod+b` does.
     toggle_brackets = "<leader>u[",
     image = "<localleader>i",
+    -- Neovim's own `gx`, which also opens a PDF highlight's PDF at the highlight's page.
+    open_link = "gx",
     asset = "<localleader>U",
+    -- + - =: grow, shrink or reset the image under the cursor, as `<C-w>+ - =` resize windows.
+    image_grow = "<localleader>+",
+    image_shrink = "<localleader>-",
+    image_reset = "<localleader>=",
     cards = "<localleader>f",
     -- v: view the page in a browser.
     preview = "<localleader>v",
@@ -173,6 +182,11 @@ M.defaults = {
   -- the image in place of the link. snacks.nvim's image module draws it, in a terminal that draws
   -- images, such as kitty, Ghostty, WezTerm or tmux with passthrough. Elsewhere the link stays text.
   images = true,
+  -- The command that opens a PDF at a page for `gx` on a PDF highlight, such as
+  -- `{ "zathura", "--page={page}", "{file}" }`. Unset, the plugin runs the system's PDF reader with
+  -- its page flag when it knows the reader, such as Papers, Evince, zathura, Okular or sioyek.
+  ---@type string[]?
+  pdf_reader = nil,
   -- Draw Logseq's highlighted text in the colours Logseq uses.
   highlight = true,
   -- Draw a line through the first line of a DONE, CANCELED or CANCELLED block, as Logseq does.
@@ -237,6 +251,7 @@ function M.setup(opts)
   require("lsg.toggle").register()
   require("lsg.winbar").setup()
   require("lsg.dashboard").setup()
+  require("lsg.recent").setup()
   if M.config.paste_link then
     require("lsg.link").wrap_paste(function(buf)
       return #vim.lsp.get_clients({ name = require("lsg.server").name, bufnr = buf }) > 0
