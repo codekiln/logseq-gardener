@@ -332,7 +332,7 @@ local function check_selected_block_shown_in_full()
       end
     end
     check(shown:find(ending, 1, true) ~= nil,
-      ("the documentation window shows the whole selected block, which ends %q: %s"):format(ending, vim.inspect(shown:sub(1, 160))))
+      ("the documentation window shows the whole selected block, which ends %q: %s"):format(ending, vim.inspect(vim.fn.strcharpart(shown, 0, 160))))
   end
   press("<Esc>")
   vim.api.nvim_buf_set_lines(journal, line - 1, line, false, {})
