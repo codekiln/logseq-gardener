@@ -71,7 +71,7 @@ pub struct RefBlock<K> {
 }
 
 /// A set of pages kept as a sorted list. Most blocks name a page or two, and a `BTreeSet`
-/// allocates room for eleven, so the index keeps each block's pages in one of these.
+/// allocates room for many more, so the index keeps each block's pages in one of these.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PageSet<K>(Box<[K]>);
 
