@@ -78,3 +78,10 @@ Each entry records what an agent ran into while building or trying `lsg`, newest
 - **Cause:** The task runs the script with `-c`, then `-c "qa!"`, so Neovim quits as soon as the script returns, before the main loop reads any typed key. By hand, `nvim` was mise's shim, and the shim read the garden copy's own `mise.toml` and refused it.
 - **Paved way:** For a check of a single reply, use `--lua` and `request_sync`, as the lesson above says. For typed keys and a completion menu, add the steps to a check that `mise run nvim:lazyvim-check` runs, such as `tests/nvim/block_completion.lua`, where the script ends Neovim itself. When a step has to run on a garden copy, start Neovim from `.try/gardens/<garden>` with the `XDG_*` folders of `.try/lazyvim-check`, `target/release` first on PATH, and the path that `mise which nvim` prints in place of the shim.
 - **Link:** [Issue #1277 · A (( menu in LazyVim can leave ((id)) with an id no block holds after `<C-n>` presses](https://github.com/codekiln/logseq-gardener/issues/1277)
+
+## 2026-12-30 A task run in a worktree ran the main checkout's older copy
+
+- **Symptom:** After main moved a browser check from `scripts/` into `.mise/tasks/search/browser-test.py`, `mise run search:browser-test` in a worktree failed with a bug the worktree had already fixed. The task's first line named a path in the main checkout, not in `.worktrees/`.
+- **Cause:** mise reads `.mise/tasks/` in every folder above the worktree, so it also loads the main checkout's tasks. The main checkout still had the old `search/browser-test`, and its name won over the worktree's `browser-test.py`.
+- **Paved way:** Check that the path on the first line a task prints is inside your worktree. When it isn't, run the worktree's task by its full name, such as `mise run search:browser-test.py`, and list the copies with `mise tasks ls | grep <name>`.
+- **Link:** [Issue #2014 · A mise task run in a worktree can run the main checkout's copy of the task](https://github.com/codekiln/logseq-gardener/issues/2014)
