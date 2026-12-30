@@ -9,9 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.254](https://github.com/codekiln/logseq-gardener/compare/v0.0.253...v0.0.254) - 2026-12-30
 
-### Fixed
-
-- *(publish)* render a query in a linked reference (#2017)
+- Fixed `lsg publish` showing `{{query}}` and `#+BEGIN_QUERY` as literal text, with a warning, when the query's block appears in a page's linked or unlinked references (#2017)
 
 ## [0.0.253](https://github.com/codekiln/logseq-gardener/compare/v0.0.252...v0.0.253) - 2026-12-30
 
