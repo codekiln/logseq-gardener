@@ -13,6 +13,7 @@ report="$("${CARGO_TARGET_DIR:-target}/release/lsg" publish --graph logseq-garde
   --filename-format triple-lowbar --include lsg --include Diataxis --include-tag lsg/Example \
   --include Cargo --include Git --include GitHub --include Logseq --include mise --include Neovim --include Obsidian \
   --include IDE --include LSP --include Markdown \
+  --include OpenSpec --include RuleSync \
   --homepage lsg --journals --search --readable-urls --redirect-old-urls --format json)"
 printf '%s\n' "$report"
 count="$(printf '%s' "$report" | python3 -c 'import json, sys; print(json.load(sys.stdin)["diagnostic_count"])')"
