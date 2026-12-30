@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.244](https://github.com/codekiln/logseq-gardener/compare/v0.0.243...v0.0.244) - 2026-12-30
+
+### Performance
+
+- *(lsp)* the first keystroke in a new page is fast (#1213) (#1949)
+
 ## [0.0.242](https://github.com/codekiln/logseq-gardener/compare/v0.0.241...v0.0.242) - 2026-12-30
 
 ### Added
