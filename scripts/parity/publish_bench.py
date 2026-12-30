@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Time `lsg publish` on representative gardens and check the result against recorded rows.
+"""Time `lsg publish` on representative gardens and check it against a released lsg on the same machine.
 
 Each corpus is published once cold and then `--runs` times warm, with `--journals`, `--search`,
 `--timings` and every top-level namespace included. The first build is the cold one: it runs
@@ -57,7 +57,7 @@ RELEASE_URL = 'https://github.com/codekiln/logseq-gardener/releases/download/v{v
 
 
 def cpu_model():
-    """The processor's model name, which decides which recorded rows are comparable."""
+    """The processor's model name, which a row records."""
     if sys.platform == 'darwin':
         result = subprocess.run(['sysctl', '-n', 'machdep.cpu.brand_string'], capture_output=True, text=True)
         return result.stdout.strip() or platform.machine()
@@ -138,7 +138,7 @@ def run(command):
 
 def measure(lsg, garden, runs, temp, extra=(), reference=None):
     """Publish once cold and `runs` times warm. With a `reference` binary, also publish with it
-    after each warm build, after one build of its own to warm it, so the two alternate."""
+    once after the cold build to warm it, and then after each warm build, so the two alternate."""
     roots, _ = build.roots(Path(garden) / 'pages')
     selection = [option for root in roots for option in ('--include', root)] + list(extra)
     builds, reference_s = [], []
@@ -146,9 +146,6 @@ def measure(lsg, garden, runs, temp, extra=(), reference=None):
     def publish(binary, output):
         return run([binary, '--format', 'json', 'publish', '--graph', str(garden),
                     '--output', str(output), *OPTIONS, *selection])
-    if reference:
-        publish(reference, Path(temp) / 'site-reference')
-        shutil.rmtree(Path(temp) / 'site-reference')
     for attempt in range(runs + 1):
         output = Path(temp) / f'site-{attempt}'
         seconds, peak, report = publish(lsg, output)
@@ -158,8 +155,11 @@ def measure(lsg, garden, runs, temp, extra=(), reference=None):
             parts = site_parts(output)
             shards = [gzip for _, gzip in size_budgets.search_index_sizes(output)['shards']]
         shutil.rmtree(output)
-        if reference and attempt > 0:
-            reference_s.append(publish(reference, output)[0])
+        if reference:
+            # After the cold build, the reference's first build only warms it.
+            seconds = publish(reference, output)[0]
+            if attempt > 0:
+                reference_s.append(seconds)
             shutil.rmtree(output)
     cold, warm = builds[0], builds[1:]
     fastest = min(warm, key=lambda b: b['seconds'])
@@ -190,11 +190,6 @@ def corpus_row(name, garden, digest_or_commit):
     if name == 'gitpa-sized':
         corpus['generator_version'] = sample_garden.VERSION
     return corpus
-
-
-def comparable(row, corpus):
-    key = 'digest' if 'digest' in corpus else 'commit'
-    return row['corpus']['name'] == corpus['name'] and row['corpus'].get(key) == corpus[key]
 
 
 def reference_lsg(version):

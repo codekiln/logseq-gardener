@@ -634,7 +634,8 @@ def check_speed(browser, base, results, limit_ms, rounds=15):
         return speed.interleaved({'without': without, 'with': with_worker}, rounds, navigate)
 
     def overhead(times):
-        return statistics.median(times['with']) - statistics.median(times['without'])
+        # Rounded as results records it, so the budget check in main agrees with the judge.
+        return round(statistics.median(times['with']) - statistics.median(times['without']), 1)
 
     def judge(times):
         over = overhead(times)
@@ -642,7 +643,7 @@ def check_speed(browser, base, results, limit_ms, rounds=15):
     # Standard output holds only the JSON line of results.
     times, _ = speed.confirm(measure, judge, log=lambda line: print(line, file=sys.stderr))
     assert with_worker.evaluate('navigator.serviceWorker.controller !== null')
-    results['nav_overhead_ms'] = round(overhead(times), 1)
+    results['nav_overhead_ms'] = overhead(times)
     results['nav_median_ms'] = {key: round(statistics.median(values), 1) for key, values in times.items()}
 
     def heap(page):

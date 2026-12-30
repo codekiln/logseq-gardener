@@ -1,7 +1,8 @@
 """The one way every time budget that CI checks stays reliable on shared runners.
 
 GitHub's runners vary in speed from one job to the next by more than a slowdown worth catching:
-the same build of the same commit took 5.18 s on one runner and 6.21 s on another (issue #1914).
+the warm Gitpa-sized build of two pull requests a day apart took 5.18 s and 6.21 s on runners with
+the same processor model (issue #1914).
 So a time budget follows two rules, and the checks that CI runs use this module for both:
 
 1. **Compare on the same runner.** Time what is checked against a reference on the same runner, in

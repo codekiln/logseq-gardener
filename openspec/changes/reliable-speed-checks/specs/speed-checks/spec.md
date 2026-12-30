@@ -14,7 +14,7 @@ A time budget that CI checks and that has a reference SHALL time what it checks 
 
 ### Requirement: Measure a time budget's miss again before failing
 
-When a measurement of a time budget that CI checks is over budget, the check SHALL take a second measurement from scratch and SHALL fail only for the budgets that the second measurement is also over. The check SHALL judge the second measurement on its own, without the first measurement's samples. A check of several variants MAY measure again only the variants that missed and the builds they compare with. The log SHALL show both measurements' results. `scripts/parity/speed.py` SHALL provide this as `confirm`, and the `publication-speed`, `build-plugins`, `offline-browser` and `lsp-replay` jobs SHALL use it for every time budget they check.
+When a measurement of a time budget that CI checks is over budget, the check SHALL take a second measurement from scratch and SHALL fail only for the budgets that the second measurement is also over. The check SHALL judge the second measurement on its own, without the first measurement's samples. A check of several variants MAY measure again only the variants that missed and the builds they compare with. The log SHALL show the first measurement's misses and whether the second measurement was over budget too, and the check's report SHALL show the second measurement's result. `scripts/parity/speed.py` SHALL provide this as `confirm`, and the `publication-speed`, `build-plugins`, `offline-browser` and `lsp-replay` jobs SHALL use it for every time budget they check.
 
 #### Scenario: A random miss
 - **WHEN** the first measurement is over budget and the second is within it

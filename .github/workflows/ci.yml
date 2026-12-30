@@ -114,7 +114,7 @@ jobs:
     if: needs.changes.outputs.benchmarks == 'true'
     runs-on: ubuntu-latest
     env:
-      # The commit the recorded encode garden rows used; change both together.
+      # A fixed commit, so the measurements change only when lsg changes.
       ENCODE_GARDEN_COMMIT: 5095bdf6e569607d806ef89b8be8e5c5e69853fd
     steps:
       - uses: actions/checkout@v4
