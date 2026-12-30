@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.261](https://github.com/codekiln/logseq-gardener/compare/v0.0.260...v0.0.261) - 2026-12-30
+
+### Fixed
+
+- *(release)* stop the release when a release check fails (#2054)
+
 ## [0.0.260](https://github.com/codekiln/logseq-gardener/compare/v0.0.259...v0.0.260) - 2026-12-30
 
 - Fixed `lsg publish` showing a `{{query}}` or `#+BEGIN_QUERY` inside an embedded block or page as literal text, with a warning. The embed now shows the query's results, as Logseq does. (#2036)
