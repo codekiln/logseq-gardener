@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.250](https://github.com/codekiln/logseq-gardener/compare/v0.0.249...v0.0.250) - 2026-12-30
+
+- Fixed `:Lsg tutorial` from a lesson opening the next lesson in your page's window when Neovim's data folder is reached through a symbolic link, as on macOS (#1997)
+
 ## [0.0.249](https://github.com/codekiln/logseq-gardener/compare/v0.0.248...v0.0.249) - 2026-12-30
 
 - Changed every keymap description the Neovim plugin sets to start with `Logseq`, so typing `logseq` in `<Space>sk` lists all of logseq-gardener's keymaps and nothing else (#1991)
