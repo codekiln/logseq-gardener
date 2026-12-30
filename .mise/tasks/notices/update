@@ -2,4 +2,4 @@
 #MISE description="Refresh dependency inventory and combined license texts"
 #USAGE flag "-h --help" help="Show task help"
 set -euo pipefail
-python3 scripts/notices.py
+python3 .mise/tasks/notices/notices.py

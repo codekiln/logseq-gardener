@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.252](https://github.com/codekiln/logseq-gardener/compare/v0.0.251...v0.0.252) - 2026-12-30
+
+### Added
+
+- *(publish)* redirect each alias URL to its page with readable URLs (#2007)
+
+## [0.0.251](https://github.com/codekiln/logseq-gardener/compare/v0.0.250...v0.0.251) - 2026-12-30
+
+### Fixed
+
+- *(publish)* render a {{cards}} deck in a linked reference (#1994)
+
 ## [0.0.249](https://github.com/codekiln/logseq-gardener/compare/v0.0.248...v0.0.249) - 2026-12-30
 
 ### Performance

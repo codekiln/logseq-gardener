@@ -105,7 +105,7 @@ Each first-party plugin with a module SHALL use `on-demand` activation and add a
 
 ### Requirement: Budget rows for every first-party plugin
 
-`scripts/parity/budgets.toml` SHALL hold a `[plugins.<id>]` table for every first-party plugin with `script_styles_gzip_kb`, `page_growth_gzip_kb`, `phone_heap_growth_mb` and `build_ms_per_page`. A test SHALL fail when a shipped plugin has no table or a table lacks a key. `parity:budgets` and `parity:build-bench` SHALL check the rows they measure in CI.
+`docs/parity/budgets.toml` SHALL hold a `[plugins.<id>]` table for every first-party plugin with `script_styles_gzip_kb`, `page_growth_gzip_kb`, `phone_heap_growth_mb` and `build_ms_per_page`. A test SHALL fail when a shipped plugin has no table or a table lacks a key. `parity:budgets` and `parity:build-bench` SHALL check the rows they measure in CI.
 
 #### Scenario: Plugin without a table
 

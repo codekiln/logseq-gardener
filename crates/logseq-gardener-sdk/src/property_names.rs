@@ -232,7 +232,7 @@ mod tests {
 
     /// Names and whether Logseq keeps them, from `valid-property-name?` run with
     /// nbb-logseq on Logseq's graph parser at the revision in
-    /// `scripts/logseq-parser/source.json`.
+    /// `.mise/tasks/parser/logseq-parser/source.json`.
     const LOGSEQ: &[(&str, bool)] = &[
         ("status", true),
         ("`status", false),
