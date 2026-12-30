@@ -2087,8 +2087,8 @@ The queries are about blocks and the pages a query matches, not about which page
 
 #### Scenario: A query lsg can't run yet
 
-- **WHEN** the config's `:default-queries` holds a map titled `Open` whose `:query` reads `:block/created-at`
-- **THEN** the index answers with a query titled `Open` whose outcome is a reason that names `:block/created-at`
+- **WHEN** the config's `:default-queries` holds a map titled `Open` whose `:query` reads `:block/uuid`
+- **THEN** the index answers with a query titled `Open` whose outcome is a reason that names `:block/uuid`
 
 #### Scenario: A default query with not
 
