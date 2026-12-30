@@ -104,13 +104,26 @@ pub fn page_alias_spellings(document: &GardenDocument, title: &str) -> Vec<Strin
 
 /// The names of the leading `alias` value as written, in written order.
 pub(crate) fn alias_names(document: &GardenDocument) -> Vec<String> {
+    leading_names(document, "alias")
+}
+
+/// The names of the leading `tags` value as written, in written order: the page's tags, as
+/// Logseq reads them. A `tags::` on a later block tags that block, not the page.
+pub(crate) fn tag_names(document: &GardenDocument) -> Vec<String> {
+    leading_names(document, "tags")
+}
+
+/// The names of the last `key` property of the page's first block, read as Logseq reads an
+/// `alias::` or `tags::` value. A value with no names, such as a quoted one, is one literal
+/// name.
+fn leading_names(document: &GardenDocument, key: &str) -> Vec<String> {
     let Some(Block::Properties { props, .. }) = document.parsed.blocks.first() else {
         return Vec::new();
     };
     let Some(property) = props
         .iter()
         .rev()
-        .find(|property| property.0.eq_ignore_ascii_case("alias"))
+        .find(|property| property.0.eq_ignore_ascii_case(key))
     else {
         return Vec::new();
     };
