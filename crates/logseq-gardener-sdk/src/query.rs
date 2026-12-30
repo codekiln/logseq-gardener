@@ -916,6 +916,95 @@ fn hiccup_text(form: &Edn, text: &mut String) {
     }
 }
 
+/// A `#+BEGIN_QUERY` map's `:query` as ClojureScript's `str` prints it, which Logseq
+/// 0.10.15 shows for the map inside a simple query's results: a string's own text, the
+/// form with its whitespace and commas collapsed, or `null` when the map has no `:query`.
+/// `None` when the text is not one EDN map, which Logseq shows as an invalid query.
+pub fn advanced_query_text(text: &str) -> Option<String> {
+    let mut reader = EdnReader {
+        text: text.as_bytes(),
+        pos: 0,
+    };
+    let Ok(Some((Edn::Map(_), _, _))) = reader.form(0) else {
+        return None;
+    };
+    if !matches!(reader.form(0), Ok(None)) {
+        return None;
+    }
+    let mut reader = EdnReader {
+        text: text.as_bytes(),
+        pos: 0,
+    };
+    reader.skip();
+    reader.pos += 1;
+    loop {
+        reader.skip();
+        if reader.text.get(reader.pos) == Some(&b'}') || reader.pos >= text.len() {
+            return Some("null".to_owned());
+        }
+        let Ok(Some((key, _, _))) = reader.form(1) else {
+            return Some("null".to_owned());
+        };
+        let Ok(Some((value, start, end))) = reader.form(1) else {
+            return Some("null".to_owned());
+        };
+        if matches!(&key, Edn::Keyword(name) if name == "query") {
+            return Some(match value {
+                Edn::Str(text) => text,
+                _ => printed_form(&text[start..end]),
+            });
+        }
+    }
+}
+
+/// An EDN form's text with runs of whitespace, commas and comments outside strings
+/// collapsed to one space, and no space just inside brackets.
+fn printed_form(text: &str) -> String {
+    let mut out = String::new();
+    let mut chars = text.chars();
+    let mut gap = false;
+    while let Some(c) = chars.next() {
+        match c {
+            '"' => {
+                if gap && !out.ends_with(['[', '(', '{']) {
+                    out.push(' ');
+                }
+                gap = false;
+                out.push(c);
+                while let Some(c) = chars.next() {
+                    out.push(c);
+                    match c {
+                        '\\' => out.extend(chars.next()),
+                        '"' => break,
+                        _ => {}
+                    }
+                }
+            }
+            ';' => {
+                gap = true;
+                for c in chars.by_ref() {
+                    if c == '\n' {
+                        break;
+                    }
+                }
+            }
+            c if c.is_whitespace() || c == ',' => gap = true,
+            c => {
+                if gap
+                    && !out.is_empty()
+                    && !out.ends_with(['[', '(', '{'])
+                    && !matches!(c, ']' | ')' | '}')
+                {
+                    out.push(' ');
+                }
+                gap = false;
+                out.push(c);
+            }
+        }
+    }
+    out
+}
+
 /// Read a `#+BEGIN_QUERY` map. A `:query` vector holding `:find` is Datalog; any other
 /// `:query`, a string or a form, is the simple language.
 pub fn parse_advanced(

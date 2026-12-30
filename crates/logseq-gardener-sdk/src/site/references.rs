@@ -66,6 +66,7 @@ pub(super) struct Sections {
 }
 
 /// Everything a page's sections need to render.
+#[derive(Clone, Copy)]
 pub(super) struct Context<'r, 'a> {
     pub config: &'r ReferenceConfig,
     pub names: &'r PageNameIndex<String>,
@@ -73,10 +74,13 @@ pub(super) struct Context<'r, 'a> {
     pub documents: &'r BTreeMap<String, EmbedPage<'a>>,
     /// Renders the query boxes and `{{cards}}` decks in copied blocks, as Logseq 0.10.15
     /// shows them wherever their block appears. `None` keeps their literal text, which a
-    /// card's own copy needs so that a deck cannot render inside one of its cards, and
-    /// which query results use.
+    /// card's own copy needs so that a deck cannot render inside one of its cards.
     pub boxes: Option<&'r dyn render::QueryBoxes>,
+    /// Set for the blocks of a query's results, where a query shows as a code line.
+    pub results: Option<render::OuterQuery>,
 }
+
+type CopyKey = (BlockId, i64, bool, Option<render::OuterQuery>);
 
 pub(super) struct References<'a> {
     index: ReferenceIndex<String>,
@@ -89,10 +93,11 @@ pub(super) struct References<'a> {
     /// The other selected pages of each page's alias group, whose linked references the
     /// page's Linked References also list.
     alias_pages: BTreeMap<String, Vec<String>>,
-    /// Each block's rendered copy, by block, open depth and whether it renders queries and decks. A block appears in the
+    /// Each block's rendered copy, by block, open depth, whether it renders queries and
+    /// decks, and the kind of query whose results it is in. A block appears in the
     /// sections of every page it refers to and in query results; it renders the first
     /// time and every later listing fills in its own row numbers and bullet links.
-    contexts: RefCell<HashMap<(BlockId, i64, bool), Rc<render::ReferenceContext>>>,
+    contexts: RefCell<HashMap<CopyKey, Rc<render::ReferenceContext>>>,
     /// Each block's breadcrumb, which is the same wherever the block is listed.
     crumbs: RefCell<HashMap<BlockId, Rc<str>>>,
     /// Pages whose Unlinked References list only the groups of one fragment file: the
@@ -696,6 +701,7 @@ impl<'a> References<'a> {
                 64,
                 self.show_brackets,
                 context.boxes,
+                context.results,
                 asset,
             );
             diagnostics.extend(rendered.diagnostics.iter().cloned());
@@ -833,7 +839,12 @@ impl<'a> References<'a> {
         context: &Context<'_, '_>,
         asset: &mut dyn FnMut(&Path, &str) -> Result<String, String>,
     ) -> Rc<render::ReferenceContext> {
-        let key = (id, context.config.open_depth, context.boxes.is_some());
+        let key = (
+            id,
+            context.config.open_depth,
+            context.boxes.is_some(),
+            context.results,
+        );
         if let Some(rendered) = self.contexts.borrow().get(&key) {
             return Rc::clone(rendered);
         }
@@ -866,6 +877,7 @@ impl<'a> References<'a> {
             context.config.open_depth,
             self.show_brackets,
             context.boxes,
+            context.results,
             asset,
         ));
         self.contexts.borrow_mut().insert(key, Rc::clone(&rendered));
