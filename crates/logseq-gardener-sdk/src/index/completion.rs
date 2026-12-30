@@ -601,8 +601,9 @@ pub(super) struct Name {
 pub(super) struct PageNames {
     pub(super) names: Vec<Name>,
     search: PageSearch,
-    /// Each name's place in `names`, by the name in lower case.
-    places: HashMap<String, usize>,
+    /// The places in `names`, sorted by the name in lower case, which [`Self::place`]
+    /// searches. Keeping places instead of a map from each name saves a copy of every name.
+    places: Box<[u32]>,
     /// How many names at the start of `names` are page and journal titles.
     titled: usize,
     /// The open buffers whose names are left out.
@@ -635,12 +636,18 @@ impl BufferNames {
     fn place(&self, cached: &PageNames, lower: &str) -> Option<usize> {
         match self.names.iter().position(|name| name.lower == lower) {
             Some(at) => Some(cached.names.len() + at),
-            None => cached
-                .places
-                .get(lower)
-                .copied()
-                .filter(|at| !self.hidden.contains(at)),
+            None => cached.place(lower).filter(|at| !self.hidden.contains(at)),
         }
+    }
+}
+
+impl PageNames {
+    /// The place in [`Self::names`] of the name `lower`.
+    fn place(&self, lower: &str) -> Option<usize> {
+        self.places
+            .binary_search_by(|at| self.names[*at as usize].lower.as_str().cmp(lower))
+            .ok()
+            .map(|found| self.places[found] as usize)
     }
 }
 
@@ -812,11 +819,8 @@ impl GardenIndex {
         }
         let names = self.find_page_names(&self.buffers);
         let search = PageSearch::new(names.iter().map(|name| name.name.as_str()));
-        let places = names
-            .iter()
-            .enumerate()
-            .map(|(at, name)| (name.lower.clone(), at))
-            .collect();
+        let mut places: Vec<u32> = (0..names.len() as u32).collect();
+        places.sort_unstable_by(|a, b| names[*a as usize].lower.cmp(&names[*b as usize].lower));
         let titled = names
             .iter()
             .take_while(|name| matches!(name.kind, CandidateKind::Page | CandidateKind::Journal))
@@ -825,7 +829,7 @@ impl GardenIndex {
             titled,
             names,
             search,
-            places,
+            places: places.into_boxed_slice(),
             without: self.buffers.clone(),
         });
         *cached = Some(Arc::clone(&found));
@@ -957,7 +961,7 @@ impl GardenIndex {
             if !seen.insert(lower.clone()) {
                 return;
             }
-            if let Some(&at) = cached.places.get(&lower) {
+            if let Some(at) = cached.place(&lower) {
                 // A journal after the titles is one that only links name.
                 let cached_rank = match cached.names[at].kind {
                     CandidateKind::Journal if at >= cached.titled => rank(CandidateKind::Linked),
