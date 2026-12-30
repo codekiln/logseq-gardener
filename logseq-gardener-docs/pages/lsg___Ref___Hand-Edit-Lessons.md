@@ -23,7 +23,7 @@ see-also:: [[lsg/LazyVim-Logseq-Book-Plan]], [[lsg/Ref/Project-Checks]]
 		- ### 3. Link a concept to its own page instead of explaining it inline
 			- From [PR #1553](https://github.com/codekiln/logseq-gardener/pull/1553), on [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]]. codekiln wrote the before themselves, in an earlier hand edit.
 			- Before: the book's "What is Logseq?" paragraph, which began "The original [Logseq](https://logseq.com/) was a Desktop and phone application for manipulating a knowledge garden" and went on through Logseq's history and its move to a database.
-			- After: "[[Logseq]] is set of Desktop and mobile applications for manipulating a knoweldge garden." codekiln moved the history to a new page, [[Logseq]], and started pages for [[Logseq/Markdown]], [[mise]], [[mise/Config/toml]] and [[Obsidian]], and [[Logseq/Original/Folders]], whose only block is a TODO.
+			- After: "[[Logseq]] is set of Desktop and mobile applications for manipulating a knoweldge garden." codekiln moved the history to a new page, [[Logseq]], and started pages for [[Logseq/Markdown]], [[mise]], [[mise/Config/toml]] and [[Obsidian]], and [[Logseq/Original/Folders]], which held only a TODO.
 			- Lives in: the rule, under Link a concept instead of explaining it.
 		- ### 4. Write a tool's name as a link, in headings too
 			- From [PR #1553](https://github.com/codekiln/logseq-gardener/pull/1553), on [[lsg/How-To/Install-with-mise]]. An agent wrote the before.
