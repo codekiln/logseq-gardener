@@ -403,7 +403,7 @@ function M.set(on)
   for buf in pairs(answers) do
     M.draw(buf)
   end
-  require("lsg.embed").redraw()
+  require("lsg.embed").queries_switched()
 end
 
 function M.setup()

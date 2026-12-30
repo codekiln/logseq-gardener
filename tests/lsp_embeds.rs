@@ -220,3 +220,23 @@ fn a_query_in_an_embed_shows_its_results_run_as_its_own_block() {
             .collect::<Vec<_>>()
     );
 }
+
+#[test]
+fn an_embed_asked_without_queries_shows_the_query_line_alone() {
+    let garden = Garden::empty();
+    garden.write("logseq/config.edn", "{}\n");
+    garden.write("pages/A.md", "- {{query (task TODO)}}\n- TODO write\n");
+    garden.write("pages/B.md", "- {{embed [[A]]}}\n");
+    let mut client = Client::start(&garden, Options::default());
+    let answer = client.request(
+        "lsg/embeds",
+        json!({"textDocument": {"uri": garden.uri("pages/B.md")}, "queries": false}),
+    );
+    let kinds: Vec<&str> = answer[0]["lines"]
+        .as_array()
+        .unwrap_or_else(|| panic!("{answer}"))
+        .iter()
+        .map(|line| line["kind"].as_str().unwrap())
+        .collect();
+    assert_eq!(kinds, ["title", "text", "text"]);
+}

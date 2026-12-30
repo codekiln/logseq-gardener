@@ -3,9 +3,10 @@
 -- and blocks. `lsg lsp` lays out the lines with its `lsg/embeds` request; the plugin draws them as
 -- virtual lines, which the cursor skips and nothing writes to the file.
 --
--- A query in an embedded block shows its results under its line, in the colours `lsg.query` uses,
--- as Logseq runs the query as its own block on the embedded page. The results follow the switch for
--- queries, and a change to another page fetches them again, as it does for a page's own queries.
+-- A query in an embedded block shows its results under its line, worked out on the embedded page as
+-- Logseq does, so `:parent-block` and `query-table::` come from there. The results use the colours
+-- `lsg.query` uses and follow its switch, and a change to another page fetches them again, as it does
+-- for a page's own queries.
 local M = {}
 
 M.ns = vim.api.nvim_create_namespace("lsg.embed")
@@ -110,7 +111,9 @@ function M.fetch(buf)
     return
   end
   local tick = vim.b[buf].changedtick
-  client:request("lsg/embeds", { textDocument = { uri = vim.uri_from_bufnr(buf) } }, function(err, result)
+  -- With the query switch off, the server skips running the embedded queries.
+  local params = { textDocument = { uri = vim.uri_from_bufnr(buf) }, queries = require("lsg").config.queries }
+  client:request("lsg/embeds", params, function(err, result)
     -- An answer to a request sent before a later change would draw the embeds at old lines.
     if err or not vim.api.nvim_buf_is_valid(buf) or vim.b[buf].changedtick ~= tick then
       return
@@ -120,14 +123,6 @@ function M.fetch(buf)
   end, buf)
 end
 
--- Fetch the embeds of every buffer of a client, as the server asks when an embedded block changes.
----@param client_id integer
-function M.refresh(client_id)
-  local client = vim.lsp.get_client_by_id(client_id)
-  for buf in pairs(client and client.attached_buffers or {}) do
-    M.fetch(buf)
-  end
-end
 
 -- Fetch the embeds again a moment after the last change to the buffer.
 local function later(buf, delay)
@@ -170,6 +165,20 @@ local function soon(buf, delay)
   end
 end
 
+-- Fetch the embeds of every buffer of a client, as the server asks when an embedded block changes.
+-- Embeds that show a query's results wait while you type, since fetching them runs the queries.
+---@param client_id integer
+function M.refresh(client_id)
+  local client = vim.lsp.get_client_by_id(client_id)
+  for buf in pairs(client and client.attached_buffers or {}) do
+    if shows_queries(buf) then
+      soon(buf, 150)
+    else
+      M.fetch(buf)
+    end
+  end
+end
+
 -- A change in any page can change what a query matches, so after a change, fetch again the embeds
 -- of each other buffer in a window whose embeds show a query's results.
 ---@param client_id integer
@@ -200,6 +209,16 @@ function M.attach(client, buf)
       end
     end,
   })
+  -- Coming back to a page shows what its embedded queries match now.
+  vim.api.nvim_create_autocmd("BufEnter", {
+    group = group,
+    buffer = buf,
+    callback = function()
+      if shows_queries(buf) then
+        M.fetch(buf)
+      end
+    end,
+  })
   -- When the buffer goes, or the server stops, drop its embeds.
   vim.api.nvim_create_autocmd({ "BufWipeout", "LspDetach" }, {
     group = group,
@@ -227,6 +246,17 @@ end
 function M.redraw()
   for buf in pairs(answers) do
     M.draw(buf)
+  end
+end
+
+-- Hide the embedded queries' results at once when the query switch goes off, and fetch the embeds
+-- again when it goes on, since the server runs the queries only while it is on.
+function M.queries_switched()
+  M.redraw()
+  if require("lsg").config.queries then
+    for buf in pairs(answers) do
+      M.fetch(buf)
+    end
   end
 end
 

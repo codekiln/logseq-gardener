@@ -9,7 +9,8 @@
 //! an embed's lines change, and the client fetches the lines again then.
 //!
 //! A query in an embedded block gets its results under its last line, run as its own block
-//! on the embedded page, with the kinds `lsg/queries` gives its lines. A change to any page
+//! on the embedded page, with the kinds `lsg/queries` gives its lines, unless the request
+//! has `queries: false`. A change to any page
 //! can change what such a query matches, so a client fetches the embeds again after a change
 //! to another page when they show a query's results.
 
@@ -28,6 +29,9 @@ pub(crate) const EMBEDS: &str = "lsg/embeds";
 #[serde(rename_all = "camelCase")]
 pub(crate) struct EmbedsParams {
     text_document: TextDocumentIdentifier,
+    /// Whether to run the queries in embedded blocks and show their results; `true` when
+    /// left out. A client whose switch hides query results sends `false`.
+    queries: Option<bool>,
 }
 
 #[derive(Serialize)]
@@ -89,10 +93,14 @@ pub(crate) fn embeds(server: &mut Server, params: EmbedsParams) -> Answer<Vec<Em
         today: clock::today(),
         utc_offset: clock::utc_offset(),
     };
-    let views = server
-        .shared
-        .index
-        .embeds_with_queries(&path, whole, &mut queries);
+    let views = if params.queries.unwrap_or(true) {
+        server
+            .shared
+            .index
+            .embeds_with_queries(&path, whole, &mut queries)
+    } else {
+        server.shared.index.embeds(&path, whole)
+    };
     Ok(views
         .into_iter()
         .map(|embed| Embed {
