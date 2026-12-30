@@ -17,10 +17,10 @@ if not vim.wait(20000, function()
 end, 50) then
   fail("\\l is not mapped in visual mode in a Logseq graph buffer")
 end
-if vim.fn.maparg("\\l", "x", false, true).desc ~= "Link the selection" then
+if vim.fn.maparg("\\l", "x", false, true).desc ~= "Logseq Link the selection" then
   fail("\\l in visual mode has the description " .. vim.inspect(vim.fn.maparg("\\l", "x", false, true).desc))
 end
-if vim.fn.maparg("\\l", "n", false, true).desc ~= "Link actions" then
+if vim.fn.maparg("\\l", "n", false, true).desc ~= "Logseq Link actions" then
   fail("\\l in normal mode is no longer the link menu")
 end
 

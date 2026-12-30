@@ -85,7 +85,7 @@ fn path(text: &str) -> &Path {
 }
 
 fn document(text: &str) -> PageId {
-    PageId::Document(text.into())
+    PageId::Document(Path::new(text).into())
 }
 
 /// The paths and written texts of occurrences.
@@ -1641,7 +1641,7 @@ fn a_range_lists_the_pages_without_a_file_it_names() {
     assert!(index.set_buffer(path("pages/Plum.md"), NEW_PAGE_TEXT.into()));
     assert_eq!(
         index.page_id("plum"),
-        PageId::Document("pages/Plum.md".into())
+        PageId::Document(Path::new("pages/Plum.md").into())
     );
     assert_eq!(at_all(&index, notes).len(), 4);
 }
@@ -2993,7 +2993,7 @@ fn a_journals_folder_inside_the_pages_folder_is_read_once() {
     assert_eq!(index.len(), 2);
     assert_eq!(
         index.page_id("Jan 2nd, 2026"),
-        PageId::Document("notes/daily/2026_01_02.md".into())
+        PageId::Document(Path::new("notes/daily/2026_01_02.md").into())
     );
     assert_eq!(index.occurrences_of_page(&index.page_id("Fruit")).len(), 1);
 }

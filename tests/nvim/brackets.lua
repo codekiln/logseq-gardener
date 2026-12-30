@@ -91,7 +91,7 @@ if not vim.deep_equal(concealed(), tag_marks) or not screen_line(6):find("Peel f
   fail("with the defaults the screen shows line 6 as " .. screen_line(6) .. " and hides " .. vim.inspect(concealed()))
 end
 local map = vim.fn.maparg(vim.keycode("<leader>u["), "n", false, true)
-if map.buffer ~= 1 or map.desc ~= "Toggle Brackets Around Page Links" then
+if map.buffer ~= 1 or map.desc ~= "Logseq Toggle Brackets Around Page Links" then
   fail("<leader>u[ is " .. vim.inspect(map))
 end
 say("the brackets show by default, Tree-sitter's hidden ones included, a tag shows without them, and <leader>u[ is set")

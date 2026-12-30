@@ -2,6 +2,13 @@
 
 Each entry records what an agent ran into while building or trying `lsg`, newest first. Add yours at the top, in the pull request you are on, with the headings below. `mise run try:doctor` prints the latest entries.
 
+## 2026-12-30 A test in lsp:nvim-check that failed some of the time passed every time alone
+
+- **Symptom:** `mise run lsp:nvim-check` failed in a different test on each run on macOS, such as `block_gaps` with `E490: No fold found`, while CI passed. Run on its own, `block_gaps` passed dozens of times in a row.
+- **Cause:** A test that waits for one answer from `lsg lsp`, such as an embed's lines, and then uses another, such as the folding ranges, passes only while the second answer arrives first. That happens on an idle Mac and stops happening when the Mac is busy, as it is during a full check with other agents at work. A second cause failed every time on macOS only: Neovim names a buffer by the real path, `/private/var/folders/…`, while `stdpath("data")` under `$TMPDIR` says `/var/folders/…`, so comparing the two paths as text said they differ.
+- **Paved way:** To find a race, run each test on its own several times at once, with a few `yes > /dev/null` processes keeping the CPU busy, and stop those processes afterwards with `pkill -x yes`. A test that fails only then is missing a wait: wait with `vim.wait` on the state the next step needs, such as `vim.fn.foldlevel(lnum) > 0` before `zc`, never on a fixed delay. To compare file paths in the plugin, resolve both with `vim.uv.fs_realpath` first.
+- **Link:** [Issue #1995 · Make lsp:nvim-check pass every time on macOS](https://github.com/codekiln/logseq-gardener/issues/1995)
+
 ## 2026-12-29 A bare Neovim in a test wrote its swap file to the real state folder
 
 - **Symptom:** A second run of a small Neovim test in a private tmux server typed into the wrong place. The keys `o### [[AI/` opened the page read-only and appended `I/` to its first line, and the status line showed `[RO]`.
@@ -64,3 +71,10 @@ Each entry records what an agent ran into while building or trying `lsg`, newest
 - **Cause:** Neovim reads an `Escape` followed at once by another key as an Alt chord, and a completion request sent before the server saw the indent edit answered with a range one column off. A person's typing has gaps that hide both.
 - **Paved way:** Send each key that changes the buffer or the mode in its own `tmux send-keys` call with a pause of a second after it, and check what the server sees with `--lua` and `request_sync` before deciding a feature is broken. Report a race you find as a bug of its own.
 - **Link:** [Issue #1817 · Completion after Tab or Shift-Tab replaces a range one column off when typed without a pause](https://github.com/codekiln/logseq-gardener/issues/1817)
+
+## 2026-12-29 A --lua script that types keys ended before its keys ran
+
+- **Symptom:** `mise run nvim:try --lua <file>` printed nothing from a script that typed keys with `nvim_input` and read blink.cmp's menu from a coroutine. Running the same headless Neovim by hand from the garden copy exited with status 1 and a mise error saying the garden's `mise.toml` is not trusted.
+- **Cause:** The task runs the script with `-c`, then `-c "qa!"`, so Neovim quits as soon as the script returns, before the main loop reads any typed key. By hand, `nvim` was mise's shim, and the shim read the garden copy's own `mise.toml` and refused it.
+- **Paved way:** For a check of a single reply, use `--lua` and `request_sync`, as the lesson above says. For typed keys and a completion menu, add the steps to a check that `mise run nvim:lazyvim-check` runs, such as `tests/nvim/block_completion.lua`, where the script ends Neovim itself. When a step has to run on a garden copy, start Neovim from `.try/gardens/<garden>` with the `XDG_*` folders of `.try/lazyvim-check`, `target/release` first on PATH, and the path that `mise which nvim` prints in place of the shim.
+- **Link:** [Issue #1277 · A (( menu in LazyVim can leave ((id)) with an id no block holds after `<C-n>` presses](https://github.com/codekiln/logseq-gardener/issues/1277)

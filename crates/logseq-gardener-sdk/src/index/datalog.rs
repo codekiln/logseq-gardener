@@ -95,7 +95,7 @@ impl DatalogSource for GardenSource<'_> {
 
     fn block_refs(&self, block: usize) -> Vec<usize> {
         let id = self.blocks[block];
-        self.page_numbers_of(&self.index.expanded_refs(id.document)[id.block])
+        self.page_numbers_of(self.index.expanded_refs(id))
     }
 
     fn block_path_refs(&self, block: usize) -> Vec<usize> {
@@ -216,14 +216,14 @@ impl GardenIndex {
         for page in index.linked_pages() {
             let (name, journal) = match page {
                 PageId::Name(key) => (key.clone(), None),
-                PageId::Journal(date) => (formats.title.format(*date), Some(*date)),
+                PageId::Journal(date) => (formats.title.format(*date).into(), Some(*date)),
                 _ => continue,
             };
             records.push((
                 page.clone(),
                 PageRecord {
                     key: String::new(),
-                    original_name: name,
+                    original_name: name.to_string(),
                     properties: Vec::new(),
                 },
                 journal,
@@ -244,7 +244,7 @@ impl GardenIndex {
             // to another page's file still gets a page here.
             let (id, journal) = match self.query_page(&name) {
                 Some(PageId::Journal(date)) => (PageId::Journal(date), Some(date)),
-                _ => (PageId::Name(reference_key(&name)), None),
+                _ => (PageId::Name(reference_key(&name).into()), None),
             };
             let new_day = journal.is_none_or(|date| known_days.insert(date));
             if !new_day || !known.insert(id.clone()) {
@@ -368,7 +368,7 @@ impl GardenIndex {
                 (Shown::Page(page), false) => {
                     if let PageId::Document(path) = &source.pages[page].id {
                         references.push(Reference {
-                            path: path.clone(),
+                            path: path.to_path_buf(),
                             range: SourceRange::new(0, 0),
                         });
                     }
@@ -378,14 +378,14 @@ impl GardenIndex {
                     let PageId::Document(path) = index.page(id) else {
                         continue;
                     };
-                    let Some(document) = self.documents.get(path) else {
+                    let Some(document) = self.documents.get(&**path) else {
                         continue;
                     };
                     let text = document.source();
                     let start = index.block(id).anchor.unwrap_or(0);
                     let end = text[start..].find('\n').map_or(text.len(), |at| start + at);
                     references.push(Reference {
-                        path: path.clone(),
+                        path: path.to_path_buf(),
                         range: SourceRange::new(start, end),
                     });
                 }

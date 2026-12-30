@@ -85,7 +85,7 @@ impl GardenIndex {
         let destination = self.journal_destination(date);
         let document = self.documents.get(&destination.path);
         let page = match document {
-            Some(_) => PageId::Document(destination.path.clone()),
+            Some(_) => PageId::Document(destination.path.clone().into()),
             None => PageId::Journal(date),
         };
         let references: Vec<Reference> = self

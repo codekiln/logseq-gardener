@@ -78,12 +78,12 @@ impl GardenIndex {
         }
         let text = at_top_level(&source[nested..block.range.end])?;
         let (title, journal, new_path, append) = match self.page_id(name) {
-            PageId::Document(page) if page != path => {
-                let page_document = self.documents.get(&page)?;
+            PageId::Document(page) if *page != *path => {
+                let page_document = self.documents.get(&*page)?;
                 (
                     page_document.title.clone().unwrap_or_else(|| name.into()),
                     page_document.journal.is_some(),
-                    page,
+                    page.to_path_buf(),
                     Some(at_end(page_document, &text)),
                 )
             }

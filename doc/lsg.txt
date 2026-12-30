@@ -210,7 +210,8 @@ is the local leader.
 
                                                                  *:Lsg-status*
 :Lsg status
-	Show the graph the server read and the server's version.
+	Show the graph the server read and the server's version, in a window
+	that `q` closes.
 
                                                                *:Lsg-tutorial*
 :Lsg tutorial [lesson]
@@ -222,7 +223,9 @@ is the local leader.
 
 The plugin sets these keys in each buffer of a Logseq graph. Change a
 key, or turn it off with `false`, by its name in |lsg-option-keys|,
-such as `journal_today`. Each key has a page under lsg/Keymap on the
+such as `journal_today`. Each key's description starts with Logseq, so
+typing `logseq` in LazyVim's keymap picker, `<leader>sk`, lists every
+key the plugin sets. Each key has a page under lsg/Keymap on the
 documentation site:
 https://codekiln.github.io/logseq-gardener/lsg/Keymap/
 

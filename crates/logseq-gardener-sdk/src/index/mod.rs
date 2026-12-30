@@ -28,7 +28,7 @@
 //! let (_, occurrence) = index.occurrence_at("pages/Notes.md".as_ref(), 8).unwrap();
 //! assert_eq!(occurrence.kind, OccurrenceKind::PageLink);
 //! let apple = index.page_id("malus");
-//! assert_eq!(apple, PageId::Document("pages/Fruit___Apple.md".into()));
+//! assert_eq!(apple, PageId::Document(std::path::Path::new("pages/Fruit___Apple.md").into()));
 //! // The page's own `alias:: Malus` and the link in Notes.
 //! assert_eq!(index.occurrences_of_page(&apple).len(), 2);
 //! std::fs::remove_dir_all(root).unwrap();
@@ -96,6 +96,7 @@ use std::fmt;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use crate::block_ids::read_order;
 use crate::garden::{DocumentKind, GardenDocument, hidden_path, parse_document};
@@ -345,13 +346,13 @@ pub struct Bullet {
 pub enum PageId {
     /// The one page or journal with a file that answers to the name, by its path relative to
     /// the garden root.
-    Document(PathBuf),
+    Document(Arc<Path>),
     /// A journal that has no file, by its date.
     Journal(JournalDate),
     /// A page that has no file, by [`reference_key`] of its name.
-    Name(String),
+    Name(Arc<str>),
     /// A name that several files answer to, by its lookup key.
-    Ambiguous(String),
+    Ambiguous(Arc<str>),
 }
 
 /// A block and the document that holds it.
@@ -1285,15 +1286,17 @@ impl GardenIndex {
 
     fn page_id_from(&self, name: &str, link: Link<'_, PathBuf>) -> PageId {
         match link {
-            Link::Page(path) | Link::Generated(path, _, _) => PageId::Document(path.clone()),
-            Link::Ambiguous => PageId::Ambiguous(reference_key(name)),
+            Link::Page(path) | Link::Generated(path, _, _) => {
+                PageId::Document(path.as_path().into())
+            }
+            Link::Ambiguous => PageId::Ambiguous(reference_key(name).into()),
             Link::Missing => {
                 let date = (!has_outer_space(name))
                     .then(|| parse_journal_reference(name, &self.journal_formats))
                     .flatten();
                 match date {
                     Some(date) => PageId::Journal(date),
-                    None => PageId::Name(reference_key(name)),
+                    None => PageId::Name(reference_key(name).into()),
                 }
             }
         }
