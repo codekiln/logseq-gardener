@@ -336,13 +336,14 @@ impl State {
         };
         let source = self.source_of(site, route);
         let mut update = match self.shown.get(route) {
-            // Keep the last drawing while the newest text waits for a save.
-            Some(shown)
-                if waiting.is_some() && shown.waiting.is_none() && shown.version.is_some() =>
-            {
-                let mut update = serde_json::Map::new();
-                update.insert("wait".to_owned(), json!(waiting));
-                self.send(route, Value::Object(update));
+            // Keep the last drawing of the buffer for as long as the newest text waits for a
+            // save, and tell the browser only when the reason changes.
+            Some(shown) if waiting.is_some() && shown.version.is_some() => {
+                if shown.waiting != waiting {
+                    let mut update = serde_json::Map::new();
+                    update.insert("wait".to_owned(), json!(waiting));
+                    self.send(route, Value::Object(update));
+                }
                 if let Some(shown) = self.shown.get_mut(route) {
                     shown.waiting = waiting;
                 }

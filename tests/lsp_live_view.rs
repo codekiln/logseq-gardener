@@ -337,6 +337,13 @@ fn a_change_that_needs_a_new_preparation_waits_for_the_save() {
     );
     assert!(update.get("splice").is_none() && update.get("main").is_none());
 
+    // Another keystroke that still waits keeps the drawing of the buffer, rather than
+    // drawing the saved file in its place.
+    let text = client.replace(&uri, 3, &text, "[[Plum]]", "[[Plum]]!");
+    if let Ok(update) = updates.recv_timeout(Duration::from_millis(500)) {
+        panic!("a second change that waits sent {update}");
+    }
+
     // The person saves; the view prepares the garden again and draws the change.
     garden.write(FRUIT, &text);
     client.files_changed(&[(&uri, 2)]);
@@ -348,6 +355,6 @@ fn a_change_that_needs_a_new_preparation_waits_for_the_save() {
     };
     let drawn = update.to_string();
     assert!(drawn.contains("Plum"), "{drawn}");
-    assert_eq!(update["version"], 2);
+    assert_eq!(update["version"], 3);
     client.shutdown();
 }

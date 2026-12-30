@@ -120,7 +120,9 @@
     };
     stream.onopen = () => notice(state.wait);
     stream.onerror = () => {
-      if (stream.readyState === EventSource.CLOSED) notice('The live view stopped. Open the page again from Neovim with \\V.');
+      // The browser retries a dropped stream on its own, so say so at once, and keep the
+      // notice until the stream opens again.
+      notice('Lost the connection to Neovim. When Neovim has stopped, open the page again from Neovim with \\V.');
     };
   };
 
