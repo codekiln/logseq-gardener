@@ -644,6 +644,23 @@ fn a_markdown_file_outside_the_note_folders_is_a_page() {
 }
 
 #[test]
+fn files_outside_the_note_folders_that_share_a_title_give_one_page() {
+    let garden = Garden::new(&[
+        ("pages/Fruit.md", "- [[README]]\n"),
+        ("tools/b/README.md", "- Read second\n"),
+        ("tools/a/README.md", "- Read first\n"),
+    ]);
+    let mut index = garden.load();
+    // Logseq keeps the file it reads first and skips the other, as `lsg publish` does.
+    assert_eq!(index.page_id("readme"), document("tools/a/README.md"));
+    // When that file goes, the other one gives the page.
+    garden.delete("tools/a/README.md");
+    index.refresh_outside().unwrap();
+    assert_eq!(index.page_id("readme"), document("tools/b/README.md"));
+    assert!(index == garden.load(), "differs from a fresh load");
+}
+
+#[test]
 fn a_file_git_ignores_is_no_page_and_a_new_file_joins_on_refresh() {
     let garden = Garden::new(&[
         ("pages/Fruit.md", "- [[Fruit]]\n"),

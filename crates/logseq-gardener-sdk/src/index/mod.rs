@@ -1195,19 +1195,35 @@ impl GardenIndex {
     fn rebuild_names(&mut self) {
         let mut names = PageNameIndex::with_journal_formats(self.journal_formats.clone());
         let mut entries = Vec::new();
-        // A file outside the note folders whose title a file in them also has gives no page,
-        // as `lsg publish` leaves it out.
-        let noted: BTreeSet<String> = self
+        // A file outside the note folders gives no page when a file in them has its title,
+        // or when another file outside them that Logseq reads first has it, as Logseq 0.10.15
+        // skips each later file whose title it already holds and `lsg publish` leaves it out.
+        let mut taken: BTreeSet<String> = self
             .documents
             .iter()
             .filter(|(path, _)| !self.outside.contains(*path))
             .filter_map(|(_, document)| document.title.as_deref().map(lookup_key))
             .collect();
+        let mut outside: Vec<&PathBuf> = self.outside.iter().collect();
+        outside.sort_by(|a, b| read_order(&slashes(a), &slashes(b)));
+        let skipped: HashSet<&PathBuf> = outside
+            .into_iter()
+            .filter(|path| {
+                let Some(title) = self
+                    .documents
+                    .get(*path)
+                    .and_then(|document| document.title.as_deref())
+                else {
+                    return false;
+                };
+                !taken.insert(lookup_key(title))
+            })
+            .collect();
         for (path, document) in &self.documents {
             let Some(title) = &document.title else {
                 continue;
             };
-            if self.outside.contains(path) && noted.contains(&lookup_key(title)) {
+            if skipped.contains(path) {
                 continue;
             }
             names.insert(path.clone(), title, &document.document);

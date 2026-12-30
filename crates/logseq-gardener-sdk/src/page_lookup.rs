@@ -107,13 +107,12 @@ impl PageCatalog {
         let (catalog, mut diagnostics) = Self::build(&garden, format, &journal_formats);
         diagnostics.splice(
             0..0,
-            shadowed.into_iter().map(|source| CatalogDiagnostic {
-                source,
+            shadowed.into_iter().map(|shadowed| CatalogDiagnostic {
                 message: format!(
-                    "page left out: a page in {}/ or {}/ has the same title",
-                    settings.note_folders.pages().display(),
-                    settings.note_folders.journals().display()
+                    "page left out: {} has the same title, and Logseq keeps that file's page",
+                    shadowed.kept.display()
                 ),
+                source: shadowed.path,
             }),
         );
         diagnostics.splice(
