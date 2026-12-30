@@ -14,4 +14,4 @@
 
 - [x] 3.1 Update the CI `changes` and Release rows in `logseq-gardener-docs/pages/lsg___Ref___Project-Checks.md`
 - [x] 3.2 Add today's docs journal entry
-- [ ] 3.3 Run `mise run openspec:validate` and `mise run ci`
+- [x] 3.3 Run `mise run openspec:validate` and `mise run ci`
