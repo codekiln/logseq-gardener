@@ -62,6 +62,7 @@ function M.check()
   end
   M.check_local_leader(config)
   require("lsg.image").check()
+  require("lsg.stall").check_health()
   M.check_plugins(bufnr)
 end
 

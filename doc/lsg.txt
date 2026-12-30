@@ -1146,6 +1146,14 @@ show_brackets
 	links show as written, without render-markdown's link icon.
 	`<Space>u[`, `[` for the brackets, hides and shows them.
 
+                                                        *lsg-option-stall_log*
+stall_log
+	Write a line to `lsg-stalls.log` in Neovim's log folder each time
+	Neovim stops for a second or more while you type in a page, with the
+	mode and memory at the time, and list those stalls in
+	`:checkhealth lsg`. The first stall of two seconds or more also shows
+	a warning. Set it to `false` if you don't want the file.
+
                                                      *lsg-option-start_screen*
 start_screen
 	What Neovim shows when it starts with no file in a graph's folder.
