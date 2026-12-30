@@ -46,6 +46,9 @@ M.defaults = {
     -- k, as Logseq's own `mod+k` opens its search: the text of every block in the graph.
     blocks = "<localleader>k",
     unlinked = "<localleader>u",
+    -- L for linked, the capital of `l` for link: Logseq's linked references, the blocks that link
+    -- this page, in a split below it where you edit them. LazyVim's `gr` still lists each place.
+    linked = "<localleader>L",
     ref = "<localleader>yr",
     embed = "<localleader>ye",
     -- p for page: copies the page's full name.

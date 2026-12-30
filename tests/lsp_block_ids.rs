@@ -113,6 +113,7 @@ fn the_server_advertises_the_block_id_command() {
             "lsg.scheduledDeadlines",
             "lsg.nowAndNext",
             "lsg.recentJournals",
+            "lsg.linkedReferences",
             "lsg.namespacePages",
             "lsg.blockReferences",
             "lsg.namespace",

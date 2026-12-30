@@ -57,6 +57,7 @@ M.actions = {
   },
   blocks = { "n", cmd("Lsg blocks"), "Search all blocks", "lsg.searchBlocks" },
   unlinked = { "n", cmd("Lsg unlinked"), "Unlinked references", "lsg.unlinkedReferences" },
+  linked = { "n", cmd("Lsg linked"), "Linked references, to edit", "lsg.linkedReferences" },
   scheduled = { "n", cmd("Lsg scheduled"), "Scheduled and deadline", "lsg.scheduledDeadlines" },
   now_next = { "n", cmd("Lsg now"), "Today's queries (NOW, NEXT)", "lsg.nowAndNext" },
   journals = { "n", cmd("Lsg journals"), "All journals, newest first", "lsg.recentJournals" },
