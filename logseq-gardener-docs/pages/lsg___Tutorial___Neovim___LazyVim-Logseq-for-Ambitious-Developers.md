@@ -45,7 +45,7 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Ref/Neovim-Cheat-
 		- Do the steps with the cursor in your page's window. I tried the lessons' keymaps from the lesson window: `\jj` failed there with `E1513`, because it would have replaced the lesson, and `gd`, `Ctrl-o` and `<Space><Space>` changed nothing. From your page's window, all of them work as the lessons describe. In the lesson window, `za` (Vim) opens a collapsed answer.
 		- If you'd rather not split, read the lessons on this site in a browser window beside the terminal, and switch windows with your desktop's keys. Click a collapsed answer to open it. Lesson 01 has to be read that way, because it installs the plugin.
 	- ## Start Here
-		- If `lsg`'s plugin is already in your LazyVim, open a page in your graph, run `:Lsg status`, and press `<Space>snl` to read the whole answer. If it names your graph's folder, run `:Lsg tutorial 02` (logseq-gardener); it opens [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/02-Follow-a-Link-and-Come-Back]] in Neovim.
+		- If `lsg`'s plugin is already in your LazyVim, open a page in your graph, and run `:Lsg status`. If its window names your graph's folder, run `:Lsg tutorial 02` (logseq-gardener); it opens [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/02-Follow-a-Link-and-Come-Back]] in Neovim.
 		- Otherwise, start at the first lesson.
 		- If you have no Logseq graph yet, or you'd rather keep the lessons' blocks out of yours, the first Write lesson, [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/05-Capture-and-Nest-a-Thought]], has an optional section that sets up a practice copy of this documentation graph.
 	- ## The Lessons

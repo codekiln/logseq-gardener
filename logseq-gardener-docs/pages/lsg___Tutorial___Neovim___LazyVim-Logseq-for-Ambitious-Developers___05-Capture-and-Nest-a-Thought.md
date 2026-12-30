@@ -23,7 +23,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 				  assets  journals  logseq  pages
 				  ```
 			- The docs graph's `journals/` folder holds the project's daily log, so today's journal in your copy may already have entries. The `rm` line deletes today's journal from your copy, so `\jj` in step 1 opens an empty one.
-			- Run `nvim pages/lsg.md`, then `:Lsg status` (logseq-gardener). Its message is too narrow for the whole path, so press `<Space>snl` (LazyVim, Noice) to read the message again in full, as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/01-Install-lsg-in-a-Scratch-LazyVim]]. The graph folder in that message ends in `lsg-practice/logseq-gardener-docs`. Then run `:vertical Lsg tutorial 05` (logseq-gardener) and `:setlocal winfixbuf` (Neovim), and press `Ctrl-w h` (Vim). In this lesson and the next, use `~/lsg-practice/logseq-gardener-docs` wherever a step says `~/path/to/your-graph`.
+			- Run `nvim pages/lsg.md`, then `:Lsg status` (logseq-gardener), as in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/01-Install-lsg-in-a-Scratch-LazyVim]]. The `Graph:` line in its window ends in `lsg-practice/logseq-gardener-docs`; press `q` to close the window. Then run `:vertical Lsg tutorial 05` (logseq-gardener) and `:setlocal winfixbuf` (Neovim), and press `Ctrl-w h` (Vim). In this lesson and the next, use `~/lsg-practice/logseq-gardener-docs` wherever a step says `~/path/to/your-graph`.
 			- When you're done with the book, delete the copy:
 				- ```sh
 				  rm -rf ~/lsg-practice

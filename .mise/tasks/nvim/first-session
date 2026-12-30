@@ -115,6 +115,12 @@ for _ in $(seq 1 150); do
   sleep 0.4
 done
 await "pages and"
+# The status window stays open until the reader presses q, as lesson 01 says. An earlier try of
+# the loop can still be answered, and its answer replaces the window, so let it arrive first.
+sleep 2
+send q
+for _ in $(seq 1 50); do grep -q "pages and .* journals" <<<"$(screen)" || break; sleep 0.2; done
+grep -q "pages and .* journals" <<<"$(screen)" && fail "q left the :Lsg status window open"
 
 # Lesson 02: open the lesson in Neovim, peek with K, follow links with gd and come back with Ctrl-o.
 lesson=lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___02-Follow-a-Link-and-Come-Back.md
@@ -398,6 +404,12 @@ for _ in $(seq 1 150); do
   sleep 0.4
 done
 await "pages and"
+# The status window stays open until the reader presses q, as lesson 01 says. An earlier try of
+# the loop can still be answered, and its answer replaces the window, so let it arrive first.
+sleep 2
+send q
+for _ in $(seq 1 50); do grep -q "pages and .* journals" <<<"$(screen)" || break; sleep 0.2; done
+grep -q "pages and .* journals" <<<"$(screen)" && fail "q left the :Lsg status window open"
 lesson05=lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___05-Capture-and-Nest-a-Thought.md
 # The reader opens lesson 05 from the plugin's copy under LazyVim's lazy folder, which this run has no path to.
 type_text ":vsplit pages/$lesson05"; send Enter

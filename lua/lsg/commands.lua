@@ -378,6 +378,82 @@ function M.unlinked()
   end, bufnr)
 end
 
+-- Shows `lines` in a floating window that stays until the reader presses `q` or `<Esc>`, the way
+-- LazyVim's news window does. With snacks.nvim, as in LazyVim, the window is a `Snacks.win`, so
+-- it looks like LazyVim's other windows; without it, a plain floating window.
+---@param title string
+---@param lines string[]
+---@return integer win
+local function show_report(title, lines)
+  local width = #title + 2
+  for _, line in ipairs(lines) do
+    width = math.max(width, vim.fn.strdisplaywidth(line) + 2)
+  end
+  width = math.min(width, math.max(vim.o.columns - 4, 1))
+  -- A line longer than the screen wraps, so the window grows by the rows it takes.
+  local height = 0
+  for _, line in ipairs(lines) do
+    height = height + math.max(1, math.ceil(vim.fn.strdisplaywidth(line) / width))
+  end
+  local snacks = rawget(_G, "Snacks")
+  if snacks and snacks.win then
+    local win = snacks.win({
+      text = lines,
+      title = " " .. title .. " ",
+      width = width,
+      height = height,
+      border = "rounded",
+      backdrop = false,
+      keys = { q = "close", ["<Esc>"] = "close" },
+      wo = { wrap = true, spell = false, statuscolumn = " " },
+      bo = { modifiable = false },
+    })
+    return win.win
+  end
+  local buf = vim.api.nvim_create_buf(false, true)
+  vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
+  vim.bo[buf].modifiable = false
+  vim.bo[buf].bufhidden = "wipe"
+  local win = vim.api.nvim_open_win(buf, true, {
+    relative = "editor",
+    width = width,
+    height = height,
+    row = math.floor((vim.o.lines - height) / 2) - 1,
+    col = math.floor((vim.o.columns - width) / 2),
+    style = "minimal",
+    border = "rounded",
+    title = " " .. title .. " ",
+    title_pos = "center",
+  })
+  vim.wo[win].wrap = true
+  vim.wo[win].statuscolumn = " "
+  for _, key in ipairs({ "q", "<Esc>" }) do
+    vim.keymap.set("n", key, "<Cmd>close<CR>", { buffer = buf, nowait = true, desc = "Close" })
+  end
+  return win
+end
+
+-- The lines `:Lsg status` shows. The graph's folder has a line of its own and starts with `~`
+-- for the home folder, so its end, the part that tells one graph from another, stays in view.
+---@param version string
+---@param status table
+---@return string[]
+function M.status_lines(version, status)
+  return {
+    "Graph: " .. vim.fn.fnamemodify(status.root, ":~"),
+    ("%d pages and %d journals, read in %d ms"):format(
+      status.pages or 0,
+      status.journals or 0,
+      math.floor(status.loadMilliseconds or 0)
+    ),
+    "lsg " .. version,
+  }
+end
+
+-- The window of the last `:Lsg status`.
+---@type integer?
+local status_win
+
 function M.status()
   local bufnr = vim.api.nvim_get_current_buf()
   local client = client_for(bufnr)
@@ -389,16 +465,12 @@ function M.status()
       vim.notify("lsg/status failed: " .. vim.inspect(err), vim.log.levels.ERROR)
       return
     end
-    vim.notify(
-      ("lsg %s: %s\n%d pages and %d journals, read in %d ms"):format(
-        client.server_info and client.server_info.version or "",
-        status.root,
-        status.pages or 0,
-        status.journals or 0,
-        math.floor(status.loadMilliseconds or 0)
-      ),
-      vim.log.levels.INFO
-    )
+    local version = client.server_info and client.server_info.version or ""
+    -- A second `:Lsg status` replaces the first one's window instead of stacking another.
+    if status_win and vim.api.nvim_win_is_valid(status_win) then
+      vim.api.nvim_win_close(status_win, true)
+    end
+    status_win = show_report("lsg status", M.status_lines(version, status))
   end, bufnr)
 end
 
