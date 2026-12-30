@@ -55,7 +55,7 @@ impl GardenIndex {
         let mut found = Vec::new();
         match &subject {
             Subject::Page(page) => {
-                let own = matches!(page, PageId::Document(own) if own == path);
+                let own = matches!(page, PageId::Document(own) if **own == *path);
                 for occurrence in &document.occurrences {
                     if let Target::Page(name) = &occurrence.target
                         && &self.page_id(name) == page
@@ -68,7 +68,7 @@ impl GardenIndex {
                 }
                 let day = match page {
                     PageId::Journal(date) => Some(*date),
-                    PageId::Document(page) => self.documents.get(page).and_then(|d| d.journal),
+                    PageId::Document(page) => self.documents.get(&**page).and_then(|d| d.journal),
                     _ => None,
                 };
                 if let Some(day) = day {

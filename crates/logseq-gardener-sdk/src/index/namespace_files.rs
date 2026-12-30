@@ -47,7 +47,7 @@ impl GardenIndex {
         let keep = parts.len().saturating_sub(up).max(1);
         let name = parts[..keep].join("/");
         let own = match self.page_id(&name) {
-            PageId::Document(path) => Some(path),
+            PageId::Document(path) => Some(path.to_path_buf()),
             _ => None,
         };
         let tree = self.namespace_tree(&name);
