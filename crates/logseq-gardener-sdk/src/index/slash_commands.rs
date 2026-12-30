@@ -21,6 +21,9 @@
 //! ([`handle-step :editor/input`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/commands.cljs#L502-L513)).
 //! `Template` opens a search of the garden's templates in Logseq; here each template is a
 //! command of its own, such as `Template: Weekly review`, after `Underline`.
+//! `Cards` and `Cloze` come last: Logseq's flashcard extension registers them after the
+//! built-in commands
+//! ([`srs.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/extensions/srs.cljs#L770-L777)).
 //! Other commands that open a picker, such as `Date picker`, are left out.
 
 use super::block_commands::ranked;
@@ -139,6 +142,13 @@ const ADVANCED: [(&str, Writes); 7] = [
     ("Code block", Writes::Lines(&["```", "```"], (0, 3))),
 ];
 
+/// The flashcard commands, which Logseq's flashcard extension adds after the built-in
+/// commands.
+const FLASHCARDS: [(&str, Writes); 2] = [
+    ("Cards", Writes::Text("{{cards }}", 8)),
+    ("Cloze", Writes::Text("{{cloze }}", 8)),
+];
+
 /// Every command's name and what it does, in Logseq's order for a garden's workflow.
 fn slash_commands(workflow: TaskWorkflow) -> Vec<(&'static str, Writes)> {
     let markers = match workflow {
@@ -159,6 +169,7 @@ fn slash_commands(workflow: TaskWorkflow) -> Vec<(&'static str, Writes)> {
     commands.extend(PLANNING);
     commands.extend(PRIORITIES);
     commands.extend(ADVANCED);
+    commands.extend(FLASHCARDS);
     commands
 }
 
@@ -316,7 +327,7 @@ fn block_change(
         return Some(placed(cut, replace, edit));
     }
     if let Change::NumberChildren = change {
-        let children: Vec<OrderListType> = children
+        let children: Vec<BlockProperty> = children
             .iter()
             .map(|&(start, end)| order_list_type(cut, start, end))
             .collect();
@@ -324,7 +335,7 @@ fn block_change(
             return None;
         }
         // As Logseq does: one numbered child removes the property from every child.
-        let numbered = children.iter().any(OrderListType::is_number);
+        let numbered = children.iter().any(BlockProperty::is_number);
         let edits = children
             .iter()
             .filter_map(|child| {
@@ -455,12 +466,15 @@ fn planning_edit(
     }
 }
 
-/// A block's `logseq.order-list-type` property, as Logseq's `Number list` reads it. The
-/// block's property lines are the first line when it is a property, and the property lines
-/// right after it and after its planning lines.
-struct OrderListType<'a> {
+/// One property of a block, as Logseq reads a block's properties: the first line when it is a
+/// property, and the property lines right after it and after its planning lines. Logseq's
+/// `Number list` reads `logseq.order-list-type` this way, and a query's table reads
+/// `query-table` and the properties beside it.
+pub(super) struct BlockProperty<'a> {
     /// The text the block is in.
     cut: &'a str,
+    /// The property's key, in lower case.
+    key: &'a str,
     /// The property's range in `cut` and its value, when the block has it.
     found: Option<(usize, usize, &'a str)>,
     /// Where the block's first line ends.
@@ -469,11 +483,26 @@ struct OrderListType<'a> {
     last_end: usize,
     /// The white space before the block's bullet.
     indent: &'a str,
+    /// Where the block's text starts after its bullet, when its first line starts a block
+    /// such as `#+BEGIN_QUERY` or a code fence, which is no title: a new property goes
+    /// there, before the first line, as Logseq's `insert-property` puts it.
+    untitled: Option<usize>,
 }
 
 /// The `logseq.order-list-type` property of the block whose line starts at `line_start` in
 /// `cut` and whose own lines end at `own_end`.
-fn order_list_type(cut: &str, line_start: usize, own_end: usize) -> OrderListType<'_> {
+pub(super) fn order_list_type(cut: &str, line_start: usize, own_end: usize) -> BlockProperty<'_> {
+    block_property(cut, line_start, own_end, ORDER_LIST_TYPE)
+}
+
+/// The property `key` of the block whose line starts at `line_start` in `cut` and whose own
+/// lines end at `own_end`.
+pub(super) fn block_property<'a>(
+    cut: &'a str,
+    line_start: usize,
+    own_end: usize,
+    key: &'a str,
+) -> BlockProperty<'a> {
     let line_end = cut[line_start..]
         .find('\n')
         .map_or(cut.len(), |at| line_start + at);
@@ -486,7 +515,7 @@ fn order_list_type(cut: &str, line_start: usize, own_end: usize) -> OrderListTyp
         .trim_start();
     let mut last_end = line_end;
     let mut found = None;
-    if let Some(value) = property_value(first, ORDER_LIST_TYPE) {
+    if let Some(value) = property_value(first, key) {
         let at = line_end - first.len();
         found = Some((at, line_end, value));
     }
@@ -505,35 +534,53 @@ fn order_list_type(cut: &str, line_start: usize, own_end: usize) -> OrderListTyp
             break;
         }
         if found.is_none()
-            && let Some(value) = property_value(trimmed, ORDER_LIST_TYPE)
+            && let Some(value) = property_value(trimmed, key)
         {
             found = Some((start, start + text.len(), value));
         }
         last_end = start + text.len();
         start = end + 1;
     }
-    OrderListType {
+    let opens_block = first
+        .get(..8)
+        .is_some_and(|start| start.eq_ignore_ascii_case("#+BEGIN_"))
+        || first.starts_with("```");
+    BlockProperty {
         cut,
+        key,
         found,
         line_end,
         last_end,
         indent: &line[..line.len() - line.trim_start_matches([' ', '\t']).len()],
+        untitled: (opens_block && last_end == line_end).then(|| line_end - first.len()),
     }
 }
 
-impl OrderListType<'_> {
+impl BlockProperty<'_> {
+    /// The property's value, when the block has it.
+    pub(super) fn value(&self) -> Option<&str> {
+        self.found.map(|(_, _, value)| value)
+    }
+
     /// Whether the block has the property with the value `number`.
-    fn is_number(&self) -> bool {
+    pub(super) fn is_number(&self) -> bool {
         self.found
             .is_some_and(|(_, _, value)| value.eq_ignore_ascii_case("number"))
     }
 
     /// The edit that removes the property, or `None` when the block does not have it.
-    fn removed(&self) -> Option<Replacement> {
+    pub(super) fn removed(&self) -> Option<Replacement> {
         let (at, end, _) = self.found?;
         // The first line keeps its bullet and loses only the property. A later line goes
         // with the line break before it.
-        let start = if at < self.line_end { at } else { at - 1 };
+        // A later line goes with the line break before it, `\r\n` in a file that uses it.
+        let start = if at < self.line_end {
+            at
+        } else if self.cut[..at - 1].ends_with('\r') {
+            at - 2
+        } else {
+            at - 1
+        };
         Some(Replacement {
             range: SourceRange::new(start, end),
             text: String::new(),
@@ -543,23 +590,54 @@ impl OrderListType<'_> {
     /// The edit that gives the property the value `number`: in place of another value, or
     /// on a line after the block's last property line, two spaces past the bullet. `None`
     /// when the value is `number` already.
-    fn numbered(&self) -> Option<Replacement> {
+    pub(super) fn numbered(&self) -> Option<Replacement> {
         if self.is_number() {
             return None;
         }
-        Some(match self.found {
+        Some(self.set("number"))
+    }
+
+    /// The edit that gives the property `value`: in place of the value it has, or on a line
+    /// after the block's last property line, two spaces past the bullet.
+    pub(super) fn set(&self, value: &str) -> Replacement {
+        match self.found {
             Some((at, end, _)) => {
                 let colons = self.cut[at..end].find("::").map_or(0, |colons| colons + 2);
                 Replacement {
                     range: SourceRange::new(at + colons, end),
-                    text: " number".to_owned(),
+                    text: format!(" {value}"),
+                }
+            }
+            None if self.untitled.is_some() => {
+                let at = self.untitled.expect("checked above");
+                Replacement {
+                    range: SourceRange::new(at, at),
+                    text: format!(
+                        "{}:: {value}{}{}  ",
+                        self.key,
+                        if self.cut[self.line_end..].starts_with('\r') {
+                            "\r\n"
+                        } else {
+                            "\n"
+                        },
+                        self.indent
+                    ),
                 }
             }
             None => Replacement {
                 range: SourceRange::new(self.last_end, self.last_end),
-                text: format!("\n{}  {ORDER_LIST_TYPE}:: number", self.indent),
+                text: format!(
+                    "{}{}  {}:: {value}",
+                    if self.cut[self.last_end..].starts_with('\r') {
+                        "\r\n"
+                    } else {
+                        "\n"
+                    },
+                    self.indent,
+                    self.key
+                ),
             },
-        })
+        }
     }
 }
 
@@ -859,6 +937,7 @@ impl GardenIndex {
                     write_id: None,
                     cursor,
                     block_edits,
+                    block_text: None,
                 }
             })
             .collect()
@@ -1064,7 +1143,12 @@ mod tests {
         let writes_text = |command: &&(&str, Writes)| matches!(command.1, Writes::Text(..));
         assert_eq!(
             text.len(),
-            BASIC.iter().chain(&ADVANCED).filter(writes_text).count()
+            BASIC
+                .iter()
+                .chain(&ADVANCED)
+                .chain(&FLASHCARDS)
+                .filter(writes_text)
+                .count()
         );
         assert!(!labels(&text).contains(&"Code block"));
         assert!(!labels(&text).contains(&"Today"));
@@ -1517,6 +1601,24 @@ mod tests {
             .position(|name| *name == "Query function")
             .unwrap();
         assert_eq!(names[query + 1], "Calculator");
-        assert_eq!(names.last(), Some(&"Code block"));
+        assert_eq!(names[names.len() - 3], "Code block");
+    }
+
+    #[test]
+    fn the_flashcard_commands_follow_the_code_block() {
+        let names: Vec<&str> = slash_commands(TaskWorkflow::Todo)
+            .into_iter()
+            .map(|(name, _)| name)
+            .collect();
+        assert_eq!(names[names.len() - 3..], ["Code block", "Cards", "Cloze"]);
+    }
+
+    #[test]
+    fn the_flashcard_commands_write_their_macros() {
+        assert_eq!(chosen_with_cursor("- /cards|", "Cards"), "- {{cards ^}}");
+        assert_eq!(
+            chosen_with_cursor("- Use /cloz| to open a fold", "Cloze"),
+            "- Use {{cloze ^}} to open a fold"
+        );
     }
 }

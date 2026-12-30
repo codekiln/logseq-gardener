@@ -24,6 +24,7 @@ mod references;
 mod render;
 mod search;
 mod sequence;
+pub mod serving;
 pub use crate::page_urls::PageUrls;
 pub use crate::search::SearchOptions;
 mod shell;
@@ -73,7 +74,9 @@ pub struct SiteOptions {
     /// `SOURCE_DATE_EPOCH`, or of the system clock when that is unset.
     pub build_date: Option<JournalDate>,
     /// Directory that keeps the graph view's layout between builds, keyed by the graph's
-    /// content; `None` lays the graph out on every build. Created when missing.
+    /// content; `None` lays the graph out on every build. Created when missing. It keeps a
+    /// fixed number of the most recently used `graph-layout-*.bin` files and removes older
+    /// ones, so one folder can serve several gardens.
     pub layout_cache: Option<PathBuf>,
     /// Plugin manifest files, checked by [`crate::plugins::read_plugins`] before output is
     /// created, together with the first-party plugins that the garden's `:lsg/plugins` key in
@@ -100,6 +103,11 @@ pub struct SiteOptions {
     /// Publish every selected page, as if each were marked `public:: true`: a page that
     /// `public:: false` or the garden's all-pages-public rule would withhold is published.
     pub every_page: bool,
+    /// Mark every block of each page's own outline with `<span id="source-block-N">`, where
+    /// `N` is the byte offset of the block's bullet in the text the page was rendered from.
+    /// Without it, only the blocks that search or linked references open carry the anchor.
+    /// The live web view turns it on to name each block by its line.
+    pub source_anchors: bool,
 }
 
 /// A selected-source construct that could not be published faithfully.
@@ -497,8 +505,63 @@ pub struct PreviewSite<'a> {
     sources: BTreeMap<PathBuf, String>,
     notices: BTreeMap<PathBuf, String>,
     report: &'a SiteReport,
-    render: &'a mut dyn FnMut(&str) -> Option<Answer>,
+    render: &'a mut dyn FnMut(Ask<'_>) -> Reply,
 }
+
+/// What a [`PreviewSite`] is asked to render.
+enum Ask<'r> {
+    /// The file at a route.
+    Route(&'r str),
+    /// The page of a source file, from new text.
+    Text(&'r Path, &'r str),
+}
+
+/// The answer to an [`Ask`] of the same kind.
+enum Reply {
+    Route(Option<Answer>),
+    Text(Result<Vec<u8>, PrepareAgain>),
+}
+
+/// Why [`PreviewSite::render_text`] cannot render a page from new text: the text changes
+/// something the prepared site or other pages depend on, so the garden must be prepared again
+/// with the text for the page to match what publishing writes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PrepareAgain {
+    /// The file is not a page or journal of the prepared site, or the text makes no page.
+    NotPrepared,
+    /// The page's leading properties change, or whether it holds `public:: false`.
+    PageProperties,
+    /// The text adds or removes a page name that is not another page with a file or a
+    /// namespace page, or changes how the page spells its own name.
+    PageNames,
+    /// The page's block ids change, or the prepared page lost an id an earlier file holds.
+    BlockIds,
+    /// Another page shows this page's blocks, through a block reference or an embed.
+    Transcluded,
+    /// The page shows a query, whose results the prepared site computed from the old text.
+    Queries,
+    /// Flashcards are on and the page holds cards, which the site counts.
+    Flashcards,
+    /// A build plugin's output for the page came from the old text.
+    Plugins,
+}
+
+impl fmt::Display for PrepareAgain {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::NotPrepared => "the file is not a page of the prepared site",
+            Self::PageProperties => "the page's properties change",
+            Self::PageNames => "the text adds or removes a page name the prepared site depends on",
+            Self::BlockIds => "the page's block ids change",
+            Self::Transcluded => "another page shows this page's blocks",
+            Self::Queries => "the page shows a query",
+            Self::Flashcards => "the page holds flashcards",
+            Self::Plugins => "a build plugin changes the page",
+        })
+    }
+}
+
+impl Error for PrepareAgain {}
 
 /// What the preview has at a route: the bytes, or a way to wait for bytes that another thread
 /// is still computing, such as the graph's layout.
@@ -548,7 +611,143 @@ impl PreviewSite<'_> {
     /// Like [`get`](Self::get), but a file that another thread is still computing comes
     /// back as [`Answer::Later`] at once, so the caller can wait for it elsewhere.
     pub fn answer(&mut self, route: &str) -> Option<Answer> {
-        (self.render)(route)
+        match (self.render)(Ask::Route(route)) {
+            Reply::Route(answer) => answer,
+            Reply::Text(_) => None,
+        }
+    }
+
+    /// The page of `source`, a path relative to the garden root such as `pages/Recipes.md`,
+    /// rendered from `text` instead of the file, such as an editor buffer that is not saved.
+    ///
+    /// The bytes are those [`get`](Self::get) would answer at the page's route had the garden
+    /// been prepared with `text` in the file. No other page is read, only the assets the text
+    /// names, and the prepared site
+    /// keeps serving the file's page at the route; the files the rendered page names, such as
+    /// its reference fragments and assets, become available from `get`. When the text changes
+    /// something the prepared site or another page depends on, such as the page's title or a
+    /// link to a page the site does not have, the answer is [`PrepareAgain`] with the reason.
+    pub fn render_text(&mut self, source: &Path, text: &str) -> Result<Vec<u8>, PrepareAgain> {
+        match (self.render)(Ask::Text(source, text)) {
+            Reply::Text(answer) => answer,
+            Reply::Route(_) => Err(PrepareAgain::NotPrepared),
+        }
+    }
+}
+
+/// What an edited page's render reads in place of the prepared page's parts.
+struct EditedParts<'e, 'a> {
+    properties: &'e properties::PropertyView,
+    targets: &'e crate::transclusion::ReferenceTargets<String>,
+    documents: &'e BTreeMap<String, crate::transclusion::EmbedPage<'a>>,
+    source_anchors: BTreeSet<usize>,
+}
+
+/// The lines of the block whose bullet starts at byte `start` of `source`, up to the next
+/// bullet: what a reference to the block can show.
+fn own_lines(source: &str, start: usize) -> &str {
+    let rest = source.get(start..).unwrap_or_default();
+    let mut fenced = false;
+    let mut end = 0;
+    for (number, line) in rest.split_inclusive('\n').enumerate() {
+        let line_start = line.trim_start();
+        let bullet =
+            line_start == "-" || line_start.starts_with("- ") || line_start.starts_with("-\n");
+        if number > 0 && bullet && !fenced {
+            break;
+        }
+        // A line inside a code fence that looks like a bullet belongs to the block.
+        if line_start.trim_start_matches(['-', ' ']).starts_with("```") {
+            fenced = !fenced;
+        }
+        end += line.len();
+    }
+    &rest[..end]
+}
+
+/// A page rendered from new text, and the files it names.
+struct EditedPage {
+    html: String,
+    /// Reference fragments, query results and hierarchy files the page loads.
+    files: Vec<(String, String)>,
+    /// The assets the render copied, by route: their garden-relative path and contents.
+    copied: BTreeMap<String, (PathBuf, Vec<u8>)>,
+}
+
+/// Which pages show blocks of which other pages: a block reference `((…))` shows the first
+/// line of a block, and an embed `{{embed …}}` shows a page or a block with its children.
+/// For each page, the other pages that show its blocks, and whether one of them embeds them.
+struct Transclusions {
+    shown_by: BTreeMap<String, BTreeMap<String, bool>>,
+}
+
+impl Transclusions {
+    /// `owner` gives the page that owns a block id, and `resolve` the page a name names.
+    fn find<'d>(
+        pages: impl Iterator<Item = (&'d str, &'d crate::garden::GardenDocument)>,
+        owner: &dyn Fn(&str) -> Option<String>,
+        resolve: &dyn Fn(&str) -> Option<String>,
+    ) -> Self {
+        let mut shown_by: BTreeMap<String, BTreeMap<String, bool>> = BTreeMap::new();
+        for (route, document) in pages {
+            let source = &document.source;
+            // Each page this one shows blocks of, and whether it embeds them.
+            let mut shown: BTreeMap<String, bool> = BTreeMap::new();
+            for (start, _) in source.match_indices("((") {
+                if let Some(end) = source[start + 2..].find("))")
+                    && let Some(page) = owner(source[start + 2..start + 2 + end].trim())
+                {
+                    shown.entry(page).or_insert(false);
+                }
+            }
+            for (start, _) in source.match_indices("{{embed") {
+                let rest = &source[start..];
+                let inside = &rest[..rest.find("}}").unwrap_or(rest.len())];
+                let page = if let Some(open) = inside.find("[[")
+                    && let Some(end) = inside[open + 2..].find("]]")
+                {
+                    resolve(&inside[open + 2..open + 2 + end])
+                } else if let Some(open) = inside.find("((")
+                    && let Some(end) = inside[open + 2..].find("))")
+                {
+                    owner(inside[open + 2..open + 2 + end].trim())
+                } else {
+                    None
+                };
+                if let Some(page) = page {
+                    shown.insert(page, true);
+                }
+            }
+            for (page, embeds) in shown {
+                if page != route {
+                    *shown_by
+                        .entry(page)
+                        .or_default()
+                        .entry(route.to_owned())
+                        .or_default() |= embeds;
+                }
+            }
+        }
+        Self { shown_by }
+    }
+
+    /// Whether one of `listed`, the pages whose blocks a page's references list, shows blocks
+    /// of `route`, directly or through pages that show them: `None` when none does, else
+    /// whether an embed is among the pages that show them.
+    fn shows(&self, route: &str, listed: &BTreeSet<String>) -> Option<bool> {
+        let mut seen = BTreeSet::from([route.to_owned()]);
+        let mut next = vec![route.to_owned()];
+        let (mut shown, mut embedded) = (false, false);
+        while let Some(page) = next.pop() {
+            for (other, embeds) in self.shown_by.get(&page).into_iter().flatten() {
+                embedded |= embeds;
+                shown |= listed.contains(other);
+                if seen.insert(other.clone()) {
+                    next.push(other.clone());
+                }
+            }
+        }
+        shown.then_some(embedded)
     }
 }
 
@@ -652,6 +851,8 @@ fn build_site(
     let plugin_manifests = crate::plugins::read_plugins(&options.plugins, &first_party)
         .map_err(SiteError::InvalidPlugin)?;
     let mut build_plugins = build_plugins(&plugin_manifests, &options.build_plugins)?;
+    // Build plugins that run a command read every page, so no page can be rendered alone.
+    let external_build_plugins = !build_plugins.is_empty();
     let source_root = root;
     let root = fs::canonicalize(source_root).map_err(|error| io_error(source_root, error))?;
     let output = match &mode {
@@ -1080,14 +1281,19 @@ fn build_site(
     } else {
         Vec::new()
     };
-    // The body of one selected page, which publishing and the preview render alike.
+    // The body of one selected page, which publishing and the preview render alike. An
+    // edited page brings the parts its own text decides; `PreviewSite::render_text` refuses
+    // an edit that changes anything else this closure reads.
     let page_body =
         |title: &str,
          route: &str,
          document: &crate::garden::GardenDocument,
          search_anchors: Option<&BTreeSet<usize>>,
+         edited: Option<&EditedParts<'_, '_>>,
          asset: &mut dyn FnMut(&Path, &str) -> Result<String, String>| {
-            let properties = &property_views[route];
+            let properties = edited.map_or(&property_views[route], |parts| parts.properties);
+            let page_targets = edited.map_or(&targets, |parts| parts.targets);
+            let documents = edited.map_or(&selected_documents, |parts| parts.documents);
             let mut omitted = properties.sequence_keys.clone();
             omitted.extend(reference_config.hidden_properties.iter().cloned());
             let sequence = if reference_config.sequence {
@@ -1095,8 +1301,21 @@ fn build_site(
             } else {
                 String::new()
             };
-            let mut source_anchors = reference_index.source_anchors(route);
+            let mut source_anchors = edited.map_or_else(
+                || reference_index.source_anchors(route),
+                |parts| parts.source_anchors.clone(),
+            );
             source_anchors.extend(search_anchors.into_iter().flatten().copied());
+            if options.source_anchors {
+                source_anchors.extend(document.parsed.blocks.iter().filter_map(
+                    |block| match block {
+                        crate::ast::Block::Bullet {
+                            span: Some(span), ..
+                        } => Some(span.0),
+                        _ => None,
+                    },
+                ));
+            }
             let page_rows = contributions
                 .rows
                 .get(route)
@@ -1113,9 +1332,9 @@ fn build_site(
             let mut rendered = render::render_document_with_source_anchors(
                 document,
                 &names,
-                &targets,
+                page_targets,
                 route,
-                &selected_documents,
+                documents,
                 render::PageRender {
                     source_anchors,
                     show_brackets: settings.show_brackets,
@@ -1144,8 +1363,8 @@ fn build_site(
                 &references::Context {
                     config: &reference_config,
                     names: &names,
-                    targets: &targets,
-                    documents: &selected_documents,
+                    targets: page_targets,
+                    documents,
                 },
                 asset,
             );
@@ -1389,179 +1608,447 @@ fn build_site(
         let mut graph_journals: Option<bool> = None;
         // Whether each page's graph data has been copied into `files` from its thread.
         let mut neighbourhoods = false;
-        let mut render_route = |route: &str| -> Option<Answer> {
-            if let Some(bytes) = files.get(route) {
-                return Some(Answer::Ready(bytes.clone()));
+        // The routes of the prepared pages by source file, for a page rendered from new text.
+        let page_sources: BTreeMap<&Path, &str> = pages
+            .iter()
+            .map(|(route, (_, document))| (document.relative_path.as_path(), *route))
+            .collect();
+        // Which pages show blocks of which others, found the first time a page is rendered
+        // from new text.
+        let transclusions: std::cell::OnceCell<Transclusions> = std::cell::OnceCell::new();
+        // Render a prepared page from new text, or say why the garden must be prepared again.
+        // Each check guards a part of the page that preparation computed from the old text;
+        // a new input to `page_body` that depends on the page's text needs a check here.
+        let render_edited = |source: &Path, text: &str| -> Result<EditedPage, PrepareAgain> {
+            let route = *page_sources.get(source).ok_or(PrepareAgain::NotPrepared)?;
+            let (title, old) = pages[route];
+            // Logseq reads no page from a file that holds only whitespace.
+            if text.trim().is_empty() {
+                return Err(PrepareAgain::NotPrepared);
             }
-            if route.starts_with("lsg-search-")
-                && let Some(search) = search.take()
+            if external_build_plugins
+                || contributions.rows.contains_key(route)
+                || contributions.anchors.contains_key(route)
+                || contributions.metadata.contains_key(route)
             {
-                search_files = Some(graph::Slot::fill(move || {
-                    search.preview_artifacts(readable)
-                }));
+                return Err(PrepareAgain::Plugins);
             }
-            if route.starts_with("lsg-search-")
-                && let Some(slot) = &search_files
-            {
-                if let Some(text) = slot.try_with(|built| built.get(route).cloned()) {
-                    return text.map(|text| Answer::Ready(text.into_bytes()));
+            let edited = crate::garden::GardenDocument {
+                relative_path: old.relative_path.clone(),
+                kind: old.kind,
+                source: text.to_owned(),
+                parsed: crate::garden::parse_document(text),
+                title_spellings: old.title_spellings.clone(),
+            };
+            // A first-party build step chooses pages from their properties and outline: one
+            // that would place anchors on the edited page changes it.
+            let page_alone = [(title.to_owned(), route.to_owned(), &edited)];
+            let resolve_plugin = |name: &str| match names.candidates(name) {
+                [route] => format!("route:{route}"),
+                _ => format!("name:{}", lookup_key(name)),
+            };
+            let asset_url = |source: &Path, url: &str| assets::published_route(&root, source, url);
+            for manifest in &plugin_manifests {
+                let Some(crate::plugins::BuildStep::InProcess(plugin)) = manifest.build else {
+                    continue;
+                };
+                let step = plugin.build_step(&crate::first_party::FirstPartyInputs {
+                    pages: &page_alone,
+                    names: &names,
+                    routes: &routes,
+                    hidden_properties: &reference_config.hidden_properties,
+                    resolve: &resolve_plugin,
+                    asset_url: &asset_url,
+                });
+                if step.anchors.values().any(|anchors| !anchors.is_empty()) {
+                    return Err(PrepareAgain::Plugins);
                 }
-                let (slot, route) = (slot.clone(), route.to_owned());
-                return Some(Answer::Later(Box::new(move || {
-                    slot.wait_with(|built| built.get(&route).map(|text| text.clone().into_bytes()))
-                })));
             }
+            if crate::query::leading_properties(old) != crate::query::leading_properties(&edited)
+                || crate::publication::has_private_properties(&old.parsed.blocks)
+                    != crate::publication::has_private_properties(&edited.parsed.blocks)
+            {
+                return Err(PrepareAgain::PageProperties);
+            }
+            let block_ids = |blocks: &[crate::ast::Block]| {
+                let mut ids: Vec<String> = crate::transclusion::page_targets(blocks)
+                    .into_iter()
+                    .map(|(id, _, _)| id.to_lowercase())
+                    .collect();
+                ids.sort();
+                ids
+            };
+            let old_ids = block_ids(&old.parsed.blocks);
+            if block_ids(&edited.parsed.blocks) != old_ids
+                || old.source.contains("id::")
+                    && block_ids(&crate::garden::parse_document(&old.source).blocks) != old_ids
+            {
+                return Err(PrepareAgain::BlockIds);
+            }
+            let transclusions = transclusions.get_or_init(|| {
+                Transclusions::find(
+                    pages
+                        .iter()
+                        .map(|(route, (_, document))| (*route, *document)),
+                    &|id| targets.get(id).map(|target| target.page.clone()),
+                    &|name| reference_index.resolve(&names, name),
+                )
+            });
+            // A block reference shows the block's first line, so it matters only when the
+            // edit changes a referenced block; an embed shows whole blocks.
+            let contents = |document: &crate::garden::GardenDocument| {
+                crate::transclusion::page_targets(&document.parsed.blocks)
+                    .into_iter()
+                    .map(|(id, start, _)| (id, own_lines(&document.source, start).to_owned()))
+                    .collect::<Vec<_>>()
+            };
+            match transclusions.shows(route, &reference_index.listed_pages(route)) {
+                Some(true) => return Err(PrepareAgain::Transcluded),
+                Some(false) if contents(old) != contents(&edited) => {
+                    return Err(PrepareAgain::Transcluded);
+                }
+                _ => {}
+            }
+            let written = |document: &crate::garden::GardenDocument| {
+                let mut written = BTreeSet::new();
+                crate::title_spellings::for_each_written_name(document, false, &mut |name| {
+                    written.insert(name.to_owned());
+                });
+                crate::title_spellings::for_each_property_key(document, &mut |key| {
+                    written.extend(settings.property_key_page(key));
+                });
+                written
+            };
+            let (old_names, new_names) = (written(old), written(&edited));
+            // When the page names itself in another spelling, the order of its blocks can
+            // decide how its title is spelled, so the loader's spelling pass runs on both.
+            let own_key = lookup_key(title);
+            if old_names
+                .iter()
+                .chain(&new_names)
+                .any(|name| lookup_key(name) == own_key)
+            {
+                let spelled = |document: &crate::garden::GardenDocument| {
+                    let mut alone = [crate::garden::GardenDocument {
+                        relative_path: document.relative_path.clone(),
+                        kind: document.kind,
+                        source: document.source.clone(),
+                        parsed: document.parsed.clone(),
+                        title_spellings: BTreeMap::new(),
+                    }];
+                    crate::title_spellings::spell_titles_as_logseq(&mut alone);
+                    let [alone] = alone;
+                    alone.title_spellings
+                };
+                if spelled(old) != spelled(&edited) {
+                    return Err(PrepareAgain::PageNames);
+                }
+            }
+            if flashcards.is_some()
+                && (old_names
+                    .iter()
+                    .chain(&new_names)
+                    .any(|name| crate::cards::is_card_name(name))
+                    || crate::cards::deck_arguments_in(text).len()
+                        + crate::cards::deck_arguments_in(&old.source).len()
+                        > 0)
+            {
+                return Err(PrepareAgain::Flashcards);
+            }
+            for name in old_names.symmetric_difference(&new_names) {
+                if crate::graph::uuid_or_asset(name) {
+                    continue;
+                }
+                match reference_index.resolve(&names, name) {
+                    Some(target)
+                        if target != route
+                            && (pages.contains_key(target.as_str())
+                                || namespace_pages.contains_key(target.as_str())) => {}
+                    _ => return Err(PrepareAgain::PageNames),
+                }
+            }
+            let lower = text.to_lowercase();
+            if lower.contains("{{query")
+                || lower.contains("#+begin_query")
+                || journal_dates.get(route) == Some(&build_date) && !default_queries.is_empty()
+            {
+                return Err(PrepareAgain::Queries);
+            }
+            let view = properties::view(
+                &edited,
+                route,
+                &names,
+                &alias_groups,
+                &garden_names,
+                &routes,
+                &reference_config,
+            );
+            let source_anchors = references::References::document_source_anchors(
+                &names,
+                route,
+                &edited,
+                reference_config.properties.then_some(&view.targets),
+                &settings,
+            );
+            let moved;
+            let page_targets = if old_ids.is_empty() {
+                &targets
+            } else {
+                let mut copy = targets.clone();
+                copy.move_page(&route.to_owned(), &edited.parsed.blocks);
+                moved = copy;
+                &moved
+            };
+            let replaced;
+            let documents = if lower.contains("{{embed") {
+                let mut copy = selected_documents.clone();
+                copy.insert(
+                    route.to_owned(),
+                    crate::transclusion::EmbedPage {
+                        title,
+                        document: &edited,
+                    },
+                );
+                replaced = copy;
+                &replaced
+            } else {
+                &selected_documents
+            };
+            let search_anchors = options.search.as_ref().map(|search| {
+                search::Search::page_anchors((title, route, &edited), &names, page_targets, search)
+            });
+            let parts = EditedParts {
+                properties: &view,
+                targets: page_targets,
+                documents,
+                source_anchors,
+            };
             let mut copied = BTreeMap::new();
             let mut asset = |source: &Path, url: &str| copy_asset(&root, &mut copied, source, url);
-            let mut page_files = Vec::new();
-            let home = homepage_route
-                .as_deref()
-                .filter(|_| route == "index.html")
-                .and_then(|home| Some((home, *pages.get(home)?)));
-            let html = if let Some((home, (title, document))) = home {
-                let page = page_body(title, home, document, search_anchors.get(home), &mut asset);
-                page_files = page.files;
-                html_document(title, &page.body, stylesheet_route, &shell, home, true)
-            } else if let Some(&(title, document)) = pages.get(route) {
-                let page = page_body(
-                    title,
-                    route,
-                    document,
-                    search_anchors.get(route),
-                    &mut asset,
-                );
-                page_files = page.files;
-                html_document(title, &page.body, stylesheet_route, &shell, route, false)
-            } else if let Some(node) = namespace_pages.get(route) {
-                let (body, files) = namespace_body(node, &mut asset);
-                page_files = files;
-                html_document(&node.title, &body, stylesheet_route, &shell, route, false)
-            } else if let Some(page) = reference_only.get(route) {
-                let (body, files) = reference_body(page, &mut asset);
-                page_files = files;
-                html_document(&page.title, &body, stylesheet_route, &shell, route, false)
-            } else if let Some(batch) = feed.batch(route) {
-                // Only this feed page's journals are rendered.
-                let mut bodies = BTreeMap::new();
-                for journal in batch {
-                    let count = reference_index.page_count(journal);
-                    if let Some(&(title, document)) = pages.get(journal.as_str()) {
-                        let page = page_body(title, journal, document, None, &mut asset);
-                        page_files.extend(page.files);
-                        bodies.insert(journal.clone(), (title.to_owned(), page.top, count));
-                    } else if let Some(page) = reference_only.get(journal) {
-                        bodies.insert(journal.clone(), (page.title.clone(), String::new(), count));
-                    }
+            let page = page_body(
+                title,
+                route,
+                &edited,
+                search_anchors.as_ref(),
+                Some(&parts),
+                &mut asset,
+            );
+            let html = html_document(title, &page.body, stylesheet_route, &shell, route, false);
+            if html.contains(queries::MARKER) {
+                return Err(PrepareAgain::Queries);
+            }
+            if html.contains(flashcards::MARKER) {
+                return Err(PrepareAgain::Flashcards);
+            }
+            Ok(EditedPage {
+                html: finish(route, html),
+                files: page.files,
+                copied,
+            })
+        };
+        let mut render_route = |ask: Ask<'_>| -> Reply {
+            let route = match ask {
+                Ask::Route(route) => route,
+                Ask::Text(source, text) => {
+                    return Reply::Text(render_edited(source, text).map(|page| {
+                        files.extend(page.files.into_iter().map(stored));
+                        files.extend(
+                            page.copied
+                                .into_iter()
+                                .map(|(route, (_, contents))| (route, contents)),
+                        );
+                        page.html.into_bytes()
+                    }));
                 }
-                let (_, body) = feed
-                    .render(&bodies)
-                    .into_iter()
-                    .find(|(batch, _)| batch == route)?;
-                html_page(
-                    "Journals",
-                    &body,
-                    stylesheet_route,
-                    &shell,
-                    route,
-                    route == "index.html",
-                    journals::HEAD,
-                )
-            } else if route == graph::PAGE_ROUTE
-                || route == graph::DEFAULT_DATA
-                || route == graph::JOURNALS_DATA
-                || route
-                    .strip_prefix(graph::NEIGHBOURHOODS)
-                    .is_some_and(|rest| rest.starts_with('/'))
-            {
-                let journals = *graph_journals.get_or_insert_with(|| {
-                    let pending = start_graph();
-                    let journals = pending.journals;
-                    graph_pending = Some(pending);
-                    journals
-                });
-                if route == graph::PAGE_ROUTE {
+            };
+            Reply::Route((|| -> Option<Answer> {
+                if let Some(bytes) = files.get(route) {
+                    return Some(Answer::Ready(bytes.clone()));
+                }
+                if route.starts_with("lsg-search-")
+                    && let Some(search) = search.take()
+                {
+                    search_files = Some(graph::Slot::fill(move || {
+                        search.preview_artifacts(readable)
+                    }));
+                }
+                if route.starts_with("lsg-search-")
+                    && let Some(slot) = &search_files
+                {
+                    if let Some(text) = slot.try_with(|built| built.get(route).cloned()) {
+                        return text.map(|text| Answer::Ready(text.into_bytes()));
+                    }
+                    let (slot, route) = (slot.clone(), route.to_owned());
+                    return Some(Answer::Later(Box::new(move || {
+                        slot.wait_with(|built| {
+                            built.get(&route).map(|text| text.clone().into_bytes())
+                        })
+                    })));
+                }
+                let mut copied = BTreeMap::new();
+                let mut asset =
+                    |source: &Path, url: &str| copy_asset(&root, &mut copied, source, url);
+                let mut page_files = Vec::new();
+                let home = homepage_route
+                    .as_deref()
+                    .filter(|_| route == "index.html")
+                    .and_then(|home| Some((home, *pages.get(home)?)));
+                let html = if let Some((home, (title, document))) = home {
+                    let page = page_body(
+                        title,
+                        home,
+                        document,
+                        search_anchors.get(home),
+                        None,
+                        &mut asset,
+                    );
+                    page_files = page.files;
+                    html_document(title, &page.body, stylesheet_route, &shell, home, true)
+                } else if let Some(&(title, document)) = pages.get(route) {
+                    let page = page_body(
+                        title,
+                        route,
+                        document,
+                        search_anchors.get(route),
+                        None,
+                        &mut asset,
+                    );
+                    page_files = page.files;
+                    html_document(title, &page.body, stylesheet_route, &shell, route, false)
+                } else if let Some(node) = namespace_pages.get(route) {
+                    let (body, files) = namespace_body(node, &mut asset);
+                    page_files = files;
+                    html_document(&node.title, &body, stylesheet_route, &shell, route, false)
+                } else if let Some(page) = reference_only.get(route) {
+                    let (body, files) = reference_body(page, &mut asset);
+                    page_files = files;
+                    html_document(&page.title, &body, stylesheet_route, &shell, route, false)
+                } else if let Some(batch) = feed.batch(route) {
+                    // Only this feed page's journals are rendered.
+                    let mut bodies = BTreeMap::new();
+                    for journal in batch {
+                        let count = reference_index.page_count(journal);
+                        if let Some(&(title, document)) = pages.get(journal.as_str()) {
+                            let page = page_body(title, journal, document, None, None, &mut asset);
+                            page_files.extend(page.files);
+                            bodies.insert(journal.clone(), (title.to_owned(), page.top, count));
+                        } else if let Some(page) = reference_only.get(journal) {
+                            bodies.insert(
+                                journal.clone(),
+                                (page.title.clone(), String::new(), count),
+                            );
+                        }
+                    }
+                    let (_, body) = feed
+                        .render(&bodies)
+                        .into_iter()
+                        .find(|(batch, _)| batch == route)?;
                     html_page(
-                        "Graph",
-                        &graph::main(index_route, settings.graph, settings.forces, journals),
+                        "Journals",
+                        &body,
                         stylesheet_route,
                         &shell,
                         route,
-                        false,
-                        &graph::head(),
+                        route == "index.html",
+                        journals::HEAD,
                     )
-                } else {
-                    // A graph file still being computed is answered later, so that every
-                    // other page answers meanwhile; each file is computed once.
-                    let pending = graph_pending.as_ref()?;
-                    if route.starts_with(graph::NEIGHBOURHOODS) {
-                        if neighbourhoods {
-                            return None;
+                } else if route == graph::PAGE_ROUTE
+                    || route == graph::DEFAULT_DATA
+                    || route == graph::JOURNALS_DATA
+                    || route
+                        .strip_prefix(graph::NEIGHBOURHOODS)
+                        .is_some_and(|rest| rest.starts_with('/'))
+                {
+                    let journals = *graph_journals.get_or_insert_with(|| {
+                        let pending = start_graph();
+                        let journals = pending.journals;
+                        graph_pending = Some(pending);
+                        journals
+                    });
+                    if route == graph::PAGE_ROUTE {
+                        html_page(
+                            "Graph",
+                            &graph::main(index_route, settings.graph, settings.forces, journals),
+                            stylesheet_route,
+                            &shell,
+                            route,
+                            false,
+                            &graph::head(),
+                        )
+                    } else {
+                        // A graph file still being computed is answered later, so that every
+                        // other page answers meanwhile; each file is computed once.
+                        let pending = graph_pending.as_ref()?;
+                        if route.starts_with(graph::NEIGHBOURHOODS) {
+                            if neighbourhoods {
+                                return None;
+                            }
+                            let slot = pending.neighbourhoods.clone();
+                            if let Some(done) = slot.try_with(Clone::clone) {
+                                files.extend(done.into_iter().map(stored));
+                                neighbourhoods = true;
+                                return files.get(route).cloned().map(Answer::Ready);
+                            }
+                            let route = route.to_owned();
+                            return Some(Answer::Later(Box::new(move || {
+                                slot.wait_with(|done| {
+                                    let (route, text) = done.iter().find(|(r, _)| *r == route)?;
+                                    Some(stored((route.clone(), text.clone())).1)
+                                })
+                            })));
                         }
-                        let slot = pending.neighbourhoods.clone();
-                        if let Some(done) = slot.try_with(Clone::clone) {
-                            files.extend(done.into_iter().map(stored));
-                            neighbourhoods = true;
-                            return files.get(route).cloned().map(Answer::Ready);
+                        let slot = pending
+                            .layouts
+                            .iter()
+                            .find(|(layout, _)| *layout == route)
+                            .map(|(_, slot)| slot.clone())?;
+                        if let Some(bytes) = slot.try_with(Clone::clone) {
+                            files.insert(route.to_owned(), bytes.clone());
+                            return Some(Answer::Ready(bytes));
                         }
-                        let route = route.to_owned();
                         return Some(Answer::Later(Box::new(move || {
-                            slot.wait_with(|done| {
-                                let (route, text) = done.iter().find(|(r, _)| *r == route)?;
-                                Some(stored((route.clone(), text.clone())).1)
-                            })
+                            Some(slot.wait_with(Clone::clone))
                         })));
                     }
-                    let slot = pending
-                        .layouts
-                        .iter()
-                        .find(|(layout, _)| *layout == route)
-                        .map(|(_, slot)| slot.clone())?;
-                    if let Some(bytes) = slot.try_with(Clone::clone) {
-                        files.insert(route.to_owned(), bytes.clone());
-                        return Some(Answer::Ready(bytes));
+                } else if !listed
+                    && (route == all_pages::LIST_ROUTE
+                        || route == index_route
+                        || all_pages::is_later_screen(route))
+                {
+                    // All pages needs every page's dates, so it waits for the git history once.
+                    listed = true;
+                    let (dates, _) = git_dates.get();
+                    let list = all_pages_list(dates.as_ref());
+                    for (screen, main) in all_pages::screens(&list, index_route) {
+                        let html = html_page(
+                            "All pages",
+                            &main,
+                            stylesheet_route,
+                            &shell,
+                            &screen,
+                            screen == index_route && !has_homepage,
+                            &all_pages::head(),
+                        );
+                        let html = finish(&screen, html);
+                        files.insert(screen, html.into_bytes());
                     }
-                    return Some(Answer::Later(Box::new(move || {
-                        Some(slot.wait_with(Clone::clone))
-                    })));
-                }
-            } else if !listed
-                && (route == all_pages::LIST_ROUTE
-                    || route == index_route
-                    || all_pages::is_later_screen(route))
-            {
-                // All pages needs every page's dates, so it waits for the git history once.
-                listed = true;
-                let (dates, _) = git_dates.get();
-                let list = all_pages_list(dates.as_ref());
-                for (screen, main) in all_pages::screens(&list, index_route) {
-                    let html = html_page(
-                        "All pages",
-                        &main,
-                        stylesheet_route,
-                        &shell,
-                        &screen,
-                        screen == index_route && !has_homepage,
-                        &all_pages::head(),
+                    files.insert(
+                        all_pages::LIST_ROUTE.to_owned(),
+                        all_pages::list_json(&list).into_bytes(),
                     );
-                    let html = finish(&screen, html);
-                    files.insert(screen, html.into_bytes());
-                }
-                files.insert(
-                    all_pages::LIST_ROUTE.to_owned(),
-                    all_pages::list_json(&list).into_bytes(),
+                    return files.get(route).cloned().map(Answer::Ready);
+                } else {
+                    return None;
+                };
+                let html = finish(route, html);
+                files.extend(page_files.into_iter().map(stored));
+                files.extend(
+                    copied
+                        .into_iter()
+                        .map(|(route, (_, contents))| (route, contents)),
                 );
-                return files.get(route).cloned().map(Answer::Ready);
-            } else {
-                return None;
-            };
-            let html = finish(route, html);
-            files.extend(page_files.into_iter().map(stored));
-            files.extend(
-                copied
-                    .into_iter()
-                    .map(|(route, (_, contents))| (route, contents)),
-            );
-            Some(Answer::Ready(html.into_bytes()))
+                Some(Answer::Ready(html.into_bytes()))
+            })())
         };
         stopwatch.lap("render");
         report.pages = pages.len();
@@ -1587,6 +2074,7 @@ fn build_site(
             search
                 .as_ref()
                 .and_then(|search| search.anchors.get(&route)),
+            None,
             &mut asset,
         );
         documents.extend(page.files);

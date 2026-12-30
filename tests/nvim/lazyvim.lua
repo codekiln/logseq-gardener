@@ -245,14 +245,14 @@ say("conform keeps LazyVim's Markdown formatters for the Markdown file outside t
 
 -- No default key meets a LazyVim key. The check runs in the Markdown file outside the Logseq graph,
 -- where the plugin sets no key and the stand-in Marksman gives LazyVim's LSP keys; the outline
--- keys replace LazyVim's keys on purpose.
+-- keys replace LazyVim's keys on purpose, and `gx` extends Neovim's own `gx` on purpose.
 -- LazyVim sets its LSP keys after the client attaches; wait for its Code Action key.
 if not vim.wait(10000, function()
   return vim.fn.maparg("<leader>ca", "n") ~= ""
 end, 50) then
   fail("LazyVim set no LSP keys in the Markdown file outside the Logseq graph, so the key check would test nothing")
 end
-local outline = { ["<Tab>"] = true, ["<S-Tab>"] = true, ["<A-j>"] = true, ["<A-k>"] = true }
+local outline = { ["<Tab>"] = true, ["<S-Tab>"] = true, ["<A-j>"] = true, ["<A-k>"] = true, gx = true }
 for action, key in pairs(require("lsg").defaults.keys) do
   if key and not outline[key] then
     local lhs = key:gsub("^<localleader>", "\\")
@@ -401,10 +401,20 @@ vim.api.nvim_buf_set_lines(0, 0, -1, false, { "- " })
 vim.api.nvim_win_set_cursor(0, { 1, 0 })
 local blink = require("blink.cmp")
 -- Appends `text` to the journal's current line one key every 200 milliseconds, as a reader types,
--- waits up to 3 seconds for blink.cmp's menu, then types `finish`, which ends insert mode. Returns
--- the menu's items as they stood before `finish`.
-local function type_and_wait(text, finish)
+-- then waits for blink.cmp's menu and types `finish`, which ends insert mode. Returns the menu's
+-- items as they stood before `finish`. With no `ready`, it waits up to 3 seconds for the menu to
+-- show. With `ready`, a function given the menu's items, it waits up to 20 seconds for `ready` to
+-- return true: the server's answer can reach blink.cmp after the menu first shows, and later still
+-- on a busy computer.
+local function type_and_wait(text, finish, ready)
   local keys, typed, waited, items = vim.split(text, ""), 0, 0, {}
+  local limit = ready and 20000 or 3000
+  local function done()
+    if not blink.is_menu_visible() then
+      return false
+    end
+    return not ready or ready(blink.get_items())
+  end
   local timer = assert(vim.uv.new_timer())
   timer:start(200, 200, vim.schedule_wrap(function()
     if typed < #keys then
@@ -413,7 +423,7 @@ local function type_and_wait(text, finish)
       return
     end
     waited = waited + 200
-    if timer:is_active() and (blink.is_menu_visible() or waited >= 3000) then
+    if timer:is_active() and (done() or waited >= limit) then
       timer:stop()
       items = blink.is_menu_visible() and blink.get_items() or {}
       vim.api.nvim_input(finish)
@@ -436,7 +446,15 @@ if not vim.deep_equal(after, { "- Capture a thought", "- Nest it" }) then
 end
 say("with a Markdown file of words beside the journal, Enter after `thought` starts a new block")
 local labels, from_lsp = {}, true
-for _, item in ipairs(type_and_wait(" and read [[Rec", "<C-e><Esc>")) do
+-- Wait for the menu the check below expects: Recipes among the items, and every item from the server.
+local function lists_recipes(items)
+  return vim.iter(items):any(function(item)
+    return item.label == "Recipes"
+  end) and vim.iter(items):all(function(item)
+    return item.source_id == "lsp"
+  end)
+end
+for _, item in ipairs(type_and_wait(" and read [[Rec", "<C-e><Esc>", lists_recipes)) do
   labels[#labels + 1] = item.label
   from_lsp = from_lsp and item.source_id == "lsp"
 end

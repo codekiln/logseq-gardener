@@ -1,5 +1,5 @@
-//! End-to-end tests of `lsg.assetLink` in `lsg lsp`: the file in `assets/` and the link
-//! Logseq 0.10.15 writes for a file pasted into a page.
+//! End-to-end tests of `lsg.assetLink` and `lsg.addAsset` in `lsg lsp`: the file in `assets/`
+//! and the link Logseq 0.10.15 writes for a file pasted into a page or uploaded to it.
 
 #[path = "lsp/client.rs"]
 mod client;
@@ -122,5 +122,109 @@ fn a_missing_or_empty_file_name_is_an_error() {
         }),
     );
     assert!(outside.is_err());
+    assert_eq!(client.shutdown().code(), Some(0));
+}
+
+/// Run `lsg.addAsset` from the document at `relative` with `source`.
+fn add_asset(
+    client: &mut Client,
+    garden: &Garden,
+    relative: &str,
+    source: Value,
+) -> Result<Value, Value> {
+    client.request_raw(
+        "workspace/executeCommand",
+        json!({
+            "command": "lsg.addAsset",
+            "arguments": [{"textDocument": {"uri": garden.uri(relative)}, "source": source}],
+        }),
+    )
+}
+
+#[test]
+fn a_pdf_added_to_a_journal() {
+    let garden = Garden::copy();
+    let elsewhere = Garden::empty();
+    let bytes = b"%PDF-1.4 stand-in\0\x01\x02";
+    std::fs::write(elsewhere.path("report.pdf"), bytes).unwrap();
+    let mut client = Client::start(&garden, Options::default());
+    assert!(!garden.path("assets").exists());
+    let source = elsewhere.path("report.pdf");
+    let answer = add_asset(
+        &mut client,
+        &garden,
+        "journals/2026_01_02.md",
+        json!(source.to_str().unwrap()),
+    )
+    .unwrap();
+    let path = answer["path"].as_str().unwrap();
+    let ms = millis(path, "assets/report_", "_0.pdf");
+    assert_eq!(answer["uri"], json!(garden.uri(path)));
+    assert_eq!(
+        answer["link"],
+        json!(format!("![report.pdf](../assets/report_{ms}_0.pdf)"))
+    );
+    assert_eq!(std::fs::read(garden.path(path)).unwrap(), bytes);
+    assert_eq!(
+        std::fs::read(&source).unwrap(),
+        bytes,
+        "the source is unchanged"
+    );
+    assert_eq!(client.shutdown().code(), Some(0));
+}
+
+#[test]
+fn a_document_that_logseq_links_without_embedding() {
+    let garden = Garden::copy();
+    let elsewhere = Garden::empty();
+    std::fs::write(elsewhere.path("My budget.xlsx"), b"sheet").unwrap();
+    let mut client = Client::start(&garden, Options::default());
+    let answer = add_asset(
+        &mut client,
+        &garden,
+        "pages/Recipes.md",
+        json!(elsewhere.path("My budget.xlsx").to_str().unwrap()),
+    )
+    .unwrap();
+    let path = answer["path"].as_str().unwrap();
+    let ms = millis(path, "assets/My_budget_", "_0.xlsx");
+    assert_eq!(
+        answer["link"],
+        json!(format!("[My budget.xlsx](../assets/My_budget_{ms}_0.xlsx)"))
+    );
+    assert_eq!(std::fs::read(garden.path(path)).unwrap(), b"sheet");
+    assert_eq!(client.shutdown().code(), Some(0));
+}
+
+#[test]
+fn a_source_that_is_not_a_file_is_an_error() {
+    let garden = Garden::copy();
+    let elsewhere = Garden::empty();
+    let mut client = Client::start(&garden, Options::default());
+    let before = garden.files();
+    let missing = elsewhere.path("missing.pdf");
+    let folder = elsewhere.path("");
+    for source in [
+        json!(missing.to_str().unwrap()),
+        json!(folder.to_str().unwrap()),
+        json!("relative/report.pdf"),
+        json!(3),
+        Value::Null,
+    ] {
+        assert!(
+            add_asset(&mut client, &garden, "pages/Recipes.md", source.clone()).is_err(),
+            "{source}"
+        );
+    }
+    let outside = client.request_raw(
+        "workspace/executeCommand",
+        json!({
+            "command": "lsg.addAsset",
+            "arguments": [{"textDocument": {"uri": "file:///elsewhere/page.md"}, "source": missing.to_str().unwrap()}],
+        }),
+    );
+    assert!(outside.is_err(), "a document outside the garden");
+    assert_eq!(garden.files(), before);
+    assert!(!garden.path("assets").exists());
     assert_eq!(client.shutdown().code(), Some(0));
 }

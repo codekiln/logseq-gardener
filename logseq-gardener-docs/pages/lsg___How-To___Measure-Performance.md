@@ -30,7 +30,7 @@ see-also:: [[lsg/Ref/Logseq-Compatibility/Performance]], [[lsg/Ref/Publication-S
 			- ```sh
 			  mise run parity:build
 			  mise run parity:compare   # extracts Logseq's gh-pages build beside the lsg build
-			  mise run parity:perf --search-site target/parity/<run>/site --record
+			  mise run parity:perf --search-site .try/parity/<run>/site --record
 			  uv run --script experiments/pagefind/measure.py
 			  ```
 			- `parity:perf --search-site` fails while any `lsg` value is over its budget and names it. The last command measures Pagefind on the same build, for the comparison on [[lsg/Ref/Logseq-Compatibility/Search-Performance]].
@@ -53,7 +53,7 @@ see-also:: [[lsg/Ref/Logseq-Compatibility/Performance]], [[lsg/Ref/Publication-S
 			- `--logseq-menu` reads the Logseq 0.10.15 desktop app's own `[[` menu for the text typed for each completion miss, as `parity:menu` does ([[lsg/Ref/Parity-Tasks]]). A miss whose name Logseq also leaves out of its first ten items is listed under "Completion misses Logseq shares", with where Logseq's menu puts it, and is not counted, so `--check` passes on it. It adds about six minutes for the encode garden, which Logseq parses first.
 		- ### 7. Record the results
 			- Add `--record` to `parity:perf`. A full run rewrites the head and the sections it measures of [[lsg/Ref/Logseq-Compatibility/Performance]], the committed results that compatibility pull requests compare against, and keeps the sections that feature flags record. A run with a feature flag replaces only that feature's section, and `--search-site` replaces the search sections and `docs/parity/search-performance.json`.
-			- Add `--record` to `parity:publish-bench` to append its rows to `docs/parity/publication-speed.json`. [[lsg/Ref/Publication-Speed]] says when the CI check needs new rows.
+			- Add `--record` to `parity:publish-bench` to append its rows to `docs/parity/publication-speed.json`. [[lsg/Ref/Publication-Speed]] says when a row is worth keeping.
 			- Add `--record` to `lsp:perf` to rewrite [[lsg/Ref/Language-Server/Performance]].
 			- Commit the changed files with the change they measure.
 	- ## Troubleshooting

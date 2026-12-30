@@ -12,7 +12,7 @@ time zone America/New_York so that Forgotten's next midnight is known:
    and the matrix file lsg wrote.
 
 Each step records each card's properties before and after, the matrix file before and after,
-and the next local midnight after each review, in target/parity/<UTC time>/flashcards.json.
+and the next local midnight after each review, in .try/parity/<UTC time>/flashcards.json.
 The test tests/flashcard_continuity.rs then checks every review against lsg's scheduler:
 `LSG_FLASHCARD_REPORT=<report> cargo test --test flashcard_continuity -- --ignored`.
 """

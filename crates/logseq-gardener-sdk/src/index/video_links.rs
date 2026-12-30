@@ -34,6 +34,15 @@ impl GardenIndex {
     /// order. A timestamp with no YouTube video before it, or whose argument Logseq does
     /// not read as a time, has no link.
     pub fn timestamp_links(&self, document: &IndexedDocument) -> Vec<TimestampLink> {
+        // Finding the videos parses the page again, which a page with no timestamp skips.
+        let name = b"youtube-timestamp";
+        let windows = document.source().as_bytes().windows(name.len());
+        if !windows
+            .into_iter()
+            .any(|window| window.eq_ignore_ascii_case(name))
+        {
+            return Vec::new();
+        }
         let mut shown = vec![(document.path().to_owned(), None)];
         let media = self.media(document, &mut shown);
         media
@@ -49,7 +58,7 @@ impl GardenIndex {
     }
 
     fn media(&self, document: &IndexedDocument, shown: &mut Vec<Shown>) -> PageMedia {
-        PageMedia::with_embeds(&document.document.parsed.blocks, &mut |argument| {
+        PageMedia::with_embeds(&document.parse().blocks, &mut |argument| {
             self.embedded_video(argument, shown)
         })
     }

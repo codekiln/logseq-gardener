@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Time `lsg publish` on representative gardens and check the result against recorded rows.
+"""Time `lsg publish` on representative gardens and check it against a released lsg on the same machine.
 
 Each corpus is published once cold and then `--runs` times warm, with `--journals`, `--search`,
 `--timings` and every top-level namespace included. The first build is the cold one: it runs
@@ -10,14 +10,19 @@ because noise on a shared machine only ever adds time.
 A row records the lsg commit, the corpus and its digest or commit, the machine, the cold and warm
 times, the phase times of the fastest warm build, peak memory, and the output's size with the size
 of each part: page HTML at the site root, `_refs/`, `assets/`, search files, `_graph/` and everything
-else. `--check` compares the fastest warm build with the recorded rows for the same corpus; the CI
-check on lsg/Ref/Publication-Speed (logseq-gardener-docs/pages/lsg___Ref___Publication-Speed.md) says how the limit
-is chosen. For the encode garden, `--check` also fails when the site, its page HTML or `_refs/`
-exceeds its budget in the [site] table of budgets.toml, or when its search shards together exceed
+else. `--check` also builds each corpus with the released lsg named by `reference_lsg` in the
+[publication] table, alternating with this lsg's warm builds on the same machine, and fails when the
+median over the rounds of this build's time divided by the release's exceeds `slowdown_pct`, as
+scripts/parity/speed.py describes. lsg/Ref/Publication-Speed
+(logseq-gardener-docs/pages/lsg___Ref___Publication-Speed.md) says when to move the reference. For
+the encode garden, `--check` also fails when the site, its page HTML or `_refs/` exceeds its budget
+in the [site] table of budgets.toml, or when its search shards together exceed
 `shards_total_gzip_mb` in the [search] table, or the build's peak memory exceeds its budget in the
 [publication] table.
 """
 import argparse
+import hashlib
+import io
 import json
 import os
 import platform
@@ -25,8 +30,10 @@ import shutil
 import statistics
 import subprocess
 import sys
+import tarfile
 import tempfile
 import time
+import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -36,16 +43,21 @@ import build  # noqa: E402
 import common  # noqa: E402
 import metrics  # noqa: E402
 import sample_garden  # noqa: E402
+import speed  # noqa: E402
 
 ROWS = common.REPO / 'docs' / 'parity' / 'publication-speed.json'
 CORPORA = ('gitpa-sized', 'encode-garden')
 OPTIONS = ['--filename-format', 'triple-lowbar', '--journals', '--search', '--timings']
 # Options for one corpus only: the generated garden's homepage holds Gitpa's homepage query.
 CORPUS_OPTIONS = {'gitpa-sized': ['--homepage', sample_garden.HOMEPAGE]}
+# The release archive for each system and processor that lsg is released for.
+RELEASE_TARGETS = {('Linux', 'x86_64'): 'x86_64-unknown-linux-gnu', ('Darwin', 'arm64'): 'aarch64-apple-darwin',
+                   ('Darwin', 'x86_64'): 'x86_64-apple-darwin'}
+RELEASE_URL = 'https://github.com/codekiln/logseq-gardener/releases/download/v{version}/logseq-gardener-{target}.tar.xz'
 
 
 def cpu_model():
-    """The processor's model name, which decides which recorded rows are comparable."""
+    """The processor's model name, which a row records."""
     if sys.platform == 'darwin':
         result = subprocess.run(['sysctl', '-n', 'machdep.cpu.brand_string'], capture_output=True, text=True)
         return result.stdout.strip() or platform.machine()
@@ -124,24 +136,35 @@ def run(command):
     return elapsed, peak, json.loads(stdout)
 
 
-def measure(lsg, garden, runs, temp, extra=()):
+def measure(lsg, garden, runs, temp, extra=(), reference=None):
+    """Publish once cold and `runs` times warm. With a `reference` binary, also publish with it
+    once after the cold build to warm it, and then after each warm build, so the two alternate."""
     roots, _ = build.roots(Path(garden) / 'pages')
     selection = [option for root in roots for option in ('--include', root)] + list(extra)
-    builds = []
+    builds, reference_s = [], []
+
+    def publish(binary, output):
+        return run([binary, '--format', 'json', 'publish', '--graph', str(garden),
+                    '--output', str(output), *OPTIONS, *selection])
     for attempt in range(runs + 1):
         output = Path(temp) / f'site-{attempt}'
-        seconds, peak, report = run([lsg, '--format', 'json', 'publish', '--graph', str(garden),
-                                     '--output', str(output), *OPTIONS, *selection])
+        seconds, peak, report = publish(lsg, output)
         builds.append({'seconds': seconds, 'peak': peak, 'report': report})
         if attempt == 0:
             files, size = output_size(output)
             parts = site_parts(output)
             shards = [gzip for _, gzip in size_budgets.search_index_sizes(output)['shards']]
         shutil.rmtree(output)
+        if reference:
+            # After the cold build, the reference's first build only warms it.
+            seconds = publish(reference, output)[0]
+            if attempt > 0:
+                reference_s.append(seconds)
+            shutil.rmtree(output)
     cold, warm = builds[0], builds[1:]
     fastest = min(warm, key=lambda b: b['seconds'])
     report = fastest['report']
-    return {
+    measured = {
         'cold_s': round(cold['seconds'], 3),
         'warm_s': round(fastest['seconds'], 3),
         'warm_median_s': round(statistics.median(b['seconds'] for b in warm), 3),
@@ -154,6 +177,10 @@ def measure(lsg, garden, runs, temp, extra=()):
         'search': {'shards': len(shards), 'shards_gzip_mb': round(sum(shards) / 1_000_000, 3),
                    'largest_shard_gzip_kb': round(max(shards, default=0) / 1000, 1)},
     }
+    if reference:
+        measured['reference'] = {'warm_s': round(min(reference_s), 3),
+                                 'ratio': round(speed.median_ratio(reference_s, [b['seconds'] for b in warm]), 4)}
+    return measured
 
 
 def corpus_row(name, garden, digest_or_commit):
@@ -165,28 +192,40 @@ def corpus_row(name, garden, digest_or_commit):
     return corpus
 
 
-def comparable(row, corpus):
-    key = 'digest' if 'digest' in corpus else 'commit'
-    return row['corpus']['name'] == corpus['name'] and row['corpus'].get(key) == corpus[key]
+def reference_lsg(version):
+    """The released lsg `version` for this machine, downloaded once into target/reference-lsg/, or
+    None when lsg has no release for this system and processor."""
+    target = RELEASE_TARGETS.get((platform.system(), platform.machine()))
+    if target is None:
+        return None
+    folder = Path(os.environ.get('CARGO_TARGET_DIR', common.REPO / 'target')) / 'reference-lsg' / version / target
+    binary = folder / 'lsg'
+    if binary.is_file():
+        return binary
+    url = RELEASE_URL.format(version=version, target=target)
+    with urllib.request.urlopen(url) as response:
+        archive = response.read()
+    with urllib.request.urlopen(url + '.sha256') as response:
+        expected = response.read().split()[0].decode()
+    if hashlib.sha256(archive).hexdigest() != expected:
+        raise SystemExit(f'{url}: the download does not match its published SHA-256')
+    with tarfile.open(fileobj=io.BytesIO(archive), mode='r:xz') as tar:
+        data = tar.extractfile(f'logseq-gardener-{target}/lsg').read()
+    folder.mkdir(parents=True, exist_ok=True)
+    binary.write_bytes(data)
+    binary.chmod(0o755)
+    return binary
 
 
-def limit_for(rows, corpus, env, budget):
-    """The warm time limit in seconds and why, from the recorded rows for this corpus.
-
-    Rows from the same runner and processor model set the limit at the slowest of them plus
-    `slowdown_pct`. Without such a row, the slowest row from the same runner sets it plus
-    `unknown_cpu_slowdown_pct`, which allows for the spread between processor models.
-    """
-    same_corpus = [r for r in rows if comparable(r, corpus) and r['environment']['runner'] == env['runner']]
-    same_cpu = [r for r in same_corpus if r['environment']['cpu'] == env['cpu']]
-    if same_cpu:
-        base = max(r['warm_s'] for r in same_cpu)
-        return base * (1 + budget['slowdown_pct'] / 100), f'{len(same_cpu)} rows on {env["cpu"]}, slowest {base:.2f} s, plus {budget["slowdown_pct"]}%'
-    if same_corpus:
-        base = max(r['warm_s'] for r in same_corpus)
-        return (base * (1 + budget['unknown_cpu_slowdown_pct'] / 100),
-                f'no row on {env["cpu"]}; slowest of {len(same_corpus)} rows {base:.2f} s, plus {budget["unknown_cpu_slowdown_pct"]}%')
-    return None, f'no recorded row for {corpus["name"]} on {env["runner"]}'
+def speed_failure(corpus, measured, budget):
+    """A failure message when this lsg's warm builds of `corpus` are more than `slowdown_pct` slower
+    than the reference release's in the same rounds, else None."""
+    limit = 1 + budget['slowdown_pct'] / 100
+    ratio = measured['reference']['ratio']
+    if ratio > limit:
+        return (f'{corpus}: warm builds take {ratio:.3f} times as long as lsg '
+                f'{budget["reference_lsg"]}\'s in the same rounds, over {limit:.2f} (slowdown_pct {budget["slowdown_pct"]})')
+    return None
 
 
 # The parts of the site with a size budget in the [site] table, and their labels.
@@ -259,7 +298,8 @@ def main():
     parser.add_argument('--garden', help='encode garden path (default: the encode garden from ghq)')
     parser.add_argument('--runs', type=int, default=5, help='warm builds after the cold one (default: 5)')
     parser.add_argument('--record', action='store_true', help=f'append the rows to {ROWS.relative_to(common.REPO)}')
-    parser.add_argument('--check', action='store_true', help='fail when a warm build exceeds its limit')
+    parser.add_argument('--check', action='store_true',
+                        help='fail when warm builds are slower than the reference release allows, or a size or memory budget is exceeded')
     parser.add_argument('--output', help='write the rows as JSON to this file')
     args = parser.parse_args()
     subprocess.run(['cargo', 'build', '--locked', '--release', '--bin', 'lsg'], cwd=common.REPO, check=True)
@@ -270,6 +310,12 @@ def main():
     budget, size_limits = budgets['publication'], budgets['site']
     recorded = load_rows()
     rows, failures = [], []
+    reference = None
+    if args.check:
+        reference = reference_lsg(budget['reference_lsg'])
+        if reference is None:
+            print(f'speed not checked: lsg {budget["reference_lsg"]} has no release for '
+                  f'{platform.system()} {platform.machine()}')
     with tempfile.TemporaryDirectory(prefix='lsg-publish-bench-') as temp:
         for name in names:
             if name == 'gitpa-sized':
@@ -278,20 +324,29 @@ def main():
             else:
                 garden = Path(args.garden) if args.garden else common.encode_garden()
                 identity = common.git_commit(garden)
+            extra = CORPUS_OPTIONS.get(name, [])
+
+            def judge(measured):
+                failure = speed_failure(name, measured, budget)
+                return {name: failure} if failure else {}
+
+            def measure_corpus(_):
+                return measure(lsg, garden, args.runs, temp, extra, reference)
+            if reference:
+                measured, speed_failures = speed.confirm(measure_corpus, judge)
+                measured['reference']['lsg'] = budget['reference_lsg']
+                failures += speed_failures.values()
+            else:
+                measured = measure(lsg, garden, args.runs, temp, extra)
             row = {'recorded': datetime.now(timezone.utc).strftime('%Y-%m-%d'), 'lsg': revision,
                    'corpus': corpus_row(name, garden, identity), 'environment': env,
-                   'options': OPTIONS[2:4] + CORPUS_OPTIONS.get(name, []),
-                   **measure(lsg, garden, args.runs, temp, CORPUS_OPTIONS.get(name, []))}
+                   'options': OPTIONS[2:4] + extra, **measured}
             rows.append(row)
             print(describe(row))
             if args.check:
-                limit, reason = limit_for(recorded, row['corpus'], env, budget)
-                if limit is None:
-                    print(f'  not checked: {reason}; record a row with --record')
-                elif row['warm_s'] > limit:
-                    failures.append(f'{name}: warm build {row["warm_s"]:.2f} s exceeds {limit:.2f} s ({reason})')
-                else:
-                    print(f'  within {limit:.2f} s ({reason})')
+                if reference and not speed_failures:
+                    print(f'  {row["reference"]["ratio"]:.3f} times as long as lsg {budget["reference_lsg"]} in the same rounds, '
+                          f'within {1 + budget["slowdown_pct"] / 100:.2f}')
                 over = check_size(row, size_limits) + check_search(row, budgets['search'])
                 failures += over
                 if row['corpus']['name'] == 'encode-garden' and not over:

@@ -1,38 +1,47 @@
 //! `lsg preview`: serve a garden's pages on this computer, rendered as `lsg publish` renders
 //! them, from the files on disk.
 //!
-//! The main thread prepares the garden with [`preview_site`] and answers the connection
-//! threads' requests from the prepared garden until a file changes; then it prepares the
-//! garden again. Pages already sent stay in a cache, which each new preparation empties, so a
-//! page comes back without rendering it again and keeps being served while the garden is
-//! prepared again.
+//! Each preparation of the garden runs [`preview_site`] on a thread of its own. The main
+//! thread forwards the connection threads' requests to the newest finished preparation, and
+//! after a change renders each changed page from its new text against that preparation, so a
+//! saved page shows at once. It then prepares the garden again in the background, and the new
+//! preparation takes over when it is done. Pages already sent stay in a cache, which each new
+//! preparation empties, so a page comes back without rendering it again.
+//!
+//! Each page carries a tag naming its bytes, and its reload script waits on
+//! `/_lsg/revision?route=…&seen=TAG`, so a page reloads when its own bytes change.
 
 use std::collections::{BTreeSet, HashMap};
+use std::hash::{Hash, Hasher};
 use std::io::{BufRead, BufReader, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
 use logseq_gardener_sdk::{
     garden_settings::GardenSettings,
-    index::{ASSETS_DIRECTORY, CONFIG_PATH, NOTE_DIRECTORIES},
+    index::{ASSETS_DIRECTORY, CONFIG_PATH},
     page_urls::PageUrlError,
     publishing::NamespaceSelection,
-    site::{Answer, PageUrls, PreviewSite, SearchOptions, SiteError, SiteOptions, preview_site},
+    site::serving::{self, content_type, percent_decode},
+    site::{Answer, PreviewSite, SiteError, preview_site},
 };
 use notify::{RecursiveMode, Watcher};
 
 use crate::cli::{Failure, Response};
 
-/// How long the garden must be quiet after a change before it is prepared again, so a save
-/// that writes several files prepares it once.
+/// How long the garden must be quiet after a change before the changed pages are rendered and
+/// the garden is prepared again, so a save that writes several files does this once.
 const QUIET: Duration = Duration::from_millis(150);
 
 /// How often the watcher compares modification times where it has no file events.
 const POLL_INTERVAL: Duration = Duration::from_secs(1);
+
+/// How long a reload request waits for its page to change before it answers anyway.
+const RELOAD_WAIT: Duration = Duration::from_secs(25);
 
 #[cfg(target_os = "macos")]
 type GardenWatcher = notify::PollWatcher;
@@ -53,22 +62,60 @@ fn failure(message: String, code: u8) -> Failure {
     }
 }
 
-/// What the main thread hears: a request from a connection, or a change on disk.
+/// What the main thread hears: a request from a connection, a change, or news from a
+/// preparation's thread.
 enum Event {
     /// The reply may be [`Answer::Later`], which the connection's thread waits on.
     Get(String, Sender<Option<Answer>>),
     Open(PathBuf, Sender<Result<String, String>>),
-    Changed,
+    /// A file changed, by its path, or something the watcher could not name.
+    Changed(Option<PathBuf>),
+    /// An editor saved the file at this path, so there is no need to wait for more changes.
+    Saved(PathBuf),
+    /// Preparation `id` is done and answers jobs sent to `jobs`; `summary` says how it went.
+    Ready {
+        id: u64,
+        jobs: Sender<Job>,
+        summary: String,
+    },
+    /// Preparation `id` failed, or its thread stopped before it was done.
+    Failed {
+        id: u64,
+        error: Result<SiteError, String>,
+    },
 }
+
+/// What a preparation's thread is asked to do.
+enum Job {
+    Get(String, Sender<Option<Answer>>),
+    Open(PathBuf, Sender<Result<String, String>>),
+    /// Render each file from its text: the routes and bytes, or the first file that cannot be
+    /// rendered alone and why.
+    Render(Vec<(PathBuf, String)>, Sender<Rendering>),
+}
+
+/// The routes and bytes of rendered pages, or the file that cannot be rendered alone and why.
+type Rendering = Result<Vec<(String, Vec<u8>)>, (PathBuf, String)>;
 
 /// What the connection threads share.
 struct Shared {
-    /// Counts preparations; the page's reload script compares it.
+    /// Counts preparations.
     revision: AtomicU64,
-    /// Files already sent in this revision, by route.
+    /// Files already sent, by route.
     cache: Mutex<HashMap<String, Vec<u8>>>,
+    /// Counts changes to the bytes served, and wakes the reload requests that wait on it.
+    changes: (Mutex<u64>, Condvar),
     events: Mutex<Sender<Event>>,
     root: PathBuf,
+}
+
+impl Shared {
+    /// Wake every reload request, so each compares its page again.
+    fn wake(&self) {
+        let (count, condvar) = &self.changes;
+        *count.lock().expect("changes lock") += 1;
+        condvar.notify_all();
+    }
 }
 
 pub fn run(request: Request) -> Result<Response, Failure> {
@@ -108,12 +155,15 @@ pub fn run(request: Request) -> Result<Response, Failure> {
         .local_addr()
         .map_err(|error| failure(format!("cannot read the server's address: {error}"), 1))?;
     let (sender, events) = channel();
-    let _watcher = watch(&root, sender.clone())
+    let folders = Folders::read(&root);
+    let _watcher = watch(&root, &folders, sender.clone())
         .map_err(|error| failure(format!("cannot watch the garden for changes: {error}"), 1))?;
+    read_paths(sender.clone());
     let shared = Arc::new(Shared {
         revision: AtomicU64::new(0),
         cache: Mutex::new(HashMap::new()),
-        events: Mutex::new(sender),
+        changes: (Mutex::new(0), Condvar::new()),
+        events: Mutex::new(sender.clone()),
         root: root.clone(),
     });
     {
@@ -130,70 +180,420 @@ pub fn run(request: Request) -> Result<Response, Failure> {
     // The address is the first line, so an editor can open a page as soon as it reads it.
     println!("http://{address}/");
     let _ = std::io::stdout().flush();
-    serve(&root, &shared, &events)
+    serve(&root, folders, &shared, &events, &sender)
 }
 
-/// Prepare the garden and answer requests, again after every change, until preparing fails
-/// for a reason other than two pages that share a title or a URL.
-fn serve(root: &Path, shared: &Shared, events: &Receiver<Event>) -> Result<Response, Failure> {
-    let mut left_out: BTreeSet<String> = BTreeSet::new();
-    loop {
-        let started = Instant::now();
-        let (settings, _) = GardenSettings::read(root);
-        let excluded: Vec<&str> = left_out.iter().map(String::as_str).collect();
-        let selection = NamespaceSelection::new(&[], &excluded)
-            .map_err(|error| failure(format!("cannot leave out a page: {error}"), 1))?
-            .including_all();
-        let options = SiteOptions {
-            journals: true,
-            page_urls: PageUrls::Readable,
-            // Only the person who runs the preview sees it, and they asked for the page.
-            every_page: true,
-            // Built the first time a page asks, so a garden that nobody searches costs nothing.
-            search: Some(SearchOptions::default()),
-            ..SiteOptions::default()
-        };
-        let mut changed = false;
-        let result = preview_site(
-            root,
-            settings.filename_format,
-            &selection,
-            &options,
-            &mut |site| {
-                // Under the cache's lock, so a late graph file can't land in the new cache.
-                let revision = {
-                    let mut cache = shared.cache.lock().expect("cache lock");
-                    cache.clear();
-                    shared.revision.fetch_add(1, Ordering::SeqCst) + 1
-                };
-                let phases: Vec<String> = site
-                    .report()
-                    .timings
-                    .phases()
-                    .iter()
-                    .map(|phase| format!("{} {} ms", phase.phase, phase.elapsed.as_millis()))
-                    .collect();
-                eprintln!(
-                    "lsg preview: prepared {} pages in {} ms ({}), revision {revision}",
-                    site.report().pages,
-                    started.elapsed().as_millis(),
-                    phases.join(", ")
-                );
-                changed = answer(site, shared, events);
-            },
-        );
-        match result {
-            Ok(_) if changed => continue,
-            Ok(_) => return Ok(String::new().into()),
-            Err(error) => match clashing_title(&error) {
-                Some(title) if left_out.insert(title.clone()) => {
-                    eprintln!("lsg preview: left out {title}: {error}");
-                }
-                _ => {
-                    return Err(failure(format!("cannot prepare the garden: {error}"), 1));
-                }
-            },
+/// Treat each line of standard input as the path of a changed file, so an editor can say it
+/// saved a file without waiting for the watcher. The end of input stops only this reader.
+fn read_paths(sender: Sender<Event>) {
+    std::thread::spawn(move || {
+        for line in std::io::stdin().lock().lines() {
+            let Ok(line) = line else { break };
+            let line = line.trim();
+            if !line.is_empty() && sender.send(Event::Saved(line.into())).is_err() {
+                break;
+            }
         }
+    });
+}
+
+/// A page rendered from new text, served until a preparation that read the text takes over.
+struct Rendered {
+    bytes: Vec<u8>,
+    /// The change batch it came from.
+    batch: u64,
+}
+
+/// What the main thread keeps.
+struct Server<'s> {
+    root: &'s Path,
+    shared: &'s Shared,
+    sender: &'s Sender<Event>,
+    left_out: BTreeSet<String>,
+    /// The newest finished preparation.
+    current: Option<Sender<Job>>,
+    /// Requests that came before the first preparation finished.
+    waiting: Vec<Event>,
+    /// The running preparation's id and the newest change batch it read.
+    preparing: Option<(u64, u64)>,
+    next_id: u64,
+    /// A change came while a preparation ran, so another must follow it.
+    again: bool,
+    /// Changes since the last batch, and when the last one came.
+    changed: BTreeSet<PathBuf>,
+    unnamed_change: bool,
+    changed_at: Option<Instant>,
+    batch: u64,
+    rendered: HashMap<String, Rendered>,
+    /// Each page file's text when it was last reported changed.
+    texts: HashMap<PathBuf, String>,
+    /// The folders the watcher watches.
+    folders: Folders,
+}
+
+/// Prepare the garden and answer requests, rendering changed pages and preparing again after
+/// every change, until the first preparation fails for a reason other than two pages that
+/// share a title or a URL.
+fn serve(
+    root: &Path,
+    folders: Folders,
+    shared: &Shared,
+    events: &Receiver<Event>,
+    sender: &Sender<Event>,
+) -> Result<Response, Failure> {
+    let mut server = Server {
+        root,
+        shared,
+        sender,
+        left_out: BTreeSet::new(),
+        current: None,
+        waiting: Vec::new(),
+        preparing: None,
+        next_id: 0,
+        again: false,
+        changed: BTreeSet::new(),
+        unnamed_change: false,
+        changed_at: None,
+        batch: 0,
+        rendered: HashMap::new(),
+        texts: HashMap::new(),
+        folders,
+    };
+    server.prepare();
+    loop {
+        let event = match server.changed_at {
+            Some(at) => match events.recv_timeout(QUIET.saturating_sub(at.elapsed())) {
+                Ok(event) => event,
+                Err(RecvTimeoutError::Timeout) => {
+                    server.changes_settled();
+                    continue;
+                }
+                Err(RecvTimeoutError::Disconnected) => return Ok(String::new().into()),
+            },
+            None => match events.recv() {
+                Ok(event) => event,
+                Err(_) => return Ok(String::new().into()),
+            },
+        };
+        server.handle(event)?;
+    }
+}
+
+impl Server<'_> {
+    /// Start a preparation on a thread of its own, reading every change batch so far.
+    fn prepare(&mut self) {
+        self.next_id += 1;
+        let id = self.next_id;
+        self.preparing = Some((id, self.batch));
+        let root = self.root.to_owned();
+        let left_out: Vec<String> = self.left_out.iter().cloned().collect();
+        let sender = self.sender.clone();
+        std::thread::spawn(move || prepare(id, &root, &left_out, &sender));
+    }
+
+    /// Send `job` to the newest preparation, or keep it until a preparation is done. When the
+    /// newest preparation's thread has stopped, prepare the garden again.
+    fn forward(&mut self, job: Job) {
+        let job = match &self.current {
+            Some(jobs) => match jobs.send(job) {
+                Ok(()) => return,
+                Err(std::sync::mpsc::SendError(job)) => job,
+            },
+            None => job,
+        };
+        if self.current.take().is_some() {
+            eprintln!("lsg preview: the prepared garden stopped answering; preparing it again");
+        }
+        self.waiting.push(match job {
+            Job::Get(route, reply) => Event::Get(route, reply),
+            Job::Open(source, reply) => Event::Open(source, reply),
+            Job::Render(..) => return,
+        });
+        if self.preparing.is_none() {
+            self.prepare();
+        }
+    }
+
+    fn handle(&mut self, event: Event) -> Result<(), Failure> {
+        match event {
+            Event::Get(route, reply) => {
+                if let Some(page) = self.rendered.get(&route) {
+                    let _ = reply.send(Some(Answer::Ready(page.bytes.clone())));
+                } else {
+                    self.forward(Job::Get(route, reply));
+                }
+            }
+            Event::Open(source, reply) => self.forward(Job::Open(source, reply)),
+            Event::Changed(path) => {
+                match path.map(|path| self.relative(&path)) {
+                    Some(Some(path)) => {
+                        self.changed.insert(path);
+                    }
+                    Some(None) => {}
+                    None => self.unnamed_change = true,
+                }
+                self.changed_at = Some(Instant::now());
+            }
+            Event::Saved(path) => {
+                // The editor names every file it writes; keep the ones the watcher watches.
+                if let Some(path) = self.relative(&path)
+                    && self.folders.covers(&path)
+                {
+                    self.changed.insert(path);
+                    // The editor has finished writing, so settle now.
+                    self.changed_at = Some(
+                        Instant::now()
+                            .checked_sub(QUIET)
+                            .unwrap_or_else(Instant::now),
+                    );
+                }
+            }
+            Event::Ready { id, jobs, summary } => {
+                if self.preparing.is_some_and(|(running, _)| running == id) {
+                    let (_, read) = self.preparing.take().expect("a running preparation");
+                    // Dropping the old sender lets the old preparation's thread finish.
+                    self.current = Some(jobs);
+                    self.rendered.retain(|_, page| page.batch > read);
+                    let revision = {
+                        let mut cache = self.shared.cache.lock().expect("cache lock");
+                        cache.clear();
+                        self.shared.revision.fetch_add(1, Ordering::SeqCst) + 1
+                    };
+                    self.shared.wake();
+                    eprintln!("lsg preview: {summary}, revision {revision}");
+                    for event in std::mem::take(&mut self.waiting) {
+                        self.handle(event)?;
+                    }
+                    if std::mem::take(&mut self.again) {
+                        self.prepare();
+                    }
+                }
+            }
+            Event::Failed { id, error } => {
+                if !self.preparing.is_some_and(|(running, _)| running == id) {
+                    return Ok(());
+                }
+                self.preparing = None;
+                let clash = error.as_ref().ok().and_then(clashing_title);
+                let error = match error {
+                    Ok(error) => error.to_string(),
+                    Err(error) => error,
+                };
+                match clash {
+                    Some(title) if self.left_out.insert(title.clone()) => {
+                        eprintln!("lsg preview: left out {title}: {error}");
+                        self.prepare();
+                    }
+                    _ if self.current.is_none() => {
+                        return Err(failure(format!("cannot prepare the garden: {error}"), 1));
+                    }
+                    // Keep serving the newest preparation; the next change tries again.
+                    _ => {
+                        eprintln!("lsg preview: cannot prepare the garden: {error}");
+                        if std::mem::take(&mut self.again) {
+                            self.prepare();
+                        }
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// The path of `path` inside the garden, or `None` when it is outside the garden or the
+    /// watcher ignores it.
+    fn relative(&self, path: &Path) -> Option<PathBuf> {
+        let absolute = if path.is_absolute() {
+            path.to_owned()
+        } else {
+            self.root.join(path)
+        };
+        // A deleted file has no canonical path; its folder may.
+        let absolute = absolute.canonicalize().unwrap_or_else(|_| {
+            match (absolute.parent(), absolute.file_name()) {
+                (Some(folder), Some(name)) => folder
+                    .canonicalize()
+                    .map_or_else(|_| absolute.clone(), |folder| folder.join(name)),
+                _ => absolute.clone(),
+            }
+        });
+        let inside = absolute.strip_prefix(self.root).ok()?;
+        watched(self.root, &absolute).then(|| inside.to_owned())
+    }
+
+    /// The garden has been quiet since the last change: render the changed pages from their
+    /// new text, then prepare the garden again.
+    fn changes_settled(&mut self) {
+        self.changed_at = None;
+        let changed = std::mem::take(&mut self.changed);
+        let unnamed = std::mem::take(&mut self.unnamed_change);
+        // A page's text, or `None` for a file that is not a page Markdown file or is gone.
+        let mut files: Vec<(PathBuf, Option<String>)> = Vec::new();
+        for path in changed {
+            // A folder changes when a file in it is written, added or removed, and the watcher
+            // reports that file too.
+            if self.root.join(&path).is_dir() {
+                continue;
+            }
+            let is_markdown = path.extension().is_some_and(|extension| extension == "md");
+            let text = is_markdown
+                .then(|| std::fs::read_to_string(self.root.join(&path)).ok())
+                .flatten();
+            // The editor and the watcher both report a save; the second report changes nothing.
+            if text.is_some() && self.texts.get(&path) == text.as_ref() {
+                continue;
+            }
+            match &text {
+                Some(text) => self.texts.insert(path.clone(), text.clone()),
+                None => self.texts.remove(&path),
+            };
+            files.push((path, text));
+        }
+        if files.is_empty() && !unnamed {
+            return;
+        }
+        self.batch += 1;
+        if !unnamed {
+            self.render(files);
+        }
+        if self.preparing.is_some() {
+            self.again = true;
+        } else {
+            self.prepare();
+        }
+    }
+
+    /// Render each changed file from its text against the newest preparation, when each one is
+    /// a page it can render alone, and serve the pages from now on.
+    fn render(&mut self, files: Vec<(PathBuf, Option<String>)>) {
+        let Some(jobs) = &self.current else { return };
+        let started = Instant::now();
+        let names: Vec<String> = files
+            .iter()
+            .map(|(path, _)| path.display().to_string())
+            .collect();
+        let mut pages = Vec::new();
+        for (path, text) in files {
+            match text {
+                Some(text) => pages.push((path, text)),
+                None => {
+                    eprintln!(
+                        "lsg preview: {} is not a page; the change shows once the garden is prepared again",
+                        path.display()
+                    );
+                    return;
+                }
+            }
+        }
+        let (reply, answer) = channel();
+        if jobs.send(Job::Render(pages, reply)).is_err() {
+            return;
+        }
+        match answer.recv() {
+            Ok(Ok(pages)) => {
+                // Only the page itself is replaced: the reference fragments a render adds are
+                // named by the pages that link to it, which the new text does not change.
+                {
+                    let mut cache = self.shared.cache.lock().expect("cache lock");
+                    for (route, bytes) in pages {
+                        cache.insert(route.clone(), bytes.clone());
+                        self.rendered.insert(
+                            route,
+                            Rendered {
+                                bytes,
+                                batch: self.batch,
+                            },
+                        );
+                    }
+                }
+                self.shared.wake();
+                eprintln!(
+                    "lsg preview: rendered {} from its new text in {} ms",
+                    names.join(", "),
+                    started.elapsed().as_millis()
+                );
+            }
+            Ok(Err((path, reason))) => eprintln!(
+                "lsg preview: the change to {} shows once the garden is prepared again: {reason}",
+                path.display()
+            ),
+            Err(_) => {}
+        }
+    }
+}
+
+/// Prepare the garden on this thread, tell the main thread, and answer its jobs until it
+/// drops the sender.
+fn prepare(id: u64, root: &Path, left_out: &[String], sender: &Sender<Event>) {
+    /// Tells the main thread when the preparation stops before it is done, such as after a
+    /// panic, so the preview neither waits forever nor stops preparing.
+    struct Unfinished<'s> {
+        id: u64,
+        sender: &'s Sender<Event>,
+        done: bool,
+    }
+    impl Drop for Unfinished<'_> {
+        fn drop(&mut self) {
+            if !self.done {
+                let _ = self.sender.send(Event::Failed {
+                    id: self.id,
+                    error: Err("the preparation stopped before it was done".to_owned()),
+                });
+            }
+        }
+    }
+    let mut unfinished = Unfinished {
+        id,
+        sender,
+        done: false,
+    };
+    let started = Instant::now();
+    let (settings, _) = GardenSettings::read(root);
+    let excluded: Vec<&str> = left_out.iter().map(String::as_str).collect();
+    let selection = match NamespaceSelection::new(&[], &excluded) {
+        Ok(selection) => selection.including_all(),
+        Err(error) => {
+            unfinished.done = true;
+            let _ = sender.send(Event::Failed {
+                id,
+                error: Err(format!("cannot leave out a page: {error}")),
+            });
+            return;
+        }
+    };
+    let options = serving::local_options();
+    let result = preview_site(
+        root,
+        settings.filename_format,
+        &selection,
+        &options,
+        &mut |site| {
+            let phases: Vec<String> = site
+                .report()
+                .timings
+                .phases()
+                .iter()
+                .map(|phase| format!("{} {} ms", phase.phase, phase.elapsed.as_millis()))
+                .collect();
+            let summary = format!(
+                "prepared {} pages in {} ms ({})",
+                site.report().pages,
+                started.elapsed().as_millis(),
+                phases.join(", ")
+            );
+            let (jobs, queue) = channel();
+            unfinished.done = true;
+            if sender.send(Event::Ready { id, jobs, summary }).is_ok() {
+                answer(site, &queue);
+            }
+        },
+    );
+    if let Err(error) = result {
+        unfinished.done = true;
+        let _ = sender.send(Event::Failed {
+            id,
+            error: Ok(error),
+        });
     }
 }
 
@@ -207,36 +607,15 @@ fn clashing_title(error: &SiteError) -> Option<String> {
     }
 }
 
-/// Answer requests until a file changes and the garden has been quiet for [`QUIET`].
-/// Returns `false` when every sender is gone.
-fn answer(site: &mut PreviewSite<'_>, shared: &Shared, events: &Receiver<Event>) -> bool {
-    let mut changed_at: Option<Instant> = None;
-    loop {
-        let event = match changed_at {
-            Some(at) => match events.recv_timeout(QUIET.saturating_sub(at.elapsed())) {
-                Ok(event) => event,
-                Err(RecvTimeoutError::Timeout) => return true,
-                Err(RecvTimeoutError::Disconnected) => return false,
-            },
-            None => match events.recv() {
-                Ok(event) => event,
-                Err(_) => return false,
-            },
-        };
-        match event {
-            Event::Changed => changed_at = Some(Instant::now()),
-            Event::Get(route, reply) => {
-                let answer = site.answer(&route);
-                if let Some(Answer::Ready(bytes)) = &answer {
-                    shared
-                        .cache
-                        .lock()
-                        .expect("cache lock")
-                        .insert(route, bytes.clone());
-                }
-                let _ = reply.send(answer);
+/// Answer the main thread's jobs from one prepared site until the main thread moves on to a
+/// newer preparation.
+fn answer(site: &mut PreviewSite<'_>, jobs: &Receiver<Job>) {
+    for job in jobs {
+        match job {
+            Job::Get(route, reply) => {
+                let _ = reply.send(site.answer(&route));
             }
-            Event::Open(source, reply) => {
+            Job::Open(source, reply) => {
                 let answer = match site.route(&source) {
                     Some(route) => Ok(route.to_owned()),
                     None => Err(site.notice(&source).map_or_else(
@@ -251,13 +630,72 @@ fn answer(site: &mut PreviewSite<'_>, shared: &Shared, events: &Receiver<Event>)
                 };
                 let _ = reply.send(answer);
             }
+            Job::Render(files, reply) => {
+                let mut pages = Vec::new();
+                let mut failed = None;
+                for (path, text) in files {
+                    let Some(route) = site.route(&path).map(str::to_owned) else {
+                        failed = Some((path, "it is not a page of the prepared site".to_owned()));
+                        break;
+                    };
+                    match site.render_text(&path, &text) {
+                        Ok(bytes) => pages.push((route, bytes)),
+                        Err(reason) => {
+                            failed = Some((path, reason.to_string()));
+                            break;
+                        }
+                    }
+                }
+                let _ = reply.send(failed.map_or(Ok(pages), Err));
+            }
         }
     }
 }
 
-/// Watch `pages/`, `journals/` and `assets/` and their subfolders, and `logseq/` for
-/// `config.edn`, as `lsg lsp` does.
-fn watch(root: &Path, sender: Sender<Event>) -> notify::Result<GardenWatcher> {
+/// The folders the preview watches: the note folders and `assets/` with their subfolders, and
+/// `logseq/`, the garden root and each other folder that holds a Markdown file Logseq reads,
+/// without their subfolders.
+struct Folders {
+    recursive: Vec<PathBuf>,
+    flat: BTreeSet<PathBuf>,
+}
+
+impl Folders {
+    fn read(root: &Path) -> Self {
+        // The note folders `logseq/config.edn` names when the preview starts.
+        let notes = logseq_gardener_sdk::note_folders::NoteFolders::read(root).0;
+        let recursive: Vec<PathBuf> = notes
+            .iter()
+            .map(PathBuf::from)
+            .chain([PathBuf::from(ASSETS_DIRECTORY)])
+            .collect();
+        let mut flat = BTreeSet::from([PathBuf::new()]);
+        if let Some(folder) = Path::new(CONFIG_PATH).parent() {
+            flat.insert(folder.to_owned());
+        }
+        let outside =
+            logseq_gardener_sdk::garden::outside_note_files(root, &notes).unwrap_or_default();
+        for folder in outside.iter().filter_map(|path| path.parent()) {
+            if !recursive.iter().any(|name| folder.starts_with(name)) {
+                flat.insert(folder.to_owned());
+            }
+        }
+        Self { recursive, flat }
+    }
+
+    /// Whether the watcher sees a change to `path`, relative to the garden root.
+    fn covers(&self, path: &Path) -> bool {
+        self.recursive.iter().any(|folder| path.starts_with(folder))
+            || path
+                .parent()
+                .is_some_and(|folder| self.flat.contains(folder))
+    }
+}
+
+/// Watch the pages folder, the journals folder and `assets/` and their subfolders, `logseq/`
+/// for `config.edn`, and the root and each other folder that holds a Markdown file Logseq
+/// reads, as `lsg lsp` does.
+fn watch(root: &Path, folders: &Folders, sender: Sender<Event>) -> notify::Result<GardenWatcher> {
     let sender = Mutex::new(sender);
     let garden = root.to_owned();
     let mut watcher = GardenWatcher::new(
@@ -266,20 +704,28 @@ fn watch(root: &Path, sender: Sender<Event>) -> notify::Result<GardenWatcher> {
             if matches!(event.kind, notify::EventKind::Access(_)) {
                 return;
             }
-            if event.paths.iter().any(|path| watched(&garden, path)) {
-                let _ = sender.lock().expect("sender lock").send(Event::Changed);
+            let sender = sender.lock().expect("sender lock");
+            // An event that names no file, such as a rescan, may have changed any page.
+            if event.paths.is_empty() {
+                let _ = sender.send(Event::Changed(None));
+            }
+            for path in event.paths.iter().filter(|path| watched(&garden, path)) {
+                let _ = sender.send(Event::Changed(Some(path.clone())));
             }
         },
         notify::Config::default().with_poll_interval(POLL_INTERVAL),
     )?;
-    for folder in NOTE_DIRECTORIES.into_iter().chain([ASSETS_DIRECTORY]) {
+    for folder in &folders.recursive {
         let path = root.join(folder);
         if path.is_dir() {
             watcher.watch(&path, RecursiveMode::Recursive)?;
         }
     }
-    if let Some(folder) = root.join(CONFIG_PATH).parent() {
-        watcher.watch(folder, RecursiveMode::NonRecursive)?;
+    for folder in &folders.flat {
+        let path = root.join(folder);
+        if path.is_dir() {
+            watcher.watch(&path, RecursiveMode::NonRecursive)?;
+        }
     }
     Ok(watcher)
 }
@@ -320,24 +766,31 @@ fn respond(stream: TcpStream, shared: &Shared) -> std::io::Result<()> {
         );
     }
     let (path, query) = target.split_once('?').unwrap_or((target, ""));
+    let parameter = |name: &str| {
+        query
+            .split('&')
+            .find_map(|pair| pair.strip_prefix(name)?.strip_prefix('='))
+            .map(percent_decode)
+    };
     let route = path.trim_start_matches('/');
-    let revision = shared.revision.load(Ordering::SeqCst);
     if route == "_lsg/revision" {
+        let answer = match parameter("route") {
+            Some(route) => {
+                let seen = parameter("seen").unwrap_or_default();
+                wait_for_change(shared, &normalize(&route), &seen)
+            }
+            None => shared.revision.load(Ordering::SeqCst).to_string(),
+        };
         return send(
             &mut stream,
             "200 OK",
             "text/plain",
-            revision.to_string().as_bytes(),
+            answer.as_bytes(),
             method,
         );
     }
     if route == "_lsg/open" {
-        let file = query
-            .split('&')
-            .find_map(|pair| pair.strip_prefix("file="))
-            .map(percent_decode)
-            .unwrap_or_default();
-        let file = PathBuf::from(file);
+        let file = PathBuf::from(parameter("file").unwrap_or_default());
         let relative = file
             .canonicalize()
             .ok()
@@ -356,11 +809,21 @@ fn respond(stream: TcpStream, shared: &Shared) -> std::io::Result<()> {
                 );
                 stream.write_all(head.as_bytes())
             }
+            // The file may become a page after the next preparation, so look again then.
             Some(Err(notice)) => send(
                 &mut stream,
                 "404 Not Found",
                 "text/html; charset=utf-8",
-                notice_page(&notice).as_bytes(),
+                notice_page(&notice)
+                    .replacen(
+                        "</head>",
+                        &format!(
+                            "{}</head>",
+                            revision_script(shared.revision.load(Ordering::SeqCst))
+                        ),
+                        1,
+                    )
+                    .as_bytes(),
                 method,
             ),
             None => send(
@@ -372,56 +835,21 @@ fn respond(stream: TcpStream, shared: &Shared) -> std::io::Result<()> {
             ),
         };
     }
-    let route = match route {
-        "" => "index.html".to_owned(),
-        // A folder's `index.html` is the folder's page; the one at the root is the home page.
-        route => match route.strip_suffix("/index.html") {
-            Some(folder) => format!("{folder}/"),
-            None => route.to_owned(),
-        },
-    };
-    let cached = shared
-        .cache
-        .lock()
-        .expect("cache lock")
-        .get(&route)
-        .cloned();
-    let bytes = match cached {
-        Some(bytes) => Some(bytes),
-        None => {
-            let (reply, answer) = channel();
-            let sent = shared
-                .events
-                .lock()
-                .expect("events lock")
-                .send(Event::Get(route.clone(), reply));
-            match sent.ok().and_then(|()| answer.recv().ok()).flatten() {
-                Some(Answer::Ready(bytes)) => Some(bytes),
-                // Wait here, not on the main thread, so other pages answer meanwhile.
-                Some(later @ Answer::Later(_)) => {
-                    let bytes = later.wait();
-                    // A newer preparation emptied the cache; leave it for the new files.
-                    if let Some(bytes) = &bytes {
-                        let mut cache = shared.cache.lock().expect("cache lock");
-                        if shared.revision.load(Ordering::SeqCst) == revision {
-                            cache.insert(route.clone(), bytes.clone());
-                        }
-                    }
-                    bytes
-                }
-                None => None,
-            }
-        }
-    };
-    let Some(bytes) = bytes else {
+    let route = normalize(route);
+    let Some(bytes) = bytes_at(shared, &route) else {
         let notice = format!(
             "This garden has no page at /{route}. Open a page from your editor, or start from the home page at /."
+        );
+        let page = notice_page(&notice).replacen(
+            "</head>",
+            &format!("{}</head>", reload_script(&route, NO_PAGE)),
+            1,
         );
         return send(
             &mut stream,
             "404 Not Found",
             "text/html; charset=utf-8",
-            notice_page(&notice).as_bytes(),
+            page.as_bytes(),
             method,
         );
     };
@@ -429,12 +857,84 @@ fn respond(stream: TcpStream, shared: &Shared) -> std::io::Result<()> {
     if kind.starts_with("text/html") {
         let html = String::from_utf8_lossy(&bytes).replacen(
             "</head>",
-            &format!("{}</head>", reload_script(revision)),
+            &format!("{}</head>", reload_script(&route, &tag(&bytes))),
             1,
         );
         return send(&mut stream, "200 OK", kind, html.as_bytes(), method);
     }
     send(&mut stream, "200 OK", kind, &bytes, method)
+}
+
+/// The route a request path names: a folder's `index.html` is the folder's page, and the one
+/// at the root is the home page.
+fn normalize(route: &str) -> String {
+    match route {
+        "" => "index.html".to_owned(),
+        route => match route.strip_suffix("/index.html") {
+            Some(folder) => format!("{folder}/"),
+            None => route.to_owned(),
+        },
+    }
+}
+
+/// The bytes the preview serves at `route` now, from the cache or the newest preparation.
+fn bytes_at(shared: &Shared, route: &str) -> Option<Vec<u8>> {
+    let revision = shared.revision.load(Ordering::SeqCst);
+    let cached = shared.cache.lock().expect("cache lock").get(route).cloned();
+    if cached.is_some() {
+        return cached;
+    }
+    let (reply, answer) = channel();
+    let sent = shared
+        .events
+        .lock()
+        .expect("events lock")
+        .send(Event::Get(route.to_owned(), reply));
+    // Wait here, not on the main thread, so other pages answer meanwhile.
+    let bytes = sent
+        .ok()
+        .and_then(|()| answer.recv().ok())
+        .flatten()?
+        .wait()?;
+    // A newer preparation emptied the cache; leave it for the new files.
+    let mut cache = shared.cache.lock().expect("cache lock");
+    if shared.revision.load(Ordering::SeqCst) == revision {
+        cache
+            .entry(route.to_owned())
+            .or_insert_with(|| bytes.clone());
+    }
+    Some(bytes)
+}
+
+/// What a reload request answers for a route the preview has no file at.
+const NO_PAGE: &str = "-";
+
+/// A short name for `bytes`, which changes when they change.
+fn tag(bytes: &[u8]) -> String {
+    let mut hasher = std::hash::DefaultHasher::new();
+    bytes.hash(&mut hasher);
+    format!("{:016x}", hasher.finish())
+}
+
+/// The tag of the bytes at `route` once it differs from `seen`, or after [`RELOAD_WAIT`].
+fn wait_for_change(shared: &Shared, route: &str, seen: &str) -> String {
+    let deadline = Instant::now() + RELOAD_WAIT;
+    let (count, condvar) = &shared.changes;
+    loop {
+        let before = *count.lock().expect("changes lock");
+        let now = bytes_at(shared, route).map_or_else(|| NO_PAGE.to_owned(), |bytes| tag(&bytes));
+        let left = deadline.saturating_duration_since(Instant::now());
+        if now != seen || left.is_zero() {
+            return now;
+        }
+        let guard = count.lock().expect("changes lock");
+        // A change between reading the bytes and taking the lock has already counted.
+        if *guard == before {
+            let _ = condvar
+                .wait_timeout_while(guard, left, |count| *count == before)
+                .expect("changes lock");
+        }
+    }
 }
 
 fn send(
@@ -455,8 +955,21 @@ fn send(
     stream.flush()
 }
 
-/// The script that reloads the page once the garden has been prepared again.
-fn reload_script(revision: u64) -> String {
+/// The script that reloads the page once the preview serves other bytes at its route.
+/// A hidden tab stops asking, so its waiting request does not hold one of the few connections
+/// a browser opens to the preview.
+fn reload_script(route: &str, tag: &str) -> String {
+    // `</` cannot end the script early inside the strings.
+    let route = serde_json::to_string(route)
+        .unwrap_or_default()
+        .replace("</", "<\\/");
+    format!(
+        "<script data-lsg-preview>(()=>{{const route={route},seen='{tag}';const wait=async()=>{{if(document.hidden){{await new Promise(done=>document.addEventListener('visibilitychange',done,{{once:true}}));return wait()}}try{{const r=await fetch('/_lsg/revision?route='+encodeURIComponent(route)+'&seen='+seen,{{cache:'no-store'}});if((await r.text())!==seen){{location.reload();return}}}}catch(e){{await new Promise(done=>setTimeout(done,1000))}}wait()}};wait()}})()</script>"
+    )
+}
+
+/// The script that reloads a page once the garden has been prepared again.
+fn revision_script(revision: u64) -> String {
     format!(
         "<script data-lsg-preview>(()=>{{const seen='{revision}';setInterval(async()=>{{try{{const r=await fetch('/_lsg/revision',{{cache:'no-store'}});if((await r.text())!==seen)location.reload()}}catch(e){{}}}},1000)}})()</script>"
     )
@@ -469,95 +982,13 @@ fn notice_page(text: &str) -> String {
         .replace('<', "&lt;")
         .replace('>', "&gt;");
     format!(
-        "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><title>lsg preview</title>{}</head><body style=\"font:16px/1.5 system-ui,sans-serif;max-width:40rem;margin:3rem auto;padding:0 1rem\"><p>{text}</p></body></html>\n",
-        reload_script(0)
+        "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><title>lsg preview</title></head><body style=\"font:16px/1.5 system-ui,sans-serif;max-width:40rem;margin:3rem auto;padding:0 1rem\"><p>{text}</p></body></html>\n"
     )
-}
-
-fn content_type(route: &str) -> &'static str {
-    let extension = route
-        .rsplit_once('.')
-        .map_or("", |(_, extension)| extension);
-    if route.ends_with('/') || route == "index.html" {
-        return "text/html; charset=utf-8";
-    }
-    match extension.to_ascii_lowercase().as_str() {
-        "html" => "text/html; charset=utf-8",
-        "css" => "text/css; charset=utf-8",
-        "js" | "mjs" => "text/javascript; charset=utf-8",
-        "json" => "application/json",
-        "svg" => "image/svg+xml",
-        "png" => "image/png",
-        "jpg" | "jpeg" => "image/jpeg",
-        "gif" => "image/gif",
-        "webp" => "image/webp",
-        "avif" => "image/avif",
-        "ico" => "image/x-icon",
-        "pdf" => "application/pdf",
-        "mp3" => "audio/mpeg",
-        "m4a" => "audio/mp4",
-        "wav" => "audio/wav",
-        "ogg" => "audio/ogg",
-        "mp4" => "video/mp4",
-        "webm" => "video/webm",
-        "mov" => "video/quicktime",
-        "txt" => "text/plain; charset=utf-8",
-        _ => "application/octet-stream",
-    }
-}
-
-/// Decode `%XX` escapes and `+` in a query value.
-fn percent_decode(text: &str) -> String {
-    fn hex(byte: u8) -> Option<u8> {
-        (byte as char)
-            .to_digit(16)
-            .and_then(|digit| u8::try_from(digit).ok())
-    }
-    let bytes = text.as_bytes();
-    let mut out = Vec::with_capacity(bytes.len());
-    let mut index = 0;
-    while index < bytes.len() {
-        let escaped = (bytes[index] == b'%')
-            .then(|| Some(hex(*bytes.get(index + 1)?)? * 16 + hex(*bytes.get(index + 2)?)?))
-            .flatten();
-        match (escaped, bytes[index]) {
-            (Some(byte), _) => {
-                out.push(byte);
-                index += 3;
-            }
-            (None, b'+') => {
-                out.push(b' ');
-                index += 1;
-            }
-            (None, byte) => {
-                out.push(byte);
-                index += 1;
-            }
-        }
-    }
-    String::from_utf8_lossy(&out).into_owned()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn decodes_a_file_path() {
-        assert_eq!(
-            percent_decode("%2Fhome%2Fg%2Fpages%2FFruit___Apple.md"),
-            "/home/g/pages/Fruit___Apple.md"
-        );
-        assert_eq!(percent_decode("a+b%"), "a b%");
-        assert_eq!(percent_decode("caf%C3%A9"), "café");
-    }
-
-    #[test]
-    fn names_the_content_type_of_a_route() {
-        assert_eq!(content_type("Fruit/Apple/"), "text/html; charset=utf-8");
-        assert_eq!(content_type("lsg-site.css"), "text/css; charset=utf-8");
-        assert_eq!(content_type("assets/photo.PNG"), "image/png");
-    }
 
     #[test]
     fn ignores_hidden_files_and_backups() {

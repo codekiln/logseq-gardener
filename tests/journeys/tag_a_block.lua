@@ -65,12 +65,14 @@ for _, sample in ipairs(samples) do
     end
     -- The part of the name a person can type after `#`: up to its first space.
     local typable = sample.name:match("^(%S*)")
-    local count = math.min(#typable, 4)
-    local typed = PREFIX .. typable:sub(1, count)
+    -- Count and cut in characters, so a cut never falls inside a character of a name outside ASCII.
+    local length = vim.fn.strchars(typable)
+    local count = math.min(length, 4)
+    local typed = PREFIX .. vim.fn.strcharpart(typable, 0, count)
     local item = ask(typed)
-    while not item and count < #typable do
-      count = math.min(count + 4, #typable)
-      typed = PREFIX .. typable:sub(1, count)
+    while not item and count < length do
+      count = math.min(count + 4, length)
+      typed = PREFIX .. vim.fn.strcharpart(typable, 0, count)
       item = ask(typed)
     end
     if record(sample, "the menu after # shows the page before a space or the end of its name", item ~= nil, "typed " .. typed) then

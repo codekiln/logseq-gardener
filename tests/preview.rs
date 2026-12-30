@@ -5,8 +5,9 @@ use std::fs;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpStream;
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 static NEXT: AtomicUsize = AtomicUsize::new(0);
@@ -15,6 +16,10 @@ struct Fixture {
     root: PathBuf,
     server: Option<Child>,
     address: String,
+    /// The server's standard input, for the paths an editor sends.
+    stdin: Option<ChildStdin>,
+    /// The lines the server has printed on stderr.
+    stderr: Arc<Mutex<Vec<String>>>,
 }
 
 impl Fixture {
@@ -29,6 +34,8 @@ impl Fixture {
             root,
             server: None,
             address: String::new(),
+            stdin: None,
+            stderr: Arc::default(),
         };
         fixture.write(
             "logseq/config.edn",
@@ -49,6 +56,49 @@ impl Fixture {
         self.root.join("garden")
     }
 
+    /// The cache folder the preview is given, inside the fixture, never the user's own.
+    fn cache(&self) -> PathBuf {
+        self.root.join("cache")
+    }
+
+    /// Stop the server.
+    fn stop(&mut self) {
+        if let Some(mut server) = self.server.take() {
+            let _ = server.kill();
+            let _ = server.wait();
+        }
+    }
+
+    /// Save `text` to `name` dated as a later save, and wait until the garden is prepared
+    /// again.
+    fn edit(&self, name: &str, text: &str) {
+        let (_, _, before) = self.get("/_lsg/revision");
+        self.write(name, text);
+        // On macOS the watcher compares modification times in whole seconds, so a write in the
+        // same second as the server's first look at the file goes unseen until the next write.
+        // Date this write as a later save would be dated; issue #1445 tracks the same-second
+        // save.
+        fs::File::options()
+            .write(true)
+            .open(self.garden().join(name))
+            .unwrap()
+            .set_modified(std::time::SystemTime::now() + Duration::from_secs(2))
+            .unwrap();
+        let started = Instant::now();
+        loop {
+            let (_, _, now) = self.get("/_lsg/revision");
+            if now != before {
+                break;
+            }
+            assert!(
+                started.elapsed() < Duration::from_secs(20),
+                "the revision stayed {}",
+                String::from_utf8_lossy(&before)
+            );
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    }
+
     fn write(&self, name: &str, text: &str) {
         let path = self.garden().join(name);
         fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -59,11 +109,20 @@ impl Fixture {
         let mut server = Command::new(env!("CARGO_BIN_EXE_lsg"))
             .args(["preview", "--graph"])
             .arg(self.garden())
-            .stdin(Stdio::null())
+            .env("XDG_CACHE_HOME", self.cache())
+            .stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            .stderr(Stdio::null())
+            .stderr(Stdio::piped())
             .spawn()
             .unwrap();
+        self.stdin = server.stdin.take();
+        let stderr = server.stderr.take().unwrap();
+        let lines = Arc::clone(&self.stderr);
+        std::thread::spawn(move || {
+            for line in BufReader::new(stderr).lines().map_while(Result::ok) {
+                lines.lock().unwrap().push(line);
+            }
+        });
         let mut line = String::new();
         BufReader::new(server.stdout.take().unwrap())
             .read_line(&mut line)
@@ -75,6 +134,49 @@ impl Fixture {
             .trim_end_matches('/')
             .to_owned();
         self.server = Some(server);
+    }
+
+    /// Wait until the server prints a line on stderr that contains `text`, and return its
+    /// position among the lines.
+    fn wait_for_line(&self, text: &str) -> usize {
+        let started = Instant::now();
+        loop {
+            if let Some(index) = self
+                .stderr
+                .lock()
+                .unwrap()
+                .iter()
+                .position(|line| line.contains(text))
+            {
+                return index;
+            }
+            assert!(
+                started.elapsed() < Duration::from_secs(20),
+                "stderr never said {text:?}: {:?}",
+                self.stderr.lock().unwrap()
+            );
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+
+    /// Write `text` to `name` dated as a later save, without waiting.
+    fn save(&self, name: &str, text: &str) {
+        self.write(name, text);
+        fs::File::options()
+            .write(true)
+            .open(self.garden().join(name))
+            .unwrap()
+            .set_modified(std::time::SystemTime::now() + Duration::from_secs(2))
+            .unwrap();
+    }
+
+    /// The tag in the reload script of the page at `route`.
+    fn tag(&self, route: &str) -> String {
+        let (status, _, body) = self.get(route);
+        assert_eq!(status, 200, "{route}");
+        let page = String::from_utf8(body).unwrap();
+        let start = page.find("seen='").unwrap() + "seen='".len();
+        page[start..start + page[start..].find('\'').unwrap()].to_owned()
     }
 
     /// The status, the headers and the body of a GET for `target`.
@@ -114,10 +216,7 @@ impl Fixture {
 
 impl Drop for Fixture {
     fn drop(&mut self) {
-        if let Some(server) = &mut self.server {
-            let _ = server.kill();
-            let _ = server.wait();
-        }
+        self.stop();
         let _ = fs::remove_dir_all(&self.root);
     }
 }
@@ -375,31 +474,7 @@ fn a_change_on_disk_shows_after_the_garden_is_prepared_again() {
     let pear = fixture.garden().join("pages/Pear.md");
     let (_, page) = fixture.open(&pear);
     assert!(page.contains("A pear"));
-    let (_, _, before) = fixture.get("/_lsg/revision");
-
-    fixture.write("pages/Pear.md", "- A ripe pear.\n");
-    // On macOS the watcher compares modification times in whole seconds, so a write in the
-    // same second as the server's first look at the file goes unseen until the next write.
-    // Date this write as a later save would be dated; issue #1445 tracks the same-second save.
-    fs::File::options()
-        .write(true)
-        .open(&pear)
-        .unwrap()
-        .set_modified(std::time::SystemTime::now() + Duration::from_secs(2))
-        .unwrap();
-    let started = Instant::now();
-    loop {
-        let (_, _, now) = fixture.get("/_lsg/revision");
-        if now != before {
-            break;
-        }
-        assert!(
-            started.elapsed() < Duration::from_secs(20),
-            "the revision stayed {}",
-            String::from_utf8_lossy(&before)
-        );
-        std::thread::sleep(Duration::from_millis(50));
-    }
+    fixture.edit("pages/Pear.md", "- A ripe pear.\n");
     let (_, page) = fixture.open(&pear);
     assert!(page.contains("A ripe pear."), "{page}");
 }
@@ -412,6 +487,7 @@ fn leaves_out_a_title_two_files_share_and_serves_the_rest() {
     let mut server = Command::new(env!("CARGO_BIN_EXE_lsg"))
         .args(["preview", "--graph"])
         .arg(fixture.garden())
+        .env("XDG_CACHE_HOME", fixture.cache())
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -488,5 +564,164 @@ fn answers_a_page_while_the_graph_is_still_being_laid_out() {
         response.starts_with(b"HTTP/1.1 200"),
         "{:?}",
         &response[..12]
+    );
+}
+
+#[test]
+fn reads_the_kept_layout_after_an_edit_and_after_a_restart() {
+    let mut fixture = Fixture::new();
+    fixture.start();
+    let graph = |fixture: &Fixture| {
+        let (status, _, default) = fixture.get("/_graph/default.bin");
+        assert_eq!(status, 200);
+        let (status, _, journals) = fixture.get("/_graph/journals.bin");
+        assert_eq!(status, 200);
+        (default, journals)
+    };
+    let laid_out = graph(&fixture);
+    let kept = fixture.cache().join("lsg").join("graph-layout");
+    let layouts: Vec<PathBuf> = fs::read_dir(&kept)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .collect();
+    assert_eq!(layouts.len(), 2, "{layouts:?}");
+    // Move every kept node to the origin: an answer that follows comes from the cache.
+    for layout in &layouts {
+        let length = fs::metadata(layout).unwrap().len() as usize;
+        fs::write(layout, vec![0; length]).unwrap();
+    }
+
+    // A change to a block's text, with no new link, keeps the nodes and links.
+    fixture.edit("pages/Pear.md", "- A ripe pear, like [[Fruit/Apple]].\n");
+    let after_edit = graph(&fixture);
+    assert_ne!(after_edit, laid_out, "the graph was laid out again");
+
+    fixture.stop();
+    fixture.start();
+    assert_eq!(
+        graph(&fixture),
+        after_edit,
+        "a new run laid the graph out again"
+    );
+
+    // A new link changes the graph, so the preview lays it out and keeps it beside the old.
+    fixture.edit(
+        "pages/Pear.md",
+        "- A ripe pear, like [[Fruit/Apple]] and [[Quince]].\n",
+    );
+    let with_link = graph(&fixture);
+    assert_ne!(with_link.0, after_edit.0);
+    assert_eq!(fs::read_dir(&kept).unwrap().count(), 4);
+}
+
+#[test]
+fn renders_a_saved_page_from_its_text_before_preparing_the_garden_again() {
+    let mut fixture = Fixture::new();
+    fs::remove_file(fixture.garden().join("pages/Secret.md")).unwrap();
+    fixture.start();
+    fixture.wait_for_line("revision 1");
+    fixture.save(
+        "pages/Pear.md",
+        "- A pear, like [[Fruit/Apple]].\n- A ripe pear.\n",
+    );
+    let rendered = fixture.wait_for_line("rendered pages/Pear.md from its new text");
+    let (_, page) = fixture.open(&fixture.garden().join("pages/Pear.md"));
+    assert!(page.contains("A ripe pear."), "{page}");
+    let fast = fixture.tag("/Pear/");
+
+    // The preparation that follows serves the page publishing writes, with the same tag.
+    let prepared = fixture.wait_for_line("revision 2");
+    assert!(rendered < prepared);
+    let output = publish(&fixture);
+    let (_, page) = fixture.open(&fixture.garden().join("pages/Pear.md"));
+    assert_eq!(
+        without_reload(&page),
+        fs::read_to_string(output.join("Pear/index.html")).unwrap()
+    );
+    assert_eq!(fixture.tag("/Pear/"), fast);
+}
+
+#[test]
+fn a_reload_request_answers_when_its_page_changes_and_not_for_another_page() {
+    let mut fixture = Fixture::new();
+    fixture.write("pages/Plum.md", "- A plum.\n");
+    fixture.start();
+    let before = fixture.tag("/Pear/");
+
+    // A change to a page no link joins to Pear leaves Pear's tag alone.
+    fixture.edit("pages/Plum.md", "- A sweet plum.\n");
+    assert_eq!(fixture.tag("/Pear/"), before);
+
+    let address = fixture.address.clone();
+    let seen = before.clone();
+    let waiting = std::thread::spawn(move || {
+        let mut stream = TcpStream::connect(&address).unwrap();
+        write!(
+            stream,
+            "GET /_lsg/revision?route=Pear%2F&seen={seen} HTTP/1.1\r\nHost: {address}\r\nConnection: close\r\n\r\n"
+        )
+        .unwrap();
+        let mut response = String::new();
+        stream.read_to_string(&mut response).unwrap();
+        response.rsplit("\r\n\r\n").next().unwrap().to_owned()
+    });
+    std::thread::sleep(Duration::from_millis(300));
+    let saved = Instant::now();
+    fixture.save("pages/Pear.md", "- A pear, changed.\n");
+    let answer = waiting.join().unwrap();
+    // The request answers when the page changes, not when its wait runs out.
+    assert!(
+        saved.elapsed() < Duration::from_secs(10),
+        "{:?}",
+        saved.elapsed()
+    );
+    assert_ne!(answer, before);
+    assert_eq!(answer, fixture.tag("/Pear/"));
+}
+
+#[test]
+fn a_path_on_standard_input_renders_the_page() {
+    let mut fixture = Fixture::new();
+    fixture.start();
+    fixture.wait_for_line("revision 1");
+    // An editor saves, then names the file on the server's standard input. The file keeps its
+    // modification time, so on macOS only the path on standard input reports the save.
+    let path = fixture.garden().join("pages/Pear.md");
+    let modified = fs::metadata(&path).unwrap().modified().unwrap();
+    fixture.write(
+        "pages/Pear.md",
+        "- A pear, like [[Fruit/Apple]].\n- Saved in an editor.\n",
+    );
+    fs::File::options()
+        .write(true)
+        .open(&path)
+        .unwrap()
+        .set_modified(modified)
+        .unwrap();
+    writeln!(fixture.stdin.as_mut().unwrap(), "{}", path.display()).unwrap();
+    fixture.wait_for_line("rendered pages/Pear.md from its new text");
+    let (_, page) = fixture.open(&path);
+    assert!(page.contains("Saved in an editor."), "{page}");
+
+    // Where the watcher reports the same save too, the page renders once.
+    std::thread::sleep(Duration::from_millis(1500));
+    let renders = fixture
+        .stderr
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|line| line.contains("rendered pages/Pear.md"))
+        .count();
+    assert_eq!(renders, 1);
+
+    // A file outside the folders the preview watches changes nothing.
+    let outside = fixture.garden().join("scripts/run.sh");
+    fixture.write("scripts/run.sh", "echo\n");
+    writeln!(fixture.stdin.as_mut().unwrap(), "{}", outside.display()).unwrap();
+    std::thread::sleep(Duration::from_millis(500));
+    let lines = fixture.stderr.lock().unwrap().clone();
+    assert!(
+        !lines.iter().any(|line| line.contains("run.sh")),
+        "{lines:?}"
     );
 }

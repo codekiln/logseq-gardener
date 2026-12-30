@@ -27,10 +27,10 @@ if [ -n "$lua" ]; then
 fi
 
 # Build lsg, and LazyVim at the commit nvim:lazyvim-check pins, with the plugin loaded from this
-# checkout. The profile lives in target/lazyvim-check.
+# checkout. The profile lives in .try/lazyvim-check.
 mise run nvim:lazyvim-check --profile-only >&2
 [ -x "$root/target/release/lsg" ] || { echo "error: the build left no target/release/lsg; run mise run try:doctor" >&2; exit 1; }
-state="$root/target/lazyvim-check"
+state="$root/.try/lazyvim-check"
 
 # The copy stays inside this checkout, in .try/, which Git ignores. A garden that is a Git
 # repository is cloned with --shared, which reads its objects in place and copies none.

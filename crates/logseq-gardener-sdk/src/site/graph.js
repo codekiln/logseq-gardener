@@ -65,6 +65,15 @@
     for (let k = 0; k < a.length; k++) { a[k] = json.e[2 * k]; b[k] = json.e[2 * k + 1]; }
     return { n, links: a.length, flags: Uint8Array.from(json.f), degree: new Uint32Array(n), x: new Float32Array(n), y: new Float32Array(n), a, b, title: i => json.t[i] };
   }
+  // The nodes `keep` accepts, in order, with their positions and the edges among them.
+  function only(g, keep) {
+    const order = [], index = new Int32Array(g.n).fill(-1);
+    for (let i = 0; i < g.n; i++) if (keep(i)) { index[i] = order.length; order.push(i); }
+    const a = [], b = [];
+    for (let k = 0; k < g.a.length; k++) if (index[g.a[k]] >= 0 && index[g.b[k]] >= 0) { a.push(index[g.a[k]]); b.push(index[g.b[k]]); }
+    const pick = (array, T) => T.from(order, i => array[i]);
+    return { n: order.length, links: a.length, flags: pick(g.flags, Uint8Array), degree: new Uint32Array(order.length), x: pick(g.x, Float32Array), y: pick(g.y, Float32Array), a: Uint32Array.from(a), b: Uint32Array.from(b), title: i => g.title(order[i]) };
+  }
   // One page's neighbours and the edges among them, from a global file, at its positions.
   function around(g, centre) {
     const keep = new Int32Array(g.n).fill(-1), order = [centre];
@@ -688,23 +697,17 @@
     lastSimulator?.stop();
     const simulate = lastSimulator = simulator();
     if (!route) { graph.say('This view has no page to draw.'); return; }
-    // The neighbourhood: unknown until fetched, null for a hub drawn from the global file.
+    // The neighbourhood: unknown until fetched; for a hub drawn from the global file, null, or
+    // `named`, the journals the hub names, which stay with Show Journals off.
     let whole;
     // Only the server's answer that a file is missing leads to the fallback file.
     const missing = error => { if (!error.status) throw error; };
     async function render(signal) {
       // Hubs too large for a neighbourhood file are drawn from the global file at its positions.
-      if (whole === undefined) whole = await load('_graph/p/' + route.slice(2, 18) + '.json', 'json', signal).then(fromJSON, error => { missing(error); return null; });
+      if (whole === undefined) whole = await load('_graph/p/' + route.slice(2, 18) + '.json', 'json', signal).then(json => json.j ? { named: new Set(json.j) } : fromJSON(json), error => { missing(error); return null; });
       let g = null;
-      if (whole) {
-        const keep = Uint8Array.from(whole.flags, f => journals || !(f & JOURNAL_ONLY) ? 1 : 0);
-        const order = [];
-        keep.forEach((k, i) => { if (k) order.push(i); });
-        const index = new Int32Array(whole.n).fill(-1);
-        order.forEach((i, at) => { index[i] = at; });
-        const a = [], b = [];
-        for (let k = 0; k < whole.a.length; k++) if (keep[whole.a[k]] && keep[whole.b[k]]) { a.push(index[whole.a[k]]); b.push(index[whole.b[k]]); }
-        g = { n: order.length, links: a.length, flags: Uint8Array.from(order, i => whole.flags[i]), degree: new Uint32Array(order.length), x: new Float32Array(order.length), y: new Float32Array(order.length), a: Uint32Array.from(a), b: Uint32Array.from(b), title: i => whole.title(order[i]) };
+      if (whole && !whole.named) {
+        g = only(whole, i => journals || !(whole.flags[i] & JOURNAL_ONLY));
         let first = true;
         const laid = await new Promise(done => simulate({ type: 'start', x: g.x, y: g.y, a: g.a, b: g.b, forces: { link_distance: 70, charge_strength: -600, charge_range: 600 }, phyllotaxis: true }, message => {
           if (signal.aborted) return;
@@ -712,11 +715,14 @@
         }));
         g.x = laid.x; g.y = laid.y;
       } else {
-        // A site built without journals has no journals file.
-        const global = decode(await load(journals ? '_graph/journals.bin' : '_graph/default.bin', 'arrayBuffer', signal).catch(error => { missing(error); return load('_graph/default.bin', 'arrayBuffer', signal); }));
+        // A site built without journals has no journals file. A hub that names journals, or is
+        // one, is drawn from the journals file, less the journals that only name it.
+        const named = whole?.named;
+        const global = decode(await load(journals || named ? '_graph/journals.bin' : '_graph/default.bin', 'arrayBuffer', signal).catch(error => { missing(error); return load('_graph/default.bin', 'arrayBuffer', signal); }));
         let centre = -1;
         for (let i = 0; i < global.n && centre < 0; i++) if (routeOf(global.title(i)) === route) centre = i;
         if (centre >= 0) g = around(global, centre);
+        if (g && named && !journals) { const near = g; g = only(near, i => !i || !(near.flags[i] & JOURNAL) || named.has(near.title(i))); }
       }
       signal.throwIfAborted();
       if (!g) { graph.say('This page has no page graph.'); return; }
@@ -735,7 +741,7 @@
     await fetchPage();
   }
 
-  window.logseqGardenerGraph = { page: pageGraph, decode, routeOf, cljsHash, parentColor, sizeOf, around };
+  window.logseqGardenerGraph = { page: pageGraph, decode, routeOf, cljsHash, parentColor, sizeOf, around, only };
   const box = document.querySelector('[data-lsg-graph]');
   if (box) globalGraph(box);
 })();

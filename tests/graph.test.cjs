@@ -423,6 +423,51 @@ test('a hub without a neighbourhood file loads the global file through the same 
   assert.equal(b.canvas().drawn, 3);
 });
 
+// A hub whose neighbourhood is over the size limit names the journals it names. In the sample
+// file, `tmux` links to `Ünïcode/名前` and the journal `d`, and `d` links to `tmux` and `c`.
+async function hubCard(title, named) {
+  const b = await pageCard(title);
+  b.answer(b.file, JSON.stringify({ v: 1, j: named }));
+  await settle();
+  assert.deepEqual(b.requested(), [b.file, '_graph/journals.bin']);
+  b.answer('_graph/journals.bin', SAMPLE);
+  await settle();
+  assert.deepEqual(b.shown(), [null, '', null]);
+  return b;
+}
+
+test('a hub drawn from the global file keeps the journals it names with Show Journals off', async () => {
+  const b = await hubCard('tmux', ['d']);
+  assert.equal(b.canvas().drawn, 3);
+});
+
+test('a hub drawn from the global file leaves out the journals that only name it', async () => {
+  const b = await hubCard('tmux', []);
+  assert.equal(b.canvas().drawn, 2);
+  // Show Journals brings them back, from the same file.
+  b.toggle();
+  assert.deepEqual(b.requested(), [b.file, '_graph/journals.bin', '_graph/journals.bin']);
+  b.answer('_graph/journals.bin', SAMPLE);
+  await settle();
+  assert.equal(b.canvas().drawn, 3);
+});
+
+test('a journal drawn from the global file has its own page graph', async () => {
+  const b = await hubCard('d', []);
+  assert.equal(status(b.box()), '');
+  assert.equal(b.canvas().drawn, 3);
+});
+
+test('the global file\'s nodes can be narrowed to a set, with their positions and edges', () => {
+  const graph = graphModule();
+  const g = { n: 4, flags: Uint8Array.from([0, 1, 2, 3]), x: Float32Array.from([0, 1, 2, 3]), y: new Float32Array(4), a: Uint32Array.from([0, 0, 1]), b: Uint32Array.from([1, 2, 3]), title: i => 'n' + i };
+  const kept = graph.only(g, i => i !== 1);
+  assert.deepEqual([0, 1, 2].map(kept.title), ['n0', 'n2', 'n3']);
+  assert.deepEqual([...kept.x], [0, 2, 3]);
+  assert.deepEqual([...kept.a], [0]);
+  assert.deepEqual([...kept.b], [1]);
+});
+
 // Reference-only pages: `Deno` writes `TODO try [[Deno Deploy]]`. The publisher writes `Deno
 // Deploy`, which has a page, without the reference-only flag, and keeps it on `TODO`, which has
 // none. Written by the Rust test reference_only_javascript_fixtures_match_the_encoder.

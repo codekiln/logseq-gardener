@@ -1,8 +1,9 @@
 //! An in-memory index of a garden for editors: what each document writes and where.
 //!
-//! [`GardenIndex`] holds every Markdown file beneath `pages/` and `journals/`. For each
-//! document it keeps the source, the parse and a list of [`Occurrence`]s: every page link,
-//! tag, block reference, embed, property and block id with the range of source it occupies.
+//! [`GardenIndex`] holds every Markdown file beneath the pages and journals folders that
+//! `logseq/config.edn` names, `pages/` and `journals/` by default. For each document it
+//! keeps the source, the parse and a list of [`Occurrence`]s: every page link, tag, block
+//! reference, embed, property and block id with the range of source it occupies.
 //! The index answers what is at an offset ([`GardenIndex::occurrence_at`]), which page or
 //! block a name leads to ([`GardenIndex::resolve`]) and where a page or block is named
 //! ([`GardenIndex::occurrences_of_page`], [`GardenIndex::occurrences_of_block`]).
@@ -27,7 +28,7 @@
 //! let (_, occurrence) = index.occurrence_at("pages/Notes.md".as_ref(), 8).unwrap();
 //! assert_eq!(occurrence.kind, OccurrenceKind::PageLink);
 //! let apple = index.page_id("malus");
-//! assert_eq!(apple, PageId::Document("pages/Fruit___Apple.md".into()));
+//! assert_eq!(apple, PageId::Document(std::path::Path::new("pages/Fruit___Apple.md").into()));
 //! // The page's own `alias:: Malus` and the link in Notes.
 //! assert_eq!(index.occurrences_of_page(&apple).len(), 2);
 //! std::fs::remove_dir_all(root).unwrap();
@@ -35,15 +36,24 @@
 
 mod asset_files;
 mod block_commands;
+mod block_lens;
+mod block_moves;
 mod block_pages;
+mod block_search;
 mod card_decks;
 mod card_writes;
 mod completion;
+mod datalog;
 mod definition;
+mod embeds;
+mod favorites;
 mod headings;
 mod highlights;
 mod hints;
 mod hover;
+mod image_sizes;
+mod journal_files;
+mod journal_queries;
 mod lines;
 mod logbook;
 mod namespace_files;
@@ -52,15 +62,25 @@ mod namespace_macros;
 mod namespace_place;
 mod new_ids;
 mod new_pages;
+mod number_lists;
 mod occurrences;
 mod outline;
+mod page_graph;
+mod pdf_highlights;
 mod planning_dates;
 mod priorities;
 mod problems;
 mod queries;
+mod query_filters;
+mod query_results;
+mod query_tables;
+mod query_views;
+mod recent_journals;
+mod reference_blocks;
 mod reference_replacements;
 mod references;
 mod rename;
+mod repeating_tasks;
 mod slash_commands;
 mod task_markers;
 mod templates;
@@ -71,11 +91,12 @@ mod written_names;
 pub use written_names::LinkOnlyPage;
 
 use std::cmp::Ordering;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::fmt;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use crate::block_ids::read_order;
 use crate::garden::{DocumentKind, GardenDocument, hidden_path, parse_document};
@@ -84,26 +105,37 @@ use crate::garden_settings::GardenSettings;
 use crate::journals::{JournalDate, JournalFormats, journal_identity, parse_journal_reference};
 use crate::namespaces::{NamespaceEntry, NamespaceIndex};
 use crate::page_names::{
-    Link, PageNameIndex, has_outer_space, is_empty_page, page_aliases, reference_key,
+    Link, PageNameIndex, has_outer_space, is_empty_page, lookup_key, page_aliases, reference_key,
     remove_boundary_slashes,
 };
 use crate::page_titles::page_title;
 
 pub use asset_files::asset_destination;
+pub use block_lens::BlockLens;
+pub use block_moves::{BlockMove, MoveRefusal};
 pub use block_pages::BlockPage;
-pub use card_decks::{ALL_CARDS, DeckCount, DeckReview, ReviewCard};
-pub use card_writes::{CardEdit, CardRefusal, card_properties, card_property_edit};
+pub use block_search::{BLOCK_SEARCH_LIMIT, FoundBlock};
+pub use card_decks::{ALL_CARDS, DeckBlock, DeckCount, DeckReview, ReviewCard};
+pub use card_writes::{
+    CardEdit, CardRefusal, card_properties, card_property_edit, review_summary_edit,
+};
 pub use completion::{
     Candidate, CandidateKind, CompletionContext, CompletionKind, Completions, RelativeDay,
     completion_context, completion_context_with,
 };
 pub use definition::Destination;
+pub use embeds::{
+    EMBED_DEPTH, EMBED_LINES, EMBED_TOO_DEEP, EmbedLine, EmbedLineKind, EmbedTarget, EmbedView,
+};
+pub use favorites::{FavoriteChange, FavoriteEdit, FavoriteRefusal, favorite_edit};
 pub use headings::{Heading, HeadingRefusal, HeadingStep, HeadingSteps};
 pub use highlights::Highlight;
 pub use hints::{BlockHint, HINT_CHARACTERS};
 pub use hover::{
     BlockSummary, PageSummary, SUMMARY_CHILD_ROWS, SUMMARY_HIERARCHY_ROWS, SUMMARY_LINES, Summary,
 };
+pub use image_sizes::{ImageSize, ImageSizeEdit, ImageSizeRefusal};
+pub use journal_queries::{JournalQuery, QueryItem};
 pub use lines::{LineIndex, LinePosition};
 pub use logbook::{ClockSummary, ClockTime, SUMMARY_CLOCK_LINES};
 pub use namespace_files::{NamespaceFiles, NamespaceStart};
@@ -115,17 +147,25 @@ pub use new_ids::{
     new_block_id,
 };
 pub use new_pages::{NEW_PAGE_TEXT, NewPage};
+pub use number_lists::{NumberListRefusal, NumberListSteps};
 pub use occurrences::{
-    AssetLink, BlockIdSite, Occurrence, OccurrenceKind, PropertyLine, SourceRange, Target,
-    asset_file,
+    AssetLink, BlockIdSite, ImageLink, Occurrence, OccurrenceKind, PropertyLine, SourceRange,
+    Target, asset_file,
 };
 pub use outline::{BlockTree, PageMatch, TreeBlock, block_tree};
-pub use planning_dates::PLANNING_DAYS;
+pub use page_graph::{LinkedPage, PageGraph, PageGraphIndex};
+pub use pdf_highlights::{PdfHighlightLink, PdfLocation};
+pub use planning_dates::{PLANNING_DAYS, PlannedBlock};
 pub use priorities::{Priority, PriorityRefusal, PriorityStep, PrioritySteps};
 pub use problems::{Problem, ProblemKind, RelatedLocation, Severity};
 pub use queries::{
     QueryBlock, QueryFailure, QueryIndex, QueryMacro, QueryMatches, query_block_at, query_macro_at,
 };
+pub use query_results::{QueryResultBlock, QueryResults, QueryResultsRefusal};
+pub use query_tables::{CELL_WIDTH, QueryTableBlock, TableChange, TableRefusal, TableSettings};
+pub use query_views::{QUERY_NO_RESULT, QueryLine, QueryLineKind, QueryView};
+pub use recent_journals::{FIRST_JOURNALS, MORE_JOURNALS, RecentJournal, RecentJournals};
+pub use reference_blocks::{BREADCRUMB_ANCESTORS, ReferenceBlock, ReferenceLine};
 pub use reference_replacements::ReferenceReplacements;
 pub use references::{NamedBy, PageReference, Reference, Subject};
 pub use rename::{
@@ -136,9 +176,6 @@ pub use task_markers::{TaskRefusal, TaskStep, TaskSteps};
 pub use templates::JournalTemplate;
 pub use tokens::{SyntaxToken, TokenKind};
 pub use video_links::TimestampLink;
-
-/// The folders whose Markdown files the index holds.
-pub const NOTE_DIRECTORIES: [&str; 2] = ["pages", "journals"];
 
 /// The folder that holds the garden's asset files, relative to its root.
 pub const ASSETS_DIRECTORY: &str = "assets";
@@ -152,6 +189,14 @@ pub struct IndexedDocument {
     /// Path relative to the garden root, kind, source text and parse. The parse keeps every
     /// `id::` the source writes; [`GardenIndex::block`] says which block Logseq gives an id
     /// that several blocks write.
+    ///
+    /// The parse keeps each block with its kind, span, level, task marker, priority and
+    /// properties, and leaves out inline content: the text, links and formatting inside a
+    /// block, list item or table cell. Inline content takes most of a parse's memory, and
+    /// the index reads links, tags and other references from [`Self::occurrences`] and text
+    /// from the source instead. A bullet or paragraph with text keeps one empty code span,
+    /// so [`crate::outline::Outline`] still tells it from one with none. Call
+    /// [`IndexedDocument::parse`] for the whole parse.
     pub document: GardenDocument,
     /// Line starts of the source.
     pub lines: LineIndex,
@@ -168,12 +213,24 @@ pub struct IndexedDocument {
     /// How the document first spells each page name it writes, by [`reference_key`], without
     /// the slashes Logseq drops from its ends. A name with a space at either end is left out.
     pub page_spellings: BTreeMap<String, String>,
+    /// The spelling Logseq's parser keeps for each page the document refers to, by
+    /// [`reference_key`]: each name it writes, each namespace parent of one, and the page of
+    /// each property key it writes, which Logseq names in lower case. Where the document
+    /// spells a page in more than one way, the last block that names the page gives the
+    /// spelling, and within a block a property key wins. A name with a space at either end is
+    /// left out, and so are its namespace parents.
+    pub kept_spellings: BTreeMap<String, String>,
+    /// Each property key the document writes, in the form Logseq stores it, such as `due-date`
+    /// for `Due_Date::`.
+    pub property_names: BTreeSet<String>,
     /// Every `key:: value` line, in source order.
     pub properties: Vec<PropertyLine>,
     /// Every block that writes a valid id, in source order.
     pub block_ids: Vec<BlockIdSite>,
     /// Every link and image to a file in the garden's `assets/` folder, in source order.
     pub asset_links: Vec<AssetLink>,
+    /// Every Markdown image link, `![label](target)`, in source order.
+    pub image_links: Vec<ImageLink>,
     /// Every highlight, `^^text^^` or `==text==`, delimiters included, in source order.
     pub highlights: Vec<SourceRange>,
     /// The opening braces and name of every macro, such as `{{query`, and its closing
@@ -192,6 +249,8 @@ pub struct IndexedDocument {
     pub planning_dates: Vec<(SourceRange, JournalDate)>,
     /// Whether the page holds no text, which changes how an alias of its title resolves.
     empty: bool,
+    /// The argument of every `{{cards}}` macro, in source order.
+    deck_arguments: Vec<String>,
 }
 
 impl IndexedDocument {
@@ -203,6 +262,54 @@ impl IndexedDocument {
     /// The source text.
     pub fn source(&self) -> &str {
         &self.document.source
+    }
+
+    /// The `key:: value` lines of the page's own properties: the properties block that opens
+    /// the page, which [`crate::query::leading_properties`] reads for the site. A property of
+    /// a later block is not the page's.
+    pub fn page_property_lines(&self) -> impl Iterator<Item = &PropertyLine> {
+        let span = match self.document.parsed.blocks.first() {
+            Some(crate::ast::Block::Properties {
+                span: Some(span), ..
+            }) => Some(*span),
+            _ => None,
+        };
+        self.properties.iter().filter(move |line| {
+            span.is_some_and(|span| {
+                span.0 <= line.key_range.start && line.value_range.end <= span.1
+            })
+        })
+    }
+
+    /// The whole parse of the source, inline content included, which
+    /// [`IndexedDocument::document`] leaves out. It parses the source again.
+    pub fn parse(&self) -> crate::ast::Projection {
+        parse_document(&self.document.source)
+    }
+
+    /// The document with its whole parse, for code that reads inline content.
+    fn with_whole_parse(&self) -> GardenDocument {
+        GardenDocument {
+            relative_path: self.document.relative_path.clone(),
+            kind: self.document.kind,
+            source: self.document.source.clone(),
+            parsed: self.parse(),
+            title_spellings: self.document.title_spellings.clone(),
+        }
+    }
+
+    /// Whether the parser read a macro, such as `{{query …}}`, that opens at `start`. A
+    /// macro written in inline code or a code fence is text.
+    pub fn parsed_macro_at(&self, start: usize) -> bool {
+        self.macros.iter().any(|range| range.start == start)
+    }
+
+    /// Whether the parser read a block, such as `#+BEGIN_QUERY` … `#+END_QUERY`, whose
+    /// `#+BEGIN_` opens at `start`. One written in a code fence is text.
+    pub fn parsed_block_at(&self, start: usize) -> bool {
+        self.block_delimiters
+            .iter()
+            .any(|range| range.start == start)
     }
 
     /// The occurrence whose whole range holds `offset`. An offset just after an occurrence
@@ -224,7 +331,13 @@ impl IndexedDocument {
 pub struct Bullet {
     /// The start of the bullet's line, as in [`BlockIdSite::block_start`].
     pub start: usize,
-    /// The first line without its dash, normalized for search.
+    /// Where the block's own text ends: the start of the next bullet or of a heading line
+    /// at the top level, or the end of the source.
+    pub end: usize,
+    /// The start of the bullet's parent block, or `None` at the top level.
+    pub parent: Option<usize>,
+    /// Every line of the block without its dash and the properties Logseq hides, normalized
+    /// for search, as Logseq's `((` menu searches a block.
     pub searched: String,
 }
 
@@ -233,13 +346,13 @@ pub struct Bullet {
 pub enum PageId {
     /// The one page or journal with a file that answers to the name, by its path relative to
     /// the garden root.
-    Document(PathBuf),
+    Document(Arc<Path>),
     /// A journal that has no file, by its date.
     Journal(JournalDate),
     /// A page that has no file, by [`reference_key`] of its name.
-    Name(String),
+    Name(Arc<str>),
     /// A name that several files answer to, by its lookup key.
-    Ambiguous(String),
+    Ambiguous(Arc<str>),
 }
 
 /// A block and the document that holds it.
@@ -313,6 +426,9 @@ pub struct GardenIndex {
     journal_formats: JournalFormats,
     /// The entries of `:hidden`.
     hidden: Vec<String>,
+    /// The Markdown files outside the note folders that Logseq reads, from
+    /// [`crate::garden::outside_note_files`].
+    outside: BTreeSet<PathBuf>,
     documents: BTreeMap<PathBuf, IndexedDocument>,
     /// The paths whose text comes from an editor buffer.
     buffers: BTreeSet<PathBuf>,
@@ -330,7 +446,63 @@ pub struct GardenIndex {
     /// The blocks that write each id, in the order Logseq reads them.
     block_ids: BTreeMap<String, BTreeSet<SiteKey>>,
     property_keys: BTreeMap<String, usize>,
+    /// The documents that write each property key, in the form Logseq stores it.
+    property_writers: BTreeMap<String, BTreeSet<PathBuf>>,
     property_values: BTreeMap<String, BTreeMap<String, usize>>,
+}
+
+/// Take the inline content out of parsed blocks, keeping each block and its properties.
+/// See [`IndexedDocument::document`].
+///
+/// The outline asks whether a bullet or a paragraph has text: [`crate::outline`] gives a
+/// bullet with no text the properties after its quote, and reads a lone task marker or a
+/// paragraph of blank lines as no text. So a bullet keeps an empty inline list or a lone
+/// task marker word, a paragraph of blank lines keeps its line breaks, and any other bullet
+/// or paragraph keeps one empty code span in place of its text, which reads as text.
+fn drop_inline_content(blocks: &mut Vec<crate::ast::Block>) {
+    use crate::ast::{Block, Inline};
+    fn drop_from_items(items: &mut [crate::ast::ListItem]) {
+        for item in items {
+            item.name = Vec::new();
+            drop_inline_content(&mut item.content);
+            drop_from_items(&mut item.items);
+        }
+    }
+    fn some_text() -> Vec<Inline> {
+        vec![Inline::Code {
+            text: String::new(),
+            span: None,
+        }]
+    }
+    for block in blocks.iter_mut() {
+        match block {
+            Block::Bullet { inline, .. } => {
+                let lone_marker = matches!(inline.as_slice(),
+                    [Inline::Plain { text, .. }] if crate::outline::TaskMarker::parse(text).is_some());
+                if !inline.is_empty() && !lone_marker {
+                    *inline = some_text();
+                }
+            }
+            Block::Paragraph { inline, .. } => {
+                if !crate::outline::blank_inline(inline) {
+                    *inline = some_text();
+                }
+            }
+            Block::Heading { inline, .. } | Block::FootnoteDef { inline, .. } => {
+                *inline = Vec::new()
+            }
+            Block::Table { header, rows, .. } => {
+                *header = None;
+                *rows = Vec::new();
+            }
+            Block::List { items, .. } => drop_from_items(items),
+            Block::Quote { children, .. } | Block::Custom { children, .. } => {
+                drop_inline_content(children)
+            }
+            _ => {}
+        }
+    }
+    blocks.shrink_to_fit();
 }
 
 fn slashes(path: &Path) -> String {
@@ -360,6 +532,7 @@ impl GardenIndex {
             settings: GardenSettings::default(),
             journal_formats: JournalFormats::default(),
             hidden: Vec::new(),
+            outside: BTreeSet::new(),
             documents: BTreeMap::new(),
             buffers: BTreeSet::new(),
             names: PageNameIndex::default(),
@@ -370,6 +543,7 @@ impl GardenIndex {
             block_links: BTreeMap::new(),
             block_ids: BTreeMap::new(),
             property_keys: BTreeMap::new(),
+            property_writers: BTreeMap::new(),
             property_values: BTreeMap::new(),
         }
     }
@@ -406,10 +580,14 @@ impl GardenIndex {
         self.journal_formats = JournalFormats::from_settings(&self.settings);
         self.hidden = garden_config::hidden_patterns(&self.root);
         let mut files = Vec::new();
-        for folder in NOTE_DIRECTORIES {
-            self.list(Path::new(folder), &mut files)?;
+        for folder in self.settings.note_folders.clone().iter() {
+            self.list(folder, &mut files)?;
         }
+        self.outside = self.list_outside()?;
+        files.extend(self.outside.iter().cloned());
         files.sort();
+        // A folder inside the other, such as `notes/daily` in `notes`, is listed twice.
+        files.dedup();
         progress(0, files.len());
         for (done, path) in files.iter().enumerate() {
             // Logseq reads no page from a file that holds only whitespace.
@@ -420,6 +598,51 @@ impl GardenIndex {
         }
         self.rebuild_names();
         Ok(())
+    }
+
+    /// The Markdown files outside the note folders that Logseq reads.
+    fn list_outside(&self) -> Result<BTreeSet<PathBuf>, IndexError> {
+        match crate::garden::outside_note_files(&self.root, &self.settings.note_folders) {
+            Ok(files) => Ok(files.into_iter().collect()),
+            Err(error) => Err(IndexError {
+                path: error.path().to_path_buf(),
+                source: match error {
+                    crate::garden::GardenLoadError::Io { source, .. } => source,
+                    other => io::Error::other(other.to_string()),
+                },
+            }),
+        }
+    }
+
+    /// List the Markdown files outside the note folders again, and read each file that
+    /// joined or left the list. Use it when a Markdown file or a folder outside them was
+    /// created, renamed or deleted, since whether git ignores the file decides whether the
+    /// index holds it.
+    pub fn refresh_outside(&mut self) -> Result<(), IndexError> {
+        let listed = self.list_outside()?;
+        let joined: Vec<PathBuf> = listed.difference(&self.outside).cloned().collect();
+        let left: Vec<PathBuf> = self.outside.difference(&listed).cloned().collect();
+        self.outside = listed;
+        for path in left {
+            self.buffers.remove(&path);
+            if self.documents.contains_key(&path) {
+                self.replace(&path, None);
+            }
+        }
+        for path in joined {
+            self.refresh_file(&path)?;
+        }
+        Ok(())
+    }
+
+    /// The folders, relative to the root, that hold a Markdown file outside the note folders
+    /// that the index holds, so a watcher can watch them.
+    pub fn outside_folders(&self) -> BTreeSet<PathBuf> {
+        self.outside
+            .iter()
+            .filter_map(|path| path.parent())
+            .map(Path::to_path_buf)
+            .collect()
     }
 
     /// List the Markdown files beneath `folder`, a path relative to the root.
@@ -472,16 +695,22 @@ impl GardenIndex {
         !hidden_path(&self.hidden, &spelling)
     }
 
+    /// The folders whose Markdown files the index holds: the pages folder and the journals
+    /// folder that `logseq/config.edn` names.
+    pub fn note_folders(&self) -> &crate::note_folders::NoteFolders {
+        &self.settings.note_folders
+    }
+
     /// Whether the index holds a document for a path relative to the root when the file
-    /// exists: a visible `.md` file beneath `pages/` or `journals/`.
+    /// exists: a visible `.md` file beneath the pages folder or the journals folder, or a
+    /// Markdown file elsewhere that Logseq reads, as [`crate::garden::outside_note_files`]
+    /// lists them.
     pub fn holds(&self, path: &Path) -> bool {
+        if self.outside.contains(path) {
+            return true;
+        }
         let mut components = path.components();
-        let in_notes = components.next().is_some_and(|first| {
-            NOTE_DIRECTORIES
-                .iter()
-                .any(|name| first.as_os_str() == *name)
-        });
-        in_notes
+        self.settings.note_folders.holds(path)
             && components.all(|part| matches!(part, std::path::Component::Normal(_)))
             && path.extension().is_some_and(|extension| extension == "md")
             && self.visible(path, false)
@@ -512,8 +741,8 @@ impl GardenIndex {
     }
 
     /// Use an editor buffer's text for a path until [`Self::close_buffer`]. Returns whether
-    /// the index holds documents for this path; a path outside `pages/` and `journals/`
-    /// changes nothing.
+    /// the index holds documents for this path; a path [`Self::holds`] refuses changes
+    /// nothing.
     pub fn set_buffer(&mut self, path: &Path, text: String) -> bool {
         if !self.holds(path) {
             return false;
@@ -552,13 +781,16 @@ impl GardenIndex {
             .filter(|path| path.starts_with(folder))
             .cloned()
             .collect();
-        let in_notes = NOTE_DIRECTORIES
+        let folders = self.settings.note_folders.clone();
+        let in_notes = folders
             .iter()
-            .any(|name| folder.starts_with(name) || Path::new(name).starts_with(folder));
+            .any(|name| folder.starts_with(name) || name.starts_with(folder));
+        if !folders.holds(folder) {
+            self.refresh_outside()?;
+        }
         if in_notes {
             let mut files = Vec::new();
-            for name in NOTE_DIRECTORIES {
-                let name = Path::new(name);
+            for name in folders.iter() {
                 if name.starts_with(folder) {
                     self.list(name, &mut files)?;
                 } else if folder.starts_with(name) && self.visible(folder, true) {
@@ -586,14 +818,27 @@ impl GardenIndex {
             )
         };
         let before = old.as_ref().map(identity);
-        let written_before = old.map(|document| document.page_spellings);
+        let written = |document: &IndexedDocument| {
+            (
+                document.page_spellings.clone(),
+                document.kept_spellings.clone(),
+                document.property_names.clone(),
+            )
+        };
+        let written_before = old.as_ref().map(written);
         let inserted = text
             .filter(|text| !text.trim().is_empty())
             .map(|text| self.insert(path, text))
-            .map(|document| (identity(document), document.page_spellings.clone()));
+            .map(|document| (identity(document), written(document)));
         let (after, written_after) = inserted.unzip();
         if before != after {
-            self.rebuild_names();
+            self.update_names(path, old.as_ref());
+            self.link_only.clear();
+            // Completion adds the titles and aliases of open buffers to its list on each
+            // request, so a person's first keystroke in a new page leaves the list in place.
+            if !self.buffers.contains(path) {
+                self.page_names.clear();
+            }
         } else if written_before != written_after {
             self.link_only.clear();
             // Completion adds the names an open buffer writes to its list on each request.
@@ -605,7 +850,17 @@ impl GardenIndex {
 
     /// Parse a text and add its document to every map but the name index.
     fn insert(&mut self, path: &Path, source: String) -> &IndexedDocument {
-        let kind = if path.starts_with("journals") {
+        let indexed = self.detached(path, source);
+        self.count(&indexed, true);
+        self.documents.entry(path.to_path_buf()).or_insert(indexed)
+    }
+
+    /// Parse a text as the document at a path, as the index would hold it, without adding it
+    /// to the index. Use it to answer hover, go to definition and find references in an
+    /// editor buffer the index holds no file for, such as a view that shows several pages,
+    /// with the `*_in` methods. The index gains no page, link or reference from the text.
+    pub fn detached(&self, path: &Path, source: String) -> IndexedDocument {
+        let kind = if self.settings.note_folders.is_journal(path) {
             DocumentKind::Journal
         } else {
             DocumentKind::Page
@@ -616,13 +871,53 @@ impl GardenIndex {
             &parsed.blocks,
             &self.settings.comma_separated_properties,
         );
-        let bullets = crate::outline::Outline::from_blocks(&parsed.blocks)
+        // Each bullet's start, and the start of the nearest block above it in the outline
+        // that has a bullet.
+        let outline = crate::outline::Outline::from_blocks(&parsed.blocks);
+        let starts: Vec<(usize, Option<usize>)> = outline
             .blocks
             .iter()
-            .filter_map(|block| block.start)
-            .map(|start| Bullet {
-                start,
-                searched: crate::search::normalize(&completion::block_text(&source, start)),
+            .filter_map(|block| {
+                let start = block.start?;
+                let parent = std::iter::successors(block.parent, |&at| outline.blocks[at].parent)
+                    .find_map(|at| outline.blocks[at].start);
+                Some((start, parent))
+            })
+            .collect();
+        let hidden: Vec<usize> = found
+            .properties
+            .iter()
+            .filter(|line| completion::hides_property(&self.settings.hidden_properties, &line.key))
+            .map(|line| line.key_range.start)
+            .collect();
+        // A block's own text ends at the next bullet, or at a heading line at the top level,
+        // which starts a block of its own in Logseq.
+        let mut stops: Vec<usize> = parsed
+            .blocks
+            .iter()
+            .filter_map(|block| match block {
+                crate::ast::Block::Heading {
+                    level: 1,
+                    span: Some(span),
+                    ..
+                } => Some(span.0),
+                _ => None,
+            })
+            .chain(starts.iter().map(|&(start, _)| start))
+            .collect();
+        stops.sort_unstable();
+        let bullets = starts
+            .iter()
+            .map(|&(start, parent)| {
+                let at = stops.partition_point(|&stop| stop <= start);
+                let end = stops.get(at).copied().unwrap_or(source.len());
+                let lines = completion::block_lines(&source, start, end, &hidden);
+                Bullet {
+                    start,
+                    end,
+                    parent,
+                    searched: crate::search::normalize(&lines.join(" ")),
+                }
             })
             .collect();
         let document = GardenDocument {
@@ -646,22 +941,78 @@ impl GardenIndex {
             .as_deref()
             .map(|title| page_aliases(&document, title))
             .unwrap_or_default();
-        let mut page_spellings = BTreeMap::new();
+        let mut page_spellings: BTreeMap<String, String> = BTreeMap::new();
+        // Every spelling the document gives each page it refers to, its namespace parents
+        // included.
+        let mut written: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
         for occurrence in &found.occurrences {
-            if let Target::Page(written) = &occurrence.target {
-                let name = remove_boundary_slashes(written);
-                if !has_outer_space(name) {
-                    page_spellings
-                        .entry(reference_key(written))
-                        .or_insert_with(|| name.to_owned());
+            if let Target::Page(written_name) = &occurrence.target {
+                let name = remove_boundary_slashes(written_name);
+                if has_outer_space(name) {
+                    continue;
+                }
+                let key = reference_key(written_name);
+                page_spellings
+                    .entry(key.clone())
+                    .or_insert_with(|| name.to_owned());
+                // Lower-casing keeps each slash, so a parent's key is the start of the key.
+                let ends = name.match_indices('/').map(|(end, _)| end);
+                for end in ends.chain([name.len()]) {
+                    let part = &name[..end];
+                    if part.trim().is_empty() {
+                        continue;
+                    }
+                    let part_key = match name.is_ascii() && key.len() == name.len() {
+                        true => key[..end].to_owned(),
+                        false => reference_key(part),
+                    };
+                    written.entry(part_key).or_default().insert(part.to_owned());
                 }
             }
         }
-        let indexed = IndexedDocument {
+        let property_names: BTreeSet<String> = found
+            .properties
+            .iter()
+            .map(|line| crate::property_names::logseq_property_key(&line.key))
+            .collect();
+        for name in &property_names {
+            if let Some(page) = self.property_key_page(name) {
+                written.entry(page.clone()).or_default().insert(page);
+            }
+        }
+        let contested: HashSet<&str> = written
+            .iter()
+            .filter(|(_, spellings)| spellings.len() > 1)
+            .map(|(key, _)| key.as_str())
+            .collect();
+        let mut kept = if contested.is_empty() {
+            Default::default()
+        } else {
+            crate::title_spellings::last_spellings(&document, &contested, &|name| {
+                self.property_key_page(name)
+            })
+        };
+        let kept_spellings = written
+            .iter()
+            .filter_map(|(key, spellings)| {
+                let spelling = match kept.remove(key) {
+                    Some(spelling) => spelling,
+                    None => spellings.first()?.clone(),
+                };
+                Some((key.clone(), spelling))
+            })
+            .collect();
+        let deck_arguments = crate::cards::deck_arguments([&document]);
+        let mut document = document;
+        drop_inline_content(&mut document.parsed.blocks);
+        IndexedDocument {
             page_spellings,
+            kept_spellings,
+            property_names,
             lines: LineIndex::new(&document.source),
             planning_dates: planning_dates::dated_planning_dates(&document.source),
             empty: is_empty_page(&document),
+            deck_arguments,
             title,
             journal,
             aliases,
@@ -669,15 +1020,14 @@ impl GardenIndex {
             properties: found.properties,
             block_ids: found.block_ids,
             asset_links: found.asset_links,
+            image_links: found.image_links,
             highlights: found.highlights,
             macros: found.macros,
             block_delimiters: found.block_delimiters,
             drawers: found.drawers,
             bullets,
             document,
-        };
-        self.count(&indexed, true);
-        self.documents.entry(path.to_path_buf()).or_insert(indexed)
+        }
     }
 
     /// Take a path's document out of every map but the name index.
@@ -733,6 +1083,9 @@ impl GardenIndex {
                 }
             }
         }
+        for name in &document.property_names {
+            mark(&mut self.property_writers, name.clone(), path, add);
+        }
         for line in &document.properties {
             if add {
                 let count = self.property_keys.entry(line.key.clone()).or_default();
@@ -770,15 +1123,73 @@ impl GardenIndex {
         }
     }
 
+    /// Bring the name index and the namespaces up to date after the document at `path`,
+    /// which was `old`, changed its title, aliases, journal date or emptiness. Only that
+    /// document's entries change, unless the document is a file outside the note folders or
+    /// such a file shares its title, which decides whether that file gives a page: then every
+    /// entry is built again.
+    fn update_names(&mut self, path: &Path, old: Option<&IndexedDocument>) {
+        let title_key = |document: Option<&IndexedDocument>| {
+            document.and_then(|document| document.title.as_deref().map(lookup_key))
+        };
+        let keys: Vec<String> = [title_key(old), title_key(self.documents.get(path))]
+            .into_iter()
+            .flatten()
+            .collect();
+        let shared = self.outside.iter().any(|outside| {
+            outside == path
+                || title_key(self.documents.get(outside)).is_some_and(|key| keys.contains(&key))
+        });
+        if shared {
+            self.rebuild_names();
+            return;
+        }
+        if let Some(old) = old
+            && let Some(title) = &old.title
+        {
+            self.names
+                .remove(&path.to_path_buf(), title, &old.document, old.journal);
+        }
+        let key = slashes(path);
+        self.namespaces.remove(&key);
+        let Some(document) = self.documents.get(path) else {
+            return;
+        };
+        let Some(title) = &document.title else {
+            return;
+        };
+        self.names
+            .insert(path.to_path_buf(), title, &document.document);
+        if let Some(date) = document.journal {
+            self.names.insert_journal(path.to_path_buf(), date);
+        }
+        self.namespaces.replace(NamespaceEntry::new(
+            key,
+            title.clone(),
+            document.aliases.clone(),
+        ));
+    }
+
     /// Build name resolution and namespaces from the titles and aliases the documents hold.
     /// Nothing is parsed again.
     fn rebuild_names(&mut self) {
         let mut names = PageNameIndex::with_journal_formats(self.journal_formats.clone());
         let mut entries = Vec::new();
+        // A file outside the note folders whose title a file in them also has gives no page,
+        // as `lsg publish` leaves it out.
+        let noted: BTreeSet<String> = self
+            .documents
+            .iter()
+            .filter(|(path, _)| !self.outside.contains(*path))
+            .filter_map(|(_, document)| document.title.as_deref().map(lookup_key))
+            .collect();
         for (path, document) in &self.documents {
             let Some(title) = &document.title else {
                 continue;
             };
+            if self.outside.contains(path) && noted.contains(&lookup_key(title)) {
+                continue;
+            }
             names.insert(path.clone(), title, &document.document);
             if let Some(date) = document.journal {
                 names.insert_journal(path.clone(), date);
@@ -859,19 +1270,58 @@ impl GardenIndex {
     /// What a page name leads to, as Logseq resolves a page reference: a title, then an
     /// alias, then the journal with the date the name spells, ignoring letter case.
     pub fn page_id(&self, name: &str) -> PageId {
-        match self.names.link(name) {
-            Link::Page(path) | Link::Generated(path, _, _) => PageId::Document(path.clone()),
-            Link::Ambiguous => PageId::Ambiguous(reference_key(name)),
+        self.page_id_from(name, self.names.link(name))
+    }
+
+    /// [`Self::page_id`] as if the documents `without` were not in the garden.
+    pub(super) fn page_id_without(&self, name: &str, without: &BTreeSet<PathBuf>) -> PageId {
+        if without.is_empty() {
+            return self.page_id(name);
+        }
+        self.page_id_from(
+            name,
+            self.names.link_where(name, |path| !without.contains(path)),
+        )
+    }
+
+    fn page_id_from(&self, name: &str, link: Link<'_, PathBuf>) -> PageId {
+        match link {
+            Link::Page(path) | Link::Generated(path, _, _) => {
+                PageId::Document(path.as_path().into())
+            }
+            Link::Ambiguous => PageId::Ambiguous(reference_key(name).into()),
             Link::Missing => {
                 let date = (!has_outer_space(name))
                     .then(|| parse_journal_reference(name, &self.journal_formats))
                     .flatten();
                 match date {
                     Some(date) => PageId::Journal(date),
-                    None => PageId::Name(reference_key(name)),
+                    None => PageId::Name(reference_key(name).into()),
                 }
             }
         }
+    }
+
+    /// Whether Logseq has a page named `name`, as its database does when `g h` looks up
+    /// `:default-home {:page …}`: a page with a file or an alias, a page that a link, tag or
+    /// page-valued property names, a namespace parent of one, a property key's page, or a
+    /// page Logseq creates in every graph, such as `Contents`. Letter case is ignored.
+    pub fn knows_page(&self, name: &str) -> bool {
+        if matches!(
+            self.page_id(name),
+            PageId::Document(_) | PageId::Ambiguous(_)
+        ) || crate::page_names::built_in_page_title(name).is_some()
+        {
+            return true;
+        }
+        let key = lookup_key(name.trim());
+        self.link_only_pages()
+            .iter()
+            .any(|page| lookup_key(&page.name) == key)
+            || self
+                .property_key_pages()
+                .iter()
+                .any(|page| lookup_key(page) == key)
     }
 
     /// The documents a page name leads to: one, none, or several for an ambiguous name.

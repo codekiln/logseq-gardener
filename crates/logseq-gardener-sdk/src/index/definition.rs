@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 
 use super::planning_dates::planning_date_at;
-use super::{GardenIndex, Occurrence, PageId, SourceRange, Target};
+use super::{GardenIndex, IndexedDocument, Occurrence, PageId, SourceRange, Target};
 use crate::file_names::{journal_file_path, page_file_path};
 use crate::journals::JournalDate;
 
@@ -22,13 +22,22 @@ pub struct Destination {
 
 impl GardenIndex {
     /// The file Logseq creates for a page name that no file answers to:
-    /// `journals/<date in :journal/file-name-format>.md` for a name that spells a date, and
-    /// `pages/<file name>.md` otherwise, by [`crate::file_names::page_file_name`]. `None`
+    /// `<journals folder>/<date in :journal/file-name-format>.md` for a name that spells a
+    /// date, and `<pages folder>/<file name>.md` otherwise, by
+    /// [`crate::file_names::page_file_name`]. `None`
     /// for a name with no characters to make a file name from.
     pub fn new_page_path(&self, name: &str) -> Option<PathBuf> {
         match self.page_id(name) {
-            PageId::Journal(date) => Some(journal_file_path(date, &self.journal_formats)),
-            _ => page_file_path(name, self.settings.filename_format),
+            PageId::Journal(date) => Some(journal_file_path(
+                date,
+                &self.journal_formats,
+                &self.settings.note_folders,
+            )),
+            _ => page_file_path(
+                name,
+                self.settings.filename_format,
+                &self.settings.note_folders,
+            ),
         }
     }
 
@@ -43,14 +52,21 @@ impl GardenIndex {
         self.destinations(&Target::Page(self.journal_title(date)))
             .into_iter()
             .next()
-            .unwrap_or_else(|| self.page_start(&journal_file_path(date, &self.journal_formats)))
+            .unwrap_or_else(|| {
+                self.page_start(&journal_file_path(
+                    date,
+                    &self.journal_formats,
+                    &self.settings.note_folders,
+                ))
+            })
     }
 
-    /// The date of the journal a path names: a Markdown file in `journals/` whose name is a
-    /// date in `:journal/file-name-format`, whether or not the file exists. `None` for any
-    /// other path.
+    /// The date of the journal a path names: a Markdown file directly in the journals folder
+    /// whose name is a date in `:journal/file-name-format`, whether or not the file exists.
+    /// `None` for any other path.
     pub fn journal_date_of(&self, path: &Path) -> Option<JournalDate> {
-        if path.parent() != Some(Path::new("journals")) || path.extension()? != "md" {
+        if path.parent() != Some(self.settings.note_folders.journals()) || path.extension()? != "md"
+        {
             return None;
         }
         self.journal_formats
@@ -132,7 +148,16 @@ impl GardenIndex {
         path: &Path,
         offset: usize,
     ) -> Option<(&Occurrence, Vec<Destination>)> {
-        let (_, occurrence) = self.occurrence_at(path, offset)?;
+        self.definition_in(self.documents.get(path)?, offset)
+    }
+
+    /// [`Self::definition_at`] in a document, which may be one [`Self::detached`] made.
+    pub fn definition_in<'a>(
+        &self,
+        document: &'a IndexedDocument,
+        offset: usize,
+    ) -> Option<(&'a Occurrence, Vec<Destination>)> {
+        let occurrence = document.occurrence_at(offset)?;
         Some((occurrence, self.destinations(&occurrence.target)))
     }
 
@@ -145,7 +170,16 @@ impl GardenIndex {
         path: &Path,
         offset: usize,
     ) -> Option<(SourceRange, Destination)> {
-        let document = self.documents.get(path)?;
+        self.planning_date_definition_in(self.documents.get(path)?, offset)
+    }
+
+    /// [`Self::planning_date_definition`] in a document, which may be one [`Self::detached`]
+    /// made.
+    pub fn planning_date_definition_in(
+        &self,
+        document: &IndexedDocument,
+        offset: usize,
+    ) -> Option<(SourceRange, Destination)> {
         let (range, date) = planning_date_at(document.source(), offset)?;
         Some((range, self.journal_destination(date)))
     }

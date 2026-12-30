@@ -36,10 +36,14 @@ pub(crate) fn inlay_hint(server: &mut Server, params: InlayHintParams) -> Answer
             .encoding
             .position(document.source(), &document.lines, offset)
     };
+    // A client that draws each block embed's lines under it, as `lsg`'s Neovim plugin does,
+    // shows the block's first line there.
+    let draws_embeds = super::embeds::client_draws_embeds(server);
     let mut hints: Vec<(usize, InlayHint)> = server
         .index
         .block_hints(&path, range)
         .into_iter()
+        .filter(|hint| !(hint.embed && draws_embeds))
         .map(|hint| (hint.offset, hint_at(position(hint.offset), hint.text, None)))
         .collect();
     hints.extend(
@@ -74,9 +78,10 @@ fn hint_at(position: lsp_types::Position, label: String, tooltip: Option<String>
 }
 
 /// Ask the client to fetch inlay hints again when the last change to the index changed the
-/// hints of an open document. `edited` is the open document whose text the client just
-/// changed; the client fetches that document's hints without being asked, so its hints
-/// start no request.
+/// hints or the embeds' lines of an open document. A client that draws
+/// embeds fetches their lines again when it fetches hints. `edited` is the open document
+/// whose text the client just changed; the client fetches that document's hints without
+/// being asked, so its hints start no request.
 pub(crate) fn refresh(server: &mut Server, edited: Option<&Path>) {
     let mut hints = BTreeMap::new();
     let mut stale = false;
@@ -89,10 +94,13 @@ pub(crate) fn refresh(server: &mut Server, edited: Option<&Path>) {
             continue;
         };
         let whole = SourceRange::new(0, document.source().len());
-        let found = server.index.block_hints(&path, whole);
+        let found = (
+            server.index.block_hints(&path, whole),
+            server.index.embeds(&path, whole),
+        );
         let same = match server.hints.get(&path) {
             Some(before) => *before == found,
-            None => found.is_empty(),
+            None => found.0.is_empty() && found.1.is_empty(),
         };
         stale |= !same && edited != Some(path.as_path());
         hints.insert(path, found);

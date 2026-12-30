@@ -4,7 +4,8 @@
 -- reads the menu blink.cmp shows: it checks that the block appears before its text is typed in
 -- full, that its label tells it from the blocks that begin with the same words, that <C-n> and
 -- <CR> pick it, that the reference holds the block's id and an id:: line under the block holds the same id, and that
--- `gd` follows the reference and <C-o> comes back. Each step prints `ok:` or `FAIL:`.
+-- `gd` follows the reference and <C-o> comes back, and that the documentation window beside the
+-- menu shows every line of the selected block. Each step prints `ok:` or `FAIL:`.
 local failures = {}
 
 local function say(message)
@@ -189,7 +190,7 @@ local function run(target)
   local typed_line = current_line()
   local ok = check(shown_after ~= nil and shown_after <= (target.after or 3), ("%s: the menu shows the block after %s of %d words"):format(
     name, tostring(shown_after), #words))
-  say(("  typed %s; the block is preselected after %s words"):format(vim.inspect(typed_line:sub(1, 90)), tostring(first_after)))
+  say(("  typed %s; the block is preselected after %s words"):format(vim.inspect(vim.fn.strcharpart(typed_line, 0, 90)), tostring(first_after)))
   if ok then
     -- The menu as drawn: the first lines, and whether the block's label tells it from the others.
     local lines = menu_lines()
@@ -268,7 +269,7 @@ local function run(target)
       -- The journal can hold a look-alike of the block, so the file must be the block's own.
       local target_file = vim.api.nvim_buf_get_name(0)
       check(arrived and target_file:sub(-#target.path) == target.path
-        and plain(target_line):find(plain(target.text):sub(1, 40), 1, true) ~= nil,
+        and plain(target_line):find(vim.fn.strcharpart(plain(target.text), 0, 40), 1, true) ~= nil,
         name .. ": gd goes to the block: " .. vim.fn.fnamemodify(target_file, ":t") .. " "
           .. vim.inspect(vim.fn.strcharpart(target_line, 0, 60)))
       press("<C-o>")
@@ -287,9 +288,10 @@ local function run(target)
 end
 
 
--- Reported, not checked: blocks whose first words are the same and that differ only past the
--- width of blink.cmp's label column are drawn as the same line.
-local function report_blocks_drawn_as_one_line()
+-- Blocks whose first words are the same and that differ only past the width of blink.cmp's label
+-- column draw as the same line in the menu. The documentation window beside the menu shows every
+-- line of the selected block, so a person can still tell which block they pick.
+local function check_selected_block_shown_in_full()
   vim.api.nvim_set_current_buf(journal)
   vim.api.nvim_win_set_cursor(0, { vim.api.nvim_buf_line_count(journal), 0 })
   press("<Esc>")
@@ -297,27 +299,41 @@ local function report_blocks_drawn_as_one_line()
   press("o")
   local line = vim.api.nvim_win_get_cursor(0)[1]
   type_text("See ((Today the Neovim guide started from the plugin: a reader installs it")
+  local twins = {}
   await(function()
-    local count = 0
-    for _, item in ipairs(blink().items or {}) do
-      if item_text(item):find("learns its keys from a table, as the", 1, true) then
-        count = count + 1
+    twins = {}
+    for index, item in ipairs(blink().items or {}) do
+      -- The label is cut short before the words that tell the twins apart.
+      local text = item.documentation and item.documentation.value or ""
+      if text:find("learns its keys from a table, as the", 1, true) then
+        table.insert(twins, index)
       end
     end
-    return count == 2
+    return #twins == 2
   end, 3000)
   pause(300)
-  local seen, same = {}, 0
-  for _, drawn in ipairs(menu_lines()) do
-    if drawn:find("Today the Neovim guide started", 1, true) and drawn:find("Twins", 1, true) then
-      seen[drawn] = (seen[drawn] or 0) + 1
-      if seen[drawn] == 2 then
-        same = same + 1
+  check(#twins == 2, ("the menu offers both blocks that start alike, each with its whole text (found %d)"):format(#twins))
+  local docs = require("blink.cmp.completion.windows.documentation")
+  for _, ending in ipairs({ "first twin", "second twin" }) do
+    local shown = ""
+    for _, index in ipairs(twins) do
+      local item = blink().items[index]
+      local text = item and item.documentation and item.documentation.value or ""
+      if text:find(ending, 1, true) then
+        -- Select without writing the item's text into the line, as <C-n> would.
+        blink().select(index, { auto_insert = false })
+        await(function()
+          if not docs.win:is_open() then
+            return false
+          end
+          shown = table.concat(vim.api.nvim_buf_get_lines(docs.win:get_buf(), 0, -1, false), " ")
+          return shown:find(ending, 1, true) ~= nil
+        end, 3000)
       end
     end
+    check(shown:find(ending, 1, true) ~= nil,
+      ("the documentation window shows the whole selected block, which ends %q: %s"):format(ending, vim.inspect(vim.fn.strcharpart(shown, 0, 160))))
   end
-  say(("note: %s two blocks of one page that differ only after the label's width"):format(
-    same > 0 and "the menu draws the same line for" or "the menu draws different lines for"))
   press("<Esc>")
   vim.api.nvim_buf_set_lines(journal, line - 1, line, false, {})
 end
@@ -374,7 +390,10 @@ local co = coroutine.create(function()
     end
     ::continue::
   end
-  pcall(report_blocks_drawn_as_one_line)
+  local ok, err = pcall(check_selected_block_shown_in_full)
+  if not ok then
+    check(false, "the documentation window shows the whole selected block: " .. tostring(err))
+  end
   pcall(report_menu_after_ctrl_n_presses)
   for _, row in ipairs(results) do
     say(("latency: %s: %.0f ms from the last key to the menu"):format(row.name, row.latency))

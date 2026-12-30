@@ -71,7 +71,7 @@ impl GardenIndex {
     /// property are included and marked as declarations.
     pub fn page_references(&self, page: &PageId) -> Vec<PageReference<'_>> {
         let own = match page {
-            PageId::Document(path) => self.documents.get(path),
+            PageId::Document(path) => self.documents.get(&**path),
             _ => None,
         };
         let title = own.and_then(|document| document.title.as_deref().map(lookup_key));
@@ -132,7 +132,7 @@ impl GardenIndex {
         self.documents.get(path)?;
         Some(
             self.named_subject_at(path, offset)
-                .unwrap_or_else(|| Subject::Page(PageId::Document(path.to_path_buf()))),
+                .unwrap_or_else(|| Subject::Page(PageId::Document(path.into()))),
         )
     }
 
@@ -153,7 +153,7 @@ impl GardenIndex {
         match subject {
             Subject::Page(page) => {
                 if let PageId::Document(path) = page
-                    && let Some(document) = self.documents.get(path)
+                    && let Some(document) = self.documents.get(&**path)
                 {
                     declarations.push(at(document, SourceRange::new(0, 0)));
                 }
@@ -179,7 +179,7 @@ impl GardenIndex {
                 }
                 let day = match page {
                     PageId::Journal(date) => Some(*date),
-                    PageId::Document(path) => self.documents.get(path).and_then(|d| d.journal),
+                    PageId::Document(path) => self.documents.get(&**path).and_then(|d| d.journal),
                     _ => None,
                 };
                 if let Some(day) = day {

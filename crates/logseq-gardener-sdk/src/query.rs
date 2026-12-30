@@ -28,7 +28,7 @@ use crate::ast::Block;
 use crate::garden::GardenDocument;
 use crate::journals::{JournalDate, JournalFormats, parse_journal_reference};
 use crate::page_names::{lookup_key, namespace_parent, reference_key};
-use crate::query_datalog::{DatalogQuery, parse_datalog};
+use crate::query_datalog::{DatalogQuery, parse_datalog_with};
 use crate::query_form::read_form;
 use crate::query_script::{Script, parse_script};
 use crate::references::{BlockId, ReferenceIndex};
@@ -77,15 +77,18 @@ fn syntax(message: impl Into<String>, offset: usize) -> QueryError {
     }
 }
 
-/// A date in `(between A B)`.
+/// A date in `(between A B)` or `(between created-at A B)`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum DateTerm {
     Today,
     Yesterday,
     Tomorrow,
+    /// The current moment, which only `(between created-at …)` accepts.
+    Now,
     /// A journal page reference, as written.
     Journal(String),
-    /// ±N days, weeks, months or years from the build date.
+    /// ±N days, weeks, months or years from the build date, and in
+    /// `(between created-at …)` also hours (`h`) and minutes (`n`).
     Offset(i64, char),
 }
 
@@ -106,6 +109,10 @@ pub enum Clause {
     /// `(priority A)`, upper-cased.
     Priority(Vec<String>),
     Between(DateTerm, DateTerm),
+    /// `(between created-at A B)` or `(between last-modified-at A B)`, with the key as
+    /// written. Logseq 0.10.15 looks the key up as a string in a property map keyed by
+    /// keywords, so the clause matches no block; `lsg` does the same.
+    BetweenTimestamp(String, DateTerm, DateTerm),
     /// `(property key value)` or `(property key)` on blocks.
     Property(String, Option<String>),
     /// `(page name)`: blocks on a page.
@@ -129,6 +136,7 @@ impl Clause {
             | Clause::Task(_)
             | Clause::Priority(_)
             | Clause::Between(..)
+            | Clause::BetweenTimestamp(..)
             | Clause::Property(..)
             | Clause::OnPage(_) => true,
             Clause::And(items) | Clause::Or(items) | Clause::Not(items) => {
@@ -184,6 +192,10 @@ impl SimpleQuery {
                 Clause::Between(start, end) => {
                     out.push(format!("between: {} ~ {}", term(start), term(end)))
                 }
+                // Logseq's query builder shows the key where the start date would go.
+                Clause::BetweenTimestamp(key, _, end) => {
+                    out.push(format!("between: {key} ~ {}", term(end)))
+                }
                 Clause::Property(key, value) | Clause::PageProperty(key, value) => {
                     let prefix = if matches!(clause, Clause::Property(..)) {
                         "property"
@@ -206,6 +218,7 @@ impl SimpleQuery {
                 DateTerm::Today => "today".into(),
                 DateTerm::Yesterday => "yesterday".into(),
                 DateTerm::Tomorrow => "tomorrow".into(),
+                DateTerm::Now => "now".into(),
                 DateTerm::Journal(name) => format!("[[{name}]]"),
                 DateTerm::Offset(n, unit) => format!("{n:+}{unit}"),
             }
@@ -421,7 +434,7 @@ pub fn parse_simple(
     }
     let mut clauses = Vec::new();
     for form in &forms {
-        if let Some(clause) = to_clause(form, &mut query)? {
+        if let Some(clause) = to_clause(form, &mut query, formats)? {
             clauses.push(clause);
         }
     }
@@ -486,7 +499,61 @@ fn date_term(form: &Form) -> Result<DateTerm, QueryError> {
     }
 }
 
-fn to_clause(form: &Form, query: &mut SimpleQuery) -> Result<Option<Clause>, QueryError> {
+/// `(between created-at A B)`. Like Logseq 0.10.15's `build-between-three-arg`, the key
+/// may be written `created-at`, `created_at`, `last-modified-at` or `last_modified_at` in
+/// any letter case. Logseq drops the clause, which then filters nothing, when the key is
+/// another one or a date is a page that is not a journal; so does this.
+fn between_timestamp(
+    field: &Form,
+    start: &Form,
+    end: &Form,
+    formats: &JournalFormats,
+) -> Result<Option<Clause>, QueryError> {
+    let Some(key) = name_of(field) else {
+        return Ok(None);
+    };
+    let normalized = key.trim_start_matches(':').to_lowercase().replace('-', "_");
+    if !matches!(normalized.as_str(), "created_at" | "last_modified_at") {
+        return Ok(None);
+    }
+    let (start, end) = (timestamp_term(start)?, timestamp_term(end)?);
+    let is_journal = |term: &DateTerm| match term {
+        DateTerm::Journal(name) => parse_journal_reference(name, formats).is_some(),
+        _ => true,
+    };
+    if !is_journal(&start) || !is_journal(&end) {
+        return Ok(None);
+    }
+    Ok(Some(Clause::BetweenTimestamp(key, start, end)))
+}
+
+/// A date in `(between created-at A B)`: what `(between A B)` takes, plus `now` and
+/// offsets in hours (`-2h`) and minutes (`-30n`), as Logseq's `->timestamp` reads them.
+fn timestamp_term(form: &Form) -> Result<DateTerm, QueryError> {
+    if let Form::Word(word, offset) = form {
+        let word = word.trim_start_matches(':').to_lowercase();
+        if word == "now" {
+            return Ok(DateTerm::Now);
+        }
+        if let Some(unit @ ('h' | 'n')) = word.chars().last() {
+            return word[..word.len() - 1]
+                .trim_start_matches('+')
+                .parse::<i64>()
+                .map(|n| DateTerm::Offset(n, unit))
+                .map_err(|_| QueryError {
+                    kind: QueryErrorKind::Unsupported(format!("between {word}")),
+                    offset: *offset,
+                });
+        }
+    }
+    date_term(form)
+}
+
+fn to_clause(
+    form: &Form,
+    query: &mut SimpleQuery,
+    formats: &JournalFormats,
+) -> Result<Option<Clause>, QueryError> {
     match form {
         Form::Page(name, _) => Ok(Some(Clause::Page(name.clone()))),
         Form::Str(text, _) => Ok(Some(Clause::Text(text.clone()))),
@@ -507,7 +574,7 @@ fn to_clause(form: &Form, query: &mut SimpleQuery) -> Result<Option<Clause>, Que
                 "and" | "or" | "not" => {
                     let mut children = Vec::new();
                     for arg in args {
-                        if let Some(child) = to_clause(arg, query)? {
+                        if let Some(child) = to_clause(arg, query, formats)? {
                             children.push(child);
                         }
                     }
@@ -537,6 +604,10 @@ fn to_clause(form: &Form, query: &mut SimpleQuery) -> Result<Option<Clause>, Que
                 }
                 "between" => match args {
                     [start, end] => Clause::Between(date_term(start)?, date_term(end)?),
+                    [field, start, end] => match between_timestamp(field, start, end, formats)? {
+                        Some(clause) => clause,
+                        None => return Ok(None),
+                    },
                     [field, ..] => {
                         return Err(unsupported(format!(
                             "between {}",
@@ -649,7 +720,8 @@ pub struct AdvancedQuery {
     pub remove_block_children: bool,
     pub table_view: Option<bool>,
     pub breadcrumb_show: Option<bool>,
-    pub inputs: bool,
+    /// The `:inputs` form, read but not yet resolved.
+    pub inputs: Option<crate::query_form::Form>,
     pub rules: bool,
     pub view: Option<Result<Script, QueryError>>,
     pub result_transform: Option<Result<Script, QueryError>>,
@@ -890,7 +962,7 @@ pub fn parse_advanced(
         remove_block_children: true,
         table_view: None,
         breadcrumb_show: None,
-        inputs: false,
+        inputs: None,
         rules: false,
         view: None,
         result_transform: None,
@@ -902,6 +974,8 @@ pub fn parse_advanced(
             .ok_or_else(|| invalid("the value is missing", text.len()))?;
         parse_script(&read_form(&text[start..end], start)?)
     };
+    let mut datalog_at = None;
+    let mut rules = None;
     for (position, (key, value)) in pairs.iter().enumerate() {
         let Edn::Keyword(key) = key else { continue };
         match key.as_str() {
@@ -925,10 +999,9 @@ pub fn parse_advanced(
             "query" => {
                 let datalog = matches!(value, Edn::Vector(items) if items.iter().any(|item| matches!(item, Edn::Keyword(k) if k == "find")));
                 query.query = if datalog {
-                    let (start, end) = spans.get(position).copied().unwrap_or((0, 0));
-                    AdvancedBody::Datalog(Box::new(
-                        read_form(&text[start..end], start).and_then(|form| parse_datalog(&form)),
-                    ))
+                    // Read after the whole map, with its `:rules` and `:inputs`.
+                    datalog_at = spans.get(position).copied();
+                    AdvancedBody::Missing
                 } else {
                     let source = match value {
                         Edn::Str(text) => text.clone(),
@@ -945,14 +1018,58 @@ pub fn parse_advanced(
             "remove-block-children?" => query.remove_block_children = truthy(value),
             "table-view?" => query.table_view = Some(truthy(value)),
             "breadcrumb-show?" => query.breadcrumb_show = Some(truthy(value)),
-            "inputs" => query.inputs = true,
-            "rules" => query.rules = true,
+            "inputs" => {
+                let (start, end) = spans.get(position).copied().unwrap_or((0, 0));
+                query.inputs = Some(read_form(&text[start..end], start)?);
+            }
+            "rules" => {
+                query.rules = true;
+                let (start, end) = spans.get(position).copied().unwrap_or((0, 0));
+                rules = Some(read_form(&text[start..end], start)?);
+            }
             "view" => query.view = Some(function(position)),
             "result-transform" => query.result_transform = Some(function(position)),
             _ => {}
         }
     }
+    if let Some((start, end)) = datalog_at {
+        query.query = AdvancedBody::Datalog(Box::new(
+            read_form(&text[start..end], start)
+                .and_then(|form| parse_datalog_with(&form, rules.as_ref(), query.inputs.as_ref())),
+        ));
+    }
     Ok(query)
+}
+
+/// Step through a map's entries, returning the span of the value under `key`.
+fn value_of(reader: &mut EdnReader, key: &str) -> Option<(usize, usize)> {
+    reader.skip();
+    if reader.text.get(reader.pos) != Some(&b'{') {
+        return None;
+    }
+    reader.pos += 1;
+    loop {
+        reader.skip();
+        if reader.text.get(reader.pos) == Some(&b'}') {
+            return None;
+        }
+        let (found, _, _) = reader.form(1).ok()??;
+        let (_, start, end) = reader.form(1).ok()??;
+        if matches!(found, Edn::Keyword(ref k) if k == key) {
+            return Some((start, end));
+        }
+    }
+}
+
+/// The source text of the value under `:key` in the EDN map `text`, such as the `:query`
+/// of a default query. `None` when the map doesn't read or has no such key.
+pub fn map_value_text<'a>(text: &'a str, key: &str) -> Option<&'a str> {
+    let mut reader = EdnReader {
+        text: text.as_bytes(),
+        pos: 0,
+    };
+    let (start, end) = value_of(&mut reader, key)?;
+    text.get(start..end)
 }
 
 /// The source text of each map under `:default-queries {:journals [...]}` in a garden's
@@ -963,25 +1080,6 @@ pub fn default_journal_queries(config: &str) -> Vec<String> {
         text: bytes,
         pos: 0,
     };
-    // Step through a map's entries, returning the span of the value under `key`.
-    fn value_of(reader: &mut EdnReader, key: &str) -> Option<(usize, usize)> {
-        reader.skip();
-        if reader.text.get(reader.pos) != Some(&b'{') {
-            return None;
-        }
-        reader.pos += 1;
-        loop {
-            reader.skip();
-            if reader.text.get(reader.pos) == Some(&b'}') {
-                return None;
-            }
-            let (found, _, _) = reader.form(1).ok()??;
-            let (_, start, end) = reader.form(1).ok()??;
-            if matches!(found, Edn::Keyword(ref k) if k == key) {
-                return Some((start, end));
-            }
-        }
-    }
     let Some((start, _)) = value_of(&mut reader, "default-queries") else {
         return Vec::new();
     };
@@ -1317,9 +1415,11 @@ impl<'a, K: Ord + Clone> QueryGraph<'a, K> {
             DateTerm::Today => days(0),
             DateTerm::Yesterday => days(-1),
             DateTerm::Tomorrow => days(1),
+            DateTerm::Now => days(0),
             DateTerm::Journal(name) => parse_journal_reference(name, self.formats),
             DateTerm::Offset(n, 'd') => days(*n),
             DateTerm::Offset(n, 'w') => days(n * 7),
+            DateTerm::Offset(_, 'h' | 'n') => None,
             DateTerm::Offset(n, unit) => {
                 let months = if *unit == 'y' { n * 12 } else { *n };
                 let index = i64::from(today.year()) * 12 + i64::from(today.month()) - 1 + months;
@@ -1340,20 +1440,9 @@ impl<'a, K: Ord + Clone> QueryGraph<'a, K> {
             .map_or(&[], |&document| self.page_props[document].as_slice())
     }
 
-    /// The pages a page's `tags::` property names.
+    /// The pages a page's last `tags::` property names.
     fn page_tags(&self, document: usize) -> BTreeSet<K> {
-        let Some((_, value)) = self.page_props[document].iter().find(|(k, _)| k == "tags") else {
-            return BTreeSet::new();
-        };
-        let mut names = lsdoc::refs(value, "markdown").page;
-        names.extend(value.split(',').map(|part| {
-            let part = part.trim().trim_start_matches('#');
-            part.strip_prefix("[[")
-                .and_then(|p| p.strip_suffix("]]"))
-                .unwrap_or(part)
-                .to_owned()
-        }));
-        names
+        crate::query_page::page_tag_names(&self.page_props[document])
             .iter()
             .filter_map(|name| (self.resolve)(name))
             .collect()
@@ -1475,6 +1564,8 @@ impl<'a, K: Ord + Clone> QueryGraph<'a, K> {
                     .collect();
                 self.blocks_on(&pages)
             }
+            // Logseq 0.10.15 matches no block here; see `Clause::BetweenTimestamp`.
+            Clause::BetweenTimestamp(..) => self.empty(),
             Clause::Property(key, value) => self.scan(|fact| {
                 fact.properties.iter().any(|(k, v)| {
                     k == key
@@ -1583,6 +1674,25 @@ impl<'a, K: Ord + Clone> QueryGraph<'a, K> {
             .get(id.document)
             .and_then(|facts| facts.get(id.block))
             .map_or("", |fact| fact.text)
+    }
+
+    fn fact(&self, id: BlockId) -> Option<&BlockFacts<'a>> {
+        self.facts.get(id.document)?.get(id.block)
+    }
+
+    /// A block's task marker in upper case, for the Datalog `:block/marker`.
+    pub fn block_marker(&self, id: BlockId) -> Option<&str> {
+        self.fact(id)?.marker.as_deref()
+    }
+
+    /// A block's priority letter in upper case, for the Datalog `:block/priority`.
+    pub fn block_priority(&self, id: BlockId) -> Option<&str> {
+        self.fact(id)?.priority.as_deref()
+    }
+
+    /// The block's parent as Logseq reads it, for leaving out a listed block's children.
+    pub fn block_parent(&self, id: BlockId) -> Option<BlockId> {
+        self.parent(id)
     }
 
     /// Evaluate a simple query. A query whose clauses all return pages returns pages.
@@ -1802,7 +1912,7 @@ mod tests {
         let error = parse("(and [[a]] (frobnicate x))").unwrap_err();
         assert_eq!(error.kind, QueryErrorKind::Unsupported("frobnicate".into()));
         assert_eq!(error.offset, 11);
-        let error = parse("(between created-at -7d today)").unwrap_err();
+        let error = parse("(between created-at today)").unwrap_err();
         assert_eq!(
             error.kind,
             QueryErrorKind::Unsupported("between created-at".into())
@@ -1811,6 +1921,66 @@ mod tests {
             parse("[[open").unwrap_err().kind,
             QueryErrorKind::Syntax(_)
         ));
+    }
+
+    #[test]
+    fn between_takes_a_timestamp_key_and_each_date_form_logseq_reads() {
+        let clause = |text: &str| parse(text).unwrap().clause;
+        let between =
+            |key: &str, start, end| Some(Clause::BetweenTimestamp(key.into(), start, end));
+        assert_eq!(
+            clause("(between created-at -7d today)"),
+            between("created-at", DateTerm::Offset(-7, 'd'), DateTerm::Today)
+        );
+        assert_eq!(
+            clause("(between last-modified-at yesterday tomorrow)"),
+            between("last-modified-at", DateTerm::Yesterday, DateTerm::Tomorrow)
+        );
+        assert_eq!(
+            clause("(between CREATED_AT [[Oct 1st, 2026]] now)"),
+            between(
+                "CREATED_AT",
+                DateTerm::Journal("Oct 1st, 2026".into()),
+                DateTerm::Now
+            )
+        );
+        assert_eq!(
+            clause("(between :last_modified_at -1y +2m)"),
+            between(
+                ":last_modified_at",
+                DateTerm::Offset(-1, 'y'),
+                DateTerm::Offset(2, 'm')
+            )
+        );
+        assert_eq!(
+            clause("(between created-at -1w -12h)"),
+            between(
+                "created-at",
+                DateTerm::Offset(-1, 'w'),
+                DateTerm::Offset(-12, 'h')
+            )
+        );
+        assert_eq!(
+            clause("(between created-at -30n now)"),
+            between("created-at", DateTerm::Offset(-30, 'n'), DateTerm::Now)
+        );
+        // Logseq drops the clause for another key or a page that is not a journal.
+        assert_eq!(clause("(between updated-at -7d today)"), None);
+        assert_eq!(clause("(between created-at [[tmux]] today)"), None);
+        assert_eq!(
+            clause("(and (task TODO) (between rating -7d today))"),
+            Some(Clause::Task(vec!["TODO".into()]))
+        );
+        assert_eq!(
+            parse("(between created-at -7x today)").unwrap_err().kind,
+            QueryErrorKind::Unsupported("between -7x".into())
+        );
+        assert_eq!(
+            parse("(between created-at -7d today)")
+                .unwrap()
+                .clause_text(),
+            "between: created-at ~ today"
+        );
     }
 
     #[test]
@@ -1823,6 +1993,18 @@ mod tests {
             parse("(between -30d today)").unwrap().clause_text(),
             "between: -30d ~ today"
         );
+    }
+
+    #[test]
+    fn a_maps_rules_after_its_query_still_reach_the_query() {
+        let formats = JournalFormats::default();
+        let source = r#"{:query [:find (pull ?b [*]) :in $ % :where (x ?b)] :rules [[(x ?b) [?b :block/content]]]}"#;
+        let query = parse_advanced(source, today(), &formats).unwrap();
+        let AdvancedBody::Datalog(datalog) = &query.query else {
+            panic!()
+        };
+        assert!(datalog.as_ref().is_ok(), "{datalog:?}");
+        assert!(query.rules);
     }
 
     #[test]
@@ -1863,18 +2045,28 @@ mod tests {
         let AdvancedBody::Datalog(datalog) = &query.query else {
             panic!()
         };
-        // Blocks are outside the subset: the form is named, with its offset.
-        let error = datalog.as_ref().as_ref().unwrap_err();
+        // A query over blocks is in the subset; an attribute outside it is named with its offset.
+        assert_eq!(
+            datalog.as_ref().as_ref().unwrap().block_attribute(),
+            Some(":block/marker")
+        );
+        let source = "{:query [:find (pull ?b [*]) :where [?b :block/uuid ?d]]}";
+        let Err(error) = parse_advanced(source, today(), &formats)
+            .map(|map| map.query)
+            .and_then(|body| match body {
+                AdvancedBody::Datalog(datalog) => *datalog,
+                _ => panic!(),
+            })
+        else {
+            panic!()
+        };
         assert_eq!(
             error.kind,
-            QueryErrorKind::Unsupported(":block/marker".into())
+            QueryErrorKind::Unsupported(":block/uuid".into())
         );
-        assert_eq!(
-            error.offset,
-            "{:title \"NOW\" :query [:find (pull ?b [*]) :where [?b ".len()
-        );
+        assert_eq!(error.offset, source.find(":block/uuid").unwrap());
         assert_eq!(query.title, Some(QueryTitle::Text("NOW".into())));
-        assert!(query.inputs && matches!(query.result_transform, Some(Ok(_))));
+        assert!(query.inputs.is_some() && matches!(query.result_transform, Some(Ok(_))));
         assert_eq!(query.group_by_page, Some(false));
         let query = parse_advanced(
             "{:query \"(task TODO)\" :remove-block-children? false}",
@@ -1973,7 +2165,7 @@ mod tests {
                 document(
                     "journals/2026_10_20.md",
                     DocumentKind::Journal,
-                    "- DOING read about [[tmux]]\n\t- {{query [[tmux]]}}\n",
+                    "- DOING read about [[tmux]]\n  created-at:: 1792800000000\n  last-modified-at:: 1792800000000\n\t- {{query [[tmux]]}}\n",
                 ),
             ),
             (
@@ -2126,6 +2318,14 @@ mod tests {
         assert_eq!(count("(between -30d today)"), 1);
         assert_eq!(count("(between -3m today)"), 3);
         assert_eq!(count("(between [[Oct 20th, 2026]] [[Oct 20th, 2026]])"), 1);
+        // Logseq 0.10.15 matches no block with the timestamp form, even one whose
+        // `created-at::` falls in the range, so `not` around it matches every block.
+        assert_eq!(count("(between created-at -7d today)"), 0);
+        assert_eq!(count("(between last-modified-at -1y tomorrow)"), 0);
+        assert_eq!(
+            count("(not (between created-at -7d today))"),
+            count("(not \"no block has this text\")")
+        );
         // A query of only `not` matches every other block.
         let keep = EvaluateOptions {
             keep_children: true,

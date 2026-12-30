@@ -7,6 +7,249 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.245](https://github.com/codekiln/logseq-gardener/compare/v0.0.244...v0.0.245) - 2026-12-30
+
+### Performance
+
+- *(lsp)* keep less in the query and page-graph references (#1935) (#1973)
+
+## [0.0.244](https://github.com/codekiln/logseq-gardener/compare/v0.0.243...v0.0.244) - 2026-12-30
+
+### Performance
+
+- *(lsp)* the first keystroke in a new page is fast (#1213) (#1949)
+
+## [0.0.242](https://github.com/codekiln/logseq-gardener/compare/v0.0.241...v0.0.242) - 2026-12-30
+
+### Added
+
+- *(plugins)* turn on each first-party plugin's parts in every lsg layer (#1893)
+
+## [0.0.241](https://github.com/codekiln/logseq-gardener/compare/v0.0.240...v0.0.241) - 2026-12-30
+
+### Performance
+
+- *(lsp)* keep each document's parse without its inline content (#1419) (#1938)
+
+## [0.0.240](https://github.com/codekiln/logseq-gardener/compare/v0.0.239...v0.0.240) - 2026-12-30
+
+### Added
+
+- *(lsp)* serve a live web view of the page you are editing (#1905) (#1925)
+
+## [0.0.238](https://github.com/codekiln/logseq-gardener/compare/v0.0.237...v0.0.238) - 2026-12-29
+
+### Added
+
+- *(query)* read block times and millisecond inputs in Datalog (#1896) (#1922)
+
+## [0.0.237](https://github.com/codekiln/logseq-gardener/compare/v0.0.236...v0.0.237) - 2026-12-29
+
+### Added
+
+- *(query)* run Datalog queries that find values (#1887) (#1897)
+- *(sdk)* render one page from unsaved text (#1904) (#1912)
+
+## [0.0.236](https://github.com/codekiln/logseq-gardener/compare/v0.0.235...v0.0.236) - 2026-12-29
+
+### Added
+
+- *(nvim)* resize a linked image to the size Logseq saves (#1828) (#1882)
+
+## [0.0.235](https://github.com/codekiln/logseq-gardener/compare/v0.0.234...v0.0.235) - 2026-12-29
+
+### Added
+
+- *(nvim)* open a PDF highlight at its page with gx (#1418) (#1885)
+
+## [0.0.234](https://github.com/codekiln/logseq-gardener/compare/v0.0.233...v0.0.234) - 2026-12-29
+
+### Added
+
+- *(query)* read planning dates and page tags in Datalog (#1865) (#1886)
+- *(nvim)* search every block's text with \k (#1413) (#1877)
+
+## [0.0.232](https://github.com/codekiln/logseq-gardener/compare/v0.0.231...v0.0.232) - 2026-12-29
+
+### Added
+
+- *(query)* run advanced queries that use Datalog rules (#1835) (#1866)
+
+## [0.0.231](https://github.com/codekiln/logseq-gardener/compare/v0.0.230...v0.0.231) - 2026-12-29
+
+### Added
+
+- *(nvim)* edit a query's results in place (#1850)
+
+## [0.0.230](https://github.com/codekiln/logseq-gardener/compare/v0.0.229...v0.0.230) - 2026-12-29
+
+### Added
+
+- *(nvim)* write Logseq's review summary under a deck after a review (#1857)
+
+### Fixed
+
+- *(publish)* keep journals a large page names in its Page graph (#1847) (#1863)
+
+## [0.0.229](https://github.com/codekiln/logseq-gardener/compare/v0.0.228...v0.0.229) - 2026-12-29
+
+### Added
+
+- *(query)* run an advanced Datalog query over blocks (#1741) (#1831)
+
+## [0.0.228](https://github.com/codekiln/logseq-gardener/compare/v0.0.227...v0.0.228) - 2026-12-29
+
+### Added
+
+- *(nvim)* preview and shuffle a flashcard deck in the review (#1430) (#1839)
+
+### Fixed
+
+- *(publish)* hide journals in a journal's Page graph until asked (#1767) (#1848)
+
+## [0.0.227](https://github.com/codekiln/logseq-gardener/compare/v0.0.226...v0.0.227) - 2026-12-29
+
+### Added
+
+- *(nvim)* show a query's results as a table with Logseq's columns and sort (#1837)
+- *(query)* run (between created-at …) as Logseq 0.10.15 does (#1745) (#1823)
+
+## [0.0.226](https://github.com/codekiln/logseq-gardener/compare/v0.0.225...v0.0.226) - 2026-12-29
+
+### Added
+
+- *(nvim)* show a query's results under it, as Logseq does (#1812)
+- *(cards)* write decks and clozes from the slash menu (#1432) (#1815)
+
+## [0.0.225](https://github.com/codekiln/logseq-gardener/compare/v0.0.224...v0.0.225) - 2026-12-29
+
+### Added
+
+- *(lsp)* complete query filters and their values inside {{query}} (#1739) (#1821)
+
+## [0.0.224](https://github.com/codekiln/logseq-gardener/compare/v0.0.223...v0.0.224) - 2026-12-29
+
+### Added
+
+- *(nvim)* open the graph's home page with \~ (#1732) (#1798)
+
+## [0.0.222](https://github.com/codekiln/logseq-gardener/compare/v0.0.221...v0.0.222) - 2026-12-29
+
+### Added
+
+- *(nvim)* list and toggle favorite pages (#1733) (#1795)
+
+## [0.0.221](https://github.com/codekiln/logseq-gardener/compare/v0.0.220...v0.0.221) - 2026-12-29
+
+### Added
+
+- *(lsp)* answer hover and go to definition in a buffer with no file (#1792)
+
+## [0.0.220](https://github.com/codekiln/logseq-gardener/compare/v0.0.219...v0.0.220) - 2026-12-29
+
+### Added
+
+- *(nvim)* turn a numbered list on and off for selected blocks with \n, as Logseq's t n does (#1787)
+
+## [0.0.219](https://github.com/codekiln/logseq-gardener/compare/v0.0.218...v0.0.219) - 2026-12-29
+
+### Added
+
+- *(nvim)* list the pages linked to and from a page (#1415) (#1766)
+
+### Performance
+
+- *(preview)* keep the graph layout between preparations (#1777)
+
+## [0.0.218](https://github.com/codekiln/logseq-gardener/compare/v0.0.217...v0.0.218) - 2026-12-29
+
+### Fixed
+
+- *(lsp)* read Markdown files outside pages/ and journals/ (#1778)
+
+## [0.0.215](https://github.com/codekiln/logseq-gardener/compare/v0.0.214...v0.0.215) - 2026-12-29
+
+### Added
+
+- *(nvim)* show whole referencing blocks in the Journals view (#1657) (#1755)
+
+## [0.0.214](https://github.com/codekiln/logseq-gardener/compare/v0.0.213...v0.0.214) - 2026-12-29
+
+### Added
+
+- *(nvim)* list a graph's own :default-queries with \jn (#1753)
+
+### Fixed
+
+- *(lsp)* offer the page the typed text names, as Logseq's [[ menu does (#1763)
+
+## [0.0.212](https://github.com/codekiln/logseq-gardener/compare/v0.0.211...v0.0.212) - 2026-12-29
+
+### Fixed
+
+- *(references)* keep links after a #+BEGIN_QUERY in code (#1743) (#1751)
+
+## [0.0.207](https://github.com/codekiln/logseq-gardener/compare/v0.0.206...v0.0.207) - 2026-12-29
+
+### Added
+
+- *(nvim)* show a page embed's title and blocks in place (#1205) (#1699)
+
+## [0.0.206](https://github.com/codekiln/logseq-gardener/compare/v0.0.205...v0.0.206) - 2026-12-29
+
+### Added
+
+- read pages and journals from the folders config.edn names (#1663)
+
+## [0.0.205](https://github.com/codekiln/logseq-gardener/compare/v0.0.204...v0.0.205) - 2026-12-29
+
+### Added
+
+- *(nvim)* search the text of a range of journals (#1684)
+
+## [0.0.204](https://github.com/codekiln/logseq-gardener/compare/v0.0.203...v0.0.204) - 2026-12-29
+
+### Added
+
+- *(nvim)* show recent journals one after another with \ja (#1393) (#1654)
+
+## [0.0.203](https://github.com/codekiln/logseq-gardener/compare/v0.0.202...v0.0.203) - 2026-12-29
+
+### Added
+
+- *(lsp)* leave your block and its parents out of the (( menu (#1656)
+
+## [0.0.201](https://github.com/codekiln/logseq-gardener/compare/v0.0.200...v0.0.201) - 2026-12-28
+
+### Added
+
+- *(nvim)* show a block embed's block and children in place (#1350) (#1647)
+
+## [0.0.200](https://github.com/codekiln/logseq-gardener/compare/v0.0.199...v0.0.200) - 2026-12-28
+
+### Added
+
+- *(nvim)* list the NOW and NEXT tasks of today's journal with \jn (#1626)
+- *(lsp)* search all of a block's text in the (( menu (#1644)
+
+## [0.0.199](https://github.com/codekiln/logseq-gardener/compare/v0.0.198...v0.0.199) - 2026-12-28
+
+### Added
+
+- *(nvim)* list the tasks scheduled or due in the coming days with \js (#1612)
+
+## [0.0.194](https://github.com/codekiln/logseq-gardener/compare/v0.0.193...v0.0.194) - 2026-12-28
+
+### Added
+
+- *(lsp)* move a repeating task's date forward when \d marks it done (#1606)
+
+## [0.0.193](https://github.com/codekiln/logseq-gardener/compare/v0.0.192...v0.0.193) - 2026-12-28
+
+### Added
+
+- *(nvim)* move a block to another page with \m (#1546) (#1583)
+
 ## [0.0.192](https://github.com/codekiln/logseq-gardener/compare/v0.0.191...v0.0.192) - 2026-12-28
 
 ### Added
