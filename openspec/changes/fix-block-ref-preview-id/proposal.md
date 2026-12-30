@@ -1,6 +1,6 @@
 ## Why
 
-In LazyVim, a `((` menu could leave `((id))` in a page with an id that no block holds: a broken block reference that nothing reports at the time. blink.cmp, LazyVim's completion menu, writes the selected item's text into the line as a preview while a person presses `<C-n>`. For a block with no id, that text held the new id the server had made for it. When the menu closed before the person accepted an item, the line kept the preview, and no block held the id. [Issue #1277 · A (( menu in LazyVim can leave ((id)) with an id no block holds after <C-n> presses](https://github.com/codekiln/logseq-gardener/issues/1277) reports it.
+In LazyVim, a `((` menu could leave `((id))` in a page with an id that no block holds: a broken block reference that nothing reports at the time. blink.cmp, LazyVim's completion menu, writes the selected item's text into the line as a preview while a person presses `<C-n>`. For a block with no id, that text held the new id the server had made for it. When the menu closed before the person accepted an item, the line kept the preview, and no block held the id. [Issue #1277 · A (( menu in LazyVim can leave ((id)) with an id no block holds after `<C-n>` presses](https://github.com/codekiln/logseq-gardener/issues/1277) reports it.
 
 Logseq 0.10.15 writes a block's `id::` only when a person chooses the block (`block-on-chosen-handler` in `src/main/frontend/handler/editor.cljs`), so the reference and its id appear together.
 
