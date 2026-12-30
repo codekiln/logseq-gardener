@@ -33,7 +33,7 @@ pub(crate) fn document_symbol(
 
 #[allow(deprecated)]
 fn symbol(server: &Server, text: &str, lines: &LineIndex, block: &TreeBlock) -> DocumentSymbol {
-    let position = |offset| server.encoding.position(text, lines, offset);
+    let position = |offset| server.session.encoding.position(text, lines, offset);
     let first_line_end = text[block.range.start..block.range.end]
         .find('\n')
         .map_or(block.range.end, |n| block.range.start + n);
@@ -72,11 +72,12 @@ pub(crate) fn workspace_symbol(
 ) -> Answer<Option<WorkspaceSymbolResponse>> {
     let start = Range::new(Position::new(0, 0), Position::new(0, 0));
     let symbols = server
+        .shared
         .index
         .search_pages(&params.query, LIMIT)
         .into_iter()
         .filter_map(|page| {
-            let uri = server.paths.uri(&page.path).parse().ok()?;
+            let uri = server.session.paths.uri(&page.path).parse().ok()?;
             Some(WorkspaceSymbol {
                 name: page.title,
                 kind: if page.journal {

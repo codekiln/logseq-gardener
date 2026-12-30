@@ -51,7 +51,7 @@ The shared server SHALL keep each session's open documents, their versions, and 
 #### Scenario: A rename edits only its own editor
 
 - **WHEN** one session renames a page
-- **THEN** that session receives the `workspace/applyEdit` request, and the other receives none
+- **THEN** that session's answer holds the edit, and the other session receives no `workspace/applyEdit` request
 
 #### Scenario: A rename that would edit another editor's unsaved page
 

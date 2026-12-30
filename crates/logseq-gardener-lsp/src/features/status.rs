@@ -37,32 +37,41 @@ pub(crate) struct Status {
     open_documents: usize,
     /// How long the last load of the whole garden took.
     load_milliseconds: f64,
+    /// The server's process id.
+    pid: u32,
+    /// Whether the server serves the garden's editors through a socket.
+    shared: bool,
+    /// How many editors the server serves.
+    sessions: usize,
 }
 
 pub(crate) fn status(server: &mut Server, _: serde_json::Value) -> Answer<Status> {
-    let index = &server.index;
+    let index = &server.shared.index;
     let journals = index
         .documents()
         .filter(|document| document.document.kind == DocumentKind::Journal)
         .count();
     Ok(Status {
-        root: server.paths.root().to_string_lossy().into_owned(),
+        root: server.session.paths.root().to_string_lossy().into_owned(),
         filename_format: match index.settings().filename_format {
             FilenameFormat::TripleLowbar => "triple-lowbar",
             FilenameFormat::Legacy => "legacy",
         },
         journal_title_format: index.journal_formats().title.pattern().to_owned(),
         journal_file_name_format: index.journal_formats().file_name.pattern().to_owned(),
-        position_encoding: match server.encoding {
+        position_encoding: match server.session.encoding {
             crate::positions::Encoding::Utf8 => "utf-8",
             crate::positions::Encoding::Utf16 => "utf-16",
         },
-        file_watching: server.watching.label(),
+        file_watching: server.shared.watching.label(),
         documents: index.len(),
         pages: index.len() - journals,
         journals,
-        open_documents: index.buffers().count(),
-        load_milliseconds: server.load_milliseconds,
+        open_documents: server.open_paths().len(),
+        load_milliseconds: server.shared.load_milliseconds,
+        pid: std::process::id(),
+        shared: server.shared.shared,
+        sessions: server.shared.sessions,
     })
 }
 
@@ -125,7 +134,10 @@ pub(crate) fn occurrence(
     let Some(document) = server.document(params.text_document.uri.as_str()) else {
         return Ok(None);
     };
-    let offset = server.encoding.document_offset(document, params.position);
+    let offset = server
+        .session
+        .encoding
+        .document_offset(document, params.position);
     Ok(document
         .occurrence_at(offset)
         .map(|occurrence| report(server, document, occurrence)))
@@ -136,7 +148,7 @@ fn report(
     document: &IndexedDocument,
     occurrence: &Occurrence,
 ) -> OccurrenceReport {
-    let range = |range| server.encoding.range(document, range);
+    let range = |range| server.session.encoding.range(document, range);
     OccurrenceReport {
         kind: match occurrence.kind {
             OccurrenceKind::PageLink => "pageLink",
@@ -155,10 +167,11 @@ fn report(
             Target::Block(id) => TargetReport::Block { id: id.clone() },
             Target::Property(key) => TargetReport::Property { key: key.clone() },
         },
-        resolved: match server.index.resolve(&occurrence.target) {
+        resolved: match server.shared.index.resolve(&occurrence.target) {
             Resolved::Page(PageId::Document(path)) => ResolvedReport::Document {
-                uri: server.paths.uri(&path),
+                uri: server.session.paths.uri(&path),
                 title: server
+                    .shared
                     .index
                     .document(&path)
                     .and_then(|document| document.title.clone()),
@@ -171,10 +184,11 @@ fn report(
             },
             Resolved::Page(PageId::Ambiguous(name)) => ResolvedReport::Ambiguous {
                 uris: server
+                    .shared
                     .index
                     .page_documents(&name)
                     .iter()
-                    .map(|document| server.paths.uri(document.path()))
+                    .map(|document| server.session.paths.uri(document.path()))
                     .collect(),
             },
             Resolved::Block(Some(BlockLocation { document, site })) => {
@@ -182,8 +196,9 @@ fn report(
                 let line = document.lines.position(site.block_start).line;
                 let (_, end) = document.lines.line_range(line, document.source());
                 ResolvedReport::Block {
-                    uri: server.paths.uri(document.path()),
+                    uri: server.session.paths.uri(document.path()),
                     range: server
+                        .session
                         .encoding
                         .range(document, SourceRange::new(site.block_start, end)),
                 }
