@@ -339,8 +339,15 @@ impl Runtime {
 
     /// A runtime folder whose servers wait `idle` seconds after their last editor leaves.
     pub fn with_idle(idle: u64) -> Self {
-        let folder = std::env::temp_dir().join(format!(
-            "lsg-run-{}-{}",
+        // A socket's path must fit in about a hundred characters, so the folder goes in the
+        // system's runtime folder, whose path is short, rather than in a temporary folder,
+        // whose path can be long. No editor looks for a server in a folder of the tests.
+        let base = std::env::var_os("XDG_RUNTIME_DIR")
+            .map(PathBuf::from)
+            .filter(|folder| folder.is_dir())
+            .unwrap_or_else(std::env::temp_dir);
+        let folder = base.join(format!(
+            "lsg-t{}-{}",
             std::process::id(),
             NEXT.fetch_add(1, Ordering::Relaxed)
         ));

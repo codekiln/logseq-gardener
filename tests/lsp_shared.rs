@@ -8,6 +8,7 @@
 #[path = "lsp/client.rs"]
 mod client;
 
+use std::fs;
 use std::process::Command;
 use std::time::{Duration, Instant};
 
@@ -509,4 +510,20 @@ fn a_shared_server_watches_the_files_itself() {
     client.wait_until("the new page is indexed", |client| {
         (status(client)["documents"].as_u64() == Some(before + 1)).then_some(())
     });
+}
+
+#[test]
+fn a_runtime_folder_too_deep_for_a_socket_serves_alone_at_once() {
+    let garden = Garden::copy();
+    let deep = std::env::temp_dir()
+        .join(format!("lsg-deep-{}", std::process::id()))
+        .join("a".repeat(100));
+    fs::create_dir_all(&deep).unwrap();
+    let runtime = Runtime::at(deep.clone());
+    let started = Instant::now();
+    let mut client = Client::start_shared(&garden, Options::default(), &runtime);
+    assert!(started.elapsed() < Duration::from_secs(5));
+    assert_eq!(status(&mut client)["shared"], false);
+    client.shutdown();
+    fs::remove_dir_all(deep.parent().unwrap()).unwrap();
 }

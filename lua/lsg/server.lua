@@ -94,6 +94,46 @@ function M.duplicates()
   return found
 end
 
+-- When each garden's client last started again after its server ended, by the garden's root.
+local restarted = {}
+
+-- How long after one restart a garden's client is not started again, in seconds.
+M.restart_interval = 60
+
+-- Start the client again for the buffers of a garden whose `lsg lsp` ended without being asked,
+-- as when the server that every Neovim on the garden shares ends. Neovim's own condition for a
+-- crash decides: a client being stopped, by `:lsp stop`, `:lsp restart` or Neovim's exit, is
+-- left alone. A second end within `M.restart_interval` seconds leaves the buffers without a
+-- client, and Neovim's message says the client quit.
+---@param code integer
+---@param signal integer
+---@param client_id integer
+function M.on_exit(code, signal, client_id)
+  local client = vim.lsp.get_client_by_id(client_id)
+  local root = client and client.root_dir
+  -- `_is_stopping` is the field Neovim's own message about a quit client reads.
+  local asked = client == nil or client._is_stopping
+  if asked or root == nil or (code == 0 and (signal == 0 or signal == 15)) then
+    return
+  end
+  local now = vim.uv.now() / 1000
+  if restarted[root] and now - restarted[root] < M.restart_interval then
+    return
+  end
+  restarted[root] = now
+  -- Neovim forgets the client two scheduled steps after it exits; start the new one after that.
+  vim.defer_fn(function()
+    if vim.v.exiting ~= vim.NIL then
+      return
+    end
+    for _, bufnr in ipairs(vim.api.nvim_list_bufs()) do
+      if vim.api.nvim_buf_is_loaded(bufnr) and vim.bo[bufnr].filetype == "markdown" and M.lsp_root(bufnr) == root then
+        pcall(vim.api.nvim_exec_autocmds, "FileType", { group = "nvim.lsp.enable", buffer = bufnr })
+      end
+    end
+  end, 100)
+end
+
 ---@param config lsg.Config
 function M.setup(config)
   vim.lsp.config(M.name, {
@@ -110,6 +150,10 @@ function M.setup(config)
     -- The plugin draws each embed itself, or with `embeds` off a block embed's first line, so the
     -- server leaves out the inlay hint it would show after a block embed.
     capabilities = { experimental = { lsgEmbeds = true } },
+    -- Every Neovim on a garden shares one server, so the client starts again when it ends.
+    on_exit = function(code, signal, client_id)
+      M.on_exit(code, signal, client_id)
+    end,
     handlers = {
       -- The server's messages, such as the values a query finds when `gr` runs on it, go to
       -- `vim.notify`. LazyVim's noice.nvim replaces Neovim's own handler with one that drops them.
@@ -156,6 +200,18 @@ end
 ---@return vim.lsp.Client?
 function M.client(bufnr)
   return vim.lsp.get_clients({ name = M.name, bufnr = bufnr or vim.api.nvim_get_current_buf() })[1]
+end
+
+-- What `lsg/status` says about the server the buffer's client talks to, or nil.
+---@param bufnr? integer
+---@return table?
+function M.status(bufnr)
+  local client = M.client(bufnr)
+  if not client then
+    return nil
+  end
+  local answer = client:request_sync("lsg/status", vim.empty_dict(), 2000, bufnr or vim.api.nvim_get_current_buf())
+  return answer and answer.result or nil
 end
 
 -- Whether the client's server offers the `workspace/executeCommand` command.

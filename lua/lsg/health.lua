@@ -53,6 +53,7 @@ function M.check()
     health.ok("This buffer is in the Logseq graph " .. root)
     if server.client(bufnr) then
       health.ok("lsg lsp is attached to this buffer")
+      M.check_sharing(bufnr)
     else
       health.warn("lsg lsp is not attached to this buffer", { "Run :LspInfo, and check that setup() ran" })
     end
@@ -65,6 +66,27 @@ function M.check()
   require("lsg.image").check()
   require("lsg.stall").check_health()
   M.check_plugins(bufnr)
+end
+
+-- Say whether the buffer's `lsg lsp` is the server every Neovim on the garden shares, and how many
+-- editors use it.
+---@param bufnr integer
+function M.check_sharing(bufnr)
+  local status = server.status(bufnr)
+  if not status then
+    return
+  end
+  if status.shared then
+    vim.health.info(
+      ("The graph's lsg lsp, process %s, is shared by %d %s"):format(
+        tostring(status.pid),
+        status.sessions or 1,
+        status.sessions == 1 and "editor" or "editors"
+      )
+    )
+  else
+    vim.health.info(("This Neovim's lsg lsp, process %s, serves it alone"):format(tostring(status.pid)))
+  end
 end
 
 -- Warn for each garden that has more than one `lsg lsp` client in this Neovim. Each one reads and

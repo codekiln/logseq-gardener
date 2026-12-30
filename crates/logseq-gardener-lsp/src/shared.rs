@@ -282,6 +282,13 @@ mod unix {
 
     /// The folder that holds the sockets, created with mode `0700` when missing. Refuses
     /// a folder another user owns or others can open.
+    /// The room for a socket's path in `sockaddr_un`, ending zero included.
+    const SOCKET_PATH_LIMIT: usize = {
+        // SAFETY: sockaddr_un is plain data, for which all zeros is a valid value.
+        let address: libc::sockaddr_un = unsafe { std::mem::zeroed() };
+        address.sun_path.len()
+    };
+
     fn socket_folder() -> io::Result<PathBuf> {
         let folder = match std::env::var_os("XDG_RUNTIME_DIR").filter(|value| !value.is_empty()) {
             Some(runtime) => PathBuf::from(runtime).join("lsg"),
@@ -311,7 +318,16 @@ mod unix {
     /// The socket of the garden at `root` for this executable.
     fn socket_path(root: &Path) -> io::Result<PathBuf> {
         let executable = std::env::current_exe()?.canonicalize()?;
-        Ok(socket_folder()?.join(socket_name(root, &executable)))
+        let socket = socket_folder()?.join(socket_name(root, &executable));
+        // A socket's path must fit in `sockaddr_un`, which holds 104 bytes on macOS and 108
+        // on Linux, ending zero included; a longer one could never be bound.
+        if socket.as_os_str().len() >= SOCKET_PATH_LIMIT {
+            return Err(io::Error::other(format!(
+                "the socket path {} is too long; set XDG_RUNTIME_DIR to a shorter folder",
+                socket.display()
+            )));
+        }
+        Ok(socket)
     }
 
     /// An exclusive lock on the file beside the socket, held until it drops and closes the
@@ -384,16 +400,18 @@ mod unix {
         let mut child = command
             .spawn()
             .map_err(|error| format!("cannot start the shared server: {error}"))?;
-        // Reap the server if it ends before this relay does.
-        std::thread::spawn(move || child.wait());
         let started = Instant::now();
         let found = loop {
             match connect(socket, root) {
                 Ok(found) => break found,
+                Err(_) if matches!(child.try_wait(), Ok(Some(_))) => {
+                    return Err("the shared server ended before it listened".to_owned());
+                }
                 Err(_) if started.elapsed() < START_WAIT => {
                     std::thread::sleep(Duration::from_millis(20));
                 }
                 Err(error) => {
+                    std::thread::spawn(move || child.wait());
                     return Err(format!(
                         "the shared server did not listen at {} within {} seconds: {error}",
                         socket.display(),
@@ -403,6 +421,8 @@ mod unix {
             }
         };
         drop(lock);
+        // Reap the server if it ends before this relay does.
+        std::thread::spawn(move || child.wait());
         Ok(found)
     }
 
