@@ -4,7 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-use super::queries::{QueryIndex, page_of};
+use super::queries::{PageIds, QueryIndex, page_of};
 use super::{GardenIndex, PageId};
 use crate::graph::{GraphIndex, GraphSource};
 use crate::journals::parse_journal_reference;
@@ -61,7 +61,7 @@ impl GardenIndex {
         journals: bool,
     ) -> Option<PageGraph> {
         let document = self.documents.get(path)?;
-        let graph = self.refreshed_page_graph(&mut queries.page_graph);
+        let graph = self.refreshed_page_graph(&mut queries.page_graph, &queries.pages);
         let links = graph.page_links(&page_of(path), journals)?;
         let mut pages: Vec<LinkedPage> = links
             .into_iter()
@@ -69,7 +69,7 @@ impl GardenIndex {
                 let placed = match &link.page {
                     Some(PageId::Document(file)) => super::PlacedPage {
                         name: link.title.clone(),
-                        path: file.clone(),
+                        path: file.to_path_buf(),
                         exists: true,
                     },
                     _ => self.placed(&link.title),
@@ -93,14 +93,18 @@ impl GardenIndex {
     }
 
     /// The garden's graph, with the documents marked as changed read again.
-    fn refreshed_page_graph<'q>(&self, cache: &'q mut PageGraphIndex) -> &'q GraphIndex<PageId> {
+    fn refreshed_page_graph<'q>(
+        &self,
+        cache: &'q mut PageGraphIndex,
+        pages: &PageIds,
+    ) -> &'q GraphIndex<PageId> {
         let changed = std::mem::take(&mut cache.changed);
         let renamed = self.renamed(&changed, &cache.names);
         match (&mut cache.references, renamed) {
             (Some(references), false) => {
                 for path in &changed {
                     if let Some(document) = self.documents.get(path) {
-                        references.replace(self.graph_contribution(document));
+                        references.replace(self.graph_contribution(document, pages));
                     }
                 }
                 if !changed.is_empty() {
@@ -110,7 +114,7 @@ impl GardenIndex {
             _ => {
                 let entries = self.documents.values().filter_map(|document| {
                     Some(PageEntry {
-                        id: page_of(document.path()),
+                        id: pages.of(document.path()),
                         title: document.title.clone()?,
                         aliases: document.aliases.clone(),
                     })
@@ -118,9 +122,12 @@ impl GardenIndex {
                 let contributions = self
                     .documents
                     .values()
-                    .map(|document| self.graph_contribution(document))
+                    .map(|document| self.graph_contribution(document, pages))
                     .collect();
-                cache.references = Some(ReferenceIndex::build(entries, contributions));
+                cache.references = Some(ReferenceIndex::build_without_mentions(
+                    entries,
+                    contributions,
+                ));
                 cache.names = self.query_names();
                 cache.graph = None;
             }
@@ -131,7 +138,7 @@ impl GardenIndex {
                 .documents
                 .values()
                 .filter(|document| document.journal.is_some())
-                .map(|document| page_of(document.path()))
+                .map(|document| pages.of(document.path()))
                 .collect();
             let journal_title = |name: &str| {
                 parse_journal_reference(name, self.journal_formats())

@@ -14,6 +14,9 @@ static NEXT: AtomicUsize = AtomicUsize::new(0);
 
 struct Fixture {
     root: PathBuf,
+    /// The folder that holds the shared servers' sockets, kept short because macOS limits a
+    /// socket's path to 104 bytes.
+    runtime: PathBuf,
     server: Option<Child>,
     address: String,
     /// The server's standard input, for the paths an editor sends.
@@ -30,8 +33,15 @@ impl Fixture {
             NEXT.fetch_add(1, Ordering::Relaxed)
         ));
         fs::create_dir(&root).unwrap();
+        let runtime = std::env::temp_dir().join(format!(
+            "l{:x}{}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
+        fs::create_dir(&runtime).unwrap();
         let fixture = Self {
             root,
+            runtime,
             server: None,
             address: String::new(),
             stdin: None,
@@ -61,29 +71,46 @@ impl Fixture {
         self.root.join("cache")
     }
 
-    /// Stop the server.
+    /// Stop the editor's `lsg preview`, and wait until the shared server it used exits.
     fn stop(&mut self) {
         if let Some(mut server) = self.server.take() {
             let _ = server.kill();
             let _ = server.wait();
         }
+        let started = Instant::now();
+        while !self.sockets().is_empty() {
+            assert!(
+                started.elapsed() < Duration::from_secs(10),
+                "the shared server is still running: {:?}",
+                self.sockets()
+            );
+            std::thread::sleep(Duration::from_millis(20));
+        }
     }
 
-    /// Save `text` to `name` dated as a later save, and wait until the garden is prepared
-    /// again.
+    /// The preview sockets in the runtime folder.
+    fn sockets(&self) -> Vec<PathBuf> {
+        sockets(&self.runtime)
+    }
+
+    /// A command for `lsg preview` with this fixture's cache and runtime folders, whose shared
+    /// servers exit a fraction of a second after their last editor leaves.
+    fn command(&self) -> Command {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_lsg"));
+        command
+            .arg("preview")
+            .env("XDG_CACHE_HOME", self.cache())
+            .env("XDG_RUNTIME_DIR", &self.runtime)
+            .env("LSG_PREVIEW_IDLE_EXIT_SECONDS", "0.3");
+        command
+    }
+
+    /// Save `text` to `name`, and wait until the garden is prepared again. The save may fall
+    /// in the same second as the server's first look at the file, which the watcher notices
+    /// on macOS too.
     fn edit(&self, name: &str, text: &str) {
         let (_, _, before) = self.get("/_lsg/revision");
         self.write(name, text);
-        // On macOS the watcher compares modification times in whole seconds, so a write in the
-        // same second as the server's first look at the file goes unseen until the next write.
-        // Date this write as a later save would be dated; issue #1445 tracks the same-second
-        // save.
-        fs::File::options()
-            .write(true)
-            .open(self.garden().join(name))
-            .unwrap()
-            .set_modified(std::time::SystemTime::now() + Duration::from_secs(2))
-            .unwrap();
         let started = Instant::now();
         loop {
             let (_, _, now) = self.get("/_lsg/revision");
@@ -106,10 +133,10 @@ impl Fixture {
     }
 
     fn start(&mut self) {
-        let mut server = Command::new(env!("CARGO_BIN_EXE_lsg"))
-            .args(["preview", "--graph"])
+        let mut server = self
+            .command()
+            .arg("--graph")
             .arg(self.garden())
-            .env("XDG_CACHE_HOME", self.cache())
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -123,10 +150,7 @@ impl Fixture {
                 lines.lock().unwrap().push(line);
             }
         });
-        let mut line = String::new();
-        BufReader::new(server.stdout.take().unwrap())
-            .read_line(&mut line)
-            .unwrap();
+        let line = first_line(&mut server);
         self.address = line
             .trim()
             .strip_prefix("http://")
@@ -159,17 +183,6 @@ impl Fixture {
         }
     }
 
-    /// Write `text` to `name` dated as a later save, without waiting.
-    fn save(&self, name: &str, text: &str) {
-        self.write(name, text);
-        fs::File::options()
-            .write(true)
-            .open(self.garden().join(name))
-            .unwrap()
-            .set_modified(std::time::SystemTime::now() + Duration::from_secs(2))
-            .unwrap();
-    }
-
     /// The tag in the reload script of the page at `route`.
     fn tag(&self, route: &str) -> String {
         let (status, _, body) = self.get(route);
@@ -181,7 +194,7 @@ impl Fixture {
 
     /// The status, the headers and the body of a GET for `target`.
     fn get(&self, target: &str) -> (u16, String, Vec<u8>) {
-        let mut stream = TcpStream::connect(&self.address).unwrap();
+        let mut stream = connect(&self.address);
         write!(
             stream,
             "GET {target} HTTP/1.1\r\nHost: {}\r\nConnection: close\r\n\r\n",
@@ -218,7 +231,24 @@ impl Drop for Fixture {
     fn drop(&mut self) {
         self.stop();
         let _ = fs::remove_dir_all(&self.root);
+        let _ = fs::remove_dir_all(&self.runtime);
     }
+}
+
+/// The preview sockets in a runtime folder.
+fn sockets(runtime: &Path) -> Vec<PathBuf> {
+    fs::read_dir(runtime.join("lsg"))
+        .map(|entries| {
+            entries
+                .flatten()
+                .map(|entry| entry.path())
+                .filter(|path| {
+                    path.extension()
+                        .is_some_and(|extension| extension == "preview")
+                })
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 /// The page without the script that reloads it after a change.
@@ -484,32 +514,11 @@ fn leaves_out_a_title_two_files_share_and_serves_the_rest() {
     let mut fixture = Fixture::new();
     fixture.write("notes/a/README.md", "- One readme\n");
     fixture.write("notes/b/README.md", "- Another readme\n");
-    let mut server = Command::new(env!("CARGO_BIN_EXE_lsg"))
-        .args(["preview", "--graph"])
-        .arg(fixture.garden())
-        .env("XDG_CACHE_HOME", fixture.cache())
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .unwrap();
-    let mut line = String::new();
-    BufReader::new(server.stdout.take().unwrap())
-        .read_line(&mut line)
-        .unwrap();
-    let mut errors = BufReader::new(server.stderr.take().unwrap());
-    fixture.address = line
-        .trim()
-        .trim_start_matches("http://")
-        .trim_end_matches('/')
-        .to_owned();
-    fixture.server = Some(server);
+    fixture.start();
     let (location, page) = fixture.open(&fixture.garden().join("pages/Pear.md"));
     assert_eq!(location, "/Pear/");
     assert!(page.contains("A pear"));
-    let mut said = String::new();
-    errors.read_line(&mut said).unwrap();
-    assert!(said.contains("left out README"), "{said}");
+    fixture.wait_for_line("left out README");
 }
 
 #[test]
@@ -538,7 +547,7 @@ fn answers_a_page_while_the_graph_is_still_being_laid_out() {
         let address = fixture.address.clone();
         let graph_done = std::sync::Arc::clone(&graph_done);
         std::thread::spawn(move || {
-            let mut stream = TcpStream::connect(&address).unwrap();
+            let mut stream = connect(&address);
             write!(
                 stream,
                 "GET /_graph/default.bin HTTP/1.1\r\nHost: {address}\r\nConnection: close\r\n\r\n"
@@ -620,7 +629,7 @@ fn renders_a_saved_page_from_its_text_before_preparing_the_garden_again() {
     fs::remove_file(fixture.garden().join("pages/Secret.md")).unwrap();
     fixture.start();
     fixture.wait_for_line("revision 1");
-    fixture.save(
+    fixture.write(
         "pages/Pear.md",
         "- A pear, like [[Fruit/Apple]].\n- A ripe pear.\n",
     );
@@ -655,7 +664,7 @@ fn a_reload_request_answers_when_its_page_changes_and_not_for_another_page() {
     let address = fixture.address.clone();
     let seen = before.clone();
     let waiting = std::thread::spawn(move || {
-        let mut stream = TcpStream::connect(&address).unwrap();
+        let mut stream = connect(&address);
         write!(
             stream,
             "GET /_lsg/revision?route=Pear%2F&seen={seen} HTTP/1.1\r\nHost: {address}\r\nConnection: close\r\n\r\n"
@@ -667,7 +676,7 @@ fn a_reload_request_answers_when_its_page_changes_and_not_for_another_page() {
     });
     std::thread::sleep(Duration::from_millis(300));
     let saved = Instant::now();
-    fixture.save("pages/Pear.md", "- A pear, changed.\n");
+    fixture.write("pages/Pear.md", "- A pear, changed.\n");
     let answer = waiting.join().unwrap();
     // The request answers when the page changes, not when its wait runs out.
     assert!(
@@ -724,4 +733,224 @@ fn a_path_on_standard_input_renders_the_page() {
         !lines.iter().any(|line| line.contains("run.sh")),
         "{lines:?}"
     );
+}
+
+/// Another `lsg preview` for the fixture, as a second editor starts it: the process and the
+/// address it printed.
+fn second_preview(fixture: &Fixture, graph: &Path, extra: &[&str], idle: &str) -> (Child, String) {
+    let mut child = fixture
+        .command()
+        .env("LSG_PREVIEW_IDLE_EXIT_SECONDS", idle)
+        .args(extra)
+        .arg("--graph")
+        .arg(graph)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    let line = first_line(&mut child);
+    (child, line.trim().to_owned())
+}
+
+/// A connection to the preview whose reads fail instead of waiting forever. A read waits
+/// longer than the preview holds a reload request.
+fn connect(address: &str) -> TcpStream {
+    let stream = TcpStream::connect(address).unwrap();
+    stream
+        .set_read_timeout(Some(Duration::from_secs(60)))
+        .unwrap();
+    stream
+}
+
+/// The first line `child` prints, the preview's address, or a failure after 30 seconds.
+fn first_line(child: &mut Child) -> String {
+    let stdout = child.stdout.take().unwrap();
+    let (sender, receiver) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let mut line = String::new();
+        let _ = BufReader::new(stdout).read_line(&mut line);
+        let _ = sender.send(line);
+    });
+    let line = receiver
+        .recv_timeout(Duration::from_secs(30))
+        .expect("the preview printed no address");
+    assert!(
+        !line.is_empty(),
+        "the preview exited before it printed its address"
+    );
+    line
+}
+
+fn stop(mut child: Child) {
+    let _ = child.kill();
+    let _ = child.wait();
+}
+
+#[cfg(unix)]
+#[test]
+fn two_editors_on_one_garden_share_one_server() {
+    let mut fixture = Fixture::new();
+    fixture.start();
+    let (mut second, address) = second_preview(&fixture, &fixture.garden(), &[], "0.3");
+    assert_eq!(address, format!("http://{}/", fixture.address));
+    assert_eq!(fixture.sockets().len(), 1);
+    let (_, apple) = fixture.open(&fixture.garden().join("pages/Fruit___Apple.md"));
+    assert!(apple.contains("<h1>Fruit/Apple</h1>"), "{apple}");
+    let (_, pear) = fixture.open(&fixture.garden().join("pages/Pear.md"));
+    assert!(pear.contains("<h1>Pear</h1>"), "{pear}");
+
+    // A save the second editor names reloads the page the first one opened.
+    fixture.wait_for_line("revision 1");
+    let before = fixture.tag("/Pear/");
+    fixture.write("pages/Pear.md", "- A pear, saved by the second editor.\n");
+    let path = fixture.garden().join("pages/Pear.md");
+    writeln!(second.stdin.as_mut().unwrap(), "{}", path.display()).unwrap();
+    let started = Instant::now();
+    while fixture.tag("/Pear/") == before {
+        assert!(
+            started.elapsed() < Duration::from_secs(20),
+            "the page never changed"
+        );
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    let (_, _, body) = fixture.get("/Pear/");
+    assert!(
+        String::from_utf8(body)
+            .unwrap()
+            .contains("saved by the second editor")
+    );
+    stop(second);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_worktree_has_its_own_server() {
+    let mut fixture = Fixture::new();
+    fixture.start();
+    let worktree = fixture.root.join("worktree");
+    for name in ["logseq/config.edn", "pages/Pear.md"] {
+        fs::create_dir_all(worktree.join(name).parent().unwrap()).unwrap();
+        fs::copy(fixture.garden().join(name), worktree.join(name)).unwrap();
+    }
+    let (other, address) = second_preview(&fixture, &worktree, &[], "0.3");
+    assert_ne!(address, format!("http://{}/", fixture.address));
+    assert_eq!(fixture.sockets().len(), 2);
+    stop(other);
+}
+
+#[cfg(unix)]
+#[test]
+fn the_server_exits_after_its_last_editor_leaves_and_waits_for_one_that_returns() {
+    let mut fixture = Fixture::new();
+    let (first, address) = second_preview(&fixture, &fixture.garden(), &[], "3");
+    stop(first);
+    // An editor that comes back within the wait finds the same server.
+    let (again, returned) = second_preview(&fixture, &fixture.garden(), &[], "3");
+    assert_eq!(returned, address);
+    stop(again);
+    let started = Instant::now();
+    while !fixture.sockets().is_empty() {
+        assert!(
+            started.elapsed() < Duration::from_secs(10),
+            "the server never exited"
+        );
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    let host = address.trim_start_matches("http://").trim_end_matches('/');
+    assert!(TcpStream::connect(host).is_err(), "{address} still answers");
+    fixture.stop();
+}
+
+#[cfg(unix)]
+#[test]
+fn replaces_a_socket_that_no_server_answers() {
+    let mut fixture = Fixture::new();
+    fixture.start();
+    let socket = fixture.sockets().pop().unwrap();
+    fixture.stop();
+    // A server that crashed leaves its socket file behind.
+    drop(std::os::unix::net::UnixListener::bind(&socket).unwrap());
+    assert!(socket.exists());
+    fixture.start();
+    let (_, pear) = fixture.open(&fixture.garden().join("pages/Pear.md"));
+    assert!(pear.contains("<h1>Pear</h1>"));
+}
+
+#[test]
+fn alone_serves_without_a_shared_server() {
+    let fixture = Fixture::new();
+    let (alone, address) = second_preview(&fixture, &fixture.garden(), &["--alone"], "0.3");
+    assert!(address.starts_with("http://127.0.0.1:"), "{address}");
+    assert!(fixture.sockets().is_empty());
+    stop(alone);
+}
+
+#[cfg(unix)]
+#[test]
+fn an_editor_that_closes_standard_input_ends_its_session() {
+    let fixture = Fixture::new();
+    let (mut child, _) = second_preview(&fixture, &fixture.garden(), &[], "0.3");
+    // An editor that crashed closes the pipe without stopping `lsg preview`.
+    drop(child.stdin.take());
+    let started = Instant::now();
+    let status = loop {
+        if let Some(status) = child.try_wait().unwrap() {
+            break status;
+        }
+        assert!(
+            started.elapsed() < Duration::from_secs(10),
+            "lsg preview kept running"
+        );
+        std::thread::sleep(Duration::from_millis(20));
+    };
+    assert!(status.success(), "{status}");
+    while !fixture.sockets().is_empty() {
+        assert!(
+            started.elapsed() < Duration::from_secs(20),
+            "the server kept running"
+        );
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn an_editor_that_joins_after_the_garden_is_prepared_sees_what_preparing_it_said() {
+    let mut fixture = Fixture::new();
+    fixture.write("notes/a/README.md", "- One readme\n");
+    fixture.write("notes/b/README.md", "- Another readme\n");
+    fixture.start();
+    fixture.wait_for_line("left out README");
+    let mut late = fixture
+        .command()
+        .arg("--graph")
+        .arg(fixture.garden())
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    first_line(&mut late);
+    let stderr = late.stderr.take().unwrap();
+    let (sender, receiver) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        for line in BufReader::new(stderr).lines().map_while(Result::ok) {
+            if sender.send(line).is_err() {
+                break;
+            }
+        }
+    });
+    let started = Instant::now();
+    loop {
+        let left = Duration::from_secs(20).saturating_sub(started.elapsed());
+        let line = receiver
+            .recv_timeout(left)
+            .expect("the later editor never heard which README was left out");
+        if line.contains("left out README") {
+            break;
+        }
+    }
+    stop(late);
+    fixture.stop();
 }

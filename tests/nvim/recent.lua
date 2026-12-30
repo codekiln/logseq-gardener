@@ -68,7 +68,7 @@ if not vim.wait(20000, function()
 end, 50) then
   fail("no logseq_gardener client attached to pages/Fruit___Apple.md")
 end
-if vim.fn.maparg("\\R", "n", false, true).desc ~= "Recent pages" then
+if vim.fn.maparg("\\R", "n", false, true).desc ~= "Logseq Recent pages" then
   fail("\\R is " .. vim.inspect(vim.fn.maparg("\\R", "n", false, true)))
 end
 offer = recent("\\R", 2)

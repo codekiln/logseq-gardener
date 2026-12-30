@@ -45,7 +45,7 @@ impl Drop for Garden {
 }
 
 fn page(path: &str) -> PageId {
-    PageId::Document(path.into())
+    PageId::Document(Path::new(path).into())
 }
 
 /// Each changed file's text after the plan, by the path it ends at.

@@ -33,6 +33,8 @@ use notify::{RecursiveMode, Watcher};
 
 use crate::cli::{Failure, Response};
 
+mod shared;
+
 /// How long the garden must be quiet after a change before the changed pages are rendered and
 /// the garden is prepared again, so a save that writes several files does this once.
 const QUIET: Duration = Duration::from_millis(150);
@@ -44,7 +46,7 @@ const POLL_INTERVAL: Duration = Duration::from_secs(1);
 const RELOAD_WAIT: Duration = Duration::from_secs(25);
 
 #[cfg(target_os = "macos")]
-type GardenWatcher = notify::PollWatcher;
+type GardenWatcher = logseq_gardener_lsp::poll::PollWatcher;
 #[cfg(not(target_os = "macos"))]
 type GardenWatcher = notify::RecommendedWatcher;
 
@@ -52,9 +54,13 @@ type GardenWatcher = notify::RecommendedWatcher;
 pub struct Request {
     pub graph: Option<PathBuf>,
     pub port: u16,
+    /// Serve in this process, without the garden's shared server.
+    pub alone: bool,
+    /// Run the shared server of this garden, as `lsg preview` starts it.
+    pub serve_garden: Option<PathBuf>,
 }
 
-fn failure(message: String, code: u8) -> Failure {
+pub(crate) fn failure(message: String, code: u8) -> Failure {
     Failure {
         message,
         code,
@@ -107,6 +113,7 @@ struct Shared {
     changes: (Mutex<u64>, Condvar),
     events: Mutex<Sender<Event>>,
     root: PathBuf,
+    log: Log,
 }
 
 impl Shared {
@@ -119,6 +126,18 @@ impl Shared {
 }
 
 pub fn run(request: Request) -> Result<Response, Failure> {
+    if let Some(root) = request.serve_garden {
+        #[cfg(unix)]
+        return shared::serve_garden(&root);
+        #[cfg(not(unix))]
+        {
+            let _ = root;
+            return Err(failure(
+                "lsg preview shares a server only on Linux and macOS".to_owned(),
+                1,
+            ));
+        }
+    }
     let root = match request.graph {
         Some(graph) => graph,
         None => {
@@ -145,53 +164,145 @@ pub fn run(request: Request) -> Result<Response, Failure> {
             1,
         )
     })?;
-    let listener = TcpListener::bind(("127.0.0.1", request.port)).map_err(|error| {
-        failure(
-            format!("cannot listen on 127.0.0.1:{}: {error}", request.port),
-            1,
-        )
-    })?;
-    let address = listener
-        .local_addr()
-        .map_err(|error| failure(format!("cannot read the server's address: {error}"), 1))?;
-    let (sender, events) = channel();
-    let folders = Folders::read(&root);
-    let _watcher = watch(&root, &folders, sender.clone())
-        .map_err(|error| failure(format!("cannot watch the garden for changes: {error}"), 1))?;
-    read_paths(sender.clone());
-    let shared = Arc::new(Shared {
-        revision: AtomicU64::new(0),
-        cache: Mutex::new(HashMap::new()),
-        changes: (Mutex::new(0), Condvar::new()),
-        events: Mutex::new(sender.clone()),
-        root: root.clone(),
-    });
-    {
-        let shared = Arc::clone(&shared);
-        std::thread::spawn(move || {
-            for stream in listener.incoming().flatten() {
-                let shared = Arc::clone(&shared);
-                std::thread::spawn(move || {
-                    let _ = respond(stream, &shared);
-                });
+    // Windows always serves alone.
+    #[cfg(not(unix))]
+    let _ = request.alone;
+    #[cfg(unix)]
+    if !request.alone && request.port == 0 {
+        match shared::join(&root) {
+            shared::Joined::Ended(result) => return result,
+            shared::Joined::Alone(reason) => {
+                eprintln!("lsg preview: serving this garden alone: {reason}");
             }
-        });
+        }
     }
+    let preview = Preview::start(&root, listen(request.port)?, Log::default())?;
+    read_paths(preview.saved());
     // The address is the first line, so an editor can open a page as soon as it reads it.
-    println!("http://{address}/");
+    println!("{}", preview.address);
     let _ = std::io::stdout().flush();
-    serve(&root, folders, &shared, &events, &sender)
+    preview.run()
+}
+
+/// Listen on `port` of `127.0.0.1`, or on a free port when it is 0.
+fn listen(port: u16) -> Result<TcpListener, Failure> {
+    TcpListener::bind(("127.0.0.1", port))
+        .map_err(|error| failure(format!("cannot listen on 127.0.0.1:{port}: {error}"), 1))
+}
+
+/// How many of its latest messages a shared server sends an editor that joins.
+const LOG_REPLAY: usize = 200;
+
+/// Where the preview's messages go: stderr, and each editor of a shared server.
+#[derive(Clone, Default)]
+struct Log {
+    state: Arc<Mutex<LogState>>,
+}
+
+#[derive(Default)]
+struct LogState {
+    sessions: HashMap<usize, Box<dyn Write + Send>>,
+    /// The latest messages, so an editor that joins after the garden was prepared still
+    /// sees what preparing it said.
+    recent: std::collections::VecDeque<String>,
+}
+
+impl Log {
+    /// Print `message` on stderr and send it to every session, forgetting a session that
+    /// cannot take it.
+    fn line(&self, message: &str) {
+        eprintln!("{message}");
+        let mut state = self.state.lock().expect("log lock");
+        if state.recent.len() == LOG_REPLAY {
+            state.recent.pop_front();
+        }
+        state.recent.push_back(message.to_owned());
+        state
+            .sessions
+            .retain(|_, writer| writer.write_all(format!("{message}\n").as_bytes()).is_ok());
+    }
+}
+
+/// A preview that listens and watches the garden, ready to prepare it and answer.
+struct Preview {
+    root: PathBuf,
+    address: String,
+    folders: Folders,
+    shared: Arc<Shared>,
+    events: Receiver<Event>,
+    sender: Sender<Event>,
+    _watcher: GardenWatcher,
+}
+
+impl Preview {
+    /// Watch the garden at `root` and answer the browser's requests on `listener`.
+    fn start(root: &Path, listener: TcpListener, log: Log) -> Result<Self, Failure> {
+        let address = listener
+            .local_addr()
+            .map_err(|error| failure(format!("cannot read the server's address: {error}"), 1))?;
+        let (sender, events) = channel();
+        let folders = Folders::read(root);
+        let watcher = watch(root, &folders, sender.clone())
+            .map_err(|error| failure(format!("cannot watch the garden for changes: {error}"), 1))?;
+        let shared = Arc::new(Shared {
+            revision: AtomicU64::new(0),
+            cache: Mutex::new(HashMap::new()),
+            changes: (Mutex::new(0), Condvar::new()),
+            events: Mutex::new(sender.clone()),
+            root: root.to_owned(),
+            log,
+        });
+        {
+            let shared = Arc::clone(&shared);
+            std::thread::spawn(move || {
+                for stream in listener.incoming().flatten() {
+                    let shared = Arc::clone(&shared);
+                    std::thread::spawn(move || {
+                        let _ = respond(stream, &shared);
+                    });
+                }
+            });
+        }
+        Ok(Self {
+            root: root.to_owned(),
+            address: format!("http://{address}/"),
+            folders,
+            shared,
+            events,
+            sender,
+            _watcher: watcher,
+        })
+    }
+
+    /// Tell the preview that an editor saved the file at a path.
+    fn saved(&self) -> impl Fn(PathBuf) + Clone + Send + 'static {
+        let sender = self.sender.clone();
+        move |path| {
+            let _ = sender.send(Event::Saved(path));
+        }
+    }
+
+    /// Prepare the garden and answer requests until the first preparation fails.
+    fn run(self) -> Result<Response, Failure> {
+        serve(
+            &self.root,
+            self.folders,
+            &self.shared,
+            &self.events,
+            &self.sender,
+        )
+    }
 }
 
 /// Treat each line of standard input as the path of a changed file, so an editor can say it
 /// saved a file without waiting for the watcher. The end of input stops only this reader.
-fn read_paths(sender: Sender<Event>) {
+fn read_paths(saved: impl Fn(PathBuf) + Send + 'static) {
     std::thread::spawn(move || {
         for line in std::io::stdin().lock().lines() {
             let Ok(line) = line else { break };
             let line = line.trim();
-            if !line.is_empty() && sender.send(Event::Saved(line.into())).is_err() {
-                break;
+            if !line.is_empty() {
+                saved(line.into());
             }
         }
     });
@@ -302,7 +413,9 @@ impl Server<'_> {
             None => job,
         };
         if self.current.take().is_some() {
-            eprintln!("lsg preview: the prepared garden stopped answering; preparing it again");
+            self.shared
+                .log
+                .line("lsg preview: the prepared garden stopped answering; preparing it again");
         }
         self.waiting.push(match job {
             Job::Get(route, reply) => Event::Get(route, reply),
@@ -360,7 +473,9 @@ impl Server<'_> {
                         self.shared.revision.fetch_add(1, Ordering::SeqCst) + 1
                     };
                     self.shared.wake();
-                    eprintln!("lsg preview: {summary}, revision {revision}");
+                    self.shared
+                        .log
+                        .line(&format!("lsg preview: {summary}, revision {revision}"));
                     for event in std::mem::take(&mut self.waiting) {
                         self.handle(event)?;
                     }
@@ -381,7 +496,9 @@ impl Server<'_> {
                 };
                 match clash {
                     Some(title) if self.left_out.insert(title.clone()) => {
-                        eprintln!("lsg preview: left out {title}: {error}");
+                        self.shared
+                            .log
+                            .line(&format!("lsg preview: left out {title}: {error}"));
                         self.prepare();
                     }
                     _ if self.current.is_none() => {
@@ -389,7 +506,9 @@ impl Server<'_> {
                     }
                     // Keep serving the newest preparation; the next change tries again.
                     _ => {
-                        eprintln!("lsg preview: cannot prepare the garden: {error}");
+                        self.shared
+                            .log
+                            .line(&format!("lsg preview: cannot prepare the garden: {error}"));
                         if std::mem::take(&mut self.again) {
                             self.prepare();
                         }
@@ -477,10 +596,10 @@ impl Server<'_> {
             match text {
                 Some(text) => pages.push((path, text)),
                 None => {
-                    eprintln!(
+                    self.shared.log.line(&format!(
                         "lsg preview: {} is not a page; the change shows once the garden is prepared again",
                         path.display()
-                    );
+                    ));
                     return;
                 }
             }
@@ -507,16 +626,16 @@ impl Server<'_> {
                     }
                 }
                 self.shared.wake();
-                eprintln!(
+                self.shared.log.line(&format!(
                     "lsg preview: rendered {} from its new text in {} ms",
                     names.join(", "),
                     started.elapsed().as_millis()
-                );
+                ));
             }
-            Ok(Err((path, reason))) => eprintln!(
+            Ok(Err((path, reason))) => self.shared.log.line(&format!(
                 "lsg preview: the change to {} shows once the garden is prepared again: {reason}",
                 path.display()
-            ),
+            )),
             Err(_) => {}
         }
     }

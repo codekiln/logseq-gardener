@@ -201,7 +201,7 @@ impl GardenIndex {
                     let PageId::Document(path) = &card.page else {
                         return None;
                     };
-                    let document = self.documents.get(path)?;
+                    let document = self.documents.get(&**path)?;
                     let anchor = index.block(card.id).anchor?;
                     let mut breadcrumb: Vec<String> = index
                         .ancestors(card.id)
@@ -219,7 +219,7 @@ impl GardenIndex {
                     );
                     let (front, back) = card_texts(document.source(), anchor);
                     Some(ReviewCard {
-                        path: path.clone(),
+                        path: path.to_path_buf(),
                         block_start: anchor,
                         first_line: block_text(document.source(), anchor),
                         breadcrumb,

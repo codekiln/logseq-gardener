@@ -30,6 +30,7 @@ use crate::features::plugins;
 use crate::features::rename::Merge;
 use crate::features::sync;
 use crate::features::watch::{self, Watching};
+use crate::memory;
 use crate::positions::{Encoding, Paths, uri_to_path};
 use crate::progress::Progress;
 
@@ -817,6 +818,8 @@ fn run(hub: &mut Hub, mut waiting: Option<Waiting>) -> Exit {
     let mut idle_since: Option<Instant> = None;
     let mut next_check = Instant::now() + SOCKET_CHECK;
     let mut listening = true;
+    // When to give the operating system back the memory the last messages freed.
+    let mut release_at: Option<Instant> = None;
     loop {
         let sessions: Vec<(u32, Receiver<Message>)> = hub
             .sessions
@@ -833,10 +836,13 @@ fn run(hub: &mut Hub, mut waiting: Option<Waiting>) -> Exit {
             .filter(|_| listening)
             .map(|waiting| waiting.opened.clone());
         let mut deadline = hub.view(hub.first(), |server| live::deadline(server));
+        let mut earlier = |when: Instant| {
+            deadline = Some(deadline.map_or(when, |deadline| deadline.min(when)));
+        };
+        if let Some(when) = release_at {
+            earlier(when);
+        }
         if let Some(waiting) = &waiting {
-            let mut earlier = |when: Instant| {
-                deadline = Some(deadline.map_or(when, |deadline| deadline.min(when)));
-            };
             if let Some(since) = idle_since {
                 earlier(since + waiting.idle);
             }
@@ -891,6 +897,7 @@ fn run(hub: &mut Hub, mut waiting: Option<Waiting>) -> Exit {
             }
         };
 
+        let worked = !matches!(event, Event::Timeout);
         match event {
             Event::Message(id, message) => {
                 if let Some(exit) = hub.handle(id, message)
@@ -927,6 +934,12 @@ fn run(hub: &mut Hub, mut waiting: Option<Waiting>) -> Exit {
             Event::Timeout => {
                 hub.view(hub.first(), live::expire);
             }
+        }
+        if worked {
+            release_at = Some(Instant::now() + memory::IDLE);
+        } else if release_at.is_some_and(|when| Instant::now() >= when) {
+            memory::release_freed();
+            release_at = None;
         }
 
         if let Some(waiting) = &mut waiting {

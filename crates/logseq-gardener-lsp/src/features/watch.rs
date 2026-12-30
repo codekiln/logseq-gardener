@@ -5,7 +5,8 @@
 //! folders itself and handles the events in the main loop. Both end in [`changed`].
 //!
 //! The server's watcher uses the operating system's file events on Linux and Windows. On
-//! macOS it compares the files' modification times every [`POLL_INTERVAL`].
+//! macOS it compares the files' modification times, sizes and inodes every
+//! [`POLL_INTERVAL`], with [`crate::poll::PollWatcher`].
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -27,7 +28,7 @@ use notify::{RecursiveMode, Watcher};
 const POLL_INTERVAL: Duration = Duration::from_secs(2);
 
 #[cfg(target_os = "macos")]
-type GardenWatcher = notify::PollWatcher;
+type GardenWatcher = crate::poll::PollWatcher;
 #[cfg(not(target_os = "macos"))]
 type GardenWatcher = notify::RecommendedWatcher;
 

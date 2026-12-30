@@ -105,7 +105,7 @@ impl GardenIndex {
     /// writes, with its namespace parents, so those are listed too, without a file.
     pub fn namespace_tree(&self, name: &str) -> NamespaceTree {
         let title = match self.page_id(name) {
-            PageId::Document(path) => self.documents.get(&path).and_then(|d| d.title.clone()),
+            PageId::Document(path) => self.documents.get(&*path).and_then(|d| d.title.clone()),
             _ => None,
         };
         let depth_of = |name: &str| name.split('/').count();
@@ -118,7 +118,7 @@ impl GardenIndex {
             .map(|row| {
                 // A link's name can be the alias of a page, which then holds its file.
                 let path = match self.page_id(&row.name) {
-                    PageId::Document(path) => Some(path),
+                    PageId::Document(path) => Some(path.to_path_buf()),
                     _ => None,
                 };
                 NamespacePage {

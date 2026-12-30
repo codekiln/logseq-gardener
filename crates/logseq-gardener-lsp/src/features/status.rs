@@ -179,7 +179,9 @@ fn report(
             Resolved::Page(PageId::Journal(date)) => ResolvedReport::JournalWithoutFile {
                 date: format!("{:04}-{:02}-{:02}", date.year(), date.month(), date.day()),
             },
-            Resolved::Page(PageId::Name(name)) => ResolvedReport::PageWithoutFile { name },
+            Resolved::Page(PageId::Name(name)) => ResolvedReport::PageWithoutFile {
+                name: name.to_string(),
+            },
             Resolved::Page(PageId::Ambiguous(name)) => ResolvedReport::Ambiguous {
                 uris: server
                     .shared

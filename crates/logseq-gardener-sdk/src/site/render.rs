@@ -181,8 +181,9 @@ pub(super) fn render_document_with_embeds(
     )
 }
 
-/// Renders query boxes in a page's own outline. Elsewhere, such as in references, embeds
-/// and query results, a query keeps its literal text.
+/// Renders query boxes and `{{cards}}` decks in a page's own outline and in the blocks
+/// that reference sections copy. Elsewhere, such as in query results, a query or a deck
+/// keeps its literal text.
 pub(super) trait QueryBoxes {
     /// A `{{query …}}` macro whose arguments, joined by `, `, are `text`, in the bullet
     /// that starts at byte `block` of the page's source.
@@ -339,6 +340,7 @@ pub(super) fn render_reference_context(
     documents: &BTreeMap<String, EmbedPage>,
     open_depth: i64,
     show_brackets: bool,
+    boxes: Option<&dyn QueryBoxes>,
     asset: &mut dyn FnMut(&Path, &str) -> Result<String, String>,
 ) -> ReferenceContext {
     let (rendered, slots) = render_with_slots(
@@ -350,6 +352,7 @@ pub(super) fn render_reference_context(
         RenderMode {
             reference_depth: Some(open_depth),
             hide_brackets: !show_brackets,
+            queries: boxes,
             ..RenderMode::default()
         },
         origin,
@@ -756,11 +759,14 @@ impl Renderer<'_> {
                     name,
                     span: Some(span),
                     ..
-                } if name.eq_ignore_ascii_case("query")
-                    && self.queries.is_some()
-                    && !self.embedded =>
-                {
-                    let text = self.text_source.get(span.0..span.1).unwrap_or_default();
+                } if name.eq_ignore_ascii_case("query") && self.runs_queries() => {
+                    // A reference copy has no text of its own but keeps the source page's
+                    // byte spans, so read the query from the source page.
+                    let source = match self.media_source {
+                        Some(origin) if self.text_source.is_empty() => origin.source.as_str(),
+                        _ => self.text_source,
+                    };
+                    let text = source.get(span.0..span.1).unwrap_or_default();
                     let body = text
                         .split_once('\n')
                         .map_or("", |(_, rest)| rest)
@@ -1463,6 +1469,15 @@ impl Renderer<'_> {
                 .or_insert_with(|| crate::media::PageMedia::of(&document.parsed.blocks)),
         )
     }
+    /// Whether a query here renders as a query box: in a page's own outline, and in the
+    /// blocks a reference section copies, as Logseq 0.10.15 draws the box wherever its
+    /// block renders except in query results, which render without `queries`. A copy's
+    /// `page` and `bullet` are the source page's, so the query runs as its own block.
+    fn runs_queries(&self) -> bool {
+        self.queries.is_some()
+            && !self.in_reference
+            && (!self.embedded || self.reference_depth.is_some() && self.embed_level() == 0)
+    }
     /// Whether this content is the page's own, so its videos and timestamps bind to
     /// players on this page rather than linking out.
     fn own_media(&self) -> bool {
@@ -1571,7 +1586,7 @@ impl Renderer<'_> {
         let source = macro_text(name, args);
         match name.to_ascii_lowercase().as_str() {
             // Other parity issues own these macros; they keep the literal fallback.
-            "query" if self.queries.is_some() && !self.embedded && !self.in_reference => {
+            "query" if self.runs_queries() => {
                 let queries = self.queries.expect("checked above");
                 let rendered =
                     queries.simple(&self.page, self.bullet, &args.join(", "), self.asset);
@@ -1580,7 +1595,8 @@ impl Renderer<'_> {
                     self.diagnostic(message);
                 }
             }
-            "cards" if self.queries.is_some() && !self.embedded && !self.in_reference => {
+            // Logseq 0.10.15 draws a deck wherever its block renders, references included.
+            "cards" if self.queries.is_some() && !self.in_reference => {
                 let queries = self.queries.expect("checked above");
                 match queries.cards(&args.join(", "), self.asset) {
                     Some(rendered) => {

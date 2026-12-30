@@ -40,11 +40,27 @@ local function block_argument(client, range, line1, line2)
   return argument
 end
 
+-- Any running `lsg lsp` client, preferring one for the reader's graph over one for the book's
+-- copy, which `:Lsg tutorial` opens.
+---@return vim.lsp.Client?
+local function any_client()
+  local clients = vim.lsp.get_clients({ name = server.name })
+  local book = vim.fs.normalize(require("lsg.tutorial").copy())
+  for _, client in ipairs(clients) do
+    if client.root_dir and vim.fs.normalize(client.root_dir) ~= book then
+      return client
+    end
+  end
+  return clients[1]
+end
+
 ---@param day? string today, tomorrow, yesterday, next, previous or a date
 ---@param client? vim.lsp.Client the graph's client, for a buffer no client is attached to
 function M.journal(day, client)
+  require("lsg.window").leave_lesson()
   local bufnr = vim.api.nvim_get_current_buf()
-  client = client or server.client(bufnr) or vim.lsp.get_clients({ name = server.name })[1]
+  -- A journal of the book's copy is never the one a reader wants.
+  client = client or (not require("lsg.window").in_book(bufnr) and server.client(bufnr)) or any_client()
   if not client then
     vim.notify("lsg lsp is not running. Open a page of a Logseq graph first.", vim.log.levels.WARN)
     return
@@ -121,6 +137,7 @@ end
 ---@param name? string
 ---@param garden_client? vim.lsp.Client the client to ask, such as the start screen's garden client
 function M.page(name, garden_client)
+  require("lsg.window").leave_lesson()
   local bufnr = vim.api.nvim_get_current_buf()
   -- A page name needs no document, so a buffer outside a graph, such as the start screen, uses
   -- a running client.
@@ -150,7 +167,7 @@ local reading = {}
 ---@param bufnr? integer
 ---@return { names: string[]?, namespace: string? }
 function M.page_names(typed, bufnr)
-  local client = server.client(bufnr) or vim.lsp.get_clients({ name = server.name })[1]
+  local client = server.client(bufnr) or any_client()
   if not client or not server.offers(client, "lsg.pageNames") or reading[client.id] then
     return {}
   end
@@ -215,6 +232,7 @@ end
 
 -- Starts `:Lsg page ` on the command line with the current page's namespace typed.
 function M.page_beside()
+  require("lsg.window").leave_lesson()
   vim.api.nvim_feedkeys(":Lsg page " .. M.page_namespace(vim.api.nvim_get_current_buf()), "n", false)
 end
 
@@ -271,7 +289,12 @@ local function walk(client, bufnr, answer)
     end
     local page = entry.page
     if page.exists then
-      vim.cmd.edit(vim.fn.fnameescape(vim.uri_to_fname(page.uri)))
+      local _, done = require("lsg.window").for_buffer(vim.uri_to_bufnr(page.uri))
+      local ok, problem = pcall(vim.cmd.edit, vim.fn.fnameescape(vim.uri_to_fname(page.uri)))
+      done()
+      if not ok then
+        error(problem, 0)
+      end
       return
     end
     namespace(client, bufnr, { name = page.name }, function(next_answer)
@@ -648,6 +671,82 @@ function M.unlinked()
   end, bufnr)
 end
 
+-- Shows `lines` in a floating window that stays until the reader presses `q` or `<Esc>`, the way
+-- LazyVim's news window does. With snacks.nvim, as in LazyVim, the window is a `Snacks.win`, so
+-- it looks like LazyVim's other windows; without it, a plain floating window.
+---@param title string
+---@param lines string[]
+---@return integer win
+local function show_report(title, lines)
+  local width = #title + 2
+  for _, line in ipairs(lines) do
+    width = math.max(width, vim.fn.strdisplaywidth(line) + 2)
+  end
+  width = math.min(width, math.max(vim.o.columns - 4, 1))
+  -- A line longer than the screen wraps, so the window grows by the rows it takes.
+  local height = 0
+  for _, line in ipairs(lines) do
+    height = height + math.max(1, math.ceil(vim.fn.strdisplaywidth(line) / width))
+  end
+  local snacks = rawget(_G, "Snacks")
+  if snacks and snacks.win then
+    local win = snacks.win({
+      text = lines,
+      title = " " .. title .. " ",
+      width = width,
+      height = height,
+      border = "rounded",
+      backdrop = false,
+      keys = { q = "close", ["<Esc>"] = "close" },
+      wo = { wrap = true, spell = false, statuscolumn = " " },
+      bo = { modifiable = false },
+    })
+    return win.win
+  end
+  local buf = vim.api.nvim_create_buf(false, true)
+  vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
+  vim.bo[buf].modifiable = false
+  vim.bo[buf].bufhidden = "wipe"
+  local win = vim.api.nvim_open_win(buf, true, {
+    relative = "editor",
+    width = width,
+    height = height,
+    row = math.floor((vim.o.lines - height) / 2) - 1,
+    col = math.floor((vim.o.columns - width) / 2),
+    style = "minimal",
+    border = "rounded",
+    title = " " .. title .. " ",
+    title_pos = "center",
+  })
+  vim.wo[win].wrap = true
+  vim.wo[win].statuscolumn = " "
+  for _, key in ipairs({ "q", "<Esc>" }) do
+    require("lsg.keymap").set("n", key, "<Cmd>close<CR>", { buffer = buf, nowait = true, desc = "Close" })
+  end
+  return win
+end
+
+-- The lines `:Lsg status` shows. The graph's folder has a line of its own and starts with `~`
+-- for the home folder, so its end, the part that tells one graph from another, stays in view.
+---@param version string
+---@param status table
+---@return string[]
+function M.status_lines(version, status)
+  return {
+    "Graph: " .. vim.fn.fnamemodify(status.root, ":~"),
+    ("%d pages and %d journals, read in %d ms"):format(
+      status.pages or 0,
+      status.journals or 0,
+      math.floor(status.loadMilliseconds or 0)
+    ),
+    "lsg " .. version,
+  }
+end
+
+-- The window of the last `:Lsg status`.
+---@type integer?
+local status_win
+
 -- Lists every reference and embed of the block with `id` in the quickfix list, as a click on the
 -- count at a referenced block's right lists them in Logseq. The block's code lens runs this.
 ---@param id string
@@ -739,16 +838,12 @@ function M.status()
       vim.notify("lsg/status failed: " .. vim.inspect(err), vim.log.levels.ERROR)
       return
     end
-    vim.notify(
-      ("lsg %s: %s\n%d pages and %d journals, read in %d ms"):format(
-        client.server_info and client.server_info.version or "",
-        status.root,
-        status.pages or 0,
-        status.journals or 0,
-        math.floor(status.loadMilliseconds or 0)
-      ),
-      vim.log.levels.INFO
-    )
+    local version = client.server_info and client.server_info.version or ""
+    -- A second `:Lsg status` replaces the first one's window instead of stacking another.
+    if status_win and vim.api.nvim_win_is_valid(status_win) then
+      vim.api.nvim_win_close(status_win, true)
+    end
+    status_win = show_report("lsg status", M.status_lines(version, status))
   end, bufnr)
 end
 

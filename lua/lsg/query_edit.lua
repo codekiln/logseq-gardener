@@ -281,7 +281,7 @@ local function create(client, uri, line, text)
   local bufnr = vim.api.nvim_create_buf(true, true)
   pages_view.setup_buffer(bufnr, name)
   views[bufnr] = { client_id = client.id, uri = uri, line = line, text = text, title = "", results = {}, blocks = {} }
-  vim.keymap.set("n", "<CR>", M.follow, { buffer = bufnr, desc = "Open this line's page", silent = true })
+  require("lsg.keymap").set("n", "<CR>", M.follow, { buffer = bufnr, desc = "Open this line's page", silent = true })
   local group = vim.api.nvim_create_augroup("lsg_query_edit_" .. bufnr, { clear = true })
   vim.api.nvim_create_autocmd("BufWriteCmd", {
     group = group,

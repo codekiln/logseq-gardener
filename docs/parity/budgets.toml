@@ -1,0 +1,447 @@
+# Performance budgets for every lsg fixture page. KB is 1,000 and MB is 1,000,000.
+# parity:perf marks lsg values above these; parity:budgets checks the size budgets in CI.
+
+[desktop]
+data_before_title_kb = 100
+script_before_title_kb = 16
+title_ms = 300
+peak_heap_mb = 10
+search_p95_ms = 50
+
+[phone]
+data_before_title_kb = 100
+script_before_title_kb = 16
+title_ms = 1500
+peak_heap_mb = 10
+search_p95_ms = 100
+
+# The header and left sidebar on every lsg page (published-app-shell). frame_kb is the header
+# and sidebar markup between <body> and <main>; the shell's styles are in lsg-site.css.
+[shell]
+# 6 before the right sidebar's loader, 6.5 before View as slides, 6.6 before Queries; the
+# flashcards entry in the left sidebar and its loader took 0.3 more.
+script_kb = 6.9
+frame_kb = 6
+
+# The journals feed on the home page (published-journals). parity:budgets checks script_kb;
+# parity:perf marks the phone heap after the feed has loaded ten batches, and build times
+# with journals more than build_slowdown_pct above the build without them.
+[journals]
+script_kb = 4
+scroll_heap_mb = 20
+build_slowdown_pct = 20
+
+# Page outlines (published-page-outline). parity:budgets checks script_kb and the gzip size of
+# the outline styles every page carries; parity:perf marks zoom times above zoom_ms.
+[outline]
+script_kb = 8
+styles_gzip_kb = 1.5
+zoom_ms_desktop = 50
+zoom_ms_phone = 150
+
+# Search format version 2 (match-logseq-search): a title index, word-prefix shards and record
+# chunks. parity:budgets checks the title index, every shard and every chunk on the fixture garden;
+# parity:perf --search-site marks the rest on the whole encode garden. Warm keystrokes, which fetch
+# no shard, use the [desktop] and [phone] search_p95_ms. parity:publish-bench --check fails when the
+# encode garden's shards together exceed shards_total_gzip_mb: 2.68 MB with title-order page
+# numbers, 2.84 MB with slots (keep-search-shards-on-page-changes, 2026-11-08).
+[search]
+bootstrap_kb = 2
+titles_gzip_kb = 300
+titles_decoded_mb = 1.5
+shard_gzip_kb = 64
+chunk_gzip_kb = 32
+keystroke_gzip_kb = 200
+dialog_ms_desktop = 100
+dialog_ms_phone = 300
+first_results_ms_desktop = 500
+first_results_ms_phone = 2500
+cold_keystroke_ms_desktop = 150
+cold_keystroke_ms_phone = 1000
+heap_growth_mb = 30
+warm_open_desktop_ms = 100
+warm_open_phone_ms = 200
+build_slowdown_pct = 25
+shards_total_gzip_mb = 3
+
+# Inline markup (published-inline-markup). parity:budgets checks the gzip size of the inline
+# styles every page carries, and that the largest fixture page grows by at most
+# largest_page_growth_kb over its gzip size before inline markup (7,479 bytes on 2026-10-25). 2 before
+# the Flashcards sidebar item, which adds about 80 bytes of gzip to every page, and 2.1 before the
+# shell's scroll-padding-top rule for fragment targets, which adds about 15. 2.15 before the
+# fixture's `(between created-at …)` query showed Logseq's empty result box instead of the
+# shorter failure box, which adds about 10.
+[inline]
+styles_gzip_kb = 1
+largest_page_baseline_gzip_kb = 7.479
+largest_page_growth_kb = 2.2
+
+# Fenced code and tables (published-code-and-tables). parity:budgets checks the gzip size of the
+# code and table styles every page carries, and that the largest fixture page with fenced code
+# grows by at most page_growth_gzip_kb over its gzip size before highlighting (Tools/Code, 8,010
+# bytes with lsg 78d6a56 on 2026-10-25). parity:perf --baseline-lsg marks a whole-garden build
+# more than build_slowdown_pct slower than the baseline binary's.
+[code]
+styles_gzip_kb = 1.5
+largest_page_baseline_gzip_kb = 8.010
+page_growth_gzip_kb = 10
+build_slowdown_pct = 20
+
+# Block references and embeds (published-transclusion). parity:budgets checks the gzip size of the
+# transclusion styles every page carries, and that some fixture page holds an embed well so the
+# first-paint budget above covers embedded outlines.
+[transclusion]
+styles_gzip_kb = 1
+
+# Pages tagged with, Linked References and Unlinked References (published-reference-sections).
+# parity:budgets checks script_kb, styles_gzip_kb and every _refs/ file's size as stored (Linked and
+# Unlinked References files are stored gzip-compressed); parity:perf
+# marks the time to the first group after opening a section, a filter change on the desktop, the
+# phone heap after opening both sections on mise and scrolling to the end, and a whole-garden build
+# more than build_slowdown_pct slower than the --baseline-lsg binary's.
+[references]
+# 6 before the Hierarchy loader; [hierarchy] script_growth_kb allows 1 more. 0.3 more since a
+# section's file links the styles and script its queries and decks need, and the script adds them
+# to the page when the section loads, so a page's head no longer depends on which blocks its
+# sections list.
+script_kb = 7.3
+# 1 before groups skipped layout while off screen (fit-page-load-budgets), which took 32 bytes more
+# and brought a filter change on mise from about 44 to 10 ms on the desktop. The styles are in the
+# shared lsg-site.css, which a visit downloads once.
+styles_gzip_kb = 1.05
+fragment_kb = 100
+open_ms_desktop = 300
+open_ms_phone = 1500
+open_heap_mb = 20
+filter_ms = 50
+build_slowdown_pct = 25
+
+# All pages (published-all-pages). parity:budgets checks the All pages first paint against the
+# [desktop] and [phone] budgets, each static paging page's gzip size, first-page growth when the
+# fixture garden gains 2,000 pages, the script and the list data file. parity:perf marks the
+# list size on the whole garden, the phone heap after loading the list and sorting by Backlinks,
+# search on Enter, and a whole-garden build more than build_slowdown_pct slower than the
+# --baseline-lsg binary's.
+[all_pages]
+paging_page_gzip_kb = 10
+growth_kb = 1
+script_gzip_kb = 3
+list_gzip_kb = 300
+sort_heap_mb = 20
+search_ms_desktop = 50
+search_ms_phone = 150
+build_slowdown_pct = 10
+
+# The Hierarchy section (published-namespace-hierarchy). parity:budgets checks the rows in each
+# page, the gzip size of the hierarchy styles every page carries, the growth of lsg-references.js
+# over its size before the Hierarchy loader, each hierarchy fragment's gzip size, and that the root
+# of a fixture namespace grown by 2,000 pages grows by at most root_growth_kb. parity:perf marks the
+# phone heap after scrolling Microfreak's list to the end, and a whole-garden build more than
+# build_slowdown_pct slower than the --baseline-lsg binary's.
+[hierarchy]
+inline_rows = 100
+styles_gzip_kb = 0.5
+# 5.995 before the loader for a section's styles and scripts, which took 0.3 more ([references]).
+script_baseline_kb = 6.295
+script_growth_kb = 1
+fragment_gzip_kb = 100
+root_growth_kb = 1
+scroll_heap_mb = 20
+build_slowdown_pct = 10
+
+# The right sidebar (published-right-sidebar). parity:budgets checks the gzip size of lsg-sidebar.js,
+# that no fixture page requests it before use, and every fixture page's gzip size as a card's
+# transfer. parity:perf --sidebar marks the Shift-click times, card transfers and the heap after
+# thirteen cards on tmux in the whole encode garden.
+[sidebar]
+# 6 before the Slides card type, which needed 0.25 more.
+script_gzip_kb = 6.5
+card_ms_desktop = 300
+card_ms_phone = 1500
+card_fetch_gzip_kb = 60
+ten_cards_heap_mb = 20
+
+# The graph view and Page graph (published-graph-view, published-page-graph). parity:budgets checks
+# the data file, the script with its styles, the worker and every neighbourhood file on the fixture
+# garden, and that no other page loads graph data or the graph script; parity:perf --graph marks the
+# rest on the whole encode garden. KB of scripts and styles are compacted gzip; the data files are
+# stored gzip-compressed.
+[graph]
+data_gzip_kb = 600
+script_kb = 30
+worker_kb = 8
+first_frame_ms_desktop = 1000
+first_frame_ms_phone = 3000
+heap_mb = 50
+frame_ms_phone = 50
+page_graph_fragment_gzip_kb = 100
+page_graph_open_ms_desktop = 300
+page_graph_open_ms_phone = 1500
+build_slowdown_pct = 25
+
+# View as slides (published-slides). parity:budgets checks the gzip size of lsg-slides.js, which
+# carries its styles, and that no fixture page requests it before a Slides card renders.
+# parity:perf --slides marks the rest on the AI Engineer Summit deck in the whole encode garden:
+# choosing View as slides to the first slide, one step to the next slide drawn, and the JS heap
+# growth after stepping through every slide, all on the desktop profile.
+[slides]
+script_gzip_kb = 6
+open_ms_desktop = 300
+step_ms_desktop = 50
+deck_heap_mb = 10
+
+# Video embeds and YouTube timestamps (published-media-embeds). parity:budgets checks media.js
+# (uncompressed), media.css (gzip), the largest video placeholder's markup on the fixture garden, that
+# only pages with a video load media.js and media.css, and that no fixture page's first paint holds an
+# iframe or a third-party script. parity:perf --media counts third-party requests before a click on the
+# whole encode garden. The timestamp page is measured on the whole encode garden with parity:build:
+# its gzip size may grow by at most timestamp_page_growth_gzip_kb over the baseline from before the
+# change.
+[media]
+script_kb = 3
+styles_gzip_kb = 1
+placeholder_kb = 0.6
+timestamp_page = "Person/Gergely Orosz/Pod/26/09 Design Engineering with Maggie Appleton"
+timestamp_page_baseline_gzip_kb = 73.931
+timestamp_page_growth_gzip_kb = 20
+third_party_requests_before_click = 0
+
+# Queries (published-queries). parity:budgets checks lsg-queries.js (uncompressed) and
+# lsg-queries.css (gzip), that only pages with a query box load them, each query box's in-page part
+# and each query fragment file (gzip) on the fixture garden, and, through [desktop] and [phone], that
+# the fixture's Tools/Queries page stays within the first-paint budgets and does not grow when the
+# garden gains 2,000 pages. parity:perf marks opening the collapsed tmux query to its first group,
+# the phone heap after all its fragments load, and a whole-garden build more than
+# build_slowdown_pct slower than the --baseline-lsg binary's.
+[queries]
+script_kb = 2
+styles_gzip_kb = 1
+in_page_gzip_kb = 30
+fragment_gzip_kb = 100
+open_ms_desktop = 300
+open_ms_phone = 1500
+open_heap_mb = 20
+build_slowdown_pct = 10
+
+# Advanced queries (published-queries, garden-advanced-queries). parity:budgets builds the fixture
+# garden with a page that holds the gitpa-form query over 18 episode pages, and again without the
+# query, and checks page_growth_gzip_kb (the page's gzip growth), that the page links no script or
+# stylesheet beyond what Tools/Queries links, that the box holds 18 rows and no element that runs
+# code, view_max_kb (the view's HTML before gzip; the SDK stops a view at 128 * 1024 bytes) and
+# that step_limit_millions equals STEP_LIMIT in the SDK. script_added_kb and styles_added_gzip_kb
+# are zero because that comparison fails on any extra file. parity:perf --advanced-queries marks,
+# on a copy of the whole encode garden, eval_ms (the all-pages query) and limit_hit_s (a runaway query
+# stopping at the step limit), each the growth of the build's render phase per query, and
+# build_slowdown_pct against the --baseline-lsg binary; it fails when one is over budget, or when a
+# query page or search is over the [desktop], [phone] or search budgets.
+[advanced_queries]
+page_growth_gzip_kb = 3
+script_added_kb = 0
+styles_added_gzip_kb = 0
+view_max_kb = 128
+step_limit_millions = 20
+eval_ms = 500
+limit_hit_s = 2
+build_slowdown_pct = 10
+
+# Flashcards (published-flashcards). parity:budgets checks lsg-flashcards.js (uncompressed),
+# lsg-flashcards.css, the all-cards deck file and every card batch (gzip), that no page links the
+# review script (it loads on first use), and that the fixture deck page grows by at most
+# deck_page_growth_gzip_kb over its gzip size without the deck widget. parity:perf --flashcards
+# marks opening the review to its first card, the phone heap after scoring fifty cards, and a
+# whole-garden build more than build_slowdown_pct slower than the --baseline-lsg binary's.
+[flashcards]
+script_kb = 8
+styles_gzip_kb = 1.5
+deck_gzip_kb = 8
+card_batch_gzip_kb = 30
+deck_page = "Tools/Flashcards"
+deck_page_growth_gzip_kb = 4
+open_ms_desktop = 300
+open_ms_phone = 1500
+review_heap_mb = 20
+build_slowdown_pct = 10
+
+# Loading Markdown from every garden folder (match-logseq-garden-markdown-files). No page's markup
+# changes, so the [desktop] and [phone] rows cover first paint. parity:perf --baseline-lsg marks a
+# whole-garden build more than build_slowdown_pct slower than the baseline binary's.
+[loading]
+build_slowdown_pct = 5
+
+# Site plugins (published-plugin-host). parity:budgets builds the fixture garden with the recorder
+# fixture plugin (tests/fixtures/plugins/recorder) and checks the host module's gzip size, every
+# page's first paint against [desktop] and [phone], and that a build without plugins adds no
+# plugin metadata or host reference to any page. parity:perf --plugins marks, on the whole encode
+# garden with the same plugin, a same-document navigation from the response's arrival to the
+# adopted page on the phone profile, and document and window listeners after 20 navigations
+# above the count after the first.
+#
+# First-party plugins (first-party-plugins). parity:budgets also builds copies of the fixture garden
+# with every shipped plugin turned on by :lsg/plugins, once as is and once with 2,000 more pages,
+# and checks page_overhead_gzip_kb (Tools/Queries, which has no plugin entry, against the build
+# without the key), garden_growth_kb (the bytes plugins add to a page, in KB, may not change when
+# the garden grows), that no page links a plugin file and that the search files match the build
+# without the key.
+[plugins]
+host_gzip_kb = 4
+added_bytes_per_page = 0
+navigation_ms_phone = 50
+listener_growth = 0
+page_overhead_gzip_kb = 0.5
+garden_growth_kb = 0
+
+# One table per first-party plugin, with the same four rows; `mise run test` fails when a shipped
+# plugin has no table or a table lacks a row. parity:budgets checks script_styles_gzip_kb (module
+# and stylesheets together) and page_growth_gzip_kb (the largest fixture page with the plugin's
+# entry, against the build without the key) on the fixture garden. parity:build-bench checks
+# build_ms_per_page on the pinned encode garden with the plugin turned on alone, against a copy of
+# the garden without the key: the median over paired rounds. parity:perf
+# --first-party marks phone_heap_growth_mb: the heap after playing across 20 navigations, against
+# the same visit without the plugin.
+[plugins.ableton-set]
+# A Set of 23 tracks adds about 1 KB gzip to its own page.
+script_styles_gzip_kb = 4
+page_growth_gzip_kb = 2
+phone_heap_growth_mb = 0.5
+build_ms_per_page = 0.05
+
+[plugins.page-maturity]
+# An entry holds one short stage name, so most of the added page size is the host loader.
+script_styles_gzip_kb = 1.5
+page_growth_gzip_kb = 0.5
+phone_heap_growth_mb = 0.1
+build_ms_per_page = 0.05
+
+[plugins.podcast-episode]
+# Gitpa's player code was about 7 KB gzip.
+script_styles_gzip_kb = 8
+page_growth_gzip_kb = 4
+phone_heap_growth_mb = 1
+build_ms_per_page = 0.05
+
+[plugins.sequence-header]
+script_styles_gzip_kb = 1.5
+page_growth_gzip_kb = 0.5
+phone_heap_growth_mb = 0.2
+build_ms_per_page = 0.05
+
+# Installable gardens (installable-gardens). A site without :lsg/install is the same as before, so
+# no other table changes. parity:budgets builds copies of the fixture garden with and without the
+# key, once as is and once with 2,000 more pages, and checks page_growth_kb and page_growth_gzip_kb
+# (the largest growth of any page, with the key against without it), script_kb and script_gzip_kb
+# (lsg-install.js), manifest_kb, icon_kb (the icon file, a PNG of at most this size), every page's
+# first paint against [desktop] and [phone], that the growth of each page does not change when the
+# garden gains pages, that the search files match the build without the key, and that no file is a
+# service worker. parity:build-bench checks build_ms: the key may add this many milliseconds to the
+# whole encode garden's build. Builds of about 20 s differ from run to run by about 1 s, and the
+# median of five paired rounds measured -236 to +219 ms for the same code in CI, so the row is
+# sized above that noise; it catches a key that adds real work, not a few milliseconds.
+[install]
+page_growth_kb = 0.5
+page_growth_gzip_kb = 0.3
+script_kb = 1.5
+script_gzip_kb = 1
+manifest_kb = 1
+icon_kb = 256
+build_ms = 1000
+
+# Offline reading (offline-reading). A site without :lsg/offline is the same as before, so no other
+# table changes. parity:budgets builds copies of the fixture garden with and without :lsg/offline
+# true, once as is and once with 2,000 more pages, and checks sw_kb and sw_gzip_kb (lsg-sw.js),
+# script_kb and script_gzip_kb (lsg-offline.js), page_growth_kb and page_growth_gzip_kb (the largest
+# growth of any page), every page's first paint against [desktop] and [phone], that the growth of
+# each page does not change when the garden gains pages, and that the search files match the build
+# without the key. offline:browser-test measures, in Chromium, nav_overhead_ms (the median online
+# navigation through an active worker less the median without one), memory_growth_mb (a page's
+# JavaScript heap after Save less without it), and cache_pages and cache_mb (the most copies and
+# megabytes the worker keeps after 300 pages of 100 KB and 200 pages of 200 KB). parity:build-bench
+# checks build_ms: the key may add this many milliseconds to the whole encode garden's build. The
+# design's 50 ms is below the run-to-run noise of that build (see [install]), so the row uses the
+# same 1000 ms.
+[offline]
+sw_kb = 5
+sw_gzip_kb = 2
+script_kb = 2
+script_gzip_kb = 1
+page_growth_kb = 0.6
+page_growth_gzip_kb = 0.3
+nav_overhead_ms = 50
+memory_growth_mb = 2
+cache_pages = 250
+cache_mb = 32
+build_ms = 1000
+
+# Build plugins (build-time-contributions). parity:budgets builds the fixture garden with the
+# episode-list fixture build plugin (tests/fixtures/plugins/episode-list) and checks the derived
+# rows on each page (gzip of their markup), every page's first paint against [desktop] and [phone],
+# and that every page without derived rows matches the build without plugins once the plugin
+# metadata tags and the source anchors that block links need are left out. parity:build-bench builds a pinned commit of the encode garden
+# without plugins and with each no-op fixture (in-process with blocks, process without and with
+# blocks), and fails when the added build time per published page, the lsg process's peak memory
+# growth with the process fixture and blocks, or any difference in output exceeds these. The added
+# build time is the median, over interleaved rounds, of the no-op build's time less the time of the
+# build without plugins in the same round.
+[build_plugins]
+derived_rows_gzip_kb = 30
+in_process_blocks_ms_per_page = 0.05
+process_pages_ms_per_page = 0.1
+process_blocks_ms_per_page = 0.3
+peak_memory_growth_pct = 15
+
+# Site size (published-site-size). parity:publish-bench --check fails when the encode garden's
+# whole site, its page HTML at the site root or its _refs/ directory exceeds site_mb, page_html_mb
+# or refs_mb, measured on the files lsg publish writes with --journals, --search and every top-level
+# namespace. parity:budgets fails on any inline <style> element the publisher writes and on a fixture
+# page whose inline scripts, other than the dialogue and page-property start-ups, exceed
+# inline_script_kb. parity:perf --baseline-lsg marks a whole encode garden build more than
+# build_slowdown_pct slower than the baseline binary's. GitHub Pages serves at most 1 GB, and
+# Logseq's gh-pages build of the same garden was 218 MB in 506 files on 2026-10-27. 550, 200 and
+# 100 MB before reference-only pages, which add one page of about 10 KB per name with no file
+# (publish-reference-only-pages).
+[site]
+site_mb = 600
+page_html_mb = 260
+refs_mb = 115
+inline_script_kb = 1.5
+build_slowdown_pct = 10
+
+# Pages that exist only because published blocks name them (published-reference-only-pages).
+# parity:budgets checks page_kb and page_gzip_kb on every reference-only page of the fixture garden,
+# that it writes at most unlinked_files_per_page Unlinked References file per reference-only page,
+# that 2,000 more reference-only names linked from one added page leave every other page file
+# unchanged, and that the search engine, comments and indentation left out, grows by at most
+# search_engine_growth_kb over search_engine_baseline_kb (its size before format version 4).
+# unlinked_total_mb and linked_total_mb cap those files of the reference-only pages on the whole
+# encode garden, recorded in the change's verification.md; parity:perf --baseline-lsg marks a
+# whole-garden build more than build_slowdown_pct slower than the baseline binary's.
+# page_kb rose from 11 to 12 when the Hierarchy began listing reference-only pages under a page,
+# as Logseq does (hierarchy-rows-setting); the fixture's Logseq page measured 11,811 bytes.
+[reference_only]
+page_kb = 12
+page_gzip_kb = 4
+unlinked_files_per_page = 1
+unlinked_total_mb = 15
+linked_total_mb = 10
+search_engine_baseline_kb = 15.533
+# 0.5 before search format version 5, whose slot and number decoding took 0.86 more
+# (keep-search-shards-on-page-changes). 1.4 before logseq-page-search, whose port of Logseq's
+# page search, Fuse.js's Bitap search and remove-accents' table took 9.3 more (4.4 gzip), so
+# the published search ranks pages as Logseq does.
+search_engine_growth_kb = 10.8
+build_slowdown_pct = 10
+
+# Publication speed (publication-speed). parity:publish-bench --check builds each corpus with this
+# lsg and with the release reference_lsg in alternating rounds on the same machine, and fails when
+# the median over the rounds of this build's time divided by the release's is over 1 +
+# slowdown_pct / 100. A fixed recorded time cannot set the limit: in December 2026 the warm
+# Gitpa-sized build of two pull requests a day apart took 5.18 s and 6.21 s on GitHub runners with
+# the same processor model (issue #1914). Move reference_lsg to a newer release only to accept a slowdown.
+[publication]
+slowdown_pct = 20
+reference_lsg = "0.0.237"
+# The encode garden build's peak resident memory. --check fails when a build peaks above the
+# budget for its system: Linux and macOS count resident memory differently. Reference-only pages
+# (publish-reference-only-pages) raised the peak from 2,196 to 2,372 MB on GitHub's runners and
+# from 3,117 to 3,405 MB on an Apple M2 Pro; the budgets leave about 14% above those figures.
+encode_garden_peak_mb_linux = 2700
+encode_garden_peak_mb_macos = 3900

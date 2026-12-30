@@ -1187,6 +1187,7 @@ fn build_site(
             names: &names,
             targets: &targets,
             documents: &selected_documents,
+            boxes: None,
         },
         &git_dates,
     );
@@ -1208,6 +1209,7 @@ fn build_site(
                 names: &names,
                 targets: &targets,
                 documents: &selected_documents,
+                boxes: None,
             },
         )
     });
@@ -1365,6 +1367,7 @@ fn build_site(
                     names: &names,
                     targets: page_targets,
                     documents,
+                    boxes: Some(&boxes),
                 },
                 asset,
             );
@@ -1381,6 +1384,8 @@ fn build_site(
                 + &hierarchy_section.html
                 + &sections.unlinked;
             files.extend(sections.files);
+            // A query in a block the sections copy writes its fragment files as it renders.
+            files.extend(queries.take_files());
             files.extend(hierarchy_section.files);
             PageBody {
                 top,
@@ -1404,6 +1409,7 @@ fn build_site(
                     names: &names,
                     targets: &targets,
                     documents: &selected_documents,
+                    boxes: Some(&boxes),
                 },
                 asset,
             );
@@ -1420,6 +1426,7 @@ fn build_site(
                 + &hierarchy_section.html
                 + &sections.unlinked;
             let mut files = sections.files;
+            files.extend(queries.take_files());
             files.extend(hierarchy_section.files);
             (body, files)
         };
@@ -1436,6 +1443,7 @@ fn build_site(
                     names: &names,
                     targets: &targets,
                     documents: &selected_documents,
+                    boxes: Some(&boxes),
                 },
                 asset,
             );
@@ -1457,6 +1465,7 @@ fn build_site(
                 + &hierarchy_section.html
                 + &sections.unlinked;
             let mut files = sections.files;
+            files.extend(queries.take_files());
             files.extend(hierarchy_section.files);
             (body, files)
         };
@@ -1834,10 +1843,14 @@ fn build_site(
                 &mut asset,
             );
             let html = html_document(title, &page.body, stylesheet_route, &shell, route, false);
-            if html.contains(queries::MARKER) {
+            // A query or deck in a reference section sits in one of the page's files.
+            let holds = |marker: &str| {
+                html.contains(marker) || page.files.iter().any(|(_, file)| file.contains(marker))
+            };
+            if holds(queries::MARKER) {
                 return Err(PrepareAgain::Queries);
             }
-            if html.contains(flashcards::MARKER) {
+            if holds(flashcards::MARKER) {
                 return Err(PrepareAgain::Flashcards);
             }
             Ok(EditedPage {
@@ -2329,11 +2342,16 @@ fn build_site(
         );
         let mut has_widget = false;
         for (route, html) in &mut documents {
-            if is_html(route)
-                && !route.starts_with("_refs/")
-                && !route.starts_with("flashcards/")
-                && html.contains(flashcards::MARKER)
-            {
+            if !html.contains(flashcards::MARKER) || route.starts_with("flashcards/") {
+                continue;
+            }
+            if is_reference_section(route) {
+                // The section's file carries the link, and `references.js` adds it to the
+                // page when the section loads, so the page's own head stays the same
+                // whichever blocks its sections list.
+                html.insert_str(0, &widget_head);
+                has_widget = true;
+            } else if is_html(route) && !route.starts_with("_refs/") {
                 *html = html.replacen("</head>", &(widget_head.clone() + "</head>"), 1);
                 has_widget = true;
             }
@@ -2353,7 +2371,14 @@ fn build_site(
     let query_head = queries::head();
     let mut has_queries = false;
     for (route, html) in &mut documents {
-        if is_html(route) && !route.starts_with("_refs/") && html.contains(queries::MARKER) {
+        if !html.contains(queries::MARKER) {
+            continue;
+        }
+        if is_reference_section(route) {
+            // As for a deck above: the section's file carries the query script and styles.
+            html.insert_str(0, &query_head);
+            has_queries = true;
+        } else if is_html(route) && !route.starts_with("_refs/") {
             *html = html.replacen("</head>", &(query_head.clone() + "</head>"), 1);
             has_queries = true;
         }
@@ -2438,6 +2463,21 @@ fn build_site(
         } else {
             Vec::new()
         };
+        let alias_files = if readable {
+            old_urls::alias_redirects(
+                alias_spellings
+                    .values()
+                    .flatten()
+                    .map(|alias| (alias.as_str(), names.candidates(alias))),
+                routes
+                    .keys()
+                    .chain(generated.values().map(|(_, route)| route))
+                    .chain(reference_only.keys())
+                    .map(String::as_str),
+            )
+        } else {
+            Vec::new()
+        };
         let redirects = old_urls::plan(
             routes
                 .iter()
@@ -2454,6 +2494,7 @@ fn build_site(
                 .iter()
                 .map(|alias| (alias.clone(), names.candidates(alias))),
             &listed,
+            &alias_files,
             readable,
             index_route,
             graph::PAGE_ROUTE,
@@ -2766,6 +2807,18 @@ fn collect_contributions(
         });
     }
     crate::contributions::resolve(view, &mut outputs).map_err(SiteError::BuildPlugin)
+}
+
+/// Whether `route` is a file of a page's reference section, `_refs/<stem>-<kind>-<n>.html.gz`.
+fn is_reference_section(route: &str) -> bool {
+    let Some(name) = route
+        .strip_prefix(&format!("{}/", references::REFS))
+        .and_then(|name| name.strip_suffix(".html.gz"))
+    else {
+        return false;
+    };
+    name.rsplit_once('-')
+        .is_some_and(|(rest, number)| number.parse::<usize>().is_ok() && rest.contains('-'))
 }
 
 /// Whether the document at `route` is an HTML page: a file ending in `.html` or a readable

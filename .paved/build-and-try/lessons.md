@@ -2,6 +2,20 @@
 
 Each entry records what an agent ran into while building or trying `lsg`, newest first. Add yours at the top, in the pull request you are on, with the headings below. `mise run try:doctor` prints the latest entries.
 
+## 2026-12-30 mise run in a worktree ran the main checkout's copy of a task
+
+- **Symptom:** In a worktree, `mise run search:browser-test` ran `~/ghq/github.com/codekiln/logseq-gardener/.mise/tasks/search/browser-test`, the main checkout's older copy, and failed with the bug the worktree had fixed. `mise tasks ls` listed both `search:browser-test` and `search:browser-test.py`.
+- **Cause:** Worktrees live in `.worktrees/` inside the main checkout, and mise reads every `mise.toml` above the folder it runs in. It loaded the main checkout's `.mise/tasks/` beside the worktree's, and when a file's name differed between the two, such as `browser-test` and `browser-test.py`, the main checkout's copy kept the short name. The main checkout's `target/release` also went on PATH, after the worktree's. `ceiling_paths` in a `mise.toml` doesn't stop this, because mise reads it after it has found the files; only the `MISE_CEILING_PATHS` environment variable does.
+- **Paved way:** `mise.toml` now turns off its own tasks and its `target/release` entry when mise runs from a worktree under it, so a worktree runs its own tasks with no setup once the main checkout has pulled that `mise.toml`. `mise run try:doctor` warns when a task or a PATH entry still comes from outside the worktree. Until the warning is gone, run the task file under `.mise/tasks/` directly, or set `MISE_CEILING_PATHS` to the `.worktrees` folder.
+- **Link:** [Issue #2014 · A mise task run in a worktree can run the main checkout's copy of the task](https://github.com/codekiln/logseq-gardener/issues/2014)
+
+## 2026-12-30 A test in lsp:nvim-check that failed some of the time passed every time alone
+
+- **Symptom:** `mise run lsp:nvim-check` failed in a different test on each run on macOS, such as `block_gaps` with `E490: No fold found`, while CI passed. Run on its own, `block_gaps` passed dozens of times in a row.
+- **Cause:** A test that waits for one answer from `lsg lsp`, such as an embed's lines, and then uses another, such as the folding ranges, passes only while the second answer arrives first. That happens on an idle Mac and stops happening when the Mac is busy, as it is during a full check with other agents at work. A second cause failed every time on macOS only: Neovim names a buffer by the real path, `/private/var/folders/…`, while `stdpath("data")` under `$TMPDIR` says `/var/folders/…`, so comparing the two paths as text said they differ.
+- **Paved way:** To find a race, run each test on its own several times at once, with a few `yes > /dev/null` processes keeping the CPU busy, and stop those processes afterwards with `pkill -x yes`. A test that fails only then is missing a wait: wait with `vim.wait` on the state the next step needs, such as `vim.fn.foldlevel(lnum) > 0` before `zc`, never on a fixed delay. To compare file paths in the plugin, resolve both with `vim.uv.fs_realpath` first.
+- **Link:** [Issue #1995 · Make lsp:nvim-check pass every time on macOS](https://github.com/codekiln/logseq-gardener/issues/1995)
+
 ## 2026-12-29 A bare Neovim in a test wrote its swap file to the real state folder
 
 - **Symptom:** A second run of a small Neovim test in a private tmux server typed into the wrong place. The keys `o### [[AI/` opened the page read-only and appended `I/` to its first line, and the status line showed `[RO]`.
@@ -36,6 +50,7 @@ Each entry records what an agent ran into while building or trying `lsg`, newest
 - **Cause:** Neovim's own main loop was busy. The plugin's `garden_root` listed every file in `pages/` each time blink.cmp asked whether a source was on, several times per keystroke.
 - **Paved way:** When typing lags in `mise run nvim:try`, profile Neovim before you change the server: run `:lua require('jit.p').start('Fl12', '<file>')`, type, then `:lua require('jit.p').stop()`. The report names the Lua functions that held the main loop and who called them.
 - **Link:** [Issue #1294 · Letters typed after `[[AI/` don't appear while the `[[` menu is open on a large garden](https://github.com/codekiln/logseq-gardener/issues/1294)
+||||||| parent of f4ab9553 (fix(mise): run a worktree's own tasks and build, not the main checkout's)
 
 ## 2026-12-27 nvim:first-session stopped at a different step on each run while the computer was busy
 
@@ -48,7 +63,7 @@ Each entry records what an agent ran into while building or trying `lsg`, newest
 
 - **Symptom:** `mise run nvim:first-session` stopped in lesson 07 on Wayland with `the cursor's line is: - Next step: �PNG`: `p` pasted the test picture where the copied block reference belonged.
 - **Cause:** The task's stand-in `wl-paste` printed its PNG for every call except `--list-types`. Neovim reads the `+` register through the same `wl-paste`, so a paste of text got the picture. macOS passed only because `pngpaste` and `pbpaste` are separate tools.
-- **Paved way:** A stand-in that a task puts on PATH handles only the calls it means to fake, and exits with an error that prints any other call, so a new call stops the run with its own name in the message. For the clipboard, `scripts/clipboard-stand-in/clipboard` stands in for `wl-copy`, `wl-paste`, `pbcopy`, `pbpaste` and `pngpaste` and keeps what the session copies in files under the task's `$work` folder, so the session leaves the clipboard of the person who runs it alone. `scripts/clipboard-stand-in/screenshot` puts a picture on that clipboard when a step needs one.
+- **Paved way:** A stand-in that a task puts on PATH handles only the calls it means to fake, and exits with an error that prints any other call, so a new call stops the run with its own name in the message. For the clipboard, `tests/clipboard-stand-in/clipboard` stands in for `wl-copy`, `wl-paste`, `pbcopy`, `pbpaste` and `pngpaste` and keeps what the session copies in files under the task's `$work` folder, so the session leaves the clipboard of the person who runs it alone. `tests/clipboard-stand-in/screenshot` puts a picture on that clipboard when a step needs one.
 - **Link:** [Issue #1514 · nvim:first-session fails at lesson 07 on Wayland: the wl-paste stand-in pastes its PNG as text](https://github.com/codekiln/logseq-gardener/issues/1514)
 
 ## 2026-12-22 A copy of the build out of the worktree waited five hours for a person
@@ -64,3 +79,17 @@ Each entry records what an agent ran into while building or trying `lsg`, newest
 - **Cause:** Neovim reads an `Escape` followed at once by another key as an Alt chord, and a completion request sent before the server saw the indent edit answered with a range one column off. A person's typing has gaps that hide both.
 - **Paved way:** Send each key that changes the buffer or the mode in its own `tmux send-keys` call with a pause of a second after it, and check what the server sees with `--lua` and `request_sync` before deciding a feature is broken. Report a race you find as a bug of its own.
 - **Link:** [Issue #1817 · Completion after Tab or Shift-Tab replaces a range one column off when typed without a pause](https://github.com/codekiln/logseq-gardener/issues/1817)
+
+## 2026-12-29 A --lua script that types keys ended before its keys ran
+
+- **Symptom:** `mise run nvim:try --lua <file>` printed nothing from a script that typed keys with `nvim_input` and read blink.cmp's menu from a coroutine. Running the same headless Neovim by hand from the garden copy exited with status 1 and a mise error saying the garden's `mise.toml` is not trusted.
+- **Cause:** The task runs the script with `-c`, then `-c "qa!"`, so Neovim quits as soon as the script returns, before the main loop reads any typed key. By hand, `nvim` was mise's shim, and the shim read the garden copy's own `mise.toml` and refused it.
+- **Paved way:** For a check of a single reply, use `--lua` and `request_sync`, as the lesson above says. For typed keys and a completion menu, add the steps to a check that `mise run nvim:lazyvim-check` runs, such as `tests/nvim/block_completion.lua`, where the script ends Neovim itself. When a step has to run on a garden copy, start Neovim from `.try/gardens/<garden>` with the `XDG_*` folders of `.try/lazyvim-check`, `target/release` first on PATH, and the path that `mise which nvim` prints in place of the shim.
+- **Link:** [Issue #1277 · A (( menu in LazyVim can leave ((id)) with an id no block holds after `<C-n>` presses](https://github.com/codekiln/logseq-gardener/issues/1277)
+
+## 2026-12-30 A task run in a worktree ran the main checkout's older copy
+
+- **Symptom:** After main moved a browser check from `scripts/` into `.mise/tasks/search/browser-test.py`, `mise run search:browser-test` in a worktree failed with a bug the worktree had already fixed. The task's first line named a path in the main checkout, not in `.worktrees/`.
+- **Cause:** mise reads `.mise/tasks/` in every folder above the worktree, so it also loads the main checkout's tasks. The main checkout still had the old `search/browser-test`, and its name won over the worktree's `browser-test.py`.
+- **Paved way:** Check that the path on the first line a task prints is inside your worktree. When it isn't, run the worktree's task by its full name, such as `mise run search:browser-test.py`, and list the copies with `mise tasks ls | grep <name>`.
+- **Link:** [Issue #2014 · A mise task run in a worktree can run the main checkout's copy of the task](https://github.com/codekiln/logseq-gardener/issues/2014)

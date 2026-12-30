@@ -156,6 +156,23 @@ function M.setup(config)
       M.on_exit(code, signal, client_id)
     end,
     handlers = {
+      -- `\jj`, `:Lsg page` and the other commands that open a page or journal ask Neovim to
+      -- show it. From a window with 'winfixbuf', Neovim's own handler stops with E1513, so the
+      -- page opens in another window.
+      ["window/showDocument"] = function(err, params, ctx)
+        local done
+        if params and not params.external and params.takeFocus ~= false then
+          done = select(2, require("lsg.window").for_buffer(vim.uri_to_bufnr(params.uri)))
+        end
+        local ok, answer = pcall(vim.lsp.handlers["window/showDocument"], err, params, ctx)
+        if done then
+          done()
+        end
+        if not ok then
+          error(answer, 0)
+        end
+        return answer
+      end,
       -- The server's messages, such as the values a query finds when `gr` runs on it, go to
       -- `vim.notify`. LazyVim's noice.nvim replaces Neovim's own handler with one that drops them.
       ["window/showMessage"] = function(_, params)
@@ -174,6 +191,11 @@ function M.setup(config)
       -- The plugins the garden's `:lsg/plugins` turns on, which turn on their Neovim parts.
       ["lsg/plugins"] = function(err, result, ctx)
         require("lsg.plugins").handler(err, result, ctx)
+      end,
+      -- Accepting a `((` item for a block with no id yet writes the reference once the server has
+      -- the id, which leaves the cursor where typing stopped; the cursor goes after the reference.
+      ["workspace/applyEdit"] = function(err, params, ctx)
+        return require("lsg.completion").apply_edit(err, params, ctx)
       end,
       ["workspace/inlayHint/refresh"] = function(err, result, ctx)
         local answer = vim.lsp.handlers["workspace/inlayHint/refresh"](err, result, ctx)

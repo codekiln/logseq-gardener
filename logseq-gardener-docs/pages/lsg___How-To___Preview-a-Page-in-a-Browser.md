@@ -13,6 +13,7 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/How-To/Publish-Se
 		- ### 1. Open the page in a browser
 			- Open a page of your garden in LazyVim and press [`\v`]([[lsg/Keymap/Backslash-v]]), or run `:Lsg preview`.
 			- The first time, the plugin starts `lsg preview` for the garden and opens the page when the server is ready. Later pages in the same garden use the same server, until Neovim exits.
+			- On Linux and macOS, every Neovim open to the same garden shares one preview server, so a second Neovim's [`\v`]([[lsg/Keymap/Backslash-v]]) opens its page at once instead of reading the garden again. A page you save in one Neovim reloads in the browser whichever Neovim opened it. The server stops a minute after the last Neovim using it exits. A worktree is a garden of its own and gets its own server.
 			- The preview shows the file as it is on disk. Write the buffer with `:w` to see your changes, or press [`\V`]([[lsg/Keymap/Backslash-Shift-v]]) for the live view, which shows them as you type; see [[lsg/How-To/See-a-Page-Live-in-a-Browser]].
 		- ### 2. Keep the page open while you edit
 			- Write the page with `:w`, and the page in the browser reloads with your change at once. A page reloads only when what it shows changes, so other open pages stay where they are.
@@ -24,6 +25,7 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/How-To/Publish-Se
 				  ```
 			- It prints an address such as `http://127.0.0.1:40123/`. Open `http://127.0.0.1:40123/_lsg/open?file=pages/Recipes.md` to see the page published from `pages/Recipes.md`; the address leads to the page's own URL, such as `/Recipes/`.
 			- An editor can name each file it saves on the server's standard input, one path per line, so the page shows the change without waiting for the server to notice the change. Neovim's plugin does this.
+			- A second `lsg preview` for the same garden prints the same address and shares the first one's server, on Linux and macOS. To run a server of its own, pass `--alone`, or name a port with `--port`.
 		- ### 4. Follow links from the page
 			- Click a link on the page, and the preview shows the page it names, as the published site would. A page with no file shows too: a namespace such as `Fruit` when only `Fruit/Apple` has a file, a page that only links, tags or property values name, and a journal you haven't written. Each shows its title and, below it, the blocks that name it and its Hierarchy, when it has them.
 			- The left sidebar leads to the journals feed, All pages and the graph view. The preview's own address, such as `http://127.0.0.1:40123/`, shows the journals feed, or All pages in a garden without journals.
