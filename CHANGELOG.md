@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.245](https://github.com/codekiln/logseq-gardener/compare/v0.0.244...v0.0.245) - 2026-12-30
+
+### Fixed
+
+- *(nvim)* add no space after a dash inside a code fence (#1165) (#1966)
+
+### Performance
+
+- *(lsp)* keep less in the query and page-graph references (#1935) (#1973)
+- *(preview)* show a saved page in milliseconds (#1444) (#1950)
+
 ## [0.0.244](https://github.com/codekiln/logseq-gardener/compare/v0.0.243...v0.0.244) - 2026-12-30
 
 - Added a `:checkhealth lsg` warning when one Neovim runs two `lsg lsp` servers for the same garden, with the command that stops the extra one (#1962)
