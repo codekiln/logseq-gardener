@@ -9,13 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.244](https://github.com/codekiln/logseq-gardener/compare/v0.0.243...v0.0.244) - 2026-12-30
 
-### Fixed
-
-- *(nvim)* run one lsg lsp per garden whatever path names it (#1937) (#1962)
-
-### Performance
-
-- *(lsp)* the first keystroke in a new page is fast (#1213) (#1949)
+- Added a `:checkhealth lsg` warning when one Neovim runs two `lsg lsp` servers for the same garden, with the command that stops the extra one (#1962)
+- Fixed the first character typed into a new page, and the first `[[` menu after it, lagging on a large garden (#1949)
 
 ## [0.0.243](https://github.com/codekiln/logseq-gardener/compare/v0.0.242...v0.0.243) - 2026-12-30
 
