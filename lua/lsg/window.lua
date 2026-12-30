@@ -24,12 +24,21 @@ local function free(win)
   return tiled(win) and not vim.wo[win].winfixbuf and vim.bo[vim.api.nvim_win_get_buf(win)].buftype == ""
 end
 
--- Whether the buffer is a page of the book's copy, which `:Lsg tutorial` opens.
+-- The path with its symbolic links resolved, or as written when it does not exist.
+---@param path string
+---@return string
+local function real(path)
+  return vim.fs.normalize(vim.uv.fs_realpath(path) or path)
+end
+
+-- Whether the buffer is a page of the book's copy, which `:Lsg tutorial` opens. Neovim can name the
+-- buffer by a different path to the same folder than `stdpath("data")` gives, such as macOS's
+-- /private/var for /var, so both paths are compared with their symbolic links resolved.
 ---@param bufnr integer
 function M.in_book(bufnr)
   local name = vim.api.nvim_buf_get_name(bufnr)
-  local book = vim.fs.normalize(require("lsg.tutorial").copy())
-  return name ~= "" and vim.fs.normalize(name):sub(1, #book + 1) == book .. "/"
+  local book = real(require("lsg.tutorial").copy())
+  return name ~= "" and real(name):sub(1, #book + 1) == book .. "/"
 end
 
 -- Moves the cursor out of a window with 'winfixbuf' to another window that may show a page, and

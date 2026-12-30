@@ -472,7 +472,7 @@ vim.cmd("edit " .. vim.fn.fnameescape("pages/Fruit___Apple.md"))
 vim.wait(20000, function()
   return #vim.lsp.get_clients({ name = "logseq_gardener", bufnr = 0 }) > 0
 end, 50)
-if vim.fn.maparg("<localleader>/", "n", false, true).desc ~= "Search this namespace or month" then
+if vim.fn.maparg("<localleader>/", "n", false, true).desc ~= "Logseq Search this namespace or month" then
   fail("\\/ is not mapped to Search this namespace or month")
 end
 local by_key = searched(function()

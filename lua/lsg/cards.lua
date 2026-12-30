@@ -435,7 +435,7 @@ function M.review(client, deck, block)
         vim.wo[review.win].linebreak = true
         M.current = review
         local function map(lhs, fn, desc)
-          vim.keymap.set("n", lhs, fn, { buffer = review.buf, nowait = true, silent = true, desc = desc })
+          require("lsg.keymap").set("n", lhs, fn, { buffer = review.buf, nowait = true, silent = true, desc = desc })
         end
         map("s", function()
           local card = review.cards[review.index]

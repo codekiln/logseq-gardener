@@ -85,7 +85,7 @@ vim.api.nvim_win_set_cursor(0, { last + 1, 4 })
 -- Close the undo step of the setup, as typing in insert mode and leaving it would.
 vim.o.undolevels = vim.o.undolevels
 copy("image/png", png)
-if vim.fn.maparg("\\i", "n", false, true).desc ~= "Paste clipboard image" then
+if vim.fn.maparg("\\i", "n", false, true).desc ~= "Logseq Paste clipboard image" then
   fail("\\i is " .. vim.inspect(vim.fn.maparg("\\i", "n", false, true)))
 end
 vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes("\\i", true, false, true), "x", false)

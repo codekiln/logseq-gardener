@@ -2,6 +2,13 @@
 
 Each entry records what an agent ran into while building or trying `lsg`, newest first. Add yours at the top, in the pull request you are on, with the headings below. `mise run try:doctor` prints the latest entries.
 
+## 2026-12-30 A test in lsp:nvim-check that failed some of the time passed every time alone
+
+- **Symptom:** `mise run lsp:nvim-check` failed in a different test on each run on macOS, such as `block_gaps` with `E490: No fold found`, while CI passed. Run on its own, `block_gaps` passed dozens of times in a row.
+- **Cause:** A test that waits for one answer from `lsg lsp`, such as an embed's lines, and then uses another, such as the folding ranges, passes only while the second answer arrives first. That happens on an idle Mac and stops happening when the Mac is busy, as it is during a full check with other agents at work. A second cause failed every time on macOS only: Neovim names a buffer by the real path, `/private/var/folders/…`, while `stdpath("data")` under `$TMPDIR` says `/var/folders/…`, so comparing the two paths as text said they differ.
+- **Paved way:** To find a race, run each test on its own several times at once, with a few `yes > /dev/null` processes keeping the CPU busy, and stop those processes afterwards with `pkill -x yes`. A test that fails only then is missing a wait: wait with `vim.wait` on the state the next step needs, such as `vim.fn.foldlevel(lnum) > 0` before `zc`, never on a fixed delay. To compare file paths in the plugin, resolve both with `vim.uv.fs_realpath` first.
+- **Link:** [Issue #1995 · Make lsp:nvim-check pass every time on macOS](https://github.com/codekiln/logseq-gardener/issues/1995)
+
 ## 2026-12-29 A bare Neovim in a test wrote its swap file to the real state folder
 
 - **Symptom:** A second run of a small Neovim test in a private tmux server typed into the wrong place. The keys `o### [[AI/` opened the page read-only and appended `I/` to its first line, and the status line showed `[RO]`.

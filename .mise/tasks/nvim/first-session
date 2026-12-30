@@ -352,8 +352,8 @@ sleep 3
 send Space; sleep 0.3; send s k
 await "Keymaps"
 sleep 1
-type_text 'unlinked'
-await "Unlinked references"
+type_text 'logseq unlinked'
+await "Logseq Unlinked references"
 send Escape; sleep 0.5; send Escape; sleep 0.5
 type_text '\p'
 await "Lsg page"

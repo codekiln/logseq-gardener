@@ -51,7 +51,7 @@ if #gap_rows() ~= 0 then
   fail("gaps are drawn with the defaults: " .. vim.inspect(gap_rows()))
 end
 local map = vim.fn.maparg(vim.keycode("<leader>uW"), "n", false, true)
-if map.buffer ~= 1 or map.desc ~= "Toggle Space Between Blocks" then
+if map.buffer ~= 1 or map.desc ~= "Logseq Toggle Space Between Blocks" then
   fail("<leader>uW is " .. vim.inspect(map))
 end
 
@@ -90,7 +90,13 @@ if screen_row(8) ~= screen_row(7) + embed_lines + 2 or not blank(screen_row(8) -
 end
 say("the gap above line 8 comes after the embed's lines under line 7")
 
--- A closed fold keeps the gap above it, and the blocks it hides draw none.
+-- A closed fold keeps the gap above it, and the blocks it hides draw none. The folds come from the
+-- server's folding ranges, which can arrive after the embed's lines, so wait for the fold on line 3.
+if not vim.wait(20000, function()
+  return vim.fn.foldlevel(3) > 0
+end, 50) then
+  fail("the server's folding ranges gave line 3 no fold")
+end
 vim.api.nvim_win_set_cursor(0, { 3, 0 })
 vim.cmd("normal! zc")
 if vim.fn.foldclosed(3) ~= 3 or vim.fn.foldclosedend(3) ~= 8 then

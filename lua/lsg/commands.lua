@@ -721,7 +721,7 @@ local function show_report(title, lines)
   vim.wo[win].wrap = true
   vim.wo[win].statuscolumn = " "
   for _, key in ipairs({ "q", "<Esc>" }) do
-    vim.keymap.set("n", key, "<Cmd>close<CR>", { buffer = buf, nowait = true, desc = "Close" })
+    require("lsg.keymap").set("n", key, "<Cmd>close<CR>", { buffer = buf, nowait = true, desc = "Close" })
   end
   return win
 end

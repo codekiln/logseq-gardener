@@ -47,7 +47,7 @@ if #concealed() ~= 0 then
   fail("bullets are hidden with the defaults: " .. vim.inspect(concealed()))
 end
 local map = vim.fn.maparg(vim.keycode("<leader>uO"), "n", false, true)
-if map.buffer ~= 1 or map.desc ~= "Toggle Document Mode" then
+if map.buffer ~= 1 or map.desc ~= "Logseq Toggle Document Mode" then
   fail("<leader>uO is " .. vim.inspect(map))
 end
 
