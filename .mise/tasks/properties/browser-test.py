@@ -40,6 +40,9 @@ def main():
             (graph / 'pages/Notes.md').write_text('- Page without properties\n')
             (graph / 'pages/Notes___One.md').write_text('rating:: 4\nsecret:: [[Private]]\n- Original content\n\t- Child content\n')
             (graph / 'pages/Notes___Two.md').write_text('rating:: 5\n- More content\n')
+            # Private is withheld, so the property naming it must leave no row.
+            # A name with no file would show, as in Logseq 0.10.15.
+            (graph / 'pages/Private.md').write_text('public:: false\n- Withheld\n')
             before = {p: p.read_bytes() for p in graph.rglob('*.md')}
             subprocess.run([str(args.binary.resolve()), 'publish', '--graph', str(graph), '--output', str(root / name), '--filename-format', 'triple-lowbar', '--include', 'Notes', '--search'], check=True, capture_output=True)
             assert all(p.read_bytes() == content for p, content in before.items())
@@ -104,13 +107,13 @@ def main():
                 assert page.locator('.page-properties').inner_text().find('secret') < 0
                 summary.click()
                 expect(details).not_to_have_attribute('open', '')
-                page.wait_for_function('(key) => JSON.parse(localStorage.getItem(key)).open === false', arg=key)
+                page.wait_for_function('(key) => JSON.parse(localStorage.getItem(key))?.open === false', arg=key)
                 page.goto(base + two)
                 assert page.evaluate('parsedOpen') is False
                 expect(details).not_to_have_attribute('open', '')
                 page.wait_for_function('!window.logseqGardenerInitProperties.k')
                 summary.press('Enter')
-                page.wait_for_function('(key) => JSON.parse(localStorage.getItem(key)).open === true', arg=key)
+                page.wait_for_function('(key) => JSON.parse(localStorage.getItem(key))?.open === true', arg=key)
                 page.goto(base + one)
                 assert page.evaluate('parsedOpen') is True
                 # Rapid activation stores the resulting last activation, not a later DOM sample.
@@ -211,7 +214,7 @@ def main():
                     assert details.evaluate('(node)=>node.open') is choice
                     held[0].continue_()
                     page.wait_for_function('!window.logseqGardenerInitProperties.k')
-                    page.wait_for_function('([key,open])=>JSON.parse(localStorage.getItem(key)).open===open', arg=[key, choice])
+                    page.wait_for_function('([key,open])=>JSON.parse(localStorage.getItem(key))?.open===open', arg=[key, choice])
                     assert details.evaluate('(node)=>node.open') is choice
                     page.unroute_all(behavior='ignoreErrors')
                 # Search and theme remain available alongside the preference controller.

@@ -36,7 +36,7 @@ def group_names(page):
     return page.locator('#lsg-search-results .lsg-search-group-name').all_inner_texts()
 
 
-def grouped_dialog(browser, base):
+def grouped_dialog(browser, base, site):
     """Logseq's groups, rows, filters, commands, keyboard and look."""
     context = browser.new_context(viewport={'width': 1280, 'height': 800}, color_scheme='light')
     page = context.new_page()
@@ -203,12 +203,9 @@ def grouped_dialog(browser, base):
     page.keyboard.press('Escape')
     page.keyboard.press('Escape')
     # Blocks on the page being viewed move to Current page.
-    page.goto(base + '/' + page.evaluate("""async () => {
-      const link = document.querySelector('[rel=lsg-search]');
-      const manifest = await (await fetch(link.href)).json();
-      const titles = await (await fetch(new URL(`lsg-search-titles-${manifest.titles}.json`, link.href))).json();
-      return titles.pages.find(page => page[0] === 'tmux/Config/local')[1];
-    }"""))
+    # The title index leaves out the route a title gives, so find the page by its title.
+    local = next(path.name for path in site.glob('*.html') if '<title>tmux/Config/local</title>' in path.read_text())
+    page.goto(base + '/' + local)
     expect(page.locator('main > h1')).to_have_text('tmux/Config/local')
     trigger.click()
     expect(page.locator('#lsg-search-dialog')).to_have_attribute('data-lsg-search-state', 'ready')
@@ -643,7 +640,7 @@ def main():
                 expect(page.locator('[data-lsg-search]')).not_to_be_visible()
                 expect(page.locator('[data-lsg-all-pages]')).to_have_attribute('href', 'index.html')
                 nojs.close()
-                grouped_dialog(browser, base)
+                grouped_dialog(browser, base, site)
                 placeholder_rows(browser, base)
                 browser.close()
             print(json.dumps({'search_browser': 'passed', 'keyboard': True, 'mobile_themes': True, 'lazy_cache': True, 'spa_persistence': True, 'failure_retry': True, 'no_javascript': True, 'grouped_dialog': True, 'placeholder_rows': True}))

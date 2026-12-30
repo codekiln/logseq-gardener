@@ -24,10 +24,25 @@ cargo-dist = "0.32.0"
 # Runs the documented Neovim configuration against lsg lsp in `mise run lsp:nvim-check`.
 neovim = "0.13.0"
 
+# Agent worktrees live in .worktrees/ inside the main checkout, and mise also reads every
+# mise.toml above the folder it runs in. Without the guards below, a task run in a worktree
+# can run the main checkout's copy of the task, and a bare `lsg` can run the main checkout's
+# build. Each guard is a no-op in the file mise reads from the worktree itself: it turns off
+# only this file's tasks and build when mise runs from a worktree under this file's folder.
+# See Issue #2014 and .paved/build-and-try/lessons.md.
+[task_config]
+includes = ["""{% set worktrees = config_root ~ "/.worktrees/" %}\
+  {% if cwd is starting_with(pat=worktrees) %}.mise/tasks-not-loaded-in-a-worktree\
+  {% else %}.mise/tasks{% endif %}"""]
+
 # Run this checkout's release build as a bare `lsg`, ahead of a globally installed one.
+# From a worktree, the main checkout's entry names the worktree's build instead.
 # mise shims ignore this entry; CONTRIBUTING.md says how to test a change.
 [env]
-_.path = ["{{config_root}}/target/release"]
+_.path = ["""{% set worktrees = config_root ~ "/.worktrees/" %}\
+  {% if cwd is starting_with(pat=worktrees) %}\
+  {{ worktrees }}{{ cwd | replace(from=worktrees, to="") | split(pat="/") | first }}/target/release\
+  {% else %}{{ config_root }}/target/release{% endif %}"""]
 
 # Install the lefthook git hooks when entering this repo. Idempotent.
 [hooks]
