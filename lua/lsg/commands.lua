@@ -1198,6 +1198,7 @@ M.subcommands = {
   home = { run = function() require("lsg.home").open() end },
   status = { run = function() M.status() end },
   preview = { run = function() require("lsg.preview").open() end },
+  live = { run = function() require("lsg.live").open() end },
   ref = {
     run = function(_, opts)
       M.copy(false, opts.range, opts.line1, opts.line2)
@@ -1341,7 +1342,7 @@ M.subcommands = {
   },
 }
 
-M.order = { "journal", "journals", "home", "page", "recent", "hierarchy", "graph", "favorites", "search", "blocks", "unlinked", "scheduled", "now", "status", "ref", "embed", "replace", "task", "done", "switch", "priority", "heading", "number", "query", "split", "link", "image", "resize", "asset", "cards", "preview", "zoom", "name", "path", "open", "move", "tutorial" }
+M.order = { "journal", "journals", "home", "page", "recent", "hierarchy", "graph", "favorites", "search", "blocks", "unlinked", "scheduled", "now", "status", "ref", "embed", "replace", "task", "done", "switch", "priority", "heading", "number", "query", "split", "link", "image", "resize", "asset", "cards", "preview", "live", "zoom", "name", "path", "open", "move", "tutorial" }
 
 -- Runs `:Lsg`.
 function M.run(opts)

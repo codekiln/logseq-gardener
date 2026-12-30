@@ -469,6 +469,7 @@ fn publish(args: PublishArgs, format: Format) -> Result<Response, Failure> {
             },
             old_url_redirects: args.redirect_old_urls,
             every_page: false,
+            source_anchors: false,
         },
     )
     .map_err(|error| Failure {
