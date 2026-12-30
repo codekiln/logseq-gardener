@@ -274,12 +274,11 @@ fn a_deck_in_a_linked_reference_renders_as_a_deck() {
             linked.contains("<span class=\"cards-query\">[[A]]</span>"),
             "{linked}"
         );
-        // The deck loads with the references, so the page links its styles.
+        // The deck loads with the references, so their file links its styles, and the
+        // page's head stays the same whichever blocks its references list.
         assert!(
-            fixture
-                .html(title)
-                .contains("<link rel=\"stylesheet\" href=\"lsg-flashcards-widget.css\">"),
-            "{title}"
+            linked.starts_with("<link rel=\"stylesheet\" href=\"lsg-flashcards-widget.css\">"),
+            "{linked}"
         );
     }
 }
