@@ -332,7 +332,7 @@ pub fn serve(connection: Connection) -> Exit {
         connection,
         client: params.capabilities,
         index,
-        queries: QueryIndex::default(),
+        queries: QueryIndex::with_clock(std::sync::Arc::new(crate::clock::SystemClock)),
         paths,
         encoding,
         buffers: HashMap::new(),

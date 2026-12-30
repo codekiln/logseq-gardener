@@ -2,6 +2,13 @@
 
 Each entry records what an agent ran into while building or trying `lsg`, newest first. Add yours at the top, in the pull request you are on, with the headings below. `mise run try:doctor` prints the latest entries.
 
+## 2026-12-29 A headless test that entered insert mode with nvim_feedkeys never returned
+
+- **Symptom:** A `tests/nvim/` script called `vim.api.nvim_feedkeys("i", "nx!", false)` to stay in insert mode, and `mise run lsp:nvim-check` hung until `timeout` killed Neovim.
+- **Cause:** With `x!`, `nvim_feedkeys` runs the keys and then waits in insert mode for more keys, which a headless Neovim never gets. A try in LazyVim also showed that `<C-o>` from insert mode returns to insert mode with no `InsertEnter`, so a watch started by `InsertEnter` stopped for the rest of the insert.
+- **Paved way:** Type keys with `vim.api.nvim_input` and run the steps in a coroutine that waits on `vim.defer_fn`, as `tests/nvim/stall.lua` and `tests/nvim/block_completion.lua` do. To follow insert mode, use `ModeChanged` and read `vim.v.event.new_mode`.
+- **Link:** [Issue #1638 · Find why typed letters never appeared and the cursor jumped to the first screen row in the [[ menu](https://github.com/codekiln/logseq-gardener/issues/1638)
+
 ## 2026-12-28 A parity log written under target/ waited hours for a person
 
 - **Symptom:** The worker on Issue #1675 ran a parity baseline that wrote `target/parity-before.log` and `target/parity-export/`, then sat at a permission prompt for hours.
@@ -26,9 +33,9 @@ Each entry records what an agent ran into while building or trying `lsg`, newest
 ## 2026-12-27 nvim:first-session stopped at a different step on each run while the computer was busy
 
 - **Symptom:** Three runs of `mise run nvim:first-session` on the same files stopped in three places: `za on a lesson 05 recall answer didn't change the page`, the same message for lesson 07, and `the cursor's line is:` on a lesson 04 answer line where the task expected the `#card` line. `uptime` showed a load average between 20 and 45, from other agent sessions building at the same time.
-- **Cause:** Not proven. The task sends keys through tmux and waits a fixed time before some of them, such as half a second between a search and `za`. On a busy computer Neovim may not have finished the earlier key by then. The lessons each run got through did pass, so the steps work.
-- **Paved way:** When a run fails, run `uptime` before you read the step. If the load average is well above the number of cores, wait for it to drop and run the task again; a step that fails the same way on a quiet computer is a real failure. Don't change the task's waits to get past a busy run without showing that the change is what made it pass.
-- **Link:** [PR #1576 · open each book lesson with an Introduction that says why the practice matters](https://github.com/codekiln/logseq-gardener/pull/1576)
+- **Cause:** Not proven. The task sends keys through tmux and waits a fixed time before some of them, such as half a second between a search and `za`. On a busy computer Neovim may not have finished the earlier key by then. The lessons each run got through did pass, so the steps work. On 2026-12-29 the lesson 04 failure came back on CI, with the cursor on the last answer: `k` reached Neovim before lsg lsp folded the question over its answer. Lesson 07's `Gk` failed the same way when `k` arrived before Neovim redrew after `G`. [Issue #1834 · The LazyVim Logseq book's rehearsal fails on main](https://github.com/codekiln/logseq-gardener/issues/1834) made those steps wait with `await_still` and `await_last_card_folded`.
+- **Paved way:** In the task, wait for what the next key depends on instead of sleeping a fixed time: `on_line`, `on_page`, `await_still` before a key that moves by screen rows, and `expr_true` for a fold. When a run fails, run `uptime` before you read the step. If the load average is well above the number of cores, wait for it to drop and run the task again; a step that fails the same way on a quiet computer is a real failure. Don't change the task's waits to get past a busy run without showing that the change is what made it pass.
+- **Link:** [PR #1576 · open each book lesson with an Introduction that says why the practice matters](https://github.com/codekiln/logseq-gardener/pull/1576), and [Issue #1834 · The LazyVim Logseq book's rehearsal fails on main](https://github.com/codekiln/logseq-gardener/issues/1834)
 
 ## 2026-12-22 A stand-in wl-paste pasted the test picture where Neovim asked for text
 

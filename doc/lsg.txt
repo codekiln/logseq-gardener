@@ -514,10 +514,11 @@ https://codekiln.github.io/logseq-gardener/lsg/Keymap/
 	Each query runs as it does in a `#+BEGIN_QUERY` block, so you can
 	change NOW and NEXT or add a Datalog query of your own over blocks or
 	pages, with `or`, `not`, rules such as `(task ?b #{"TODO"})` and a
-	task's `:block/scheduled` or `:block/deadline` date. A query that
-	finds values, such as `:find (count ?b)`, gives one line for each
+	task's `:block/scheduled` or `:block/deadline` date, and a block's
+	`:block/created-at`, compared with inputs such as `:-1w-ms`. A query
+	that finds values, such as `:find (count ?b)`, gives one line for each
 	value. A Datalog query with a form `lsg` doesn't run yet, such as
-	`:block/created-at`, shows one line that says `lsg` can't run it yet.
+	`:block/uuid`, shows one line that says `lsg` can't run it yet.
 	`:Lsg now` does the same.
 	Remember it: journal NOW and NEXT, beside `\js` for the scheduled
 	list.
@@ -1159,6 +1160,14 @@ show_brackets
 	shows as `#multi word`, as in Logseq. With render-markdown.nvim, page
 	links show as written, without render-markdown's link icon.
 	`<Space>u[`, `[` for the brackets, hides and shows them.
+
+                                                        *lsg-option-stall_log*
+stall_log
+	Write a line to `lsg-stalls.log` in Neovim's log folder each time
+	Neovim stops for a second or more while you type in a page, with the
+	mode and memory at the time, and list those stalls in
+	`:checkhealth lsg`. The first stall of two seconds or more also shows
+	a warning. Set it to `false` if you don't want the file.
 
                                                      *lsg-option-start_screen*
 start_screen

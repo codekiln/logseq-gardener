@@ -7,6 +7,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use super::queries::{QueryFailure, QueryIndex, QueryMatches, page_of};
 use super::{GardenIndex, PageId, Reference, SourceRange};
@@ -14,6 +15,7 @@ use crate::journals::JournalDate;
 use crate::page_names::reference_key;
 use crate::query::{AdvancedQuery, QueryGraph, leading_properties};
 use crate::query_advanced::{DatalogOutput, Shown, run_datalog};
+use crate::query_clock::LocalClock;
 use crate::query_datalog::{
     DatalogSource, Found, InputContext, PageLinks, entity_value, linked_page_names, parent_of,
 };
@@ -174,9 +176,10 @@ impl GardenIndex {
         today: JournalDate,
     ) -> Result<QueryMatches, QueryFailure> {
         self.refresh_queries(queries);
+        let clock = queries.clock();
         let index = queries.index.as_ref().expect("refreshed above");
         self.with_query_graph(index, today, |graph| {
-            self.datalog_in(index, graph, map, place, today)
+            self.datalog_in(index, graph, map, place, today, clock)
         })
     }
 
@@ -188,6 +191,7 @@ impl GardenIndex {
         map: &AdvancedQuery,
         place: Option<(&Path, usize)>,
         today: JournalDate,
+        clock: Arc<dyn LocalClock>,
     ) -> Result<QueryMatches, QueryFailure> {
         let formats = self.journal_formats();
         // Every titled document, and every page a block names, as records first.
@@ -348,6 +352,7 @@ impl GardenIndex {
                 .or_else(|| Some(formats.title.format(today).to_lowercase())),
             current_block: own_block.map(|block| entity_value(&source, Found::Block(block))),
             parent_block: own_block.map(|block| entity_value(&source, parent_of(&source, block))),
+            clock,
         };
         let result = run_datalog(map, &source, &context, own_block)
             .map_err(|failure| QueryFailure::Datalog(failure.message))?;
