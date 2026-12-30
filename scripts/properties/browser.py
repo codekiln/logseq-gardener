@@ -33,6 +33,9 @@ def main():
             (graph / 'pages/Notes.md').write_text('- Page without properties\n')
             (graph / 'pages/Notes___One.md').write_text('rating:: 4\nsecret:: [[Private]]\n- Original content\n\t- Child content\n')
             (graph / 'pages/Notes___Two.md').write_text('rating:: 5\n- More content\n')
+            # Private is withheld, so the property naming it must leave no row.
+            # A name with no file would show, as in Logseq 0.10.15.
+            (graph / 'pages/Private.md').write_text('public:: false\n- Withheld\n')
             before = {p: p.read_bytes() for p in graph.rglob('*.md')}
             subprocess.run([str(args.binary.resolve()), 'publish', '--graph', str(graph), '--output', str(root / name), '--filename-format', 'triple-lowbar', '--include', 'Notes', '--search'], check=True, capture_output=True)
             assert all(p.read_bytes() == content for p, content in before.items())
