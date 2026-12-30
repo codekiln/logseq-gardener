@@ -801,7 +801,8 @@ impl Renderer<'_> {
                         };
                         self.query_code(&shown);
                     } else if let Some(queries) = self.queries {
-                        let rendered = queries.advanced(&self.page, self.bullet, body, self.asset);
+                        let page = self.query_page().to_owned();
+                        let rendered = queries.advanced(&page, self.bullet, body, self.asset);
                         self.html.push_str(&rendered.html);
                         for message in rendered.diagnostics {
                             self.diagnostic(message);
@@ -1373,7 +1374,10 @@ impl Renderer<'_> {
                 let previous_text = std::mem::replace(&mut self.text_source, &document.source);
                 let previous_embedded = std::mem::replace(&mut self.embedded, true);
                 let previous_media = self.media_source.replace(document);
+                // A query after the embed in the same block belongs to that block.
+                let previous_bullet = self.bullet.take();
                 self.blocks(blocks, depth + 1);
+                self.bullet = previous_bullet;
                 self.media_source = previous_media;
                 self.source = previous_source;
                 self.text_source = previous_text;
@@ -1498,15 +1502,26 @@ impl Renderer<'_> {
                 .or_insert_with(|| crate::media::PageMedia::of(&document.parsed.blocks)),
         )
     }
-    /// Whether a query here renders as a query box: in a page's own outline, and in the
-    /// blocks a reference section copies, as Logseq 0.10.15 draws the box wherever its
-    /// block renders except in query results, which show it as code. A copy's `page` and
-    /// `bullet` are the source page's, so the query runs as its own block.
+    /// Whether a query here renders as a query box: in a page's own outline, in the blocks
+    /// a reference section copies and in embeds, as Logseq 0.10.15 draws the box wherever
+    /// its block renders except in query results, which show it as code.
     fn runs_queries(&self) -> bool {
-        self.queries.is_some()
-            && self.in_results.is_none()
-            && !self.in_reference
-            && (!self.embedded || self.reference_depth.is_some() && self.embed_level() == 0)
+        self.queries.is_some() && self.in_results.is_none() && !self.in_reference
+    }
+    /// The page a query here belongs to, so it runs as that page's block: the innermost
+    /// embed's page, or else `page`, which is the source page in a reference copy. In
+    /// Logseq 0.10.15 an embedded block's query runs as that block (`block-embed` and
+    /// `page-embed` in `block.cljs` render the embedded blocks with their own `:block`),
+    /// and `bullet` is already the offset in that page's source.
+    fn query_page(&self) -> &str {
+        self.chain
+            .iter()
+            .rev()
+            .find_map(|level| match level {
+                Nesting::Embed { page, .. } => Some(page.as_str()),
+                Nesting::Reference => None,
+            })
+            .unwrap_or(&self.page)
     }
     /// Whether this content is the page's own, so its videos and timestamps bind to
     /// players on this page rather than linking out.
@@ -1625,8 +1640,8 @@ impl Renderer<'_> {
             "query" if self.in_results.is_some() => self.query_code(args.join(", ").trim()),
             "query" if self.runs_queries() => {
                 let queries = self.queries.expect("checked above");
-                let rendered =
-                    queries.simple(&self.page, self.bullet, &args.join(", "), self.asset);
+                let page = self.query_page().to_owned();
+                let rendered = queries.simple(&page, self.bullet, &args.join(", "), self.asset);
                 self.html.push_str(&rendered.html);
                 for message in rendered.diagnostics {
                     self.diagnostic(message);

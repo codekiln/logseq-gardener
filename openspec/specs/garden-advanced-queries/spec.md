@@ -469,3 +469,12 @@ The page cases of the Logseq parity rule do not apply: these inputs are numbers,
 #### Scenario: A time zone with daylight saving
 - **WHEN** `lsg lsp` runs in the time zone `America/New_York`, today is 2026-11-03, and the input is `:-3d-start`
 - **THEN** the input resolves to 2026-10-31 at 00:00 in New York, which is 04:00 UTC, while `:today-start` resolves to 05:00 UTC
+
+### Requirement: Name a page without a file as Logseq keeps it
+
+An advanced query SHALL read `:block/original-name` of a page no file holds, whether links name it or it is a namespace parent of a title, in the spelling the `garden-index` requirements "Offer pages that only references create" and "Spell a title's namespace parent as Logseq keeps it" give it, not in lower case.
+
+#### Scenario: A namespace parent's original name
+
+- **WHEN** `journals/2026_01_02.md` writes `[[Rulesync/Skill/B]]`, `pages/rulesync___Skill___A.md` exists, and a query runs `[:find ?n :where [?p :block/name "rulesync"] [?p :block/original-name ?n]]`
+- **THEN** the query answers `Rulesync`
