@@ -200,14 +200,14 @@ fn fragment_targets_scroll_below_the_sticky_header() {
 fn shell_cost_is_fixed_per_page() {
     let f = Fixture::new(CONFIG);
     f.publish(None);
-    // The [shell] script_kb budget in scripts/parity/budgets.toml, raised for the
+    // The [shell] script_kb budget in docs/parity/budgets.toml, raised for the
     // flashcard review's loader.
     assert!(f.file("lsg-shell.js").len() <= 6_900);
     let other = f.page("OTHER_BODY");
     let frame = &other[other.find("<body>").unwrap()..other.find("<main>").unwrap()];
     // The graph view's header link and sidebar item added about 300 bytes, and the
     // Flashcards item with its icon about 400; the [shell] frame_kb budget in
-    // scripts/parity/budgets.toml is 6,000.
+    // docs/parity/budgets.toml is 6,000.
     assert!(frame.len() <= 3_700, "{}", frame.len());
 }
 

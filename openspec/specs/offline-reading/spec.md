@@ -150,7 +150,7 @@ A copy SHALL expire 30 days after it was saved, and the worker SHALL delete expi
 
 ### Requirement: Stay inside size and speed budgets
 
-The `[offline]` table in `scripts/parity/budgets.toml` SHALL set: `lsg-sw.js` at most 5 KB and 2 KB gzip, `lsg-offline.js` at most 2 KB and 1 KB gzip, page growth at most 0.6 KB and 0.3 KB gzip, page growth when the garden gains 2,000 pages at 0, page-load memory growth after Save at most 2 MB, `nav_overhead_ms` at most 50 at the median for an online navigation through an active worker, and `build_ms` at most 1000 on the encode garden, a limit above the run-to-run noise of a whole build. First paint of a page SHALL stay inside the existing 100 KB of data and 16 KB of script before its title when a reader has not chosen Save. `parity:budgets` SHALL fail and name the row that exceeds its limit.
+The `[offline]` table in `docs/parity/budgets.toml` SHALL set: `lsg-sw.js` at most 5 KB and 2 KB gzip, `lsg-offline.js` at most 2 KB and 1 KB gzip, page growth at most 0.6 KB and 0.3 KB gzip, page growth when the garden gains 2,000 pages at 0, page-load memory growth after Save at most 2 MB, `nav_overhead_ms` at most 50 at the median for an online navigation through an active worker, and `build_ms` at most 1000 on the encode garden, a limit above the run-to-run noise of a whole build. First paint of a page SHALL stay inside the existing 100 KB of data and 16 KB of script before its title when a reader has not chosen Save. `parity:budgets` SHALL fail and name the row that exceeds its limit.
 
 #### Scenario: Oversized worker
 - **WHEN** a change makes `lsg-sw.js` 7 KB
