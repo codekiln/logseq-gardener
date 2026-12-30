@@ -25,4 +25,4 @@
 - [x] 5.1 On 4 processors, show that `parity:publish-bench --check` passes on a busy machine and fails with an injected delay
 - [x] 5.2 Show that `parity:build-bench --offline-only` passes after a random miss and fails with an injected delay
 - [x] 5.3 Run `lsp:typing` and `offline:browser-test`, and show `lsp:typing` failing both measurements under a budget it can't meet
-- [ ] 5.4 See the four CI jobs pass on the pull request
+- [x] 5.4 See the four CI jobs pass on the pull request
