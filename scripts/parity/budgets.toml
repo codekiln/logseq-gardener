@@ -426,15 +426,15 @@ search_engine_baseline_kb = 15.533
 search_engine_growth_kb = 10.8
 build_slowdown_pct = 10
 
-# Publication speed (publication-speed). parity:publish-bench --check compares the fastest warm
-# build of each corpus with the rows recorded in docs/parity/publication-speed.json for the same
-# corpus and runner. Rows on the same processor model allow slowdown_pct over the slowest of them:
-# repeated GitHub runs on one model spread by about 6%. Without such a row, the slowest row allows
-# unknown_cpu_slowdown_pct: GitHub's ubuntu-latest runners took 15.5 to 28.8 seconds for the
-# same encode garden build in October 2026, depending on the machine.
+# Publication speed (publication-speed). parity:publish-bench --check builds each corpus with this
+# lsg and with the release reference_lsg in alternating rounds on the same machine, and fails when
+# the median over the rounds of this build's time divided by the release's is over 1 +
+# slowdown_pct / 100. A fixed recorded time cannot set the limit: in December 2026 the warm
+# Gitpa-sized build of two pull requests a day apart took 5.18 s and 6.21 s on GitHub runners with
+# the same processor model (issue #1914). Move reference_lsg to a newer release only to accept a slowdown.
 [publication]
 slowdown_pct = 20
-unknown_cpu_slowdown_pct = 100
+reference_lsg = "0.0.237"
 # The encode garden build's peak resident memory. --check fails when a build peaks above the
 # budget for its system: Linux and macOS count resident memory differently. Reference-only pages
 # (publish-reference-only-pages) raised the peak from 2,196 to 2,372 MB on GitHub's runners and

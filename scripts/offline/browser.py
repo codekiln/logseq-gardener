@@ -40,6 +40,8 @@ from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
 
 REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO / 'scripts' / 'parity'))
+import speed  # noqa: E402
 BUDGETS = REPO / 'scripts' / 'parity' / 'budgets.toml'
 PAGES = {
     'Off___One.md': '- The first page. See [[Off/Two]], [[Off/Three]] and [[Off/Image]].\n',
@@ -611,25 +613,37 @@ def check_limits(browser, served, base, quota_base, results, limits):
     context.close()
 
 
-def check_speed(browser, base, results, rounds=15):
-    """nav_overhead_ms: online navigations with and without an active worker; memory_growth_mb."""
+def check_speed(browser, base, results, limit_ms, rounds=15):
+    """nav_overhead_ms: online navigations with and without an active worker, measured again before
+    a miss fails (scripts/parity/speed.py); memory_growth_mb."""
     url = f'{base}/a/Off/One/'
     plain, saved = browser.new_context(), browser.new_context()
     without, with_worker = plain.new_page(), saved.new_page()
     visit(with_worker, url)
     save(with_worker)
     timing = '''() => { const e = performance.getEntriesByType('navigation')[0]; return e.responseEnd - e.startTime; }'''
-    times = {'without': [], 'with': []}
     for _ in range(3):
         for page in (without, with_worker):
             visit(page, url)
-    for _ in range(rounds):
-        for key, page in (('without', without), ('with', with_worker)):
-            page.goto(url, wait_until='load')
-            times[key].append(page.evaluate(timing))
+
+    def navigate(page):
+        page.goto(url, wait_until='load')
+        return page.evaluate(timing)
+
+    def measure(_):
+        return speed.interleaved({'without': without, 'with': with_worker}, rounds, navigate)
+
+    def overhead(times):
+        # Rounded as results records it, so the budget check in main agrees with the judge.
+        return round(statistics.median(times['with']) - statistics.median(times['without']), 1)
+
+    def judge(times):
+        over = overhead(times)
+        return {'nav_overhead_ms': f'nav_overhead_ms {over:.1f} over {limit_ms}'} if over > limit_ms else {}
+    # Standard output holds only the JSON line of results.
+    times, _ = speed.confirm(measure, judge, log=lambda line: print(line, file=sys.stderr))
     assert with_worker.evaluate('navigator.serviceWorker.controller !== null')
-    overhead = statistics.median(times['with']) - statistics.median(times['without'])
-    results['nav_overhead_ms'] = round(overhead, 1)
+    results['nav_overhead_ms'] = overhead(times)
     results['nav_median_ms'] = {key: round(statistics.median(values), 1) for key, values in times.items()}
 
     def heap(page):
@@ -678,7 +692,7 @@ def main():
                 check_updates(browser, garden, served, base, results)
                 check_missing_script(browser, served, base, results)
                 check_limits(browser, served, base, quota_base, results, limits)
-                check_speed(browser, base, results)
+                check_speed(browser, base, results, limits['nav_overhead_ms'])
                 browser.close()
         finally:
             for running, _ in servers:
