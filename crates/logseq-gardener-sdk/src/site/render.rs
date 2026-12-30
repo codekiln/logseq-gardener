@@ -396,11 +396,6 @@ fn render_with_slots<'a>(
 ) -> (Rendered, Vec<Slot>) {
     let mut renderer = new_renderer(document, pages, targets, route, documents, mode, asset);
     renderer.media_source = Some(origin);
-    // A reference copy keeps the spans of the page it was copied from, which an advanced
-    // query reads its map from.
-    if document.source.is_empty() {
-        renderer.text_source = &origin.source;
-    }
     renderer.blocks(&document.parsed.blocks, 0);
     let slots = std::mem::take(&mut renderer.slots);
     // Linking dialogue timestamps inserts text, which would move the gaps after it. Only
@@ -765,7 +760,13 @@ impl Renderer<'_> {
                     span: Some(span),
                     ..
                 } if name.eq_ignore_ascii_case("query") && self.runs_queries() => {
-                    let text = self.text_source.get(span.0..span.1).unwrap_or_default();
+                    // A reference copy has no text of its own but keeps the source page's
+                    // byte spans, so read the query from the source page.
+                    let source = match self.media_source {
+                        Some(origin) if self.text_source.is_empty() => origin.source.as_str(),
+                        _ => self.text_source,
+                    };
+                    let text = source.get(span.0..span.1).unwrap_or_default();
                     let body = text
                         .split_once('\n')
                         .map_or("", |(_, rest)| rest)

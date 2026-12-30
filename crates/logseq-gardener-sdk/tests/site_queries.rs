@@ -333,6 +333,8 @@ fn a_query_in_a_linked_reference_renders_as_a_query_box() {
         "- see [[B]]\n\t- {{query (task TODO)}}\n\t- #+BEGIN_QUERY\n\t  {:title \"Open tasks\" :query (task TODO)}\n\t  #+END_QUERY\n- TODO write the report\n",
     );
     fixture.write("pages/B.md", "- b\n");
+    fixture.write("pages/C.md", "- c\n");
+    fixture.write("pages/D.md", "- mentions C\n\t- {{query (task TODO)}}\n");
     let report = publish_site_with_options(
         fixture.0.join("garden"),
         fixture.0.join("site"),
@@ -352,16 +354,20 @@ fn a_query_in_a_linked_reference_renders_as_a_query_box() {
         "{:?}",
         report.diagnostics
     );
-    let path = fixture.0.join(format!(
-        "site/_refs/{}-linked-1.html.gz",
-        Fixture::route("B")
-    ));
-    let mut linked = String::new();
-    std::io::Read::read_to_string(
-        &mut flate2::read::GzDecoder::new(fs::File::open(path).unwrap()),
-        &mut linked,
-    )
-    .unwrap();
+    let section = |title: &str, kind: &str| {
+        let path = fixture.0.join(format!(
+            "site/_refs/{}-{kind}-1.html.gz",
+            Fixture::route(title)
+        ));
+        let mut html = String::new();
+        std::io::Read::read_to_string(
+            &mut flate2::read::GzDecoder::new(fs::File::open(path).unwrap()),
+            &mut html,
+        )
+        .unwrap();
+        html
+    };
+    let linked = section("B", "linked");
     assert!(!linked.contains("{{query"), "{linked}");
     assert!(!linked.contains("BEGIN_QUERY"), "{linked}");
     assert_eq!(
@@ -380,5 +386,12 @@ fn a_query_in_a_linked_reference_renders_as_a_query_box() {
             .contains("<script defer src=\"lsg-queries.js\"></script>"),
         "{}",
         fixture.html("B")
+    );
+    // An unlinked reference copies the block the same way.
+    let unlinked = section("C", "unlinked");
+    assert!(!unlinked.contains("{{query"), "{unlinked}");
+    assert!(
+        unlinked.contains("class=\"custom-query\" data-lsg-query"),
+        "{unlinked}"
     );
 }
