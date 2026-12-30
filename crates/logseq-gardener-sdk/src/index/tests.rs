@@ -3940,3 +3940,96 @@ fn a_query_reads_block_times_and_millisecond_inputs() {
     // Logseq's `sort-by` puts a block with no time, whose key is nil, first.
     assert_eq!(lines(at(1)), ["- TODO Plain", "- TODO Old", "- TODO New"]);
 }
+
+/// Each block of a page's linked references as `page › breadcrumb`, its first line and its
+/// lines, and the count of blocks that name the page.
+fn linked(index: &GardenIndex, page: &str) -> (usize, Vec<(String, usize, Vec<String>)>) {
+    let found = index.linked_references(Path::new(page)).unwrap();
+    let blocks = found
+        .blocks
+        .into_iter()
+        .map(|block| {
+            let mut title = vec![block.page];
+            title.extend(block.breadcrumb);
+            (title.join(" › "), block.start, block.lines)
+        })
+        .collect();
+    (found.count, blocks)
+}
+
+#[test]
+fn linked_references_give_each_block_with_all_its_children_as_its_page_holds_them() {
+    let garden = Garden::new(&[
+        (
+            "pages/Apple.md",
+            "alias:: Malus\n\n- [[Apple]] on its own page\n",
+        ),
+        (
+            "pages/Orchard.md",
+            "- Trees\n\t- Plant [[Apple]]\n\t\t- in spring\n\t\t\tcollapsed:: true\n\t\t\t- water it\n- A [[Malus]] note\n\t- and [[Apple]] inside it\n- Unrelated\n",
+        ),
+        ("journals/2026_12_20.md", "- Ate an #Apple\n"),
+        ("journals/2026_12_28.md", "- Picked [[apple]]s\n"),
+        ("pages/Recipes.md", "tags:: Apple\n\n- Pie\n"),
+    ]);
+    let index = garden.load();
+    let s = |title: &str, start: usize, lines: &[&str]| {
+        (
+            title.to_owned(),
+            start,
+            lines
+                .iter()
+                .map(|line| (*line).to_owned())
+                .collect::<Vec<_>>(),
+        )
+    };
+    // Journals newest first, then the other pages; the page's own block is left out, the
+    // alias counts, and the block inside another block that names the page shows inside it.
+    let (count, blocks) = linked(&index, "pages/Apple.md");
+    assert_eq!(count, 6);
+    assert_eq!(
+        blocks,
+        vec![
+            s("Dec 28th, 2026", 0, &["- Picked [[apple]]s"]),
+            s("Dec 20th, 2026", 0, &["- Ate an #Apple"]),
+            s(
+                "Orchard",
+                5,
+                &["- A [[Malus]] note", "\t- and [[Apple]] inside it"]
+            ),
+            s(
+                "Orchard › Trees",
+                1,
+                &[
+                    "\t- Plant [[Apple]]",
+                    "\t\t- in spring",
+                    "\t\t\tcollapsed:: true",
+                    "\t\t\t- water it",
+                ]
+            ),
+            s("Recipes", 0, &["tags:: Apple"]),
+        ]
+    );
+    assert!(
+        index
+            .linked_references(Path::new("pages/Missing.md"))
+            .is_none()
+    );
+}
+
+#[test]
+fn a_journal_with_no_file_has_the_linked_references_of_its_date() {
+    let garden = Garden::new(&[("pages/Plan.md", "- Due [[Dec 24th, 2026]]\n")]);
+    let index = garden.load();
+    assert_eq!(
+        linked(&index, "journals/2026_12_24.md"),
+        (
+            1,
+            vec![(
+                "Plan".to_owned(),
+                0,
+                vec!["- Due [[Dec 24th, 2026]]".to_owned()]
+            )]
+        )
+    );
+}
