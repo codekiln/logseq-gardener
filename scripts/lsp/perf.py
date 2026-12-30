@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Measure `lsg lsp` on a garden: loading, response times, reindexing and renames.
+"""Measure `lsg lsp` on a garden: loading, memory, response times, reindexing and renames.
 
 The script starts the server on the garden and speaks JSON-RPC over its standard input and
 output. It reads the garden's files to choose samples and writes none of them: typed text
@@ -26,6 +26,9 @@ from collections import Counter
 TARGET_RESPONSE_P95 = 100.0
 TARGET_REINDEX = 50.0
 TARGET_LOAD = 5000.0
+
+# How long the server runs after it answers its first request before its memory is read.
+SETTLE_SECONDS = 2.0
 
 # Logseq's own keys, which the server refuses to rename.
 BUILT_IN_KEYS = {
@@ -138,6 +141,11 @@ class Server:
         answer = self.request(method, params)
         return (time.perf_counter() - started) * 1000, answer
 
+    def resident_mb(self):
+        """The process's resident memory in megabytes, as `ps` reports it."""
+        kilobytes = command_output(["ps", "-o", "rss=", "-p", str(self.process.pid)])
+        return int(kilobytes) / 1024 if kilobytes else None
+
     def stop(self):
         self.request("shutdown", None)
         self.notify("exit", None)
@@ -224,8 +232,9 @@ def position(place):
 
 
 def measure_loads(lsg, root_uri, loads):
-    """Start the server `loads` times and return the timings and the last server."""
-    reported, to_answer, status, server = [], [], None, None
+    """Start the server `loads` times and return the timings, the resident memory after
+    each load and the last server."""
+    reported, to_answer, resident, status, server = [], [], [], None, None
     for _ in range(loads):
         if server:
             server.stop()
@@ -235,7 +244,9 @@ def measure_loads(lsg, root_uri, loads):
         status = server.request("lsg/status", None)["result"]
         to_answer.append((time.perf_counter() - server.started) * 1000)
         reported.append(status["loadMilliseconds"])
-    return server, status, reported, to_answer
+        time.sleep(SETTLE_SECONDS)
+        resident.append(server.resident_mb())
+    return server, status, reported, to_answer, resident
 
 
 def measure_navigation(server, garden, places, samples, seed):
@@ -427,7 +438,7 @@ def met(value, target):
 
 def report(data):
     """The results as the outline of the docs page, without its first lines."""
-    load, completion = data["load"], data["completion_all"]
+    load, completion, memory = data["load"], data["completion_all"], data["memory"]
     definition = data["definition_all"]
     reindex_worst = max(row["p95"] for label, row in data["reindex"].items() if "alone" not in label)
     lines = [
@@ -446,6 +457,12 @@ def report(data):
         "\t\t  | --- | ---: | ---: | ---: |",
         f"\t\t  | Reading and indexing, as `lsg/status` reports `loadMilliseconds` | {len(load['reported'])} | {ms(statistics.median(load['reported']))} | {ms(max(load['reported']))} |",
         f"\t\t  | From starting the process to the answer to the first request after `initialize` | {len(load['to_answer'])} | {ms(statistics.median(load['to_answer']))} | {ms(max(load['to_answer']))} |",
+        "\t- ## Memory",
+        f"\t\t- The server's resident memory, as `ps` reports it. After loading is {SETTLE_SECONDS:.0f} s after the answer to the first request. After the requests is the last server, once it has answered the requests below.",
+        "\t\t- | Measurement | Starts | Median (MB) | Largest (MB) |",
+        "\t\t  | --- | ---: | ---: | ---: |",
+        f"\t\t  | After loading | {len(memory['after_load'])} | {ms(statistics.median(memory['after_load']))} | {ms(max(memory['after_load']))} |",
+        f"\t\t  | After the requests | 1 | {ms(memory['after_requests'])} | {ms(memory['after_requests'])} |",
         "\t- ## Completion",
         "\t\t- | Typed | Requests | Median (ms) | 95th percentile (ms) | Slowest (ms) | Items per answer |",
         "\t\t  | --- | ---: | ---: | ---: | ---: | --- |",
@@ -542,7 +559,7 @@ def main():
     places, links, link_place, keys, key_place, sizes = scan(garden, files)
     root_uri = file_uri(garden)
     print(f"Measuring {lsg} on {garden}", file=sys.stderr)
-    server, status, reported, to_answer = measure_loads(lsg, root_uri, args.loads)
+    server, status, reported, to_answer, resident = measure_loads(lsg, root_uri, args.loads)
     # A buffer only; the file is never written.
     unsaved = file_uri(garden, "pages/lsg-perf-unsaved.md")
     completion, completion_all, version = measure_completion(server, unsaved, args.repeats)
@@ -552,6 +569,7 @@ def main():
     renames = measure_renames(
         server, garden, files, links, link_place, keys, key_place, args.rename_repeats
     )
+    resident_after = server.resident_mb()
     server.stop()
 
     definition_times = [
@@ -583,6 +601,7 @@ def main():
         },
         "status": status,
         "load": {"reported": reported, "to_answer": to_answer},
+        "memory": {"after_load": resident, "after_requests": resident_after},
         "completion": completion,
         "completion_all": completion_all,
         "navigation": navigation,

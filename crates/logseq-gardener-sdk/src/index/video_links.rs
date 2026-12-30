@@ -49,7 +49,7 @@ impl GardenIndex {
     }
 
     fn media(&self, document: &IndexedDocument, shown: &mut Vec<Shown>) -> PageMedia {
-        PageMedia::with_embeds(&document.document.parsed.blocks, &mut |argument| {
+        PageMedia::with_embeds(&document.parse().blocks, &mut |argument| {
             self.embedded_video(argument, shown)
         })
     }

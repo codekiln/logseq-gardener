@@ -141,6 +141,39 @@ fn loads_pages_and_journals_and_skips_hidden_paths() {
 }
 
 #[test]
+fn keeps_the_outline_of_a_parse_without_its_inline_content() {
+    use crate::ast::Block;
+    let garden = Garden::new(&[(
+        "pages/Notes.md",
+        "tags:: fruit\n\n- TODO See [[Apple]] and {{cards [[Fruit]]}}\n  - A list:\n    * an [[item]]\n",
+    )]);
+    let index = garden.load();
+    let document = index.document(path("pages/Notes.md")).unwrap();
+    let kept = &document.document.parsed;
+    assert!(
+        matches!(kept.blocks.first(), Some(Block::Properties { props, .. }) if props.len() == 1)
+    );
+    let bullets: Vec<_> = kept
+        .blocks
+        .iter()
+        .filter_map(|block| match block {
+            Block::Bullet { marker, inline, .. } => Some((marker.clone(), inline.len())),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(bullets, [(Some("TODO".to_owned()), 0), (None, 0)]);
+    let whole = document.parse();
+    assert_eq!(whole.blocks.len(), kept.blocks.len());
+    assert!(
+        whole
+            .blocks
+            .iter()
+            .any(|block| matches!(block, Block::Bullet { inline, .. } if !inline.is_empty()))
+    );
+    assert_eq!(document.deck_arguments, ["[[Fruit]]"]);
+}
+
+#[test]
 fn finds_the_occurrence_at_an_offset() {
     let garden = sample();
     let index = garden.load();

@@ -188,6 +188,12 @@ pub struct IndexedDocument {
     /// Path relative to the garden root, kind, source text and parse. The parse keeps every
     /// `id::` the source writes; [`GardenIndex::block`] says which block Logseq gives an id
     /// that several blocks write.
+    ///
+    /// The parse keeps each block with its kind, span, level, task marker, priority and
+    /// properties, and leaves out inline content: the text, links and formatting inside a
+    /// block, list item or table cell. Inline content takes most of a parse's memory, and
+    /// the occurrences and the other fields here hold what the index reads from it. Call
+    /// [`IndexedDocument::parse`] for the whole parse.
     pub document: GardenDocument,
     /// Line starts of the source.
     pub lines: LineIndex,
@@ -240,6 +246,8 @@ pub struct IndexedDocument {
     pub planning_dates: Vec<(SourceRange, JournalDate)>,
     /// Whether the page holds no text, which changes how an alias of its title resolves.
     empty: bool,
+    /// The argument of every `{{cards}}` macro, in source order.
+    deck_arguments: Vec<String>,
 }
 
 impl IndexedDocument {
@@ -251,6 +259,23 @@ impl IndexedDocument {
     /// The source text.
     pub fn source(&self) -> &str {
         &self.document.source
+    }
+
+    /// The whole parse of the source, inline content included, which
+    /// [`IndexedDocument::document`] leaves out. It parses the source again.
+    pub fn parse(&self) -> crate::ast::Projection {
+        parse_document(&self.document.source)
+    }
+
+    /// The document with its whole parse, for code that reads inline content.
+    fn with_whole_parse(&self) -> GardenDocument {
+        GardenDocument {
+            relative_path: self.document.relative_path.clone(),
+            kind: self.document.kind,
+            source: self.document.source.clone(),
+            parsed: self.parse(),
+            title_spellings: self.document.title_spellings.clone(),
+        }
     }
 
     /// Whether the parser read a macro, such as `{{query …}}`, that opens at `start`. A
@@ -404,6 +429,37 @@ pub struct GardenIndex {
     /// The documents that write each property key, in the form Logseq stores it.
     property_writers: BTreeMap<String, BTreeSet<PathBuf>>,
     property_values: BTreeMap<String, BTreeMap<String, usize>>,
+}
+
+/// Take the inline content out of parsed blocks, keeping each block and its properties.
+/// See [`IndexedDocument::document`].
+fn drop_inline_content(blocks: &mut Vec<crate::ast::Block>) {
+    use crate::ast::Block;
+    fn drop_from_items(items: &mut [crate::ast::ListItem]) {
+        for item in items {
+            item.name = Vec::new();
+            drop_inline_content(&mut item.content);
+            drop_from_items(&mut item.items);
+        }
+    }
+    for block in blocks.iter_mut() {
+        match block {
+            Block::Paragraph { inline, .. }
+            | Block::Heading { inline, .. }
+            | Block::Bullet { inline, .. }
+            | Block::FootnoteDef { inline, .. } => *inline = Vec::new(),
+            Block::Table { header, rows, .. } => {
+                *header = None;
+                *rows = Vec::new();
+            }
+            Block::List { items, .. } => drop_from_items(items),
+            Block::Quote { children, .. } | Block::Custom { children, .. } => {
+                drop_inline_content(children)
+            }
+            _ => {}
+        }
+    }
+    blocks.shrink_to_fit();
 }
 
 fn slashes(path: &Path) -> String {
@@ -897,6 +953,9 @@ impl GardenIndex {
                 Some((key.clone(), spelling))
             })
             .collect();
+        let deck_arguments = crate::cards::deck_arguments([&document]);
+        let mut document = document;
+        drop_inline_content(&mut document.parsed.blocks);
         IndexedDocument {
             page_spellings,
             kept_spellings,
@@ -904,6 +963,7 @@ impl GardenIndex {
             lines: LineIndex::new(&document.source),
             planning_dates: planning_dates::dated_planning_dates(&document.source),
             empty: is_empty_page(&document),
+            deck_arguments,
             title,
             journal,
             aliases,
