@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.241](https://github.com/codekiln/logseq-gardener/compare/v0.0.240...v0.0.241) - 2026-12-30
+
+### Added
+
+- *(ci)* check a pull request's new page names with a reusable action (#1946)
+
+### Performance
+
+- *(lsp)* keep each document's parse without its inline content (#1419) (#1938)
+
 ## [0.0.240](https://github.com/codekiln/logseq-gardener/compare/v0.0.239...v0.0.240) - 2026-12-30
 
 - Added `<localleader>V` and `:Lsg live` to open a live web view of the current page that redraws as you type in Neovim and sends edits from the browser back to the buffer (#1925)
