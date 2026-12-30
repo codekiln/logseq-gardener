@@ -116,6 +116,26 @@ fn a_link_to_a_page_without_a_file_offers_to_create_it() {
 }
 
 #[test]
+fn a_page_open_with_its_empty_bullet_offers_no_create_action() {
+    // The Neovim plugin opens a page with no file holding one unsaved `-`. An action that
+    // wrote `-` into that buffer would leave `--`, so the open buffer counts as the page's
+    // file until it closes.
+    let garden = Garden::copy();
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(RECIPES);
+    let text = garden.read(RECIPES);
+    let quince = garden.uri(QUINCE);
+    client.open(&quince, "-");
+    assert!(actions_at(&mut client, &uri, &text, "[[Fruit/Quince]]", 4).is_empty());
+    client.close(&quince);
+    assert_eq!(
+        titles(&actions_at(&mut client, &uri, &text, "[[Fruit/Quince]]", 4)),
+        ["Create the page Fruit/Quince"]
+    );
+    assert_eq!(client.shutdown().code(), Some(0));
+}
+
+#[test]
 fn a_range_offers_each_page_without_a_file_once() {
     let garden = Garden::copy();
     let mut client = Client::start(&garden, Options::default());
