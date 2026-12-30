@@ -15,7 +15,8 @@
 //! Logseq lists them on today's journal. `lsg.nowAndNext` answers with the results of the
 //! default queries that Logseq shows below today's journal, NOW and NEXT in a new graph.
 //! `lsg.recentJournals` answers with the journals of Logseq's Journals view, newest first,
-//! each with its text and its linked references.
+//! each with its text and its linked references. `lsg.linkedReferences` answers with the
+//! blocks that name a page, each with its children as its page holds them, for editing.
 //! `lsg.blockReferences` answers with every reference and embed of a block, as its code lens
 //! counts them. `lsg.namespacePages` answers with the pages under a page, as its code lens
 //! counts them, and `lsg.namespace` with a page's parent and the pages one level under it.
@@ -82,6 +83,7 @@ pub(crate) const UNLINKED_REFERENCES: &str = "lsg.unlinkedReferences";
 pub(crate) const SCHEDULED_DEADLINES: &str = "lsg.scheduledDeadlines";
 pub(crate) const NOW_AND_NEXT: &str = "lsg.nowAndNext";
 pub(crate) const RECENT_JOURNALS: &str = "lsg.recentJournals";
+pub(crate) const LINKED_REFERENCES: &str = "lsg.linkedReferences";
 pub(crate) const NAMESPACE_PAGES: &str = "lsg.namespacePages";
 pub(crate) const BLOCK_REFERENCES: &str = "lsg.blockReferences";
 pub(crate) const NAMESPACE: &str = "lsg.namespace";
@@ -117,6 +119,7 @@ pub(crate) fn options() -> ExecuteCommandOptions {
             SCHEDULED_DEADLINES.to_owned(),
             NOW_AND_NEXT.to_owned(),
             RECENT_JOURNALS.to_owned(),
+            LINKED_REFERENCES.to_owned(),
             NAMESPACE_PAGES.to_owned(),
             BLOCK_REFERENCES.to_owned(),
             NAMESPACE.to_owned(),
@@ -219,6 +222,7 @@ pub(crate) fn execute_command(
         SCHEDULED_DEADLINES => scheduled_deadlines(server, params.arguments),
         NOW_AND_NEXT => now_and_next(server, params.arguments),
         RECENT_JOURNALS => recent_journals(server, params.arguments),
+        LINKED_REFERENCES => linked_references(server, params.arguments),
         NAMESPACE_PAGES => namespace_pages(server, params.arguments),
         BLOCK_REFERENCES => block_references(server, params.arguments),
         NAMESPACE => namespace(server, params.arguments),
@@ -789,6 +793,45 @@ fn unlinked_references(server: &mut Server, arguments: Vec<Value>) -> Answer<Opt
         .filter_map(|reference| location(server, &reference.path, reference.range))
         .collect();
     Ok(Some(json!(locations)))
+}
+
+/// The linked references of the page whose URI is the argument, for an editor to show and
+/// write back: the page's `title`, the `count` of blocks that name it, and its `blocks`, each
+/// with its file's `uri`, its `page` title, the `breadcrumb` of its nearest ancestors, its
+/// first line counted from 0 (`start`) and its `lines` with its children's, as the page holds
+/// them. A URI outside the garden answers with no blocks.
+fn linked_references(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>> {
+    let Some(Value::String(uri)) = arguments.first() else {
+        return Err(invalid(format!(
+            "{LINKED_REFERENCES} takes the URI of a page as its argument"
+        )));
+    };
+    let found = server
+        .session
+        .paths
+        .relative_uri(uri)
+        .and_then(|path| server.shared.index.linked_references(&path));
+    let Some(found) = found else {
+        return Ok(Some(json!({"title": "", "count": 0, "blocks": []})));
+    };
+    let blocks: Vec<Value> = found
+        .blocks
+        .into_iter()
+        .map(|block| {
+            json!({
+                "uri": server.session.paths.uri(&block.path),
+                "page": block.page,
+                "breadcrumb": block.breadcrumb,
+                "start": block.start,
+                "lines": block.lines,
+            })
+        })
+        .collect();
+    Ok(Some(json!({
+        "title": found.title,
+        "count": found.count,
+        "blocks": blocks,
+    })))
 }
 
 /// Every block reference and block embed of the block id given as the argument, in path and

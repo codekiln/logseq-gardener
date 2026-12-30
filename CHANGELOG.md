@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.266](https://github.com/codekiln/logseq-gardener/compare/v0.0.265...v0.0.266) - 2026-12-30
+
+- Added `\L` and `:Lsg linked` to open a page's linked references in a split below it, each block with its children, and save your edits to each page with `:w` (#2090)
+
+## [0.0.265](https://github.com/codekiln/logseq-gardener/compare/v0.0.264...v0.0.265) - 2026-12-30
+
+- Fixed `lsg publish` titling a page with a file differently from the Logseq app, when a later file in the same batch of the app's first load writes its name in another letter case (#2079)
+- Fixed `lsg publish` spelling an alias name that has no page of its own differently from the Logseq app (#2079)
+
 ## [0.0.264](https://github.com/codekiln/logseq-gardener/compare/v0.0.263...v0.0.264) - 2026-12-30
 
 - Fixed `[[` completion, the `{{namespace}}` hover and advanced queries spelling a page that no file holds differently from the Logseq app, when files in one batch of the app's first load write it in several letter cases (#2063)

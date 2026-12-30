@@ -45,7 +45,7 @@ see-also:: [[lsg/How-To/Publish-Selected-Namespaces]], [[lsg/Ref/Selection-and-V
 				  ```
 			- You will see the report in `result.json`: the counts of published `pages` and `assets`, the `withheld_pages`, the `diagnostic_count`, and `index_path`, the site's front page.
 			- `report.txt` lists the diagnostics, one per line. Most name a page reference or tag whose page lies outside the selection. One says that page dates come from a shallow clone, since the clone holds a single commit.
-			- Notice how the selection works. `--include` and `--exclude` take a page title, and a title selects its descendants, the pages whose titles continue after a `/`. An exclusion wins over an inclusion, and matching is case-sensitive.
+			- Notice how the selection works. `--include` and `--exclude` take a page title, and a title selects its descendants, the pages whose titles continue after a `/`. An exclusion wins over an inclusion, and matching ignores letter case, as Logseq's namespace tree does.
 			- `lsg publish` writes into a folder that does not exist yet. To publish again, delete `site` or pass another `--output` folder.
 		- ### 4. Serve the site
 			- Serve the `site` folder to your own computer:

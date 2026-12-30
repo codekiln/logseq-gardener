@@ -58,6 +58,7 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Tutorial/Neovim/L
 		  | Sort a query's table by a column | [`\qs`]([[lsg/Keymap/Backslash-qs]]), query sort | Click the column's title |
 		  | Show or hide a column of a query's table | [`\qp`]([[lsg/Keymap/Backslash-qp]]), query properties | The query's settings |
 		  | Show file paths, or page names again, in the rows of pickers and the quickfix list | [`<Space>uR`]([[lsg/Keymap/Space-u-Shift-r]]), R for rows | Page names in Linked References |
+		  | Read and edit this page's linked references, each block with its children | [`\L`]([[lsg/Keymap/Backslash-Shift-l]]), L for linked; `:w` saves each block to its page | Linked References below the page |
 		  | List this page's unlinked references | [`\u`]([[lsg/Keymap/Backslash-u]]), then [`]q`]([[lsg/Keymap/RightBracket-q]]) and [`[q`]([[lsg/Keymap/LeftBracket-q]]) | Unlinked references |
 		  | Split the window, to open another page beside this one | `Ctrl-w v`, v for vertical | Right sidebar |
 		  | Close the split the cursor is in, or every split but this one | `Ctrl-w c`, c for close, or `Ctrl-w o`, o for only | Close a sidebar panel |

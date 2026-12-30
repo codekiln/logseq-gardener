@@ -241,13 +241,13 @@ fn an_alias_written_twice_takes_its_last_spelling() {
 }
 
 #[test]
-fn an_alias_takes_the_spelling_of_the_first_file_that_refers_to_it() {
+fn an_alias_takes_the_spelling_of_the_last_file_in_its_batch_that_refers_to_it() {
     // `Run` lists `Runtime` as an alias. `Notes` refers to `[[runtime]]` and `Other` to
-    // `[[RUNTIME]]`; Logseq reads `Notes` first, so the alias name is spelled `runtime`. `Gear`
-    // lists `Gadget` and refers to `[[gadget]]` and then `[[GADGET]]`; within a file the last
-    // block wins, so it is spelled `GADGET`. `Tool` lists `Widget`, and `Meet`, read before it,
-    // has the property `widget::`, which refers to the page in lower case. `.mise/tasks/parser/logseq-parser/check.py`
-    // agrees on this garden (issue #515).
+    // `[[RUNTIME]]`; the Logseq app saves all three in one batch of its first load and reads
+    // `Run` last, so the alias name is spelled `Runtime`. `Gear` lists `Gadget` and refers to
+    // `[[gadget]]` and then `[[GADGET]]`; within a file the last block wins, so it is spelled
+    // `GADGET`. `Tool` lists `Widget`, read after `Meet`, whose property `widget::` refers to
+    // the page in lower case. `mise run parity:menu` showed these spellings (issue #2062).
     let root = fixtures().with_file_name("alias-spelling-reference");
     let derived = derive(&root, FilenameFormat::TripleLowbar);
     assert_eq!(
@@ -260,12 +260,12 @@ fn an_alias_takes_the_spelling_of_the_first_file_that_refers_to_it() {
             },
             AliasName {
                 name: "runtime".into(),
-                title: "runtime".into(),
+                title: "Runtime".into(),
                 files: vec!["pages/Run.md".into()],
             },
             AliasName {
                 name: "widget".into(),
-                title: "widget".into(),
+                title: "Widget".into(),
                 files: vec!["pages/Tool.md".into()],
             },
         ]
