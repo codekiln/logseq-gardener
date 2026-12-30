@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.255](https://github.com/codekiln/logseq-gardener/compare/v0.0.254...v0.0.255) - 2026-12-30
+
+### Added
+
+- *(preview)* share one lsg preview server per garden between editors (#1331) (#1982)
+
 ## [0.0.254](https://github.com/codekiln/logseq-gardener/compare/v0.0.253...v0.0.254) - 2026-12-30
 
 - Fixed `lsg publish` showing `{{query}}` and `#+BEGIN_QUERY` as literal text, with a warning, when the query's block appears in a page's linked or unlinked references (#2017)
