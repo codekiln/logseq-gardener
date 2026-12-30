@@ -104,6 +104,23 @@ fn resolve(names: &PageNameIndex<String>, name: &str) -> Option<String> {
     names.link(name).target().cloned()
 }
 
+/// The blocks of `route` that refer to another page, and their ancestors: the anchors that
+/// linked references elsewhere open.
+fn source_anchors(index: &ReferenceIndex<String>, route: &str) -> BTreeSet<usize> {
+    let route = route.to_owned();
+    let mut anchors = BTreeSet::new();
+    for id in index.blocks_of(&route) {
+        if !index.block(id).refs.iter().any(|page| page != &route) {
+            continue;
+        }
+        anchors.extend(index.block(id).anchor);
+        for ancestor in index.ancestors(id) {
+            anchors.extend(index.block(ancestor).anchor);
+        }
+    }
+    anchors
+}
+
 impl<'a> References<'a> {
     /// The page a written name or alias names: a selected page, else a generated
     /// namespace page; `None` when the name is missing or ambiguous.
@@ -209,18 +226,32 @@ impl<'a> References<'a> {
 
     /// Source anchors a page keeps so that linked references can open its blocks.
     pub fn source_anchors(&self, route: &str) -> BTreeSet<usize> {
-        let route = route.to_owned();
-        let mut anchors = BTreeSet::new();
-        for id in self.index.blocks_of(&route) {
-            if !self.index.block(id).refs.iter().any(|page| page != &route) {
-                continue;
-            }
-            anchors.extend(self.index.block(id).anchor);
-            for ancestor in self.index.ancestors(id) {
-                anchors.extend(self.index.block(ancestor).anchor);
-            }
-        }
-        anchors
+        source_anchors(&self.index, route)
+    }
+
+    /// The source anchors [`Self::source_anchors`] would give `route` if its document were
+    /// `document`, which has the property targets `property_targets` when the garden shows
+    /// page properties. Only the document's own references decide them, so the rest of the
+    /// index is not read.
+    pub fn document_source_anchors(
+        names: &PageNameIndex<String>,
+        route: &str,
+        document: &GardenDocument,
+        property_targets: Option<&BTreeSet<String>>,
+        settings: &crate::garden_settings::GardenSettings,
+    ) -> BTreeSet<usize> {
+        let contribution = Contribution::from_document_with_property_keys(
+            route.to_owned(),
+            document,
+            &|name: &str| resolve(names, name),
+            property_targets,
+            &[],
+            &|key: &str| settings.property_key_page(key),
+        );
+        source_anchors(
+            &ReferenceIndex::build(std::iter::empty(), vec![contribution]),
+            route,
+        )
     }
 
     /// Each selected page's source, by route.
@@ -257,6 +288,16 @@ impl<'a> References<'a> {
     fn linked_blocks(&self, target: &String) -> Vec<BlockId> {
         let aliases = self.alias_pages.get(target).map_or(&[][..], Vec::as_slice);
         self.index.linked_with_aliases(target, aliases)
+    }
+
+    /// The pages whose blocks a page's Linked References and Unlinked References list.
+    pub fn listed_pages(&self, route: &str) -> BTreeSet<String> {
+        let target = route.to_owned();
+        self.linked_blocks(&target)
+            .iter()
+            .chain(self.index.unlinked(&target))
+            .map(|&id| self.index.page(id).clone())
+            .collect()
     }
 
     fn title<'t>(&'t self, route: &'t str) -> &'t str {

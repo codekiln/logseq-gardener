@@ -9,12 +9,14 @@
 //! A block command such as `<query` writes its block as a snippet with the cursor inside,
 //! when the client takes snippets. A `/` command that changes the block, such as `/TODO`,
 //! removes the typed command and edits the block's first line with `additionalTextEdits`.
+//! A block's item carries every line of the block as its documentation. Inside `{{query (`,
+//! a filter name's item carries an example as its detail and its meaning as documentation.
 
 use logseq_gardener_sdk::index::{Candidate, CandidateKind, LineIndex, completion_context_with};
 use lsp_types::{
     CompletionItem, CompletionItemKind, CompletionItemLabelDetails, CompletionList,
-    CompletionOptions, CompletionParams, CompletionTextEdit, InsertTextFormat, InsertTextMode,
-    Range, TextEdit,
+    CompletionOptions, CompletionParams, CompletionTextEdit, Documentation, InsertTextFormat,
+    InsertTextMode, MarkupContent, MarkupKind, Range, TextEdit,
 };
 
 use crate::clock;
@@ -164,6 +166,13 @@ fn item(
                 .find(|line| !line.is_empty())
                 .map(str::to_owned)
         }
+        // A query filter's example, such as `(task TODO DOING)`, the first line of its
+        // documentation.
+        (CandidateKind::QueryFilter, ..) => candidate
+            .block_text
+            .as_deref()
+            .and_then(|text| text.lines().next())
+            .map(|line| line.trim_matches('`').to_owned()),
         _ if candidate.day.is_some() => candidate.day.map(|day| day.word().to_owned()),
         (CandidateKind::Alias, Some(page), _) => Some(format!("alias of {page}")),
         (_, Some(page), _) => Some(page.clone()),
@@ -178,6 +187,15 @@ fn item(
         _ => None,
     };
     let (new_text, format) = inserted(&candidate, snippets);
+    // A block's every line, which a client shows beside the menu, as LazyVim's blink.cmp
+    // does for the selected item, so two blocks whose labels look the same can be told
+    // apart, and words matched past the first line can be seen.
+    let documentation = candidate.block_text.map(|text| {
+        Documentation::MarkupContent(MarkupContent {
+            kind: MarkupKind::Markdown,
+            value: text,
+        })
+    });
     CompletionItem {
         label: candidate.label,
         kind: Some(match candidate.kind {
@@ -191,7 +209,8 @@ fn item(
             CandidateKind::Alias => CompletionItemKind::REFERENCE,
             CandidateKind::Block => CompletionItemKind::TEXT,
             CandidateKind::PropertyKey => CompletionItemKind::PROPERTY,
-            CandidateKind::PropertyValue => CompletionItemKind::VALUE,
+            CandidateKind::PropertyValue | CandidateKind::QueryValue => CompletionItemKind::VALUE,
+            CandidateKind::QueryFilter => CompletionItemKind::KEYWORD,
             CandidateKind::BlockCommand | CandidateKind::SlashCommand => {
                 CompletionItemKind::SNIPPET
             }
@@ -201,6 +220,7 @@ fn item(
             description: Some(page),
         }),
         detail,
+        documentation,
         filter_text: Some(typed.to_owned()),
         // The rank in digits of equal length, so a client that sorts by this text keeps the
         // server's order.

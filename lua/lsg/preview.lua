@@ -13,7 +13,8 @@ M.servers = {}
 ---@return string[]
 function M.command(root)
   local cmd = require("lsg").config.cmd
-  local base = { "lsg" }
+  -- While the plugin downloads its `lsg`, `cmd` is unset: run the `lsg` the server would fall back to.
+  local base = { require("lsg.release").state.path or "lsg" }
   if type(cmd) == "table" and cmd[#cmd] == "lsp" then
     base = vim.list_slice(cmd, 1, #cmd - 1)
   end

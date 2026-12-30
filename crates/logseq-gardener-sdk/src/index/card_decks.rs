@@ -3,10 +3,12 @@
 //! are the SDK's ([`crate::cards`]), evaluated over the same query index as `{{query}}`.
 
 use std::collections::BTreeMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
+use super::block_tree;
 use super::completion::{block_text, is_property_line};
 use super::queries::{QueryFailure, QueryIndex, page_of};
+use super::task_markers::block_at;
 use super::{GardenIndex, PageId};
 use crate::card_schedule::SrsSettings;
 use crate::cards::{self, Card, Schedule};
@@ -14,6 +16,15 @@ use crate::garden::GardenDocument;
 use crate::journals::JournalDate;
 use crate::query::QueryGraph;
 use crate::references::ReferenceIndex;
+
+/// A `{{cards}}` block: its deck query, where its bullet starts and its first line without
+/// the dash.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DeckBlock {
+    pub query: String,
+    pub block_start: usize,
+    pub first_line: String,
+}
 
 /// `All`, the deck of every card, as Logseq's `Switch to` menu names it.
 pub const ALL_CARDS: &str = "All";
@@ -110,12 +121,53 @@ impl GardenIndex {
         })
     }
 
+    /// The deck of the `{{cards}}` block at `offset` in the page `path`: the query of the
+    /// first `{{cards}}` macro in the own lines of the deepest block there, written as
+    /// [`Self::card_decks`] writes it, or [`ALL_CARDS`] for a macro with no query. `None` when
+    /// the page is not in the garden, the offset is in no block, or the block has no
+    /// `{{cards}}` macro of its own. Logseq opens a deck's review from a click on its
+    /// `{{cards}}` block
+    /// ([`srs.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/extensions/srs.cljs#L697-L700)).
+    pub fn deck_at(&self, path: &Path, offset: usize) -> Option<String> {
+        self.deck_block_at(path, offset).map(|deck| deck.query)
+    }
+
+    /// The `{{cards}}` block at `offset` in the page `path`, as [`Self::deck_at`] finds it,
+    /// with where its bullet starts and its first line, the address a review summary is
+    /// written under.
+    pub fn deck_block_at(&self, path: &Path, offset: usize) -> Option<DeckBlock> {
+        let source = self.documents.get(path)?.source();
+        let tree = block_tree(source);
+        let block = block_at(&tree.blocks, offset)?;
+        let own_end = block
+            .children
+            .first()
+            .map_or(block.range.end, |child| child.range.start)
+            .min(source.len());
+        let argument = cards::deck_arguments_in(&source[block.range.start..own_end])
+            .into_iter()
+            .next()?;
+        let argument = argument.trim();
+        Some(DeckBlock {
+            query: if argument.is_empty() {
+                ALL_CARDS.to_owned()
+            } else {
+                argument.to_owned()
+            },
+            block_start: block.range.start,
+            first_line: block_text(source, block.range.start),
+        })
+    }
+
     /// The due cards of the deck `query`, or of every card for [`ALL_CARDS`] or an empty
-    /// query, in Logseq's due order at `now` (Unix seconds).
+    /// query, in Logseq's due order at `now` (Unix seconds). With `every`, the deck's every
+    /// card, due or not, in the deck's index order, as Logseq's preview mode reviews them
+    /// ([`srs.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/extensions/srs.cljs#L613)).
     pub fn deck_review(
         &self,
         queries: &mut QueryIndex,
         query: &str,
+        every: bool,
         today: JournalDate,
         now: i64,
     ) -> Result<DeckReview, QueryFailure> {
@@ -140,8 +192,8 @@ impl GardenIndex {
                 .filter(|&&position| !found[position].schedule.is_due(now))
                 .filter_map(|&position| found[position].schedule.next.clone())
                 .min();
-            let cards = deck
-                .due
+            let chosen = if every { &deck.cards } else { &deck.due };
+            let cards = chosen
                 .iter()
                 .filter_map(|&position| {
                     let card = &found[position];
@@ -272,7 +324,13 @@ fn strip_card_tag(text: &str) -> String {
     let mut rest = text;
     'scan: while !rest.is_empty() {
         for tag in ["#[[card]]", "[[card]]", "#card"] {
-            if rest.len() >= tag.len() && rest[..tag.len()].eq_ignore_ascii_case(tag) {
+            // Compare bytes: a tag is ASCII, so a match ends on a character boundary, while
+            // slicing the text at the tag's length can fall inside a character such as `—`.
+            if rest
+                .as_bytes()
+                .get(..tag.len())
+                .is_some_and(|start| start.eq_ignore_ascii_case(tag.as_bytes()))
+            {
                 let after = &rest[tag.len()..];
                 let ends = tag.ends_with("]]")
                     || after
@@ -315,5 +373,71 @@ mod tests {
         assert_eq!(strip_card_tag("[[card]] Q"), "Q");
         assert_eq!(strip_card_tag("Q #[[card]] again"), "Q again");
         assert_eq!(strip_card_tag("Q #cards"), "Q #cards");
+        assert_eq!(strip_card_tag("A — B #card"), "A — B");
+    }
+
+    #[test]
+    fn finds_the_deck_of_the_block_at_an_offset() {
+        let mut index = GardenIndex::empty(Path::new("garden"));
+        let source = "- Review {{cards [[vim]]}}
+- {{cards}}
+- Decks
+	- {{cards (and [[vim]] [[folds]])}}
+- Plain
+";
+        assert!(index.set_buffer("pages/Decks.md".as_ref(), source.to_owned()));
+        let path = Path::new("pages/Decks.md");
+        let at = |text: &str| source.find(text).unwrap();
+        assert_eq!(
+            index.deck_at(path, at("Review")).as_deref(),
+            Some("[[vim]]")
+        );
+        assert_eq!(
+            index.deck_at(path, at("- {{cards}}")).as_deref(),
+            Some(ALL_CARDS)
+        );
+        assert_eq!(
+            index.deck_at(path, at("(and")).as_deref(),
+            Some("(and [[vim]] [[folds]])")
+        );
+        // A deck in a child block is not its parent's.
+        assert_eq!(
+            index.deck_block_at(path, at("Review")),
+            Some(DeckBlock {
+                query: "[[vim]]".to_owned(),
+                block_start: 0,
+                first_line: "Review {{cards [[vim]]}}".to_owned(),
+            })
+        );
+        assert_eq!(index.deck_at(path, at("Decks")), None);
+        assert_eq!(index.deck_at(path, at("Plain")), None);
+        assert_eq!(index.deck_at(Path::new("pages/None.md"), 0), None);
+    }
+
+    #[test]
+    fn every_card_includes_cards_not_due() {
+        let mut index = GardenIndex::empty(Path::new("garden"));
+        let source = "- New #card
+- Later #card
+  card-repeats:: 1
+  card-next-schedule:: 2099-01-01T00:00:00.000Z
+";
+        assert!(index.set_buffer("pages/Deck.md".as_ref(), source.to_owned()));
+        let mut queries = QueryIndex::default();
+        let today = JournalDate::new(2026, 12, 29).unwrap();
+        let now = 1_798_502_400;
+        let fronts = |review: DeckReview| -> Vec<String> {
+            review.cards.into_iter().map(|card| card.front).collect()
+        };
+        let due = index
+            .deck_review(&mut queries, ALL_CARDS, false, today, now)
+            .unwrap();
+        assert_eq!(due.total, 2);
+        assert_eq!(fronts(due), ["New"]);
+        let every = index
+            .deck_review(&mut queries, ALL_CARDS, true, today, now)
+            .unwrap();
+        assert_eq!(every.total, 2);
+        assert_eq!(fronts(every), ["New", "Later"]);
     }
 }

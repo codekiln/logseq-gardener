@@ -94,7 +94,8 @@ impl GitDates {
                 );
             }
         };
-        let dates = Self::parse(&String::from_utf8_lossy(&output.stdout), &prefix);
+        let folders = crate::note_folders::NoteFolders::read(root).0;
+        let dates = Self::parse(&String::from_utf8_lossy(&output.stdout), &prefix, &folders);
         let diagnostic = shallow.then(|| {
             "Page dates come from a shallow clone and reflect only the history it holds".to_owned()
         });
@@ -102,15 +103,15 @@ impl GitDates {
     }
 
     /// Parse `git log --topo-order --format=%ct --name-status -z --find-renames` output and
-    /// keep the files under `prefix` + `pages/` and `prefix` + `journals/`, by their path
-    /// below `prefix`.
+    /// keep the files under `prefix` + the pages folder and `prefix` + the journals folder,
+    /// by their path below `prefix`.
     ///
     /// Commits come newest first, so a rename is read before the older commits of the file
     /// it renamed. Each file's dates are filed under its current path: in the commits older
     /// than a rename, the old path stands for the renamed file, and the history of the path
     /// the file was renamed to ends there. The renames of one commit apply together, once
     /// its other changes have been read.
-    fn parse(log: &str, prefix: &str) -> Self {
+    fn parse(log: &str, prefix: &str, folders: &crate::note_folders::NoteFolders) -> Self {
         let mut files: HashMap<String, FileDates> = HashMap::new();
         // An older path and the current path whose history it holds; `None` when the
         // history at that path belongs to a file that no longer exists.
@@ -181,7 +182,8 @@ impl GitDates {
             .into_iter()
             .filter_map(|(path, dates)| {
                 let relative = path.strip_prefix(prefix)?;
-                (relative.starts_with("pages/") || relative.starts_with("journals/"))
+                folders
+                    .holds(Path::new(relative))
                     .then(|| (relative.to_owned(), dates))
             })
             .collect();
@@ -443,6 +445,7 @@ mod tests {
             ]
             .join("\0"),
             "",
+            &crate::note_folders::NoteFolders::default(),
         );
         assert_eq!(
             dates.get("pages/a.md"),
@@ -483,6 +486,7 @@ mod tests {
             ]
             .join("\0"),
             "docs/",
+            &crate::note_folders::NoteFolders::default(),
         );
         assert_eq!(
             dates.get("pages/b.md"),

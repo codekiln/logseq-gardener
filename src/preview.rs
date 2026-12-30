@@ -18,10 +18,11 @@ use std::time::{Duration, Instant};
 
 use logseq_gardener_sdk::{
     garden_settings::GardenSettings,
-    index::{ASSETS_DIRECTORY, CONFIG_PATH, NOTE_DIRECTORIES},
+    index::{ASSETS_DIRECTORY, CONFIG_PATH},
     page_urls::PageUrlError,
     publishing::NamespaceSelection,
-    site::{Answer, PageUrls, PreviewSite, SearchOptions, SiteError, SiteOptions, preview_site},
+    site::serving::{self, content_type, percent_decode},
+    site::{Answer, PreviewSite, SiteError, preview_site},
 };
 use notify::{RecursiveMode, Watcher};
 
@@ -144,15 +145,7 @@ fn serve(root: &Path, shared: &Shared, events: &Receiver<Event>) -> Result<Respo
         let selection = NamespaceSelection::new(&[], &excluded)
             .map_err(|error| failure(format!("cannot leave out a page: {error}"), 1))?
             .including_all();
-        let options = SiteOptions {
-            journals: true,
-            page_urls: PageUrls::Readable,
-            // Only the person who runs the preview sees it, and they asked for the page.
-            every_page: true,
-            // Built the first time a page asks, so a garden that nobody searches costs nothing.
-            search: Some(SearchOptions::default()),
-            ..SiteOptions::default()
-        };
+        let options = serving::local_options();
         let mut changed = false;
         let result = preview_site(
             root,
@@ -255,8 +248,9 @@ fn answer(site: &mut PreviewSite<'_>, shared: &Shared, events: &Receiver<Event>)
     }
 }
 
-/// Watch `pages/`, `journals/` and `assets/` and their subfolders, and `logseq/` for
-/// `config.edn`, as `lsg lsp` does.
+/// Watch the pages folder, the journals folder and `assets/` and their subfolders, `logseq/`
+/// for `config.edn`, and the root and each other folder that holds a Markdown file Logseq
+/// reads, as `lsg lsp` does.
 fn watch(root: &Path, sender: Sender<Event>) -> notify::Result<GardenWatcher> {
     let sender = Mutex::new(sender);
     let garden = root.to_owned();
@@ -272,7 +266,9 @@ fn watch(root: &Path, sender: Sender<Event>) -> notify::Result<GardenWatcher> {
         },
         notify::Config::default().with_poll_interval(POLL_INTERVAL),
     )?;
-    for folder in NOTE_DIRECTORIES.into_iter().chain([ASSETS_DIRECTORY]) {
+    // The note folders `logseq/config.edn` names when the preview starts.
+    let folders = logseq_gardener_sdk::note_folders::NoteFolders::read(root).0;
+    for folder in folders.iter().chain([Path::new(ASSETS_DIRECTORY)]) {
         let path = root.join(folder);
         if path.is_dir() {
             watcher.watch(&path, RecursiveMode::Recursive)?;
@@ -280,6 +276,23 @@ fn watch(root: &Path, sender: Sender<Event>) -> notify::Result<GardenWatcher> {
     }
     if let Some(folder) = root.join(CONFIG_PATH).parent() {
         watcher.watch(folder, RecursiveMode::NonRecursive)?;
+    }
+    // The site also has a page for each Markdown file elsewhere that Logseq reads, so watch
+    // the root and the folders that hold one, without their subfolders.
+    watcher.watch(root, RecursiveMode::NonRecursive)?;
+    let outside =
+        logseq_gardener_sdk::garden::outside_note_files(root, &folders).unwrap_or_default();
+    let parents: std::collections::BTreeSet<&Path> =
+        outside.iter().filter_map(|path| path.parent()).collect();
+    for folder in parents {
+        let covered = folders
+            .iter()
+            .chain([Path::new(ASSETS_DIRECTORY)])
+            .any(|name| folder.starts_with(name));
+        let path = root.join(folder);
+        if !covered && !folder.as_os_str().is_empty() && path.is_dir() {
+            watcher.watch(&path, RecursiveMode::NonRecursive)?;
+        }
     }
     Ok(watcher)
 }
@@ -474,90 +487,9 @@ fn notice_page(text: &str) -> String {
     )
 }
 
-fn content_type(route: &str) -> &'static str {
-    let extension = route
-        .rsplit_once('.')
-        .map_or("", |(_, extension)| extension);
-    if route.ends_with('/') || route == "index.html" {
-        return "text/html; charset=utf-8";
-    }
-    match extension.to_ascii_lowercase().as_str() {
-        "html" => "text/html; charset=utf-8",
-        "css" => "text/css; charset=utf-8",
-        "js" | "mjs" => "text/javascript; charset=utf-8",
-        "json" => "application/json",
-        "svg" => "image/svg+xml",
-        "png" => "image/png",
-        "jpg" | "jpeg" => "image/jpeg",
-        "gif" => "image/gif",
-        "webp" => "image/webp",
-        "avif" => "image/avif",
-        "ico" => "image/x-icon",
-        "pdf" => "application/pdf",
-        "mp3" => "audio/mpeg",
-        "m4a" => "audio/mp4",
-        "wav" => "audio/wav",
-        "ogg" => "audio/ogg",
-        "mp4" => "video/mp4",
-        "webm" => "video/webm",
-        "mov" => "video/quicktime",
-        "txt" => "text/plain; charset=utf-8",
-        _ => "application/octet-stream",
-    }
-}
-
-/// Decode `%XX` escapes and `+` in a query value.
-fn percent_decode(text: &str) -> String {
-    fn hex(byte: u8) -> Option<u8> {
-        (byte as char)
-            .to_digit(16)
-            .and_then(|digit| u8::try_from(digit).ok())
-    }
-    let bytes = text.as_bytes();
-    let mut out = Vec::with_capacity(bytes.len());
-    let mut index = 0;
-    while index < bytes.len() {
-        let escaped = (bytes[index] == b'%')
-            .then(|| Some(hex(*bytes.get(index + 1)?)? * 16 + hex(*bytes.get(index + 2)?)?))
-            .flatten();
-        match (escaped, bytes[index]) {
-            (Some(byte), _) => {
-                out.push(byte);
-                index += 3;
-            }
-            (None, b'+') => {
-                out.push(b' ');
-                index += 1;
-            }
-            (None, byte) => {
-                out.push(byte);
-                index += 1;
-            }
-        }
-    }
-    String::from_utf8_lossy(&out).into_owned()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn decodes_a_file_path() {
-        assert_eq!(
-            percent_decode("%2Fhome%2Fg%2Fpages%2FFruit___Apple.md"),
-            "/home/g/pages/Fruit___Apple.md"
-        );
-        assert_eq!(percent_decode("a+b%"), "a b%");
-        assert_eq!(percent_decode("caf%C3%A9"), "café");
-    }
-
-    #[test]
-    fn names_the_content_type_of_a_route() {
-        assert_eq!(content_type("Fruit/Apple/"), "text/html; charset=utf-8");
-        assert_eq!(content_type("lsg-site.css"), "text/css; charset=utf-8");
-        assert_eq!(content_type("assets/photo.PNG"), "image/png");
-    }
 
     #[test]
     fn ignores_hidden_files_and_backups() {

@@ -104,18 +104,32 @@ local function outline(lines)
   return starts, in_code
 end
 
--- Whether `:editor/logical-outdenting? true` is set in the Logseq graph's `logseq/config.edn`.
-local function logical_outdenting(root)
-  local ok, lines = pcall(vim.fn.readfile, root .. "/logseq/config.edn")
-  if not ok then
+-- Whether `<key> true` is set in the Logseq graph's `logseq/config.edn`, where `key` is a Lua
+-- pattern for the setting's name, such as `":editor/logical%-outdenting%?"`.
+local function config_true(root, key)
+  local ok, lines = pcall(vim.fn.readfile, (root or "") .. "/logseq/config.edn")
+  if not root or not ok then
     return false
   end
   for _, line in ipairs(lines) do
-    if line:gsub(";.*$", ""):match(":editor/logical%-outdenting%?%s+true") then
+    if line:gsub(";.*$", ""):match(key .. "%s+true") then
       return true
     end
   end
   return false
+end
+
+-- Whether `:editor/logical-outdenting? true` is set in the Logseq graph's `logseq/config.edn`.
+local function logical_outdenting(root)
+  return config_true(root, ":editor/logical%-outdenting%?")
+end
+
+-- Whether Enter adds a line to the block and Shift+Enter starts a new block, as in Logseq's
+-- document mode, unless `:shortcut/doc-mode-enter-for-new-block? true` keeps Enter starting a block.
+-- https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/state.cljs#L714-L717
+local function enter_adds_line(buf)
+  return require("lsg").config.document_mode == true
+    and not config_true(garden_root(buf), ":shortcut/doc%-mode%-enter%-for%-new%-block%?")
 end
 
 -- Move the block at line `top`, with its children, one level in or out, as Logseq 0.10.15's
@@ -507,7 +521,8 @@ end
 -- The keys move the cursor to the block's last line, open a line, and write the bullet at the
 -- level `M.indentexpr` gives. Returns nil, and the caller sends Neovim's own key, when the block
 -- is one line long, when `lnum` is above the first block, in a code fence, in a closed fold or on
--- a blank line after the block, or when the block's last line has no indent for `<C-u>` to clear.
+-- a blank line after the block, below a line at the left edge that ends the block, or when the
+-- block's last line has no indent for `<C-u>` to clear.
 local function keys_to_open_below_block(lnum)
   if vim.fn.foldclosed(lnum) > 0 then
     return nil
@@ -528,7 +543,15 @@ local function keys_to_open_below_block(lnum)
     return nil
   end
   local first, after = starts[k], starts[k + 1]
-  local last = after and after.lnum - 1 or #lines
+  -- A block's lines are indented, or empty, as Logseq writes them. A line at the left edge that
+  -- starts no block ends it, such as a journal's `#` title in the Journals view, which follows the
+  -- last block of the journal before it. On a page edited by hand with such a line inside a block,
+  -- `o` below that line falls back to Neovim's own `o`.
+  local stop = after and after.lnum - 1 or #lines
+  local last = first.lnum
+  while last < stop and (lines[last + 1] == "" or lines[last + 1]:match("^%s") or in_code[last + 1]) do
+    last = last + 1
+  end
   while last > first.lnum and lines[last]:match("^%s*$") do
     last = last - 1
   end
@@ -666,34 +689,63 @@ function M.repeat_indent_outdent()
   indent_outdent_in_normal_mode(state.indent, vim.v.count > 0 and vim.v.count or state.count)
 end
 
--- What `.` repeats after `p` or `P` on a lone `-`: the register and the count. lsg clears it before
--- the `g@l` that records the put for `.`, as `repeat_state` does for `o`.
+-- What `.` repeats after `p` or `P` on a lone `-` or with a video or tweet URL: the key, the
+-- register and the count. lsg clears it before the `g@l` that records the put for `.`, as
+-- `repeat_state` does for `o`.
 local put_repeat
 
--- Put `count` copies of register `reg` as the text of the cursor's block. On a lone `-` the text
--- goes after a space, as typing does, so `-` with `[[Page]]` becomes `- [[Page]]`. `.` repeats the
--- put on the next block.
-function M.put_on_bullet(reg, count)
+-- Put `count` copies of register `reg` with `key`, `p` or `P`, for the two puts that Logseq's paste
+-- changes. On a lone `-` the text goes after a space, as typing does, so `-` with `[[Page]]`
+-- becomes `- [[Page]]`. A video or tweet URL goes in as the embed that Logseq's paste writes, such
+-- as `{{video https://youtu.be/…}}` (see `lsg.paste_macro`), and the register keeps the bare URL. `.`
+-- repeats the put.
+function M.logseq_put(reg, count, key)
+  local typed = key
   local line = vim.api.nvim_get_current_line()
   if line:match("^%s*%-$") then
     vim.api.nvim_set_current_line(line .. " ")
     vim.fn.cursor(vim.fn.line("."), #line + 1)
+    key = "p"
   end
-  vim.cmd(("normal! \"%s%sp"):format(reg, count > 0 and count or ""))
+  local embed = require("lsg.paste_macro").macro(vim.fn.getreg(reg))
+  if embed then
+    local lnum, col = unpack(vim.api.nvim_win_get_cursor(0))
+    local text = vim.api.nvim_get_current_line()
+    -- `p` puts after the character under the cursor, and `P` before it.
+    local at = col
+    if key == "p" and #text > 0 then
+      at = vim.str_utf_end(text, col + 1) + col + 1
+    end
+    local put = embed:rep(math.max(count, 1))
+    vim.api.nvim_buf_set_text(0, lnum - 1, at, lnum - 1, at, { put })
+    -- The cursor ends on the last character put, and `'[` and `']` mark the text put, as after
+    -- Vim's own `p`. This put skips a global `p` mapping, such as yanky.nvim's, so yanky's
+    -- highlight and its cycling through earlier yanks don't follow it.
+    vim.api.nvim_win_set_cursor(0, { lnum, at + #put - 1 })
+    vim.api.nvim_buf_set_mark(0, "[", lnum, at, {})
+    vim.api.nvim_buf_set_mark(0, "]", lnum, at + #put - 1, {})
+  else
+    vim.cmd(("normal! \"%s%s%s"):format(reg, count > 0 and count or "", key))
+  end
+  -- `g@l` moves the `'[` and `']` marks onto one character, so lsg sets them back on the text
+  -- put, as Vim's `p` leaves them for `` `[v`] ``.
+  local first, last = vim.api.nvim_buf_get_mark(0, "["), vim.api.nvim_buf_get_mark(0, "]")
   put_repeat = nil
   vim.go.operatorfunc = "v:lua.require'lsg.outline'.repeat_put"
   vim.cmd("normal! g@l")
-  put_repeat = { reg = reg, count = count }
+  vim.api.nvim_buf_set_mark(0, "[", first[1], first[2], {})
+  vim.api.nvim_buf_set_mark(0, "]", last[1], last[2], {})
+  put_repeat = { reg = reg, count = count, key = typed }
 end
 
--- The `operatorfunc` that `.` calls after `p` or `P` on a lone `-`. A count given to `.` replaces
+-- The `operatorfunc` that `.` calls after a put by `M.logseq_put`. A count given to `.` replaces
 -- the count of the put.
 function M.repeat_put()
   local state = put_repeat
   if not state then
     return
   end
-  M.put_on_bullet(state.reg, vim.v.count > 0 and vim.v.count or state.count)
+  M.logseq_put(state.reg, vim.v.count > 0 and vim.v.count or state.count, state.key)
 end
 
 -- Returns the keys that run `key`'s global mapping, such as the one LazyVim's yanky.nvim extra
@@ -713,6 +765,53 @@ local function global_put(key)
     end
   end
   return key
+end
+
+-- The keys Enter types to start a new block: at the end of a block's first line, after the lines
+-- that stay on the block, such as its properties; anywhere else, Neovim's own Enter, which
+-- splits the block or continues the line as `comments` says. With `any_line`, as Shift+Enter in
+-- document mode, the end of any line of the block starts the new block after the block's lines.
+local function new_block_keys(lnum, any_line)
+  local start = any_line or outline({ vim.fn.getline(lnum) })[1]
+  if vim.fn.pumvisible() == 0 and start and vim.fn.col(".") == #vim.fn.getline(lnum) + 1 then
+    local move, bullet = keys_to_open_below_block(lnum)
+    if move then
+      return move .. "<CR>" .. bullet
+    end
+  end
+  return "<CR>"
+end
+
+-- Add a line to the block under the cursor in insert mode, aligned with the block's text, and move
+-- the text after the cursor onto it. Returns false, and changes nothing, in a code fence or above
+-- the first block.
+local function continue_block()
+  local lnum, col = vim.fn.line("."), vim.fn.col(".") - 1
+  local lines = vim.api.nvim_buf_get_lines(0, 0, -1, false)
+  local starts, in_code = outline(lines)
+  local block
+  for _, start in ipairs(starts) do
+    if start.lnum > lnum then
+      break
+    end
+    block = start
+  end
+  if in_code[lnum] or not block then
+    return false
+  end
+  local indent = lines[block.lnum]:match("^%s*") .. "  "
+  local line = lines[lnum]
+  vim.api.nvim_buf_set_lines(0, lnum - 1, lnum, false, { line:sub(1, col), indent .. line:sub(col + 1) })
+  vim.api.nvim_win_set_cursor(0, { lnum + 1, #indent })
+  return true
+end
+
+-- Enter in document mode: add a line to the block, or, in a code fence or above the first block,
+-- type Enter as outside document mode.
+function M.continue_block()
+  if not continue_block() then
+    vim.api.nvim_feedkeys(vim.keycode(new_block_keys(vim.fn.line("."))), "ni", false)
+  end
 end
 
 M.indent_outdent_block = indent_outdent_block
@@ -739,6 +838,37 @@ function M.seed_bullet(buf)
   vim.bo[buf].modified = false
 end
 
+-- Runs `edit(...)` in insert mode and returns what it returns. When the edit moves the text before
+-- the cursor, as a change of indent or a block move does, a completion answer asked for before the
+-- edit would replace the wrong columns or the wrong line: blink.cmp moves only the end of the
+-- answer's range, by as many columns as the cursor moved. So the completion asks again.
+local function keep_completion(edit, ...)
+  local row, col = unpack(vim.api.nvim_win_get_cursor(0))
+  local before = vim.api.nvim_get_current_line():sub(1, col)
+  local result = { edit(...) }
+  local blink = package.loaded["blink.cmp"]
+  if blink and blink.is_active() then
+    local row_after, col_after = unpack(vim.api.nvim_win_get_cursor(0))
+    if row_after ~= row or vim.api.nvim_get_current_line():sub(1, col_after) ~= before then
+      require("blink.cmp.completion.trigger").hide()
+      blink.show()
+    end
+  end
+  return unpack(result)
+end
+
+-- Insert-mode Tab and Shift+Tab: the next snippet field while a snippet is active, otherwise the
+-- block's indent, as normal-mode Tab changes it, otherwise the key's own meaning.
+---@param indent boolean
+function M.indent_in_insert_mode(indent)
+  local direction = indent and 1 or -1
+  if vim.snippet.active({ direction = direction }) then
+    vim.snippet.jump(direction)
+  elseif not keep_completion(indent_outdent_block, indent) then
+    vim.api.nvim_feedkeys(vim.keycode(indent and "<Tab>" or "<S-Tab>"), "ni", false)
+  end
+end
+
 -- Set the editing options and keys in a Logseq graph buffer.
 ---@param buf integer
 function M.attach(buf)
@@ -761,7 +891,8 @@ function M.attach(buf)
   -- because the server may write a template into it.
   local root = garden_root(buf)
   local name = vim.api.nvim_buf_get_name(buf)
-  if root and vim.startswith(name, root .. "/pages/") then
+  local pages = root and require("lsg.title").note_folders(root).pages
+  if root and vim.startswith(name, root .. "/" .. pages .. "/") then
     vim.schedule(function()
       M.seed_bullet(buf)
     end)
@@ -780,12 +911,19 @@ function M.attach(buf)
   })
   -- `p` and `P` on a lone `-` put the text after a space, as typing does. Escape after `o` leaves
   -- `-` without the space that `o` wrote, and Neovim's own `p` would put `-[[Page]]`, which Logseq
-  -- doesn't read as a block. Logseq pastes into an empty block's text. Elsewhere, and for a register
-  -- that holds whole lines, the keys do what they do without lsg, yanky.nvim's put included.
+  -- doesn't read as a block. Logseq pastes into an empty block's text. `p` and `P` of a video or
+  -- tweet URL put the embed that Logseq's paste writes. Otherwise, and for a register that holds
+  -- whole lines, the keys do what they do without lsg, yanky.nvim's put included.
   for _, key in ipairs({ "p", "P" }) do
     map("n", key, function()
-      if vim.api.nvim_get_current_line():match("^%s*%-$") and vim.fn.getregtype(vim.v.register) == "v" then
-        return ("<Cmd>lua require('lsg.outline').put_on_bullet(%q, %d)<CR>"):format(vim.v.register, vim.v.count)
+      local reg = vim.v.register
+      if
+        vim.fn.getregtype(reg) == "v"
+        and (
+          vim.api.nvim_get_current_line():match("^%s*%-$") or require("lsg.paste_macro").macro(vim.fn.getreg(reg))
+        )
+      then
+        return ("<Cmd>lua require('lsg.outline').logseq_put(%q, %d, %q)<CR>"):format(reg, vim.v.count, key)
       end
       return global_put(key)
     end, { buffer = buf, expr = true, remap = true, desc = key == "p" and "Put after" or "Put before" })
@@ -870,16 +1008,14 @@ function M.attach(buf)
     finish_after_insert(buf, count, vim.keycode(bullet), count)
     return move .. "o" .. bullet
   end, { buffer = buf, expr = true, desc = "Open block below" })
+  -- In document mode, Enter adds a line to the block and Shift+Enter starts a new block, as in
+  -- Logseq, unless `:shortcut/doc-mode-enter-for-new-block? true` is set in `logseq/config.edn`.
+  -- https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L2520-L2532
   map("i", "<CR>", function()
-    local lnum = vim.fn.line(".")
-    local start = outline({ vim.fn.getline(lnum) })[1]
-    if vim.fn.pumvisible() == 0 and start and vim.fn.col(".") == #vim.fn.getline(lnum) + 1 then
-      local move, bullet = keys_to_open_below_block(lnum)
-      if move then
-        return move .. "<CR>" .. bullet
-      end
+    if vim.fn.pumvisible() == 0 and enter_adds_line(buf) then
+      return "<Cmd>lua require('lsg.outline').continue_block()<CR>"
     end
-    return "<CR>"
+    return new_block_keys(vim.fn.line("."))
   end, { buffer = buf, expr = true, desc = "New block" })
 
   -- Shift+Enter adds a line to the block under the cursor, as Logseq does, aligned with the
@@ -888,24 +1024,11 @@ function M.attach(buf)
   -- completion menu open, in a code fence or above the first block, the key acts as Enter.
   for _, key in ipairs({ "<S-CR>", "<M-CR>" }) do
     map("i", key, function()
-      local lnum, col = vim.fn.line("."), vim.fn.col(".") - 1
-      local lines = vim.api.nvim_buf_get_lines(0, 0, -1, false)
-      local starts, in_code = outline(lines)
-      local block
-      for _, start in ipairs(starts) do
-        if start.lnum > lnum then
-          break
-        end
-        block = start
+      if vim.fn.pumvisible() == 0 and enter_adds_line(buf) then
+        vim.api.nvim_feedkeys(vim.keycode(new_block_keys(vim.fn.line("."), true)), "ni", false)
+      elseif vim.fn.pumvisible() == 1 or not continue_block() then
+        vim.api.nvim_feedkeys(vim.keycode("<CR>"), "mi", false)
       end
-      if vim.fn.pumvisible() == 1 or in_code[lnum] or not block then
-        vim.api.nvim_feedkeys(vim.keycode("<CR>"), "m", false)
-        return
-      end
-      local indent = lines[block.lnum]:match("^%s*") .. "  "
-      local line = lines[lnum]
-      vim.api.nvim_buf_set_lines(0, lnum - 1, lnum, false, { line:sub(1, col), indent .. line:sub(col + 1) })
-      vim.api.nvim_win_set_cursor(0, { lnum + 1, #indent })
     end, { buffer = buf, desc = "Continue block" })
   end
 
@@ -932,14 +1055,12 @@ function M.attach(buf)
         vim.cmd("normal! " .. count .. "\t")
       end
     end, { buffer = buf, desc = indent and "Indent block" or "Outdent block" })
+    -- An `expr` key that returns a `<Cmd>` key, so that blink.cmp, which wraps Tab, runs it before
+    -- the keys typed after it. blink.cmp schedules a wrapped key that is not an `expr`, and the
+    -- schedule waits for the keys already typed: `/query` typed right after Tab would land first.
     map("i", key, function()
-      local direction = indent and 1 or -1
-      if vim.snippet.active({ direction = direction }) then
-        vim.snippet.jump(direction)
-      elseif not indent_outdent_block(indent) then
-        vim.api.nvim_feedkeys(vim.keycode(key), "ni", false)
-      end
-    end, { buffer = buf, desc = indent and "Indent block" or "Outdent block" })
+      return ("<Cmd>lua require('lsg.outline').indent_in_insert_mode(%s)<CR>"):format(indent)
+    end, { buffer = buf, expr = true, desc = indent and "Indent block" or "Outdent block" })
     map("x", key, function()
       local count = vim.v.count1
       local top, bottom = vim.fn.line("v"), vim.fn.line(".")
@@ -981,7 +1102,7 @@ function M.attach(buf)
       end
     end, { buffer = buf, desc = desc })
     map("i", key, function()
-      if not move_block(up) then
+      if not keep_completion(move_block, up) then
         local line_move = up and "<esc><cmd>m .-2<cr>==gi" or "<esc><cmd>m .+1<cr>==gi"
         vim.api.nvim_feedkeys(vim.keycode(line_move), "ni", false)
       end

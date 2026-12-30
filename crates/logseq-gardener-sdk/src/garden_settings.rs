@@ -59,6 +59,9 @@ pub struct GardenSettings {
     pub journal_file_name_format: String,
     /// `:ui/show-brackets?`: page references show `[[` and `]]` unless this is `false`.
     pub show_brackets: bool,
+    /// `:default-home {:page …}`: the page Logseq's `g h` opens in place of the Journals
+    /// view. `None` when unset or blank.
+    pub home_page: Option<String>,
     /// `:default-home {:sidebar …}`: the right sidebar's cards on a reader's first visit.
     pub sidebar: Vec<String>,
     /// `:graph/settings`: which pages the graph view draws at first.
@@ -88,6 +91,9 @@ pub struct GardenSettings {
     /// `:logbook/settings {:with-second-support? …}`: a `CLOCK:` line writes the seconds of
     /// each time. On unless the key is `false` or `nil`.
     pub clock_seconds: bool,
+    /// `:scheduled/future-days`: how many days after today the list of blocks scheduled or
+    /// due looks ahead. Logseq reads an integer and takes 7 for anything else.
+    pub scheduled_future_days: i64,
     /// `:property-pages/enabled?`: each property key links to the page named after it. On
     /// when the key is missing, `true` or `nil`, as Logseq reads it.
     pub property_pages: bool,
@@ -105,6 +111,16 @@ pub struct GardenSettings {
     /// `:srs/learning-fraction` and `:srs/initial-interval`, which Logseq's flashcard
     /// scheduler reads, checked as Logseq checks them.
     pub srs: crate::card_schedule::SrsSettings,
+    /// `:pages-directory` and `:journals-directory`: the folders that hold the garden's
+    /// pages and journals.
+    pub note_folders: crate::note_folders::NoteFolders,
+    /// `:ref/default-open-blocks-level`: in a linked reference, a block at this depth of its
+    /// page or deeper that has children starts collapsed. Logseq's default is 2.
+    pub reference_open_depth: i64,
+    /// The text of each map under `:default-queries {:journals [...]}`, the queries Logseq
+    /// shows below today's journal. `None` for a garden without `logseq/config.edn`, which
+    /// gets the queries of the config Logseq writes into a new graph.
+    pub journal_queries: Option<Vec<String>>,
 }
 
 /// The rows a page's Hierarchy lists, read from `:lsg/hierarchy-rows`.
@@ -143,6 +159,7 @@ impl Default for GardenSettings {
             journal_title_format: DEFAULT_TITLE_FORMAT.to_owned(),
             journal_file_name_format: DEFAULT_FILE_NAME_FORMAT.to_owned(),
             show_brackets: true,
+            home_page: None,
             sidebar: Vec::new(),
             graph: GraphSettings::default(),
             forces: ForceSettings::default(),
@@ -154,12 +171,16 @@ impl Default for GardenSettings {
             task_workflow: TaskWorkflow::Now,
             timetracking: true,
             clock_seconds: true,
+            scheduled_future_days: 7,
             property_pages: true,
             property_pages_excluded: Vec::new(),
             journal_template: None,
             hierarchy_rows: HierarchyRows::Logseq,
             url_safe_page_names: false,
             srs: crate::card_schedule::SrsSettings::default(),
+            note_folders: crate::note_folders::NoteFolders::default(),
+            reference_open_depth: 2,
+            journal_queries: None,
         }
     }
 }
@@ -221,8 +242,11 @@ impl GardenSettings {
 
     /// Parse settings from `config.edn` text without evaluating it.
     pub fn parse(text: &str) -> (Self, Vec<String>) {
+        let config = garden_config::parse(text).0;
         let mut settings = Self {
-            hidden_properties: garden_config::parse(text).0.hidden_properties,
+            hidden_properties: config.hidden_properties,
+            reference_open_depth: config.open_depth,
+            journal_queries: Some(crate::query::default_journal_queries(text)),
             ..Self::default()
         };
         let pairs = match garden_config::top_level(text) {
@@ -234,7 +258,8 @@ impl GardenSettings {
                 );
             }
         };
-        let mut diagnostics = Vec::new();
+        let (note_folders, mut diagnostics) = crate::note_folders::NoteFolders::parse(text);
+        settings.note_folders = note_folders;
         let (mut learning_fraction, mut initial_interval) = (None, None);
         for (key, value) in pairs {
             let Form::Atom(key) = key else {
@@ -330,6 +355,13 @@ impl GardenSettings {
                     }
                     continue;
                 }
+                ":scheduled/future-days" => {
+                    settings.scheduled_future_days = match value {
+                        Form::Atom(ref v) => v.parse().unwrap_or(7),
+                        _ => 7,
+                    };
+                    continue;
+                }
                 ":feature/enable-timetracking?" => {
                     settings.timetracking = !matches!(value, Form::Atom(ref v) if v == "false");
                     continue;
@@ -405,6 +437,14 @@ impl GardenSettings {
                         continue;
                     };
                     for (key, value) in entries {
+                        if matches!(key, Form::Atom(ref k) if k == ":page") {
+                            // Logseq ignores a page that is not a string or is blank.
+                            if let Form::Str(name) = value {
+                                settings.home_page =
+                                    (!name.trim().is_empty()).then(|| name.trim().to_owned());
+                            }
+                            continue;
+                        }
                         if !matches!(key, Form::Atom(ref k) if k == ":sidebar") {
                             continue;
                         }
@@ -1166,6 +1206,11 @@ mod tests {
         assert_eq!(tasks("{:preferred-workflow nil}").0, TaskWorkflow::Now);
         assert_eq!(tasks("{:preferred-workflow :kanban}").0, TaskWorkflow::Todo);
         assert!(tasks("{:feature/enable-timetracking? nil}").1);
+        let days = |text: &str| GardenSettings::parse(text).0.scheduled_future_days;
+        assert_eq!(days("{}"), 7);
+        assert_eq!(days("{:scheduled/future-days 14}"), 14);
+        assert_eq!(days("{:scheduled/future-days \"14\"}"), 7);
+        assert_eq!(days("{:scheduled/future-days 1.5}"), 7);
         let seconds = |text: &str| GardenSettings::parse(text).0.clock_seconds;
         assert!(seconds("{}"));
         assert!(seconds(
@@ -1305,16 +1350,24 @@ mod tests {
         );
     }
 
+    /// The defaults a config gets: a config that names no journal default queries has none.
+    fn parsed_default() -> GardenSettings {
+        GardenSettings {
+            journal_queries: Some(Vec::new()),
+            ..GardenSettings::default()
+        }
+    }
+
     #[test]
     fn malformed_values_use_defaults_with_diagnostics() {
         let (settings, diagnostics) =
             GardenSettings::parse(r#"{:favorites ["ok" :keyword] :feature/enable-journals? 1}"#);
-        assert_eq!(settings, GardenSettings::default());
+        assert_eq!(settings, parsed_default());
         assert_eq!(diagnostics.len(), 2);
         let (settings, diagnostics) = GardenSettings::parse("[1 2]");
-        assert_eq!(settings, GardenSettings::default());
+        assert_eq!(settings, parsed_default());
         assert!(diagnostics[0].contains("EDN map"));
-        assert_eq!(GardenSettings::parse("{}").0, GardenSettings::default());
+        assert_eq!(GardenSettings::parse("{}").0, parsed_default());
     }
 
     #[test]
@@ -1331,7 +1384,7 @@ mod tests {
         let (settings, diagnostics) = GardenSettings::parse(
             r#"{:journal/page-title-format "yyyy QQQ" :journal/file-name-format :yyyy}"#,
         );
-        assert_eq!(settings, GardenSettings::default());
+        assert_eq!(settings, parsed_default());
         assert!(diagnostics[0].contains(":journal/page-title-format"));
         assert!(diagnostics[1].contains(":journal/file-name-format"));
     }
@@ -1358,11 +1411,26 @@ mod tests {
     }
 
     #[test]
+    fn reads_the_default_home_page_and_leaves_out_a_blank_one() {
+        let (settings, _) = GardenSettings::parse(r#"{:default-home {:page " lsg "}}"#);
+        assert_eq!(settings.home_page.as_deref(), Some("lsg"));
+        for text in [
+            r#"{:default-home {:page ""}}"#,
+            r#"{:default-home {:page 1}}"#,
+            r#"{:default-home {}}"#,
+            "{}",
+        ] {
+            assert_eq!(GardenSettings::parse(text).0.home_page, None, "{text}");
+        }
+    }
+
+    #[test]
     fn reads_default_sidebar_as_string_or_vector() {
         let (settings, diagnostics) =
             GardenSettings::parse(r#"{:default-home {:page "x" :sidebar ["Contents" "tmux"]}}"#);
         assert!(diagnostics.is_empty());
         assert_eq!(settings.sidebar, ["Contents", "tmux"]);
+        assert_eq!(settings.home_page.as_deref(), Some("x"));
         let (settings, _) = GardenSettings::parse(r#"{:default-home {:sidebar "Contents"}}"#);
         assert_eq!(settings.sidebar, ["Contents"]);
         assert!(

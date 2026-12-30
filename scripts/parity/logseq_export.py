@@ -21,7 +21,7 @@ options `docs:site` uses, another garden with the options given after `--`.
 One local server serves both builds. For each page and journal in lsg-site.json, headless
 Chromium reads the rendered text of the page's blocks and the rows of its properties box
 in both builds, and the report names the words and rows only one build shows. The report
-goes to target/parity/<UTC time>/logseq-export.md and .json, and the task exits 1 when a
+goes to .try/parity/<UTC time>/logseq-export.md and .json, and the task exits 1 when a
 page differs.
 """
 import argparse

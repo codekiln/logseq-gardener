@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-#MISE description="Time lsg publish cold and warm, with phase times, and check the recorded rows"
+#MISE description="Time lsg publish cold and warm, with phase times, and check them against a released lsg on the same machine"
 #USAGE flag "--corpus <name>" help="gitpa-sized, encode-garden or all (default: gitpa-sized)"
 #USAGE flag "--garden <path>" help="Encode garden to publish (default: the encode garden from ghq)"
 #USAGE flag "--runs <count>" help="Warm builds after the cold one; the fastest counts (default: 5)"
 #USAGE flag "--record" help="Append the rows to docs/parity/publication-speed.json"
-#USAGE flag "--check" help="Fail when a warm build exceeds the limit set by the recorded rows"
+#USAGE flag "--check" help="Fail when warm builds are slower than the reference release allows, or a size or memory budget is exceeded"
 #USAGE flag "--output <path>" help="Write the rows as JSON to this file"
 set -euo pipefail
 args=()

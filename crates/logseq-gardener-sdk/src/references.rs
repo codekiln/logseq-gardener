@@ -273,7 +273,7 @@ impl<K: Ord + Clone> Contribution<K> {
             let leading = level == 0;
             // Page names inside an advanced query are part of the query, not references, and
             // Logseq drops a property it rejects together with the names in its value.
-            let text = without_query_blocks(source);
+            let text = without_query_blocks(source, &blocks[start..end], byte);
             let text = without_rejected_property_values(&text, &blocks[start..end], byte);
             let mut names = lsdoc::refs(&text, "markdown").page;
             // Logseq's parser also gives a block a reference to its task marker's page and its
@@ -456,27 +456,56 @@ impl<K> Contribution<K> {
     }
 }
 
-/// The text with each `#+BEGIN_QUERY` … `#+END_QUERY` block blanked out, as Logseq's
-/// parser skips query blocks when it collects a block's references.
-fn without_query_blocks(source: &str) -> std::borrow::Cow<'_, str> {
-    let upper = source.to_ascii_uppercase();
-    if !upper.contains("#+BEGIN_QUERY") {
+/// The text of a unit that starts at byte `offset` of its document, with each query block
+/// in `blocks` blanked out. Logseq skips the parser's `Custom "query"` blocks when it
+/// collects a block's references, so only a `#+BEGIN_QUERY` that the parser reads as a
+/// block counts: one in inline code, in a code fence or in the middle of a line is text.
+fn without_query_blocks<'a>(
+    source: &'a str,
+    blocks: &[Block],
+    offset: usize,
+) -> std::borrow::Cow<'a, str> {
+    let mut spans = Vec::new();
+    query_block_spans(blocks, &mut spans);
+    if spans.is_empty() {
         return source.into();
     }
     let mut text = source.as_bytes().to_vec();
-    let mut from = 0;
-    while let Some(start) = upper[from..].find("#+BEGIN_QUERY").map(|i| i + from) {
-        let end = upper[start..]
-            .find("#+END_QUERY")
-            .map_or(source.len(), |i| start + i + "#+END_QUERY".len());
+    for (start, end) in spans {
+        let start = start.saturating_sub(offset).min(text.len());
+        let end = end.saturating_sub(offset).min(text.len());
         for byte in &mut text[start..end] {
             if *byte != b'\n' {
                 *byte = b' ';
             }
         }
-        from = end;
     }
     String::from_utf8_lossy(&text).into_owned().into()
+}
+
+/// The document spans of the `Custom "query"` blocks in `blocks`, at any depth.
+fn query_block_spans(blocks: &[Block], spans: &mut Vec<(usize, usize)>) {
+    for block in blocks {
+        match block {
+            Block::Custom {
+                name,
+                span: Some(span),
+                ..
+            } if name.eq_ignore_ascii_case("query") => spans.push((span.0, span.1)),
+            Block::Quote { children, .. } | Block::Custom { children, .. } => {
+                query_block_spans(children, spans);
+            }
+            Block::List { items, .. } => list_query_block_spans(items, spans),
+            _ => {}
+        }
+    }
+}
+
+fn list_query_block_spans(items: &[lsdoc::ast::ListItem], spans: &mut Vec<(usize, usize)>) {
+    for item in items {
+        query_block_spans(&item.content, spans);
+        list_query_block_spans(&item.items, spans);
+    }
 }
 
 /// The text of a unit that starts at byte `offset` of its document, with the value of each
@@ -863,6 +892,11 @@ impl<K: Ord + Clone> ReferenceIndex<K> {
         self.linked.get(page).map_or(&[], Vec::as_slice)
     }
 
+    /// Every page some block refers to, outside the page itself.
+    pub fn linked_pages(&self) -> impl Iterator<Item = &K> {
+        self.linked.keys()
+    }
+
     /// Logseq's linked references of a page whose alias group holds other pages: the blocks
     /// [`Self::linked`] lists for the page and for each page in `aliases`, outside the page
     /// itself, each once, in document order (`get-page-referenced-blocks` in Logseq's
@@ -1134,6 +1168,20 @@ mod tests {
         assert!(index.linked(&"tmux".to_owned()).is_empty());
         assert!(index.linked(&"mise".to_owned()).is_empty());
         assert_eq!(index.linked(&"AWS".to_owned()).len(), 1);
+    }
+
+    #[test]
+    fn a_query_marker_the_parser_reads_as_text_hides_no_page() {
+        // Logseq skips only the parser's query blocks. `#+BEGIN_QUERY` in inline code, in
+        // the middle of a line or in a code fence is text, and the links after it count.
+        let index = index(&[(
+            "notes",
+            "- A `#+BEGIN_QUERY` block runs a Datalog query. See [[tmux]].\n- see #+BEGIN_QUERY then [[mise]]\n- ```clojure\n  #+BEGIN_QUERY\n  ```\n  [[AWS]] after the fence\n- > #+BEGIN_QUERY\n  > {:query [[Term]]}\n  > #+END_QUERY\n",
+        )]);
+        assert_eq!(index.linked(&"tmux".to_owned()).len(), 1);
+        assert_eq!(index.linked(&"mise".to_owned()).len(), 1);
+        assert_eq!(index.linked(&"AWS".to_owned()).len(), 1);
+        assert!(index.linked(&"Term".to_owned()).is_empty());
     }
 
     #[test]

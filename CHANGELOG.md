@@ -7,6 +7,258 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.240](https://github.com/codekiln/logseq-gardener/compare/v0.0.239...v0.0.240) - 2026-12-30
+
+- Added `<localleader>V` and `:Lsg live` to open a live web view of the current page that redraws as you type in Neovim and sends edits from the browser back to the buffer (#1925)
+
+## [0.0.239](https://github.com/codekiln/logseq-gardener/compare/v0.0.238...v0.0.239) - 2026-12-30
+
+- Added a log of each time Neovim stops for a second or more while you type in a Logseq page, listed by `:checkhealth lsg`, so a freeze leaves evidence (#1928)
+
+## [0.0.238](https://github.com/codekiln/logseq-gardener/compare/v0.0.237...v0.0.238) - 2026-12-29
+
+- Added `:block/created-at` and `:block/updated-at` to Datalog queries in `gr`, `\jn` and the view under a query block, read from a block's `created-at::` and `updated-at::` properties (#1922)
+- Added the millisecond inputs, such as `:right-now-ms`, `:today-start` and `:-1w-ms`, to Datalog queries, as times in your time zone (#1922)
+- Fixed a `:result-transform` that reads `:block/parent`, `:block/scheduled` or `:block/deadline` failing to run (#1922)
+
+## [0.0.237](https://github.com/codekiln/logseq-gardener/compare/v0.0.236...v0.0.237) - 2026-12-29
+
+- Added Datalog queries that find values or counts, such as `:find ?name` and `:find (count ?b)`, to `gr`, `\jn` and the view under a query block (#1897)
+- Added `:block/parent` and the `:current-block` and `:parent-block` inputs to Datalog queries (#1897)
+- Fixed messages from `lsg lsp`, such as why a query could not run, never showing in LazyVim (#1897)
+
+## [0.0.236](https://github.com/codekiln/logseq-gardener/compare/v0.0.235...v0.0.236) - 2026-12-29
+
+- Added linked images drawn at the width Logseq saved after the link, such as `{:height 331, :width 397}`, in kitty and Ghostty (#1882)
+- Added `\+`, `\-` and `\=` to grow, shrink or reset the image under the cursor, and `:Lsg resize`, which write the size as Logseq does when you drag an image's edge (#1882)
+
+## [0.0.235](https://github.com/codekiln/logseq-gardener/compare/v0.0.234...v0.0.235) - 2026-12-29
+
+- Added `gx` on a PDF highlight from an `hls__` page, or on a reference to one, to open the PDF at the highlight's page in your PDF reader (#1885)
+- Added the `pdf_reader` option to name the command that opens a PDF at a page (#1885)
+- Fixed adding the same file to `assets/` twice within one millisecond failing with `File exists`; the second copy now gets the next free name (#1902)
+
+## [0.0.234](https://github.com/codekiln/logseq-gardener/compare/v0.0.233...v0.0.234) - 2026-12-29
+
+- Added `\R` and `:Lsg recent` to pick one of the last 15 pages you opened in a graph, by title, as Logseq's Recent list does (#1872)
+- Added `:block/scheduled`, `:block/deadline`, `:block/tags` and `:block/namespace` to advanced queries, so `gr` and `\jn` list the results of Logseq's "next 7 days' deadline or schedule" example and of `(page-tags ?p #{"book"})`, `(all-page-tags ?p)` and `(namespace ?p "project")` (#1886)
+- Added `\k` and `:Lsg blocks` to search the text of every block in a picker, as Logseq's `mod+k` does: each block shows with your words highlighted and its page and parent blocks, and Enter opens the page at the block (#1877)
+- Fixed the start screen's recent pages showing a journal as `journals/2026_01_02` instead of its date (#1872)
+- Fixed `{{query (page-tags …)}}` reading a page's first `tags::` line where Logseq reads the last (#1886)
+
+## [0.0.233](https://github.com/codekiln/logseq-gardener/compare/v0.0.232...v0.0.233) - 2026-12-29
+
+- Changed block references in LazyVim to show the block's text in place of `((uuid))`, as Logseq does; the line the cursor is on still shows the id (#1875)
+
+## [0.0.232](https://github.com/codekiln/logseq-gardener/compare/v0.0.231...v0.0.232) - 2026-12-29
+
+- Added `:Lsg asset <path>` and `\U` to copy any file into `assets/` and link it, as Logseq's Upload an asset does (#1870)
+- Added dropping a file on the terminal in Normal mode, which copies it into `assets/` and links it (#1870)
+- Added `or`, `not`, `or-join`, `not-join` and rules to advanced queries, so `gr` and `\jn` list the results of a query such as `(task ?b #{"TODO"})` or one with `:rules` (#1866)
+- Fixed `gr` saying the published site doesn't support a query form when `lsg` doesn't run it yet (#1866)
+
+## [0.0.231](https://github.com/codekiln/logseq-gardener/compare/v0.0.230...v0.0.231) - 2026-12-29
+
+- Added `<localleader>qe` and `:Lsg query edit` to edit a query's results in a buffer of their own, where `:w` saves each changed block to its page (#1850)
+- Fixed a line with a block reference breaking early in LazyVim, inside the reference's id, when the reference's grey text didn't fit in the row (#1854)
+
+## [0.0.230](https://github.com/codekiln/logseq-gardener/compare/v0.0.229...v0.0.230) - 2026-12-29
+
+- Added Logseq's `Summary:` block under a `{{cards}}` deck when you finish a review you opened from the deck's line with `\f` (#1857)
+- Fixed the published Page graph card leaving out the journals a page names, and showing "This page has no page graph." on a journal page, when the page was too large for its own graph file (#1863)
+
+## [0.0.229](https://github.com/codekiln/logseq-gardener/compare/v0.0.228...v0.0.229) - 2026-12-29
+
+- Added running an advanced Datalog query over blocks: `gr` in a `#+BEGIN_QUERY` block lists the tasks or other blocks it finds, with `:inputs` such as `:today` and `:-14d`, and the results show under the query (#1831)
+- Fixed `\jn` showing "lsg can't run this query yet" for a default query over blocks, including a changed NOW or NEXT (#1831)
+- Fixed a `/` command chosen right after `Tab` or `Shift-Tab` keeping its `/` or eating the space after the bullet when the keys were typed without a pause (#1836)
+
+## [0.0.228](https://github.com/codekiln/logseq-gardener/compare/v0.0.227...v0.0.228) - 2026-12-29
+
+- Added `P` in the flashcard review to preview every card of a deck, with `n` for the next card and `R` to reset a card's schedule (#1839)
+- Added `S` in the flashcard review to shuffle the cards still to come (#1839)
+- Added a `:checkhealth lsg` warning on Neovim 0.12, which breaks a line early when the line has a Markdown link with a hidden address (#1842)
+- Fixed the flashcard review failing on a card whose question holds a character such as `—` before its `#card` tag (#1839)
+- Fixed the published Page graph card showing, on a journal page, the journals that name it while `Show Journals` is off (#1848)
+
+## [0.0.227](https://github.com/codekiln/logseq-gardener/compare/v0.0.226...v0.0.227) - 2026-12-29
+
+- Added tables for query results: a query whose block has `query-table:: true`, and a query for pages, show Logseq's columns and sort under the query (#1837)
+- Added `\qt` to switch a query between a table and a list, `\qs` to sort its table by a column, and `\qp` to show or hide a column, each writing the property Logseq writes (#1837)
+- Added linked images such as `![photo](../assets/photo.png)`, drawn under their links in a Logseq page and in the Journals view, through snacks.nvim's image module, in a terminal that draws images (#1829)
+- Added the `images` option to turn that off, and an images check in `:checkhealth lsg` (#1829)
+- Fixed `gr` showing an "unsupported" warning on a query with `(between created-at …)` or `(between last-modified-at …)`: it now matches what Logseq 0.10.15 matches, which is no block (#1823)
+- Fixed a published page showing `Query failed:` for `(between created-at …)`: the query box is now empty, as on Logseq's published site (#1823)
+
+## [0.0.226](https://github.com/codekiln/logseq-gardener/compare/v0.0.225...v0.0.226) - 2026-12-29
+
+- Added the results of each `{{query}}` and `#+BEGIN_QUERY` under the query, grouped by page with a count, as Logseq shows them; `<leader>uQ` hides them (#1812)
+- Added `<CR>` on a query's line to pick one of its results and open its page at that block (#1812)
+- Added `Cards` and `Cloze` to the `/` menu, which write `{{cards }}` and `{{cloze }}` as Logseq does (#1815)
+- Made `<localleader>f` on a `{{cards}}` block review that block's deck directly, as a click on the block does in Logseq (#1815)
+
+## [0.0.225](https://github.com/codekiln/logseq-gardener/compare/v0.0.224...v0.0.225) - 2026-12-29
+
+- Added completion of query filters, such as `task`, `property` and `between`, and their values inside `{{query (`, as Logseq's query builder lists them (#1821)
+- Fixed a line with a page link breaking early in LazyVim, or getting an empty row under it, since `<Space>u[` arrived (#1811)
+
+## [0.0.224](https://github.com/codekiln/logseq-gardener/compare/v0.0.223...v0.0.224) - 2026-12-29
+
+- Added `\~` and `:Lsg home` to open the page `:default-home` names in `logseq/config.edn`, or the Journals view, with its `:sidebar` pages in a column on the right, as Logseq's `g h` does (#1798)
+- Added `h` to the garden's start screen and `start_screen = "home"` to open the home page when Neovim starts in a graph (#1798)
+- Added `\o` and `:Lsg open` to open the page's file in the app your system uses for it, as Logseq's `mod+d mod+a` does (#1804)
+- Added `\O` and `:Lsg open folder` to show the page's file in its folder, as Logseq's `mod+d mod+i` does (#1804)
+- Added `\yf` and `:Lsg path` to copy the full path of the page's file (#1804)
+
+## [0.0.223](https://github.com/codekiln/logseq-gardener/compare/v0.0.222...v0.0.223) - 2026-12-29
+
+- Fixed a page opening with its `collapsed:: true` blocks unfolded when you open a picker, such as `<Space>sk` or `\p`, while the page is still loading (#1803)
+- Fixed the Journals view (`\ja`) showing `>` before a nested block where a page shows LazyVim's indent guide `│` (#1793)
+
+## [0.0.222](https://github.com/codekiln/logseq-gardener/compare/v0.0.221...v0.0.222) - 2026-12-29
+
+- Added `\F` to list the favorite pages from `:favorites` in `logseq/config.edn` and open one, with a first row that adds or removes the page you're on, as Logseq's Favorites and `mod+shift+f` do (#1795)
+
+## [0.0.221](https://github.com/codekiln/logseq-gardener/compare/v0.0.220...v0.0.221) - 2026-12-29
+
+- Added `K`, `gd` and `gr` on a link in the Journals view (`\ja`), which now work as they do in a page; `<CR>` still opens the line's journal or page (#1792)
+- Added `<leader>u[` to hide or show the `[[` and `]]` around page links, as Logseq's `mod+c mod+b` does, and `show_brackets` in `setup()` (#1783)
+- Added support for `:ui/show-brackets? false` in `logseq/config.edn`, which starts a graph with the brackets hidden (#1783)
+- Changed page links in LazyVim with render-markdown.nvim to show their brackets and no link icon, as Logseq shows them (#1783)
+
+## [0.0.220](https://github.com/codekiln/logseq-gardener/compare/v0.0.219...v0.0.220) - 2026-12-29
+
+- Added `\n` and `:Lsg number`, which number each selected block or take the numbers away, as Logseq's `t n` does (#1787)
+- Fixed `/Number list` leaving a stray carriage return, or mixing line endings, in a page saved with Windows line endings (#1787)
+
+## [0.0.219](https://github.com/codekiln/logseq-gardener/compare/v0.0.218...v0.0.219) - 2026-12-29
+
+- Added `\g` to list the pages a page links to and the pages that link to it, as Logseq's Page graph shows them, and `\G` to include the journals that link to it (#1766)
+- Improved `lsg preview` and `\v` to open the graph view at once after an edit that adds no link, or after the preview restarts, by keeping the layout in your cache folder (#1777)
+
+## [0.0.218](https://github.com/codekiln/logseq-gardener/compare/v0.0.217...v0.0.218) - 2026-12-29
+
+- Added a step to lesson 05 of the LazyVim Logseq book that writes the day's notes in the Journals view (#1769)
+- Fixed `o` in the Journals view (`\ja`) adding a broken line to the last block of a journal instead of starting a new block (#1769)
+- Fixed `[[` completion, hover, go to definition and references missing pages whose file is outside `pages/` and `journals/`, such as a README in a tooling folder or a Markdown report under `assets/`, which Logseq shows as pages (#1778)
+
+## [0.0.217](https://github.com/codekiln/logseq-gardener/compare/v0.0.216...v0.0.217) - 2026-12-29
+
+- Added Enter adding a line to the block and Shift+Enter starting a new block while document mode (`<Space>uO`) is on, as in Logseq; `:shortcut/doc-mode-enter-for-new-block? true` in `logseq/config.edn` keeps Enter starting a block (#1781)
+
+## [0.0.216](https://github.com/codekiln/logseq-gardener/compare/v0.0.215...v0.0.216) - 2026-12-29
+
+- Added `<leader>uO` and the `document_mode` setting to hide each block's bullet so a page reads as prose, as Logseq's document mode (`t d`) does; the cursor's line and a closed fold keep their bullets, and Zen can turn it on with `toggles = { lsg_document_mode = true }` (#1774)
+
+## [0.0.215](https://github.com/codekiln/logseq-gardener/compare/v0.0.214...v0.0.215) - 2026-12-29
+
+- Improved `\ja`: each linked reference shows the whole block that names the day, with its children and a line of its parent blocks, as Logseq does (#1755)
+
+## [0.0.214](https://github.com/codekiln/logseq-gardener/compare/v0.0.213...v0.0.214) - 2026-12-29
+
+- Added a line in `\jn`'s list for each default query `lsg` can't run yet, saying why (#1753)
+- Changed `\jn` to list the queries your graph's `:default-queries` puts below today's journal, each under its own title, instead of always Logseq's built-in NOW and NEXT (#1753)
+- Fixed `[[` completion leaving out a page whose whole name you typed when the name has slashes, underscores or punctuation, such as `19/9/4` or `)` (#1763)
+
+## [0.0.213](https://github.com/codekiln/logseq-gardener/compare/v0.0.212...v0.0.213) - 2026-12-29
+
+- Added writing in the Journals view: type under any journal that `\ja` shows, and `:w` saves each journal you changed to its own file (#1754)
+
+## [0.0.212](https://github.com/codekiln/logseq-gardener/compare/v0.0.211...v0.0.212) - 2026-12-29
+
+- Fixed page links after a `#+BEGIN_QUERY` written in inline code, mid-line or in a code fence being left out of linked references and completion (#1751)
+- Fixed `gr` and hover treating a `{{query}}`, `{{namespace}}` or `#+BEGIN_QUERY` written in code as a query (#1751)
+- Fixed a release sometimes leaving out the notes of a pull request that merged just before it (#1747)
+
+## [0.0.211](https://github.com/codekiln/logseq-gardener/compare/v0.0.210...v0.0.211) - 2026-12-29
+
+- No changes for people who use `lsg`; the developers changed only how `lsg` is built and tested
+
+## [0.0.210](https://github.com/codekiln/logseq-gardener/compare/v0.0.209...v0.0.210) - 2026-12-29
+
+- Added a garden section to LazyVim's start screen when Neovim opens in a Logseq garden: `t` opens today's journal, `a` lists all pages, `F` reviews flashcards, `b` opens the book, and numbers reopen the garden's recent pages (#1726)
+
+## [0.0.209](https://github.com/codekiln/logseq-gardener/compare/v0.0.208...v0.0.209) - 2026-12-29
+
+- No changes for people who use `lsg`; the developers changed only how `lsg` is built and tested
+
+## [0.0.208](https://github.com/codekiln/logseq-gardener/compare/v0.0.207...v0.0.208) - 2026-12-29
+
+- Added `<leader>uW` and the `block_gaps` setting to draw an empty line between Logseq blocks, as Logseq's own view spaces them, without changing the file; Zen can turn it on with `toggles = { lsg_block_gaps = true }` (#1713)
+
+## [0.0.207](https://github.com/codekiln/logseq-gardener/compare/v0.0.206...v0.0.207) - 2026-12-29
+
+- Added the embedded page's title and blocks under each `{{embed [[Page]]}}` in Neovim, as Logseq shows a page embed in place; `<leader>uM` hides and shows them with block embeds (#1699)
+
+## [0.0.206](https://github.com/codekiln/logseq-gardener/compare/v0.0.205...v0.0.206) - 2026-12-29
+
+- Added support for `:pages-directory` and `:journals-directory` in `logseq/config.edn`: `lsg` reads pages and journals from those folders, and `\jj` and new pages create their files there (#1663)
+- Fixed folded blocks in LazyVim losing their first letters under the indent guides and the bullet: a closed fold now keeps its block's indent (#1707)
+- Fixed release notes leaving out pull requests that merged while GitHub held back the run that tags the release (#1703)
+
+## [0.0.205](https://github.com/codekiln/logseq-gardener/compare/v0.0.204...v0.0.205) - 2026-12-29
+
+- Added `:Lsg search 2026-12` to search the text of a month, a year or a span of journals (#1684)
+- Added `\/` on a journal to search its month, with `1\/` for its year and `2\/` for every journal (#1684)
+- Improved `:checkhealth lsg` to say which `lsg` the plugin runs and where it came from (#1669)
+- Changed the Neovim plugin to download and run the `lsg` of its own release, so `:Lazy` then `U` updates the plugin and `lsg` together; set `cmd = { "lsg", "lsp" }` to keep running the `lsg` on your `PATH` (#1669)
+
+## [0.0.204](https://github.com/codekiln/logseq-gardener/compare/v0.0.203...v0.0.204) - 2026-12-29
+
+- Added `\ja` and `:Lsg journals` to read today's journal and the ones before it one after another, each with its linked references, as Logseq's Journals view shows them (#1654)
+- Fixed a release sometimes coming out without its `dist-manifest.json` (#1661)
+
+## [0.0.203](https://github.com/codekiln/logseq-gardener/compare/v0.0.202...v0.0.203) - 2026-12-29
+
+- Added a count above each block that other blocks reference, such as `2 references`, and `<Space>cc` on the block lists the references in the quickfix list (#1649)
+- Changed `K`'s reference count on a block to count the blocks that reference it, as Logseq does (#1649)
+- Fixed the `((` menu offering the block you type in, when it has an `id::`, and the blocks above it, which Logseq leaves out (#1656)
+
+## [0.0.202](https://github.com/codekiln/logseq-gardener/compare/v0.0.201...v0.0.202) - 2026-12-29
+
+- Fixed a fold that a `/` search, `u` or a jump opened losing its `collapsed:: true` the next time a fold key or a fold-column click changed another block (#1665)
+
+## [0.0.201](https://github.com/codekiln/logseq-gardener/compare/v0.0.200...v0.0.201) - 2026-12-28
+
+- Added the embedded block and its children under each `{{embed ((uuid))}}` in Neovim, as Logseq shows a block embed in place; `<leader>uM` hides and shows them (#1647)
+
+## [0.0.200](https://github.com/codekiln/logseq-gardener/compare/v0.0.199...v0.0.200) - 2026-12-28
+
+- Added `\jn` and `:Lsg now` to list the tasks of Logseq's NOW and NEXT lists, which Logseq shows below today's journal, in the quickfix list (#1626)
+- Added the whole selected block to the window beside the `((` menu, so blocks that start with the same words can be told apart (#1644)
+- Added putting a URL over selected text with `p`, `P` or the terminal's paste, which makes the text a Markdown link, as Logseq's paste does (#1628)
+- Improved the `((` menu to find a block by words on any of its lines, as Logseq does, leaving out the properties Logseq hides (#1644)
+
+## [0.0.199](https://github.com/codekiln/logseq-gardener/compare/v0.0.198...v0.0.199) - 2026-12-28
+
+- Added `\js` and `:Lsg scheduled` to list the tasks scheduled or due in the coming days in the quickfix list, as Logseq's list on today's journal does (#1612)
+
+## [0.0.198](https://github.com/codekiln/logseq-gardener/compare/v0.0.197...v0.0.198) - 2026-12-28
+
+- Fixed `\P` freezing Neovim and leaving out the namespace when pressed soon after opening a page in a large garden (#1621)
+- Fixed completion after `:Lsg page ` freezing Neovim with no explanation while `lsg` is still reading a large garden: it now says the garden is still being read (#1621)
+
+## [0.0.197](https://github.com/codekiln/logseq-gardener/compare/v0.0.196...v0.0.197) - 2026-12-28
+
+- Fixed letters typed after `[[` showing up late, and the menu narrowing late, on a Logseq graph with many pages (#1631)
+
+## [0.0.196](https://github.com/codekiln/logseq-gardener/compare/v0.0.195...v0.0.196) - 2026-12-28
+
+- Added page names in place of file paths in LazyVim's pickers and the quickfix list on a Logseq garden, such as the rows of `gr`, with the file's path in the preview's title; `<leader>uR` or `picker_names = false` turns them off (#1623)
+
+## [0.0.195](https://github.com/codekiln/logseq-gardener/compare/v0.0.194...v0.0.195) - 2026-12-28
+
+- Fixed opening a garden page in Neovim raising an assertion in `vim.fs.abspath` after Neovim's working folder had been deleted (#1618)
+
+## [0.0.194](https://github.com/codekiln/logseq-gardener/compare/v0.0.193...v0.0.194) - 2026-12-28
+
+- Made `\d` keep a repeating task open and move its date forward, as Logseq's checkbox does (#1606)
+
+## [0.0.193](https://github.com/codekiln/logseq-gardener/compare/v0.0.192...v0.0.193) - 2026-12-28
+
+- Added `\m` and `:Lsg move` to move a block with its children, or the selected blocks, to another page or a new one (#1583)
+- Merge commit '89d3e607392d601f798859aa435f0841f24abfd6' into ghpr-1611-return-flight-rhetoric
+
 ## [0.0.192](https://github.com/codekiln/logseq-gardener/compare/v0.0.191...v0.0.192) - 2026-12-28
 
 - Added `\T` and `:Lsg switch` to put a started task back to `TODO` or `LATER`, or start it again, as a click on Logseq's marker switch does (#1596)

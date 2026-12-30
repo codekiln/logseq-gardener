@@ -106,7 +106,7 @@ impl GardenIndex {
 
     /// A page by name: its title and file when it has one, or else the spelling of its
     /// first reference and the file Logseq would create.
-    fn placed(&self, name: &str) -> PlacedPage {
+    pub(super) fn placed(&self, name: &str) -> PlacedPage {
         if let PageId::Document(path) = self.page_id(name) {
             let title = self
                 .documents
@@ -131,11 +131,7 @@ impl GardenIndex {
     /// as the namespace prefix of a longer name, or as given.
     fn written_spelling(&self, name: &str) -> String {
         let key = lookup_key(name);
-        if let Some(spelling) = self
-            .page_links
-            .get(&key)
-            .and_then(|writers| self.link_spelling(&key, writers))
-        {
+        if let Some(spelling) = self.link_spelling(&key, &Default::default()) {
             return spelling;
         }
         let depth = name.split('/').count();

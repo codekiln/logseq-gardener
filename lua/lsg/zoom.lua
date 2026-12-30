@@ -12,7 +12,6 @@ local outline = require("lsg.outline")
 local M = {}
 
 local lsp_foldexpr = "v:lua.vim.lsp.foldexpr()"
-local lsp_foldtext = "v:lua.vim.lsp.foldtext()"
 M.foldexpr_option = "v:lua.require'lsg.zoom'.foldexpr()"
 M.foldtext_option = "v:lua.require'lsg.zoom'.foldtext()"
 
@@ -114,29 +113,6 @@ local function block_text(line)
   return vim.trim((line:gsub("^%s*%-%s?", "")))
 end
 
--- The page's title: its `title::` property, or its file name read back as Logseq writes it, with
--- `___` for `/` and `%XX` for a character a file name can't hold. A journal shows its date.
-local function page_title(buf, lines)
-  for _, line in ipairs(lines) do
-    if line:match("^%s*%-") then
-      break
-    end
-    local title = line:match("^title::%s*(.-)%s*$")
-    if title and title ~= "" then
-      return title
-    end
-  end
-  local path = vim.api.nvim_buf_get_name(buf)
-  local name = vim.fn.fnamemodify(path, ":t:r")
-  if vim.fn.fnamemodify(path, ":h:t") == "journals" then
-    return (name:gsub("_", "-"))
-  end
-  name = name:gsub("___", "/"):gsub("%%(%x%x)", function(hex)
-    return string.char(tonumber(hex, 16))
-  end)
-  return name
-end
-
 -- The fold above the zoomed block shows the page's title and the block's parents, from the page
 -- down, as Logseq's breadcrumb does. Other folds show what they show without the zoom.
 function M.foldtext()
@@ -144,7 +120,7 @@ function M.foldtext()
   local first, last, outline_of = M.range(win)
   local start = vim.v.foldstart
   if not first or (start >= first and start <= last) then
-    return vim.lsp.foldtext()
+    return require("lsg.fold").text()
   end
   if start > last then
     return ""
@@ -158,7 +134,7 @@ function M.foldtext()
   -- When the page's first line is a block, render-markdown draws its bullet over the first
   -- character of the fold's text, so the breadcrumb starts after the bullet.
   local pad = (outline_of.lines[1]:match("^%s*%-%s") or ""):gsub("%S", " ")
-  local chunks = { { pad .. page_title(zoomed[win].buf, outline_of.lines), "Title" } }
+  local chunks = { { pad .. require("lsg.title").page_title(zoomed[win].buf, outline_of.lines), "Title" } }
   for _, crumb in ipairs(crumbs) do
     chunks[#chunks + 1] = { " › ", "NonText" }
     chunks[#chunks + 1] = { crumb, "Comment" }
@@ -175,7 +151,7 @@ function M.options(win)
   if not require("lsg").config.fold then
     return "v:lua.vim.treesitter.foldexpr()", vim.wo[win].foldtext
   end
-  return lsp_foldexpr, lsp_foldtext
+  return lsp_foldexpr, require("lsg.fold").text_option
 end
 
 -- Set a window's fold options without the OptionSet event, which makes Neovim drop the server's

@@ -233,14 +233,15 @@ fn advanced_queries_titles_collapse_and_errors() {
     assert!(html.contains(
         "<h5>Query Error:</h5><pre><code>(and [[Notes/tmux]] &quot;x&quot;</code></pre>"
     ));
-    assert!(html.contains("Query failed:<p>the published site does not support the query form (between created-at)</p>"));
+    // Logseq 0.10.15 runs `(between created-at …)` and matches no block.
+    assert!(!html.contains("the query form (between created-at)"));
     let messages: Vec<_> = report
         .diagnostics
         .iter()
         .filter(|d| d.source.ends_with("Notes___Queries.md"))
         .map(|d| d.message.clone())
         .collect();
-    assert_eq!(messages.len(), 4, "{messages:?}");
+    assert_eq!(messages.len(), 3, "{messages:?}");
     assert!(messages.iter().all(|m| m.contains("(line ")));
     // A page named only inside an advanced query has no linked references from it.
     assert!(

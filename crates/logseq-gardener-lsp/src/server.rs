@@ -4,9 +4,9 @@ use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-use crossbeam_channel::{Receiver, never, select};
+use crossbeam_channel::{Receiver, at, never, select};
 use logseq_gardener_sdk::index::{
-    BlockHint, CONFIG_PATH, GardenIndex, IndexedDocument, QueryIndex,
+    BlockHint, BlockLens, CONFIG_PATH, EmbedView, GardenIndex, IndexedDocument, QueryIndex,
 };
 use lsp_server::{Connection, ErrorCode, Message, Notification, Request, RequestId, Response};
 use lsp_types::notification::{LogMessage, Notification as _, ShowMessage};
@@ -18,6 +18,7 @@ use lsp_types::{
 
 use crate::capabilities::server_capabilities;
 use crate::dispatch;
+use crate::features::live;
 use crate::features::rename::Merge;
 use crate::features::watch::{self, Watching};
 use crate::positions::{Encoding, Paths, uri_to_path};
@@ -43,23 +44,69 @@ pub(crate) struct Server {
     pub(crate) encoding: Encoding,
     /// The text of each open document, by URI, including documents the garden does not hold.
     pub(crate) buffers: HashMap<String, String>,
+    /// The parse of each open buffer the index holds no document for, such as the Journals
+    /// view, by URI. The index gains nothing from them.
+    pub(crate) detached: HashMap<String, IndexedDocument>,
     /// The version the client last gave each open document, by URI.
     pub(crate) versions: HashMap<String, i32>,
     /// The diagnostics last published for each open document and for each document with a
     /// published problem, by path relative to the garden root.
     pub(crate) published: BTreeMap<PathBuf, Vec<Diagnostic>>,
-    /// The inlay hints of each open document after the last change to the index, by path
-    /// relative to the garden root.
-    pub(crate) hints: BTreeMap<PathBuf, Vec<BlockHint>>,
+    /// The inlay hints and the embeds' lines of each open document after the last
+    /// change to the index, by path relative to the garden root.
+    pub(crate) hints: BTreeMap<PathBuf, (Vec<BlockHint>, Vec<EmbedView>)>,
+    /// The block reference lenses of each open document after the last change to the index,
+    /// by path relative to the garden root.
+    pub(crate) lenses: BTreeMap<PathBuf, Vec<BlockLens>>,
     /// The merge the last rename answered with, until the editor has deleted the renamed
     /// page's file.
     pub(crate) merge: Option<Merge>,
     pub(crate) watching: Watching,
+    /// The live web view, once `lsg.liveView` has started it.
+    pub(crate) live: Option<live::Live>,
     pub(crate) load_milliseconds: f64,
     next_request: i32,
 }
 
+/// The document a request at a URI is about: the indexed document of a file the garden
+/// holds, or else the parse of an open buffer the index holds no document for, so a buffer
+/// such as the Journals view answers as a page does. `None` when neither exists.
+pub(crate) fn open_document<'a>(
+    index: &'a GardenIndex,
+    paths: &Paths,
+    detached: &'a HashMap<String, IndexedDocument>,
+    uri: &str,
+) -> Option<&'a IndexedDocument> {
+    paths
+        .relative_uri(uri)
+        .and_then(|path| index.document(&path))
+        .or_else(|| detached.get(uri))
+}
+
 impl Server {
+    /// The document a request at a URI is about, as [`open_document`] finds it.
+    pub(crate) fn open_document(&self, uri: &str) -> Option<&IndexedDocument> {
+        open_document(&self.index, &self.paths, &self.detached, uri)
+    }
+
+    /// Parse an open buffer again when the index holds no document for it, or forget its
+    /// parse when the index holds one or the buffer is closed.
+    pub(crate) fn detach(&mut self, uri: &str) {
+        let path = self.paths.relative_uri(uri);
+        let indexed = path
+            .as_deref()
+            .is_some_and(|path| self.index.document(path).is_some());
+        match self.buffers.get(uri) {
+            Some(text) if !indexed => {
+                let document = self.index.detached(&path.unwrap_or_default(), text.clone());
+                self.detached.insert(uri.to_owned(), document);
+            }
+            _ => {
+                self.detached.remove(uri);
+            }
+        }
+    }
+
     /// The indexed document a `file:` URI names.
     pub(crate) fn document(&self, uri: &str) -> Option<&IndexedDocument> {
         self.index.document(&self.paths.relative_uri(uri)?)
@@ -78,11 +125,16 @@ impl Server {
         let _ = self.connection.sender.send(notification.into());
     }
 
-    /// Send a request to the client. The main loop ignores the client's answer.
-    pub(crate) fn request<R: lsp_types::request::Request>(&mut self, params: R::Params) {
+    /// Send a request to the client and answer with its id. The main loop ignores the
+    /// client's answer, except to an edit the live view waits on.
+    pub(crate) fn request<R: lsp_types::request::Request>(
+        &mut self,
+        params: R::Params,
+    ) -> RequestId {
         let id = self.request_id();
-        let request = Request::new(id, R::METHOD.to_owned(), params);
+        let request = Request::new(id.clone(), R::METHOD.to_owned(), params);
         let _ = self.connection.sender.send(request.into());
+        id
     }
 
     /// Show a message to the person.
@@ -98,6 +150,36 @@ impl Server {
         RequestId::from(format!("lsg-{}", self.next_request))
     }
 
+    /// Watch the note folders the settings name. `again` first stops the watchers that an
+    /// earlier call started, for when the settings move the folders.
+    pub(crate) fn start_watching(&mut self, again: bool) {
+        let sender = self.connection.sender.clone();
+        let mut send = |request: Request| {
+            let _ = sender.send(request.into());
+        };
+        if again && matches!(self.watching, Watching::Client) {
+            let request = self.request_id();
+            watch::stop(&mut send, request);
+        }
+        // Dropping the server's own watcher stops it.
+        self.watching = Watching::Nobody;
+        let request = self.request_id();
+        let folders = self.index.note_folders().clone();
+        let outside = self.index.outside_folders();
+        let (watching, problem) = watch::start(
+            &self.client,
+            &self.paths,
+            &folders,
+            &outside,
+            &mut send,
+            request,
+        );
+        self.watching = watching;
+        if let Some(problem) = problem {
+            self.log(&problem);
+        }
+    }
+
     /// Read the settings and every file, reporting progress under `title`. Open buffers keep
     /// their text. A garden that cannot be read keeps the index it had.
     pub(crate) fn load(&mut self, title: &str) {
@@ -109,6 +191,11 @@ impl Server {
             .reload(&mut |done, total| progress.report(done, total));
         progress.end(format!("{} pages and journals", self.index.len()));
         self.queries.changed_all();
+        // The settings may have changed how a buffer parses, or the index may now hold it.
+        let open: Vec<String> = self.buffers.keys().cloned().collect();
+        for uri in open {
+            self.detach(&uri);
+        }
         match result {
             Ok(()) => self.load_milliseconds = milliseconds(started),
             Err(error) => self.log(&format!("cannot read the garden: {error}")),
@@ -245,32 +332,22 @@ pub fn serve(connection: Connection) -> Exit {
         connection,
         client: params.capabilities,
         index,
-        queries: QueryIndex::default(),
+        queries: QueryIndex::with_clock(std::sync::Arc::new(crate::clock::SystemClock)),
         paths,
         encoding,
         buffers: HashMap::new(),
+        detached: HashMap::new(),
         versions: HashMap::new(),
         published: BTreeMap::new(),
         hints: BTreeMap::new(),
+        lenses: BTreeMap::new(),
         merge: None,
         watching: Watching::Nobody,
+        live: None,
         load_milliseconds: milliseconds(started),
         next_request: 0,
     };
-    let request = server.request_id();
-    let sender = server.connection.sender.clone();
-    let (watching, problem) = watch::start(
-        &server.client,
-        &server.paths,
-        &mut |request: Request| {
-            let _ = sender.send(request.into());
-        },
-        request,
-    );
-    server.watching = watching;
-    if let Some(problem) = problem {
-        server.log(&problem);
-    }
+    server.start_watching(false);
     main_loop(&mut server)
 }
 
@@ -330,6 +407,14 @@ fn main_loop(server: &mut Server) -> Exit {
             Watching::Server { events, .. } => events.clone(),
             _ => never(),
         };
+        let live_requests: Receiver<live::ToMain> = match &server.live {
+            Some(view) => view.requests.clone(),
+            None => never(),
+        };
+        let deadline: Receiver<Instant> = match live::deadline(server) {
+            Some(when) => at(when),
+            None => never(),
+        };
         let message = select! {
             recv(server.connection.receiver) -> message => match message {
                 Ok(message) => message,
@@ -339,6 +424,16 @@ fn main_loop(server: &mut Server) -> Exit {
                 if let Ok(event) = event {
                     watch::server_event(server, event);
                 }
+                continue;
+            }
+            recv(live_requests) -> request => {
+                if let Ok(request) = request {
+                    live::request(server, request);
+                }
+                continue;
+            }
+            recv(deadline) -> _ => {
+                live::expire(server);
                 continue;
             }
         };
@@ -367,8 +462,8 @@ fn main_loop(server: &mut Server) -> Exit {
                 }
                 dispatch::notification(server, &notification.method, notification.params);
             }
-            // Answers to the server's own requests, which need no follow-up.
-            Message::Response(_) => {}
+            // Answers to the server's own requests; only the live view's edits wait on one.
+            Message::Response(response) => live::response(server, &response),
         }
     }
 }

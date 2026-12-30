@@ -1,6 +1,8 @@
 name: CI
 
 on:
+  # Pull requests merge without being up to date with main, so the run on main is the first to
+  # test them together. Main health (main-health.yml) reports a failure there as a main-broken issue.
   push:
     branches: [main]
   pull_request:
@@ -31,7 +33,7 @@ jobs:
       # The plugins LazyVim installs for `mise run nvim:lazyvim-check`.
       - uses: actions/cache@v4
         with:
-          path: target/lazyvim-check
+          path: .try/lazyvim-check
           key: lazyvim-check-${{ hashFiles('.mise/tasks/nvim/lazyvim-check') }}
       - run: mise run ci
 
@@ -77,6 +79,7 @@ jobs:
       # against the median over the rounds of the variant's build time less the build without
       # plugins in the same round. A slow moment on the runner slows both builds of a round, so it
       # barely changes their difference: https://github.com/codekiln/logseq-gardener/issues/1256
+      # A variant over budget is measured again and fails only when it is over again (issue #1914).
       - run: mise run parity:build-bench --garden target/encode-garden --runs 5
 
   # Offline reading (offline-reading): the worker, the menu items and the stored copies in
@@ -102,15 +105,16 @@ jobs:
           MISE_AUTO_INSTALL: "false"
 
   # Publication speed (publication-speed): cold and warm builds of the generated Gitpa-sized
-  # garden and of a pinned encode garden commit, with phase times, against the rows recorded in
-  # docs/parity/publication-speed.json. The rows are uploaded so new ones can be recorded;
-  # lsg/Ref/Publication-Speed (logseq-gardener-docs/pages/lsg___Ref___Publication-Speed.md) says when.
+  # garden and of a pinned encode garden commit, with phase times, against the release
+  # reference_lsg in budgets.toml timed in the same rounds on this runner. The rows are uploaded;
+  # lsg/Ref/Publication-Speed (logseq-gardener-docs/pages/lsg___Ref___Publication-Speed.md) says
+  # how the check works, and lsg/Ref/Speed-Checks the rules every speed check follows.
   publication-speed:
     needs: changes
     if: needs.changes.outputs.benchmarks == 'true'
     runs-on: ubuntu-latest
     env:
-      # The commit the recorded encode garden rows used; change both together.
+      # A fixed commit, so the measurements change only when lsg changes.
       ENCODE_GARDEN_COMMIT: 5095bdf6e569607d806ef89b8be8e5c5e69853fd
     steps:
       - uses: actions/checkout@v4

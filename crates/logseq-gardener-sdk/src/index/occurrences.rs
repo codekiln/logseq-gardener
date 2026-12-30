@@ -114,6 +114,16 @@ pub struct AssetLink {
     pub path: PathBuf,
 }
 
+/// A Markdown image link, `![label](target)`, with the map of settings Logseq may write right
+/// after it, such as the size `{:height 331, :width 397}` that a drag on the image saves.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ImageLink {
+    /// The whole image link, the map after it included.
+    pub range: SourceRange,
+    /// The map after the link, braces included, when the link has one.
+    pub map: Option<SourceRange>,
+}
+
 /// The path, relative to the garden root, of the asset file a link destination names.
 ///
 /// Logseq reads a destination as a file of the garden's `assets/` folder when it holds no
@@ -170,6 +180,7 @@ pub(crate) struct Extracted {
     pub properties: Vec<PropertyLine>,
     pub block_ids: Vec<BlockIdSite>,
     pub asset_links: Vec<AssetLink>,
+    pub image_links: Vec<ImageLink>,
     pub highlights: Vec<SourceRange>,
     pub macros: Vec<SourceRange>,
     pub block_delimiters: Vec<SourceRange>,
@@ -194,6 +205,10 @@ pub(crate) fn extract(source: &str, blocks: &[Block], comma_separated: &[String]
     reader
         .found
         .asset_links
+        .sort_by_key(|link| (link.range.start, link.range.end));
+    reader
+        .found
+        .image_links
         .sort_by_key(|link| (link.range.start, link.range.end));
     reader.found.highlights.sort();
     reader.found.macros.sort();
@@ -385,8 +400,20 @@ impl Reader<'_> {
                     }
                 }
                 Inline::Link {
-                    url, label, span, ..
+                    url,
+                    label,
+                    span,
+                    image,
+                    metadata,
+                    ..
                 } => {
+                    if let (true, Some(span)) = (*image, span) {
+                        let range = SourceRange::new(base + span.0, base + span.1);
+                        let map = (!metadata.is_empty())
+                            .then(|| SourceRange::new(range.end - metadata.len(), range.end))
+                            .filter(|map| map.text(self.source) == metadata);
+                        self.found.image_links.push(ImageLink { range, map });
+                    }
                     let destination = match url {
                         Url::File { v } | Url::Search { v } => Some(v.as_str()),
                         Url::Complex {
