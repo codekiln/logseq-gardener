@@ -82,6 +82,11 @@ is the local leader.
 	Search the text of every block, each shown with its page and parent
 	blocks, starting with the words you give.
 
+                                                                 *:Lsg-linked*
+:Lsg linked
+	Edit this page's linked references in a split below it, and save each
+	block to its page with `:w`.
+
                                                                *:Lsg-unlinked*
 :Lsg unlinked
 	List this page's unlinked references in the quickfix list.
@@ -567,6 +572,22 @@ https://codekiln.github.io/logseq-gardener/lsg/Keymap/
 	those words typed.
 	Remember it: Logseq opens its search box with `mod+k`.
 	Name in |lsg-option-keys|: `blocks`.
+
+                                                    *lsg-\L* *lsg-keys.linked*
+\L
+	Opens the page's linked references in a split below it, as Logseq
+	lists them below a page: each block that links the page, grouped by
+	page, journals first, under its parent blocks and with all its
+	children. You change a block there, and `:w` saves each block you
+	changed to its own page. `:w` saves nothing and says why when a title
+	line changed, or when a page changed elsewhere since the split showed
+	it. `Enter` opens the page of the line under the cursor at that line.
+	When a window already shows the split, `\L` moves the cursor there.
+	`:Lsg linked` does the same. `gr` still lists each place in LazyVim's
+	picker.
+	Remember it: Linked references. It's a capital because `\l` is the
+	link menu, and it pairs with `\u` for unlinked references.
+	Name in |lsg-option-keys|: `linked`.
 
                        *lsg-\l* *lsg-keys.link_menu* *lsg-keys.link_selection*
 \l

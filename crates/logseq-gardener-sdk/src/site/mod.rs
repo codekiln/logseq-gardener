@@ -1736,6 +1736,15 @@ fn build_site(
                 written
             };
             let (old_names, new_names) = (written(old), written(&edited));
+            let edited_at = garden
+                .first_load
+                .position(&crate::first_load::slash_path(source));
+            let read_after_in_batch = |document: &crate::garden::GardenDocument| {
+                let at = garden
+                    .first_load
+                    .position(&crate::first_load::slash_path(&document.relative_path));
+                at.0 == edited_at.0 && at.1 < edited_at.1
+            };
             // When the page names itself in another spelling, the order of its blocks can
             // decide how its title is spelled, so the loader's spelling pass runs on both.
             let own_key = lookup_key(title);
@@ -1752,7 +1761,10 @@ fn build_site(
                         parsed: document.parsed.clone(),
                         title_spellings: BTreeMap::new(),
                     }];
-                    crate::title_spellings::spell_titles_as_logseq(&mut alone);
+                    crate::title_spellings::spell_titles_as_logseq(
+                        &mut alone,
+                        &crate::first_load::FirstLoad::default(),
+                    );
                     let [alone] = alone;
                     alone.title_spellings
                 };
@@ -1776,6 +1788,18 @@ fn build_site(
                     continue;
                 }
                 match reference_index.resolve(&names, name) {
+                    // In Logseq's first load, a file read after a page's own file in its batch
+                    // spells the page's title, so a name in another spelling may respell it.
+                    // A name for a page whose title is already respelled may undo that.
+                    Some(target)
+                        if pages.get(target.as_str()).is_some_and(|(title, document)| {
+                            lookup_key(name) == lookup_key(title)
+                                && (!document.title_spellings.is_empty()
+                                    || name != title && read_after_in_batch(document))
+                        }) =>
+                    {
+                        return Err(PrepareAgain::PageNames);
+                    }
                     Some(target)
                         if target != route
                             && (pages.contains_key(target.as_str())
