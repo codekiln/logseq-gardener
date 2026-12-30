@@ -397,3 +397,61 @@ fn a_query_in_a_linked_reference_renders_as_a_query_box() {
         "{unlinked}"
     );
 }
+
+/// Logseq 0.10.15 draws a query box inside an embed too: `macro-cp` in
+/// `src/main/frontend/components/block.cljs` calls `macro-query-cp` with no check for
+/// `:embed?`. The query runs as its own block on the embedded page, so that block's
+/// `query-table:: true` shows the results as a table wherever the query is embedded.
+#[test]
+fn a_query_in_an_embed_renders_as_a_query_box() {
+    let fixture = Fixture::new();
+    fixture.write(
+        "logseq/config.edn",
+        "{:publishing/all-pages-public? true}\n",
+    );
+    fixture.write(
+        "pages/A.md",
+        "- Tasks\n  id:: 6512a1b2-0000-4000-8000-0000000000a1\n\t- {{query (task TODO)}}\n\t  query-table:: true\n- #+BEGIN_QUERY\n  {:title \"Open tasks\" :query (task TODO)}\n  #+END_QUERY\n- TODO write the report\n",
+    );
+    fixture.write(
+        "pages/B.md",
+        "- {{embed [[A]]}}\n- {{embed ((6512a1b2-0000-4000-8000-0000000000a1))}}\n",
+    );
+    let report = publish_site_with_options(
+        fixture.0.join("garden"),
+        fixture.0.join("site"),
+        FilenameFormat::TripleLowbar,
+        &NamespaceSelection::new(&[], &[]).unwrap().including_all(),
+        &SiteOptions {
+            build_date: JournalDate::new(2026, 10, 27),
+            ..SiteOptions::default()
+        },
+    )
+    .unwrap();
+    assert!(
+        !report
+            .diagnostics
+            .iter()
+            .any(|d| d.message.contains("Unsupported")),
+        "{:?}",
+        report.diagnostics
+    );
+    let b = fixture.html("B");
+    assert!(!b.contains("{{query"), "{b}");
+    assert!(!b.contains("BEGIN_QUERY"), "{b}");
+    // The page embed shows both of A's queries and the block embed shows the simple one.
+    assert_eq!(
+        b.matches("class=\"custom-query\" data-lsg-query").count(),
+        3,
+        "{b}"
+    );
+    assert!(b.contains("Open tasks"), "{b}");
+    assert_eq!(
+        b.matches("<table class=\"table-auto query-table\">")
+            .count(),
+        2,
+        "{b}"
+    );
+    assert!(b.contains("write the report"), "{b}");
+    assert!(b.contains("<script defer src=\"lsg-queries.js\"></script>"));
+}
