@@ -9,9 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.265](https://github.com/codekiln/logseq-gardener/compare/v0.0.264...v0.0.265) - 2026-12-30
 
-### Fixed
-
-- *(publish)* title a page with a file as Logseq's first load does (#2079)
+- Fixed `lsg publish` titling a page with a file differently from the Logseq app, when a later file in the same batch of the app's first load writes its name in another letter case (#2079)
+- Fixed `lsg publish` spelling an alias name that has no page of its own differently from the Logseq app (#2079)
 
 ## [0.0.264](https://github.com/codekiln/logseq-gardener/compare/v0.0.263...v0.0.264) - 2026-12-30
 
