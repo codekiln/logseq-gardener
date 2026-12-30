@@ -3960,7 +3960,10 @@ fn linked(index: &GardenIndex, page: &str) -> (usize, Vec<(String, usize, Vec<St
 #[test]
 fn linked_references_give_each_block_with_all_its_children_as_its_page_holds_them() {
     let garden = Garden::new(&[
-        ("pages/Apple.md", "alias:: Malus\n\n- [[Apple]] on its own page\n"),
+        (
+            "pages/Apple.md",
+            "alias:: Malus\n\n- [[Apple]] on its own page\n",
+        ),
         (
             "pages/Orchard.md",
             "- Trees\n\t- Plant [[Apple]]\n\t\t- in spring\n\t\t\tcollapsed:: true\n\t\t\t- water it\n- A [[Malus]] note\n\t- and [[Apple]] inside it\n- Unrelated\n",
@@ -3974,7 +3977,10 @@ fn linked_references_give_each_block_with_all_its_children_as_its_page_holds_the
         (
             title.to_owned(),
             start,
-            lines.iter().map(|line| (*line).to_owned()).collect::<Vec<_>>(),
+            lines
+                .iter()
+                .map(|line| (*line).to_owned())
+                .collect::<Vec<_>>(),
         )
     };
     // Journals newest first, then the other pages; the page's own block is left out, the
@@ -4004,7 +4010,11 @@ fn linked_references_give_each_block_with_all_its_children_as_its_page_holds_the
             s("Recipes", 0, &["tags:: Apple"]),
         ]
     );
-    assert!(index.linked_references(Path::new("pages/Missing.md")).is_none());
+    assert!(
+        index
+            .linked_references(Path::new("pages/Missing.md"))
+            .is_none()
+    );
 }
 
 #[test]
@@ -4013,6 +4023,13 @@ fn a_journal_with_no_file_has_the_linked_references_of_its_date() {
     let index = garden.load();
     assert_eq!(
         linked(&index, "journals/2026_12_24.md"),
-        (1, vec![("Plan".to_owned(), 0, vec!["- Due [[Dec 24th, 2026]]".to_owned()])])
+        (
+            1,
+            vec![(
+                "Plan".to_owned(),
+                0,
+                vec!["- Due [[Dec 24th, 2026]]".to_owned()]
+            )]
+        )
     );
 }

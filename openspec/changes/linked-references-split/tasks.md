@@ -14,11 +14,11 @@
 - [x] 3.1 SDK tests for the blocks, their order, an alias, a tag, a property value, a nested block and a journal with no file
 - [x] 3.2 An LSP test of `lsg.linkedReferences`
 - [x] 3.3 A Neovim check: open, save, a block leaving, a refused title, `<CR>` and the key again
-- [ ] 3.4 Try it with `mise run nvim:try --garden` on a copy of logseq-encode-garden, on a page with many journal references
+- [x] 3.4 Try it with `mise run nvim:try --garden` on a copy of logseq-encode-garden, on a page with many journal references
 
 ## 4. Docs
 
-- [ ] 4.1 Update the Links and Pages audit row, remove its gap, and check the Features table
-- [ ] 4.2 Add the `\L` key page, the How-To entry and the cheat sheet row, and generate `doc/lsg.txt`
-- [ ] 4.3 Add `\L` to lesson 03 of the book, checked against the Feedback Ledger and `book-style.md`
-- [ ] 4.4 Add the docs journal entry
+- [x] 4.1 Update the Links and Pages audit row, remove its gap, and check the Features table
+- [x] 4.2 Add the `\L` key page, the How-To entry and the cheat sheet row, and generate `doc/lsg.txt`
+- [x] 4.3 Add `\L` to lesson 03 of the book, checked against the Feedback Ledger and `book-style.md`
+- [x] 4.4 Add the docs journal entry
