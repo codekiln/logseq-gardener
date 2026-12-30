@@ -55,6 +55,7 @@ mod image_sizes;
 mod journal_files;
 mod journal_queries;
 mod lines;
+mod linked_references;
 mod logbook;
 mod namespace_files;
 mod namespace_lens;
@@ -138,6 +139,7 @@ pub use hover::{
 pub use image_sizes::{ImageSize, ImageSizeEdit, ImageSizeRefusal};
 pub use journal_queries::{JournalQuery, QueryItem};
 pub use lines::{LineIndex, LinePosition};
+pub use linked_references::{LinkedReferenceBlock, LinkedReferences};
 pub use logbook::{ClockSummary, ClockTime, SUMMARY_CLOCK_LINES};
 pub use namespace_files::{NamespaceFiles, NamespaceStart};
 pub use namespace_lens::{LensPage, NamespaceLens};
