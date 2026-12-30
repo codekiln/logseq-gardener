@@ -2,13 +2,21 @@
 //! `{{embed [[Page]]}}` in place (`frontend/components/block.cljs`, `block-embed`,
 //! `page-embed` and `macro-embed-cp`): the embedded block and the children Logseq shows with
 //! it, or the embedded page's title followed by its blocks.
+//!
+//! A query in an embedded block shows its results under its line, as Logseq's `macro-cp`
+//! draws a query with no check for an embed. The query runs as its own block on the embedded
+//! page: `block-embed` and `page-embed` render each embedded block with its own `:block`,
+//! which `custom-query` takes as the query's block.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use super::hover::{hidden_lines, numbered_block_lines, shown_children};
+use super::queries::QueryIndex;
+use super::query_views::{QueryLineKind, QueryView};
 use super::{GardenIndex, IndexedDocument, OccurrenceKind, PageId, SourceRange, Target};
 use crate::ast::Block;
+use crate::journals::JournalDate;
 use crate::outline::Outline;
 use crate::page_names::{page_alias_spellings, reference_key, remove_boundary_slashes};
 use crate::page_properties::is_hidden_page_property;
@@ -66,18 +74,36 @@ pub enum EmbedLineKind {
     TooDeep,
     /// `…` after [`EMBED_LINES`] lines.
     More,
+    /// A line of the results of a query in an embedded block, under the query's last line.
+    Query(QueryLineKind),
+}
+
+/// What runs the queries of the embedded pages: the query index, the date of relative dates
+/// such as `-7d`, and the offset from UTC that times show in.
+pub struct EmbedQueries<'a> {
+    pub queries: &'a mut QueryIndex,
+    pub today: JournalDate,
+    pub utc_offset: i64,
 }
 
 /// What the embeds a page writes name, by the line each starts on.
 type EmbedsByLine = BTreeMap<usize, Vec<EmbedTarget>>;
 
+/// The views of a page's queries, by the line each query ends on.
+type QueriesByLine = BTreeMap<usize, Vec<QueryView>>;
+
 /// Where an embed sits: the document the editor shows, and the page of the embed directly
 /// around it, when that embed is a page embed. Logseq shows only the title of a page embedded
 /// in either one (`page-embed` compares the name with the current page and with the `:id` the
 /// nearest embed sets); a longer cycle runs until the depth limit, as in Logseq.
-struct Context<'a> {
+struct Context<'a, 'q> {
     current: &'a Path,
     enclosing: Option<PathBuf>,
+    /// What runs the embedded pages' queries, or `None` to show each query's lines as the
+    /// page writes them.
+    queries: Option<&'a mut EmbedQueries<'q>>,
+    /// The views of each embedded page's queries, run once for each page.
+    views: BTreeMap<PathBuf, QueriesByLine>,
 }
 
 /// What an embed occurrence names, or `None` for an occurrence that isn't an embed.
@@ -138,6 +164,27 @@ impl GardenIndex {
     /// source order. A block embed of an id that no block writes shows nothing, as in
     /// Logseq; a page embed always shows at least the page's title.
     pub fn embeds(&self, path: &Path, range: SourceRange) -> Vec<EmbedView> {
+        self.embeds_with(path, range, None)
+    }
+
+    /// [`Self::embeds`], with the results of each query in an embedded block under the
+    /// query's last line, the query run as its own block on the embedded page.
+    pub fn embeds_with_queries(
+        &self,
+        path: &Path,
+        range: SourceRange,
+        queries: &mut EmbedQueries<'_>,
+    ) -> Vec<EmbedView> {
+        self.embeds_with(path, range, Some(queries))
+    }
+
+    fn embeds_with(
+        &self,
+        path: &Path,
+        range: SourceRange,
+        mut queries: Option<&mut EmbedQueries<'_>>,
+    ) -> Vec<EmbedView> {
+        let mut views = BTreeMap::new();
         let Some(document) = self.documents.get(path) else {
             return Vec::new();
         };
@@ -154,8 +201,11 @@ impl GardenIndex {
                 let mut context = Context {
                     current: path,
                     enclosing: None,
+                    queries: queries.as_deref_mut(),
+                    views: std::mem::take(&mut views),
                 };
                 self.embed_lines(&target, 0, "", &mut context, &mut lines);
+                views = context.views;
                 if lines.is_empty() {
                     return None;
                 }
@@ -183,7 +233,7 @@ impl GardenIndex {
         target: &EmbedTarget,
         level: usize,
         prefix: &str,
-        context: &mut Context<'_>,
+        context: &mut Context<'_, '_>,
         lines: &mut Vec<EmbedLine>,
     ) {
         if lines.len() > EMBED_LINES {
@@ -211,7 +261,7 @@ impl GardenIndex {
         id: &str,
         level: usize,
         prefix: &str,
-        context: &mut Context<'_>,
+        context: &mut Context<'_, '_>,
         lines: &mut Vec<EmbedLine>,
     ) {
         let Some(location) = self.block(id) else {
@@ -240,7 +290,9 @@ impl GardenIndex {
             } else {
                 numbered
             };
-            self.block_embed_lines(&embeds, numbered, depth, level, prefix, context, lines);
+            self.block_embed_lines(
+                document, &embeds, numbered, depth, level, prefix, context, lines,
+            );
         }
         context.enclosing = enclosing;
     }
@@ -253,7 +305,7 @@ impl GardenIndex {
         name: &str,
         level: usize,
         prefix: &str,
-        context: &mut Context<'_>,
+        context: &mut Context<'_, '_>,
         lines: &mut Vec<EmbedLine>,
     ) {
         let page = self.page_id(name);
@@ -294,7 +346,9 @@ impl GardenIndex {
         let enclosing = context.enclosing.replace(path);
         let properties = page_properties_lines(document, &outline, &hidden);
         if !properties.is_empty() {
-            self.block_embed_lines(&embeds, properties, 0, level, prefix, context, lines);
+            self.block_embed_lines(
+                document, &embeds, properties, 0, level, prefix, context, lines,
+            );
         }
         for (position, block) in outline.blocks.iter().enumerate() {
             if block.depth != 1 {
@@ -311,23 +365,47 @@ impl GardenIndex {
                 };
                 let numbered =
                     numbered_block_lines(document, &outline, Some(position), start, &hidden);
-                self.block_embed_lines(&embeds, numbered, depth, level, prefix, context, lines);
+                self.block_embed_lines(
+                    document, &embeds, numbered, depth, level, prefix, context, lines,
+                );
             }
         }
         context.enclosing = enclosing;
     }
 
+    /// The views of the queries of `document` by the line each ends on, run once for each
+    /// document, or nothing when no [`EmbedQueries`] runs them.
+    fn queries_by_line<'c>(
+        &self,
+        document: &IndexedDocument,
+        context: &'c mut Context<'_, '_>,
+    ) -> Option<&'c QueriesByLine> {
+        let path = document.path();
+        if !context.views.contains_key(path) {
+            let runner = context.queries.as_deref_mut()?;
+            let mut by_line = QueriesByLine::new();
+            for view in self.query_views(runner.queries, document, runner.today, runner.utc_offset)
+            {
+                let line = document.lines.position(view.end).line;
+                by_line.entry(line).or_default().push(view);
+            }
+            context.views.insert(path.to_path_buf(), by_line);
+        }
+        context.views.get(path)
+    }
+
     /// Add the lines of one block of an embed, each followed by the embeds `embeds` says the
-    /// line writes.
+    /// line writes and the results of each query that ends on the line.
     #[allow(clippy::too_many_arguments)]
     fn block_embed_lines(
         &self,
+        document: &IndexedDocument,
         embeds: &EmbedsByLine,
         numbered: Vec<(usize, String)>,
         depth: usize,
         level: usize,
         prefix: &str,
-        context: &mut Context<'_>,
+        context: &mut Context<'_, '_>,
         lines: &mut Vec<EmbedLine>,
     ) {
         let indent = "  ".repeat(depth);
@@ -345,6 +423,19 @@ impl GardenIndex {
             for target in embeds.get(&line).into_iter().flatten() {
                 self.embed_lines(target, level + 1, &inner, context, lines);
             }
+            let results = self
+                .queries_by_line(document, context)
+                .and_then(|by_line| by_line.get(&line))
+                .into_iter()
+                .flatten()
+                .flat_map(|view| &view.lines)
+                .map(|query| EmbedLine {
+                    prefix: format!("{inner}{}", query.prefix),
+                    text: query.text.clone(),
+                    kind: EmbedLineKind::Query(query.kind),
+                })
+                .collect::<Vec<_>>();
+            lines.extend(results);
         }
     }
 }
