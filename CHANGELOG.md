@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.262](https://github.com/codekiln/logseq-gardener/compare/v0.0.261...v0.0.262) - 2026-12-30
+
+- Improved the `ambiguous selected title or route` error to list every file that shares the title (#2018)
+- Fixed `lsg publish --include-all` failing when two files outside `pages/` and `journals/` share a title, such as two `README.md` files: like Logseq, it keeps the file Logseq reads first and reports the other (#2018)
+- Fixed `[[README]]` in Neovim leading to either of two `README.md` files outside `pages/`: it now leads to the file Logseq keeps (#2018)
+
 ## [0.0.261](https://github.com/codekiln/logseq-gardener/compare/v0.0.260...v0.0.261) - 2026-12-30
 
 - Fixed a failed release check publishing a release with no archives, which left `mise use -g github:codekiln/logseq-gardener` with nothing to install (#2054)
