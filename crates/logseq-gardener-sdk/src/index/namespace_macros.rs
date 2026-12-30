@@ -111,6 +111,10 @@ impl GardenIndex {
         let depth_of = |name: &str| name.split('/').count();
         let base = depth_of(name);
         let mut rows = self.namespaces.descendants_of(name, RowFilter::All);
+        // A namespace parent without a file takes the spelling Logseq keeps.
+        for row in rows.iter_mut().filter(|row| !row.stored) {
+            row.name = self.parent_spelling(&row.name, &BTreeSet::new());
+        }
         rows.extend(self.linked_names_under(name, &rows));
         rows.sort_by_cached_key(|row| row.name.split('/').map(lookup_key).collect::<Vec<_>>());
         let pages = rows

@@ -100,7 +100,8 @@ pub enum CandidateKind {
     Page,
     /// A journal, by its title in the garden's journal title format.
     Journal,
-    /// A namespace parent of a page title that has no file of its own.
+    /// A namespace parent of a page title that has no file of its own, as the first document
+    /// that refers to it spells it.
     Namespace,
     /// An alias, as its page writes it.
     Alias,
@@ -893,7 +894,7 @@ impl GardenIndex {
                 }
                 names.push(Name {
                     kind: CandidateKind::Namespace,
-                    name: parent.to_owned(),
+                    name: self.parent_spelling(parent, without),
                     lower,
                     page: None,
                 });
@@ -952,19 +953,28 @@ impl GardenIndex {
     ) -> BufferNames {
         let mut added = BufferNames::default();
         let mut seen = BTreeSet::new();
-        let mut offer = |added: &mut BufferNames, kind, name: String, page: Option<String>| {
+        let mut offer = |added: &mut BufferNames, mut kind, name: String, page: Option<String>| {
             let lower = name.to_lowercase();
             if !seen.insert(lower.clone()) {
                 return;
             }
             if let Some(&at) = cached.places.get(&lower) {
+                let held = &cached.names[at];
                 // A journal after the titles is one that only links name.
-                let cached_rank = match cached.names[at].kind {
+                let cached_rank = match held.kind {
                     CandidateKind::Journal if at >= cached.titled => rank(CandidateKind::Linked),
                     other => rank(other),
                 };
                 if cached_rank <= rank(kind) {
-                    return;
+                    // A buffer can respell a title's namespace parent, which `cached` spells
+                    // without the buffers.
+                    let respelled = held.kind == CandidateKind::Namespace
+                        && held.name != name
+                        && matches!(kind, CandidateKind::Namespace | CandidateKind::Linked);
+                    if !respelled {
+                        return;
+                    }
+                    kind = CandidateKind::Namespace;
                 }
                 added.hidden.insert(at);
             }
@@ -1010,7 +1020,7 @@ impl GardenIndex {
                     offer(
                         &mut added,
                         CandidateKind::Namespace,
-                        parent.to_owned(),
+                        self.parent_spelling(parent, &BTreeSet::new()),
                         None,
                     );
                 }

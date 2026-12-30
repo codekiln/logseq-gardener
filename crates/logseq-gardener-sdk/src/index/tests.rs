@@ -407,6 +407,121 @@ fn a_page_without_a_file_takes_the_spelling_logseq_keeps() {
     assert_eq!(spellings(&index)["author"], "Author");
 }
 
+/// Logseq makes a page for each namespace parent of a title and keeps the spelling of the
+/// first file it reads that refers to the parent, with its title or its blocks; in that file
+/// a block that names the parent wins over the title.
+#[test]
+fn a_namespace_parent_without_a_file_takes_the_spelling_logseq_keeps() {
+    let garden = Garden::new(&[
+        // Logseq reads the journals before the pages.
+        ("journals/2026_01_02.md", "- see [[Rulesync/Skill/B]]\n"),
+        ("pages/rulesync___Skill___A.md", "- body\n"),
+        // In a file whose title sits under the parent, a block that names it wins.
+        ("pages/Foo___Bar.md", "- see [[foo/Baz]]\n"),
+        // An earlier file that links a name under the parent wins over a later title.
+        ("pages/aaa.md", "- see [[Zed/x]]\n"),
+        ("pages/zed___Y.md", "- body\n"),
+        // An earlier title wins over a later link.
+        ("pages/abc___One.md", "- body\n"),
+        ("pages/bbb.md", "- see [[ABC/Two]]\n"),
+        // Between titles, the file Logseq reads first wins.
+        ("pages/Mmm___One.md", "- body\n"),
+        ("pages/mmm___Two.md", "- body\n"),
+        // A parent with a file keeps its file's title.
+        ("pages/kit.md", "- body\n"),
+        ("pages/Kit___Part.md", "- body\n"),
+        // A tag and a page-valued property value refer to the parent as a link does.
+        ("pages/ccc.md", "- #[[Tagged/x]]\n"),
+        ("pages/tagged___Y.md", "- body\n"),
+        ("pages/ddd.md", "tags:: [[Valued/x]]\n"),
+        ("pages/valued___Y.md", "- body\n"),
+    ]);
+    let mut index = garden.load();
+    // The names completion offers, the open buffers' among them.
+    let namespace_names = |index: &GardenIndex| -> BTreeMap<String, String> {
+        let cached = index.page_names();
+        let added = index.buffer_names(&cached, &BTreeSet::new());
+        added
+            .with(&cached)
+            .map(|name| (name.lower.clone(), name.name.clone()))
+            .collect()
+    };
+    let expected = [
+        ("rulesync", "Rulesync"),
+        ("rulesync/skill", "Rulesync/Skill"),
+        ("foo", "foo"),
+        ("zed", "Zed"),
+        ("abc", "abc"),
+        ("mmm", "Mmm"),
+        ("kit", "kit"),
+        ("tagged", "Tagged"),
+        ("valued", "Valued"),
+    ];
+    let names = namespace_names(&index);
+    for (key, spelling) in expected {
+        assert_eq!(names[key], spelling, "{key}");
+    }
+    // The `{{namespace}}` hover lists the parents in the same spelling; a page with a file
+    // keeps its title.
+    let tree = index.namespace_tree("Rulesync");
+    let rows: Vec<&str> = tree.pages.iter().map(|page| page.name.as_str()).collect();
+    assert_eq!(
+        rows,
+        ["Rulesync/Skill", "rulesync/Skill/A", "Rulesync/Skill/B"]
+    );
+    // The publisher gives the namespace pages the same titles.
+    let titled: Vec<(Option<&str>, &crate::garden::GardenDocument)> = index
+        .documents()
+        .map(|document| {
+            let title = document
+                .title
+                .as_deref()
+                .filter(|_| document.journal.is_none());
+            (title, &document.document)
+        })
+        .collect();
+    let wanted: std::collections::HashSet<String> = expected
+        .iter()
+        .filter(|(key, _)| *key != "kit")
+        .map(|(key, _)| (*key).to_owned())
+        .collect();
+    let published = crate::reference_only::parent_spellings(&titled, &wanted, &|key| {
+        index.property_key_page(key)
+    });
+    for (key, spelling) in expected.iter().filter(|(key, _)| *key != "kit") {
+        assert_eq!(published[*key], *spelling, "{key}");
+    }
+    // An edit to the first file that refers to the parent changes its spelling.
+    index.set_buffer(
+        path("journals/2026_01_02.md"),
+        "- see [[rulesync/skill/B]]\n".to_owned(),
+    );
+    assert_eq!(namespace_names(&index)["rulesync/skill"], "rulesync/skill");
+    index.set_buffer(path("journals/2026_01_02.md"), "- nothing\n".to_owned());
+    assert_eq!(namespace_names(&index)["rulesync/skill"], "rulesync/Skill");
+}
+
+/// The `{{namespace}}` hover labels a namespace parent without a file by the spelling
+/// Logseq keeps, here from a journal link that Logseq reads before the title.
+#[test]
+fn the_namespace_hover_spells_a_title_parent_as_logseq_keeps_it() {
+    let garden = Garden::new(&[
+        ("pages/Claude___Code___How To___Install.md", "- body\n"),
+        (
+            "journals/2026_01_02.md",
+            "- [[Claude/Code/How to/Install]]\n",
+        ),
+    ]);
+    let index = garden.load();
+    let tree = index.namespace_tree("Claude/Code");
+    let rows: Vec<(&str, usize)> = tree
+        .pages
+        .iter()
+        .map(|page| (page.label.as_str(), page.depth))
+        .collect();
+    assert_eq!(rows, [("How to", 0), ("Install", 1)]);
+}
+
 #[test]
 fn stays_equal_to_a_fresh_load_after_files_change() {
     let garden = sample();

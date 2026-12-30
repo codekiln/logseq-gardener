@@ -85,6 +85,11 @@ impl Hierarchy {
                     )
                 }),
             withheld.iter().cloned(),
+        )
+        .with_prefix_spellings(
+            generated
+                .iter()
+                .map(|(key, (title, _))| (key.clone(), title.clone())),
         );
         let mut nodes = sources
             .iter()

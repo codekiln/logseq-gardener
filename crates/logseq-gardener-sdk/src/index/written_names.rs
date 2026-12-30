@@ -183,8 +183,9 @@ impl GardenIndex {
     /// its ends, leaving out what the documents `without` write. As Logseq does, the first
     /// document in Logseq's read order ([`crate::block_ids::read_order`]) that refers to the
     /// page spells it. A document refers to the page when it writes the name, a longer name
-    /// under it, such as `Zsh/Init/File` for `zsh`, or a property key whose page it is, such
-    /// as `author::` for `author`: Logseq names that page with the key in lower case. That
+    /// under it, such as `Zsh/Init/File` for `zsh`, a property key whose page it is, such
+    /// as `author::` for `author`, which Logseq names in lower case, or when its own title
+    /// sits under the name, as `pages/zsh___Init.md` does for `zsh`. That
     /// document gives the spelling its parser keeps, which the index records when it reads
     /// the document ([`super::IndexedDocument::kept_spellings`]). `None` when no document refers to
     /// the page, and for a name with a space at either end, which Logseq keeps apart from
@@ -201,6 +202,7 @@ impl GardenIndex {
             .get(key)
             .into_iter()
             .chain(under(&self.page_links, &child).map(|(_, writers)| writers))
+            .chain(self.title_parents.get(key))
             .chain(by_property)
             .flatten()
             .filter(|path| !without.contains(*path))
@@ -211,6 +213,14 @@ impl GardenIndex {
             return Some(title.to_owned());
         }
         document.kept_spellings.get(key).cloned()
+    }
+
+    /// The spelling Logseq gives `parent`, a namespace parent of a page title that no file
+    /// holds: [`Self::link_spelling`], which counts the titles under it, or else the parent as
+    /// written, leaving out what the documents `without` write.
+    pub(super) fn parent_spelling(&self, parent: &str, without: &BTreeSet<PathBuf>) -> String {
+        self.link_spelling(&reference_key(parent), without)
+            .unwrap_or_else(|| parent.to_owned())
     }
 
     /// The names of [`Self::written_page_names`] among the page names `keys` and their
