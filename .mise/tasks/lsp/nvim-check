@@ -14,7 +14,12 @@ export PATH="$root/target/release:$PATH"
 
 tmp="${TMPDIR:-/tmp}"
 work=$(mktemp -d "${tmp%/}/lsg-nvim-check.XXXXXX")
-trap 'rm -rf "$work"' EXIT
+# The shared preview servers' sockets go in a folder of this run's own, with a short path
+# because macOS limits a socket's path to 104 bytes, and each server exits soon after its
+# last Neovim, so the check leaves none running.
+run=$(mktemp -d "${tmp%/}/lp.XXXXXX")
+export XDG_RUNTIME_DIR="$run" LSG_PREVIEW_IDLE_EXIT_SECONDS=0.3
+trap 'rm -rf "$work" "$run"' EXIT
 cp -R "$fixture" "$work/garden"
 mkdir "$work/garden/assets"
 
