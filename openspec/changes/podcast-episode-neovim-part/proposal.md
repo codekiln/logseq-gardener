@@ -1,6 +1,6 @@
 ## Why
 
-codekiln writes podcast episode pages in LazyVim: chapter headings and spoken lines, each led by a timestamp. To hear the moment a line describes, they open the published site and press its timestamp. A plugin can now have a part in the editor ([PR #1893](https://github.com/codekiln/logseq-gardener/pull/1893)), which deferred this podcast part as the one codekiln would use most ([Issue #1895](https://github.com/codekiln/logseq-gardener/issues/1895)). Neovim can't play audio, so it starts a player outside itself. No Neovim plugin for this is in common use, so the plan picks mpv, a free command-line player that Neovim can start at a time and seek later. One snag: codekiln's recordings live in remote storage, not on disk, and only the garden's mount file knows their URLs. The plan reads that file; the design's Context compares the options.
+codekiln writes podcast episode pages in LazyVim: chapter headings and spoken lines, each led by a timestamp. To hear the moment a line describes, they open the published site and press its timestamp. A plugin can now have a part in the editor ([PR #1893](https://github.com/codekiln/logseq-gardener/pull/1893)), which deferred this podcast part as the one codekiln would use most ([Issue #1895](https://github.com/codekiln/logseq-gardener/issues/1895)). Neovim can't play audio, so it starts a player outside itself. No Neovim plugin for this is in common use, so the plan picks mpv, a free command-line player that Neovim can start at a time and seek later. But codekiln's recordings live in remote storage, not on disk, and only the garden's mount file knows their URLs. The plan reads that file; the design's Context compares the options.
 
 ## What Changes
 
@@ -27,9 +27,10 @@ None.
 - `crates/logseq-gardener-sdk/src/site/dialogue.rs`: the dialogue line recognizer becomes reachable from `podcast.rs`.
 - `crates/logseq-gardener-sdk`: reads `asset-mounts.toml`, which adds the `toml` crate.
 - `crates/logseq-gardener-sdk/src/first_party.rs`: `PodcastEpisode` lists three parts.
-- `crates/logseq-gardener-lsp/src/features/plugins/podcast_episode.rs`: the `lsg.podcastEpisode` command.
+- `crates/logseq-gardener-lsp/src/features/plugins/podcast_episode.rs` and its arm in `plugins.rs`: the `lsg.podcastEpisode` command.
+- `crates/logseq-gardener-sdk/Cargo.toml`: the `toml` crate.
 - `lua/lsg/plugins/podcast_episode.lua`, `lua/lsg/commands.lua`, `lua/lsg/health.lua`: the key, the subcommand, the player and the health check.
-- `logseq-gardener-docs`: `lsg/Ref/First-Party-Plugins`, the Assets page of `lsg/Ref/Logseq-Desktop-in-Neovim`, and the Neovim Cheat Sheet.
+- `logseq-gardener-docs`: `lsg/Ref/First-Party-Plugins`, the Assets page of `lsg/Ref/Logseq-Desktop-in-Neovim`, the Neovim Cheat Sheet, and a `lsg/Keymap` page for the key.
 
 ## Citations
 

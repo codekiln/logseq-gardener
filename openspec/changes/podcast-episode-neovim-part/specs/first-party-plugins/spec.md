@@ -12,7 +12,7 @@ Each first-party plugin SHALL declare which parts it has: a site part, a server 
 #### Scenario: Podcast player in every layer
 
 - **WHEN** `logseq/config.edn` holds `:lsg/plugins [:podcast-episode]`
-- **THEN** the `lsg/plugins` notification lists `podcast-episode` with the parts `site`, `server` and `neovim`, and an episode page in Neovim has `<localleader>e`
+- **THEN** the `lsg/plugins` notification lists `podcast-episode` with the parts `site`, `server` and `neovim`, and a page of that garden in Neovim has `<localleader>e`
 
 #### Scenario: Plugin with only a site part
 

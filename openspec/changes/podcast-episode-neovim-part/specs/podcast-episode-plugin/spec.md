@@ -6,10 +6,10 @@ When a garden turns on `podcast-episode`, `lsg lsp` SHALL answer the command `ls
 
 - `recording` SHALL be the page's recording as the site finds it, resolved as the next requirement says;
 - `seconds` SHALL be the time of the bullet at the position when that bullet is a chapter as the site reads chapters or a dialogue line as the site recognizes one; otherwise the time of the nearest chapter among the bullet's parents; otherwise 0;
-- `title` SHALL be that chapter's or dialogue line's title, or null when `seconds` is the recording's start;
+- `title` SHALL be the chapter's title when the bullet or a parent is a chapter, the text after the timestamp and its dash for a dialogue line, and null when `seconds` falls back to the recording's start;
 - `episode` SHALL be the text of the page's first heading.
 
-The command SHALL read the open buffer, and SHALL ignore `public:: false`, `:hidden` and namespace selection. It SHALL answer an error whose message says why when the page is not an episode, has no audio embed under its first heading, or has a recording it cannot resolve.
+The command SHALL read the open buffer, and SHALL ignore what decides only which pages get published: `public:: false`, `:hidden` and the namespaces chosen for publishing. It SHALL answer an error whose message says why when the page is not an episode, has no audio embed under its first heading, or has a recording it cannot resolve.
 
 #### Scenario: Chapter heading
 
@@ -18,13 +18,13 @@ The command SHALL read the open buffer, and SHALL ignore `public:: false`, `:hid
 
 #### Scenario: Timestamp-led bullet under Chapters
 
-- **WHEN** the cursor is on `05:15 - the bass comes in` under `## Chapters` in that page
+- **WHEN** the cursor is on the bullet starting `05:15 - the bass comes in` under `## Chapters` in that page
 - **THEN** the answer has `seconds` 315
 
 #### Scenario: Dialogue line
 
 - **WHEN** the cursor is on a dialogue line `codekiln · 01:28 — the second voice joins` in an episode page
-- **THEN** the answer has `seconds` 88 and the page's recording
+- **THEN** the answer has `seconds` 88, `title` `the second voice joins` and the page's recording
 
 #### Scenario: Note under a chapter
 
@@ -58,7 +58,7 @@ The command SHALL read the open buffer, and SHALL ignore `public:: false`, `:hid
 
 ### Requirement: Find a recording that is not on disk
 
-The server SHALL resolve the recording's destination as follows: an `https` URL SHALL be the recording; a path SHALL be resolved against the page's folder and SHALL be the recording when that file exists; otherwise, when the path lies inside the `path` of a mount in the garden's `asset-mounts.toml` that has a `public` URL, the recording SHALL be that URL, `/`, and the rest of the path inside the mount. The server SHALL read `asset-mounts.toml` each time it answers, and SHALL read only each mount's `path` and `public`. A path it cannot resolve SHALL give an error that names the path; when a `.dvc` file sits beside the missing file, the message SHALL add that `dvc pull <path>` fetches it.
+The server SHALL resolve the recording's destination as follows: an `http` or `https` URL SHALL be the recording; a destination with another scheme SHALL give an error that names it; a path SHALL be resolved against the page's folder and SHALL be the recording when that file exists; otherwise, when the path lies inside the `path` of a mount in the garden's `asset-mounts.toml` that has a `public` URL, the recording SHALL be that URL, `/`, and the rest of the path inside the mount. The server SHALL read `asset-mounts.toml` each time it answers, and SHALL read only each mount's `path` and `public`. A path it cannot resolve SHALL give an error that names the path; when a `.dvc` file sits beside the missing file, the message SHALL add that `dvc pull <path>` fetches it.
 
 #### Scenario: File on disk
 
@@ -82,7 +82,7 @@ The server SHALL resolve the recording's destination as follows: an `https` URL 
 
 ### Requirement: Play the episode from Neovim
 
-When a garden turns on `podcast-episode`, the Neovim part SHALL map `<localleader>e` in that garden's buffers, with the which-key name `Play episode from here`, and `:Lsg episode` SHALL do the same. Each SHALL ask `lsg.podcastEpisode` for the cursor and play the answer's recording from its `seconds` in mpv, with no window, and SHALL notify the episode, the chapter's title and the time. While an mpv the part started plays the same recording, a press SHALL seek it and resume it; a press for another recording SHALL close that mpv and start one for the other. `:Lsg episode pause` SHALL pause or resume the player and `:Lsg episode stop` SHALL close it. The part SHALL close its mpv when Neovim exits. When the server answers an error, the part SHALL show its message and start nothing.
+When a garden turns on `podcast-episode`, the Neovim part SHALL map `<localleader>e` in that garden's buffers, with the which-key name `Play episode from here`, and `:Lsg episode` SHALL do the same. Each SHALL ask `lsg.podcastEpisode` for the cursor and play the answer's recording from its `seconds` in mpv, with no window, and SHALL notify the episode, the chapter's title and the time. The part SHALL name its mpv socket with Neovim's process id, so each Neovim controls only its own player. While an mpv the part started runs the same recording, playing or paused, a press SHALL seek it and resume it; a press for another recording SHALL close that mpv and start one for the other. `:Lsg episode pause` SHALL pause or resume the player and `:Lsg episode stop` SHALL close it; with no player running, each SHALL say that no episode is playing. When mpv exits with an error before playing, the part SHALL say that mpv could not load the recording and name it. The part SHALL close its mpv when Neovim exits. When the server answers an error, the part SHALL show its message and start nothing.
 
 #### Scenario: Play from a chapter
 
@@ -91,7 +91,7 @@ When a garden turns on `podcast-episode`, the Neovim part SHALL map `<localleade
 
 #### Scenario: Seek the playing recording
 
-- **WHEN** the recording plays and the person presses `<localleader>e` on `05:15 - the bass comes in`
+- **WHEN** the recording plays and the person presses `<localleader>e` on the bullet starting `05:15 - the bass comes in`
 - **THEN** the same mpv process plays from 5:15
 
 #### Scenario: Another episode
