@@ -37,7 +37,8 @@
 //! pages in `:favorites` in `logseq/config.edn`, as Logseq's left sidebar lists them, and
 //! `lsg.toggleFavorite` adds a page to that setting or removes it, as Logseq's
 //! `mod+shift+f` does. `lsg.resizeImage` writes the size after an image link, as a drag on
-//! the image's edge does in Logseq, or takes it away. `lsg.queryTable` changes a query's table, and `lsg.queryResults`
+//! the image's edge does in Logseq, or takes it away. `lsg.liveView` starts the live web view
+//! and answers with the address of a document's page in it, as [`crate::features::live`] says. `lsg.queryTable` changes a query's table, and `lsg.queryResults`
 //! answers with the blocks a query matches, as [`crate::features::queries`] says.
 
 use std::collections::HashMap;
@@ -66,7 +67,7 @@ use serde_json::{Value, json};
 use crate::clock;
 use crate::dispatch::{Answer, failed, invalid};
 use crate::features::definition::location;
-use crate::features::{cards, completion, plugins, queries};
+use crate::features::{cards, completion, live, plugins, queries};
 use crate::server::Server;
 
 pub(crate) const WRITE_BLOCK_ID: &str = "lsg.writeBlockId";
@@ -135,6 +136,7 @@ pub(crate) fn options() -> ExecuteCommandOptions {
             FAVORITES.to_owned(),
             TOGGLE_FAVORITE.to_owned(),
             RESIZE_IMAGE.to_owned(),
+            live::LIVE_VIEW.to_owned(),
             queries::QUERY_TABLE.to_owned(),
             queries::QUERY_RESULTS.to_owned(),
             cards::CARD_DECKS.to_owned(),
@@ -212,6 +214,7 @@ pub(crate) fn execute_command(
         FAVORITES => favorites(server, params.arguments),
         TOGGLE_FAVORITE => toggle_favorite(server, params.arguments),
         RESIZE_IMAGE => resize_image(server, params.arguments),
+        live::LIVE_VIEW => live::live_view(server, params.arguments),
         queries::QUERY_TABLE => queries::query_table(server, params.arguments),
         queries::QUERY_RESULTS => queries::query_results(server, params.arguments),
         cards::CARD_DECKS => cards::card_decks(server, params.arguments),
@@ -2143,6 +2146,18 @@ pub(crate) fn send_edits(
     edits: Vec<TextEdit>,
     label: &str,
 ) -> Answer<()> {
+    edit_request(server, uri, version, edits, label).map(|_| ())
+}
+
+/// Ask the client to apply `edits` to the document at `uri`, as [`send_edits`] does, and
+/// answer with the request's id, so the caller can match the client's answer.
+pub(crate) fn edit_request(
+    server: &mut Server,
+    uri: &str,
+    version: Option<i32>,
+    edits: Vec<TextEdit>,
+    label: &str,
+) -> Answer<lsp_server::RequestId> {
     let uri: Uri = uri
         .parse()
         .map_err(|_| failed(format!("{uri} is not a URI")))?;
@@ -2169,12 +2184,13 @@ pub(crate) fn send_edits(
             ..WorkspaceEdit::default()
         }
     };
-    server.request::<ApplyWorkspaceEdit>(ApplyWorkspaceEditParams {
-        // An empty label asks for no message: Neovim prints the label of each edit.
-        label: (!label.is_empty()).then(|| label.to_owned()),
-        edit: workspace_edit,
-    });
-    Ok(())
+    Ok(
+        server.request::<ApplyWorkspaceEdit>(ApplyWorkspaceEditParams {
+            // An empty label asks for no message: Neovim prints the label of each edit.
+            label: (!label.is_empty()).then(|| label.to_owned()),
+            edit: workspace_edit,
+        }),
+    )
 }
 
 fn refuse(server: &Server, argument: &WriteBlockId, reason: String) -> lsp_server::ResponseError {

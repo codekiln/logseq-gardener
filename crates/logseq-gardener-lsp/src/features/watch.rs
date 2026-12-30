@@ -224,6 +224,9 @@ fn changed(server: &mut Server, paths: BTreeSet<PathBuf>) {
                 .any(|part| part.as_os_str().as_encoded_bytes().starts_with(b"."))
         })
         .collect();
+    if !paths.is_empty() {
+        crate::features::live::disk_changed(server);
+    }
     if paths.contains(Path::new(CONFIG_PATH)) {
         // New settings can change every title, so everything is read again.
         let before = tokens::token_settings(server);

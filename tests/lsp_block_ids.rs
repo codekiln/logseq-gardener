@@ -83,6 +83,7 @@ fn the_server_advertises_the_block_id_command() {
             "lsg.favorites",
             "lsg.toggleFavorite",
             "lsg.resizeImage",
+            "lsg.liveView",
             "lsg.queryTable",
             "lsg.queryResults",
             "lsg.cardDecks",
