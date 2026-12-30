@@ -150,17 +150,6 @@ impl Fixture {
         }
     }
 
-    /// Write `text` to `name` dated as a later save, without waiting.
-    fn save(&self, name: &str, text: &str) {
-        self.write(name, text);
-        fs::File::options()
-            .write(true)
-            .open(self.garden().join(name))
-            .unwrap()
-            .set_modified(std::time::SystemTime::now() + Duration::from_secs(2))
-            .unwrap();
-    }
-
     /// The tag in the reload script of the page at `route`.
     fn tag(&self, route: &str) -> String {
         let (status, _, body) = self.get(route);
@@ -611,7 +600,7 @@ fn renders_a_saved_page_from_its_text_before_preparing_the_garden_again() {
     fs::remove_file(fixture.garden().join("pages/Secret.md")).unwrap();
     fixture.start();
     fixture.wait_for_line("revision 1");
-    fixture.save(
+    fixture.write(
         "pages/Pear.md",
         "- A pear, like [[Fruit/Apple]].\n- A ripe pear.\n",
     );
@@ -658,7 +647,7 @@ fn a_reload_request_answers_when_its_page_changes_and_not_for_another_page() {
     });
     std::thread::sleep(Duration::from_millis(300));
     let saved = Instant::now();
-    fixture.save("pages/Pear.md", "- A pear, changed.\n");
+    fixture.write("pages/Pear.md", "- A pear, changed.\n");
     let answer = waiting.join().unwrap();
     // The request answers when the page changes, not when its wait runs out.
     assert!(
