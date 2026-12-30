@@ -2451,6 +2451,21 @@ fn build_site(
         } else {
             Vec::new()
         };
+        let alias_files = if readable {
+            old_urls::alias_redirects(
+                alias_spellings
+                    .values()
+                    .flatten()
+                    .map(|alias| (alias.as_str(), names.candidates(alias))),
+                routes
+                    .keys()
+                    .chain(generated.values().map(|(_, route)| route))
+                    .chain(reference_only.keys())
+                    .map(String::as_str),
+            )
+        } else {
+            Vec::new()
+        };
         let redirects = old_urls::plan(
             routes
                 .iter()
@@ -2467,6 +2482,7 @@ fn build_site(
                 .iter()
                 .map(|alias| (alias.clone(), names.candidates(alias))),
             &listed,
+            &alias_files,
             readable,
             index_route,
             graph::PAGE_ROUTE,
