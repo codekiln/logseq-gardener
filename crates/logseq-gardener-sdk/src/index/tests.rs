@@ -456,6 +456,11 @@ fn stays_equal_to_a_fresh_load_after_files_change() {
     change(&mut index, "pages/Fruit.md", None);
     change(&mut index, "pages/Notes.md", Some("  \n"));
     change(&mut index, "journals/2026_01_03.md", Some("- [[Fruit]]\n"));
+    // A file outside the note folders gives a page only when no note has its title.
+    change(&mut index, "README.md", Some("- About\n"));
+    change(&mut index, "pages/Readme.md", Some("- A note\n"));
+    change(&mut index, "pages/Readme.md", None);
+    change(&mut index, "README.md", Some("alias:: About\n\n- About\n"));
     // Paths the garden leaves out change nothing.
     change(&mut index, "pages/private/more.md", Some("- [[Fruit]]\n"));
     change(
