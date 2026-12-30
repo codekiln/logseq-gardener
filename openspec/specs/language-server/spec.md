@@ -415,6 +415,11 @@ The server SHALL return at most 100 items for one request and SHALL set `isIncom
 - **WHEN** `mise run lsp:typing` types after `[[`, `#[[`, `#`, `tags::` and `((` in an unsaved page of the encode garden at the commit CI pins, one character at a time, and times the completion request after each keystroke
 - **THEN** the task fails when the 95th percentile of page name requests is over 20 ms or one is over 50 ms, or when the 95th percentile of block requests is over 50 ms or one is over 100 ms
 
+#### Scenario: A time budget for the first keystrokes in a new page
+
+- **WHEN** `mise run lsp:typing` opens a new, empty page with no file in the encode garden at the commit CI pins and types `- [[mise file task` into it from its first character, with the brackets an editor adds, and times each keystroke's change and the completion request after it
+- **THEN** the task fails when one of those keystrokes takes over 50 ms, and the completion requests count toward the page name budgets of the scenario above
+
 #### Scenario: A block item's documentation
 
 - **WHEN** a client asks for completion after `((blue roof` and the block `- Meeting notes` has the line `We chose the blue roof.` under it
