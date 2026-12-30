@@ -13,7 +13,7 @@
 
 **Non-Goals:**
 
-- Stopping the macOS and Windows builds when a check fails. They cost runner minutes on a failed release, but a failed release is rare, and the checks already pass on the pull request before any tag.
+- Stopping the builds when a check fails. Every build, Linux included, still runs and costs its runner minutes; only the release is stopped.
 - Changing v0.0.257 and v0.0.258, which codekiln decides.
 
 ## Decisions
@@ -26,11 +26,11 @@ dist passes the plan to a `local-artifacts-jobs` workflow, so `release-checks.ym
 
 Alternatives considered:
 
-- **A `github-build-setup` step on the Linux build**, the issue's first option. It works: dist copies the step, `if:` included, into `build-local-artifacts`. But `jdx/mise-action` would put mise's shims on the Linux build's `PATH`, so dist would build the Linux archive with Cargo through Mr Boxington, unlike the other targets. The step would also need a deeper clone than dist's checkout gives, and it would add the checks' time to the Linux build.
+- **A `github-build-setup` step on the Linux build**, the issue's first option. It works: dist copies the step, `if:` included, into `build-local-artifacts`. But `jdx/mise-action` would put mise's shims on the Linux build's `PATH`, so the Linux archive, unlike the others, would be built with Cargo through Mr Boxington (`mbx`, the Cargo wrapper that `mise.toml` turns on). The step would also need a deeper clone than dist's checkout gives, and it would add the checks' time to the Linux build.
 - **A hand edit allowed with `allow-dirty = ["ci"]`.** `dist generate --check` would stop guarding `release.yml`, and each dist upgrade would need the edit again.
 - **A workflow on `release: published` that turns an incomplete release back into a draft.** The incomplete release would be public until that workflow ran.
 
 ## Risks / Trade-offs
 
-- [A failed check no longer stops the builds, which now start at once] → The builds cost the same minutes as a release that passes; the checks pass on the pull request first, so a failed check on a tag is rare.
+- [A failed check no longer stops the builds, which now start at once] → A failed release spends the builds' runner minutes, the same minutes a release that passes spends. That costs less than a public release with no archives.
 - [`gh run rerun <id> --failed` after a flaky check] → GitHub reruns the failed check and the jobs that need it, so `host` runs once the check passes.

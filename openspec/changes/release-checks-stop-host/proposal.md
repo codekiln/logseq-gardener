@@ -22,4 +22,4 @@ None.
 
 - `dist-workspace.toml`, `.github/workflows/release-checks.yml`, and the generated `.github/workflows/release.yml`.
 - `logseq-gardener-docs/pages/lsg___How-To___Run-a-Release.md`.
-- The macOS and Windows builds still run when a check fails, as they did before the checks were added.
+- Every build, Linux included, still runs when a check fails; only the release is stopped.
