@@ -157,6 +157,20 @@ fn an_alias_or_another_case_selects_the_same_pages() {
 }
 
 #[test]
+fn an_alias_that_titles_another_page_names_that_page() {
+    let fixture = Fixture::new();
+    // `Sample` is now a page of its own, so `tags:: Sample` on Pie names it, not lsg/Example.
+    fixture.write("pages/Sample.md", "- Its own page\n");
+    let (titles, _, _) = fixture.publish(&[], &["lsg/Example"], &[], false);
+    assert_eq!(
+        titles,
+        set(&["Foods/Fruits", "Foods/Fruits/Apple", "Recipes/Tart"])
+    );
+    let (titles, _, _) = fixture.publish(&[], &["Sample"], &[], false);
+    assert_eq!(titles, set(&["Recipes/Pie"]));
+}
+
+#[test]
 fn a_tag_page_needs_no_file() {
     let fixture = Fixture::new();
     let (titles, withheld, _) = fixture.publish(&[], &["no file tag"], &[], false);

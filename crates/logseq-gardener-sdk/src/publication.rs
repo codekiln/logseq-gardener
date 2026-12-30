@@ -196,7 +196,8 @@ pub fn select_with_urls<'a>(
 
 /// The lookup keys a page's tag may have to carry one of `tags`: each tag, and the title and
 /// aliases of the page it names. A name that is one page's title and another's alias names
-/// the titled page, as a link does; a name that is only aliases names each page that has it.
+/// the titled page, as a link does, so such an alias is left out; a name that is only
+/// aliases names each page that has it.
 fn tag_keys(
     garden: &Garden,
     format: FilenameFormat,
@@ -215,6 +216,7 @@ fn tag_keys(
             Some((lookup_key(&title), aliases))
         })
         .collect();
+    let titles: BTreeSet<&String> = pages.iter().map(|(title, _)| title).collect();
     let mut keys = BTreeSet::new();
     for tag in tags {
         let tag = lookup_key(tag);
@@ -230,7 +232,12 @@ fn tag_keys(
         };
         for (title, aliases) in named {
             keys.insert(title.clone());
-            keys.extend(aliases.iter().cloned());
+            keys.extend(
+                aliases
+                    .iter()
+                    .filter(|alias| !titles.contains(alias))
+                    .cloned(),
+            );
         }
         keys.insert(tag);
     }

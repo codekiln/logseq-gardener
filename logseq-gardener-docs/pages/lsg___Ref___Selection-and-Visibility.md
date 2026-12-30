@@ -3,7 +3,7 @@ see-also:: [[lsg/Ref/Publish-Options]], [[lsg/Ref/Published-Pages]], [[lsg/Stati
 
 - # Selection and Visibility Reference
 	- ## Overview
-		- `lsg publish` follows Logseq's publishing rules within the namespaces you select. `--include`, `--include-tag` and `--exclude` choose the selected pages, the visibility rules decide which selected pages are published, and references, aliases and embeds resolve only against that published content.
+		- `lsg publish` follows Logseq's publishing rules within the pages you select. `--include`, `--include-tag` and `--exclude` choose the selected pages, the visibility rules decide which selected pages are published, and references, aliases and embeds resolve only against that published content.
 		- Mixed-visibility fixtures in the [publisher tests](https://github.com/codekiln/logseq-gardener/blob/main/crates/logseq-gardener-sdk/tests/site.rs) and the [embed tests](https://github.com/codekiln/logseq-gardener/blob/main/crates/logseq-gardener-sdk/tests/site_embeds.rs) check the generated files for excluded content. Diagnostics stay outside the site. Review the report and the content of the retained source pages before you publish a sensitive garden.
 	- ## Namespace selection
 		- The SDK's `publishing::NamespaceSelection` selects logical page names with included and excluded namespace roots. `--include` and `--exclude` pass their values to it.
@@ -14,7 +14,7 @@ see-also:: [[lsg/Ref/Publish-Options]], [[lsg/Ref/Published-Pages]], [[lsg/Stati
 		- Selectors match logical page titles, which come from the configured file name format and leading `title::` properties. [[lsg/Ref/Page-Titles]] describes the title rules. Names are not file system paths.
 		- Aliases help resolve references. They do not select a page into a namespace.
 	- ## Tag selection
-		- `--include-tag TAG` also selects each page whose first block's `tags::` names `TAG`. The selection's `including_tags()` receives the values, and the publisher decides which pages carry them. Repeat the option to select more tags.
+		- `--include-tag TAG` also selects each page whose first block's `tags::` names `TAG`. Repeat the option to select more tags.
 		- Tags are compared without letter case: `--include-tag LSG/example` selects a page with `tags:: [[lsg/Example]]`.
 		- A tag that names an alias of `TAG`'s page counts as `TAG`, and `TAG` may itself be an alias. This matches the published page's "Pages tagged with" section. Logseq's own list on that page leaves out pages tagged with an alias.
 		- A tag selects only the pages that carry it, not the pages under them, and not the tag page unless that page is tagged too. `TAG` needs no page file of its own.

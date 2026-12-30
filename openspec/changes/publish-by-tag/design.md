@@ -4,10 +4,10 @@
 
 The docs site's example pages carry `tags:: [[lsg/Example]]`, added in [PR #1202](https://github.com/codekiln/logseq-gardener/pull/1202). Today they all sit under `Foods`, so `docs:site` publishes them with `--include Foods`. An example in another namespace would need its own `--include`, and a reader of the task can't tell that `Foods` is there because of the tag.
 
-Two ways to name such a group were weighed:
+This change considered selecting by tag and selecting by any property value:
 
 - **Select by tag.** One option names the tag page. It matches how the docs graph already marks its examples and how Logseq lists a tag's pages under "Pages tagged with".
-- **Select by any property value**, such as `--include-property type=Example`. It covers tags and more, and may suit codekiln's planned Logseq entities. It needs a syntax for keys and values and rules for each kind of value, and no caller needs it yet.
+- **Select by any property value**, such as `--include-property type=Example`. It covers tags and more, and may suit codekiln's planned Logseq entities: pages grouped by kind, such as Person or Meeting. It needs a syntax for keys and values and rules for each kind of value, and no caller needs it yet.
 
 This change takes the tag option. A property option can come later with the same selection shape.
 
@@ -42,9 +42,9 @@ A tag matches when its name and the page's tag have the same lookup key: compare
 
 ### A tag's aliases count as the tag
 
-When a page's tag names an alias of the tag page, the page is selected, and `--include-tag` given an alias selects the same pages as the page's title. This follows lsg's published "Pages tagged with" section rather than Logseq's narrower list. Then `--include-tag X` publishes the pages that X's published section lists, the site never shows a tagged page it left out because of how the tag was spelled, and a reader who clicks the alias tag in Logseq lands on the same page. The difference from Logseq's list is recorded here; it doesn't change which pages exist, so `mise run parity:pages` is unaffected.
+When a page's tag names an alias of the tag page, the page is selected, and `--include-tag` given an alias selects the same pages as the page's title. This follows lsg's published "Pages tagged with" section rather than Logseq's narrower list. Then `--include-tag X` publishes the pages that X's published section lists, the site never shows a tagged page it left out because of how the tag was spelled, and a reader who clicks the alias tag in Logseq lands on the same page. This design records the difference from Logseq's list. The difference doesn't change which pages exist, so `mise run parity:pages` is unaffected.
 
-When the tag names a title of one page and an alias of another, the title wins, as it does for links. When it names no page with a file, it matches the pages whose tag is spelled that way, so a tag page with no file of its own still selects its pages.
+When the tag names a title of one page and an alias of another, the title wins, as it does for links. So an alias of the tag page that is another page's title doesn't count as the tag. When it names no page with a file, it matches the pages whose tag is spelled that way, so a tag page with no file of its own still selects its pages.
 
 ### Tags come from the page's leading `tags::`
 

@@ -14,7 +14,7 @@ see-also:: [[lsg/Ref/Publish-Options]], [[lsg/Ref/Selection-and-Visibility]], [[
 		- ### 2. Choose the namespaces
 			- Pass `--include` with each namespace to publish, and `--exclude` with each namespace to leave out. Each option selects the namespace and its descendants, and you can repeat either one.
 			- To also publish the pages that carry a tag, wherever they sit, pass `--include-tag` with the tag, such as `--include-tag lsg/Example`. It selects each page whose `tags::` names the tag, in any letter case or through one of the tag page's aliases.
-			- Namespace selection is case-sensitive, and an exclusion always wins. With no `--include`, no page is selected; only journals are published, with `--journals`.
+			- Namespace selection is case-sensitive, and an exclusion always wins. With no `--include`, `--include-tag` or `--include-all`, no page is selected; only journals are published, with `--journals`.
 			- Within the selection, the garden's publishing rules decide which pages are published: a page with `public:: false` is withheld, and so is a page without `public:: true`, unless `logseq/config.edn` makes every page public or the garden has no `logseq/config.edn`. [[lsg/Ref/Selection-and-Visibility]] describes the rules.
 		- ### 3. Publish into a new directory
 			- Choose an output directory that does not exist yet, whose parent exists, outside the garden. Each run needs a fresh directory.

@@ -16,7 +16,7 @@ see-also:: [[lsg/How-To/Publish-Selected-Namespaces]], [[lsg/Ref/Command-Line]],
 		  | `--graph PATH` | Required. The root folder of the garden. |
 		  | `--output PATH` | Required. A new directory to publish into, as Output directory below describes. |
 		  | `--filename-format FORMAT` | Required. `triple-lowbar` when the garden's `logseq/config.edn` sets `:file/name-format :triple-lowbar`, and `legacy` for Logseq's default file name format. [[lsg/Ref/Page-Titles]] describes how each format gives a page its title. |
-		  | `--include NAMESPACE` | Selects a namespace and its descendants. Repeat it to select more namespaces. With no `--include` and no `--include-all`, no page is selected, and the index lists only the journals that `--journals` publishes. |
+		  | `--include NAMESPACE` | Selects a namespace and its descendants. Repeat it to select more namespaces. With no `--include`, `--include-tag` or `--include-all`, no page is selected, and the index lists only the journals that `--journals` publishes. |
 		  | `--include-all` | Selects every page. `--exclude` still applies, and `--include` adds nothing. Add `--journals` to publish the journals too. |
 		  | `--include-tag TAG` | Also selects each page whose first block's `tags::` names `TAG`, in any letter case or through an alias of `TAG`'s page. Repeat it to select more tags. It selects only the tagged pages, not the pages under them, and `--exclude` still applies. |
 		  | `--exclude NAMESPACE` | Removes a namespace and its descendants from the selection. Repeat it to remove more namespaces. An exclusion always wins over an inclusion. |

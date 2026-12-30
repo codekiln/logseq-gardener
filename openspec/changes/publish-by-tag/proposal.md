@@ -1,6 +1,6 @@
 ## Why
 
-`lsg publish` chooses pages only by namespace. A set of pages that share a tag but live in different namespaces needs one `--include` per namespace, and each new namespace needs another. The docs site shows the cost: its example pages all carry `tags:: [[lsg/Example]]`, yet the publish task lists `--include Foods`, and every later example namespace would need its own entry ([Issue #1211](https://github.com/codekiln/logseq-gardener/issues/1211)). codekiln also plans to give the garden Logseq entities, where pages are grouped by tag or property more than by namespace. Selecting by tag lets one option name the group. The close alternative, selecting by any property value, is broader than the need today; the design's Context compares the two.
+`lsg publish` chooses pages only by namespace. A set of pages that share a tag but live in different namespaces needs one `--include` per namespace, and each new namespace needs another. The docs site shows the cost: its example pages all carry `tags:: [[lsg/Example]]`, yet the publish task lists `--include Foods`, and every later example namespace would need its own entry ([Issue #1211](https://github.com/codekiln/logseq-gardener/issues/1211)). codekiln also plans to give the garden Logseq entities, pages grouped by kind such as Person, where tag or property matters more than namespace. Selecting by tag lets one option name the group. The close alternative, selecting by any property value, is broader than the need today; the design's Context compares the two.
 
 ## What Changes
 

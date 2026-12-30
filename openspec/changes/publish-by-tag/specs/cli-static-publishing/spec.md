@@ -50,6 +50,11 @@ The page cases of `.claude/rules/logseq-parity.md` apply as follows. A page that
 - **WHEN** `pages/lsg___Example.md` has `alias:: Sample`, a page has `tags:: Sample`, and a caller uses --include-tag lsg/Example
 - **THEN** that page is published, and --include-tag Sample publishes the same pages
 
+#### Scenario: An alias that is another page's title
+
+- **WHEN** `lsg/Example` has `alias:: Sample`, the garden also has `pages/Sample.md`, and a page has `tags:: Sample`
+- **THEN** --include-tag lsg/Example does not select that page, and --include-tag Sample does
+
 #### Scenario: A tagged page with an alias
 
 - **WHEN** a page with `alias:: Pomme` has `tags:: [[lsg/Example]]`
