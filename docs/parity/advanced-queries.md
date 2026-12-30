@@ -71,7 +71,7 @@ Each gap is a test. "Fixture" names a page described under [Fixture pages](#fixt
 
 ## Performance budgets
 
-The browser pays nothing: the result is static HTML of about 100 bytes per row, with no script, no database and no interpreter, so the budgets in [`scripts/parity/budgets.toml`](../../scripts/parity/budgets.toml) for data and script before the title do not change. The build is the only cost, and it falls only on a page that holds an advanced query.
+The browser pays nothing: the result is static HTML of about 100 bytes per row, with no script, no database and no interpreter, so the budgets in [`docs/parity/budgets.toml`](budgets.toml) for data and script before the title do not change. The build is the only cost, and it falls only on a page that holds an advanced query.
 
 - `mise run parity:budgets` passes with no new bytes.
 - The encode garden's whole-site build stays within `[site]` `build_slowdown_pct` (10%). The garden has no live advanced query, so the expected change is zero; the check proves a garden without queries does not pay.

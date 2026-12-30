@@ -662,6 +662,62 @@ fn cli_redirect_old_urls_write_digest_redirects_and_a_name_map() {
 }
 
 #[test]
+fn cli_redirect_old_urls_redirect_an_alias_that_names_one_page() {
+    let f = Fixture::new();
+    f.write(
+        "pages/Notes___Renamed page.md",
+        "alias:: [[notes/Old Name]], [[Shared]], [[Notes/Kept]]\n\n- RENAMED\n",
+    );
+    f.write("pages/Notes___Kept.md", "- KEPT\n");
+    f.write("pages/Notes___Second.md", "alias:: Shared\n\n- SECOND\n");
+    f.write(
+        "pages/Notes___Hidden.md",
+        "public:: false\nalias:: [[Notes/Secret]]\n\n- HIDDEN\n",
+    );
+    f.write("journals/2026_12_05.md", "alias:: [[Retro]]\n\n- RETRO\n");
+    let output = f.0.join("site");
+    let result = f.publish(
+        &output,
+        &[
+            "--include",
+            "Notes",
+            "--readable-urls",
+            "--redirect-old-urls",
+            "--journals",
+        ],
+    );
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let emitted = files(&output);
+    let page = |path: &str| {
+        String::from_utf8_lossy(emitted.get(Path::new(path)).unwrap_or_else(|| {
+            panic!(
+                "{path} missing from {:?}",
+                emitted.keys().collect::<Vec<_>>()
+            )
+        }))
+        .into_owned()
+    };
+    assert!(
+        page("Notes/Old Name/index.html")
+            .contains("location.replace(\"Notes/Renamed%20page/\" + location.hash)")
+    );
+    assert!(page("Notes/Kept/index.html").contains("KEPT"));
+    assert!(page("Notes/Renamed page/index.html").contains("RENAMED"));
+    let retro = page("Retro/index.html");
+    assert!(
+        !retro.contains("RETRO") && retro.contains("location.replace(") && retro.contains("2026"),
+        "{retro}"
+    );
+    for missing in ["Shared/index.html", "Notes/Secret/index.html"] {
+        assert!(!emitted.contains_key(Path::new(missing)), "{missing}");
+    }
+}
+
+#[test]
 fn search_flag_emits_only_opt_in_external_artifacts() {
     let f = Fixture::new();
     f.write("pages/Notes.md", "- Searchable original text\n");

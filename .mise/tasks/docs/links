@@ -2,4 +2,4 @@
 #MISE description="Check README web links (requires network)"
 #USAGE flag "-h --help" help="Show task help"
 set -euo pipefail
-python3 scripts/docs.py --remote
+python3 .mise/tasks/docs/docs.py --remote

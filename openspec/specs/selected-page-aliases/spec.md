@@ -81,6 +81,6 @@ The SDK SHALL give each inserted page the aliases Logseq's file parser records f
 - **THEN** `brew` has the aliases `bottles`, `homebrew` and `package manager`; `Homebrew` has `bottles`, `brew`, `formulae` and `package manager`; and `Package Manager` has `bottles`, `brew` and `homebrew`
 
 #### Scenario: Parser check
-- **WHEN** `scripts/logseq-parser/check.py` runs on that garden
+- **WHEN** `.mise/tasks/parser/logseq-parser/check.py` runs on that garden
 - **THEN** Logseq and the SDK agree
 

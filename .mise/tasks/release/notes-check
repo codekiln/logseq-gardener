@@ -3,4 +3,4 @@
 #USAGE flag "--last <count>" default="10" help="How many of the newest releases to check"
 #USAGE flag "-h --help" help="Show task help"
 set -euo pipefail
-exec python3 scripts/release/changelog.py notes CHANGELOG.md --last "${usage_last:-10}"
+exec python3 .mise/tasks/release/changelog.py notes CHANGELOG.md --last "${usage_last:-10}"

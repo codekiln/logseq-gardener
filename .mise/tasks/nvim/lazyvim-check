@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Run lsg's Neovim plugin inside LazyVim, with its Markdown extra and a second spec that gives nvim-lspconfig an init, and check that lsg lsp attaches to a fixture page, that the garden keys exist and open today's journal, that the window folds with the server and that LazyVim will not format the page on save, that blink.cmp's Path source is off, that Tab indents a block with its children, that Marksman and markdownlint stay out of the Logseq graph, that no default key meets a LazyVim key, that blink.cmp lists completion items in the server's order after `[[`, `#[[`, `tags::` and `((`, that blink.cmp's menu after `:Lsg page ` lists the server's best name for the whole typed name first, that LazyVim's keymap picker finds the task key by \"todo\" and \"task\", and that `/todo` and `/t` list and write TODO, and that a `/` command chosen after Tab, Shift+Tab or Alt+k moves its block replaces the typed command, and that typing (( and a block's words in a small Logseq graph shows the block in blink.cmp's menu, writes a reference and the block's id, and that gd and <C-o> go to the block and back, and that a page opens with its collapsed block folded and folds it again after :checktime reads it again, and that with a Markdown file of words open beside today's journal, Enter after a word starts a new block and `[[` lists only the server's page names, and that gr lists each reference by its page name with the file's path in the preview's title and <leader>uR turns the names off, and that <leader>cf in the Logseq graph aligns a table with lsg lsp alone while conform keeps LazyVim's Markdown formatters outside it, and that LazyVim's dashboard in a garden shows the garden's start screen, whose keys open today's journal and pages, and that start_screen = \"journal\" opens today's journal at start"
+#MISE description="Run lsg's Neovim plugin inside LazyVim, with its Markdown extra and a second spec that gives nvim-lspconfig an init, and check that lsg lsp attaches to a fixture page, that the garden keys exist and open today's journal, that the window folds with the server and that LazyVim will not format the page on save, that blink.cmp's Path source is off, that Tab indents a block with its children, that Marksman and markdownlint stay out of the Logseq graph, that no default key meets a LazyVim key, that blink.cmp lists completion items in the server's order after `[[`, `#[[`, `tags::` and `((`, that blink.cmp's menu after `:Lsg page ` lists the server's best name for the whole typed name first, that LazyVim's keymap picker finds the task key by \"todo\" and \"task\", and that `/todo` and `/t` list and write TODO, and that a `/` command chosen after Tab, Shift+Tab or Alt+k moves its block replaces the typed command, and that typing (( and a block's words in a small Logseq graph shows the block in blink.cmp's menu, writes a reference and the block's id, and that gd and <C-o> go to the block and back, and that a page opens with its collapsed block folded and folds it again after :checktime reads it again, and that with a Markdown file of words open beside today's journal, Enter after a word starts a new block and `[[` lists only the server's page names, and that gr lists each reference by its page name with the file's path in the preview's title and <leader>uR turns the names off, and that <leader>cf in the Logseq graph aligns a table with lsg lsp alone while conform keeps LazyVim's Markdown formatters outside it, and that LazyVim's dashboard in a garden shows the garden's start screen, whose keys open today's journal and pages, and that start_screen = \"journal\" opens today's journal at start, and that a page opened in a Neovim that draws a screen in a pseudo-terminal shows its collapsed block folded"
 #USAGE flag "-h --help" help="Show task help"
 #USAGE flag "--profile-only" help="Build lsg and the LazyVim profile in .try/lazyvim-check, then stop before the checks, as nvim:try does"
 set -euo pipefail
@@ -7,8 +7,8 @@ set -euo pipefail
 root=$(git rev-parse --show-toplevel)
 fixture="$root/tests/fixtures/lsp-garden"
 # The checks name today's journal and then have lsg or Neovim open it, so keep the whole run on one
-# date: scripts/noon-time-zone/noon-time-zone says why.
-export TZ="$("$root/scripts/noon-time-zone/noon-time-zone")"
+# date: .mise/tasks/nvim/noon-time-zone says why.
+export TZ="$("$root/.mise/tasks/nvim/noon-time-zone")"
 # LazyVim and lazy.nvim at fixed commits, so the check changes only when the plugin changes. The
 # other plugins LazyVim installs follow their latest commits.
 lazyvim_commit=855de2264b7522ee0946c75127acc2ddca674e1b
@@ -76,6 +76,10 @@ if [ -n "${usage_profile_only:-}" ]; then exit 0; fi
 cd "$work/garden"
 nvim --headless "pages/Recipes.md" \
   -c "lua local ok, err = pcall(dofile, '$root/tests/nvim/lazyvim.lua') if not ok then io.stderr:write('error: ' .. tostring(err) .. '\\n') vim.cmd('cquit 1') end"
+# A page with a collapsed block, opened in a Neovim that draws a screen in a pseudo-terminal, on a
+# fresh copy. The script starts that Neovim and asks it for its folds over its socket.
+rm -rf "$work/garden" && cp -R "$fixture" "$work/garden" && cd "$work/garden"
+nvim --clean -l "$root/tests/nvim/fold_on_open_ui.lua"
 # The first minutes in a new page, on a fresh copy of the fixture.
 rm -rf "$work/garden" && cp -R "$fixture" "$work/garden" && cd "$work/garden"
 nvim --headless "pages/Recipes.md" \

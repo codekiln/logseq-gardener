@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.253](https://github.com/codekiln/logseq-gardener/compare/v0.0.252...v0.0.253) - 2026-12-30
+
+- No changes for people who use `lsg`; the developers changed only how `lsg` is built and tested
+
+## [0.0.252](https://github.com/codekiln/logseq-gardener/compare/v0.0.251...v0.0.252) - 2026-12-30
+
+- Added redirects from each page alias's address with `lsg publish --readable-urls --redirect-old-urls`, so a renamed page that keeps its old name as an alias keeps its old URL (#2007)
+
+## [0.0.251](https://github.com/codekiln/logseq-gardener/compare/v0.0.250...v0.0.251) - 2026-12-30
+
+- Fixed `lsg publish` showing `{{cards}}` as literal text, with a warning, when the deck's block appears in a page's linked references (#1994)
+
 ## [0.0.250](https://github.com/codekiln/logseq-gardener/compare/v0.0.249...v0.0.250) - 2026-12-30
 
 - Fixed `:Lsg tutorial` from a lesson opening the next lesson in your page's window when Neovim's data folder is reached through a symbolic link, as on macOS (#1997)
