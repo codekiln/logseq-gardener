@@ -37,9 +37,11 @@ runs:
           echo "::notice title=check-page-names::No base commit to compare with, so no page names were checked. Pass the base input to check this run."
           exit 0
         fi
-        # actions/checkout fetches one commit by default, which leaves out the merge base.
+        # actions/checkout fetches one commit by default, which leaves out the merge base. On a
+        # pull request HEAD is the merge ref, which origin's branch refspec doesn't cover, so
+        # fetch HEAD's own history.
         if [[ "$(git rev-parse --is-shallow-repository)" == "true" ]]; then
-          git fetch --quiet --no-tags --unshallow origin
+          git fetch --quiet --no-tags --unshallow origin "$(git rev-parse HEAD)"
         fi
         if ! git cat-file -e "${base}^{commit}" 2>/dev/null; then
           git fetch --quiet --no-tags origin "$base"

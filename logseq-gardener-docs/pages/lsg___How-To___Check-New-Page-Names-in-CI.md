@@ -6,10 +6,10 @@ see-also:: [[lsg/How-To/Publish-a-Garden-to-GitHub-Pages]], [[lsg/How-To/Look-Up
 		- Make a pull request fail when it adds a Logseq page whose file name has a space or a `%` escape, such as `pages/Weekly Review.md` or `pages/Q%3A A.md`. A page named with hyphens instead, such as `Weekly-Review.md`, has the same page name, file name and published address.
 		- logseq-gardener provides a GitHub Action for this. Your workflow adds it as one step after `actions/checkout`. It needs no token, no secret, no mise and no `lsg`: it runs a short Python script with the runner's Python 3 and Git.
 		- The check judges only the pages a pull request adds. A page that is already in the garden passes, and so does an edit or a rename of one, so a garden with older names can start using the check today.
-		- The same check runs on your computer before each commit, as step 3 shows.
+		- The same check can run on your computer before each commit. See Run the same check before each commit below.
 	- ## Prerequisites
 		- A Logseq garden in a GitHub repository. The garden can be the whole repository or a folder in it: the check looks in every `pages` and `journals` folder that sits beside a `logseq/config.edn`.
-		- A GitHub Actions workflow that runs on pull requests, or a new one.
+		- A GitHub Actions workflow that runs on pull requests, or a new one, on a Linux or macOS runner. The action runs `python3`, which Windows runners don't have.
 	- ## Steps
 		- ### 1. Add the step to a job
 			- In a job that runs on `pull_request`, add the action after `actions/checkout`. Pin it to a release tag, as you would any other action:
@@ -48,4 +48,5 @@ see-also:: [[lsg/How-To/Publish-a-Garden-to-GitHub-Pages]], [[lsg/How-To/Look-Up
 		  | `working-directory` | `.` | The Git checkout to check, relative to the workspace. Use it when the job checks out the garden into a folder. |
 	- ## Troubleshooting
 		- **The step printed "No base commit to compare with".** The run has no base commit, such as the first push of a new branch, so nothing was checked. Pass `base:` with a commit or a ref such as `origin/main` to check it anyway.
+		- **The step fails in `git fetch`.** The action fetches history with the token `actions/checkout` keeps. A private repository that checks out with `persist-credentials: false` has no token left for it: check out with `fetch-depth: 0` instead.
 		- **You want to find the badly named pages that are already in the garden.** Run `python3 PATH/TO/logseq-gardener/.mise/tasks/logseq/check-page-names --report` in the garden. It lists them by namespace and exits 0.

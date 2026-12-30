@@ -17,7 +17,7 @@ The page-name check is a Python mise task in codekiln's private dotfiles, `logse
 
 ## Decisions
 
-**A composite action, not a reusable workflow.** A composite action is a step, so a garden adds it beside its other checks in the job it already has. A reusable workflow would be a job of its own, with its own checkout. The decision page records this choice.
+**A composite action, not a reusable workflow.** A composite action is a step, so a garden adds it beside its other checks in the job it already has. A reusable workflow would be a job of its own, with its own checkout. codekiln chose a composite action on the decision page above.
 
 **The action runs the task file with the runner's `python3`.** GitHub's hosted runners have Python 3, and the task uses only the standard library and `git`. Running it through mise would make every caller install mise, and building it into `lsg` would make every caller download a release. Because the action and the task live in the same repository, a caller pinned to a tag gets the task from the same tag.
 
@@ -31,6 +31,6 @@ The page-name check is a Python mise task in codekiln's private dotfiles, `logse
 
 ## Risks / Trade-offs
 
-- [A garden pinned to an old tag keeps an old rule] → The How To page tells gardens to pin a tag and update it the way they update other actions. The rule rarely changes.
-- [Unshallowing a large garden's history is slow] → The fetch transfers history once per job, and a garden can pass `fetch-depth: 0` instead. Gardens are text and small next to most code repositories.
+- [A garden pinned to an old tag keeps an old rule] → The How To page tells gardens to pin a tag and update it the way they update other actions.
+- [Unshallowing a large garden's history is slow] → The fetch transfers history once per job, and a garden can pass `fetch-depth: 0` instead.
 - [A self-hosted runner without `python3`] → The action fails with a plain "python3: command not found". Hosted runners have it.
