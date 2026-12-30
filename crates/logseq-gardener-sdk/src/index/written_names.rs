@@ -87,7 +87,8 @@ impl GardenIndex {
             .clone()
     }
 
-    /// [`Self::link_only_pages`] as if the documents `without` wrote no page names.
+    /// [`Self::link_only_pages`] as if the documents `without` were not in the garden: they
+    /// write no page names and give no page a title or an alias.
     pub(super) fn link_only_pages_without(
         &self,
         without: &BTreeSet<PathBuf>,
@@ -100,17 +101,21 @@ impl GardenIndex {
             .iter()
             .filter(|(_, writers)| writers.iter().any(|path| !without.contains(path)))
             .map(|(key, _)| key);
-        Arc::new(self.link_only_pages_in(self.written_names_in(keys, without)))
+        Arc::new(self.link_only_pages_in(self.written_names_in(keys, without), without))
     }
 
     fn find_link_only_pages(&self) -> Vec<LinkOnlyPage> {
-        self.link_only_pages_in(self.written_page_names())
+        self.link_only_pages_in(self.written_page_names(), &BTreeSet::new())
     }
 
-    fn link_only_pages_in(&self, written: BTreeMap<String, String>) -> Vec<LinkOnlyPage> {
+    fn link_only_pages_in(
+        &self,
+        written: BTreeMap<String, String>,
+        without: &BTreeSet<PathBuf>,
+    ) -> Vec<LinkOnlyPage> {
         let mut found = BTreeMap::new();
         for (key, name) in written {
-            match self.page_id(&name) {
+            match self.page_id_without(&name, without) {
                 PageId::Journal(date) => {
                     let title = self.journal_title(date);
                     found.entry(lookup_key(&title)).or_insert(LinkOnlyPage {
@@ -137,10 +142,16 @@ impl GardenIndex {
     /// ([`get-page-refs-from-property-names` in Logseq 0.10.15](https://github.com/logseq/logseq/blob/0.10.15/deps/graph-parser/src/logseq/graph_parser/block.cljs#L134-L149)).
     /// Empty when `:property-pages/enabled?` is false. Sorted by name.
     pub fn property_key_pages(&self) -> Vec<String> {
+        self.property_key_pages_without(&BTreeSet::new())
+    }
+
+    /// [`Self::property_key_pages`] as if the documents `without` gave no page a title or an
+    /// alias.
+    pub(super) fn property_key_pages_without(&self, without: &BTreeSet<PathBuf>) -> Vec<String> {
         let found: BTreeSet<String> = self
             .property_keys()
             .filter_map(|(key, _)| self.property_key_page(key))
-            .filter(|name| matches!(self.page_id(name), PageId::Name(_)))
+            .filter(|name| matches!(self.page_id_without(name, without), PageId::Name(_)))
             .collect();
         found.into_iter().collect()
     }

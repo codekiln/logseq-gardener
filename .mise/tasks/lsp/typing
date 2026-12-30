@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Type into an unsaved page of a garden one character at a time after [[, #[[, #, tags:: and ((, with a release build of lsg lsp, and fail when a completion request after a keystroke is over its time budget. Reads the garden and changes none of its files"
+#MISE description="Type into an unsaved page of a garden one character at a time after [[, #[[, #, tags:: and ((, and into a new, empty page from its first character, with a release build of lsg lsp, and fail when a completion request or a keystroke in the new page is over its time budget. Reads the garden and changes none of its files"
 #USAGE arg "<garden>" help="Garden root, the folder that holds logseq/config.edn"
 #USAGE flag "--repeats <count>" help="Times to type each text (default: 5)"
 #USAGE flag "--json <path>" help="Also write the results as JSON"
