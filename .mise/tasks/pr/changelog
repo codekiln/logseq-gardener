@@ -5,4 +5,4 @@
 set -euo pipefail
 
 # .rulesync/rules/changelog.md says how to write the section.
-exec python3 scripts/release/changelog.py check --title "${usage_title:?}" --body-file "${usage_body_file:?}"
+exec python3 .mise/tasks/release/changelog.py check --title "${usage_title:?}" --body-file "${usage_body_file:?}"

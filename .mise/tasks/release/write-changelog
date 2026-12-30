@@ -16,7 +16,7 @@ trap 'rm -rf "$work"' EXIT
 
 gh api "repos/$repo/contents/CHANGELOG.md?ref=$branch" > "$work/file.json"
 jq -r .content "$work/file.json" | base64 -d > "$work/old.md"
-python3 scripts/release/changelog.py rewrite "$work/old.md" --repo "$repo" > "$work/new.md"
+python3 .mise/tasks/release/changelog.py rewrite "$work/old.md" --repo "$repo" > "$work/new.md"
 
 if [[ "${usage_dry_run:-false}" == true ]]; then
   cat "$work/new.md"

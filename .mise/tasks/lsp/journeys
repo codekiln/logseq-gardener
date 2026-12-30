@@ -10,8 +10,8 @@
 set -euo pipefail
 root=$(git rev-parse --show-toplevel)
 # The checks name today's journal and then have lsg or Neovim open it, so keep the whole run on one
-# date: scripts/noon-time-zone/noon-time-zone says why.
-export TZ="$("$root/scripts/noon-time-zone/noon-time-zone")"
+# date: .mise/tasks/nvim/noon-time-zone says why.
+export TZ="$("$root/.mise/tasks/nvim/noon-time-zone")"
 cargo build --locked --release --bin lsg
 args=("$usage_garden" --lsg target/release/lsg)
 [ -n "${usage_per_kind:-}" ] && args+=(--per-kind "$usage_per_kind")

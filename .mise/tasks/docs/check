@@ -6,6 +6,6 @@ tmp="${TMPDIR:-/tmp}"
 site_root="$(mktemp -d "${tmp%/}/lsg-docs-check.XXXXXX")"
 mise run docs:site --output "$site_root/site"
 LSG_DOCS_SITE="$site_root/site" cargo test --locked --test docs_links -- --ignored
-python3 scripts/docs.py
+python3 .mise/tasks/docs/docs.py
 mise run docs:parser-check
 rm -rf "$site_root"

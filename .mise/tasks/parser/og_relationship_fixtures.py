@@ -14,7 +14,7 @@ import shutil
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[3]
 FIXTURES = ROOT / "crates/logseq-gardener-sdk/tests/fixtures/og-relationships"
 GARDEN = FIXTURES / "garden"
 EXPECTED = FIXTURES / "expected.json"
