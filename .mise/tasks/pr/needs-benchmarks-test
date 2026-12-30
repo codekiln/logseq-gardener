@@ -26,6 +26,14 @@ expect true docs/parity/publication-speed.json
 expect true .github/workflows/ci.yml
 expect true tests/fixtures/garden/pages/Home.md
 expect true new-folder/file.txt
+expect false lua/lsg/init.lua plugin/lsg.lua doc/lsg.txt lazy.lua build.lua
+expect false tests/nvim/lsg_spec.lua tests/clipboard-stand-in/pbcopy .mise/tasks/nvim/try
+expect false tests/lsp_completion.rs .mise/tasks/work/claim .mise/tasks/try/doctor
+expect false .claude/rules/goals.md .agents/skills/a/SKILL.md .paved/build-and-try/README.md
+expect true lua/lsg/init.lua crates/logseq-gardener-sdk/src/lib.rs
+expect true tests/page-search/names.txt
+expect true tests/lsp/client.rs
+expect true .mise/tasks/parity/build-bench
 expect false --head-ref release-plz-2026-12-06T21-34-04Z Cargo.toml Cargo.lock CHANGELOG.md
 expect true --head-ref codekiln/998-ci-minutes Cargo.toml
 

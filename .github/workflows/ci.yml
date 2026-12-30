@@ -80,7 +80,8 @@ jobs:
 
   # The benchmark jobs below run only when .mise/tasks/pr/needs-benchmarks prints true for the pull
   # request's changed paths. They skip pushes to main, which would repeat the pull request's
-  # measurements, and release-plz pull requests, which change only versions and the changelog.
+  # measurements, release-plz pull requests, which change only versions and the changelog, and
+  # pull requests that change only files no benchmark reads, such as the Neovim plugin.
   changes:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
