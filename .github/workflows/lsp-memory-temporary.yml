@@ -18,22 +18,21 @@ jobs:
           ref: bef84fe4b6b24117fc33bcbdc121d4a2e78cff5a
           path: .try/garden
           fetch-depth: 0
-      - name: Time the page search and each kind of request, main and the name-search change
+      - name: Build main, both name changes, and the search change alone with the idle release
         run: |
           set -euo pipefail
-          ls .try/garden/pages | sed 's/\.md$//; s/___/\//g' > names.txt
-          cp crates/logseq-gardener-lsp/examples/request_memory_bench.rs /tmp/bench.rs
-          for ref in origin/main a03f5635; do
+          for ref in origin/main a03f5635 HEAD; do
             name=$(echo "$ref" | tr '/' '-')
             git worktree add -q "../$name" "$ref"
-            mkdir -p "../$name/crates/logseq-gardener-lsp/examples"
-            cp /tmp/bench.rs "../$name/crates/logseq-gardener-lsp/examples/request_memory_bench.rs"
-            (cd "../$name" && cargo build -q --release -p logseq-gardener-sdk --example page_search_bench && cargo build -q --release -p logseq-gardener-lsp --example request_memory_bench)
+            (cd "../$name" && cargo build -q --locked --release --bin lsg)
+            cp "../$name/target/release/lsg" "target-$name"
           done
+      - name: Measure, alternating builds
+        run: |
+          set -euo pipefail
           for run in 1 2 3; do
-            for name in a03f5635 origin-main; do
+            for name in HEAD a03f5635 origin-main; do
               echo "=== $name run $run"
-              "../$name/target/release/examples/page_search_bench" names.txt "mise file task" | grep -E '^"(m|mi|mise|mise f)": |^index'
-              "../$name/target/release/examples/request_memory_bench" .try/garden | grep completion
+              python3 scripts/lsp/perf.py --lsg "$PWD/target-$name" --loads 1 --samples 100 --repeats 10 --query-page pages/Omarchy___Hypothesis.md .try/garden
             done
           done
