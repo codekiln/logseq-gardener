@@ -44,17 +44,52 @@ function M.clock(seconds)
   return ("%d:%02d"):format(minutes, rest)
 end
 
+-- Commands wait here for the ones before them, so the player gets them in the order they were
+-- sent. mpv answers each socket connection on its own, so two commands sent at once could arrive
+-- in either order, such as a pause pressed just after `<localleader>e` being undone by the press's
+-- own resume.
+---@type { command: any[], done: fun(answer: table?, err: string?) }[]
+local queue = {}
+local busy = false
+
+-- How long a command waits for mpv's answer, including the tries to connect, before it fails.
+local ANSWER_MS = 7000
+
+local pump
+
 -- Sends one command to the player's socket, and passes mpv's answer, or nil and an error, to
 -- `done`. The socket appears a moment after mpv starts, so a failed connection is tried again
 -- for up to two seconds.
 ---@param command any[]
----@param done? fun(answer: table?, err: string?)
-function M.send(command, done)
-  done = done or function() end
+---@param done fun(answer: table?, err: string?)
+local function deliver(command, done)
   local id = math.random(1, 2 ^ 30)
   local tries = 0
+  local finished = false
+  local timer = vim.uv.new_timer()
+  local pipe
+  local function finish(answer, err)
+    if finished then
+      return
+    end
+    finished = true
+    timer:stop()
+    timer:close()
+    if pipe and not pipe:is_closing() then
+      pipe:close()
+    end
+    vim.schedule(function()
+      done(answer, err)
+    end)
+  end
+  timer:start(ANSWER_MS, 0, function()
+    finish(nil, "mpv did not answer")
+  end)
   local function attempt()
-    local pipe = vim.uv.new_pipe(false)
+    if finished then
+      return
+    end
+    pipe = vim.uv.new_pipe(false)
     pipe:connect(M.socket(), function(err)
       if err then
         pipe:close()
@@ -62,19 +97,14 @@ function M.send(command, done)
         if tries < 20 and M.player then
           vim.defer_fn(attempt, 100)
         else
-          vim.schedule(function()
-            done(nil, err)
-          end)
+          finish(nil, err)
         end
         return
       end
       local buffered = ""
       pipe:read_start(function(read_err, chunk)
         if read_err or not chunk then
-          pipe:close()
-          vim.schedule(function()
-            done(nil, read_err or "mpv closed the socket")
-          end)
+          finish(nil, read_err or "mpv closed the socket")
           return
         end
         buffered = buffered .. chunk
@@ -82,10 +112,7 @@ function M.send(command, done)
           local ok, answer = pcall(vim.json.decode, line)
           if ok and type(answer) == "table" and answer.request_id == id then
             pipe:read_stop()
-            pipe:close()
-            vim.schedule(function()
-              done(answer)
-            end)
+            finish(answer)
             return
           end
         end
@@ -95,6 +122,28 @@ function M.send(command, done)
     end)
   end
   attempt()
+end
+
+pump = function()
+  if busy or #queue == 0 then
+    return
+  end
+  busy = true
+  local item = table.remove(queue, 1)
+  deliver(item.command, function(answer, err)
+    busy = false
+    pump()
+    item.done(answer, err)
+  end)
+end
+
+-- Sends one command to the player after every command sent before it has its answer, and passes
+-- mpv's answer, or nil and an error, to `done`.
+---@param command any[]
+---@param done? fun(answer: table?, err: string?)
+function M.send(command, done)
+  queue[#queue + 1] = { command = command, done = done or function() end }
+  pump()
 end
 
 -- A title cut at a space to at most 48 characters, ending in `…`, as the site's entry cuts a
