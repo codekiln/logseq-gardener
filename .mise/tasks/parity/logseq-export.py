@@ -10,9 +10,12 @@
 # ///
 """Build Logseq 0.10.15's own export of a garden and the lsg site of it, and compare every page.
 
-Logseq's side runs `logseq.tasks.dev.publishing` from Logseq's repository with nbb-logseq.
-That script calls `logseq.publishing/export`, the function `logseq/publish-spa` wraps, and
-writes `index.html`, `404.html`, `static/` and `assets/` into a folder. Its code comes from
+Logseq's side runs `lsg.first-load` (logseq-export/src/lsg/first_load.cljs) with nbb-logseq.
+It loads the garden into a database as the Logseq app does on its first load, in batches of
+100 files, with Logseq's own parser, then calls `logseq.publishing/export`, the function
+`logseq/publish-spa` wraps, which writes `index.html`, `404.html`, `static/` and `assets/`
+into a folder. Logseq's `logseq.tasks.dev.publishing` saves each file before it reads the
+next, which can spell a page differently from the app. Its code comes from
 the tag in logseq-export/source.json: from the cache, otherwise from a local ghq checkout
 of logseq/logseq that holds the tag, otherwise from GitHub, and every copy must match the
 pinned digest, the SHA-256 of a `shasum -a 256` listing of the files sorted by path. The
@@ -243,10 +246,10 @@ def build_logseq(source, static_dir, garden, output, log_path):
     """Run Logseq's export of the garden into `output`; return the files it failed to copy."""
     node = common.node_folder(PINS, ('package.json', 'package-lock.json'))
     run(['npm', 'ci', '--ignore-scripts', '--no-audit', '--no-fund', '--silent'], cwd=node)
-    classpath = ':'.join(str(source / path) for path in SOURCE['classpath'])
+    classpath = ':'.join([*(str(source / path) for path in SOURCE['classpath']), str(PINS / 'src')])
     # The script resolves relative paths against `..`, so every path is absolute.
     result = subprocess.run([str(node / 'node_modules/.bin/nbb-logseq'), '-cp', classpath,
-                             '-m', 'logseq.tasks.dev.publishing', str(static_dir), str(garden), str(output)],
+                             '-m', 'lsg.first-load', str(static_dir), str(garden), str(output)],
                             cwd=node, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     log_path.write_text(result.stdout, encoding='utf-8')
     if result.returncode != 0 or not (output / 'index.html').is_file():

@@ -6,8 +6,8 @@
 //! `deps/graph-parser/src/logseq/graph_parser/block.cljs`). Logseq reads the files in the
 //! order `filter-files` in `deps/graph-parser/src/logseq/graph_parser.cljs` gives them:
 //! journals first, from the last path to the first, then the files whose path holds
-//! `contents.`, then every other file by path. Within a file it reads the blocks in
-//! source order.
+//! `contents.`, `.edn` or `custom.css`, then every other file by path. Within a file it reads
+//! the blocks in source order.
 
 use std::collections::HashSet;
 
@@ -45,7 +45,8 @@ pub(crate) fn read_order(a: &str, b: &str) -> std::cmp::Ordering {
     let group = |path: &str| {
         if path.contains("journals/") {
             0
-        } else if path.contains("contents.") {
+        } else if path.contains("contents.") || path.contains(".edn") || path.contains("custom.css")
+        {
             1
         } else {
             2

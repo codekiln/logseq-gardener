@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use super::{GardenIndex, PageId, SourceRange, Target};
-use crate::block_ids::read_order;
+use crate::first_load::FirstLoad;
 use crate::journals::JournalDate;
 use crate::page_names::{built_in_page_title, lookup_key, reference_key, remove_boundary_slashes};
 
@@ -27,7 +27,7 @@ fn under<'m, V>(
         .take_while(move |(name, _)| name.starts_with(prefix))
 }
 
-/// A relative path with `/` separators, as [`read_order`] compares them, without copying a
+/// A relative path with `/` separators, as [`FirstLoad`] compares them, without copying a
 /// path that has them already.
 fn order_key(path: &Path) -> Cow<'_, str> {
     match path.to_string_lossy() {
@@ -59,6 +59,24 @@ impl LinkOnlyCache {
 }
 
 impl PartialEq for LinkOnlyCache {
+    fn eq(&self, _: &Self) -> bool {
+        true
+    }
+}
+
+/// The garden's [`FirstLoad`], which the index lists again after a file it holds was
+/// created or deleted. Two caches always compare equal, as the cache holds nothing the
+/// garden's files do not.
+#[derive(Debug, Default)]
+pub(super) struct FirstLoadCache(Mutex<Option<Arc<FirstLoad>>>);
+
+impl FirstLoadCache {
+    pub(super) fn clear(&self) {
+        *self.0.lock().unwrap_or_else(|poison| poison.into_inner()) = None;
+    }
+}
+
+impl PartialEq for FirstLoadCache {
     fn eq(&self, _: &Self) -> bool {
         true
     }
@@ -179,10 +197,23 @@ impl GardenIndex {
             .collect()
     }
 
+    /// Where each file falls in the Logseq app's first load of the garden.
+    pub(super) fn first_load(&self) -> Arc<FirstLoad> {
+        let mut cached = self
+            .first_load
+            .0
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner());
+        cached
+            .get_or_insert_with(|| Arc::new(FirstLoad::read(&self.root, &self.hidden)))
+            .clone()
+    }
+
     /// The spelling Logseq gives the page name `key`, without the slashes Logseq drops from
-    /// its ends, leaving out what the documents `without` write. As Logseq does, the first
-    /// document in Logseq's read order ([`crate::block_ids::read_order`]) that refers to the
-    /// page spells it. A document refers to the page when it writes the name, a longer name
+    /// its ends, leaving out what the documents `without` write. As in the Logseq app's first
+    /// load of the garden, of the documents that refer to the page, the one in the earliest
+    /// batch, and within that batch the last one read, spells it ([`FirstLoad::spelling_order`]).
+    /// A document refers to the page when it writes the name, a longer name
     /// under it, such as `Zsh/Init/File` for `zsh`, a property key whose page it is, such
     /// as `author::` for `author`, which Logseq names in lower case, or when its own title
     /// sits under the name, as `pages/zsh___Init.md` does for `zsh`. That
@@ -205,8 +236,9 @@ impl GardenIndex {
             .chain(self.title_parents.get(key))
             .chain(by_property)
             .flatten()
-            .filter(|path| !without.contains(*path))
-            .min_by(|a, b| read_order(&order_key(a), &order_key(b)))?;
+            .filter(|path| !without.contains(*path));
+        let load = self.first_load();
+        let first = first.min_by(|a, b| load.spelling_order(&order_key(a), &order_key(b)))?;
         let document = self.documents.get(first)?;
         // Logseq creates its own pages, such as `NOW`, before it reads any file.
         if let Some(title) = built_in_page_title(key) {
@@ -326,6 +358,7 @@ mod tests {
             .collect();
         reference_only::find(
             &documents,
+            &index.first_load(),
             &|name| {
                 !matches!(
                     index.page_id(name),
