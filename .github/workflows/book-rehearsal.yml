@@ -26,7 +26,7 @@ on:
       - "logseq-gardener-docs/pages/**"
       - "logseq-gardener-docs/logseq/**"
       - ".mise/tasks/nvim/**"
-      - "scripts/clipboard-stand-in/**"
+      - "tests/clipboard-stand-in/**"
       - ".github/workflows/book-rehearsal.yml"
   push:
     branches: [main]

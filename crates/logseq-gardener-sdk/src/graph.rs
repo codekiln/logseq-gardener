@@ -1163,7 +1163,7 @@ mod tests {
     fn a_page_without_a_file_takes_the_spelling_of_the_last_block_that_names_it() {
         // Logseq merges the pages a file refers to by name, and the last block wins. A
         // block's property name, in lower case, comes after the names written in its text.
-        // `scripts/logseq-parser/check.py` agrees on `fixtures/property-name-reference`
+        // `.mise/tasks/parser/logseq-parser/check.py` agrees on `fixtures/property-name-reference`
         // (issue #521).
         let garden = Garden::new(&[
             ("Notes", "- Uses [[Gadget]]\n  gadget:: 1\n"),
