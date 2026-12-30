@@ -10,7 +10,7 @@ see-also:: [[lsg/Ref/Publish-Options]], [[lsg/Ref/Published-Pages]], [[lsg/Stati
 		- A root selects itself and its descendants separated by `/`: `My/AI` selects `My/AI/Rule`, and `My/AIM` stays outside the selection.
 		- Exclusions take precedence over inclusions. An empty inclusion list selects nothing.
 		- `--include-all` selects every page instead, through the selection's `including_all()`. Exclusions still apply, and pages it selects follow the same visibility rules, so withheld pages stay withheld.
-		- Matching is exact and case-sensitive.
+		- Matching ignores letter case, as Logseq's namespace tree does, so `--include Live` also selects a page titled `live/set/track`. Spaces at the ends of a name segment still count: `Obsidian /Q` is not under `Obsidian`.
 		- Selectors match logical page titles, which come from the configured file name format and leading `title::` properties. [[lsg/Ref/Page-Titles]] describes the title rules. Names are not file system paths.
 		- Aliases help resolve references. They do not select a page into a namespace.
 	- ## Tag selection
