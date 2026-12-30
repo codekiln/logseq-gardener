@@ -791,14 +791,16 @@ impl Renderer<'_> {
                         .map_or("", |(_, rest)| rest)
                         .rsplit_once("#+END_")
                         .map_or(text, |(body, _)| body);
-                    if let Some(outer) = self.in_results {
+                    // Logseq reads the map before it checks for query results, so a map it
+                    // cannot read shows its "Invalid query:" box there too.
+                    let printed = self.in_results.zip(crate::query::advanced_query_text(body));
+                    if let Some((outer, printed)) = printed {
                         let shown = match outer {
-                            OuterQuery::Simple => crate::query::advanced_query_text(body),
+                            OuterQuery::Simple => printed,
                             OuterQuery::Advanced => "hidden".to_owned(),
                         };
                         self.query_code(&shown);
-                    } else {
-                        let queries = self.queries.expect("checked above");
+                    } else if let Some(queries) = self.queries {
                         let rendered = queries.advanced(&self.page, self.bullet, body, self.asset);
                         self.html.push_str(&rendered.html);
                         for message in rendered.diagnostics {

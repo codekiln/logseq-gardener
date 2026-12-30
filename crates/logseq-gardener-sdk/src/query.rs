@@ -917,17 +917,20 @@ fn hiccup_text(form: &Edn, text: &mut String) {
 }
 
 /// A `#+BEGIN_QUERY` map's `:query` as ClojureScript's `str` prints it, which Logseq
-/// 0.10.15 shows for the map inside a simple query's results: a string's own text, or the
-/// form with its whitespace and commas collapsed, and an empty string for a map that
-/// cannot be read or has no `:query`.
-pub fn advanced_query_text(text: &str) -> String {
+/// 0.10.15 shows for the map inside a simple query's results: a string's own text, the
+/// form with its whitespace and commas collapsed, or `null` when the map has no `:query`.
+/// `None` when the text is not one EDN map, which Logseq shows as an invalid query.
+pub fn advanced_query_text(text: &str) -> Option<String> {
     let mut reader = EdnReader {
         text: text.as_bytes(),
         pos: 0,
     };
     let Ok(Some((Edn::Map(_), _, _))) = reader.form(0) else {
-        return String::new();
+        return None;
     };
+    if !matches!(reader.form(0), Ok(None)) {
+        return None;
+    }
     let mut reader = EdnReader {
         text: text.as_bytes(),
         pos: 0,
@@ -937,19 +940,19 @@ pub fn advanced_query_text(text: &str) -> String {
     loop {
         reader.skip();
         if reader.text.get(reader.pos) == Some(&b'}') || reader.pos >= text.len() {
-            return String::new();
+            return Some("null".to_owned());
         }
         let Ok(Some((key, _, _))) = reader.form(1) else {
-            return String::new();
+            return Some("null".to_owned());
         };
         let Ok(Some((value, start, end))) = reader.form(1) else {
-            return String::new();
+            return Some("null".to_owned());
         };
         if matches!(&key, Edn::Keyword(name) if name == "query") {
-            return match value {
+            return Some(match value {
                 Edn::Str(text) => text,
                 _ => printed_form(&text[start..end]),
-            };
+            });
         }
     }
 }

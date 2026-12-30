@@ -413,7 +413,7 @@ fn a_deck_or_a_query_in_query_results_renders_as_logseq_shows_it() {
     fixture.write("pages/T.md", "- {{query [[deck]]}}\n  query-table:: true\n");
     fixture.write(
         "pages/N.md",
-        "- holds [[nested]]\n\t- {{query (task TODO)}}\n\t- #+BEGIN_QUERY\n\t  {:title \"Open\"\n\t   :query [:find (pull ?b [*])\n\t           :where [?b :block/marker \"TODO\"]]}\n\t  #+END_QUERY\n- TODO write the report\n",
+        "- holds [[nested]]\n\t- {{query (task TODO)}}\n\t- #+BEGIN_QUERY\n\t  {:title \"Open\"\n\t   :query [:find (pull ?b [*])\n\t           :where [?b :block/marker \"TODO\"]]}\n\t  #+END_QUERY\n\t- #+BEGIN_QUERY\n\t  {:title \"Broken\"\n\t  #+END_QUERY\n- TODO write the report\n",
     );
     fixture.write("pages/S.md", "- {{query [[nested]]}}\n");
     fixture.write(
@@ -476,6 +476,8 @@ fn a_deck_or_a_query_in_query_results_renders_as_logseq_shows_it() {
         ),
         "{simple}"
     );
+    // Logseq reads the map first, so a map it cannot read shows as an invalid query.
+    assert!(simple.contains("<h5>Invalid query:</h5>"), "{simple}");
     let advanced = fixture.html("V");
     assert_eq!(
         advanced
