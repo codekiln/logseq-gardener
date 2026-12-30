@@ -13,6 +13,7 @@ mod capabilities;
 mod clock;
 mod dispatch;
 mod features;
+mod memory;
 pub mod poll;
 mod positions;
 mod progress;

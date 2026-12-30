@@ -1,0 +1,33 @@
+//! Give the operating system back the memory a large answer used once the server is idle.
+//!
+//! A large answer, such as a rename across a namespace, briefly needs many times its own
+//! size: `lsp-server` writes each answer from a `serde_json::Value`, which keeps every
+//! object of the answer as its own map. The server frees all of it once the answer is
+//! written, but the system allocator keeps the freed pages, and the operating system still
+//! counts them as the server's memory. [`release_freed`] hands them back.
+
+use std::time::Duration;
+
+/// How long the server waits after its last message before it gives memory back, so that
+/// typing, which sends a message on each keystroke, never waits on it.
+pub(crate) const IDLE: Duration = Duration::from_secs(2);
+
+/// Return the pages the allocator holds but no allocation uses to the operating system.
+pub(crate) fn release_freed() {
+    #[cfg(target_os = "macos")]
+    {
+        unsafe extern "C" {
+            /// `malloc/malloc.h`: with no zone, every zone; with a goal of 0, as much as it can.
+            fn malloc_zone_pressure_relief(zone: *mut std::ffi::c_void, goal: usize) -> usize;
+        }
+        // SAFETY: a null zone asks for every zone, and the call only returns free pages.
+        unsafe {
+            malloc_zone_pressure_relief(std::ptr::null_mut(), 0);
+        }
+    }
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    // SAFETY: `malloc_trim` only returns free memory and takes no pointer.
+    unsafe {
+        libc::malloc_trim(0);
+    }
+}

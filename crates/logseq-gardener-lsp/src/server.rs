@@ -23,6 +23,7 @@ use crate::features::live;
 use crate::features::plugins;
 use crate::features::rename::Merge;
 use crate::features::watch::{self, Watching};
+use crate::memory;
 use crate::positions::{Encoding, Paths, uri_to_path};
 use crate::progress::Progress;
 
@@ -414,6 +415,8 @@ fn wait_for_exit(connection: &Connection) -> Exit {
 }
 
 fn main_loop(server: &mut Server) -> Exit {
+    // When to give the operating system back the memory the last messages freed.
+    let mut release_at = None;
     loop {
         let events: Receiver<notify::Result<notify::Event>> = match &server.watching {
             Watching::Server { events, .. } => events.clone(),
@@ -424,6 +427,10 @@ fn main_loop(server: &mut Server) -> Exit {
             None => never(),
         };
         let deadline: Receiver<Instant> = match live::deadline(server) {
+            Some(when) => at(when),
+            None => never(),
+        };
+        let release: Receiver<Instant> = match release_at {
             Some(when) => at(when),
             None => never(),
         };
@@ -448,7 +455,13 @@ fn main_loop(server: &mut Server) -> Exit {
                 live::expire(server);
                 continue;
             }
+            recv(release) -> _ => {
+                memory::release_freed();
+                release_at = None;
+                continue;
+            }
         };
+        release_at = Some(Instant::now() + memory::IDLE);
         match message {
             Message::Request(request) => {
                 if request.method == Shutdown::METHOD {
