@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.251](https://github.com/codekiln/logseq-gardener/compare/v0.0.250...v0.0.251) - 2026-12-30
+
+- Fixed `lsg publish` showing `{{cards}}` as literal text, with a warning, when the deck's block appears in a page's linked references (#1994)
+
 ## [0.0.250](https://github.com/codekiln/logseq-gardener/compare/v0.0.249...v0.0.250) - 2026-12-30
 
 - Fixed `:Lsg tutorial` from a lesson opening the next lesson in your page's window when Neovim's data folder is reached through a symbolic link, as on macOS (#1997)
