@@ -527,3 +527,29 @@ fn a_runtime_folder_too_deep_for_a_socket_serves_alone_at_once() {
     client.shutdown();
     fs::remove_dir_all(deep.parent().unwrap()).unwrap();
 }
+
+#[test]
+fn a_garden_folder_made_again_gets_a_new_server() {
+    let garden = Garden::copy();
+    let runtime = Runtime::with_idle(60);
+    let mut client = Client::start_shared(&garden, Options::default(), &runtime);
+    let server = pid(&mut client);
+    assert_eq!(client.shutdown().code(), Some(0));
+    // Delete the garden and copy it again at the same path, with one more page, while the
+    // server waits for its next editor.
+    let moved = garden.root.with_extension("old");
+    fs::rename(&garden.root, &moved).unwrap();
+    let copied = Command::new("cp")
+        .arg("-R")
+        .arg(&moved)
+        .arg(&garden.root)
+        .status()
+        .unwrap();
+    assert!(copied.success());
+    fs::remove_dir_all(&moved).unwrap();
+    garden.write("pages/Plum.md", "- a new page\n");
+    let mut next = Client::start_shared(&garden, Options::default(), &runtime);
+    assert_ne!(pid(&mut next), server);
+    assert_eq!(status(&mut next)["shared"], true);
+    wait_for_exit(server, TIMEOUT);
+}

@@ -364,6 +364,11 @@ mod unix {
         let line = json!({ "root": root, "executable": executable }).to_string();
         stream.write_all(format!("{line}\n").as_bytes())?;
         let answer = read_line(&mut stream)?;
+        // A server whose garden folder was deleted and made again serves a folder that is
+        // gone, so the relay starts a server for the new one.
+        if answer == "gone" {
+            return Err(io::Error::other("the server's garden folder was replaced"));
+        }
         Ok((answer == "ok").then_some(stream))
     }
 
@@ -532,6 +537,7 @@ mod unix {
         let _ = fs::set_permissions(&socket, fs::Permissions::from_mode(0o600));
         let identity = |path: &Path| fs::symlink_metadata(path).ok().map(|m| (m.dev(), m.ino()));
         let ours = identity(&socket);
+        let garden = identity(&root);
         let executable = std::env::current_exe()
             .and_then(|path| path.canonicalize())
             .ok();
@@ -555,8 +561,14 @@ mod unix {
                             let same = asked["root"].as_str() == root.to_str()
                                 && asked["executable"].as_str()
                                     == executable.as_deref().and_then(Path::to_str);
-                            let answer = if same { "ok\n" } else { "other\n" };
-                            if stream.write_all(answer.as_bytes()).is_err() || !same {
+                            let answer = if same && identity(&root) != garden {
+                                "gone\n"
+                            } else if same {
+                                "ok\n"
+                            } else {
+                                "other\n"
+                            };
+                            if stream.write_all(answer.as_bytes()).is_err() || answer != "ok\n" {
                                 return;
                             }
                             if let Ok(connection) = socket_connection(stream) {
@@ -568,12 +580,15 @@ mod unix {
                 .ok();
         }
         let watched = socket.clone();
+        let watched_root = root.clone();
         let exit = serve_shared(
             root,
             Sharing {
                 incoming: connections,
                 idle: idle_exit(),
-                still_listening: Box::new(move || identity(&watched) == ours),
+                still_listening: Box::new(move || {
+                    identity(&watched) == ours && identity(&watched_root) == garden
+                }),
             },
         );
         if identity(&socket) == ours {
