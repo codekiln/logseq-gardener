@@ -836,7 +836,10 @@ mod tests {
                 .split_once(&format!("\n{header}\n"))
                 .map(|(_, rest)| rest.split("\n[").next().unwrap_or_default())
                 .unwrap_or_else(|| {
-                    panic!("docs/parity/budgets.toml has no {header} table for first-party plugin {}", plugin.id())
+                    panic!(
+                        "docs/parity/budgets.toml has no {header} table for first-party plugin {}",
+                        plugin.id()
+                    )
                 });
             for row in ROWS {
                 let present = table.lines().any(|line| {
