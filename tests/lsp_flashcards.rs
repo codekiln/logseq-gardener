@@ -1,6 +1,7 @@
 //! End-to-end tests of the flashcard review commands: `lsg.cardDecks` lists decks with their
 //! counts, `lsg.deckCards` lists a deck's due cards, and `lsg.scoreCard` writes a card's
-//! schedule as Logseq 0.10.15 does.
+//! schedule as Logseq 0.10.15 does. `lsg.resetCard` writes the values of Logseq's Reset, and
+//! `lsg.writeReviewSummary` writes Logseq's `Summary: …` block under a deck.
 
 #[path = "lsp/client.rs"]
 mod client;
@@ -56,7 +57,7 @@ fn lists_decks_with_counts() {
         json!({"decks": [
             {"query": "[[vim]]", "due": 2, "total": 3},
             {"query": "All", "due": 4, "total": 5},
-        ]})
+        ], "here": null, "hereBlock": null})
     );
     assert_eq!(client.shutdown().code(), Some(0));
 }
@@ -70,8 +71,31 @@ fn a_garden_without_cards_has_only_all() {
     let answer = command(&mut client, "lsg.cardDecks", json!({})).unwrap();
     assert_eq!(
         answer,
-        json!({"decks": [{"query": "All", "due": 0, "total": 0}]})
+        json!({"decks": [{"query": "All", "due": 0, "total": 0}], "here": null, "hereBlock": null})
     );
+    assert_eq!(client.shutdown().code(), Some(0));
+}
+
+#[test]
+fn names_the_deck_under_the_cursor() {
+    let garden = garden();
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri("pages/Decks.md");
+    client.open(&uri, &garden.read("pages/Decks.md"));
+    let at = |line: u32| json!({"textDocument": {"uri": uri}, "position": {"line": line, "character": 3}});
+    let answer = command(&mut client, "lsg.cardDecks", at(0)).unwrap();
+    assert_eq!(answer["here"], "[[vim]]");
+    assert_eq!(answer["decks"][0]["query"], "[[vim]]");
+    assert_eq!(
+        answer["hereBlock"],
+        json!({"path": "pages/Decks.md", "blockStart": 0, "firstLine": "{{cards [[vim]]}}"})
+    );
+    // A file outside the garden names no deck, and the decks still come.
+    let elsewhere = json!({"textDocument": {"uri": "file:///elsewhere.md"}, "position": {"line": 0, "character": 0}});
+    let answer = command(&mut client, "lsg.cardDecks", elsewhere).unwrap();
+    assert_eq!(answer["here"], Value::Null);
+    assert_eq!(answer["hereBlock"], Value::Null);
+    assert_eq!(answer["decks"].as_array().unwrap().len(), 2);
     assert_eq!(client.shutdown().code(), Some(0));
 }
 
@@ -232,5 +256,138 @@ fn refuses_an_unreadable_matrix() {
     );
     assert!(edits(&client).is_empty());
     assert_eq!(garden.read(MATRIX), "{1 {2.5");
+    assert_eq!(client.shutdown().code(), Some(0));
+}
+
+#[test]
+fn lists_every_card_on_request() {
+    let garden = garden();
+    let mut client = Client::start(&garden, Options::default());
+    let answer = command(
+        &mut client,
+        "lsg.deckCards",
+        json!({"deck": "[[vim]]", "all": true}),
+    )
+    .unwrap();
+    assert_eq!(answer["total"], 3);
+    let first_lines: Vec<&str> = answer["cards"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|card| card["firstLine"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        first_lines,
+        [
+            "What does zc do? #card [[vim]]",
+            "What does zo do? #card [[vim]]",
+            "What does za do? #card [[vim]]"
+        ]
+    );
+    assert_eq!(client.shutdown().code(), Some(0));
+}
+
+#[test]
+fn resets_a_card_and_leaves_the_matrix() {
+    let garden = garden();
+    garden.write(MATRIX, "{1 {2.5 4.4}}");
+    let mut client = Client::start(&garden, Options::default());
+    command(
+        &mut client,
+        "lsg.resetCard",
+        json!({"path": VIM, "blockStart": 0, "firstLine": "What does za do? #card [[vim]]"}),
+    )
+    .unwrap();
+    let edits = edits(&client);
+    assert_eq!(edits.len(), 1);
+    client.apply_edit(&edits[0]);
+    let text = garden.read(VIM);
+    assert!(
+        text.ends_with(
+            "- What does za do? #card [[vim]]\n  card-repeats:: 0\n  card-next-schedule:: nil\n  card-last-interval:: -1\n  card-ease-factor:: 2.5\n  card-last-reviewed:: nil\n  card-last-score:: nil\n\t- Toggles a fold\n"
+        ),
+        "{text}"
+    );
+    assert_eq!(garden.read(MATRIX), "{1 {2.5 4.4}}");
+    // The reset card is due again once the server reads the saved file.
+    let uri = garden.uri(VIM);
+    client.files_changed(&[(&uri, 2)]);
+    let answer = command(&mut client, "lsg.cardDecks", json!({})).unwrap();
+    assert_eq!(
+        answer["decks"][0],
+        json!({"query": "[[vim]]", "due": 3, "total": 3})
+    );
+    assert_eq!(client.shutdown().code(), Some(0));
+}
+
+#[test]
+fn refuses_to_reset_a_card_edited_away() {
+    let garden = garden();
+    let mut client = Client::start(&garden, Options::default());
+    let refused = command(
+        &mut client,
+        "lsg.resetCard",
+        json!({"path": VIM, "blockStart": 0, "firstLine": "Deleted card #card"}),
+    )
+    .unwrap_err();
+    assert!(
+        refused["message"]
+            .as_str()
+            .unwrap()
+            .contains("Deleted card"),
+        "{refused}"
+    );
+    assert!(edits(&client).is_empty());
+    assert_eq!(client.shutdown().code(), Some(0));
+}
+
+#[test]
+fn writes_a_review_summary_under_the_deck() {
+    let garden = garden();
+    let mut client = Client::start(&garden, Options::default());
+    let answer = command(
+        &mut client,
+        "lsg.writeReviewSummary",
+        json!({"path": "pages/Decks.md", "blockStart": 0, "firstLine": "{{cards [[vim]]}}",
+               "cards": 2, "forgotten": 1, "hard": 0, "remembered": 1}),
+    )
+    .unwrap();
+    assert_eq!(answer["blockStart"], 0);
+    let edits = edits(&client);
+    assert_eq!(edits.len(), 1);
+    client.apply_edit(&edits[0]);
+    let text = garden.read("pages/Decks.md");
+    let opening = "- {{cards [[vim]]}}\n\t- Summary: 2 items, 2 review counts [[";
+    let rest = text
+        .strip_prefix(opening)
+        .unwrap_or_else(|| panic!("{text}"));
+    let (date, after) = rest.split_once("]]").unwrap();
+    assert!(date.chars().any(|c| c.is_ascii_digit()), "{text}");
+    assert_eq!(
+        after,
+        "\n\t\t- Remembered:   1 (50%)\n\t\t- Forgotten :   1 (50%)\n"
+    );
+    assert_eq!(client.shutdown().code(), Some(0));
+}
+
+#[test]
+fn refuses_a_summary_for_a_deck_edited_away() {
+    let garden = garden();
+    let mut client = Client::start(&garden, Options::default());
+    let refused = command(
+        &mut client,
+        "lsg.writeReviewSummary",
+        json!({"path": "pages/Decks.md", "blockStart": 0, "firstLine": "{{cards [[gone]]}}",
+               "cards": 1, "forgotten": 0, "hard": 0, "remembered": 1}),
+    )
+    .unwrap_err();
+    assert!(
+        refused["message"]
+            .as_str()
+            .unwrap()
+            .contains("the block \"{{cards [[gone]]}}\""),
+        "{refused}"
+    );
+    assert!(edits(&client).is_empty());
     assert_eq!(client.shutdown().code(), Some(0));
 }

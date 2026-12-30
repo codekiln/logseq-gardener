@@ -61,4 +61,13 @@ return {
       },
     },
   },
+  -- When Neovim starts with no file inside a Logseq garden, LazyVim's dashboard gains a section of
+  -- the garden's entry points after its header. Outside a garden the section draws nothing.
+  {
+    "folke/snacks.nvim",
+    optional = true,
+    opts = function(_, opts)
+      require("lsg.dashboard").extend(opts)
+    end,
+  },
 }

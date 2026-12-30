@@ -11,6 +11,7 @@ use std::process::{Command, Stdio};
 use crate::ast::{Block, Projection};
 use crate::block_ids;
 use crate::garden_config;
+use crate::note_folders::NoteFolders;
 use crate::property_names::valid_property_name;
 use crate::timing::Stopwatch;
 use crate::title_spellings;
@@ -27,7 +28,7 @@ pub struct Garden {
 pub struct GardenDocument {
     /// Location relative to the root supplied to [`load_garden`].
     pub relative_path: PathBuf,
-    /// Journal beneath `journals/`, page anywhere else.
+    /// Journal beneath the journals folder, page anywhere else.
     pub kind: DocumentKind,
     /// Exact UTF-8 text read from disk, including whitespace and line endings.
     pub source: String,
@@ -52,9 +53,10 @@ pub struct GardenDocument {
 /// Classification by source directory, without filename or date interpretation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DocumentKind {
-    /// Source outside `journals/`, usually beneath `pages/`.
+    /// Source outside the journals folder, usually beneath the pages folder.
     Page,
-    /// Source beneath `journals/`.
+    /// Source beneath the journals folder that `:journals-directory` names, `journals/` by
+    /// default.
     Journal,
 }
 
@@ -130,13 +132,15 @@ fn require_directory(path: &Path, metadata: &fs::Metadata) -> Result<(), GardenL
 
 /// Load visible lowercase `.md` files from every folder of the garden, as Logseq does.
 ///
-/// The root must be a directory containing `pages/` or `journals/`; an absent
-/// counterpart and empty note directories are allowed. A file beneath `journals/`
-/// has the journal kind and every other file the page kind. The walk skips the
+/// The note folders are the folders `:pages-directory` and `:journals-directory` in
+/// `logseq/config.edn` name, `pages/` and `journals/` by default ([`NoteFolders`]).
+/// The root must be a directory containing one of them; an absent counterpart and
+/// empty note directories are allowed. A file beneath the journals folder has the
+/// journal kind and every other file the page kind. The walk skips the
 /// paths Logseq skips: any segment starting with `.`, any `node_modules` segment,
 /// and `logseq/bak/`, `logseq/.recycle/` and `logseq/version-files/`. It then skips
 /// files that an entry of `:hidden` in `logseq/config.edn` hides, with Logseq's
-/// prefix rule, in every folder. Outside `pages/` and `journals/` it also skips files
+/// prefix rule, in every folder. Outside the note folders it also skips files
 /// git ignores when the root is in a git work tree, so a local build loads what a
 /// fresh checkout holds, and it skips symlinks and special files without following
 /// them. Beneath the note directories, visible symlinks and special files stop
@@ -169,8 +173,9 @@ pub fn load_garden_timed(
     let metadata_path: PathBuf = root.components().collect();
     let metadata = fs::symlink_metadata(&metadata_path).map_err(|error| io_error(root, error))?;
     require_directory(root, &metadata)?;
+    let folders = NoteFolders::read(root).0;
     let mut found_directory = false;
-    for name in NOTE_DIRECTORIES {
+    for name in folders.iter() {
         let path = root.join(name);
         let metadata = match fs::symlink_metadata(&path) {
             Ok(metadata) => metadata,
@@ -186,7 +191,9 @@ pub fn load_garden_timed(
     let walk = Walk {
         root,
         hidden: garden_config::hidden_patterns(root),
-        checkout: Checkout::read(root),
+        checkout: Checkout::read(root, &folders),
+        folders: &folders,
+        notes: true,
     };
     let mut files = Vec::new();
     walk.directory(root, "", &mut files)?;
@@ -218,26 +225,23 @@ pub fn load_garden_timed(
 }
 
 impl GardenDocument {
-    /// Whether the source sits beneath `pages/` or `journals/`, the folders that hold
-    /// the pages the author maintains.
-    pub fn in_note_directory(&self) -> bool {
-        self.relative_path.components().next().is_some_and(|first| {
-            NOTE_DIRECTORIES
-                .iter()
-                .any(|name| first.as_os_str() == *name)
-        })
+    /// Whether the source sits beneath the pages folder or the journals folder, the
+    /// folders that hold the pages the author maintains.
+    pub fn in_note_directory(&self, folders: &NoteFolders) -> bool {
+        folders.holds(&self.relative_path)
     }
 }
 
 impl Garden {
-    /// Remove each document outside `pages/` and `journals/` whose page name matches a
-    /// document beneath them, and return the removed documents' relative paths.
+    /// Remove each document outside the note folders whose page name matches a document
+    /// beneath them, and return the removed documents' relative paths.
     ///
     /// `name` gives a document's lookup key, such as [`crate::page_names::lookup_key`]
     /// of its title, or `None` when it has none. The note-directory document wins
     /// because it is the page the author maintains; callers report the returned paths.
     pub fn remove_shadowed_documents(
         &mut self,
+        folders: &NoteFolders,
         mut name: impl FnMut(&GardenDocument) -> Option<String>,
     ) -> Vec<PathBuf> {
         let names: Vec<_> = self.documents.iter().map(&mut name).collect();
@@ -245,7 +249,7 @@ impl Garden {
             .documents
             .iter()
             .zip(&names)
-            .filter(|(document, _)| document.in_note_directory())
+            .filter(|(document, _)| document.in_note_directory(folders))
             .filter_map(|(_, name)| name.as_ref())
             .collect();
         let shadowed: Vec<bool> = self
@@ -253,7 +257,8 @@ impl Garden {
             .iter()
             .zip(&names)
             .map(|(document, name)| {
-                !document.in_note_directory() && name.as_ref().is_some_and(|n| notes.contains(n))
+                !document.in_note_directory(folders)
+                    && name.as_ref().is_some_and(|n| notes.contains(n))
             })
             .collect();
         let mut removed = Vec::new();
@@ -269,7 +274,32 @@ impl Garden {
     }
 }
 
-const NOTE_DIRECTORIES: [&str; 2] = ["pages", "journals"];
+/// The Markdown files outside the note folders that [`load_garden`] reads, as paths relative
+/// to `root`, sorted: each `.md` file Logseq reads from the graph folder, apart from those a
+/// fresh checkout of the garden's repository would not hold.
+///
+/// Logseq 0.10.15 reads every Markdown file beneath the graph folder except dot-paths,
+/// `node_modules`, its own backup folders and `:hidden` entries (`get-files` in
+/// `deps/common/src/logseq/common/graph.cljs` and `remove-hidden-files` in
+/// `src/main/frontend/handler/repo.cljs`), so its pages and `[[` menu include these files.
+pub fn outside_note_files(
+    root: impl AsRef<Path>,
+    folders: &NoteFolders,
+) -> Result<Vec<PathBuf>, GardenLoadError> {
+    let root = root.as_ref();
+    let walk = Walk {
+        root,
+        hidden: garden_config::hidden_patterns(root),
+        checkout: Checkout::read(root, folders),
+        folders,
+        notes: false,
+    };
+    let mut files = Vec::new();
+    walk.directory(root, "", &mut files)?;
+    let mut paths: Vec<PathBuf> = files.into_iter().map(|(path, _)| path).collect();
+    paths.sort();
+    Ok(paths)
+}
 
 /// Folders Logseq keeps its own backups and history in.
 const LOGSEQ_INTERNAL: [&str; 3] = ["logseq/bak", "logseq/.recycle", "logseq/version-files"];
@@ -282,10 +312,10 @@ struct Checkout {
 }
 
 impl Checkout {
-    /// List tracked and untracked, not ignored, Markdown files outside `pages/` and
-    /// `journals/` with one `git ls-files` call. `None` when the root is not in a git work
-    /// tree or git cannot run: then no git filter applies.
-    fn read(root: &Path) -> Option<Self> {
+    /// List tracked and untracked, not ignored, Markdown files outside the note folders
+    /// with one `git ls-files` call. `None` when the root is not in a git work tree or git
+    /// cannot run: then no git filter applies.
+    fn read(root: &Path, folders: &NoteFolders) -> Option<Self> {
         let output = Command::new("git")
             .arg("-C")
             .arg(root)
@@ -297,9 +327,13 @@ impl Checkout {
                 "--exclude-standard",
                 "--",
                 "*.md",
-                ":(exclude)pages/",
-                ":(exclude)journals/",
             ])
+            .args(folders.iter().map(|folder| {
+                format!(
+                    ":(exclude,literal){}/",
+                    folder.to_string_lossy().replace('\\', "/")
+                )
+            }))
             .stderr(Stdio::null())
             .output()
             .ok()?;
@@ -346,6 +380,9 @@ struct Walk<'a> {
     root: &'a Path,
     hidden: Vec<String>,
     checkout: Option<Checkout>,
+    folders: &'a NoteFolders,
+    /// Whether to read the note folders.
+    notes: bool,
 }
 
 impl Walk<'_> {
@@ -377,15 +414,19 @@ impl Walk<'_> {
                 // Git and `:hidden` name paths as UTF-8; such a path matches neither.
                 None => format!("{relative}/\u{fffd}"),
             };
-            let top = child.split('/').next().unwrap_or_default();
-            let in_notes = NOTE_DIRECTORIES.contains(&top);
+            let child_path = Path::new(&child);
+            let in_notes = self.folders.holds(child_path);
             let metadata = fs::symlink_metadata(&path).map_err(|error| io_error(&path, error))?;
             let file_type = metadata.file_type();
             if file_type.is_dir() {
-                if LOGSEQ_INTERNAL.contains(&child.as_str())
+                // A note folder, and a folder that holds one, such as `notes` for
+                // `notes/pages`, escape the git filter, so it cannot skip a note folder.
+                let keep = in_notes || self.folders.iter().any(|f| f.starts_with(child_path));
+                if (!self.notes && (in_notes || self.folders.iter().any(|f| f == child_path)))
+                    || LOGSEQ_INTERNAL.contains(&child.as_str())
                     // Every file beneath the folder starts with `/<folder>/`.
                     || self.hidden(&format!("{child}/"))
-                    || (!in_notes
+                    || (!keep
                         && self
                             .checkout
                             .as_ref()
@@ -396,6 +437,7 @@ impl Walk<'_> {
                 self.directory(&path, &child, files)?;
             } else if file_type.is_file() {
                 if path.extension().is_none_or(|extension| extension != "md")
+                    || (in_notes && !self.notes)
                     || self.hidden(&child)
                     || (!in_notes
                         && self
@@ -405,7 +447,7 @@ impl Walk<'_> {
                 {
                     continue;
                 }
-                let kind = if top == "journals" {
+                let kind = if self.folders.is_journal(child_path) {
                     DocumentKind::Journal
                 } else {
                     DocumentKind::Page

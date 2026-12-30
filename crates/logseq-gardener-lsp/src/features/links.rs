@@ -10,7 +10,12 @@
 //! the system, which resolves it from Neovim's working directory. Logseq resolves it from the
 //! garden, so the server answers with the file's own `file:` URI. A file that does not exist
 //! gets no link, as the missing file already has a warning.
+//!
+//! A PDF highlight block, and each reference to one, links to its PDF with `#page=<n>`, as a
+//! click on either opens the PDF at that page in Logseq. The Neovim plugin's `gx` tells the
+//! reader the page.
 
+use logseq_gardener_sdk::index::PdfLocation;
 use lsp_types::{DocumentLink, DocumentLinkParams, Uri};
 
 use crate::dispatch::Answer;
@@ -50,5 +55,28 @@ pub(crate) fn document_link(
             data: None,
         })
     }));
+    links.extend(
+        server
+            .index
+            .pdf_highlight_links(document)
+            .into_iter()
+            .filter_map(|link| {
+                let base = match &link.pdf {
+                    PdfLocation::File(path) => server.paths.uri(path),
+                    PdfLocation::Url(url) => url.split('#').next().unwrap_or(url).to_owned(),
+                };
+                Some(DocumentLink {
+                    range: server.encoding.range(document, link.range),
+                    target: Some(format!("{base}#page={}", link.page).parse::<Uri>().ok()?),
+                    tooltip: Some(format!(
+                        "Open {} at page {}",
+                        link.pdf.file_name(),
+                        link.page
+                    )),
+                    data: None,
+                })
+            }),
+    );
+    links.sort_by_key(|link| (link.range.start.line, link.range.start.character));
     Ok(links)
 }

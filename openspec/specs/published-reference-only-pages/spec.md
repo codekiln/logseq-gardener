@@ -90,7 +90,7 @@ After a block naming a new reference-only page is added, publishing again into t
 
 ### Requirement: Keep reference-only pages within budgets
 
-The `[reference_only]` table in `scripts/parity/budgets.toml` SHALL cap a reference-only page at 11 KB and 4 KB gzip and keep its first paint within the `[desktop]` and `[phone]` budgets. In CI, `parity:budgets` SHALL check those sizes on the fixture garden, and that adding 2,000 reference-only names to it leaves every other page's file unchanged. `parity:perf --baseline-lsg` SHALL mark a whole encode garden build over `build_slowdown_pct`, 10.
+The `[reference_only]` table in `docs/parity/budgets.toml` SHALL cap a reference-only page at 11 KB and 4 KB gzip and keep its first paint within the `[desktop]` and `[phone]` budgets. In CI, `parity:budgets` SHALL check those sizes on the fixture garden, and that adding 2,000 reference-only names to it leaves every other page's file unchanged. `parity:perf --baseline-lsg` SHALL mark a whole encode garden build over `build_slowdown_pct`, 10.
 
 #### Scenario: Oversized page
 

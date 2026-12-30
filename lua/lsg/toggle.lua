@@ -3,10 +3,31 @@
 -- table, and its key shows the switch's state in which-key, as LazyVim's `<leader>u` keys do.
 local M = {}
 
--- By id: the which-key name, the key action in `keys`, and how to read and set the switch.
+-- By id: the which-key name, the name in the keymap's description when it differs (each lsg keymap's
+-- description starts with Logseq already), the key action in `keys`, and how to read and set the switch.
 M.toggles = {
+  lsg_block_gaps = {
+    name = "Space Between Blocks",
+    action = "toggle_block_gaps",
+    get = function()
+      return require("lsg").config.block_gaps
+    end,
+    set = function(on)
+      require("lsg.gaps").set(on)
+    end,
+  },
+  lsg_brackets = {
+    name = "Brackets Around Page Links",
+    action = "toggle_brackets",
+    get = function()
+      return not require("lsg.brackets").hidden(vim.api.nvim_get_current_buf())
+    end,
+    set = function(on)
+      require("lsg.brackets").set(on)
+    end,
+  },
   lsg_codelens = {
-    name = "Namespace Page Counts",
+    name = "Page and Reference Counts",
     action = "toggle_codelens",
     get = function()
       return vim.lsp.codelens.is_enabled({ bufnr = 0 })
@@ -15,8 +36,40 @@ M.toggles = {
       vim.lsp.codelens.enable(on, { bufnr = 0 })
     end,
   },
+  lsg_document_mode = {
+    name = "Document Mode",
+    action = "toggle_document_mode",
+    get = function()
+      return require("lsg").config.document_mode
+    end,
+    set = function(on)
+      require("lsg.document").set(on)
+    end,
+  },
+  lsg_embeds = {
+    name = "Block Embeds in Place",
+    action = "toggle_embeds",
+    get = function()
+      return require("lsg").config.embeds
+    end,
+    set = function(on)
+      require("lsg.embed").set(on)
+    end,
+  },
+  lsg_queries = {
+    name = "Query Results in Place",
+    action = "toggle_queries",
+    get = function()
+      return require("lsg").config.queries
+    end,
+    set = function(on)
+      require("lsg.query").set(on)
+    end,
+  },
   lsg_format = {
     name = "Format Logseq Page on Save",
+    -- The keymap's description already starts with Logseq.
+    keymap = "Format Page on Save",
     action = "toggle_format",
     get = function()
       return require("lsg").config.format
@@ -27,12 +80,23 @@ M.toggles = {
   },
   lsg_highlight = {
     name = "Logseq Highlights",
+    keymap = "Highlights",
     action = "toggle_highlight",
     get = function()
       return require("lsg").config.highlight
     end,
     set = function(on)
       require("lsg.display").set_highlight(on)
+    end,
+  },
+  lsg_picker_names = {
+    name = "Page Names in Pickers",
+    action = "toggle_picker_names",
+    get = function()
+      return require("lsg").config.picker_names
+    end,
+    set = function(on)
+      require("lsg.picker").set(on)
     end,
   },
   lsg_strikethrough = {
@@ -89,13 +153,14 @@ function M.attach(bufnr, keys)
     if lhs then
       local toggle = snacks_toggle(id)
       if toggle then
-        toggle:map(lhs, { buffer = bufnr })
+        -- The description starts with the plugin's word, as every lsg keymap does.
+        toggle:map(lhs, { buffer = bufnr, desc = require("lsg.keymap").desc("Toggle " .. (spec.keymap or spec.name)) })
       else
-        vim.keymap.set("n", lhs, function()
+        require("lsg.keymap").set("n", lhs, function()
           local on = not spec.get()
           spec.set(on)
           vim.notify((on and "Enabled " or "Disabled ") .. spec.name, vim.log.levels.INFO)
-        end, { buffer = bufnr, desc = "Toggle " .. spec.name, silent = true })
+        end, { buffer = bufnr, desc = "Toggle " .. (spec.keymap or spec.name), silent = true })
       end
     end
   end

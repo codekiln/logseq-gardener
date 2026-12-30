@@ -11,13 +11,13 @@ This experiment indexes an `lsg` parity build with [Pagefind](https://github.com
    uv run --script experiments/pagefind/measure.py
    ```
 
-The script runs Pagefind 1.5.2 through `mise exec npm:pagefind@1.5.2`, so nothing is installed into the project. It writes the Pagefind files and `results.json` to `target/pagefind/` and leaves the parity build unchanged. Pass `--site <path>` to index another build, `--output <path>` to write elsewhere and `--profiles desktop` to skip the phone profile.
+The script runs Pagefind 1.5.2 through `mise exec npm:pagefind@1.5.2`, so nothing is installed into the project. It writes the Pagefind files and `results.json` to `.try/pagefind/` and leaves the parity build unchanged. Pass `--site <path>` to index another build, `--output <path>` to write elsewhere and `--profiles desktop` to skip the phone profile.
 
 ## What it measures
 
 - **Index size:** the bytes of the Pagefind bundle by kind (index chunks, fragments, metadata, WebAssembly, scripts). Pagefind stores its files already gzip-compressed, so these are the bytes a browser downloads.
 - **First search:** the time and bytes to load Pagefind and run one search, the closest match to `lsg`'s first open.
-- **Each keystroke:** for each prefix of each query in [`scripts/parity/search-queries.txt`](../../scripts/parity/search-queries.txt), the time to search and load the data of the first ten results (the five pages and five blocks `lsg`'s dialog draws), and the bytes downloaded. A keystroke that downloads anything is cold; the rest are warm. Keystrokes run one after another, 300 ms apart, so a slow keystroke never overlaps the next.
+- **Each keystroke:** for each prefix of each query in [`.mise/tasks/parity/search-queries.txt`](../../.mise/tasks/parity/search-queries.txt), the time to search and load the data of the first ten results (the five pages and five blocks `lsg`'s dialog draws), and the bytes downloaded. A keystroke that downloads anything is cold; the rest are warm. Keystrokes run one after another, 300 ms apart, so a slow keystroke never overlaps the next.
 - **Heap growth:** the JavaScript heap after all queries, after garbage collection, against the heap before loading Pagefind.
 
 [`pagefind.yml`](pagefind.yml) indexes the page files (`p-*.html`) without the header and left sidebar each page repeats.

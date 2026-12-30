@@ -2,13 +2,14 @@
 #MISE description="Check lsg against pinned global and hierarchical-help standards"
 #USAGE flag "-h --help" help="Show task help"
 set -euo pipefail
+mkdir -p .try
 clilint check ./target/release/lsg \
   --check-bundle ./check-bundles/codekiln-help/clilint.toml \
   --assessment ./tests/assessments/help.json \
-  --format json > target/clilint-report.json
+  --format json > .try/clilint-report.json
 python3 - <<'PY'
 import json
-report = json.load(open('target/clilint-report.json'))
+report = json.load(open('.try/clilint-report.json'))
 # Require every check to complete at the standard's full score.
 results = report['checks']
 for result in results:

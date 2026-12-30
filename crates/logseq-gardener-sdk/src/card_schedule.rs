@@ -411,6 +411,69 @@ impl CardValues {
     }
 }
 
+/// The six `card-*` values Logseq 0.10.15's Reset writes, in the order it writes them
+/// ([`reset-block-card-properties!`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/extensions/srs.cljs#L115-L122)).
+/// A reset card is due at any time, and the reset leaves the matrix alone.
+pub fn reset_properties() -> [(&'static str, String); 6] {
+    [
+        ("card-last-interval", "-1".to_owned()),
+        ("card-repeats", "0".to_owned()),
+        ("card-ease-factor", "2.5".to_owned()),
+        ("card-last-reviewed", "nil".to_owned()),
+        ("card-next-schedule", "nil".to_owned()),
+        ("card-last-score", "nil".to_owned()),
+    ]
+}
+
+/// What a finished review gave: the number of cards it held and how many of each score.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ReviewCounts {
+    pub cards: usize,
+    pub forgotten: usize,
+    pub hard: usize,
+    pub remembered: usize,
+}
+
+impl ReviewCounts {
+    /// The three lines of the summary Logseq 0.10.15's `operation-card-info-summary!` writes
+    /// after a review opened from a `{{cards}}` block
+    /// ([`srs.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/extensions/srs.cljs#L366-L383)):
+    /// the summary block and its two children, with Logseq's spacing. `date_title` is today's
+    /// journal title. Remembered counts the scores 5 and 3, and each percentage drops its
+    /// fraction, as `%d` in Closure's `goog.string.format` does.
+    ///
+    /// ```
+    /// use logseq_gardener_sdk::card_schedule::ReviewCounts;
+    ///
+    /// let counts = ReviewCounts { cards: 3, forgotten: 1, hard: 0, remembered: 2 };
+    /// assert_eq!(
+    ///     counts.summary_lines("Dec 29th, 2026"),
+    ///     [
+    ///         "Summary: 3 items, 3 review counts [[Dec 29th, 2026]]".to_owned(),
+    ///         "Remembered:   2 (66%)".to_owned(),
+    ///         "Forgotten :   1 (33%)".to_owned(),
+    ///     ]
+    /// );
+    /// ```
+    pub fn summary_lines(&self, date_title: &str) -> [String; 3] {
+        let scores = self.forgotten + self.hard + self.remembered;
+        let remembered = self.hard + self.remembered;
+        let percent = |count: usize| (count * 100).checked_div(scores).unwrap_or(0);
+        [
+            format!(
+                "Summary: {} items, {scores} review counts [[{date_title}]]",
+                self.cards
+            ),
+            format!("Remembered:   {remembered} ({}%)", percent(remembered)),
+            format!(
+                "Forgotten :   {} ({}%)",
+                self.forgotten,
+                percent(self.forgotten)
+            ),
+        ]
+    }
+}
+
 /// The values Logseq writes when a card with `schedule` is scored at `now_ms` (Unix
 /// milliseconds), and the matrix after the score. `next_midnight_ms` is the start of the next
 /// local day, which Forgotten schedules the card for.

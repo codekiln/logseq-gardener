@@ -19,6 +19,7 @@ use lsp_types::{
     PublishDiagnosticsParams, Uri,
 };
 
+use crate::features::plugins;
 use crate::server::Server;
 
 /// The name clients show beside each diagnostic.
@@ -58,6 +59,15 @@ pub(crate) fn refresh(server: &mut Server, changed: &[PathBuf]) {
             server.published.remove(&path);
         }
     }
+}
+
+/// Publish the diagnostics of every open document again, whether or not they changed, as
+/// when the turned-on plugins change.
+pub(crate) fn republish_open(server: &mut Server) {
+    for path in open_documents(server).into_keys() {
+        server.published.remove(&path);
+    }
+    refresh(server, &[]);
 }
 
 /// Clear the diagnostics of a document the client just closed at `uri`, then publish what
@@ -122,7 +132,7 @@ fn diagnostics(server: &Server, open: &BTreeMap<PathBuf, String>, path: &Path) -
         .and_then(|publish| publish.related_information)
         == Some(true);
     let is_open = open.contains_key(path);
-    server
+    let mut found: Vec<Diagnostic> = server
         .index
         .problems(path)
         .into_iter()
@@ -157,7 +167,10 @@ fn diagnostics(server: &Server, open: &BTreeMap<PathBuf, String>, path: &Path) -
                 ..Diagnostic::default()
             }
         })
-        .collect()
+        .collect();
+    // A plugin's diagnostics come after the server's own.
+    found.extend(plugins::diagnostics(server, document));
+    found
 }
 
 /// Each related location of a problem as `path:line`, with the line counted from one, and

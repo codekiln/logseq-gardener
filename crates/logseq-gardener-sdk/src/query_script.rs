@@ -395,6 +395,21 @@ fn syntax(message: impl Into<String>, offset: usize) -> QueryError {
 /// The attributes a page row has.
 pub const ATTRIBUTES: [&str; 3] = ["block/name", "block/original-name", "block/properties"];
 
+/// The other keys a function may read: those of a block's map and of its page's, as a
+/// Datalog query over blocks gives them.
+pub const BLOCK_KEYS: [&str; 10] = [
+    "block/content",
+    "block/marker",
+    "block/priority",
+    "block/page",
+    "block/parent",
+    "block/scheduled",
+    "block/deadline",
+    "block/created-at",
+    "block/updated-at",
+    "block/journal-day",
+];
+
 /// Read a function: `(fn [params] body…)` in the closed language.
 pub fn parse_script(form: &Form) -> Result<Script, QueryError> {
     let FormKind::List(items) = &form.kind else {
@@ -451,6 +466,7 @@ pub fn compile(form: &Form, scope: &mut Vec<Rc<str>>) -> Result<Expr, QueryError
             if let Some((namespace, _)) = k.split_once('/')
                 && matches!(namespace, "block" | "db")
                 && !ATTRIBUTES.contains(&k.as_str())
+                && !BLOCK_KEYS.contains(&k.as_str())
             {
                 return Err(unsupported(form));
             }
@@ -1503,7 +1519,7 @@ mod tests {
             ("(fn [] #\"a\")", "#\""),
             ("(fn [] #(inc %))", "#("),
             ("(fn [] (:db/id 1))", ":db/id"),
-            ("(fn [r] (get r :block/page))", ":block/page"),
+            ("(fn [r] (get r :block/uuid))", ":block/uuid"),
             ("(fn f [] 1)", "fn f"),
             ("(fn [[a b]] a)", "["),
             ("(fn [] (let [[a] [1]] a))", "["),

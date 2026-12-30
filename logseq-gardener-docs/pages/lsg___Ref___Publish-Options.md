@@ -126,7 +126,13 @@ see-also:: [[lsg/How-To/Publish-Selected-Namespaces]], [[lsg/Ref/Command-Line]],
 		- A digest redirect whose name another generated file already has, such as a page titled `p-<digest>.html`, stops the build before it creates the output directory and names the page.
 		- Rust callers set `SiteOptions::old_url_redirects` to `true`.
 	- ### Redirects from renamed pages
-		- When you rename a page, list its old name in the garden's `logseq/config.edn` under `:lsg/redirects`, so links to the old address keep working. The key maps each old page name to the current title, both strings:
+		- When you rename a page, keep its old name as an alias, and links to the old address keep working:
+		- ```markdown
+		  alias:: [[lsg/How To/Edit a Garden in Neovim]]
+		  ```
+		- With `--readable-urls` and `--redirect-old-urls`, `lsg publish` writes a redirect at the address of each alias that names one page, such as `lsg/How%20To/Edit%20a%20Garden%20in%20Neovim/`. The redirect opens the page and keeps the `#fragment`, as a link to the alias does in Logseq.
+		- An alias gets no redirect, and no error, when it names two pages, when a page the build publishes already has its address, ignoring letter case, or when `:lsg/redirects` below lists the same address. An alias of a page that `public:: false` withholds gets none either.
+		- When you would rather not keep the old name as an alias, list it in the garden's `logseq/config.edn` under `:lsg/redirects` instead. The key maps each old page name to the current title, both strings:
 		- ```clojure
 		  :lsg/redirects {"lsg/How To/Install with mise" "lsg/How-To/Install-with-mise"}
 		  ```

@@ -47,6 +47,30 @@ pub enum FirstParty {
     SequenceHeader,
 }
 
+/// A layer of `lsg` that a first-party plugin can have code in. One `:lsg/plugins` entry turns
+/// on every part the plugin has.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Part {
+    /// A browser module and build step in the published site.
+    Site,
+    /// Rust code in `lsg lsp` that adds to the server's answers.
+    Server,
+    /// A Lua module in the Neovim plugin, `lua/lsg/plugins/<id>.lua` with `-` as `_`.
+    Neovim,
+}
+
+impl Part {
+    /// The part's name in the `lsg/plugins` notification.
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Site => "site",
+            Self::Server => "server",
+            Self::Neovim => "neovim",
+        }
+    }
+}
+
 /// One file of a plugin's folder, compiled in.
 struct Embedded {
     path: &'static str,
@@ -133,6 +157,41 @@ impl FirstParty {
                 "shows the previous and next pages that prev:: and next:: name as links in the header"
             }
         }
+    }
+
+    /// The parts the plugin has, in the order of [`Part`]. A layer where the plugin has no
+    /// part behaves as if the plugin were off.
+    #[must_use]
+    pub fn parts(self) -> &'static [Part] {
+        match self {
+            Self::PageMaturity => &[Part::Site, Part::Server, Part::Neovim],
+            Self::AbletonSet | Self::PodcastEpisode | Self::SequenceHeader => &[Part::Site],
+        }
+    }
+
+    /// Whether the plugin has `part`.
+    #[must_use]
+    pub fn has(self, part: Part) -> bool {
+        self.parts().contains(&part)
+    }
+
+    /// The `workspace/executeCommand` name of the plugin's server part: `lsg.` and the id in
+    /// camel case, such as `lsg.pageMaturity`.
+    #[must_use]
+    pub fn command(self) -> String {
+        let mut name = String::from("lsg.");
+        let mut upper = false;
+        for c in self.id().chars() {
+            if c == '-' {
+                upper = true;
+            } else if upper {
+                name.push(c.to_ascii_uppercase());
+                upper = false;
+            } else {
+                name.push(c);
+            }
+        }
+        name
     }
 
     fn files(self) -> &'static [Embedded] {
@@ -465,12 +524,21 @@ impl<'a> AbletonSet<'a> {
 }
 
 /// The growth stages `page-maturity` recognises, as a `maturity::` value names them.
-const MATURITY_STAGES: [&str; 3] = ["seedling", "budding", "evergreen"];
+pub const MATURITY_STAGES: [&str; 3] = ["seedling", "budding", "evergreen"];
 
 /// The stage a `maturity::` value names: one of [`MATURITY_STAGES`], written in any letter case
 /// with spaces around it, as plain text or as one page link. Any other value, including several
-/// values, names none.
-fn maturity_stage(value: &str) -> Option<&'static str> {
+/// values, names none. The site label and the editor's completion, hover, hint and top line
+/// all decide with this function, so they agree on every value.
+///
+/// ```
+/// use logseq_gardener_sdk::first_party::maturity_stage;
+///
+/// assert_eq!(maturity_stage("[[Evergreen]]"), Some("evergreen"));
+/// assert_eq!(maturity_stage("ripe"), None);
+/// ```
+#[must_use]
+pub fn maturity_stage(value: &str) -> Option<&'static str> {
     let value = value.trim();
     let value = value
         .strip_prefix("[[")
@@ -481,6 +549,22 @@ fn maturity_stage(value: &str) -> Option<&'static str> {
     MATURITY_STAGES
         .into_iter()
         .find(|stage| value.eq_ignore_ascii_case(stage))
+}
+
+/// A stage's display name and the description its published label shows, as
+/// `plugins/page-maturity/page-maturity.mjs` writes them; `None` for a value that is not one
+/// of [`MATURITY_STAGES`].
+#[must_use]
+pub fn maturity_label(stage: &str) -> Option<(&'static str, &'static str)> {
+    match stage {
+        "seedling" => Some(("Seedling", "An early, rough note.")),
+        "budding" => Some(("Budding", "A note that has been revised and clarified.")),
+        "evergreen" => Some((
+            "Evergreen",
+            "A reasonably complete note that may still change.",
+        )),
+        _ => None,
+    }
 }
 
 /// `page-maturity`: each published page whose page properties hold a `maturity::` value that
@@ -735,7 +819,7 @@ mod tests {
         assert_eq!(FirstParty::from_id("podcast-epsiode"), None);
     }
 
-    /// `scripts/parity/budgets.toml` holds a `[plugins.<id>]` table with the four rows for every
+    /// `docs/parity/budgets.toml` holds a `[plugins.<id>]` table with the four rows for every
     /// shipped plugin, so each new plugin is measured the same way.
     #[test]
     fn every_shipped_plugin_has_its_budget_rows() {
@@ -745,14 +829,17 @@ mod tests {
             "phone_heap_growth_mb",
             "build_ms_per_page",
         ];
-        let budgets = include_str!("../../../scripts/parity/budgets.toml");
+        let budgets = include_str!("../../../docs/parity/budgets.toml");
         for plugin in FirstParty::ALL {
             let header = format!("[plugins.{}]", plugin.id());
             let table = budgets
                 .split_once(&format!("\n{header}\n"))
                 .map(|(_, rest)| rest.split("\n[").next().unwrap_or_default())
                 .unwrap_or_else(|| {
-                    panic!("scripts/parity/budgets.toml has no {header} table for first-party plugin {}", plugin.id())
+                    panic!(
+                        "docs/parity/budgets.toml has no {header} table for first-party plugin {}",
+                        plugin.id()
+                    )
                 });
             for row in ROWS {
                 let present = table.lines().any(|line| {
@@ -769,7 +856,7 @@ mod tests {
                 });
                 assert!(
                     present,
-                    "scripts/parity/budgets.toml {header} lacks a numeric {row} for first-party plugin {}",
+                    "docs/parity/budgets.toml {header} lacks a numeric {row} for first-party plugin {}",
                     plugin.id()
                 );
             }
@@ -794,6 +881,43 @@ mod tests {
         ] {
             assert_eq!(maturity_stage(value), stage, "{value:?}");
         }
+    }
+
+    #[test]
+    fn maturity_labels_match_the_browser_module() {
+        let module = std::str::from_utf8(
+            PAGE_MATURITY
+                .iter()
+                .find(|file| file.path == "page-maturity.mjs")
+                .unwrap()
+                .contents,
+        )
+        .unwrap();
+        for stage in MATURITY_STAGES {
+            let (name, description) = maturity_label(stage).unwrap();
+            assert!(
+                module.contains(&format!("{stage}: ['{name}', '{description}']")),
+                "{stage}"
+            );
+        }
+        assert_eq!(maturity_label("ripe"), None);
+    }
+
+    #[test]
+    fn parts_and_commands() {
+        assert_eq!(
+            FirstParty::PageMaturity.parts(),
+            [Part::Site, Part::Server, Part::Neovim]
+        );
+        for plugin in [
+            FirstParty::AbletonSet,
+            FirstParty::PodcastEpisode,
+            FirstParty::SequenceHeader,
+        ] {
+            assert_eq!(plugin.parts(), [Part::Site], "{}", plugin.id());
+        }
+        assert_eq!(FirstParty::PageMaturity.command(), "lsg.pageMaturity");
+        assert_eq!(FirstParty::AbletonSet.command(), "lsg.abletonSet");
     }
 
     #[test]

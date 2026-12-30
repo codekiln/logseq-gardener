@@ -1,5 +1,6 @@
 //! `textDocument/documentHighlight`: the places in the open document that name the page,
-//! block or property key under the cursor, as find references lists them.
+//! block or property key under the cursor, as find references lists them. A buffer the garden
+//! holds no file for, such as the Journals view, answers from its text.
 
 use lsp_types::{DocumentHighlight, DocumentHighlightKind, DocumentHighlightParams};
 
@@ -11,14 +12,11 @@ pub(crate) fn document_highlight(
     params: DocumentHighlightParams,
 ) -> Answer<Option<Vec<DocumentHighlight>>> {
     let at = params.text_document_position_params;
-    let Some(path) = server.paths.relative_uri(at.text_document.uri.as_str()) else {
-        return Ok(None);
-    };
-    let Some(document) = server.index.document(&path) else {
+    let Some(document) = server.open_document(at.text_document.uri.as_str()) else {
         return Ok(None);
     };
     let offset = server.encoding.document_offset(document, at.position);
-    let found = server.index.highlights(&path, offset);
+    let found = server.index.highlights_in(document, offset);
     if found.is_empty() {
         return Ok(None);
     }
