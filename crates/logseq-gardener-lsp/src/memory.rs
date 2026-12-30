@@ -4,9 +4,9 @@
 //! size: `lsp-server` writes each answer from a `serde_json::Value`, which keeps every
 //! object of the answer as its own map. The server frees all of it once the answer is
 //! written, but on Linux glibc's allocator keeps the freed pages in the server's resident
-//! memory until [`release_freed`] hands them back. On macOS the allocator marks them
-//! reusable itself, so the system's memory footprint drops, though `ps` counts them until
-//! the system takes them.
+//! memory until [`release_freed`] hands them back. On macOS the allocator already marks
+//! them reusable, so the system's memory footprint drops, but `ps` counts them until the
+//! system needs the memory; [`release_freed`] returns them right away.
 
 use std::time::Duration;
 

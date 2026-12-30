@@ -443,16 +443,19 @@ fn main_loop(server: &mut Server) -> Exit {
                 if let Ok(event) = event {
                     watch::server_event(server, event);
                 }
+                release_at = Some(Instant::now() + memory::IDLE);
                 continue;
             }
             recv(live_requests) -> request => {
                 if let Ok(request) = request {
                     live::request(server, request);
                 }
+                release_at = Some(Instant::now() + memory::IDLE);
                 continue;
             }
             recv(deadline) -> _ => {
                 live::expire(server);
+                release_at = Some(Instant::now() + memory::IDLE);
                 continue;
             }
             recv(release) -> _ => {

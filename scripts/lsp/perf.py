@@ -31,9 +31,9 @@ TARGET_LOAD = 5000.0
 # How long the server runs after it answers its first request before its memory is read.
 SETTLE_SECONDS = 2.0
 
-# How long the server sits idle after each kind of request before its memory is read. After
-# two seconds without a message, `lsg lsp` gives the memory its answers freed back to the
-# operating system.
+# How long the server sits idle after each kind of request before its memory is read. Keep it
+# longer than `IDLE` in crates/logseq-gardener-lsp/src/memory.rs, the wait after which
+# `lsg lsp` gives the memory its answers freed back to the operating system.
 IDLE_SECONDS = 3.0
 
 # Logseq's own keys, which the server refuses to rename.
@@ -685,7 +685,6 @@ def main():
         "load": {"reported": reported, "to_answer": to_answer},
         "memory": {
             "after_load": resident,
-            "after_requests": resident_after,
             "after_each": resident_each,
             "after_queries": resident_queries,
         },
