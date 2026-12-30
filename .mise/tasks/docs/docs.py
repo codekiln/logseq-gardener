@@ -388,6 +388,9 @@ HAND_EDIT_LESSONS = DOCS / 'pages' / 'lsg___Ref___Hand-Edit-Lessons.md'
 def rewritten_sentences():
     """The sentences codekiln rewrote by hand, from the lessons page: (text, rule)."""
     text = HAND_EDIT_LESSONS.read_text(encoding='utf-8')
+    if '## Sentences codekiln rewrote' not in text:
+        raise SystemExit(f'{HAND_EDIT_LESSONS}: needs the heading "Sentences codekiln rewrote", which lists the sentences '
+                         f'mise run docs:check keeps out of the docs graph')
     section = text.split('## Sentences codekiln rewrote', 1)[1].split('\n\t- ## ', 1)[0]
     return re.findall(r'^\t*- "([^"]+)": (.+)$', section, re.M)
 
