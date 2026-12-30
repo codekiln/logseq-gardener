@@ -135,18 +135,7 @@ pub(crate) fn queries(server: &mut Server, params: QueriesParams) -> Answer<Vec<
                     Line {
                         prefix: line.prefix,
                         text: line.text,
-                        kind: match line.kind {
-                            QueryLineKind::Title => "title",
-                            QueryLineKind::Page => "page",
-                            QueryLineKind::Breadcrumb => "breadcrumb",
-                            QueryLineKind::Text => "text",
-                            QueryLineKind::Empty => "empty",
-                            QueryLineKind::Failed => "failed",
-                            QueryLineKind::More => "more",
-                            QueryLineKind::Header => "header",
-                            QueryLineKind::Rule => "rule",
-                            QueryLineKind::Row => "row",
-                        },
+                        kind: query_line_kind(line.kind),
                         uri,
                         line: number,
                     }
@@ -154,6 +143,22 @@ pub(crate) fn queries(server: &mut Server, params: QueriesParams) -> Answer<Vec<
                 .collect(),
         })
         .collect())
+}
+
+/// The name a client sees for the kind of a line under a query.
+pub(crate) fn query_line_kind(kind: QueryLineKind) -> &'static str {
+    match kind {
+        QueryLineKind::Title => "title",
+        QueryLineKind::Page => "page",
+        QueryLineKind::Breadcrumb => "breadcrumb",
+        QueryLineKind::Text => "text",
+        QueryLineKind::Empty => "empty",
+        QueryLineKind::Failed => "failed",
+        QueryLineKind::More => "more",
+        QueryLineKind::Header => "header",
+        QueryLineKind::Rule => "rule",
+        QueryLineKind::Row => "row",
+    }
 }
 
 /// The argument of `lsg.queryTable`: a text document, a position on a query's block, and

@@ -374,6 +374,10 @@ fn page_and_journal_with_one_title_fail_before_output() {
     )
     .unwrap_err();
     assert!(matches!(error, SiteError::Collision { .. }));
+    let message = error.to_string();
+    for file in ["journals/2026_10_23.md", "pages/2026-10-23 Fri.md"] {
+        assert!(message.contains(file), "{file} in {message}");
+    }
     assert!(!f.exists(""));
 }
 

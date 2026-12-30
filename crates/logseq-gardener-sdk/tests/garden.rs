@@ -459,15 +459,45 @@ fn note_directory_pages_win_title_collisions() {
             .ok()
             .map(|title| lookup_key(&title))
     });
-    assert_eq!(removed, [PathBuf::from("mise-tasks/PARAMETERS.md")]);
+    let removed: Vec<_> = removed
+        .into_iter()
+        .map(|shadowed| (shadowed.path, shadowed.kept))
+        .collect();
+    // Outside the note folders, the file Logseq reads first by path keeps the title.
     assert_eq!(
-        paths(&garden),
+        removed,
         [
-            "mise-tasks/other.md",
-            "notes/Renamed.md",
-            "pages/PARAMETERS.md"
+            (
+                PathBuf::from("mise-tasks/PARAMETERS.md"),
+                PathBuf::from("pages/PARAMETERS.md")
+            ),
+            (
+                PathBuf::from("notes/Renamed.md"),
+                PathBuf::from("mise-tasks/other.md")
+            ),
         ]
     );
+    assert_eq!(
+        paths(&garden),
+        ["mise-tasks/other.md", "pages/PARAMETERS.md"]
+    );
+}
+
+#[test]
+fn pages_that_share_a_title_in_the_note_folders_all_stay() {
+    let fixture = Fixture::new();
+    fixture.write("pages/One.md", "title:: Shared\n- one");
+    fixture.write("pages/Two.md", "title:: Shared\n- two");
+    fixture.write("tools/Shared.md", "- tool copy");
+    let mut garden = load_garden(&fixture.0).unwrap();
+    let removed = garden.remove_shadowed_documents(&NoteFolders::default(), |document| {
+        page_title(document, FilenameFormat::TripleLowbar)
+            .ok()
+            .map(|title| lookup_key(&title))
+    });
+    assert_eq!(removed.len(), 1);
+    assert_eq!(removed[0].path, PathBuf::from("tools/Shared.md"));
+    assert_eq!(paths(&garden), ["pages/One.md", "pages/Two.md"]);
 }
 
 #[test]

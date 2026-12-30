@@ -1,6 +1,6 @@
 //! Read Markdown sources without interpreting Logseq graph identities.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::error::Error;
 use std::fmt;
 use std::fs;
@@ -232,44 +232,69 @@ impl GardenDocument {
     }
 }
 
+/// A document that [`Garden::remove_shadowed_documents`] removed, and the document that
+/// keeps its page name.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ShadowedDocument {
+    /// The removed document's location relative to the garden root.
+    pub path: PathBuf,
+    /// The location of the document that keeps the page name.
+    pub kept: PathBuf,
+}
+
 impl Garden {
-    /// Remove each document outside the note folders whose page name matches a document
-    /// beneath them, and return the removed documents' relative paths.
+    /// Remove each document outside the note folders whose page name another document
+    /// keeps, and return what was removed.
+    ///
+    /// A document beneath the pages or journals folder keeps its name, because it is the
+    /// page the author maintains. Among documents outside them that share a name, the one
+    /// Logseq reads first keeps it, as Logseq 0.10.15 skips each later file whose page title
+    /// it has already read (`parse-files-and-create-default-files-inner!` in
+    /// `src/main/frontend/handler/repo.cljs`). Documents beneath the note folders that share
+    /// a name all stay, so callers can report the collision.
     ///
     /// `name` gives a document's lookup key, such as [`crate::page_names::lookup_key`]
-    /// of its title, or `None` when it has none. The note-directory document wins
-    /// because it is the page the author maintains; callers report the returned paths.
+    /// of its title, or `None` when it has none. Callers report the removed paths.
     pub fn remove_shadowed_documents(
         &mut self,
         folders: &NoteFolders,
         mut name: impl FnMut(&GardenDocument) -> Option<String>,
-    ) -> Vec<PathBuf> {
+    ) -> Vec<ShadowedDocument> {
         let names: Vec<_> = self.documents.iter().map(&mut name).collect();
-        let notes: HashSet<&String> = self
-            .documents
+        let mut keepers: HashMap<&String, usize> = HashMap::new();
+        for index in block_ids::parse_order(&self.documents) {
+            let Some(name) = &names[index] else {
+                continue;
+            };
+            let keeper = keepers.entry(name).or_insert(index);
+            if self.documents[index].in_note_directory(folders)
+                && !self.documents[*keeper].in_note_directory(folders)
+            {
+                *keeper = index;
+            }
+        }
+        let kept: Vec<Option<PathBuf>> = names
             .iter()
-            .zip(&names)
-            .filter(|(document, _)| document.in_note_directory(folders))
-            .filter_map(|(_, name)| name.as_ref())
-            .collect();
-        let shadowed: Vec<bool> = self
-            .documents
-            .iter()
-            .zip(&names)
-            .map(|(document, name)| {
-                !document.in_note_directory(folders)
-                    && name.as_ref().is_some_and(|n| notes.contains(n))
+            .enumerate()
+            .map(|(index, name)| {
+                let keeper = *keepers.get(name.as_ref()?)?;
+                (keeper != index && !self.documents[index].in_note_directory(folders))
+                    .then(|| self.documents[keeper].relative_path.clone())
             })
             .collect();
         let mut removed = Vec::new();
-        let mut flags = shadowed.into_iter();
-        self.documents.retain(|document| {
-            let skip = flags.next().unwrap_or(false);
-            if skip {
-                removed.push(document.relative_path.clone());
-            }
-            !skip
-        });
+        let mut kept = kept.into_iter();
+        self.documents
+            .retain(|document| match kept.next().flatten() {
+                Some(kept) => {
+                    removed.push(ShadowedDocument {
+                        path: document.relative_path.clone(),
+                        kept,
+                    });
+                    false
+                }
+                None => true,
+            });
         removed
     }
 }

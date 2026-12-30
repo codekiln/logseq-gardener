@@ -719,7 +719,7 @@ fn prepare(id: u64, root: &Path, left_out: &[String], sender: &Sender<Event>) {
 /// The title to leave out when two pages share a title or a URL: every page with it goes.
 fn clashing_title(error: &SiteError) -> Option<String> {
     match error {
-        SiteError::Collision { title } => Some(title.clone()),
+        SiteError::Collision { title, .. } => Some(title.clone()),
         SiteError::PageUrl(PageUrlError::Collision { second, .. }) => Some(second.clone()),
         SiteError::PageUrl(PageUrlError::Reserved { title, .. }) => Some(title.clone()),
         _ => None,
