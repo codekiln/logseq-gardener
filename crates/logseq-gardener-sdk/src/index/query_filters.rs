@@ -8,7 +8,7 @@
 //! writes it, as the query parser reads it ([`query_dsl.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/db/query_dsl.cljs#L377-L450)).
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use super::block_commands::ranked;
 use super::completion::{
@@ -299,8 +299,10 @@ fn bare_name(text: &str) -> &str {
 impl GardenIndex {
     /// The values of the filter `filter` for the next word of its clause, after the values
     /// `args`, and whether more typing can bring values the list does not hold.
+    #[allow(clippy::too_many_arguments)]
     pub(super) fn query_value_candidates(
         &self,
+        open: &BTreeSet<PathBuf>,
         typed_at: Option<(&Path, &SourceRange)>,
         today: Option<JournalDate>,
         context: &CompletionContext,
@@ -341,7 +343,7 @@ impl GardenIndex {
                     ..context.clone()
                 };
                 let pages = self
-                    .page_candidates(typed_at, &page_link, today, limit)
+                    .page_candidates(open, typed_at, &page_link, today, limit)
                     .into_iter()
                     .map(|mut page| {
                         page.insert = format!("[[{}]]", page.label);
@@ -350,7 +352,7 @@ impl GardenIndex {
                     .collect();
                 return (pages, true);
             }
-            ("namespace", []) => self.namespace_candidates(typed),
+            ("namespace", []) => self.namespace_candidates(open, typed),
             ("page-tags", _) => self.tag_candidates(typed, args),
             ("between", _) => {
                 let timestamps = args.first().is_some_and(|first| {
@@ -402,9 +404,9 @@ impl GardenIndex {
     /// The namespace parents of the garden's page names, as Logseq's
     /// `get-all-namespace-parents` lists every page that is the namespace of another, each
     /// written `[[parent]]` and spelled as its page is when one has that name.
-    fn namespace_candidates(&self, typed: &str) -> Vec<Candidate> {
-        let cached = self.page_names();
-        let added = self.buffer_names(&cached, &BTreeSet::new());
+    fn namespace_candidates(&self, open: &BTreeSet<PathBuf>, typed: &str) -> Vec<Candidate> {
+        let cached = self.page_names_without(open);
+        let added = self.buffer_names(open, &cached, &BTreeSet::new());
         let names: Vec<&super::completion::Name> = added.with(&cached).collect();
         let spelled: BTreeMap<&str, &str> = names
             .iter()

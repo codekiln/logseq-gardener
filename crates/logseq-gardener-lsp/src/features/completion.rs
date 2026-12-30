@@ -44,19 +44,21 @@ pub(crate) fn completion(server: &mut Server, params: CompletionParams) -> Answe
     let at = params.text_document_position;
     let uri = at.text_document.uri.as_str();
     // An open buffer's text, also for a buffer the garden holds no file for.
-    let text = match (server.buffers.get(uri), server.document(uri)) {
+    let text = match (server.session.buffers.get(uri), server.document(uri)) {
         (Some(text), _) => text.as_str(),
         (None, Some(document)) => document.source(),
         (None, None) => return Ok(CompletionList::default()),
     };
     let lines = LineIndex::new(text);
-    let offset = server.encoding.offset(text, &lines, at.position);
-    let comma_separated = &server.index.settings().comma_separated_properties;
+    let offset = server.session.encoding.offset(text, &lines, at.position);
+    let comma_separated = &server.shared.index.settings().comma_separated_properties;
     let Some(context) = completion_context_with(text, offset, comma_separated) else {
         return Ok(CompletionList::default());
     };
-    let here = server.paths.relative_uri(uri);
-    let found = server.index.completions_in(
+    let here = server.session.paths.relative_uri(uri);
+    let open = server.open_paths();
+    let found = server.shared.index.completions_for(
+        &open,
         here.as_deref(),
         Some(clock::now()),
         Some(text),
@@ -64,6 +66,7 @@ pub(crate) fn completion(server: &mut Server, params: CompletionParams) -> Answe
         LIMIT,
     );
     let snippets = server
+        .session
         .client
         .text_document
         .as_ref()
@@ -78,7 +81,7 @@ pub(crate) fn completion(server: &mut Server, params: CompletionParams) -> Answe
         .map_or(0, |at| at + 1);
     let line = &text[line_start..];
     let line_indent = &line[..line.len() - line.trim_start_matches([' ', '\t']).len()];
-    let position = |offset| server.encoding.position(text, &lines, offset);
+    let position = |offset| server.session.encoding.position(text, &lines, offset);
     let range = Range::new(
         position(context.replace.start),
         position(context.replace.end),

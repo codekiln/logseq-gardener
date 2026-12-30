@@ -54,10 +54,14 @@ pub(crate) fn card_decks(server: &mut Server, arguments: Vec<Value>) -> Answer<O
         .and_then(|value| serde_json::from_value(value).ok());
     let here = at.and_then(|at| {
         let uri = at.text_document.uri.as_str();
-        let path = server.paths.relative_uri(uri)?;
+        let path = server.session.paths.relative_uri(uri)?;
         let document = server.document(uri)?;
-        let offset = server.encoding.document_offset(document, at.position);
+        let offset = server
+            .session
+            .encoding
+            .document_offset(document, at.position);
         server
+            .shared
             .index
             .deck_block_at(&path, offset)
             .map(|deck| (path, deck))
@@ -66,8 +70,8 @@ pub(crate) fn card_decks(server: &mut Server, arguments: Vec<Value>) -> Answer<O
         json!({ "path": path, "blockStart": deck.block_start, "firstLine": deck.first_line })
     });
     let here = here.map(|(_, deck)| deck.query);
-    let decks = server.index.card_decks(
-        &mut server.queries,
+    let decks = server.shared.index.card_decks(
+        &mut server.shared.queries,
         clock::today(),
         now_ms().div_euclid(1_000),
     );
@@ -96,9 +100,10 @@ pub(crate) fn deck_cards(server: &mut Server, arguments: Vec<Value>) -> Answer<O
         .and_then(|value| serde_json::from_value(value).ok())
         .ok_or_else(|| invalid(format!("{DECK_CARDS} takes one argument with deck")))?;
     let review = server
+        .shared
         .index
         .deck_review(
-            &mut server.queries,
+            &mut server.shared.queries,
             &argument.deck,
             argument.all,
             clock::today(),
@@ -115,7 +120,7 @@ pub(crate) fn deck_cards(server: &mut Server, arguments: Vec<Value>) -> Answer<O
         .iter()
         .map(|card| {
             json!({
-                "uri": server.paths.uri(&card.path),
+                "uri": server.session.paths.uri(&card.path),
                 "path": card.path,
                 "blockStart": card.block_start,
                 "firstLine": card.first_line,
@@ -170,12 +175,16 @@ struct WriteReviewSummary {
 /// the buffer's URI and version.
 fn card_text(server: &Server, path: &Path) -> Result<(String, Option<i32>, String), String> {
     match open_buffer(server, path) {
-        Some((open_uri, version)) => match server.buffers.get(&open_uri) {
+        Some((open_uri, version)) => match server.session.buffers.get(&open_uri) {
             Some(text) => Ok((open_uri.clone(), Some(version), text.clone())),
             None => Err("the card's buffer has no text".to_owned()),
         },
-        None => match server.index.document(path) {
-            Some(document) => Ok((server.paths.uri(path), None, document.source().to_owned())),
+        None => match server.shared.index.document(path) {
+            Some(document) => Ok((
+                server.session.paths.uri(path),
+                None,
+                document.source().to_owned(),
+            )),
             None => Err(format!("{} is not in the garden", path.display())),
         },
     }
@@ -203,9 +212,11 @@ fn text_edits(server: &Server, text: &str, edit: CardEdit) -> (usize, Vec<TextEd
         .map(|replacement| TextEdit {
             range: Range::new(
                 server
+                    .session
                     .encoding
                     .position(text, &lines, replacement.range.start),
                 server
+                    .session
                     .encoding
                     .position(text, &lines, replacement.range.end),
             ),
@@ -241,7 +252,7 @@ pub(crate) fn score_card_command(
 
     let (uri, version, text) =
         card_text(server, &argument.path).map_err(|reason| refuse(server, reason))?;
-    let matrix_path = server.paths.root().join(MATRIX_FILE);
+    let matrix_path = server.session.paths.root().join(MATRIX_FILE);
     let matrix = match read_matrix(&matrix_path) {
         Ok(matrix) => matrix,
         Err(reason) => return Err(refuse(server, reason)),
@@ -256,7 +267,7 @@ pub(crate) fn score_card_command(
         now,
         clock::next_local_midnight_millis(now),
         &matrix,
-        server.index.srs_settings(),
+        server.shared.index.srs_settings(),
     );
     let (block_start, edits) = card_edits(
         server,
@@ -346,7 +357,7 @@ pub(crate) fn write_review_summary_command(
         hard: argument.hard,
         remembered: argument.remembered,
     };
-    let title = server.index.journal_title(clock::today());
+    let title = server.shared.index.journal_title(clock::today());
     let edit = review_summary_edit(
         &text,
         argument.block_start,

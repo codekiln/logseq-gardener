@@ -144,6 +144,12 @@ enum LookupCommand {
 struct LspArgs {
     #[command(subcommand)]
     command: Option<LspCommand>,
+    /// Serve this editor in its own process instead of sharing the garden's server.
+    #[arg(long)]
+    alone: bool,
+    /// Run the garden's shared server; `lsg lsp` starts it.
+    #[arg(long, hide = true, value_name = "ROOT")]
+    serve_garden: Option<PathBuf>,
 }
 
 #[derive(Subcommand)]
@@ -295,8 +301,13 @@ pub fn run() -> Result<Response, Failure> {
         Some(Command::Lookup(args)) => return lookup(args, cli.format),
         Some(Command::Lsp(LspArgs {
             command: Some(LspCommand::Help(args)),
+            ..
         })) => help::render(path, &args, cli.format, cli.programmatic),
-        Some(Command::Lsp(LspArgs { command: None })) => return lsp(),
+        Some(Command::Lsp(LspArgs {
+            command: None,
+            alone,
+            serve_garden,
+        })) => return lsp(alone, serve_garden),
         Some(Command::Preview(PreviewArgs {
             command: Some(PreviewCommand::Help(args)),
             ..
@@ -365,8 +376,13 @@ fn filename_format(format: PublishFilenameFormat) -> FilenameFormat {
 
 /// Serve the Language Server Protocol on standard input and output. Standard output carries
 /// only protocol messages, so the response prints nothing there.
-fn lsp() -> Result<Response, Failure> {
-    match logseq_gardener_lsp::run_stdio() {
+fn lsp(alone: bool, serve_garden: Option<PathBuf>) -> Result<Response, Failure> {
+    let exit = match serve_garden {
+        Some(root) => logseq_gardener_lsp::run_server(&root),
+        None if alone => logseq_gardener_lsp::run_alone(),
+        None => logseq_gardener_lsp::run(),
+    };
+    match exit {
         logseq_gardener_lsp::Exit::Clean => Ok(String::new().into()),
         logseq_gardener_lsp::Exit::Failed(message) => Err(Failure {
             message: format!("{message}; use 'lsg lsp help'"),

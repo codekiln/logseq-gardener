@@ -15,7 +15,10 @@ pub(crate) fn hover(server: &mut Server, params: HoverParams) -> Answer<Option<H
     let Some(document) = server.open_document(at.text_document.uri.as_str()) else {
         return Ok(None);
     };
-    let offset = server.encoding.document_offset(document, at.position);
+    let offset = server
+        .session
+        .encoding
+        .document_offset(document, at.position);
     let own = own_hover(server, document, offset);
     // Each turned-on plugin's section comes after the server's own text.
     let sections = plugins::hover(server, document, offset);
@@ -45,16 +48,17 @@ pub(crate) fn hover(server: &mut Server, params: HoverParams) -> Answer<Option<H
 
 /// The server's own hover, without any plugin's section.
 fn own_hover(server: &Server, document: &IndexedDocument, offset: usize) -> Option<Hover> {
-    if let Some((range, tree)) = server.index.namespace_in(document, offset) {
+    if let Some((range, tree)) = server.shared.index.namespace_in(document, offset) {
         return Some(Hover {
             contents: HoverContents::Markup(MarkupContent {
                 kind: MarkupKind::Markdown,
                 value: tree.markdown(),
             }),
-            range: Some(server.encoding.range(document, range)),
+            range: Some(server.session.encoding.range(document, range)),
         });
     }
     server
+        .shared
         .index
         .summary_in(document, offset)
         .map(|(range, summary)| Hover {
@@ -62,6 +66,6 @@ fn own_hover(server: &Server, document: &IndexedDocument, offset: usize) -> Opti
                 kind: MarkupKind::Markdown,
                 value: summary.markdown(),
             }),
-            range: Some(server.encoding.range(document, range)),
+            range: Some(server.session.encoding.range(document, range)),
         })
 }

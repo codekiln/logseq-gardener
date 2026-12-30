@@ -19,11 +19,14 @@ pub(crate) fn references(
 ) -> Answer<Option<Vec<Location>>> {
     let at = params.text_document_position;
     let uri = at.text_document.uri.as_str();
-    let Some(document) = open_document(&server.index, &server.paths, &server.detached, uri) else {
+    let Some(document) = open_document(&server.shared.index, server.session, uri) else {
         return Ok(None);
     };
-    let offset = server.encoding.document_offset(document, at.position);
-    if let Some((_, tree)) = server.index.namespace_in(document, offset) {
+    let offset = server
+        .session
+        .encoding
+        .document_offset(document, at.position);
+    if let Some((_, tree)) = server.shared.index.namespace_in(document, offset) {
         return Ok(Some(
             tree.places()
                 .into_iter()
@@ -31,11 +34,12 @@ pub(crate) fn references(
                 .collect(),
         ));
     }
-    if let Some(found) =
-        server
-            .index
-            .query_matches_in(&mut server.queries, document, offset, clock::today())
-    {
+    if let Some(found) = server.shared.index.query_matches_in(
+        &mut server.shared.queries,
+        document,
+        offset,
+        clock::today(),
+    ) {
         let places = match found {
             Ok(QueryMatches::Blocks(places) | QueryMatches::Pages(places)) => places,
             // A value has no place, so the values go in a message.
@@ -63,17 +67,19 @@ pub(crate) fn references(
     // Plain text names the page of the document it is in; a buffer the index holds no
     // document for is no page.
     let indexed = server
+        .session
         .paths
         .relative_uri(uri)
-        .is_some_and(|path| server.index.document(&path).is_some());
+        .is_some_and(|path| server.shared.index.document(&path).is_some());
     let subject = match indexed {
-        true => server.index.subject_at(document.path(), offset),
-        false => server.index.named_subject_in(document, offset),
+        true => server.shared.index.subject_at(document.path(), offset),
+        false => server.shared.index.named_subject_in(document, offset),
     };
     let Some(subject) = subject else {
         return Ok(None);
     };
     let found = server
+        .shared
         .index
         .references(&subject, params.context.include_declaration);
     Ok(Some(

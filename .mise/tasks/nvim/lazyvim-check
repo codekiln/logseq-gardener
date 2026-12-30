@@ -21,6 +21,8 @@ export PATH="$root/target/release:$PATH"
 state="$root/.try/lazyvim-check"
 mkdir -p "$state/config/nvim" "$state/data" "$state/cache" "$state/state"
 export XDG_CONFIG_HOME="$state/config" XDG_DATA_HOME="$state/data" XDG_CACHE_HOME="$state/cache" XDG_STATE_HOME="$state/state"
+# Each check's `lsg lsp` server exits a second after its Neovim leaves, rather than a minute.
+export LSG_LSP_IDLE_EXIT_SECONDS=1
 
 lazy="$state/data/nvim/lazy/lazy.nvim"
 if [ ! -d "$lazy/.git" ]; then

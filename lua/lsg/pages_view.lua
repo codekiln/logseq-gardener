@@ -201,6 +201,16 @@ function M.save(writes)
     write.lines = vim.api.nvim_buf_get_lines(write.file, 0, -1, false)
     close(write)
   end
+  -- Tell lsg lsp about each saved page at once, so the view's next question finds the new text. A
+  -- server that every Neovim on the graph shares watches the files itself, and on macOS it looks
+  -- only every two seconds.
+  local changes = {}
+  for _, write in ipairs(writes) do
+    table.insert(changes, { uri = vim.uri_from_fname(write.path), type = vim.lsp.protocol.FileChangeType.Changed })
+  end
+  for _, client in ipairs(vim.lsp.get_clients({ name = require("lsg.server").name })) do
+    client:notify("workspace/didChangeWatchedFiles", { changes = changes })
+  end
 end
 
 -- Keep each window's cursor on its line while `f` draws the view again.

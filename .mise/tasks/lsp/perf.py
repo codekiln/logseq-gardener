@@ -95,7 +95,7 @@ class Server:
     def __init__(self, lsg, root_uri):
         self.started = time.perf_counter()
         self.process = subprocess.Popen(
-            [lsg, "lsp"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL
+            [lsg, "lsp", "--alone"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL
         )
         self.next_id = 0
         answer = self.request(

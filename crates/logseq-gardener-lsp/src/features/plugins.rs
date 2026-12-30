@@ -30,7 +30,8 @@ pub(crate) const NOTIFICATION: &str = "lsg/plugins";
 /// changed, and then every open document gets its diagnostics again, so a part's hints
 /// appear or clear.
 pub(crate) fn read(server: &mut Server, start: bool) {
-    let text = std::fs::read_to_string(server.paths.root().join(CONFIG_PATH)).unwrap_or_default();
+    let text =
+        std::fs::read_to_string(server.shared.paths.root().join(CONFIG_PATH)).unwrap_or_default();
     let check = check_first_party(&text);
     if !check.problems.is_empty() {
         let mut lines: Vec<String> = check.problems.iter().map(ToString::to_string).collect();
@@ -46,27 +47,36 @@ pub(crate) fn read(server: &mut Server, start: bool) {
         });
         server.show(MessageType::WARNING, &lines.join("\n"));
     }
-    let changed = check.plugins != server.plugins;
-    server.plugins = check.plugins;
-    if start || changed {
-        let plugins: Vec<Value> = server
-            .plugins
-            .iter()
-            .map(|plugin| {
-                let parts: Vec<&str> = plugin.parts().iter().map(|part| part.name()).collect();
-                json!({ "id": plugin.id(), "parts": parts })
-            })
-            .collect();
-        server.notify_raw(NOTIFICATION, json!({ "plugins": plugins }));
+    let changed = check.plugins != server.shared.plugins;
+    server.shared.plugins = check.plugins;
+    if start {
+        announce(server);
+    } else if changed {
+        server.each(|server| {
+            announce(server);
+            diagnostics::republish_open(server);
+        });
     }
-    if changed && !start {
-        diagnostics::republish_open(server);
-    }
+}
+
+/// Send this session [`NOTIFICATION`] with the turned-on plugins.
+pub(crate) fn announce(server: &mut Server) {
+    let plugins: Vec<Value> = server
+        .shared
+        .plugins
+        .iter()
+        .map(|plugin| {
+            let parts: Vec<&str> = plugin.parts().iter().map(|part| part.name()).collect();
+            json!({ "id": plugin.id(), "parts": parts })
+        })
+        .collect();
+    server.notify_raw(NOTIFICATION, json!({ "plugins": plugins }));
 }
 
 /// The turned-on plugins that have a server part, in id order.
 fn server_parts(server: &Server) -> Vec<FirstParty> {
     server
+        .shared
         .plugins
         .iter()
         .copied()
@@ -162,7 +172,7 @@ pub(crate) fn command(
     let plugin = FirstParty::ALL
         .into_iter()
         .find(|plugin| plugin.has(Part::Server) && plugin.command() == name)?;
-    if !server.plugins.contains(&plugin) {
+    if !server.shared.plugins.contains(&plugin) {
         return Some(Err(failed(format!(
             "{name} belongs to the {id} plugin, which this garden does not turn on. Add :{id} to :lsg/plugins in logseq/config.edn to turn it on.",
             id = plugin.id()

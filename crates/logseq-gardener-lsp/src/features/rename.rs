@@ -42,12 +42,16 @@ pub(crate) struct Merge {
 /// page's file and that file is gone. The editor says so by closing the document or by
 /// reporting the deleted file.
 pub(crate) fn show_merged(server: &mut Server, path: &Path) {
-    if server.merge.as_ref().is_none_or(|merge| merge.from != path)
-        || server.paths.root().join(path).exists()
+    if server
+        .session
+        .merge
+        .as_ref()
+        .is_none_or(|merge| merge.from != path)
+        || server.session.paths.root().join(path).exists()
     {
         return;
     }
-    let Some(merge) = server.merge.take() else {
+    let Some(merge) = server.session.merge.take() else {
         return;
     };
     if merge.answered.elapsed() > SHOW_MERGED_WITHIN {
@@ -67,14 +71,22 @@ fn target(
     server: &Server,
     at: &TextDocumentPositionParams,
 ) -> Answer<Option<(PathBuf, RenameTarget)>> {
-    let Some(path) = server.paths.relative_uri(at.text_document.uri.as_str()) else {
+    let Some(path) = server
+        .session
+        .paths
+        .relative_uri(at.text_document.uri.as_str())
+    else {
         return Ok(None);
     };
-    let Some(document) = server.index.document(&path) else {
+    let Some(document) = server.shared.index.document(&path) else {
         return Ok(None);
     };
-    let offset = server.encoding.document_offset(document, at.position);
+    let offset = server
+        .session
+        .encoding
+        .document_offset(document, at.position);
     let target = server
+        .shared
         .index
         .rename_target_at(&path, offset)
         .map_err(refused)?;
@@ -88,8 +100,8 @@ pub(crate) fn prepare_rename(
     let Some((path, target)) = target(server, &params)? else {
         return Ok(None);
     };
-    let range = match server.index.document(&path) {
-        Some(document) => server.encoding.range(document, target.range),
+    let range = match server.shared.index.document(&path) {
+        Some(document) => server.session.encoding.range(document, target.range),
         None => Range::new(params.position, params.position),
     };
     Ok(Some(PrepareRenameResponse::RangeWithPlaceholder {
@@ -103,17 +115,19 @@ pub(crate) fn rename(server: &mut Server, params: RenameParams) -> Answer<Option
         return Ok(None);
     };
     // A merge that an earlier rename answered with is over.
-    server.merge = None;
+    server.session.merge = None;
     let plan = match &target.subject {
         Subject::Page(page) => plan_page(server, page, &params.new_name).map_err(refused)?,
         Subject::Block(_) => return Err(refused(RenameRefusal::Block)),
         Subject::Property(key) => server
+            .shared
             .index
             .rename_property(key, &params.new_name)
             .map_err(refused)?,
     };
     let edit = workspace_edit(server, &plan)?;
-    server.merge = merge_from(&plan, &path);
+    crate::features::sync::check_edit(server, &edit)?;
+    server.session.merge = merge_from(&plan, &path);
     Ok(Some(edit))
 }
 
@@ -125,15 +139,19 @@ pub(crate) fn plan_page<'a>(
     new_name: &str,
 ) -> Result<RenamePlan<'a>, RenameRefusal> {
     let config = server
+        .session
         .buffers
         .iter()
-        .find(|(uri, _)| server.paths.relative_uri(uri).as_deref() == Some(CONFIG_PATH.as_ref()))
+        .find(|(uri, _)| {
+            server.session.paths.relative_uri(uri).as_deref() == Some(CONFIG_PATH.as_ref())
+        })
         .map(|(_, text)| text.clone());
     match config {
         Some(text) => server
+            .shared
             .index
             .rename_page_with_config(page, new_name, Some(text)),
-        None => server.index.rename_page(page, new_name),
+        None => server.shared.index.rename_page(page, new_name),
     }
 }
 
@@ -164,6 +182,7 @@ pub(crate) fn merge_from(plan: &RenamePlan, path: &Path) -> Option<Merge> {
 #[allow(clippy::mutable_key_type)]
 pub(crate) fn workspace_edit(server: &Server, plan: &RenamePlan) -> Answer<WorkspaceEdit> {
     let supported = server
+        .session
         .client
         .workspace
         .as_ref()
@@ -187,10 +206,14 @@ pub(crate) fn workspace_edit(server: &Server, plan: &RenamePlan) -> Answer<Works
     }
     // Each open document by its path, with the URI the client opened it under.
     let open: HashMap<PathBuf, (&str, i32)> = server
+        .session
         .versions
         .iter()
         .filter_map(|(uri, version)| {
-            Some((server.paths.relative_uri(uri)?, (uri.as_str(), *version)))
+            Some((
+                server.session.paths.relative_uri(uri)?,
+                (uri.as_str(), *version),
+            ))
         })
         .collect();
     let parse = |uri: &str| -> Answer<Uri> {
@@ -202,7 +225,7 @@ pub(crate) fn workspace_edit(server: &Server, plan: &RenamePlan) -> Answer<Works
     for document in &plan.documents {
         let (uri, version) = match open.get(&document.path) {
             Some((uri, version)) => (parse(uri)?, Some(*version)),
-            None => (parse(&server.paths.uri(&document.path))?, None),
+            None => (parse(&server.session.paths.uri(&document.path))?, None),
         };
         if document.delete {
             changed.push(DocumentChangeOperation::Op(ResourceOp::Delete(
@@ -218,7 +241,12 @@ pub(crate) fn workspace_edit(server: &Server, plan: &RenamePlan) -> Answer<Works
             continue;
         }
         let lines = LineIndex::new(&document.source);
-        let at = |offset| server.encoding.position(&document.source, &lines, offset);
+        let at = |offset| {
+            server
+                .session
+                .encoding
+                .position(&document.source, &lines, offset)
+        };
         let edits: Vec<TextEdit> = document
             .replacements
             .iter()
@@ -240,8 +268,8 @@ pub(crate) fn workspace_edit(server: &Server, plan: &RenamePlan) -> Answer<Works
         for file in &document.moves {
             changed.push(DocumentChangeOperation::Op(ResourceOp::Rename(
                 RenameFile {
-                    old_uri: parse(&server.paths.uri(&file.from))?,
-                    new_uri: parse(&server.paths.uri(&file.to))?,
+                    old_uri: parse(&server.session.paths.uri(&file.from))?,
+                    new_uri: parse(&server.session.paths.uri(&file.to))?,
                     options: None,
                     annotation_id: None,
                 },
