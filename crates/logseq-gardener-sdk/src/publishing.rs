@@ -1,7 +1,7 @@
 //! Which logical garden pages a publication may contain.
 //!
-//! [`NamespaceSelection`] chooses pages by exact, case-sensitive logical names, and by the
-//! tags a page carries. Resolve filenames, aliases, and graph naming rules before applying it.
+//! [`NamespaceSelection`] chooses pages by logical name, ignoring letter case as Logseq's
+//! namespace tree does, and by the tags a page carries. Resolve filenames, aliases, and graph naming rules before applying it.
 //! [`PublicPages`] applies Logseq's `public::` page property and its graph-wide
 //! all-pages-public setting. A page must pass both, and every referenced page or
 //! asset needs its own visibility check before its content enters the site.
@@ -11,20 +11,24 @@ use std::fmt;
 
 use crate::ast::Block;
 use crate::garden::GardenDocument;
-use crate::page_names::{lookup_key, page_aliases};
+use crate::page_names::{lookup_key, page_aliases, reference_key};
 
 /// Namespace roots and tags to include, and namespace roots to exclude, from a publication.
 ///
 /// Empty inclusion selects nothing, unless [`including_all`](Self::including_all)
 /// selects every page. Exclusion always wins. A root matches itself and
-/// slash-separated descendants, but not names with a similar prefix. A tag from
+/// slash-separated descendants, but not names with a similar prefix. Roots and names are
+/// compared by [`reference_key`], lower-cased and NFC-normalized with the spaces at their
+/// ends kept, as Logseq 0.10.15's `page-name-sanity-lc` names pages. A tag from
 /// [`including_tags`](Self::including_tags) adds the pages that carry it; the caller
 /// decides which pages those are, with [`includes_page`](Self::includes_page).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NamespaceSelection {
     all: bool,
+    /// The lookup keys of the included roots.
     included: Vec<String>,
     tags: Vec<String>,
+    /// The lookup keys of the excluded roots.
     excluded: Vec<String>,
 }
 
@@ -72,8 +76,8 @@ impl NamespaceSelection {
     ///
     /// Returns the list and position of the first malformed selector. Each
     /// slash-separated segment must be nonempty, have no surrounding whitespace,
-    /// and contain no control characters. Inputs are preserved without trimming
-    /// or case conversion. Duplicate roots are allowed.
+    /// and contain no control characters. Inputs are not trimmed. Duplicate roots,
+    /// and roots that differ only in letter case, are allowed.
     pub fn new(included: &[&str], excluded: &[&str]) -> Result<Self, InvalidNamespace> {
         for (list, roots) in [
             (SelectorList::Include, included),
@@ -87,9 +91,9 @@ impl NamespaceSelection {
         }
         Ok(Self {
             all: false,
-            included: included.iter().map(|root| (*root).to_owned()).collect(),
+            included: included.iter().map(|root| reference_key(root)).collect(),
             tags: Vec::new(),
-            excluded: excluded.iter().map(|root| (*root).to_owned()).collect(),
+            excluded: excluded.iter().map(|root| reference_key(root)).collect(),
         })
     }
 
@@ -144,13 +148,17 @@ impl NamespaceSelection {
     /// [`tags`](Self::tags). An excluded root still wins.
     #[must_use]
     pub fn includes_page(&self, page_name: &str, tagged: bool) -> bool {
-        valid_page_name(page_name)
-            && (self.all
-                || (tagged && !self.tags.is_empty())
-                || self
-                    .included
-                    .iter()
-                    .any(|root| in_namespace(page_name, root)))
+        if !valid_page_name(page_name) {
+            return false;
+        }
+        let page_name = reference_key(page_name);
+        let page_name = page_name.as_str();
+        (self.all
+            || (tagged && !self.tags.is_empty())
+            || self
+                .included
+                .iter()
+                .any(|root| in_namespace(page_name, root)))
             && !self
                 .excluded
                 .iter()
@@ -238,6 +246,7 @@ fn valid_page_name(name: &str) -> bool {
         .all(|segment| !segment.trim().is_empty() && !segment.chars().any(char::is_control))
 }
 
+/// Whether the key `page_name` is the key `root` or continues it after a `/`.
 fn in_namespace(page_name: &str, root: &str) -> bool {
     page_name == root
         || page_name
@@ -255,7 +264,7 @@ mod tests {
         for name in ["My/AI", "My/AI/Rule", "研究/庭", "研究/庭/花"] {
             assert!(policy.includes(name), "{name}");
         }
-        for name in ["My", "My/AIM", "My/AI-other", "my/ai", "研究/庭園"] {
+        for name in ["My", "My/AIM", "My/AI-other", "研究/庭園"] {
             assert!(!policy.includes(name), "{name}");
         }
     }
@@ -370,6 +379,33 @@ mod tests {
     }
 
     #[test]
+    fn roots_match_names_in_any_letter_case() {
+        let policy = NamespaceSelection::new(&["My/AI", "Live"], &[]).unwrap();
+        for name in ["my/ai", "MY/ai/Rule", "live/set/track/commentary"] {
+            assert!(policy.includes(name), "{name}");
+        }
+        assert!(!policy.includes("my/aim"));
+    }
+
+    #[test]
+    fn roots_match_names_in_another_unicode_form() {
+        let policy = NamespaceSelection::new(&["Caf\u{e9}"], &[]).unwrap();
+        assert!(policy.includes("cafe\u{301}/Menu"));
+    }
+
+    #[test]
+    fn exclusion_ignores_letter_case() {
+        let policy = NamespaceSelection::new(&["My"], &["my/private"]).unwrap();
+        assert!(!policy.includes("My/Private/Note"));
+        assert!(!policy.includes("my/PRIVATE"));
+        assert!(policy.includes("My/AI"));
+        let all = NamespaceSelection::new(&[], &["MY/PRIVATE"])
+            .unwrap()
+            .including_all();
+        assert!(!all.includes("my/private/Note"));
+    }
+
+    #[test]
     fn malformed_candidates_are_unselected() {
         let policy = NamespaceSelection::new(&["My"], &[]).unwrap();
         for name in ["My/", "My//AI", "My/AI\n", ""] {
@@ -389,6 +425,7 @@ mod tests {
         }
         assert!(!policy.includes("Obsidian/Private/ Note"));
         assert!(!policy.includes("Obsidian /Q"));
+        assert!(!policy.includes("obsidian /q"));
     }
 
     #[test]
