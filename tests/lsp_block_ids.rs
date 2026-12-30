@@ -90,7 +90,8 @@ fn the_server_advertises_the_block_id_command() {
             "lsg.deckCards",
             "lsg.scoreCard",
             "lsg.resetCard",
-            "lsg.writeReviewSummary"
+            "lsg.writeReviewSummary",
+            "lsg.pageMaturity"
         ])
     );
     assert_eq!(client.shutdown().code(), Some(0));

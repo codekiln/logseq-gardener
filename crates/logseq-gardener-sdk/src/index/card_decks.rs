@@ -83,7 +83,8 @@ impl GardenIndex {
         now: i64,
     ) -> Vec<DeckCount> {
         let mut seen = Vec::new();
-        for argument in cards::deck_arguments(self.documents.values().map(|d| &d.document)) {
+        let arguments = self.documents.values().flat_map(|d| &d.deck_arguments);
+        for argument in arguments {
             let argument = argument.trim().to_owned();
             if !argument.is_empty() && !seen.contains(&argument) {
                 seen.push(argument);

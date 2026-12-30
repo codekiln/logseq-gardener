@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.241](https://github.com/codekiln/logseq-gardener/compare/v0.0.240...v0.0.241) - 2026-12-30
+
+- Added the `check-page-names` GitHub Action, so a garden's CI fails a pull request that adds a page whose file name has a space or a `%` escape (#1946)
+- Reduced the memory `lsg lsp` uses on a large garden, such as from 490 MB to 280 MB on a garden of 11,500 pages (#1938)
+
 ## [0.0.240](https://github.com/codekiln/logseq-gardener/compare/v0.0.239...v0.0.240) - 2026-12-30
 
 - Added `<localleader>V` and `:Lsg live` to open a live web view of the current page that redraws as you type in Neovim and sends edits from the browser back to the buffer (#1925)

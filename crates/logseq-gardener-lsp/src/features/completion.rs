@@ -21,7 +21,7 @@ use lsp_types::{
 
 use crate::clock;
 use crate::dispatch::Answer;
-use crate::features::commands;
+use crate::features::{commands, plugins};
 use crate::server::Server;
 
 /// The most items one answer holds. A longer list is marked incomplete, so the client asks
@@ -89,7 +89,7 @@ pub(crate) fn completion(server: &mut Server, params: CompletionParams) -> Answe
     let typed = text
         .get(context.replace.start..offset.max(context.replace.start))
         .unwrap_or("");
-    let items = found
+    let mut items: Vec<CompletionItem> = found
         .candidates
         .into_iter()
         .enumerate()
@@ -125,6 +125,16 @@ pub(crate) fn completion(server: &mut Server, params: CompletionParams) -> Answe
             item
         })
         .collect();
+    // Each turned-on plugin's items come after the server's own.
+    let at = plugins::CompletionAt {
+        document: server.open_document(uri),
+        offset,
+        context: &context,
+        range,
+        typed,
+    };
+    let added = plugins::completion(server, &at, &items);
+    items.extend(added);
     // Always incomplete, so the client asks again as the typed text grows: a client that
     // filtered this list itself would compare the next typed text with filter texts that
     // hold the text typed before it.

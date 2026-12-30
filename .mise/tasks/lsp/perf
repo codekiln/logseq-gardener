@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Measure lsg lsp on a garden with a release build: loading, completion, definition, hover, references, reindexing after an edit and renames. Reads the garden and changes none of its files"
+#MISE description="Measure lsg lsp on a garden with a release build: loading, memory, completion, definition, hover, references, reindexing after an edit and renames. Reads the garden and changes none of its files"
 #USAGE arg "<garden>" help="Garden root, the folder that holds logseq/config.edn"
 #USAGE flag "--record" help="Rewrite the lsg/Ref/Language-Server/Performance page in logseq-gardener-docs/pages with the results"
 #USAGE flag "--repeats <count>" help="Requests per completion text and edits per page (default: 20)"
