@@ -314,7 +314,6 @@ local function check_selected_block_shown_in_full()
     end
     return #twins == 2
   end, 3000)
-  pause(300)
   check(#twins == 2, ("the menu offers both blocks that start alike, each with its whole text (found %d)"):format(#twins))
   local docs = require("blink.cmp.completion.windows.documentation")
   for _, ending in ipairs({ "first twin", "second twin" }) do

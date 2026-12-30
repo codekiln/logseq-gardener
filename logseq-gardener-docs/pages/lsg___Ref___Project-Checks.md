@@ -10,6 +10,7 @@ see-also:: [[lsg/How-To/Contribute-a-Change]], [[lsg/Releases]]
 		  | --- | --- |
 		  | `mise run format` | Rust formatting, with `cargo fmt --all -- --check`. `mise exec -- cargo fmt` applies the formatting. |
 		  | `mise run lint` | Clippy, with warnings denied. |
+		  | `mise run tests:fixed-waits` | No test sleeps for a fixed time before a check. Such a test passes on a quiet computer and fails at random on a busy one, such as a CI machine. Wait for what the check needs instead, with a generous time limit. A sleep that ends a polling loop passes. A wait that is truly needed, such as one before a check that nothing happens, carries a comment that starts with `fixed-wait:` and says why. |
 		  | `mise run test` | The workspace tests of the CLI and the SDK, including an SDK example compiled as a library consumer; the SDK's documentation tests; the tests of the hierarchical-help checker and the parity scripts; and the JavaScript tests in `tests/*.test.cjs`. |
 		  | `mise run pr:title-test` | The pull request title check accepts valid Conventional Emoji titles and rejects invalid ones. |
 		  | `mise run build:release` | The workspace builds as optimized release binaries. |

@@ -51,6 +51,11 @@ import zlib
 import sys
 from playwright.sync_api import sync_playwright, expect
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tests'))
+from browser_waits import generous_expect  # noqa: E402
+
+generous_expect(expect)
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'parity'))
 import common as parity  # noqa: E402
 
@@ -168,6 +173,7 @@ def check_podcast_episode(browser, site, prefix, screenshots, results):
     page.on('request', lambda request: requests.append(request.url))
     page.goto(prefix + plain, wait_until='load')
     page.wait_for_function("performance.getEntriesByType('resource').some((r) => r.name.includes('lsg-host-'))")
+    # fixed-wait: checks that the page requests no plugin file, which no event can signal.
     page.wait_for_timeout(300)
     assert not [u for u in requests if '/plugins/podcast-episode/' in u], requests
     context.close()
@@ -296,6 +302,7 @@ def check_podcast_episode(browser, site, prefix, screenshots, results):
     page.route('**/' + module, lambda request: request.abort())
     page.goto(prefix + one, wait_until='load')
     page.wait_for_function("performance.getEntriesByType('resource').some((r) => r.name.includes('lsg-host-'))")
+    # fixed-wait: checks that no player appears, which no event can signal.
     page.wait_for_timeout(500)
     assert page.locator('.lsg-episode-player').count() == 0
     assert page.locator('main audio').count() == 1
@@ -438,6 +445,7 @@ def check_sequence_header(browser, site, prefix, screenshots, results):
     page.on('request', lambda request: requests.append(request.url))
     page.goto(prefix + plain, wait_until='load')
     page.wait_for_function(loaded)
+    # fixed-wait: checks that the page requests no plugin file, which no event can signal.
     page.wait_for_timeout(300)
     assert not [u for u in requests if '/plugins/sequence-header/' in u], requests
     assert header_links(page) == []
@@ -577,6 +585,7 @@ def check_page_maturity(browser, site, prefix, screenshots, results):
     page.on('request', lambda request: requests.append(request.url))
     page.goto(prefix + plain, wait_until='load')
     page.wait_for_function(loaded)
+    # fixed-wait: checks that the page requests no plugin file, which no event can signal.
     page.wait_for_timeout(300)
     assert not [u for u in requests if '/plugins/page-maturity/' in u], requests
     assert maturity_label(page) is None
@@ -687,6 +696,7 @@ def check_ableton_set(browser, site, prefix, screenshots, results):
         page.on('request', lambda request: requests.append(request.url))
         page.goto(prefix + target, wait_until='load')
         page.wait_for_function(loaded)
+        # fixed-wait: checks that the page requests no plugin file, which no event can signal.
         page.wait_for_timeout(300)
         assert not [u for u in requests if '/plugins/ableton-set/' in u], requests
         assert track_view(page) is None
@@ -942,7 +952,6 @@ def check_installable(browser, served, base, root_base, results):
 
     # The manifest and the icon load from a nested page, through <base>, under the prefix.
     assert page.locator('link[rel=manifest]').get_attribute('href') == 'lsg.webmanifest'
-    page.wait_for_timeout(500)
     manifest_url, icon_url = prefix + 'lsg.webmanifest', prefix + 'lsg-icon.png'
     manifest_response = page.request.get(manifest_url)
     assert manifest_response.status == 200 and page.request.get(icon_url).status == 200
@@ -1048,6 +1057,8 @@ def check_installable(browser, served, base, root_base, results):
         page.on('pageerror', lambda error: errors.append(str(error)))
         page.on('console', lambda message: message.type == 'error' and console.append(message.text))
         page.goto((served / site / 'index.html').as_uri(), wait_until='load')
+        # fixed-wait: gives a refused module import time to report its error. A late error can
+        # only make the comparison below pass, never fail.
         page.wait_for_timeout(500)
         expect(page.locator('main h1').first).to_be_visible()
         installable = page.locator('[data-lsg-install]').count()
@@ -1106,6 +1117,7 @@ def main():
                 requests = []
                 page.on('request', lambda request: requests.append(request.url))
                 page.goto(f'{base}/{plain.name}/{one}', wait_until='load')
+                # fixed-wait: checks that the page requests no plugin file, which no event can signal.
                 page.wait_for_timeout(300)
                 assert not [u for u in requests if 'lsg-host' in u or '/plugins/' in u or 'lsg-site.json' in u], requests
                 assert page.locator('[data-lsg-page]').count() == 0
@@ -1125,6 +1137,7 @@ def main():
                 # Setup failure and a mismatched export: diagnostics, no leftover region, the page works.
                 page.wait_for_function("window.__probe && window.__probe.length === 1")
                 page.wait_for_function("document.querySelector('[data-lsg-plugin=\"fixture-recorder\"] audio')")
+                # fixed-wait: checks that the broken plugin leaves no region, which no event can signal.
                 page.wait_for_timeout(200)
                 assert page.locator('[data-lsg-plugin="broken"]').count() == 0
                 assert any('lsg plugin broken' in w for w in warnings), warnings
@@ -1184,6 +1197,8 @@ def main():
                   }
                 }''', [plain_page, one])
                 page.wait_for_function("document.querySelector('main h1')?.textContent === 'Episode/One'")
+                # fixed-wait: checks that the slower page, which arrives 600 ms later, doesn't
+                # replace this one. No event says it won't.
                 page.wait_for_timeout(900)
                 assert title(page) == 'Episode/One'
                 assert page.url.endswith(one)
