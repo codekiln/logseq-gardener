@@ -4,7 +4,10 @@
 
 use lsp_types::{Hover, HoverContents, HoverParams, MarkupContent, MarkupKind};
 
+use logseq_gardener_sdk::index::IndexedDocument;
+
 use crate::dispatch::Answer;
+use crate::features::plugins;
 use crate::server::Server;
 
 pub(crate) fn hover(server: &mut Server, params: HoverParams) -> Answer<Option<Hover>> {
@@ -13,16 +16,45 @@ pub(crate) fn hover(server: &mut Server, params: HoverParams) -> Answer<Option<H
         return Ok(None);
     };
     let offset = server.encoding.document_offset(document, at.position);
+    let own = own_hover(server, document, offset);
+    // Each turned-on plugin's section comes after the server's own text.
+    let sections = plugins::hover(server, document, offset);
+    if sections.is_empty() {
+        return Ok(own);
+    }
+    let range = own
+        .as_ref()
+        .and_then(|hover| hover.range)
+        .or_else(|| sections.first().map(|(_, range)| *range));
+    let mut parts: Vec<String> = own
+        .and_then(|hover| match hover.contents {
+            HoverContents::Markup(markup) => Some(markup.value),
+            _ => None,
+        })
+        .into_iter()
+        .collect();
+    parts.extend(sections.into_iter().map(|(text, _)| text));
+    Ok(Some(Hover {
+        contents: HoverContents::Markup(MarkupContent {
+            kind: MarkupKind::Markdown,
+            value: parts.join("\n\n---\n\n"),
+        }),
+        range,
+    }))
+}
+
+/// The server's own hover, without any plugin's section.
+fn own_hover(server: &Server, document: &IndexedDocument, offset: usize) -> Option<Hover> {
     if let Some((range, tree)) = server.index.namespace_in(document, offset) {
-        return Ok(Some(Hover {
+        return Some(Hover {
             contents: HoverContents::Markup(MarkupContent {
                 kind: MarkupKind::Markdown,
                 value: tree.markdown(),
             }),
             range: Some(server.encoding.range(document, range)),
-        }));
+        });
     }
-    Ok(server
+    server
         .index
         .summary_in(document, offset)
         .map(|(range, summary)| Hover {
@@ -31,5 +63,5 @@ pub(crate) fn hover(server: &mut Server, params: HoverParams) -> Answer<Option<H
                 value: summary.markdown(),
             }),
             range: Some(server.encoding.range(document, range)),
-        }))
+        })
 }
