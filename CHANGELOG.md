@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.246](https://github.com/codekiln/logseq-gardener/compare/v0.0.245...v0.0.246) - 2026-12-30
+
+- Fixed the `((` menu in LazyVim leaving a reference to an id no block holds when you moved through it with `<C-n>` and the menu closed before you picked a block (#1970)
+- Fixed `lsg preview` and `lsg lsp` on macOS missing a second save made within one second of the first (#1976)
+
 ## [0.0.245](https://github.com/codekiln/logseq-gardener/compare/v0.0.244...v0.0.245) - 2026-12-30
 
 - Improved `lsg preview` so a page you save in Neovim reloads in the browser in milliseconds instead of seconds (#1950)
