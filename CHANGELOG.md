@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.259](https://github.com/codekiln/logseq-gardener/compare/v0.0.258...v0.0.259) - 2026-12-30
+
+### Added
+
+- *(lsp)* share one lsg lsp between every editor on a garden (#1981)
+
+### Fixed
+
+- *(podcast-episode)* send mpv commands in order so a pause is never undone (#2043)
+- *(lsp)* spell a namespace parent without a file as Logseq keeps it (#2039)
+
 ## [0.0.258](https://github.com/codekiln/logseq-gardener/compare/v0.0.257...v0.0.258) - 2026-12-30
 
 - Fixed `lsg publish` showing `{{cards}}` and `{{query}}` as literal text, with a warning, when the block appears in a query's results. A deck now shows as a deck, and a query shows as `{{query …}}` code, as Logseq shows it (#2032)

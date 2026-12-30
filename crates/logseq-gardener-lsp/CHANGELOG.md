@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.259](https://github.com/codekiln/logseq-gardener/compare/v0.0.258...v0.0.259) - 2026-12-30
+
+### Added
+
+- *(lsp)* share one lsg lsp between every editor on a garden (#1981)
+
 ## [0.0.257](https://github.com/codekiln/logseq-gardener/compare/v0.0.256...v0.0.257) - 2026-12-30
 
 ### Added
