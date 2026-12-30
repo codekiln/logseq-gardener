@@ -217,8 +217,26 @@ local page = vim.system({ "curl", "-sS", "-L", "-w", "\n%{url_effective}", url }
 if page.code ~= 0 or not page.stdout:find("<h1>Recipes</h1>", 1, true) or not page.stdout:find("/Recipes/\n?$") then
   fail("the preview address answered " .. vim.inspect(page))
 end
+-- Writing a page of the graph sends its full path to the server's standard input.
+local garden_file = vim.fs.normalize(vim.api.nvim_buf_get_name(garden_buf))
+local sent = {}
+for _, server in pairs(require("lsg.preview").servers) do
+  local process = server.process
+  server.process = setmetatable({
+    write = function(_, data)
+      table.insert(sent, data)
+    end,
+  }, { __index = process })
+  vim.api.nvim_exec_autocmds("BufWritePost", { buffer = garden_buf })
+  -- A file outside the graph is not sent.
+  require("lsg.preview").saved("/nowhere/else/page.md")
+  server.process = process
+end
+if not vim.deep_equal(sent, { garden_file .. "\n" }) then
+  fail("writing the page sent " .. vim.inspect(sent) .. " to lsg preview")
+end
 require("lsg.preview").stop()
-say(":Lsg preview opened " .. url .. ", which leads to the page Recipes/ rendered as lsg publish renders it")
+say(":Lsg preview opened " .. url .. ", which leads to the page Recipes/ rendered as lsg publish renders it, and writing the page sends its path to the server")
 
 -- :Lsg live asks the buffer's lsg lsp to start the live view and opens the page's address, which
 -- leads to the page drawn from the unsaved buffer.
