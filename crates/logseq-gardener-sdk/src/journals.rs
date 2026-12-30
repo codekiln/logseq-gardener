@@ -784,6 +784,7 @@ mod tests {
                 .iter()
                 .map(|stem| journal(&format!("journals/{stem}.md"), "- x\n"))
                 .collect(),
+            first_load: Default::default(),
         };
         let (journals, errors) = journal_list(&garden, &formats);
         let titles: Vec<_> = journals.iter().map(|j| j.identity.title.as_str()).collect();

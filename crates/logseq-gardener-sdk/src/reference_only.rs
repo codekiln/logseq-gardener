@@ -15,6 +15,7 @@
 //! ```
 //! use logseq_gardener_sdk::garden::{DocumentKind, GardenDocument};
 //! use logseq_gardener_sdk::journals::JournalFormats;
+//! use logseq_gardener_sdk::first_load::FirstLoad;
 //! use logseq_gardener_sdk::reference_only::find;
 //!
 //! let deno = GardenDocument {
@@ -26,6 +27,7 @@
 //! };
 //! let pages = find(
 //!     &[&deno],
+//!     &FirstLoad::default(),
 //!     &|name| name.eq_ignore_ascii_case("deno"),
 //!     &JournalFormats::default(),
 //!     &[],
@@ -39,7 +41,7 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::PathBuf;
 
-use crate::block_ids::parse_order_of;
+use crate::first_load::FirstLoad;
 use crate::garden::GardenDocument;
 use crate::journals::{JournalDate, JournalFormats, parse_journal_reference};
 use crate::page_names::{built_in_page_title, lookup_key, reference_key};
@@ -50,11 +52,12 @@ use crate::title_spellings::{for_each_property_key, for_each_written_name, last_
 pub struct ReferenceOnlyName {
     /// The [`reference_key`] of the title.
     pub key: String,
-    /// The title Logseq gives the page: the spelling of the first reference it reads.
+    /// The title Logseq gives the page: the spelling of the file that spells it on the app's
+    /// first load.
     pub title: String,
     /// The date, when the name spells one; the title is then the journal title.
     pub journal: Option<JournalDate>,
-    /// The first published file, in Logseq's parse order, that writes the name.
+    /// The published file that gives the name its spelling.
     pub source: PathBuf,
 }
 
@@ -67,7 +70,7 @@ pub struct ReferenceOnlyPage {
     pub route: String,
     /// The date, for a reference-only journal.
     pub journal: Option<JournalDate>,
-    /// The first published file, in Logseq's parse order, that writes the name.
+    /// The published file that gives the name its spelling.
     pub source: PathBuf,
 }
 
@@ -79,22 +82,24 @@ pub struct ReferenceOnlyPage {
 /// file writes only in the values of `hidden` properties (`:block-hidden-properties`, lower-cased)
 /// adds no name either, so no page shows what readers cannot see.
 ///
-/// A name takes the spelling that the first file Logseq reads writes it in, and within that
-/// file the spelling Logseq's parser keeps (see [`crate::title_spellings`]); one of the pages
-/// Logseq creates in every graph keeps Logseq's spelling. A name that spells a date takes the
-/// journal title format's title for that date.
+/// A name takes the spelling of the file that spells it on the Logseq app's first load
+/// ([`FirstLoad::spelling_order`]), and within that file the spelling Logseq's parser keeps
+/// (see [`crate::title_spellings`]); one of the pages Logseq creates in every graph keeps
+/// Logseq's spelling. A name that spells a date takes the journal title format's title for
+/// that date.
 pub fn find(
     published: &[&GardenDocument],
+    first_load: &FirstLoad,
     answered: &dyn Fn(&str) -> bool,
     formats: &JournalFormats,
     hidden: &[String],
     property_key: &dyn Fn(&str) -> Option<String>,
 ) -> Vec<ReferenceOnlyName> {
-    // Per key: the first file that writes it, its first spelling there, the date it spells,
+    // Per key: the file that spells it, its first spelling there, the date it spells,
     // and whether that file writes it in another spelling too.
     let mut found: HashMap<String, (usize, String, Option<JournalDate>, bool)> = HashMap::new();
     let mut checked: HashMap<String, bool> = HashMap::new();
-    for index in parse_order_of(published.iter().copied()) {
+    for index in first_load.ranked(published.iter().copied()) {
         let only_hidden = names_only_in_hidden_values(published[index], hidden);
         let mut visit = |name: &str| {
             if only_hidden.contains(&reference_key(name)) {
@@ -174,7 +179,8 @@ pub fn find(
 /// Logseq's file parser makes a page for each namespace parent of a file's title and of each
 /// name its blocks write, and keeps the spelling of a page that already exists
 /// ([`page-name->map`](https://github.com/logseq/logseq/blob/0.10.15/deps/graph-parser/src/logseq/graph_parser/block.cljs#L297-L306)).
-/// So the first file in Logseq's read order that refers to the parent spells it. That file
+/// So of the files that refer to the parent, the one that spells it on the Logseq app's first
+/// load ([`FirstLoad::spelling_order`]) gives the spelling. A file
 /// refers to the parent when its title sits under it
 /// ([`extract-pages-and-blocks`](https://github.com/logseq/logseq/blob/0.10.15/deps/graph-parser/src/logseq/graph_parser/extract.cljc#L194-L200))
 /// or when it writes the parent or a name under it. Logseq saves the file's blocks after its
@@ -183,12 +189,13 @@ pub fn find(
 /// is left out.
 pub fn parent_spellings(
     published: &[(Option<&str>, &GardenDocument)],
+    first_load: &FirstLoad,
     wanted: &HashSet<String>,
     property_key: &dyn Fn(&str) -> Option<String>,
 ) -> HashMap<String, String> {
     let mut found: HashMap<String, String> = HashMap::new();
     let documents = published.iter().map(|(_, document)| *document);
-    for index in parse_order_of(documents) {
+    for index in first_load.ranked(documents) {
         if found.len() == wanted.len() {
             break;
         }
@@ -295,6 +302,7 @@ mod tests {
         let published: Vec<&GardenDocument> = documents.iter().collect();
         find(
             &published,
+            &FirstLoad::default(),
             &|name| known.contains(&reference_key(name)),
             &JournalFormats::default(),
             &[],
@@ -359,16 +367,17 @@ mod tests {
     }
 
     #[test]
-    fn the_first_file_logseq_reads_spells_the_title() {
-        // Journals come first in Logseq's parse order, newest first, then pages by path.
+    fn the_last_file_logseq_reads_in_a_batch_spells_the_title() {
+        // Journals come first in Logseq's parse order, newest first, then pages by path. The
+        // files share one batch of the app's first load, so the last one read wins.
         let documents = [
-            document("pages/a.md", "- [[TypeScript]] [[macOS]]\n"),
-            document("journals/2024_01_01.md", "- [[Typescript]]\n"),
+            document("pages/a.md", "- [[TypeScript]]\n"),
+            document("journals/2024_01_01.md", "- [[Typescript]] [[macOS]]\n"),
             document("journals/2024_01_02.md", "- [[MacOS]]\n"),
         ];
         assert_eq!(
             titles(&documents, &["a", "2024-01-01", "2024-01-02"]),
-            ["MacOS", "Typescript"]
+            ["macOS", "TypeScript"]
         );
     }
 
@@ -388,6 +397,7 @@ mod tests {
             let published: Vec<&GardenDocument> = documents.iter().collect();
             find(
                 &published,
+                &FirstLoad::default(),
                 &|_| false,
                 &JournalFormats::default(),
                 &[],
@@ -414,6 +424,7 @@ mod tests {
         let published: Vec<&GardenDocument> = documents.iter().collect();
         let names = find(
             &published,
+            &FirstLoad::default(),
             &|name| lookup_key(name) == "mac",
             &JournalFormats::default(),
             &[],
@@ -452,6 +463,7 @@ mod tests {
         let published: Vec<&GardenDocument> = documents.iter().collect();
         let names = find(
             &published,
+            &FirstLoad::default(),
             &|name| lookup_key(name) == "a",
             &JournalFormats::default(),
             &["entity".to_owned()],

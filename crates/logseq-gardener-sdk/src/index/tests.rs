@@ -327,7 +327,9 @@ fn counts_property_keys_and_values() {
 #[test]
 fn a_page_without_a_file_takes_the_spelling_logseq_keeps() {
     let garden = Garden::new(&[
-        // Logseq reads the journals first, the newest first, then the pages by path.
+        // Logseq reads the journals first, the newest first, then the pages by path. The
+        // garden fits in one batch of the app's first load, so the last file read that
+        // refers to a page spells it.
         ("journals/2025_01_01.md", "- [[Gadget]] [[zsh]]\n"),
         // A longer name refers to its namespace parent too.
         (
@@ -335,8 +337,8 @@ fn a_page_without_a_file_takes_the_spelling_logseq_keeps() {
             "- [[gadget]] [[Zsh/Init/File]] [[Now/Page]]\n",
         ),
         // Logseq names a property key's page in lower case.
-        ("pages/A.md", "author:: [[Someone]]\n"),
-        ("pages/B.md", "- #Author\n"),
+        ("pages/A.md", "- #Author\n"),
+        ("pages/B.md", "author:: [[Someone]]\n"),
         // In one file the last block that names the page wins.
         ("pages/C.md", "- [[Lever]]\n- [[lever]]\n"),
         // In one block the property key wins.
@@ -354,11 +356,10 @@ fn a_page_without_a_file_takes_the_spelling_logseq_keeps() {
             .collect()
     };
     let found = spellings(&index);
-    for name in ["gadget", "author", "lever", "sprocket"] {
+    for name in ["zsh", "author", "lever", "sprocket", "pulley"] {
         assert_eq!(found[name], name, "{found:?}");
     }
-    assert_eq!(found["zsh"], "Zsh");
-    assert_eq!(found["pulley"], "Pulley");
+    assert_eq!(found["gadget"], "Gadget");
     // Logseq creates `NOW` in every graph, in its own spelling.
     assert_eq!(found["now"], "NOW");
     // The publisher spells the same pages alike.
@@ -368,6 +369,7 @@ fn a_page_without_a_file_takes_the_spelling_logseq_keeps() {
         .collect();
     let published: BTreeMap<String, String> = crate::reference_only::find(
         &documents,
+        &index.first_load(),
         &|name| !matches!(index.page_id(name), PageId::Name(_)),
         &index.journal_formats,
         &[],
@@ -376,11 +378,10 @@ fn a_page_without_a_file_takes_the_spelling_logseq_keeps() {
     .into_iter()
     .map(|name| (name.key, name.title))
     .collect();
-    for name in ["gadget", "author", "lever", "sprocket"] {
+    for name in ["zsh", "author", "lever", "sprocket", "pulley"] {
         assert_eq!(published[name], name, "{published:?}");
     }
-    assert_eq!(published["zsh"], "Zsh");
-    assert_eq!(published["pulley"], "Pulley");
+    assert_eq!(published["gadget"], "Gadget");
     assert_eq!(published["now"], "NOW");
     // A name with a space at either end names no page.
     index.set_buffer(path("pages/G.md"), "- [[Release Notes ]]\n".to_owned());
@@ -403,13 +404,13 @@ fn a_page_without_a_file_takes_the_spelling_logseq_keeps() {
     );
     assert_eq!(spellings(&index)["sprocket"], "sprocket");
     // An edit that removes the property key gives the page back the tag's spelling.
-    index.set_buffer(path("pages/A.md"), "- [[Someone]]\n".to_owned());
+    index.set_buffer(path("pages/B.md"), "- [[Someone]]\n".to_owned());
     assert_eq!(spellings(&index)["author"], "Author");
 }
 
-/// Logseq makes a page for each namespace parent of a title and keeps the spelling of the
-/// first file it reads that refers to the parent, with its title or its blocks; in that file
-/// a block that names the parent wins over the title.
+/// Logseq makes a page for each namespace parent of a title. Within one batch of the app's
+/// first load, the last file it reads that refers to the parent, with its title or its
+/// blocks, spells it; in that file a block that names the parent wins over the title.
 #[test]
 fn a_namespace_parent_without_a_file_takes_the_spelling_logseq_keeps() {
     let garden = Garden::new(&[
@@ -418,13 +419,13 @@ fn a_namespace_parent_without_a_file_takes_the_spelling_logseq_keeps() {
         ("pages/rulesync___Skill___A.md", "- body\n"),
         // In a file whose title sits under the parent, a block that names it wins.
         ("pages/Foo___Bar.md", "- see [[foo/Baz]]\n"),
-        // An earlier file that links a name under the parent wins over a later title.
+        // A later title wins over an earlier file that links a name under the parent.
         ("pages/aaa.md", "- see [[Zed/x]]\n"),
         ("pages/zed___Y.md", "- body\n"),
-        // An earlier title wins over a later link.
+        // A later link wins over an earlier title.
         ("pages/abc___One.md", "- body\n"),
         ("pages/bbb.md", "- see [[ABC/Two]]\n"),
-        // Between titles, the file Logseq reads first wins.
+        // Between titles, the file Logseq reads last wins.
         ("pages/Mmm___One.md", "- body\n"),
         ("pages/mmm___Two.md", "- body\n"),
         // A parent with a file keeps its file's title.
@@ -447,15 +448,15 @@ fn a_namespace_parent_without_a_file_takes_the_spelling_logseq_keeps() {
             .collect()
     };
     let expected = [
-        ("rulesync", "Rulesync"),
-        ("rulesync/skill", "Rulesync/Skill"),
+        ("rulesync", "rulesync"),
+        ("rulesync/skill", "rulesync/Skill"),
         ("foo", "foo"),
-        ("zed", "Zed"),
-        ("abc", "abc"),
-        ("mmm", "Mmm"),
+        ("zed", "zed"),
+        ("abc", "ABC"),
+        ("mmm", "mmm"),
         ("kit", "kit"),
-        ("tagged", "Tagged"),
-        ("valued", "Valued"),
+        ("tagged", "tagged"),
+        ("valued", "valued"),
     ];
     let names = namespace_names(&index);
     for (key, spelling) in expected {
@@ -467,7 +468,7 @@ fn a_namespace_parent_without_a_file_takes_the_spelling_logseq_keeps() {
     let rows: Vec<&str> = tree.pages.iter().map(|page| page.name.as_str()).collect();
     assert_eq!(
         rows,
-        ["Rulesync/Skill", "rulesync/Skill/A", "Rulesync/Skill/B"]
+        ["rulesync/Skill", "rulesync/Skill/A", "Rulesync/Skill/B"]
     );
     // The publisher gives the namespace pages the same titles.
     let titled: Vec<(Option<&str>, &crate::garden::GardenDocument)> = index
@@ -485,19 +486,23 @@ fn a_namespace_parent_without_a_file_takes_the_spelling_logseq_keeps() {
         .filter(|(key, _)| *key != "kit")
         .map(|(key, _)| (*key).to_owned())
         .collect();
-    let published = crate::reference_only::parent_spellings(&titled, &wanted, &|key| {
-        index.property_key_page(key)
-    });
+    let published =
+        crate::reference_only::parent_spellings(&titled, &index.first_load(), &wanted, &|key| {
+            index.property_key_page(key)
+        });
     for (key, spelling) in expected.iter().filter(|(key, _)| *key != "kit") {
         assert_eq!(published[*key], *spelling, "{key}");
     }
-    // An edit to the first file that refers to the parent changes its spelling.
+    // An edit to the file that spells the parent changes its spelling.
     index.set_buffer(
-        path("journals/2026_01_02.md"),
-        "- see [[rulesync/skill/B]]\n".to_owned(),
+        path("pages/rulesync___Skill___A.md"),
+        "- see [[RULESYNC/SKILL/C]]\n".to_owned(),
     );
-    assert_eq!(namespace_names(&index)["rulesync/skill"], "rulesync/skill");
-    index.set_buffer(path("journals/2026_01_02.md"), "- nothing\n".to_owned());
+    assert_eq!(namespace_names(&index)["rulesync/skill"], "RULESYNC/SKILL");
+    index.set_buffer(
+        path("pages/rulesync___Skill___A.md"),
+        "- nothing\n".to_owned(),
+    );
     assert_eq!(namespace_names(&index)["rulesync/skill"], "rulesync/Skill");
 }
 
@@ -507,22 +512,25 @@ fn an_advanced_query_spells_a_title_parent_as_logseq_keeps_it() {
     let garden = Garden::new(&[
         (
             CONFIG_PATH,
-            r#"{:default-queries {:journals [
+            r#"{:file/name-format :triple-lowbar
+ :default-queries {:journals [
   {:title "Parent" :query [:find ?n :where [?p :block/name "rulesync"] [?p :block/original-name ?n]]}
 ]}}"#,
         ),
+        // The title, which Logseq reads after the journal in the same batch, spells it.
         ("journals/2026_01_02.md", "- see [[Rulesync/Skill/B]]\n"),
         ("pages/rulesync___Skill___A.md", "- body\n"),
     ]);
     let found = journal_queries(&garden.load(), "2026-12-28");
     assert_eq!(
         found,
-        [("Parent".to_owned(), Ok(vec!["Rulesync".to_owned()]))]
+        [("Parent".to_owned(), Ok(vec!["rulesync".to_owned()]))]
     );
 }
 
 /// The `{{namespace}}` hover labels a namespace parent without a file by the spelling
-/// Logseq keeps, here from a journal link that Logseq reads before the title.
+/// Logseq keeps, here from the title, which Logseq reads after a journal link in the same
+/// batch.
 #[test]
 fn the_namespace_hover_spells_a_title_parent_as_logseq_keeps_it() {
     let garden = Garden::new(&[
@@ -539,7 +547,72 @@ fn the_namespace_hover_spells_a_title_parent_as_logseq_keeps_it() {
         .iter()
         .map(|page| (page.label.as_str(), page.depth))
         .collect();
-    assert_eq!(rows, [("How to", 0), ("Install", 1)]);
+    assert_eq!(rows, [("How To", 0), ("Install", 1)]);
+}
+
+/// The Logseq app saves its first load in batches of 100 files. A page an earlier batch made
+/// keeps its spelling; within a batch the last file read wins. Each file `f<n>` writes
+/// `[[Pair <n>]]` and `[[pair <n-1>]]`, as a garden checked in the Logseq 0.10.15 app did:
+/// its `[[` menu showed `pair <n>` except across the boundary between two batches.
+#[test]
+fn an_earlier_batch_of_the_first_load_spells_a_page() {
+    let files: Vec<(String, String)> = (0..150usize)
+        .map(|n| {
+            let earlier = n
+                .checked_sub(1)
+                .map(|m| format!("- [[pair {m:03}]]\n"))
+                .unwrap_or_default();
+            (
+                format!("pages/f{n:03}.md"),
+                format!("- [[Pair {n:03}]]\n{earlier}"),
+            )
+        })
+        .collect();
+    let borrowed: Vec<(&str, &str)> = files
+        .iter()
+        .map(|(path, text)| (path.as_str(), text.as_str()))
+        .collect();
+    let garden = Garden::new(&borrowed);
+    let mut index = garden.load();
+    let spelling = |index: &GardenIndex, n: usize| -> String {
+        let key = format!("pair {n:03}");
+        index
+            .link_only_pages()
+            .iter()
+            .find(|page| page.name.to_lowercase() == key)
+            .map(|page| page.name.clone())
+            .unwrap()
+    };
+    // `logseq/config.edn` is the first file read, so `f098.md` ends the first batch.
+    assert_eq!(spelling(&index, 97), "pair 097");
+    assert_eq!(spelling(&index, 98), "Pair 098");
+    assert_eq!(spelling(&index, 99), "pair 099");
+    // The publisher spells the same pages alike.
+    let documents: Vec<_> = index
+        .documents()
+        .map(|document| &document.document)
+        .collect();
+    let published: BTreeMap<String, String> = crate::reference_only::find(
+        &documents,
+        &index.first_load(),
+        &|name| !matches!(index.page_id(name), PageId::Name(_)),
+        &index.journal_formats,
+        &[],
+        &|_| None,
+    )
+    .into_iter()
+    .map(|name| (name.key, name.title))
+    .collect();
+    assert_eq!(published["pair 098"], "Pair 098");
+    assert_eq!(published["pair 099"], "pair 099");
+    // A file read before them moves the boundary, as it does in Logseq.
+    garden.write("pages/e.md", "- body\n");
+    index.refresh_file(path("pages/e.md")).unwrap();
+    assert_eq!(spelling(&index, 97), "Pair 097");
+    assert_eq!(spelling(&index, 98), "pair 098");
+    garden.delete("pages/e.md");
+    index.refresh_file(path("pages/e.md")).unwrap();
+    assert_eq!(spelling(&index, 98), "Pair 098");
 }
 
 #[test]

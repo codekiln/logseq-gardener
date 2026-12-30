@@ -330,9 +330,9 @@ fn normalized_prefixes_share_deterministic_spelling_and_source_routes_win() {
     g.write("two.md", "title:: Cafe\u{301}/Two\n- TWO\n");
     let report = g.publish(&["Café", "Cafe\u{301}"], &[], None);
     assert_eq!(report.pages, 2);
-    // `one.md` comes first in Logseq's read order, so its spelling names the parent.
-    assert!(has_route(&g.0, "Café"));
-    assert!(!has_route(&g.0, "Cafe\u{301}"));
+    // `two.md` is the last file Logseq reads in the batch, so its spelling names the parent.
+    assert!(has_route(&g.0, "Cafe\u{301}"));
+    assert!(!has_route(&g.0, "Café"));
     assert_eq!(
         g.index(false)
             .split("<main>")
@@ -342,7 +342,7 @@ fn normalized_prefixes_share_deterministic_spelling_and_source_routes_win() {
             .count(),
         3
     );
-    let parent = g.html("Café");
+    let parent = g.html("Cafe\u{301}");
     let rows = hierarchy_rows(&parent);
     assert_eq!(rows.len(), 2);
     assert!(rows[0].contains(&route("Café/One")));
@@ -385,10 +385,11 @@ fn escaped_hierarchy_keeps_homepage_media_and_generated_homepage_is_unavailable(
     assert!(!g.0.join("site").exists());
 }
 
-/// Logseq spells a namespace parent with no file as the first file it reads that refers to
-/// the parent, so the spelling follows the files' read order.
+/// Logseq's app spells a namespace parent with no file as the last file it reads, within a
+/// batch of its first load, that refers to the parent, so the spelling follows the files'
+/// read order.
 #[test]
-fn generated_spelling_follows_the_first_file_in_logseqs_read_order() {
+fn generated_spelling_follows_the_last_file_in_logseqs_read_order() {
     let f = Fixture::new();
     let g = Fixture::new();
     for (fixture, first, second, spelling, other) in [
@@ -396,15 +397,15 @@ fn generated_spelling_follows_the_first_file_in_logseqs_read_order() {
             &f,
             "title:: Tree/B\n- B\n",
             "title:: tree/A\n- A\n",
-            "Tree",
             "tree",
+            "Tree",
         ),
         (
             &g,
             "title:: tree/A\n- A\n",
             "title:: Tree/B\n- B\n",
-            "tree",
             "Tree",
+            "tree",
         ),
     ] {
         fixture.write("first.md", first);

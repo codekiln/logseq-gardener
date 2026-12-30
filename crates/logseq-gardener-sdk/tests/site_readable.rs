@@ -546,13 +546,13 @@ fn folders_spelled_two_ways_publish_under_one_spelling() {
         "pages/Claude___Artifact.md",
         "- ARTIFACT_SENTINEL, up to [[CLAUDE]]\n",
     );
-    // Logseq reads `tmux___Session___Picker.md` first, and its block names the parent
-    // `tmux/session`, which wins over the file's title.
+    // Logseq reads `tmux___Session___picker.md` last in the batch, and its block names the
+    // parent `tmux/session`, which wins over the file's title.
+    f.write("pages/tmux___Session___Window.md", "- WINDOW_SENTINEL\n");
     f.write(
-        "pages/tmux___Session___Picker.md",
+        "pages/tmux___Session___picker.md",
         "- PICKER_SENTINEL, see [[tmux/session/Window]]\n",
     );
-    f.write("pages/tmux___session___Window.md", "- WINDOW_SENTINEL\n");
     let output = f.0.join("site");
     let selection = NamespaceSelection::new(&["CLAUDE", "Claude", "tmux"], &[]).unwrap();
     publish_site_with_options(
@@ -568,7 +568,7 @@ fn folders_spelled_two_ways_publish_under_one_spelling() {
         "CLAUDE/index.html",
         "CLAUDE/Artifact/index.html",
         "tmux/session/index.html",
-        "tmux/session/Picker/index.html",
+        "tmux/session/picker/index.html",
         "tmux/session/Window/index.html",
     ] {
         assert!(
@@ -592,7 +592,7 @@ fn folders_spelled_two_ways_publish_under_one_spelling() {
             .to_owned()
     };
     assert_eq!(url("Claude/Artifact"), "CLAUDE/Artifact/");
-    assert_eq!(url("tmux/session/Window"), "tmux/session/Window/");
+    assert_eq!(url("tmux/Session/Window"), "tmux/session/Window/");
     let graph = fs::read_to_string(output.join("lsg-graph.js")).unwrap();
     assert!(graph.contains(r#"["claude","CLAUDE"]"#), "{graph}");
     for file in all

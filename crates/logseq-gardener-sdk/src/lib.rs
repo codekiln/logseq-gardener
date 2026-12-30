@@ -62,6 +62,10 @@ mod garden_config;
 /// Which block keeps an `id::` that more than one block gives.
 mod block_ids;
 
+/// The order in which the Logseq app saves files on its first load, which spells a page no
+/// file holds.
+pub mod first_load;
+
 /// The spelling Logseq gives a page that refers to itself in another spelling.
 mod title_spellings;
 
