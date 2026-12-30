@@ -53,7 +53,8 @@ pub enum SelectError {
     /// Deriving a page title failed.
     Title(PageTitleError),
     /// Two selected pages, or a page and a namespace destination, share a name or a route.
-    Collision { title: String },
+    /// `files` lists every file whose title collides, by path.
+    Collision { title: String, files: Vec<PathBuf> },
     /// With readable URLs, two pages' readable paths collide.
     PageUrl(PageUrlError),
 }
@@ -62,10 +63,24 @@ impl fmt::Display for SelectError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Title(error) => error.fmt(f),
-            Self::Collision { title } => write!(f, "ambiguous selected title or route: {title}"),
+            Self::Collision { title, files } => collision(f, title, files),
             Self::PageUrl(error) => error.fmt(f),
         }
     }
+}
+
+/// Write a collision error that names each file sharing the title, so the reader can tell
+/// which pages to rename.
+pub(crate) fn collision(f: &mut fmt::Formatter<'_>, title: &str, files: &[PathBuf]) -> fmt::Result {
+    write!(f, "ambiguous selected title or route: {title}")?;
+    if !files.is_empty() {
+        let files: Vec<String> = files
+            .iter()
+            .map(|file| file.display().to_string())
+            .collect();
+        write!(f, "; files that share it: {}", files.join(", "))?;
+    }
+    Ok(())
 }
 
 impl std::error::Error for SelectError {
@@ -123,8 +138,9 @@ pub struct Publication<'a> {
     pub notices: Vec<Notice>,
 }
 
-/// Remove documents whose titles repeat a page in the note folders, as Logseq does, and
-/// return a notice for each. Call this before [`select`].
+/// Remove each document outside `pages/` and `journals/` whose title another document keeps,
+/// as Logseq does, and return a notice for each that names the file that keeps the title.
+/// Call this before [`select`]. See [`Garden::remove_shadowed_documents`].
 pub fn remove_shadowed(
     garden: &mut Garden,
     format: FilenameFormat,
@@ -136,13 +152,12 @@ pub fn remove_shadowed(
             document_title(document, format, &journal_formats).map(|title| lookup_key(&title))
         })
         .into_iter()
-        .map(|source| Notice {
-            source,
+        .map(|shadowed| Notice {
             message: format!(
-                "Page skipped: a page in {}/ or {}/ has the same title",
-                settings.note_folders.pages().display(),
-                settings.note_folders.journals().display()
+                "Page skipped: {} has the same title, and Logseq keeps that file's page",
+                shadowed.kept.display()
             ),
+            source: shadowed.path,
         })
         .collect()
 }
@@ -272,6 +287,19 @@ pub(crate) fn select_pages<'a>(
             document_title(document, format, &journal_formats).map(|title| (title, document))
         }))
     };
+    // Every file whose title is one of `titles`, for a collision error.
+    let files_titled = |titles: &[&str]| -> Vec<PathBuf> {
+        let keys: Vec<String> = titles.iter().map(|title| lookup_key(title)).collect();
+        garden
+            .documents
+            .iter()
+            .filter(|document| {
+                document_title(document, format, &journal_formats)
+                    .is_some_and(|title| keys.contains(&lookup_key(&title)))
+            })
+            .map(|document| document.relative_path.clone())
+            .collect()
+    };
     let selected_tags = tag_keys(garden, format, &journal_formats, selection.tags());
     let mut journal_dates = BTreeMap::new();
     // The date of every journal file, published or not: no reference-only journal shares one.
@@ -346,11 +374,17 @@ pub(crate) fn select_pages<'a>(
                 Some(other) if urls == PageUrls::Readable => {
                     SelectError::PageUrl(same_path(other, &title))
                 }
-                _ => SelectError::Collision { title },
+                _ => SelectError::Collision {
+                    files: files_titled(&[&title]),
+                    title,
+                },
             });
         }
-        if routes.insert(route.clone(), title.clone()).is_some() {
-            return Err(SelectError::Collision { title });
+        if let Some(previous) = routes.insert(route.clone(), title.clone()) {
+            return Err(SelectError::Collision {
+                files: files_titled(&[&title, &previous]),
+                title,
+            });
         }
         if let Some(identity) = journal {
             journal_dates.insert(route.clone(), identity.date);
@@ -386,7 +420,18 @@ pub(crate) fn select_pages<'a>(
             settings.property_key_page(key)
         })
     };
-    let mut namespaces = namespace_destinations(&routes, &keys, &withheld, &aliases, urls, &spell)?;
+    let mut namespaces = namespace_destinations(&routes, &keys, &withheld, &aliases, urls, &spell)
+        .map_err(|error| match error {
+            // The namespace page's route is a page's route: name that page's files.
+            SelectError::Collision { title, .. } => SelectError::Collision {
+                files: routes
+                    .get(&route_for(&title, urls).0)
+                    .map(|owner| files_titled(&[owner]))
+                    .unwrap_or_default(),
+                title,
+            },
+            error => error,
+        })?;
     // Names that published blocks write and that no page in the garden answers to.
     let published: Vec<&GardenDocument> = pages.iter().map(|(_, _, document)| *document).collect();
     // A namespace page keeps the spaces at the ends of its title's segments, as
@@ -646,7 +691,10 @@ fn namespace_destinations(
     for (key, title) in prefixes {
         let (route, _) = route_for(&title, urls);
         if !taken.insert(route.clone()) {
-            return Err(SelectError::Collision { title });
+            return Err(SelectError::Collision {
+                title,
+                files: Vec::new(),
+            });
         }
         destinations.insert(key, (title, route));
     }

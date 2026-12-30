@@ -512,13 +512,13 @@ fn a_change_on_disk_shows_after_the_garden_is_prepared_again() {
 #[test]
 fn leaves_out_a_title_two_files_share_and_serves_the_rest() {
     let mut fixture = Fixture::new();
-    fixture.write("notes/a/README.md", "- One readme\n");
-    fixture.write("notes/b/README.md", "- Another readme\n");
+    fixture.write("pages/One.md", "title:: Shared\n- One page\n");
+    fixture.write("pages/Two.md", "title:: Shared\n- Another page\n");
     fixture.start();
     let (location, page) = fixture.open(&fixture.garden().join("pages/Pear.md"));
     assert_eq!(location, "/Pear/");
     assert!(page.contains("A pear"));
-    fixture.wait_for_line("left out README");
+    fixture.wait_for_line("left out Shared");
 }
 
 #[test]
@@ -918,10 +918,10 @@ fn an_editor_that_closes_standard_input_ends_its_session() {
 #[test]
 fn an_editor_that_joins_after_the_garden_is_prepared_sees_what_preparing_it_said() {
     let mut fixture = Fixture::new();
-    fixture.write("notes/a/README.md", "- One readme\n");
-    fixture.write("notes/b/README.md", "- Another readme\n");
+    fixture.write("pages/One.md", "title:: Shared\n- One page\n");
+    fixture.write("pages/Two.md", "title:: Shared\n- Another page\n");
     fixture.start();
-    fixture.wait_for_line("left out README");
+    fixture.wait_for_line("left out Shared");
     let mut late = fixture
         .command()
         .arg("--graph")
@@ -946,8 +946,8 @@ fn an_editor_that_joins_after_the_garden_is_prepared_sees_what_preparing_it_said
         let left = Duration::from_secs(20).saturating_sub(started.elapsed());
         let line = receiver
             .recv_timeout(left)
-            .expect("the later editor never heard which README was left out");
-        if line.contains("left out README") {
+            .expect("the later editor never heard which title was left out");
+        if line.contains("left out Shared") {
             break;
         }
     }
