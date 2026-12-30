@@ -39,7 +39,7 @@ codekiln set this priority on 2026-12-19, after seeing how many pull requests we
 
 codekiln gives feedback on merged, released work, so a pull request keeps moving without them.
 
-- Before you push for CI, review your own diff against [Communication style](communication-style.md), with at most one adversarial subagent, and fix what the review finds. For a book pull request, also check the text against every Feedback Ledger entry and `book-style.md`, and record the ledger check, as the book section above says.
+- Before you push for CI, review your own diff against [Communication style](communication-style.md), with at most one adversarial subagent, and fix what the review finds. For a book pull request, also check the text against every Feedback Ledger entry and `book-style.md`, and record the ledger check, as the book section above says. For a change to a page of the docs garden, also check it against [Write docs pages the way codekiln edits them](docs-garden-voice.md).
 - When a review comment questions design or behavior, take the option you recommend, and record the choice and the reason in the pull request's description.
 - Merge once no review thread is open and CI passes.
 - When codekiln gives feedback on merged work, open a new issue for it that links to where codekiln wrote it.
