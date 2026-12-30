@@ -126,6 +126,8 @@ def main():
                 problems = watch(page)
                 page.goto(prefix + START, wait_until='load')
                 assert styled(page)
+                # An image can finish after the page's load event, so wait for it, within Playwright's time limit.
+                page.wait_for_function("document.querySelector('main img')?.complete")
                 assert page.evaluate("document.querySelector('main img').naturalWidth") == 1
                 assert page.evaluate('document.baseURI') == prefix
                 # The canonical link resolves through the base to the page's own folder.
