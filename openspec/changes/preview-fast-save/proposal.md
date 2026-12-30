@@ -9,7 +9,7 @@ The SDK can now render one page of a prepared site from new text in about a mill
 - After a save, the preview renders each changed page from its new text against the site it already prepared, and serves that page at once. It then prepares the garden again in the background, as it does today, so other pages that the change touches, such as the pages a new link points to, catch up.
 - The preview keeps serving the old preparation while the new one runs, so a second save during a preparation is also fast.
 - A page reloads only when its own bytes change. The reload script waits on `/_lsg/revision?route=ROUTE&seen=TAG`, which answers as soon as the page's bytes differ from the tag the page was served with, so the browser reloads within milliseconds instead of within a second, and does not reload a second time when the background preparation produces the same page.
-- `lsg preview` reads file paths from its standard input, one per line, and treats each as a changed file. Neovim's `:Lsg preview` writes each saved buffer's path there, so a save from Neovim does not wait for the polling watcher, which compares modification times once a second on macOS.
+- `lsg preview` reads file paths from its standard input, one per line, and treats each as a saved file, rendered at once. Neovim's `:Lsg preview` writes each saved buffer's path there, so a save from Neovim does not wait for the polling watcher, which compares modification times once a second on macOS.
 - When `render_text` cannot render a change alone, such as a new page title or a page that shows a query, the page waits for the background preparation, as every change does today.
 
 ## Capabilities

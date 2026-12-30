@@ -38,8 +38,37 @@ local function open(url)
   end
 end
 
+-- Tell each server whose graph holds the written file that it changed, so the page shows the
+-- change without waiting for the server's file watcher.
+---@param file string the written file's full path
+function M.saved(file)
+  local real = vim.uv.fs_realpath(file) or file
+  for root, server in pairs(M.servers) do
+    local real_root = vim.uv.fs_realpath(root) or root
+    if server.process and (vim.startswith(file, root .. "/") or vim.startswith(real, real_root .. "/")) then
+      pcall(server.process.write, server.process, file .. "\n")
+    end
+  end
+end
+
+local function watch_writes()
+  local group = vim.api.nvim_create_augroup("lsg_preview_writes", { clear = true })
+  vim.api.nvim_create_autocmd("BufWritePost", {
+    group = group,
+    desc = "Tell lsg preview that a page was written",
+    callback = function(args)
+      if next(M.servers) then
+        -- The file written, which `:w other.md` makes differ from the buffer's name.
+        M.saved(vim.fs.normalize(vim.fn.fnamemodify(args.file, ":p")))
+      end
+    end,
+  })
+end
+
 local function start(root, server)
+  watch_writes()
   local ok, process = pcall(vim.system, M.command(root), {
+    stdin = true,
     stdout = function(_, data)
       local url = data and data:match("^(%S+)")
       if url and not server.url then
