@@ -630,8 +630,40 @@ pub fn read_first_party(root: impl AsRef<Path>) -> Result<Vec<FirstParty>, Plugi
 ///
 /// As [`read_first_party`].
 pub fn parse_first_party(text: &str) -> Result<Vec<FirstParty>, PluginKeyError> {
+    let check = check_first_party(text);
+    match check.problems.into_iter().next() {
+        Some(problem) => Err(problem),
+        None => Ok(check.plugins),
+    }
+}
+
+/// What [`check_first_party`] found in `:lsg/plugins`: the plugins it can turn on and every
+/// problem, each in the words the publisher stops with.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct FirstPartyCheck {
+    /// The usable entries, in id order. Empty when the value is not a vector.
+    pub plugins: Vec<FirstParty>,
+    /// Every problem, in the order of the entries.
+    pub problems: Vec<PluginKeyError>,
+}
+
+/// Check every entry of `:lsg/plugins` in `config.edn` text, keeping the entries it can use.
+/// The language server turns these on and warns about the rest; the publisher stops on the
+/// first problem through [`parse_first_party`].
+///
+/// ```
+/// use logseq_gardener_sdk::first_party::FirstParty;
+/// use logseq_gardener_sdk::garden_settings::check_first_party;
+///
+/// let check = check_first_party(r#"{:lsg/plugins [:page-maturity :podcast-epsiode "x"]}"#);
+/// assert_eq!(check.plugins, [FirstParty::PageMaturity]);
+/// assert_eq!(check.problems.len(), 2);
+/// ```
+#[must_use]
+pub fn check_first_party(text: &str) -> FirstPartyCheck {
+    let mut check = FirstPartyCheck::default();
     let Ok(pairs) = garden_config::top_level(text) else {
-        return Ok(Vec::new());
+        return check;
     };
     let Some(value) = pairs
         .into_iter()
@@ -640,7 +672,7 @@ pub fn parse_first_party(text: &str) -> Result<Vec<FirstParty>, PluginKeyError> 
         })
         .next_back()
     else {
-        return Ok(Vec::new());
+        return check;
     };
     let fail = |problem: String| PluginKeyError {
         problem: format!(
@@ -654,40 +686,43 @@ pub fn parse_first_party(text: &str) -> Result<Vec<FirstParty>, PluginKeyError> 
         vector: true,
     } = value
     else {
-        return Err(fail(format!(
+        check.problems.push(fail(format!(
             "must be a vector of keywords, such as [:{}], not {}",
             FirstParty::ALL[0].id(),
             describe(&value)
         )));
+        return check;
     };
-    let mut plugins = Vec::new();
     for item in items {
         let name = match &item {
             Form::Atom(atom) if atom.len() > 1 && atom.starts_with(':') => &atom[1..],
             other => {
-                return Err(fail(format!(
+                check.problems.push(fail(format!(
                     "entry {} must be a keyword, such as :{}",
                     describe(other),
                     FirstParty::ALL[0].id()
                 )));
+                continue;
             }
         };
         let Some(plugin) = FirstParty::from_id(name) else {
-            return Err(PluginKeyError {
+            check.problems.push(PluginKeyError {
                 problem: format!(
                     "names :{name}, which lsg {} does not ship. It ships {}.",
                     crate::VERSION,
                     shipped_names()
                 ),
             });
+            continue;
         };
-        if plugins.contains(&plugin) {
-            return Err(fail(format!("names :{name} twice")));
+        if check.plugins.contains(&plugin) {
+            check.problems.push(fail(format!("names :{name} twice")));
+            continue;
         }
-        plugins.push(plugin);
+        check.plugins.push(plugin);
     }
-    plugins.sort();
-    Ok(plugins)
+    check.plugins.sort();
+    check
 }
 
 /// The `:lsg/install` key, which makes the published site installable as an app.
@@ -1279,6 +1314,36 @@ mod tests {
         ] {
             assert_eq!(parse_first_party(text), Ok(Vec::new()), "{text}");
         }
+    }
+
+    #[test]
+    fn plugin_check_keeps_usable_entries_and_collects_every_problem() {
+        let check = check_first_party(
+            r#"{:lsg/plugins [:sequence-header :podcast-epsiode "page-maturity" :page-maturity :sequence-header]}"#,
+        );
+        assert_eq!(
+            check.plugins,
+            [FirstParty::PageMaturity, FirstParty::SequenceHeader]
+        );
+        let problems: Vec<String> = check.problems.iter().map(ToString::to_string).collect();
+        assert_eq!(problems.len(), 3, "{problems:?}");
+        assert!(problems[0].contains("names :podcast-epsiode, which lsg"));
+        assert!(problems[1].contains("entry \"page-maturity\" must be a keyword"));
+        assert!(problems[2].contains("names :sequence-header twice"));
+        let not_vector = check_first_party("{:lsg/plugins :page-maturity}");
+        assert!(not_vector.plugins.is_empty());
+        assert_eq!(not_vector.problems.len(), 1);
+        assert_eq!(
+            check_first_party("{:favorites []}"),
+            FirstPartyCheck::default()
+        );
+        // The publisher stops on the first problem, with the same text.
+        assert_eq!(
+            parse_first_party(r#"{:lsg/plugins [:podcast-epsiode "x"]}"#)
+                .unwrap_err()
+                .to_string(),
+            problems[0]
+        );
     }
 
     #[test]

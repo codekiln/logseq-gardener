@@ -67,7 +67,7 @@ use serde_json::{Value, json};
 use crate::clock;
 use crate::dispatch::{Answer, failed, invalid};
 use crate::features::definition::location;
-use crate::features::{cards, completion, live, queries};
+use crate::features::{cards, completion, live, plugins, queries};
 use crate::server::Server;
 
 pub(crate) const WRITE_BLOCK_ID: &str = "lsg.writeBlockId";
@@ -144,7 +144,10 @@ pub(crate) fn options() -> ExecuteCommandOptions {
             cards::SCORE_CARD.to_owned(),
             cards::RESET_CARD.to_owned(),
             cards::WRITE_REVIEW_SUMMARY.to_owned(),
-        ],
+        ]
+        .into_iter()
+        .chain(plugins::command_names())
+        .collect(),
         ..ExecuteCommandOptions::default()
     }
 }
@@ -221,7 +224,8 @@ pub(crate) fn execute_command(
         cards::WRITE_REVIEW_SUMMARY => {
             cards::write_review_summary_command(server, params.arguments)
         }
-        command => Err(invalid(format!("lsg lsp has no command {command}"))),
+        command => plugins::command(server, command, &params.arguments)
+            .unwrap_or_else(|| Err(invalid(format!("lsg lsp has no command {command}")))),
     }
 }
 

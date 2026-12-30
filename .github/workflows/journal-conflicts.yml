@@ -5,9 +5,17 @@ name: Journal conflicts
 # applies it. This workflow merges main into each of those pull requests with Git and pushes the
 # result, so the pull request can merge without its author bringing it up to date:
 # https://github.com/codekiln/logseq-gardener/issues/1335
+#
+# A push to a pull request cancels its running checks, so the task skips a pull request while
+# its checks run, and this workflow runs again when a pull request's checks finish:
+# https://github.com/codekiln/logseq-gardener/issues/1944
 on:
   push:
     branches: [main]
+  # Keep this list the same as cancelling_workflows in .mise/tasks/pr/update-conflicting-branches.
+  workflow_run:
+    workflows: [CI, Docs site, Book rehearsal, Pull request text]
+    types: [completed]
   workflow_dispatch:
 
 permissions:
@@ -21,7 +29,10 @@ jobs:
   merge-main:
     # Runs only when the RELEASE_ENABLED repository variable is true, as Prepare release does,
     # because both workflows push with the release GitHub App.
-    if: vars.RELEASE_ENABLED == 'true'
+    # A finished run on main or in a merge group changes no pull request's checks.
+    if: >-
+      vars.RELEASE_ENABLED == 'true' &&
+      (github.event_name != 'workflow_run' || github.event.workflow_run.event == 'pull_request')
     runs-on: ubuntu-latest
     env:
       MISE_AUTO_INSTALL: "false"

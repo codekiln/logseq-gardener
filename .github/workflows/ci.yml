@@ -37,6 +37,47 @@ jobs:
           key: lazyvim-check-${{ hashFiles('.mise/tasks/nvim/lazyvim-check') }}
       - run: mise run ci
 
+  # Runs the check-page-names action as a garden's CI calls it: on this pull request, from a
+  # shallow checkout, and on a fixture garden whose newest commit adds a well-named page or a
+  # badly named one.
+  page-names:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/check-page-names
+      - id: fixture
+        run: |
+          set -euo pipefail
+          for kind in good bad; do
+            repo=".try/page-names/$kind"
+            mkdir -p "$repo"
+            cp -R tests/fixtures/check-page-names/garden/. "$repo"
+            git -C "$repo" init -q -b main
+            git -C "$repo" -c user.name=ci -c user.email=ci@example.com add -A
+            git -C "$repo" -c user.name=ci -c user.email=ci@example.com commit -q -m start
+            echo "${kind}_base=$(git -C "$repo" rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          done
+          echo '- new' > ".try/page-names/good/pages/Garden___Weekly-Review.md"
+          echo '- new' > ".try/page-names/bad/pages/Garden___Weekly Review.md"
+          for kind in good bad; do
+            git -C ".try/page-names/$kind" -c user.name=ci -c user.email=ci@example.com add -A
+            git -C ".try/page-names/$kind" -c user.name=ci -c user.email=ci@example.com commit -q -m add
+          done
+      - uses: ./.github/actions/check-page-names
+        with:
+          base: ${{ steps.fixture.outputs.good_base }}
+          working-directory: .try/page-names/good
+      - id: bad
+        continue-on-error: true
+        uses: ./.github/actions/check-page-names
+        with:
+          base: ${{ steps.fixture.outputs.bad_base }}
+          working-directory: .try/page-names/bad
+      - if: steps.bad.outcome != 'failure'
+        run: |
+          echo "::error::check-page-names passed a fixture that adds 'Garden___Weekly Review.md'"
+          exit 1
+
   # The benchmark jobs below run only when .mise/tasks/pr/needs-benchmarks prints true for the pull
   # request's changed paths. They skip pushes to main, which would repeat the pull request's
   # measurements, and release-plz pull requests, which change only versions and the changelog.

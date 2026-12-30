@@ -263,6 +263,23 @@ impl IndexedDocument {
         &self.document.source
     }
 
+    /// The `key:: value` lines of the page's own properties: the properties block that opens
+    /// the page, which [`crate::query::leading_properties`] reads for the site. A property of
+    /// a later block is not the page's.
+    pub fn page_property_lines(&self) -> impl Iterator<Item = &PropertyLine> {
+        let span = match self.document.parsed.blocks.first() {
+            Some(crate::ast::Block::Properties {
+                span: Some(span), ..
+            }) => Some(*span),
+            _ => None,
+        };
+        self.properties.iter().filter(move |line| {
+            span.is_some_and(|span| {
+                span.0 <= line.key_range.start && line.value_range.end <= span.1
+            })
+        })
+    }
+
     /// The whole parse of the source, inline content included, which
     /// [`IndexedDocument::document`] leaves out. It parses the source again.
     pub fn parse(&self) -> crate::ast::Projection {
