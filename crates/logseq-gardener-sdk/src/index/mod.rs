@@ -54,6 +54,7 @@ mod hover;
 mod image_sizes;
 mod journal_files;
 mod journal_queries;
+mod linked_references;
 mod lines;
 mod logbook;
 mod namespace_files;
@@ -157,6 +158,7 @@ pub use outline::{BlockTree, PageMatch, TreeBlock, block_tree};
 pub use page_graph::{LinkedPage, PageGraph, PageGraphIndex};
 pub use pdf_highlights::{PdfHighlightLink, PdfLocation};
 pub use planning_dates::{PLANNING_DAYS, PlannedBlock};
+pub use linked_references::{LinkedReferenceBlock, LinkedReferences};
 pub use priorities::{Priority, PriorityRefusal, PriorityStep, PrioritySteps};
 pub use problems::{Problem, ProblemKind, RelatedLocation, Severity};
 pub use queries::{
