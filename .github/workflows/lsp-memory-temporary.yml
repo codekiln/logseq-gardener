@@ -30,8 +30,8 @@ jobs:
       - name: Measure, alternating builds
         run: |
           set -euo pipefail
-          for run in 1 2; do
-            for name in origin-main a03f5635 HEAD; do
+          for run in 1 2 3; do
+            for name in HEAD a03f5635 origin-main; do
               echo "=== $name run $run"
               python3 scripts/lsp/perf.py --lsg "$PWD/target-$name" --loads 1 --samples 100 --repeats 10 --query-page pages/Omarchy___Hypothesis.md .try/garden
             done
