@@ -126,6 +126,8 @@ def main():
                 problems = watch(page)
                 page.goto(prefix + START, wait_until='load')
                 assert styled(page)
+                # The image loads lazily, so the page's load event can come before it; wait for the image.
+                page.wait_for_function("() => document.querySelector('main img')?.complete", timeout=10000)
                 assert page.evaluate("document.querySelector('main img').naturalWidth") == 1
                 assert page.evaluate('document.baseURI') == prefix
                 # The canonical link resolves through the base to the page's own folder.
