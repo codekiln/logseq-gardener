@@ -33,8 +33,8 @@ see-also:: [[lsg/Ref/Parity-Tasks]], [[lsg/Ref/Logseq-Compatibility/Comparison-H
 		  mise run parity:logseq-export --garden ~/notes -- --include Notes --journals
 		  ```
 		- To compare logseq-encode-garden, pass `--full`. The task runs in a systemd scope of its own with 8 GB of memory, which `--memory` changes, so a large garden doesn't run out of memory.
+		- **If the task stops because Logseq's export ran out of memory**, run it again with `--full`. If a `--full` run runs out too, raise its limit with `--memory`, such as `--memory 12G`. [[lsg/Ref/Parity-Tasks]] explains the memory limits.
 		- [[lsg/Ref/Parity-Tasks]] describes how Logseq's export is built and what the comparison leaves out.
 	- ## Troubleshooting
 		- If a page you need is missing from the screenshots, add its title to `.mise/tasks/parity/fixtures.txt`; [[lsg/Ref/Parity-Tasks]] explains the fixture list.
-		- If `parity:logseq-export` or `parity:pages` stops because Logseq's export ran out of memory, pass `--full`, or raise the limit of a `--full` run with `--memory`, such as `--memory 12G`. [[lsg/Ref/Parity-Tasks]] explains the memory limits.
 		- If `parity:logseq-export` stops because the `--static-dir` folder has another digest, that folder holds another build than the Logseq 0.10.15 release. Leave out `--static-dir`, and the task uses Logseq.app or the release.
