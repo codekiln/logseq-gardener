@@ -772,6 +772,11 @@ impl GardenIndex {
     /// Read one path again after its file was created, changed or deleted. A path with an
     /// open buffer keeps the buffer's text. A failed read leaves the document as it was.
     pub fn refresh_file(&mut self, path: &Path) -> Result<(), IndexError> {
+        // Saving a buffer's new file for the first time, or deleting an open buffer's file,
+        // changes the files Logseq's first load reads.
+        if self.buffers.contains(path) {
+            self.first_load_saw(path);
+        }
         if self.buffers.contains(path) || !self.holds(path) {
             return Ok(());
         }
@@ -840,8 +845,10 @@ impl GardenIndex {
             .map(|text| self.insert(path, text))
             .map(|document| (identity(document), written(document)));
         let (after, written_after) = inserted.unzip();
-        // A file that joins or leaves the garden moves the batches of the files after it.
-        if before.is_some() != after.is_some() {
+        // A file that joins or leaves the garden moves the batches of the files after it. An
+        // editor buffer with no file changes no batch, so a new page's first keystroke lists
+        // no files.
+        if before.is_some() != after.is_some() && !self.buffers.contains(path) {
             self.first_load.clear();
         }
         if before != after {

@@ -29,5 +29,5 @@ The publisher SHALL derive namespace navigation only from slash-separated prefix
 - **THEN** the generated destination is titled `Tree`, and with readable URLs its folder is `Tree/`
 
 #### Scenario: A block's link wins over its file's title
-- **WHEN** `pages/tmux___Session___Picker.md`, which Logseq reads first in the batch, writes `[[tmux/session/Window]]` and `pages/tmux___session___Window.md` exists
+- **WHEN** `pages/tmux___Session___Window.md` exists and `pages/tmux___Session___picker.md`, which Logseq reads last in the batch, writes `[[tmux/session/Window]]`
 - **THEN** the generated destination for the prefix is titled `tmux/session`

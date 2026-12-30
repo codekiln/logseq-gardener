@@ -4,7 +4,7 @@
 
 When files refer to a page that no file holds in several spellings, the SDK SHALL choose the file that spells it as the Logseq 0.10.15 app does when it first loads the garden. The app reads the files in Logseq's read order, parses each one against the database as it stood before the current batch, and saves the batch after every 100th file and after each whiteboard ([`parse-files-and-create-default-files-inner!`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/repo.cljs#L174-L246)). [`page-name->map`](https://github.com/logseq/logseq/blob/0.10.15/deps/graph-parser/src/logseq/graph_parser/block.cljs#L297-L306) keeps the spelling of a page an earlier batch saved, and within a batch the last file saved wins. So of the files that refer to the page, the one in the earliest batch SHALL spell it, and within that batch the one read last.
 
-The batches SHALL count every file the app reads: each file beneath the garden whose extension is `md`, `markdown`, `org`, `edn` or `css`, leaving out names that start with `.`, symlinks, `logseq/bak`, `logseq/.recycle`, `logseq/version-files`, `node_modules` folders below the root, and paths an entry of `:hidden` hides ([`get-files`](https://github.com/logseq/logseq/blob/0.10.15/deps/common/src/logseq/common/graph.cljs) and `remove-hidden-files`). `logseq/config.edn`, a whiteboard, an Org file and a file of only whitespace each take a place. Logseq's read order SHALL put the journals first, newest first, then the files whose path holds `contents.`, `.edn` or `custom.css`, then the other files by path ([`filter-files`](https://github.com/logseq/logseq/blob/0.10.15/deps/graph-parser/src/logseq/graph_parser.cljs#L133-L148)). The index SHALL list the files again when a file it holds is created or deleted.
+The batches SHALL count every file the app reads: each file beneath the garden whose extension is `md`, `markdown`, `org`, `edn` or `css`, leaving out names that start with `.`, symlinks, `logseq/bak`, `logseq/.recycle`, `logseq/version-files`, any path that starts with `node_modules` or holds `node_modules/` or `./`, and paths an entry of `:hidden` hides ([`get-files`](https://github.com/logseq/logseq/blob/0.10.15/deps/common/src/logseq/common/graph.cljs), [`remove-ignore-files`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/web/nfs.cljs#L25-L42) and `remove-hidden-files`). The app compares paths in Unicode normalization form C. `logseq/config.edn`, a whiteboard, an Org file and a file of only whitespace each take a place. Logseq's read order SHALL put the journals first, newest first, then the files whose path holds `contents.`, `.edn` or `custom.css`, then the other files by path ([`filter-files`](https://github.com/logseq/logseq/blob/0.10.15/deps/graph-parser/src/logseq/graph_parser.cljs#L133-L148)). The index SHALL list the files again when a file it holds is created or deleted.
 
 This was checked in the Logseq 0.10.15 app with `mise run parity:menu` on a garden of `logseq/config.edn` and 150 pages, where each page `f<n>` writes `[[Pair <n>]]` and `[[pair <n-1>]]`: the `[[` menu showed `pair <n>` for every pair but `Pair 098`, whose two files fall in different batches.
 
@@ -24,6 +24,11 @@ The page cases: a page that only links, tags or page-valued property values name
 
 - **WHEN** in that garden a file `pages/e.md` is created, which Logseq reads before the pages `f`
 - **THEN** completion offers `Pair 097` and `pair 098`, and after the file is deleted, `pair 097` and `Pair 098` again
+
+#### Scenario: A folder the app ignores takes no place
+
+- **WHEN** the garden of the previous scenario also holds `node_modules/readme.md` and `pages/Mr./notes.md`
+- **THEN** completion still offers `Pair 098`, since neither file takes a place in a batch
 
 #### Scenario: A whiteboard ends a batch
 

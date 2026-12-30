@@ -6,7 +6,7 @@ The Logseq 0.10.15 app spells a page that no file holds by how it first loads th
 
 - `lsg` lists the files the Logseq app reads on its first load and gives each its batch. Of the files that refer to a page without a file, the one in the earliest batch spells it, and within that batch the last one read.
 - The language server's index, completion, the `{{namespace}}` hover, advanced queries, the publisher's reference-only pages and its generated namespace pages use that rule.
-- `mise run parity:pages` and `mise run parity:export` build Logseq's export from the database the app makes on its first load, so they measure what the app shows.
+- `mise run parity:pages` and `mise run parity:logseq-export` build Logseq's export from the database the app makes on its first load, so they measure what the app shows.
 - Logseq's read order puts files whose path holds `.edn` or `custom.css` with the built-in files, as `filter-files` does.
 
 ## Capabilities
@@ -20,6 +20,8 @@ None.
 - `garden-index`: pages that only references create, and namespace parents of titles, take the spelling of the app's first load.
 - `reference-only-pages`: a reference-only page takes the spelling of the app's first load.
 - `published-namespace-hierarchy`: a generated namespace page takes the spelling of the app's first load.
+- `markdown-page-titles` and `markdown-garden-loading`: Logseq's read order puts paths holding `.edn` or `custom.css` with the built-in files.
+- `parity-comparison-harness`: Logseq's export is built from the app's first load.
 
 ## Impact
 

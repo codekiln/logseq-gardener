@@ -209,6 +209,21 @@ impl GardenIndex {
             .clone()
     }
 
+    /// Forget the garden's first load when the file at `path` now exists and the load left it
+    /// out, or the load read it and it is gone.
+    pub(super) fn first_load_saw(&self, path: &Path) {
+        let mut cached = self
+            .first_load
+            .0
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner());
+        if let Some(load) = cached.as_ref()
+            && load.reads(&order_key(path)) != self.root.join(path).is_file()
+        {
+            *cached = None;
+        }
+    }
+
     /// The spelling Logseq gives the page name `key`, without the slashes Logseq drops from
     /// its ends, leaving out what the documents `without` write. As in the Logseq app's first
     /// load of the garden, of the documents that refer to the page, the one in the earliest

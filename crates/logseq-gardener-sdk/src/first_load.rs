@@ -18,6 +18,7 @@
 //! whitespace each take a place ([`get-files`](https://github.com/logseq/logseq/blob/0.10.15/deps/common/src/logseq/common/graph.cljs)
 //! and `remove-hidden-files` in `src/main/frontend/handler/repo.cljs`).
 
+use std::borrow::Cow;
 use std::cmp::Ordering;
 use std::collections::HashMap;
 use std::fs;
@@ -25,6 +26,7 @@ use std::path::Path;
 
 use crate::block_ids::read_order;
 use crate::garden::{GardenDocument, hidden_path};
+use unicode_normalization::UnicodeNormalization;
 
 /// The number of files the app parses before it saves them.
 const BATCH: usize = 100;
@@ -69,7 +71,10 @@ impl FirstLoad {
     /// The first load of a garden whose files are `paths`, each a path from the garden root
     /// with `/` separators.
     pub fn from_paths(paths: impl IntoIterator<Item = String>) -> Self {
-        let mut files: Vec<String> = paths.into_iter().collect();
+        let mut files: Vec<String> = paths
+            .into_iter()
+            .map(|path| nfc(&path).into_owned())
+            .collect();
         files.sort_by(|a, b| read_order(a, b).then_with(|| a.cmp(b)));
         files.dedup();
         let mut batches = Vec::with_capacity(files.len());
@@ -93,6 +98,7 @@ impl FirstLoad {
     }
 
     fn slot(&self, path: &str) -> Slot {
+        let path = &*nfc(path);
         if let Some(&place) = self.places.get(path) {
             return Slot {
                 batch: self.batches[place],
@@ -117,6 +123,12 @@ impl FirstLoad {
             batch,
             place: place * 2,
         }
+    }
+
+    /// Whether the app reads a file at `path`, a path from the garden root with `/`
+    /// separators.
+    pub fn reads(&self, path: &str) -> bool {
+        self.places.contains_key(&*nfc(path))
     }
 
     /// Whether the file at `a` spells a page that both files refer to (`Less`), or the file
@@ -154,14 +166,37 @@ fn whiteboard(path: &str) -> bool {
     path.contains("whiteboards/") && path.ends_with(".edn")
 }
 
-/// Logseq's `ignored-path?` for a path from the garden root.
+/// A path as Logseq reads it from the file system: in Unicode normalization form C
+/// (`path-normalize` in `deps/graph-parser/src/logseq/graph_parser/util.cljs`).
+fn nfc(path: &str) -> Cow<'_, str> {
+    if path.is_ascii() {
+        Cow::Borrowed(path)
+    } else {
+        Cow::Owned(path.nfc().collect())
+    }
+}
+
+/// Whether the app leaves out the file or folder at `path`, a path from the garden root, by
+/// `ignored-path?` in `deps/common/src/logseq/common/graph.cljs` or by the one in
+/// `src/main/frontend/util/fs.cljs`, which `remove-ignore-files` in
+/// `src/main/frontend/handler/web/nfs.cljs` applies when the app opens or re-indexes a
+/// garden. A folder's path ends with `/`.
 fn ignored(path: &str) -> bool {
-    ["logseq/.recycle", "logseq/bak", "logseq/version-files"]
+    const NAMES: [&str; 6] = [
+        ".",
+        ".recycle",
+        "node_modules",
+        "logseq/bak",
+        "logseq/version-files",
+        "logseq/graphs-txid.edn",
+    ];
+    NAMES
         .iter()
-        .any(|prefix| path.starts_with(prefix))
-        || path == "logseq/graphs-txid.edn"
-        || path == "logseq/pages-metadata.edn"
-        || path.contains("/node_modules/")
+        .any(|name| path.starts_with(name) || path.contains(&format!("{name}/")))
+        || ["logseq/.recycle", "logseq/pages-metadata.edn"]
+            .iter()
+            .any(|prefix| path.starts_with(prefix))
+        || path.contains(".git/")
 }
 
 /// Logseq's `readdir`: every file beneath the folder, leaving out each name that starts
@@ -187,7 +222,9 @@ fn list(folder: &Path, relative: &str, files: &mut Vec<String>) {
             format!("{relative}/{name}")
         };
         if kind.is_dir() {
-            list(&entry.path(), &child, files);
+            if !ignored(&format!("{child}/")) {
+                list(&entry.path(), &child, files);
+            }
         } else if !kind.is_symlink()
             && name
                 .rsplit_once('.')
@@ -281,6 +318,8 @@ mod tests {
             "pages/notes.txt",
             "archive/old.md",
             "drafts/node_modules/x.md",
+            "node_modules/y.md",
+            "pages/Mr./z.md",
         ] {
             let path = root.join(path);
             fs::create_dir_all(path.parent().unwrap()).unwrap();

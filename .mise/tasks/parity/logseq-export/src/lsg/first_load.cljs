@@ -13,6 +13,7 @@
   (:require ["fs" :as fs]
             ["path" :as node-path]
             [clojure.edn :as edn]
+            [clojure.string :as string]
             [datascript.core :as d]
             [logseq.common.config :as common-config]
             [logseq.common.graph :as common-graph]
@@ -28,15 +29,31 @@
       (-> file fs/readFileSync str edn/read-string)
       {})))
 
+(defn- app-ignored?
+  "The paths `remove-ignore-files` in `src/main/frontend/handler/web/nfs.cljs` drops when the
+  app opens or re-indexes a graph, by `ignored-path?` in `src/main/frontend/util/fs.cljs`.
+  That namespace needs the app, so its rules are repeated here for a relative path."
+  [path]
+  (let [names ["." ".recycle" "node_modules" "logseq/bak" "logseq/version-files"
+               "logseq/graphs-txid.edn"]]
+    (or (string/includes? path ".git/")
+        (some #(string/starts-with? path %) names)
+        (some #(string/includes? path (str % "/")) names))))
+
 (defn- graph-files
-  "The files the app reads, in the order it reads them, as `logseq.graph-parser.cli` lists
-  them: absolute paths, so the export finds assets as it does there."
+  "The files the app reads, in the order it reads them. The app orders relative paths in
+  Unicode normalization form C; each file keeps its absolute path, as
+  `logseq.graph-parser.cli` gives it, so the export finds assets as it does there."
   [dir config]
   (->> (common-graph/get-files dir)
-       (map #(hash-map :file/path % ::relative (node-path/relative dir %)))
-       (#(common-config/remove-hidden-files % config ::relative))
+       (map #(hash-map :file/path (.normalize (node-path/relative dir %) "NFC") ::absolute %))
+       (remove #(app-ignored? (:file/path %)))
+       (#(common-config/remove-hidden-files % config :file/path))
        graph-parser/filter-files
-       (mapv #(assoc % :file/content (str (fs/readFileSync (:file/path %)))))))
+       (mapv (fn [{::keys [absolute] :as file}]
+               {:file/path absolute
+                ::relative (:file/path file)
+                :file/content (str (fs/readFileSync absolute))}))))
 
 (defn- file-page-name
   "The page the parsed file holds, as the app finds it to skip a second file with the same
@@ -57,8 +74,8 @@
     (loop [files (map-indexed vector files)
            tx []
            page-names #{}]
-      (if-let [[index {:file/keys [path content]}] (first files)]
-        (let [whiteboard? (gp-config/whiteboard? path)
+      (if-let [[index {:file/keys [path content] ::keys [relative]}] (first files)]
+        (let [whiteboard? (gp-config/whiteboard? relative)
               options {:extract-options (assoc extract-options :block-pattern
                                                (gp-config/get-block-pattern (gp-util/get-format path)))
                        :skip-db-transact? (not whiteboard?)
