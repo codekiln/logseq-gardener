@@ -179,6 +179,12 @@ is the local leader.
 	Open this page in a browser, rendered as `lsg publish` renders it; see
 	https://codekiln.github.io/logseq-gardener/lsg/How-To/Preview-a-Page-in-a-Browser/.
 
+                                                                   *:Lsg-live*
+:Lsg live
+	Open this page in the live view, which redraws it as you type and
+	sends a block you edit there back to the buffer; see
+	https://codekiln.github.io/logseq-gardener/lsg/How-To/See-a-Page-Live-in-a-Browser/.
+
                                                                    *:Lsg-zoom*
 :Lsg zoom [in,out]
 	Show only the block under the cursor and its children, or step back
@@ -737,6 +743,15 @@ https://codekiln.github.io/logseq-gardener/lsg/Keymap/
 	Logseq's Unlinked References does. `:Lsg unlinked` does the same.
 	Remember it: unlinked.
 	Name in |lsg-option-keys|: `unlinked`.
+
+                                                      *lsg-\V* *lsg-keys.live*
+\V
+	Opens the page you're on in the live view: a browser page that redraws
+	as you type in Neovim, and sends a block you edit in the browser back
+	to the buffer. `:Lsg live` does the same.
+	Remember it: live View, the capital of `\v`, which views the saved
+	file.
+	Name in |lsg-option-keys|: `live`.
 
                                                    *lsg-\v* *lsg-keys.preview*
 \v

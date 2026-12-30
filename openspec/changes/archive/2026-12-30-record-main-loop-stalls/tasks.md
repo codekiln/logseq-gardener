@@ -8,4 +8,4 @@
 
 - [x] 2.1 Add `tests/nvim/stall.lua` to `mise run lsp:nvim-check`: a 1.3 s busy loop in insert mode records one stall with mode `i`, a 300 ms pause records none, normal mode records none, and the health check lists the stall
 - [x] 2.2 Mention the stall log in the user guide where `:checkhealth lsg` is described, and add a journal entry
-- [ ] 2.3 Comment on Issue #1638 with what was tried and how to read the log next time
+- [x] 2.3 Comment on Issue #1638 with what was tried and how to read the log next time

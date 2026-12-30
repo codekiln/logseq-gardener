@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.240](https://github.com/codekiln/logseq-gardener/compare/v0.0.239...v0.0.240) - 2026-12-30
+
+- Added `<localleader>V` and `:Lsg live` to open a live web view of the current page that redraws as you type in Neovim and sends edits from the browser back to the buffer (#1925)
+
 ## [0.0.239](https://github.com/codekiln/logseq-gardener/compare/v0.0.238...v0.0.239) - 2026-12-30
 
 - Added a log of each time Neovim stops for a second or more while you type in a Logseq page, listed by `:checkhealth lsg`, so a freeze leaves evidence (#1928)
