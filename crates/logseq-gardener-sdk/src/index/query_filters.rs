@@ -403,14 +403,15 @@ impl GardenIndex {
     /// `get-all-namespace-parents` lists every page that is the namespace of another, each
     /// written `[[parent]]` and spelled as its page is when one has that name.
     fn namespace_candidates(&self, typed: &str) -> Vec<Candidate> {
-        let names = self.page_names();
+        let cached = self.page_names();
+        let added = self.buffer_names(&cached, &BTreeSet::new());
+        let names: Vec<&super::completion::Name> = added.with(&cached).collect();
         let spelled: BTreeMap<&str, &str> = names
-            .names
             .iter()
             .map(|name| (name.lower.as_str(), name.name.as_str()))
             .collect();
         let mut parents: BTreeMap<String, String> = BTreeMap::new();
-        for name in &names.names {
+        for name in &names {
             for (at, _) in name.name.match_indices('/') {
                 let parent = &name.name[..at];
                 let lower = parent.to_lowercase();

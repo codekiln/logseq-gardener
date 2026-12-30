@@ -18,10 +18,12 @@ end
 
 -- The running `lsg lsp` client for the garden at `root`, started when none runs. The client
 -- attaches to no buffer, and Neovim reuses it when the garden's first page opens, because its name
--- and root match the ones `vim.lsp.enable` gives that page.
+-- and root match the ones `vim.lsp.enable` gives that page: both resolve symbolic links, so a root
+-- given through a link finds the running client instead of starting a second one (issue #1937).
 ---@param root string
 ---@return vim.lsp.Client?
 function M.client(root)
+  root = vim.uv.fs_realpath(root) or root
   for _, client in ipairs(vim.lsp.get_clients({ name = server.name })) do
     if client.root_dir == root then
       return client
