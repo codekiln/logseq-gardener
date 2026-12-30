@@ -43,6 +43,6 @@ An alias name that is no page's title is a page without a file, so it now ranks 
 
 ## Risks / Trade-offs
 
-- [Namespace selection compares letter case exactly, so a page whose title a lower-case reference respells can leave `--include Root`] → Logseq's own namespace tree ignores case. A follow-up issue proposes matching namespace roots by lookup key; `--include-all` is unaffected.
-- [The app leaves out a later file whose page title an earlier file already has, references and all] → `lsg` keeps both pages; the follow-up for duplicate titles covers it.
+- [Namespace selection treats `Live` and `live` as different roots, so a page whose title a lower-case reference respells can leave `--include Root`] → Logseq's own namespace tree ignores case. [Issue #2080 · Namespace selection drops a page whose title Logseq spells in lower case](https://github.com/codekiln/logseq-gardener/issues/2080) proposes matching namespace roots by lookup key; `--include-all` is unaffected.
+- [The app leaves out a later file whose page title an earlier file already has, references and all] → `lsg` keeps both pages; [Issue #2081 · lsg publish titles some namespace and reference-only pages differently from the Logseq app](https://github.com/codekiln/logseq-gardener/issues/2081) checks whether this explains the titles still left.
 - [Each file that writes a respellable title is parsed for its references once more] → the pass reads a file at most once and only for titles some file writes in another spelling.
