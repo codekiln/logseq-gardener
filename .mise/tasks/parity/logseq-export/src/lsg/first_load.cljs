@@ -41,9 +41,11 @@
         (some #(string/includes? path (str % "/")) names))))
 
 (defn- graph-files
-  "The files the app reads, in the order it reads them. The app orders relative paths in
-  Unicode normalization form C; each file keeps its absolute path, as
-  `logseq.graph-parser.cli` gives it, so the export finds assets as it does there."
+  "The files the app reads, in the order it reads them, each with its path relative to the
+  garden in Unicode normalization form C, as the app keeps it. The parser checks that path:
+  `get-page-name` in `logseq.graph-parser.extract` titles a file whose path starts with
+  `pages/contents.` as `Contents`, and an absolute path never starts so. The export finds
+  assets from the garden folder, not from these paths."
   [dir config]
   (->> (common-graph/get-files dir)
        (map #(hash-map :file/path (.normalize (node-path/relative dir %) "NFC") ::absolute %))
@@ -51,8 +53,7 @@
        (#(common-config/remove-hidden-files % config :file/path))
        graph-parser/filter-files
        (mapv (fn [{::keys [absolute] :as file}]
-               {:file/path absolute
-                ::relative (:file/path file)
+               {:file/path (:file/path file)
                 :file/content (str (fs/readFileSync absolute))}))))
 
 (defn- file-page-name
@@ -74,8 +75,8 @@
     (loop [files (map-indexed vector files)
            tx []
            page-names #{}]
-      (if-let [[index {:file/keys [path content] ::keys [relative]}] (first files)]
-        (let [whiteboard? (gp-config/whiteboard? relative)
+      (if-let [[index {:file/keys [path content]}] (first files)]
+        (let [whiteboard? (gp-config/whiteboard? path)
               options {:extract-options (assoc extract-options :block-pattern
                                                (gp-config/get-block-pattern (gp-util/get-format path)))
                        :skip-db-transact? (not whiteboard?)
