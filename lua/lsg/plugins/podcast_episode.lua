@@ -97,8 +97,8 @@ function M.send(command, done)
   attempt()
 end
 
--- A title cut at a space to at most 48 characters, ending in `…`, as the site's player trail
--- shows a chapter.
+-- A title cut at a space to at most 48 characters, ending in `…`, as the site's entry cuts a
+-- chapter for its player trail, so a notification stays on one line.
 ---@param text string
 ---@return string
 function M.short(text)

@@ -4,8 +4,9 @@
 //! A mount's files are not on disk; a tool such as DVC leaves a pointer file beside each one.
 //! The garden's site build replaces a mount's folder with its `public` URL, and `lsg` reads
 //! the same file to find a recording that is not on disk. Only each mount's `path` and
-//! `public` are read; other keys, such as `bucket` and `dvc`, are ignored. The schema is
-//! described on [Asset/Mount](https://github.com/codekiln/logseq-encode-garden/blob/main/pages/Asset___Mount.md).
+//! `public` are read; other keys, such as `bucket` and `dvc`, are ignored.
+//! [Asset/Mount](https://github.com/codekiln/logseq-encode-garden/blob/main/pages/Asset___Mount.md)
+//! describes the schema.
 //!
 //! ```
 //! use std::path::Path;

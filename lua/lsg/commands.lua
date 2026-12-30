@@ -1354,7 +1354,7 @@ M.subcommands = {
       elseif args[1] == "stop" then
         episode.stop()
       else
-        vim.notify("Lsg episode: give pause, stop or nothing", vim.log.levels.WARN)
+        vim.notify("Lsg episode takes pause, stop or no argument", vim.log.levels.WARN)
       end
     end,
     complete = function()

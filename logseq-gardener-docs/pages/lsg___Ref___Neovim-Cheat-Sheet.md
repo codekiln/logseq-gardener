@@ -168,7 +168,7 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Tutorial/Neovim/L
 		  | --- | --- | --- |
 		  | Play the recording from the timestamp under the cursor, or from the chapter above it | [`\e`]([[lsg/Keymap/Backslash-e]]), `:Lsg episode` | Press play in the audio embed and drag to the time |
 		  | Pause or resume, and close the player | `:Lsg episode pause`, `:Lsg episode stop` | The audio embed's controls |
-		- The keys need a garden that turns on the `podcast-episode` plugin, and mpv to play from a time. [[lsg/Ref/First-Party-Plugins]] says which recordings it finds.
+		- The keys need a garden that turns on the `podcast-episode` plugin. They play in mpv; without it, a recording URL opens in the browser at the time, and a file on disk doesn't play. [[lsg/Ref/First-Party-Plugins]] says which recordings it finds.
 	- ## Find problems
 		- | Task | LazyVim | Notes |
 		  | --- | --- | --- |
