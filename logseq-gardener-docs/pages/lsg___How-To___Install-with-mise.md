@@ -9,7 +9,7 @@ see-also:: [[lsg/How-To/Install-a-Release-Archive]], [[lsg/How-To/Build-from-Sou
 			- supported
 				- macOS
 					- Apple silicon
-					- x86 / Intell
+					- x86 / Intel
 				- Linux on x86-64
 				- Windows on x86-64
 		- mise, installed and **activated in your shell**, as per mise's [Getting Started](https://mise.jdx.dev/getting-started.html).
@@ -19,14 +19,14 @@ see-also:: [[lsg/How-To/Install-a-Release-Archive]], [[lsg/How-To/Build-from-Sou
 			  id:: 23ecf0c0-bef8-45bf-8fa8-26a273de5901
 				- ```sh
 				  # to make the tool globally installed, 
-					# use mise's `-g` or global installation method.
+				  # use mise's `-g` or global installation method.
 				  mise use -g github:codekiln/logseq-gardener
-				  # to only add the `lsg` tool in a the current working directory, 
-					# limited to the current project, use this method, which adds a 
-					# mise.toml to the current directory.
+				  # to only add the `lsg` tool in the current working directory, 
+				  # limited to the current project, use this method, which adds a 
+				  # mise.toml to the current directory.
 				  mise use github:codekiln/logseq-gardener
 				  ```
-			- These commands install the newest release, and adds `"github:codekiln/logseq-gardener" = "latest"` to the `[tools]` table of the [[mise/Config/toml]], which you should commit to your project or your dotfiles repository so that dependency can be installed elsewhere or updated by mise later. In the case that you picked the per-project installation, committing this to the repo and addint the instruction for others to run `mise install` to your project's `README.md` should ensure others get the `lsg` tool as well. 
+			- These commands install the newest release, and adds `"github:codekiln/logseq-gardener" = "latest"` to the `[tools]` table of the [[mise/Config/toml]], which you should commit to your project or your dotfiles repository so that dependency can be installed elsewhere or updated by mise later. In the case that you picked the per-project installation, committing this to the repo and adding the instruction for others to run `mise install` to your project's `README.md` should ensure others get the `lsg` tool as well. 
 		- ### 2. Check the install
 			- Run `lsg --version`. It prints the version mise installed, such as `lsg 0.0.8`.
 			- If you get `command not found` or something similar, please double check you have [[mise]] installed and **activated in your shell**, as per mise's [Getting Started](https://mise.jdx.dev/getting-started.html). You may need to restart your shell the first time after adding the necessary line to your shell initialization script before the tools installed with it are available on your shell's path.
@@ -48,7 +48,7 @@ see-also:: [[lsg/How-To/Install-a-Release-Archive]], [[lsg/How-To/Build-from-Sou
 				- ```sh
 				  mise x github:codekiln/logseq-gardener@0.0.8 -- lsg --version
 				  ```
-			- This command should print something like  `lsg 0.0.8`. You can call any of the `lsg` command line aguments this way. See [[mise]]'s documentation for more information on `mise exec`
+			- This command should print something like  `lsg 0.0.8`. You can call any of the `lsg` command line arguments this way. See [[mise]]'s documentation for more information on `mise exec`
 		- ### Check the [[lsg/CLI]]'s checksums
 		  collapsed:: true
 			- If you're curious why you might want to do this, ask your favorite tool or assistant "why should I check the checksums of the software I install from github?"
