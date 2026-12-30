@@ -6,7 +6,7 @@ On Linux and macOS, `lsg preview` without `--alone` and with `--port 0` SHALL us
 
 When no server answers, `lsg preview` SHALL take an exclusive lock on `lsg-<version>-<key>.preview.lock`, look again, remove a socket file no server answers on, and start the server in a new session with its own executable, waiting up to 10 seconds for it to listen. When the server cannot start, or answers `other`, `lsg preview` SHALL say why on stderr and serve the garden alone in its own process.
 
-Once connected, `lsg preview` SHALL print the server's address as its first line on stdout, send each line it reads on standard input to the server, and print each line the server sends on stderr. The server SHALL treat a line from any session as a file an editor saved, and SHALL send every message it prints to every session. When the server closes the session, `lsg preview` SHALL exit with status 1.
+Once connected, `lsg preview` SHALL print the server's address as its first line on stdout, send each line it reads on standard input to the server, and print each line the server sends on stderr. The server SHALL treat a line from any session as a file an editor saved, and SHALL send every message it prints to every session. When the server closes the session, `lsg preview` SHALL exit with status 1. When its standard input ends and is not a terminal, `lsg preview` SHALL end its session and exit with status 0.
 
 This requirement decides how a preview is shared, not which pages it serves, so the page cases of Logseq parity behave as the requirement `Serve a garden's pages as publishing renders them` says.
 
@@ -19,6 +19,11 @@ This requirement decides how a preview is shared, not which pages it serves, so 
 
 - **WHEN** two `lsg preview` processes share a server, and the second one's standard input names a page file that changed on disk
 - **THEN** the page the first one opened serves the new text
+
+#### Scenario: An editor that crashed
+
+- **WHEN** the process that started `lsg preview` closes its standard input without stopping it
+- **THEN** `lsg preview` exits with status 0, and the shared server exits once its wait ends
 
 #### Scenario: A worktree has its own preview
 

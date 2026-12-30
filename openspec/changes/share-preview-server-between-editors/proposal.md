@@ -24,9 +24,10 @@ None.
 
 ## Impact
 
-- `src/preview.rs`: the client that connects or starts the server, the socket listener, sessions, and the idle exit. A new `src/preview/` module holds the socket's folder, key and lock.
+- `src/preview/shared.rs`, new: the socket's folder, key and lock, the client that connects or starts the server, and the server's sessions and idle exit. `src/preview.rs` sends the server's messages to every session.
 - `src/cli.rs` and `src/help.rs`: `--alone` and the hidden flag that runs the shared server.
 - `Cargo.toml`: `libc` on Unix, for `flock`, `setsid` and the user id, as `crates/logseq-gardener-lsp` uses it.
 - `tests/preview.rs`: every test runs through a shared server in a socket folder of its own; new tests cover two clients on one garden, the idle exit and `--alone`.
 - `logseq-gardener-docs/pages/lsg___How-To___Preview-a-Page-in-a-Browser.md` and the docs journal.
-- `lua/lsg/preview.lua` needs no change: it still starts `lsg preview --graph ROOT` once for each garden in a Neovim and stops it when Neovim exits.
+- `lua/lsg/preview.lua` still starts `lsg preview --graph ROOT` once for each garden in a Neovim and stops it when Neovim exits. Its message when the preview stops now names the error.
+- `.mise/tasks/lsp/nvim-check`: a socket folder of the run's own and a short idle wait, so the check leaves no server running.

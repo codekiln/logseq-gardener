@@ -34,7 +34,7 @@ impl Fixture {
         ));
         fs::create_dir(&root).unwrap();
         let runtime = std::env::temp_dir().join(format!(
-            "lp-{}-{}",
+            "l{:x}{}",
             std::process::id(),
             NEXT.fetch_add(1, Ordering::Relaxed)
         ));
@@ -537,11 +537,11 @@ fn leaves_out_a_title_two_files_share_and_serves_the_rest() {
     let mut fixture = Fixture::new();
     fixture.write("notes/a/README.md", "- One readme\n");
     fixture.write("notes/b/README.md", "- Another readme\n");
-    let mut server = Command::new(env!("CARGO_BIN_EXE_lsg"))
-        .args(["preview", "--graph"])
+    let mut server = fixture
+        .command()
+        .arg("--graph")
         .arg(fixture.garden())
-        .env("XDG_CACHE_HOME", fixture.cache())
-        .stdin(Stdio::null())
+        .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
@@ -902,4 +902,32 @@ fn alone_serves_without_a_shared_server() {
     assert!(address.starts_with("http://127.0.0.1:"), "{address}");
     assert!(fixture.sockets().is_empty());
     stop(alone);
+}
+
+#[cfg(unix)]
+#[test]
+fn an_editor_that_closes_standard_input_ends_its_session() {
+    let fixture = Fixture::new();
+    let (mut child, _) = second_preview(&fixture, &fixture.garden(), &[], "0.3");
+    // An editor that crashed closes the pipe without stopping `lsg preview`.
+    drop(child.stdin.take());
+    let started = Instant::now();
+    let status = loop {
+        if let Some(status) = child.try_wait().unwrap() {
+            break status;
+        }
+        assert!(
+            started.elapsed() < Duration::from_secs(10),
+            "lsg preview kept running"
+        );
+        std::thread::sleep(Duration::from_millis(20));
+    };
+    assert!(status.success(), "{status}");
+    while !fixture.sockets().is_empty() {
+        assert!(
+            started.elapsed() < Duration::from_secs(20),
+            "the server kept running"
+        );
+        std::thread::sleep(Duration::from_millis(50));
+    }
 }

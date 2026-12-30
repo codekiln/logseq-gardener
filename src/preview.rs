@@ -164,6 +164,9 @@ pub fn run(request: Request) -> Result<Response, Failure> {
             1,
         )
     })?;
+    // Windows always serves alone.
+    #[cfg(not(unix))]
+    let _ = request.alone;
     #[cfg(unix)]
     if !request.alone && request.port == 0 {
         match shared::join(&root) {

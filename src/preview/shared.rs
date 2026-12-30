@@ -28,8 +28,17 @@ const IDLE_EXIT: Duration = Duration::from_secs(60);
 /// The variable that sets [`IDLE_EXIT`] in seconds, so a test waits a second, not a minute.
 pub const IDLE_EXIT_VARIABLE: &str = "LSG_PREVIEW_IDLE_EXIT_SECONDS";
 
-/// How long a client waits for a server it started to listen.
+/// How long a client waits for a server it started to listen, and how long a new server waits
+/// for its first session.
 const START_WAIT: Duration = Duration::from_secs(10);
+
+/// How long a client waits for a server's answer to its first line, so a server that has
+/// stopped answering cannot hold every new editor.
+const ANSWER_WAIT: Duration = Duration::from_secs(5);
+
+/// How long the server waits for a session to take a message before it forgets the session,
+/// so an editor that stopped reading, such as one suspended with Ctrl-Z, holds no other.
+const SEND_WAIT: Duration = Duration::from_secs(1);
 
 /// The 64-bit FNV-1a hash of `parts`, each followed by a zero byte, which every process and
 /// every Rust version computes the same way.
@@ -85,17 +94,18 @@ pub use unix::{Joined, join, serve_garden};
 #[cfg(unix)]
 mod unix {
     use std::fs::{self, File, OpenOptions};
-    use std::io::{self, BufRead, BufReader, Write};
+    use std::io::{self, BufRead, BufReader, IsTerminal, Write};
     use std::os::fd::AsRawFd;
     use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt, PermissionsExt};
     use std::os::unix::net::{UnixListener, UnixStream};
     use std::os::unix::process::CommandExt;
     use std::path::{Path, PathBuf};
     use std::process::{Child, Command, Stdio};
+    use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::{Arc, Condvar, Mutex};
     use std::time::{Duration, Instant};
 
-    use super::{START_WAIT, idle_exit, read_line, socket_name};
+    use super::{ANSWER_WAIT, SEND_WAIT, START_WAIT, idle_exit, read_line, socket_name};
     use crate::cli::{Failure, Response};
     use crate::preview::{Log, failure};
 
@@ -167,7 +177,9 @@ mod unix {
         let mut stream = UnixStream::connect(socket)?;
         let line = serde_json::json!({ "root": root, "executable": executable()? }).to_string();
         stream.write_all(format!("{line}\n").as_bytes())?;
+        stream.set_read_timeout(Some(ANSWER_WAIT))?;
         let answer = read_line(&mut stream)?;
+        stream.set_read_timeout(None)?;
         // A server that is exiting closes the connection without an answer.
         if answer.is_empty() {
             return Err(io::Error::other("the server closed the connection"));
@@ -185,6 +197,8 @@ mod unix {
         command
             .args(["preview", "--serve-garden"])
             .arg(root)
+            // The server can outlive the editor, so it keeps no folder of the editor's busy.
+            .current_dir("/")
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null());
@@ -212,9 +226,11 @@ mod unix {
         }
         // A socket file that no server answers was left by a server that ended without
         // removing it.
-        if socket.exists() {
-            fs::remove_file(socket)
-                .map_err(|error| format!("cannot remove {}: {error}", socket.display()))?;
+        match fs::remove_file(socket) {
+            Err(error) if error.kind() != io::ErrorKind::NotFound => {
+                return Err(format!("cannot remove {}: {error}", socket.display()));
+            }
+            _ => {}
         }
         let mut child =
             start(root).map_err(|error| format!("cannot start the shared server: {error}"))?;
@@ -276,21 +292,33 @@ mod unix {
                 1,
             )));
         };
-        // The end of standard input stops only this thread: the session lasts until this
-        // process is stopped, as a preview serving alone does.
-        std::thread::spawn(move || {
-            for line in io::stdin().lock().lines() {
-                let Ok(line) = line else { break };
-                if up.write_all(format!("{line}\n").as_bytes()).is_err() {
-                    break;
+        // An editor that ends this process's standard input has gone, even when it could not
+        // stop the process, as after a crash, so the session ends with it. A terminal's input
+        // ends only that thread, and the session lasts until the person stops the process.
+        let editor_left = Arc::new(AtomicBool::new(false));
+        {
+            let editor_left = Arc::clone(&editor_left);
+            std::thread::spawn(move || {
+                for line in io::stdin().lock().lines() {
+                    let Ok(line) = line else { break };
+                    if up.write_all(format!("{line}\n").as_bytes()).is_err() {
+                        return;
+                    }
                 }
-            }
-        });
+                if !io::stdin().is_terminal() {
+                    editor_left.store(true, Ordering::SeqCst);
+                    let _ = up.shutdown(std::net::Shutdown::Both);
+                }
+            });
+        }
         let mut last = String::new();
         for line in BufReader::new(session.stream).lines() {
             let Ok(line) = line else { break };
             eprintln!("{line}");
             last = line;
+        }
+        if editor_left.load(Ordering::SeqCst) {
+            return Joined::Ended(Ok(String::new().into()));
         }
         Joined::Ended(Err(failure(
             match last.strip_prefix("lsg preview: ") {
@@ -308,6 +336,8 @@ mod unix {
         orphaned: bool,
         /// The server has decided to exit and takes no more sessions.
         exiting: bool,
+        /// A session has connected since the server started.
+        served: bool,
     }
 
     /// Run the shared preview server of the garden at `root`: listen on its socket and on a
@@ -325,8 +355,11 @@ mod unix {
             failure(format!("cannot listen at {}: {error}", socket.display()), 1)
         })?;
         let _ = fs::set_permissions(&socket, fs::Permissions::from_mode(0o600));
-        let identity = |path: &Path| fs::symlink_metadata(path).ok().map(|m| (m.dev(), m.ino()));
         let ours = identity(&socket);
+        let _bound = Bound {
+            socket: &socket,
+            ours,
+        };
         let still_ours = {
             let socket = socket.clone();
             move || identity(&socket) == ours
@@ -346,6 +379,7 @@ mod unix {
                 sessions: 0,
                 orphaned: false,
                 exiting: false,
+                served: false,
             }),
             Condvar::new(),
         ));
@@ -384,7 +418,9 @@ mod unix {
                                 return;
                             }
                             state.sessions += 1;
+                            state.served = true;
                         }
+                        condvar.notify_all();
                         let end_session = || {
                             state.lock().expect("lifetime lock").sessions -= 1;
                             condvar.notify_all();
@@ -392,7 +428,10 @@ mod unix {
                         let answered = stream
                             .write_all(format!("ok {address}\n").as_bytes())
                             .and_then(|()| stream.try_clone());
-                        let Ok(writer) = answered else {
+                        let Ok(writer) = answered.and_then(|writer| {
+                            writer.set_write_timeout(Some(SEND_WAIT))?;
+                            Ok(writer)
+                        }) else {
                             end_session();
                             return;
                         };
@@ -441,10 +480,29 @@ mod unix {
         if let Err(error) = &result {
             log.line(&format!("lsg preview: {}", error.message));
         }
-        if identity(&socket) == ours {
-            let _ = fs::remove_file(&socket);
-        }
         result
+    }
+
+    /// The device and inode of the file at `path`, which tell one socket file from another.
+    fn identity(path: &Path) -> Option<(u64, u64)> {
+        fs::symlink_metadata(path)
+            .ok()
+            .map(|metadata| (metadata.dev(), metadata.ino()))
+    }
+
+    /// Removes the server's socket when the server returns, also after a failed start, unless
+    /// the file now belongs to another server.
+    struct Bound<'s> {
+        socket: &'s Path,
+        ours: Option<(u64, u64)>,
+    }
+
+    impl Drop for Bound<'_> {
+        fn drop(&mut self) {
+            if identity(self.socket) == self.ours {
+                let _ = fs::remove_file(self.socket);
+            }
+        }
     }
 
     /// Return once no session has been connected for `idle`, or at once when the socket is
@@ -456,13 +514,22 @@ mod unix {
             while state.sessions > 0 {
                 state = condvar.wait(state).expect("lifetime lock");
             }
-            if !state.orphaned {
-                let (next, _) = condvar
-                    .wait_timeout_while(state, idle, |state| state.sessions == 0 && !state.orphaned)
-                    .expect("lifetime lock");
-                state = next;
+            if state.orphaned {
+                state.exiting = true;
+                return;
             }
-            if state.sessions == 0 {
+            // The client that started the server connects within its start wait, however
+            // short the idle wait is. A session that comes and goes meanwhile starts the
+            // wait again.
+            let served = state.served;
+            let wait = if served { idle } else { idle.max(START_WAIT) };
+            let (next, timeout) = condvar
+                .wait_timeout_while(state, wait, |state| {
+                    state.sessions == 0 && !state.orphaned && state.served == served
+                })
+                .expect("lifetime lock");
+            state = next;
+            if timeout.timed_out() {
                 state.exiting = true;
                 return;
             }
