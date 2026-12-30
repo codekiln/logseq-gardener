@@ -431,7 +431,7 @@ Unless the option `exclude_markdown_tools` is `false`, a `markdown` buffer in a 
 
 ### Requirement: Health check
 
-`:checkhealth lsg` SHALL report the `lsg` the plugin runs: where it came from (the `cmd` option, the plugin's own build, the release download, or `PATH`), its path, the version `lsg --version` prints, and the plugin's version, read from `version` in the plugin's `Cargo.toml`. It SHALL warn when the two versions differ, and report an error when no `lsg` can run. It SHALL say when a download is running or failed, with the reason, and when the platform has no prebuilt `lsg`. It SHALL say, as information, when the `lsg` on `PATH` is a different version from the one the plugin runs. It SHALL also report whether Neovim is 0.12 or newer, whether the current buffer is in a Logseq graph, and whether a `logseq_gardener` client is attached to it. It SHALL warn when `vim.g.maplocalleader` equals `vim.g.mapleader`, saying that the plugin's `<localleader>` keys then share their first key with the `<leader>` menus, and naming the `keys` option. It SHALL warn when a `marksman` client is attached to a Logseq graph buffer while `exclude_markdown_tools` is on. It SHALL list the main-loop stalls the plugin recorded in the running session, newest first, each with its time, length, mode and memory, and the path of `lsg-stalls.log`, as a warning; with none, it SHALL say so as information.
+`:checkhealth lsg` SHALL report the `lsg` the plugin runs: where it came from (the `cmd` option, the plugin's own build, the release download, or `PATH`), its path, the version `lsg --version` prints, and the plugin's version, read from `version` in the plugin's `Cargo.toml`. It SHALL warn when the two versions differ, and report an error when no `lsg` can run. It SHALL say when a download is running or failed, with the reason, and when the platform has no prebuilt `lsg`. It SHALL say, as information, when the `lsg` on `PATH` is a different version from the one the plugin runs. It SHALL also report whether Neovim is 0.12 or newer, whether the current buffer is in a Logseq graph, and whether a `logseq_gardener` client is attached to it. It SHALL warn when `vim.g.maplocalleader` equals `vim.g.mapleader`, saying that the plugin's `<localleader>` keys then share their first key with the `<leader>` menus, and naming the `keys` option. It SHALL warn when a `marksman` client is attached to a Logseq graph buffer while `exclude_markdown_tools` is on. It SHALL report, as information, whether the current buffer's `logseq_gardener` client is served by a shared server, and for a shared server its process id and the number of editors it serves, read from `lsg/status`. It SHALL list the main-loop stalls the plugin recorded in the running session, newest first, each with its time, length, mode and memory, and the path of `lsg-stalls.log`, as a warning; with none, it SHALL say so as information.
 
 #### Scenario: Matching versions
 
@@ -479,6 +479,11 @@ Unless the option `exclude_markdown_tools` is `false`, a `markdown` buffer in a 
 
 - **WHEN** no stall was recorded in the running session and `:checkhealth lsg` runs
 - **THEN** the report says, as information, that Neovim's main loop has not stopped for a second or more while typing in a Logseq page
+
+#### Scenario: Two Neovims share the server
+
+- **WHEN** two Neovims have pages of the fixture garden open and `:checkhealth lsg` runs in one of them
+- **THEN** the report says, as information, that the garden's server is shared by 2 editors, with the server's process id
 
 ### Requirement: Record main-loop stalls while typing
 
@@ -2150,3 +2155,17 @@ Every keymap the plugin sets SHALL have a description that starts with `Logseq` 
 
 - **WHEN** a person in a LazyVim whose plugins sit under Neovim's data folder opens a Logseq graph page, presses `<leader>sk` and types `logseq`
 - **THEN** the picker lists each keymap the plugin set in that buffer, and none of LazyVim's
+
+### Requirement: Start the client again after the shared server ends
+
+When a `logseq_gardener` client exits with a non-zero status that no `:lsp stop`, `:lsp restart` or Neovim exit asked for, the plugin SHALL start the client again for the garden's open buffers. It SHALL do so at most once a minute for a garden; after a second exit within that minute it SHALL leave the buffers without a client.
+
+#### Scenario: The shared server ends
+
+- **WHEN** a page of the fixture garden is open and the shared server's process is ended
+- **THEN** a new `logseq_gardener` client attaches to the page's buffer, and `lsg/status` answers from a new server
+
+#### Scenario: The server ends twice in a minute
+
+- **WHEN** the shared server is ended, the client starts again, and the new server is ended within a minute
+- **THEN** the page's buffer has no `logseq_gardener` client
