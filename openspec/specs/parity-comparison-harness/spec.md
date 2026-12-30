@@ -146,7 +146,7 @@ The harness SHALL read budgets for each measure and profile from a committed bud
 
 ### Requirement: Build Logseq's own export of a garden
 
-`mise run parity:logseq-export` SHALL build a static export of a garden, the docs graph by default, by running `logseq.tasks.dev.publishing` from tag `0.10.15` of logseq/logseq with `nbb-logseq`, which calls `logseq.publishing/export`. The npm packages SHALL be installed from a committed lockfile.
+`mise run parity:logseq-export` SHALL build a static export of a garden, the docs graph by default, by running `lsg.first-load` from `.mise/tasks/parity/logseq-export/src/` with `nbb-logseq` and the code of tag `0.10.15` of logseq/logseq. `lsg.first-load` SHALL load the garden into a database as the Logseq 0.10.15 app does on its first load (`parse-files-and-create-default-files-inner!` in `src/main/frontend/handler/repo.cljs`): with Logseq's parser, saving the files in batches of 100 and after each whiteboard, leaving out a file whose page title an earlier file in the load has, and listing the files as the app does, `remove-ignore-files` included. It SHALL then call `logseq.publishing/export`. The npm packages SHALL be installed from a committed lockfile.
 
 The export code SHALL come from a local ghq checkout of logseq/logseq that holds the pinned commit, otherwise from GitHub. Either copy SHALL match a pinned digest before it is used, and the task SHALL cache it under `~/.cache/logseq-gardener/`.
 

@@ -112,7 +112,7 @@ The rule compares page names from files only. Pages that only links, tags or pro
 
 ### Requirement: Keep each block id on the block Logseq reads first
 
-When more than one block of a loaded garden gives the same block UUID through `id::`, `custom-id::` or `custom_id::`, the block that Logseq's file parser reads first SHALL keep its id properties, and every other block with that UUID SHALL lose its `id`, `custom-id` and `custom_id` properties and keep the rest. The SDK SHALL read the files in Logseq's order: files whose path holds `journals/`, from the last path to the first, then files whose path holds `contents.`, then every other file by path; and within a file, its blocks in source order. A UUID SHALL match in any letter case. An id that is not a UUID SHALL stay on every block that gives it.
+When more than one block of a loaded garden gives the same block UUID through `id::`, `custom-id::` or `custom_id::`, the block that Logseq's file parser reads first SHALL keep its id properties, and every other block with that UUID SHALL lose its `id`, `custom-id` and `custom_id` properties and keep the rest. The SDK SHALL read the files in Logseq's order: files whose path holds `journals/`, from the last path to the first, then files whose path holds `contents.`, `.edn` or `custom.css`, then every other file by path; and within a file, its blocks in source order. A UUID SHALL match in any letter case. An id that is not a UUID SHALL stay on every block that gives it.
 
 #### Scenario: Two pages give a block the same id
 
