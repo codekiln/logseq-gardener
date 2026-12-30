@@ -1,0 +1,92 @@
+tags:: [[Diataxis/Reference]]
+see-also:: [[lsg/LazyVim-Logseq-Book-Plan]], [[lsg/Ref/Project-Checks]]
+
+- # Lessons From codekiln's Hand Edits
+	- ## Overview
+		- codekiln sometimes rewrites pages of this garden by hand. Each passage they rewrite shows what an agent wrote before and what codekiln wanted after. This page keeps those before and after pairs, the lesson an agent drew from each one, and where the lesson now lives, so agents write the after version the first time.
+		- Agents wrote these lessons from codekiln's edits; codekiln hasn't confirmed them. The [Feedback Ledger](https://codekiln.github.io/logseq-gardener/lsg/LazyVim-Logseq-Book-Plan/) on [[lsg/LazyVim-Logseq-Book-Plan]] does the same for codekiln's comments on the book.
+		- The rule [Write docs pages the way codekiln edits them](https://github.com/codekiln/logseq-gardener/blob/main/.rulesync/rules/docs-garden-voice.md) gives every agent these lessons. The book's own rules are in [book-style.md](https://github.com/codekiln/logseq-gardener/blob/main/experiments/neovim-tutorial/book-style.md).
+	- ## Add new hand edits
+		- `mise run style:harvest` lists the commits on `main` that look like codekiln's hand edits and that no source below names yet. `mise run style:harvest <commit>` or `mise run style:harvest '#<pull request>'` prints the before and after of each passage the commit or pull request changed.
+		- The `harvest-hand-edits` agent skill turns those pairs into lessons on this page, in the rule, in book-style.md and in the checks.
+	- ## Lessons
+		- ### 1. Write a How-To in the first person, as a recommendation
+			- From [PR #1553 · revise the docs garden with codekiln's plane edits](https://github.com/codekiln/logseq-gardener/pull/1553), on [[lsg/How-To/Install-with-mise]].
+			- Before: "[mise](https://mise.jdx.dev/) installs `lsg` from the archives that GitHub Releases publish for each version."
+			- After: "I recommend using [mise](https://mise.jdx.dev/) to install the latest version of the [[lsg/CLI]] from its GitHub Releases." codekiln also wrote "Personally, I do both" about installing `lsg` globally and in each garden.
+			- Lives in: the rule, under Write in codekiln's voice.
+		- ### 2. Number only the main path, and collapse the optional steps
+			- From [PR #1553](https://github.com/codekiln/logseq-gardener/pull/1553), on [[lsg/How-To/Install-with-mise]].
+			- Before: four numbered steps, Install, Check, Pin a version and Run one version once, then a Checksums section.
+			- After: two numbered steps under "Main Installation Steps", then "Optional Installation Steps" holding the other ways to install, pinning a version, `mise exec` and checksums. Pinning and checksums sit in blocks with `collapsed:: true`.
+			- Lives in: the rule, under Put the main path first.
+		- ### 3. Link a concept to its own page instead of explaining it inline
+			- From [PR #1553](https://github.com/codekiln/logseq-gardener/pull/1553), on [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]].
+			- Before: a paragraph in the book that explained what Logseq was, its history and the move to a database.
+			- After: "[[Logseq]] is set of Desktop and mobile applications for manipulating a knoweldge garden." codekiln moved the history to a new page, [[Logseq]], and started pages for [[Logseq/Markdown]], [[mise]], [[mise/Config/toml]] and [[Obsidian]], some of them stubs with a TODO.
+			- Lives in: the rule, under Link a concept instead of explaining it.
+		- ### 4. Write a tool's name as a link, in headings too
+			- From [PR #1553](https://github.com/codekiln/logseq-gardener/pull/1553), on [[lsg/How-To/Install-with-mise]].
+			- Before: "How To Install with mise"
+			- After: "How To Install the [[lsg/CLI]] with [[mise]]"
+			- Lives in: the rule, under Link a concept instead of explaining it.
+		- ### 5. Open an overview with a question, and answer with a short list
+			- From [PR #1553](https://github.com/codekiln/logseq-gardener/pull/1553), on [[lsg]].
+			- Before: "Logseq Gardener (`lsg`) helps you keep a knowledge garden in the format of Logseq before 1.0: Markdown pages, made of nested blocks, that you write and link over years. It comes as a Neovim plugin that works with LazyVim, and as a command-line tool that publishes your garden as a website."
+			- After: a heading "What is Logseq Gardener?" over a list of three things the reader gets: a Neovim plugin, a command-line tool and a Rust SDK.
+			- Lives in: the rule, under Explain by what the reader already knows.
+		- ### 6. Put the fix for a step's likely failure in that step
+			- From [PR #1553](https://github.com/codekiln/logseq-gardener/pull/1553), on [[lsg/How-To/Install-with-mise]].
+			- Before: the help for `lsg: command not found` sat only in the Troubleshooting section at the end of the page.
+			- After: step 2, Check the install, says what to do when the shell reports `command not found`, and repeats in bold that mise must be **activated in your shell**.
+			- Lives in: the rule, under Put the main path first.
+		- ### 7. Move an argument out of a tutorial onto an explanation page, and leave one line that links it
+			- From [PR #1611 · Preserve codekiln's return-flight documentation edits](https://github.com/codekiln/logseq-gardener/pull/1611), on [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]].
+			- Before: the book's sections "Taxonomies for Knowledge" and "Files are ownership", which argued why Logseq's format is worth using.
+			- After: those arguments moved to [[Logseq/Awesome]], and the book kept "See [[Logseq/Awesome]] for a more extended description of what makes Logseq appealing."
+			- Lives in: the rule, under Link a concept instead of explaining it, and book-style.md, under Keep the book's opening short.
+		- ### 8. Explain a tool to developers by an analogy to a tool they know
+			- From [PR #1611](https://github.com/codekiln/logseq-gardener/pull/1611), on [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]].
+			- Before: "Because Logseq saves plain text, you can read and change every page directly, with the Vim editing you already know."
+			- After: "The [[Logseq/Original]] desktop application is an [[IDE]] for authoring [[Logseq-Flavored-Markdown]]. From a certain point of view, a [[Logseq/Graph]] is a codebase." codekiln added pages for [[IDE]], [[LSP]], [[Logseq/App/Desktop]] and [[Markdown/Flavor]]. In PR #1553, [[mise/Config/toml]] compares `mise.toml` with `package.json` and `pyproject.toml` the same way.
+			- Lives in: the rule, under Explain by what the reader already knows.
+		- ### 9. Link a key to its page wherever the docs name it
+			- From [PR #1611](https://github.com/codekiln/logseq-gardener/pull/1611), on [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]].
+			- Before: "`gd` opens the linked page"
+			- After: "[[lsg/Keymap/gd]] opens the linked page", with a TODO in that day's journal asking for every key to link to its page.
+			- Lives in: the rule, under Link a concept instead of explaining it. [Issue #1614 · Link each key the docs mention to its page under lsg/Keymap, beyond the book's lessons](https://github.com/codekiln/logseq-gardener/issues/1614) tracks a check for it.
+		- ### 10. Hedge a claim you can't check about another project
+			- From [PR #1611](https://github.com/codekiln/logseq-gardener/pull/1611), on [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]].
+			- Before: "In their model, the entire graph needed to be processed by the system before any action could be taken." and "It had a great plugin system".
+			- After: "[[Logseq/Original]] seemingly needed the entire graph to be processed" and "Logseq had (and perhaps still has) a plugin system".
+			- Lives in: the rule, under Write in codekiln's voice.
+		- ### 11. Show the structure an example illustrates
+			- From [PR #1611](https://github.com/codekiln/logseq-gardener/pull/1611), on [[Logseq/Awesome]].
+			- Before: the Apple example as plain nested blocks.
+			- After: the same blocks with `##` and `###` headings, so the indent levels visibly mirror the heading levels.
+			- Lives in: book-style.md, under Show the structure an example illustrates.
+		- ### 12. Say how the docs were made
+			- From [PR #1611](https://github.com/codekiln/logseq-gardener/pull/1611), on [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]].
+			- Before: "I wrote it for someone who knows Vim"
+			- After: "I wrote it (with heavy AI assistance) for someone who knows Vim"
+			- Lives in: the rule, under Write in codekiln's voice.
+		- ### 13. Keep codekiln's opinions, terms and qualifiers when you revise their words
+			- From [PR #1615 · tidy codekiln's return-flight pages, keeping their voice](https://github.com/codekiln/logseq-gardener/pull/1615), an agent's editing pass over the pages of PR #1611.
+			- Before: the first draft of the pass dropped a cloud service "trying to manipulate me", the terms "idiomatic" and "Logseq Flavored Markdown", and the "currently" in "not *currently* designed".
+			- After: a reviewer compared the pass with codekiln's original diff and put each one back.
+			- Lives in: the rule, under Keep codekiln's words when you revise them.
+	- ## Sentences codekiln rewrote
+		- `mise run docs:check` fails when a page of this garden contains one of these sentences, and prints the rule that replaced it. Each is a sentence an agent wrote and codekiln rewrote or deleted by hand. The check skips this page and [[lsg/LazyVim-Logseq-Book-Plan]], which quote them.
+		- "installs `lsg` from the archives that": recommend the way to install in the first person; see lesson 1.
+		- "you can read and change every page directly": explain the plugin by an analogy a developer knows, such as Logseq's app as an IDE and a graph as a codebase; see lesson 8.
+		- "In their model, the entire graph needed": hedge a claim you can't check about another project, such as "seemingly needed"; see lesson 10.
+		- "It had a great plugin system": hedge a claim you can't check about another project, such as "had (and perhaps still has)"; see lesson 10.
+		- "There's a lot I could say about it": say it on an explanation page and link that page, or leave it out; see lesson 7.
+		- "the computational model wasn't one that I needed": say what was slow and why; codekiln cut this sentence; see lesson 10.
+		- "I wrote it for someone who knows Vim": say how the book was made, as "I wrote it (with heavy AI assistance)" does; see lesson 12.
+	- ## Sources
+		- Each source below has been harvested. `mise run style:harvest` skips a commit whose short hash appears on this page.
+		- [PR #1553 · revise the docs garden with codekiln's plane edits](https://github.com/codekiln/logseq-gardener/pull/1553): lessons 1 to 6.
+		- [PR #1611 · Preserve codekiln's return-flight documentation edits](https://github.com/codekiln/logseq-gardener/pull/1611): lessons 7 to 12. Its commits: 2436e21d, 63f6b930, 28d6f475, 363d5edb, d3f3cd90, 0874a279, 008d27c8, 89d3e607 and 22c35498, an agent's fix for the publishing checks.
+		- [PR #1615 · tidy codekiln's return-flight pages, keeping their voice](https://github.com/codekiln/logseq-gardener/pull/1615): lesson 13.
+		- codekiln's commits of 2026-12-20 and 2026-12-21 to the book, harvested into Feedback Ledger entries 71 and 72 on [[lsg/LazyVim-Logseq-Book-Plan]]: 32468bb1, 8820cb99, 333dc0b7, 8a82e9bc, 5f43cf72 and 58dfea27.

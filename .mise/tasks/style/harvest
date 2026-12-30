@@ -1,0 +1,99 @@
+#!/usr/bin/env python3
+#MISE description="List codekiln's unharvested hand edits to prose on main, or print the before and after of each passage a commit, range or pull request changed"
+#USAGE flag "-h --help" help="Show task help"
+#USAGE flag "--base <ref>" default="origin/main" help="Branch whose history holds the hand edits"
+#USAGE arg "[source]" help="A commit, a range such as a..b, or a pull request as #1553; with none, list unharvested commits"
+"""Find codekiln's hand edits and show each one as a before and an after.
+
+The harvest-hand-edits skill turns the pairs into lessons on the lessons page. A commit counts as a
+possible hand edit when its subject has no pull request number, as a squash merge adds, and no emoji,
+as agents' commits start with. Its short hash on the lessons page marks it harvested.
+"""
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+LESSONS = Path('logseq-gardener-docs/pages/lsg___Ref___Hand-Edit-Lessons.md')
+PROSE = ['logseq-gardener-docs/pages', 'logseq-gardener-docs/journals', 'experiments', 'README.md']
+
+
+def git(*args):
+    return subprocess.run(['git', *args], check=True, capture_output=True, text=True).stdout
+
+
+def unharvested(base):
+    """Commits on base that change prose, look made by hand, and that the lessons page doesn't name."""
+    harvested = LESSONS.read_text(encoding='utf-8') if LESSONS.exists() else ''
+    log = git('log', base, '--no-merges', '--format=%h%x09%ad%x09%s', '--date=short', '--', *PROSE)
+    for line in log.splitlines():
+        short, date, subject = line.split('\t', 2)
+        if re.search(r'\(#\d+\)', subject) or not subject[:1].isascii():
+            continue
+        if short[:8] in harvested or short[:7] in harvested:
+            continue
+        yield f'{short[:8]} {date} {subject}'
+
+
+def diff_for(source):
+    if source.startswith('#'):
+        return subprocess.run(['gh', 'pr', 'diff', source[1:]], check=True, capture_output=True, text=True).stdout
+    if '..' in source:
+        return git('diff', source, '--', '*.md')
+    return git('show', '--format=', source, '--', '*.md')
+
+
+def pairs(diff):
+    """Each Markdown file's changed passages, as (file, first new line, before lines, after lines). A new
+    file is one passage with no before."""
+    path, line, start, before, after = None, 0, 0, [], []
+    def flush():
+        if before or after:
+            yield path, start, before[:], after[:]
+        before.clear(); after.clear()
+    for text in diff.splitlines():
+        if text.startswith('diff --git'):
+            yield from flush()
+            path = None
+        elif text.startswith('+++ '):
+            path = text[6:] if text.startswith('+++ b/') and text.endswith('.md') else None
+        elif text.startswith('@@'):
+            yield from flush()
+            line = int(re.match(r'@@ -\d+(?:,\d+)? \+(\d+)', text).group(1))
+        elif path is None or text.startswith('--- '):
+            continue
+        elif text.startswith(('-', '+')):
+            if not (before or after):
+                start = line
+            (before if text[0] == '-' else after).append(text[1:])
+            line += text[0] == '+'
+        else:
+            yield from flush()
+            line += 1
+    yield from flush()
+
+
+def quote(lines):
+    return '\n'.join(f'> {line.rstrip().replace("\t", "  ")}' if line.strip() else '>' for line in lines)
+
+
+def main():
+    args = os.environ.get('usage_source', '') or (sys.argv[1] if len(sys.argv) > 1 else '')
+    base = os.environ.get('usage_base', 'origin/main')
+    if not args:
+        found = list(unharvested(base))
+        print('\n'.join(found) if found else 'No unharvested hand edits on ' + base)
+        return
+    for path, line, before, after in pairs(diff_for(args)):
+        if [b.strip() for b in before] == [a.strip() for a in after]:
+            continue
+        print(f'## {path}:{line}\n')
+        if before:
+            print(f'Before:\n\n{quote(before)}\n')
+            print(f'After:\n\n{quote(after) if after else "> (deleted)"}\n')
+        else:
+            print(f'Added:\n\n{quote(after)}\n')
+
+
+main()
