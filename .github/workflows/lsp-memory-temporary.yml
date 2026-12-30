@@ -26,6 +26,7 @@ jobs:
           for ref in origin/main a03f5635; do
             name=$(echo "$ref" | tr '/' '-')
             git worktree add -q "../$name" "$ref"
+            mkdir -p "../$name/crates/logseq-gardener-lsp/examples"
             cp /tmp/bench.rs "../$name/crates/logseq-gardener-lsp/examples/request_memory_bench.rs"
             (cd "../$name" && cargo build -q --release -p logseq-gardener-sdk --example page_search_bench && cargo build -q --release -p logseq-gardener-lsp --example request_memory_bench)
           done
