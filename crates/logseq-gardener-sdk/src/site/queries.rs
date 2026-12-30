@@ -92,6 +92,11 @@ pub(super) struct Queries<'r, 'a> {
     dates: &'r LazyDates,
     files: RefCell<Vec<(String, String)>>,
     numbers: RefCell<BTreeMap<String, usize>>,
+    /// Each box's HTML by its kind, page, block and text. An embed shows the same box on
+    /// every page that embeds it, so the query runs once, its fragment files are written
+    /// once, its diagnostics are reported once, and its number on its own page doesn't
+    /// depend on which pages embed it.
+    boxes: RefCell<BTreeMap<(bool, String, Option<usize>, String), String>>,
 }
 
 /// How one box shows its results.
@@ -132,6 +137,7 @@ impl<'r, 'a> Queries<'r, 'a> {
             dates,
             files: RefCell::new(Vec::new()),
             numbers: RefCell::new(BTreeMap::new()),
+            boxes: RefCell::new(BTreeMap::new()),
         }
     }
 
@@ -943,8 +949,29 @@ impl<'r, 'a> Queries<'r, 'a> {
     }
 }
 
-impl QueryBoxes for Queries<'_, '_> {
-    fn simple(
+impl Queries<'_, '_> {
+    /// The box `render` makes, or the one it made before for the same query.
+    fn cached(
+        &self,
+        advanced: bool,
+        page: &str,
+        block: Option<usize>,
+        text: &str,
+        render: impl FnOnce() -> QueryBox,
+    ) -> QueryBox {
+        let key = (advanced, page.to_owned(), block, text.to_owned());
+        if let Some(html) = self.boxes.borrow().get(&key) {
+            return QueryBox {
+                html: html.clone(),
+                diagnostics: Vec::new(),
+            };
+        }
+        let rendered = render();
+        self.boxes.borrow_mut().insert(key, rendered.html.clone());
+        rendered
+    }
+
+    fn simple_box(
         &self,
         page: &str,
         block: Option<usize>,
@@ -1004,7 +1031,7 @@ impl QueryBoxes for Queries<'_, '_> {
         QueryBox { html, diagnostics }
     }
 
-    fn advanced(
+    fn advanced_text_box(
         &self,
         page: &str,
         block: Option<usize>,
@@ -1025,6 +1052,32 @@ impl QueryBoxes for Queries<'_, '_> {
                 }
             }
         }
+    }
+}
+
+impl QueryBoxes for Queries<'_, '_> {
+    fn simple(
+        &self,
+        page: &str,
+        block: Option<usize>,
+        text: &str,
+        asset: &mut dyn FnMut(&Path, &str) -> Result<String, String>,
+    ) -> QueryBox {
+        self.cached(false, page, block, text, || {
+            self.simple_box(page, block, text, asset)
+        })
+    }
+
+    fn advanced(
+        &self,
+        page: &str,
+        block: Option<usize>,
+        text: &str,
+        asset: &mut dyn FnMut(&Path, &str) -> Result<String, String>,
+    ) -> QueryBox {
+        self.cached(true, page, block, text, || {
+            self.advanced_text_box(page, block, text, asset)
+        })
     }
 }
 

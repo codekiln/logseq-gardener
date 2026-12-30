@@ -20,4 +20,5 @@ None.
 ## Impact
 
 - `crates/logseq-gardener-sdk/src/site/render.rs`: the renderer runs queries inside embeds, as the embedded page's block.
-- A page that embeds a query now links the query script and styles, and the one-page preview prepares the page again, as it does for a page with its own query.
+- `crates/logseq-gardener-sdk/src/site/queries.rs`: each query box renders once, and every page that embeds it shows the same box.
+- A page that embeds a query now links the query script and styles, and the one-page preview sends the page to a full rebuild, as it does for a page with its own query. Neither needs a code change.

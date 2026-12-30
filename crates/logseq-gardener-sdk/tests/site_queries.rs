@@ -417,6 +417,11 @@ fn a_query_in_an_embed_renders_as_a_query_box() {
         "pages/B.md",
         "- {{embed [[A]]}}\n- {{embed ((6512a1b2-0000-4000-8000-0000000000a1))}}\n",
     );
+    // A query after an embed in the same block runs as that block.
+    fixture.write(
+        "pages/C.md",
+        "- {{embed [[A]]}} {{query (task TODO)}}\n  query-table:: true\n",
+    );
     let report = publish_site_with_options(
         fixture.0.join("garden"),
         fixture.0.join("site"),
@@ -454,4 +459,17 @@ fn a_query_in_an_embed_renders_as_a_query_box() {
     );
     assert!(b.contains("write the report"), "{b}");
     assert!(b.contains("<script defer src=\"lsg-queries.js\"></script>"));
+    // An embed shows the box of the embedded page, numbered as on that page.
+    let a = fixture.html("A");
+    for id in ["q1", "q2"] {
+        let id = format!("data-lsg-query=\"{id}\"");
+        assert!(a.contains(&id) && b.contains(&id), "{id}");
+    }
+    let c = fixture.html("C");
+    assert_eq!(
+        c.matches("<table class=\"table-auto query-table\">")
+            .count(),
+        2,
+        "{c}"
+    );
 }

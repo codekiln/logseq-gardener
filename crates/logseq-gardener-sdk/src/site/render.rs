@@ -1345,7 +1345,10 @@ impl Renderer<'_> {
                 let previous_text = std::mem::replace(&mut self.text_source, &document.source);
                 let previous_embedded = std::mem::replace(&mut self.embedded, true);
                 let previous_media = self.media_source.replace(document);
+                // A query after the embed in the same block belongs to that block.
+                let previous_bullet = self.bullet.take();
                 self.blocks(blocks, depth + 1);
+                self.bullet = previous_bullet;
                 self.media_source = previous_media;
                 self.source = previous_source;
                 self.text_source = previous_text;
@@ -1476,8 +1479,8 @@ impl Renderer<'_> {
     fn runs_queries(&self) -> bool {
         self.queries.is_some() && !self.in_reference
     }
-    /// The page whose block a query here runs as: the innermost embed's page, or else
-    /// `page`, which is the source page in a reference copy. Logseq 0.10.15 gives an
+    /// The page a query here belongs to, so it runs as that page's block: the innermost
+    /// embed's page, or else `page`, which is the source page in a reference copy. Logseq 0.10.15 gives an
     /// embedded block's query that block as its own (`block-embed` and `page-embed` in
     /// `block.cljs` render the embedded blocks with their own `:block`), and `bullet` is
     /// already the offset in that page's source.
