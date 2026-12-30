@@ -33,5 +33,5 @@ see-also:: [[lsg/Ref/Parity-Tasks]], [[lsg/Ref/Logseq-Compatibility/Comparison-H
 		  ```
 		- [[lsg/Ref/Parity-Tasks]] describes how Logseq's export is built and what the comparison leaves out.
 	- ## Troubleshooting
-		- If a page you need is missing from the screenshots, add its title to `scripts/parity/fixtures.txt`; [[lsg/Ref/Parity-Tasks]] explains the fixture list.
+		- If a page you need is missing from the screenshots, add its title to `.mise/tasks/parity/fixtures.txt`; [[lsg/Ref/Parity-Tasks]] explains the fixture list.
 		- If `parity:logseq-export` stops because the `--static-dir` folder has another digest, that folder holds another build than the Logseq 0.10.15 release. Leave out `--static-dir`, and the task uses Logseq.app or the release.

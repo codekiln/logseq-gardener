@@ -462,7 +462,7 @@ pub struct SearchIndex {
 /// size of a chunk, and how often a block starts a new chunk: a block whose page and
 /// fragment digest is a multiple of `cut_blocks` does, so chunks average about that many
 /// records. The default budgets are `shard_gzip_kb` and `chunk_gzip_kb` in
-/// `scripts/parity/budgets.toml`, where a KB is 1,000 bytes.
+/// `docs/parity/budgets.toml`, where a KB is 1,000 bytes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct FileOptions {
     pub shard_budget: usize,

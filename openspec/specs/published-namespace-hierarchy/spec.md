@@ -167,7 +167,7 @@ A page's HTML SHALL hold at most the first 100 hierarchy rows. The publisher SHA
 
 ### Requirement: Keep the hierarchy section within budgets
 
-The `[hierarchy]` table in `scripts/parity/budgets.toml` SHALL set: at most 100 inline rows, hierarchy styles at most 0.5 KB gzip on every page, `references.js` growth at most 1 KB minified, each hierarchy fragment at most 100 KB gzip, peak phone heap at most 20 MB after scrolling `Microfreak`'s list to the end, and whole-garden build time at most 10% above the build before this change. `parity:budgets` SHALL check the size budgets in CI, including that `Person` and `Microfreak` stay within the `[desktop]` and `[phone]` first-paint budgets and that a fixture namespace grown by 2,000 pages leaves its root page's size unchanged within 1 KB; `parity:perf` SHALL mark the others.
+The `[hierarchy]` table in `docs/parity/budgets.toml` SHALL set: at most 100 inline rows, hierarchy styles at most 0.5 KB gzip on every page, `references.js` growth at most 1 KB minified, each hierarchy fragment at most 100 KB gzip, peak phone heap at most 20 MB after scrolling `Microfreak`'s list to the end, and whole-garden build time at most 10% above the build before this change. `parity:budgets` SHALL check the size budgets in CI, including that `Person` and `Microfreak` stay within the `[desktop]` and `[phone]` first-paint budgets and that a fixture namespace grown by 2,000 pages leaves its root page's size unchanged within 1 KB; `parity:perf` SHALL mark the others.
 
 #### Scenario: Grown namespace
 - **WHEN** 2,000 pages are added under one namespace in the `parity:budgets` fixture garden
