@@ -27,16 +27,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: jdx/mise-action@e6a8b3978addb5a52f2b4cd9d91eafa7f0ab959d # v4
-        with:
-          version: 2026.12.4
-      # The plugins LazyVim installs for `mise run nvim:lazyvim-check`.
-      - uses: actions/cache@v4
-        with:
-          path: .try/lazyvim-check
-          key: lazyvim-check-${{ hashFiles('.mise/tasks/nvim/lazyvim-check') }}
-      # mpv plays a podcast episode in the Neovim checks of `mise run lsp:nvim-check`.
-      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends mpv
+      # The tools `mise run ci` needs, shared with the Release checks.
+      - uses: ./.github/actions/ci-setup
       - run: mise run ci
 
   # Runs the check-page-names action as a garden's CI calls it: on this pull request, from a
