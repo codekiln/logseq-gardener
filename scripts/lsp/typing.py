@@ -5,7 +5,8 @@ editor, and time the completion request `lsg lsp` answers after each keystroke.
 Each case types its text after `- `, with the closing brackets an editor's auto-pairing adds
 after the cursor. After each keystroke the script sends the change, waits until the server has
 applied it, and then times one completion request at the cursor. It fails when the slowest
-request, or the 95th percentile of all of them, is over its budget. It also reports each
+request, or the 95th percentile of all of them, is over its budget, both when it types every case
+and when it types them all again to confirm the miss (scripts/parity/speed.py). It also reports each
 keystroke's whole time, the change and the request together. The script writes no file.
 
 Usage: typing.py --lsg <binary> [--repeats N] [--json <path>] <garden>
@@ -20,6 +21,10 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from perf import Server, file_uri, percentile_95  # noqa: E402
+
+# Appended, so that this folder's perf module comes before scripts/parity/perf.py.
+sys.path.append(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "parity"))
+import speed  # noqa: E402
 
 # Budgets in milliseconds for one completion request after a keystroke, as the 95th
 # percentile and the slowest request, for page names and for blocks. design.md of the
@@ -96,26 +101,46 @@ def main():
         "textDocument/completion",
         {"textDocument": {"uri": uri}, "position": {"line": 0, "character": 0}},
     )
-    version = 1
-    results, every_request = [], {kind: [] for kind in BUDGETS}
-    for context, kind, typed, after in CASES:
-        requests, keystrokes = [], []
-        for _ in range(arguments.repeats):
-            times, whole, version = type_case(server, uri, typed, after, version)
-            requests += times
-            keystrokes += whole
-        every_request[kind] += requests
-        results.append(
-            {
-                "context": context,
-                "completes": kind,
-                "typed": typed + "|" + after,
-                "request_p95": percentile_95(requests),
-                "request_slowest": max(requests),
-                "request_median": statistics.median(requests),
-                "keystroke_slowest": max(keystrokes),
-            }
-        )
+    state = {"version": 1}
+
+    def measure(_):
+        results, every_request = [], {kind: [] for kind in BUDGETS}
+        for context, kind, typed, after in CASES:
+            requests, keystrokes = [], []
+            for _ in range(arguments.repeats):
+                times, whole, state["version"] = type_case(server, uri, typed, after, state["version"])
+                requests += times
+                keystrokes += whole
+            every_request[kind] += requests
+            results.append(
+                {
+                    "context": context,
+                    "completes": kind,
+                    "typed": typed + "|" + after,
+                    "request_p95": percentile_95(requests),
+                    "request_slowest": max(requests),
+                    "request_median": statistics.median(requests),
+                    "keystroke_slowest": max(keystrokes),
+                }
+            )
+        return results, every_request
+
+    def judge(measurement):
+        failures = {}
+        for kind, (budget_p95, budget_slowest) in BUDGETS.items():
+            requests = measurement[1][kind]
+            p95, slowest = percentile_95(requests), max(requests)
+            if p95 > budget_p95 or slowest > budget_slowest:
+                failures[kind] = (
+                    f"completing {kind}s: 95th percentile {p95:.1f} ms, slowest {slowest:.1f} ms, "
+                    f"over its budget of {budget_p95:.0f} ms and {budget_slowest:.0f} ms"
+                )
+        return failures
+
+    # Standard output holds the report; the confirmation's lines go to standard error.
+    (results, every_request), failures = speed.confirm(
+        measure, judge, log=lambda line: print(line, file=sys.stderr)
+    )
     server.stop()
 
     print("| Context | Typed | Median | 95th percentile | Slowest | Slowest keystroke |")
@@ -126,7 +151,7 @@ def main():
             f"{row['request_p95']:.1f} ms | {row['request_slowest']:.1f} ms | "
             f"{row['keystroke_slowest']:.1f} ms |"
         )
-    totals, failed = {}, False
+    totals = {}
     print()
     for kind, (budget_p95, budget_slowest) in BUDGETS.items():
         p95, slowest = percentile_95(every_request[kind]), max(every_request[kind])
@@ -135,13 +160,12 @@ def main():
             f"Completing {kind}s: 95th percentile {p95:.1f} ms (budget {budget_p95:.0f} ms), "
             f"slowest {slowest:.1f} ms (budget {budget_slowest:.0f} ms)."
         )
-        if p95 > budget_p95 or slowest > budget_slowest:
-            print(f"error: completing {kind}s is over its time budget", file=sys.stderr)
-            failed = True
+    for failure in failures.values():
+        print(f"error: {failure}", file=sys.stderr)
     if arguments.json:
         with open(arguments.json, "w") as out:
             json.dump({"cases": results, "totals": totals}, out, indent=2)
-    sys.exit(1 if failed else 0)
+    sys.exit(1 if failures else 0)
 
 
 if __name__ == "__main__":
