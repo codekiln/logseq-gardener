@@ -14,4 +14,5 @@
 - [x] 3.1 Recreate the probe garden in `tests/garden.rs` with the spellings the app showed
 - [x] 3.2 Update the tests that asserted the export's one-file order, checking each against the app
 - [x] 3.3 Add a preview test for a later file that respells a title
-- [x] 3.4 Compare the published titles of logseq-encode-garden with the app's export, on main and with this change
+- [x] 3.4 Load the parser check's Logseq side (`graph.cljs`) in the app's batches, as the export's `first_load.cljs` does
+- [x] 3.5 Compare the published titles of logseq-encode-garden with the app's export, on main and with this change

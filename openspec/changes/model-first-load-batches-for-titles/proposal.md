@@ -22,6 +22,7 @@ None.
 ## Impact
 
 - `crates/logseq-gardener-sdk/src/title_spellings.rs`, `first_load.rs`, `garden.rs`, `site/mod.rs` and their tests.
+- `.mise/tasks/parser/logseq-parser/graph.cljs`, which `mise run docs:parser-check` runs, loads files in the app's batches, so the check compares the SDK with what the app shows.
 - The language server's index has no title spellings yet; [Issue #1675 · Completion spells a page's title or alias differently from Logseq when files write it in several cases](https://github.com/codekiln/logseq-gardener/issues/1675) gives it them, and should use this rule.
 
 ## Citations
