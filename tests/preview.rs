@@ -801,7 +801,7 @@ fn two_editors_on_one_garden_share_one_server() {
     // A save the second editor names reloads the page the first one opened.
     fixture.wait_for_line("revision 1");
     let before = fixture.tag("/Pear/");
-    fixture.save("pages/Pear.md", "- A pear, saved by the second editor.\n");
+    fixture.write("pages/Pear.md", "- A pear, saved by the second editor.\n");
     let path = fixture.garden().join("pages/Pear.md");
     writeln!(second.stdin.as_mut().unwrap(), "{}", path.display()).unwrap();
     let started = Instant::now();
