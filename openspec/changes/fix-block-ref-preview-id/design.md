@@ -19,7 +19,7 @@ blink.cmp's default in LazyVim, `selection.auto_insert`, applies the selected it
 
 ### The item's own edit leaves the typed text; the command writes the reference
 
-For a block with no id, the item's text edit covers the typed text up to the cursor and writes it back unchanged. The preview then changes nothing and keeps the cursor where it was, so blink.cmp keeps its context and the menu stays open. The item's `lsg.writeBlockId` command carries the referencing document, the offset after `((` and the typed text. On accept, the server checks that the document still holds `((` and the typed text there, and sends the id line and the reference together: one edit when the block is in the same document, and an edit for each document otherwise.
+For a block with no id, the item's text edit covers the typed text up to the cursor and writes it back unchanged. The preview then changes nothing and keeps the cursor where it was, so blink.cmp keeps its context and the menu stays open. The item's `lsg.writeBlockId` command carries the referencing document, the offset after `((` and the typed text. It also carries the text after the cursor that completion replaces, such as the rest of the name and `))`, so a cursor inside the name leaves no text behind. On accept, the server checks that the document still holds `((` and that text there, and sends the id line and the reference in one workspace edit.
 
 Alternatives considered:
 
@@ -28,7 +28,7 @@ Alternatives considered:
 
 ### The command writes nothing when either side has changed
 
-If the block's first line or the typed text no longer matches, the server refuses, shows the reason and sends no edit. A reference never appears without its id line, and an id line never appears without its reference.
+If the block's first line or the typed text no longer matches, the server refuses, shows the reason and sends no edit. An editor that applies a workspace edit whole, as VS Code does, then writes both or neither. Neovim applies each document's edits on their own and skips a document whose buffer changed after the server read it, so a person who edits the block's buffer in that moment could get the reference without the id. The server doesn't wait for the editor's answer to the id line before it sends the reference: that would need a queue of pending edits like the live view's, for a gap a person can't type into.
 
 ### The Neovim plugin places the cursor
 

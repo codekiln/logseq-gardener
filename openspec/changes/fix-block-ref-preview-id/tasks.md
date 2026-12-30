@@ -1,8 +1,8 @@
 ## 1. Server
 
 - [x] 1.1 Give a `((` item for a block with no id a text edit that writes the typed text back, and an `lsg.writeBlockId` command that carries the referencing document, the offset after `((` and the typed text
-- [x] 1.2 Make `lsg.writeBlockId` check the typed text and the block, then send the id line and the reference, in one edit for the same document, and write neither when one has changed
-- [x] 1.3 Rewrite `tests/lsp_block_ids.rs` for the accept-time write, with a test for changed typed text
+- [x] 1.2 Make `lsg.writeBlockId` check the typed text and the block, then send the id line and the reference in one workspace edit, replacing the rest of the name after the cursor too, and write neither when one has changed
+- [x] 1.3 Rewrite `tests/lsp_block_ids.rs` for the accept-time write, with tests for changed typed text, a cursor inside the name and typed text outside ASCII
 
 ## 2. Neovim
 

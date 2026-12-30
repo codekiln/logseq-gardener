@@ -125,6 +125,10 @@ pub(crate) fn completion(server: &mut Server, params: CompletionParams) -> Answe
                     uri: uri.to_owned(),
                     start: context.replace.start,
                     typed: typed.to_owned(),
+                    tail: text
+                        .get(offset.max(context.replace.start)..context.replace.end)
+                        .unwrap_or("")
+                        .to_owned(),
                 };
                 item.command = Some(commands::write_block_id_command(&write, Some(reference)));
             }

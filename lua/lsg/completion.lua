@@ -178,7 +178,7 @@ function M.apply_edit(err, params, ctx)
   local win = vim.api.nvim_get_current_win()
   local client = vim.lsp.get_client_by_id(ctx.client_id)
   if params and params.label == REFERENCE_LABEL and client then
-    local changes = params.edit.documentChanges or {}
+    local changes = vim.list_extend({}, params.edit.documentChanges or {})
     if params.edit.changes then
       for uri, edits in pairs(params.edit.changes) do
         table.insert(changes, { textDocument = { uri = uri }, edits = edits })

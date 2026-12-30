@@ -16,12 +16,17 @@ When the server offers a block that writes no id, the item's text edit SHALL cov
 
 ### Requirement: Run the block id command
 
-The `initialize` response SHALL list `lsg.writeBlockId` in `executeCommandProvider.commands`. For `workspace/executeCommand` with that command, the server SHALL send `workspace/applyEdit` with the id line, carrying the buffer's version when the file is open and `null` otherwise. When the argument holds a `reference`, the server SHALL also replace the typed text after `((`, and the `))` after it when there is one, with the new id and `))`: in the same edit as the id line when the block is in the document being completed, and in an edit of its own, labelled `Reference the block`, otherwise. When the index refuses the id line, or the document no longer holds `((` and the typed text at the reference's offset, the server SHALL answer with an error, show the reason with `window/showMessage`, and send no edit.
+The `initialize` response SHALL list `lsg.writeBlockId` in `executeCommandProvider.commands`. For `workspace/executeCommand` with that command, the server SHALL send `workspace/applyEdit` with the id line, carrying the buffer's version when the file is open and `null` otherwise. When the argument holds a `reference`, the server SHALL also replace the typed text after `((` and the text after the cursor that completion replaced, such as the rest of the name and `))`, with the new id and `))`, and SHALL send the id line and the reference in one `workspace/applyEdit` labelled `Reference the block`. When the index refuses the id line, or the document no longer holds `((` and the typed text at the reference's offset, the server SHALL answer with an error, show the reason with `window/showMessage`, and send no edit.
 
 #### Scenario: A closed file
 
 - **WHEN** a client runs the command of the item for `Keeps for months in a cool cellar.` after completing `((cool` in `- See ((cool))` in `pages/Recipes.md`, and `pages/Fruit___Apple.md` is not open
-- **THEN** the server sends an edit that inserts the id line in `pages/Fruit___Apple.md` with version `null`, and an edit that turns the line in `pages/Recipes.md` into `- See ((<id>))`
+- **THEN** the server sends one workspace edit that inserts the id line in `pages/Fruit___Apple.md` with version `null` and turns the line in `pages/Recipes.md` into `- See ((<id>))`
+
+#### Scenario: The cursor inside the name
+
+- **WHEN** the person accepts the item with the cursor in `- See ((coo|l))`
+- **THEN** the line becomes `- See ((<id>))`, with no text of the name after the reference
 
 #### Scenario: The same buffer
 

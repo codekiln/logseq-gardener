@@ -325,3 +325,80 @@ fn a_changed_block_is_refused_with_a_message() {
     assert!(!before.contains("Keeps for months in a cool cellar.\n  id::"));
     assert_eq!(client.shutdown().code(), Some(0));
 }
+
+/// With the cursor inside the name, the reference also replaces the rest of the name and
+/// `))`, as the item would.
+#[test]
+fn a_cursor_inside_the_name_leaves_no_text_after_the_reference() {
+    let garden = Garden::copy();
+    let mut client = Client::start(&garden, Options::default());
+    let answer = complete(&mut client, &garden, RECIPES, "- See ((coo|l))\n");
+    let keeps = item(&answer, KEEPS);
+    let id = inserted_id(keeps);
+    let changes = accept(&mut client, keeps);
+    let recipes = garden.uri(RECIPES);
+    let reference = &changes.iter().find(|(uri, _)| *uri == recipes).unwrap().1;
+    assert_eq!(
+        edited("- See ((cool))\n", reference, client.utf8),
+        format!("- See (({id}))\n")
+    );
+    assert_eq!(client.shutdown().code(), Some(0));
+}
+
+/// Typed text with characters outside ASCII, in a client that counts UTF-16 units.
+#[test]
+fn typed_text_outside_ascii_is_replaced_whole() {
+    let garden = Garden::copy();
+    garden.write(
+        "pages/Desserts.md",
+        "- Crème brûlée sets in a cool larder.\n",
+    );
+    let mut client = Client::start(
+        &garden,
+        Options {
+            utf8: false,
+            ..Options::default()
+        },
+    );
+    assert!(!client.utf8);
+    let answer = complete(&mut client, &garden, RECIPES, "- See ((crème brû|))\n");
+    let creme = item(&answer, "Crème brûlée sets in a cool larder.");
+    let id = inserted_id(creme);
+    assert_eq!(creme["textEdit"]["newText"], "crème brû");
+    let changes = accept(&mut client, creme);
+    let recipes = garden.uri(RECIPES);
+    let reference = &changes.iter().find(|(uri, _)| *uri == recipes).unwrap().1;
+    assert_eq!(
+        edited("- See ((crème brû))\n", reference, client.utf8),
+        format!("- See (({id}))\n")
+    );
+    assert_eq!(client.shutdown().code(), Some(0));
+}
+
+#[test]
+fn a_changed_typed_text_in_the_blocks_own_buffer_writes_nothing() {
+    let garden = Garden::copy();
+    let mut client = Client::start(&garden, Options::default());
+    let apple = garden.uri(APPLE);
+    let text = format!("{}- See ((cool|\n", garden.read(APPLE));
+    let answer = complete(&mut client, &garden, APPLE, &text);
+    let keeps = item(&answer, KEEPS).clone();
+    let text = text.replacen('|', "", 1);
+    client.replace(&apple, 2, &text, "- See ((cool", "- See nothing");
+    let refused = client.request_raw(
+        "workspace/executeCommand",
+        json!({"command": "lsg.writeBlockId", "arguments": keeps["command"]["arguments"]}),
+    );
+    let error = refused.expect_err("a changed typed text is refused");
+    assert!(
+        error["message"].as_str().unwrap().contains("neither"),
+        "{error}"
+    );
+    assert!(
+        !client
+            .server_requests
+            .iter()
+            .any(|r| r["method"] == "workspace/applyEdit")
+    );
+    assert_eq!(client.shutdown().code(), Some(0));
+}

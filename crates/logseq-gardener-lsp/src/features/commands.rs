@@ -41,7 +41,6 @@
 //! and answers with the address of a document's page in it, as [`crate::features::live`] says. `lsg.queryTable` changes a query's table, and `lsg.queryResults`
 //! answers with the blocks a query matches, as [`crate::features::queries`] says.
 
-use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -176,6 +175,10 @@ pub(crate) struct TypedReference {
     pub(crate) start: usize,
     /// The text typed after `((`, up to the cursor.
     pub(crate) typed: String,
+    /// The text after the cursor that completion replaces too, such as the rest of the
+    /// name and the closing `))`.
+    #[serde(default)]
+    pub(crate) tail: String,
 }
 
 /// The command a completion item carries to write a new id: the block's `id::` line, and
@@ -2118,8 +2121,9 @@ fn write_block_id(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<V
         send_id_line(server, &uri, version, &text, at, &line)?;
         return Ok(None);
     };
-    // The reference is checked before anything is written, so a reference is never written
-    // without its id, and an id never without its reference.
+    // Both sides are checked before anything is sent, and the id line and the reference go
+    // in one workspace edit, so a client that applies a workspace edit whole writes both or
+    // neither.
     let same =
         server.paths.relative_uri(&reference.uri).as_deref() == Some(argument.path.as_path());
     let (reference_version, reference_text) = if same {
@@ -2171,28 +2175,40 @@ fn write_block_id(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<V
             "Reference the block",
         )?;
     } else {
-        send_id_line(server, &uri, version, &text, at, &line)?;
-        send_edits(
+        let lines = LineIndex::new(&text);
+        let position = server.encoding.position(&text, &lines, at);
+        let id_edit = TextEdit {
+            range: Range::new(position, position),
+            new_text: line,
+        };
+        edits_request(
             server,
-            &reference.uri,
-            reference_version,
-            vec![reference_edit],
+            vec![
+                (uri, version, vec![id_edit]),
+                (
+                    reference.uri.clone(),
+                    reference_version,
+                    vec![reference_edit],
+                ),
+            ],
             "Reference the block",
         )?;
     }
     Ok(None)
 }
 
-/// The text a reference replaces: the typed text after `((`, and the `))` after it when
-/// there is one. `None` when the text no longer holds `((` and the typed text there.
+/// The text a reference replaces: the typed text after `((` and the text after the cursor
+/// that completion replaced, such as the rest of the name and `))`. `None` when the text no
+/// longer holds `((` and both there.
 fn typed_reference_range(text: &str, reference: &TypedReference) -> Option<std::ops::Range<usize>> {
     let start = reference.start;
     if !text.get(..start)?.ends_with("((") {
         return None;
     }
-    let after = text.get(start..)?.strip_prefix(reference.typed.as_str())?;
-    let closing = if after.starts_with("))") { 2 } else { 0 };
-    Some(start..start + reference.typed.len() + closing)
+    let replaced = format!("{}{}", reference.typed, reference.tail);
+    text.get(start..)?
+        .starts_with(&replaced)
+        .then(|| start..start + replaced.len())
 }
 
 /// Ask the client to insert an `id::` line at an offset of a document's text. The edit
@@ -2255,9 +2271,23 @@ pub(crate) fn edit_request(
     edits: Vec<TextEdit>,
     label: &str,
 ) -> Answer<lsp_server::RequestId> {
-    let uri: Uri = uri
-        .parse()
-        .map_err(|_| failed(format!("{uri} is not a URI")))?;
+    edits_request(server, vec![(uri.to_owned(), version, edits)], label)
+}
+
+/// Ask the client to apply edits to several documents in one workspace edit, each document
+/// with its URI, its buffer's version when it is open, and its edits.
+fn edits_request(
+    server: &mut Server,
+    documents: Vec<(String, Option<i32>, Vec<TextEdit>)>,
+    label: &str,
+) -> Answer<lsp_server::RequestId> {
+    let mut parsed = Vec::with_capacity(documents.len());
+    for (uri, version, edits) in documents {
+        let uri: Uri = uri
+            .parse()
+            .map_err(|_| failed(format!("{uri} is not a URI")))?;
+        parsed.push((uri, version, edits));
+    }
     let supports_versions = server
         .client
         .workspace
@@ -2265,19 +2295,30 @@ pub(crate) fn edit_request(
         .and_then(|workspace| workspace.workspace_edit.as_ref())
         .and_then(|edit| edit.document_changes)
         == Some(true);
-    let workspace_edit = if supports_versions || version.is_some() {
+    let any_version = parsed.iter().any(|(_, version, _)| version.is_some());
+    let workspace_edit = if supports_versions || any_version {
         WorkspaceEdit {
-            document_changes: Some(DocumentChanges::Operations(vec![
-                DocumentChangeOperation::Edit(TextDocumentEdit {
-                    text_document: OptionalVersionedTextDocumentIdentifier { uri, version },
-                    edits: edits.into_iter().map(OneOf::Left).collect(),
-                }),
-            ])),
+            document_changes: Some(DocumentChanges::Operations(
+                parsed
+                    .into_iter()
+                    .map(|(uri, version, edits)| {
+                        DocumentChangeOperation::Edit(TextDocumentEdit {
+                            text_document: OptionalVersionedTextDocumentIdentifier { uri, version },
+                            edits: edits.into_iter().map(OneOf::Left).collect(),
+                        })
+                    })
+                    .collect(),
+            )),
             ..WorkspaceEdit::default()
         }
     } else {
         WorkspaceEdit {
-            changes: Some(HashMap::from([(uri, edits)])),
+            changes: Some(
+                parsed
+                    .into_iter()
+                    .map(|(uri, _, edits)| (uri, edits))
+                    .collect(),
+            ),
             ..WorkspaceEdit::default()
         }
     };
@@ -2291,10 +2332,17 @@ pub(crate) fn edit_request(
 }
 
 fn refuse(server: &Server, argument: &WriteBlockId, reason: String) -> lsp_server::ResponseError {
-    let message = format!(
-        "lsg lsp wrote no id in {}: {reason}. The reference names an id no block writes yet.",
-        argument.path.display()
-    );
+    let message = if argument.reference.is_some() {
+        format!(
+            "lsg lsp wrote neither the reference nor an id in {}: {reason}.",
+            argument.path.display()
+        )
+    } else {
+        format!(
+            "lsg lsp wrote no id in {}: {reason}. The reference names an id no block writes yet.",
+            argument.path.display()
+        )
+    };
     server.show(MessageType::WARNING, &message);
     failed(message)
 }
