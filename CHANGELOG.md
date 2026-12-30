@@ -9,9 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.253](https://github.com/codekiln/logseq-gardener/compare/v0.0.252...v0.0.253) - 2026-12-30
 
-### Fixed
-
-- *(mise)* run a worktree's own tasks and build, not the main checkout's (#2020)
+- No changes for people who use `lsg`; the developers changed only how `lsg` is built and tested
 
 ## [0.0.252](https://github.com/codekiln/logseq-gardener/compare/v0.0.251...v0.0.252) - 2026-12-30
 
