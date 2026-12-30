@@ -898,14 +898,19 @@ function M.attach(buf)
     end)
   end
   -- The first character typed after a line's lone `-` starts the block's text after a space. A second
-  -- `-` stays, so `--` and `---` type as written.
+  -- `-` stays, so `--` and `---` type as written. Inside a code fence the `-` is code, such as a YAML
+  -- list item or a diff line, so the character follows it as typed.
   vim.api.nvim_create_autocmd("InsertCharPre", {
     group = vim.api.nvim_create_augroup("lsg-empty-bullet-" .. buf, { clear = true }),
     buffer = buf,
     callback = function()
       local line = vim.api.nvim_get_current_line()
       if vim.v.char ~= " " and vim.v.char ~= "-" and line:match("^%s*%-$") and vim.fn.col(".") == #line + 1 then
-        vim.v.char = " " .. vim.v.char
+        local lnum = vim.fn.line(".")
+        local _, in_code = outline(vim.api.nvim_buf_get_lines(buf, 0, lnum, false))
+        if not in_code[lnum] then
+          vim.v.char = " " .. vim.v.char
+        end
       end
     end,
   })
