@@ -9,7 +9,7 @@ see-also:: [[lsg/Ref/Command-Line]], [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]
 	- lsg: 0.0.53 (1b59475)
 	- machine: Apple M2 Pro, Darwin 25.6.0
 	- ## Method
-		- [`scripts/lsp/perf.py`](https://github.com/codekiln/logseq-gardener/blob/main/scripts/lsp/perf.py) starts the release build of `lsg lsp` on the garden and exchanges LSP messages with it on its standard input and output, as an editor does, with `utf-8` positions. Every time is measured in the script, from sending a request to reading its answer, so it includes writing and reading the JSON.
+		- [`.mise/tasks/lsp/perf.py`](https://github.com/codekiln/logseq-gardener/blob/main/.mise/tasks/lsp/perf.py) starts the release build of `lsg lsp` on the garden and exchanges LSP messages with it on its standard input and output, as an editor does, with `utf-8` positions. Every time is measured in the script, from sending a request to reading its answer, so it includes writing and reading the JSON.
 		- Loading starts the server 5 times. The other measurements use the last of those servers.
 		- Completion types each text into an unsaved buffer and asks 20 times at the cursor. `|` marks the cursor in the texts: `- [[|`, `- [[a|`, `- [[lo|`, `- [[the |`, `- [[20|`, `- see [[note|]]`, `- #|`, `- #c|`, `- #pro|`, `- ((|`, `- ((the|`, `- ((how to |))`, `- item ⏎   t|`, `- item ⏎   sta|`, `- item ⏎   tags:: |`, `- item ⏎   type:: b|`.
 		- Definition, hover and references ask once at each of up to 200 page links, tags and block references, chosen from the garden's files with a fixed random seed. Answered counts the requests with an answer other than null or an empty list.

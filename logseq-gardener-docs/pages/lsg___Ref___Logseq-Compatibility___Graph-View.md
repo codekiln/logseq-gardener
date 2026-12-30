@@ -131,7 +131,7 @@ see-also:: [[lsg/Ref/Logseq-Compatibility]], [[lsg/Ref/Logseq-Published-Site/Gra
 			  | `Logseq` | 4,964, 60,392 | from the global file at the global positions |
 			- The counts in each table are nodes, then edges. Node counts differ by pages that Logseq makes and `lsg` does not draw as reference-only nodes: Logseq makes a page for every property value that names a page and for every namespace parent, and `lsg` publishes namespace parents as generated namespace pages. `lsg` counts each page pair once, where Logseq lists an edge for each direction in which one page names the other. `lsg`'s `N links` also counts the namespace relations of its generated pages.
 	- ## Performance
-		- The `[graph]` table of [`scripts/parity/budgets.toml`](https://github.com/codekiln/logseq-gardener/blob/main/scripts/parity/budgets.toml) sets the budgets, measured on the whole encode garden:
+		- The `[graph]` table of [`docs/parity/budgets.toml`](https://github.com/codekiln/logseq-gardener/blob/main/docs/parity/budgets.toml) sets the budgets, measured on the whole encode garden:
 		- | Budget | Value | What it limits |
 		  | --- | ---: | --- |
 		  | `data_gzip_kb` | 600 | `_graph/default.bin` |

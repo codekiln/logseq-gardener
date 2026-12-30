@@ -27,7 +27,7 @@ pub const ICON_ROUTE: &str = "lsg-icon.png";
 /// The script that shows the Install app item, loaded by installable pages only.
 pub const SCRIPT_ROUTE: &str = "lsg-install.js";
 
-/// The largest accepted icon file. KB is 1,000, as in `scripts/parity/budgets.toml`.
+/// The largest accepted icon file. KB is 1,000, as in `docs/parity/budgets.toml`.
 pub const ICON_MAX_BYTES: u64 = 256_000;
 /// The smallest accepted icon side, in pixels.
 pub const ICON_MIN_SIDE: u32 = 512;

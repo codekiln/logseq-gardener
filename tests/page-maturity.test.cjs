@@ -1,4 +1,4 @@
-// The page-maturity first-party plugin's entry reading and label. scripts/plugins/browser.py checks
+// The page-maturity first-party plugin's entry reading and label. .mise/tasks/plugins/browser-test.py checks
 // the label and navigation in Chromium.
 const test = require('node:test');
 const assert = require('node:assert/strict');

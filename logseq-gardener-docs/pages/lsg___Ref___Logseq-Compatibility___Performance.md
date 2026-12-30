@@ -11,7 +11,7 @@ see-also:: [[lsg/Ref/Logseq-Compatibility]], [[lsg/How-To/Measure-Performance]],
 	- profiles: desktop, phone
 	- loads per page, logseq: 1
 	- loads per page, lsg: 3
-	- Medians of the page loads. **Bold** marks an `lsg` value over its budget in [`scripts/parity/budgets.toml`](https://github.com/codekiln/logseq-gardener/blob/main/scripts/parity/budgets.toml).
+	- Medians of the page loads. **Bold** marks an `lsg` value over its budget in [`docs/parity/budgets.toml`](https://github.com/codekiln/logseq-gardener/blob/main/docs/parity/budgets.toml).
 	- ## Page loads
 		- | Page | Profile | Build | Title visible (ms) | First contentful paint (ms) | Data before title (KB, gzip) | Script before title (KB) | Peak JS heap (MB) |
 		  | --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
@@ -248,7 +248,7 @@ see-also:: [[lsg/Ref/Logseq-Compatibility]], [[lsg/How-To/Measure-Performance]],
 		  | Largest record chunk (KB, gzip) | 21.1 | 32 |
 		  | Search starter (KB) | 1.9 | 2 |
 	- ## Search
-		- Cmd/Ctrl+K on the home page, then the first query typed at once: the time from the key to the dialog and to its page results, and what that first open downloaded. Then each query in [`search-queries.txt`](https://github.com/codekiln/logseq-gardener/blob/main/scripts/parity/search-queries.txt) typed a key every 300 ms. A cold keystroke fetches a word shard; a warm one does not. The heap growth is measured after the whole query list, after garbage collection. **Bold** marks an `lsg` value over its budget.
+		- Cmd/Ctrl+K on the home page, then the first query typed at once: the time from the key to the dialog and to its page results, and what that first open downloaded. Then each query in [`search-queries.txt`](https://github.com/codekiln/logseq-gardener/blob/main/.mise/tasks/parity/search-queries.txt) typed a key every 300 ms. A cold keystroke fetches a word shard; a warm one does not. The heap growth is measured after the whole query list, after garbage collection. **Bold** marks an `lsg` value over its budget.
 		- | Profile | Build | Dialog shown (ms) | First page results (ms) | First open (KB, gzip) | Cold keystrokes | Cold 95th percentile (ms) | Warm 95th percentile (ms) | Largest keystroke download (KB, gzip) | Heap growth (MB) |
 		  | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 		  | desktop | logseq | 32 | 3,621 | 0.0 | 0 | – | 1,622 | 0.0 | 60.0 |
@@ -315,7 +315,7 @@ see-also:: [[lsg/Ref/Logseq-Compatibility]], [[lsg/How-To/Measure-Performance]],
 		  | `Parity/AdvancedQueries/All Pages` | desktop | lsg | 30 | 24 | 1,000 | 34.4 | 13.6 | 2.1 | 1.2 |
 		  | `Parity/AdvancedQueries/All Pages` | phone | logseq | 198,196 | 200,656 | 1,000 | 23,610.2 | 245,832.8 | 2,127.8 | 753.6 |
 		  | `Parity/AdvancedQueries/All Pages` | phone | lsg | 402 | 217 | 1,000 | 34.4 | 13.6 | 2.1 | 1.3 |
-		- Search on the copy, from the home page, typing each query in `scripts/parity/search-queries.txt` a key at a time. A cold keystroke fetched a search shard; **bold** marks an `lsg` value over `cold_keystroke_ms` in `[search]` or, for warm keystrokes, over `search_p95_ms` in `[desktop]` or `[phone]`:
+		- Search on the copy, from the home page, typing each query in `.mise/tasks/parity/search-queries.txt` a key at a time. A cold keystroke fetched a search shard; **bold** marks an `lsg` value over `cold_keystroke_ms` in `[search]` or, for warm keystrokes, over `search_p95_ms` in `[desktop]` or `[phone]`:
 		- | Profile | Build | Keystrokes | p50 (ms) | p95 (ms) | Cold p95 (ms) | Warm p95 (ms) |
 		  | --- | --- | ---: | ---: | ---: | ---: | ---: |
 		  | desktop | logseq | 36 | 793 | 1,727 |  | 1,727 |
