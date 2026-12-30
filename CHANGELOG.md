@@ -9,9 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.242](https://github.com/codekiln/logseq-gardener/compare/v0.0.241...v0.0.242) - 2026-12-30
 
-### Added
-
-- *(plugins)* turn on each first-party plugin's parts in every lsg layer (#1893)
+- Added completion, hover and a hint for `maturity::` values in a garden that turns on `:page-maturity` (#1893)
+- Added the page's stage after its title on Neovim's top line in a garden that turns on `:page-maturity` (#1893)
+- Added the plugins that `:lsg/plugins` turns on to `:checkhealth lsg` (#1893)
+- Made one `:lsg/plugins` entry turn a plugin on in `lsg lsp` and Neovim as well as the published site (#1893)
+- Made `lsg lsp` keep running and show a warning when `:lsg/plugins` names a plugin it does not ship (#1893)
 
 ## [0.0.241](https://github.com/codekiln/logseq-gardener/compare/v0.0.240...v0.0.241) - 2026-12-30
 
