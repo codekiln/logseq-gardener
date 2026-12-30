@@ -69,21 +69,12 @@ impl Fixture {
         }
     }
 
-    /// Save `text` to `name` dated as a later save, and wait until the garden is prepared
-    /// again.
+    /// Save `text` to `name`, and wait until the garden is prepared again. The save may fall
+    /// in the same second as the server's first look at the file, which the watcher notices
+    /// on macOS too.
     fn edit(&self, name: &str, text: &str) {
         let (_, _, before) = self.get("/_lsg/revision");
         self.write(name, text);
-        // On macOS the watcher compares modification times in whole seconds, so a write in the
-        // same second as the server's first look at the file goes unseen until the next write.
-        // Date this write as a later save would be dated; issue #1445 tracks the same-second
-        // save.
-        fs::File::options()
-            .write(true)
-            .open(self.garden().join(name))
-            .unwrap()
-            .set_modified(std::time::SystemTime::now() + Duration::from_secs(2))
-            .unwrap();
         let started = Instant::now();
         loop {
             let (_, _, now) = self.get("/_lsg/revision");
