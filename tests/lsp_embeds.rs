@@ -139,3 +139,84 @@ fn a_new_child_of_an_embedded_block_asks_for_the_hints_again() {
     );
     assert_eq!(client.shutdown().code(), Some(0));
 }
+
+#[test]
+fn a_query_in_an_embed_shows_its_results_run_as_its_own_block() {
+    let garden = Garden::empty();
+    garden.write("logseq/config.edn", "{}\n");
+    garden.write(
+        "pages/A.md",
+        "\
+- {{query (task TODO)}}
+- TODO write
+- Parent
+  id:: 66f1a2b0-0000-4000-8000-0000000000a1
+  - #+BEGIN_QUERY
+    {:title \"Siblings\" :inputs [:parent-block]
+     :query [:find (pull ?b [*]) :in $ ?parent :where [?b :block/parent ?parent]]}
+    #+END_QUERY
+  - Sibling
+",
+    );
+    garden.write(
+        "pages/B.md",
+        "- {{embed [[A]]}}\n- Parent of B\n  - {{embed ((66f1a2b0-0000-4000-8000-0000000000a1))}}\n",
+    );
+    let mut client = Client::start(&garden, Options::default());
+    let answer = client.request(
+        "lsg/embeds",
+        json!({"textDocument": {"uri": garden.uri("pages/B.md")}}),
+    );
+    let lines = |nth: usize| -> Vec<String> {
+        answer[nth]["lines"]
+            .as_array()
+            .unwrap_or_else(|| panic!("{answer}"))
+            .iter()
+            .map(|line| {
+                format!(
+                    "{} {}{}",
+                    line["query"]
+                        .as_str()
+                        .unwrap_or(line["kind"].as_str().unwrap()),
+                    line["prefix"].as_str().unwrap(),
+                    line["text"].as_str().unwrap()
+                )
+            })
+            .collect()
+    };
+    // The `:parent-block` query lists the siblings of its own block on `A`, not the blocks of
+    // `B`'s `Parent of B`, so it runs as its own block on the embedded page.
+    let siblings = [
+        "text ┃   • #+BEGIN_QUERY",
+        "text ┃     {:title \"Siblings\" :inputs [:parent-block]",
+        "text ┃      :query [:find (pull ?b [*]) :in $ ?parent :where [?b :block/parent ?parent]]}",
+        "text ┃     #+END_QUERY",
+        "title ┃     ┃ Siblings · 1 result",
+        "page ┃     ┃ A",
+        "breadcrumb ┃     ┃ Parent",
+        "text ┃     ┃ • Sibling",
+        "text ┃   • Sibling",
+    ];
+    assert_eq!(
+        lines(0),
+        [
+            "title ┃ A",
+            "text ┃ • {{query (task TODO)}}",
+            "title ┃   ┃ Live query · 1 result",
+            "page ┃   ┃ A",
+            "text ┃   ┃ • TODO write",
+            "text ┃ • TODO write",
+            "text ┃ • Parent",
+        ]
+        .into_iter()
+        .chain(siblings)
+        .collect::<Vec<_>>()
+    );
+    // A block embed runs the query the same way.
+    assert_eq!(
+        lines(1),
+        std::iter::once("text ┃ • Parent")
+            .chain(siblings)
+            .collect::<Vec<_>>()
+    );
+}

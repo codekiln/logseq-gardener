@@ -2,6 +2,10 @@
 -- `{{embed [[Page]]}}` in place: the embedded block and its children, or the embedded page's title
 -- and blocks. `lsg lsp` lays out the lines with its `lsg/embeds` request; the plugin draws them as
 -- virtual lines, which the cursor skips and nothing writes to the file.
+--
+-- A query in an embedded block shows its results under its line, in the colours `lsg.query` uses,
+-- as Logseq runs the query as its own block on the embedded page. The results follow the switch for
+-- queries, and a change to another page fetches them again, as it does for a page's own queries.
 local M = {}
 
 M.ns = vim.api.nvim_create_namespace("lsg.embed")
@@ -13,6 +17,8 @@ local group = vim.api.nvim_create_augroup("lsg.embed", { clear = true })
 local answers = {}
 -- A timer for each buffer, so a burst of typing sends one request.
 local timers = {}
+-- The buffers whose embeds show a query's results and changed while you typed, fetched when you stop.
+local pending = {}
 
 -- The frame in Logseq's border colour and the text as the grey text after a block reference.
 -- `default` lets a colour scheme override them.
@@ -70,11 +76,19 @@ function M.draw(buf)
       local line = vim.api.nvim_buf_get_lines(buf, row, row + 1, false)[1] or ""
       local pad = string.rep(" ", vim.fn.strdisplaywidth(line:match("^%s*%-? ?") or ""))
       local virt_lines = {}
+      local query_groups = require("lsg.query").groups
       for _, item in ipairs(embed.lines) do
-        virt_lines[#virt_lines + 1] = {
-          { pad .. item.prefix, "LsgEmbedFrame" },
-          { item.text, groups[item.kind] or "LsgEmbed" },
-        }
+        if item.kind ~= "query" then
+          virt_lines[#virt_lines + 1] = {
+            { pad .. item.prefix, "LsgEmbedFrame" },
+            { item.text, groups[item.kind] or "LsgEmbed" },
+          }
+        elseif config.queries then
+          virt_lines[#virt_lines + 1] = {
+            { pad .. item.prefix, "LsgQueryFrame" },
+            { item.text, query_groups[item.query] or "LsgQuery" },
+          }
+        end
       end
       vim.api.nvim_buf_set_extmark(buf, M.ns, row, 0, { virt_lines = virt_lines })
       reveal(buf, row, #virt_lines)
@@ -116,15 +130,57 @@ function M.refresh(client_id)
 end
 
 -- Fetch the embeds again a moment after the last change to the buffer.
-local function later(buf)
+local function later(buf, delay)
   local timer = timers[buf]
   if not timer then
     timer = assert(vim.uv.new_timer())
     timers[buf] = timer
   end
-  timer:start(150, 0, vim.schedule_wrap(function()
+  timer:start(delay or 150, 0, vim.schedule_wrap(function()
     M.fetch(buf)
   end))
+end
+
+-- Whether a buffer's embeds show a query's results, which `lsg lsp` runs each time it lays out the
+-- embeds.
+local function shows_queries(buf)
+  for _, embed in ipairs(answers[buf] or {}) do
+    for _, item in ipairs(embed.lines) do
+      if item.kind == "query" then
+        return true
+      end
+    end
+  end
+  return false
+end
+
+-- Whether Neovim is in Insert or Replace mode, where you're typing.
+local function typing()
+  local mode = vim.api.nvim_get_mode().mode:sub(1, 1)
+  return mode == "i" or mode == "R"
+end
+
+-- Fetch a buffer's embeds again soon. Running a query reads the whole graph, and a keystroke's
+-- completion must not wait behind it, so embeds that show a query's results wait while you type.
+local function soon(buf, delay)
+  if typing() and shows_queries(buf) then
+    pending[buf] = true
+  else
+    later(buf, delay)
+  end
+end
+
+-- A change in any page can change what a query matches, so after a change, fetch again the embeds
+-- of each other buffer in a window whose embeds show a query's results.
+---@param client_id integer
+---@param changed integer the buffer that changed, which fetches its own embeds
+local function requery(client_id, changed)
+  local client = vim.lsp.get_client_by_id(client_id)
+  for buf in pairs(client and client.attached_buffers or {}) do
+    if buf ~= changed and shows_queries(buf) and #vim.fn.win_findbuf(buf) > 0 then
+      soon(buf, 300)
+    end
+  end
 end
 
 ---@param client vim.lsp.Client
@@ -135,8 +191,12 @@ function M.attach(client, buf)
     group = group,
     buffer = buf,
     callback = function(args)
-      if args.data.client_id == client.id and args.data.method == "textDocument/didChange" then
-        later(buf)
+      local method = args.data.method
+      if args.data.client_id == client.id and method == "textDocument/didChange" then
+        soon(buf, 150)
+      end
+      if args.data.client_id == client.id and (method == "textDocument/didChange" or method == "textDocument/didSave") then
+        requery(client.id, buf)
       end
     end,
   })
@@ -149,6 +209,7 @@ function M.attach(client, buf)
         return
       end
       answers[buf] = nil
+      pending[buf] = nil
       if timers[buf] then
         timers[buf]:close()
         timers[buf] = nil
@@ -162,17 +223,38 @@ function M.attach(client, buf)
   M.fetch(buf)
 end
 
--- Show or hide the embeds in every buffer.
----@param on boolean
-function M.set(on)
-  require("lsg").config.embeds = on
+-- Draw every buffer's embeds again from the last answers, as after a switch changes.
+function M.redraw()
   for buf in pairs(answers) do
     M.draw(buf)
   end
 end
 
+-- Show or hide the embeds in every buffer.
+---@param on boolean
+function M.set(on)
+  require("lsg").config.embeds = on
+  M.redraw()
+end
+
 function M.setup()
   set_highlight_groups()
+  -- Fetch the embeds put off while you typed, once you leave Insert or Replace mode by any key.
+  vim.api.nvim_clear_autocmds({ group = group, event = "ModeChanged" })
+  vim.api.nvim_create_autocmd("ModeChanged", {
+    group = group,
+    callback = function()
+      if typing() then
+        return
+      end
+      for buf in pairs(pending) do
+        pending[buf] = nil
+        if vim.api.nvim_buf_is_valid(buf) then
+          later(buf, 150)
+        end
+      end
+    end,
+  })
   vim.api.nvim_clear_autocmds({ group = group, event = "ColorScheme" })
   vim.api.nvim_create_autocmd("ColorScheme", {
     group = group,

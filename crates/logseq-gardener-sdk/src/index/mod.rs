@@ -125,7 +125,8 @@ pub use completion::{
 };
 pub use definition::Destination;
 pub use embeds::{
-    EMBED_DEPTH, EMBED_LINES, EMBED_TOO_DEEP, EmbedLine, EmbedLineKind, EmbedTarget, EmbedView,
+    EMBED_DEPTH, EMBED_LINES, EMBED_TOO_DEEP, EmbedLine, EmbedLineKind, EmbedQueries, EmbedTarget,
+    EmbedView,
 };
 pub use favorites::{FavoriteChange, FavoriteEdit, FavoriteRefusal, favorite_edit};
 pub use headings::{Heading, HeadingRefusal, HeadingStep, HeadingSteps};

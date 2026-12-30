@@ -33,6 +33,7 @@ local function set_highlight_groups()
   vim.api.nvim_set_hl(0, "LsgQueryBreadcrumb", { link = "Comment", default = true })
 end
 
+-- The highlight group of each kind of line, which `lsg.embed` also uses for a query in an embed.
 local groups = {
   title = "LsgQueryTitle",
   page = "LsgQueryPage",
@@ -45,6 +46,8 @@ local groups = {
   rule = "LsgQueryFrame",
   row = "LsgQuery",
 }
+
+M.groups = groups
 
 -- Scroll each window whose cursor is on the query's last line just enough to show the lines under
 -- it, as `lsg.embed` does for an embed.
@@ -393,13 +396,14 @@ function M.column_names(all)
   return query and (all and query.keys or query.columns) or {}
 end
 
--- Show or hide the results in every buffer.
+-- Show or hide the results in every buffer, those of a query in an embed included.
 ---@param on boolean
 function M.set(on)
   require("lsg").config.queries = on
   for buf in pairs(answers) do
     M.draw(buf)
   end
+  require("lsg.embed").redraw()
 end
 
 function M.setup()
