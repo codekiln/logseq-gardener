@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.262](https://github.com/codekiln/logseq-gardener/compare/v0.0.261...v0.0.262) - 2026-12-30
+
+### Fixed
+
+- *(publish)* keep the README Logseq reads first and name colliding files (#2018)
+
 ## [0.0.261](https://github.com/codekiln/logseq-gardener/compare/v0.0.260...v0.0.261) - 2026-12-30
 
 - Fixed a failed release check publishing a release with no archives, which left `mise use -g github:codekiln/logseq-gardener` with nothing to install (#2054)
