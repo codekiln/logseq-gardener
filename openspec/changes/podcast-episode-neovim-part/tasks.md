@@ -12,12 +12,12 @@
 
 ## 3. Play the episode in Neovim
 
-- [ ] 3.1 Add `lua/lsg/plugins/podcast_episode.lua` with `attach` and `detach` that map and unmap `<localleader>e` with the which-key name `Play episode from here`.
-- [ ] 3.2 Start mpv with `vim.system`, `--no-video`, `--no-terminal`, `--start`, `--force-media-title` and an IPC socket under `stdpath("run")` named with Neovim's process id; seek and pause through the socket with `vim.uv`; close mpv on `stop`, on another recording and on `VimLeavePre`; remove this Neovim's socket when no process answers it; report an mpv that exits with an error before playing; say that no episode is playing for `pause` or `stop` with no player.
-- [ ] 3.3 Without mpv, open an `https` recording with `vim.ui.open` at `#t=<seconds>`, and say that mpv is needed for a file on disk.
-- [ ] 3.4 Add `episode`, `episode pause` and `episode stop` to `:Lsg` in `lua/lsg/commands.lua`, with completion.
-- [ ] 3.5 Report mpv in `:checkhealth lsg` for a garden that turns on `podcast-episode`.
-- [ ] 3.6 Test the key, the subcommands, the seek of a running player and the fallback in the headless Neovim tests, with mpv's `--ao=null`, and install mpv in the CI job that runs them; the fallback tests stub `mpv` off `PATH`.
+- [x] 3.1 Add `lua/lsg/plugins/podcast_episode.lua` with `attach` and `detach` that map and unmap `<localleader>e` with the which-key name `Play episode from here`.
+- [x] 3.2 Start mpv with `vim.system`, `--no-video`, `--no-terminal`, `--start`, `--force-media-title` and an IPC socket under `stdpath("run")` named with Neovim's process id; seek and pause through the socket with `vim.uv`; close mpv on `stop`, on another recording and on `VimLeavePre`; remove this Neovim's socket when no process answers it; report an mpv that exits with an error before playing; say that no episode is playing for `pause` or `stop` with no player.
+- [x] 3.3 Without mpv, open an `https` recording with `vim.ui.open` at `#t=<seconds>`, and say that mpv is needed for a file on disk.
+- [x] 3.4 Add `episode`, `episode pause` and `episode stop` to `:Lsg` in `lua/lsg/commands.lua`, with completion.
+- [x] 3.5 Report mpv in `:checkhealth lsg` for a garden that turns on `podcast-episode`.
+- [x] 3.6 Test the key, the subcommands, the seek of a running player and the fallback in the headless Neovim tests, with mpv's `--ao=null`, and install mpv in the CI job that runs them; the fallback tests stub `mpv` off `PATH`.
 
 ## 4. Document and try it
 

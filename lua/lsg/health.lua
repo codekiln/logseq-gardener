@@ -103,8 +103,26 @@ function M.check_plugins(bufnr)
         else
           health.info(line .. "; its Neovim part runs once a page of the garden is open")
         end
+        if plugin.id == "podcast-episode" then
+          M.check_mpv(garden)
+        end
       end
     end
+  end
+end
+
+-- Whether `podcast-episode`'s Neovim part finds mpv, which plays a recording from a time.
+---@param garden string
+function M.check_mpv(garden)
+  local health = vim.health
+  local mpv = vim.fn.exepath("mpv")
+  if mpv ~= "" then
+    health.ok(("%s: podcast-episode plays recordings with %s"):format(garden, mpv))
+  else
+    health.warn(("%s: podcast-episode needs mpv to play from a time, and mpv is not on PATH"):format(garden), {
+      "Install mpv from https://mpv.io, or with your package manager, such as `brew install mpv`",
+      "Without mpv, :Lsg episode opens a recording URL in the browser at the time",
+    })
   end
 end
 
