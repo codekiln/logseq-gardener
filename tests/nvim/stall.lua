@@ -51,6 +51,16 @@ local function hold(ms)
   pause(500)
 end
 
+-- Wait up to 20 seconds for `check` to hold. The caller checks again and says what failed.
+local function await(check)
+  for _ = 1, 400 do
+    if check() then
+      return
+    end
+    pause(50)
+  end
+end
+
 local function steps()
   for _ = 1, 400 do
     if #vim.lsp.get_clients({ name = "logseq_gardener", bufnr = buf }) > 0 then
@@ -71,7 +81,9 @@ local function steps()
   end
 
   vim.api.nvim_input("i")
-  pause(100)
+  await(function()
+    return vim.api.nvim_get_mode().mode == "i"
+  end)
   if vim.api.nvim_get_mode().mode ~= "i" then
     fail("expected insert mode, got " .. vim.api.nvim_get_mode().mode)
   end
@@ -115,7 +127,9 @@ local function steps()
 
   -- A command run with `<C-o>` keeps the watch, and its stall counts.
   vim.api.nvim_input("<C-o>:lua vim.uv.sleep(1300)<CR>")
-  pause(800)
+  await(function()
+    return vim.api.nvim_get_mode().mode == "i" and stall.running() and #log_lines() == 4
+  end)
   if vim.api.nvim_get_mode().mode ~= "i" or not stall.running() then
     fail(("after <C-o>, the mode is %s and the timer runs: %s"):format(vim.api.nvim_get_mode().mode, tostring(stall.running())))
   end
@@ -124,15 +138,20 @@ local function steps()
   end
 
   vim.api.nvim_input("<Esc>")
-  pause(300)
+  await(function()
+    return not stall.running()
+  end)
   if stall.running() then
     fail("the stall timer still runs after insert mode ended")
   end
 
   -- The health check lists the stalls, newest first, with the log's path.
   vim.cmd("checkhealth lsg")
-  pause(1000)
-  local report = table.concat(vim.api.nvim_buf_get_lines(0, 0, -1, false), "\n")
+  local report = ""
+  await(function()
+    report = table.concat(vim.api.nvim_buf_get_lines(0, 0, -1, false), "\n")
+    return report:find("(stalls this session: 4)", 1, true) and report:find(log, 1, true)
+  end)
   if not report:find("(stalls this session: 4)", 1, true) or not report:find(log, 1, true) then
     fail("the health check doesn't list the stalls:\n" .. report)
   end

@@ -42,6 +42,11 @@ from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tests'))
+from browser_waits import generous_expect  # noqa: E402
+
+generous_expect(expect)
+
 REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / '.mise' / 'tasks' / 'parity'))
 import common as parity  # noqa: E402
@@ -376,6 +381,7 @@ def check_reading(browser, garden, served, base, root_base, results):
     results['remove_deletes_cache_and_worker'] = True
     # A page opened after Remove is not kept.
     visit(page, f'{a}Off/Three/')
+    # fixed-wait: checks that nothing is stored, which no event can signal.
     page.wait_for_timeout(1000)
     assert page.evaluate('caches.keys()') == []
     # Save again in the same tab: pages are kept again.
@@ -424,6 +430,7 @@ def check_neighbours(browser, base, results):
     # A page of /a/ fetches a page of /ab/: the /a/ worker passes it through and stores nothing.
     visit(page, f'{base}/a/Off/One/')
     page.evaluate("(url) => fetch(url).then((r) => r.text())", f'{base}/ab/Off/Three/')
+    # fixed-wait: checks that neither worker stores the page, which no event can signal.
     page.wait_for_timeout(500)
     a, ab = stored(page, 'lsg-offline:/a/'), stored(page, 'lsg-offline:/ab/')
     assert all(url.startswith(f'{base}/a/') for url in a['keys']), a['keys']
@@ -475,6 +482,7 @@ def check_updates(browser, garden, served, base, results):
         garden.publish(served / 'a', without=('Off___Four.md', 'Off___Gone.md'))
         before, build = len(SERVER['heads']), state['record']['build']
         browse_until(page, f'{a}Off/One/', name, lambda s: len(SERVER['heads']) > before and s['record']['build'] != build)
+        # fixed-wait: checks that the copy is not deleted, which no event can signal.
         page.wait_for_timeout(500)
         assert has(stored(page, name), f'{a}Off/Gone/'), stored(page, name)['keys']
         results['head_405_keeps_copy'] = True

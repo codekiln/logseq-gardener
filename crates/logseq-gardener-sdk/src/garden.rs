@@ -10,6 +10,7 @@ use std::process::{Command, Stdio};
 
 use crate::ast::{Block, Projection};
 use crate::block_ids;
+use crate::first_load::FirstLoad;
 use crate::garden_config;
 use crate::note_folders::NoteFolders;
 use crate::property_names::valid_property_name;
@@ -21,6 +22,9 @@ use crate::title_spellings;
 pub struct Garden {
     /// Visible Markdown documents from every folder of the garden that Logseq reads.
     pub documents: Vec<GardenDocument>,
+    /// Where each file falls in the Logseq app's first load, which spells a page no file
+    /// holds.
+    pub first_load: FirstLoad,
 }
 
 /// Original source and syntax for a single garden file.
@@ -188,9 +192,11 @@ pub fn load_garden_timed(
     if !found_directory {
         return Err(invalid(root, "expected a pages or journals directory"));
     }
+    let hidden = garden_config::hidden_patterns(root);
+    let first_load = FirstLoad::read(root, &hidden);
     let walk = Walk {
         root,
-        hidden: garden_config::hidden_patterns(root),
+        hidden,
         checkout: Checkout::read(root, &folders),
         folders: &folders,
         notes: true,
@@ -221,7 +227,10 @@ pub fn load_garden_timed(
     block_ids::keep_each_block_id_once(&mut documents);
     title_spellings::spell_titles_as_logseq(&mut documents);
     stopwatch.lap("parse");
-    Ok(Garden { documents })
+    Ok(Garden {
+        documents,
+        first_load,
+    })
 }
 
 impl GardenDocument {

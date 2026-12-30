@@ -369,6 +369,7 @@ fn an_editor_that_returns_within_the_wait_keeps_the_server() {
     let server = pid(&mut client);
     let loaded = status(&mut client)["loadMilliseconds"].clone();
     assert_eq!(client.shutdown().code(), Some(0));
+    // fixed-wait: the editor comes back a moment later, well inside the idle time this test sets.
     std::thread::sleep(Duration::from_millis(500));
     let mut again = Client::start_shared(&garden, Options::default(), &runtime);
     let found = status(&mut again);
@@ -461,11 +462,10 @@ fn a_server_whose_socket_was_removed_exits_after_its_editors() {
     let mut client = Client::start_shared(&garden, Options::default(), &runtime);
     let server = pid(&mut client);
     std::fs::remove_file(runtime.sockets().remove(0)).unwrap();
-    // The server notices within a few seconds, then exits when its last editor leaves,
-    // without waiting the idle time.
-    std::thread::sleep(Duration::from_secs(3));
+    // The server exits once it has noticed the removed socket and its last editor has left,
+    // in either order, without waiting the idle time.
     assert_eq!(client.shutdown().code(), Some(0));
-    wait_for_exit(server, Duration::from_secs(10));
+    wait_for_exit(server, TIMEOUT);
 }
 
 #[test]

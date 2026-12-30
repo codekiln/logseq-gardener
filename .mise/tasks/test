@@ -10,4 +10,5 @@ python3 -m unittest discover -s .mise/tasks/parity -p 'test_*.py'
 python3 -m unittest discover -s .mise/tasks/release -p 'test_*.py'
 python3 -m unittest discover -s .mise/tasks/nvim -p 'test_*.py'
 python3 -m unittest discover -s .mise/tasks/logseq -p 'test_*.py'
+python3 -m unittest discover -s .mise/tasks/tests -p 'test_*.py'
 node --test tests/*.test.cjs

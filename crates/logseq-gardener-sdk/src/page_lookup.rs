@@ -237,7 +237,10 @@ mod tests {
 
     fn catalog(documents: Vec<GardenDocument>) -> (PageCatalog, Vec<CatalogDiagnostic>) {
         PageCatalog::build(
-            &Garden { documents },
+            &Garden {
+                documents,
+                first_load: Default::default(),
+            },
             FilenameFormat::TripleLowbar,
             &JournalFormats::default(),
         )

@@ -22,7 +22,10 @@ import metrics  # noqa: E402
 
 FIXTURE_GARDEN = common.REPO / 'tests' / 'fixtures' / 'parity-garden'
 FIXTURE_ROOTS = ['Tools']
-FILLER_ROOT = 'Filler'
+# The filler pages sort after every fixture page. The Logseq app spells a page that files write
+# in several letter cases by its first load, in batches of 100 files, so a page read before the
+# fixture pages moves them into later batches and can respell one, as Logseq's app does.
+FILLER_ROOT = 'zz Filler'
 FILLER_PAGES = 2000
 # Enough filler for a full first All pages screen before the garden grows by FILLER_PAGES.
 ALL_PAGES_BASE = 40

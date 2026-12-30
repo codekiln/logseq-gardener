@@ -4,6 +4,7 @@
 set -euo pipefail
 mise run format
 mise run lint
+mise run tests:fixed-waits
 mise run test
 mise run pr:title-test
 mise run pr:needs-benchmarks-test

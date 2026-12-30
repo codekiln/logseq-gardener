@@ -22,6 +22,11 @@ import common as parity  # noqa: E402
 from budgets import _BlockingResources  # noqa: E402
 from playwright.sync_api import sync_playwright, expect
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tests'))
+from browser_waits import generous_expect  # noqa: E402
+
+generous_expect(expect)
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -119,7 +124,9 @@ def main():
                 # Rapid activation stores the resulting last activation, not a later DOM sample.
                 page.wait_for_function('!window.logseqGardenerInitProperties.k')
                 summary.evaluate('node => {node.click(); node.click()}')
-                page.wait_for_timeout(20)
+                # Each activation stores its state on a timer. Timers run in order, so once a
+                # timer set after both has run, both are stored.
+                page.evaluate('() => new Promise((done) => setTimeout(done))')
                 assert page.evaluate('(key) => JSON.parse(localStorage.getItem(key)).open', key) is True
                 # Cross-base-path and readable nested routes.
                 page.evaluate('(key) => localStorage.setItem(key, JSON.stringify({open:false,seen:Date.now()}))', key)

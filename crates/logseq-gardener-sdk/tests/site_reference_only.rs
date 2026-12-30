@@ -30,11 +30,11 @@ impl Fixture {
         );
         fixture.write(
             "pages/Deno.md",
-            "tags:: company\n\n- Deploy with [[Deno Deploy]]\n- A chord (C#/D♭)\n- Settings: [[Deno/Desktop/Settings/Developer]]\n- [[Deno/Private]] and [[Draft]] and [[Deno/Q]]\n",
+            "tags:: company\n\n- Deploy with [[deno deploy]]\n- A chord (C#/D♭)\n- Settings: [[Deno/Desktop/Settings/Developer]]\n- [[Deno/Private]] and [[Draft]] and [[Deno/Q]]\n",
         );
         fixture.write(
             "pages/Deno___Q___Why install deno globally.md",
-            "- So [[deno deploy]] can run it\n- Noted on [[Nov 18th, 2024]]\n",
+            "- So [[Deno Deploy]] can run it\n- Noted on [[Nov 18th, 2024]]\n",
         );
         fixture.write("pages/Sourcegraph.md", "tags:: company\n\n- Code search\n");
         fixture.write(
@@ -132,11 +132,11 @@ fn a_page_with_no_file_gets_a_page_that_links_reach() {
     assert!(!deploy.contains("namespace-notice") && !deploy.contains("page-properties"));
     // Links in either case open the page with the ordinary link style.
     let deno = f.page("site", "Deno");
-    let link = format!("<a href=\"{}\">Deno Deploy</a>", route("Deno Deploy"));
+    let link = format!("<a href=\"{}\">deno deploy</a>", route("Deno Deploy"));
     assert!(deno.contains(&link), "{deno}");
     let question = f.page("site", "Deno/Q/Why install deno globally");
     assert!(question.contains(&format!(
-        "<a href=\"{}\">deno deploy</a>",
+        "<a href=\"{}\">Deno Deploy</a>",
         route("Deno Deploy")
     )));
     // A tag drops a slash at either end.

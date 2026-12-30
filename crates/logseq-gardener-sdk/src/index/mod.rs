@@ -445,6 +445,8 @@ pub struct GardenIndex {
     /// [`GardenIndex::link_only_pages`], kept until a document's titles or written names
     /// change.
     link_only: written_names::LinkOnlyCache,
+    /// The garden's files in the Logseq app's first load, listed when a spelling needs them.
+    first_load: written_names::FirstLoadCache,
     /// The page names completion searches, kept until a name may change.
     page_names: completion::PageNamesCache,
     /// The documents that refer to or embed each block id.
@@ -546,6 +548,7 @@ impl GardenIndex {
             page_links: BTreeMap::new(),
             title_parents: BTreeMap::new(),
             link_only: Default::default(),
+            first_load: Default::default(),
             page_names: Default::default(),
             block_links: BTreeMap::new(),
             block_ids: BTreeMap::new(),
@@ -770,6 +773,11 @@ impl GardenIndex {
     /// Read one path again after its file was created, changed or deleted. A path with an
     /// open buffer keeps the buffer's text. A failed read leaves the document as it was.
     pub fn refresh_file(&mut self, path: &Path) -> Result<(), IndexError> {
+        // Saving a buffer's new file for the first time, or deleting an open buffer's file,
+        // changes the files Logseq's first load reads.
+        if self.buffers.contains(path) {
+            self.first_load_saw(path);
+        }
         if self.buffers.contains(path) || !self.holds(path) {
             return Ok(());
         }
@@ -838,6 +846,12 @@ impl GardenIndex {
             .map(|text| self.insert(path, text))
             .map(|document| (identity(document), written(document)));
         let (after, written_after) = inserted.unzip();
+        // A file that joins or leaves the garden moves the batches of the files after it. An
+        // editor buffer with no file changes no batch, so a new page's first keystroke lists
+        // no files.
+        if before.is_some() != after.is_some() && !self.buffers.contains(path) {
+            self.first_load.clear();
+        }
         if before != after {
             self.update_names(path, old.as_ref());
             self.link_only.clear();

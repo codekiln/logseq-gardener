@@ -212,6 +212,7 @@ vim.lsp.enable("marksman")
 local page = vim.fn.getcwd() .. "/pages/Recipes.md"
 vim.cmd.edit(vim.fn.fnameescape(page))
 local garden = vim.api.nvim_get_current_buf()
+-- fixed-wait: checks that Marksman never attaches, which no event can signal.
 vim.wait(1000)
 if #vim.lsp.get_clients({ name = "marksman", bufnr = garden }) > 0 then
   fail("Marksman attached to the Logseq graph's page in LazyVim")
@@ -376,6 +377,7 @@ if vim.fn.foldclosed(3) ~= -1 then
 end
 vim.cmd.edit(vim.fn.fnameescape(page))
 vim.cmd.edit(folded)
+-- fixed-wait: checks that the fold stays open, which no event can signal.
 vim.wait(1000)
 if vim.fn.foldclosed(3) ~= -1 then
   fail("- Fruit folded again when the window came back to pages/Folded.md")

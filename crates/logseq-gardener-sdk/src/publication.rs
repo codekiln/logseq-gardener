@@ -416,7 +416,7 @@ pub(crate) fn select_pages<'a>(
         })
         .collect();
     let spell = |wanted: &HashSet<String>| {
-        crate::reference_only::parent_spellings(&titled, wanted, &|key| {
+        crate::reference_only::parent_spellings(&titled, &garden.first_load, wanted, &|key| {
             settings.property_key_page(key)
         })
     };
@@ -450,6 +450,7 @@ pub(crate) fn select_pages<'a>(
     let mut candidates: Vec<(crate::reference_only::ReferenceOnlyName, String)> =
         crate::reference_only::find(
             &published,
+            &garden.first_load,
             &answered,
             &journal_formats,
             &settings.hidden_properties,

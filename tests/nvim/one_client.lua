@@ -111,6 +111,7 @@ local config = root .. "/logseq/config.edn"
 local lines = vim.fn.readfile(config)
 lines[#lines + 1] = ";; changed by the one_client check"
 vim.fn.writefile(lines, config)
+-- fixed-wait: checks that the change keeps the client, which no event can signal.
 vim.wait(2000)
 if expect_one("a logseq/config.edn change").id ~= client.id then
   fail("a logseq/config.edn change replaced the client")

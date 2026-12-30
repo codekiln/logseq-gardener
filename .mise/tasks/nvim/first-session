@@ -67,6 +67,15 @@ await() {
   done
   fail "the screen never showed: $1"
 }
+# Wait up to 20 seconds for the check that the function `$1` makes to pass, such as a check of what
+# Neovim's buffer holds after a key. Define the check as `holds` just before, so it reads in place.
+eventually() {
+  for _ in $(seq 1 100); do
+    "$1" && return 0
+    sleep 0.2
+  done
+  return 1
+}
 # Wait up to 20 seconds for a notification that says `text`. snacks.nvim draws notifications with
 # `winblend` 5, so each space shows the text behind it at 5 percent: a person sees only the
 # notification, but tmux's capture holds the character behind each space. Each space in `text`
@@ -322,12 +331,12 @@ type_text '[q'
 on_line "This sentence names Foods/Fruits/Cherry"
 # <Space>xq closes the list, opens it again and closes it once more, as step 3 has the reader do.
 qf_open() { nvim --server "$nvim_sock" --remote-expr 'getqflist({"winid": 0}).winid' 2>/dev/null || echo 0; }
-send Space; type_text 'xq'; sleep 0.5
-[ "$(qf_open)" = 0 ] || fail "<Space>xq should close the quickfix list"
-send Space; type_text 'xq'; sleep 0.5
-[ "$(qf_open)" != 0 ] || fail "<Space>xq should open the quickfix list again"
-send Space; type_text 'xq'; sleep 0.5
-[ "$(qf_open)" = 0 ] || fail "<Space>xq should close the quickfix list"
+send Space; type_text 'xq'
+holds() { [ "$(qf_open)" = 0 ]; }; eventually holds || fail "<Space>xq should close the quickfix list"
+send Space; type_text 'xq'
+holds() { [ "$(qf_open)" != 0 ]; }; eventually holds || fail "<Space>xq should open the quickfix list again"
+send Space; type_text 'xq'
+holds() { [ "$(qf_open)" = 0 ]; }; eventually holds || fail "<Space>xq should close the quickfix list"
 search 'Fruits]'
 send g d
 on_page "Foods___Fruits.md"
@@ -478,22 +487,21 @@ on_line "#card"
 for question in "- How do you open another page in the same namespace as the one you're on? #card" "- Which keymap finds a keymap by its description? #card"; do
   grep -qF -- "$question" <<<"$(screen)" || fail "the screen doesn't draw the folded question \"$question\" whole"
 done
-send z o; sleep 1
-[ "$(expr 'foldclosed(".")')" = -1 ] || fail "zo left the answer folded"
-next_line_matches '!(*([[:space:]])collapsed::*)' || fail "zo left collapsed:: true under the question"
-send z c; sleep 1
-next_line_matches '*([[:space:]])collapsed:: true' || fail "zc wrote no collapsed:: true under the question"
-send z M; sleep 1
+send z o
+holds() { [ "$(expr 'foldclosed(".")')" = -1 ]; }; eventually holds || fail "zo left the answer folded"
+holds() { next_line_matches '!(*([[:space:]])collapsed::*)'; }; eventually holds || fail "zo left collapsed:: true under the question"
+send z c
+holds() { next_line_matches '*([[:space:]])collapsed:: true'; }; eventually holds || fail "zc wrote no collapsed:: true under the question"
+send z M
 # zM folds every block into the page's title line, folds the properties into the tags:: line, and writes collapsed:: under the title.
-expr_true "foldclosed(4) == 4 && foldclosedend(4) == line('\$')" || fail "zM didn't fold the page into its title line"
+holds() { expr_true "foldclosed(4) == 4 && foldclosedend(4) == line('\$')"; }; eventually holds || fail "zM didn't fold the page into its title line"
 [ "$(expr 'getline(4)')" = '- # Tutorial: Find a Page, a Keymap and a Fold' ] || fail "the line zM leaves isn't the lesson's title"
 [ "$(expr 'foldclosed(1) == 1 && foldclosedend(1) == 2')" = 1 ] || fail "zM didn't fold the page's properties into the tags:: line"
-expr_true "getline(5) =~# '^\\s*collapsed:: true\$'" || fail "zM wrote no collapsed:: true under the title line"
-send z R; sleep 1
-[ "$(expr 'foldclosed(".")')" = -1 ] || fail "zR left the cursor's block folded"
+holds() { expr_true "getline(5) =~# '^\\s*collapsed:: true\$'"; }; eventually holds || fail "zM wrote no collapsed:: true under the title line"
+send z R
+holds() { [ "$(expr 'foldclosed(".")')" = -1 ]; }; eventually holds || fail "zR left the cursor's block folded"
 type_text ':edit!'; send Enter
-sleep 2
-[ "$(expr '&modified')" = 0 ] || fail ":edit! left the page modified"
+holds() { [ "$(expr '&modified')" = 0 ]; }; eventually holds || fail ":edit! left the page modified"
 # :edit! keeps the cursor's line number, which may now sit in another answer, so check every answer.
 expr_true "empty(filter(range(1, line('\$')), {_, l -> getline(l) =~# '? #card\$' && foldclosed(l) != l}))" || fail "after :edit! a recall question isn't folded again"
 echo "lesson 04: the recall answers open folded, zo and zc write collapsed::, and :edit! puts the page back"
@@ -519,12 +527,11 @@ to_last_line; send k
 on_line "#card"
 echo "lesson 04: \\z zooms into What You've Learned below a breadcrumb, and \\Z twice zooms out to the whole page"
 # The recall answers: za opens one and changes the page; :edit! puts it back so :qa doesn't stop.
-send z a; sleep 1
-[ "$(expr 'foldclosed(".")')" = -1 ] || fail "za left the answer folded"
+send z a
+holds() { [ "$(expr 'foldclosed(".")')" = -1 ]; }; eventually holds || fail "za left the answer folded"
 [ "$(expr '&modified')" = 1 ] || fail "za didn't change the page"
 type_text ':edit!'; send Enter
-sleep 2
-[ "$(expr '&modified')" = 0 ] || fail ":edit! after the recall answers left the page modified"
+holds() { [ "$(expr '&modified')" = 0 ]; }; eventually holds || fail ":edit! after the recall answers left the page modified"
 # The end of lesson 04: quit, open a page of the graph, and open lesson 05 in a split on the right.
 type_text ':qa'; send Enter
 for _ in $(seq 1 50); do [ -S "$nvim_sock" ] || break; sleep 0.2; done
@@ -586,32 +593,32 @@ sleep 0.5
 on_line "- $long"
 type_text '2k'; sleep 0.5
 on_line "- Capture a thought"
-send M-j; sleep 1
-[ "$(expr 'getline(1)')" = "- $long" ] || fail "Alt-j didn't move - Capture a thought below the long thought: $(expr 'getline(1)')"
+send M-j
+holds() { [ "$(expr 'getline(1)')" = "- $long" ]; }; eventually holds || fail "Alt-j didn't move - Capture a thought below the long thought: $(expr 'getline(1)')"
 [ "$(expr 'getline(2)')" = "- Capture a thought" ] || fail "after Alt-j line 2 is: $(expr 'getline(2)')"
 [ "$(expr 'getline(3)')" = $'\t- Nest this under it' ] || fail "Alt-j didn't move - Nest this under it with its parent: $(expr 'getline(3)')"
-send M-k; sleep 1
-[ "$(expr 'getline(1)')" = "- Capture a thought" ] || fail "Alt-k didn't move - Capture a thought back to the top: $(expr 'getline(1)')"
+send M-k
+holds() { [ "$(expr 'getline(1)')" = "- Capture a thought" ]; }; eventually holds || fail "Alt-k didn't move - Capture a thought back to the top: $(expr 'getline(1)')"
 [ "$(expr 'getline(2)')" = $'\t- Nest this under it' ] || fail "after Alt-k line 2 is: $(expr 'getline(2)')"
 [ "$(expr 'getline(3)')" = "- $long" ] || fail "after Alt-k line 3 is: $(expr 'getline(3)')"
 # Lesson 05, step 6: \H and H3 set heading 3, 2\H sets heading 2 without the menu, and \H and None remove the heading.
 type_text '\H'
 await "H6"
-type_text 'H3'; sleep 0.5; send Enter; sleep 1
-[ "$(expr 'getline(1)')" = "- ### Capture a thought" ] || fail "\\H and H3 wrote: $(expr 'getline(1)')"
+type_text 'H3'; sleep 0.5; send Enter
+holds() { [ "$(expr 'getline(1)')" = "- ### Capture a thought" ]; }; eventually holds || fail "\\H and H3 wrote: $(expr 'getline(1)')"
 [ "$(expr 'getline(2)')" = $'\t- Nest this under it' ] || fail "after \\H line 2 is: $(expr 'getline(2)')"
-type_text '2\H'; sleep 1
-[ "$(expr 'getline(1)')" = "- ## Capture a thought" ] || fail "2\\H wrote: $(expr 'getline(1)')"
+type_text '2\H'
+holds() { [ "$(expr 'getline(1)')" = "- ## Capture a thought" ]; }; eventually holds || fail "2\\H wrote: $(expr 'getline(1)')"
 type_text '\H'
 await "None"
-type_text 'None'; sleep 0.5; send Enter; sleep 1
-[ "$(expr 'getline(1)')" = "- Capture a thought" ] || fail "\\H and None left: $(expr 'getline(1)')"
+type_text 'None'; sleep 0.5; send Enter
+holds() { [ "$(expr 'getline(1)')" = "- Capture a thought" ]; }; eventually holds || fail "\\H and None left: $(expr 'getline(1)')"
 echo "lesson 05: \\H with H3, 2\\H and \\H with None set and take away the heading"
 send G; sleep 0.5
 on_line "- $long"
-type_text 'gqq'; sleep 1
-[ "$(expr 'getline(3)')" = "- Keep a long thought in one block, even when it runs past the right edge of" ] \
-  || fail "gqq broke the long thought as: $(expr 'getline(3)') / $(expr 'getline(4)')"
+type_text 'gqq'
+holds() { [ "$(expr 'getline(3)')" = "- Keep a long thought in one block, even when it runs past the right edge of" ]; }
+eventually holds || fail "gqq broke the long thought as: $(expr 'getline(3)') / $(expr 'getline(4)')"
 [ "$(expr 'getline(4)')" = "  the window" ] || fail "gqq's second line is: $(expr 'getline(4)')"
 type_text ':wall'; send Enter
 sleep 1
@@ -662,8 +669,7 @@ send z a
 await_modified
 [ "$(expr '&modified')" = 1 ] || fail "za on a lesson 05 recall answer didn't change the page"
 type_text ':edit!'; send Enter
-sleep 0.5
-[ "$(expr '&modified')" = 0 ] || fail ":edit! after lesson 05's recall answers left the page modified"
+holds() { [ "$(expr '&modified')" = 0 ]; }; eventually holds || fail ":edit! after lesson 05's recall answers left the page modified"
 type_text ":edit! %:h/$lesson06"; send Enter
 on_page "$lesson06"
 [ "$(expr "fnamemodify(bufname(winbufnr(winnr('h'))), ':t')")" = "$today.md" ] || fail "after :edit! the left window shows $(expr "bufname(winbufnr(winnr('h')))"), not today's journal"
@@ -682,7 +688,9 @@ slowly() {
 
 # Lesson 06, step 1: link a project with the [[ menu.
 type_text 'o'
-sleep 0.5
+# The new block may start indented under the one above; Shift-Tab moves it out.
+holds() { case "$(expr 'getline(".")')" in *'- ') return 0 ;; *) return 1 ;; esac; }
+eventually holds || fail "o opened no block: $(expr 'getline(".")')"
 [ "$(expr 'getline(".")')" = '- ' ] || send BTab
 sleep 0.5
 type_text 'Plan the next step for '
@@ -760,23 +768,18 @@ shot 06-5-next
 [ "$(expr 'mode()')" = v ] || fail "]r left the mode at $(expr 'mode()'), not visual"
 [ "$(expr 'getline("v")[col("v")-1:col(".")-1]')" = "[[lsg]]" ] || fail "]r selected $(expr 'getline("v")[col("v")-1:col(".")-1]')"
 type_text ']r'
-sleep 1
-[ "$(expr 'getline("v")[col("v")-1:col(".")-1]')" = "[[Person/Sam-Rivera]]" ] || fail "the second ]r selected $(expr 'getline("v")[col("v")-1:col(".")-1]')"
+holds() { [ "$(expr 'getline("v")[col("v")-1:col(".")-1]')" = "[[Person/Sam-Rivera]]" ]; }; eventually holds || fail "the second ]r selected $(expr 'getline("v")[col("v")-1:col(".")-1]')"
 type_text ']r'
-sleep 1
-[ "$(expr 'getline("v")[col("v")-1:col(".")-1]')" = "[[lsg/How-To/Install-with-mise]]" ] || fail "the third ]r selected $(expr 'getline("v")[col("v")-1:col(".")-1]')"
+holds() { [ "$(expr 'getline("v")[col("v")-1:col(".")-1]')" = "[[lsg/How-To/Install-with-mise]]" ]; }; eventually holds || fail "the third ]r selected $(expr 'getline("v")[col("v")-1:col(".")-1]')"
 type_text '[r'
-sleep 1
-[ "$(expr 'getline("v")[col("v")-1:col(".")-1]')" = "[[Person/Sam-Rivera]]" ] || fail "[r selected $(expr 'getline("v")[col("v")-1:col(".")-1]')"
+holds() { [ "$(expr 'getline("v")[col("v")-1:col(".")-1]')" = "[[Person/Sam-Rivera]]" ]; }; eventually holds || fail "[r selected $(expr 'getline("v")[col("v")-1:col(".")-1]')"
 send Escape
 sleep 0.5
 # Step 6: yar and yir.
 type_text 'yar'
-sleep 1
-[ "$(expr 'getreg("\"")')" = "[[Person/Sam-Rivera]]" ] || fail "yar copied $(expr 'getreg("\"")')"
+holds() { [ "$(expr 'getreg("\"")')" = "[[Person/Sam-Rivera]]" ]; }; eventually holds || fail "yar copied $(expr 'getreg("\"")')"
 type_text 'yir'
-sleep 1
-[ "$(expr 'getreg("\"")')" = "Person/Sam-Rivera" ] || fail "yir copied $(expr 'getreg("\"")')"
+holds() { [ "$(expr 'getreg("\"")')" = "Person/Sam-Rivera" ]; }; eventually holds || fail "yir copied $(expr 'getreg("\"")')"
 # Step 7: \yl and \l.
 type_text '\yl'
 sleep 1
@@ -884,16 +887,14 @@ await "uses"
 sleep 0.5
 shot 07-4-key
 send Enter
-sleep 0.5
-[ "$(expr 'getline(1)')" = "tags:: " ] || fail "picking tags wrote: $(expr 'getline(1)')"
+holds() { [ "$(expr 'getline(1)')" = "tags:: " ]; }; eventually holds || fail "picking tags wrote: $(expr 'getline(1)')"
 slowly '[[Pers'
 sleep 1
 shot 07-4-value
 send Enter
 sleep 0.5
 send Escape
-sleep 0.5
-[ "$(expr 'getline(1)')" = "tags:: [[Person]]" ] || fail "the tags:: line is: $(expr 'getline(1)')"
+holds() { [ "$(expr 'getline(1)')" = "tags:: [[Person]]" ]; }; eventually holds || fail "the tags:: line is: $(expr 'getline(1)')"
 type_text '0fP'
 sleep 0.3
 send g d
@@ -917,8 +918,7 @@ send g d
 on_page "lsg.md"
 sleep 2
 type_text 'G'
-sleep 0.5
-[ "$(expr 'line(".") == line("$")')" = 1 ] || fail "G left the cursor on line $(expr 'line(".")') of lsg.md, mode $(expr 'mode()')"
+holds() { [ "$(expr 'line(".") == line("$")')" = 1 ]; }; eventually holds || fail "G left the cursor on line $(expr 'line(".")') of lsg.md, mode $(expr 'mode()')"
 type_text 'o'
 sleep 0.5
 to_left_edge
@@ -959,13 +959,12 @@ cmp -s "$work/sketch.png" "$graph/assets/$asset" || fail "\\i saved no copy of t
 type_text ':wall'; send Enter
 sleep 1
 shot 07-7-wall
-sleep 1
 
 want_journal=$'- Capture a thought\n\t- Nest this under it\n- Keep a long thought in one block, even when it runs past the right edge of\n  the window\n- Write the next thought in the Journals view\n- Plan the next step for [[lsg]] with [[Person/Sam-Rivera]]\n  id:: '"$id"$'\n\t- Read [[lsg/How-To/Install-with-mise]] first\n- Sketch of the plan: ![image.png](../assets/'"$asset)"
-[ "$(cat "$journal")" = "$want_journal" ] || fail "the journal holds: $(cat "$journal")"
+holds() { [ "$(cat "$journal")" = "$want_journal" ]; }; eventually holds || fail "the journal holds: $(cat "$journal")"
 want_person=$'tags:: [[Person]]\n- Works with me on [[lsg]]\n- Next step: (('"$id))"
-[ "$(cat "$graph/pages/Person___Sam-Rivera.md")" = "$want_person" ] || fail "Person___Sam-Rivera.md holds: $(cat "$graph/pages/Person___Sam-Rivera.md")"
-[ "$(tail -n 1 "$graph/pages/lsg.md")" = "- {{embed (($id))}}" ] || fail "lsg.md ends with: $(tail -n 1 "$graph/pages/lsg.md")"
+holds() { [ "$(cat "$graph/pages/Person___Sam-Rivera.md")" = "$want_person" ]; }; eventually holds || fail "Person___Sam-Rivera.md holds: $(cat "$graph/pages/Person___Sam-Rivera.md")"
+holds() { [ "$(tail -n 1 "$graph/pages/lsg.md")" = "- {{embed (($id))}}" ]; }; eventually holds || fail "lsg.md ends with: $(tail -n 1 "$graph/pages/lsg.md")"
 [ -e "$graph/pages/Person.md" ] && fail ":wall saved an empty Person.md"
 echo "lesson 07: tags:: completion, \\yr, \\ye, p puts, K, gd and gr on a reference and a tag, \\i and :wall all work"
 
@@ -1078,8 +1077,7 @@ strikethrough_is true
 sleep 0.5
 # Step 5: two new blocks, made tasks together with V, k and \t.
 type_text 'Go'
-sleep 0.5
-[ "$(expr 'getline(".")')" = "- " ] || fail "o after the Sketch block wrote: $(expr 'getline(".")')"
+holds() { [ "$(expr 'getline(".")')" = "- " ]; }; eventually holds || fail "o after the Sketch block wrote: $(expr 'getline(".")')"
 type_text 'Ask Sam which page to read next'
 send Escape
 sleep 0.3
@@ -1213,8 +1211,7 @@ slowly '[[LazyVim]]'
 sleep 0.5; send Escape; sleep 0.5
 line_here_is '- {{cards [[LazyVim]]}}'
 type_text ':w'; send Enter
-sleep 1
-[ "$(expr '&modified')" = 0 ] || fail ":w left the journal modified"
+holds() { [ "$(expr '&modified')" = 0 ]; }; eventually holds || fail ":w left the journal modified"
 # Step 4: \f on the deck reviews it: the deck's two cards, s, r, the cloze, s, f and the last
 # message.
 type_text '\f'
@@ -1261,8 +1258,8 @@ type_text '\f'
 await "Review flashcards"
 await "[[LazyVim]]  0/2"
 shot 09-6-picker
-send Escape; sleep 0.5; send Escape; sleep 0.5
-[ "$(picker_state)" = none ] || fail "two presses of Esc left the picker open"
+send Escape; sleep 0.5; send Escape
+holds() { [ "$(picker_state)" = none ]; }; eventually holds || fail "two presses of Esc left the picker open"
 type_text ':Lsg cards [[LazyVim]]'; send Enter
 await "No cards due in [[LazyVim]]."
 await "The deck holds 2 cards."
@@ -1293,8 +1290,7 @@ await "Flashcards: [[LazyVim]] · preview 2/2"
 send R
 await "Reset: this card is due now."
 shot 09-7-reset
-sleep 0.5
-grep -qF $'\t  card-repeats:: 0' "$journal" || fail "R left no card-repeats:: 0 in the journal"
+holds() { grep -qF $'\t  card-repeats:: 0' "$journal"; }; eventually holds || fail "R left no card-repeats:: 0 in the journal"
 send P
 await "Flashcards: [[LazyVim]] · 1 due"
 await "makes a block a ..."
@@ -1348,8 +1344,7 @@ line_here_is '- Plan the next step for [[lsg]] with [[Person/Sam-Rivera-Diaz]]'
 [ "$(expr '&modified')" = 1 ] || fail "the rename didn't leave the journal changed and unsaved"
 shot 10-1-renamed
 type_text ':wall'; send Enter
-sleep 1
-grep -qF -- '- Plan the next step for [[lsg]] with [[Person/Sam-Rivera-Diaz]]' "$journal" || fail ":wall didn't save the renamed link"
+holds() { grep -qF -- '- Plan the next step for [[lsg]] with [[Person/Sam-Rivera-Diaz]]' "$journal"; }; eventually holds || fail ":wall didn't save the renamed link"
 # Step 2: a first-name page, K, gd, a block, :wall, Ctrl-o, then <Space>cr onto the person's name merges.
 send G; sleep 0.3
 type_text 'o'; sleep 0.5
@@ -1372,8 +1367,7 @@ for _ in $(seq 1 50); do [ "$(expr 'mode()')" = i ] && break; sleep 0.2; done
 type_text 'Prefers meetings in the morning'
 send Escape; sleep 0.3
 type_text ':wall'; send Enter
-sleep 1
-[ "$(cat "$graph/pages/Sam.md")" = '- Prefers meetings in the morning' ] || fail "pages/Sam.md holds: $(cat "$graph/pages/Sam.md")"
+holds() { [ "$(cat "$graph/pages/Sam.md")" = '- Prefers meetings in the morning' ]; }; eventually holds || fail "pages/Sam.md holds: $(cat "$graph/pages/Sam.md")"
 send C-o
 on_page "$today.md"
 on_line '[[Sam]]'
@@ -1384,8 +1378,7 @@ type_text 'Person/Sam-Rivera-Diaz'; send Enter
 line_here_is '- Coffee with [[Person/Sam-Rivera-Diaz]]'
 [ ! -e "$graph/pages/Sam.md" ] || fail "the merge left pages/Sam.md in place"
 type_text ':wall'; send Enter
-sleep 1
-[ "$(tail -n 1 "$graph/pages/Person___Sam-Rivera-Diaz.md")" = '- Prefers meetings in the morning' ] || fail "the person's page ends with: $(tail -n 1 "$graph/pages/Person___Sam-Rivera-Diaz.md")"
+holds() { [ "$(tail -n 1 "$graph/pages/Person___Sam-Rivera-Diaz.md")" = '- Prefers meetings in the morning' ]; }; eventually holds || fail "the person's page ends with: $(tail -n 1 "$graph/pages/Person___Sam-Rivera-Diaz.md")"
 send K
 await "2 references"
 await "Prefers meetings in the morning"
@@ -1395,8 +1388,8 @@ send Escape; sleep 0.3
 # deck's cards.
 search '^- Keymaps to' '- Keymaps to'
 line_here_is '- Keymaps to remember in [[LazyVim]]'
-type_text '\m'; sleep 0.5
-[ "$(expr 'getcmdline()')" = 'Lsg move ' ] || fail "\\m left the command line at: $(expr 'getcmdline()')"
+type_text '\m'
+holds() { [ "$(expr 'getcmdline()')" = 'Lsg move ' ]; }; eventually holds || fail "\\m left the command line at: $(expr 'getcmdline()')"
 slowly 'LazyVim/Keymaps'
 send Enter
 sleep 1
@@ -1411,8 +1404,7 @@ sleep 0.5
 send Escape; sleep 0.5
 line_here_is '- Keymaps to remember are on [[LazyVim/Keymaps]]'
 type_text ':wall'; send Enter
-sleep 1
-[ "$(head -n 1 "$graph/pages/LazyVim___Keymaps.md")" = '- Keymaps to remember in [[LazyVim]]' ] || fail "the new page's file holds: $(cat "$graph/pages/LazyVim___Keymaps.md")"
+holds() { [ "$(head -n 1 "$graph/pages/LazyVim___Keymaps.md")" = '- Keymaps to remember in [[LazyVim]]' ]; }; eventually holds || fail "the new page's file holds: $(cat "$graph/pages/LazyVim___Keymaps.md")"
 grep -qF $'\t- Which keymap marks a task done in one press? #card' "$graph/pages/LazyVim___Keymaps.md" || fail "the new page's file holds: $(cat "$graph/pages/LazyVim___Keymaps.md")"
 [ "$(grep -c 'card-next-schedule:: ' "$graph/pages/LazyVim___Keymaps.md")" = 2 ] || fail "the cards' card- lines didn't move to the new page"
 grep -qF 'Keymaps to remember in [[LazyVim]]' "$journal" && fail ":wall left the moved block in the journal"
@@ -1452,8 +1444,10 @@ on_line "? #card"
 send C-w h
 on_page "$today.md"
 type_text ':qa'; send Enter
-sleep 1
 want_end=$'- {{query (task LATER NOW)}}\n- Keymaps to remember are on [[LazyVim/Keymaps]]\n- {{cards [[LazyVim]]}}\n\t- Summary: 2 items, 2 review counts [[today]]\n\t\t- Remembered:   1 (50%)\n\t\t- Forgotten :   1 (50%)\n- Coffee with [[Person/Sam-Rivera-Diaz]]'
-journal_end=$(tail -n 7 "$journal" | sed 's/review counts \[\[.*\]\]$/review counts [[today]]/')
-[ "$journal_end" = "$want_end" ] || fail "the journal ends with: $journal_end"
+holds() {
+  journal_end=$(tail -n 7 "$journal" | sed 's/review counts \[\[.*\]\]$/review counts [[today]]/')
+  [ "$journal_end" = "$want_end" ]
+}
+eventually holds || fail "the journal ends with: $journal_end"
 echo "lesson 10: <Space>cr renames and merges, \\m moves the cards to their own page, :Lsg cards still counts them, and lsg rename --dry-run writes nothing"
