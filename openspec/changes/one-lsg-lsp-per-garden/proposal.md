@@ -1,6 +1,6 @@
 ## Why
 
-Each `lsg lsp` reads and indexes its whole garden, about 280 MB on logseq-encode-garden, so a second server for the same garden in one Neovim doubles that Neovim's cost for nothing. On 2026-12-21 one Neovim seemed to run two `lsg lsp` processes for one worktree ([Issue #1937 · Find why one Neovim started a second lsg lsp for the same garden](https://github.com/codekiln/logseq-gardener/issues/1937)). Nothing checks for this, so it could come back unnoticed.
+Each `lsg lsp` reads and indexes its whole garden, so a second server for the same garden in one Neovim doubles that Neovim's memory for nothing. On 2026-12-21 one Neovim seemed to run two `lsg lsp` processes for one worktree ([Issue #1937 · Find why one Neovim started a second lsg lsp for the same garden](https://github.com/codekiln/logseq-gardener/issues/1937)). Nothing checks for this, so it could come back unnoticed.
 
 ## What Changes
 

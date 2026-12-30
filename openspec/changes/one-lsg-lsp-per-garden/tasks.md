@@ -12,5 +12,5 @@
 
 ## 3. Record
 
-- [ ] 3.1 Comment on Issue #1937 with what was tried and the explanation the evidence supports
-- [ ] 3.2 Add the docs journal entry and the pull request's changelog
+- [x] 3.1 Comment on Issue #1937 with what was tried and the explanation the evidence supports
+- [x] 3.2 Add the docs journal entry and the pull request's changelog

@@ -28,7 +28,7 @@ A worktree and the checkout it came from are two gardens, each with its own file
 
 #### Scenario: A worktree and its checkout
 
-- **WHEN** Neovim opens a page of a garden and a page of a Git worktree of that garden
+- **WHEN** Neovim opens a page of a garden and a page of a copy of that garden in another folder, as a Git worktree is
 - **THEN** two `logseq_gardener` clients run, one for each folder
 
 #### Scenario: Two clients serve one garden

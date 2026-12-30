@@ -34,5 +34,5 @@ The change does not decide which pages `lsg` knows, so the page cases in `.rules
 
 ## Risks / Trade-offs
 
-- [A root through a link that the person expects to see in `:LspInfo`] → `:LspInfo` and the window's top line now show the real path. The server already reports the real path in `lsg/status`, so the two agree.
+- [A person who opened the garden through a link sees the real path in `:LspInfo`] → `:checkhealth vim.lsp` (`:LspInfo`) now shows the real path. The server already reports the real path in `lsg/status`, so the two agree.
 - [The cause in #1419 stays unconfirmed] → The check and the health warning catch a second client from any cause, and the issue gets a comment with what was tried.
