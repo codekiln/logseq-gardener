@@ -234,24 +234,31 @@ impl State {
                         serial,
                         events,
                     } => {
-                        // A browser that missed a render gets its page whole.
-                        let missed = self
-                            .shown
-                            .get(&route)
-                            .is_none_or(|shown| shown.serial != serial);
-                        if missed {
-                            self.shown.remove(&route);
-                            self.subscribers.push((route.clone(), events));
-                            self.redraw(site, &route);
-                        } else {
-                            self.subscribers.push((route, events));
+                        // A browser that missed a render gets its page whole. One that
+                        // missed none still hears why the newest text waits: the buffer can
+                        // change between serving the page and this subscription, and that
+                        // change keeps the serial.
+                        match self.shown.get(&route) {
+                            Some(shown) if shown.serial == serial => {
+                                if let Some(waiting) = &shown.waiting {
+                                    let _ = events.send(json!({ "wait": waiting }).to_string());
+                                }
+                                self.subscribers.push((route, events));
+                            }
+                            _ => {
+                                self.shown.remove(&route);
+                                self.subscribers.push((route.clone(), events));
+                                self.redraw(site, &route);
+                            }
                         }
                     }
                 }
             }
+            // Redraw each page a browser was given, even before the browser subscribes, so
+            // a browser that subscribes after a change learns of it from the serial.
             for path in redraw {
                 if let Some(route) = site.route(&path).map(str::to_owned)
-                    && self.subscribers.iter().any(|(shown, _)| *shown == route)
+                    && self.shown.contains_key(&route)
                 {
                     self.redraw(site, &route);
                 }
