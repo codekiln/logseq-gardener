@@ -40,6 +40,7 @@ if not vim.wait(20000, function()
 end, 50) then
   fail("no logseq_gardener client attached")
 end
+-- fixed-wait: checks that Marksman never attaches, and no event says it won't.
 vim.wait(500)
 if #vim.lsp.get_clients({ name = "marksman", bufnr = garden }) > 0 then
   fail("Marksman attached to the Logseq graph's page")

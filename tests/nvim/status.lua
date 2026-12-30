@@ -45,6 +45,7 @@ end
 say(":Lsg status shows the graph's whole folder on a line of its own")
 
 -- The window stays after a moment, as a notification would not.
+-- fixed-wait: checks that the window stays, and no event says it won't close.
 vim.wait(200)
 if not vim.api.nvim_win_is_valid(win) then
   fail("the report's window closed by itself")

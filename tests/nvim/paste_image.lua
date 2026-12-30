@@ -122,7 +122,10 @@ local before = vim.api.nvim_buf_get_lines(journal, 0, -1, false)
 copy("text/plain;charset=utf-8", "some text")
 warnings = {}
 vim.cmd("Lsg image")
-vim.wait(500)
+-- The warning comes when the command has finished.
+vim.wait(20000, function()
+  return warnings[1] ~= nil
+end, 20)
 if not vim.deep_equal(vim.api.nvim_buf_get_lines(journal, 0, -1, false), before) or #assets() ~= 1 then
   fail("text on the clipboard changed the buffer or assets/")
 end
@@ -140,7 +143,10 @@ vim.env.PATH = empty
 copy("image/png", png)
 warnings = {}
 vim.cmd("Lsg image")
-vim.wait(500)
+-- The warning comes when the command has finished.
+vim.wait(20000, function()
+  return warnings[1] ~= nil
+end, 20)
 if not vim.deep_equal(vim.api.nvim_buf_get_lines(journal, 0, -1, false), before) or #assets() ~= 1 then
   fail("a missing clipboard tool changed the buffer or assets/")
 end

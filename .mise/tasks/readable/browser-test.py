@@ -21,12 +21,18 @@ import base64
 import functools
 import http.server
 import json
+import re
 from pathlib import Path
 import subprocess
 import tempfile
 import threading
 import sys
 from playwright.sync_api import sync_playwright, expect
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tests'))
+from browser_waits import generous_expect  # noqa: E402
+
+generous_expect(expect)
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'parity'))
 import common as parity  # noqa: E402
@@ -153,9 +159,9 @@ def main():
                 page.locator('[data-lsg-search]').click()
                 page.locator('#lsg-search-input').fill('unicornword')
                 result = page.locator('#lsg-search-results a.lsg-search-row').first
-                expect(result).to_be_visible()
+                # A row draws before its text arrives, and its link names the block after.
+                expect(result).to_have_attribute('href', re.compile('^' + re.escape(prefix + START + '#')))
                 href = result.get_attribute('href')
-                assert href.startswith(prefix + START + '#'), href
                 page.keyboard.press('Enter')
                 page.wait_for_url(href)
                 results['search'] = href[len(prefix):]
@@ -201,6 +207,7 @@ def main():
                 page.locator('[data-add="graph"]').click()
                 status = page.locator('.lsg-page-graph-canvas .lsg-graph-status')
                 page.wait_for_function("() => [...performance.getEntriesByType('resource')].some(e => e.name.includes('/_graph/p/'))")
+                # fixed-wait: checks that the graph shows no failure, and no event says it drew.
                 page.wait_for_timeout(500)
                 assert status.inner_text() == '', status.inner_text()
                 # The same on the page that kept its digest file, in a fresh context so the
@@ -216,6 +223,7 @@ def main():
                 page.locator('[data-add="graph"]').click()
                 status = page.locator('.lsg-page-graph-canvas .lsg-graph-status')
                 page.wait_for_function(f"() => [...performance.getEntriesByType('resource')].some(e => e.name.endsWith('/_graph/p/{spaced[2:18]}.json'))")
+                # fixed-wait: checks that the graph shows no failure, and no event says it drew.
                 page.wait_for_timeout(500)
                 assert status.inner_text() == '', status.inner_text()
                 results['page_graph'] = True
@@ -259,7 +267,8 @@ def main():
                 page.go_back()
                 page.wait_for_url(root + 'Other/')
                 expect(page.locator('main h1')).to_have_text('Other')
-                assert page.evaluate("document.querySelector('main a.page-ref').href").startswith(root + 'Docs/')
+                # The heading can change before the rest of the page, so wait for the link.
+                page.wait_for_function("(root) => document.querySelector('main a.page-ref')?.href.startsWith(root + 'Docs/')", arg=root)
                 # A page that kept its digest file is a same-site page too.
                 before = page.evaluate("performance.getEntriesByName('lsg-host-adopted').length")
                 page.locator(f'main a[href="{spaced}"]').first.click()

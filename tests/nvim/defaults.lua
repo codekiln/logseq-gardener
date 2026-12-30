@@ -190,6 +190,7 @@ say(":checkhealth lsg reports Neovim, lsg's version, the Logseq graph and the at
 local outside = vim.fn.tempname() .. ".md"
 vim.fn.writefile({ "- A note" }, outside)
 vim.cmd.edit(outside)
+-- fixed-wait: checks that no client attaches, and no event says none will.
 vim.wait(500)
 if #vim.lsp.get_clients({ name = "logseq_gardener", bufnr = 0 }) > 0 then
   fail("a client attached to a Markdown file outside the Logseq graph")

@@ -32,13 +32,26 @@ local function expect(want, what)
   end
 end
 
+-- Run what is already scheduled, such as the change after `diO`: Neovim runs scheduled
+-- callbacks in order, so the marker scheduled last runs after them.
+local function settle()
+  local done = false
+  vim.schedule(function()
+    done = true
+  end)
+  if not vim.wait(20000, function()
+    return done
+  end, 10) then
+    fail("Neovim never ran what was scheduled")
+  end
+end
+
 local function run(content, row, keys)
   vim.api.nvim_buf_set_lines(buf, 0, -1, false, content)
   vim.api.nvim_win_set_cursor(0, { row, 0 })
   vim.fn.setreg('"', "")
   vim.api.nvim_feedkeys(vim.keycode(keys), "mtx", false)
-  -- Let the scheduled change after `diO` run.
-  vim.wait(50)
+  settle()
 end
 
 local page = {
@@ -102,7 +115,7 @@ say("diO on - Apple moves its children up into its place, and u undoes both")
 run(page, 4, "diO")
 vim.api.nvim_win_set_cursor(0, { 4, 0 })
 vim.api.nvim_feedkeys(".", "mtx", false)
-vim.wait(50)
+settle()
 expect({
   "title:: Block scratch",
   "",

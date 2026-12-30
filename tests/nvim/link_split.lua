@@ -67,7 +67,7 @@ local function check()
   -- The new window opened to the right of pages/Recipes.md, shows the file ending in `tail`, and
   -- has the cursor; `Ctrl-o` in it comes back to pages/Recipes.md.
   local function expect_split(how, tail)
-    local ok = vim.wait(5000, function()
+    local ok = vim.wait(20000, function()
       return #vim.api.nvim_tabpage_list_wins(0) == 2 and vim.api.nvim_buf_get_name(0):sub(-#tail) == tail
     end, 50)
     if not ok then
@@ -129,7 +129,6 @@ local function check()
   vim.api.nvim_input_mouse("left", "press", "S", 0, pos.row - 1, pos.col - 1)
   pause(50)
   vim.api.nvim_input_mouse("left", "release", "S", 0, pos.row - 1, pos.col - 1)
-  pause(200)
   expect_split("a Shift-click on #[[multi word]]", "/pages/multi word.md")
 
   -- A Shift-click on plain text opens no window.
@@ -140,6 +139,7 @@ local function check()
   vim.api.nvim_input_mouse("left", "press", "S", 0, pos.row - 1, pos.col - 1)
   pause(50)
   vim.api.nvim_input_mouse("left", "release", "S", 0, pos.row - 1, pos.col - 1)
+  -- fixed-wait: checks that no window opens, and no event says none will.
   pause(200)
   if #vim.api.nvim_tabpage_list_wins(0) ~= 1 or vim.api.nvim_win_get_cursor(0)[1] ~= lnum then
     fail("a Shift-click on plain text opened a window or left the cursor elsewhere")

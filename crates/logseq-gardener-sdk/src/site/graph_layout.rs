@@ -728,8 +728,11 @@ mod tests {
         // The first layout is reused after each new one, so it stays the most recently used.
         layout_of(0);
         for n in 1..=CACHE_KEEP + 4 {
+            // fixed-wait: gives each layout a later modification time, which the cache
+            // orders layouts by.
             std::thread::sleep(std::time::Duration::from_millis(20));
             assert!(!layout_of(n));
+            // fixed-wait: as above.
             std::thread::sleep(std::time::Duration::from_millis(20));
             assert!(
                 layout_of(0),
