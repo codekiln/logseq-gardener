@@ -27,6 +27,7 @@
 //! };
 //! let pages = find(
 //!     &[&deno],
+//!     &[&deno],
 //!     &FirstLoad::default(),
 //!     &|name| name.eq_ignore_ascii_case("deno"),
 //!     &JournalFormats::default(),
@@ -82,33 +83,86 @@ pub struct ReferenceOnlyPage {
 /// file writes only in the values of `hidden` properties (`:block-hidden-properties`, lower-cased)
 /// adds no name either, so no page shows what readers cannot see.
 ///
-/// A name takes the spelling of the file that spells it on the Logseq app's first load
-/// ([`FirstLoad::spelling_order`]), and within that file the spelling Logseq's parser keeps
-/// (see [`crate::title_spellings`]); one of the pages Logseq creates in every graph keeps
-/// Logseq's spelling. A name that spells a date takes the journal title format's title for
-/// that date.
+/// `loaded` holds every file the Logseq app loads, published or not, such as a journal the
+/// publication leaves out; `published` should be among them. A name takes the spelling of the
+/// file in `loaded` that spells it on the app's first load ([`FirstLoad::spelling_order`]),
+/// and within that file the spelling Logseq's parser keeps (see [`crate::title_spellings`]),
+/// because the app spells a page from every file it reads. A name that only `published`
+/// writes takes the spelling of the published file that spells it. One of the pages Logseq
+/// creates in every graph keeps Logseq's spelling. A name that spells a date takes the journal
+/// title format's title for that date.
 pub fn find(
     published: &[&GardenDocument],
+    loaded: &[&GardenDocument],
     first_load: &FirstLoad,
     answered: &dyn Fn(&str) -> bool,
     formats: &JournalFormats,
     hidden: &[String],
     property_key: &dyn Fn(&str) -> Option<String>,
 ) -> Vec<ReferenceOnlyName> {
+    let mut checked: HashMap<String, bool> = HashMap::new();
+    let mut missing = |name: &str| {
+        *checked
+            .entry(name.to_owned())
+            .or_insert_with(|| !answered(name) && !crate::graph::uuid_or_asset(name))
+    };
+    let found = first_spellings(
+        published,
+        first_load,
+        &mut missing,
+        formats,
+        hidden,
+        property_key,
+        None,
+    );
+    let wanted: HashSet<&str> = found.keys().map(String::as_str).collect();
+    let spelled = first_spellings(
+        loaded,
+        first_load,
+        &mut missing,
+        formats,
+        &[],
+        property_key,
+        Some(&wanted),
+    );
+    let mut names: Vec<ReferenceOnlyName> = found
+        .iter()
+        .map(|(key, (index, title, journal))| ReferenceOnlyName {
+            key: key.clone(),
+            title: spelled
+                .get(key)
+                .map_or(title, |(_, title, _)| title)
+                .clone(),
+            journal: *journal,
+            source: published[*index].relative_path.clone(),
+        })
+        .collect();
+    names.sort_by(|left, right| left.key.cmp(&right.key));
+    names
+}
+
+/// For each name that `documents` write and `missing` accepts, by key, the document that
+/// spells it on the Logseq app's first load, the title it gives the name and the date the
+/// name spells. With `wanted`, only those keys. See [`find`].
+fn first_spellings(
+    documents: &[&GardenDocument],
+    first_load: &FirstLoad,
+    missing: &mut dyn FnMut(&str) -> bool,
+    formats: &JournalFormats,
+    hidden: &[String],
+    property_key: &dyn Fn(&str) -> Option<String>,
+    wanted: Option<&HashSet<&str>>,
+) -> HashMap<String, (usize, String, Option<JournalDate>)> {
     // Per key: the file that spells it, its first spelling there, the date it spells,
     // and whether that file writes it in another spelling too.
     let mut found: HashMap<String, (usize, String, Option<JournalDate>, bool)> = HashMap::new();
-    let mut checked: HashMap<String, bool> = HashMap::new();
-    for index in first_load.ranked(published.iter().copied()) {
-        let only_hidden = names_only_in_hidden_values(published[index], hidden);
+    for index in first_load.ranked(documents.iter().copied()) {
+        if wanted.is_some_and(|wanted| found.len() == wanted.len()) {
+            break;
+        }
+        let only_hidden = names_only_in_hidden_values(documents[index], hidden);
         let mut visit = |name: &str| {
-            if only_hidden.contains(&reference_key(name)) {
-                return;
-            }
-            let missing = *checked
-                .entry(name.to_owned())
-                .or_insert_with(|| !answered(name) && !crate::graph::uuid_or_asset(name));
-            if !missing {
+            if only_hidden.contains(&reference_key(name)) || !missing(name) {
                 return;
             }
             let journal = parse_journal_reference(name, formats);
@@ -116,7 +170,7 @@ pub fn find(
                 Some(date) => lookup_key(&formats.title.format(date)),
                 None => reference_key(name),
             };
-            if key.is_empty() {
+            if key.is_empty() || wanted.is_some_and(|wanted| !wanted.contains(key.as_str())) {
                 return;
             }
             match found.get_mut(&key) {
@@ -130,10 +184,10 @@ pub fn find(
                 }
             }
         };
-        for_each_written_name(published[index], false, &mut visit);
+        for_each_written_name(documents[index], false, &mut visit);
         // Logseq makes a page for each property key a block writes, unless the garden's
         // property-page settings leave the key out.
-        for_each_property_key(published[index], &mut |key| {
+        for_each_property_key(documents[index], &mut |key| {
             if let Some(name) = property_key(key) {
                 visit(&name);
             }
@@ -149,28 +203,21 @@ pub fn find(
     let mut respelled: HashMap<String, String> = HashMap::new();
     for (index, keys) in respell {
         let wanted: HashSet<&str> = keys.iter().map(String::as_str).collect();
-        respelled.extend(last_spellings(published[index], &wanted, property_key));
+        respelled.extend(last_spellings(documents[index], &wanted, property_key));
     }
-    let mut names: Vec<ReferenceOnlyName> = found
+    found
         .into_iter()
         .map(|(key, (index, spelling, journal, _))| {
             let title = match journal {
                 Some(date) => formats.title.format(date),
                 None => built_in_page_title(&key)
                     .map(str::to_owned)
-                    .or_else(|| respelled.get(&key).cloned())
+                    .or_else(|| respelled.remove(&key))
                     .unwrap_or(spelling),
             };
-            ReferenceOnlyName {
-                key,
-                title,
-                journal,
-                source: published[index].relative_path.clone(),
-            }
+            (key, (index, title, journal))
         })
-        .collect();
-    names.sort_by(|left, right| left.key.cmp(&right.key));
-    names
+        .collect()
 }
 
 /// The spelling Logseq keeps for each namespace parent in `wanted`, by [`lookup_key`], among
@@ -302,6 +349,7 @@ mod tests {
         let published: Vec<&GardenDocument> = documents.iter().collect();
         find(
             &published,
+            &published,
             &FirstLoad::default(),
             &|name| known.contains(&reference_key(name)),
             &JournalFormats::default(),
@@ -397,6 +445,7 @@ mod tests {
             let published: Vec<&GardenDocument> = documents.iter().collect();
             find(
                 &published,
+                &published,
                 &FirstLoad::default(),
                 &|_| false,
                 &JournalFormats::default(),
@@ -423,6 +472,7 @@ mod tests {
         )];
         let published: Vec<&GardenDocument> = documents.iter().collect();
         let names = find(
+            &published,
             &published,
             &FirstLoad::default(),
             &|name| lookup_key(name) == "mac",
@@ -462,6 +512,7 @@ mod tests {
         )];
         let published: Vec<&GardenDocument> = documents.iter().collect();
         let names = find(
+            &published,
             &published,
             &FirstLoad::default(),
             &|name| lookup_key(name) == "a",

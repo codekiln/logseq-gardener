@@ -369,6 +369,7 @@ fn a_page_without_a_file_takes_the_spelling_logseq_keeps() {
         .collect();
     let published: BTreeMap<String, String> = crate::reference_only::find(
         &documents,
+        &documents,
         &index.first_load(),
         &|name| !matches!(index.page_id(name), PageId::Name(_)),
         &index.journal_formats,
@@ -593,6 +594,7 @@ fn an_earlier_batch_of_the_first_load_spells_a_page() {
         .map(|document| &document.document)
         .collect();
     let published: BTreeMap<String, String> = crate::reference_only::find(
+        &documents,
         &documents,
         &index.first_load(),
         &|name| !matches!(index.page_id(name), PageId::Name(_)),

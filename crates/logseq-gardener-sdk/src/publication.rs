@@ -408,12 +408,21 @@ pub(crate) fn select_pages<'a>(
         }
         alias_spellings.insert(lookup_key(title), authored);
     }
-    let titled: Vec<(Option<&str>, &GardenDocument)> = pages
+    // The Logseq app spells a page without a file from every file it loads, published or not,
+    // such as a journal the publication leaves out.
+    let loaded_titles: Vec<Option<String>> = garden
+        .documents
         .iter()
-        .map(|(title, route, document)| {
-            let title = (!journal_dates.contains_key(route)).then_some(title.as_str());
-            (title, *document)
+        .map(|document| {
+            (document.kind != DocumentKind::Journal)
+                .then(|| page_title(document, format).ok())
+                .flatten()
         })
+        .collect();
+    let titled: Vec<(Option<&str>, &GardenDocument)> = loaded_titles
+        .iter()
+        .zip(&garden.documents)
+        .map(|(title, document)| (title.as_deref(), document))
         .collect();
     let spell = |wanted: &HashSet<String>| {
         crate::reference_only::parent_spellings(&titled, &garden.first_load, wanted, &|key| {
@@ -434,6 +443,7 @@ pub(crate) fn select_pages<'a>(
         })?;
     // Names that published blocks write and that no page in the garden answers to.
     let published: Vec<&GardenDocument> = pages.iter().map(|(_, _, document)| *document).collect();
+    let loaded: Vec<&GardenDocument> = garden.documents.iter().collect();
     // A namespace page keeps the spaces at the ends of its title's segments, as
     // `MacOS ` for the parent of `MacOS /Applications Folder`.
     let namespace_keys: BTreeSet<String> = namespaces
@@ -450,6 +460,7 @@ pub(crate) fn select_pages<'a>(
     let mut candidates: Vec<(crate::reference_only::ReferenceOnlyName, String)> =
         crate::reference_only::find(
             &published,
+            &loaded,
             &garden.first_load,
             &answered,
             &journal_formats,
