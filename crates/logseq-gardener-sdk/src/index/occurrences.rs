@@ -170,12 +170,15 @@ pub fn asset_file(destination: &str) -> Option<PathBuf> {
 /// graph's folder, whatever page the link is on, so `../notes/plan.txt`, `./notes/plan.txt`,
 /// `notes/plan.txt` and `file:./notes/plan.txt` all name `notes/plan.txt`. A destination
 /// with another protocol, such as `https:` or `mailto:`, one without a `.`, which names a
-/// page, and one that starts with `/`, which already names a file on the computer, give
+/// page, and one that starts with `/` or a Windows drive such as `C:`, which already names a
+/// file on the computer, give
 /// `None`, as does one that climbs out of the garden with `..` after its first name. Percent
 /// escapes are decoded when they spell UTF-8.
 pub fn graph_file(destination: &str) -> Option<PathBuf> {
     let rest = destination.strip_prefix("file:").unwrap_or(destination);
-    if rest.starts_with('/') || rest.starts_with('#') || !rest.contains('.') {
+    let drive = rest.as_bytes().get(1) == Some(&b':')
+        && rest.chars().next().is_some_and(|c| c.is_ascii_alphabetic());
+    if drive || rest.starts_with('/') || rest.starts_with('#') || !rest.contains('.') {
         return None;
     }
     if let Some(colon) = rest.find(':') {
@@ -486,10 +489,20 @@ impl Reader<'_> {
                             range: SourceRange::new(base + span.0, base + span.1),
                             path,
                         });
-                    } else if let (Some(span), false, Url::Search { v }) = (span, *image, url) {
+                    } else if let (Some(span), false) = (span, *image) {
                         // A click on an image shows it in Logseq rather than opening its file,
-                        // and a link to a `.md` file is a link to its page.
-                        if let Some(path) = graph_file(v) {
+                        // and a link to a `.md` file is a link to its page. A `file://` link
+                        // whose path does not start with `/`, such as `file://./notes/a.txt`,
+                        // counts from the graph's folder too.
+                        let relative = match url {
+                            Url::Search { v } => Some(v.as_str()),
+                            Url::Complex {
+                                protocol: Some(protocol),
+                                link: Some(link),
+                            } if protocol.eq_ignore_ascii_case("file") => Some(link.as_str()),
+                            _ => None,
+                        };
+                        if let Some(path) = relative.and_then(graph_file) {
                             self.found.file_links.push(FileLink {
                                 range: SourceRange::new(base + span.0, base + span.1),
                                 path,
@@ -1066,7 +1079,7 @@ mod tests {
     #[test]
     fn reads_links_to_files_from_the_garden_folder() {
         let found = files(
-            "- [plan](../notes/plan.txt) and [same](./notes/plan.txt) [top](notes/a%20b.txt)\n\t- [org](file:./notes/x.org) [deep](../../notes/y.csv) [up](../notes/../draft.txt)\n",
+            "- [plan](../notes/plan.txt) and [same](./notes/plan.txt) [top](notes/a%20b.txt)\n\t- [org](file:./notes/x.org) [url](file://./notes/u.txt) [deep](../../notes/y.csv) [up](../notes/../draft.txt)\n",
         );
         assert_eq!(
             found,
@@ -1075,6 +1088,7 @@ mod tests {
                 ("[same](./notes/plan.txt)", "notes/plan.txt"),
                 ("[top](notes/a%20b.txt)", "notes/a b.txt"),
                 ("[org](file:./notes/x.org)", "notes/x.org"),
+                ("[url](file://./notes/u.txt)", "notes/u.txt"),
                 ("[deep](../../notes/y.csv)", "notes/y.csv"),
                 ("[up](../notes/../draft.txt)", "draft.txt"),
             ]
@@ -1086,7 +1100,7 @@ mod tests {
     fn leaves_out_links_that_name_no_file_in_the_garden() {
         assert_eq!(
             files(
-                "- [site](https://example.com/a.txt) [mail](mailto:a@b.co) [page](Some Page) [note](../pages/Note.md) [abs](/home/me/a.txt) [home](file:///home/me/a.txt)\n- [asset](../assets/a.pdf) ![image](../images/a.png) [out](notes/../../a.txt) [anchor](#a.b)\n"
+                "- [site](https://example.com/a.txt) [mail](mailto:a@b.co) [page](Some Page) [note](../pages/Note.md) [abs](/home/me/a.txt) [home](file:///home/me/a.txt)\n- [asset](../assets/a.pdf) ![image](../images/a.png) [out](notes/../../a.txt) [anchor](#a.b) [drive](C:/Users/me/a.txt)\n"
             ),
             Vec::<(String, String)>::new()
         );
