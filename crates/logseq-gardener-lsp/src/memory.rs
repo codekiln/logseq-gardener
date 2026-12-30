@@ -3,8 +3,10 @@
 //! A large answer, such as a rename across a namespace, briefly needs many times its own
 //! size: `lsp-server` writes each answer from a `serde_json::Value`, which keeps every
 //! object of the answer as its own map. The server frees all of it once the answer is
-//! written, but the system allocator keeps the freed pages, and the operating system still
-//! counts them as the server's memory. [`release_freed`] hands them back.
+//! written, but on Linux glibc's allocator keeps the freed pages in the server's resident
+//! memory until [`release_freed`] hands them back. On macOS the allocator marks them
+//! reusable itself, so the system's memory footprint drops, though `ps` counts them until
+//! the system takes them.
 
 use std::time::Duration;
 
@@ -37,7 +39,11 @@ mod tests {
     #[test]
     fn giving_memory_back_keeps_what_is_still_in_use() {
         let kept: Vec<Vec<u8>> = (0..1000).map(|at| vec![at as u8; 1000]).collect();
-        drop((0..100_000).map(|at| vec![at as u8; 100]).collect::<Vec<_>>());
+        drop(
+            (0..100_000)
+                .map(|at| vec![at as u8; 100])
+                .collect::<Vec<_>>(),
+        );
         super::release_freed();
         for (at, block) in kept.iter().enumerate() {
             assert!(block.iter().all(|byte| *byte == at as u8));

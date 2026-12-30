@@ -3,10 +3,14 @@
 //! <garden> [<page> <line> <character>]`.
 //!
 //! A counting allocator reports the live heap after loading, then for each kind of request
-//! how much the heap grew and kept, and its peak above the heap before the request. The
-//! answer is written as JSON text, as `lsg lsp` writes it to the editor. With a page and a
-//! zero-based position, it also renames the page or property key there; nothing is applied
-//! to the garden.
+//! how much the heap kept and its peak above the heap before the request. Completion types
+//! into an unsaved buffer. With a page and a zero-based position, such as a `[[link]]`, it
+//! also asks for definition, hover and references there and renames the page; nothing is
+//! applied to the garden. Each answer is written as JSON text, as `lsg lsp` writes it to the
+//! editor, so the peak includes that text.
+//!
+//! The heap the counting allocator sees can be far below the memory the system reports for
+//! `lsg lsp`, which also counts pages the allocator freed and still holds.
 use lsp_server::{Connection, Message, Notification, Request, RequestId, Response};
 use serde_json::{Value, json};
 use std::alloc::{GlobalAlloc, Layout, System};
