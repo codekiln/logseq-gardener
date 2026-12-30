@@ -70,9 +70,9 @@ end
 
 local function wait_key()
   if not vim.wait(20000, function()
-    return vim.fn.maparg("\\e", "n", false, true).desc == "Play episode from here"
+    return vim.fn.maparg("\\e", "n", false, true).desc == "Logseq Play episode from here"
   end, 50) then
-    fail("the buffer has no \\e named Play episode from here: " .. vim.inspect(vim.fn.maparg("\\e", "n", false, true)))
+    fail("the buffer has no \\e named Logseq Play episode from here: " .. vim.inspect(vim.fn.maparg("\\e", "n", false, true)))
   end
 end
 
@@ -153,7 +153,7 @@ vim.fn.writefile(vim.fn.readfile("assets/silent.wav", "b"), "assets/other.wav", 
 
 edit("pages/Episode.md", page)
 wait_key()
-say("an episode page of a garden that turns on :podcast-episode has \\e named Play episode from here")
+say("an episode page of a garden that turns on :podcast-episode has \\e named Logseq Play episode from here")
 local from
 
 -- CI installs mpv. A computer without it runs only the steps without mpv.

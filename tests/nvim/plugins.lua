@@ -104,7 +104,7 @@ local other = vim.uv.fs_realpath("..") .. "/other"
 edit(other .. "/pages/Other.md", "maturity:: budding\n\n- Another note.")
 wait_top_line("Other", "a page of a garden that turns on no plugin")
 -- podcast-episode is off there, so the page has no \e and :Lsg episode shows the server's error.
-if vim.fn.maparg("\\e", "n", false, true).desc == "Play episode from here" then
+if vim.fn.maparg("\\e", "n", false, true).desc == "Logseq Play episode from here" then
   fail("a garden without :podcast-episode has \\e")
 end
 do
