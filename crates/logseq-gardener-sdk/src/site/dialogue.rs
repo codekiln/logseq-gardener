@@ -8,7 +8,7 @@ pub(super) const SCRIPT: &str = include_str!("dialogue.js");
 pub(super) const STARTUP: &str = include_str!("dialogue-start.js");
 pub(super) const CONTROL_ATTRIBUTE: &str = " data-lsg-dialogue-time=\"";
 
-pub(super) struct Candidate {
+pub(crate) struct Candidate {
     pub node: usize,
     pub start: usize,
     pub end: usize,
@@ -51,7 +51,7 @@ fn seconds(text: &str) -> Option<u64> {
     (total <= 9_007_199_254_740_991).then_some(total)
 }
 
-pub(super) fn recognize(nodes: &[Inline]) -> Option<Candidate> {
+pub(crate) fn recognize(nodes: &[Inline]) -> Option<Candidate> {
     let (node, text, dot) = match nodes.first()? {
         Inline::Plain { text, .. } => {
             let (label, _) = text.split_once('·')?;

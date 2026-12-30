@@ -139,7 +139,8 @@ fn the_server_advertises_the_block_id_command() {
             "lsg.scoreCard",
             "lsg.resetCard",
             "lsg.writeReviewSummary",
-            "lsg.pageMaturity"
+            "lsg.pageMaturity",
+            "lsg.podcastEpisode"
         ])
     );
     assert_eq!(client.shutdown().code(), Some(0));

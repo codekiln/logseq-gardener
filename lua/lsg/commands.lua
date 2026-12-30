@@ -1435,9 +1435,30 @@ M.subcommands = {
       return { "A", "B", "C" }
     end,
   },
+  -- `:Lsg episode` plays a podcast episode from the cursor's line; `pause` and `stop` control
+  -- the player. The `podcast-episode` plugin's Neovim part does the work.
+  episode = {
+    run = function(args)
+      local episode = require("lsg.plugins.podcast_episode")
+      if args[1] == nil then
+        if client_for(vim.api.nvim_get_current_buf(), "lsg.podcastEpisode") then
+          episode.play()
+        end
+      elseif args[1] == "pause" then
+        episode.pause()
+      elseif args[1] == "stop" then
+        episode.stop()
+      else
+        vim.notify("Lsg episode takes pause, stop or no argument", vim.log.levels.WARN)
+      end
+    end,
+    complete = function()
+      return { "pause", "stop" }
+    end,
+  },
 }
 
-M.order = { "journal", "journals", "home", "page", "recent", "hierarchy", "graph", "favorites", "search", "blocks", "unlinked", "scheduled", "now", "status", "ref", "embed", "replace", "task", "done", "switch", "priority", "heading", "number", "query", "split", "link", "image", "resize", "asset", "cards", "preview", "live", "zoom", "name", "path", "open", "move", "tutorial" }
+M.order = { "journal", "journals", "home", "page", "recent", "hierarchy", "graph", "favorites", "search", "blocks", "unlinked", "scheduled", "now", "status", "ref", "embed", "replace", "task", "done", "switch", "priority", "heading", "number", "query", "split", "link", "image", "resize", "asset", "cards", "preview", "live", "zoom", "name", "path", "open", "move", "episode", "tutorial" }
 
 -- Runs `:Lsg`.
 function M.run(opts)

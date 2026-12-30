@@ -24,6 +24,8 @@ flate2 = "1.1.10"
 # Serialize the versioned selected-source search contract as JSON.
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+# Read the garden's asset-mounts.toml to find a recording kept in remote storage.
+toml = { version = "1", default-features = false, features = ["parse", "serde", "std"] }
 # Highlight fenced code at build time with TextMate grammars and the pure-Rust regex engine.
 syntect = { version = "5.3.0", default-features = false, features = ["parsing", "regex-fancy", "dump-load"] }
 # Grammars syntect lacks (TOML, TypeScript, Dockerfile and others the garden uses).

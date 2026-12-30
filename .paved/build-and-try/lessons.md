@@ -16,6 +16,13 @@ Each entry records what an agent ran into while building or trying `lsg`, newest
 - **Paved way:** To find a race, run each test on its own several times at once, with a few `yes > /dev/null` processes keeping the CPU busy, and stop those processes afterwards with `pkill -x yes`. A test that fails only then is missing a wait: wait with `vim.wait` on the state the next step needs, such as `vim.fn.foldlevel(lnum) > 0` before `zc`, never on a fixed delay. To compare file paths in the plugin, resolve both with `vim.uv.fs_realpath` first.
 - **Link:** [Issue #1995 · Make lsp:nvim-check pass every time on macOS](https://github.com/codekiln/logseq-gardener/issues/1995)
 
+## 2026-12-29 mpv with no audio output refused a test recording, and a long socket path refused every connection
+
+- **Symptom:** A headless test of `podcast-episode` started mpv with `--ao=null` on a small silent WAV, and mpv exited with `Errors when loading file`. Earlier, with the socket in the session's scratch folder, every connection to mpv's IPC socket was refused.
+- **Cause:** mpv's null audio output failed to start at the WAV's rate of 1000 samples a second (`[ao/null] Device buffer size not set`). The scratch folder's path made the socket's path longer than a Unix socket allows, so mpv could not create it.
+- **Paved way:** For a silent mpv in a test, pass `--no-config --ao=null --audio-samplerate=44100`, as `tests/nvim/podcast_episode.lua` does. Keep a socket's path short: `M.socket()` in `lua/lsg/plugins/podcast_episode.lua` uses `stdpath("run")` and switches to `/tmp` when the path passes 100 characters. Check a path's length before you blame the program.
+- **Link:** [Issue #1959 · Play a podcast episode from the timestamp under the cursor in Neovim](https://github.com/codekiln/logseq-gardener/issues/1959)
+
 ## 2026-12-29 A bare Neovim in a test wrote its swap file to the real state folder
 
 - **Symptom:** A second run of a small Neovim test in a private tmux server typed into the wrong place. The keys `o### [[AI/` opened the page read-only and appended `I/` to its first line, and the status line showed `[RO]`.

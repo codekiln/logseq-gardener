@@ -3,7 +3,7 @@
 -- copy at `../other` that turns on none: the stage after the title on the top line, a saved edit
 -- changing it, no stage for a value that is not a stage or on a journal, `:checkhealth lsg`
 -- listing the plugins, each garden following its own list, and an edit to `:lsg/plugins` turning
--- the part on and off in open buffers. Run by `mise run lsp:nvim-check`.
+-- the part on and off in open buffers, and no `<localleader>e` where `:podcast-episode` is off. Run by `mise run lsp:nvim-check`.
 local function fail(message)
   io.stderr:write("error: " .. message .. "\n")
   vim.cmd("cquit 1")
@@ -103,6 +103,32 @@ say(":checkhealth lsg lists page-maturity with its Neovim part running and seque
 local other = vim.uv.fs_realpath("..") .. "/other"
 edit(other .. "/pages/Other.md", "maturity:: budding\n\n- Another note.")
 wait_top_line("Other", "a page of a garden that turns on no plugin")
+-- podcast-episode is off there, so the page has no \e and :Lsg episode shows the server's error.
+if vim.fn.maparg("\\e", "n", false, true).desc == "Logseq Play episode from here" then
+  fail("a garden without :podcast-episode has \\e")
+end
+do
+  local shown = {}
+  local notify = vim.notify
+  vim.notify = function(message, ...)
+    shown[#shown + 1] = message
+    return notify(message, ...)
+  end
+  vim.cmd("Lsg episode")
+  local found = vim.wait(10000, function()
+    for _, message in ipairs(shown) do
+      if message:find(":podcast-episode", 1, true) and message:find(":lsg/plugins", 1, true) then
+        return true
+      end
+    end
+    return false
+  end, 50)
+  vim.notify = notify
+  if not found then
+    fail(":Lsg episode in a garden without the plugin showed " .. vim.inspect(shown))
+  end
+end
+say("a garden without :podcast-episode has no \\e, and :Lsg episode names the plugin and :lsg/plugins")
 vim.cmd("buffer pages/Notes.md")
 wait_top_line("Notes · Budding", "the first garden's page beside the second garden")
 say("each garden follows its own :lsg/plugins")

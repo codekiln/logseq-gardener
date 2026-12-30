@@ -35,6 +35,8 @@ jobs:
         with:
           path: .try/lazyvim-check
           key: lazyvim-check-${{ hashFiles('.mise/tasks/nvim/lazyvim-check') }}
+      # mpv plays a podcast episode in the Neovim checks of `mise run lsp:nvim-check`.
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends mpv
       - run: mise run ci
 
   # Runs the check-page-names action as a garden's CI calls it: on this pull request, from a

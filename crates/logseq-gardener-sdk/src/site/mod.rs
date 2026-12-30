@@ -4,7 +4,7 @@ mod all_pages;
 mod assets;
 mod code;
 mod derived;
-mod dialogue;
+pub(crate) mod dialogue;
 mod flashcards;
 mod graph;
 mod graph_layout;
