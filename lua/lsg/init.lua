@@ -317,6 +317,16 @@ function M.setup(opts)
         require("lsg.winbar").attach(client, args.buf)
         require("lsg.picker").attach(client, args.buf)
         require("lsg.image").attach(args.buf, M.config)
+        require("lsg.plugins").attach(client, args.buf)
+      end
+    end,
+  })
+  vim.api.nvim_create_autocmd("LspDetach", {
+    group = M.group,
+    callback = function(args)
+      local client = vim.lsp.get_client_by_id(args.data.client_id)
+      if client and client.name == require("lsg.server").name then
+        require("lsg.plugins").detach(args.buf)
       end
     end,
   })

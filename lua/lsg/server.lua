@@ -88,6 +88,10 @@ function M.setup(config)
       end,
       -- The server asks for inlay hints again when a block that an open page shows changes, and an
       -- embed's lines may have changed with it.
+      -- The plugins the garden's `:lsg/plugins` turns on, which turn on their Neovim parts.
+      ["lsg/plugins"] = function(err, result, ctx)
+        require("lsg.plugins").handler(err, result, ctx)
+      end,
       ["workspace/inlayHint/refresh"] = function(err, result, ctx)
         local answer = vim.lsp.handlers["workspace/inlayHint/refresh"](err, result, ctx)
         require("lsg.embed").refresh(ctx.client_id)
