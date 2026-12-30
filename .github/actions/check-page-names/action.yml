@@ -1,0 +1,47 @@
+name: Check new Logseq page names
+description: >-
+  Fail when a pull request or push adds a Logseq page whose file name has a space or a
+  percent escape, and suggest a name with hyphens. Pages that already exist are not judged.
+  Needs only actions/checkout before it: no token, no mise and no lsg build.
+inputs:
+  base:
+    description: >-
+      The commit or ref to compare with. The check judges the pages added since the merge
+      base of this and HEAD. Defaults to the pull request's base commit, the merge group's
+      base commit, or the commit before a push.
+    required: false
+    default: ""
+  working-directory:
+    description: The Git checkout to check, relative to the workspace.
+    required: false
+    default: "."
+runs:
+  using: composite
+  steps:
+    - name: Check new page names
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        INPUT_BASE: ${{ inputs.base }}
+        PR_BASE: ${{ github.event.pull_request.base.sha }}
+        MERGE_GROUP_BASE: ${{ github.event.merge_group.base_sha }}
+        PUSH_BEFORE: ${{ github.event.before }}
+        TASK: ${{ github.action_path }}/../../../.mise/tasks/logseq/check-page-names
+      run: |
+        set -euo pipefail
+        base="${INPUT_BASE:-${PR_BASE:-${MERGE_GROUP_BASE:-}}}"
+        if [[ -z "$base" && -n "${PUSH_BEFORE:-}" && ! "$PUSH_BEFORE" =~ ^0+$ ]]; then
+          base="$PUSH_BEFORE"
+        fi
+        if [[ -z "$base" ]]; then
+          echo "::notice title=check-page-names::No base commit to compare with, so no page names were checked. Pass the base input to check this run."
+          exit 0
+        fi
+        # actions/checkout fetches one commit by default, which leaves out the merge base.
+        if [[ "$(git rev-parse --is-shallow-repository)" == "true" ]]; then
+          git fetch --quiet --no-tags --unshallow origin
+        fi
+        if ! git cat-file -e "${base}^{commit}" 2>/dev/null; then
+          git fetch --quiet --no-tags origin "$base"
+        fi
+        python3 "$TASK" --base "$base"
