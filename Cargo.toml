@@ -30,7 +30,7 @@ serde_json = "1"
 notify = { version = "8", default-features = false, features = ["macos_kqueue"] }
 
 [target.'cfg(unix)'.dependencies]
-# Lock, start and find the shared preview server, as `lsg lsp` finds its shared server.
+# Start the shared preview server in a session of its own.
 libc = "0.2"
 
 [profile.dist]
