@@ -9,9 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.263](https://github.com/codekiln/logseq-gardener/compare/v0.0.262...v0.0.263) - 2026-12-30
 
-### Fixed
-
-- *(embed)* show a query's results inside an embed in Neovim (#2057)
+- Fixed an embed in Neovim showing a `{{query}}` or `#+BEGIN_QUERY` from the embedded block or page as its source line, with no results. The embed now shows the query's results under its line, as Logseq does. (#2057)
 
 ## [0.0.262](https://github.com/codekiln/logseq-gardener/compare/v0.0.261...v0.0.262) - 2026-12-30
 
