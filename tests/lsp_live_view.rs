@@ -42,6 +42,8 @@ impl Reply {
 
 fn exchange(host: &str, request: &str) -> Reply {
     let mut stream = TcpStream::connect(host).unwrap();
+    // Every read below has a time limit, so a reply that never comes fails the test.
+    stream.set_read_timeout(Some(client::TIMEOUT)).unwrap();
     stream.write_all(request.as_bytes()).unwrap();
     let mut reader = BufReader::new(stream);
     let mut line = String::new();
@@ -125,6 +127,7 @@ fn updates(host: &str, route: &str, serial: u64) -> mpsc::Receiver<Value> {
         "GET /_lsg/live/events?route={route}&serial={serial} HTTP/1.1\r\nHost: {host}\r\n\r\n"
     )
     .unwrap();
+    stream.set_read_timeout(Some(client::TIMEOUT)).unwrap();
     let mut reader = BufReader::new(stream);
     loop {
         let mut header = String::new();
@@ -133,6 +136,9 @@ fn updates(host: &str, route: &str, serial: u64) -> mpsc::Receiver<Value> {
             break;
         }
     }
+    // The thread below waits on the stream as long as it stays open; `next` gives each
+    // update its time limit.
+    reader.get_ref().set_read_timeout(None).unwrap();
     let (sender, receiver) = mpsc::channel();
     std::thread::spawn(move || {
         for line in reader.lines() {

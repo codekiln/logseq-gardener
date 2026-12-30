@@ -2196,13 +2196,16 @@ fn write_block_id(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<V
     // Both sides are checked before anything is sent, and the id line and the reference go
     // in one workspace edit, so a client that applies a workspace edit whole writes both or
     // neither.
-    let same =
-        server.session.paths.relative_uri(&reference.uri).as_deref() == Some(argument.path.as_path());
+    let same = server.session.paths.relative_uri(&reference.uri).as_deref()
+        == Some(argument.path.as_path());
     let (reference_version, reference_text) = if same {
         (version, text.clone())
     } else {
         match server.session.buffers.get(&reference.uri) {
-            Some(text) => (server.session.versions.get(&reference.uri).copied(), text.clone()),
+            Some(text) => (
+                server.session.versions.get(&reference.uri).copied(),
+                text.clone(),
+            ),
             None => {
                 return Err(refuse(
                     server,

@@ -416,6 +416,9 @@ pub struct Client {
     child: Child,
     stdin: Option<ChildStdin>,
     incoming: Receiver<Value>,
+    /// Standard error, read by a thread of its own so a full pipe never stops the server
+    /// and the test never waits on it without a time limit.
+    stderr: Receiver<String>,
     next_id: i64,
     /// Offered `utf-8` positions, so positions the client builds use the same unit.
     pub utf8: bool,
@@ -486,10 +489,18 @@ impl Client {
                 }
             }
         });
+        let mut stderr_pipe = child.stderr.take().unwrap();
+        let (stderr_sender, stderr) = channel();
+        std::thread::spawn(move || {
+            let mut text = String::new();
+            let _ = stderr_pipe.read_to_string(&mut text);
+            let _ = stderr_sender.send(text);
+        });
         Self {
             stdin: child.stdin.take(),
             child,
             incoming,
+            stderr,
             next_id: 0,
             utf8,
             initialize_result: Value::Null,
@@ -788,13 +799,12 @@ impl Client {
     pub fn disconnect(mut self) -> (ExitStatus, String) {
         self.stdin = None;
         let status = self.wait();
-        let mut stderr = String::new();
-        self.child
+        // A process that `lsg lsp` started could still hold the pipe open, so wait for the
+        // end of standard error no longer than for the exit.
+        let stderr = self
             .stderr
-            .take()
-            .unwrap()
-            .read_to_string(&mut stderr)
-            .unwrap();
+            .recv_timeout(TIMEOUT)
+            .expect("standard error did not close after lsg lsp exited");
         (status, stderr)
     }
 
