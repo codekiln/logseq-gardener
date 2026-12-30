@@ -2050,7 +2050,7 @@ mod tests {
             datalog.as_ref().as_ref().unwrap().block_attribute(),
             Some(":block/marker")
         );
-        let source = "{:query [:find (pull ?b [*]) :where [?b :block/created-at ?d]]}";
+        let source = "{:query [:find (pull ?b [*]) :where [?b :block/uuid ?d]]}";
         let Err(error) = parse_advanced(source, today(), &formats)
             .map(|map| map.query)
             .and_then(|body| match body {
@@ -2062,9 +2062,9 @@ mod tests {
         };
         assert_eq!(
             error.kind,
-            QueryErrorKind::Unsupported(":block/created-at".into())
+            QueryErrorKind::Unsupported(":block/uuid".into())
         );
-        assert_eq!(error.offset, source.find(":block/created-at").unwrap());
+        assert_eq!(error.offset, source.find(":block/uuid").unwrap());
         assert_eq!(query.title, Some(QueryTitle::Text("NOW".into())));
         assert!(query.inputs.is_some() && matches!(query.result_transform, Some(Ok(_))));
         assert_eq!(query.group_by_page, Some(false));
