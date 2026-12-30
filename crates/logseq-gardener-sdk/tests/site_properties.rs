@@ -436,13 +436,14 @@ fn property_links_keep_the_name_as_written() {
     );
     f.page("Visible/Tag", "- Tag\n");
     // The links sit on a page outside `Visible/Garden`: a page that names its own namespace
-    // parent in another spelling takes that spelling as its title.
+    // parent in another spelling takes that spelling as its title. Logseq's first load reads
+    // the page before the pages it links, so they keep their titles.
     f.page(
-        "Visible/Notes",
+        "Visible/Doc",
         "tags:: visible/tag\nsee-also:: [[Knowledge Gardener]], [[knowledge gardener]], [[VISIBLE/garden/ER]], [[visible/garden/er]]\n- Garden\n",
     );
     f.publish();
-    let html = f.html("Visible/Notes");
+    let html = f.html("Visible/Doc");
     let props = properties(&html);
     let gardener = |name: &str| {
         format!(
@@ -466,7 +467,7 @@ fn property_links_keep_the_name_as_written() {
         assert!(props.contains(&row), "{row} missing from {props}");
     }
     // The links still count as references to the page they open.
-    assert!(backlinks(&f, "Visible/Garden/er").contains(&route("Visible/Notes")));
+    assert!(backlinks(&f, "Visible/Garden/er").contains(&route("Visible/Doc")));
 }
 
 #[test]

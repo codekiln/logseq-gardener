@@ -10,7 +10,7 @@ one.
 
 Logseq's side runs the graph parser of Logseq's version/file branch at the revision in
 source.json, with the nbb-logseq and mldoc versions in package-lock.json, through
-graph.cljs. These must be the revision and versions that `mise run parser:og-check` uses,
+graph.cljs, which loads the files in the batches of the Logseq app's first load. These must be the revision and versions that `mise run parser:og-check` uses,
 as the SDK relationship fixtures record them in
 crates/logseq-gardener-sdk/tests/fixtures/og-relationships/expected.json; the check stops
 when they differ. The parser source comes from the cache, otherwise from a local ghq

@@ -101,8 +101,10 @@ fn html(root: &Path, title: &str) -> String {
 #[test]
 fn selects_display_titles_and_withholds_private_content_without_source_changes() {
     let fixture = Fixture::new();
+    // Logseq's first load reads this file before `Notes___Other.md`, so `[[notes/other]]`
+    // keeps that page's title.
     fixture.write(
-        "garden/pages/renamed.md",
+        "garden/pages/Lead.md",
         concat!(
             "title:: Notes/Start\n",
             "- Read [[notes/other]] and [[Notes/Private/Hidden]].\n",
@@ -196,13 +198,15 @@ fn selects_display_titles_and_withholds_private_content_without_source_changes()
         report
             .diagnostics
             .iter()
-            .any(|diagnostic| diagnostic.source == Path::new("pages/renamed.md"))
+            .any(|diagnostic| diagnostic.source == Path::new("pages/Lead.md"))
     );
     for construct in ["page reference", "block reference", "macro"] {
         assert!(
-            report.diagnostics.iter().any(|diagnostic| diagnostic.source
-                == Path::new("pages/renamed.md")
-                && diagnostic.message.to_lowercase().contains(construct)),
+            report
+                .diagnostics
+                .iter()
+                .any(|diagnostic| diagnostic.source == Path::new("pages/Lead.md")
+                    && diagnostic.message.to_lowercase().contains(construct)),
             "missing {construct} diagnostic: {:?}",
             report.diagnostics
         );
