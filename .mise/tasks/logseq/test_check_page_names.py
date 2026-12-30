@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 TASK = ROOT / ".mise" / "tasks" / "logseq" / "check-page-names"
 SCRATCH = ROOT / ".try" / "check-page-names-test"
 

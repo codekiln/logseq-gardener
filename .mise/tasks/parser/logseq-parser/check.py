@@ -22,7 +22,10 @@ review the upstream changes, and copy the digest the check reports into `sha256`
 The SDK's side is the ignored test crates/logseq-gardener-sdk/tests/logseq_parser.rs. It
 derives page relationships with the code that tests/og_relationships.rs compares with
 the recorded Logseq evidence, and Logseq's pages are projected the same way, with
-scripts/og_relationship_fixtures.py.
+og_relationship_fixtures.py in the folder above this one.
+
+npm installs the pinned packages into target/logseq-parser/, outside .mise/tasks/, because mise
+would read each program under a node_modules/ folder there as a task.
 """
 import argparse
 import hashlib
@@ -38,11 +41,12 @@ import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-ROOT = HERE.parent.parent
-sys.path.insert(0, str(ROOT / 'scripts'))
+ROOT = HERE.parents[3]
+sys.path.insert(0, str(HERE.parent))
 from og_relationship_fixtures import configuration  # noqa: E402
 
 SOURCE = json.loads((HERE / 'source.json').read_text())
+NODE = ROOT / 'target' / 'logseq-parser'
 FIXTURES = ROOT / 'crates/logseq-gardener-sdk/tests/fixtures/og-relationships/expected.json'
 
 
@@ -107,7 +111,7 @@ def parser_source():
         found = digest(work / 'source')
         if found != SOURCE['sha256']:
             sys.exit(f"Logseq {SOURCE['revision']} from {origin} has digest {found}, "
-                     f"but scripts/logseq-parser/source.json pins {SOURCE['sha256']}")
+                     f"but {(HERE / 'source.json').relative_to(ROOT)} pins {SOURCE['sha256']}")
         if cached.is_dir() and digest(cached) == SOURCE['sha256']:
             return cached  # a parallel run filled the cache first
         shutil.rmtree(cached, ignore_errors=True)
@@ -126,23 +130,26 @@ def filename_format(graph):
 def check_versions():
     """Stop unless the pin and the npm packages match what the SDK relationship fixtures record."""
     recorded = json.loads(FIXTURES.read_text())
-    installed = {name: json.loads((HERE / 'node_modules' / package / 'package.json').read_text())['version']
+    installed = {name: json.loads((NODE / 'node_modules' / package / 'package.json').read_text())['version']
                  for name, package in (('mldoc', 'mldoc'), ('nbb', '@logseq/nbb-logseq'))}
     if SOURCE['revision'] != recorded['source']['revision'] or installed != recorded['runtime']:
-        sys.exit(f"scripts/logseq-parser pins Logseq {SOURCE['revision']} with {installed}, but "
+        sys.exit(f"{HERE.relative_to(ROOT)} pins Logseq {SOURCE['revision']} with {installed}, but "
                  f"{FIXTURES.relative_to(ROOT)} records {recorded['source']['revision']} with "
                  f"{recorded['runtime']}; pin what mise run parser:og-check uses")
 
 
 def read_logseq(graph, work):
     """What Logseq's parser builds from the graph: its pages and its blocks in outline order."""
-    run(['npm', 'ci', '--ignore-scripts', '--no-audit', '--no-fund', '--silent'], cwd=HERE)
+    NODE.mkdir(parents=True, exist_ok=True)
+    for name in ('package.json', 'package-lock.json', 'graph.cljs'):
+        shutil.copyfile(HERE / name, NODE / name)
+    run(['npm', 'ci', '--ignore-scripts', '--no-audit', '--no-fund', '--silent'], cwd=NODE)
     check_versions()
     source = parser_source()
     output = work / 'logseq.json'
     classpath = ':'.join(str(source / path / 'src') for path in SOURCE['paths'])
-    run([HERE / 'node_modules/.bin/nbb-logseq', '--classpath', classpath, HERE / 'graph.cljs', graph, output],
-        cwd=HERE)
+    run([NODE / 'node_modules/.bin/nbb-logseq', '--classpath', classpath, NODE / 'graph.cljs', graph, output],
+        cwd=NODE)
     return json.loads(output.read_text())
 
 

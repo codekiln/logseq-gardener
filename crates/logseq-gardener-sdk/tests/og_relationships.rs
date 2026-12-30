@@ -99,7 +99,7 @@ fn expected_results_cover_both_configurations() {
 
 /// When a page lists another page that has a file as its alias, Logseq records the alias on
 /// both pages: the named page gets the listing page and the listing's other names
-/// (issue #453). `scripts/logseq-parser/check.py` agrees on this garden.
+/// (issue #453). `.mise/tasks/parser/logseq-parser/check.py` agrees on this garden.
 #[test]
 fn an_alias_is_recorded_on_the_page_it_names_too() {
     let root = fixtures().with_file_name("alias-of-another-page");
@@ -226,7 +226,7 @@ fn a_date_name_takes_the_weekday_the_date_has() {
 #[test]
 fn an_alias_written_twice_takes_its_last_spelling() {
     // `Brew` writes `alias:: [[homebrew]], [[Homebrew]]`. Logseq spells the alias name with the
-    // last spelling, `Homebrew`; `scripts/logseq-parser/check.py` agrees on this garden
+    // last spelling, `Homebrew`; `.mise/tasks/parser/logseq-parser/check.py` agrees on this garden
     // (issue #509).
     let root = fixtures().with_file_name("alias-spelling-case");
     let derived = derive(&root, FilenameFormat::TripleLowbar);
@@ -246,7 +246,7 @@ fn an_alias_takes_the_spelling_of_the_first_file_that_refers_to_it() {
     // `[[RUNTIME]]`; Logseq reads `Notes` first, so the alias name is spelled `runtime`. `Gear`
     // lists `Gadget` and refers to `[[gadget]]` and then `[[GADGET]]`; within a file the last
     // block wins, so it is spelled `GADGET`. `Tool` lists `Widget`, and `Meet`, read before it,
-    // has the property `widget::`, which refers to the page in lower case. `scripts/logseq-parser/check.py`
+    // has the property `widget::`, which refers to the page in lower case. `.mise/tasks/parser/logseq-parser/check.py`
     // agrees on this garden (issue #515).
     let root = fixtures().with_file_name("alias-spelling-reference");
     let derived = derive(&root, FilenameFormat::TripleLowbar);

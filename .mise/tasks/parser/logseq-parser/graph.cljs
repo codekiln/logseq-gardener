@@ -6,7 +6,7 @@
 ;; The files are the ones logseq.graph-parser.cli/parse-graph reads, named by their path
 ;; relative to the graph folder, as Logseq desktop names them (frontend.fs/get-files).
 ;; Pages carry the fields of the current-og-relationships experiment, so
-;; scripts/og_relationship_fixtures.py can project them. Blocks are listed page by page in
+;; ../og_relationship_fixtures.py can project them. Blocks are listed page by page in
 ;; outline order.
 (ns gardener.graph
   (:require ["fs" :as fs]
