@@ -34,5 +34,5 @@
 - [x] 5.2 Describe the editor features where a reader learns `page-maturity` in Neovim, and update the matching row of `lsg/Ref/Logseq-Desktop-in-Neovim` if one covers page properties
 - [x] 5.3 Run `mise run lsp:perf` on a copy of the encode garden with `:page-maturity` on and record in the pull request whether completion and hover still meet their targets
 - [x] 5.4 Open an issue that plans a Neovim part for `podcast-episode`, which plays the recording from the timestamp under the cursor
-- [ ] 5.5 When syncing the change into `openspec/specs/first-party-plugins`, rewrite its Purpose so it says one entry turns a plugin on in every layer
+- [x] 5.5 When syncing the change into `openspec/specs/first-party-plugins`, rewrite its Purpose so it says one entry turns a plugin on in every layer
 - [x] 5.6 Run `mise run ci`, `mise run docs:check` and `openspec validate first-party-plugin-parts-per-layer --strict`

@@ -115,7 +115,9 @@ fn open_view(client: &mut Client, uri: &str) -> (String, String, Value) {
     (host.to_owned(), page.body, settings)
 }
 
-/// Read the updates of the page at `route` on a thread, one JSON value per update.
+/// Read the updates of the page at `route` on a thread, one JSON value per update. Returns
+/// once the stream's headers arrive, which the view sends after it has the subscription, so a
+/// change the test makes next reaches the subscribed browser.
 fn updates(host: &str, route: &str, serial: u64) -> mpsc::Receiver<Value> {
     let mut stream = TcpStream::connect(host).unwrap();
     write!(
@@ -123,9 +125,17 @@ fn updates(host: &str, route: &str, serial: u64) -> mpsc::Receiver<Value> {
         "GET /_lsg/live/events?route={route}&serial={serial} HTTP/1.1\r\nHost: {host}\r\n\r\n"
     )
     .unwrap();
+    let mut reader = BufReader::new(stream);
+    loop {
+        let mut header = String::new();
+        reader.read_line(&mut header).unwrap();
+        if header.trim().is_empty() {
+            break;
+        }
+    }
     let (sender, receiver) = mpsc::channel();
     std::thread::spawn(move || {
-        for line in BufReader::new(stream).lines() {
+        for line in reader.lines() {
             let Ok(line) = line else { return };
             if let Some(data) = line.strip_prefix("data: ")
                 && sender.send(serde_json::from_str(data).unwrap()).is_err()
@@ -137,6 +147,7 @@ fn updates(host: &str, route: &str, serial: u64) -> mpsc::Receiver<Value> {
     receiver
 }
 
+#[track_caller]
 fn next(updates: &mpsc::Receiver<Value>) -> Value {
     updates
         .recv_timeout(Duration::from_secs(30))
@@ -356,5 +367,45 @@ fn a_change_that_needs_a_new_preparation_waits_for_the_save() {
     let drawn = update.to_string();
     assert!(drawn.contains("Plum"), "{drawn}");
     assert_eq!(update["version"], 3);
+    client.shutdown();
+}
+
+#[test]
+fn a_browser_that_subscribes_after_a_change_hears_of_it() {
+    let garden = garden();
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, TEXT);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let route = settings["route"].as_str().unwrap().to_owned();
+    let serial = settings["serial"].as_u64().unwrap();
+
+    // The change reaches the view before the browser subscribes: the server sends the
+    // view each change before it answers a later request.
+    let text = client.replace(&uri, 2, TEXT, "third", "third [[Plum]]");
+    client.request(
+        "workspace/executeCommand",
+        json!({"command": "lsg.liveView", "arguments": [uri]}),
+    );
+    let waiting = updates(&host, &route, serial);
+    let update = next(&waiting);
+    assert!(
+        update["wait"].as_str().unwrap().contains("after you save"),
+        "{update}"
+    );
+
+    // A change that draws reaches a browser that subscribes late as its page whole.
+    client.replace(&uri, 3, &text, "third [[Plum]]", "third!");
+    client.request(
+        "workspace/executeCommand",
+        json!({"command": "lsg.liveView", "arguments": [uri]}),
+    );
+    drop(waiting);
+    let late = updates(&host, &route, serial);
+    let update = next(&late);
+    assert!(
+        update["main"].as_str().unwrap().contains("third!"),
+        "{update}"
+    );
     client.shutdown();
 }

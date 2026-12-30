@@ -2,6 +2,13 @@
 
 Each entry records what an agent ran into while building or trying `lsg`, newest first. Add yours at the top, in the pull request you are on, with the headings below. `mise run try:doctor` prints the latest entries.
 
+## 2026-12-29 A bare Neovim in a test wrote its swap file to the real state folder
+
+- **Symptom:** A second run of a small Neovim test in a private tmux server typed into the wrong place. The keys `o### [[AI/` opened the page read-only and appended `I/` to its first line, and the status line showed `[RO]`.
+- **Cause:** The test ran `nvim -n -u <config>` without setting the `XDG_*` folders, and the config opened the page itself. That run still wrote a swap file to `~/.local/state/nvim/swap`, the folder of the person's own Neovim. On the next run Neovim found the swap file and stopped at its ATTENTION prompt, and the typed `o` answered it with Open Read-Only. `-n` didn't keep the swap file out of the real folder, and the leftover file was waiting for the person's own Neovim too.
+- **Paved way:** Use `mise run nvim:try`, which keeps its folders inside the worktree. For a smaller Neovim test that can't use it, point every `XDG_*` folder at the sandbox under `~/.cache`, keep `MISE_DATA_DIR` and `MISE_CACHE_DIR` on the real folders, and pass the page on the command line, not from the config. If a test already wrote to the real swap folder, delete only the swap files of the sandbox's own page.
+- **Link:** [Issue #1638 · Find why typed letters never appeared and the cursor jumped to the first screen row in the [[ menu](https://github.com/codekiln/logseq-gardener/issues/1638)
+
 ## 2026-12-29 A headless test that entered insert mode with nvim_feedkeys never returned
 
 - **Symptom:** A `tests/nvim/` script called `vim.api.nvim_feedkeys("i", "nx!", false)` to stay in insert mode, and `mise run lsp:nvim-check` hung until `timeout` killed Neovim.
