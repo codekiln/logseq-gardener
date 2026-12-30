@@ -1,0 +1,148 @@
+#!/usr/bin/env python3
+"""Fail when a change adds a Logseq page whose file name has a space or a `%` escape.
+
+#MISE description="Fail on newly added Logseq pages whose names have a space or a % escape; --report lists every such page"
+#USAGE flag "--report" help="List every tracked page in the repository's Logseq graphs that breaks the rule, grouped by namespace, and exit 0"
+#USAGE flag "--base <ref>" help="Check the pages added since the merge base of ref and HEAD, as a CI job on a pull request does, instead of staged additions"
+#USAGE arg "[files]" var=#true help="Staged files to check (default: every staged addition)"
+
+A page named with hyphens instead of spaces has the same page name, file name and
+published address. Logseq writes a space into the file name and every character it
+reserves as a `%` escape, so those two cover the rule. Only files git reports as added
+are checked: an edit or a rename of an existing page passes, so existing pages never
+block a commit. In a merge, a page the merged branch already has is not new, so merging
+main does not fail on pages main added.
+
+The script needs only Python 3 and git, so the check-page-names GitHub Action runs it
+without mise: .github/actions/check-page-names/action.yml.
+"""
+
+import os
+import re
+import subprocess
+import sys
+from collections import defaultdict
+from pathlib import Path
+from urllib.parse import unquote
+
+ESCAPE = re.compile(r"%[0-9A-Fa-f]{2}")
+RESERVED = re.compile(r'[#?:*"<>|\\%]')
+
+
+def is_page(path):
+    """True for a Markdown file in the pages/ or journals/ directory of a garden root.
+
+    A garden root holds logseq/config.edn and can be a subfolder of the repository,
+    such as logseq-gardener-docs/ in logseq-gardener.
+    """
+    garden = path.resolve().parent.parent
+    return (
+        path.suffix == ".md"
+        and path.parent.name in ("pages", "journals")
+        and (garden / "logseq" / "config.edn").is_file()
+    )
+
+
+def breaks_rule(stem):
+    return " " in stem or bool(ESCAPE.search(stem))
+
+
+def suggest(stem):
+    """Decode escapes, drop what Logseq would encode, hyphenate spaces, keep case."""
+    prev = None
+    while prev != stem:
+        prev, stem = stem, unquote(stem)
+    segments = []
+    for seg in stem.split("___"):
+        seg = RESERVED.sub("", seg)
+        seg = re.sub(r"\s+", "-", seg.strip())
+        segments.append(re.sub(r"-{2,}", "-", seg).strip("-"))
+    return "___".join(segments)
+
+
+def git(*args):
+    proc = subprocess.run(["git", *args], capture_output=True, text=True)
+    if proc.returncode != 0:
+        sys.exit(f"error: git {args[0]} failed: {proc.stderr.strip()}")
+    return proc.stdout
+
+
+def staged_additions(top):
+    """Files the commit adds. In a merge, only those the merged branch lacks too,
+    so pages main added since the branch began are not judged as the merge's own."""
+    out = git("diff", "--cached", "--name-only", "-z", "--diff-filter=A")
+    added = [p for p in out.split("\0") if p]
+    merging = subprocess.run(["git", "rev-parse", "-q", "--verify", "MERGE_HEAD"], capture_output=True).returncode == 0
+    if merging:
+        added = [p for p in added if subprocess.run(["git", "cat-file", "-e", f"MERGE_HEAD:{p}"], capture_output=True).returncode != 0]
+    return {(top / p).resolve() for p in added}
+
+
+def additions_since(base, top):
+    """Files added since the merge base of base and HEAD, for a CI job on a pull request."""
+    since = git("merge-base", base, "HEAD").strip()
+    out = git("diff", "--name-only", "-z", "--diff-filter=A", since, "HEAD")
+    return {(top / p).resolve() for p in out.split("\0") if p}
+
+
+def check(args, top, base=None):
+    added = staged_additions(top) if base is None else additions_since(base, top)
+    paths = [Path(a).resolve() for a in args] if args else sorted(added)
+    bad = 0
+    for path in paths:
+        if path not in added or not is_page(path) or not breaks_rule(path.stem):
+            continue
+        bad += 1
+        rel = path.relative_to(top)
+        print(f"{rel}: page name has a space or a % escape; try {suggest(path.stem)}{path.suffix}")
+    if bad:
+        print(
+            "Name pages with hyphens for spaces, case kept, and no characters Logseq "
+            "percent-encodes, so the page name, file name and published address match. "
+            "Rename the file and its links.",
+            file=sys.stderr,
+        )
+    return 1 if bad else 0
+
+
+def report(top):
+    groups = defaultdict(list)
+    for rel in git("ls-files", "-z", "--", "*.md").split("\0"):
+        if not rel:
+            continue
+        path = top / rel
+        if not is_page(path) or not breaks_rule(path.stem):
+            continue
+        name = path.stem.replace("___", "/")
+        namespace = name.rsplit("/", 1)[0] if "/" in name else "(top level)"
+        groups[namespace].append(name)
+    total = 0
+    for namespace in sorted(groups):
+        names = sorted(groups[namespace])
+        total += len(names)
+        print(f"{namespace} ({len(names)})")
+        for name in names:
+            print(f"  {name}")
+    print(f"{total} pages break the rule")
+    return 0
+
+
+def main(argv):
+    # mise runs a task from its config directory; file arguments and git need the
+    # directory the task was invoked from.
+    os.chdir(os.environ.get("MISE_ORIGINAL_CWD", os.getcwd()))
+    top = Path(git("rev-parse", "--show-toplevel").strip()).resolve()
+    if "--report" in argv:
+        return report(top)
+    base = None
+    if "--base" in argv:
+        i = argv.index("--base")
+        if i + 1 >= len(argv):
+            sys.exit("error: --base needs a ref")
+        base = argv[i + 1]
+        argv = argv[:i] + argv[i + 2:]
+    return check(argv, top, base)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

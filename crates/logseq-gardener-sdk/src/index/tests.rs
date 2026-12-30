@@ -141,6 +141,72 @@ fn loads_pages_and_journals_and_skips_hidden_paths() {
 }
 
 #[test]
+fn keeps_the_outline_of_a_parse_without_its_inline_content() {
+    use crate::ast::Block;
+    let garden = Garden::new(&[(
+        "pages/Notes.md",
+        "tags:: fruit\n\n- TODO See [[Apple]] and {{cards [[Fruit]]}}\n  - A list:\n    * an [[item]]\n",
+    )]);
+    let index = garden.load();
+    let document = index.document(path("pages/Notes.md")).unwrap();
+    let kept = &document.document.parsed;
+    assert!(
+        matches!(kept.blocks.first(), Some(Block::Properties { props, .. }) if props.len() == 1)
+    );
+    let bullets: Vec<_> = kept
+        .blocks
+        .iter()
+        .filter_map(|block| match block {
+            Block::Bullet { marker, inline, .. } => Some((marker.clone(), inline.clone())),
+            _ => None,
+        })
+        .collect();
+    // Each bullet's text is one empty code span, which says only that the bullet has text.
+    let some_text = vec![crate::ast::Inline::Code {
+        text: String::new(),
+        span: None,
+    }];
+    assert_eq!(
+        bullets,
+        [
+            (Some("TODO".to_owned()), some_text.clone()),
+            (None, some_text)
+        ]
+    );
+    let whole = document.parse();
+    assert_eq!(whole.blocks.len(), kept.blocks.len());
+    assert!(
+        whole
+            .blocks
+            .iter()
+            .any(|block| matches!(block, Block::Bullet { inline, .. } if !inline.is_empty()))
+    );
+    assert_eq!(document.deck_arguments, ["[[Fruit]]"]);
+}
+
+#[test]
+fn the_kept_parse_gives_the_outline_of_the_whole_parse() {
+    use crate::outline::Outline;
+    let page = format!(
+        "title:: Notes\n\n\
+         - text\n  > quoted\n\n  collapsed:: true\n  - child\n\
+         - text\n  #+BEGIN_QUOTE\n  q\n  #+END_QUOTE\n  id:: {FIRST}\n\
+         - > a quote that is the bullet\n  heading:: true\n\
+         - TODO\n\
+         - TODO [[a task]]\n  - \n\
+         -\n  collapsed:: true\n\
+         - **bold** and `code`\n\n  more text\n\n  ---\n"
+    );
+    let garden = Garden::new(&[("pages/Notes.md", page.as_str())]);
+    let index = garden.load();
+    let document = index.document(path("pages/Notes.md")).unwrap();
+    assert_eq!(
+        Outline::from_blocks(&document.document.parsed.blocks),
+        Outline::from_blocks(&document.parse().blocks)
+    );
+}
+
+#[test]
 fn finds_the_occurrence_at_an_offset() {
     let garden = sample();
     let index = garden.load();
