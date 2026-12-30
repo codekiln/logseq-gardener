@@ -20,6 +20,7 @@
 #USAGE flag "--flashcards" help="Measure only Parity/Flashcards, 60 cloze cards and a deck, on a copy of the run's garden (with --record, its section)"
 #USAGE flag "--plugins" help="Build the run's garden with the recorder fixture plugin and measure only same-document navigation (with --record, its section)"
 #USAGE flag "--first-party" help="Turn on every first-party plugin in a copy of the run's garden and measure the GitP/A fixture pages in lsg and in Logseq's export of the copy, and the phone heap each plugin adds across 20 navigations, from an episode it plays or from a Live Set page (with --record, its section)"
+#USAGE flag "--memory <size>" help="With --advanced-queries or --first-party, which run Logseq's export of the whole garden in a systemd scope of their own, the scope's memory limit (default: 8G)"
 #USAGE flag "--baseline-lsg <path>" help="Also time a whole-garden build with this lsg binary, such as one built before a feature"
 #USAGE flag "-h --help" help="Show task help"
 # /// script
@@ -1770,7 +1771,8 @@ def logseq_build(garden, output):
     print(f"Building Logseq {logseq_export.SOURCE['tag']}'s export of {garden}", flush=True)
     started = time.monotonic()
     logseq_export.build_logseq(logseq_export.logseq_source(), logseq_export.frontend_folder(), garden, output,
-                               output.parent / 'logseq-export.log')
+                               output.parent / 'logseq-export.log',
+                               advice='Raise its scope\'s memory limit with --memory, such as --memory 12G.')
     return time.monotonic() - started
 
 
@@ -2682,9 +2684,15 @@ def main():
                         help='Measure the first-party plugins on the GitP/A fixture pages, a Live Set page among them, of a '
                              'copy of the run\'s garden, in lsg and in Logseq\'s own export of the copy (with --record, '
                              'their section)')
+    parser.add_argument('--memory', default=common.FULL_MEMORY,
+                        help="with --advanced-queries or --first-party, which run Logseq's export of the whole "
+                             f'garden in a systemd scope of their own, its memory limit (default: {common.FULL_MEMORY})')
     parser.add_argument('--baseline-lsg', type=Path,
                         help='also time a whole-garden build with this lsg binary, such as one built before a feature')
     args = parser.parse_args()
+    if args.advanced_queries or args.first_party:
+        # Both build Logseq's export of the whole garden, which needs more than an agent's budget.
+        common.run_in_own_scope(args.memory)
     common.install_chromium()
     from playwright.sync_api import sync_playwright
 

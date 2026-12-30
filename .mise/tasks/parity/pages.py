@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 #MISE description="Check that lsg lsp completion offers every page Logseq 0.10.15 has in a garden, from Logseq's own export of it"
-#USAGE flag "--garden <path>" required=#true help="Garden to check, the folder that holds logseq/config.edn"
+#USAGE flag "--garden <path>" help="Garden to check, the folder that holds logseq/config.edn (default: tests/fixtures/parity-garden; with --full, logseq-encode-garden)"
+#USAGE flag "--full" help="Check logseq-encode-garden, or a large --garden, in a systemd scope of its own with more memory than an agent's 1 GB budget and a Node heap to match"
+#USAGE flag "--memory <size>" help="The memory limit of the --full run's scope (default: 8G); Node's heap is three quarters of it"
 #USAGE flag "--export <path>" help="A folder holding Logseq's export of the garden, from an earlier run (default: build it, downloading Logseq 0.10.15 once)"
 #USAGE flag "--check" help="Exit 1 when completion leaves out a page or offers one in another spelling"
 #USAGE flag "-h --help" help="Show task help"
@@ -31,10 +33,15 @@ because `lsg` sorts the menu as Logseq does; and a page from a Markdown file out
 and `journals/` that a fresh checkout of the garden would not hold, such as a git-ignored
 file, which `lsg` leaves out on purpose.
 
+By default the script checks the fixture garden, tests/fixtures/parity-garden, which keeps
+the whole run within an agent's 1 GB memory budget. `--full` checks logseq-encode-garden, or
+the --garden given, in a systemd scope of its own with more memory, as `logseq-export.py`
+describes; Logseq's export of a large garden runs out of memory without it.
+
 The script reads the garden and writes none of its files. The report goes to
 .try/parity/<UTC time>/lsp-pages.md and .json.
 
-Usage: pages.py [--lsg <binary>] --garden <garden> [--export <folder>] [--check]
+Usage: pages.py [--lsg <binary>] [--garden <garden>] [--full [--memory <size>]] [--export <folder>] [--check]
 """
 import argparse
 import collections
@@ -190,12 +197,21 @@ def markdown(summary, misses, expected, respelled):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument('--lsg', type=Path, help='the lsg binary to ask (default: a release build of this checkout)')
-    parser.add_argument('--garden', required=True, type=Path, help='garden folder')
+    parser.add_argument('--garden', type=Path,
+                        help='garden folder (default: the fixture garden; with --full, logseq-encode-garden)')
+    parser.add_argument('--full', action='store_true',
+                        help='check a large garden in a systemd scope of its own with more memory')
+    parser.add_argument('--memory', default=common.FULL_MEMORY,
+                        help=f"the --full scope's memory limit (default: {common.FULL_MEMORY})")
     parser.add_argument('--export', type=Path,
                         help="a folder holding Logseq's export of the garden, index.html first; built when left out")
     parser.add_argument('--check', action='store_true',
                         help='exit 1 when a page is missed or offered in another spelling')
     args = parser.parse_args()
+    if args.garden is None:
+        args.garden = common.encode_garden() if args.full else logseq_export.FIXTURE_GARDEN
+    if args.full:
+        common.run_in_own_scope(args.memory)
     if args.lsg is None:
         subprocess.run(['cargo', 'build', '--locked', '--release', '--bin', 'lsg'], cwd=common.REPO, check=True)
         args.lsg = common.lsg_binary()

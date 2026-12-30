@@ -28,6 +28,52 @@ def encode_garden():
     return Path(path[0])
 
 
+# A run on a large garden runs in a systemd scope of its own with this memory limit, and Node gets
+# this share of it as its heap. A first load of logseq-encode-garden needs a heap of about 4 GB.
+FULL_MEMORY = '8G'
+HEAP_SHARE = 0.75
+# Set in the environment of a task that runs in its own scope, to the scope's memory limit.
+SCOPE_ENV = 'LSG_PARITY_SCOPE_MEMORY'
+UNITS = {'K': 1 << 10, 'M': 1 << 20, 'G': 1 << 30, 'T': 1 << 40}
+
+
+def memory_size(size):
+    """The size in octets of a systemd memory limit such as `8G` or `6144M`."""
+    match = re.fullmatch(r'\s*(\d+(?:\.\d+)?)\s*([KMGT]?)\s*', size.upper())
+    if not match:
+        raise SystemExit(f'--memory {size}: pass a size such as 8G or 6144M')
+    return int(float(match.group(1)) * UNITS.get(match.group(2), 1))
+
+
+def heap_option(memory):
+    """The Node option that sets a heap that fits in `memory`."""
+    return f'--max-old-space-size={int(memory_size(memory) * HEAP_SHARE) >> 20}'
+
+
+def run_in_own_scope(memory, argv=None):
+    """Run this task again in a systemd scope of its own with MemoryMax=`memory`, outside the
+    scope of the shell or agent that started it, and exit with its status. SCOPE_ENV tells
+    Logseq's export to take a heap of HEAP_SHARE of `memory`. Returns at once when the task
+    already runs in such a scope; without systemd-run, as on macOS, the task goes on in place
+    with that heap."""
+    memory_size(memory)
+    if os.environ.get(SCOPE_ENV):
+        return
+    os.environ[SCOPE_ENV] = memory
+    systemd_run = shutil.which('systemd-run')
+    if systemd_run is None:
+        print(f'No systemd-run here; running in place with Node option {heap_option(memory)}', flush=True)
+        return
+    argv = sys.argv if argv is None else argv
+    print(f'Running in a systemd scope of its own with MemoryMax={memory}', flush=True)
+    result = subprocess.run([systemd_run, '--user', '--scope', '--quiet', '--collect',
+                             '-p', f'MemoryMax={memory}', sys.executable, *argv])
+    if result.returncode in (-9, 137):
+        sys.exit(f'The run was killed, most likely because it used all of MemoryMax={memory}. '
+                 'Raise the limit with --memory, such as --memory 12G.')
+    sys.exit(result.returncode)
+
+
 def program(name):
     """Import the parity task `<name>.py` beside this file. A task whose name has a hyphen, such
     as build-bench.py, can't be named in an import statement."""
@@ -57,17 +103,18 @@ def install_chromium():
     subprocess.run([sys.executable, '-m', 'playwright', 'install', 'chromium-headless-shell'], check=True)
 
 
-def split_options(argv, flags_with_values):
+def split_options(argv, flags_with_values, flags=()):
     """Split `argv` into this task's own arguments and the rest. The task's own come first,
-    each flag in `flags_with_values` with its value; the rest start at the first other word, or
-    after `--`. mise drops a `--` before it runs a task, so the task can't rely on one."""
+    each flag in `flags_with_values` with its value and each flag in `flags` alone; the rest
+    start at the first other word, or after `--`. mise drops a `--` before it runs a task, so the
+    task can't rely on one."""
     own = []
     index = 0
     while index < len(argv):
         word = argv[index]
         if word == '--':
             return own, argv[index + 1:]
-        if word in ('-h', '--help'):
+        if word in ('-h', '--help', *flags):
             own.append(word)
             index += 1
         elif word in flags_with_values:

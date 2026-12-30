@@ -165,10 +165,65 @@ class OptionsTest(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, 'pass the lsg publish options'):
             logseq_export.lsg_options(Path('/garden'), [])
 
+    def test_fixture_garden_gets_its_options(self):
+        self.assertEqual(logseq_export.lsg_options(logseq_export.FIXTURE_GARDEN, []), logseq_export.FIXTURE_OPTIONS)
+
+    def test_encode_garden_of_a_full_run_gets_parity_build_options(self):
+        self.assertEqual(logseq_export.lsg_options(Path('/encode'), [], encode_garden=Path('/encode')),
+                         logseq_export.ENCODE_OPTIONS)
+
+    def test_full_is_a_flag_without_a_value(self):
+        self.assertEqual(common.split_options(['--full', '--memory', '12G', '--include', 'notes'],
+                                              ('--garden', '--memory'), flags=('--full',)),
+                         (['--full', '--memory', '12G'], ['--include', 'notes']))
+
     def test_sparse_patterns(self):
         self.assertEqual(logseq_export.sparse_pattern('deps/db/src'), '/deps/db/src/')
         self.assertEqual(logseq_export.sparse_pattern('scripts/src/logseq/tasks/dev/publishing.cljs'),
                          '/scripts/src/logseq/tasks/dev/publishing.cljs')
+
+
+class MemoryTest(unittest.TestCase):
+    OUT_OF_MEMORY_LOG = ('<--- Last few GCs --->\nFATAL ERROR: Reached heap limit Allocation failed - '
+                         'JavaScript heap out of memory\n 1: node::OOMErrorHandler\n')
+
+    def test_default_heap_keeps_the_run_within_its_budget(self):
+        self.assertEqual(logseq_export.node_environment({})['NODE_OPTIONS'],
+                         f'--max-old-space-size={logseq_export.HEAP_MB}')
+
+    def test_heap_set_in_node_options_is_kept(self):
+        environ = logseq_export.node_environment({'NODE_OPTIONS': '--max-old-space-size=4096',
+                                                  common.SCOPE_ENV: '8G'})
+        self.assertEqual(environ['NODE_OPTIONS'], '--max-old-space-size=4096')
+
+    def test_full_run_heap_fits_its_scope(self):
+        environ = logseq_export.node_environment({common.SCOPE_ENV: '8G'})
+        self.assertEqual(environ['NODE_OPTIONS'], '--max-old-space-size=6144')
+
+    def test_heap_is_three_quarters_of_the_scope(self):
+        self.assertEqual(common.heap_option('8G'), '--max-old-space-size=6144')
+        self.assertEqual(common.heap_option('6144M'), '--max-old-space-size=4608')
+
+    def test_memory_size_needs_a_unit_systemd_reads(self):
+        with self.assertRaisesRegex(SystemExit, 'pass a size such as 8G'):
+            common.memory_size('lots')
+
+    def test_out_of_memory_names_the_cause_and_full(self):
+        message = logseq_export.export_failure(134, self.OUT_OF_MEMORY_LOG, Path('/run/logseq-export.log'),
+                                               Path('/garden'), {'NODE_OPTIONS': '--max-old-space-size=640'})
+        self.assertIn('ran out of memory', message)
+        self.assertIn('640 MB', message)
+        self.assertIn('--full', message)
+
+    def test_killed_export_names_the_memory_limit(self):
+        message = logseq_export.export_failure(-9, '', Path('/run/logseq-export.log'), Path('/garden'), {})
+        self.assertIn('all the memory its scope allows', message)
+        self.assertIn('--full', message)
+
+    def test_other_failure_gives_the_status(self):
+        message = logseq_export.export_failure(1, 'Error: no such file', Path('/run/logseq-export.log'),
+                                               Path('/garden'), {})
+        self.assertEqual(message, "Logseq's export exited with status 1; its log is /run/logseq-export.log")
 
 
 class PinsTest(unittest.TestCase):
