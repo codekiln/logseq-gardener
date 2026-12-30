@@ -48,7 +48,9 @@ end
 -- sent. mpv answers each socket connection on its own, so two commands sent at once could arrive
 -- in either order, such as a pause pressed just after `<localleader>e` being undone by the press's
 -- own resume.
----@type { command: any[], done: fun(answer: table?, err: string?) }[]
+-- Each command belongs to the player that ran when it was sent, and fails when that player has
+-- closed, so it never reaches a player started after it.
+---@type { command: any[], player: table?, done: fun(answer: table?, err: string?) }[]
 local queue = {}
 local busy = false
 
@@ -61,8 +63,9 @@ local pump
 -- `done`. The socket appears a moment after mpv starts, so a failed connection is tried again
 -- for up to two seconds.
 ---@param command any[]
+---@param player table? the player the command is for
 ---@param done fun(answer: table?, err: string?)
-local function deliver(command, done)
+local function deliver(command, player, done)
   local id = math.random(1, 2 ^ 30)
   local tries = 0
   local finished = false
@@ -91,10 +94,15 @@ local function deliver(command, done)
     end
     pipe = vim.uv.new_pipe(false)
     pipe:connect(M.socket(), function(err)
+      if finished then
+        return
+      end
       if err then
-        pipe:close()
+        if not pipe:is_closing() then
+          pipe:close()
+        end
         tries = tries + 1
-        if tries < 20 and M.player then
+        if tries < 20 and player and M.player == player then
           vim.defer_fn(attempt, 100)
         else
           finish(nil, err)
@@ -130,7 +138,15 @@ pump = function()
   end
   busy = true
   local item = table.remove(queue, 1)
-  deliver(item.command, function(answer, err)
+  if item.player ~= M.player then
+    busy = false
+    vim.schedule(pump)
+    vim.schedule(function()
+      item.done(nil, "the player closed")
+    end)
+    return
+  end
+  deliver(item.command, item.player, function(answer, err)
     busy = false
     pump()
     item.done(answer, err)
@@ -142,7 +158,7 @@ end
 ---@param command any[]
 ---@param done? fun(answer: table?, err: string?)
 function M.send(command, done)
-  queue[#queue + 1] = { command = command, done = done or function() end }
+  queue[#queue + 1] = { command = command, player = M.player, done = done or function() end }
   pump()
 end
 
@@ -254,10 +270,11 @@ function M.open(answer)
         start(answer)
         return
       end
-      M.send({ "set_property", "pause", false })
       player.label = text
       vim.notify("Playing " .. text)
     end)
+    -- Sent with the seek, so a pause sent while the seek waits for its answer comes after it.
+    M.send({ "set_property", "pause", false })
     return
   end
   start(answer)
