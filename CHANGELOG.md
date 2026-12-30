@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.252](https://github.com/codekiln/logseq-gardener/compare/v0.0.251...v0.0.252) - 2026-12-30
+
+- Added redirects from each page alias's address with `lsg publish --readable-urls --redirect-old-urls`, so a renamed page that keeps its old name as an alias keeps its old URL (#2007)
+
 ## [0.0.251](https://github.com/codekiln/logseq-gardener/compare/v0.0.250...v0.0.251) - 2026-12-30
 
 - Fixed `lsg publish` showing `{{cards}}` as literal text, with a warning, when the deck's block appears in a page's linked references (#1994)
