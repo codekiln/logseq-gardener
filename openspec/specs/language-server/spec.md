@@ -1823,6 +1823,15 @@ Hover on a `{{namespace …}}` macro SHALL also list each page name under the na
 - **WHEN** `journals/2025_01_01.md` writes `[[Fruit/Date]]`, `journals/2026_01_01.md` writes `[[fruit/date]]`, and a client hovers `{{namespace Fruit}}`
 - **THEN** the list holds `- date`, the spelling of the newer journal, which Logseq reads first
 
+### Requirement: Namespace macro spells a title's namespace parent as Logseq keeps it
+
+Hover on a `{{namespace …}}` macro SHALL list each namespace parent of a page title that has no file in the spelling the `garden-index` requirement "Spell a title's namespace parent as Logseq keeps it" gives it, and label it with the last segment of that spelling. The namespace picker SHALL name such a parent the same way.
+
+#### Scenario: A journal link respells a parent in the hover
+
+- **WHEN** `pages/Claude___Code___How To___Install.md` exists, `journals/2026_01_02.md` writes `[[Claude/Code/How to/Install]]`, and a client hovers `{{namespace Claude/Code}}`
+- **THEN** the list holds `- How to`, with `Install` under it
+
 ### Requirement: YouTube timestamps after an embedded video
 
 For `textDocument/documentLink`, the server SHALL treat a `{{embed [[…]]}}` or `{{embed ((…))}}` on the page as the last YouTube video the embed shows: in the one page with a file that the name leads to, or in the block that writes the id and its nested blocks, counting the embeds inside it. A timestamp after the embed SHALL link to that video as it would to a video written at the embed. An embed that shows no YouTube video SHALL change no link.
