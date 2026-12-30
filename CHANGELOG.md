@@ -9,9 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.255](https://github.com/codekiln/logseq-gardener/compare/v0.0.254...v0.0.255) - 2026-12-30
 
-### Added
-
-- *(preview)* share one lsg preview server per garden between editors (#1331) (#1982)
+- Added `lsg preview --alone` to serve the garden in its own process (#1982)
+- Made every Neovim previewing one garden share one `lsg preview` server, so a second Neovim's `\v` opens its page without preparing the garden again (#1982)
 
 ## [0.0.254](https://github.com/codekiln/logseq-gardener/compare/v0.0.253...v0.0.254) - 2026-12-30
 
