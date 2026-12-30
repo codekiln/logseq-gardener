@@ -33,6 +33,17 @@ pub fn namespace_parent(name: &str) -> Option<&str> {
     name.rsplit_once('/').map(|(parent, _)| parent)
 }
 
+/// Each namespace parent of a page title, shortest first, as Logseq's file parser makes a
+/// page for each one (`split-namespace-pages` in Logseq 0.10.15's
+/// `deps/graph-parser/src/logseq/graph_parser/util.cljs`): `a` and `a/b` for `a/b/c`. A blank
+/// parent, such as the one before a leading slash, is left out.
+pub fn title_parents(title: &str) -> impl Iterator<Item = &str> {
+    title
+        .match_indices('/')
+        .map(move |(end, _)| &title[..end])
+        .filter(|parent| !parent.trim().is_empty())
+}
+
 /// Whether a name starts or ends with a space. Logseq keeps those spaces in a page
 /// reference, so `[[Release Notes ]]` names `Release Notes `, and in a
 /// [`namespace_parent`]. A page title has none, so such a name never names a garden page.

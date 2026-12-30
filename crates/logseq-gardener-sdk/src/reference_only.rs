@@ -168,6 +168,72 @@ pub fn find(
     names
 }
 
+/// The spelling Logseq keeps for each namespace parent in `wanted`, by [`lookup_key`], among
+/// the `published` documents, each with its page title, or `None` for a journal.
+///
+/// Logseq's file parser makes a page for each namespace parent of a file's title and of each
+/// name its blocks write, and keeps the spelling of a page that already exists
+/// ([`page-name->map`](https://github.com/logseq/logseq/blob/0.10.15/deps/graph-parser/src/logseq/graph_parser/block.cljs#L297-L306)).
+/// So the first file in Logseq's read order that refers to the parent spells it. That file
+/// refers to the parent when its title sits under it
+/// ([`extract-pages-and-blocks`](https://github.com/logseq/logseq/blob/0.10.15/deps/graph-parser/src/logseq/graph_parser/extract.cljc#L194-L200))
+/// or when it writes the parent or a name under it. Logseq saves the file's blocks after its
+/// pages, so a name a block writes gives the spelling ahead of the title, and among blocks the
+/// spelling Logseq's parser keeps ([`crate::title_spellings`]). A parent no document refers to
+/// is left out.
+pub fn parent_spellings(
+    published: &[(Option<&str>, &GardenDocument)],
+    wanted: &HashSet<String>,
+    property_key: &dyn Fn(&str) -> Option<String>,
+) -> HashMap<String, String> {
+    let mut found: HashMap<String, String> = HashMap::new();
+    let documents = published.iter().map(|(_, document)| *document);
+    for index in parse_order_of(documents) {
+        if found.len() == wanted.len() {
+            break;
+        }
+        let (title, document) = published[index];
+        // The spellings the file's blocks give each wanted parent it has not yet been given.
+        let mut written: HashMap<String, Vec<String>> = HashMap::new();
+        let mut visit = |name: &str| {
+            let key = lookup_key(name);
+            if wanted.contains(&key) && !found.contains_key(&key) {
+                let spellings = written.entry(key).or_default();
+                if !spellings.iter().any(|spelling| spelling == name) {
+                    spellings.push(name.to_owned());
+                }
+            }
+        };
+        for_each_written_name(document, false, &mut visit);
+        for_each_property_key(document, &mut |key| {
+            if let Some(name) = property_key(key) {
+                visit(&name);
+            }
+        });
+        let contested: HashSet<&str> = written
+            .iter()
+            .filter(|(_, spellings)| spellings.len() > 1)
+            .map(|(key, _)| key.as_str())
+            .collect();
+        let mut kept = if contested.is_empty() {
+            HashMap::new()
+        } else {
+            last_spellings(document, &contested, property_key)
+        };
+        for (key, spellings) in &written {
+            let spelling = kept.remove(key).unwrap_or_else(|| spellings[0].clone());
+            found.insert(key.clone(), spelling);
+        }
+        for parent in title.into_iter().flat_map(crate::page_names::title_parents) {
+            let key = lookup_key(parent);
+            if wanted.contains(&key) {
+                found.entry(key).or_insert_with(|| parent.to_owned());
+            }
+        }
+    }
+    found
+}
+
 /// The [`reference_key`]s of the names a file writes in the values of `hidden` properties and
 /// nowhere else.
 fn names_only_in_hidden_values(document: &GardenDocument, hidden: &[String]) -> HashSet<String> {

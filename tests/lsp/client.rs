@@ -321,11 +321,104 @@ pub fn offset_of(text: &str, position: &Value, utf8: bool) -> usize {
     start + rest.len()
 }
 
+/// A runtime folder of a test's own, where the shared servers it starts put their sockets,
+/// so no other editor can find them. Each server exits a second after its last editor
+/// leaves. The folder is removed when the value drops.
+pub struct Runtime {
+    pub folder: PathBuf,
+    /// How many seconds a server waits after its last editor leaves.
+    idle: u64,
+    /// Whether dropping the value removes the folder.
+    owned: bool,
+}
+
+impl Runtime {
+    pub fn new() -> Self {
+        Self::with_idle(1)
+    }
+
+    /// A runtime folder whose servers wait `idle` seconds after their last editor leaves.
+    pub fn with_idle(idle: u64) -> Self {
+        // A socket's path must fit in about a hundred characters, so the folder goes in the
+        // system's runtime folder, whose path is short, rather than in a temporary folder,
+        // whose path can be long. No editor looks for a server in a folder of the tests.
+        let base = std::env::var_os("XDG_RUNTIME_DIR")
+            .map(PathBuf::from)
+            .filter(|folder| folder.is_dir())
+            .unwrap_or_else(std::env::temp_dir);
+        let folder = base.join(format!(
+            "lsg-t{}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
+        fs::create_dir_all(&folder).unwrap();
+        Self {
+            folder,
+            idle,
+            owned: true,
+        }
+    }
+
+    /// Another handle on a folder that a [`Runtime`] owns, which leaves it in place.
+    pub fn at(folder: PathBuf) -> Self {
+        Self {
+            folder,
+            idle: 1,
+            owned: false,
+        }
+    }
+
+    /// Point `command` at this folder and set how long its servers wait after their last
+    /// editor leaves.
+    pub fn apply(&self, command: &mut Command) {
+        command
+            .env("XDG_RUNTIME_DIR", &self.folder)
+            .env("LSG_LSP_IDLE_EXIT_SECONDS", self.idle.to_string());
+    }
+
+    /// The sockets of the servers listening in this folder.
+    pub fn sockets(&self) -> Vec<PathBuf> {
+        let mut sockets: Vec<PathBuf> = fs::read_dir(self.folder.join("lsg"))
+            .map(|entries| {
+                entries
+                    .flatten()
+                    .map(|entry| entry.path())
+                    .filter(|path| {
+                        path.extension()
+                            .is_some_and(|extension| extension == "sock")
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        sockets.sort();
+        sockets
+    }
+}
+
+impl Default for Runtime {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Drop for Runtime {
+    fn drop(&mut self) {
+        // A server whose socket is gone stops taking editors and exits once its last one
+        // leaves.
+        if self.owned {
+            let _ = fs::remove_dir_all(&self.folder);
+        }
+    }
+}
+
 /// A running `lsg lsp` and the client's side of the conversation.
 pub struct Client {
     child: Child,
     stdin: Option<ChildStdin>,
     incoming: Receiver<Value>,
+    /// Standard error, read by a thread of its own so a full pipe never stops the server
+    /// and the test never waits on it without a time limit.
+    stderr: Receiver<String>,
     next_id: i64,
     /// Offered `utf-8` positions, so positions the client builds use the same unit.
     pub utf8: bool,
@@ -350,10 +443,37 @@ impl Client {
         client
     }
 
+    /// Start `lsg lsp` for a garden through the garden's shared server, whose socket is in
+    /// `runtime`, and complete the handshake.
+    pub fn start_shared(garden: &Garden, options: Options, runtime: &Runtime) -> Self {
+        Self::start_shared_at(&garden.root, options, runtime)
+    }
+
+    /// [`Self::start_shared`] for a folder that may name the garden another way, such as a
+    /// symbolic link to it.
+    pub fn start_shared_at(folder: &Path, options: Options, runtime: &Runtime) -> Self {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_lsg"));
+        command.arg("lsp");
+        runtime.apply(&mut command);
+        let mut client = Self::spawn_command(command, options.utf8);
+        let result = client
+            .initialize(folder, options)
+            .unwrap_or_else(|error| panic!("initialize failed: {error}"));
+        client.initialize_result = result;
+        client.notify("initialized", json!({}));
+        client
+    }
+
     /// Start the process without sending anything.
     pub fn spawn(utf8: bool) -> Self {
-        let mut child = Command::new(env!("CARGO_BIN_EXE_lsg"))
-            .arg("lsp")
+        let mut command = Command::new(env!("CARGO_BIN_EXE_lsg"));
+        command.args(["lsp", "--alone"]);
+        Self::spawn_command(command, utf8)
+    }
+
+    /// Start `command` without sending anything.
+    pub fn spawn_command(mut command: Command, utf8: bool) -> Self {
+        let mut child = command
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -369,10 +489,18 @@ impl Client {
                 }
             }
         });
+        let mut stderr_pipe = child.stderr.take().unwrap();
+        let (stderr_sender, stderr) = channel();
+        std::thread::spawn(move || {
+            let mut text = String::new();
+            let _ = stderr_pipe.read_to_string(&mut text);
+            let _ = stderr_sender.send(text);
+        });
         Self {
             stdin: child.stdin.take(),
             child,
             incoming,
+            stderr,
             next_id: 0,
             utf8,
             initialize_result: Value::Null,
@@ -671,13 +799,12 @@ impl Client {
     pub fn disconnect(mut self) -> (ExitStatus, String) {
         self.stdin = None;
         let status = self.wait();
-        let mut stderr = String::new();
-        self.child
+        // A process that `lsg lsp` started could still hold the pipe open, so wait for the
+        // end of standard error no longer than for the exit.
+        let stderr = self
             .stderr
-            .take()
-            .unwrap()
-            .read_to_string(&mut stderr)
-            .unwrap();
+            .recv_timeout(TIMEOUT)
+            .expect("standard error did not close after lsg lsp exited");
         (status, stderr)
     }
 

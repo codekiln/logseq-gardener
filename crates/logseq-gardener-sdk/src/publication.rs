@@ -9,7 +9,7 @@
 //! URLs and kinds, and optionally every block's text, with no source paths, withheld pages or
 //! hidden properties. [`PluginView`] narrows it to what one plugin asked for.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fmt;
 use std::io::{self, Write};
 use std::path::PathBuf;
@@ -374,7 +374,19 @@ pub(crate) fn select_pages<'a>(
         }
         alias_spellings.insert(lookup_key(title), authored);
     }
-    let mut namespaces = namespace_destinations(&routes, &keys, &withheld, &aliases, urls)?;
+    let titled: Vec<(Option<&str>, &GardenDocument)> = pages
+        .iter()
+        .map(|(title, route, document)| {
+            let title = (!journal_dates.contains_key(route)).then_some(title.as_str());
+            (title, *document)
+        })
+        .collect();
+    let spell = |wanted: &HashSet<String>| {
+        crate::reference_only::parent_spellings(&titled, wanted, &|key| {
+            settings.property_key_page(key)
+        })
+    };
+    let mut namespaces = namespace_destinations(&routes, &keys, &withheld, &aliases, urls, &spell)?;
     // Names that published blocks write and that no page in the garden answers to.
     let published: Vec<&GardenDocument> = pages.iter().map(|(_, _, document)| *document).collect();
     // A namespace page keeps the spaces at the ends of its title's segments, as
@@ -589,7 +601,8 @@ fn place_reference_only(
 }
 
 /// Every namespace prefix of a published title that is not itself a published, withheld or
-/// aliased page, with its earliest spelling and its route. A prefix that cannot form a safe
+/// aliased page, with the spelling `spell` gives it, or else its earliest spelling, and its
+/// route. `spell` takes the prefixes' lookup keys. A prefix that cannot form a safe
 /// readable path keeps its digest route without a notice of its own: every segment of the prefix
 /// belongs to a published title, whose page already has one.
 fn namespace_destinations(
@@ -598,6 +611,7 @@ fn namespace_destinations(
     withheld: &BTreeSet<String>,
     aliases: &BTreeSet<String>,
     urls: PageUrls,
+    spell: &dyn Fn(&HashSet<String>) -> HashMap<String, String>,
 ) -> Result<BTreeMap<String, (String, String)>, SelectError> {
     let mut prefixes: BTreeMap<String, String> = BTreeMap::new();
     for title in routes.values() {
@@ -615,6 +629,16 @@ fn namespace_destinations(
                     }
                 })
                 .or_insert_with(|| prefix.to_owned());
+        }
+    }
+    let mut spellings = spell(&prefixes.keys().cloned().collect());
+    for (key, title) in &mut prefixes {
+        // A prefix keeps the spaces at the ends of its segments, as `MacOS ` does, so only a
+        // spelling of the same name replaces it.
+        if let Some(spelling) = spellings.remove(key)
+            && reference_key(&spelling) == reference_key(title)
+        {
+            *title = spelling;
         }
     }
     let mut taken: BTreeSet<String> = routes.keys().cloned().collect();

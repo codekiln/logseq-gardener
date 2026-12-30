@@ -28,16 +28,16 @@ pub(super) fn command(server: &Server, name: &str, arguments: &[Value]) -> Answe
     };
     let position: Position = serde_json::from_value(position.clone())
         .map_err(|error| invalid(format!("{name}: the position is not valid: {error}")))?;
-    let text = match (server.buffers.get(uri), server.open_document(uri)) {
+    let text = match (server.session.buffers.get(uri), server.open_document(uri)) {
         (Some(text), _) => text.clone(),
         (None, Some(document)) => document.source().to_owned(),
         (None, None) => return Err(failed(format!("{uri} is not a page of this garden."))),
     };
-    let Some(page) = server.paths.relative_uri(uri) else {
+    let Some(page) = server.session.paths.relative_uri(uri) else {
         return Err(failed(format!("{uri} is not a page of this garden.")));
     };
     let parsed = parse_document(&text);
-    let resolve = |name: &str| match server.index.page_id(name) {
+    let resolve = |name: &str| match server.shared.index.page_id(name) {
         PageId::Document(path) => path.display().to_string(),
         other => format!("{other:?}"),
     };
@@ -51,11 +51,13 @@ pub(super) fn command(server: &Server, name: &str, arguments: &[Value]) -> Answe
             "This episode has no audio embed, such as ![Recording](../assets/full.mp3), under its first heading.",
         ));
     };
-    let target = match playable(server.paths.root(), &page, &found.destination).map_err(failed)? {
-        Playable::File(path) => path.display().to_string(),
-        Playable::Url(url) => url,
-    };
+    let target =
+        match playable(server.session.paths.root(), &page, &found.destination).map_err(failed)? {
+            Playable::File(path) => path.display().to_string(),
+            Playable::Url(url) => url,
+        };
     let offset = server
+        .session
         .encoding
         .offset(&text, &LineIndex::new(&text), position);
     let moment = moment_at(&parsed.blocks, offset);

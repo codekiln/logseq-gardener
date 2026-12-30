@@ -14,7 +14,7 @@ use crate::server::Server;
 
 /// An open buffer's text, or the indexed file's text when the document is not open.
 pub(crate) fn current_text<'a>(server: &'a Server, uri: &str) -> Option<&'a str> {
-    match (server.buffers.get(uri), server.document(uri)) {
+    match (server.session.buffers.get(uri), server.document(uri)) {
         (Some(text), _) => Some(text.as_str()),
         (None, Some(document)) => Some(document.source()),
         (None, None) => None,

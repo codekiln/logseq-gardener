@@ -19,20 +19,29 @@ use crate::dispatch::Answer;
 use crate::server::Server;
 
 pub(crate) fn inlay_hint(server: &mut Server, params: InlayHintParams) -> Answer<Vec<InlayHint>> {
-    let Some(path) = server.paths.relative_uri(params.text_document.uri.as_str()) else {
+    let Some(path) = server
+        .session
+        .paths
+        .relative_uri(params.text_document.uri.as_str())
+    else {
         return Ok(Vec::new());
     };
-    let Some(document) = server.index.document(&path) else {
+    let Some(document) = server.shared.index.document(&path) else {
         return Ok(Vec::new());
     };
     let range = SourceRange::new(
         server
+            .session
             .encoding
             .document_offset(document, params.range.start),
-        server.encoding.document_offset(document, params.range.end),
+        server
+            .session
+            .encoding
+            .document_offset(document, params.range.end),
     );
     let position = |offset| {
         server
+            .session
             .encoding
             .position(document.source(), &document.lines, offset)
     };
@@ -40,6 +49,7 @@ pub(crate) fn inlay_hint(server: &mut Server, params: InlayHintParams) -> Answer
     // shows the block's first line there.
     let draws_embeds = super::embeds::client_draws_embeds(server);
     let mut hints: Vec<(usize, InlayHint)> = server
+        .shared
         .index
         .block_hints(&path, range)
         .into_iter()
@@ -48,6 +58,7 @@ pub(crate) fn inlay_hint(server: &mut Server, params: InlayHintParams) -> Answer
         .collect();
     hints.extend(
         server
+            .shared
             .index
             .clock_summaries(&path, range)
             .into_iter()
@@ -86,27 +97,29 @@ pub(crate) fn refresh(server: &mut Server, edited: Option<&Path>) {
     let mut hints = BTreeMap::new();
     let mut stale = false;
     for path in server
+        .session
         .buffers
         .keys()
-        .filter_map(|uri| server.paths.relative_uri(uri))
+        .filter_map(|uri| server.session.paths.relative_uri(uri))
     {
-        let Some(document) = server.index.document(&path) else {
+        let Some(document) = server.shared.index.document(&path) else {
             continue;
         };
         let whole = SourceRange::new(0, document.source().len());
         let found = (
-            server.index.block_hints(&path, whole),
-            server.index.embeds(&path, whole),
+            server.shared.index.block_hints(&path, whole),
+            server.shared.index.embeds(&path, whole),
         );
-        let same = match server.hints.get(&path) {
+        let same = match server.session.hints.get(&path) {
             Some(before) => *before == found,
             None => found.0.is_empty() && found.1.is_empty(),
         };
         stale |= !same && edited != Some(path.as_path());
         hints.insert(path, found);
     }
-    server.hints = hints;
+    server.session.hints = hints;
     let supported = server
+        .session
         .client
         .workspace
         .as_ref()

@@ -29,12 +29,13 @@ pub(crate) fn document_link(
         return Ok(Vec::new());
     };
     let mut links: Vec<DocumentLink> = server
+        .shared
         .index
         .timestamp_links(document)
         .into_iter()
         .filter_map(|link| {
             Some(DocumentLink {
-                range: server.encoding.range(document, link.range),
+                range: server.session.encoding.range(document, link.range),
                 target: Some(link.target.parse::<Uri>().ok()?),
                 tooltip: Some(format!("Play the video from {}", link.time)),
                 data: None,
@@ -42,12 +43,12 @@ pub(crate) fn document_link(
         })
         .collect();
     links.extend(document.asset_links.iter().filter_map(|link| {
-        if !server.index.root().join(&link.path).is_file() {
+        if !server.shared.index.root().join(&link.path).is_file() {
             return None;
         }
         Some(DocumentLink {
-            range: server.encoding.range(document, link.range),
-            target: Some(server.paths.uri(&link.path).parse::<Uri>().ok()?),
+            range: server.session.encoding.range(document, link.range),
+            target: Some(server.session.paths.uri(&link.path).parse::<Uri>().ok()?),
             tooltip: Some(format!(
                 "Open {}",
                 link.path.to_string_lossy().replace('\\', "/")
@@ -57,16 +58,17 @@ pub(crate) fn document_link(
     }));
     links.extend(
         server
+            .shared
             .index
             .pdf_highlight_links(document)
             .into_iter()
             .filter_map(|link| {
                 let base = match &link.pdf {
-                    PdfLocation::File(path) => server.paths.uri(path),
+                    PdfLocation::File(path) => server.session.paths.uri(path),
                     PdfLocation::Url(url) => url.split('#').next().unwrap_or(url).to_owned(),
                 };
                 Some(DocumentLink {
-                    range: server.encoding.range(document, link.range),
+                    range: server.session.encoding.range(document, link.range),
                     target: Some(format!("{base}#page={}", link.page).parse::<Uri>().ok()?),
                     tooltip: Some(format!(
                         "Open {} at page {}",

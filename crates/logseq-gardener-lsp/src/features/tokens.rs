@@ -82,16 +82,20 @@ pub(crate) fn semantic_tokens_full(
     server: &mut Server,
     params: SemanticTokensParams,
 ) -> Answer<Option<SemanticTokensResult>> {
-    let Some(path) = server.paths.relative_uri(params.text_document.uri.as_str()) else {
+    let Some(path) = server
+        .session
+        .paths
+        .relative_uri(params.text_document.uri.as_str())
+    else {
         return Ok(None);
     };
-    let Some(document) = server.index.document(&path) else {
+    let Some(document) = server.shared.index.document(&path) else {
         return Ok(None);
     };
     let mut data = Vec::new();
     let (mut line, mut character) = (0, 0);
-    for token in document.syntax_tokens_hiding(&server.index.settings().hidden_properties) {
-        let range = server.encoding.range(document, token.range);
+    for token in document.syntax_tokens_hiding(&server.shared.index.settings().hidden_properties) {
+        let range = server.session.encoding.range(document, token.range);
         // A token may not span lines unless the client says it can show one; none of
         // Logseq's links does in practice.
         if range.start.line != range.end.line {
@@ -122,7 +126,7 @@ pub(crate) fn semantic_tokens_full(
 /// [`semantic_tokens_full`] reads, and its comma-separated keys, which change the page names
 /// the index finds in property values.
 pub(crate) fn token_settings(server: &Server) -> (Vec<String>, Vec<String>) {
-    let settings = server.index.settings();
+    let settings = server.shared.index.settings();
     (
         settings.hidden_properties.clone(),
         settings.comma_separated_properties.clone(),
@@ -132,10 +136,11 @@ pub(crate) fn token_settings(server: &Server) -> (Vec<String>, Vec<String>) {
 /// Ask the client to fetch semantic tokens again after the settings were read again, when
 /// the [`token_settings`] differ from `before` and a document is open.
 pub(crate) fn refresh(server: &mut Server, before: &(Vec<String>, Vec<String>)) {
-    if token_settings(server) == *before || server.buffers.is_empty() {
+    if token_settings(server) == *before || server.session.buffers.is_empty() {
         return;
     }
     let supported = server
+        .session
         .client
         .workspace
         .as_ref()

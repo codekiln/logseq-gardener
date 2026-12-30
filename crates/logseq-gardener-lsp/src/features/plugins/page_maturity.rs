@@ -96,12 +96,13 @@ pub(super) fn hover(
     let (name, description) = maturity_label(stage)?;
     Some((
         format!("**{name}**: {description}\n\n*page-maturity stage*"),
-        server.encoding.range(document, line.value_range),
+        server.session.encoding.range(document, line.value_range),
     ))
 }
 
 pub(super) fn diagnostics(server: &Server, document: &IndexedDocument) -> Vec<Diagnostic> {
     let hidden = server
+        .shared
         .index
         .settings()
         .hidden_properties
@@ -116,7 +117,7 @@ pub(super) fn diagnostics(server: &Server, document: &IndexedDocument) -> Vec<Di
         .filter(|line| !line.value.is_empty())
         .filter(|line| maturity_stage(&line.value).is_none())
         .map(|line| Diagnostic {
-            range: server.encoding.range(document, line.value_range),
+            range: server.session.encoding.range(document, line.value_range),
             severity: Some(DiagnosticSeverity::HINT),
             code: Some(NumberOrString::String(FirstParty::PageMaturity.id().to_owned())),
             source: Some("lsg".to_owned()),
