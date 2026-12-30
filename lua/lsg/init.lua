@@ -223,6 +223,10 @@ M.defaults = {
   -- the dashboard as LazyVim draws it.
   ---@type "dashboard"|"journal"|"home"|false
   start_screen = "dashboard",
+  -- Write a line to `lsg-stalls.log` in Neovim's log folder each time Neovim stops for a second or
+  -- more while you type in a Logseq page, with the mode and memory at the time, and list those
+  -- stalls in `:checkhealth lsg`. The first stall of two seconds or more also shows a warning.
+  stall_log = true,
 }
 
 ---@type lsg.Config
@@ -262,6 +266,11 @@ function M.setup(opts)
     end
   end
   require("lsg.picker").setup()
+  if M.config.stall_log then
+    require("lsg.stall").setup(M.group, function(buf)
+      return #vim.lsp.get_clients({ name = require("lsg.server").name, bufnr = buf }) > 0
+    end)
+  end
   if M.config.editing then
     local server = require("lsg.server")
     local function edit(buf)

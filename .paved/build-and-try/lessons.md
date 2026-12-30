@@ -2,6 +2,13 @@
 
 Each entry records what an agent ran into while building or trying `lsg`, newest first. Add yours at the top, in the pull request you are on, with the headings below. `mise run try:doctor` prints the latest entries.
 
+## 2026-12-29 A headless test that entered insert mode with nvim_feedkeys never returned
+
+- **Symptom:** A `tests/nvim/` script called `vim.api.nvim_feedkeys("i", "nx!", false)` to stay in insert mode, and `mise run lsp:nvim-check` hung until `timeout` killed Neovim.
+- **Cause:** With `x!`, `nvim_feedkeys` runs the keys and then waits in insert mode for more keys, which a headless Neovim never gets. A try in LazyVim also showed that `<C-o>` from insert mode returns to insert mode with no `InsertEnter`, so a watch started by `InsertEnter` stopped for the rest of the insert.
+- **Paved way:** Type keys with `vim.api.nvim_input` and run the steps in a coroutine that waits on `vim.defer_fn`, as `tests/nvim/stall.lua` and `tests/nvim/block_completion.lua` do. To follow insert mode, use `ModeChanged` and read `vim.v.event.new_mode`.
+- **Link:** [Issue #1638 · Find why typed letters never appeared and the cursor jumped to the first screen row in the [[ menu](https://github.com/codekiln/logseq-gardener/issues/1638)
+
 ## 2026-12-28 A parity log written under target/ waited hours for a person
 
 - **Symptom:** The worker on Issue #1675 ran a parity baseline that wrote `target/parity-before.log` and `target/parity-export/`, then sat at a permission prompt for hours.
