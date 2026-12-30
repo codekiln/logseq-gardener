@@ -203,6 +203,11 @@ struct PreviewArgs {
     graph: Option<PathBuf>,
     #[arg(long, default_value_t = 0)]
     port: u16,
+    #[arg(long)]
+    alone: bool,
+    /// Runs the garden's shared server; `lsg preview` starts it.
+    #[arg(long, hide = true, conflicts_with_all = ["graph", "alone"])]
+    serve_garden: Option<PathBuf>,
     #[command(subcommand)]
     command: Option<PreviewCommand>,
 }
@@ -300,6 +305,8 @@ pub fn run() -> Result<Response, Failure> {
             return preview::run(preview::Request {
                 graph: args.graph,
                 port: args.port,
+                alone: args.alone,
+                serve_garden: args.serve_garden,
             });
         }
         Some(Command::Rename(RenameArgs {

@@ -234,6 +234,7 @@ name = "logseq-gardener"
 version = "0.0.254"
 dependencies = [
  "clap",
+ "libc",
  "logseq-gardener-lsp",
  "logseq-gardener-sdk",
  "notify",
