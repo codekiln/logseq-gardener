@@ -365,6 +365,14 @@ When codekiln has written or rewritten a passage of the book by hand, keep codek
 
 To find codekiln's passages, run `git log --format='%h %s' origin/main -- <page>`: on main, a commit whose subject has no pull request number is one codekiln pushed by hand. Then `git blame origin/main -- <page>` shows which lines are still theirs.
 
+### Keep the book's opening short, and link the case for a tool
+
+Put a long case for a tool, such as why Logseq's format is worth using, on an explanation page, and leave one sentence in the book that links it. A lesson's Introduction still says why its practice matters, and the landing page keeps the reasons codekiln wrote there. codekiln moved the landing page's "Taxonomies for Knowledge" and "Files are ownership" to [[Logseq/Awesome]] and left "See [[Logseq/Awesome]] for a more extended description of what makes Logseq appealing." Lesson 7 on [lsg/Ref/Hand-Edit-Lessons](https://codekiln.github.io/logseq-gardener/lsg/Ref/Hand-Edit-Lessons/) has the pair, and [Write docs pages the way codekiln edits them](https://github.com/codekiln/logseq-gardener/blob/main/.rulesync/rules/docs-garden-voice.md) has the lessons for every page of the docs.
+
+### Show the structure an example illustrates
+
+When an example stands for a structure, such as blocks nested under blocks, make the structure visible in the example itself. codekiln added `##` and `###` headings to the Apple example, so its indent levels visibly mirror the heading levels (lesson 11 on [lsg/Ref/Hand-Edit-Lessons](https://codekiln.github.io/logseq-gardener/lsg/Ref/Hand-Edit-Lessons/)).
+
 ### Say it literally
 
 Write what the reader can do or will see, not an image of it. A figure of speech such as "find your way around", "lose your place" or "at a glance" asks the reader to picture something first and then work out what it stands for, and a garden often has no part that matches the picture. codekiln, on lesson 04's "a garden too big to read from the top": "what does it mean to read a garden 'from the top?'" [Communication style](https://github.com/codekiln/logseq-gardener/blob/main/.rulesync/rules/communication-style.md) says the same about metaphors in all project prose.

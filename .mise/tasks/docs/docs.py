@@ -379,6 +379,35 @@ def check_rejected_phrases():
     return errors
 
 
+# The page of lessons from codekiln's hand edits lists sentences agents wrote that codekiln rewrote
+# (https://github.com/codekiln/logseq-gardener/issues/1554, learn from codekiln's hand edits). The lessons page and
+# the book plan's Feedback Ledger quote them, so the check skips both.
+HAND_EDIT_LESSONS = DOCS / 'pages' / 'lsg___Ref___Hand-Edit-Lessons.md'
+
+
+def rewritten_sentences():
+    """The sentences codekiln rewrote by hand, from the lessons page: (text, rule)."""
+    text = HAND_EDIT_LESSONS.read_text(encoding='utf-8')
+    if '## Sentences codekiln rewrote' not in text:
+        raise SystemExit(f'{HAND_EDIT_LESSONS}: needs the heading "Sentences codekiln rewrote", which lists the sentences '
+                         f'mise run docs:check keeps out of the docs graph')
+    section = text.split('## Sentences codekiln rewrote', 1)[1].split('\n\t- ## ', 1)[0]
+    return re.findall(r'^\t*- "([^"]+)": (.+)$', section, re.M)
+
+
+def check_rewritten_sentences():
+    """No page of the docs graph brings back a sentence codekiln rewrote by hand."""
+    sentences, errors = rewritten_sentences(), []
+    for page in sorted((DOCS / 'pages').glob('*.md')):
+        if page in (HAND_EDIT_LESSONS, BOOK_PLAN):
+            continue
+        for number, line in lines_outside_code_blocks(page):
+            for sentence, rule in sentences:
+                if sentence.lower() in line.lower():
+                    errors.append(f'{page}:{number}: codekiln rewrote "{sentence}" by hand: {rule}')
+    return errors
+
+
 def plugin_keymaps():
     """The keymaps and commands the plugin adds, written as the book writes them: `\\jj`, `<Space>uX`, `zc`,
     `:Lsg status`. `mise run nvim:keymaps` reads them from the plugin in Neovim. LazyVim's `<leader>` is Space,
@@ -1057,7 +1086,7 @@ errors = [*check_relative_links([readme, Path('CONTRIBUTING.md'), Path('THIRD_PA
                                 *other_documents]),
           *check_site_links(readme), *check_hidden(documents), *check_kind_tags(), *check_example_pages(), *check_practice_copy_collapsed(),
           *check_recall_answers_collapsed(), *check_where_you_are(), *check_introduction(), *check_page_names_linked(),
-          *check_rejected_phrases(), *check_drawing_width(), *check_keymap_coverage(), *check_key_pages(), *check_key_links(),
+          *check_rejected_phrases(), *check_rewritten_sentences(), *check_drawing_width(), *check_keymap_coverage(), *check_key_pages(), *check_key_links(),
           *check_audit_rows(), *check_journal_repeats(),
           *check_help_file()]
 if errors:

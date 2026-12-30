@@ -547,11 +547,12 @@ fn folders_spelled_two_ways_publish_under_one_spelling() {
         "- ARTIFACT_SENTINEL, up to [[CLAUDE]]\n",
     );
     // Logseq reads `tmux___Session___picker.md` last in the batch, and its block names the
-    // parent `tmux/session`, which wins over the file's title.
+    // parent `tmux/session`, which wins over the file's title. The block names only the
+    // parent, so `tmux/Session/Window` keeps its title.
     f.write("pages/tmux___Session___Window.md", "- WINDOW_SENTINEL\n");
     f.write(
         "pages/tmux___Session___picker.md",
-        "- PICKER_SENTINEL, see [[tmux/session/Window]]\n",
+        "- PICKER_SENTINEL, see [[tmux/session]]\n",
     );
     let output = f.0.join("site");
     let selection = NamespaceSelection::new(&["CLAUDE", "Claude", "tmux"], &[]).unwrap();
