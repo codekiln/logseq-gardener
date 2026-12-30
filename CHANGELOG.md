@@ -9,9 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.264](https://github.com/codekiln/logseq-gardener/compare/v0.0.263...v0.0.264) - 2026-12-30
 
-### Fixed
-
-- *(lsp)* spell a page without a file as Logseq's first load does (#2063)
+- Fixed `[[` completion, the `{{namespace}}` hover and advanced queries spelling a page that no file holds differently from the Logseq app, when files in one batch of the app's first load write it in several letter cases (#2063)
+- Fixed `lsg publish` titling a reference-only page or generated namespace page differently from the Logseq app in the same case (#2063)
 
 ## [0.0.263](https://github.com/codekiln/logseq-gardener/compare/v0.0.262...v0.0.263) - 2026-12-30
 
