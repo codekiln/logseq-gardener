@@ -13,6 +13,7 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 		- You'll find where you wrote a page's name in plain text, often before the page existed, so you can turn each one into a link and see it under the page's Linked References.
 		- You'll open a page under a [[lsg/Namespace]] when you remember the namespace but not the page's name.
 		- You'll move from a page to the pages it links to, and to the pages that link to it, as Logseq's Page graph shows them.
+		- You'll read each block that links to a page together with the blocks nested under it, as Logseq shows them below the page.
 	- ## Steps
 		- ### Where you are
 			- In Neovim, on this page, in Normal mode: the bottom left shows `NORMAL`. The tab bar shows `lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___03-See-What-Links-Here.md`. You came here with [`gd`]([[lsg/Keymap/gd]]) from the end of lesson 02.
@@ -51,8 +52,16 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			- Press [`\g`]([[lsg/Keymap/Backslash-g]]), for **g**raph, as Logseq's `g g` opens its graph view ([Logseq 0.10.15's keyboard shortcuts](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/modules/shortcut/config.cljs#L448-L449)). A picker titled with the banana page's name lists the pages the Page graph would draw around the banana page. The arrow before each name says which way the link goes: `→` for a page the banana page links to, `←` for a page that links to the banana page, and `↔` for both. `↔ Foods/Fruits/Apple` is there because each of the two pages links to the other. `(tag)` marks a page in the banana page's `tags::`, and `(no file)` marks a page that has no file yet. `:Lsg graph` does the same.
 			- Type `Apple` and press Enter to open [[Foods/Fruits/Apple]]. Press `Ctrl-o` twice: once back to the banana page, and once back here.
 			- Logseq's Page graph leaves out the journals that link to a page until you turn on its Show Journals switch. [`\G`]([[lsg/Keymap/Backslash-Shift-g]]), with Shift for the larger graph, adds them. To see the graph drawn, press [`\v`]([[lsg/Keymap/Backslash-v]]) to view the page in a browser, where the right sidebar has the Page graph button.
+		- ### 6. Read the blocks that link to a page, with the blocks nested under them
+			- [`gr`]([[lsg/Keymap/gr]]) shows one line for each place that links to a page. Under Linked References, Logseq shows more: each whole block that links to the page, below the blocks it's nested in, with the blocks nested under it ([Logseq 0.10.15's code for Linked References](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/reference.cljs#L189-L245)). When my journal links a page, the blocks nested under the link usually hold what I wrote about it that day, so this is the list I read.
+			- The banana page is [[Foods/Fruits/Banana]]. Type `/Banana]` and press Enter. The cursor lands inside that link. Press `gd`.
+			- On the banana page, press [`\L`]([[lsg/Keymap/Backslash-Shift-l]]) (logseq-gardener), for **L**inked references. It's a capital because [`\l`]([[lsg/Keymap/Backslash-l]]) opens the link menu, and it pairs with the `\u` you pressed in step 3 for unlinked ones. `:Lsg linked` does the same.
+			- A window opens below the banana page, with the cursor in it. Its first line starts with `# Foods/Fruits/Banana` and says how many blocks link to the page. Each block that links to the banana page sits under a line that starts with `##` and names the block's page, then the blocks it's nested in, each after a `›`. The first is `## Foods/Fruits/Apple`, with the block `- Goes well with [[Foods/Fruits/Banana]] in a smoothie` under it. Below it in the same window, the line that starts `## Logseq/Awesome` holds a block about namespaces with the code block nested under it, which `gr`'s list doesn't show.
+			- In your own graph, you can change a block in this window and save with `:w`, which saves each block you changed to its own page. Here, as in step 3, change nothing.
+			- Put the cursor on the line `- Goes well with [[Foods/Fruits/Banana]] in a smoothie` and press Enter (logseq-gardener). The apple page opens in this window, on that block. Press `Ctrl-o` to come back to the linked references.
+			- Press `Ctrl-w c` to close the window, as you closed the split in [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/02-Follow-a-Link-and-Come-Back]]. The cursor is back on the banana page. Press `Ctrl-o` to come back here.
 	- ## What You've Learned
-		- `gr` lists the places that link to a page, from its link or from anywhere on the page itself; `\u` lists the places that name it without a link, in the quickfix list, where `]q` and `[q` step through them; `\h` lists the pages under a namespace and the page one level up; `\g` lists the pages linked to and from a page; and `\yp` copies a page's full name.
+		- `gr` lists the places that link to a page, from its link or from anywhere on the page itself; `\u` lists the places that name it without a link, in the quickfix list, where `]q` and `[q` step through them; `\h` lists the pages under a namespace and the page one level up; `\g` lists the pages linked to and from a page; `\yp` copies a page's full name; and `\L` opens the blocks that link to a page, each with the blocks nested under it, in a window below the page.
 		- Answer from memory, then open the answer to check. Each question is a flashcard in the deck of [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], and [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/09-Remember-What-You-Learn]] shows how to write and review cards in your own graph.
 			- Which keymap lists the places that link to the page you're on? #card
 			  collapsed:: true
@@ -72,5 +81,8 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			- Which keymap copies the full name of the page you're on? #card
 			  collapsed:: true
 				- `\yp`, for **y**ank **p**age, or `:Lsg name`.
+			- Which keymap shows the blocks that link to a page, each with the blocks nested under it? #card
+			  collapsed:: true
+				- `\L`, for **L**inked references, or `:Lsg linked`. It opens them in a window below the page, and `:w` there saves each block you changed to its own page.
 		- Before you go on, try it on your own: press `gr` on [[lsg/Graph]], open a page that links to it, and come back with `Ctrl-o`.
 		- Next, in the last lesson of the Navigate part, you'll find a page by its name, a keymap by what it does, and a block on a long page: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/04-Find-a-Page-a-Keymap-and-a-Fold]]. Put the cursor inside that link and press `gd`.
