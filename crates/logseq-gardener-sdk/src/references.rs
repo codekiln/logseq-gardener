@@ -67,7 +67,70 @@ pub struct RefBlock<K> {
     /// The nearest enclosing bullet, as an index into the same contribution.
     pub parent: Option<usize>,
     /// Pages the block names itself, before namespace expansion.
-    pub refs: BTreeSet<K>,
+    pub refs: PageSet<K>,
+}
+
+/// A set of pages kept as a sorted list. Most blocks name a page or two, and a `BTreeSet`
+/// allocates room for eleven, so the index keeps each block's pages in one of these.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PageSet<K>(Box<[K]>);
+
+impl<K> Default for PageSet<K> {
+    fn default() -> Self {
+        Self(Box::default())
+    }
+}
+
+impl<K> PageSet<K> {
+    pub fn iter(&self) -> std::slice::Iter<'_, K> {
+        self.0.iter()
+    }
+
+    pub fn len(&self) -> usize {
+        self.0.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    /// Whether the set holds `page`.
+    pub fn contains<Q>(&self, page: &Q) -> bool
+    where
+        K: std::borrow::Borrow<Q>,
+        Q: Ord + ?Sized,
+    {
+        self.0
+            .binary_search_by(|held| held.borrow().cmp(page))
+            .is_ok()
+    }
+}
+
+impl<K: Ord> From<BTreeSet<K>> for PageSet<K> {
+    fn from(pages: BTreeSet<K>) -> Self {
+        Self(pages.into_iter().collect())
+    }
+}
+
+impl<K: Ord> FromIterator<K> for PageSet<K> {
+    fn from_iter<I: IntoIterator<Item = K>>(pages: I) -> Self {
+        Self::from(pages.into_iter().collect::<BTreeSet<_>>())
+    }
+}
+
+impl<'a, K> IntoIterator for &'a PageSet<K> {
+    type Item = &'a K;
+    type IntoIter = std::slice::Iter<'a, K>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.0.iter()
+    }
+}
+
+impl<K: PartialEq> PartialEq<BTreeSet<K>> for PageSet<K> {
+    fn eq(&self, other: &BTreeSet<K>) -> bool {
+        self.0.len() == other.len() && self.0.iter().eq(other)
+    }
 }
 
 /// Included and excluded pages for linked references.
@@ -123,7 +186,7 @@ pub struct Contribution<K> {
 pub struct GraphRefs<K> {
     /// Known pages the block names itself, without the namespace parents that
     /// [`RefBlock::refs`] adds.
-    pub direct: BTreeSet<K>,
+    pub direct: PageSet<K>,
     /// Names the block writes that name no known page, as written.
     pub unresolved: BTreeSet<String>,
     /// Namespace parents of the names the block writes, as written, that name no known
@@ -413,8 +476,9 @@ impl<K: Ord + Clone> Contribution<K> {
                     parents
                 })
                 .collect();
+            let mut direct = BTreeSet::new();
             let mut graph = GraphRefs {
-                direct: BTreeSet::new(),
+                direct: PageSet::default(),
                 unresolved: BTreeSet::new(),
                 unresolved_parents: BTreeSet::new(),
                 property_names,
@@ -433,7 +497,7 @@ impl<K: Ord + Clone> Contribution<K> {
             for name in &names {
                 match resolve(name) {
                     Some(page) => {
-                        graph.direct.insert(page);
+                        direct.insert(page);
                     }
                     None => {
                         if !name.is_empty() {
@@ -442,6 +506,7 @@ impl<K: Ord + Clone> Contribution<K> {
                     }
                 }
             }
+            graph.direct = direct.into();
             result.graph.push(graph);
             // Shown property rows replace the written names, and `expand` adds their
             // namespace parents from the page titles, so a hidden row names no parent either.
@@ -469,7 +534,7 @@ impl<K: Ord + Clone> Contribution<K> {
                 anchor: (!is_properties && bullet).then_some(byte),
                 properties: is_properties,
                 parent: parents.last().map(|(_, index)| *index),
-                refs,
+                refs: refs.into(),
             });
             if mentions {
                 result.text.push(mention_text(source));
@@ -620,9 +685,9 @@ fn parse_filters(value: &str) -> Vec<(String, bool)> {
 /// Each block's references with namespace parents, in block order, from a document's
 /// entry in [`ReferenceIndex::expanded`] and its contribution.
 fn expanded_blocks<'a, K>(
-    expanded: &'a BTreeMap<usize, BTreeSet<K>>,
+    expanded: &'a BTreeMap<usize, PageSet<K>>,
     contribution: &'a Contribution<K>,
-) -> impl Iterator<Item = &'a BTreeSet<K>> {
+) -> impl Iterator<Item = &'a PageSet<K>> {
     contribution
         .blocks
         .iter()
@@ -694,7 +759,7 @@ pub struct ReferenceIndex<K> {
     positions: BTreeMap<K, usize>,
     /// Per document, by block: the references with namespace ancestors of each block whose
     /// ancestors add a page. Every other block's are its [`RefBlock::refs`].
-    expanded: Vec<BTreeMap<usize, BTreeSet<K>>>,
+    expanded: Vec<BTreeMap<usize, PageSet<K>>>,
     /// Per document: (block, page it mentions).
     mentions: Vec<Vec<(usize, K)>>,
     linked: BTreeMap<K, Vec<BlockId>>,
@@ -821,18 +886,18 @@ impl<K: Ord + Clone> ReferenceIndex<K> {
     /// Bullets already name their namespace parents, from the names their author wrote.
     /// Leading properties may carry resolved pages instead, so their parents come from the
     /// page titles. An alias is a name of its own: `[[mise File Tasks]]` names no namespace.
-    fn expand(&self, contribution: &Contribution<K>) -> BTreeMap<usize, BTreeSet<K>> {
+    fn expand(&self, contribution: &Contribution<K>) -> BTreeMap<usize, PageSet<K>> {
         contribution
             .blocks
             .iter()
             .enumerate()
             .filter(|(_, block)| block.properties)
             .filter_map(|(position, block)| {
-                let mut refs = block.refs.clone();
+                let mut refs: BTreeSet<K> = block.refs.iter().cloned().collect();
                 for page in block.refs.iter().filter(|page| *page != &contribution.page) {
                     refs.extend(self.parents.get(page).into_iter().flatten().cloned());
                 }
-                (refs.len() > block.refs.len()).then_some((position, refs))
+                (refs.len() > block.refs.len()).then(|| (position, refs.into()))
             })
             .collect()
     }
@@ -1062,7 +1127,7 @@ impl<K: Ord + Clone> ReferenceIndex<K> {
 
     /// The pages of the block, its ancestors and its page, used to match filters.
     pub fn path_refs(&self, id: BlockId) -> BTreeSet<K> {
-        let mut path = self.expanded_refs(id).clone();
+        let mut path: BTreeSet<K> = self.expanded_refs(id).iter().cloned().collect();
         for ancestor in self.ancestors(id) {
             path.extend(self.expanded_refs(ancestor).iter().cloned());
         }
@@ -1165,7 +1230,7 @@ impl<K: Ord + Clone> ReferenceIndex<K> {
     }
 
     /// A block's references with namespace parents added.
-    pub fn expanded_refs(&self, id: BlockId) -> &BTreeSet<K> {
+    pub fn expanded_refs(&self, id: BlockId) -> &PageSet<K> {
         self.expanded[id.document]
             .get(&id.block)
             .unwrap_or(&self.contributions[id.document].blocks[id.block].refs)
