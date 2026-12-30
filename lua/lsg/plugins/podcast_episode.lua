@@ -278,7 +278,7 @@ vim.api.nvim_create_autocmd("VimLeavePre", {
 
 ---@param buf integer
 function M.attach(buf)
-  vim.keymap.set("n", KEY, function()
+  require("lsg.keymap").set("n", KEY, function()
     M.play(buf)
   end, { buffer = buf, desc = "Play episode from here", silent = true })
 end
