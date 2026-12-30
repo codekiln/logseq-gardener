@@ -30,6 +30,11 @@
 
     const fill = (i, doc) => {
       slots[i].append(...doc.querySelector('.references-fragment').childNodes);
+      // A file whose blocks hold a query or a deck links the styles and script they need.
+      for (const n of doc.querySelectorAll('link[href],script[src]')) {
+        const a = n.matches('link') ? 'href' : 'src', u = n.getAttribute(a);
+        document.querySelector(`[${a}="${u}"]`) || document.head.append(a == 'src' ? el('script', { src: u }) : el('link', { rel: 'stylesheet', href: u }));
+      }
       window.logseqGardenerInitQueries?.(slots[i]);
       window.logseqGardenerRevealFragment?.(location.hash, { scroll: false });
       update();

@@ -379,14 +379,16 @@ fn a_query_in_a_linked_reference_renders_as_a_query_box() {
     );
     assert!(linked.contains("Open tasks"), "{linked}");
     assert_eq!(linked.matches("write the report").count(), 2, "{linked}");
-    // The query boxes load with the references, so the page links the query script.
+    // The query boxes load with the references, so their file links the query script and
+    // styles, and the page's head stays the same whichever blocks its references list.
     assert!(
-        fixture
-            .html("B")
-            .contains("<script defer src=\"lsg-queries.js\"></script>"),
-        "{}",
-        fixture.html("B")
+        linked.starts_with(
+            "<link rel=\"stylesheet\" href=\"lsg-queries.css\"><script defer src=\"lsg-queries.js\"></script>"
+        ),
+        "{linked}"
     );
+    assert!(!fixture.html("B").contains("lsg-queries.js"));
+    assert!(fixture.0.join("site/lsg-queries.js").exists());
     // An unlinked reference copies the block the same way.
     let unlinked = section("C", "unlinked");
     assert!(!unlinked.contains("{{query"), "{unlinked}");
