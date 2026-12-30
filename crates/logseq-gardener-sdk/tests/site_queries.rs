@@ -316,3 +316,69 @@ fn datalog_default_journal_queries_are_skipped_with_a_diagnostic() {
     assert!(today.contains("<span class=\"results-count\">2 results</span>"));
     assert!(fixture.file("index.html").contains("lsg-default-queries"));
 }
+
+/// Logseq 0.10.15 draws a query box wherever its block renders, linked references included:
+/// `macro-cp` in `src/main/frontend/components/block.cljs` calls `macro-query-cp` with no
+/// check for `:ref?`. The copied query runs as its own block, so its block stays out of its
+/// results.
+#[test]
+fn a_query_in_a_linked_reference_renders_as_a_query_box() {
+    let fixture = Fixture::new();
+    fixture.write(
+        "logseq/config.edn",
+        "{:publishing/all-pages-public? true}\n",
+    );
+    fixture.write(
+        "pages/A.md",
+        "- see [[B]]\n\t- {{query (task TODO)}}\n\t- #+BEGIN_QUERY\n\t  {:title \"Open tasks\" :query (task TODO)}\n\t  #+END_QUERY\n- TODO write the report\n",
+    );
+    fixture.write("pages/B.md", "- b\n");
+    let report = publish_site_with_options(
+        fixture.0.join("garden"),
+        fixture.0.join("site"),
+        FilenameFormat::TripleLowbar,
+        &NamespaceSelection::new(&[], &[]).unwrap().including_all(),
+        &SiteOptions {
+            build_date: JournalDate::new(2026, 10, 27),
+            ..SiteOptions::default()
+        },
+    )
+    .unwrap();
+    assert!(
+        !report
+            .diagnostics
+            .iter()
+            .any(|d| d.message.contains("Unsupported")),
+        "{:?}",
+        report.diagnostics
+    );
+    let path = fixture.0.join(format!(
+        "site/_refs/{}-linked-1.html.gz",
+        Fixture::route("B")
+    ));
+    let mut linked = String::new();
+    std::io::Read::read_to_string(
+        &mut flate2::read::GzDecoder::new(fs::File::open(path).unwrap()),
+        &mut linked,
+    )
+    .unwrap();
+    assert!(!linked.contains("{{query"), "{linked}");
+    assert!(!linked.contains("BEGIN_QUERY"), "{linked}");
+    assert_eq!(
+        linked
+            .matches("class=\"custom-query\" data-lsg-query")
+            .count(),
+        2,
+        "{linked}"
+    );
+    assert!(linked.contains("Open tasks"), "{linked}");
+    assert_eq!(linked.matches("write the report").count(), 2, "{linked}");
+    // The query boxes load with the references, so the page links the query script.
+    assert!(
+        fixture
+            .html("B")
+            .contains("<script defer src=\"lsg-queries.js\"></script>"),
+        "{}",
+        fixture.html("B")
+    );
+}

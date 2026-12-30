@@ -1187,7 +1187,7 @@ fn build_site(
             names: &names,
             targets: &targets,
             documents: &selected_documents,
-            decks: None,
+            boxes: None,
         },
         &git_dates,
     );
@@ -1209,7 +1209,7 @@ fn build_site(
                 names: &names,
                 targets: &targets,
                 documents: &selected_documents,
-                decks: None,
+                boxes: None,
             },
         )
     });
@@ -1367,7 +1367,7 @@ fn build_site(
                     names: &names,
                     targets: page_targets,
                     documents,
-                    decks: Some(&boxes),
+                    boxes: Some(&boxes),
                 },
                 asset,
             );
@@ -1384,6 +1384,8 @@ fn build_site(
                 + &hierarchy_section.html
                 + &sections.unlinked;
             files.extend(sections.files);
+            // A query in a block the sections copy writes its fragment files as it renders.
+            files.extend(queries.take_files());
             files.extend(hierarchy_section.files);
             PageBody {
                 top,
@@ -1407,7 +1409,7 @@ fn build_site(
                     names: &names,
                     targets: &targets,
                     documents: &selected_documents,
-                    decks: Some(&boxes),
+                    boxes: Some(&boxes),
                 },
                 asset,
             );
@@ -1424,6 +1426,7 @@ fn build_site(
                 + &hierarchy_section.html
                 + &sections.unlinked;
             let mut files = sections.files;
+            files.extend(queries.take_files());
             files.extend(hierarchy_section.files);
             (body, files)
         };
@@ -1440,7 +1443,7 @@ fn build_site(
                     names: &names,
                     targets: &targets,
                     documents: &selected_documents,
-                    decks: Some(&boxes),
+                    boxes: Some(&boxes),
                 },
                 asset,
             );
@@ -1462,6 +1465,7 @@ fn build_site(
                 + &hierarchy_section.html
                 + &sections.unlinked;
             let mut files = sections.files;
+            files.extend(queries.take_files());
             files.extend(hierarchy_section.files);
             (body, files)
         };
@@ -1839,10 +1843,14 @@ fn build_site(
                 &mut asset,
             );
             let html = html_document(title, &page.body, stylesheet_route, &shell, route, false);
-            if html.contains(queries::MARKER) {
+            // A query or deck in a reference section sits in one of the page's files.
+            let holds = |marker: &str| {
+                html.contains(marker) || page.files.iter().any(|(_, file)| file.contains(marker))
+            };
+            if holds(queries::MARKER) {
                 return Err(PrepareAgain::Queries);
             }
-            if html.contains(flashcards::MARKER) {
+            if holds(flashcards::MARKER) {
                 return Err(PrepareAgain::Flashcards);
             }
             Ok(EditedPage {
@@ -2364,9 +2372,20 @@ fn build_site(
         );
     }
     let query_head = queries::head();
+    // A query in a reference section loads with the section's file, so the page that lists
+    // the section links the query script and styles too.
+    let referenced: BTreeSet<String> = documents
+        .iter()
+        .filter(|(_, html)| html.contains(queries::MARKER))
+        .filter_map(|(route, _)| reference_file_stem(route))
+        .collect();
     let mut has_queries = false;
     for (route, html) in &mut documents {
-        if is_html(route) && !route.starts_with("_refs/") && html.contains(queries::MARKER) {
+        if is_html(route)
+            && !route.starts_with("_refs/")
+            && (html.contains(queries::MARKER)
+                || referenced.contains(&crate::page_urls::stem(route)))
+        {
             *html = html.replacen("</head>", &(query_head.clone() + "</head>"), 1);
             has_queries = true;
         }

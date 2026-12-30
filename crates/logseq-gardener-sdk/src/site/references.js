@@ -30,6 +30,7 @@
 
     const fill = (i, doc) => {
       slots[i].append(...doc.querySelector('.references-fragment').childNodes);
+      window.logseqGardenerInitQueries?.(slots[i]);
       window.logseqGardenerRevealFragment?.(location.hash, { scroll: false });
       update();
     };
