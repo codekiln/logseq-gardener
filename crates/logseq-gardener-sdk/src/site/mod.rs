@@ -1188,6 +1188,7 @@ fn build_site(
             targets: &targets,
             documents: &selected_documents,
             boxes: None,
+            results: None,
         },
         &git_dates,
     );
@@ -1210,6 +1211,7 @@ fn build_site(
                 targets: &targets,
                 documents: &selected_documents,
                 boxes: None,
+                results: None,
             },
         )
     });
@@ -1218,6 +1220,7 @@ fn build_site(
         queries: &queries,
         flashcards: flashcards.as_ref(),
     };
+    queries.render_decks_in_results(&boxes);
     // Default journal queries render under the build date's journal; Datalog ones cannot.
     let default_queries: Vec<String> = config::read_text(&root)
         .ok()
@@ -1368,6 +1371,7 @@ fn build_site(
                     targets: page_targets,
                     documents,
                     boxes: Some(&boxes),
+                    results: None,
                 },
                 asset,
             );
@@ -1410,6 +1414,7 @@ fn build_site(
                     targets: &targets,
                     documents: &selected_documents,
                     boxes: Some(&boxes),
+                    results: None,
                 },
                 asset,
             );
@@ -1444,6 +1449,7 @@ fn build_site(
                     targets: &targets,
                     documents: &selected_documents,
                     boxes: Some(&boxes),
+                    results: None,
                 },
                 asset,
             );
@@ -2351,6 +2357,15 @@ fn build_site(
                 // whichever blocks its sections list.
                 html.insert_str(0, &widget_head);
                 has_widget = true;
+            } else if html.contains(QUERY_FRAGMENT) {
+                // `lsg-queries.js` moves only the fragment's content into the page, so
+                // the link goes there, for a deck in results that load later.
+                *html = html.replacen(
+                    QUERY_FRAGMENT,
+                    &(QUERY_FRAGMENT.to_owned() + &widget_head),
+                    1,
+                );
+                has_widget = true;
             } else if is_html(route) && !route.starts_with("_refs/") {
                 *html = html.replacen("</head>", &(widget_head.clone() + "</head>"), 1);
                 has_widget = true;
@@ -2911,6 +2926,9 @@ fn gzip(bytes: &[u8]) -> Vec<u8> {
         .expect("writing to memory cannot fail");
     encoder.finish().expect("writing to memory cannot fail")
 }
+
+/// The element of a query results fragment file whose content `lsg-queries.js` loads.
+const QUERY_FRAGMENT: &str = "<div class=\"query-fragment\">";
 
 /// What renders a page's query boxes and deck widgets.
 struct PageBoxes<'x, 'r, 'a> {

@@ -397,3 +397,100 @@ fn a_query_in_a_linked_reference_renders_as_a_query_box() {
         "{unlinked}"
     );
 }
+
+/// Logseq 0.10.15 shows a deck in a query's results as a deck, and a query there as a code
+/// line: `{{query …}}` with the query's text, or `{{query hidden}}` for an advanced query
+/// in an advanced query's results.
+#[test]
+fn a_deck_or_a_query_in_query_results_renders_as_logseq_shows_it() {
+    let fixture = Fixture::new();
+    fixture.write(
+        "logseq/config.edn",
+        "{:publishing/all-pages-public? true}\n",
+    );
+    fixture.write("pages/A.md", "- {{cards [[A]]}} #deck\n- q? #card\n\t- a\n");
+    fixture.write("pages/B.md", "- {{query [[deck]]}}\n");
+    fixture.write("pages/T.md", "- {{query [[deck]]}}\n  query-table:: true\n");
+    fixture.write(
+        "pages/N.md",
+        "- holds [[nested]]\n\t- {{query (task TODO)}}\n\t- #+BEGIN_QUERY\n\t  {:title \"Open\"\n\t   :query [:find (pull ?b [*])\n\t           :where [?b :block/marker \"TODO\"]]}\n\t  #+END_QUERY\n- TODO write the report\n",
+    );
+    fixture.write("pages/S.md", "- {{query [[nested]]}}\n");
+    fixture.write(
+        "pages/V.md",
+        "- #+BEGIN_QUERY\n  {:title \"Nested\" :query [[nested]]}\n  #+END_QUERY\n",
+    );
+    let report = publish_site_with_options(
+        fixture.0.join("garden"),
+        fixture.0.join("site"),
+        FilenameFormat::TripleLowbar,
+        &NamespaceSelection::new(&[], &[]).unwrap().including_all(),
+        &SiteOptions {
+            build_date: JournalDate::new(2026, 10, 27),
+            ..SiteOptions::default()
+        },
+    )
+    .unwrap();
+    assert!(
+        !report
+            .diagnostics
+            .iter()
+            .any(|d| d.message.contains("Unsupported")),
+        "{:?}",
+        report.diagnostics
+    );
+    let deck = fixture.html("B");
+    assert!(deck.contains("class=\"cards-review\""), "{deck}");
+    assert!(!deck.contains("{{cards"), "{deck}");
+    assert!(deck.contains("lsg-flashcards-widget.css"), "{deck}");
+    // A table's list view loads from a fragment file, which links the deck's styles
+    // where `lsg-queries.js` moves them into the page.
+    let list = fixture
+        .fragments("T")
+        .into_iter()
+        .find(|name| name.contains("-alt-"))
+        .map(|name| fixture.file(&format!("_refs/{name}")))
+        .unwrap();
+    assert!(
+        list.contains(
+            "<div class=\"query-fragment\"><link rel=\"stylesheet\" href=\"lsg-flashcards-widget.css\">"
+        ),
+        "{list}"
+    );
+    assert!(list.contains("class=\"cards-review\""), "{list}");
+    let simple = fixture.html("S");
+    assert_eq!(
+        simple
+            .matches("class=\"custom-query\" data-lsg-query")
+            .count(),
+        1,
+        "{simple}"
+    );
+    assert!(
+        simple.contains("<code>{{query (task TODO)}}</code>"),
+        "{simple}"
+    );
+    assert!(
+        simple.contains(
+            "<code>{{query [:find (pull ?b [*]) :where [?b :block/marker &quot;TODO&quot;]]}}</code>"
+        ),
+        "{simple}"
+    );
+    let advanced = fixture.html("V");
+    assert_eq!(
+        advanced
+            .matches("class=\"custom-query\" data-lsg-query")
+            .count(),
+        1,
+        "{advanced}"
+    );
+    assert!(
+        advanced.contains("<code>{{query (task TODO)}}</code>"),
+        "{advanced}"
+    );
+    assert!(
+        advanced.contains("<code>{{query hidden}}</code>"),
+        "{advanced}"
+    );
+    assert!(!advanced.contains("write the report"), "{advanced}");
+}
