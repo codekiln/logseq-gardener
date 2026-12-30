@@ -225,7 +225,7 @@ pub fn load_garden_timed(
     }
     stopwatch.lap("read");
     block_ids::keep_each_block_id_once(&mut documents);
-    title_spellings::spell_titles_as_logseq(&mut documents);
+    title_spellings::spell_titles_as_logseq(&mut documents, &first_load);
     stopwatch.lap("parse");
     Ok(Garden {
         documents,

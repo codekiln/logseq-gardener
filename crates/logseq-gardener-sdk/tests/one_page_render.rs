@@ -238,6 +238,17 @@ fn an_embed_of_the_page_in_its_references_needs_a_new_preparation() {
 }
 
 #[test]
+fn a_later_file_that_respells_a_title_needs_a_new_preparation() {
+    // Logseq's first load reads `Recipes.md` after `Apple.md` in the same batch, so its
+    // spelling titles the page (issue #2062).
+    let garden = Garden::new();
+    assert_eq!(
+        garden.render_text("pages/Recipes.md", "- Pie uses [[apple]]\n  - and sugar\n"),
+        Err(PrepareAgain::PageNames)
+    );
+}
+
+#[test]
 fn reordering_how_the_page_names_itself_needs_a_new_preparation() {
     let garden = Garden::new();
     garden.write("pages/Pear.md", "- one [[pear]]\n- two [[PEAR]]\n");

@@ -573,7 +573,12 @@ fn cli_readable_urls_write_page_folders_and_collisions_fail_without_output() {
             .any(|path| path.to_string_lossy().starts_with("p-"))
     );
 
-    f.write("pages/Lower.md", "title:: notes/other page\n\n- LOWER\n");
+    // Read after `Notes___Q&A.md`, whose reference would otherwise respell this title in
+    // Logseq's first load.
+    f.write(
+        "pages/Other lower.md",
+        "title:: notes/other page\n\n- LOWER\n",
+    );
     let rejected = f.0.join("rejected");
     let result = f.publish(
         &rejected,
