@@ -6,7 +6,7 @@ Define selected, source-preserving local HTML publication.
 
 ### Requirement: Generate selected standalone HTML pages
 
-The SDK SHALL combine loaded Markdown, explicit filename interpretation, the existing namespace selection policy and the garden's public-page rule to generate a navigable index and standalone HTML pages. It SHALL count and skip journals unless the caller requests them, and SHALL then publish them according to the published-journals capability. It SHALL withhold any document containing a parsed `public:: false` property, and let exclusion override explicit public intent. It SHALL use deterministic routes and reject selected lowercase-title ambiguity and route collisions. It SHALL add safe namespace navigation destinations according to the published-namespace-hierarchy capability and include them in the complete page index. Generated namespace destinations SHALL contain navigation derived from selected visible titles; source-page reporting and source lookup SHALL retain their existing meaning.
+The SDK SHALL combine loaded Markdown, explicit filename interpretation, the existing namespace selection policy and the garden's public-page rule to generate a navigable index and standalone HTML pages. It SHALL count and skip journals unless the caller requests them, and SHALL then publish them according to the published-journals capability. It SHALL withhold any document containing a parsed `public:: false` property, and let exclusion override explicit public intent. It SHALL use deterministic routes and reject selected lowercase-title ambiguity and route collisions. The error for a lowercase-title ambiguity or route collision SHALL name the title and list every file whose title collides with it. It SHALL add safe namespace navigation destinations according to the published-namespace-hierarchy capability and include them in the complete page index. Generated namespace destinations SHALL contain navigation derived from selected visible titles; source-page reporting and source lookup SHALL retain their existing meaning.
 
 The public-page rule SHALL follow Logseq's publishing export. When `logseq/config.edn` sets `:publishing/all-pages-public?` or `:all-pages-public?` to `true`, every page SHALL be public. Otherwise a page SHALL be public when its leading properties set `public:: true`, or when it names such a page with `alias::` or such a page names it. A selected page that is not public SHALL be withheld, counted as withheld and reported with a diagnostic, and its title SHALL be treated like a withheld title in namespace navigation. A setting value other than `true`, `false` or `nil` SHALL count as `false` and produce a diagnostic. A garden without `logseq/config.edn` SHALL treat every page as public.
 
@@ -19,8 +19,8 @@ The public-page rule SHALL follow Logseq's publishing export. When `logseq/confi
 - **THEN** the entire page is withheld, including its text and referenced assets
 
 #### Scenario: Ambiguous selected title
-- **WHEN** selected files derive titles that compare equal after Unicode lowercase conversion
-- **THEN** generation fails before creating output
+- **WHEN** selected files derive titles that compare equal after Unicode lowercase conversion, such as `pages/One.md`, `pages/Two.md` and `pages/Three.md` setting `title:: Shared`, `title:: shared` and `title:: SHARED`
+- **THEN** generation fails before creating output, and the error names all three files
 
 #### Scenario: Journals without the request
 - **WHEN** a garden with journals is published without requesting journals

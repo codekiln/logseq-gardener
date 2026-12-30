@@ -5,20 +5,16 @@
 //! its standard input names a file an editor saved, and each line from the server is a
 //! message for stderr.
 //!
-//! The server is found and started by the rules of the shared `lsg lsp`
-//! (`openspec/changes/share-lsg-lsp-between-editors`): the socket folder is
-//! `$XDG_RUNTIME_DIR/lsg/`, or `lsg-<uid>/` in the system's temporary folder, and the key is
-//! the FNV-1a hash of the garden root's real path and the real path of the running `lsg`.
-//! The preview's socket is `lsg-<version>-<key>.preview`, beside the language server's
-//! `lsg-<version>-<key>.sock`. Before anything else the client sends one line naming the
-//! root and the executable, and the server answers `ok ADDRESS`, or `other` when it serves
-//! another garden after a hash collision.
+//! [`logseq_gardener_lsp::socket`] says where the server listens:
+//! `lsg-<version>-<key>.preview`, beside the language server's `lsg-<version>-<key>.sock`, in
+//! the same folder and with the same key. Before anything else the client sends one line
+//! naming the root and the executable, and the server answers `ok ADDRESS`, or `other` when it
+//! serves another garden after a hash collision.
 
 // Windows always serves alone, so only the tests use the shared parts there.
 #![cfg_attr(not(unix), allow(dead_code))]
 
 use std::io::{self, Read};
-use std::path::Path;
 use std::time::Duration;
 
 /// How long the shared server waits after its last session ends before it exits, unless
@@ -39,29 +35,6 @@ const ANSWER_WAIT: Duration = Duration::from_secs(5);
 /// How long the server waits for a session to take a message before it forgets the session,
 /// so an editor that stopped reading, such as one suspended with Ctrl-Z, holds no other.
 const SEND_WAIT: Duration = Duration::from_secs(1);
-
-/// The 64-bit FNV-1a hash of `parts`, each followed by a zero byte, which every process and
-/// every Rust version computes the same way.
-fn fnv1a(parts: &[&[u8]]) -> u64 {
-    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
-    for part in parts {
-        for byte in part.iter().chain([&0]) {
-            hash ^= u64::from(*byte);
-            hash = hash.wrapping_mul(0x0100_0000_01b3);
-        }
-    }
-    hash
-}
-
-/// The preview socket's file name for a garden root and an executable, both with symbolic
-/// links resolved.
-fn socket_name(root: &Path, executable: &Path) -> String {
-    let key = fnv1a(&[
-        root.as_os_str().as_encoded_bytes(),
-        executable.as_os_str().as_encoded_bytes(),
-    ]);
-    format!("lsg-{}-{key:016x}.preview", env!("CARGO_PKG_VERSION"))
-}
 
 /// How long the server waits after its last session ends.
 fn idle_exit() -> Duration {
@@ -93,10 +66,9 @@ pub use unix::{Joined, join, serve_garden};
 
 #[cfg(unix)]
 mod unix {
-    use std::fs::{self, File, OpenOptions};
+    use std::fs;
     use std::io::{self, BufRead, BufReader, IsTerminal, Write};
-    use std::os::fd::AsRawFd;
-    use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt, PermissionsExt};
+    use std::os::unix::fs::{MetadataExt, PermissionsExt};
     use std::os::unix::net::{UnixListener, UnixStream};
     use std::os::unix::process::CommandExt;
     use std::path::{Path, PathBuf};
@@ -105,64 +77,15 @@ mod unix {
     use std::sync::{Arc, Condvar, Mutex};
     use std::time::{Duration, Instant};
 
-    use super::{ANSWER_WAIT, SEND_WAIT, START_WAIT, idle_exit, read_line, socket_name};
+    use logseq_gardener_lsp::socket::{Lock, Server, executable};
+
+    use super::{ANSWER_WAIT, SEND_WAIT, START_WAIT, idle_exit, read_line};
     use crate::cli::{Failure, Response};
     use crate::preview::{Log, failure};
 
-    /// The folder that holds the sockets, created with mode `0700` when missing. Refuses a
-    /// folder another user owns or others can open.
-    fn socket_folder() -> io::Result<PathBuf> {
-        // SAFETY: getuid has no preconditions and cannot fail.
-        let uid = unsafe { libc::getuid() };
-        let folder = match std::env::var_os("XDG_RUNTIME_DIR").filter(|value| !value.is_empty()) {
-            Some(runtime) => PathBuf::from(runtime).join("lsg"),
-            None => std::env::temp_dir().join(format!("lsg-{uid}")),
-        };
-        match fs::DirBuilder::new().mode(0o700).create(&folder) {
-            Ok(()) => {}
-            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
-            Err(error) => return Err(error),
-        }
-        let metadata = fs::symlink_metadata(&folder)?;
-        if !metadata.is_dir() || metadata.uid() != uid || metadata.mode() & 0o077 != 0 {
-            return Err(io::Error::other(format!(
-                "{} must be a folder that only its user can open",
-                folder.display()
-            )));
-        }
-        Ok(folder)
-    }
-
-    /// The running `lsg`, with symbolic links resolved.
-    fn executable() -> io::Result<PathBuf> {
-        std::env::current_exe()?.canonicalize()
-    }
-
     /// The preview socket of the garden at `root` for this executable.
     fn socket_path(root: &Path) -> io::Result<PathBuf> {
-        Ok(socket_folder()?.join(socket_name(root, &executable()?)))
-    }
-
-    /// An exclusive lock on the file beside the socket, held until it drops and closes the
-    /// file.
-    struct Lock {
-        _file: File,
-    }
-
-    impl Lock {
-        fn take(socket: &Path) -> io::Result<Self> {
-            let file = OpenOptions::new()
-                .create(true)
-                .truncate(false)
-                .write(true)
-                .mode(0o600)
-                .open(socket.with_extension("preview.lock"))?;
-            // SAFETY: the descriptor is open for as long as `file` lives.
-            if unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX) } != 0 {
-                return Err(io::Error::last_os_error());
-            }
-            Ok(Self { _file: file })
-        }
+        logseq_gardener_lsp::socket::socket_path(Server::Preview, root)
     }
 
     /// A session with the garden's shared server: the socket and the address it serves.
@@ -218,7 +141,7 @@ mod unix {
         if let Ok(found) = connect(socket, root) {
             return Ok(found);
         }
-        let _lock = Lock::take(socket)
+        let _lock = Lock::take(Server::Preview, socket)
             .map_err(|error| format!("cannot lock {}: {error}", socket.display()))?;
         // Another client may have started the server while this one waited for the lock.
         if let Ok(found) = connect(socket, root) {
@@ -552,37 +475,5 @@ mod unix {
         fn remove(&self, id: usize) {
             self.state.lock().expect("log lock").sessions.remove(&id);
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn fnv1a_matches_the_published_values() {
-        // The FNV-1a test vectors hash the bytes alone; each part here ends with a zero.
-        let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
-        for byte in b"a" {
-            hash ^= u64::from(*byte);
-            hash = hash.wrapping_mul(0x0100_0000_01b3);
-        }
-        assert_eq!(hash, 0xaf63_dc4c_8601_ec8c);
-        assert_ne!(fnv1a(&[b"a", b"b"]), fnv1a(&[b"ab", b""]));
-    }
-
-    #[test]
-    fn a_socket_name_is_as_short_as_the_language_servers() {
-        let name = socket_name(
-            Path::new("/home/someone/a/very/deep/folder/of/gardens/garden"),
-            Path::new("/usr/local/bin/lsg"),
-        );
-        let version = env!("CARGO_PKG_VERSION");
-        assert!(name.starts_with(&format!("lsg-{version}-")));
-        assert!(name.ends_with(".preview"));
-        assert_eq!(
-            name.len(),
-            "lsg-".len() + version.len() + 1 + 16 + ".preview".len()
-        );
     }
 }

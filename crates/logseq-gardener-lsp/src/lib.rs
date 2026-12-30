@@ -20,6 +20,7 @@ mod positions;
 mod progress;
 mod server;
 mod shared;
+pub mod socket;
 
 pub use server::{Exit, Sharing, serve, serve_shared};
 pub use shared::{IDLE_EXIT_VARIABLE, run, run_alone, run_server};

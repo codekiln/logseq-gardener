@@ -6,10 +6,8 @@
 //! server goes to the editor, unchanged. The editor still talks to `lsg lsp` over standard
 //! input and output.
 //!
-//! The socket is `lsg-<version>-<key>.sock` in `$XDG_RUNTIME_DIR/lsg/`, or in
-//! `lsg-<uid>/` in the system's temporary folder, a folder only its user can open. `<key>`
-//! is the FNV-1a hash of the garden root's real path and the real path of the running
-//! `lsg`, so each garden and each build of `lsg` has its own server. Before relaying, the
+//! [`crate::socket`] says where the socket is: `lsg-<version>-<key>.sock`, in a folder only
+//! its user can open, with one key for each garden and build of `lsg`. Before relaying, the
 //! relay sends the server one line naming the root and the executable, and the server
 //! answers `ok`, or `other` when it serves another garden after a hash collision.
 
@@ -139,29 +137,6 @@ fn log_line(message: &str) -> Message {
     .into()
 }
 
-/// The 64-bit FNV-1a hash of `parts`, each followed by a zero byte, which every process and
-/// every Rust version computes the same way.
-fn fnv1a(parts: &[&[u8]]) -> u64 {
-    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
-    for part in parts {
-        for byte in part.iter().chain([&0]) {
-            hash ^= u64::from(*byte);
-            hash = hash.wrapping_mul(0x0100_0000_01b3);
-        }
-    }
-    hash
-}
-
-/// The socket's file name for a garden root and an executable, both with symbolic links
-/// resolved.
-fn socket_name(root: &Path, executable: &Path) -> String {
-    let key = fnv1a(&[
-        root.as_os_str().as_encoded_bytes(),
-        executable.as_os_str().as_encoded_bytes(),
-    ]);
-    format!("lsg-{}-{key:016x}.sock", crate::VERSION)
-}
-
 /// How long the server waits after its last session ends.
 fn idle_exit() -> Duration {
     std::env::var(IDLE_EXIT_VARIABLE)
@@ -263,10 +238,9 @@ impl TryCloneStream for std::os::unix::net::UnixStream {
 
 #[cfg(unix)]
 mod unix {
-    use std::fs::{self, File, OpenOptions};
+    use std::fs;
     use std::io::{self, BufReader, Write};
-    use std::os::fd::AsRawFd;
-    use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt, PermissionsExt};
+    use std::os::unix::fs::{MetadataExt, PermissionsExt};
     use std::os::unix::net::{UnixListener, UnixStream};
     use std::os::unix::process::CommandExt;
     use std::path::{Path, PathBuf};
@@ -280,88 +254,21 @@ mod unix {
 
     use super::{
         START_WAIT, finish, idle_exit, log_line, pump, read_line, requested_root,
-        socket_connection, socket_name, stdio,
+        socket_connection, stdio,
     };
     use crate::server::{Exit, Sharing, serve_shared};
-
-    /// The folder that holds the sockets, created with mode `0700` when missing. Refuses
-    /// a folder another user owns or others can open.
-    /// The room for a socket's path in `sockaddr_un`, ending zero included.
-    const SOCKET_PATH_LIMIT: usize = {
-        // SAFETY: sockaddr_un is plain data, for which all zeros is a valid value.
-        let address: libc::sockaddr_un = unsafe { std::mem::zeroed() };
-        address.sun_path.len()
-    };
-
-    fn socket_folder() -> io::Result<PathBuf> {
-        let folder = match std::env::var_os("XDG_RUNTIME_DIR").filter(|value| !value.is_empty()) {
-            Some(runtime) => PathBuf::from(runtime).join("lsg"),
-            None => {
-                // SAFETY: getuid has no preconditions and cannot fail.
-                let uid = unsafe { libc::getuid() };
-                std::env::temp_dir().join(format!("lsg-{uid}"))
-            }
-        };
-        match fs::DirBuilder::new().mode(0o700).create(&folder) {
-            Ok(()) => {}
-            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
-            Err(error) => return Err(error),
-        }
-        let metadata = fs::symlink_metadata(&folder)?;
-        // SAFETY: getuid has no preconditions and cannot fail.
-        let uid = unsafe { libc::getuid() };
-        if !metadata.is_dir() || metadata.uid() != uid || metadata.mode() & 0o077 != 0 {
-            return Err(io::Error::other(format!(
-                "{} must be a folder that only its user can open",
-                folder.display()
-            )));
-        }
-        Ok(folder)
-    }
+    use crate::socket::{Lock, Server, executable};
 
     /// The socket of the garden at `root` for this executable.
     fn socket_path(root: &Path) -> io::Result<PathBuf> {
-        let executable = std::env::current_exe()?.canonicalize()?;
-        let socket = socket_folder()?.join(socket_name(root, &executable));
-        // A socket's path must fit in `sockaddr_un`, which holds 104 bytes on macOS and 108
-        // on Linux, ending zero included; a longer one could never be bound.
-        if socket.as_os_str().len() >= SOCKET_PATH_LIMIT {
-            return Err(io::Error::other(format!(
-                "the socket path {} is too long; set XDG_RUNTIME_DIR to a shorter folder",
-                socket.display()
-            )));
-        }
-        Ok(socket)
-    }
-
-    /// An exclusive lock on the file beside the socket, held until it drops and closes the
-    /// file.
-    struct Lock {
-        _file: File,
-    }
-
-    impl Lock {
-        fn take(socket: &Path) -> io::Result<Self> {
-            let file = OpenOptions::new()
-                .create(true)
-                .truncate(false)
-                .write(true)
-                .mode(0o600)
-                .open(socket.with_extension("lock"))?;
-            // SAFETY: the descriptor is open for as long as `file` lives.
-            if unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX) } != 0 {
-                return Err(io::Error::last_os_error());
-            }
-            Ok(Self { _file: file })
-        }
+        crate::socket::socket_path(Server::Language, root)
     }
 
     /// Connect to the server at `socket` and agree that it serves `root`. Answers `None`
     /// when it serves another garden.
     fn connect(socket: &Path, root: &Path) -> io::Result<Option<UnixStream>> {
         let mut stream = UnixStream::connect(socket)?;
-        let executable = std::env::current_exe()?.canonicalize()?;
-        let line = json!({ "root": root, "executable": executable }).to_string();
+        let line = json!({ "root": root, "executable": executable()? }).to_string();
         stream.write_all(format!("{line}\n").as_bytes())?;
         let answer = read_line(&mut stream)?;
         // A server whose garden folder was deleted and made again serves a folder that is
@@ -377,7 +284,7 @@ mod unix {
         if let Ok(found) = connect(socket, root) {
             return Ok(found);
         }
-        let lock = Lock::take(socket)
+        let lock = Lock::take(Server::Language, socket)
             .map_err(|error| format!("cannot lock {}: {error}", socket.display()))?;
         // Another relay may have started the server while this one waited for the lock.
         if let Ok(found) = connect(socket, root) {
@@ -538,9 +445,7 @@ mod unix {
         let identity = |path: &Path| fs::symlink_metadata(path).ok().map(|m| (m.dev(), m.ino()));
         let ours = identity(&socket);
         let garden = identity(&root);
-        let executable = std::env::current_exe()
-            .and_then(|path| path.canonicalize())
-            .ok();
+        let executable = executable().ok();
         let (incoming, connections) = crossbeam_channel::unbounded();
         {
             let root = root.clone();
@@ -595,36 +500,5 @@ mod unix {
             let _ = fs::remove_file(&socket);
         }
         exit
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn fnv1a_matches_the_published_values() {
-        // The FNV-1a test vectors hash the bytes alone; each part here ends with a zero.
-        let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
-        for byte in b"a" {
-            hash ^= u64::from(*byte);
-            hash = hash.wrapping_mul(0x0100_0000_01b3);
-        }
-        assert_eq!(hash, 0xaf63_dc4c_8601_ec8c);
-        assert_ne!(fnv1a(&[b"a", b"b"]), fnv1a(&[b"ab", b""]));
-    }
-
-    #[test]
-    fn a_socket_name_fits_the_shortest_limit() {
-        let name = socket_name(
-            Path::new("/home/someone/a/very/deep/folder/of/gardens/garden"),
-            Path::new("/usr/local/bin/lsg"),
-        );
-        assert!(name.starts_with(&format!("lsg-{}-", crate::VERSION)));
-        assert!(name.ends_with(".sock"));
-        assert_eq!(
-            name.len(),
-            "lsg-".len() + crate::VERSION.len() + 1 + 16 + ".sock".len()
-        );
     }
 }
