@@ -73,12 +73,17 @@ A reference-only page SHALL be part of the publication whenever a published bloc
 
 ### Requirement: Title reference-only pages as Logseq does
 
-A reference-only page SHALL take the spelling of the first reference to it that Logseq reads, by the rules the SDK already applies to alias names, after dropping one slash at each end of the name. A property key whose page the garden's settings allow SHALL count as a reference to its page in lower case; when the file Logseq reads first writes the name in several spellings, the spelling SHALL follow the requirement "Spell a page without a file as the last block that names it does" in `garden-graph`, property keys included. A name that spells a date SHALL take the journal title format's title for that date and count as a journal. A name of a page Logseq creates in every graph SHALL take Logseq's spelling. A space before a slash SHALL stay in the parent's title.
+A reference-only page SHALL take the spelling of the published file that refers to it and spells it on the Logseq app's first load, as the `garden-index` requirement "Spell a page without a file as the Logseq app's first load does" defines: the earliest batch, and within it the file read last, after dropping one slash at each end of the name. The batches SHALL count every file of the garden that Logseq reads, published or not, though only published files give a spelling. A property key whose page the garden's settings allow SHALL count as a reference to its page in lower case; when that file writes the name in several spellings, the spelling SHALL follow the requirement "Spell a page without a file as the last block that names it does" in `garden-graph`, property keys included. A name that spells a date SHALL take the journal title format's title for that date and count as a journal. A name of a page Logseq creates in every graph SHALL take Logseq's spelling. A space before a slash SHALL stay in the parent's title.
 
 #### Scenario: Two spellings
 
-- **WHEN** published blocks write `Typescript` 28 times and `TypeScript` 15 times, and Logseq reads a `Typescript` reference first
+- **WHEN** published blocks write `Typescript` 28 times and `TypeScript` 15 times, and the file that spells the page on the app's first load writes `Typescript`
 - **THEN** the reference-only page is titled `Typescript`, and links in either spelling name it
+
+#### Scenario: Within one batch the file read last spells the page
+
+- **WHEN** `journals/2024_01_02.md` writes `[[MacOS]]`, `journals/2024_01_01.md` writes `[[macOS]]`, and they fall in one batch
+- **THEN** the reference-only page is titled `macOS`, since Logseq reads the older journal last
 
 #### Scenario: Boundary slash on a tag
 
