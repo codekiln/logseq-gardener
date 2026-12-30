@@ -44,7 +44,7 @@ const POLL_INTERVAL: Duration = Duration::from_secs(1);
 const RELOAD_WAIT: Duration = Duration::from_secs(25);
 
 #[cfg(target_os = "macos")]
-type GardenWatcher = notify::PollWatcher;
+type GardenWatcher = logseq_gardener_lsp::poll::PollWatcher;
 #[cfg(not(target_os = "macos"))]
 type GardenWatcher = notify::RecommendedWatcher;
 
