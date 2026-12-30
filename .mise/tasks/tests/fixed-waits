@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+#MISE description="Fail on a fixed sleep that a test check follows; wait for what the check needs instead, or mark a truly needed wait with a fixed-wait: comment that says why"
+#USAGE flag "-h --help" help="Show task help"
+#USAGE arg "[file]..." help="Files to check (default: every tracked test and task file)"
+set -euo pipefail
+python3 "$(dirname "$0")/fixed_waits.py" "$@"
