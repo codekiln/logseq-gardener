@@ -9,14 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.245](https://github.com/codekiln/logseq-gardener/compare/v0.0.244...v0.0.245) - 2026-12-30
 
-### Fixed
-
-- *(nvim)* add no space after a dash inside a code fence (#1165) (#1966)
-
-### Performance
-
-- *(lsp)* keep less in the query and page-graph references (#1935) (#1973)
-- *(preview)* show a saved page in milliseconds (#1444) (#1950)
+- Improved `lsg preview` so a page you save in Neovim reloads in the browser in milliseconds instead of seconds (#1950)
+- Improved `lsg preview` so an open page reloads only when what it shows changes (#1950)
+- Reduced the memory `lsg lsp` keeps after it shows a page with a query or a page graph, such as from 590 MB to 410 MB with a query page open on a garden of 11,500 pages (#1973)
+- Fixed a character typed after a lone `-` inside a code fence getting a space before it, which turned a YAML list item `-x` into `- x` (#1966)
 
 ## [0.0.244](https://github.com/codekiln/logseq-gardener/compare/v0.0.243...v0.0.244) - 2026-12-30
 
