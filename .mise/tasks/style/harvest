@@ -1,0 +1,112 @@
+#!/usr/bin/env python3
+#MISE description="List codekiln's unharvested hand edits to prose on main, or print the before and after of each passage a commit, range or pull request changed"
+#USAGE flag "-h --help" help="Show task help"
+#USAGE flag "--base <ref>" default="origin/main" help="Branch whose history holds the hand edits"
+#USAGE arg "[source]" help="A commit, a range such as a..b, or a pull request as #1553; with none, list unharvested commits"
+"""Find codekiln's hand edits and show each one as a before and an after.
+
+The harvest-hand-edits skill turns the pairs into lessons on the lessons page. A commit counts as a
+possible hand edit when its subject has no pull request number, as a squash merge adds, and no emoji,
+as agents' commits start with. Its short hash on the lessons page marks it harvested.
+"""
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+LESSONS = Path('logseq-gardener-docs/pages/lsg___Ref___Hand-Edit-Lessons.md')
+PROSE = ['logseq-gardener-docs/pages', 'logseq-gardener-docs/journals', 'experiments', 'README.md']
+
+
+def git(*args):
+    return subprocess.run(['git', *args], check=True, capture_output=True, text=True).stdout
+
+
+def unharvested(base):
+    """Commits on base that change prose, look made by hand, and that the lessons page doesn't name."""
+    text = LESSONS.read_text(encoding='utf-8') if LESSONS.exists() else ''
+    harvested = text.split('## Sources', 1)[1] if '## Sources' in text else ''
+    log = git('log', base, '--no-merges', '--format=%h%x09%ad%x09%s', '--date=short', '--', *PROSE)
+    for line in log.splitlines():
+        short, date, subject = line.split('\t', 2)
+        if re.search(r'\(#\d+\)', subject) or not subject[:1].isascii():
+            continue
+        if short[:8] in harvested or short[:7] in harvested:
+            continue
+        yield f'{short[:8]} {date} {subject}'
+
+
+def diff_for(source):
+    if source.startswith('#'):
+        return subprocess.run(['gh', 'pr', 'diff', source[1:]], check=True, capture_output=True, text=True).stdout
+    if '..' in source:
+        return git('diff', source, '--', '*.md')
+    # A merge shows its changes against its first parent, as the branch it merged into saw them.
+    return git('show', '--format=', '--first-parent', '-m', source, '--', '*.md')
+
+
+def pairs(diff):
+    """Each Markdown file's changed passages, as (file, first new line, before lines, after lines). A new file
+    is one passage with no before, and a deleted file one passage with no after. Inside a hunk, the counts in its
+    header decide which lines belong to it, so a line whose text starts with `--` or `++` stays a line."""
+    path, line, start, old_left, new_left, before, after = None, 0, 0, 0, 0, [], []
+    def flush():
+        if before or after:
+            yield path, start, before[:], after[:]
+        before.clear(); after.clear()
+    for text in diff.splitlines():
+        if old_left > 0 or new_left > 0:
+            if text.startswith('\\'):
+                continue
+            kind, body = text[:1], text[1:]
+            if kind in '-+':
+                if not (before or after):
+                    start = line
+                if kind == '-':
+                    before.append(body); old_left -= 1
+                else:
+                    after.append(body); new_left -= 1; line += 1
+            else:
+                yield from flush()
+                old_left -= 1; new_left -= 1; line += 1
+            continue
+        if text.startswith('diff --git'):
+            yield from flush()
+            path = None
+            match = re.match(r'diff --git a/(.+) b/(.+)$', text)
+            path = match.group(2) if match and match.group(2).endswith('.md') else None
+        elif text.startswith('@@ ') and path:
+            yield from flush()
+            match = re.match(r'@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@', text)
+            old_left = int(match.group(1) or 1)
+            line = int(match.group(2))
+            new_left = int(match.group(3) or 1)
+    yield from flush()
+
+
+def quote(lines):
+    return '\n'.join(f'> {line.rstrip().replace("\t", "  ")}' if line.strip() else '>' for line in lines)
+
+
+def main():
+    args = os.environ.get('usage_source', '') or (sys.argv[1] if len(sys.argv) > 1 else '')
+    base = os.environ.get('usage_base', 'origin/main')
+    if not args:
+        found = list(unharvested(base))
+        print('\n'.join(found) if found else 'No unharvested hand edits on ' + base)
+        return
+    for path, line, before, after in pairs(diff_for(args)):
+        if [b.strip() for b in before] == [a.strip() for a in after]:
+            continue
+        print(f'## {path}:{line}\n')
+        if not after:
+            print(f'Deleted:\n\n{quote(before)}\n')
+        elif before:
+            print(f'Before:\n\n{quote(before)}\n')
+            print(f'After:\n\n{quote(after)}\n')
+        else:
+            print(f'Added:\n\n{quote(after)}\n')
+
+
+main()
