@@ -92,6 +92,11 @@ function M.setup(config)
       ["lsg/plugins"] = function(err, result, ctx)
         require("lsg.plugins").handler(err, result, ctx)
       end,
+      -- Accepting a `((` item for a block with no id yet writes the reference once the server has
+      -- the id, which leaves the cursor where typing stopped; the cursor goes after the reference.
+      ["workspace/applyEdit"] = function(err, params, ctx)
+        return require("lsg.completion").apply_edit(err, params, ctx)
+      end,
       ["workspace/inlayHint/refresh"] = function(err, result, ctx)
         local answer = vim.lsp.handlers["workspace/inlayHint/refresh"](err, result, ctx)
         require("lsg.embed").refresh(ctx.client_id)

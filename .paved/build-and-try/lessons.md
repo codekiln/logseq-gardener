@@ -64,3 +64,10 @@ Each entry records what an agent ran into while building or trying `lsg`, newest
 - **Cause:** Neovim reads an `Escape` followed at once by another key as an Alt chord, and a completion request sent before the server saw the indent edit answered with a range one column off. A person's typing has gaps that hide both.
 - **Paved way:** Send each key that changes the buffer or the mode in its own `tmux send-keys` call with a pause of a second after it, and check what the server sees with `--lua` and `request_sync` before deciding a feature is broken. Report a race you find as a bug of its own.
 - **Link:** [Issue #1817 · Completion after Tab or Shift-Tab replaces a range one column off when typed without a pause](https://github.com/codekiln/logseq-gardener/issues/1817)
+
+## 2026-12-29 A --lua script that types keys ended before its keys ran
+
+- **Symptom:** `mise run nvim:try --lua <file>` printed nothing from a script that typed keys with `nvim_input` and read blink.cmp's menu from a coroutine. Running the same headless Neovim by hand from the garden copy exited with status 1 and a mise error saying the garden's `mise.toml` is not trusted.
+- **Cause:** The task runs the script with `-c`, then `-c "qa!"`, so Neovim quits as soon as the script returns, before the main loop reads any typed key. By hand, `nvim` was mise's shim, and the shim read the garden copy's own `mise.toml` and refused it.
+- **Paved way:** For a check of a single reply, use `--lua` and `request_sync`, as the lesson above says. For typed keys and a completion menu, add the steps to a check that `mise run nvim:lazyvim-check` runs, such as `tests/nvim/block_completion.lua`, where the script ends Neovim itself. When a step has to run on a garden copy, start Neovim from `.try/gardens/<garden>` with the `XDG_*` folders of `.try/lazyvim-check`, `target/release` first on PATH, and the path that `mise which nvim` prints in place of the shim.
+- **Link:** [Issue #1277 · A (( menu in LazyVim can leave ((id)) with an id no block holds after <C-n> presses](https://github.com/codekiln/logseq-gardener/issues/1277)

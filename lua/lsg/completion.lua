@@ -165,4 +165,52 @@ function M.cmdline(source, context, callback)
   end
 end
 
+-- The label of the edit that writes a block reference in place of the text typed after `((`.
+local REFERENCE_LABEL = "Reference the block"
+local reference_ns = vim.api.nvim_create_namespace("lsg.completion.reference")
+
+-- Neovim's `workspace/applyEdit` handler, and after a reference edit in the current buffer, the
+-- cursor after the reference when it was on the typed text. Neovim keeps the cursor's column
+-- through an edit that replaces the text around it, which would leave it inside the new id.
+function M.apply_edit(err, params, ctx)
+  local marks = {}
+  local buf = vim.api.nvim_get_current_buf()
+  local win = vim.api.nvim_get_current_win()
+  local client = vim.lsp.get_client_by_id(ctx.client_id)
+  if params and params.label == REFERENCE_LABEL and client then
+    local changes = params.edit.documentChanges or {}
+    if params.edit.changes then
+      for uri, edits in pairs(params.edit.changes) do
+        table.insert(changes, { textDocument = { uri = uri }, edits = edits })
+      end
+    end
+    for _, change in ipairs(changes) do
+      if change.textDocument and vim.uri_to_bufnr(change.textDocument.uri) == buf then
+        for _, edit in ipairs(change.edits or {}) do
+          if edit.newText:match("^[%x%-]+%)%)$") then
+            local row = edit.range.start.line
+            local line = vim.api.nvim_buf_get_lines(buf, row, row + 1, false)[1] or ""
+            local start = vim.str_byteindex(line, client.offset_encoding, edit.range.start.character, false)
+            local finish = vim.str_byteindex(line, client.offset_encoding, edit.range["end"].character, false)
+            local cursor = vim.api.nvim_win_get_cursor(win)
+            if cursor[1] == row + 1 and cursor[2] >= start and cursor[2] <= finish then
+              local mark = vim.api.nvim_buf_set_extmark(buf, reference_ns, row, start, { right_gravity = false })
+              table.insert(marks, { mark = mark, length = #edit.newText })
+            end
+          end
+        end
+      end
+    end
+  end
+  local answer = vim.lsp.handlers["workspace/applyEdit"](err, params, ctx)
+  for _, placed in ipairs(marks) do
+    local at = vim.api.nvim_buf_get_extmark_by_id(buf, reference_ns, placed.mark, {})
+    vim.api.nvim_buf_del_extmark(buf, reference_ns, placed.mark)
+    if at[1] and answer and answer.applied and vim.api.nvim_win_is_valid(win) then
+      vim.api.nvim_win_set_cursor(win, { at[1] + 1, at[2] + placed.length })
+    end
+  end
+  return answer
+end
+
 return M

@@ -110,17 +110,23 @@ pub(crate) fn completion(server: &mut Server, params: CompletionParams) -> Answe
                     .collect();
                 item.additional_text_edits = Some(edits);
             }
-            // A new block id: written with the item in this buffer, by a command elsewhere.
+            // A new block id. The item's own edit leaves the typed text as it is, and its
+            // command writes the reference and the block's `id::` line once the item is
+            // accepted, as Logseq writes `id::` only when a block is chosen. A client that
+            // writes the selected item into the line before it is accepted, as blink.cmp
+            // does, then never leaves an id there that no block holds, when its menu closes
+            // without an accept.
             if let Some(write) = write {
-                if here.as_deref() == Some(write.path.as_path()) {
-                    let at = position(write.insert_at);
-                    item.additional_text_edits = Some(vec![TextEdit {
-                        range: Range::new(at, at),
-                        new_text: write.text,
-                    }]);
-                } else {
-                    item.command = Some(commands::write_block_id_command(&write));
-                }
+                item.text_edit = Some(CompletionTextEdit::Edit(TextEdit {
+                    range: Range::new(range.start, position(offset.max(context.replace.start))),
+                    new_text: typed.to_owned(),
+                }));
+                let reference = commands::TypedReference {
+                    uri: uri.to_owned(),
+                    start: context.replace.start,
+                    typed: typed.to_owned(),
+                };
+                item.command = Some(commands::write_block_id_command(&write, Some(reference)));
             }
             item
         })

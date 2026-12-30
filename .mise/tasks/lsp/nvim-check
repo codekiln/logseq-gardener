@@ -810,7 +810,7 @@ io.stdout:write((":Lsg hierarchy offered %s and opened pages/Fruit___Pear.md\n")
 
 -- Complete `((cool` in pages/Recipes.md and pick a block that writes no id. As a completion
 -- plugin does, apply the item's text edit and run its command; Neovim applies the server's
--- workspace/applyEdit to pages/Fruit___Apple.md.
+-- workspace/applyEdit to pages/Fruit___Apple.md, and the reference to pages/Recipes.md.
 vim.api.nvim_set_current_buf(recipes)
 local last = vim.api.nvim_buf_line_count(recipes)
 vim.api.nvim_buf_set_lines(recipes, last, last, false, { "- See ((cool" })
@@ -834,7 +834,7 @@ if not picked or not picked.command then
   fail("completion after ((cool offered no block with a command: " .. vim.inspect(answer.result))
 end
 vim.lsp.util.apply_text_edits({ picked.textEdit }, recipes, client.offset_encoding)
-local id = picked.textEdit.newText:gsub("%)%)$", "")
+local id = picked.command.arguments[1].id
 client:exec_cmd(picked.command, { bufnr = recipes })
 local apple = garden .. "/pages/Fruit___Apple.md"
 local written = vim.wait(20000, function()
@@ -848,6 +848,9 @@ end, 50)
 if not written then
   fail("lsg.writeBlockId wrote no id:: " .. id .. " under the block in pages/Fruit___Apple.md")
 end
+vim.wait(20000, function()
+  return vim.api.nvim_buf_get_lines(recipes, last, last + 1, false)[1] == "- See ((" .. id .. "))"
+end, 50)
 local line = vim.api.nvim_buf_get_lines(recipes, last, last + 1, false)[1]
 if line ~= "- See ((" .. id .. "))" then
   fail("the reference in pages/Recipes.md reads " .. line)

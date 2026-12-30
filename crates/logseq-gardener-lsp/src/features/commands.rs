@@ -1,6 +1,6 @@
 //! `workspace/executeCommand`: `lsg.writeBlockId` writes the `id::` line of a block that a
-//! completion item referenced with a new id, when the block is in another file than the one
-//! being completed. `lsg.openJournal` shows the journal of today, tomorrow, yesterday, a
+//! completion item references with a new id, and the reference in place of the typed text,
+//! when the item is accepted. `lsg.openJournal` shows the journal of today, tomorrow, yesterday, a
 //! date, or the day after or before a document's journal in the editor.
 //! `lsg.blockReference` answers with the reference to the block at a position, or to every
 //! block of a range, and writes each block's `id::` line when it has none. `lsg.cycleTask` moves the block at a position,
@@ -161,15 +161,35 @@ struct WriteBlockId {
     block_start: usize,
     first_line: String,
     id: String,
+    /// The typed text the reference replaces. Without it, only the `id::` line is written.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    reference: Option<TypedReference>,
 }
 
-/// The command a completion item carries to write a new id in another file.
-pub(crate) fn write_block_id_command(write: &BlockIdWrite) -> Command {
+/// Where a completion item found the text typed after `((`, which the reference replaces.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct TypedReference {
+    /// The document being completed.
+    pub(crate) uri: String,
+    /// The offset just after `((`.
+    pub(crate) start: usize,
+    /// The text typed after `((`, up to the cursor.
+    pub(crate) typed: String,
+}
+
+/// The command a completion item carries to write a new id: the block's `id::` line, and
+/// the reference in place of the typed text when `reference` is given.
+pub(crate) fn write_block_id_command(
+    write: &BlockIdWrite,
+    reference: Option<TypedReference>,
+) -> Command {
     let argument = WriteBlockId {
         path: write.path.clone(),
         block_start: write.block_start,
         first_line: write.first_line.clone(),
         id: write.id.clone(),
+        reference,
     };
     Command {
         title: "Write the block id".to_owned(),
@@ -2094,8 +2114,85 @@ fn write_block_id(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<V
         Ok(edit) => edit,
         Err(refusal) => return Err(refuse(server, &argument, refusal.to_string())),
     };
-    send_id_line(server, &uri, version, &text, at, &line)?;
+    let Some(reference) = &argument.reference else {
+        send_id_line(server, &uri, version, &text, at, &line)?;
+        return Ok(None);
+    };
+    // The reference is checked before anything is written, so a reference is never written
+    // without its id, and an id never without its reference.
+    let same =
+        server.paths.relative_uri(&reference.uri).as_deref() == Some(argument.path.as_path());
+    let (reference_version, reference_text) = if same {
+        (version, text.clone())
+    } else {
+        match server.buffers.get(&reference.uri) {
+            Some(text) => (server.versions.get(&reference.uri).copied(), text.clone()),
+            None => {
+                return Err(refuse(
+                    server,
+                    &argument,
+                    "the buffer being completed is not open".to_owned(),
+                ));
+            }
+        }
+    };
+    let Some(replaced) = typed_reference_range(&reference_text, reference) else {
+        return Err(refuse(
+            server,
+            &argument,
+            "the typed text after (( has changed".to_owned(),
+        ));
+    };
+    let reference_lines = LineIndex::new(&reference_text);
+    let range = Range::new(
+        server
+            .encoding
+            .position(&reference_text, &reference_lines, replaced.start),
+        server
+            .encoding
+            .position(&reference_text, &reference_lines, replaced.end),
+    );
+    let reference_edit = TextEdit {
+        range,
+        new_text: format!("{}))", argument.id),
+    };
+    if same {
+        let lines = LineIndex::new(&text);
+        let position = server.encoding.position(&text, &lines, at);
+        let id_edit = TextEdit {
+            range: Range::new(position, position),
+            new_text: line,
+        };
+        send_edits(
+            server,
+            &uri,
+            version,
+            vec![id_edit, reference_edit],
+            "Reference the block",
+        )?;
+    } else {
+        send_id_line(server, &uri, version, &text, at, &line)?;
+        send_edits(
+            server,
+            &reference.uri,
+            reference_version,
+            vec![reference_edit],
+            "Reference the block",
+        )?;
+    }
     Ok(None)
+}
+
+/// The text a reference replaces: the typed text after `((`, and the `))` after it when
+/// there is one. `None` when the text no longer holds `((` and the typed text there.
+fn typed_reference_range(text: &str, reference: &TypedReference) -> Option<std::ops::Range<usize>> {
+    let start = reference.start;
+    if !text.get(..start)?.ends_with("((") {
+        return None;
+    }
+    let after = text.get(start..)?.strip_prefix(reference.typed.as_str())?;
+    let closing = if after.starts_with("))") { 2 } else { 0 };
+    Some(start..start + reference.typed.len() + closing)
 }
 
 /// Ask the client to insert an `id::` line at an offset of a document's text. The edit
