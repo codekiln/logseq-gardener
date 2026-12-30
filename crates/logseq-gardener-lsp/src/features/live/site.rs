@@ -196,6 +196,7 @@ impl State {
             let mut batch = vec![event];
             batch.extend(events.try_iter());
             let mut redraw: BTreeSet<PathBuf> = BTreeSet::new();
+            let mut subscriptions = Vec::new();
             for event in batch {
                 match event {
                     ToSite::Changed => changed_at = Some(Instant::now()),
@@ -229,29 +230,13 @@ impl State {
                         };
                         let _ = reply.send(answer);
                     }
+                    // A browser joins after this batch's changes are drawn, so its serial
+                    // says whether it missed one.
                     ToSite::Subscribe {
                         route,
                         serial,
                         events,
-                    } => {
-                        // A browser that missed a render gets its page whole. One that
-                        // missed none still hears why the newest text waits: the buffer can
-                        // change between serving the page and this subscription, and that
-                        // change keeps the serial.
-                        match self.shown.get(&route) {
-                            Some(shown) if shown.serial == serial => {
-                                if let Some(waiting) = &shown.waiting {
-                                    let _ = events.send(json!({ "wait": waiting }).to_string());
-                                }
-                                self.subscribers.push((route, events));
-                            }
-                            _ => {
-                                self.shown.remove(&route);
-                                self.subscribers.push((route.clone(), events));
-                                self.redraw(site, &route);
-                            }
-                        }
-                    }
+                    } => subscriptions.push((route, serial, events)),
                 }
             }
             // Redraw each page a browser was given, even before the browser subscribes, so
@@ -262,6 +247,35 @@ impl State {
                 {
                     self.redraw(site, &route);
                 }
+            }
+            for (route, serial, events) in subscriptions {
+                self.subscribe(site, route, serial, events);
+            }
+        }
+    }
+
+    /// Add a browser that shows the page at `route`, drawn as render `serial`. A browser that
+    /// missed a render gets its page whole. One that missed none still hears why the newest
+    /// text waits: the buffer can change between serving the page and this subscription, and
+    /// that change keeps the serial.
+    fn subscribe(
+        &mut self,
+        site: &mut PreviewSite<'_>,
+        route: String,
+        serial: u64,
+        events: Sender<String>,
+    ) {
+        match self.shown.get(&route) {
+            Some(shown) if shown.serial == serial => {
+                if let Some(waiting) = &shown.waiting {
+                    let _ = events.send(json!({ "wait": waiting }).to_string());
+                }
+                self.subscribers.push((route, events));
+            }
+            _ => {
+                self.shown.remove(&route);
+                self.subscribers.push((route.clone(), events));
+                self.redraw(site, &route);
             }
         }
     }
