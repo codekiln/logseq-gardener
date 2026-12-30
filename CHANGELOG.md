@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.243](https://github.com/codekiln/logseq-gardener/compare/v0.0.242...v0.0.243) - 2026-12-30
+
+- Fixed the live web view missing an edit you made just as the browser opened the page (#1952)
+
 ## [0.0.242](https://github.com/codekiln/logseq-gardener/compare/v0.0.241...v0.0.242) - 2026-12-30
 
 - Added completion, hover and a hint for `maturity::` values in a garden that turns on `:page-maturity` (#1893)
