@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.258](https://github.com/codekiln/logseq-gardener/compare/v0.0.257...v0.0.258) - 2026-12-30
+
+- Fixed `lsg publish` showing `{{cards}}` and `{{query}}` as literal text, with a warning, when the block appears in a query's results. A deck now shows as a deck, and a query shows as `{{query …}}` code, as Logseq shows it (#2032)
+
 ## [0.0.257](https://github.com/codekiln/logseq-gardener/compare/v0.0.256...v0.0.257) - 2026-12-30
 
 - Added `<localleader>e` and `:Lsg episode` to play a podcast episode in mpv from the timestamp under the cursor, in a garden that turns on `:podcast-episode` (#1964)

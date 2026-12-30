@@ -12,7 +12,7 @@ use std::thread::JoinHandle;
 use flate2::{Compression, write::GzEncoder};
 
 use super::references::{Context, REFS, References};
-use super::render::{QueryBox, QueryBoxes, escape};
+use super::render::{OuterQuery, QueryBox, QueryBoxes, escape};
 use crate::git_dates::GitDates;
 use crate::journals::{JournalDate, JournalFormats};
 use crate::query::{
@@ -89,6 +89,9 @@ pub(super) struct Queries<'r, 'a> {
     formats: &'r JournalFormats,
     today: JournalDate,
     context: Context<'r, 'a>,
+    /// Renders the decks in result blocks. It is set after the flashcards, which are
+    /// chosen with this query evaluator, exist.
+    result_boxes: OnceCell<&'r dyn QueryBoxes>,
     dates: &'r LazyDates,
     files: RefCell<Vec<(String, String)>>,
     numbers: RefCell<BTreeMap<String, usize>>,
@@ -118,6 +121,8 @@ struct View {
     count: Option<usize>,
     /// A custom view's HTML, which takes the place of the table and the list.
     custom: Option<String>,
+    /// The kind of query, which decides how a query in a result block shows.
+    kind: OuterQuery,
 }
 
 impl<'r, 'a> Queries<'r, 'a> {
@@ -137,11 +142,19 @@ impl<'r, 'a> Queries<'r, 'a> {
             formats,
             today,
             context,
+            result_boxes: OnceCell::new(),
             dates,
             files: RefCell::new(Vec::new()),
             numbers: RefCell::new(BTreeMap::new()),
             boxes: RefCell::new(BTreeMap::new()),
         }
+    }
+
+    /// Render the `{{cards}}` decks in result blocks with `boxes`, as Logseq 0.10.15 shows
+    /// a deck wherever its block renders. A query in a result block shows as a code line
+    /// whatever `boxes` does.
+    pub fn render_decks_in_results(&self, boxes: &'r dyn QueryBoxes) {
+        let _ = self.result_boxes.set(boxes);
     }
 
     /// Fragment files written since the last call.
@@ -225,6 +238,7 @@ impl<'r, 'a> Queries<'r, 'a> {
             descending: self.flag(id, "query-sort-desc") != Some(false),
             count: None,
             custom: None,
+            kind: OuterQuery::Advanced,
         }
     }
 
@@ -368,17 +382,18 @@ impl<'r, 'a> Queries<'r, 'a> {
             return self.table(results, view);
         };
         let graph = self.graph();
+        let context = Context {
+            boxes: self.result_boxes.get().copied(),
+            results: Some(view.kind),
+            ..self.context
+        };
         let mut items = Vec::new();
         if view.grouped {
             for (page, ids) in graph.group_by_page(blocks) {
-                items.push(self.refs.query_group(
-                    &page,
-                    &ids,
-                    true,
-                    &self.context,
-                    asset,
-                    diagnostics,
-                ));
+                items.push(
+                    self.refs
+                        .query_group(&page, &ids, true, &context, asset, diagnostics),
+                );
             }
         } else {
             for &id in blocks {
@@ -387,7 +402,7 @@ impl<'r, 'a> Queries<'r, 'a> {
                     &page,
                     &[id],
                     false,
-                    &self.context,
+                    &context,
                     asset,
                     diagnostics,
                 ));
@@ -748,6 +763,7 @@ impl<'r, 'a> Queries<'r, 'a> {
             descending: true,
             count: None,
             custom: None,
+            kind: OuterQuery::Advanced,
         };
         let html = self.render_box(
             page,
@@ -1014,6 +1030,7 @@ impl Queries<'_, '_> {
         let id = self.block_id(page, block);
         let pages = query.returns_pages();
         let mut view = self.view(id, pages);
+        view.kind = OuterQuery::Simple;
         view.table |= query.table;
         view.grouped = query.group_by_page != Some(false);
         let builder = Some(query.clause_text());
