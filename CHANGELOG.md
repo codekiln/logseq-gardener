@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.264](https://github.com/codekiln/logseq-gardener/compare/v0.0.263...v0.0.264) - 2026-12-30
+
+- Fixed `[[` completion, the `{{namespace}}` hover and advanced queries spelling a page that no file holds differently from the Logseq app, when files in one batch of the app's first load write it in several letter cases (#2063)
+- Fixed `lsg publish` titling a reference-only page or generated namespace page differently from the Logseq app in the same case (#2063)
+
 ## [0.0.263](https://github.com/codekiln/logseq-gardener/compare/v0.0.262...v0.0.263) - 2026-12-30
 
 - Fixed an embed in Neovim showing a `{{query}}` or `#+BEGIN_QUERY` from the embedded block or page as its source line, with no results. The embed now shows the query's results under its line, as Logseq does. (#2057)
