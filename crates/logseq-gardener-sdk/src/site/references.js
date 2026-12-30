@@ -7,7 +7,7 @@
   // decoded one, so only data that starts with the gzip header is decompressed. A failed request
   // reads as an empty document, which a reference section reports as not loaded.
   const text = (a, b = new Uint8Array(a)) => new Response(b[0] == 31 && b[1] == 139 ? new Response(b).body.pipeThrough(new DecompressionStream('gzip')) : b).text();
-  const parse = (u) => fetch(u).then((r) => r.ok ? r.arrayBuffer() : 0).then(text).then((t) => new DOMParser().parseFromString(t, 'text/html'));
+  const parse = u => fetch(u).then(r => r.ok ? r.arrayBuffer() : 0).then(text).then(t => new DOMParser().parseFromString(t, 'text/html'));
   const noun = (n, w) => `${n} ${w} Reference${n === 1 ? '' : 's'}`;
   const fuzzy = (t, q) => { let i = 0; for (const c of t) if (c === q[i]) i++; return i === q.length; };
   const el = (tag, props) => Object.assign(document.createElement(tag), props);
@@ -15,7 +15,7 @@
   function enhance(section) {
     if (section.dataset.ready) return;
     section.dataset.ready = 1;
-    const find = (s) => section.querySelector(s);
+    const find = s => section.querySelector(s);
     const details = find('details');
     const body = find('.references-body');
     const h2 = find('h2');
@@ -26,7 +26,7 @@
     let data, ready, slots = [], loaded = [], inc = new Set(), exc = new Set(), dialog, end;
     const active = () => inc.size + exc.size > 0;
     // A block stays when its path names every include and no exclude.
-    const kept = () => data.blocks.flatMap(([, path], i) => ([...inc].every((p) => path.includes(p)) && ![...exc].some((p) => path.includes(p)) ? [i] : []));
+    const kept = () => data.blocks.flatMap(([, path], i) => ([...inc].every(p => path.includes(p)) && ![...exc].some(p => path.includes(p)) ? [i] : []));
 
     const fill = (i, doc) => {
       slots[i].append(...doc.querySelector('.references-fragment').childNodes);
@@ -35,20 +35,20 @@
       update();
     };
     const fail = () => body.prepend('References could not be loaded.');
-    const file = (i) => loaded[i] ||= parse(new URL(data.files[i], src)).then((doc) => fill(i, doc)).catch(fail);
+    const file = i => loaded[i] ||= parse(new URL(data.files[i], src)).then(doc => fill(i, doc)).catch(fail);
 
     // The first file carries the section's data; a section without one has no references. A
     // file that cannot be loaded or read leaves the section saying so.
     function json() {
-      return ready ||= (src ? parse(src) : Promise.resolve()).then((doc) => {
+      return ready ||= (src ? parse(src) : Promise.resolve()).then(doc => {
         data = doc ? JSON.parse(doc.querySelector('.references-data').textContent) : { count: 0, files: [] };
         for (const i in data.files) body.append(slots[i] = el('div'));
         body.append(end = el('div'));
         if (button) {
-          [inc, exc] = data.filter.map((f) => new Set(f));
+          [inc, exc] = data.filter.map(f => new Set(f));
           try {
             const saved = JSON.parse(sessionStorage.getItem(key));
-            const ids = (routes) => new Set(routes.map((r) => data.pages.findIndex((p) => p[1] === r)).filter((i) => i >= 0));
+            const ids = routes => new Set(routes.map(r => data.pages.findIndex(p => p[1] === r)).filter(i => i >= 0));
             if (saved) [inc, exc] = [ids(saved.i), ids(saved.e)];
           } catch {}
         }
@@ -63,11 +63,11 @@
     // Without a filter, the next file loads when the reader nears the end of the last one.
     function more() {
       if (!data || !details.open) return;
-      if (active()) return new Set(kept().map((i) => data.blocks[i][0])).forEach(file);
+      if (active()) return new Set(kept().map(i => data.blocks[i][0])).forEach(file);
       const next = data.files.findIndex((_, i) => !loaded[i]);
       if (next < 0) return;
-      const o = new IntersectionObserver((es) => {
-        if (es.some((e) => e.isIntersecting)) { o.disconnect(); file(next).then(more); }
+      const o = new IntersectionObserver(es => {
+        if (es.some(e => e.isIntersecting)) { o.disconnect(); file(next).then(more); }
       }, { rootMargin: '600px' });
       o.observe(end);
     }
@@ -77,7 +77,7 @@
       if (!button) return h2.textContent = noun(data.count, 'Unlinked');
       const keep = new Set(kept());
       const shown = new Set();
-      const all = (s) => body.querySelectorAll(s);
+      const all = s => body.querySelectorAll(s);
       const blocks = all('[data-ref-block]');
       for (const b of blocks) if (keep.has(+b.dataset.refBlock)) for (let n = b; n !== body; n = n.parentElement) if (n.dataset.refBlock) shown.add(n);
       for (const b of blocks) b.hidden = active() && !shown.has(b);
@@ -102,18 +102,18 @@
       // As in Logseq: a block's path once, each descendant's pages with repeats, and nothing for a nested block.
       for (const i of kept()) for (const p of data.blocks[i][2] ? data.blocks[i][1].concat(data.blocks[i][2]) : []) counts.set(p, (counts.get(p) || 0) + 1);
       const q = dialog.querySelector('input').value.trim().toLowerCase();
-      const name = (p) => data.pages[p][0].toLowerCase();
+      const name = p => data.pages[p][0].toLowerCase();
       const [i, e, o] = dialog.querySelectorAll('div');
       for (const [row, set] of [[i, inc], [e, exc]]) {
         row.hidden = !set.size;
-        row.replaceChildren(row.firstChild, ...[...set].map((p) => chip(p)));
+        row.replaceChildren(row.firstChild, ...[...set].map(p => chip(p)));
       }
       o.replaceChildren(...[...counts].filter(([p]) => !inc.has(p) && !exc.has(p) && fuzzy(name(p), q)).sort((a, b) => b[1] - a[1] || name(a[0]).localeCompare(name(b[0]))).map(([p, n]) => chip(p, n)));
     }
 
     function toggle(i, exclude) {
       if (!inc.delete(i) && !exc.delete(i)) (exclude ? exc : inc).add(i);
-      const routes = (set) => [...set].map((p) => data.pages[p][1]);
+      const routes = set => [...set].map(p => data.pages[p][1]);
       try { sessionStorage.setItem(key, JSON.stringify({ i: routes(inc), e: routes(exc) })); } catch {}
       update();
       more();
@@ -129,12 +129,12 @@
           section.insertAdjacentHTML('beforeend', '<dialog class="ls-filters" aria-label="Filter"><h3>Filter</h3><p>Click to include and shift-click to exclude. Click again to remove.</p><div><b>Includes: </b></div><div><b>Excludes: </b></div><input type="search" placeholder="Search in linked pages" aria-label="Search in linked pages"><div></div></dialog>');
           dialog = section.lastChild;
           dialog.oninput = chips;
-          dialog.onclick = (e) => {
+          dialog.onclick = e => {
             const b = e.target.closest('.chip');
             if (e.target === dialog) dialog.close();
             else if (b) toggle(+b.dataset.p, e.shiftKey);
           };
-          dialog.onkeydown = (e) => {
+          dialog.onkeydown = e => {
             const b = e.key === 'Enter' && e.target.closest('.chip');
             if (b) { e.preventDefault(); toggle(+b.dataset.p, e.shiftKey); }
           };
@@ -161,9 +161,9 @@
     const end = el('div');
     let next = section.dataset.hierarchySrc;
     list.after(end);
-    const o = new IntersectionObserver((es) => {
-      if (!next || !es.some((e) => e.isIntersecting)) return;
-      parse(new URL(next, document.baseURI)).then((doc) => {
+    const o = new IntersectionObserver(es => {
+      if (!next || !es.some(e => e.isIntersecting)) return;
+      parse(new URL(next, document.baseURI)).then(doc => {
         list.append(...doc.querySelectorAll('li'));
         next = doc.querySelector('[rel=next]')?.getAttribute('href');
         o.unobserve(end);
