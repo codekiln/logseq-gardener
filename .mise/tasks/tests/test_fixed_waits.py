@@ -29,6 +29,18 @@ class ReportsASleepBeforeACheck(unittest.TestCase):
     def test_shell_at_the_end_of_a_line(self):
         self.assertEqual(found('t.sh', 'send x; sleep 0.5\n[ "$(state)" = 1 ] || fail "x"\n'), [1])
 
+    def test_shell_with_a_check_that_fails_after_it(self):
+        self.assertEqual(found('t.sh', 'send z c; sleep 1\nexpr_true x || fail "zc"\n'), [1])
+
+    def test_rust_sleep_imported_by_name(self):
+        self.assertEqual(found('t.rs', 'fn t() {\n    sleep(Duration::from_millis(5));\n    assert!(ok());\n}\n'), [2])
+
+    def test_rust_async_sleep(self):
+        self.assertEqual(found('t.rs', 'async fn t() {\n    tokio::time::sleep(D).await;\n    assert!(ok());\n}\n'), [2])
+
+    def test_python_if_that_raises(self):
+        self.assertEqual(found('t.py', 'time.sleep(1)\nif x:\n    raise AssertionError(x)\n'), [1])
+
     def test_a_shebang_names_the_language(self):
         self.assertEqual(found('task', '#!/usr/bin/env bash\nsleep 1\ngrep -q x f || fail "x"\n'), [2])
 

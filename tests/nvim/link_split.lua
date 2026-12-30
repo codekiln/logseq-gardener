@@ -139,7 +139,7 @@ local function check()
   vim.api.nvim_input_mouse("left", "press", "S", 0, pos.row - 1, pos.col - 1)
   pause(50)
   vim.api.nvim_input_mouse("left", "release", "S", 0, pos.row - 1, pos.col - 1)
-  -- fixed-wait: checks that no window opens, and no event says none will.
+  -- fixed-wait: checks that no window opens, which no event can signal.
   pause(200)
   if #vim.api.nvim_tabpage_list_wins(0) ~= 1 or vim.api.nvim_win_get_cursor(0)[1] ~= lnum then
     fail("a Shift-click on plain text opened a window or left the cursor elsewhere")

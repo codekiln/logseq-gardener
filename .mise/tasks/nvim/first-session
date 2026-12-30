@@ -489,15 +489,15 @@ for question in "- How do you open another page in the same namespace as the one
 done
 send z o
 holds() { [ "$(expr 'foldclosed(".")')" = -1 ]; }; eventually holds || fail "zo left the answer folded"
-next_line_matches '!(*([[:space:]])collapsed::*)' || fail "zo left collapsed:: true under the question"
-send z c; sleep 1
-next_line_matches '*([[:space:]])collapsed:: true' || fail "zc wrote no collapsed:: true under the question"
-send z M; sleep 1
+holds() { next_line_matches '!(*([[:space:]])collapsed::*)'; }; eventually holds || fail "zo left collapsed:: true under the question"
+send z c
+holds() { next_line_matches '*([[:space:]])collapsed:: true'; }; eventually holds || fail "zc wrote no collapsed:: true under the question"
+send z M
 # zM folds every block into the page's title line, folds the properties into the tags:: line, and writes collapsed:: under the title.
-expr_true "foldclosed(4) == 4 && foldclosedend(4) == line('\$')" || fail "zM didn't fold the page into its title line"
+holds() { expr_true "foldclosed(4) == 4 && foldclosedend(4) == line('\$')"; }; eventually holds || fail "zM didn't fold the page into its title line"
 [ "$(expr 'getline(4)')" = '- # Tutorial: Find a Page, a Keymap and a Fold' ] || fail "the line zM leaves isn't the lesson's title"
 [ "$(expr 'foldclosed(1) == 1 && foldclosedend(1) == 2')" = 1 ] || fail "zM didn't fold the page's properties into the tags:: line"
-expr_true "getline(5) =~# '^\\s*collapsed:: true\$'" || fail "zM wrote no collapsed:: true under the title line"
+holds() { expr_true "getline(5) =~# '^\\s*collapsed:: true\$'"; }; eventually holds || fail "zM wrote no collapsed:: true under the title line"
 send z R
 holds() { [ "$(expr 'foldclosed(".")')" = -1 ]; }; eventually holds || fail "zR left the cursor's block folded"
 type_text ':edit!'; send Enter

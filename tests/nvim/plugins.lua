@@ -76,7 +76,7 @@ vim.cmd("silent write")
 wait_top_line("Notes · Budding", "after saving maturity:: budding again")
 
 edit("journals/2026_01_09.md", "maturity:: seedling\n\n- A day.")
--- fixed-wait: checks that a journal shows no top line, and no event says none will show.
+-- fixed-wait: checks that a journal shows no top line, which no event can signal.
 vim.wait(1000)
 if vim.wo.winbar ~= "" then
   fail(("a journal shows the top line %q"):format(top_line()))

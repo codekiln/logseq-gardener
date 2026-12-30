@@ -69,7 +69,7 @@ if vim.fn.foldclosed(3) ~= 3 then
   fail("the fold at - Apple cake opened after zc wrote collapsed:: true")
 end
 -- After the server's next folding answer it is still closed.
--- fixed-wait: checks that the fold stays closed, and no event says the answer has come.
+-- fixed-wait: checks that the fold stays closed after the server answers, which no event can signal.
 vim.wait(1000)
 if vim.fn.foldclosed(3) ~= 3 then
   fail("the fold at - Apple cake opened after the server's folding answer")

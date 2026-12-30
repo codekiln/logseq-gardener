@@ -207,7 +207,7 @@ def main():
                 page.locator('[data-add="graph"]').click()
                 status = page.locator('.lsg-page-graph-canvas .lsg-graph-status')
                 page.wait_for_function("() => [...performance.getEntriesByType('resource')].some(e => e.name.includes('/_graph/p/'))")
-                # fixed-wait: checks that the graph shows no failure, and no event says it drew.
+                # fixed-wait: checks that the graph shows no failure, which no event can signal.
                 page.wait_for_timeout(500)
                 assert status.inner_text() == '', status.inner_text()
                 # The same on the page that kept its digest file, in a fresh context so the
@@ -223,7 +223,7 @@ def main():
                 page.locator('[data-add="graph"]').click()
                 status = page.locator('.lsg-page-graph-canvas .lsg-graph-status')
                 page.wait_for_function(f"() => [...performance.getEntriesByType('resource')].some(e => e.name.endsWith('/_graph/p/{spaced[2:18]}.json'))")
-                # fixed-wait: checks that the graph shows no failure, and no event says it drew.
+                # fixed-wait: checks that the graph shows no failure, which no event can signal.
                 page.wait_for_timeout(500)
                 assert status.inner_text() == '', status.inner_text()
                 results['page_graph'] = True

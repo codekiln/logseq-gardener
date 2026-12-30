@@ -6,7 +6,7 @@ limit. A sleep that ends a polling loop is a wait for a condition, so it passes.
 
 A fixed wait that is truly needed carries a comment that starts with `fixed-wait:` and says
 why, on the sleep's line or in the comment lines just above it. A check that nothing happens,
-such as no second render, has no event to wait for, so it is the usual reason.
+such as no second render, is the usual reason: there is no event to wait for.
 """
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ from pathlib import Path
 MARK = 'fixed-wait:'
 
 SLEEPS = {
-    'rust': [r'thread::sleep\('],
+    'rust': [r'thread::sleep\(', r'time::sleep\(', r'(^|[^\w:])sleep\(\s*(std::time::)?Duration'],
     'lua': [
         r'\bvim\.wait\(\s*[\w.]+\s*\)',
         r'\bvim\.wait\(\s*[\w.]+\s*,\s*function\s*\(\)\s*return\s+false\s+end\s*\)',
@@ -41,9 +41,9 @@ SLEEPS = {
 CHECKS = {
     'rust': [r'^(assert\w*!|panic!|debug_assert\w*!)'],
     'lua': [r'^(assert|expect\w*|eq|same|check\w*)\s*\(', r'^if\b'],
-    'python': [r'^assert\b', r'^expect\(', r'^self\.assert\w*\('],
+    'python': [r'^assert\b', r'^expect\(', r'^self\.assert\w*\(', r'^if\b'],
     'js': [r'^(assert(\.\w+)*|expect|t\.\w+)\s*\(', r'^if\b'],
-    'shell': [r'^\[\[?\s', r'^test\s', r'^fail\b', r'^if\b', r'^grep\s+-\w*q', r'^(cmp|diff)\s'],
+    'shell': [r'^\[\[?\s', r'^test\s', r'^fail\b', r'^if\b', r'^grep\s+-\w*q', r'^(cmp|diff)\s', r'\|\|\s*fail\b'],
 }
 
 # Statements that only gather what the check reads, so the sleep still comes before the check.
@@ -126,8 +126,8 @@ def check_after(lines: list[str], at: int, lang: str) -> str | None:
             # A line that continues the statement above it.
             continue
         if any(re.search(pattern, stripped) for pattern in CHECKS[lang]):
-            if stripped.startswith('if') and lang in ('lua', 'js', 'shell'):
-                return line if re.search(r'\b(fail|error|assert|throw|exit)\b', ''.join(lines[number:number + 3])) else None
+            if stripped.startswith('if') and lang in ('lua', 'js', 'shell', 'python'):
+                return line if re.search(r'\b(fail|error|assert|throw|exit|raise)\b', ''.join(lines[number:number + 3])) else None
             return line
         if re.search(GATHER[lang], stripped) and seen < 3:
             seen += 1

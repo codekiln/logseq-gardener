@@ -714,7 +714,7 @@ fn a_path_on_standard_input_renders_the_page() {
     assert!(page.contains("Saved in an editor."), "{page}");
 
     // Where the watcher reports the same save too, the page renders once.
-    // fixed-wait: checks that no second render comes, and no event says none will.
+    // fixed-wait: checks that no second render comes, which no event can signal.
     std::thread::sleep(Duration::from_millis(1500));
     let renders = fixture
         .stderr
@@ -729,7 +729,7 @@ fn a_path_on_standard_input_renders_the_page() {
     let outside = fixture.garden().join("scripts/run.sh");
     fixture.write("scripts/run.sh", "echo\n");
     writeln!(fixture.stdin.as_mut().unwrap(), "{}", outside.display()).unwrap();
-    // fixed-wait: checks that nothing renders, and no event says nothing will.
+    // fixed-wait: checks that nothing renders, which no event can signal.
     std::thread::sleep(Duration::from_millis(500));
     let lines = fixture.stderr.lock().unwrap().clone();
     assert!(

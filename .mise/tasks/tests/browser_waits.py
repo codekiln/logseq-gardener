@@ -1,6 +1,6 @@
 """Waits for the browser tests: wait for what a check needs, never for a fixed time.
 
-`mise run tests:fixed-waits` explains why.
+`.mise/tasks/tests/fixed_waits.py` explains why.
 """
 
 import time

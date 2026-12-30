@@ -173,7 +173,7 @@ def check_podcast_episode(browser, site, prefix, screenshots, results):
     page.on('request', lambda request: requests.append(request.url))
     page.goto(prefix + plain, wait_until='load')
     page.wait_for_function("performance.getEntriesByType('resource').some((r) => r.name.includes('lsg-host-'))")
-    # fixed-wait: checks that the page requests no plugin file, and no event says it won't.
+    # fixed-wait: checks that the page requests no plugin file, which no event can signal.
     page.wait_for_timeout(300)
     assert not [u for u in requests if '/plugins/podcast-episode/' in u], requests
     context.close()
@@ -302,7 +302,7 @@ def check_podcast_episode(browser, site, prefix, screenshots, results):
     page.route('**/' + module, lambda request: request.abort())
     page.goto(prefix + one, wait_until='load')
     page.wait_for_function("performance.getEntriesByType('resource').some((r) => r.name.includes('lsg-host-'))")
-    # fixed-wait: checks that no player appears, and no event says none will.
+    # fixed-wait: checks that no player appears, which no event can signal.
     page.wait_for_timeout(500)
     assert page.locator('.lsg-episode-player').count() == 0
     assert page.locator('main audio').count() == 1
@@ -445,7 +445,7 @@ def check_sequence_header(browser, site, prefix, screenshots, results):
     page.on('request', lambda request: requests.append(request.url))
     page.goto(prefix + plain, wait_until='load')
     page.wait_for_function(loaded)
-    # fixed-wait: checks that the page requests no plugin file, and no event says it won't.
+    # fixed-wait: checks that the page requests no plugin file, which no event can signal.
     page.wait_for_timeout(300)
     assert not [u for u in requests if '/plugins/sequence-header/' in u], requests
     assert header_links(page) == []
@@ -585,7 +585,7 @@ def check_page_maturity(browser, site, prefix, screenshots, results):
     page.on('request', lambda request: requests.append(request.url))
     page.goto(prefix + plain, wait_until='load')
     page.wait_for_function(loaded)
-    # fixed-wait: checks that the page requests no plugin file, and no event says it won't.
+    # fixed-wait: checks that the page requests no plugin file, which no event can signal.
     page.wait_for_timeout(300)
     assert not [u for u in requests if '/plugins/page-maturity/' in u], requests
     assert maturity_label(page) is None
@@ -696,7 +696,7 @@ def check_ableton_set(browser, site, prefix, screenshots, results):
         page.on('request', lambda request: requests.append(request.url))
         page.goto(prefix + target, wait_until='load')
         page.wait_for_function(loaded)
-        # fixed-wait: checks that the page requests no plugin file, and no event says it won't.
+        # fixed-wait: checks that the page requests no plugin file, which no event can signal.
         page.wait_for_timeout(300)
         assert not [u for u in requests if '/plugins/ableton-set/' in u], requests
         assert track_view(page) is None
@@ -1117,7 +1117,7 @@ def main():
                 requests = []
                 page.on('request', lambda request: requests.append(request.url))
                 page.goto(f'{base}/{plain.name}/{one}', wait_until='load')
-                # fixed-wait: checks that the page requests no plugin file, and no event says it won't.
+                # fixed-wait: checks that the page requests no plugin file, which no event can signal.
                 page.wait_for_timeout(300)
                 assert not [u for u in requests if 'lsg-host' in u or '/plugins/' in u or 'lsg-site.json' in u], requests
                 assert page.locator('[data-lsg-page]').count() == 0
@@ -1137,7 +1137,7 @@ def main():
                 # Setup failure and a mismatched export: diagnostics, no leftover region, the page works.
                 page.wait_for_function("window.__probe && window.__probe.length === 1")
                 page.wait_for_function("document.querySelector('[data-lsg-plugin=\"fixture-recorder\"] audio')")
-                # fixed-wait: checks that the broken plugin leaves no region, and no event says it won't.
+                # fixed-wait: checks that the broken plugin leaves no region, which no event can signal.
                 page.wait_for_timeout(200)
                 assert page.locator('[data-lsg-plugin="broken"]').count() == 0
                 assert any('lsg plugin broken' in w for w in warnings), warnings

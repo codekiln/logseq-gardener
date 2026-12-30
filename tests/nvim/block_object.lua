@@ -32,8 +32,8 @@ local function expect(want, what)
   end
 end
 
--- Run what is already scheduled, such as the change after `diO`: Neovim runs scheduled
--- callbacks in order, so the marker scheduled last runs after them.
+-- Run what is already scheduled, such as the change `diO` schedules once as it deletes:
+-- Neovim runs scheduled callbacks in order, so the marker scheduled last runs after them.
 local function settle()
   local done = false
   vim.schedule(function()

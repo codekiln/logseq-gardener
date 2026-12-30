@@ -187,7 +187,7 @@ def grouped_dialog(browser, base, site):
     page.keyboard.press('Escape')
     page.keyboard.press('Control+k')
     expect(dialog).to_be_visible()
-    # fixed-wait: checks that the dialog stays open, and no event says it won't close.
+    # fixed-wait: checks that the dialog stays open, which no event can signal.
     page.wait_for_timeout(100)
     expect(dialog).to_be_visible()
     expect(field).to_be_focused()
