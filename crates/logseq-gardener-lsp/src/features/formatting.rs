@@ -37,7 +37,7 @@ fn edits(server: &Server, uri: &str, keep: impl Fn(&Change) -> bool) -> Vec<Text
         return Vec::new();
     };
     let lines = LineIndex::new(text);
-    let at = |offset| server.encoding.position(text, &lines, offset);
+    let at = |offset| server.session.encoding.position(text, &lines, offset);
     changes(text)
         .into_iter()
         .filter(|change| keep(change))

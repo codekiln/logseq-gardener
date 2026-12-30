@@ -54,7 +54,7 @@ use logseq_gardener_sdk::index::{
 use logseq_gardener_sdk::journals::{JournalDate, JournalRange, parse_journal_reference};
 use logseq_gardener_sdk::pasted_assets::{pasted_file_name, pasted_link};
 use logseq_gardener_sdk::url_safe_names::{unsafe_parts, url_safe_name};
-use lsp_types::request::{ApplyWorkspaceEdit, ShowDocument};
+use lsp_types::request::ShowDocument;
 use lsp_types::{
     ApplyWorkspaceEditParams, Command, CreateFile, CreateFileOptions, DocumentChangeOperation,
     DocumentChanges, ExecuteCommandOptions, ExecuteCommandParams, Location, MessageType, OneOf,
@@ -242,10 +242,10 @@ fn links(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>> {
             "{LINKS} takes the URI of a document as its argument"
         )));
     };
-    let Some(path) = server.paths.relative_uri(uri) else {
+    let Some(path) = server.session.paths.relative_uri(uri) else {
         return Ok(Some(json!([])));
     };
-    let Some(document) = server.index.document(&path) else {
+    let Some(document) = server.shared.index.document(&path) else {
         return Ok(Some(json!([])));
     };
     let source = document.source();
@@ -270,7 +270,7 @@ fn links(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>> {
     }
     let ranges: Vec<Range> = outer
         .into_iter()
-        .map(|range| server.encoding.range(document, range))
+        .map(|range| server.session.encoding.range(document, range))
         .collect();
     Ok(Some(json!(ranges)))
 }
@@ -322,14 +322,17 @@ fn page_graph(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value
             ))
         })?;
     let Some(path) = server
+        .session
         .paths
         .relative_uri(argument.text_document.uri.as_str())
     else {
         return Ok(Some(Value::Null));
     };
-    let Some(graph) = server
-        .index
-        .page_graph(&mut server.queries, &path, argument.journals)
+    let Some(graph) =
+        server
+            .shared
+            .index
+            .page_graph(&mut server.shared.queries, &path, argument.journals)
     else {
         return Ok(Some(Value::Null));
     };
@@ -339,7 +342,7 @@ fn page_graph(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value
         .map(|page| {
             json!({
                 "name": page.name,
-                "uri": server.paths.uri(&page.path),
+                "uri": server.session.paths.uri(&page.path),
                 "exists": page.exists,
                 "to": page.to,
                 "from": page.from,
@@ -371,19 +374,19 @@ fn favorite_argument(command: &str, arguments: Vec<Value>) -> Answer<FavoriteArg
 fn config_text(server: &Server) -> Answer<(String, Option<(String, i32)>)> {
     let path = Path::new(CONFIG_PATH);
     if let Some((uri, version)) = open_buffer(server, path)
-        && let Some(text) = server.buffers.get(&uri)
+        && let Some(text) = server.session.buffers.get(&uri)
     {
         return Ok((text.clone(), Some((uri, version))));
     }
-    fs::read_to_string(server.paths.root().join(path))
+    fs::read_to_string(server.session.paths.root().join(path))
         .map(|text| (text, None))
         .map_err(|error| failed(format!("cannot read {CONFIG_PATH}: {error}")))
 }
 
 /// The title of the page at a document's URI, or `None` for a document outside the garden.
 fn document_title(server: &Server, document: Option<&TextDocumentIdentifier>) -> Option<String> {
-    let path = server.paths.relative_uri(document?.uri.as_str())?;
-    server.index.document(&path)?.title.clone()
+    let path = server.session.paths.relative_uri(document?.uri.as_str())?;
+    server.shared.index.document(&path)?.title.clone()
 }
 
 /// Whether `:favorites` in `config` holds `name`, without regard to letter case, as Logseq's
@@ -400,13 +403,14 @@ fn favorites(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>
     let argument = favorite_argument(FAVORITES, arguments)?;
     let (config, _) = config_text(server)?;
     let pages: Vec<Value> = server
+        .shared
         .index
         .favorites(&config)
         .into_iter()
         .map(|page| {
             json!({
                 "name": page.name,
-                "uri": server.paths.uri(&page.path),
+                "uri": server.session.paths.uri(&page.path),
                 "exists": page.exists,
             })
         })
@@ -437,9 +441,11 @@ fn toggle_favorite(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<
         .map(|replacement| TextEdit {
             range: Range::new(
                 server
+                    .session
                     .encoding
                     .position(&config, &lines, replacement.range.start),
                 server
+                    .session
                     .encoding
                     .position(&config, &lines, replacement.range.end),
             ),
@@ -448,7 +454,7 @@ fn toggle_favorite(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<
         .collect();
     let (uri, version) = match open {
         Some((uri, version)) => (uri, Some(version)),
-        None => (server.paths.uri(Path::new(CONFIG_PATH)), None),
+        None => (server.session.paths.uri(Path::new(CONFIG_PATH)), None),
     };
     send_edits(server, &uri, version, edits, "")?;
     Ok(Some(json!({
@@ -467,10 +473,10 @@ fn namespace_pages(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<
             "{NAMESPACE_PAGES} takes the URI of a page as its argument"
         )));
     };
-    let Some(path) = server.paths.relative_uri(uri) else {
+    let Some(path) = server.session.paths.relative_uri(uri) else {
         return Ok(Some(json!([])));
     };
-    let Some(lens) = server.index.namespace_lens(&path) else {
+    let Some(lens) = server.shared.index.namespace_lens(&path) else {
         return Ok(Some(json!([])));
     };
     let start = Range::new(Position::new(0, 0), Position::new(0, 0));
@@ -480,7 +486,7 @@ fn namespace_pages(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<
         .map(|page| {
             json!({
                 "name": page.name,
-                "uri": server.paths.uri(&page.path),
+                "uri": server.session.paths.uri(&page.path),
                 "range": start,
                 "exists": page.exists,
             })
@@ -516,9 +522,10 @@ fn namespace(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>
     let name = match (argument.name, argument.text_document) {
         (Some(name), _) => Some(name),
         (None, Some(document)) => server
+            .session
             .paths
             .relative_uri(document.uri.as_str())
-            .and_then(|path| server.index.document(&path))
+            .and_then(|path| server.shared.index.document(&path))
             .filter(|document| document.journal.is_none())
             .and_then(|document| document.title.clone()),
         (None, None) => {
@@ -527,13 +534,13 @@ fn namespace(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>
             )));
         }
     };
-    let Some(place) = name.and_then(|name| server.index.namespace_place(&name)) else {
+    let Some(place) = name.and_then(|name| server.shared.index.namespace_place(&name)) else {
         return Ok(Some(Value::Null));
     };
     let page = |page: &PlacedPage| {
         json!({
             "name": page.name,
-            "uri": server.paths.uri(&page.path),
+            "uri": server.session.paths.uri(&page.path),
             "exists": page.exists,
         })
     };
@@ -548,7 +555,7 @@ fn namespace(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>
         .collect();
     Ok(Some(json!({
         "name": place.page.name,
-        "uri": server.paths.uri(&place.page.path),
+        "uri": server.session.paths.uri(&place.page.path),
         "exists": place.page.exists,
         "parent": place.parent.as_ref().map(page),
         "children": children,
@@ -576,14 +583,16 @@ fn search_blocks(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Va
         .ok_or_else(|| invalid(format!("{SEARCH_BLOCKS} takes one argument with a query")))?;
     let current = argument
         .text_document
-        .and_then(|document| server.paths.relative_uri(document.uri.as_str()));
-    let found = server
-        .index
-        .search_blocks(&argument.query, BLOCK_SEARCH_LIMIT, current.as_deref());
+        .and_then(|document| server.session.paths.relative_uri(document.uri.as_str()));
+    let found =
+        server
+            .shared
+            .index
+            .search_blocks(&argument.query, BLOCK_SEARCH_LIMIT, current.as_deref());
     let blocks: Vec<Value> = found
         .into_iter()
         .filter_map(|block| {
-            let source = server.index.document(&block.path)?.source();
+            let source = server.shared.index.document(&block.path)?.source();
             let end = source[block.start..]
                 .find('\n')
                 .map_or(source.len(), |at| block.start + at);
@@ -633,7 +642,7 @@ fn namespace_files(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<
         })?;
     let path = match (&argument.name, &argument.text_document) {
         (Some(_), _) => None,
-        (None, Some(document)) => match server.paths.relative_uri(document.uri.as_str()) {
+        (None, Some(document)) => match server.session.paths.relative_uri(document.uri.as_str()) {
             Some(path) => Some(path),
             None => return Ok(Some(Value::Null)),
         },
@@ -644,13 +653,13 @@ fn namespace_files(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<
         (None, Some(path)) => NamespaceStart::Document(path),
         (None, None) => return Ok(Some(Value::Null)),
     };
-    let Some(found) = server.index.namespace_files(start, argument.up) else {
+    let Some(found) = server.shared.index.namespace_files(start, argument.up) else {
         return Ok(Some(Value::Null));
     };
     let files: Vec<String> = found
         .paths
         .iter()
-        .map(|path| server.paths.uri(path).to_string())
+        .map(|path| server.session.paths.uri(path).to_string())
         .collect();
     Ok(Some(json!({ "name": found.name, "files": files })))
 }
@@ -686,9 +695,10 @@ fn journal_files(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Va
         },
         (None, Some(document)) => {
             let Some(date) = server
+                .session
                 .paths
                 .relative_uri(document.uri.as_str())
-                .and_then(|path| server.index.document(&path))
+                .and_then(|path| server.shared.index.document(&path))
                 .and_then(|document| document.journal)
             else {
                 return Ok(Some(Value::Null));
@@ -708,10 +718,11 @@ fn journal_files(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Va
         (None, None) => return Ok(Some(Value::Null)),
     };
     let files: Vec<String> = server
+        .shared
         .index
         .journal_files(range)
         .iter()
-        .map(|path| server.paths.uri(path).to_string())
+        .map(|path| server.session.paths.uri(path).to_string())
         .collect();
     Ok(Some(json!({ "name": name, "files": files })))
 }
@@ -723,11 +734,12 @@ fn journal_files(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Va
 /// nothing.
 fn page_titles(server: &Server) -> Value {
     let titles: serde_json::Map<String, Value> = server
+        .shared
         .index
         .documents()
         .filter_map(|document| {
             let title = document.title.as_ref()?;
-            let uri = server.paths.uri(&document.document.relative_path);
+            let uri = server.session.paths.uri(&document.document.relative_path);
             Some((uri, json!(title)))
         })
         .collect();
@@ -743,10 +755,11 @@ fn unlinked_references(server: &mut Server, arguments: Vec<Value>) -> Answer<Opt
             "{UNLINKED_REFERENCES} takes the URI of a page as its argument"
         )));
     };
-    let Some(path) = server.paths.relative_uri(uri) else {
+    let Some(path) = server.session.paths.relative_uri(uri) else {
         return Ok(Some(json!([])));
     };
     let locations: Vec<Location> = server
+        .shared
         .index
         .unlinked_references(&path)
         .into_iter()
@@ -765,6 +778,7 @@ fn block_references(server: &mut Server, arguments: Vec<Value>) -> Answer<Option
     };
     let subject = Subject::Block(id.trim().to_ascii_lowercase());
     let locations: Vec<Location> = server
+        .shared
         .index
         .references(&subject, false)
         .into_iter()
@@ -815,6 +829,7 @@ fn scheduled_deadlines(server: &mut Server, arguments: Vec<Value>) -> Answer<Opt
     let today = day_argument(SCHEDULED_DEADLINES, &arguments)?;
     let server = &*server;
     let items: Vec<Value> = server
+        .shared
         .index
         .scheduled_and_deadlines(today)
         .into_iter()
@@ -843,7 +858,10 @@ fn scheduled_deadlines(server: &mut Server, arguments: Vec<Value>) -> Answer<Opt
 /// item with only a `text`, and so does a query `lsg` can't run, whose text says why.
 fn now_and_next(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>> {
     let today = day_argument(NOW_AND_NEXT, &arguments)?;
-    let found = server.index.journal_queries(&mut server.queries, today);
+    let found = server
+        .shared
+        .index
+        .journal_queries(&mut server.shared.queries, today);
     let server = &*server;
     let mut items = Vec::new();
     for query in found {
@@ -909,7 +927,7 @@ fn recent_journals(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<
     let server = &*server;
     let day_format = logseq_gardener_sdk::journals::DateFormat::parse("yyyy-MM-dd")
         .expect("a supported pattern");
-    let found = server.index.recent_journals(today, skip, take);
+    let found = server.shared.index.recent_journals(today, skip, take);
     let journals: Vec<Value> = found
         .journals
         .iter()
@@ -918,7 +936,7 @@ fn recent_journals(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<
                 .blocks
                 .iter()
                 .filter_map(|block| {
-                    let document = server.index.document(&block.path)?;
+                    let document = server.shared.index.document(&block.path)?;
                     let place = location(server, &block.path, block.reference.range)?;
                     let breadcrumb: Vec<Value> = block
                         .breadcrumb
@@ -952,7 +970,7 @@ fn recent_journals(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<
             json!({
                 "date": day_format.format(journal.date),
                 "title": journal.title,
-                "uri": server.paths.uri(&journal.path),
+                "uri": server.session.paths.uri(&journal.path),
                 "exists": journal.document.is_some(),
                 "text": journal.document.map_or("", |document| document.source()),
                 "references": references,
@@ -966,13 +984,14 @@ fn recent_journals(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<
 /// not announce `window.showDocument.support` gets no request.
 pub(crate) fn show_document(server: &mut Server, path: &Path) -> Answer<()> {
     let shows = server
+        .session
         .client
         .window
         .as_ref()
         .and_then(|window| window.show_document.as_ref())
         .is_some_and(|show| show.support);
     if shows {
-        let uri = server.paths.uri(path);
+        let uri = server.session.paths.uri(path);
         let uri: Uri = uri
             .parse()
             .map_err(|_| failed(format!("{uri} is not a URI")))?;
@@ -1012,14 +1031,14 @@ fn open_journal(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Val
             let from = arguments
                 .get(1)
                 .and_then(Value::as_str)
-                .and_then(|uri| server.paths.relative_uri(uri))
-                .and_then(|path| server.index.journal_date_of(&path))
+                .and_then(|uri| server.session.paths.relative_uri(uri))
+                .and_then(|path| server.shared.index.journal_date_of(&path))
                 .unwrap_or(today);
             JournalDate::from_unix_days(from.unix_days() + step)
         }
         Some(Value::String(day)) => RelativeDay::parse(day)
             .map(|day| day.date(today))
-            .or_else(|| parse_journal_reference(day, server.index.journal_formats()))
+            .or_else(|| parse_journal_reference(day, server.shared.index.journal_formats()))
             .ok_or_else(|| {
                 invalid(format!(
                     "{OPEN_JOURNAL} takes today, tomorrow, yesterday, next, previous or a date, \
@@ -1032,8 +1051,8 @@ fn open_journal(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Val
             )));
         }
     };
-    let journal = server.index.journal_destination(date);
-    let uri = server.paths.uri(&journal.path);
+    let journal = server.shared.index.journal_destination(date);
+    let uri = server.session.paths.uri(&journal.path);
     let template = if date >= today {
         write_journal_template(server, &journal.path, date)?
     } else {
@@ -1042,7 +1061,7 @@ fn open_journal(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Val
     show_document(server, &journal.path)?;
     Ok(Some(json!({
         "uri": uri,
-        "title": server.index.journal_title(date),
+        "title": server.shared.index.journal_title(date),
         "exists": journal.exists,
         "template": template,
     })))
@@ -1057,29 +1076,33 @@ fn write_journal_template(
     path: &Path,
     date: JournalDate,
 ) -> Answer<Option<String>> {
-    let Some(template) = server.index.journal_template(date, Some(clock::now())) else {
+    let Some(template) = server
+        .shared
+        .index
+        .journal_template(date, Some(clock::now()))
+    else {
         return Ok(None);
     };
     let open = open_buffer(server, path);
     let text = match &open {
-        Some((open_uri, _)) => server.buffers.get(open_uri).cloned(),
-        None => fs::read_to_string(server.paths.root().join(path)).ok(),
+        Some((open_uri, _)) => server.session.buffers.get(open_uri).cloned(),
+        None => fs::read_to_string(server.session.paths.root().join(path)).ok(),
     };
     if text.as_deref().is_some_and(|text| !text.trim().is_empty()) {
         return Ok(None);
     }
     let uri = match &open {
         Some((open_uri, _)) => open_uri.clone(),
-        None => server.paths.uri(path),
+        None => server.session.paths.uri(path),
     };
     let uri: Uri = uri
         .parse()
         .map_err(|_| failed(format!("{uri} is not a URI")))?;
     let text = text.unwrap_or_default();
     let lines = LineIndex::new(&text);
-    let end = server.encoding.position(&text, &lines, text.len());
+    let end = server.session.encoding.position(&text, &lines, text.len());
     let mut operations = Vec::new();
-    if open.is_none() && !server.paths.root().join(path).exists() {
+    if open.is_none() && !server.session.paths.root().join(path).exists() {
         operations.push(DocumentChangeOperation::Op(ResourceOp::Create(
             CreateFile {
                 uri: uri.clone(),
@@ -1101,13 +1124,13 @@ fn write_journal_template(
             new_text: template.text,
         })],
     }));
-    server.request::<ApplyWorkspaceEdit>(ApplyWorkspaceEditParams {
+    server.apply_edit(ApplyWorkspaceEditParams {
         label: Some(format!("Write the template {}", template.name)),
         edit: WorkspaceEdit {
             document_changes: Some(DocumentChanges::Operations(operations)),
             ..WorkspaceEdit::default()
         },
-    });
+    })?;
     Ok(Some(template.name))
 }
 
@@ -1135,20 +1158,22 @@ fn open_page(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>
         }
     };
     let destination = server
+        .shared
         .index
         .destinations(&Target::Page(name.clone()))
         .into_iter()
         .next()
         .ok_or_else(|| invalid(format!("{OPEN_PAGE} cannot make a file name from {name}")))?;
     let title = server
+        .shared
         .index
         .document(&destination.path)
         .and_then(|document| document.title.clone())
         .unwrap_or_else(|| name.clone());
-    let uri = server.paths.uri(&destination.path);
+    let uri = server.session.paths.uri(&destination.path);
     if !destination.exists
         && !keep_name
-        && server.index.settings().url_safe_page_names
+        && server.shared.index.settings().url_safe_page_names
         && !unsafe_parts(&name).is_empty()
     {
         return Ok(Some(json!({
@@ -1177,24 +1202,26 @@ fn open_page(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>
 /// `journals` is `false` when `:feature/enable-journals? false` turns the Journals view off.
 /// Opens nothing; the client opens the files.
 fn home(server: &Server) -> Value {
-    let settings = server.index.settings();
+    let settings = server.shared.index.settings();
     let page = |name: &str| {
-        if !server.index.knows_page(name) {
+        if !server.shared.index.knows_page(name) {
             return None;
         }
         let destination = server
+            .shared
             .index
             .destinations(&Target::Page(name.to_owned()))
             .into_iter()
             .next()?;
         let title = server
+            .shared
             .index
             .document(&destination.path)
             .and_then(|document| document.title.clone())
             .unwrap_or_else(|| name.trim().to_owned());
         Some(json!({
             "name": title,
-            "uri": server.paths.uri(&destination.path),
+            "uri": server.session.paths.uri(&destination.path),
             "exists": destination.exists,
         }))
     };
@@ -1242,6 +1269,7 @@ fn asset_link(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value
     };
     let uri = argument.text_document.uri.as_str();
     let document = server
+        .session
         .paths
         .relative_uri(uri)
         .ok_or_else(|| failed(format!("{uri} is not a file of the garden")))?;
@@ -1249,7 +1277,7 @@ fn asset_link(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value
     let path = Path::new("assets").join(name);
     Ok(Some(json!({
         "path": path.to_string_lossy().replace('\\', "/"),
-        "uri": server.paths.uri(&path),
+        "uri": server.session.paths.uri(&path),
         "link": pasted_link(file_name, &document, &path),
     })))
 }
@@ -1286,6 +1314,7 @@ fn add_asset(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>
     };
     let uri = argument.text_document.uri.as_str();
     let document = server
+        .session
         .paths
         .relative_uri(uri)
         .ok_or_else(|| failed(format!("{uri} is not a file of the garden")))?;
@@ -1298,7 +1327,7 @@ fn add_asset(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>
         .ok_or_else(|| failed(format!("{} has no file name", source.display())))?;
     let path = copy_to_assets(
         &source,
-        server.paths.root(),
+        server.session.paths.root(),
         &file_name,
         clock::unix_millis(),
     )
@@ -1310,7 +1339,7 @@ fn add_asset(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>
     })?;
     Ok(Some(json!({
         "path": path.to_string_lossy().replace('\\', "/"),
-        "uri": server.paths.uri(&path),
+        "uri": server.session.paths.uri(&path),
         "link": pasted_link(&file_name, &document, &path),
     })))
 }
@@ -1385,9 +1414,18 @@ fn page_names(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value
         typed: argument.typed,
         needs_space: false,
     };
+    let open = server.open_paths();
     let names: Vec<String> = server
+        .shared
         .index
-        .completions_in(None, Some(clock::now()), None, &context, completion::LIMIT)
+        .completions_for(
+            &open,
+            None,
+            Some(clock::now()),
+            None,
+            &context,
+            completion::LIMIT,
+        )
         .candidates
         .into_iter()
         .map(|candidate| candidate.label)
@@ -1396,9 +1434,10 @@ fn page_names(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value
     if let Some(document) = argument.text_document {
         let uri = document.uri.as_str();
         let title = server
+            .session
             .paths
             .relative_uri(uri)
-            .and_then(|path| server.index.document(&path))
+            .and_then(|path| server.shared.index.document(&path))
             .and_then(|document| document.title.clone())
             .ok_or_else(|| failed(format!("{uri} is not a page of the garden")))?;
         answer["namespace"] = json!(namespace_of(&title));
@@ -1438,7 +1477,8 @@ fn block_reference(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<
         .and_then(|value| serde_json::from_value(value).ok())
         .ok_or_else(takes)?;
     let uri = argument.text_document.uri.as_str();
-    let (Some(path), Some(document)) = (server.paths.relative_uri(uri), server.document(uri))
+    let (Some(path), Some(document)) =
+        (server.session.paths.relative_uri(uri), server.document(uri))
     else {
         return Err(failed(format!("{uri} is not a page of the garden")));
     };
@@ -1450,8 +1490,8 @@ fn block_reference(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<
     let range = match (argument.range, argument.position) {
         (Some(range), _) => range,
         (None, Some(position)) => {
-            let offset = server.encoding.document_offset(document, position);
-            let found = match server.index.block_reference_at(&path, offset) {
+            let offset = server.session.encoding.document_offset(document, position);
+            let found = match server.shared.index.block_reference_at(&path, offset) {
                 Ok(found) => found,
                 Err(refusal) => return Err(refused(server, &refusal)),
             };
@@ -1459,7 +1499,7 @@ fn block_reference(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<
                 let text = document.source().to_owned();
                 let (uri, version) = match open_buffer(server, &path) {
                     Some((uri, version)) => (uri, Some(version)),
-                    None => (server.paths.uri(&path), None),
+                    None => (server.session.paths.uri(&path), None),
                 };
                 send_id_line(server, &uri, version, &text, write.insert_at, &write.text)?;
             }
@@ -1473,11 +1513,14 @@ fn block_reference(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<
         (None, None) => return Err(takes()),
     };
     let (start, end) = (
-        server.encoding.document_offset(document, range.start),
-        server.encoding.document_offset(document, range.end),
+        server
+            .session
+            .encoding
+            .document_offset(document, range.start),
+        server.session.encoding.document_offset(document, range.end),
     );
     let range = SourceRange::new(start.min(end), start.max(end));
-    let found = match server.index.block_references_in(&path, range) {
+    let found = match server.shared.index.block_references_in(&path, range) {
         Ok(found) => found,
         Err(refusal) => return Err(refused(server, &refusal)),
     };
@@ -1535,22 +1578,23 @@ fn cycle_task(server: &mut Server, arguments: Vec<Value>, command: &str) -> Answ
         .and_then(|value| serde_json::from_value(value).ok())
         .ok_or_else(takes)?;
     let uri = argument.text_document.uri.as_str();
-    let (Some(path), Some(document)) = (server.paths.relative_uri(uri), server.document(uri))
+    let (Some(path), Some(document)) =
+        (server.session.paths.relative_uri(uri), server.document(uri))
     else {
         return Err(failed(format!("{uri} is not a page of the garden")));
     };
-    let offset = |position| server.encoding.document_offset(document, position);
+    let offset = |position| server.session.encoding.document_offset(document, position);
     let now = clock::now();
     let planned = match (argument.range, argument.position) {
         (Some(range), _) => {
             let (start, end) = (offset(range.start), offset(range.end));
             let range = SourceRange::new(start.min(end), start.max(end));
             let planned = if checkbox {
-                server.index.toggle_tasks_done(&path, range, now)
+                server.shared.index.toggle_tasks_done(&path, range, now)
             } else if switch {
-                server.index.switch_tasks(&path, range, now)
+                server.shared.index.switch_tasks(&path, range, now)
             } else {
-                server.index.next_task_states(&path, range, now)
+                server.shared.index.next_task_states(&path, range, now)
             };
             planned.map(|planned| {
                 let title = if checkbox || switch {
@@ -1568,11 +1612,11 @@ fn cycle_task(server: &mut Server, arguments: Vec<Value>, command: &str) -> Answ
         (None, Some(position)) => {
             let offset = offset(position);
             if checkbox {
-                server.index.toggle_task_done(&path, offset, now)
+                server.shared.index.toggle_task_done(&path, offset, now)
             } else if switch {
-                server.index.switch_task(&path, offset, now)
+                server.shared.index.switch_task(&path, offset, now)
             } else {
-                server.index.next_task_state(&path, offset, now)
+                server.shared.index.next_task_state(&path, offset, now)
             }
             .map(|step| (step.title(), vec![step.clone()], step_answer(&step)))
         }
@@ -1599,14 +1643,14 @@ pub(crate) fn send_replacements(
     replacements: &[&Replacement],
     label: &str,
 ) -> Answer<()> {
-    let uri = server.paths.uri(path);
-    let Some(document) = server.index.document(path) else {
+    let uri = server.session.paths.uri(path);
+    let Some(document) = server.shared.index.document(path) else {
         return Err(failed(format!("{uri} is not a page of the garden")));
     };
     let edits = replacements
         .iter()
         .map(|replacement| TextEdit {
-            range: server.encoding.range(document, replacement.range),
+            range: server.session.encoding.range(document, replacement.range),
             new_text: replacement.text.clone(),
         })
         .collect();
@@ -1648,12 +1692,16 @@ fn resize_image(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Val
         _ => return Err(takes()),
     };
     let uri = argument.text_document.uri.as_str();
-    let (Some(path), Some(document)) = (server.paths.relative_uri(uri), server.document(uri))
+    let (Some(path), Some(document)) =
+        (server.session.paths.relative_uri(uri), server.document(uri))
     else {
         return Err(failed(format!("{uri} is not a page of the garden")));
     };
-    let offset = server.encoding.document_offset(document, argument.position);
-    let planned = match server.index.resize_image(&path, offset, size) {
+    let offset = server
+        .session
+        .encoding
+        .document_offset(document, argument.position);
+    let planned = match server.shared.index.resize_image(&path, offset, size) {
         Ok(planned) => planned,
         Err(refusal) => {
             let message = format!("lsg lsp resized no image: {refusal}.");
@@ -1696,16 +1744,18 @@ fn set_priority(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Val
         .ok_or_else(takes)?;
     let priority = Priority::from_letter(&argument.priority).ok_or_else(takes)?;
     let uri = argument.text_document.uri.as_str();
-    let (Some(path), Some(document)) = (server.paths.relative_uri(uri), server.document(uri))
+    let (Some(path), Some(document)) =
+        (server.session.paths.relative_uri(uri), server.document(uri))
     else {
         return Err(failed(format!("{uri} is not a page of the garden")));
     };
-    let offset = |position| server.encoding.document_offset(document, position);
+    let offset = |position| server.session.encoding.document_offset(document, position);
     let planned = match (argument.range, argument.position) {
         (Some(range), _) => {
             let (start, end) = (offset(range.start), offset(range.end));
             let range = SourceRange::new(start.min(end), start.max(end));
             server
+                .shared
                 .index
                 .set_priorities(&path, range, priority)
                 .map(|planned| {
@@ -1718,6 +1768,7 @@ fn set_priority(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Val
                 })
         }
         (None, Some(position)) => server
+            .shared
             .index
             .set_priority(&path, offset(position), priority)
             .map(|step| (step.title(), vec![step.clone()], priority_answer(&step))),
@@ -1767,25 +1818,31 @@ fn set_heading(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Valu
         word => Some(Heading::from_word(word).ok_or_else(takes)?),
     };
     let uri = argument.text_document.uri.as_str();
-    let (Some(path), Some(document)) = (server.paths.relative_uri(uri), server.document(uri))
+    let (Some(path), Some(document)) =
+        (server.session.paths.relative_uri(uri), server.document(uri))
     else {
         return Err(failed(format!("{uri} is not a page of the garden")));
     };
-    let offset = |position| server.encoding.document_offset(document, position);
+    let offset = |position| server.session.encoding.document_offset(document, position);
     let planned = match (argument.range, argument.position) {
         (Some(range), _) => {
             let (start, end) = (offset(range.start), offset(range.end));
             let range = SourceRange::new(start.min(end), start.max(end));
-            server.index.set_headings(&path, range, to).map(|planned| {
-                let title = planned.title();
-                let answer = json!({
-                    "steps": planned.steps.iter().map(heading_answer).collect::<Vec<_>>(),
-                    "title": title,
-                });
-                (title, planned.steps, answer)
-            })
+            server
+                .shared
+                .index
+                .set_headings(&path, range, to)
+                .map(|planned| {
+                    let title = planned.title();
+                    let answer = json!({
+                        "steps": planned.steps.iter().map(heading_answer).collect::<Vec<_>>(),
+                        "title": title,
+                    });
+                    (title, planned.steps, answer)
+                })
         }
         (None, Some(position)) => server
+            .shared
             .index
             .set_heading(&path, offset(position), to)
             .map(|step| (step.title(), vec![step.clone()], heading_answer(&step))),
@@ -1829,11 +1886,12 @@ fn toggle_number_list(server: &mut Server, arguments: Vec<Value>) -> Answer<Opti
         .and_then(|value| serde_json::from_value(value).ok())
         .ok_or_else(takes)?;
     let uri = argument.text_document.uri.as_str();
-    let (Some(path), Some(document)) = (server.paths.relative_uri(uri), server.document(uri))
+    let (Some(path), Some(document)) =
+        (server.session.paths.relative_uri(uri), server.document(uri))
     else {
         return Err(failed(format!("{uri} is not a page of the garden")));
     };
-    let offset = |position| server.encoding.document_offset(document, position);
+    let offset = |position| server.session.encoding.document_offset(document, position);
     let range = match (argument.range, argument.position) {
         (Some(range), _) => {
             let (start, end) = (offset(range.start), offset(range.end));
@@ -1845,7 +1903,7 @@ fn toggle_number_list(server: &mut Server, arguments: Vec<Value>) -> Answer<Opti
         }
         (None, None) => return Err(takes()),
     };
-    let steps = match server.index.toggle_number_list(&path, range) {
+    let steps = match server.shared.index.toggle_number_list(&path, range) {
         Ok(steps) => steps,
         Err(refusal) => {
             let message = format!("lsg lsp changed no number list: {refusal}.");
@@ -1925,25 +1983,33 @@ fn move_blocks(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Valu
         .and_then(|value| serde_json::from_value(value).ok())
         .ok_or_else(takes)?;
     let uri = argument.text_document.uri.as_str();
-    let (Some(path), Some(document)) = (server.paths.relative_uri(uri), server.document(uri))
+    let (Some(path), Some(document)) =
+        (server.session.paths.relative_uri(uri), server.document(uri))
     else {
         return Err(failed(format!("{uri} is not a page of the garden")));
     };
     let range = match (argument.range, argument.position) {
         (Some(range), _) => {
             let (start, end) = (
-                server.encoding.document_offset(document, range.start),
-                server.encoding.document_offset(document, range.end),
+                server
+                    .session
+                    .encoding
+                    .document_offset(document, range.start),
+                server.session.encoding.document_offset(document, range.end),
             );
             SourceRange::new(start.min(end), start.max(end))
         }
         (None, Some(position)) => {
-            let offset = server.encoding.document_offset(document, position);
+            let offset = server.session.encoding.document_offset(document, position);
             SourceRange::new(offset, offset)
         }
         (None, None) => return Err(takes()),
     };
-    let moved = match server.index.move_blocks(&path, range, &argument.page) {
+    let moved = match server
+        .shared
+        .index
+        .move_blocks(&path, range, &argument.page)
+    {
         Ok(moved) => moved,
         Err(refusal) => {
             let message = format!("lsg lsp moved no block: {refusal}.");
@@ -1953,7 +2019,7 @@ fn move_blocks(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Valu
     };
     // A file on disk that the index has not read, such as a hidden page, would take the blocks
     // at its start, before its properties.
-    if moved.append.is_none() && server.paths.root().join(&moved.path).exists() {
+    if moved.append.is_none() && server.session.paths.root().join(&moved.path).exists() {
         let message = format!(
             "lsg lsp moved no block: {} exists, but lsg lsp has not read it.",
             moved.path.display()
@@ -1962,7 +2028,7 @@ fn move_blocks(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Valu
         return Err(failed(message));
     }
     let title = moved.title();
-    let page_uri = server.paths.uri(&moved.path);
+    let page_uri = server.session.paths.uri(&moved.path);
     let parse = |uri: String| -> Answer<Uri> {
         uri.parse()
             .map_err(|_| failed(format!("{uri} is not a URI")))
@@ -1971,11 +2037,12 @@ fn move_blocks(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Valu
     match &moved.append {
         Some(append) => {
             let page_document = server
+                .shared
                 .index
                 .document(&moved.path)
                 .ok_or_else(|| failed(format!("{page_uri} is not a page of the garden")))?;
             let edit = TextEdit {
-                range: server.encoding.range(page_document, append.range),
+                range: server.session.encoding.range(page_document, append.range),
                 new_text: append.text.clone(),
             };
             let (uri, version) = match open_buffer(server, &moved.path) {
@@ -2012,6 +2079,7 @@ fn move_blocks(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Valu
         }
     }
     let document = server
+        .shared
         .index
         .document(&path)
         .ok_or_else(|| failed(format!("{uri} is not a page of the garden")))?;
@@ -2020,14 +2088,14 @@ fn move_blocks(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Valu
         .iter()
         .map(|edit| {
             OneOf::Left(TextEdit {
-                range: server.encoding.range(document, edit.range),
+                range: server.session.encoding.range(document, edit.range),
                 new_text: edit.text.clone(),
             })
         })
         .collect();
     let (source_uri, version) = match open_buffer(server, &path) {
         Some((uri, version)) => (uri, Some(version)),
-        None => (server.paths.uri(&path), None),
+        None => (server.session.paths.uri(&path), None),
     };
     operations.push(DocumentChangeOperation::Edit(TextDocumentEdit {
         text_document: OptionalVersionedTextDocumentIdentifier {
@@ -2036,13 +2104,13 @@ fn move_blocks(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Valu
         },
         edits,
     }));
-    server.request::<ApplyWorkspaceEdit>(ApplyWorkspaceEditParams {
+    server.apply_edit(ApplyWorkspaceEditParams {
         label: Some(title.clone()),
         edit: WorkspaceEdit {
             document_changes: Some(DocumentChanges::Operations(operations)),
             ..WorkspaceEdit::default()
         },
-    });
+    })?;
     Ok(Some(json!({
         "name": moved.name,
         "uri": page_uri,
@@ -2054,10 +2122,14 @@ fn move_blocks(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Valu
 
 /// The URI and version of the buffer the client has open for a file of the garden.
 pub(crate) fn open_buffer(server: &Server, path: &Path) -> Option<(String, i32)> {
-    server.versions.iter().find_map(|(open_uri, version)| {
-        (server.paths.relative_uri(open_uri).as_deref() == Some(path))
-            .then(|| (open_uri.clone(), *version))
-    })
+    server
+        .session
+        .versions
+        .iter()
+        .find_map(|(open_uri, version)| {
+            (server.session.paths.relative_uri(open_uri).as_deref() == Some(path))
+                .then(|| (open_uri.clone(), *version))
+        })
 }
 
 fn write_block_id(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>> {
@@ -2066,15 +2138,15 @@ fn write_block_id(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<V
         .next()
         .and_then(|value| serde_json::from_value(value).ok())
         .ok_or_else(|| invalid(format!("{WRITE_BLOCK_ID} takes one object argument")))?;
-    let uri = server.paths.uri(&argument.path);
+    let uri = server.session.paths.uri(&argument.path);
     // The open buffer's text and version, or the indexed file.
     let open = open_buffer(server, &argument.path);
     let (uri, version, text) = match &open {
-        Some((open_uri, version)) => match server.buffers.get(open_uri) {
+        Some((open_uri, version)) => match server.session.buffers.get(open_uri) {
             Some(text) => (open_uri.clone(), Some(*version), text.clone()),
             None => return Err(failed("the block's buffer has no text")),
         },
-        None => match server.index.document(&argument.path) {
+        None => match server.shared.index.document(&argument.path) {
             Some(document) => (uri, None, document.source().to_owned()),
             None => {
                 return Err(refuse(
@@ -2109,7 +2181,7 @@ fn send_id_line(
     line: &str,
 ) -> Answer<()> {
     let lines = LineIndex::new(text);
-    let position = server.encoding.position(text, &lines, at);
+    let position = server.session.encoding.position(text, &lines, at);
     send_edit(
         server,
         uri,
@@ -2162,6 +2234,7 @@ pub(crate) fn edit_request(
         .parse()
         .map_err(|_| failed(format!("{uri} is not a URI")))?;
     let supports_versions = server
+        .session
         .client
         .workspace
         .as_ref()
@@ -2184,13 +2257,11 @@ pub(crate) fn edit_request(
             ..WorkspaceEdit::default()
         }
     };
-    Ok(
-        server.request::<ApplyWorkspaceEdit>(ApplyWorkspaceEditParams {
-            // An empty label asks for no message: Neovim prints the label of each edit.
-            label: (!label.is_empty()).then(|| label.to_owned()),
-            edit: workspace_edit,
-        }),
-    )
+    server.apply_edit(ApplyWorkspaceEditParams {
+        // An empty label asks for no message: Neovim prints the label of each edit.
+        label: (!label.is_empty()).then(|| label.to_owned()),
+        edit: workspace_edit,
+    })
 }
 
 fn refuse(server: &Server, argument: &WriteBlockId, reason: String) -> lsp_server::ResponseError {

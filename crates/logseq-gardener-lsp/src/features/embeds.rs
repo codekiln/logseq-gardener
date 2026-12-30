@@ -52,6 +52,7 @@ pub(crate) struct Line {
 /// Whether the client draws embeds itself.
 pub(crate) fn client_draws_embeds(server: &Server) -> bool {
     server
+        .session
         .client
         .experimental
         .as_ref()
@@ -61,21 +62,28 @@ pub(crate) fn client_draws_embeds(server: &Server) -> bool {
 }
 
 pub(crate) fn embeds(server: &mut Server, params: EmbedsParams) -> Answer<Vec<Embed>> {
-    let Some(path) = server.paths.relative_uri(params.text_document.uri.as_str()) else {
+    let Some(path) = server
+        .session
+        .paths
+        .relative_uri(params.text_document.uri.as_str())
+    else {
         return Ok(Vec::new());
     };
-    let Some(document) = server.index.document(&path) else {
+    let Some(document) = server.shared.index.document(&path) else {
         return Ok(Vec::new());
     };
     let whole = SourceRange::new(0, document.source().len());
     Ok(server
+        .shared
         .index
         .embeds(&path, whole)
         .into_iter()
         .map(|embed| Embed {
-            position: server
-                .encoding
-                .position(document.source(), &document.lines, embed.offset),
+            position: server.session.encoding.position(
+                document.source(),
+                &document.lines,
+                embed.offset,
+            ),
             id: match &embed.target {
                 EmbedTarget::Block(id) => Some(id.clone()),
                 EmbedTarget::Page(_) => None,

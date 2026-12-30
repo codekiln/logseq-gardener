@@ -88,11 +88,11 @@ pub(crate) struct Line {
 
 pub(crate) fn queries(server: &mut Server, params: QueriesParams) -> Answer<Vec<Query>> {
     let uri = params.text_document.uri.as_str();
-    let Some(document) = open_document(&server.index, &server.paths, &server.detached, uri) else {
+    let Some(document) = open_document(&server.shared.index, server.session, uri) else {
         return Ok(Vec::new());
     };
-    let views = server.index.query_views(
-        &mut server.queries,
+    let views = server.shared.index.query_views(
+        &mut server.shared.queries,
         document,
         clock::today(),
         clock::utc_offset(),
@@ -113,10 +113,13 @@ pub(crate) fn queries(server: &mut Server, params: QueriesParams) -> Answer<Vec<
             keys: view.table.keys,
             sort_by: view.table.sort_by,
             descending: view.table.descending,
-            position: server
-                .encoding
-                .position(document.source(), &document.lines, view.offset),
+            position: server.session.encoding.position(
+                document.source(),
+                &document.lines,
+                view.offset,
+            ),
             end: server
+                .session
                 .encoding
                 .position(document.source(), &document.lines, view.end),
             lines: view
@@ -124,7 +127,9 @@ pub(crate) fn queries(server: &mut Server, params: QueriesParams) -> Answer<Vec<
                 .into_iter()
                 .map(|line| {
                     let (uri, number) = match line.place {
-                        Some((path, number)) => (Some(server.paths.uri(&path)), Some(number)),
+                        Some((path, number)) => {
+                            (Some(server.session.paths.uri(&path)), Some(number))
+                        }
                         None => (None, None),
                     };
                     Line {
@@ -184,15 +189,18 @@ pub(crate) fn query_table(server: &mut Server, arguments: Vec<Value>) -> Answer<
         _ => return Err(takes()),
     };
     let uri = argument.text_document.uri.as_str();
-    let Some(path) = server.paths.relative_uri(uri) else {
+    let Some(path) = server.session.paths.relative_uri(uri) else {
         return Err(failed(format!("{uri} is not a page of the garden")));
     };
-    let Some(document) = server.index.document(&path) else {
+    let Some(document) = server.shared.index.document(&path) else {
         return Err(failed(format!("{uri} is not a page of the garden")));
     };
-    let offset = server.encoding.document_offset(document, argument.position);
-    let found = server.index.query_table_edits(
-        &mut server.queries,
+    let offset = server
+        .session
+        .encoding
+        .document_offset(document, argument.position);
+    let found = server.shared.index.query_table_edits(
+        &mut server.shared.queries,
         document,
         offset,
         clock::today(),
@@ -234,21 +242,26 @@ pub(crate) fn query_results(server: &mut Server, arguments: Vec<Value>) -> Answe
             ))
         })?;
     let uri = argument.text_document.uri.as_str();
-    let Some(document) = open_document(&server.index, &server.paths, &server.detached, uri) else {
+    let Some(document) = open_document(&server.shared.index, server.session, uri) else {
         return Err(failed(format!("{uri} is not a page of the garden")));
     };
-    let offset = server.encoding.document_offset(document, argument.position);
-    match server
-        .index
-        .query_results(&mut server.queries, document, offset, clock::today())
-    {
+    let offset = server
+        .session
+        .encoding
+        .document_offset(document, argument.position);
+    match server.shared.index.query_results(
+        &mut server.shared.queries,
+        document,
+        offset,
+        clock::today(),
+    ) {
         Ok(results) => Ok(Some(json!({
             "title": results.title,
             "blocks": results
                 .blocks
                 .into_iter()
                 .map(|block| json!({
-                    "uri": server.paths.uri(&block.path),
+                    "uri": server.session.paths.uri(&block.path),
                     "page": block.page,
                     "breadcrumb": block.breadcrumb,
                     "start": block.start,

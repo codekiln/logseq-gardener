@@ -28,8 +28,8 @@ const SOURCE: &str = "lsg";
 /// Make the next [`refresh`] publish for the document the client just opened at `uri`,
 /// whatever the server published for it before.
 pub(crate) fn opened(server: &mut Server, uri: &str) {
-    if let Some(path) = server.paths.relative_uri(uri) {
-        server.published.remove(&path);
+    if let Some(path) = server.session.paths.relative_uri(uri) {
+        server.session.published.remove(&path);
     }
 }
 
@@ -38,12 +38,12 @@ pub(crate) fn opened(server: &mut Server, uri: &str) {
 pub(crate) fn refresh(server: &mut Server, changed: &[PathBuf]) {
     let open = open_documents(server);
     let mut candidates: BTreeSet<PathBuf> = open.keys().cloned().collect();
-    candidates.extend(server.published.keys().cloned());
+    candidates.extend(server.session.published.keys().cloned());
     candidates.extend(changed.iter().cloned());
     for path in candidates {
         let diagnostics = diagnostics(server, &open, &path);
         let is_open = open.contains_key(&path);
-        let published = server.published.get(&path);
+        let published = server.session.published.get(&path);
         let unchanged = match published {
             Some(published) => *published == diagnostics,
             // A document that is not open and has no problem needs no message.
@@ -54,9 +54,9 @@ pub(crate) fn refresh(server: &mut Server, changed: &[PathBuf]) {
         }
         publish(server, &open, &path, diagnostics.clone());
         if is_open || !diagnostics.is_empty() {
-            server.published.insert(path, diagnostics);
+            server.session.published.insert(path, diagnostics);
         } else {
-            server.published.remove(&path);
+            server.session.published.remove(&path);
         }
     }
 }
@@ -65,7 +65,7 @@ pub(crate) fn refresh(server: &mut Server, changed: &[PathBuf]) {
 /// when the turned-on plugins change.
 pub(crate) fn republish_open(server: &mut Server) {
     for path in open_documents(server).into_keys() {
-        server.published.remove(&path);
+        server.session.published.remove(&path);
     }
     refresh(server, &[]);
 }
@@ -74,6 +74,7 @@ pub(crate) fn republish_open(server: &mut Server) {
 /// its file's text changed in other documents.
 pub(crate) fn closed(server: &mut Server, uri: &str, path: &Path) {
     if server
+        .session
         .published
         .remove(path)
         .is_some_and(|published| !published.is_empty())
@@ -87,10 +88,11 @@ pub(crate) fn closed(server: &mut Server, uri: &str, path: &Path) {
 /// The garden's open documents, each with the URI the client opened it under.
 fn open_documents(server: &Server) -> BTreeMap<PathBuf, String> {
     server
+        .session
         .buffers
         .keys()
-        .filter_map(|uri| Some((server.paths.relative_uri(uri)?, uri.clone())))
-        .filter(|(path, _)| server.index.holds(path))
+        .filter_map(|uri| Some((server.session.paths.relative_uri(uri)?, uri.clone())))
+        .filter(|(path, _)| server.shared.index.holds(path))
         .collect()
 }
 
@@ -99,7 +101,7 @@ fn uri(server: &Server, open: &BTreeMap<PathBuf, String>, path: &Path) -> Option
     let uri = open
         .get(path)
         .cloned()
-        .unwrap_or_else(|| server.paths.uri(path));
+        .unwrap_or_else(|| server.session.paths.uri(path));
     uri.parse().ok()
 }
 
@@ -121,10 +123,17 @@ fn publish(
 
 /// The diagnostics of the document at `path`; none when the index holds no such document.
 fn diagnostics(server: &Server, open: &BTreeMap<PathBuf, String>, path: &Path) -> Vec<Diagnostic> {
-    let Some(document) = server.index.document(path) else {
+    // An editor whose text differs from the index's sees the problems in its own text.
+    let own = server
+        .session
+        .uris_of(path)
+        .iter()
+        .find_map(|uri| server.session.own.get(uri));
+    let Some(document) = own.or_else(|| server.shared.index.document(path)) else {
         return Vec::new();
     };
     let related_information = server
+        .session
         .client
         .text_document
         .as_ref()
@@ -133,8 +142,9 @@ fn diagnostics(server: &Server, open: &BTreeMap<PathBuf, String>, path: &Path) -
         == Some(true);
     let is_open = open.contains_key(path);
     let mut found: Vec<Diagnostic> = server
+        .shared
         .index
-        .problems(path)
+        .problems_in(document)
         .into_iter()
         // A page name warning belongs to the page in front of the person, not to each file
         // a rename rewrites on disk.
@@ -147,7 +157,7 @@ fn diagnostics(server: &Server, open: &BTreeMap<PathBuf, String>, path: &Path) -
                 message = format!("{message}. Also at {}", places.join(", "));
             }
             Diagnostic {
-                range: server.encoding.range(document, problem.range),
+                range: server.session.encoding.range(document, problem.range),
                 severity: Some(match problem.severity() {
                     Severity::Error => DiagnosticSeverity::ERROR,
                     Severity::Warning => DiagnosticSeverity::WARNING,
@@ -184,8 +194,8 @@ fn related(
         .related
         .iter()
         .filter_map(|place| {
-            let document = server.index.document(&place.path)?;
-            let range = server.encoding.range(document, place.range);
+            let document = server.shared.index.document(&place.path)?;
+            let range = server.session.encoding.range(document, place.range);
             let name = place.path.to_string_lossy().replace('\\', "/");
             Some((
                 format!("{name}:{}", range.start.line + 1),

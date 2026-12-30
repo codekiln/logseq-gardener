@@ -321,6 +321,89 @@ pub fn offset_of(text: &str, position: &Value, utf8: bool) -> usize {
     start + rest.len()
 }
 
+/// A runtime folder of a test's own, where the shared servers it starts put their sockets,
+/// so no other editor can find them. Each server exits a second after its last editor
+/// leaves. The folder is removed when the value drops.
+pub struct Runtime {
+    pub folder: PathBuf,
+    /// How many seconds a server waits after its last editor leaves.
+    idle: u64,
+    /// Whether dropping the value removes the folder.
+    owned: bool,
+}
+
+impl Runtime {
+    pub fn new() -> Self {
+        Self::with_idle(1)
+    }
+
+    /// A runtime folder whose servers wait `idle` seconds after their last editor leaves.
+    pub fn with_idle(idle: u64) -> Self {
+        let folder = std::env::temp_dir().join(format!(
+            "lsg-run-{}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
+        fs::create_dir_all(&folder).unwrap();
+        Self {
+            folder,
+            idle,
+            owned: true,
+        }
+    }
+
+    /// Another handle on a folder that a [`Runtime`] owns, which leaves it in place.
+    pub fn at(folder: PathBuf) -> Self {
+        Self {
+            folder,
+            idle: 1,
+            owned: false,
+        }
+    }
+
+    /// Point `command` at this folder and set how long its servers wait after their last
+    /// editor leaves.
+    pub fn apply(&self, command: &mut Command) {
+        command
+            .env("XDG_RUNTIME_DIR", &self.folder)
+            .env("LSG_LSP_IDLE_EXIT_SECONDS", self.idle.to_string());
+    }
+
+    /// The sockets of the servers listening in this folder.
+    pub fn sockets(&self) -> Vec<PathBuf> {
+        let mut sockets: Vec<PathBuf> = fs::read_dir(self.folder.join("lsg"))
+            .map(|entries| {
+                entries
+                    .flatten()
+                    .map(|entry| entry.path())
+                    .filter(|path| {
+                        path.extension()
+                            .is_some_and(|extension| extension == "sock")
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        sockets.sort();
+        sockets
+    }
+}
+
+impl Default for Runtime {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Drop for Runtime {
+    fn drop(&mut self) {
+        // A server whose socket is gone stops taking editors and exits once its last one
+        // leaves.
+        if self.owned {
+            let _ = fs::remove_dir_all(&self.folder);
+        }
+    }
+}
+
 /// A running `lsg lsp` and the client's side of the conversation.
 pub struct Client {
     child: Child,
@@ -350,10 +433,37 @@ impl Client {
         client
     }
 
+    /// Start `lsg lsp` for a garden through the garden's shared server, whose socket is in
+    /// `runtime`, and complete the handshake.
+    pub fn start_shared(garden: &Garden, options: Options, runtime: &Runtime) -> Self {
+        Self::start_shared_at(&garden.root, options, runtime)
+    }
+
+    /// [`Self::start_shared`] for a folder that may name the garden another way, such as a
+    /// symbolic link to it.
+    pub fn start_shared_at(folder: &Path, options: Options, runtime: &Runtime) -> Self {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_lsg"));
+        command.arg("lsp");
+        runtime.apply(&mut command);
+        let mut client = Self::spawn_command(command, options.utf8);
+        let result = client
+            .initialize(folder, options)
+            .unwrap_or_else(|error| panic!("initialize failed: {error}"));
+        client.initialize_result = result;
+        client.notify("initialized", json!({}));
+        client
+    }
+
     /// Start the process without sending anything.
     pub fn spawn(utf8: bool) -> Self {
-        let mut child = Command::new(env!("CARGO_BIN_EXE_lsg"))
-            .arg("lsp")
+        let mut command = Command::new(env!("CARGO_BIN_EXE_lsg"));
+        command.args(["lsp", "--alone"]);
+        Self::spawn_command(command, utf8)
+    }
+
+    /// Start `command` without sending anything.
+    pub fn spawn_command(mut command: Command, utf8: bool) -> Self {
+        let mut child = command
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())

@@ -25,11 +25,11 @@ use crate::server::Server;
 
 pub(crate) fn code_lens(server: &mut Server, params: CodeLensParams) -> Answer<Vec<CodeLens>> {
     let uri = params.text_document.uri;
-    let Some(path) = server.paths.relative_uri(uri.as_str()) else {
+    let Some(path) = server.session.paths.relative_uri(uri.as_str()) else {
         return Ok(Vec::new());
     };
     let mut lenses = Vec::new();
-    if let Some(lens) = server.index.namespace_lens(&path) {
+    if let Some(lens) = server.shared.index.namespace_lens(&path) {
         let count = lens.pages.len();
         let noun = if count == 1 { "page" } else { "pages" };
         lenses.push(CodeLens {
@@ -42,13 +42,13 @@ pub(crate) fn code_lens(server: &mut Server, params: CodeLensParams) -> Answer<V
             data: None,
         });
     }
-    let Some(document) = server.index.document(&path) else {
+    let Some(document) = server.shared.index.document(&path) else {
         return Ok(lenses);
     };
     // `refresh` keeps the lenses of each open document current after every change.
-    let blocks = match server.lenses.get(&path) {
+    let blocks = match server.session.lenses.get(&path) {
         Some(known) => known.clone(),
-        None => server.index.block_lenses(&path),
+        None => server.shared.index.block_lenses(&path),
     };
     let source = document.source();
     for lens in blocks {
@@ -57,9 +57,11 @@ pub(crate) fn code_lens(server: &mut Server, params: CodeLensParams) -> Answer<V
         let indent = source[lens.block_start..]
             .find(|character: char| character != ' ' && character != '\t')
             .unwrap_or(0);
-        let start = server
-            .encoding
-            .position(source, &document.lines, lens.block_start + indent);
+        let start =
+            server
+                .session
+                .encoding
+                .position(source, &document.lines, lens.block_start + indent);
         let noun = if lens.blocks == 1 {
             "reference"
         } else {
@@ -86,20 +88,22 @@ pub(crate) fn refresh(server: &mut Server, edited: Option<&Path>) {
     let mut lenses = BTreeMap::new();
     let mut stale = false;
     for path in server
+        .session
         .buffers
         .keys()
-        .filter_map(|uri| server.paths.relative_uri(uri))
+        .filter_map(|uri| server.session.paths.relative_uri(uri))
     {
-        let found = server.index.block_lenses(&path);
-        let same = match server.lenses.get(&path) {
+        let found = server.shared.index.block_lenses(&path);
+        let same = match server.session.lenses.get(&path) {
             Some(before) => *before == found,
             None => found.is_empty(),
         };
         stale |= !same && edited != Some(path.as_path());
         lenses.insert(path, found);
     }
-    server.lenses = lenses;
+    server.session.lenses = lenses;
     let supported = server
+        .session
         .client
         .workspace
         .as_ref()
