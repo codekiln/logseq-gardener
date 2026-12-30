@@ -4,13 +4,13 @@ Every Neovim with a garden open starts its own `lsg lsp`, and each one reads and
 
 ## What Changes
 
-- `lsg lsp` passes each editor's session to one server for the garden, through a socket named for the garden's folder and the `lsg` version. When no server answers, it starts one. The editor still runs `lsg lsp` over standard input and output, and sees the same protocol.
-- The server keeps each editor's open buffers, versions and diagnostics apart, and answers a request from that editor's own text. Answers about the whole garden come from one index that holds the text of the latest change to each page.
+- `lsg lsp` connects each editor to one server for the garden, through a socket named for the garden's folder and the `lsg` build. When no server answers, it starts one. The editor still runs `lsg lsp` over standard input and output, and sees the same protocol.
+- The server keeps each editor's open buffers, versions and diagnostics apart, and answers a request from that editor's own text. Answers about the whole garden come from one index that holds the text of the latest change to each page. A command that would edit a page another editor holds unsaved refuses.
 - The server watches the garden's files itself, so it keeps watching whichever editors leave.
 - The server exits 60 seconds after its last editor leaves.
 - `lsg lsp --alone` serves one editor in one process, as `lsg lsp` does today. The tests use it, and Windows always serves alone.
 - `lsg/status` reports how many editors the server serves, and `:checkhealth lsg` shows it.
-- The live web view follows the editor that changed a page last, and sends a browser's edit to that editor.
+- The live web view draws a page from the editor that changed it last, and sends a browser's edit to that editor.
 - When the shared server ends without being asked, the Neovim plugin starts the client again for the garden's open buffers.
 
 ## Capabilities
@@ -22,7 +22,7 @@ None.
 ### Modified Capabilities
 
 - `language-server`: adds the shared server, its sessions, its exit and `--alone`; the server always watches files itself; `lsg/status` reports the sessions.
-- `live-web-view`: a page's version counts changes from every editor, and an edit goes to the editor that made the page's latest change.
+- `live-web-view`: a page is drawn from the latest change any editor made, its version counts changes from every editor, and an edit goes to the editor that made the latest change.
 - `neovim-plugin`: `:checkhealth lsg` reports the editors that share the server, and the plugin starts the client again after the shared server ends.
 
 ## Impact

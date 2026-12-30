@@ -2,7 +2,7 @@
 
 ### Requirement: Share one server between the editors of a garden
 
-On Linux and macOS, `lsg lsp` SHALL serve each editor through one shared server for the garden, unless it runs with `--alone`. After reading the editor's `initialize` request and finding the garden root, `lsg lsp` SHALL connect to the Unix socket `lsg-<version>-<key>.sock`, where `<version>` is the running `lsg`'s version and `<key>` is the 64-bit FNV-1a hash of the garden root's real path, written as 16 hexadecimal digits, in `$XDG_RUNTIME_DIR/lsg/`, or when `$XDG_RUNTIME_DIR` is unset in `lsg-<uid>/` in the system's temporary folder, a folder only its user can open. It SHALL then pass messages between the editor and the server unchanged, and exit with status 0 after the session ends with `shutdown` and `exit`, and with status 1 otherwise. When no server answers, `lsg lsp` SHALL hold an exclusive lock on a lock file beside the socket while it starts one, in a new session so the server outlives the editor, so two editors that start together start one server. When the server cannot start, `lsg lsp` SHALL serve the editor alone and log the reason to the editor.
+On Linux and macOS, `lsg lsp` SHALL serve each editor through one shared server for the garden, unless it runs with `--alone`. After reading the editor's `initialize` request and finding the garden root, `lsg lsp` SHALL connect to the Unix socket `lsg-<version>-<key>.sock`, where `<version>` is the running `lsg`'s version and `<key>` is the 64-bit FNV-1a hash of the garden root's real path and the real path of the running `lsg` executable, written as 16 hexadecimal digits, in `$XDG_RUNTIME_DIR/lsg/`, or when `$XDG_RUNTIME_DIR` is unset in `lsg-<uid>/` in the system's temporary folder, a folder only its user can open. Before it forwards `initialize`, it SHALL name the garden root and its executable to the server, and SHALL serve the editor alone when the server answers that it serves another garden. It SHALL then pass messages between the editor and the server unchanged, and exit with status 0 after the session ends with `shutdown` and `exit`, and with status 1 otherwise. When no server answers, `lsg lsp` SHALL hold an exclusive lock on a lock file beside the socket while it starts one, in a new session so the server outlives the editor, so two editors that start together start one server. When the server cannot start, `lsg lsp` SHALL serve the editor alone and log the reason to the editor.
 
 #### Scenario: Two editors share one server
 
@@ -31,7 +31,7 @@ On Linux and macOS, `lsg lsp` SHALL serve each editor through one shared server 
 
 ### Requirement: Keep each editor's unsaved text apart
 
-The shared server SHALL keep each session's open documents, their versions, and the diagnostics, inlay hints and code lenses it sent, apart from every other session's. For each path, the garden index SHALL hold the text of the latest `didOpen` or `didChange` from any session, and the file's text when no session has the path open; when a session closes a path that another session holds open, the index SHALL take that session's text. A request at a position in a session's document SHALL be answered from that session's text. Answers about the whole garden, such as references and the page names completion offers, SHALL come from the index. The server's own requests and every edit that a session's command produces SHALL go to that session only. A change that affects every session, such as a change to `logseq/config.edn` or to a file on disk, SHALL reach every session.
+The shared server SHALL keep each session's open documents, their versions, and the diagnostics, inlay hints and code lenses it sent, apart from every other session's. For each path, the garden index SHALL hold the text of the latest `didOpen` or `didChange` from any session, a `didOpen` of saved text included, and the file's text when no session has the path open; when a session closes a path that another session holds open, the index SHALL take that session's text. A request at a position in a session's document SHALL be answered from that session's text. Answers about the whole garden, such as references, SHALL come from the index. Completion's page names SHALL leave out the pages that the asking session has open, and only those. A command whose edit would change a page whose text in the index came from another session SHALL refuse with an error that names the page and says another editor has unsaved changes there. The server's own requests and every edit that a session's command produces SHALL go to that session only. A change that affects every session, such as a change to `logseq/config.edn` or to a file on disk, SHALL reach every session.
 
 #### Scenario: Two editors with different unsaved text
 
@@ -40,27 +40,32 @@ The shared server SHALL keep each session's open documents, their versions, and 
 
 #### Scenario: Garden-wide answers follow the latest change
 
-- **WHEN** one session adds `[[Plum]]` to an open page without saving
-- **THEN** completion in the other session offers `Plum` among the page names
+- **WHEN** one session adds `[[Plum]]` to an open page without saving, no page is named `Plum`, and the other session does not have that page open
+- **THEN** completion in the other session offers `Plum` among the page names, and completion in the session that typed it leaves `Plum` out, as it does today
 
 #### Scenario: Closing one editor's buffer
 
-- **WHEN** two sessions hold different unsaved text for a page and the session that changed it last closes it
-- **THEN** the index takes the other session's text for the page
+- **WHEN** two sessions hold different unsaved text for `pages/Recipes.md`, the other session's text links to `[[Pear]]`, and the session that changed it last closes the page
+- **THEN** references to `Pear` sent from a third session include `pages/Recipes.md`
 
 #### Scenario: A rename edits only its own editor
 
 - **WHEN** one session renames a page
 - **THEN** that session receives the `workspace/applyEdit` request, and the other receives none
 
+#### Scenario: A rename that would edit another editor's unsaved page
+
+- **WHEN** one session holds unsaved text in `pages/Recipes.md`, and another session renames `Fruit/Apple`, which that page links to
+- **THEN** the rename answers an error that names `pages/Recipes.md`, and no session receives a `workspace/applyEdit` request
+
 #### Scenario: Diagnostics reach each editor
 
-- **WHEN** two sessions have the same page open and a page it links to is deleted on disk
-- **THEN** both sessions receive the page's new diagnostics
+- **WHEN** two sessions have the same page open, it holds a block reference `((uuid))`, and the file that holds the referenced block is deleted on disk
+- **THEN** both sessions receive the page's new diagnostic about the missing block
 
 ### Requirement: Stop the shared server when its editors leave
 
-The shared server SHALL exit 60 seconds after its last session ends, removing its socket. A session that connects within those 60 seconds SHALL cancel the exit. When the server's socket file is removed or replaced, the server SHALL accept no new session and SHALL exit when its last session ends. A `shutdown` and `exit` from one session SHALL end that session only.
+The shared server SHALL exit 60 seconds after its last session ends, or after the number of seconds in `LSG_LSP_IDLE_EXIT_SECONDS` when that variable is set, removing its socket. A session that connects within those 60 seconds SHALL cancel the exit. When the server's socket file is removed or replaced, the server SHALL accept no new session and SHALL exit when its last session ends. A `shutdown` and `exit` from one session SHALL end that session only.
 
 #### Scenario: The last editor leaves
 
