@@ -71,6 +71,10 @@ pub(super) struct Context<'r, 'a> {
     pub names: &'r PageNameIndex<String>,
     pub targets: &'r ReferenceTargets<String>,
     pub documents: &'r BTreeMap<String, EmbedPage<'a>>,
+    /// Renders the `{{cards}}` decks in copied blocks, as Logseq 0.10.15 shows a deck
+    /// wherever its block appears. `None` keeps a deck's literal text, which a card's own
+    /// copy needs so that a deck cannot render inside one of its cards.
+    pub decks: Option<&'r dyn render::QueryBoxes>,
 }
 
 pub(super) struct References<'a> {
@@ -84,10 +88,10 @@ pub(super) struct References<'a> {
     /// The other selected pages of each page's alias group, whose linked references the
     /// page's Linked References also list.
     alias_pages: BTreeMap<String, Vec<String>>,
-    /// Each block's rendered copy, by block and open depth. A block appears in the
+    /// Each block's rendered copy, by block, open depth and whether it renders decks. A block appears in the
     /// sections of every page it refers to and in query results; it renders the first
     /// time and every later listing fills in its own row numbers and bullet links.
-    contexts: RefCell<HashMap<(BlockId, i64), Rc<render::ReferenceContext>>>,
+    contexts: RefCell<HashMap<(BlockId, i64, bool), Rc<render::ReferenceContext>>>,
     /// Each block's breadcrumb, which is the same wherever the block is listed.
     crumbs: RefCell<HashMap<BlockId, Rc<str>>>,
     /// Pages whose Unlinked References list only the groups of one fragment file: the
@@ -690,6 +694,7 @@ impl<'a> References<'a> {
                 context.documents,
                 64,
                 self.show_brackets,
+                context.decks,
                 asset,
             );
             diagnostics.extend(rendered.diagnostics.iter().cloned());
@@ -827,7 +832,7 @@ impl<'a> References<'a> {
         context: &Context<'_, '_>,
         asset: &mut dyn FnMut(&Path, &str) -> Result<String, String>,
     ) -> Rc<render::ReferenceContext> {
-        let key = (id, context.config.open_depth);
+        let key = (id, context.config.open_depth, context.decks.is_some());
         if let Some(rendered) = self.contexts.borrow().get(&key) {
             return Rc::clone(rendered);
         }
@@ -859,6 +864,7 @@ impl<'a> References<'a> {
             context.documents,
             context.config.open_depth,
             self.show_brackets,
+            context.decks,
             asset,
         ));
         self.contexts.borrow_mut().insert(key, Rc::clone(&rendered));
