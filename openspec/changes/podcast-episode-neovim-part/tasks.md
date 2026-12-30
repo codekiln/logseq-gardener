@@ -1,14 +1,14 @@
 ## 1. Find the time and the recording in the SDK
 
-- [ ] 1.1 Make the dialogue line recognizer in `site/dialogue.rs` reachable from `podcast.rs`, without changing what the site renders.
-- [ ] 1.2 Add `podcast::moment_at(blocks, offset)` that returns the time and title for the bullet at an offset in the page source: its own chapter or dialogue time, then its nearest parent chapter, then the start. Cover each scenario of "Answer the recording and time at a cursor" with unit tests.
-- [ ] 1.3 Add a reader for `asset-mounts.toml` that returns each mount's `path` and `public`, with the `toml` crate, and a resolver that turns an embed destination into a local file or a public URL, as "Find a recording that is not on disk" says. Test the file, mount, file-inside-mount and DVC cases.
-- [ ] 1.4 List site, server and Neovim as the parts of `FirstParty::PodcastEpisode`, and update the parts test.
+- [x] 1.1 Make the dialogue line recognizer in `site/dialogue.rs` reachable from `podcast.rs`, without changing what the site renders.
+- [x] 1.2 Add `podcast::moment_at(blocks, offset)` that returns the time and title for the bullet at an offset in the page source: its own chapter or dialogue time, then its nearest parent chapter, then the start. Cover each scenario of "Answer the recording and time at a cursor" with unit tests.
+- [x] 1.3 Add a reader for `asset-mounts.toml` that returns each mount's `path` and `public`, with the `toml` crate, and a resolver that turns an embed destination into a local file or a public URL, as "Find a recording that is not on disk" says. Test the file, mount, file-inside-mount and DVC cases.
+- [x] 1.4 List site, server and Neovim as the parts of `FirstParty::PodcastEpisode`, and update the parts test.
 
 ## 2. Answer `lsg.podcastEpisode` in the server
 
-- [ ] 2.1 Add `crates/logseq-gardener-lsp/src/features/plugins/podcast_episode.rs` with the command, and its arm in `plugins::command`. Resolve the episode type with the server's index so aliases and letter case match.
-- [ ] 2.2 Test the command against a fixture garden with an episode page, a dialogue line, an alias of the type, a `public:: false` episode, a page that is not an episode and the plugin off.
+- [x] 2.1 Add `crates/logseq-gardener-lsp/src/features/plugins/podcast_episode.rs` with the command, and its arm in `plugins::command`. Resolve the episode type with the server's index so aliases and letter case match.
+- [x] 2.2 Test the command against a fixture garden with an episode page, a dialogue line, an alias of the type, a `public:: false` episode, a page that is not an episode and the plugin off.
 
 ## 3. Play the episode in Neovim
 

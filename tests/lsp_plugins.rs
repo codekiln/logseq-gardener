@@ -576,3 +576,152 @@ fn a_manifest_plugins_id_loads_no_code() {
     );
     assert_eq!(client.shutdown().code(), Some(0));
 }
+
+const EPISODE: &str = "pages/Episode.md";
+
+/// An episode page whose recording sits in the garden's mount, with a chapter heading, a
+/// bullet under `## Chapters`, a note under a chapter and a dialogue line.
+const EPISODE_PAGE: &str = "logseq-entity:: [[Logseq/Entity/Podcast/Episode]]\n\n- # Infini Pad bass and 8bitfi\n\t- ![Episode recording](../assets/.remote/garden/Full.mp3)\n\t- ## Chapters\n\t\t- #### 05:12 Infini Pad as bass\n\t\t\t- 05:15 - the bass comes in\n\t\t\t- a note under the chapter\n\t\t- ### 18:17 Enter Microfreak/Preset/260 8bitfi\n- Spoken\n\t- codekiln · 01:28 — the second voice joins\n";
+
+const MOUNTS: &str = "[mounts.garden]\npath = \"assets/.remote/garden\"\ndvc = \"garden\"\npublic = \"https://example.com/garden\"\n";
+
+fn podcast_episode(
+    client: &mut Client,
+    uri: &str,
+    text: &str,
+    needle: &str,
+) -> Result<Value, Value> {
+    let position = client.at(uri, text, needle, 1)["position"].clone();
+    client.request_raw(
+        "workspace/executeCommand",
+        json!({"command": "lsg.podcastEpisode", "arguments": [uri, position]}),
+    )
+}
+
+#[test]
+fn the_podcast_command_answers_the_recording_and_time_at_the_cursor() {
+    let garden = garden_with(":lsg/plugins [:podcast-episode]");
+    garden.write("asset-mounts.toml", MOUNTS);
+    let (mut client, plugins) = start(&garden);
+    assert_eq!(
+        plugins,
+        json!({"plugins": [{"id": "podcast-episode", "parts": ["site", "server", "neovim"]}]})
+    );
+    let uri = open(&mut client, &garden, EPISODE, EPISODE_PAGE);
+    let at = |client: &mut Client, needle: &str| {
+        podcast_episode(client, &uri, EPISODE_PAGE, needle).unwrap()
+    };
+    assert_eq!(
+        at(&mut client, "### 18:17"),
+        json!({
+            "recording": "https://example.com/garden/Full.mp3",
+            "seconds": 1097,
+            "title": "Enter Microfreak/Preset/260 8bitfi",
+            "episode": "Infini Pad bass and 8bitfi",
+        })
+    );
+    assert_eq!(at(&mut client, "05:15 - the bass")["seconds"], 315);
+    let note = at(&mut client, "a note under");
+    assert_eq!(
+        (note["seconds"].clone(), note["title"].clone()),
+        (json!(312), json!("Infini Pad as bass"))
+    );
+    let line = at(&mut client, "codekiln ·");
+    assert_eq!(
+        (line["seconds"].clone(), line["title"].clone()),
+        (json!(88), json!("the second voice joins"))
+    );
+    let start = at(&mut client, "Spoken");
+    assert_eq!(
+        (start["seconds"].clone(), start["title"].clone()),
+        (json!(0), Value::Null)
+    );
+    garden.write("assets/.remote/garden/Full.mp3", "");
+    assert_eq!(
+        at(&mut client, "### 18:17")["recording"],
+        json!(
+            garden
+                .path("assets/.remote/garden/Full.mp3")
+                .display()
+                .to_string()
+        )
+    );
+    assert_eq!(client.shutdown().code(), Some(0));
+}
+
+#[test]
+fn the_podcast_command_matches_the_type_in_any_case_through_an_alias_and_in_private() {
+    let garden = garden_with(":lsg/plugins [:podcast-episode]");
+    garden.write("asset-mounts.toml", MOUNTS);
+    garden.write(
+        "pages/Episode Type.md",
+        "alias:: Logseq/Entity/Podcast/Episode\n\n- The type of an episode page\n",
+    );
+    let (mut client, _) = start(&garden);
+    for (path, first) in [
+        (
+            "pages/Lower.md",
+            "logseq-entity:: [[logseq/entity/podcast/episode]]",
+        ),
+        ("pages/Aliased.md", "logseq-entity:: [[Episode Type]]"),
+        (
+            "pages/Private.md",
+            "public:: false\nlogseq-entity:: [[Logseq/Entity/Podcast/Episode]]",
+        ),
+    ] {
+        let text = EPISODE_PAGE.replacen(
+            "logseq-entity:: [[Logseq/Entity/Podcast/Episode]]",
+            first,
+            1,
+        );
+        let uri = open(&mut client, &garden, path, &text);
+        let answer = podcast_episode(&mut client, &uri, &text, "### 18:17");
+        assert_eq!(
+            answer.map(|answer| answer["seconds"].clone()),
+            Ok(json!(1097)),
+            "{path}"
+        );
+    }
+    assert_eq!(client.shutdown().code(), Some(0));
+}
+
+#[test]
+fn the_podcast_command_says_why_a_page_cannot_be_played() {
+    let garden = garden_with(":lsg/plugins [:podcast-episode]");
+    let (mut client, _) = start(&garden);
+    let message =
+        |answer: Result<Value, Value>| answer.unwrap_err()["message"].as_str().unwrap().to_owned();
+    let text = "- # Not an episode\n\t- ![A](../assets/a.mp3)\n";
+    let uri = open(&mut client, &garden, NOTES, text);
+    let error = message(podcast_episode(&mut client, &uri, text, "Not an"));
+    assert!(error.contains("Logseq/Entity/Podcast/Episode"), "{error}");
+    let uri = open(&mut client, &garden, EPISODE, EPISODE_PAGE);
+    garden.write("assets/.remote/garden/Full.mp3.dvc", "outs:\n");
+    let error = message(podcast_episode(
+        &mut client,
+        &uri,
+        EPISODE_PAGE,
+        "### 18:17",
+    ));
+    assert!(
+        error.contains("assets/.remote/garden/Full.mp3") && error.contains("dvc pull"),
+        "{error}"
+    );
+    assert_eq!(client.shutdown().code(), Some(0));
+}
+
+#[test]
+fn the_podcast_command_of_a_garden_without_the_plugin_names_the_plugin() {
+    let garden = garden_with("");
+    let (mut client, _) = start(&garden);
+    let uri = open(&mut client, &garden, EPISODE, EPISODE_PAGE);
+    let error = podcast_episode(&mut client, &uri, EPISODE_PAGE, "### 18:17").unwrap_err();
+    let message = error["message"].as_str().unwrap();
+    assert!(
+        message.contains(":podcast-episode")
+            && message.contains(":lsg/plugins")
+            && message.contains("logseq/config.edn"),
+        "{message}"
+    );
+    assert_eq!(client.shutdown().code(), Some(0));
+}

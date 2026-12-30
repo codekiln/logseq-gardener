@@ -164,8 +164,8 @@ impl FirstParty {
     #[must_use]
     pub fn parts(self) -> &'static [Part] {
         match self {
-            Self::PageMaturity => &[Part::Site, Part::Server, Part::Neovim],
-            Self::AbletonSet | Self::PodcastEpisode | Self::SequenceHeader => &[Part::Site],
+            Self::PageMaturity | Self::PodcastEpisode => &[Part::Site, Part::Server, Part::Neovim],
+            Self::AbletonSet | Self::SequenceHeader => &[Part::Site],
         }
     }
 
@@ -902,18 +902,19 @@ mod tests {
 
     #[test]
     fn parts_and_commands() {
-        assert_eq!(
-            FirstParty::PageMaturity.parts(),
-            [Part::Site, Part::Server, Part::Neovim]
-        );
-        for plugin in [
-            FirstParty::AbletonSet,
-            FirstParty::PodcastEpisode,
-            FirstParty::SequenceHeader,
-        ] {
+        for plugin in [FirstParty::PageMaturity, FirstParty::PodcastEpisode] {
+            assert_eq!(
+                plugin.parts(),
+                [Part::Site, Part::Server, Part::Neovim],
+                "{}",
+                plugin.id()
+            );
+        }
+        for plugin in [FirstParty::AbletonSet, FirstParty::SequenceHeader] {
             assert_eq!(plugin.parts(), [Part::Site], "{}", plugin.id());
         }
         assert_eq!(FirstParty::PageMaturity.command(), "lsg.pageMaturity");
+        assert_eq!(FirstParty::PodcastEpisode.command(), "lsg.podcastEpisode");
         assert_eq!(FirstParty::AbletonSet.command(), "lsg.abletonSet");
     }
 
