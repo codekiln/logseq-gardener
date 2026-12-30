@@ -659,10 +659,80 @@ fn help_describes_definition_references_and_hover() {
     let help = String::from_utf8(output.stdout).unwrap();
     for phrase in [
         "Go to definition",
-        "pages/<file name>.md",
+        "<pages folder>/<file name>.md",
         "Find references",
         "Hover shows",
     ] {
         assert!(help.contains(phrase), "{phrase} is missing from {help}");
     }
+}
+
+#[test]
+fn a_buffer_with_no_file_answers_hover_definition_and_references_as_a_page_does() {
+    // The Journals view is one buffer that shows several journals, with no file of its own.
+    let garden = Garden::copy();
+    let mut client = Client::start(&garden, Options::default());
+    let uri = format!("lsg://journals{}", garden.root.display());
+    let view = "Jan 2nd, 2026\n- Ate [[Fruit/Pear]] today\n- Then [[Fruit/Pear]] again and ((66f1a2b0-0000-4000-8000-000000000001))\n- Plain words\n";
+    client.open(&uri, view);
+    let in_view = |client: &mut Client, method: &str, needle: &str| {
+        client.request(method, client.at(&uri, view, needle, 3))
+    };
+
+    // Hover and go to definition answer as they do for the same link in a page.
+    let shown = in_view(&mut client, "textDocument/hover", "[[Fruit/Pear]] today");
+    let in_page = hover(&mut client, &garden, RECIPES, "[[Fruit/Pear]]");
+    assert_eq!(shown["contents"], in_page["contents"]);
+    let pear = "[[Fruit/Pear]] today";
+    assert_eq!(
+        shown["range"],
+        json!({
+            "start": client::position_of(view, pear, 0, true),
+            "end": client::position_of(view, pear, "[[Fruit/Pear]]".len(), true),
+        })
+    );
+    let shown = in_view(
+        &mut client,
+        "textDocument/hover",
+        "((66f1a2b0-0000-4000-8000-000000000001))",
+    );
+    assert_eq!(
+        shown["contents"]["value"],
+        "**Fruit/Apple**\n\nAn apple is red or green.\ncolour:: red\n\n1 reference"
+    );
+    let answer = in_view(
+        &mut client,
+        "textDocument/definition",
+        "[[Fruit/Pear]] today",
+    );
+    let start: Value = serde_json::from_str(START).unwrap();
+    assert_eq!(one(&garden, &answer), (PEAR.to_owned(), start));
+
+    // Find references lists the places in the graph's files, and the view's text adds none.
+    let mut params = client.at(&uri, view, "[[Fruit/Pear]] today", 3);
+    params["context"] = json!({"includeDeclaration": false});
+    let answer = client.request("textDocument/references", params);
+    let in_page = references(&mut client, &garden, RECIPES, "[[Fruit/Pear]]", false);
+    assert_eq!(places(&client, &garden, &answer), in_page);
+    assert!(!in_page.is_empty());
+
+    // Document highlights mark both links in the view.
+    let marks = in_view(
+        &mut client,
+        "textDocument/documentHighlight",
+        "[[Fruit/Pear]] today",
+    );
+    assert_eq!(marks.as_array().map(Vec::len), Some(2), "{marks}");
+
+    // Plain text in the view belongs to no page.
+    for method in [
+        "textDocument/hover",
+        "textDocument/definition",
+        "textDocument/references",
+    ] {
+        let mut params = client.at(&uri, view, "Plain words", 3);
+        params["context"] = json!({"includeDeclaration": true});
+        assert_eq!(client.request(method, params), Value::Null, "{method}");
+    }
+    assert_eq!(client.shutdown().code(), Some(0));
 }

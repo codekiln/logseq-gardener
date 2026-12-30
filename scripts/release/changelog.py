@@ -202,6 +202,32 @@ def gh_lookup(repo: Optional[str]) -> Callable[[int], Optional[str]]:
     return lookup
 
 
+def version_bullets(changelog: str, version: str) -> list[str]:
+    """The bullets of a version's section in CHANGELOG.md, or none when the file has no section for it."""
+    match = re.search(r'^## \[?' + re.escape(version) + r'\]?[ (\]].*?$(.*?)(?=^## |\Z)', changelog, re.M | re.S)
+    return [line for line in (match.group(1) if match else '').splitlines() if line.startswith('- ')]
+
+
+def missing_notes(changelog: str, version: str, notes: str) -> list[str]:
+    """The bullets of a version's CHANGELOG.md section that its release notes leave out."""
+    have = {line.strip() for line in notes.splitlines()}
+    return [bullet for bullet in version_bullets(changelog, version) if bullet.strip() not in have]
+
+
+def released_versions(changelog: str) -> list[str]:
+    """The versions CHANGELOG.md has sections for, newest first."""
+    return re.findall(r'^## \[(\d+\.\d+\.\d+)\]', changelog, re.M)
+
+
+def gh_release_notes(tag: str, repo: Optional[str]) -> Optional[str]:
+    """A GitHub release's notes, or None when the tag has no release."""
+    command = ['gh', 'release', 'view', tag, '--json', 'body', '--jq', '.body']
+    if repo:
+        command += ['--repo', repo]
+    result = subprocess.run(command, capture_output=True, text=True)
+    return result.stdout if result.returncode == 0 else None
+
+
 def main(argv: Optional[list[str]] = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     commands = parser.add_subparsers(dest='command', required=True)
@@ -211,6 +237,10 @@ def main(argv: Optional[list[str]] = None) -> int:
     rewrite_cmd = commands.add_parser('rewrite', help='Rewrite the newest CHANGELOG.md section with Changelog bullets')
     rewrite_cmd.add_argument('changelog', type=Path)
     rewrite_cmd.add_argument('--repo', help='owner/name of the repository the pull requests are in')
+    notes_cmd = commands.add_parser('notes', help="Check that each release's notes hold its CHANGELOG.md bullets")
+    notes_cmd.add_argument('changelog', type=Path)
+    notes_cmd.add_argument('--repo', help='owner/name of the repository the releases are in')
+    notes_cmd.add_argument('--last', type=int, default=10, help='how many of the newest releases to check')
     args = parser.parse_args(argv)
 
     if args.command == 'check':
@@ -221,6 +251,22 @@ def main(argv: Optional[list[str]] = None) -> int:
             print('See .rulesync/rules/changelog.md for how to write the section.', file=sys.stderr)
             return 1
         print('valid changelog section')
+        return 0
+
+    if args.command == 'notes':
+        changelog = args.changelog.read_text()
+        failed = False
+        for version in released_versions(changelog)[:args.last]:
+            notes = gh_release_notes(f'v{version}', args.repo)
+            if notes is None:
+                continue
+            for bullet in missing_notes(changelog, version, notes):
+                failed = True
+                print(f'v{version}: the release notes leave out {bullet}', file=sys.stderr)
+        if failed:
+            print('Add each bullet with gh release edit, as .rulesync/rules/changelog.md says.', file=sys.stderr)
+            return 1
+        print(f'the notes of the newest {args.last} releases hold their CHANGELOG.md bullets')
         return 0
 
     sys.stdout.write(rewrite_section(args.changelog.read_text(), gh_lookup(args.repo)))

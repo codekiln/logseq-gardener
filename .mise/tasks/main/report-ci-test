@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+#MISE description="Test which issue main:report-ci opens, comments on or closes"
+#USAGE flag "-h --help" help="Show task help"
+set -euo pipefail
+
+# A stub gh on PATH answers with STUB_NEWEST and STUB_OPEN and logs every call that writes.
+stub=$(mktemp -d)
+trap 'rm -rf "$stub"' EXIT
+cat > "$stub/gh" <<'STUB'
+#!/usr/bin/env bash
+case "$1 $2" in
+  "api repos/"*) echo "$STUB_NEWEST" ;;
+  "issue list") echo "$STUB_OPEN" ;;
+  *) echo "$1 $2 $3" >> "$STUB_LOG" ;;
+esac
+STUB
+chmod +x "$stub/gh"
+
+expect() {
+  local name="$1" conclusion="$2" newest="$3" open="$4" want="$5" got
+  export STUB_LOG="$stub/log" STUB_NEWEST="$newest" STUB_OPEN="$open" GITHUB_REPOSITORY=owner/repo
+  : > "$STUB_LOG"
+  PATH="$stub:$PATH" mise run -q main:report-ci --sha aaaa1111 --conclusion "$conclusion" \
+    --run-url https://example.test/run 2> /dev/null
+  got=$(tr '\n' ';' < "$STUB_LOG")
+  if [[ "$got" != "$want" ]]; then
+    echo "main:report-ci: $name: expected '$want', got '$got'" >&2
+    exit 1
+  fi
+}
+
+expect "first failure" failure aaaa1111 "" "label create main-broken;issue create --repo;"
+expect "failure with an open issue" failure aaaa1111 7 "issue comment 7;"
+expect "main passes again" success aaaa1111 7 "issue close 7;"
+expect "pass with no open issue" success aaaa1111 "" ""
+expect "late run for an older commit" failure bbbb2222 7 ""
+expect "cancelled run" cancelled aaaa1111 7 ""
+echo "main:report-ci ok"

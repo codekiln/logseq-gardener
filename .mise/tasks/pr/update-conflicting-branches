@@ -10,6 +10,13 @@ set -euo pipefail
 # merge resolves.
 # A pull request with any other conflict is left for its author. Needs GH_TOKEN, and a checkout
 # whose origin accepts pushes to pull request branches.
+#
+# A push to a pull request cancels the checks still running on it, so the task leaves a pull
+# request alone while any of the workflows below runs on its head commit. The Journal conflicts
+# workflow runs this task again when one of them finishes, so the merge comes then:
+# https://github.com/codekiln/logseq-gardener/issues/1944
+# Keep this list the same as the workflow_run list in .github/workflows/journal-conflicts.yml.
+cancelling_workflows='["CI", "Docs site", "Book rehearsal", "Pull request text"]'
 dry_run="${usage_dry_run:-false}"
 git fetch --quiet origin main
 
@@ -26,7 +33,7 @@ wgit() { git -C "$work" -c core.hooksPath=/dev/null -c core.attributesFile="$att
 # GitHub works out whether a pull request conflicts only when asked, so the first answer after
 # a push to main may be UNKNOWN.
 for attempt in 1 2 3 4 5 6; do
-  prs=$(gh pr list --state open --limit 200 --json number,headRefName,isCrossRepository,mergeable \
+  prs=$(gh pr list --state open --limit 200 --json number,headRefName,headRefOid,isCrossRepository,mergeable \
     --jq '.[] | select(.isCrossRepository | not)')
   if ! jq -e 'select(.mergeable == "UNKNOWN")' <<< "$prs" > /dev/null; then
     break
@@ -35,8 +42,14 @@ for attempt in 1 2 3 4 5 6; do
 done
 
 status=0
-while read -r number branch; do
+while read -r number branch head; do
   [[ -n "$number" ]] || continue
+  running=$(gh api "repos/{owner}/{repo}/actions/runs?head_sha=$head&per_page=100" < /dev/null \
+    --jq "[.workflow_runs[] | select(.status != \"completed\" and (.name | IN($cancelling_workflows[])))] | map(.name) | unique | join(\", \")")
+  if [[ -n "$running" ]]; then
+    echo "#$number: $running still running on $branch; merging main after it finishes" >&2
+    continue
+  fi
   git fetch --quiet origin "$branch"
   wgit checkout --quiet --detach "origin/$branch"
   if ! wgit merge --quiet --no-edit -m "Merge main into $branch" origin/main > /dev/null 2>&1; then
@@ -52,5 +65,5 @@ while read -r number branch; do
     echo "#$number: could not push $branch; it may have moved since the fetch" >&2
     status=1
   fi
-done < <(jq -r 'select(.mergeable == "CONFLICTING") | "\(.number) \(.headRefName)"' <<< "$prs")
+done < <(jq -r 'select(.mergeable == "CONFLICTING") | "\(.number) \(.headRefName) \(.headRefOid)"' <<< "$prs")
 exit "$status"

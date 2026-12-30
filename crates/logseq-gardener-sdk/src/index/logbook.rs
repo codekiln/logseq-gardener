@@ -56,7 +56,7 @@ impl ClockTime {
 
     /// The time as a `CLOCK:` line writes it: `2026-12-03 Thu 15:20:11`, or
     /// `2026-12-03 Thu 15:20` without seconds.
-    fn stamp(self, seconds: bool) -> String {
+    pub(super) fn stamp(self, seconds: bool) -> String {
         let date = self.date;
         let day = WEEKDAYS[usize::from(date.weekday())];
         let mut stamp = format!(
@@ -101,7 +101,7 @@ impl ClockTime {
     }
 
     /// Seconds since 1970-01-01 at the same time of day.
-    fn seconds(self) -> i64 {
+    pub(super) fn seconds(self) -> i64 {
         self.date.unix_days() * 86_400
             + i64::from(self.hour) * 3_600
             + i64::from(self.minute) * 60
@@ -170,20 +170,8 @@ fn indent_of(text: &str) -> &str {
     &text[..text.len() - text.trim_start_matches([' ', '\t']).len()]
 }
 
-/// The edit that records `clock` in the logbook of `block`, at `now`, or `None` when the
-/// task ends and its logbook holds no open `CLOCK:` line to close.
-///
-/// A new logbook goes after the block's first line, its properties and its `SCHEDULED:`
-/// and `DEADLINE:` lines, indented two spaces past the bullet.
-pub(super) fn logbook_edit(
-    source: &str,
-    block: &TreeBlock,
-    clock: Clock,
-    now: ClockTime,
-    seconds: bool,
-) -> Option<Replacement> {
-    let lines = own_lines(source, block);
-    let first = lines.first()?;
+/// The place of the `:LOGBOOK:` and `:END:` lines among `lines`, a block's own lines.
+fn drawer_lines(lines: &[Line<'_>]) -> (Option<usize>, Option<usize>) {
     let opening = lines
         .iter()
         .skip(1)
@@ -195,48 +183,80 @@ pub(super) fn logbook_edit(
             .position(|line| line.text.trim().eq_ignore_ascii_case(":END:"))
             .map(|at| opening + 1 + at)
     });
-    let stamp = now.stamp(seconds);
-    match (clock, opening, closing) {
+    (opening, closing)
+}
+
+/// The edit that adds `entry` as the last line of the logbook of `block`.
+///
+/// A new logbook goes after the block's first line, its properties and its `SCHEDULED:`
+/// and `DEADLINE:` lines, indented two spaces past the bullet, as Logseq's
+/// [`insert-drawer`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/util/drawer.cljs#L30-L87)
+/// puts it.
+pub(super) fn logbook_entry_edit(
+    source: &str,
+    block: &TreeBlock,
+    entry: &str,
+) -> Option<Replacement> {
+    let lines = own_lines(source, block);
+    let first = lines.first()?;
+    if let (Some(_), Some(closing)) = drawer_lines(&lines) {
         // A new line at the end of the logbook.
-        (Clock::In, Some(_), Some(closing)) => {
-            let end = &lines[closing];
-            let at = end.start;
-            Some(Replacement {
-                range: SourceRange::new(at, at),
-                text: format!("{}CLOCK: [{stamp}]\n", indent_of(end.text)),
-            })
+        let end = &lines[closing];
+        let at = end.start;
+        return Some(Replacement {
+            range: SourceRange::new(at, at),
+            text: format!("{}{entry}\n", indent_of(end.text)),
+        });
+    }
+    // A new logbook after the first line, the properties and the planning lines.
+    let indent = format!("{}  ", indent_of(first.text));
+    let last = lines
+        .iter()
+        .skip(1)
+        .take_while(|line| {
+            let text = line.text.trim_start();
+            !text.starts_with('-')
+                && (is_property_line(text)
+                    || text.starts_with("SCHEDULED:")
+                    || text.starts_with("DEADLINE:"))
+        })
+        .last()
+        .unwrap_or(first);
+    let drawer = format!("{indent}:LOGBOOK:\n{indent}{entry}\n{indent}:END:");
+    Some(if last.end < source.len() {
+        let at = last.end + 1;
+        Replacement {
+            range: SourceRange::new(at, at),
+            text: format!("{drawer}\n"),
         }
-        // A new logbook after the first line, the properties and the planning lines.
-        (Clock::In, _, _) => {
-            let indent = format!("{}  ", indent_of(first.text));
-            let last = lines
-                .iter()
-                .skip(1)
-                .take_while(|line| {
-                    let text = line.text.trim_start();
-                    !text.starts_with('-')
-                        && (is_property_line(text)
-                            || text.starts_with("SCHEDULED:")
-                            || text.starts_with("DEADLINE:"))
-                })
-                .last()
-                .unwrap_or(first);
-            let drawer = format!("{indent}:LOGBOOK:\n{indent}CLOCK: [{stamp}]\n{indent}:END:");
-            Some(if last.end < source.len() {
-                let at = last.end + 1;
-                Replacement {
-                    range: SourceRange::new(at, at),
-                    text: format!("{drawer}\n"),
-                }
-            } else {
-                Replacement {
-                    range: SourceRange::new(last.end, last.end),
-                    text: format!("\n{drawer}"),
-                }
-            })
+    } else {
+        Replacement {
+            range: SourceRange::new(last.end, last.end),
+            text: format!("\n{drawer}"),
         }
+    })
+}
+
+/// The edit that records `clock` in the logbook of `block`, at `now`, or `None` when the
+/// task ends and its logbook holds no open `CLOCK:` line to close.
+///
+/// A new logbook goes where [`logbook_entry_edit`] puts it.
+pub(super) fn logbook_edit(
+    source: &str,
+    block: &TreeBlock,
+    clock: Clock,
+    now: ClockTime,
+    seconds: bool,
+) -> Option<Replacement> {
+    let stamp = now.stamp(seconds);
+    if clock == Clock::In {
+        return logbook_entry_edit(source, block, &format!("CLOCK: [{stamp}]"));
+    }
+    let lines = own_lines(source, block);
+    let (opening, closing) = drawer_lines(&lines);
+    match (opening, closing) {
         // The last line of the logbook, when it is an open `CLOCK:` line.
-        (Clock::Out, Some(opening), Some(closing)) => {
+        (Some(opening), Some(closing)) => {
             let line = lines[opening + 1..closing]
                 .iter()
                 .rfind(|line| !line.text.trim().is_empty())?;
@@ -262,7 +282,7 @@ pub(super) fn logbook_edit(
                 text: format!("{text}--[{stamp}] =>  {span}"),
             })
         }
-        (Clock::Out, _, _) => None,
+        _ => None,
     }
 }
 

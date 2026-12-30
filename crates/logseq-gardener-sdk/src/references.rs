@@ -67,7 +67,70 @@ pub struct RefBlock<K> {
     /// The nearest enclosing bullet, as an index into the same contribution.
     pub parent: Option<usize>,
     /// Pages the block names itself, before namespace expansion.
-    pub refs: BTreeSet<K>,
+    pub refs: PageSet<K>,
+}
+
+/// A set of pages kept as a sorted list. Most blocks name a page or two, and a `BTreeSet`
+/// allocates room for many more, so the index keeps each block's pages in one of these.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PageSet<K>(Box<[K]>);
+
+impl<K> Default for PageSet<K> {
+    fn default() -> Self {
+        Self(Box::default())
+    }
+}
+
+impl<K> PageSet<K> {
+    pub fn iter(&self) -> std::slice::Iter<'_, K> {
+        self.0.iter()
+    }
+
+    pub fn len(&self) -> usize {
+        self.0.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    /// Whether the set holds `page`.
+    pub fn contains<Q>(&self, page: &Q) -> bool
+    where
+        K: std::borrow::Borrow<Q>,
+        Q: Ord + ?Sized,
+    {
+        self.0
+            .binary_search_by(|held| held.borrow().cmp(page))
+            .is_ok()
+    }
+}
+
+impl<K: Ord> From<BTreeSet<K>> for PageSet<K> {
+    fn from(pages: BTreeSet<K>) -> Self {
+        Self(pages.into_iter().collect())
+    }
+}
+
+impl<K: Ord> FromIterator<K> for PageSet<K> {
+    fn from_iter<I: IntoIterator<Item = K>>(pages: I) -> Self {
+        Self::from(pages.into_iter().collect::<BTreeSet<_>>())
+    }
+}
+
+impl<'a, K> IntoIterator for &'a PageSet<K> {
+    type Item = &'a K;
+    type IntoIter = std::slice::Iter<'a, K>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.0.iter()
+    }
+}
+
+impl<K: PartialEq> PartialEq<BTreeSet<K>> for PageSet<K> {
+    fn eq(&self, other: &BTreeSet<K>) -> bool {
+        self.0.len() == other.len() && self.0.iter().eq(other)
+    }
 }
 
 /// Included and excluded pages for linked references.
@@ -123,7 +186,7 @@ pub struct Contribution<K> {
 pub struct GraphRefs<K> {
     /// Known pages the block names itself, without the namespace parents that
     /// [`RefBlock::refs`] adds.
-    pub direct: BTreeSet<K>,
+    pub direct: PageSet<K>,
     /// Names the block writes that name no known page, as written.
     pub unresolved: BTreeSet<String>,
     /// Namespace parents of the names the block writes, as written, that name no known
@@ -201,6 +264,47 @@ impl<K: Ord + Clone> Contribution<K> {
         comma_separated: &[String],
         property_key: &dyn Fn(&str) -> Option<String>,
     ) -> Self {
+        Self::collect(
+            page,
+            document,
+            resolve,
+            properties,
+            comma_separated,
+            property_key,
+            true,
+        )
+    }
+
+    /// Collect a document's referring blocks as [`Contribution::from_document_with_keys`]
+    /// does, without the block text that unlinked mentions search, for an index built with
+    /// [`ReferenceIndex::build_without_mentions`]. The text is a lower-cased copy of the
+    /// whole document, so leaving it out saves that much memory.
+    pub fn without_mentions(
+        page: K,
+        document: &GardenDocument,
+        resolve: &dyn Fn(&str) -> Option<K>,
+        comma_separated: &[String],
+    ) -> Self {
+        Self::collect(
+            page,
+            document,
+            resolve,
+            None,
+            comma_separated,
+            &|_| None,
+            false,
+        )
+    }
+
+    fn collect(
+        page: K,
+        document: &GardenDocument,
+        resolve: &dyn Fn(&str) -> Option<K>,
+        properties: Option<&BTreeSet<K>>,
+        comma_separated: &[String],
+        property_key: &dyn Fn(&str) -> Option<String>,
+        mentions: bool,
+    ) -> Self {
         let blocks = &document.parsed.blocks;
         let bullets: Vec<_> = blocks
             .iter()
@@ -273,7 +377,7 @@ impl<K: Ord + Clone> Contribution<K> {
             let leading = level == 0;
             // Page names inside an advanced query are part of the query, not references, and
             // Logseq drops a property it rejects together with the names in its value.
-            let text = without_query_blocks(source);
+            let text = without_query_blocks(source, &blocks[start..end], byte);
             let text = without_rejected_property_values(&text, &blocks[start..end], byte);
             let mut names = lsdoc::refs(&text, "markdown").page;
             // Logseq's parser also gives a block a reference to its task marker's page and its
@@ -372,8 +476,9 @@ impl<K: Ord + Clone> Contribution<K> {
                     parents
                 })
                 .collect();
+            let mut direct = BTreeSet::new();
             let mut graph = GraphRefs {
-                direct: BTreeSet::new(),
+                direct: PageSet::default(),
                 unresolved: BTreeSet::new(),
                 unresolved_parents: BTreeSet::new(),
                 property_names,
@@ -392,7 +497,7 @@ impl<K: Ord + Clone> Contribution<K> {
             for name in &names {
                 match resolve(name) {
                     Some(page) => {
-                        graph.direct.insert(page);
+                        direct.insert(page);
                     }
                     None => {
                         if !name.is_empty() {
@@ -401,6 +506,7 @@ impl<K: Ord + Clone> Contribution<K> {
                     }
                 }
             }
+            graph.direct = direct.into();
             result.graph.push(graph);
             // Shown property rows replace the written names, and `expand` adds their
             // namespace parents from the page titles, so a hidden row names no parent either.
@@ -428,9 +534,11 @@ impl<K: Ord + Clone> Contribution<K> {
                 anchor: (!is_properties && bullet).then_some(byte),
                 properties: is_properties,
                 parent: parents.last().map(|(_, index)| *index),
-                refs,
+                refs: refs.into(),
             });
-            result.text.push(mention_text(source));
+            if mentions {
+                result.text.push(mention_text(source));
+            }
             if !is_properties && bullet {
                 parents.push((level, index));
             }
@@ -456,27 +564,56 @@ impl<K> Contribution<K> {
     }
 }
 
-/// The text with each `#+BEGIN_QUERY` … `#+END_QUERY` block blanked out, as Logseq's
-/// parser skips query blocks when it collects a block's references.
-fn without_query_blocks(source: &str) -> std::borrow::Cow<'_, str> {
-    let upper = source.to_ascii_uppercase();
-    if !upper.contains("#+BEGIN_QUERY") {
+/// The text of a unit that starts at byte `offset` of its document, with each query block
+/// in `blocks` blanked out. Logseq skips the parser's `Custom "query"` blocks when it
+/// collects a block's references, so only a `#+BEGIN_QUERY` that the parser reads as a
+/// block counts: one in inline code, in a code fence or in the middle of a line is text.
+fn without_query_blocks<'a>(
+    source: &'a str,
+    blocks: &[Block],
+    offset: usize,
+) -> std::borrow::Cow<'a, str> {
+    let mut spans = Vec::new();
+    query_block_spans(blocks, &mut spans);
+    if spans.is_empty() {
         return source.into();
     }
     let mut text = source.as_bytes().to_vec();
-    let mut from = 0;
-    while let Some(start) = upper[from..].find("#+BEGIN_QUERY").map(|i| i + from) {
-        let end = upper[start..]
-            .find("#+END_QUERY")
-            .map_or(source.len(), |i| start + i + "#+END_QUERY".len());
+    for (start, end) in spans {
+        let start = start.saturating_sub(offset).min(text.len());
+        let end = end.saturating_sub(offset).min(text.len());
         for byte in &mut text[start..end] {
             if *byte != b'\n' {
                 *byte = b' ';
             }
         }
-        from = end;
     }
     String::from_utf8_lossy(&text).into_owned().into()
+}
+
+/// The document spans of the `Custom "query"` blocks in `blocks`, at any depth.
+fn query_block_spans(blocks: &[Block], spans: &mut Vec<(usize, usize)>) {
+    for block in blocks {
+        match block {
+            Block::Custom {
+                name,
+                span: Some(span),
+                ..
+            } if name.eq_ignore_ascii_case("query") => spans.push((span.0, span.1)),
+            Block::Quote { children, .. } | Block::Custom { children, .. } => {
+                query_block_spans(children, spans);
+            }
+            Block::List { items, .. } => list_query_block_spans(items, spans),
+            _ => {}
+        }
+    }
+}
+
+fn list_query_block_spans(items: &[lsdoc::ast::ListItem], spans: &mut Vec<(usize, usize)>) {
+    for item in items {
+        query_block_spans(&item.content, spans);
+        list_query_block_spans(&item.items, spans);
+    }
 }
 
 /// The text of a unit that starts at byte `offset` of its document, with the value of each
@@ -545,6 +682,19 @@ fn parse_filters(value: &str) -> Vec<(String, bool)> {
     result
 }
 
+/// Each block's references with namespace parents, in block order, from a document's
+/// entry in [`ReferenceIndex::expanded`] and its contribution.
+fn expanded_blocks<'a, K>(
+    expanded: &'a BTreeMap<usize, PageSet<K>>,
+    contribution: &'a Contribution<K>,
+) -> impl Iterator<Item = &'a PageSet<K>> {
+    contribution
+        .blocks
+        .iter()
+        .enumerate()
+        .map(move |(position, block)| expanded.get(&position).unwrap_or(&block.refs))
+}
+
 fn normalize(text: &str) -> String {
     text.to_lowercase().nfc().collect()
 }
@@ -607,8 +757,9 @@ pub struct ReferenceIndex<K> {
     matcher: Option<(AhoCorasick, Vec<Vec<K>>)>,
     contributions: Vec<Contribution<K>>,
     positions: BTreeMap<K, usize>,
-    /// Per document and block: its references with namespace ancestors.
-    expanded: Vec<Vec<BTreeSet<K>>>,
+    /// Per document, by block: the references with namespace ancestors of each block whose
+    /// ancestors add a page. Every other block's are its [`RefBlock::refs`].
+    expanded: Vec<BTreeMap<usize, PageSet<K>>>,
     /// Per document: (block, page it mentions).
     mentions: Vec<Vec<(usize, K)>>,
     linked: BTreeMap<K, Vec<BlockId>>,
@@ -621,12 +772,34 @@ impl<K: Ord + Clone> ReferenceIndex<K> {
         pages: impl IntoIterator<Item = PageEntry<K>>,
         contributions: Vec<Contribution<K>>,
     ) -> Self {
+        Self::build_with(pages, contributions, true)
+    }
+
+    /// Build the index without unlinked mentions: [`Self::unlinked`] answers nothing. The
+    /// language server's queries and page graph read only linked references, and the
+    /// mentions take a copy of every block's text and a search of it. Pass contributions
+    /// from [`Contribution::without_mentions`].
+    pub fn build_without_mentions(
+        pages: impl IntoIterator<Item = PageEntry<K>>,
+        contributions: Vec<Contribution<K>>,
+    ) -> Self {
+        Self::build_with(pages, contributions, false)
+    }
+
+    fn build_with(
+        pages: impl IntoIterator<Item = PageEntry<K>>,
+        contributions: Vec<Contribution<K>>,
+        mentions: bool,
+    ) -> Self {
         let mut titles = BTreeMap::new();
         let mut by_title = BTreeMap::new();
         let mut patterns: BTreeMap<String, Vec<K>> = BTreeMap::new();
         for page in pages {
             by_title.insert(reference_key(&page.title), page.id.clone());
-            for name in std::iter::once(&page.title).chain(&page.aliases) {
+            for name in std::iter::once(&page.title)
+                .chain(&page.aliases)
+                .filter(|_| mentions)
+            {
                 let name = normalize(name.trim());
                 if !name.is_empty() {
                     let ids = patterns.entry(name).or_default();
@@ -652,10 +825,14 @@ impl<K: Ord + Clone> ReferenceIndex<K> {
             })
             .collect();
         let (names, targets): (Vec<_>, Vec<_>) = patterns.into_iter().unzip();
-        let matcher = AhoCorasick::builder()
-            .match_kind(MatchKind::Standard)
-            .build(&names)
-            .ok()
+        let matcher = mentions
+            .then(|| {
+                AhoCorasick::builder()
+                    .match_kind(MatchKind::Standard)
+                    .build(&names)
+                    .ok()
+            })
+            .flatten()
             .map(|automaton| (automaton, targets));
         let mut index = Self {
             titles,
@@ -709,18 +886,18 @@ impl<K: Ord + Clone> ReferenceIndex<K> {
     /// Bullets already name their namespace parents, from the names their author wrote.
     /// Leading properties may carry resolved pages instead, so their parents come from the
     /// page titles. An alias is a name of its own: `[[mise File Tasks]]` names no namespace.
-    fn expand(&self, contribution: &Contribution<K>) -> Vec<BTreeSet<K>> {
+    fn expand(&self, contribution: &Contribution<K>) -> BTreeMap<usize, PageSet<K>> {
         contribution
             .blocks
             .iter()
-            .map(|block| {
-                let mut refs = block.refs.clone();
-                if block.properties {
-                    for page in block.refs.iter().filter(|page| *page != &contribution.page) {
-                        refs.extend(self.parents.get(page).into_iter().flatten().cloned());
-                    }
+            .enumerate()
+            .filter(|(_, block)| block.properties)
+            .filter_map(|(position, block)| {
+                let mut refs: BTreeSet<K> = block.refs.iter().cloned().collect();
+                for page in block.refs.iter().filter(|page| *page != &contribution.page) {
+                    refs.extend(self.parents.get(page).into_iter().flatten().cloned());
                 }
-                refs
+                (refs.len() > block.refs.len()).then(|| (position, refs.into()))
             })
             .collect()
     }
@@ -750,7 +927,9 @@ impl<K: Ord + Clone> ReferenceIndex<K> {
         self.unlinked.clear();
         self.tagged.clear();
         for (document, contribution) in self.contributions.iter().enumerate() {
-            for (block, refs) in self.expanded[document].iter().enumerate() {
+            for (block, refs) in
+                expanded_blocks(&self.expanded[document], &self.contributions[document]).enumerate()
+            {
                 for page in refs.iter().filter(|page| *page != &contribution.page) {
                     self.linked
                         .entry(page.clone())
@@ -794,7 +973,9 @@ impl<K: Ord + Clone> ReferenceIndex<K> {
     /// ties in document order.
     fn add_entries(&mut self, document: usize) {
         let contribution = &self.contributions[document];
-        for (block, refs) in self.expanded[document].iter().enumerate() {
+        for (block, refs) in
+            expanded_blocks(&self.expanded[document], &self.contributions[document]).enumerate()
+        {
             for page in refs.iter().filter(|page| *page != &contribution.page) {
                 insert_block(
                     self.linked.entry(page.clone()).or_default(),
@@ -839,7 +1020,10 @@ impl<K: Ord + Clone> ReferenceIndex<K> {
     /// Take one document's blocks and page out of the answers.
     fn remove_entries(&mut self, document: usize) {
         let contribution = &self.contributions[document];
-        let mut pages: BTreeSet<&K> = self.expanded[document].iter().flatten().collect();
+        let mut pages: BTreeSet<&K> =
+            expanded_blocks(&self.expanded[document], &self.contributions[document])
+                .flatten()
+                .collect();
         pages.remove(&contribution.page);
         for page in pages {
             remove_blocks(&mut self.linked, page, document);
@@ -861,6 +1045,11 @@ impl<K: Ord + Clone> ReferenceIndex<K> {
     /// the page itself, each once, in document order.
     pub fn linked(&self, page: &K) -> &[BlockId] {
         self.linked.get(page).map_or(&[], Vec::as_slice)
+    }
+
+    /// Every page some block refers to, outside the page itself.
+    pub fn linked_pages(&self) -> impl Iterator<Item = &K> {
+        self.linked.keys()
     }
 
     /// Logseq's linked references of a page whose alias group holds other pages: the blocks
@@ -938,9 +1127,9 @@ impl<K: Ord + Clone> ReferenceIndex<K> {
 
     /// The pages of the block, its ancestors and its page, used to match filters.
     pub fn path_refs(&self, id: BlockId) -> BTreeSet<K> {
-        let mut path = self.expanded[id.document][id.block].clone();
+        let mut path: BTreeSet<K> = self.expanded_refs(id).iter().cloned().collect();
         for ancestor in self.ancestors(id) {
-            path.extend(self.expanded[id.document][ancestor.block].iter().cloned());
+            path.extend(self.expanded_refs(ancestor).iter().cloned());
         }
         path.insert(self.page(id).clone());
         path
@@ -959,11 +1148,11 @@ impl<K: Ord + Clone> ReferenceIndex<K> {
             if block.start >= end {
                 break;
             }
-            refs.extend(
-                self.expanded[id.document][id.block + 1 + offset]
-                    .iter()
-                    .cloned(),
-            );
+            let descendant = BlockId {
+                document: id.document,
+                block: id.block + 1 + offset,
+            };
+            refs.extend(self.expanded_refs(descendant).iter().cloned());
         }
         refs
     }
@@ -1008,8 +1197,7 @@ impl<K: Ord + Clone> ReferenceIndex<K> {
     /// namespace children as [`Self::linked`] does and also the page's own blocks.
     pub fn backlink_count(&self, page: &K) -> usize {
         let own = self.positions.get(page).map_or(0, |&document| {
-            self.expanded[document]
-                .iter()
+            expanded_blocks(&self.expanded[document], &self.contributions[document])
                 .filter(|refs| refs.contains(page))
                 .count()
         });
@@ -1041,10 +1229,11 @@ impl<K: Ord + Clone> ReferenceIndex<K> {
         &self.contributions
     }
 
-    /// A document's blocks' references with namespace parents added, by position in
-    /// [`Self::contributions`].
-    pub fn expanded_refs(&self, document: usize) -> &[BTreeSet<K>] {
-        &self.expanded[document]
+    /// A block's references with namespace parents added.
+    pub fn expanded_refs(&self, id: BlockId) -> &PageSet<K> {
+        self.expanded[id.document]
+            .get(&id.block)
+            .unwrap_or(&self.contributions[id.document].blocks[id.block].refs)
     }
 
     /// The page's namespace parents that the index knows, nearest first.
@@ -1134,6 +1323,20 @@ mod tests {
         assert!(index.linked(&"tmux".to_owned()).is_empty());
         assert!(index.linked(&"mise".to_owned()).is_empty());
         assert_eq!(index.linked(&"AWS".to_owned()).len(), 1);
+    }
+
+    #[test]
+    fn a_query_marker_the_parser_reads_as_text_hides_no_page() {
+        // Logseq skips only the parser's query blocks. `#+BEGIN_QUERY` in inline code, in
+        // the middle of a line or in a code fence is text, and the links after it count.
+        let index = index(&[(
+            "notes",
+            "- A `#+BEGIN_QUERY` block runs a Datalog query. See [[tmux]].\n- see #+BEGIN_QUERY then [[mise]]\n- ```clojure\n  #+BEGIN_QUERY\n  ```\n  [[AWS]] after the fence\n- > #+BEGIN_QUERY\n  > {:query [[Term]]}\n  > #+END_QUERY\n",
+        )]);
+        assert_eq!(index.linked(&"tmux".to_owned()).len(), 1);
+        assert_eq!(index.linked(&"mise".to_owned()).len(), 1);
+        assert_eq!(index.linked(&"AWS".to_owned()).len(), 1);
+        assert!(index.linked(&"Term".to_owned()).is_empty());
     }
 
     #[test]

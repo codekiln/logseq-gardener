@@ -661,7 +661,7 @@ impl GardenIndex {
                 .filter(|range| range.start <= offset && offset <= range.end)
                 .unwrap_or(SourceRange::new(offset, offset));
             return Ok(RenameTarget {
-                subject: Subject::Page(PageId::Document(path.to_path_buf())),
+                subject: Subject::Page(PageId::Document(path.into())),
                 range,
                 name,
             });
@@ -688,10 +688,10 @@ impl GardenIndex {
         let name = match &page {
             PageId::Document(target) => self
                 .documents
-                .get(target)
+                .get(&**target)
                 .and_then(|document| document.title.clone())
                 .ok_or_else(|| RenameRefusal::NoTitle {
-                    path: target.clone(),
+                    path: target.to_path_buf(),
                 })?,
             PageId::Name(_) => shown(),
             PageId::Ambiguous(_) => return Err(RenameRefusal::Ambiguous { name: shown() }),
@@ -837,14 +837,18 @@ impl GardenIndex {
         }
         let old = match page {
             PageId::Document(path) => {
-                let document = self
-                    .documents
-                    .get(path)
-                    .ok_or_else(|| RenameRefusal::NoDocument { path: path.clone() })?;
+                let document =
+                    self.documents
+                        .get(&**path)
+                        .ok_or_else(|| RenameRefusal::NoDocument {
+                            path: path.to_path_buf(),
+                        })?;
                 let title = document
                     .title
                     .as_deref()
-                    .ok_or_else(|| RenameRefusal::NoTitle { path: path.clone() })?;
+                    .ok_or_else(|| RenameRefusal::NoTitle {
+                        path: path.to_path_buf(),
+                    })?;
                 if self.names.candidates(title).len() > 1 {
                     return Err(RenameRefusal::Ambiguous {
                         name: title.to_owned(),
@@ -855,18 +859,23 @@ impl GardenIndex {
                 }
                 lookup_key(title)
             }
-            PageId::Name(key) => key.clone(),
-            PageId::Ambiguous(key) => return Err(RenameRefusal::Ambiguous { name: key.clone() }),
+            PageId::Name(key) => key.to_string(),
+            PageId::Ambiguous(key) => {
+                return Err(RenameRefusal::Ambiguous {
+                    name: key.to_string(),
+                });
+            }
             PageId::Journal(_) => {
                 return Err(RenameRefusal::JournalWithoutFile {
                     name: new_name.trim().to_owned(),
                 });
             }
         };
-        let own = match page {
-            PageId::Document(path) => Some(path),
+        let own_path = match page {
+            PageId::Document(path) => Some(path.to_path_buf()),
             _ => None,
         };
+        let own = own_path.as_ref();
         let into = self.merge_target(new, own.map(PathBuf::as_path));
         let new = into
             .and_then(|path| self.documents.get(path))

@@ -10,9 +10,9 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 		- [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/01-Install-lsg-in-a-Scratch-LazyVim]] is done, and its last step opened this page in Neovim.
 	- ## Learning Goals
 		- You'll read the start of a linked page from where you are, and decide whether to open it.
-		- You'll follow links as far as you like, through text, page properties and an embedded [[lsg/Block]], and always find your way back to the line you left.
-		- You'll keep a linked page open beside the one you're reading, as Logseq's right sidebar does, so you can look something up without losing your place.
-		- You'll see a page drawn the way Logseq draws it, with each embedded block in full, to check what a reader of your published garden will see.
+		- You'll follow links as far as you like, through text, page properties and an embedded [[lsg/Block]], and always get back to the line you left.
+		- You'll keep a linked page open beside the one you're reading, as Logseq's right sidebar does, so you can look something up while the page you're reading stays open, with the cursor where you left it.
+		- You'll see a page drawn the way Logseq draws it, to check what a reader of your published garden will see.
 	- ## Steps
 		- ### Where you are
 			- In Neovim, on this page, in Normal mode: the bottom left shows `NORMAL`. The tab bar shows `lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___02-Follow-a-Link-and-Come-Back.md`. That's where lesson 01 left you.
@@ -34,9 +34,9 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			- On the cheat sheet, find the heading `## Move between pages` and its first row, `Read a page or block in a hover window`, which is `K` from step 1. Then press `Ctrl-o` to come back to the `see-also::` line.
 			- Type `/Follow an embedded` and press Enter to reach step 4.
 		- ### 4. Follow an embedded block
-			- The line that starts `{{embed` embeds the block of the install page that holds the install command. In Neovim you see the embed's id and, after the closing braces, the first line of that block in grey. On the website, the whole block appears in its place.
+			- The line that starts `{{embed` embeds the block of the install page that holds the install command. Under it, Neovim shows that block and the code block nested under it, each line behind a heavy bar `┃`, the way Logseq shows an embedded block in its place. A line wider than the window is cut off at the window's right edge; you'll open the block with `gd` in a moment and read the whole line there.
 				- {{embed ((23ecf0c0-bef8-45bf-8fa8-26a273de5901))}}
-			- Move the cursor onto the grey text. The cursor skips past it, because the text isn't in the file; logseq-gardener draws it so you can read the block where it's embedded.
+			- Put the cursor on the `{{embed` line and press `j`. The cursor skips the lines behind the bar and lands on the line that starts `Put the cursor on the {{embed line`, because those lines aren't in the file; logseq-gardener draws them so you can read the block where it's embedded. Press `k` to go back to the `{{embed` line.
 			- Put the cursor on the id, `23ecf0c0-bef8-45bf-8fa8-26a273de5901`, and press `gd`. You land on the install page, on the block the id names, which starts `You can install` and holds the install command. Press `Ctrl-o` to come back to the embed.
 		- ### 5. Go forward again
 			- Press `Ctrl-i` ([`:help CTRL-I`](https://vimhelp.org/motion.txt.html#CTRL-I)). You're back on the install page's block: `Ctrl-i` goes forward along the jump list, the way `Ctrl-o` went back. Press `Ctrl-o` to return to the embed.
@@ -55,14 +55,14 @@ see-also:: [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], [[ls
 			- On the right, under `## Move between pages`, find the row `Open the page or block in a split beside this one`, which is `\s`. Then press `Ctrl-w c` to close the split ([`:help CTRL-W_c`](https://vimhelp.org/windows.txt.html#CTRL-W_c)). I think of it as **c**lose. The cursor is back in this lesson, inside the link you left. `Ctrl-o` works in the split too, but it brings this lesson into the right-hand window, so you'd see it twice; I close the split instead.
 			- logseq-gardener also opens the split when you Shift-click a link. Many terminals keep Shift-click for selecting text and never send it to Neovim; if your Shift-click selects text, your terminal kept the click. In Ghostty, add `mouse-shift-capture = true` to its config ([Ghostty's `mouse-shift-capture`](https://ghostty.org/docs/config/reference#mouse-shift-capture)). I press `\s`, because my hands are already on the keyboard when I find a link I want beside me.
 		- ### 7. See this page as Logseq draws it
-			- Logseq draws a page as you read it: bullets as dots, links in colour and an embedded block in full. Neovim shows the Markdown in the file, which is why the embed in step 4 is one grey line.
+			- Logseq draws a page as you read it: bullets as dots, links in colour and an embedded block in full. Neovim draws the embed in step 4 that way too. The preview shows the whole page as the book's website draws it, the way a reader of your published garden sees it.
 			- With the cursor anywhere on this page, press `\v` (logseq-gardener), for **v**iew. `:Lsg preview` does the same. The first time, logseq-gardener starts `lsg preview` for this graph, which takes a few seconds; then your browser opens a tab with this lesson, drawn the way the book's website draws it.
-			- In the browser, find step 4. In place of the `{{embed` line, the whole block from the install page appears, starting `You can install` and ending with the install command in a code block.
+			- In the browser, find step 4. In place of the `{{embed` line, the browser shows the block you read behind the bar in Neovim, starting `You can install` and ending with the install command in a code block, with each line wrapped to fit.
 			- Click the cheat sheet's link in step 6 in the browser. The browser shows the cheat sheet, drawn the same way: a link in the preview opens the page it names. Press the browser's Back button to return to this lesson, then switch back to your terminal. Neovim still shows this lesson, with the cursor where you pressed `\v`.
-			- The preview draws the file as saved on disk, so in your own graph you save with `:w` before you press `\v`, and the browser tab reloads itself each time you save. I press `\v` when a page holds something Neovim shows as plain Markdown, such as an embed or a table, and I want to see it the way a reader of my published garden will.
+			- The preview draws the file as saved on disk, so in your own graph you save with `:w` before you press `\v`, and the browser tab reloads itself each time you save. I press `\v` before I publish a page, to read it once the way a reader of my published garden will.
 			- If no tab opens and Neovim shows a message that starts `Lsg preview:`, press `<Space>snl` to read the whole message, as [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/01-Install-lsg-in-a-Scratch-LazyVim]] shows. [[lsg/How-To/Preview-a-Page-in-a-Browser]] has more on the preview.
 	- ## What You've Learned
-		- You can move through a garden by its links: `K` shows the start of a linked page, `gd` opens the page or block that a link, a property or an embed names, `Ctrl-o` and `Ctrl-i` carry you back and forward along the way you came, `\s` opens a linked page in a split beside yours, and `\v` shows the page in your browser the way Logseq draws it.
+		- You can move through a garden by its links: `K` shows the start of a linked page, `gd` opens the page or block that a link, a property or an embed names, `Ctrl-o` and `Ctrl-i` take you back and forward through the places you jumped to, `\s` opens a linked page in a split beside yours, and `\v` shows the page in your browser the way Logseq draws it.
 		- Answer from memory, then open the answer to check. Each question is a flashcard in the deck of [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers]], and [[lsg/Tutorial/Neovim/LazyVim-Logseq-for-Ambitious-Developers/09-Remember-What-You-Learn]] shows how to write and review cards in your own graph.
 			- Which key shows a linked page without leaving yours? #card
 			  collapsed:: true

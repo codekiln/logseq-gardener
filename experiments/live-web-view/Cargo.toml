@@ -1,0 +1,16 @@
+[package]
+name = "lsg-live-web-view-prototype"
+version = "0.0.0"
+edition = "2024"
+license = "AGPL-3.0-only"
+publish = false
+description = "Throwaway prototype for issue #1313: a web view kept in sync with Neovim through the language server's stream"
+
+# Its own workspace, so the prototype never joins the shipped crates' build.
+[workspace]
+
+[dependencies]
+# The real page renderer and index, for the timings in src/bin/measure.rs.
+logseq-gardener-sdk = { path = "../../crates/logseq-gardener-sdk" }
+# Read and write the language server's JSON messages.
+serde_json = "1"

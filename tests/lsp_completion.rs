@@ -301,6 +301,56 @@ fn a_block_reference_offers_blocks_by_their_text() {
         block["textEdit"]["newText"],
         "66f1a2b0-0000-4000-8000-000000000002))"
     );
+    // The block's every line, without its `id::`, for the client to show beside the menu.
+    assert_eq!(block["documentation"]["kind"], "markdown");
+    assert_eq!(
+        block["documentation"]["value"],
+        "Store apart from [[Fruit/Pear]]."
+    );
+    assert_eq!(buffer.client.shutdown().code(), Some(0));
+}
+
+#[test]
+fn a_block_reference_matches_words_past_the_first_line() {
+    let garden = Garden::copy();
+    garden.write(
+        "pages/Roof.md",
+        "- Meeting notes\n  We chose the blue roof.\n",
+    );
+    let mut buffer = Buffer::open(&garden, Options::default());
+    let (answer, _) = buffer.complete("- See ((blue roof|");
+    assert_eq!(labels(&answer), ["Meeting notes"]);
+    assert_eq!(
+        answer["items"][0]["documentation"]["value"],
+        "Meeting notes\nWe chose the blue roof."
+    );
+    assert_eq!(buffer.client.shutdown().code(), Some(0));
+}
+
+#[test]
+fn a_block_reference_leaves_out_the_block_being_typed_in_and_its_parents() {
+    let garden = Garden::copy();
+    let mut buffer = Buffer::open(&garden, Options::default());
+    // Logseq 0.10.15's `get-matched-blocks` leaves out the block being edited and every
+    // block above it, with an id or without one, so a block never refers to itself or to a
+    // block that holds it. A sibling and a sibling's child are still offered.
+    let outline = "\
+- Roof plan outline
+  id:: 66f1a2b0-0000-4000-8000-0000000000a1
+\t- Roof plan sibling
+\t\t- Roof plan nephew
+\t- Roof plan parent
+\t\tid:: 66f1a2b0-0000-4000-8000-0000000000a2
+\t\t- Roof plan here ((roof plan|
+";
+    let (answer, _) = buffer.complete(outline);
+    let mut offered = labels(&answer);
+    offered.sort_unstable();
+    assert_eq!(
+        offered,
+        ["Roof plan nephew", "Roof plan sibling"],
+        "{answer:#}"
+    );
     assert_eq!(buffer.client.shutdown().code(), Some(0));
 }
 
@@ -611,6 +661,41 @@ fn an_angle_bracket_where_a_line_starts_offers_logseqs_block_commands() {
     // A `<` inside a line is text.
     let (answer, _) = buffer.complete("- 3 <q|");
     assert!(labels(&answer).is_empty());
+    assert_eq!(buffer.client.shutdown().code(), Some(0));
+}
+
+#[test]
+fn a_parenthesis_in_a_query_offers_its_filters_and_their_values() {
+    let garden = Garden::copy();
+    let mut buffer = Buffer::open(&garden, Options::default());
+    let (answer, _) = buffer.complete("- {{query (|}}");
+    assert_eq!(labels(&answer)[..3], ["property", "task", "priority"]);
+    let task = item(&answer, "task");
+    assert_eq!(task["kind"], 14);
+    assert_eq!(task["detail"], "(task TODO DOING)");
+    assert_eq!(
+        task["documentation"]["value"],
+        "`(task TODO DOING)`\n\nBlocks whose task marker is one of these."
+    );
+    assert_eq!(
+        buffer.accept("- {{query (and (task TODO) (ta|)}}", "task"),
+        "- {{query (and (task TODO) (task )}}"
+    );
+    let (answer, _) = buffer.complete("- {{query (task TODO d|}}");
+    assert_eq!(item(&answer, "DONE")["kind"], 12);
+    assert!(!labels(&answer).contains(&"TODO"));
+    assert_eq!(buffer.client.shutdown().code(), Some(0));
+
+    // A client that takes snippets gets the cursor before the closing parenthesis.
+    let options = Options {
+        snippets: true,
+        ..Options::default()
+    };
+    let mut buffer = Buffer::open(&garden, options);
+    let (answer, _) = buffer.complete("- {{query (ta|}}");
+    let task = item(&answer, "task");
+    assert_eq!(task["insertTextFormat"], 2);
+    assert_eq!(task["textEdit"]["newText"], "task $0)");
     assert_eq!(buffer.client.shutdown().code(), Some(0));
 }
 

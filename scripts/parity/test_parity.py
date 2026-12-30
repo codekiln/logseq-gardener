@@ -464,27 +464,18 @@ class OfflineBudgetTest(unittest.TestCase):
 
 
 class PublishBenchTest(unittest.TestCase):
-    BUDGET = {'slowdown_pct': 20, 'unknown_cpu_slowdown_pct': 100}
-    CORPUS = {'name': 'gitpa-sized', 'digest': 'abc'}
+    BUDGET = {'slowdown_pct': 20, 'reference_lsg': '0.0.237'}
 
-    def row(self, warm, cpu='Model A', runner='github-actions', digest='abc'):
-        return {'corpus': {'name': 'gitpa-sized', 'digest': digest}, 'warm_s': warm,
-                'environment': {'runner': runner, 'cpu': cpu}}
+    def failure(self, ratio):
+        return publish_bench.speed_failure('gitpa-sized', {'reference': {'ratio': ratio}}, self.BUDGET)
 
-    def limit(self, rows, cpu='Model A'):
-        return publish_bench.limit_for(rows, self.CORPUS, {'runner': 'github-actions', 'cpu': cpu}, self.BUDGET)[0]
+    def test_a_build_within_the_allowance_of_the_reference_passes(self):
+        self.assertIsNone(self.failure(1.2))
 
-    def test_rows_on_the_same_processor_set_a_tight_limit(self):
-        rows = [self.row(10), self.row(11), self.row(30, cpu='Model B')]
-        self.assertAlmostEqual(self.limit(rows), 13.2)
-
-    def test_another_processor_falls_back_to_the_slowest_row_with_the_wide_allowance(self):
-        rows = [self.row(10), self.row(30, cpu='Model B')]
-        self.assertAlmostEqual(self.limit(rows, cpu='Model C'), 60)
-
-    def test_rows_for_another_corpus_or_runner_are_ignored(self):
-        rows = [self.row(10, digest='other'), self.row(10, runner='local')]
-        self.assertIsNone(self.limit(rows))
+    def test_a_build_over_the_allowance_of_the_reference_fails(self):
+        self.assertEqual(self.failure(1.25),
+                         "gitpa-sized: warm builds take 1.250 times as long as lsg 0.0.237's in the same rounds, "
+                         'over 1.20 (slowdown_pct 20)')
 
     def test_parts_cover_every_file_once(self):
         self.assertEqual([publish_bench.part(r) for r in (
@@ -663,7 +654,7 @@ class MetricsTest(unittest.TestCase):
                                                        'process_blocks_ms_per_page': 0.3,
                                                        'peak_memory_growth_pct': 15})
         # Publication speed (publication-speed); the design's tolerances.
-        self.assertEqual(loaded.pop('publication'), {'slowdown_pct': 20, 'unknown_cpu_slowdown_pct': 100,
+        self.assertEqual(loaded.pop('publication'), {'slowdown_pct': 20, 'reference_lsg': '0.0.237',
                                                          'encode_garden_peak_mb_linux': 2700, 'encode_garden_peak_mb_macos': 3900})
         # Site size (published-site-size); the design's budgets.
         self.assertEqual(loaded.pop('site'), {'site_mb': 600, 'page_html_mb': 260, 'refs_mb': 115,

@@ -78,6 +78,27 @@ impl Search {
         }
     }
 
+    /// The anchors [`Self::anchors`] holds for one page, computed from `document` alone.
+    pub fn page_anchors(
+        page: (&str, &str, &GardenDocument),
+        names: &PageNameIndex<String>,
+        targets: &ReferenceTargets<String>,
+        options: &SearchOptions,
+    ) -> BTreeSet<usize> {
+        let (title, route, document) = page;
+        Records::build(
+            &[(title.to_owned(), route.to_owned(), document)],
+            names,
+            targets,
+            options,
+        )
+        .blocks
+        .iter()
+        .filter(|block| block.page == route)
+        .map(|block| block.position)
+        .collect()
+    }
+
     pub fn admit(&mut self, route: &str, emitted: &BTreeSet<usize>) {
         self.admitted.insert(route.to_owned(), emitted.clone());
     }

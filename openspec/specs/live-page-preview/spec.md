@@ -6,7 +6,7 @@ Preview a garden's pages in a browser as `lsg publish` renders them, from the cu
 ## Requirements
 ### Requirement: Serve a garden's pages as publishing renders them
 
-`lsg preview [--graph PATH] [--port N]` SHALL serve one garden on `127.0.0.1`. The garden SHALL be the folder `PATH`, or, without `--graph`, the nearest folder at or above the working directory that holds `logseq/config.edn`. The server SHALL listen on port `N`; with `--port 0`, the default, the operating system picks a free port. Once it listens, `lsg preview` SHALL print its address, such as `http://127.0.0.1:40123/`, as the first line on stdout. It SHALL prepare the garden as `lsg publish --include-all --journals --readable-urls --search` does with the garden's `:file/name-format`. For the route of a page, `GET /ROUTE` SHALL answer with the HTML `lsg publish` writes for that route, plus a script that reloads the page after a change. It SHALL serve each script, stylesheet, reference fragment, data file and asset such a page loads with the content `lsg publish` writes for it, and SHALL write no file.
+`lsg preview [--graph PATH] [--port N]` SHALL serve one garden on `127.0.0.1`. The garden SHALL be the folder `PATH`, or, without `--graph`, the nearest folder at or above the working directory that holds `logseq/config.edn`. The server SHALL listen on port `N`; with `--port 0`, the default, the operating system picks a free port. Once it listens, `lsg preview` SHALL print its address, such as `http://127.0.0.1:40123/`, as the first line on stdout. It SHALL prepare the garden as `lsg publish --include-all --journals --readable-urls --search` does with the garden's `:file/name-format`. For the route of a page, `GET /ROUTE` SHALL answer with the HTML `lsg publish` writes for that route, plus a script that reloads the page after a change. It SHALL serve each script, stylesheet, reference fragment, data file and asset such a page loads with the content `lsg publish` writes for it, and SHALL write no file other than the graph layout cache that the requirement `Keep the graph view's layout between preparations` describes.
 
 `lsg preview` SHALL serve each page that `lsg publish --include-all --journals` would publish, which are the pages the Logseq 0.10.15 app shows (see the [local-static-publishing](https://github.com/codekiln/logseq-gardener/tree/main/openspec/specs/local-static-publishing), [published-namespace-hierarchy](https://github.com/codekiln/logseq-gardener/tree/main/openspec/specs/published-namespace-hierarchy) and [published-reference-only-pages](https://github.com/codekiln/logseq-gardener/tree/main/openspec/specs/published-reference-only-pages) specifications, and [Logseq/Concept/Logical-Page](https://github.com/codekiln/logseq-encode-garden/blob/main/pages/Logseq___Concept___Logical-Page.md) for the rule that a reference makes a page), and each page that publishing withholds, as the requirement `Show every page to the person who runs the preview` says. For the cases Logseq parity names:
 
@@ -114,12 +114,48 @@ The preview SHALL read and index the garden once per preparation, render a page 
 
 ### Requirement: Follow changes on disk
 
-The preview SHALL watch `pages/`, `journals/` and `assets/` and their subfolders and `logseq/config.edn`, ignoring hidden files and folders and Logseq's `bak` folder. After a change, once no further change has come for 150 ms, it SHALL prepare the garden again, empty its cache and count a new revision, which `GET /_lsg/revision` answers. Until the new preparation finishes it SHALL answer a request it has already answered from memory. A served page's reload script SHALL reload the page when the revision changes.
+The preview SHALL watch `pages/`, `journals/` and `assets/` and their subfolders and `logseq/config.edn`, and the garden root and each other folder that holds a Markdown file `garden::outside_note_files` lists, without their subfolders, ignoring hidden files and folders and Logseq's `bak` folder. It SHALL also read its standard input, one path per line, absolute or relative to the garden root, and treat each line as a change to that file.
+
+After a change, once no further change has come for 150 ms, the preview SHALL render each changed Markdown file that is a page of the newest finished preparation from the file's new text with `PreviewSite::render_text`, and when every changed file renders, it SHALL serve those pages in place of the prepared ones until a preparation that read the new text finishes. A save that an editor names on standard input SHALL be rendered at once, without the 150 ms wait, when the path is in a folder the preview watches; any other path SHALL be ignored. A file with the same text it had at its last reported change SHALL count as no change, so a save the editor and the watcher both report renders and prepares once. Whether or not that render succeeds, it SHALL then prepare the garden again on another thread, and SHALL answer every request from the newest finished preparation until the new one finishes; it SHALL then empty its cache, count a new revision and answer from the new preparation. A change that comes while a preparation runs SHALL be rendered against the newest finished preparation in the same way, and SHALL start one more preparation once the running one finishes. `GET /_lsg/revision` SHALL answer the number of preparations.
+
+Each HTML page the preview serves SHALL carry a tag that names its bytes. `GET /_lsg/revision?route=ROUTE&seen=TAG` SHALL answer the tag of the bytes the preview now serves at ROUTE, or `-` when it serves none, as soon as that differs from TAG, and otherwise once 25 seconds have passed. A served page's reload script SHALL wait on that request and reload the page when the answer differs from the page's own tag, so a page reloads when its own bytes change and not when another page's do.
+
+This requirement decides when a page is served again, not which pages the preview serves, so the page cases in Logseq parity do not apply.
 
 #### Scenario: A change to the open page
 
 - **WHEN** a client has opened `/Pear/`, and another program writes `- A ripe pear.` to `pages/Pear.md`
 - **THEN** `/_lsg/revision` changes, and `/Pear/` then shows `A ripe pear.`
+
+#### Scenario: A change the prepared site renders alone
+
+- **WHEN** a client has opened `/Pear/`, and another program adds a block of plain text to `pages/Pear.md`
+- **THEN** stderr says the preview rendered `pages/Pear.md` from its new text, and `/Pear/` shows the block before the next preparation finishes
+
+#### Scenario: The page after the background preparation
+
+- **WHEN** a change to `pages/Pear.md` was rendered from its new text, and the background preparation then finishes
+- **THEN** `/Pear/` answers the bytes `lsg publish` writes for the changed file, and its tag is the tag it had after the fast render
+
+#### Scenario: The reload request answers a changed page
+
+- **WHEN** a client waits on `/_lsg/revision?route=Pear/&seen=TAG` with the tag of the `/Pear/` it was served, and another program then changes `pages/Pear.md`
+- **THEN** the request answers a tag other than TAG
+
+#### Scenario: A change to another page leaves the page's tag alone
+
+- **WHEN** a client has opened `/Pear/`, and another program changes `pages/Plum.md`, which neither links to nor is linked from `Pear`
+- **THEN** the tag `/_lsg/revision?route=Pear/` answers after the next preparation is the tag `/Pear/` had before
+
+#### Scenario: A path on standard input
+
+- **WHEN** a client has opened `/Pear/`, `pages/Pear.md` changes, and its path is written to the preview's standard input
+- **THEN** `/Pear/` shows the change without waiting for the watcher
+
+#### Scenario: A change to a README at the root
+
+- **WHEN** the garden holds `README.md` at its root, and another program changes it
+- **THEN** `/_lsg/revision` changes
 
 ### Requirement: Leave out pages that share a title, and serve the rest
 
@@ -132,12 +168,17 @@ When two files have the same page title, such as two files outside `pages/` titl
 
 ### Requirement: Open the current page from Neovim
 
-`:Lsg preview` SHALL start `lsg preview --graph ROOT` for the current buffer's Logseq graph root, with the plugin's `cmd` option's program, the first time it runs for that graph in this Neovim, and SHALL open `ADDRESS_lsg/open?file=FILE` for the buffer's file with `vim.ui.open` once the server prints its address. Later runs for the same graph SHALL use the same server. Neovim SHALL stop every server it started when it exits. In a buffer outside a Logseq graph it SHALL warn and start nothing. When the buffer has unsaved changes it SHALL say that the preview shows the file on disk.
+`:Lsg preview` SHALL start `lsg preview --graph ROOT` for the current buffer's Logseq graph root, with the plugin's `cmd` option's program, the first time it runs for that graph in this Neovim, and SHALL open `ADDRESS_lsg/open?file=FILE` for the buffer's file with `vim.ui.open` once the server prints its address. Later runs for the same graph SHALL use the same server. While a server runs, Neovim SHALL write the full path of each buffer it writes inside that server's graph root, followed by a newline, to the server's standard input. Neovim SHALL stop every server it started when it exits. In a buffer outside a Logseq graph it SHALL warn and start nothing. When the buffer has unsaved changes it SHALL say that the preview shows the file on disk.
 
 #### Scenario: Preview a page
 
 - **WHEN** `:Lsg preview` runs in `pages/Recipes.md` of the fixture Logseq graph
 - **THEN** `vim.ui.open` receives an address on `127.0.0.1` that ends in the file's path, and that address leads to `/Recipes/`, which holds `<h1>Recipes</h1>`
+
+#### Scenario: Write a previewed page
+
+- **WHEN** a preview server runs for the fixture Logseq graph, and `:write` runs in `pages/Recipes.md`
+- **THEN** the server's standard input receives the full path of `pages/Recipes.md` and a newline
 
 ### Requirement: Search the garden from a previewed page
 
@@ -169,3 +210,27 @@ The search SHALL find the pages and blocks `lsg publish --search` finds for the 
 
 - **WHEN** a client requests the search manifest for the first time after a preparation, and another client requests a page meanwhile
 - **THEN** the page answers without waiting for the search files
+
+### Requirement: Keep the graph view's layout between preparations
+
+The preview SHALL keep each graph layout it computes in the folder `lsg/graph-layout` under the user's cache directory: `$XDG_CACHE_HOME` when it is set to an absolute path, otherwise `~/.cache`, and on Windows `%LOCALAPPDATA%`. When the garden's nodes, links and forces match a kept layout, the preview SHALL reuse it instead of laying the graph out, after a change to the garden and after `lsg preview` starts again. A reused layout SHALL give the same `/_graph/default.bin` and `/_graph/journals.bin` bytes as a fresh one. The folder SHALL keep only the most recently used layouts, at most 16 files. When no cache directory can be found or written, the preview SHALL lay the graph out as before and still serve it. The preview SHALL write nothing inside the garden. This requirement decides no page of the garden, so the Logseq parity page cases do not apply.
+
+#### Scenario: Opening the graph again after an edit that changes no link
+
+- **WHEN** a client has opened `/_graph/default.bin`, another program changes the text of a block in `pages/Pear.md` without changing a link, and once the garden is prepared again a client opens `/_graph/default.bin`
+- **THEN** the preview reads the kept layout instead of laying the graph out, and the answer has the same bytes as the first
+
+#### Scenario: Opening the graph after the preview starts again
+
+- **WHEN** `lsg preview` has served `/_graph/default.bin`, stops, starts again on the same garden, and a client opens `/_graph/default.bin`
+- **THEN** the preview reads the kept layout instead of laying the graph out, and the answer has the same bytes as before it stopped
+
+#### Scenario: An edit that adds a link
+
+- **WHEN** another program adds `[[Quince]]` to `pages/Pear.md` and a client then opens `/_graph/default.bin`
+- **THEN** the preview lays the graph out again and keeps the new layout beside the old one
+
+#### Scenario: No cache directory
+
+- **WHEN** neither `XDG_CACHE_HOME`, `HOME` nor `LOCALAPPDATA` names a folder the preview can write, and a client opens `/_graph/default.bin`
+- **THEN** the answer is `200` with the layout computed for this request

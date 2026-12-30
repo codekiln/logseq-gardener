@@ -1,5 +1,5 @@
--- `<localleader>f` and `:Lsg cards`: pick a deck, review its due cards with Logseq's keys, and
--- check what each score writes, on a copy of the LSP fixture garden with the flashcard pages
+-- `<localleader>f` and `:Lsg cards`: pick a deck, review its due cards with Logseq's keys,
+-- preview and shuffle a deck, and check what each score, reset and review summary writes, on a copy of the LSP fixture garden with the flashcard pages
 -- `mise run lsp:nvim-check` adds. Run by `mise run lsp:nvim-check`.
 local function fail(message)
   io.stderr:write("error: " .. message .. "\n")
@@ -200,6 +200,131 @@ if not text:find("No cards due in [[later]].", 1, true) or not text:find("2999-0
   fail("the empty deck shows " .. vim.inspect(text))
 end
 say("an empty deck showed: " .. text:gsub("\n+", " "))
+-- P previews every card, due or not; R resets the shown card and keeps it on screen.
+press("P")
+wait_for("the preview", function()
+  return not cards.current.busy and cards.current.preview and not cards.current.empty
+end)
+text, config = shown()
+if text ~= "Cloze\n\nLater card [[later]]" or not title_text(config):find("[[later]] · preview 1/1", 1, true) then
+  fail("the preview shows " .. vim.inspect(text) .. " titled " .. title_text(config))
+end
+if not footer_text(config):find("n Next", 1, true) or not footer_text(config):find("R Reset", 1, true) then
+  fail("the preview footer reads " .. footer_text(config))
+end
+press("r")
+if cards.current.index ~= 1 or cards.current.busy then
+  fail("r scored a card in preview")
+end
+press("R")
+wait_for("the reset", function()
+  return not cards.current.busy and cards.current.notice ~= nil
+end)
+page = disk("pages/Cloze.md")
+if
+  not page:find(
+    "- Later card #card [[later]]\n  card-repeats:: 0\n  card-next-schedule:: nil\n  card-last-interval:: -1\n  card-ease-factor:: 2.5\n  card-last-reviewed:: nil\n  card-last-score:: nil",
+    1,
+    true
+  )
+then
+  fail("R wrote " .. page)
+end
+text = shown()
+if not text:find("Later card", 1, true) or not text:find("Reset: this card is due now.", 1, true) then
+  fail("after R the window shows " .. vim.inspect(text))
+end
+say("P previewed the card that was not due, and R reset its schedule in pages/Cloze.md")
+press("P")
+wait_for("the review again", function()
+  return not cards.current.busy and not cards.current.preview
+end)
+text, config = shown()
+if not text:find("Later card", 1, true) or not title_text(config):find("[[later]] · 1 due", 1, true) then
+  fail("after the reset the review shows " .. vim.inspect(text) .. " titled " .. title_text(config))
+end
+say("P again reviewed the due cards, the reset card among them")
+press("q")
+
+-- S shuffles the cards after the shown one, and each card still comes up once.
+cards.current = nil
+vim.cmd("Lsg cards [[vim]]")
+wait_for("the [[vim]] review", function()
+  return cards.current ~= nil and vim.api.nvim_win_is_valid(cards.current.win)
+end)
+press("P")
+wait_for("the [[vim]] preview", function()
+  return not cards.current.busy and cards.current.preview and #cards.current.cards == 3
+end)
+local first = shown()
+press("S")
+text, config = shown()
+if text ~= first or not title_text(config):find("shuffled", 1, true) then
+  fail("S changed the shown card or the title: " .. title_text(config))
+end
+local fronts = {}
+for _ = 1, 3 do
+  fronts[#fronts + 1] = shown():match("\n\n([^\n]+)")
+  press("n")
+end
+table.sort(fronts)
+if
+  not vim.deep_equal(fronts, { "What does za do? [[vim]]", "What does zc do? [[vim]]", "What does zo do? [[vim]]" })
+then
+  fail("the shuffled preview showed " .. vim.inspect(fronts))
+end
+if not shown():find(cards.finished, 1, true) then
+  fail("n after the last card shows " .. vim.inspect(shown()))
+end
+say("S shuffled the preview, and n showed each card of [[vim]] once")
+press("q")
+-- A review of a deck picked or named on the command line writes no summary, as Logseq's
+-- review from `g f` writes none.
+if disk("pages/Decks.md"):find("Summary:", 1, true) then
+  fail("a review of a named deck wrote a summary: " .. disk("pages/Decks.md"))
+end
+-- On a `{{cards}}` block, \f reviews that block's deck with no picker, as a click on the
+-- block does in Logseq.
+cards.current = nil
+listed = nil
+vim.cmd("edit " .. vim.fn.fnameescape(root .. "/pages/Decks.md"))
+local decks_buf = vim.api.nvim_get_current_buf()
+wait_for("the server on Decks.md", function()
+  return #vim.lsp.get_clients({ name = "logseq_gardener", bufnr = decks_buf }) > 0
+end)
+vim.api.nvim_win_set_cursor(0, { 2, 4 })
+press("\\f")
+wait_for("the review of the deck under the cursor", function()
+  return cards.current ~= nil and vim.api.nvim_win_is_valid(cards.current.win)
+end)
+if listed ~= nil or cards.current.deck ~= "[[later]]" then
+  fail("\\f on {{cards [[later]]}} opened " .. vim.inspect(cards.current.deck) .. " after the picker " .. vim.inspect(listed))
+end
+say("\\f on {{cards [[later]]}} opened the review of [[later]] with no picker")
+-- Scoring the deck's last card writes Logseq's summary under the block and saves the page.
+press("s")
+press("r")
+wait_for("the review summary", function()
+  return not cards.current.busy and (cards.current.notice or ""):find("review summary", 1, true) ~= nil
+end)
+page = disk("pages/Decks.md")
+if
+  not page:find(
+    "- {{cards [[later]]}}\n\t- Summary: 1 items, 1 review counts [[",
+    1,
+    true
+  ) or not page:find("]]\n\t\t- Remembered:   1 (100%)\n\t\t- Forgotten :   0 (0%)", 1, true)
+then
+  fail("the summary reads " .. page)
+end
+if vim.bo[decks_buf].modified then
+  fail("the summary left Decks.md unsaved")
+end
+text = shown()
+if not text:find(cards.finished, 1, true) or not text:find("Wrote a review summary under the deck.", 1, true) then
+  fail("after the summary the window shows " .. vim.inspect(text))
+end
+say("the last score of the [[later]] review wrote Logseq's summary under {{cards [[later]]}}")
 press("q")
 -- `:Lsg cards ` completes every deck. When a pairing plugin such as LazyVim's mini.pairs has
 -- closed `[[` after the cursor, the completed deck leaves its own `]]` off (#1533).

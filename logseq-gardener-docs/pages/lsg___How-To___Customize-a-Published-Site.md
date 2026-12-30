@@ -81,6 +81,13 @@ see-also:: [[lsg/Ref/Publish-Options]], [[lsg/Ref/Published-Pages]], [[lsg/Ref/S
 			  ```
 			- A stylesheet with fixed colours needs matching dark values for its own components.
 			- The header carries Logseq's `cp__header` class and the left sidebar's Graph view item carries `graph-view-nav`, so a stylesheet written to hide Logseq's entry points to the graph view hides these too.
+		- ### 9. Turn on a plugin that ships with lsg
+			- If you want one of the plugins that ship with `lsg`, such as the page's stage label, list its id under `:lsg/plugins` in `logseq/config.edn`:
+			- ```clojure
+			  {:lsg/plugins [:page-maturity :sequence-header]}
+			  ```
+			- The same entry turns the plugin on in the published site, in `lsg lsp` and in Neovim, so `:page-maturity` also completes `maturity::` values while you write and shows the page's stage after its title. [[lsg/Ref/First-Party-Plugins]] lists each plugin and what it does in each place.
+			- `lsg publish` stops on a name it does not know. Neovim keeps working and shows a warning that names it.
 	- ## Troubleshooting
 		- If `--homepage` fails, the title or alias names no selected visible page, or names more than one. Check that an `--include` option selects the page, with the same letter case.
 		- If `--stylesheet` is refused, check the `.css` extension and replace any symlinked folder in the path with its physical path.
