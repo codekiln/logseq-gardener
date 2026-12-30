@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.248](https://github.com/codekiln/logseq-gardener/compare/v0.0.247...v0.0.248) - 2026-12-30
+
+- Changed `:Lsg status` to open a window that shows the whole graph folder and stays until you press `q`, instead of a notification that cut a long path off (#1988)
+
 ## [0.0.247](https://github.com/codekiln/logseq-gardener/compare/v0.0.246...v0.0.247) - 2026-12-30
 
 - Changed `:Lsg tutorial` with a lesson number, run in a lesson kept with `'winfixbuf'`, to open the lesson in that window (#1983)
