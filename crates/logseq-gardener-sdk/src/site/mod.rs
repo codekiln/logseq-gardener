@@ -161,8 +161,9 @@ pub enum SiteError {
     InvalidStylesheet { path: PathBuf, reason: &'static str },
     /// The homepage does not resolve to one selected visible page.
     InvalidHomepage,
-    /// Selected pages have ambiguous names or colliding output routes.
-    Collision { title: String },
+    /// Selected pages have ambiguous names or colliding output routes. `files` lists every
+    /// file whose title collides, by path, when the collision comes from files.
+    Collision { title: String, files: Vec<PathBuf> },
     /// A plugin manifest is invalid, names unusable files or repeats another plugin's id.
     InvalidPlugin(crate::plugins::PluginError),
     /// The garden's `:lsg/plugins` key is malformed or names a plugin this `lsg` does not ship.
@@ -194,7 +195,7 @@ impl fmt::Display for SiteError {
                 write!(f, "{}: {reason}", path.display())
             }
             Self::InvalidHomepage => write!(f, "homepage must identify one selected visible page"),
-            Self::Collision { title } => write!(f, "ambiguous selected title or route: {title}"),
+            Self::Collision { title, files } => crate::publication::collision(f, title, files),
             Self::InvalidPlugin(error) => error.fmt(f),
             Self::PluginKey(error) => error.fmt(f),
             Self::Install(error) => error.fmt(f),
@@ -887,7 +888,7 @@ fn build_site(
     )
     .map_err(|error| match error {
         SelectError::Title(error) => SiteError::Title(error),
-        SelectError::Collision { title } => SiteError::Collision { title },
+        SelectError::Collision { title, files } => SiteError::Collision { title, files },
         SelectError::PageUrl(error) => SiteError::PageUrl(error),
     })?;
     report.skipped_journals = publication.skipped_journals;

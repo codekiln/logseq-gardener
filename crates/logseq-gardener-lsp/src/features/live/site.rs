@@ -137,7 +137,7 @@ fn clashing_title(error: &logseq_gardener_sdk::site::SiteError) -> Option<String
     use logseq_gardener_sdk::page_urls::PageUrlError;
     use logseq_gardener_sdk::site::SiteError;
     match error {
-        SiteError::Collision { title } => Some(title.clone()),
+        SiteError::Collision { title, .. } => Some(title.clone()),
         SiteError::PageUrl(PageUrlError::Collision { second, .. }) => Some(second.clone()),
         SiteError::PageUrl(PageUrlError::Reserved { title, .. }) => Some(title.clone()),
         _ => None,

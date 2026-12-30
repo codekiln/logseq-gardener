@@ -21,8 +21,11 @@ hosting = "github"
 pr-run-mode = "skip"
 # Keep the Rust build cache on tag builds; dist leaves it out in plan mode unless asked.
 cache-builds = true
-# Run the repository's Rust and project checks before any release build can publish.
-plan-jobs = ["./release-checks"]
+# Run the repository's Rust and project checks alongside the builds. dist makes the host job,
+# which creates the GitHub Release, need this job and stop when it fails. As a `plan-jobs`
+# entry, a failed check skipped the builds instead, and the host job published a release with
+# no archives, as v0.0.257 and v0.0.258 were (issue #2044).
+local-artifacts-jobs = ["./release-checks"]
 # Attach the locked dependency sources from `cargo vendor` to every release.
 global-artifacts-jobs = ["./vendor-sources"]
 # Attach `dist-manifest.json` when the host job's artifact list left it out (issue #1660).

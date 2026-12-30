@@ -114,3 +114,55 @@ fn exclusion_still_wins_when_including_all() {
         assert!(titles.contains(title), "{title} in {titles:?}");
     }
 }
+
+/// Publish every page of the fixture's garden into `name`.
+fn publish_all(
+    fixture: &Fixture,
+    name: &str,
+) -> Result<logseq_gardener_sdk::site::SiteReport, logseq_gardener_sdk::site::SiteError> {
+    publish_site_with_options(
+        fixture.0.join("garden"),
+        fixture.0.join(name),
+        FilenameFormat::TripleLowbar,
+        &NamespaceSelection::new(&[], &[]).unwrap().including_all(),
+        &SiteOptions::default(),
+    )
+}
+
+// Logseq 0.10.15 skips each later file whose page title it has already read, and reads
+// files outside journals/ by path (`parse-files-and-create-default-files-inner!` in
+// src/main/frontend/handler/repo.cljs).
+#[test]
+fn files_outside_the_page_folders_with_one_title_publish_the_file_logseq_reads_first() {
+    let fixture = Fixture::new();
+    fixture.write("tools/b/README.md", "- SECOND_README\n");
+    fixture.write("tools/a/README.md", "- FIRST_README\n");
+    let report = publish_all(&fixture, "readme").unwrap();
+    let output = fixture.0.join("readme");
+    assert!(titles(&output).contains("README"));
+    assert!(contains(&output, "FIRST_README"));
+    assert!(!contains(&output, "SECOND_README"));
+    let skipped = report
+        .diagnostics
+        .iter()
+        .find(|diagnostic| diagnostic.source == Path::new("tools/b/README.md"))
+        .expect("the skipped file is reported");
+    assert!(
+        skipped.message.contains("tools/a/README.md"),
+        "{}",
+        skipped.message
+    );
+}
+
+#[test]
+fn pages_that_share_a_title_fail_with_an_error_that_names_every_file() {
+    let fixture = Fixture::new();
+    fixture.write("pages/One.md", "title:: Shared\n- ONE\n");
+    fixture.write("pages/Two.md", "title:: shared\n- TWO\n");
+    fixture.write("pages/Three.md", "title:: SHARED\n- THREE\n");
+    let error = publish_all(&fixture, "shared").unwrap_err().to_string();
+    for file in ["pages/One.md", "pages/Two.md", "pages/Three.md"] {
+        assert!(error.contains(file), "{file} in {error}");
+    }
+    assert!(!fixture.0.join("shared").exists());
+}
