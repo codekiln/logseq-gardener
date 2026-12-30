@@ -17,7 +17,7 @@ tags:: [[Diataxis/Explanation]]
 			- See [[lsg/How-To/Install-with-mise]] for how to install the [[lsg/CLI]] with [[mise]]. It also lists other installation options.
 	- ## Publish a Logseq Garden 
 		- Here are some pointers for those who wish to publish a logseq knowledge garden as a website.
-		- [[lsg/Tutorial/Publish-Part-of-a-Public-Garden]] walks you through publishing part or all of a logseq garden public garden and reading the site in a browser.
+		- [[lsg/Tutorial/Publish-Part-of-a-Public-Garden]] walks you through publishing part or all of a public logseq garden and reading the site in a browser.
 		- [[lsg/How-To/Publish-Selected-Namespaces]]
 		- [[lsg/How-To/Customize-a-Published-Site]]
 		- [[lsg/How-To/Publish-a-Garden-to-GitHub-Pages]]
