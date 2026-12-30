@@ -40,7 +40,7 @@ The live view SHALL serve the pages that `lsg preview` serves, at the same route
 
 ### Requirement: Send each change to the browser
 
-After Neovim sends `lsg lsp` a change to an open buffer, the live view SHALL render the buffer's page again and send each browser that shows that page an update over a server-sent event stream. An update SHALL carry the buffer's version and SHALL replace only the top-level blocks of the page's outline that differ from the previous update, plus the rest of `<main>` only when it differs. The browser SHALL apply the update in place, keep its scroll position, and run `lsg`'s page initializers on the elements it replaced. When changes arrive faster than the view renders, the view SHALL render only the newest text. The language server SHALL never wait on the view to answer a request or handle a change.
+After Neovim sends `lsg lsp` a change to an open buffer, the live view SHALL render the buffer's page again and send each browser that shows that page an update over a server-sent event stream. An update SHALL carry the buffer's version and SHALL replace only the deepest part of `<main>` that holds every difference from the previous update, such as one block, or splice blocks into or out of one block's children, and SHALL send the whole `<main>` only when the differences have no smaller common part. The browser SHALL apply the update in place, keep its scroll position, and run `lsg`'s page initializers on the elements it replaced. When changes arrive faster than the view renders, the view SHALL render only the newest text. The language server SHALL never wait on the view to answer a request or handle a change.
 
 #### Scenario: A keystroke reaches the browser
 
@@ -59,7 +59,7 @@ After Neovim sends `lsg lsp` a change to an open buffer, the live view SHALL ren
 
 ### Requirement: Wait for a save when the garden must be prepared again
 
-When `render_text` answers `PrepareAgain` for a change, the browser SHALL keep the last page it drew and SHALL show a notice that names the reason and says the change shows after the page is saved. After a file of the garden changes on disk, the view SHALL prepare the garden again, render each page that a browser shows from its buffer's text, send each browser its page and remove the notice when the render succeeds. A browser SHALL never be offered a reload because the garden was prepared again.
+When `render_text` answers `PrepareAgain` for a change, the browser SHALL keep the last page it drew from the buffer for as long as the change waits, and SHALL show a notice that names the reason and says the change shows after the page is saved. After a file of the garden changes on disk, the view SHALL prepare the garden again, render each page that a browser shows from its buffer's text, send each browser its page and remove the notice when the render succeeds. A browser SHALL never be offered a reload because the garden was prepared again.
 
 #### Scenario: A link to a new page
 

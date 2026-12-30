@@ -20,7 +20,7 @@ The plan for site plugins in the live view, [`openspec/changes/live-plugin-host-
 
 **Goals:**
 
-- Show the page Neovim is editing in a browser, redrawn within a few milliseconds of each change Neovim sends, on a journal and on the garden's largest page.
+- Show the page Neovim is editing in a browser, redrawn within a few milliseconds of each change Neovim sends on a journal, and within tens of milliseconds on the garden's largest page.
 - Edit a block's text in the browser and have it reach the unsaved buffer, and tell the person when it did not.
 - Never slow the language server: completion, hover and diagnostics answer while the view prepares or renders.
 - Open the view the way a LazyVim user opens anything else in `lsg`: a `:Lsg` command and a key under `<localleader>`.
@@ -43,17 +43,17 @@ Alternative considered: extend `lsg preview` to receive buffer text from Neovim.
 
 ### Keep the main loop free with two threads and channels
 
-The view has an HTTP thread that accepts connections, a thread per connection, and a site thread that owns the `preview_site` preparation and every render. The main loop sends the site thread a snapshot of a buffer, its path, text and version, after each change to a page that a browser shows, over an unbounded channel, so a send never blocks. The site thread drains its channel before each render and renders only the newest text of each page. The main loop's `select!` gains the view's channel, for edits from the browser, and a deadline for the oldest pending edit, beside the file watcher's channel.
+The view has an HTTP thread that accepts connections, a thread per connection, and a site thread that owns the `preview_site` preparation and every render. The main loop sends the site thread a snapshot of each open buffer, its path, text and version, after each change, over an unbounded channel, so a send never blocks; the site thread redraws only the pages a browser shows. The site thread drains its channel before each render and renders only the newest text of each page. The main loop's `select!` gains the view's channel, for edits from the browser, and a deadline for the oldest pending edit, beside the file watcher's channel.
 
 The site thread prepares the garden with the options `lsg preview` uses, so the view shows what `\v` shows. The code that both need, such as the options and the content types, moves into the SDK's `site` module, and `lsg preview` uses it from there, so the two views cannot drift apart ([My/Principle/Simplify/Create Uniform Interfaces](https://github.com/codekiln/logseq-encode-garden/blob/main/pages/My___Principle___Simplify___Create%20Uniform%20Interfaces.md)).
 
-### Send changed top-level blocks, and the whole `<main>` when anything else changed
+### Send the deepest changed block, and the whole `<main>` when nothing smaller holds the change
 
-For each render, the site thread cuts `<main>` into the part before `<ul class="outline">`, one part per top-level `<li>`, and the part after the outline, counting `<li` and `</li>` tags. The renderer escapes `<` in text and code, so the count is exact for the renderer's own markup. It compares the parts with the previous render and sends one splice: where the changed top-level blocks start, how many old blocks they replace, and their new HTML. When the parts before or after the outline differ, such as a changed title, it sends the whole `<main>`. The browser replaces only those elements, so it redraws the changed block and keeps the rest of the page, its folds and its scroll position.
+For each render, the site thread reads `<main>` into a tree of blocks: each `<li>` of an outline keeps its own markup, with its child list's items as children, counting `<li` and `</li>` tags. The renderer escapes `<` in text and code, so the count is exact for the renderer's own markup. The thread compares the tree with the previous render and walks down while only one child differs. It sends a `replace` of that block, found by its path of child positions, or a `splice` of the children that changed under one parent when blocks were added or removed. When the title or the references differ, it sends the whole `<main>`. The browser replaces only those elements, so it keeps the rest of the page, its folds and its scroll position. Each update also lists each block's source line, and the browser rewrites only the `data-lsg-line` attributes that changed.
 
-A top-level block holds its children, so a keystroke deep in a long outline resends its top-level block. On the largest page of logseq-encode-garden the largest top-level block is a small part of the page, and the measurement in the tasks checks it.
+The plan first sent changed top-level blocks. The measurement on the largest page of logseq-encode-garden, a single top-level block of about 1,600 lines, showed why that was not enough: every keystroke resent the whole page, 105 ms at the median. Sending the deepest changed block, sending the buffer to the view before the server indexes it, and finding block lines by binary search brought it to 36 ms at the median and 75 ms at the 95th percentile. Rendering the page again takes about 28 ms of that, so a further gain needs the renderer to render one block.
 
-Alternatives considered: send the whole page and let the browser compare (the prototype found sending and parsing 700 KB was the cost); compare every nested block (more exact, but needs a real HTML parser or renderer changes for a gain the measurement must first show).
+Alternatives considered: send the whole page and let the browser compare (the prototype found sending and parsing 700 KB was the cost); compare only top-level blocks (simpler, measured too slow on a page that is one block).
 
 ### Name blocks by their first line, from anchors the renderer writes
 
@@ -71,7 +71,7 @@ Enter sends and Shift+Enter adds a line, because the editor holds one block: Log
 
 ### Wait for a save when the garden must be prepared again
 
-`render_text` answers `PrepareAgain` when the text changes something the prepared garden depends on, such as a link to a page with no file. Preparing again would read the file on disk, which lacks the unsaved text, so it cannot help until the person saves. The browser keeps its last drawing and shows a notice at the top of `<main>` with the reason. The main loop already hears when a file changes, from Neovim's `workspace/didChangeWatchedFiles` or its own watcher; it tells the site thread, which prepares the garden again once the garden has been quiet for 150 ms, as `lsg preview` does, and renders each shown page from its buffer.
+`render_text` answers `PrepareAgain` when the text changes something the prepared garden depends on, such as a link to a page with no file. Preparing again would read the file on disk, which lacks the unsaved text, so it cannot help until the person saves. The browser keeps its last drawing of the buffer for as long as the change waits, and shows a notice at the top of `<main>` with the reason. The main loop already hears when a file changes, from Neovim's `workspace/didChangeWatchedFiles` or its own watcher; it tells the site thread, which prepares the garden again once the garden has been quiet for 150 ms, as `lsg preview` does, and renders each shown page from its buffer.
 
 ### Guard the view against other sites
 
@@ -91,8 +91,8 @@ The live view serves the pages `lsg preview` serves and adds or hides none, so t
 
 - [The view prepares a second copy of the garden beside the language server's index, which costs memory and seconds when it starts.] → The view starts only on request. Sharing the index with the renderer is a larger change that the measurement can justify later.
 - [A change that needs a new preparation shows only after a save.] → The notice says so and names the reason; the common cases, typing text and links to existing pages, render at once.
-- [Neovim's 150 ms `debounce_text_changes` delays a change while the person types fast.] → The non-goal keeps the setting; the How To explains it and how to lower it.
-- [Cutting `<main>` by counting `<li>` tags assumes the renderer's own markup.] → Raw HTML in a block that opens an `<li>` without closing it would unbalance the count; then the cut falls back to sending the whole `<main>`.
+- [Neovim's 150 ms `debounce_text_changes` delays a change while the person types fast.] → The non-goal keeps the setting; the How To explains it.
+- [Reading `<main>` into blocks by counting `<li>` tags assumes the renderer's own markup.] → Raw HTML in a block that opens an `<li>` without closing it would unbalance the count; then the view sends the whole `<main>`.
 - [An edit from the browser while the person types in Neovim can land in a version Neovim no longer has.] → The version check refuses it at once, and a change after the edit that moves the block reports `stale`, never a false `landed`.
 - [A browser tab left open keeps an event stream open.] → The stream ends when the tab closes or the language server exits, and each stream costs one thread that waits.
 

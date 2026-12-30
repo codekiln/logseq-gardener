@@ -5,7 +5,7 @@ codekiln wants a web view of the garden that stays in sync with LazyVim as they 
 ## What Changes
 
 - `lsg lsp` gains the command `lsg.liveView`: given a page's URI, it starts the live web view the first time it is asked and answers with the address of the page. The view listens on `127.0.0.1` only and lasts as long as the language server.
-- The live view serves the page from the buffer's current text, rendered as `lsg preview` renders it, and sends the browser each change as Neovim sends it to `lsg lsp`. It sends only the blocks that changed, so a keystroke on a large page costs about as much as one on a journal.
+- The live view serves the page from the buffer's current text, rendered as `lsg preview` renders it, and sends the browser each change as Neovim sends it to `lsg lsp`. It sends only the deepest block that changed, so a keystroke on a large page sends a small update instead of the whole page.
 - When a change needs the garden prepared again, such as a link to a page that does not exist yet, the view keeps the last page it drew, says why the change waits, and shows it after the page is saved.
 - A person can click a block in the browser, change its text and press Enter. The view asks Neovim to change the buffer with `workspace/applyEdit`; the buffer stays unsaved, as if the person had typed the change. The browser learns whether the edit landed from Neovim's next change, not from its `applied` answer.
 - The Neovim plugin gains `:Lsg live` and `<localleader>V`, beside `:Lsg preview` and `<localleader>v`, to open the live view of the current page.
@@ -26,5 +26,5 @@ None. `lsg preview` and its `\v` key keep their behavior; the live view's Neovim
 - `crates/logseq-gardener-lsp`: a `live` feature module with the HTTP thread, the rendering thread and the browser script; `sync.rs` sends each buffer change to the view when it runs; `commands.rs` adds `lsg.liveView`; the main loop waits on the view's channel and on edit deadlines beside the file watcher.
 - `crates/logseq-gardener-sdk`: one `SiteOptions` field that `lsg publish` and `lsg preview` leave off, so their pages do not change.
 - `lua/lsg`: `live.lua`, the `live` key and the `:Lsg live` subcommand.
-- Docs: the Language Server reference, a How To for the live view, the Logseq Desktop in Neovim audit and the Neovim cheat sheet.
+- Docs: a How To for the live view, which also documents `lsg.liveView` for other editors, the Logseq Desktop in Neovim audit and the Neovim cheat sheet.
 - [Issue #1906 · Add live page events and edits to the Plugin Host API](https://github.com/codekiln/logseq-gardener/issues/1906) builds its plan, `openspec/changes/live-plugin-host-api`, on the page versions, block lines and edit results this change serves. Site plugins do not run in the live view until then, as they do not run in `lsg preview`.
