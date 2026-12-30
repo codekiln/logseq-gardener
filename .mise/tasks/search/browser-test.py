@@ -18,6 +18,14 @@ import threading
 import sys
 from playwright.sync_api import sync_playwright, expect
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tests'))
+from browser_waits import generous_expect, wait_until  # noqa: E402
+
+generous_expect(expect)
+
+# The starter removes its status line once the search module it loads has run.
+MODULE_RAN = "() => !document.getElementById('lsg-search-load')"
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'parity'))
 import common as parity  # noqa: E402
 
@@ -179,6 +187,7 @@ def grouped_dialog(browser, base, site):
     page.keyboard.press('Escape')
     page.keyboard.press('Control+k')
     expect(dialog).to_be_visible()
+    # fixed-wait: checks that the dialog stays open, and no event says it won't close.
     page.wait_for_timeout(100)
     expect(dialog).to_be_visible()
     expect(field).to_be_focused()
@@ -311,8 +320,9 @@ def main():
                 results = page.locator('#lsg-search-results a')
                 options = page.locator('#lsg-search-results [role=option]')
                 expect(results).to_have_count(4)
+                # Rows draw before their text arrives, so wait for the text before checking it.
+                expect(page.locator('#lsg-search-results')).to_contain_text('safe <img')
                 assert page.locator('#lsg-search-results img').count() == 0
-                assert 'safe <img' in page.locator('#lsg-search-results').inner_text()
                 assert 'PRIVATE_SENTINEL' not in page.locator('#lsg-search-results').inner_text()
                 # One frame evaluates only the newest rapid input; close cancels it.
                 completed = field.evaluate('node => { const list=document.querySelector("#lsg-search-results"); const before=Number(list.dataset.lsgSearchComplete); node.value="obsolete"; node.dispatchEvent(new Event("input", {bubbles:true})); node.value="needle"; node.dispatchEvent(new Event("input", {bubbles:true})); return before; }')
@@ -537,8 +547,7 @@ def main():
                 starter = []
                 page.route('**/lsg-search-start-*.mjs', lambda route: starter.append(route))
                 page.goto(base + '/index.html')
-                page.wait_for_timeout(100)
-                assert starter
+                wait_until(page, lambda: starter, 'the page requested the search starter')
                 expect(page.locator('[data-lsg-search]')).not_to_be_visible()
                 page.evaluate("window.logseqGardenerInitSearch(document,{resolvePage:()=>'/during-starter/'})")
                 starter.pop().continue_()
@@ -559,8 +568,7 @@ def main():
                 held = []
                 page.route('**/lsg-search-ui-*.mjs*', lambda route: held.append(route))
                 page.locator('[data-lsg-search]').click()
-                page.wait_for_timeout(100)
-                assert held, 'module retry did not request the controller'
+                wait_until(page, lambda: held, 'module retry did not request the controller')
                 page.keyboard.type('gatt')
                 page.evaluate("for(let i=0;i<600;i++)document.dispatchEvent(new KeyboardEvent('keydown',{key:'x',bubbles:true,cancelable:true}))")
                 assert page.url == base + '/index.html'
@@ -588,10 +596,13 @@ def main():
                 expect(page.locator('#lsg-search-dialog')).to_have_attribute('data-lsg-search-state', 'ready')
                 page.locator('#lsg-search-input').fill('needle')
                 expect(page.locator('#lsg-search-results a')).to_have_count(4)
+                # Rows draw before their text arrives; go offline once every row has its text.
+                expect(page.locator('#lsg-search-results .lsg-search-placeholder')).to_have_count(0)
                 page.keyboard.press('Escape')
                 page.keyboard.press('Escape')
                 context.set_offline(True)
                 page.locator('[data-lsg-search]').click()
+                expect(page.locator('#lsg-search-dialog')).to_have_attribute('data-lsg-search-state', 'ready')
                 page.locator('#lsg-search-input').fill('needle')
                 expect(page.locator('#lsg-search-results a')).to_have_count(4)
                 context.close()
@@ -602,17 +613,18 @@ def main():
                 page.route('**/lsg-search-ui-*.mjs*', lambda route: held.append(route))
                 page.goto(base + '/index.html')
                 page.evaluate("const input=document.createElement('input');input.id='page-input';const next=document.createElement('button');next.id='page-next';next.textContent='Next';document.body.append(input,next)")
+                # The starter shows the button once it listens for Control+k.
+                expect(page.locator('[data-lsg-search]')).to_be_visible()
                 page.locator('#page-input').focus()
                 page.keyboard.press('Control+k')
-                page.wait_for_timeout(100)
-                assert held
+                wait_until(page, lambda: held, 'Control+k requested the search module')
                 page.keyboard.press('Escape')
                 page.keyboard.type('ordinary')
                 expect(page.locator('#page-input')).to_have_value('ordinary')
                 page.keyboard.press('Tab')
                 expect(page.locator('#page-next')).to_be_focused()
                 held.pop().continue_()
-                page.wait_for_timeout(100)
+                page.wait_for_function(MODULE_RAN)
                 assert page.locator('#lsg-search-dialog').count() == 0
                 page.locator('[data-lsg-search]').click()
                 expect(page.locator('#lsg-search-input')).to_be_focused()
@@ -626,11 +638,10 @@ def main():
                 page.route('**/lsg-search-ui-*.mjs*', lambda route: held.append(route))
                 page.goto(base + '/index.html')
                 page.locator('[data-lsg-search]').click()
-                page.wait_for_timeout(100)
-                assert held
+                wait_until(page, lambda: held, 'the click requested the search module')
                 page.evaluate("document.head.querySelector('[rel=lsg-search]').remove();window.logseqGardenerInitSearch()")
                 held.pop().continue_()
-                page.wait_for_timeout(100)
+                page.wait_for_function(MODULE_RAN)
                 expect(page.locator('[data-lsg-search]')).not_to_be_visible()
                 assert page.locator('#lsg-search-dialog').count() == 0
                 context.close()
