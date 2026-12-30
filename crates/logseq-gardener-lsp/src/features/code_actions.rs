@@ -45,6 +45,7 @@ pub(crate) fn options() -> CodeActionProviderCapability {
 /// Whether the editor creates files from a workspace edit.
 fn creates_files(server: &Server) -> bool {
     server
+        .session
         .client
         .workspace
         .as_ref()
@@ -71,7 +72,7 @@ fn wanted(only: Option<&[CodeActionKind]>, kind: &CodeActionKind) -> bool {
 /// Whether a file with text is at the path Logseq would create. The index holds no document
 /// for a file it cannot read as a page, and an edit would write into that file.
 fn taken(server: &Server, path: &Path) -> bool {
-    fs::metadata(server.paths.root().join(path)).is_ok_and(|file| file.len() > 0)
+    fs::metadata(server.session.paths.root().join(path)).is_ok_and(|file| file.len() > 0)
 }
 
 /// The two changes that create a file and write `text` at its start. They leave a file that
@@ -101,11 +102,16 @@ fn new_file(uri: Uri, text: &str) -> [DocumentChangeOperation; 2] {
 /// journal of today or a later day, the blocks of the default journal template, as Logseq
 /// writes them when it shows that journal empty.
 fn create_page(server: &Server, page: &NewPage) -> Option<CodeActionOrCommand> {
-    let uri: Uri = server.paths.uri(&page.path).parse().ok()?;
+    let uri: Uri = server.session.paths.uri(&page.path).parse().ok()?;
     let template = page
         .journal
         .filter(|date| *date >= clock::today())
-        .and_then(|date| server.index.journal_template(date, Some(clock::now())));
+        .and_then(|date| {
+            server
+                .shared
+                .index
+                .journal_template(date, Some(clock::now()))
+        });
     let text = template
         .as_ref()
         .map_or(NEW_PAGE_TEXT, |template| template.text.as_str());
@@ -135,14 +141,14 @@ fn turn_into_page(
     document: &IndexedDocument,
     page: &BlockPage,
 ) -> Option<CodeActionOrCommand> {
-    let uri: Uri = server.paths.uri(&page.path).parse().ok()?;
+    let uri: Uri = server.session.paths.uri(&page.path).parse().ok()?;
     let mut changes = match &page.append {
         Some(append) => {
-            let page_document = server.index.document(&page.path)?;
+            let page_document = server.shared.index.document(&page.path)?;
             vec![DocumentChangeOperation::Edit(TextDocumentEdit {
                 text_document: OptionalVersionedTextDocumentIdentifier { uri, version: None },
                 edits: vec![OneOf::Left(TextEdit {
-                    range: server.encoding.range(page_document, append.range),
+                    range: server.session.encoding.range(page_document, append.range),
                     new_text: append.text.clone(),
                 })],
             })]
@@ -159,7 +165,7 @@ fn turn_into_page(
             .iter()
             .map(|edit| {
                 OneOf::Left(TextEdit {
-                    range: server.encoding.range(document, edit.range),
+                    range: server.session.encoding.range(document, edit.range),
                     new_text: edit.text.clone(),
                 })
             })
@@ -198,7 +204,7 @@ fn write_weekday(
             version: None,
         },
         edits: vec![OneOf::Left(TextEdit {
-            range: server.encoding.range(document, problem.range),
+            range: server.session.encoding.range(document, problem.range),
             new_text: right.clone(),
         })],
     };
@@ -235,7 +241,7 @@ fn replace(
             version: None,
         },
         edits: vec![OneOf::Left(TextEdit {
-            range: server.encoding.range(document, replacement.range),
+            range: server.session.encoding.range(document, replacement.range),
             new_text: replacement.text.clone(),
         })],
     };
@@ -253,6 +259,7 @@ fn replace(
 /// Whether the editor shows an action that cannot run, with the reason.
 fn client_shows_disabled_actions(server: &Server) -> bool {
     server
+        .session
         .client
         .text_document
         .as_ref()
@@ -273,7 +280,7 @@ fn rename_to_safe_name(
         return None;
     };
     let suggestion = url_safe_name(name)?;
-    let page = PageId::Document(path.to_path_buf());
+    let page = PageId::Document(path.into());
     let planned = rename::plan_page(server, &page, &suggestion)
         .map_err(rename::refused)
         .and_then(|plan| {
@@ -330,31 +337,42 @@ pub(crate) fn code_action(
         return Ok(Vec::new());
     }
     let uri = params.text_document.uri.as_str();
-    let (Some(path), Some(document)) = (server.paths.relative_uri(uri), server.document(uri))
+    let (Some(path), Some(document)) =
+        (server.session.paths.relative_uri(uri), server.document(uri))
     else {
         return Ok(Vec::new());
     };
     let range = SourceRange::new(
         server
+            .session
             .encoding
             .document_offset(document, params.range.start),
-        server.encoding.document_offset(document, params.range.end),
+        server
+            .session
+            .encoding
+            .document_offset(document, params.range.end),
     );
     let mut actions: Vec<CodeActionOrCommand> = Vec::new();
     let mut merge = None;
     if fixes {
         let source = document.source();
-        for problem in server.index.problems(&path).iter().filter(|problem| {
-            // The server offers the page name quick fix from anywhere on the warning's line, such
-            // as with the cursor on `title::`.
-            let start = match problem.kind {
-                ProblemKind::UrlUnsafePageName { .. } => source[..problem.range.start]
-                    .rfind('\n')
-                    .map_or(0, |at| at + 1),
-                _ => problem.range.start,
-            };
-            start <= range.end && range.start <= problem.range.end
-        }) {
+        for problem in server
+            .shared
+            .index
+            .problems_in(document)
+            .iter()
+            .filter(|problem| {
+                // The server offers the page name quick fix from anywhere on the warning's line, such
+                // as with the cursor on `title::`.
+                let start = match problem.kind {
+                    ProblemKind::UrlUnsafePageName { .. } => source[..problem.range.start]
+                        .rfind('\n')
+                        .map_or(0, |at| at + 1),
+                    _ => problem.range.start,
+                };
+                start <= range.end && range.start <= problem.range.end
+            })
+        {
             if let Some(action) =
                 write_weekday(server, &params.text_document.uri, document, problem)
             {
@@ -368,6 +386,7 @@ pub(crate) fn code_action(
     if creates {
         actions.extend(
             server
+                .shared
                 .index
                 .new_pages(&path, range)
                 .iter()
@@ -378,6 +397,7 @@ pub(crate) fn code_action(
     if extracts {
         actions.extend(
             server
+                .shared
                 .index
                 .block_page(&path, range)
                 .filter(|page| page.append.is_some() || !taken(server, &page.path))
@@ -387,7 +407,7 @@ pub(crate) fn code_action(
         );
     }
     if (inlines || rewrites)
-        && let Some(found) = server.index.reference_replacements(&path, range)
+        && let Some(found) = server.shared.index.reference_replacements(&path, range)
     {
         let uri = &params.text_document.uri;
         if inlines {
@@ -414,7 +434,14 @@ pub(crate) fn code_action(
     // The page that receives the blocks shows once the editor has applied the merge and the
     // page's file is gone; a merge the person does not choose leaves the file, and nothing shows.
     if merge.is_some() {
-        server.merge = merge;
+        server.session.merge = merge;
     }
+    // An action that would edit another editor's unsaved page is left out.
+    actions.retain(|action| match action {
+        CodeActionOrCommand::CodeAction(CodeAction {
+            edit: Some(edit), ..
+        }) => crate::features::sync::check_edit(server, edit).is_ok(),
+        _ => true,
+    });
     Ok(actions)
 }

@@ -6,7 +6,7 @@ Logseq makes a page for every name a block links to or tags, whether or not a fi
 
 The work follows four steps, one pull request each: Analyze (this document), Propose (an OpenSpec change), Apply (code and tests), and Sync and archive. The reasons are in [Why four steps](#why-four-steps).
 
-Measured on 2026-11-08 with `lsg` 0.0.38 built from logseq-gardener `b1773f9`, the encode garden at `66b81e9543`, Logseq's source at `og` `6e7afa8eb` and Logseq's docs at `628cdde`. The encode garden's `gh-pages` branch now holds `lsg`'s own build, so the Logseq comparison uses the Logseq 0.10 publish-spa build of the garden that `parity:compare` downloaded on 2026-10-25 (garden `083106dc`, `gh-pages` `8132c95b`), read with [`scripts/parity/logseq_db.py`](../../scripts/parity/logseq_db.py).
+Measured on 2026-11-08 with `lsg` 0.0.38 built from logseq-gardener `b1773f9`, the encode garden at `66b81e9543`, Logseq's source at `og` `6e7afa8eb` and Logseq's docs at `628cdde`. The encode garden's `gh-pages` branch now holds `lsg`'s own build, so the Logseq comparison uses the Logseq 0.10 publish-spa build of the garden that `parity:compare` downloaded on 2026-10-25 (garden `083106dc`, `gh-pages` `8132c95b`), read with [`.mise/tasks/parity/logseq_db.py`](../../.mise/tasks/parity/logseq_db.py).
 
 ## The issue is still open
 
@@ -76,7 +76,7 @@ Each gap is a test. Fixture pages are in the encode garden unless named otherwis
 
 To estimate the cost, a copy of today's garden was given one file per name holding only `title:: <name>` and published with the same options as `parity:build`. This overstates the cost in two ways: each stub file is a real page, so `lsg` precomputed Unlinked References for it, and each page carries an empty property row. Both builds use `p-<digest>.html` addresses and leave out the few Markdown files outside `pages/` and `journals/`.
 
-| Part | Today | With 3,872 names | Change | Budget in [`budgets.toml`](../../scripts/parity/budgets.toml) |
+| Part | Today | With 3,872 names | Change | Budget in [`budgets.toml`](budgets.toml) |
 | --- | --- | --- | --- | --- |
 | Whole site | 514.5 MB, 50,565 files | 598.9 MB, 67,066 files | +84.4 MB | 550 MB |
 | Page HTML at the site root | 205.4 MB, 14,720 files | 248.3 MB, 19,045 files | +42.9 MB | 200 MB |
@@ -95,7 +95,7 @@ To estimate the cost, a copy of today's garden was given one file per name holdi
 
 ### What a reader downloads
 
-A reader who opens `Deno Deploy` downloads its 3.3 KB gzip page, the shared stylesheets and scripts that are cached after the first page, and a 0.9 KB gzip Linked References fragment when the section opens. A first visit to the same page in Logseq's build downloads the whole 15.8 MB graph and about 35 MB of JavaScript first. No page's first paint grows with the number of reference-only pages, so the page-load budgets in [`budgets.toml`](../../scripts/parity/budgets.toml) (100 KB gzip of data and 16 KB of script before the title, title within 300 ms on desktop and 1,500 ms on a phone, 10 MB peak heap) apply unchanged.
+A reader who opens `Deno Deploy` downloads its 3.3 KB gzip page, the shared stylesheets and scripts that are cached after the first page, and a 0.9 KB gzip Linked References fragment when the section opens. A first visit to the same page in Logseq's build downloads the whole 15.8 MB graph and about 35 MB of JavaScript first. No page's first paint grows with the number of reference-only pages, so the page-load budgets in [`budgets.toml`](budgets.toml) (100 KB gzip of data and 16 KB of script before the title, title within 300 ms on desktop and 1,500 ms on a phone, 10 MB peak heap) apply unchanged.
 
 ### Suggested budgets for the proposal
 

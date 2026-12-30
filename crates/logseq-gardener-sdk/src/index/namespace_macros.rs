@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use super::queries::named_macro_at;
-use super::{GardenIndex, PageId, Reference, SourceRange};
+use super::{GardenIndex, IndexedDocument, PageId, Reference, SourceRange};
 use crate::namespaces::{Row, RowFilter};
 use crate::page_names::lookup_key;
 
@@ -105,12 +105,16 @@ impl GardenIndex {
     /// writes, with its namespace parents, so those are listed too, without a file.
     pub fn namespace_tree(&self, name: &str) -> NamespaceTree {
         let title = match self.page_id(name) {
-            PageId::Document(path) => self.documents.get(&path).and_then(|d| d.title.clone()),
+            PageId::Document(path) => self.documents.get(&*path).and_then(|d| d.title.clone()),
             _ => None,
         };
         let depth_of = |name: &str| name.split('/').count();
         let base = depth_of(name);
         let mut rows = self.namespaces.descendants_of(name, RowFilter::All);
+        // A namespace parent without a file takes the spelling Logseq keeps.
+        for row in rows.iter_mut().filter(|row| !row.stored) {
+            row.name = self.parent_spelling(&row.name, &BTreeSet::new());
+        }
         rows.extend(self.linked_names_under(name, &rows));
         rows.sort_by_cached_key(|row| row.name.split('/').map(lookup_key).collect::<Vec<_>>());
         let pages = rows
@@ -118,7 +122,7 @@ impl GardenIndex {
             .map(|row| {
                 // A link's name can be the alias of a page, which then holds its file.
                 let path = match self.page_id(&row.name) {
-                    PageId::Document(path) => Some(path),
+                    PageId::Document(path) => Some(path.to_path_buf()),
                     _ => None,
                 };
                 NamespacePage {
@@ -144,7 +148,7 @@ impl GardenIndex {
             .page_links
             .range(prefix.clone()..)
             .take_while(|(key, _)| key.starts_with(&prefix));
-        self.written_names_in(links)
+        self.written_names_in(links.map(|(key, _)| key), &BTreeSet::new())
             .into_iter()
             .filter(|(key, _)| key.starts_with(&prefix) && !listed.contains(key))
             .map(|(_, name)| Row {
@@ -154,24 +158,20 @@ impl GardenIndex {
             .collect()
     }
 
-    /// How the first document that writes the page name `key` spells it, without the
-    /// slashes Logseq drops from its ends. `None` for a name with a space at either end,
-    /// which Logseq keeps apart from every page title.
-    pub(super) fn link_spelling<'a>(
-        &self,
-        key: &str,
-        writers: impl IntoIterator<Item = &'a PathBuf>,
-    ) -> Option<String> {
-        writers
-            .into_iter()
-            .find_map(|path| self.documents.get(path)?.page_spellings.get(key).cloned())
-    }
-
     /// The `{{namespace …}}` macro at an offset of a document and the pages it lists.
     /// `None` outside such a macro and for a macro that names no namespace.
     pub fn namespace_at(&self, path: &Path, offset: usize) -> Option<(SourceRange, NamespaceTree)> {
-        let document = self.documents.get(path)?;
-        let found = namespace_macro_at(document.source(), offset)?;
+        self.namespace_in(self.documents.get(path)?, offset)
+    }
+
+    /// [`Self::namespace_at`] in a document, which may be one [`Self::detached`] made.
+    pub fn namespace_in(
+        &self,
+        document: &IndexedDocument,
+        offset: usize,
+    ) -> Option<(SourceRange, NamespaceTree)> {
+        let found = namespace_macro_at(document.source(), offset)
+            .filter(|found| document.parsed_macro_at(found.range.start))?;
         if found.name.is_empty() {
             return None;
         }

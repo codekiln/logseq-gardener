@@ -61,7 +61,8 @@ pub struct BlockSummary {
     pub children: Vec<(usize, String)>,
     /// How many more blocks Logseq's preview shows than `children` lists.
     pub more_children: usize,
-    /// How many block references and block embeds name the block.
+    /// How many blocks hold a block reference or block embed of the block, as Logseq counts
+    /// `:block/_refs`.
     pub references: usize,
 }
 
@@ -173,7 +174,7 @@ fn children_markdown(children: &[(usize, String)], more: usize) -> String {
 }
 
 /// The lines of a document that write a property Logseq hides, such as `id::`.
-fn hidden_lines(document: &IndexedDocument) -> BTreeSet<usize> {
+pub(super) fn hidden_lines(document: &IndexedDocument) -> BTreeSet<usize> {
     document
         .properties
         .iter()
@@ -215,6 +216,22 @@ fn block_lines(
     position: Option<usize>,
     block_start: usize,
 ) -> Vec<String> {
+    let hidden = hidden_lines(document);
+    numbered_block_lines(document, outline, position, block_start, &hidden)
+        .into_iter()
+        .map(|(_, text)| text)
+        .collect()
+}
+
+/// [`block_lines`], each with its line number in the document. `hidden` holds the lines
+/// that [`hidden_lines`] gives for the document.
+pub(super) fn numbered_block_lines(
+    document: &IndexedDocument,
+    outline: &Outline,
+    position: Option<usize>,
+    block_start: usize,
+    hidden: &BTreeSet<usize>,
+) -> Vec<(usize, String)> {
     let line_of = |offset: usize| document.lines.position(offset).line;
     let first = line_of(block_start);
     // A block ends where the next bullet of the outline starts.
@@ -227,13 +244,15 @@ fn block_lines(
             },
             line_of,
         );
-    let hidden = hidden_lines(document);
     let indent = indent_of(document, first);
-    let mut text: Vec<String> = (first..end.max(first + 1))
+    let mut text: Vec<(usize, String)> = (first..end.max(first + 1))
         .filter(|line| !hidden.contains(line))
-        .map(|line| without_bullet(line_text(document, line), indent, line == first).to_owned())
+        .map(|line| {
+            let text = without_bullet(line_text(document, line), indent, line == first);
+            (line, text.to_owned())
+        })
         .collect();
-    while text.last().is_some_and(|line| line.trim().is_empty()) {
+    while text.last().is_some_and(|(_, line)| line.trim().is_empty()) {
         text.pop();
     }
     text
@@ -242,7 +261,7 @@ fn block_lines(
 /// The blocks under the block at `position` that Logseq's preview shows, in document
 /// order, each with its depth below the block, 0 for a child. A collapsed block's
 /// children are hidden, the block's own included, as Logseq's `blocks-container` hides them.
-fn shown_children(outline: &Outline, position: usize) -> Vec<(usize, usize)> {
+pub(super) fn shown_children(outline: &Outline, position: usize) -> Vec<(usize, usize)> {
     let base = outline.blocks[position].depth;
     let mut shown = Vec::new();
     // The depth below which a collapsed block hides what follows.
@@ -266,7 +285,7 @@ impl GardenIndex {
         let page = self.page_id(name);
         let references = self.references(&Subject::Page(page.clone()), false).len();
         let document = match &page {
-            PageId::Document(path) => self.documents.get(path),
+            PageId::Document(path) => self.documents.get(&**path),
             PageId::Ambiguous(_) => {
                 return Summary::Ambiguous(
                     self.page_documents(name)
@@ -404,7 +423,7 @@ impl GardenIndex {
             text,
             children,
             more_children,
-            references: self.occurrences_of_block(&site.id).len(),
+            references: self.referencing_blocks(&site.id),
         })
     }
 
@@ -426,7 +445,15 @@ impl GardenIndex {
     /// [`Self::property_page`]. `None` in plain text and on a property key when property
     /// pages are off.
     pub fn summary_at(&self, path: &Path, offset: usize) -> Option<(SourceRange, Summary)> {
-        let document = self.documents.get(path)?;
+        self.summary_in(self.documents.get(path)?, offset)
+    }
+
+    /// [`Self::summary_at`] in a document, which may be one [`Self::detached`] made.
+    pub fn summary_in(
+        &self,
+        document: &IndexedDocument,
+        offset: usize,
+    ) -> Option<(SourceRange, Summary)> {
         let Some(occurrence) = document.occurrence_at(offset) else {
             let (range, date) = planning_date_at(document.source(), offset)?;
             return Some((range, self.page_summary(&self.journal_title(date))));

@@ -9,17 +9,19 @@
 //! A block command such as `<query` writes its block as a snippet with the cursor inside,
 //! when the client takes snippets. A `/` command that changes the block, such as `/TODO`,
 //! removes the typed command and edits the block's first line with `additionalTextEdits`.
+//! A block's item carries every line of the block as its documentation. Inside `{{query (`,
+//! a filter name's item carries an example as its detail and its meaning as documentation.
 
 use logseq_gardener_sdk::index::{Candidate, CandidateKind, LineIndex, completion_context_with};
 use lsp_types::{
     CompletionItem, CompletionItemKind, CompletionItemLabelDetails, CompletionList,
-    CompletionOptions, CompletionParams, CompletionTextEdit, InsertTextFormat, InsertTextMode,
-    Range, TextEdit,
+    CompletionOptions, CompletionParams, CompletionTextEdit, Documentation, InsertTextFormat,
+    InsertTextMode, MarkupContent, MarkupKind, Range, TextEdit,
 };
 
 use crate::clock;
 use crate::dispatch::Answer;
-use crate::features::commands;
+use crate::features::{commands, plugins};
 use crate::server::Server;
 
 /// The most items one answer holds. A longer list is marked incomplete, so the client asks
@@ -42,19 +44,21 @@ pub(crate) fn completion(server: &mut Server, params: CompletionParams) -> Answe
     let at = params.text_document_position;
     let uri = at.text_document.uri.as_str();
     // An open buffer's text, also for a buffer the garden holds no file for.
-    let text = match (server.buffers.get(uri), server.document(uri)) {
+    let text = match (server.session.buffers.get(uri), server.document(uri)) {
         (Some(text), _) => text.as_str(),
         (None, Some(document)) => document.source(),
         (None, None) => return Ok(CompletionList::default()),
     };
     let lines = LineIndex::new(text);
-    let offset = server.encoding.offset(text, &lines, at.position);
-    let comma_separated = &server.index.settings().comma_separated_properties;
+    let offset = server.session.encoding.offset(text, &lines, at.position);
+    let comma_separated = &server.shared.index.settings().comma_separated_properties;
     let Some(context) = completion_context_with(text, offset, comma_separated) else {
         return Ok(CompletionList::default());
     };
-    let here = server.paths.relative_uri(uri);
-    let found = server.index.completions_in(
+    let here = server.session.paths.relative_uri(uri);
+    let open = server.open_paths();
+    let found = server.shared.index.completions_for(
+        &open,
         here.as_deref(),
         Some(clock::now()),
         Some(text),
@@ -62,6 +66,7 @@ pub(crate) fn completion(server: &mut Server, params: CompletionParams) -> Answe
         LIMIT,
     );
     let snippets = server
+        .session
         .client
         .text_document
         .as_ref()
@@ -76,7 +81,7 @@ pub(crate) fn completion(server: &mut Server, params: CompletionParams) -> Answe
         .map_or(0, |at| at + 1);
     let line = &text[line_start..];
     let line_indent = &line[..line.len() - line.trim_start_matches([' ', '\t']).len()];
-    let position = |offset| server.encoding.position(text, &lines, offset);
+    let position = |offset| server.session.encoding.position(text, &lines, offset);
     let range = Range::new(
         position(context.replace.start),
         position(context.replace.end),
@@ -87,7 +92,7 @@ pub(crate) fn completion(server: &mut Server, params: CompletionParams) -> Answe
     let typed = text
         .get(context.replace.start..offset.max(context.replace.start))
         .unwrap_or("");
-    let items = found
+    let mut items: Vec<CompletionItem> = found
         .candidates
         .into_iter()
         .enumerate()
@@ -108,21 +113,41 @@ pub(crate) fn completion(server: &mut Server, params: CompletionParams) -> Answe
                     .collect();
                 item.additional_text_edits = Some(edits);
             }
-            // A new block id: written with the item in this buffer, by a command elsewhere.
+            // A new block id. The item's own edit leaves the typed text as it is, and its
+            // command writes the reference and the block's `id::` line once the item is
+            // accepted, as Logseq writes `id::` only when a block is chosen. A client that
+            // writes the selected item into the line before it is accepted, as blink.cmp
+            // does, then never leaves an id there that no block holds, when its menu closes
+            // without an accept.
             if let Some(write) = write {
-                if here.as_deref() == Some(write.path.as_path()) {
-                    let at = position(write.insert_at);
-                    item.additional_text_edits = Some(vec![TextEdit {
-                        range: Range::new(at, at),
-                        new_text: write.text,
-                    }]);
-                } else {
-                    item.command = Some(commands::write_block_id_command(&write));
-                }
+                item.text_edit = Some(CompletionTextEdit::Edit(TextEdit {
+                    range: Range::new(range.start, position(offset.max(context.replace.start))),
+                    new_text: typed.to_owned(),
+                }));
+                let reference = commands::TypedReference {
+                    uri: uri.to_owned(),
+                    start: context.replace.start,
+                    typed: typed.to_owned(),
+                    tail: text
+                        .get(offset.max(context.replace.start)..context.replace.end)
+                        .unwrap_or("")
+                        .to_owned(),
+                };
+                item.command = Some(commands::write_block_id_command(&write, Some(reference)));
             }
             item
         })
         .collect();
+    // Each turned-on plugin's items come after the server's own.
+    let at = plugins::CompletionAt {
+        document: server.open_document(uri),
+        offset,
+        context: &context,
+        range,
+        typed,
+    };
+    let added = plugins::completion(server, &at, &items);
+    items.extend(added);
     // Always incomplete, so the client asks again as the typed text grows: a client that
     // filtered this list itself would compare the next typed text with filter texts that
     // hold the text typed before it.
@@ -164,6 +189,13 @@ fn item(
                 .find(|line| !line.is_empty())
                 .map(str::to_owned)
         }
+        // A query filter's example, such as `(task TODO DOING)`, the first line of its
+        // documentation.
+        (CandidateKind::QueryFilter, ..) => candidate
+            .block_text
+            .as_deref()
+            .and_then(|text| text.lines().next())
+            .map(|line| line.trim_matches('`').to_owned()),
         _ if candidate.day.is_some() => candidate.day.map(|day| day.word().to_owned()),
         (CandidateKind::Alias, Some(page), _) => Some(format!("alias of {page}")),
         (_, Some(page), _) => Some(page.clone()),
@@ -178,6 +210,15 @@ fn item(
         _ => None,
     };
     let (new_text, format) = inserted(&candidate, snippets);
+    // A block's every line, which a client shows beside the menu, as LazyVim's blink.cmp
+    // does for the selected item, so two blocks whose labels look the same can be told
+    // apart, and words matched past the first line can be seen.
+    let documentation = candidate.block_text.map(|text| {
+        Documentation::MarkupContent(MarkupContent {
+            kind: MarkupKind::Markdown,
+            value: text,
+        })
+    });
     CompletionItem {
         label: candidate.label,
         kind: Some(match candidate.kind {
@@ -191,7 +232,8 @@ fn item(
             CandidateKind::Alias => CompletionItemKind::REFERENCE,
             CandidateKind::Block => CompletionItemKind::TEXT,
             CandidateKind::PropertyKey => CompletionItemKind::PROPERTY,
-            CandidateKind::PropertyValue => CompletionItemKind::VALUE,
+            CandidateKind::PropertyValue | CandidateKind::QueryValue => CompletionItemKind::VALUE,
+            CandidateKind::QueryFilter => CompletionItemKind::KEYWORD,
             CandidateKind::BlockCommand | CandidateKind::SlashCommand => {
                 CompletionItemKind::SNIPPET
             }
@@ -201,6 +243,7 @@ fn item(
             description: Some(page),
         }),
         detail,
+        documentation,
         filter_text: Some(typed.to_owned()),
         // The rank in digits of equal length, so a client that sorts by this text keeps the
         // server's order.

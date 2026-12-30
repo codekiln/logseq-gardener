@@ -1,6 +1,8 @@
 name: CI
 
 on:
+  # Pull requests merge without being up to date with main, so the run on main is the first to
+  # test them together. Main health (main-health.yml) reports a failure there as a main-broken issue.
   push:
     branches: [main]
   pull_request:
@@ -25,19 +27,55 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: jdx/mise-action@e6a8b3978addb5a52f2b4cd9d91eafa7f0ab959d # v4
-        with:
-          version: 2026.12.4
-      # The plugins LazyVim installs for `mise run nvim:lazyvim-check`.
-      - uses: actions/cache@v4
-        with:
-          path: target/lazyvim-check
-          key: lazyvim-check-${{ hashFiles('.mise/tasks/nvim/lazyvim-check') }}
+      # The tools `mise run ci` needs, shared with the Release checks.
+      - uses: ./.github/actions/ci-setup
       - run: mise run ci
+
+  # Runs the check-page-names action as a garden's CI calls it: on this pull request, from a
+  # shallow checkout, and on a fixture garden whose newest commit adds a well-named page or a
+  # badly named one.
+  page-names:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/check-page-names
+      - id: fixture
+        run: |
+          set -euo pipefail
+          for kind in good bad; do
+            repo=".try/page-names/$kind"
+            mkdir -p "$repo"
+            cp -R tests/fixtures/check-page-names/garden/. "$repo"
+            git -C "$repo" init -q -b main
+            git -C "$repo" -c user.name=ci -c user.email=ci@example.com add -A
+            git -C "$repo" -c user.name=ci -c user.email=ci@example.com commit -q -m start
+            echo "${kind}_base=$(git -C "$repo" rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          done
+          echo '- new' > ".try/page-names/good/pages/Garden___Weekly-Review.md"
+          echo '- new' > ".try/page-names/bad/pages/Garden___Weekly Review.md"
+          for kind in good bad; do
+            git -C ".try/page-names/$kind" -c user.name=ci -c user.email=ci@example.com add -A
+            git -C ".try/page-names/$kind" -c user.name=ci -c user.email=ci@example.com commit -q -m add
+          done
+      - uses: ./.github/actions/check-page-names
+        with:
+          base: ${{ steps.fixture.outputs.good_base }}
+          working-directory: .try/page-names/good
+      - id: bad
+        continue-on-error: true
+        uses: ./.github/actions/check-page-names
+        with:
+          base: ${{ steps.fixture.outputs.bad_base }}
+          working-directory: .try/page-names/bad
+      - if: steps.bad.outcome != 'failure'
+        run: |
+          echo "::error::check-page-names passed a fixture that adds 'Garden___Weekly Review.md'"
+          exit 1
 
   # The benchmark jobs below run only when .mise/tasks/pr/needs-benchmarks prints true for the pull
   # request's changed paths. They skip pushes to main, which would repeat the pull request's
-  # measurements, and release-plz pull requests, which change only versions and the changelog.
+  # measurements, release-plz pull requests, which change only versions and the changelog, and
+  # pull requests that change only files no benchmark reads, such as the Neovim plugin.
   changes:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
@@ -77,10 +115,12 @@ jobs:
       # against the median over the rounds of the variant's build time less the build without
       # plugins in the same round. A slow moment on the runner slows both builds of a round, so it
       # barely changes their difference: https://github.com/codekiln/logseq-gardener/issues/1256
+      # A variant over budget is measured again and fails only when it is over again (issue #1914).
       - run: mise run parity:build-bench --garden target/encode-garden --runs 5
 
   # Offline reading (offline-reading): the worker, the menu items and the stored copies in
-  # Chromium, and the browser rows of the [offline] budgets.
+  # Chromium, and the browser rows of the [offline] budgets. The job also runs the other
+  # Chromium checks of published pages, so a break in one shows up on the pull request.
   offline-browser:
     needs: changes
     if: needs.changes.outputs.benchmarks == 'true'
@@ -100,17 +140,35 @@ jobs:
       - run: mise run task-classes:browser-test
         env:
           MISE_AUTO_INSTALL: "false"
+      # Check in Chromium the search dialog: keyboard, lazy loading, themes and host navigation.
+      - run: mise run search:browser-test
+        env:
+          MISE_AUTO_INSTALL: "false"
+      # Check the Properties box: the reader's choice, withheld values and Back/Forward cache
+      # restores. The cache case needs Google Chrome, which GitHub's Ubuntu runners include.
+      - run: mise run properties:browser-test
+        env:
+          MISE_AUTO_INSTALL: "false"
+      # Check in Chromium the plugin host, the first-party plugins and installing a site.
+      - run: mise run plugins:browser-test
+        env:
+          MISE_AUTO_INSTALL: "false"
+      # Check in Chromium a site published with --readable-urls.
+      - run: mise run readable:browser-test
+        env:
+          MISE_AUTO_INSTALL: "false"
 
   # Publication speed (publication-speed): cold and warm builds of the generated Gitpa-sized
-  # garden and of a pinned encode garden commit, with phase times, against the rows recorded in
-  # docs/parity/publication-speed.json. The rows are uploaded so new ones can be recorded;
-  # lsg/Ref/Publication-Speed (logseq-gardener-docs/pages/lsg___Ref___Publication-Speed.md) says when.
+  # garden and of a pinned encode garden commit, with phase times, against the release
+  # reference_lsg in budgets.toml timed in the same rounds on this runner. The rows are uploaded;
+  # lsg/Ref/Publication-Speed (logseq-gardener-docs/pages/lsg___Ref___Publication-Speed.md) says
+  # how the check works, and lsg/Ref/Speed-Checks the rules every speed check follows.
   publication-speed:
     needs: changes
     if: needs.changes.outputs.benchmarks == 'true'
     runs-on: ubuntu-latest
     env:
-      # The commit the recorded encode garden rows used; change both together.
+      # A fixed commit, so the measurements change only when lsg changes.
       ENCODE_GARDEN_COMMIT: 5095bdf6e569607d806ef89b8be8e5c5e69853fd
     steps:
       - uses: actions/checkout@v4

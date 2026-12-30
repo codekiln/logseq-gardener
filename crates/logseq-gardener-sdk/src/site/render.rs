@@ -181,8 +181,9 @@ pub(super) fn render_document_with_embeds(
     )
 }
 
-/// Renders query boxes in a page's own outline. Elsewhere, such as in references, embeds
-/// and query results, a query keeps its literal text.
+/// Renders query boxes and `{{cards}}` decks in a page's own outline, in the blocks that
+/// reference sections copy, and decks in query results. Where no renderer is given, such
+/// as in a card's own copy, a query or a deck keeps its literal text.
 pub(super) trait QueryBoxes {
     /// A `{{query …}}` macro whose arguments, joined by `, `, are `text`, in the bullet
     /// that starts at byte `block` of the page's source.
@@ -218,9 +219,21 @@ pub(super) struct QueryBox {
     pub diagnostics: Vec<String>,
 }
 
+/// The kind of query whose results a copied block renders in. Logseq 0.10.15 shows a
+/// query there as a code line instead of running it: `custom-query*` in
+/// `src/main/frontend/components/query.cljs` checks `:custom-query?`, which query results
+/// set, and prints the query when `:dsl-query?` is set, which the results of a simple query
+/// pass down to every block they show.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub(super) enum OuterQuery {
+    Simple,
+    Advanced,
+}
+
 #[derive(Default)]
 struct RenderMode<'q> {
     queries: Option<&'q dyn QueryBoxes>,
+    in_results: Option<OuterQuery>,
     hide_brackets: bool,
     reference_depth: Option<i64>,
     source_anchors: BTreeSet<usize>,
@@ -339,6 +352,8 @@ pub(super) fn render_reference_context(
     documents: &BTreeMap<String, EmbedPage>,
     open_depth: i64,
     show_brackets: bool,
+    boxes: Option<&dyn QueryBoxes>,
+    in_results: Option<OuterQuery>,
     asset: &mut dyn FnMut(&Path, &str) -> Result<String, String>,
 ) -> ReferenceContext {
     let (rendered, slots) = render_with_slots(
@@ -350,6 +365,8 @@ pub(super) fn render_reference_context(
         RenderMode {
             reference_depth: Some(open_depth),
             hide_brackets: !show_brackets,
+            queries: boxes,
+            in_results,
             ..RenderMode::default()
         },
         origin,
@@ -450,6 +467,7 @@ fn new_renderer<'a>(
         media_source: None,
         media: BTreeMap::new(),
         queries: mode.queries,
+        in_results: mode.in_results,
         bullet: None,
         derived: mode.derived,
     }
@@ -497,6 +515,8 @@ pub(super) fn render_crumb(
 struct Renderer<'a> {
     /// Renders query boxes in a page's own outline.
     queries: Option<&'a dyn QueryBoxes>,
+    /// Set when the blocks render inside a query's results, where a query shows as code.
+    in_results: Option<OuterQuery>,
     /// Byte offset of the bullet being rendered, which a query names as its block.
     bullet: Option<usize>,
     /// Derived rows of the page's own blocks, by bullet offset, taken as each block closes.
@@ -757,20 +777,36 @@ impl Renderer<'_> {
                     span: Some(span),
                     ..
                 } if name.eq_ignore_ascii_case("query")
-                    && self.queries.is_some()
-                    && !self.embedded =>
+                    && (self.in_results.is_some() || self.runs_queries()) =>
                 {
-                    let text = self.text_source.get(span.0..span.1).unwrap_or_default();
+                    // A reference copy has no text of its own but keeps the source page's
+                    // byte spans, so read the query from the source page.
+                    let source = match self.media_source {
+                        Some(origin) if self.text_source.is_empty() => origin.source.as_str(),
+                        _ => self.text_source,
+                    };
+                    let text = source.get(span.0..span.1).unwrap_or_default();
                     let body = text
                         .split_once('\n')
                         .map_or("", |(_, rest)| rest)
                         .rsplit_once("#+END_")
                         .map_or(text, |(body, _)| body);
-                    let queries = self.queries.expect("checked above");
-                    let rendered = queries.advanced(&self.page, self.bullet, body, self.asset);
-                    self.html.push_str(&rendered.html);
-                    for message in rendered.diagnostics {
-                        self.diagnostic(message);
+                    // Logseq reads the map before it checks for query results, so a map it
+                    // cannot read shows its "Invalid query:" box there too.
+                    let printed = self.in_results.zip(crate::query::advanced_query_text(body));
+                    if let Some((outer, printed)) = printed {
+                        let shown = match outer {
+                            OuterQuery::Simple => printed,
+                            OuterQuery::Advanced => "hidden".to_owned(),
+                        };
+                        self.query_code(&shown);
+                    } else if let Some(queries) = self.queries {
+                        let page = self.query_page().to_owned();
+                        let rendered = queries.advanced(&page, self.bullet, body, self.asset);
+                        self.html.push_str(&rendered.html);
+                        for message in rendered.diagnostics {
+                            self.diagnostic(message);
+                        }
                     }
                 }
                 Block::Custom { name, children, .. } => {
@@ -1338,7 +1374,10 @@ impl Renderer<'_> {
                 let previous_text = std::mem::replace(&mut self.text_source, &document.source);
                 let previous_embedded = std::mem::replace(&mut self.embedded, true);
                 let previous_media = self.media_source.replace(document);
+                // A query after the embed in the same block belongs to that block.
+                let previous_bullet = self.bullet.take();
                 self.blocks(blocks, depth + 1);
+                self.bullet = previous_bullet;
                 self.media_source = previous_media;
                 self.source = previous_source;
                 self.text_source = previous_text;
@@ -1463,6 +1502,27 @@ impl Renderer<'_> {
                 .or_insert_with(|| crate::media::PageMedia::of(&document.parsed.blocks)),
         )
     }
+    /// Whether a query here renders as a query box: in a page's own outline, in the blocks
+    /// a reference section copies and in embeds, as Logseq 0.10.15 draws the box wherever
+    /// its block renders except in query results, which show it as code.
+    fn runs_queries(&self) -> bool {
+        self.queries.is_some() && self.in_results.is_none() && !self.in_reference
+    }
+    /// The page a query here belongs to, so it runs as that page's block: the innermost
+    /// embed's page, or else `page`, which is the source page in a reference copy. In
+    /// Logseq 0.10.15 an embedded block's query runs as that block (`block-embed` and
+    /// `page-embed` in `block.cljs` render the embedded blocks with their own `:block`),
+    /// and `bullet` is already the offset in that page's source.
+    fn query_page(&self) -> &str {
+        self.chain
+            .iter()
+            .rev()
+            .find_map(|level| match level {
+                Nesting::Embed { page, .. } => Some(page.as_str()),
+                Nesting::Reference => None,
+            })
+            .unwrap_or(&self.page)
+    }
     /// Whether this content is the page's own, so its videos and timestamps bind to
     /// players on this page rather than linking out.
     fn own_media(&self) -> bool {
@@ -1567,20 +1627,28 @@ impl Renderer<'_> {
             )),
         }
     }
+    /// A query inside a query's results, as Logseq 0.10.15 shows it: `{{query …}}` in a
+    /// code element, without running it.
+    fn query_code(&mut self, query: &str) {
+        self.html.push_str("<code>");
+        self.text(&format!("{{{{query {query}}}}}"));
+        self.html.push_str("</code>");
+    }
     fn macro_fallback(&mut self, name: &str, args: &[String]) {
         let source = macro_text(name, args);
         match name.to_ascii_lowercase().as_str() {
-            // Other parity issues own these macros; they keep the literal fallback.
-            "query" if self.queries.is_some() && !self.embedded && !self.in_reference => {
+            "query" if self.in_results.is_some() => self.query_code(args.join(", ").trim()),
+            "query" if self.runs_queries() => {
                 let queries = self.queries.expect("checked above");
-                let rendered =
-                    queries.simple(&self.page, self.bullet, &args.join(", "), self.asset);
+                let page = self.query_page().to_owned();
+                let rendered = queries.simple(&page, self.bullet, &args.join(", "), self.asset);
                 self.html.push_str(&rendered.html);
                 for message in rendered.diagnostics {
                     self.diagnostic(message);
                 }
             }
-            "cards" if self.queries.is_some() && !self.embedded && !self.in_reference => {
+            // Logseq 0.10.15 draws a deck wherever its block renders, references included.
+            "cards" if self.queries.is_some() && !self.in_reference => {
                 let queries = self.queries.expect("checked above");
                 match queries.cards(&args.join(", "), self.asset) {
                     Some(rendered) => {
@@ -1595,6 +1663,7 @@ impl Renderer<'_> {
             "cloze" => self
                 .html
                 .push_str(&super::flashcards::cloze(&args.join(", "))),
+            // Other parity issues own these macros; they keep the literal fallback.
             "embed" | "query" | "cards" | "namespace" | "tweet" => {
                 self.literal("macro (including embeds and queries)", &source)
             }

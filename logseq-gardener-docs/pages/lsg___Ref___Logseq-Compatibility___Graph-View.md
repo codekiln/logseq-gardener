@@ -110,7 +110,7 @@ see-also:: [[lsg/Ref/Logseq-Compatibility]], [[lsg/Ref/Logseq-Published-Site/Gra
 		- ### Page graph
 			- The right sidebar's top bar holds `Page graph`, with the `hierarchy` icon, between Contents and Help. It adds a Page graph card at the top, or moves the existing one there, and the card is kept in the sidebar's saved state like other cards.
 			- The card draws the SDK's neighbourhood of the page in the current route, through its aliases, with the global graph's look, hover, pan, zoom and click, without the settings panel. Its body is a `Show Journals` row with a switch, off at first and kept for the tab's session, then a canvas 500px high at the card's width. It follows navigation; with no page in the route it shows today's journal's neighbourhood when that journal is published, and on a zoomed block it shows the block's page.
-			- The publisher writes each published page's neighbourhood, with journal nodes flagged, to `_graph/p/<hash>.json` when it is at most 100 KB gzip. The card fetches it when it opens or the route changes and lays it out in the graph worker. For `Logseq` and `Logseq/Entity`, whose neighbourhoods exceed 100 KB gzip, no file is written and the card draws the neighbourhood from the global file at the global positions.
+			- The publisher writes each published page's neighbourhood, with journal nodes flagged, to `_graph/p/<hash>.json` when it is at most 100 KB gzip. The card fetches it when it opens or the route changes and lays it out in the graph worker. For `Logseq`, `Logseq/Entity` and `logseq-entity`, whose neighbourhoods exceed 100 KB gzip, the file lists only the journals the page names, and the card draws the neighbourhood from `_graph/journals.bin` at the global positions. While Show Journals is off it leaves out the journals that only mention the page and keeps the ones the page names, as Logseq does, and a journal page over the limit gets its own graph.
 			- The card shows the same loading, not-loaded and failure states as the graph view, with `Loading the page graph…`, `The page graph was not loaded.` with `Load the page graph`, and `The page graph could not be loaded.` with `Retry`.
 		- ### Counts on the encode garden
 			- Measured on 2026-10-27 with the change's release build, garden commit `cc1bb2e`, against Logseq's counts above:
@@ -131,7 +131,7 @@ see-also:: [[lsg/Ref/Logseq-Compatibility]], [[lsg/Ref/Logseq-Published-Site/Gra
 			  | `Logseq` | 4,964, 60,392 | from the global file at the global positions |
 			- The counts in each table are nodes, then edges. Node counts differ by pages that Logseq makes and `lsg` does not draw as reference-only nodes: Logseq makes a page for every property value that names a page and for every namespace parent, and `lsg` publishes namespace parents as generated namespace pages. `lsg` counts each page pair once, where Logseq lists an edge for each direction in which one page names the other. `lsg`'s `N links` also counts the namespace relations of its generated pages.
 	- ## Performance
-		- The `[graph]` table of [`scripts/parity/budgets.toml`](https://github.com/codekiln/logseq-gardener/blob/main/scripts/parity/budgets.toml) sets the budgets, measured on the whole encode garden:
+		- The `[graph]` table of [`docs/parity/budgets.toml`](https://github.com/codekiln/logseq-gardener/blob/main/docs/parity/budgets.toml) sets the budgets, measured on the whole encode garden:
 		- | Budget | Value | What it limits |
 		  | --- | ---: | --- |
 		  | `data_gzip_kb` | 600 | `_graph/default.bin` |

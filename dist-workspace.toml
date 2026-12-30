@@ -13,22 +13,29 @@ installers = []
 targets = ["aarch64-apple-darwin", "x86_64-apple-darwin", "x86_64-unknown-linux-gnu", "x86_64-pc-windows-msvc"]
 # Where to host releases
 hosting = "github"
-# On a pull request, dist only plans the release. Building every archive on each pull request
-# push used about 80% of the repository's macOS minutes in the first week of December 2026.
-# The Release workflow builds the archives when a version tag is pushed, and the weekly
-# Platform builds workflow builds lsg on macOS and Windows.
-pr-run-mode = "plan"
+# The Release workflow runs only on a version tag. On a pull request, the required `ci` job
+# already checks this file with `dist generate --check` and `dist plan` (mise run release:check),
+# and building every archive on each pull request push used about 80% of the repository's macOS
+# minutes in the first week of December 2026. The weekly Platform builds workflow builds lsg on
+# macOS and Windows.
+pr-run-mode = "skip"
 # Keep the Rust build cache on tag builds; dist leaves it out in plan mode unless asked.
 cache-builds = true
 # Run the repository's Rust and project checks before any release build can publish.
 plan-jobs = ["./release-checks"]
 # Attach the locked dependency sources from `cargo vendor` to every release.
 global-artifacts-jobs = ["./vendor-sources"]
+# Attach `dist-manifest.json` when the host job's artifact list left it out (issue #1660).
+publish-jobs = ["./attach-manifest"]
 
 include = ["THIRD_PARTY_NOTICES.md", "THIRD_PARTY_LICENSES.txt", "licenses", "logseq-gardener-docs", "docs", "CONTRIBUTING.md"]
 
 # Build Apple silicon on the Intel Mac runner, which cross-compiles it, so both macOS builds
 # wait on one runner queue. GitHub has cancelled builds that no runner took in both queues,
 # more often for Apple silicon; the Release retry workflow reruns them (issue #1562).
+# The attach-manifest job writes to the GitHub Release.
+[dist.github-custom-job-permissions]
+attach-manifest = { contents = "write" }
+
 [dist.github-custom-runners]
 aarch64-apple-darwin = { runner = "macos-15-intel", host = "x86_64-apple-darwin" }

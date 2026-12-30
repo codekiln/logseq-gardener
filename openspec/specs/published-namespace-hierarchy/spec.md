@@ -6,7 +6,7 @@ Define safe published namespace destinations, ancestor navigation, and child dis
 
 ### Requirement: Derive safe namespace destinations
 
-The publisher SHALL derive namespace navigation only from slash-separated prefixes of selected visible original page titles. Selected source pages SHALL retain their existing routes and content. Missing or ordinarily unselected intermediate namespaces SHALL receive navigation-only destinations derived from visible prefixes, without importing unselected source content, aliases, properties, or assets. The publisher SHALL classify stored source-title visibility before selection and SHALL suppress generated destinations matching any private or visibility-withheld source title, including ancestors outside include roots. Aliases SHALL create no hierarchy nodes. A generated prefix colliding with a selected alias SHALL remain without a generated destination. Normalized title sharing and display spelling SHALL be deterministic; route or unresolved name collisions SHALL fail before output creation.
+The publisher SHALL derive namespace navigation only from slash-separated prefixes of selected visible original page titles. Selected source pages SHALL retain their existing routes and content. Missing or ordinarily unselected intermediate namespaces SHALL receive navigation-only destinations derived from visible prefixes, without importing unselected source content, aliases, properties, or assets. The publisher SHALL classify stored source-title visibility before selection and SHALL suppress generated destinations matching any private or visibility-withheld source title, including ancestors outside include roots. Aliases SHALL create no hierarchy nodes. A generated prefix colliding with a selected alias SHALL remain without a generated destination. A generated destination SHALL take the spelling Logseq 0.10.15 keeps for the prefix: that of the first published file in Logseq's read order that refers to it, by a title under it or by a name its blocks write, with a name a block writes winning over the file's title, as the `garden-index` requirement "Spell a title's namespace parent as Logseq keeps it" defines. The Hierarchy section's rows SHALL use that spelling. Route or unresolved name collisions SHALL fail before output creation.
 
 #### Scenario: Missing intermediate namespaces
 - **WHEN** only Instruments/Synth/Preset is selected and visible
@@ -27,6 +27,14 @@ The publisher SHALL derive namespace navigation only from slash-separated prefix
 #### Scenario: Alias collision
 - **WHEN** a selected source page declares an alias equal to a potential generated namespace prefix
 - **THEN** the prefix receives no synthetic route and existing source alias, embed, and homepage resolution retains its behavior
+
+#### Scenario: The first file Logseq reads spells a generated destination
+- **WHEN** `first.md` has the title `tree/A` and `second.md` has the title `Tree/B`, and both are selected and visible
+- **THEN** the generated destination is titled `tree`, and with readable URLs its folder is `tree/`
+
+#### Scenario: A block's link wins over its file's title
+- **WHEN** `pages/tmux___Session___Picker.md`, which Logseq reads first, writes `[[tmux/session/Window]]` and `pages/tmux___session___Window.md` exists
+- **THEN** the generated destination for the prefix is titled `tmux/session`
 
 ### Requirement: Navigate ancestors and children
 
@@ -167,7 +175,7 @@ A page's HTML SHALL hold at most the first 100 hierarchy rows. The publisher SHA
 
 ### Requirement: Keep the hierarchy section within budgets
 
-The `[hierarchy]` table in `scripts/parity/budgets.toml` SHALL set: at most 100 inline rows, hierarchy styles at most 0.5 KB gzip on every page, `references.js` growth at most 1 KB minified, each hierarchy fragment at most 100 KB gzip, peak phone heap at most 20 MB after scrolling `Microfreak`'s list to the end, and whole-garden build time at most 10% above the build before this change. `parity:budgets` SHALL check the size budgets in CI, including that `Person` and `Microfreak` stay within the `[desktop]` and `[phone]` first-paint budgets and that a fixture namespace grown by 2,000 pages leaves its root page's size unchanged within 1 KB; `parity:perf` SHALL mark the others.
+The `[hierarchy]` table in `docs/parity/budgets.toml` SHALL set: at most 100 inline rows, hierarchy styles at most 0.5 KB gzip on every page, `references.js` growth at most 1 KB minified, each hierarchy fragment at most 100 KB gzip, peak phone heap at most 20 MB after scrolling `Microfreak`'s list to the end, and whole-garden build time at most 10% above the build before this change. `parity:budgets` SHALL check the size budgets in CI, including that `Person` and `Microfreak` stay within the `[desktop]` and `[phone]` first-paint budgets and that a fixture namespace grown by 2,000 pages leaves its root page's size unchanged within 1 KB; `parity:perf` SHALL mark the others.
 
 #### Scenario: Grown namespace
 - **WHEN** 2,000 pages are added under one namespace in the `parity:budgets` fixture garden

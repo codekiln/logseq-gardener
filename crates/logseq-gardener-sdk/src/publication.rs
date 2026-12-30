@@ -9,7 +9,7 @@
 //! URLs and kinds, and optionally every block's text, with no source paths, withheld pages or
 //! hidden properties. [`PluginView`] narrows it to what one plugin asked for.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fmt;
 use std::io::{self, Write};
 use std::path::PathBuf;
@@ -24,6 +24,7 @@ use crate::journals::{JournalDate, JournalFormats, journal_identity, parse_journ
 use crate::outline::Outline;
 use crate::page_names::{
     Generated, PageNameIndex, lookup_key, page_alias_spellings, page_aliases, reference_key,
+    tag_names,
 };
 use crate::page_titles::{FilenameFormat, PageTitleError, document_title, page_title};
 use crate::page_urls::{
@@ -147,7 +148,7 @@ pub fn remove_shadowed(
 ) -> Vec<Notice> {
     let journal_formats = JournalFormats::from_settings(settings);
     garden
-        .remove_shadowed_documents(|document| {
+        .remove_shadowed_documents(&settings.note_folders, |document| {
             document_title(document, format, &journal_formats).map(|title| lookup_key(&title))
         })
         .into_iter()
@@ -208,6 +209,56 @@ pub fn select_with_urls<'a>(
     select_pages(garden, format, selection, settings, journals, urls, true)
 }
 
+/// The lookup keys a page's tag may have to carry one of `tags`: each tag, and the title and
+/// aliases of the page it names. A name that is one page's title and another's alias names
+/// the titled page, as a link does, so such an alias is left out; a name that is only
+/// aliases names each page that has it.
+fn tag_keys(
+    garden: &Garden,
+    format: FilenameFormat,
+    journal_formats: &JournalFormats,
+    tags: &[String],
+) -> BTreeSet<String> {
+    if tags.is_empty() {
+        return BTreeSet::new();
+    }
+    let pages: Vec<(String, Vec<String>)> = garden
+        .documents
+        .iter()
+        .filter_map(|document| {
+            let title = document_title(document, format, journal_formats)?;
+            let aliases = page_aliases(document, &title);
+            Some((lookup_key(&title), aliases))
+        })
+        .collect();
+    let titles: BTreeSet<&String> = pages.iter().map(|(title, _)| title).collect();
+    let mut keys = BTreeSet::new();
+    for tag in tags {
+        let tag = lookup_key(tag);
+        let titled: Vec<&(String, Vec<String>)> =
+            pages.iter().filter(|(title, _)| *title == tag).collect();
+        let named = if titled.is_empty() {
+            pages
+                .iter()
+                .filter(|(_, aliases)| aliases.contains(&tag))
+                .collect()
+        } else {
+            titled
+        };
+        for (title, aliases) in named {
+            keys.insert(title.clone());
+            keys.extend(
+                aliases
+                    .iter()
+                    .filter(|alias| !titles.contains(alias))
+                    .cloned(),
+            );
+        }
+        keys.insert(tag);
+    }
+    keys
+}
+
 /// [`select_with_urls`], or with `withhold` false, every selected page as if it were marked
 /// `public:: true`, `public:: false` included.
 pub(crate) fn select_pages<'a>(
@@ -249,6 +300,7 @@ pub(crate) fn select_pages<'a>(
             .map(|document| document.relative_path.clone())
             .collect()
     };
+    let selected_tags = tag_keys(garden, format, &journal_formats, selection.tags());
     let mut journal_dates = BTreeMap::new();
     // The date of every journal file, published or not: no reference-only journal shares one.
     let mut garden_dates = BTreeSet::new();
@@ -289,7 +341,11 @@ pub(crate) fn select_pages<'a>(
         if private || unmarked {
             withheld.insert(lookup_key(&title));
         }
-        if journal.is_none() && !selection.includes(&title) {
+        let tagged = !selected_tags.is_empty()
+            && tag_names(document)
+                .iter()
+                .any(|tag| selected_tags.contains(&lookup_key(tag)));
+        if journal.is_none() && !selection.includes_page(&title, tagged) {
             continue;
         }
         if private || unmarked {
@@ -352,7 +408,19 @@ pub(crate) fn select_pages<'a>(
         }
         alias_spellings.insert(lookup_key(title), authored);
     }
-    let mut namespaces = namespace_destinations(&routes, &keys, &withheld, &aliases, urls)
+    let titled: Vec<(Option<&str>, &GardenDocument)> = pages
+        .iter()
+        .map(|(title, route, document)| {
+            let title = (!journal_dates.contains_key(route)).then_some(title.as_str());
+            (title, *document)
+        })
+        .collect();
+    let spell = |wanted: &HashSet<String>| {
+        crate::reference_only::parent_spellings(&titled, wanted, &|key| {
+            settings.property_key_page(key)
+        })
+    };
+    let mut namespaces = namespace_destinations(&routes, &keys, &withheld, &aliases, urls, &spell)
         .map_err(|error| match error {
             // The namespace page's route is a page's route: name that page's files.
             SelectError::Collision { title, .. } => SelectError::Collision {
@@ -578,7 +646,8 @@ fn place_reference_only(
 }
 
 /// Every namespace prefix of a published title that is not itself a published, withheld or
-/// aliased page, with its earliest spelling and its route. A prefix that cannot form a safe
+/// aliased page, with the spelling `spell` gives it, or else its earliest spelling, and its
+/// route. `spell` takes the prefixes' lookup keys. A prefix that cannot form a safe
 /// readable path keeps its digest route without a notice of its own: every segment of the prefix
 /// belongs to a published title, whose page already has one.
 fn namespace_destinations(
@@ -587,6 +656,7 @@ fn namespace_destinations(
     withheld: &BTreeSet<String>,
     aliases: &BTreeSet<String>,
     urls: PageUrls,
+    spell: &dyn Fn(&HashSet<String>) -> HashMap<String, String>,
 ) -> Result<BTreeMap<String, (String, String)>, SelectError> {
     let mut prefixes: BTreeMap<String, String> = BTreeMap::new();
     for title in routes.values() {
@@ -604,6 +674,16 @@ fn namespace_destinations(
                     }
                 })
                 .or_insert_with(|| prefix.to_owned());
+        }
+    }
+    let mut spellings = spell(&prefixes.keys().cloned().collect());
+    for (key, title) in &mut prefixes {
+        // A prefix keeps the spaces at the ends of its segments, as `MacOS ` does, so only a
+        // spelling of the same name replaces it.
+        if let Some(spelling) = spellings.remove(key)
+            && reference_key(&spelling) == reference_key(title)
+        {
+            *title = spelling;
         }
     }
     let mut taken: BTreeSet<String> = routes.keys().cloned().collect();

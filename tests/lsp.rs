@@ -70,15 +70,7 @@ fn a_session_initializes_reports_progress_and_exits_cleanly() {
         .iter()
         .map(|watcher| watcher["globPattern"]["pattern"].as_str().unwrap())
         .collect();
-    assert_eq!(
-        patterns,
-        [
-            "pages/**/*.md",
-            "journals/**/*.md",
-            "logseq/config.edn",
-            "assets/**"
-        ]
-    );
+    assert_eq!(patterns, ["**/*.md", "logseq/config.edn", "assets/**"]);
 
     assert_eq!(
         client
@@ -270,6 +262,43 @@ fn the_server_watches_files_for_a_client_that_cannot() {
         (status(client)["documents"] == 7).then_some(())
     });
     assert_eq!(client.shutdown().code(), Some(0));
+}
+
+#[test]
+fn a_markdown_file_outside_the_note_folders_reaches_the_index() {
+    for client_watches in [true, false] {
+        let garden = Garden::copy();
+        let options = Options {
+            client_watches,
+            ..Options::default()
+        };
+        let mut client = Client::start(&garden, options);
+        assert_eq!(status(&mut client)["documents"], 7);
+
+        // Logseq reads every Markdown file in the graph folder, such as a README at the root.
+        garden.write("README.md", "- About [[Fruit]].\n");
+        if client_watches {
+            client.files_changed(&[(&garden.uri("README.md"), 1)]);
+        }
+        client.wait_until("the README is indexed", |client| {
+            (status(client)["documents"] == 8).then_some(())
+        });
+        let uri = garden.uri(RECIPES);
+        let text = garden
+            .read(RECIPES)
+            .replace("Apple cake", "Apple cake [[README]]");
+        client.open(&uri, &text);
+        let found = occurrence(&mut client, &uri, &text, "[[README]]");
+        assert_eq!(found["resolved"]["uri"], garden.uri("README.md"));
+        garden.remove("README.md");
+        if client_watches {
+            client.files_changed(&[(&garden.uri("README.md"), 3)]);
+        }
+        client.wait_until("the deleted README leaves the index", |client| {
+            (status(client)["documents"] == 7).then_some(())
+        });
+        assert_eq!(client.shutdown().code(), Some(0));
+    }
 }
 
 #[test]

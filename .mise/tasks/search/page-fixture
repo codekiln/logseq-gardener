@@ -13,7 +13,7 @@ mkdir "$work/fuse" "$work/accents"
 tar -xzf "$work/fuse.js-6.4.6.tgz" -C "$work/fuse" --strip-components 1
 tar -xzf "$work/remove-accents-0.4.2.tgz" -C "$work/accents" --strip-components 1
 
-node "$root/scripts/search/page_search_fixture.mjs" \
+node "$root/.mise/tasks/search/page_search_fixture.mjs" \
   --fuse "$work/fuse" \
   --accents "$work/accents" \
   --names "$root/tests/page-search/names.txt" \

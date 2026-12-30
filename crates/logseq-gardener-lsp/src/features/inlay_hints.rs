@@ -19,31 +19,46 @@ use crate::dispatch::Answer;
 use crate::server::Server;
 
 pub(crate) fn inlay_hint(server: &mut Server, params: InlayHintParams) -> Answer<Vec<InlayHint>> {
-    let Some(path) = server.paths.relative_uri(params.text_document.uri.as_str()) else {
+    let Some(path) = server
+        .session
+        .paths
+        .relative_uri(params.text_document.uri.as_str())
+    else {
         return Ok(Vec::new());
     };
-    let Some(document) = server.index.document(&path) else {
+    let Some(document) = server.shared.index.document(&path) else {
         return Ok(Vec::new());
     };
     let range = SourceRange::new(
         server
+            .session
             .encoding
             .document_offset(document, params.range.start),
-        server.encoding.document_offset(document, params.range.end),
+        server
+            .session
+            .encoding
+            .document_offset(document, params.range.end),
     );
     let position = |offset| {
         server
+            .session
             .encoding
             .position(document.source(), &document.lines, offset)
     };
+    // A client that draws each block embed's lines under it, as `lsg`'s Neovim plugin does,
+    // shows the block's first line there.
+    let draws_embeds = super::embeds::client_draws_embeds(server);
     let mut hints: Vec<(usize, InlayHint)> = server
+        .shared
         .index
         .block_hints(&path, range)
         .into_iter()
+        .filter(|hint| !(hint.embed && draws_embeds))
         .map(|hint| (hint.offset, hint_at(position(hint.offset), hint.text, None)))
         .collect();
     hints.extend(
         server
+            .shared
             .index
             .clock_summaries(&path, range)
             .into_iter()
@@ -74,31 +89,37 @@ fn hint_at(position: lsp_types::Position, label: String, tooltip: Option<String>
 }
 
 /// Ask the client to fetch inlay hints again when the last change to the index changed the
-/// hints of an open document. `edited` is the open document whose text the client just
-/// changed; the client fetches that document's hints without being asked, so its hints
-/// start no request.
+/// hints or the embeds' lines of an open document. A client that draws
+/// embeds fetches their lines again when it fetches hints. `edited` is the open document
+/// whose text the client just changed; the client fetches that document's hints without
+/// being asked, so its hints start no request.
 pub(crate) fn refresh(server: &mut Server, edited: Option<&Path>) {
     let mut hints = BTreeMap::new();
     let mut stale = false;
     for path in server
+        .session
         .buffers
         .keys()
-        .filter_map(|uri| server.paths.relative_uri(uri))
+        .filter_map(|uri| server.session.paths.relative_uri(uri))
     {
-        let Some(document) = server.index.document(&path) else {
+        let Some(document) = server.shared.index.document(&path) else {
             continue;
         };
         let whole = SourceRange::new(0, document.source().len());
-        let found = server.index.block_hints(&path, whole);
-        let same = match server.hints.get(&path) {
+        let found = (
+            server.shared.index.block_hints(&path, whole),
+            server.shared.index.embeds(&path, whole),
+        );
+        let same = match server.session.hints.get(&path) {
             Some(before) => *before == found,
-            None => found.is_empty(),
+            None => found.0.is_empty() && found.1.is_empty(),
         };
         stale |= !same && edited != Some(path.as_path());
         hints.insert(path, found);
     }
-    server.hints = hints;
+    server.session.hints = hints;
     let supported = server
+        .session
         .client
         .workspace
         .as_ref()

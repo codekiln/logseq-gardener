@@ -21,6 +21,14 @@ local function set_folds(buf, on)
     local expr, text = require("lsg.zoom").options(win)
     set_option(win, "foldexpr", expr)
     if on then
+      -- Neovim turns off the server's folding ranges for the buffer whenever its `foldexpr` is set,
+      -- by LazyVim's FileType autocommand or by the line above, even to `vim.lsp.foldexpr()`. It
+      -- turns them on again only when `vim.lsp.foldexpr()` next runs, which can wait until the text
+      -- changes, and until then the page shows no folds, its collapsed blocks open. Run it once
+      -- here: when the ranges are off, it turns them on and asks the server for them.
+      vim.api.nvim_win_call(win, function()
+        vim.lsp.foldexpr(1)
+      end)
       set_option(win, "foldtext", text)
       -- Level 99 opens every fold, as Logseq opens every block without a `collapsed:: true` line.
       -- `zM` and `zR` change the level, so the plugin sets `foldlevel` only the first time a window

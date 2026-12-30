@@ -115,10 +115,23 @@ pub fn clean_query(text: &str) -> Vec<u16> {
 struct Entry {
     /// The name's place in Logseq's index, [`index_place`].
     place: u32,
-    normalized: Vec<u16>,
-    lower: Vec<u16>,
-    trimmed: Vec<u16>,
+    normalized: Box<[u16]>,
+    /// The normalized text in lower case, or `None` when lower-casing changes nothing, as for
+    /// almost every name, since [`search_normalize`] lower-cases first.
+    lower: Option<Box<[u16]>>,
+    /// Where the normalized text starts and ends without the white space at either end.
+    trimmed: (u32, u32),
     norm: f64,
+}
+
+impl Entry {
+    fn lower(&self) -> &[u16] {
+        self.lower.as_deref().unwrap_or(&self.normalized)
+    }
+
+    fn trimmed(&self) -> &[u16] {
+        &self.normalized[self.trimmed.0 as usize..self.trimmed.1 as usize]
+    }
 }
 
 /// A name's place in Logseq's page index, as a number that sorts the same way.
@@ -208,7 +221,8 @@ fn is_js_space(unit: u16) -> bool {
     )
 }
 
-fn js_trim(text: &[u16]) -> &[u16] {
+/// Where `text` starts and ends without JavaScript's `trim` white space at either end.
+fn js_trim_range(text: &[u16]) -> (usize, usize) {
     let start = text
         .iter()
         .position(|u| !is_js_space(*u))
@@ -217,7 +231,7 @@ fn js_trim(text: &[u16]) -> &[u16] {
         .iter()
         .rposition(|u| !is_js_space(*u))
         .map_or(start, |e| e + 1);
-    &text[start..end]
+    (start, end)
 }
 
 /// The page names of a garden, ready to search as Logseq does. Build it once per set of
@@ -239,17 +253,18 @@ impl PageSearch {
                     return None;
                 }
                 let normalized = search_normalize(name);
-                let lower = String::from_utf16_lossy(&normalized)
+                let lower: Vec<u16> = String::from_utf16_lossy(&normalized)
                     .to_lowercase()
                     .encode_utf16()
                     .collect();
-                let trimmed = js_trim(&normalized).to_vec();
+                let lower = (lower != normalized).then(|| lower.into_boxed_slice());
+                let (start, end) = js_trim_range(&normalized);
                 let norm = field_norm(&normalized);
                 Some(Entry {
                     place: index_place(name),
-                    normalized,
+                    normalized: normalized.into_boxed_slice(),
                     lower,
-                    trimmed,
+                    trimmed: (start as u32, end as u32),
                     norm,
                 })
             })
@@ -288,12 +303,18 @@ impl PageSearch {
     }
 
     /// [`Self::search`] over these names followed by `more`, numbered after them.
-    pub fn search_with(&self, more: &PageSearch, query: &str, limit: usize) -> Vec<usize> {
+    pub fn search_with(
+        &self,
+        more: &PageSearch,
+        query: &str,
+        limit: usize,
+        skip: impl Fn(usize) -> bool + Sync,
+    ) -> Vec<usize> {
         let pattern = clean_query(query);
         if pattern.iter().all(|unit| is_js_space(*unit)) {
             return Vec::new();
         }
-        self.search_parts(Some(more), &pattern, limit, &|_| false)
+        self.search_parts(Some(more), &pattern, limit, &skip)
     }
 
     fn search_parts(
@@ -375,7 +396,7 @@ impl<'a> Parts<'a> {
             .into_iter()
             .filter_map(|(_, at)| {
                 let entry = self.entry(at)?;
-                seen_names.insert(&entry.trimmed).then_some(at)
+                seen_names.insert(entry.trimmed()).then_some(at)
             })
             .filter(|at| {
                 let entry = self.entry(*at).expect("scored entry");
@@ -396,7 +417,7 @@ impl<'a> Parts<'a> {
         // The best so far, the worst on top.
         let mut best: BinaryHeap<Scored> = BinaryHeap::with_capacity(limit + 1);
         let mut score = |at: usize, entry: &Entry, best: &mut BinaryHeap<Scored>| {
-            let Some(score) = searcher.search_in(&entry.lower, &mut scratch) else {
+            let Some(score) = searcher.search_in(entry.lower(), &mut scratch) else {
                 return;
             };
             // One key of weight 1: the score raised to the field-length norm, with an exact
@@ -431,7 +452,7 @@ impl<'a> Parts<'a> {
             let Some(entry) = self.entry(at).filter(|_| !skip(at)) else {
                 continue;
             };
-            let edits = bound.least_edits(&entry.lower);
+            let edits = bound.least_edits(entry.lower());
             if f64::from(edits) / bound.len > THRESHOLD {
                 continue;
             }
@@ -827,8 +848,8 @@ fn starts_with_ignoring_case(name: &[u16], typed_lower: &str, typed_len: usize) 
 /// The `[[` and `#` menus' order for the names [`PageSearch::search`] found: when one name
 /// is the typed text, every name shortest first; otherwise the names that start with the
 /// typed text first, each group shortest first; ties in UTF-16 code unit order. Blank typed
-/// text lists nothing. Logseq's own menu also lists the typed text as a new page; an editor
-/// keeps the typed text, so this order leaves that row out.
+/// text lists nothing. Logseq's menu also lists the typed text as a row of its own;
+/// [`typed_row_place`] says where.
 pub fn menu_order<'a>(
     found: Vec<usize>,
     name: impl Fn(usize) -> &'a str,
@@ -856,6 +877,36 @@ pub fn menu_order<'a>(
     keyed.into_iter().map(|(_, _, _, at)| at).collect()
 }
 
+/// Where the `[[` and `#` menus list the typed text itself among the names [`menu_order`]
+/// gave, or `None` when they leave it out: when the typed text is blank, or when one of the
+/// names is the typed text. Otherwise the row comes first, or second when the first name
+/// starts with the typed text ([`page-search`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/editor.cljs#L105-L148)).
+/// The search can leave out a page whose name is the typed text, such as `19/9/4`, whose
+/// cleaned query `1994` other names match better, or `)`, whose cleaned query is empty.
+/// The row then shows that page, as Logseq labels it `New page` only when no page has the
+/// name.
+pub fn typed_row_place<'a>(
+    ordered: &[usize],
+    name: impl Fn(usize) -> &'a str,
+    typed: &str,
+) -> Option<usize> {
+    if typed.trim().is_empty() {
+        return None;
+    }
+    let typed_key = page_name_key(typed.trim());
+    if ordered
+        .iter()
+        .any(|at| page_name_key(name(*at)) == typed_key)
+    {
+        return None;
+    }
+    let first_starts = ordered.first().is_some_and(|at| {
+        let text: Vec<u16> = name(*at).trim().encode_utf16().collect();
+        starts_with_ignoring_case(&text, &typed.to_lowercase(), typed.encode_utf16().count())
+    });
+    Some(usize::from(first_starts))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -876,6 +927,21 @@ mod tests {
         assert!(result.contains(&"Blog".to_owned()));
         assert!(!result.contains(&"Glow".to_owned()), "{result:?}");
         assert_eq!(result[0], "Log");
+    }
+
+    #[test]
+    fn the_menu_lists_the_typed_text_unless_a_name_is_the_typed_text() {
+        let names = ["Logbook", "Blog", "Log", "Catalog"];
+        let at = |at: usize| names[at];
+        // Blank text, or a name that is the typed text: no row.
+        assert_eq!(typed_row_place(&[0], at, "  "), None);
+        assert_eq!(typed_row_place(&[2, 1], at, "LOG"), None);
+        // Nothing found: the row alone.
+        assert_eq!(typed_row_place(&[], at, ")"), Some(0));
+        // The first name starts with the typed text: the row comes second.
+        assert_eq!(typed_row_place(&[0, 1], at, "logb"), Some(1));
+        // Otherwise the row comes first.
+        assert_eq!(typed_row_place(&[1, 3], at, "og"), Some(0));
     }
 
     #[test]

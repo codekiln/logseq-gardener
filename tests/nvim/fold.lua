@@ -50,7 +50,7 @@ local descs = {
 }
 for key, want in pairs(descs) do
   local desc = vim.fn.maparg(key, "n", false, true).desc
-  if desc ~= want then
+  if desc ~= "Logseq " .. want then
     fail(("%s is described as %s, expected %s"):format(key, vim.inspect(desc), want))
   end
 end
@@ -91,6 +91,27 @@ type_keys("zc")
 expect({ [6] = "\t" }, "zc on - Peel four")
 io.stdout:write("zc on a nested block writes a tab and two spaces before collapsed:: true\n")
 
+-- The closed fold draws its text at the columns the open line has: the tab's width of spaces,
+-- then the bullet. Neovim draws a tab in fold text as one space, so a fold text that kept the tab
+-- would start further left, under the indent guides and the bullet other plugins draw there.
+local tab = (" "):rep(vim.fn.strdisplaywidth("\t"))
+local folded = vim.fn.foldtextresult(6)
+if folded:sub(1, #tab + 11) ~= tab .. "- Peel four" then
+  fail("the fold at - Peel four reads '" .. folded .. "', not the block at its indent")
+end
+vim.cmd("redraw!")
+local row = vim.fn.screenpos(0, 6, 1).row
+local textoff = vim.fn.getwininfo(vim.api.nvim_get_current_win())[1].textoff
+local cells = {}
+for col = textoff + 1, textoff + #tab + 11 do
+  cells[#cells + 1] = vim.fn.screenstring(row, col)
+end
+local drawn = table.concat(cells)
+if drawn ~= tab .. "- Peel four" then
+  fail("the screen draws the fold at - Peel four as '" .. drawn .. "'")
+end
+io.stdout:write("the fold at - Peel four draws '" .. vim.trim(drawn) .. "' at the open line's columns\n")
+
 -- `zM` writes it on every top-level block with children, and leaves the nested block's line,
 -- whose fold sits inside its parent's closed fold. `zR` removes every line.
 type_keys("zM")
@@ -98,6 +119,28 @@ expect({ [5] = "", [6] = "\t", [10] = "", [13] = "" }, "zM")
 type_keys("zR")
 expect({}, "zR")
 io.stdout:write("zM writes collapsed:: true on each block with children, and zR removes it\n")
+
+-- A `/` search that lands in a closed fold opens it, as `'foldopen'` says, and the page keeps
+-- `collapsed:: true`, as Logseq keeps it when its search lands in a collapsed block. A fold key on
+-- another block leaves the line, and `zo` on the opened block removes it.
+vim.api.nvim_win_set_cursor(0, { 3, 0 })
+type_keys("zc")
+expect({ [5] = "" }, "zc on - Apple cake before the search")
+vim.api.nvim_win_set_cursor(0, { 1, 0 })
+type_keys("/Malus<CR>")
+if vim.fn.foldclosed(3) ~= -1 then
+  fail("the search for Malus did not open the fold at - Apple cake")
+end
+expect({ [5] = "" }, "a search that opens the fold at - Apple cake")
+vim.api.nvim_win_set_cursor(0, { 10, 0 })
+type_keys("zc")
+expect({ [5] = "", [10] = "" }, "zc on - Pear tart after the search")
+type_keys("zo")
+expect({ [5] = "" }, "zo on - Pear tart after the search")
+vim.api.nvim_win_set_cursor(0, { 3, 0 })
+type_keys("zo")
+expect({}, "zo on - Apple cake after the search")
+io.stdout:write("a search that opens a fold keeps collapsed:: true until zo runs on the block\n")
 
 -- A block without children gets no line.
 vim.api.nvim_buf_set_lines(0, -1, -1, false, { "- Plain", "  type:: note" })

@@ -1,6 +1,6 @@
 -- The plugin with changed options, on pages/Recipes.md of a copy of the LSP fixture garden:
 -- `keys = { journal_today = "<localleader>J", task = false, link_next = false, link_previous = false }`, `fold = false`,
--- `inlay_hints = false`, `editing = false` and `strikethrough = false`. Run by `mise run lsp:nvim-check`.
+-- `inlay_hints = false`, `editing = false`, `strikethrough = false` and `stall_log = false`. Run by `mise run lsp:nvim-check`.
 local function fail(message)
   io.stderr:write("error: " .. message .. "\n")
   vim.cmd("cquit 1")
@@ -12,7 +12,7 @@ if not vim.wait(20000, function()
 end, 50) then
   fail("no logseq_gardener client attached")
 end
-if vim.fn.maparg("\\J", "n", false, true).desc ~= "Today's journal" then
+if vim.fn.maparg("\\J", "n", false, true).desc ~= "Logseq Today's journal" then
   fail("\\J is not today's journal")
 end
 if vim.fn.maparg("\\jj", "n") ~= "" or vim.fn.maparg("\\t", "n") ~= "" then
@@ -32,6 +32,10 @@ end
 if vim.fn.maparg("<Tab>", "i", false, true).buffer == 1 then
   fail("with editing = false, the Logseq graph buffer maps <Tab> in insert mode")
 end
+vim.api.nvim_exec_autocmds("ModeChanged", { pattern = "n:i" })
+if require("lsg.stall").running() then
+  fail("with stall_log = false, the stall timer runs in insert mode")
+end
 local root = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":h")
 if dofile(root .. "/done_line.lua")(buf, fail) then
   fail("with strikethrough = false, a DONE block's first line has a line through it")
@@ -40,5 +44,5 @@ if vim.fn.synIDattr(vim.fn.synIDtrans(vim.fn.hlID("@lsp.mod.deprecated.rust")), 
   fail("with strikethrough = false, Rust's deprecated tokens lost their line")
 end
 io.stdout:write("with strikethrough = false, a DONE block's first line has no line through it and Rust's deprecated tokens keep theirs\n")
-io.stdout:write("with changed options, \\J opens today's journal, \\jj, \\t, ]r and [r are unmapped, folds come from Tree-sitter, inlay hints are off and <Tab> keeps its meaning\n")
+io.stdout:write("with changed options, \\J opens today's journal, \\jj, \\t, ]r and [r are unmapped, folds come from Tree-sitter, inlay hints are off, <Tab> keeps its meaning and no stall timer runs\n")
 vim.cmd("qall!")

@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+#MISE description="Check that the GitHub release notes of the newest releases hold every bullet of their CHANGELOG.md sections"
+#USAGE flag "--last <count>" default="10" help="How many of the newest releases to check"
+#USAGE flag "-h --help" help="Show task help"
+set -euo pipefail
+exec python3 .mise/tasks/release/changelog.py notes CHANGELOG.md --last "${usage_last:-10}"

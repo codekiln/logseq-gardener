@@ -88,7 +88,7 @@ see-also:: [[lsg/Ref/Logseq-Compatibility]], [[lsg/Ref/Logseq-Published-Site/Tra
 		- The stylesheet has no sixth shade and no repeats past it, since the nesting limit of 5 keeps a well from reaching level 6.
 		- In the dark theme, the reference underline and the page embed link use `lsg`'s `--lsg-ref` token. Logseq's dark `rgb(163,206,241)` comes from the theme the garden's `logseq/custom.css` imports, which `lsg` loads only through `--stylesheet`.
 	- ## Performance
-		- The `[transclusion]` table of [`scripts/parity/budgets.toml`](https://github.com/codekiln/logseq-gardener/blob/main/scripts/parity/budgets.toml) limits the transclusion styles every page carries to 1 KB gzip. Transclusion adds no script beyond the outline script, and the fixture page that embeds the most stays within the 100 KB first-paint budget. `parity:budgets` checks the style size in CI and fails when no fixture page holds an embed; the fixture garden's `Tools/Embeds` holds both kinds of well.
+		- The `[transclusion]` table of [`docs/parity/budgets.toml`](https://github.com/codekiln/logseq-gardener/blob/main/docs/parity/budgets.toml) limits the transclusion styles every page carries to 1 KB gzip. Transclusion adds no script beyond the outline script, and the fixture page that embeds the most stays within the 100 KB first-paint budget. `parity:budgets` checks the style size in CI and fails when no fixture page holds an embed; the fixture garden's `Tools/Embeds` holds both kinds of well.
 		- Measured on 2026-10-26 with the change, against `lsg` `b490d68` before it: the transclusion styles were 407 bytes gzip on every page, and first paint, gzip, grew as follows.
 			- | Page | Before | After | Budget |
 			  | --- | ---: | ---: | --- |

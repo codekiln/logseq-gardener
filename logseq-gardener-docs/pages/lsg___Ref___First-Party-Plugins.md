@@ -4,10 +4,11 @@ see-also:: [[lsg/Ref/Plugin-Host-API]], [[lsg/Ref/Build-Plugin-Protocol]], [[lsg
 - # First-Party Plugins Reference
 	- ## Overview
 		- `lsg` ships plugins inside its binary. A garden turns them on with one top-level key in its own `logseq/config.edn`, so every site that turns a plugin on runs the same code at the same `lsg` version. Logseq ignores the key.
+		- The same key turns a plugin on wherever it has code: in the published site, in `lsg lsp`, and in the Neovim plugin. You change nothing in your LazyVim configuration.
 		- ~~~clojure
 		  :lsg/plugins [:podcast-episode :sequence-header]
 		  ~~~
-		- A garden without the key, or with `:lsg/plugins []`, builds the same site as an `lsg` without these plugins: no page carries plugin metadata and no page loads plugin code.
+		- A garden without the key, or with `:lsg/plugins []`, builds the same site as an `lsg` without these plugins: no page carries plugin metadata and no page loads plugin code. `lsg lsp` gives the same answers as without the key, and Neovim runs no plugin code.
 		- The key is the only switch. `lsg publish` has no flag for first-party plugins, and Rust callers of `publish_site_with_options` get the plugins the key names.
 	- ## The key
 		- The value is a vector of keywords. Each keyword is the id of a plugin this `lsg` ships. Order has no effect: plugins run in id order.
@@ -21,6 +22,19 @@ see-also:: [[lsg/Ref/Plugin-Host-API]], [[lsg/Ref/Build-Plugin-Protocol]], [[lsg
 		  logseq/config.edn: :lsg/plugins names :podcast-epsiode, which lsg 0.0.39 does not ship. It ships :ableton-set, :page-maturity, :podcast-episode and :sequence-header.
 		  ~~~
 		- The same key inside a nested map has no effect.
+		- `lsg lsp` reads the key with the same rules when it starts and each time you save `logseq/config.edn`. It keeps running when the value has a problem: it turns on every entry it can use and shows one warning in Neovim that names each problem in the words above. When the value is not a vector, it turns on no plugin.
+	- ## Parts in each layer
+		- Each plugin has a part for each layer that needs one. A plugin with no part in a layer does nothing there.
+		- | Plugin | Published site | `lsg lsp` | Neovim |
+		  | --- | --- | --- | --- |
+		  | `ableton-set` | Track view | none | none |
+		  | `page-maturity` | Stage label | Stage completion, hover and hint, and the `lsg.pageMaturity` command | Stage on the top line |
+		  | `podcast-episode` | Player | The `lsg.podcastEpisode` command | [`<localleader>e`]([[lsg/Keymap/Backslash-e]]) and `:Lsg episode` play the recording in mpv |
+		  | `sequence-header` | Header links | none | none |
+		- A server part only adds to what `lsg lsp` answers. Its completion items, hover text and diagnostics come after the server's own, and the menu lists each value once.
+		- `lsg lsp` tells Neovim which plugins are on with the `lsg/plugins` notification, `{ "plugins": [{ "id": "page-maturity", "parts": ["site", "server", "neovim"] }] }`, when it starts and whenever the list changes. The Neovim plugin turns each listed plugin's Neovim part on or off in that garden's buffers. Two gardens open in one Neovim each follow their own list.
+		- `:checkhealth lsg` lists, for each garden, the plugins that are on, their parts, and whether each Neovim part is running.
+		- Code from outside `lsg`, such as a `--plugin` manifest, runs only in the published site. `lsg lsp` and Neovim never load it, and `:lsg/plugins [:recorder]` with the id of such a plugin gets the warning for a plugin this `lsg` does not ship.
 	- ## What a turned-on plugin adds
 		- Its module and stylesheet in `plugins/<id>/`, and an entry in the `plugins` list of `lsg-site.json` with the `lsg` version as its version. The build reads no file outside the garden for a first-party plugin.
 		- A metadata element on every page except the graph view, and the plugin host, which loads after first paint, as [[lsg/Ref/Plugin-Host-API]] describes.
@@ -83,7 +97,7 @@ see-also:: [[lsg/Ref/Plugin-Host-API]], [[lsg/Ref/Build-Plugin-Protocol]], [[lsg
 			- After each navigation the module draws the view of the new page, or none when the page has no entry.
 			- When the module is absent or fails, the page shows its outline, with the embedded group and track pages, as it does without the plugin.
 		- ### Budget
-			- The `[plugins.ableton-set]` table of [`scripts/parity/budgets.toml`](https://github.com/codekiln/logseq-gardener/blob/main/scripts/parity/budgets.toml): at most 4 KB gzip of module and stylesheet, 2 KB gzip of added page size, 0.5 MB of added phone heap, and 0.05 ms of added build time per published page.
+			- The `[plugins.ableton-set]` table of [`docs/parity/budgets.toml`](https://github.com/codekiln/logseq-gardener/blob/main/docs/parity/budgets.toml): at most 4 KB gzip of module and stylesheet, 2 KB gzip of added page size, 0.5 MB of added phone heap, and 0.05 ms of added build time per published page.
 	- ## page-maturity
 		- A label under the page title that says how much tending the page has had: Seedling, Budding or Evergreen. The stages come from Maggie Appleton's [A Brief History & Ethos of the Digital Garden](https://maggieappleton.com/garden-history). A stage describes the note's state, not its age or its authority.
 		- ### Pages it applies to
@@ -110,10 +124,16 @@ see-also:: [[lsg/Ref/Plugin-Host-API]], [[lsg/Ref/Build-Plugin-Protocol]], [[lsg
 			- The module puts a `<p class="lsg-maturity lsg-maturity-<stage>">` right after the page title. The label shows the stage name; a screen reader also hears the stage's description, and hovering shows it.
 			- After each navigation the module draws the new page's label, or none when the page has no entry. Back shows the earlier page's label again.
 			- When the module is absent or fails, the page shows no label, and the `maturity` property row still shows the value unless the garden hides it.
+		- ### In Neovim
+			- After `maturity::` in a page's properties, completion offers `seedling`, `budding` and `evergreen`, after the values the garden already uses. [`K`]([[lsg/Keymap/Shift-k]]) on a stage shows the label's description.
+			- A value the site would not label, such as `maturity:: ripe` or `seedling, budding`, gets a hint that names the three stages. A garden that hides `maturity` with `:block-hidden-properties` gets no hint.
+			- The page's stage follows its title on the window's top line, as `Notes/Rust · Budding`, and changes when you save the page. A journal has no top line, so Neovim shows no stage on a journal. With the top line off, by [`<leader>uB`]([[lsg/Keymap/Space-u-Shift-b]]) or `winbar = false`, the stage is off too.
+			- Namespace selection and `public:: false` change only what gets published, so a private page shows its stage in Neovim too.
+			- The `lsg.pageMaturity` command takes a page's URI and answers `{ "stage": "budding", "name": "Budding", "description": "A note that has been revised and clarified." }`, or `null` when the page has no stage the site would label.
 		- ### Budget
-			- The `[plugins.page-maturity]` table of [`scripts/parity/budgets.toml`](https://github.com/codekiln/logseq-gardener/blob/main/scripts/parity/budgets.toml): at most 1.5 KB gzip of module and stylesheet, 0.5 KB gzip of added page size, 0.1 MB of added phone heap, and 0.05 ms of added build time per published page.
+			- The `[plugins.page-maturity]` table of [`docs/parity/budgets.toml`](https://github.com/codekiln/logseq-gardener/blob/main/docs/parity/budgets.toml): at most 1.5 KB gzip of module and stylesheet, 0.5 KB gzip of added page size, 0.1 MB of added phone heap, and 0.05 ms of added build time per published page.
 	- ## podcast-episode
-		- A player that keeps an episode's recording playing while the reader moves between pages, and chapter timestamps and dialogue timestamps that seek it.
+		- A player that keeps an episode's recording playing while the reader moves between pages, and chapter timestamps and dialogue timestamps that seek it. In Neovim, a key plays the recording from the line under the cursor.
 		- ### Pages it applies to
 			- A published page whose `logseq-entity::` value names `[[Logseq/Entity/Podcast/Episode]]`. The name matches without case and through aliases, as Logseq matches page names. A subtype such as `[[Logseq/Entity/Podcast/Episode/GitP/A]]` alone does not match, so a page lists the base type beside it:
 			- ~~~markdown
@@ -147,8 +167,24 @@ see-also:: [[lsg/Ref/Plugin-Host-API]], [[lsg/Ref/Build-Plugin-Protocol]], [[lsg
 			- For screen readers, the current chapter's link in the trail carries `aria-current="true"`, and the player's `<audio>` element is named `Full episode recording`. The status is a polite live region, so a screen reader reads each change after its current speech.
 			- A dialogue timestamp on the episode page that the reader is on plays its recording in the player from that time. The module cancels the `lsg:media-seek` event, so the page's own `<audio>` stays paused.
 			- When the module is absent or fails, the page shows its own `<audio>` element, chapter timestamps stay text and dialogue timestamps seek the page's recording, as without the plugin.
+		- ### In Neovim
+			- In an episode page, [`<localleader>e`]([[lsg/Keymap/Backslash-e]]) plays the recording from the line under the cursor, and `:Lsg episode` does the same. **e** is for **e**pisode. A notification shows the episode, the chapter and the time, such as `Playing Infini Pad bass and 8bitfi · Enter Microfreak/Preset/260 8bitfi · 18:17`.
+			- The time is the line's own timestamp when the line is a chapter or a dialogue line, as the site reads them. On any other line it is the time of the nearest chapter above it in the outline, so a note under `#### 05:12 Infini Pad as bass` plays from 5:12. A line with neither plays from the start.
+			- The recording plays in [mpv](https://mpv.io/), a free command-line player, with no window. Neovim controls it through [mpv's JSON IPC socket](https://mpv.io/manual/stable/#json-ipc), because LazyVim ships no audio player and Neovim's `vim.ui.open` can't start a recording at a time.
+				- Each Neovim keeps one player. When the player has the same recording loaded, playing or paused, a press seeks it to the new time. A press for another recording closes the player and plays the other one.
+				- `:Lsg episode pause` pauses or resumes the player, and `:Lsg episode stop` closes it. mpv closes when Neovim exits.
+			- Without mpv, a recording URL opens in the browser at the time, such as `https://…/Full.mp3#t=1097`. A recording on disk needs mpv to start at a time, so Neovim says so and plays nothing. `:checkhealth lsg` warns when a garden turns on `podcast-episode` and mpv is not on `PATH`.
+			- A recording that is not on disk plays from its mount's public URL. When the garden's `asset-mounts.toml` declares the recording's folder as a mount with a `public` URL, the recording is that URL followed by the rest of the path. `lsg` reads only each mount's `path` and `public`. [Asset/Mount](https://github.com/codekiln/logseq-encode-garden/blob/main/pages/Asset___Mount.md) describes the schema.
+				- ~~~toml
+				  [mounts.logseq-encode-garden]
+				  path   = "assets/.remote/logseq-encode-garden"
+				  public = "https://s3.us-east-005.backblazeb2.com/logseq-encode-garden"
+				  ~~~
+				- A file on disk plays before the URL, so a recording plays before you push it. For a file in no mount, the error names the file, and when DVC tracks the file it says that `dvc pull` fetches it.
+			- Namespace selection and `public:: false` change only what gets published, so a private episode plays in Neovim too.
+			- The `lsg.podcastEpisode` command takes a page's URI and a position, and answers `{ "recording": "https://…/Full.mp3", "seconds": 1097, "title": "Enter Microfreak/Preset/260 8bitfi", "episode": "Infini Pad bass and 8bitfi" }`. `recording` is an absolute path or a URL, and `title` is `null` when the time is the recording's start. For a page that can't be played, the error says why.
 		- ### Budget
-			- The `[plugins.podcast-episode]` table of [`scripts/parity/budgets.toml`](https://github.com/codekiln/logseq-gardener/blob/main/scripts/parity/budgets.toml): at most 8 KB gzip of module and stylesheet, 4 KB gzip of added page size on the largest fixture episode, 1 MB of added phone heap after playing across 20 navigations, and 0.05 ms of added build time per published page. `mise run parity:budgets` and `mise run parity:build-bench` check the size and build rows in CI.
+			- The `[plugins.podcast-episode]` table of [`docs/parity/budgets.toml`](https://github.com/codekiln/logseq-gardener/blob/main/docs/parity/budgets.toml): at most 8 KB gzip of module and stylesheet, 4 KB gzip of added page size on the largest fixture episode, 1 MB of added phone heap after playing across 20 navigations, and 0.05 ms of added build time per published page. `mise run parity:budgets` and `mise run parity:build-bench` check the size and build rows in CI.
 	- ## sequence-header
 		- Links to the previous and next pages in the header, beside the spacer, for a page whose `prev::` or `next::` names a published page.
 		- ### Pages it applies to
@@ -170,6 +206,6 @@ see-also:: [[lsg/Ref/Plugin-Host-API]], [[lsg/Ref/Build-Plugin-Protocol]], [[lsg
 			- After each navigation the module replaces the links with those of the new page, or removes them when the page has no entry. Back shows the earlier page's links again.
 			- When the module is absent or fails, the header has no sequence links and the Page sequence region at the bottom of the page still links both neighbours.
 		- ### Budget
-			- The `[plugins.sequence-header]` table of [`scripts/parity/budgets.toml`](https://github.com/codekiln/logseq-gardener/blob/main/scripts/parity/budgets.toml): at most 1.5 KB gzip of module and stylesheet, 0.5 KB gzip of added page size, 0.2 MB of added phone heap, and 0.05 ms of added build time per published page.
+			- The `[plugins.sequence-header]` table of [`docs/parity/budgets.toml`](https://github.com/codekiln/logseq-gardener/blob/main/docs/parity/budgets.toml): at most 1.5 KB gzip of module and stylesheet, 0.5 KB gzip of added page size, 0.2 MB of added phone heap, and 0.05 ms of added build time per published page.
 	- ## Budget rows for every first-party plugin
-		- Each first-party plugin has a `[plugins.<id>]` table in `scripts/parity/budgets.toml` with `script_styles_gzip_kb`, `page_growth_gzip_kb`, `phone_heap_growth_mb` and `build_ms_per_page`; `mise run test` fails when a shipped plugin lacks one. With any first-party plugin on, a page without a plugin entry grows by at most `page_overhead_gzip_kb` of the `[plugins]` table, and the size plugins add to a page stays the same when the garden gains 2,000 pages (`garden_growth_kb`).
+		- Each first-party plugin has a `[plugins.<id>]` table in `docs/parity/budgets.toml` with `script_styles_gzip_kb`, `page_growth_gzip_kb`, `phone_heap_growth_mb` and `build_ms_per_page`; `mise run test` fails when a shipped plugin lacks one. With any first-party plugin on, a page without a plugin entry grows by at most `page_overhead_gzip_kb` of the `[plugins]` table, and the size plugins add to a page stays the same when the garden gains 2,000 pages (`garden_growth_kb`).

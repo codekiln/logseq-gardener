@@ -107,6 +107,8 @@ struct PublishArgs {
     #[arg(long)]
     include_all: bool,
     #[arg(long)]
+    include_tag: Vec<String>,
+    #[arg(long)]
     exclude: Vec<String>,
     #[arg(long)]
     plugin: Vec<PathBuf>,
@@ -142,6 +144,12 @@ enum LookupCommand {
 struct LspArgs {
     #[command(subcommand)]
     command: Option<LspCommand>,
+    /// Serve this editor in its own process instead of sharing the garden's server.
+    #[arg(long)]
+    alone: bool,
+    /// Run the garden's shared server; `lsg lsp` starts it.
+    #[arg(long, hide = true, value_name = "ROOT")]
+    serve_garden: Option<PathBuf>,
 }
 
 #[derive(Subcommand)]
@@ -201,6 +209,11 @@ struct PreviewArgs {
     graph: Option<PathBuf>,
     #[arg(long, default_value_t = 0)]
     port: u16,
+    #[arg(long)]
+    alone: bool,
+    /// Runs the garden's shared server; `lsg preview` starts it.
+    #[arg(long, hide = true, conflicts_with_all = ["graph", "alone"])]
+    serve_garden: Option<PathBuf>,
     #[command(subcommand)]
     command: Option<PreviewCommand>,
 }
@@ -288,8 +301,13 @@ pub fn run() -> Result<Response, Failure> {
         Some(Command::Lookup(args)) => return lookup(args, cli.format),
         Some(Command::Lsp(LspArgs {
             command: Some(LspCommand::Help(args)),
+            ..
         })) => help::render(path, &args, cli.format, cli.programmatic),
-        Some(Command::Lsp(LspArgs { command: None })) => return lsp(),
+        Some(Command::Lsp(LspArgs {
+            command: None,
+            alone,
+            serve_garden,
+        })) => return lsp(alone, serve_garden),
         Some(Command::Preview(PreviewArgs {
             command: Some(PreviewCommand::Help(args)),
             ..
@@ -298,6 +316,8 @@ pub fn run() -> Result<Response, Failure> {
             return preview::run(preview::Request {
                 graph: args.graph,
                 port: args.port,
+                alone: args.alone,
+                serve_garden: args.serve_garden,
             });
         }
         Some(Command::Rename(RenameArgs {
@@ -356,8 +376,13 @@ fn filename_format(format: PublishFilenameFormat) -> FilenameFormat {
 
 /// Serve the Language Server Protocol on standard input and output. Standard output carries
 /// only protocol messages, so the response prints nothing there.
-fn lsp() -> Result<Response, Failure> {
-    match logseq_gardener_lsp::run_stdio() {
+fn lsp(alone: bool, serve_garden: Option<PathBuf>) -> Result<Response, Failure> {
+    let exit = match serve_garden {
+        Some(root) => logseq_gardener_lsp::run_server(&root),
+        None if alone => logseq_gardener_lsp::run_alone(),
+        None => logseq_gardener_lsp::run(),
+    };
+    match exit {
         logseq_gardener_lsp::Exit::Clean => Ok(String::new().into()),
         logseq_gardener_lsp::Exit::Failed(message) => Err(Failure {
             message: format!("{message}; use 'lsg lsp help'"),
@@ -441,7 +466,9 @@ fn publish(args: PublishArgs, format: Format) -> Result<Response, Failure> {
     );
     let included: Vec<&str> = args.include.iter().map(String::as_str).collect();
     let excluded: Vec<&str> = args.exclude.iter().map(String::as_str).collect();
+    let tags: Vec<&str> = args.include_tag.iter().map(String::as_str).collect();
     let selection = NamespaceSelection::new(&included, &excluded)
+        .and_then(|selection| selection.including_tags(&tags))
         .map_err(|error| Failure::from(format!("{error}; each slash-separated segment must be nonempty, have no surrounding whitespace or control characters; use 'lsg publish help'")))?;
     let selection = if args.include_all {
         selection.including_all()
@@ -469,6 +496,7 @@ fn publish(args: PublishArgs, format: Format) -> Result<Response, Failure> {
             },
             old_url_redirects: args.redirect_old_urls,
             every_page: false,
+            source_anchors: false,
         },
     )
     .map_err(|error| Failure {

@@ -4,6 +4,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use logseq_gardener_sdk::ast::{Block, Inline};
 use logseq_gardener_sdk::garden::{DocumentKind, Garden, GardenLoadError, load_garden};
+use logseq_gardener_sdk::note_folders::NoteFolders;
 use logseq_gardener_sdk::page_names::lookup_key;
 use logseq_gardener_sdk::page_titles::{FilenameFormat, page_title};
 
@@ -315,8 +316,8 @@ fn loads_markdown_from_every_folder_with_the_page_kind_outside_journals() {
         ]
     );
     let parameters = &garden.documents[3];
-    assert!(!parameters.in_note_directory());
-    assert!(garden.documents[2].in_note_directory());
+    assert!(!parameters.in_note_directory(&NoteFolders::default()));
+    assert!(garden.documents[2].in_note_directory(&NoteFolders::default()));
     assert_eq!(
         page_title(parameters, FilenameFormat::TripleLowbar).unwrap(),
         "PARAMETERS"
@@ -453,7 +454,7 @@ fn note_directory_pages_win_title_collisions() {
         "title:: other\n- same title as mise-tasks/other.md",
     );
     let mut garden = load_garden(&fixture.0).unwrap();
-    let removed = garden.remove_shadowed_documents(|document| {
+    let removed = garden.remove_shadowed_documents(&NoteFolders::default(), |document| {
         page_title(document, FilenameFormat::TripleLowbar)
             .ok()
             .map(|title| lookup_key(&title))
@@ -489,7 +490,7 @@ fn pages_that_share_a_title_in_the_note_folders_all_stay() {
     fixture.write("pages/Two.md", "title:: Shared\n- two");
     fixture.write("tools/Shared.md", "- tool copy");
     let mut garden = load_garden(&fixture.0).unwrap();
-    let removed = garden.remove_shadowed_documents(|document| {
+    let removed = garden.remove_shadowed_documents(&NoteFolders::default(), |document| {
         page_title(document, FilenameFormat::TripleLowbar)
             .ok()
             .map(|title| lookup_key(&title))
@@ -579,4 +580,49 @@ fn a_page_that_names_itself_in_another_spelling_takes_that_spelling() {
             ("pages/Word.md", "Word".to_owned()),
         ]
     );
+}
+
+#[test]
+fn reads_notes_from_the_folders_config_names() {
+    let fixture = Fixture::new();
+    fixture.write(
+        "logseq/config.edn",
+        r#"{:pages-directory "notes" :journals-directory "daily" :hidden ["/notes/private"]}"#,
+    );
+    fixture.write("notes/Fruit.md", "- apple\n");
+    fixture.write("notes/private.md", "- secret\n");
+    fixture.write("daily/2026_01_02.md", "- today\n");
+    fixture.write("journals/Notes.md", "- a page now\n");
+    let garden = load_garden(&fixture.0).unwrap();
+    let found: Vec<_> = garden
+        .documents
+        .iter()
+        .map(|document| (document.relative_path.to_str().unwrap(), document.kind))
+        .collect();
+    assert_eq!(
+        found,
+        [
+            ("daily/2026_01_02.md", DocumentKind::Journal),
+            ("journals/Notes.md", DocumentKind::Page),
+            ("notes/Fruit.md", DocumentKind::Page),
+        ]
+    );
+    assert_eq!(
+        page_title(&garden.documents[1], FilenameFormat::Legacy).unwrap(),
+        "Notes"
+    );
+}
+
+#[test]
+fn a_root_needs_a_configured_folder() {
+    let fixture = Fixture::new();
+    fixture.write(
+        "logseq/config.edn",
+        r#"{:pages-directory "notes" :journals-directory "daily"}"#,
+    );
+    fixture.write("pages/Fruit.md", "- apple\n");
+    assert!(matches!(
+        load_garden(&fixture.0),
+        Err(GardenLoadError::InvalidInput { .. })
+    ));
 }

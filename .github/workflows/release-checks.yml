@@ -8,17 +8,15 @@ permissions:
 
 jobs:
   checks:
-    # These checks run only on a version tag, before dist builds any archive. On a pull request
-    # the Release workflow only plans the release, and the required CI `ci` job runs `mise run ci`.
-    if: github.event_name != 'pull_request'
+    # The Release workflow runs only on a version tag, and these checks run before dist builds any
+    # archive. On a pull request, the required CI `ci` job runs `mise run ci` instead.
     runs-on: ubuntu-latest
     steps:
       # Full history: lsg reads page dates from git and reports a shallow clone as a diagnostic.
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: jdx/mise-action@e6a8b3978addb5a52f2b4cd9d91eafa7f0ab959d # v4
-        with:
-          version: 2026.12.4
+      # The same tools the CI workflow sets up for `mise run ci`.
+      - uses: ./.github/actions/ci-setup
       - name: Run required checks
         run: mise run ci

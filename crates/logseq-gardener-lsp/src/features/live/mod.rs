@@ -1,0 +1,461 @@
+//! The live web view: `lsg.liveView` starts a server on `127.0.0.1` that shows the pages
+//! Neovim is editing, redrawn from each buffer's text as Neovim sends changes, and sends a
+//! block edited in the browser back to the buffer with `workspace/applyEdit`.
+//!
+//! The view runs on its own threads. The main loop sends the site thread each buffer's text
+//! after a change and never waits on it; the connection threads ask the main loop for a
+//! block's text and for edits through [`http::ToMain`], which the main loop's `select!`
+//! receives. An edit is settled by Neovim's next change to the buffer, because Neovim answers
+//! `applied: true` to an edit it then drops.
+//!
+//! One server can serve several editors of a garden. The view numbers each page's versions
+//! itself, one for each change any editor makes to the page, and remembers which editor and
+//! which buffer version made each. A page is drawn from the latest change, and an edit from
+//! the browser goes to the editor that made the version the browser shows.
+
+mod blocks;
+mod http;
+mod page;
+mod site;
+
+use std::collections::HashMap;
+use std::hash::{BuildHasher, RandomState};
+use std::net::TcpListener;
+use std::sync::mpsc;
+use std::time::{Duration, Instant};
+
+use logseq_gardener_sdk::index::LineIndex;
+use lsp_server::{RequestId, Response};
+use lsp_types::{Range, TextDocumentContentChangeEvent, TextEdit};
+use serde_json::{Value, json};
+
+pub(crate) use http::ToMain;
+use site::ToSite;
+
+use crate::dispatch::{Answer, failed, invalid};
+use crate::features::commands;
+use crate::positions::uri_to_path;
+use crate::server::{Hub, Server};
+
+pub(crate) const LIVE_VIEW: &str = "lsg.liveView";
+
+/// The browser's script and styles, written into each page the view serves.
+const LIVE_JS: &str = include_str!("live.js");
+const LIVE_CSS: &str = include_str!("live.css");
+
+/// How long an edit waits for Neovim's next change before it settles as `timeout`.
+const EDIT_DEADLINE: Duration = Duration::from_secs(2);
+
+/// A running live view.
+pub(crate) struct Live {
+    /// `http://127.0.0.1:PORT/`.
+    url: String,
+    site: mpsc::Sender<ToSite>,
+    pub(crate) requests: crossbeam_channel::Receiver<ToMain>,
+    pending: Vec<Pending>,
+    /// The latest version of each page an editor has changed, by path in the garden.
+    pages: HashMap<std::path::PathBuf, PageVersion>,
+}
+
+/// The latest version of a page, which the view numbers itself.
+struct PageVersion {
+    number: i32,
+    /// The editor's change it was drawn from: its session, the buffer's URI and the
+    /// buffer's version. `None` once no editor has the page open.
+    from: Option<(u32, String, i32)>,
+}
+
+/// An edit sent to Neovim that its next change has not settled yet.
+struct Pending {
+    session: u32,
+    uri: String,
+    /// The block's first line, counted from 0, followed through the changes since.
+    line: u32,
+    content: String,
+    request: RequestId,
+    deadline: Instant,
+    reply: mpsc::Sender<Value>,
+}
+
+impl Pending {
+    fn settle(self, result: &str, line: Option<u32>) {
+        let mut answer = json!({ "result": result });
+        if let Some(line) = line {
+            answer["line"] = json!(line + 1);
+        }
+        let _ = self.reply.send(answer);
+    }
+}
+
+/// A token no other page can guess, from the operating system's random seed for hash maps.
+fn token() -> String {
+    let state = RandomState::new();
+    let first = state.hash_one(std::process::id());
+    let second = RandomState::new().hash_one(Instant::now());
+    format!("{first:016x}{second:016x}")
+}
+
+/// `lsg.liveView`: start the view when it is not running, and answer with the address of the
+/// page of the document whose URI is the argument.
+pub(crate) fn live_view(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>> {
+    let Some(Value::String(uri)) = arguments.first() else {
+        return Err(invalid(format!(
+            "{LIVE_VIEW} takes the URI of a document as its argument"
+        )));
+    };
+    if server.shared.live.is_none() {
+        server.shared.live = Some(start(server).map_err(failed)?);
+        // The view draws each open page from the buffer of the editor that changed it last.
+        server.each(|server| {
+            let open: Vec<String> = server.session.buffers.keys().cloned().collect();
+            for uri in open {
+                let holds = server
+                    .session
+                    .paths
+                    .relative_uri(&uri)
+                    .and_then(|path| server.shared.holders.get(&path).copied())
+                    == Some(server.session.id);
+                if holds {
+                    snapshot(server, &uri);
+                }
+            }
+        });
+    }
+    let live = server.shared.live.as_ref().expect("the view runs");
+    let file = uri_to_path(uri).unwrap_or_default();
+    let encoded: String = file
+        .to_string_lossy()
+        .bytes()
+        .map(|byte| match byte {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' | b'/' => {
+                (byte as char).to_string()
+            }
+            byte => format!("%{byte:02X}"),
+        })
+        .collect();
+    Ok(Some(
+        json!({ "url": format!("{}_lsg/open?file={encoded}", live.url) }),
+    ))
+}
+
+fn start(server: &Server) -> Result<Live, String> {
+    let listener = TcpListener::bind(("127.0.0.1", 0))
+        .map_err(|error| format!("the live view cannot listen on 127.0.0.1: {error}"))?;
+    let address = listener
+        .local_addr()
+        .map_err(|error| format!("the live view cannot read its address: {error}"))?;
+    let token = token();
+    let (site, site_events) = mpsc::channel();
+    let (main, requests) = crossbeam_channel::unbounded();
+    let root = server.shared.paths.root().to_owned();
+    {
+        let root = root.clone();
+        let token = token.clone();
+        std::thread::Builder::new()
+            .name("lsg-live-site".to_owned())
+            .spawn(move || site::run(&root, token, &site_events))
+            .map_err(|error| format!("the live view cannot start: {error}"))?;
+    }
+    let shared = http::Shared {
+        host: address.to_string(),
+        token,
+        root,
+        site: site.clone(),
+        main,
+    };
+    std::thread::Builder::new()
+        .name("lsg-live-http".to_owned())
+        .spawn(move || http::serve(listener, shared))
+        .map_err(|error| format!("the live view cannot start: {error}"))?;
+    server.log(&format!("the live view listens at http://{address}/"));
+    Ok(Live {
+        url: format!("http://{address}/"),
+        site,
+        requests,
+        pending: Vec::new(),
+        pages: HashMap::new(),
+    })
+}
+
+/// Send the view the text of this session's open buffer at `uri`, as the page's next
+/// version, when the view runs and the buffer is a file of the garden.
+pub(crate) fn snapshot(server: &mut Server, uri: &str) {
+    let id = server.session.id;
+    let Some(live) = &mut server.shared.live else {
+        return;
+    };
+    let (Some(path), Some(text), Some(version)) = (
+        server.session.paths.relative_uri(uri),
+        server.session.buffers.get(uri),
+        server.session.versions.get(uri),
+    ) else {
+        return;
+    };
+    let page = live.pages.entry(path.clone()).or_insert(PageVersion {
+        number: 0,
+        from: None,
+    });
+    page.number += 1;
+    page.from = Some((id, uri.to_owned(), *version));
+    let _ = live.site.send(ToSite::Snapshot {
+        path,
+        text: text.clone(),
+        version: page.number,
+    });
+}
+
+/// After this session closed the file at `path`: draw the page from the editor whose text
+/// the index now holds, or show the file again when no editor has it open.
+pub(crate) fn closed(server: &mut Server, path: &std::path::Path) {
+    if server.shared.live.is_none() {
+        return;
+    }
+    let holder = server.shared.holders.get(path).copied();
+    let mut drawn = false;
+    if let Some(holder) = holder {
+        server.each(|server| {
+            if server.session.id == holder
+                && !drawn
+                && let Some(uri) = server.session.uris_of(path).into_iter().next()
+            {
+                snapshot(server, &uri);
+                drawn = true;
+            }
+        });
+    }
+    if !drawn && let Some(live) = &mut server.shared.live {
+        if let Some(page) = live.pages.get_mut(path) {
+            page.from = None;
+        }
+        let _ = live.site.send(ToSite::Closed(path.to_path_buf()));
+    }
+}
+
+/// Settle as `closed` the edits that wait on a change from this session, which has ended.
+pub(crate) fn session_ended(server: &mut Server) {
+    let id = server.session.id;
+    let Some(live) = &mut server.shared.live else {
+        return;
+    };
+    let (ended, waiting) = std::mem::take(&mut live.pending)
+        .into_iter()
+        .partition(|pending| pending.session == id);
+    live.pending = waiting;
+    for pending in ended {
+        pending.settle("stale", None);
+    }
+}
+
+/// Tell the view that files of the garden changed on disk.
+pub(crate) fn disk_changed(server: &Server) {
+    if let Some(live) = &server.shared.live {
+        let _ = live.site.send(ToSite::Changed);
+    }
+}
+
+/// Follow each pending edit's line at `uri` through a change Neovim sent, before the change
+/// is applied to the buffer.
+pub(crate) fn follow_changes(
+    server: &mut Server,
+    uri: &str,
+    changes: &[TextDocumentContentChangeEvent],
+) {
+    let id = server.session.id;
+    let Some(live) = &mut server.shared.live else {
+        return;
+    };
+    for pending in live
+        .pending
+        .iter_mut()
+        .filter(|pending| pending.session == id && pending.uri == uri)
+    {
+        for change in changes {
+            pending.line = blocks::follow(pending.line, change);
+        }
+    }
+}
+
+/// Settle the pending edits at `uri` after Neovim's change: each landed when the block at its
+/// line holds its content.
+pub(crate) fn settle_changes(server: &mut Server, uri: &str) {
+    let id = server.session.id;
+    let Some(live) = &mut server.shared.live else {
+        return;
+    };
+    let mine = |pending: &Pending| pending.session == id && pending.uri == uri;
+    if !live.pending.iter().any(mine) {
+        return;
+    }
+    let text = server.session.buffers.get(uri).cloned().unwrap_or_default();
+    let (settled, waiting) = std::mem::take(&mut live.pending)
+        .into_iter()
+        .partition(mine);
+    live.pending = waiting;
+    for pending in settled {
+        let line = pending.line;
+        let landed = blocks::own_lines(&text, line as usize + 1)
+            .is_some_and(|own| own.text == pending.content.trim_end_matches('\n'));
+        if landed {
+            pending.settle("landed", Some(line));
+        } else {
+            pending.settle("stale", None);
+        }
+    }
+}
+
+/// When the oldest pending edit stops waiting for a change.
+pub(crate) fn deadline(server: &Server) -> Option<Instant> {
+    server
+        .shared
+        .live
+        .as_ref()?
+        .pending
+        .iter()
+        .map(|pending| pending.deadline)
+        .min()
+}
+
+/// Settle the pending edits whose deadline has passed as `timeout`.
+pub(crate) fn expire(server: &mut Server) {
+    let Some(live) = &mut server.shared.live else {
+        return;
+    };
+    let now = Instant::now();
+    let (expired, waiting) = std::mem::take(&mut live.pending)
+        .into_iter()
+        .partition(|pending| pending.deadline <= now);
+    live.pending = waiting;
+    for pending in expired {
+        pending.settle("timeout", None);
+    }
+}
+
+/// Settle an edit as `refused` when Neovim answers that it did not apply it.
+pub(crate) fn response(server: &mut Server, response: &Response) {
+    let id = server.session.id;
+    let Some(live) = &mut server.shared.live else {
+        return;
+    };
+    let Some(at) = live
+        .pending
+        .iter()
+        .position(|pending| pending.session == id && pending.request == response.id)
+    else {
+        return;
+    };
+    // An error or `applied: false` says the edit did not land; anything else waits for the
+    // change, since Neovim answers `applied: true` to edits it drops.
+    let refused = match &response.response_result {
+        Ok(result) => result.get("applied").and_then(Value::as_bool) == Some(false),
+        Err(_) => true,
+    };
+    if refused {
+        live.pending.remove(at).settle("refused", None);
+    }
+}
+
+/// Answer a connection's request.
+pub(crate) fn request(hub: &mut Hub, request: ToMain) {
+    match request {
+        ToMain::BlockText {
+            path,
+            line,
+            version,
+            reply,
+        } => {
+            let _ = reply.send(block_text(hub, &path, line, version));
+        }
+        ToMain::Edit {
+            path,
+            line,
+            version,
+            content,
+            reply,
+        } => {
+            if let Err(result) = edit(hub, &path, line, version, content, reply.clone()) {
+                let _ = reply.send(json!({ "result": result }));
+            }
+        }
+    }
+}
+
+/// The editor behind the page's latest version, when the browser names that version: its
+/// session, the buffer's URI and the buffer's version. `closed` when no editor has the page
+/// open, and `stale` when the browser names an older version or one whose editor closed the
+/// page since.
+fn behind(
+    hub: &Hub,
+    path: &std::path::Path,
+    version: i32,
+) -> Result<(u32, String, i32), &'static str> {
+    let live = hub.shared.live.as_ref().ok_or("closed")?;
+    let page = live.pages.get(path).ok_or("closed")?;
+    if page.number != version {
+        return Err("stale");
+    }
+    page.from.clone().ok_or("stale")
+}
+
+fn block_text(
+    hub: &mut Hub,
+    path: &std::path::Path,
+    line: usize,
+    version: i32,
+) -> Result<String, String> {
+    let (session, uri, _) = behind(hub, path, version).map_err(str::to_owned)?;
+    let text = hub
+        .sessions
+        .get(&session)
+        .and_then(|session| session.buffers.get(&uri))
+        .ok_or("closed")?;
+    blocks::own_lines(text, line)
+        .map(|own| own.text)
+        .ok_or_else(|| "stale".to_owned())
+}
+
+/// Send the edit to the editor that made the version the browser names, or answer why not.
+fn edit(
+    hub: &mut Hub,
+    path: &std::path::Path,
+    line: usize,
+    version: i32,
+    content: String,
+    reply: mpsc::Sender<Value>,
+) -> Result<(), &'static str> {
+    let (session, uri, buffer_version) = behind(hub, path, version)?;
+    if !hub.sessions.contains_key(&session) {
+        return Err("stale");
+    }
+    hub.view(session, |server| {
+        let text = server.session.buffers.get(&uri).cloned().ok_or("closed")?;
+        // Neovim drops an edit made against an older version, so it is not sent.
+        if server.session.versions.get(&uri) != Some(&buffer_version) {
+            return Err("stale");
+        }
+        let own = blocks::own_lines(&text, line).ok_or("stale")?;
+        let lines = LineIndex::new(&text);
+        let range = Range::new(
+            server.session.encoding.position(&text, &lines, own.start),
+            server.session.encoding.position(&text, &lines, own.end),
+        );
+        let edit = TextEdit {
+            range,
+            new_text: own.replacement(&text, &content),
+        };
+        let request = commands::edit_request(server, &uri, Some(buffer_version), vec![edit], "")
+            .map_err(|_| "refused")?;
+        let Some(live) = &mut server.shared.live else {
+            return Err("closed");
+        };
+        live.pending.push(Pending {
+            session,
+            uri,
+            line: u32::try_from(line - 1).unwrap_or(u32::MAX),
+            content,
+            request,
+            deadline: Instant::now() + EDIT_DEADLINE,
+            reply,
+        });
+        Ok(())
+    })
+}

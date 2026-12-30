@@ -14,3 +14,7 @@
 - [x] 3.1 Move the preview collision test and `lsg preview help` to pages in `pages/`
 - [x] 3.2 Add a publish test for two README files outside the note folders
 - [x] 3.3 Run `mise run parity:build` on a copy of logseq-encode-garden
+
+## 4. Language server
+
+- [x] 4.1 Make `GardenIndex` keep the file Logseq reads first among files outside the note folders that share a title, and test that the other file gives the page once the first one goes

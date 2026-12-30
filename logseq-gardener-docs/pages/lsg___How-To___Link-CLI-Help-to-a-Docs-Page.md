@@ -29,7 +29,7 @@ see-also:: [[lsg/How-To/Review-Help-Examples]], [[lsg/How-To/Edit-the-Documentat
 			- To run the test against a site you already built, pass the site folder in `LSG_DOCS_SITE`:
 			- ```sh
 			  mise run docs:site
-			  LSG_DOCS_SITE=target/docs-site/<UTC time>/site cargo test --locked --test docs_links -- --ignored
+			  LSG_DOCS_SITE=.try/docs-site/<UTC time>/site cargo test --locked --test docs_links -- --ignored
 			  ```
 		- ### 5. Refresh the help assessment
 			- Follow [[lsg/How-To/Review-Help-Examples]], then run `mise run clilint:check`.

@@ -2,5 +2,5 @@
 #MISE description="Load the docs graph with Logseq's own file parser and with the SDK, and fail where they disagree"
 #USAGE flag "-h --help" help="Show task help"
 set -euo pipefail
-python3 -m unittest discover -s scripts/logseq-parser -p 'test_*.py'
-python3 scripts/logseq-parser/check.py logseq-gardener-docs
+python3 -m unittest discover -s .mise/tasks/parser/logseq-parser -p 'test_*.py'
+python3 .mise/tasks/parser/logseq-parser/check.py logseq-gardener-docs

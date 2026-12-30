@@ -6,7 +6,7 @@ Install lsg in Neovim as a lazy.nvim or LazyVim plugin, so one install spec star
 ## Requirements
 ### Requirement: Install with one lazy.nvim spec
 
-The repository root SHALL be a Neovim plugin: `lua/lsg/` holds its modules, `plugin/lsg.lua` defines the `:Lsg` command, and `lazy.lua` holds the plugin's own lazy.nvim specs. The lazy.nvim spec `{ "codekiln/logseq-gardener", version = "*", opts = {} }` SHALL install the plugin and call `require("lsg").setup({})`. `setup` SHALL register every feature. `lua/` SHALL hold one top-level module, `lsg`, so lazy.nvim finds `setup` without a `main` field. The plugin SHALL run on Neovim 0.12 and newer and SHALL need no other plugin.
+The repository root SHALL be a Neovim plugin: `lua/lsg/` holds its modules, `plugin/lsg.lua` defines the `:Lsg` command, `lazy.lua` holds the plugin's own lazy.nvim specs, and `build.lua` downloads the `lsg` of the plugin's release. The lazy.nvim spec `{ "codekiln/logseq-gardener", version = "*", opts = {} }` SHALL install the plugin and its `lsg`, and call `require("lsg").setup({})`. `setup` SHALL register every feature. `lua/` SHALL hold one top-level module, `lsg`, so lazy.nvim finds `setup` without a `main` field. The plugin SHALL run on Neovim 0.12 and newer and SHALL need no other plugin.
 
 #### Scenario: Install in LazyVim
 
@@ -20,7 +20,7 @@ The repository root SHALL be a Neovim plugin: `lua/lsg/` holds its modules, `plu
 
 ### Requirement: Start the server in a Logseq graph
 
-`setup` SHALL configure the server `logseq_gardener` with `vim.lsp.config`, running `lsg lsp` for `markdown` buffers whose folder or a folder above it holds `logseq/config.edn`, and SHALL enable it with `vim.lsp.enable`. The option `cmd` SHALL replace the command. The plugin SHALL leave nvim-lspconfig's spec unchanged, and SHALL put each of its autocommands in the augroup `lsg`, which `setup` clears.
+`setup` SHALL configure the server `logseq_gardener` with `vim.lsp.config`, running `lsg lsp` with the `lsg` that "Run the lsg of the plugin's own release" chooses, for `markdown` buffers whose folder or a folder above it holds `logseq/config.edn`, and SHALL enable it with `vim.lsp.enable`. The option `cmd` SHALL replace the command. The plugin SHALL leave nvim-lspconfig's spec unchanged, and SHALL put each of its autocommands in the augroup `lsg`, which `setup` clears.
 
 #### Scenario: A page of a Logseq graph
 
@@ -37,14 +37,70 @@ The repository root SHALL be a Neovim plugin: `lua/lsg/` holds its modules, `plu
 - **WHEN** a LazyVim config holds the install spec and a second spec `{ "neovim/nvim-lspconfig", init = function() end }`
 - **THEN** the client attaches to a Logseq page and the plugin's keys exist in that buffer
 
+### Requirement: Run the lsg of the plugin's own release
+
+`setup` SHALL choose the command that starts `lsg lsp` once, taking the first of these that applies: the `cmd` option when the config sets it; `target/release/lsg` in the plugin's folder when that file exists; the `lsg` downloaded for the plugin's release, at `stdpath("data")/lsg/bin/vX.Y.Z/lsg`, where `X.Y.Z` is `version` in the plugin's `Cargo.toml`; and, when the platform has no prebuilt `lsg` or the download failed, the `lsg` on `PATH`, or with none on `PATH` the newest `lsg` downloaded for an earlier release. `lsg preview` SHALL run the same `lsg`. The `cmd` option SHALL default to unset.
+
+#### Scenario: The plugin's release is downloaded
+
+- **WHEN** the plugin's `Cargo.toml` says `0.0.210`, `stdpath("data")/lsg/bin/v0.0.210/lsg` exists, the plugin's folder has no `target/release/lsg`, the config sets no `cmd`, and the `lsg` on `PATH` is `0.0.205`
+- **THEN** the `logseq_gardener` client runs `stdpath("data")/lsg/bin/v0.0.210/lsg lsp`
+
+#### Scenario: The config sets cmd
+
+- **WHEN** the config sets `cmd = { "lsg", "lsp" }`
+- **THEN** the client runs the `lsg` on `PATH`, and the plugin downloads nothing
+
+#### Scenario: A checkout with its own build
+
+- **WHEN** the plugin's folder holds `target/release/lsg` and the config sets no `cmd`
+- **THEN** the client runs that `lsg`, and the plugin downloads nothing
+
+#### Scenario: A platform without a prebuilt lsg
+
+- **WHEN** Neovim runs on Linux on ARM and the config sets no `cmd`
+- **THEN** the client runs the `lsg` on `PATH`, and the plugin downloads nothing
+
+### Requirement: Download the lsg of the plugin's release
+
+The plugin SHALL download `logseq-gardener-<target>.tar.xz`, or `.zip` on Windows, and its `.sha256` from the GitHub release `vX.Y.Z` of `codekiln/logseq-gardener`, for the cargo-dist target of the platform: `x86_64-unknown-linux-gnu`, `aarch64-apple-darwin`, `x86_64-apple-darwin` or `x86_64-pc-windows-msvc`. It SHALL refuse an archive whose SHA-256 differs from the `.sha256`, or whose SHA-256 it can't compute, and keep nothing from it. It SHALL unpack the archive's `lsg` into a temporary folder in `stdpath("data")/lsg/bin/` and rename that folder to `vX.Y.Z`, and then remove every release folder there but the two newest.
+
+lazy.nvim SHALL run the download after it installs or updates the plugin, through `build.lua` at the plugin's root, so `:Lazy` then `U` updates the plugin and its `lsg` together. The build SHALL fail with the reason when the download fails. When `setup` finds no `lsg` for the release and the platform has a prebuilt one, it SHALL download it in the background, say so with `vim.notify`, and enable the server when the download ends, so a page already open gets its client. When that download fails, `setup` SHALL warn once, naming `:checkhealth lsg`, and run the fallback `lsg`.
+
+#### Scenario: lazy.nvim updates the plugin
+
+- **WHEN** `:Lazy` then `U` moves the plugin from `v0.0.209` to `v0.0.210`
+- **THEN** `build.lua` downloads the `v0.0.210` archive, checks its checksum, and leaves `stdpath("data")/lsg/bin/v0.0.210/lsg`
+
+#### Scenario: A checksum that differs
+
+- **WHEN** the downloaded archive's SHA-256 differs from its `.sha256`
+- **THEN** the download fails with a message that names the checksum, and `stdpath("data")/lsg/bin/` gains no release folder
+
+#### Scenario: A plugin manager without a build step
+
+- **WHEN** `vim.pack.add` installs the plugin at `v0.0.210`, the config calls `setup()` and Neovim opens a page of a Logseq graph
+- **THEN** the plugin downloads the `v0.0.210` `lsg` in the background, and the `logseq_gardener` client attaches to the page once it ends
+
+#### Scenario: Offline
+
+- **WHEN** the download fails because the network is down, and the `lsg` on `PATH` is `0.0.205`
+- **THEN** Neovim warns once that it runs the `lsg` on `PATH`, naming `:checkhealth lsg`, the client runs that `lsg`, and the next Neovim to start tries the download again
+
+#### Scenario: Older downloads
+
+- **WHEN** `stdpath("data")/lsg/bin/` holds `v0.0.208` and `v0.0.209`, and the plugin downloads `v0.0.210`
+- **THEN** the folder holds `v0.0.209` and `v0.0.210`
+
 ### Requirement: The Lsg command
 
-`:Lsg` SHALL take the subcommands `journal`, `page`, `hierarchy`, `unlinked`, `status`, `ref`, `embed`, `task`, `done`, `switch`, `priority`, `heading`, `image`, `preview`, `zoom` and `name`, and `:Lsg <Tab>` SHALL list them. `:Lsg` SHALL take a line range, which only `ref`, `embed`, `task`, `done`, `switch`, `priority` and `heading` use. Each SHALL run its server command in the current buffer's `logseq_gardener` client:
+`:Lsg` SHALL take the subcommands `journal`, `page`, `hierarchy`, `unlinked`, `status`, `ref`, `embed`, `task`, `done`, `switch`, `priority`, `heading`, `image`, `preview`, `zoom`, `name` and `move`, and `:Lsg <Tab>` SHALL list them. `:Lsg` SHALL take a line range, which only `ref`, `embed`, `task`, `done`, `switch`, `priority`, `heading` and `move` use. Each SHALL run its server command in the current buffer's `logseq_gardener` client:
 
 - `journal [day]` runs `lsg.openJournal` with the day, `today` when none is given, and the current buffer's URI. The day is `today`, `tomorrow`, `yesterday`, `next`, `previous` or a date.
 - `page [name]` runs `lsg.openPage` with the name. With no name, it types `:Lsg page ` on the command line, as `<localleader>p` does, and the person types the name there. The command line completes names with the server's `lsg.pageNames` answer for the text typed so far.
 - `hierarchy` runs `lsg.namespace` with the current buffer, offers the page's parent and the pages directly under it with `vim.ui.select`, as the requirement "Walk the page's namespace" says, and opens the page picked.
 - `name` copies the current page's full title, as the requirement "Copy the page's full name" says.
+- `move [page]` runs `lsg.moveBlocks` with the page, at the cursor or with a line range, as `Move a block to another page` says. With no page, it types `:Lsg move ` on the command line, keeping the range, and the command line completes page names as it does for `page`.
 - `status` sends `lsg/status` and shows the Logseq graph root, the number of pages and the server's version.
 - `unlinked` runs `lsg.unlinkedReferences` with the current buffer's URI and puts the answer in the quickfix list, or says there are none.
 - `ref` and `embed` run `lsg.blockReference` at the cursor, or with a line range, and put the reference, or the embed, in the unnamed register and the system clipboard. For a range, the unnamed register holds the references as whole lines and the embeds as characters.
@@ -72,7 +128,7 @@ Any other subcommand in a buffer with no `logseq_gardener` client SHALL say so a
 #### Scenario: Complete the subcommands
 
 - **WHEN** a user types `:Lsg ` and presses Tab
-- **THEN** the completion lists `journal`, `page`, `hierarchy`, `unlinked`, `status`, `ref`, `embed`, `task`, `done`, `switch`, `priority`, `heading`, `image`, `preview`, `zoom` and `name`
+- **THEN** the completion lists `journal`, `page`, `hierarchy`, `unlinked`, `status`, `ref`, `embed`, `task`, `done`, `switch`, `priority`, `heading`, `image`, `preview`, `zoom`, `name` and `move`
 
 #### Scenario: Outside a Logseq graph
 
@@ -100,6 +156,7 @@ When the `logseq_gardener` client attaches to a buffer, the plugin SHALL set the
 | `<localleader>h` | normal | `:Lsg hierarchy` |
 | `<localleader>yp` | normal | `:Lsg name` |
 | `<leader>uB` | normal | the `lsg_winbar` switch |
+| `<leader>uR` | normal | the `lsg_picker_names` switch |
 | `<localleader>u` | normal | `:Lsg unlinked` |
 | `<localleader>yr` | normal, visual | `:Lsg ref` |
 | `<localleader>ye` | normal, visual | `:Lsg embed` |
@@ -116,10 +173,11 @@ When the `logseq_gardener` client attaches to a buffer, the plugin SHALL set the
 | `<localleader>v` | normal | `:Lsg preview` |
 | `<localleader>z` | normal | `:Lsg zoom` |
 | `<localleader>Z` | normal | `:Lsg zoom out` |
+| `<localleader>m` | normal, visual | types `:Lsg move `, with the selection's range in visual mode |
 
 When which-key is installed, the plugin SHALL name the group at `<localleader>` `logseq` and the group at `<localleader>j` `journal` and the group at `<localleader>y` `copy` in that buffer. The description of `<localleader>t` SHALL name the task markers of both of Logseq's workflows, `TODO` or `LATER`, `DOING` or `NOW`, and `DONE`, so it is true whichever workflow `:preferred-workflow` sets and a search for "todo" or "task" in LazyVim's keymap picker finds the key. The option `keys` SHALL map each action name to a key, and `false` SHALL leave that key unset. A buffer without the client SHALL have none of these keys.
 
-In visual mode, `<localleader>yr`, `<localleader>ye`, `<localleader>d`, `<localleader>T` and `<localleader>H` SHALL act on the lines of the selection, as `<localleader>t` does.
+In visual mode, `<localleader>yr`, `<localleader>ye`, `<localleader>d`, `<localleader>T`, `<localleader>H` and `<localleader>m` SHALL act on the lines of the selection, as `<localleader>t` does.
 
 #### Scenario: Keys in a Logseq page
 
@@ -373,22 +431,27 @@ Unless the option `exclude_markdown_tools` is `false`, a `markdown` buffer in a 
 
 ### Requirement: Health check
 
-`:checkhealth lsg` SHALL report whether `lsg` is on `PATH`, the version `lsg --version` prints beside the plugin's version, read from `version` in the plugin's `Cargo.toml`, whether Neovim is 0.12 or newer, whether the current buffer is in a Logseq graph, and whether a `logseq_gardener` client is attached to it. It SHALL warn when `lsg` is older than the plugin. It SHALL warn when `vim.g.maplocalleader` equals `vim.g.mapleader`, saying that the plugin's `<localleader>` keys then share their first key with the `<leader>` menus, and naming the `keys` option. It SHALL warn when a `marksman` client is attached to a Logseq graph buffer while `exclude_markdown_tools` is on.
+`:checkhealth lsg` SHALL report the `lsg` the plugin runs: where it came from (the `cmd` option, the plugin's own build, the release download, or `PATH`), its path, the version `lsg --version` prints, and the plugin's version, read from `version` in the plugin's `Cargo.toml`. It SHALL warn when the two versions differ, and report an error when no `lsg` can run. It SHALL say when a download is running or failed, with the reason, and when the platform has no prebuilt `lsg`. It SHALL say, as information, when the `lsg` on `PATH` is a different version from the one the plugin runs. It SHALL also report whether Neovim is 0.12 or newer, whether the current buffer is in a Logseq graph, and whether a `logseq_gardener` client is attached to it. It SHALL warn when `vim.g.maplocalleader` equals `vim.g.mapleader`, saying that the plugin's `<localleader>` keys then share their first key with the `<leader>` menus, and naming the `keys` option. It SHALL warn when a `marksman` client is attached to a Logseq graph buffer while `exclude_markdown_tools` is on. It SHALL report, as information, whether the current buffer's `logseq_gardener` client is served by a shared server, and for a shared server its process id and the number of editors it serves, read from `lsg/status`. It SHALL list the main-loop stalls the plugin recorded in the running session, newest first, each with its time, length, mode and memory, and the path of `lsg-stalls.log`, as a warning; with none, it SHALL say so as information.
 
 #### Scenario: Matching versions
 
-- **WHEN** `lsg --version` prints the version in the plugin's `Cargo.toml` and `:checkhealth lsg` runs in a page of a Logseq graph
-- **THEN** every item reports OK
+- **WHEN** the `lsg` the plugin runs prints the version in the plugin's `Cargo.toml` and `:checkhealth lsg` runs in a page of a Logseq graph
+- **THEN** every item reports OK, and the `lsg` item names where that `lsg` came from
 
-#### Scenario: An older lsg
+#### Scenario: A different lsg
 
-- **WHEN** the plugin's `Cargo.toml` says `0.0.130` and `lsg --version` prints `0.0.128`
-- **THEN** `:checkhealth lsg` warns that `lsg` is older than the plugin
+- **WHEN** the plugin's `Cargo.toml` says `0.0.130`, the config sets `cmd = { "lsg", "lsp" }`, and `lsg --version` prints `0.0.128`
+- **THEN** `:checkhealth lsg` warns that `lsg` 0.0.128 differs from the plugin's 0.0.130, and advises removing `cmd` so the plugin runs the `lsg` of its release
 
-#### Scenario: lsg is missing
+#### Scenario: No lsg can run
 
-- **WHEN** `lsg` is not on `PATH`
+- **WHEN** the platform has no prebuilt `lsg` and `lsg` is not on `PATH`
 - **THEN** `:checkhealth lsg` reports an error that names `mise use -g github:codekiln/logseq-gardener` as one way to install it
+
+#### Scenario: mise installed a newer lsg
+
+- **WHEN** the plugin runs its downloaded `lsg` 0.0.210 and the `lsg` on `PATH` is 0.0.211
+- **THEN** `:checkhealth lsg` reports OK for 0.0.210 and says, as information, that the `lsg` on `PATH` is 0.0.211 and that the plugin runs the `lsg` of its own release
 
 #### Scenario: The local leader equals the leader
 
@@ -406,6 +469,59 @@ Unless the option `exclude_markdown_tools` is `false`, a `markdown` buffer in a 
 - **WHEN** a config sets its own `root_dir` for `marksman` that starts it in a Logseq graph, and `:checkhealth lsg` runs in a page of a Logseq graph
 - **THEN** the report warns that Marksman is attached to the buffer
 - **AND** its advice gives a `root_dir` function that calls `require("lsg").garden_root`, ready to paste, and names `:lsp stop marksman` to stop Marksman in the running session
+
+#### Scenario: Stalls while typing
+
+- **WHEN** Neovim's main loop stopped for 1.4 s while a person typed in a page, and `:checkhealth lsg` runs
+- **THEN** the report warns with that stall's time, its length of 1.4 s, the mode `i`, Neovim's memory, and the path of `lsg-stalls.log`
+
+#### Scenario: No stalls
+
+- **WHEN** no stall was recorded in the running session and `:checkhealth lsg` runs
+- **THEN** the report says, as information, that Neovim's main loop has not stopped for a second or more while typing in a Logseq page
+
+#### Scenario: Two Neovims share the server
+
+- **WHEN** two Neovims have pages of the fixture garden open and `:checkhealth lsg` runs in one of them
+- **THEN** the report says, as information, that the garden's server is shared by 2 editors, with the server's process id
+
+### Requirement: Record main-loop stalls while typing
+
+While a person is in insert mode in a buffer that a `logseq_gardener` client is attached to, including a command run from insert mode with `<C-o>` and a Press ENTER prompt reached from it, the plugin SHALL notice when Neovim's main loop stops for one second or more, and SHALL write one line to `lsg-stalls.log` in `stdpath("log")` for that stall, with the local time, the stall's length in milliseconds, the mode `nvim_get_mode` gave when the loop ran again, whether Neovim was blocked waiting for input, Neovim's resident memory in MB, and the buffer's file name. It SHALL keep the session's stalls in memory for `:checkhealth lsg`. The first stall of two seconds or more in a session SHALL show one warning with `vim.notify` that gives the stall's length, mode and memory and names `:checkhealth lsg`. The watch SHALL stop when Neovim enters any other mode, so Neovim does no extra work while idle. The `stall_log` option, `true` by default, SHALL turn the watch off when `false`.
+
+A stall that the record helps explain is the one in [Issue #1638](https://github.com/codekiln/logseq-gardener/issues/1638), where typed letters never appeared: a mode of `r` or memory in the hundreds of MB points to a held Press ENTER prompt, and a mode of `i` with normal memory points to work done on the main loop.
+
+#### Scenario: A stall while typing
+
+- **WHEN** a person types in a page and Neovim's main loop is busy for 1.3 s
+- **THEN** `lsg-stalls.log` gains a line with a length of at least 1000 ms, the mode `i` and Neovim's memory
+- **AND** no warning shows, because the stall is shorter than two seconds
+
+#### Scenario: A long stall
+
+- **WHEN** a person types in a page and Neovim's main loop is busy for 2.5 s, for the first time in the session
+- **THEN** `lsg-stalls.log` gains a line for it, and one warning names the stall's length, the mode and `:checkhealth lsg`
+- **AND** a second long stall in the same session adds a line and shows no warning
+
+#### Scenario: Short pauses
+
+- **WHEN** a person types in a page and the main loop's longest pause is 300 ms
+- **THEN** `lsg-stalls.log` gains no line
+
+#### Scenario: Outside insert mode or outside a graph
+
+- **WHEN** Neovim is in normal mode, or in insert mode in a Markdown file outside a Logseq graph
+- **THEN** the plugin runs no timer and records no stall
+
+#### Scenario: A command run from insert mode
+
+- **WHEN** a person in insert mode in a page presses `<C-o>`, runs a command that holds the main loop for 2.5 s, and is back in insert mode
+- **THEN** `lsg-stalls.log` gains a line for the stall, and the watch keeps running after the command
+
+#### Scenario: Turned off
+
+- **WHEN** a config sets `stall_log = false` and a person types in a page while the main loop is busy for 1.3 s
+- **THEN** the plugin runs no timer, and `lsg-stalls.log` gains no line
 
 ### Requirement: Release the plugin with lsg
 
@@ -661,19 +777,26 @@ lsg's language server chooses which page names it returns for `lsg.pageNames`, a
 
 `mise run nvim:lazyvim-check` SHALL also write a small Logseq graph, open its journal in LazyVim, type `- See ((` and a block's words one key at a time, and read the menu that blink.cmp shows. It SHALL do this for a block of the open journal that has no id and shares its first words with other blocks, a block of another page with the same first words, a block with an id, and a block whose words hold punctuation.
 
-The check SHALL pass for a block when the menu shows the block within its first three words, typing more words or pressing `<C-n>` selects it, `<CR>` writes `((id))` with the block's own id when it has one, the block's buffer or file holds that `id::`, `gd` on the reference moves to the block, and `<C-o>` returns to the reference. Otherwise the check SHALL fail and name the block.
+The check SHALL pass for a block when the menu shows the block within its first three words, typing more words or pressing `<C-n>` selects it, `<CR>` writes `((id))` with the block's own id when it has one and leaves the cursor after the reference, the block's buffer or file holds that `id::`, `gd` on the reference moves to the block, and `<C-o>` returns to the reference. Otherwise the check SHALL fail and name the block.
+
+The check SHALL also type `- See ((Today the Neovim`, press `<C-n>` three times, then `<Esc>`, and fail when the line holds a reference whose id no block holds after any of those keys.
 
 The check SHALL change no LazyVim key and no blink.cmp option. It SHALL report, without failing, whether the menu draws one line for two blocks that differ only past the label's width, and whether the menu stays open through three `<C-n>` presses.
 
 #### Scenario: A long block in the journal being typed into
 
 - **WHEN** a person types `- See ((Today the Neovim guide` in a journal whose blocks begin `Today the Neovim`
-- **THEN** the menu shows the block, which has no id yet; accepting it writes `((id))` in the line and an `id::` line with the same id under the block in the journal; and `gd` and `<C-o>` go to the block and back
+- **THEN** the menu shows the block, which has no id yet; accepting it writes `((id))` in the line with the cursor after it, and an `id::` line with the same id under the block in the journal; and `gd` and `<C-o>` go to the block and back
 
 #### Scenario: The server stops offering a block of the open buffer
 
 - **WHEN** a change makes `lsg lsp` leave out a block of the buffer being typed into
 - **THEN** `mise run nvim:lazyvim-check` fails and names the block
+
+#### Scenario: Moving down the menu writes no id that no block holds
+
+- **WHEN** a person types `- See ((Today the Neovim`, presses `<C-n>` three times and then `<Esc>` without accepting
+- **THEN** after each key the line holds the typed text, or a reference to a block that has the id, and never a reference to an id no block holds
 
 ### Requirement: Act on the Logseq link under the cursor
 
@@ -803,6 +926,103 @@ When no tool applies, the plugin SHALL warn with the tools it looks for and chan
 
 - **WHEN** neither `WAYLAND_DISPLAY` nor `DISPLAY` is set on Linux
 - **THEN** the plugin warns, naming `wl-paste`, `xclip`, `pngpaste` and `powershell.exe`, and the buffer is unchanged
+
+### Requirement: Add any file to assets/ from the command line
+
+`:Lsg asset <path>` SHALL add the file at `<path>` to the current Logseq graph buffer's garden as Logseq 0.10.15's `/Upload an asset` command does ([commands.cljs](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/commands.cljs#L236-L240)). It SHALL expand a leading `~/`, expand nothing else, and make the path absolute from Neovim's current folder, run `lsg.addAsset` with the buffer's URI and that path, and put the answer's `link` after the cursor, as `p` puts text, leaving the cursor on the link's last character, in one undo step. The words after `asset` SHALL form one path, joined by single spaces, and a space written `\ ` SHALL count as part of the path. The command line SHALL complete the path with Neovim's file-name completion. With no path, `:Lsg asset` SHALL type `:Lsg asset ` on the command line, and `:Lsg <Tab>` SHALL list `asset`.
+
+In a Logseq graph buffer, `<localleader>U` SHALL type `:Lsg asset ` on the command line, with the which-key description `Upload an asset (any file to assets/)`. Logseq names the command Upload an asset, which gives the key its mnemonic. When the server refuses, the plugin SHALL show the server's message and leave the buffer unchanged.
+
+#### Scenario: Add a PDF to a journal
+
+- **WHEN** the person runs `:Lsg asset ~/Downloads/report.pdf` in `journals/2026_12_20.md` of a copy of the LSP fixture garden, and the file exists
+- **THEN** `assets/report_<ms>_0.pdf` holds the file, and the line holds `![report.pdf](../assets/report_<ms>_0.pdf)` after the cursor
+
+#### Scenario: The key types the command
+
+- **WHEN** the person presses `\U` in a page of the garden
+- **THEN** the command line reads `:Lsg asset `, and `<Tab>` completes file names
+
+#### Scenario: A name with a space and a bracket
+
+- **WHEN** the person runs `:Lsg asset /elsewhere/My\ photo\ [1].png`, and that file exists
+- **THEN** the line holds `![My photo [1].png](../assets/My_photo_[1]_<ms>_0.png)`, and the bracket is not read as a pattern
+
+#### Scenario: A file that does not exist
+
+- **WHEN** the person runs `:Lsg asset /nowhere/missing.pdf`
+- **THEN** the plugin warns with the server's message, and the buffer and `assets/` are unchanged
+
+### Requirement: Add a dropped file to assets/
+
+In a Logseq graph buffer, while the `paste_link` option is on, as it is by default, a paste through `vim.paste` in Normal mode of one line that names an existing regular file SHALL add that file as `:Lsg asset` does, in place of the text, as Logseq 0.10.15 adds a file dropped on a block or pasted ([block.cljs](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/block.cljs#L2686-L2713), [paste.cljs](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/paste.cljs#L219-L228)). A terminal delivers a dropped file, and a file copied in many file managers, as a paste of its path, so this is how a drop reaches Neovim. The approach is img-clip.nvim's ([plugin/img-clip.lua at 99848da](https://github.com/HakonHarnes/img-clip.nvim/blob/99848daf801789dbebe2192b475eb887d375002c/plugin/img-clip.lua)), which wraps `vim.paste` to embed a dropped image, in Normal mode by default.
+
+The line SHALL count as a file when, with surrounding spaces and one pair of surrounding quotes removed, it is a `file://` URI, an absolute path, or a path that starts with `~/`, and the file it names exists; a terminal's backslash before a space or other character SHALL be removed when the line as written names no file. Any other paste, a paste of a relative path, a paste of more than one line, a paste in Insert mode and a paste into the command line SHALL go in as Neovim pastes it.
+
+#### Scenario: Drop a file on the terminal
+
+- **WHEN** the person is in Normal mode in a page of the garden and the terminal pastes `/home/me/Downloads/notes.docx` through `vim.paste`, and that file exists
+- **THEN** `assets/notes_<ms>_0.docx` holds the file and the line holds `[notes.docx](../assets/notes_<ms>_0.docx)` after the cursor
+
+#### Scenario: A file URI with %20
+
+- **WHEN** the terminal pastes `file:///home/me/My%20photo.png` in Normal mode and the file exists
+- **THEN** the line holds `![My photo.png](../assets/My_photo_<ms>_0.png)`
+
+#### Scenario: Two lines that each name a file
+
+- **WHEN** the terminal pastes two lines, each the path of an existing file, in Normal mode
+- **THEN** the two lines go in as text, and `assets/` is unchanged
+
+#### Scenario: A path pasted while typing
+
+- **WHEN** the person is in Insert mode and the terminal pastes the path of an existing file
+- **THEN** the path goes in as text, and `assets/` is unchanged
+
+### Requirement: Paste a video or tweet URL as an embed
+
+In a Logseq graph buffer, when a person puts or pastes text that is a video URL or a tweet URL, with nothing selected, the plugin SHALL write the embed Logseq 0.10.15 writes, in one change:
+
+- `{{video url}}` for a URL that one of Logseq's YouTube, Loom, Vimeo or Bilibili patterns matches;
+- `{{twitter url}}` for a URL that starts with `https://twitter.com` or `https://x.com`.
+
+The text SHALL be one line that starts with `http://` or `https://`, which Logseq's `url?` test needs, and the match SHALL be case-sensitive, as Logseq's is. Every other text SHALL go in as Neovim puts it.
+
+The rule SHALL apply to `p` and `P` in Normal mode with a characterwise register, in a Markdown buffer of a garden while the `editing` option is on, leaving the register as it was, with a count putting the embed that many times and `.` repeating the put. It SHALL also apply to a paste of one line through `vim.paste`, which the terminal's paste reaches, in Insert, Normal or Replace mode, in a buffer the `logseq_gardener` client is attached to, while the `paste_link` option is on, as it is by default; a paste into the command line SHALL stay as it is. `paste_link = false` turns off the terminal's paste only, not `p` and `P`. A `p` or `P` with a linewise or blockwise register SHALL do what it did before.
+
+Logseq 0.10.15 does this in `wrap-macro-url` ([paste.cljs](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/paste.cljs#L49-L57)), called from `paste-copied-text` ([paste.cljs](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/paste.cljs#L164-L166)), and matches a video with `get-matched-video` ([text.cljs](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/util/text.cljs#L12-L23)). The embed is plain text and decides no page that lsg knows, offers, shows or publishes, so the page cases of the Logseq parity rule do not apply.
+
+#### Scenario: A YouTube URL put with p
+
+- **WHEN** a line reads `- Watch` and a space, register `a` holds `https://www.youtube.com/watch?v=dQw4w9WgXcQ`, and the person presses `"ap` on the last character
+- **THEN** the line reads `- Watch {{video https://www.youtube.com/watch?v=dQw4w9WgXcQ}}`
+- **AND** register `a` still holds the bare URL
+
+#### Scenario: An X URL put with P
+
+- **WHEN** a line reads `- See it`, the register holds `https://x.com/logseq/status/1`, and the person presses `P` on `i`
+- **THEN** the line reads `- See {{twitter https://x.com/logseq/status/1}}it`
+
+#### Scenario: The terminal's paste
+
+- **WHEN** the person is in Insert mode at the end of `- Watch` and a space, and the terminal pastes `https://youtu.be/dQw4w9WgXcQ` through `vim.paste`
+- **THEN** the line reads `- Watch {{video https://youtu.be/dQw4w9WgXcQ}}`
+
+#### Scenario: Repeat and undo
+
+- **WHEN** the person puts a tweet URL with `p` and presses `.`
+- **THEN** the line holds the embed twice
+- **AND** `u` removes one put at a time
+
+#### Scenario: A URL Logseq does not wrap
+
+- **WHEN** the register holds `https://example.com` or `youtube.com/watch?v=dQw4w9WgXcQ`, and the person presses `p`
+- **THEN** the text goes in as written
+
+#### Scenario: A linewise register
+
+- **WHEN** the register holds a video URL as a whole line, and the person presses `p`
+- **THEN** the URL goes in on a new line, as before
 
 ### Requirement: Continue a block on a new line with Shift+Enter
 
@@ -993,6 +1213,42 @@ In a buffer the `lsg lsp` client is attached to, the plugin SHALL set the `link_
 - **WHEN** the person Shift-clicks plain text
 - **THEN** the cursor moves there and no window opens
 
+### Requirement: Open a PDF highlight at its page with gx
+
+In a Logseq graph buffer, the plugin SHALL map `gx` in Normal mode, the `open_link` key, to open each link under the cursor as Neovim's own `gx` does, except a `file:` URI of a `.pdf` file followed by `#page=<n>`, such as the server's link for a PDF highlight. For that link the plugin SHALL start a PDF reader at page `<n>`:
+
+- the command the `pdf_reader` option gives, a list of arguments in which `{file}` becomes the PDF's path and `{page}` the page number; or, when the option is unset,
+- on Linux, the reader that `xdg-mime query default application/pdf` names, when it is one the plugin knows, with that reader's page flag: Papers, Evince, zathura, Okular, sioyek, or Firefox, Chromium or Google Chrome given the `#page` URI.
+
+When the cursor is also on another of the server's links, such as a link to a file in the highlight's text, `gx` SHALL open that link alone.
+
+When no reader is found, the plugin SHALL open the PDF with `vim.ui.open` and notify `Opened <file name>; the highlight is on page <n>`. Setting `keys.open_link = false` SHALL leave Neovim's own `gx`.
+
+#### Scenario: gx on a highlight in Papers
+
+- **WHEN** the desktop's PDF reader is Papers and the cursor is on a highlight block whose link targets `file:///g/assets/paper.pdf#page=3`, and the reader presses `gx`
+- **THEN** the plugin runs `papers --page-index=3 /g/assets/paper.pdf`
+
+#### Scenario: A reader the plugin doesn't know
+
+- **WHEN** the default PDF reader is unknown and the reader presses `gx` on the same link
+- **THEN** the PDF opens with `vim.ui.open` and a notice says the highlight is on page 3
+
+#### Scenario: pdf_reader set
+
+- **WHEN** `pdf_reader = { "zathura", "-P", "{page}", "{file}" }` and the reader presses `gx` on the same link
+- **THEN** the plugin runs `zathura -P 3 /g/assets/paper.pdf`
+
+#### Scenario: Any other link
+
+- **WHEN** the reader presses `gx` on a link to a web page or to an image in `assets/`
+- **THEN** the link opens with `vim.ui.open`, as with Neovim's own `gx`
+
+#### Scenario: A link in a highlight's text
+
+- **WHEN** a highlight block reads `- Read [the paper](../assets/paper.pdf) again` and the reader presses `gx` with the cursor on `the paper`
+- **THEN** the plugin opens `assets/paper.pdf` with `vim.ui.open`, and starts no reader at the highlight's page
+
 ### Requirement: Zoom into a block and out again
 
 Logseq 0.10.15 shows only a block and its children when a person clicks the block's bullet or presses `alt+right`, below a breadcrumb of the page and the block's parents, and `alt+left` zooms out to the parent block, or to the page from a top-level block, keeping the cursor on the same block ([`editor.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L1188-L1220), [`config.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/modules/shortcut/config.cljs#L349-L353)).
@@ -1128,11 +1384,69 @@ Logseq 0.10.15 does the same with `mod+l` ([config.cljs](https://github.com/logs
 - **WHEN** the person selects from one line into the next and presses `\l`
 - **THEN** the buffer is unchanged, Neovim stays in Normal mode, and Neovim says to select text on one line
 
+### Requirement: Paste a URL over a selection to make a Markdown link
+
+In a buffer the `logseq_gardener` client is attached to, when a person pastes over a characterwise selection on one line, the plugin SHALL write a Markdown link in one change, as Logseq 0.10.15 does, leaving any spaces at either end of the selection outside the link:
+
+- pasting a URL over selected text that is not a URL SHALL write `[text](url)`;
+- pasting one line of text that is not a URL over a selected URL SHALL write `[text](url)`.
+
+A URL here is one line with no spaces that starts with `http://`, `https://`, `ftp://`, `ws://`, `wss://` or `file://`, the schemes whose URLs have an origin in Electron's Chromium, which is Logseq's test. The paste SHALL replace the selection as Neovim does, with no link, when both the pasted text and the selection are URLs, when either is a URL and the selection lies inside a Markdown link already on the line, when the pasted text has more than one line, and when the selection is linewise, blockwise or over more than one line. After a link is written the cursor SHALL be on its closing `)` in Normal mode.
+
+The rule SHALL apply to a paste through `vim.paste`, which the terminal's paste reaches, while the `paste_link` option is on, as it is by default, and to the `paste` and `paste_before` keys, `p` and `P` in visual mode by default, with a characterwise register and no count. Every other `p` or `P` SHALL run the visual-mode mapping that the key had outside the buffer, such as yanky.nvim's, or Vim's own key when it had none, with the same register and count.
+
+Logseq 0.10.15 does this in `paste-copied-text` ([paste.cljs](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/paste.cljs#L118-L146)), trims the selection in `get-selection-and-format` ([editor.cljs](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L106-L129)), with `html-link-format!` ([editor.cljs](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L170-L199)) and tests a URL with `url?` ([util.cljs](https://github.com/logseq/logseq/blob/0.10.15/deps/graph-parser/src/logseq/graph_parser/util.cljs#L82-L91)). The link is plain text and decides no page that lsg knows, offers, shows or publishes, so the page cases of the Logseq parity rule do not apply.
+
+#### Scenario: A URL pasted over text
+
+- **WHEN** a line reads `- Read the guide today`, the `+` register holds `https://example.com`, and the person selects `the guide` with `v` and presses `p`
+- **THEN** the line reads `- Read [the guide](https://example.com) today`
+
+#### Scenario: Text pasted over a URL
+
+- **WHEN** a line reads `- See https://example.com now`, the register holds `Example`, and the person selects the URL and presses `p`
+- **THEN** the line reads `- See [Example](https://example.com) now`
+
+#### Scenario: The terminal's paste
+
+- **WHEN** the person selects `the guide` and the terminal pastes `https://example.com` through `vim.paste`
+- **THEN** the line reads `- Read [the guide](https://example.com) today`
+
+#### Scenario: Spaces at the ends of the selection
+
+- **WHEN** the person selects `the ` with `vaw` in `- Read the guide today` and pastes `https://example.com`
+- **THEN** the line reads `- Read [the](https://example.com) guide today`
+
+#### Scenario: A URL pasted over a URL
+
+- **WHEN** the person selects `https://a.example` and pastes `https://b.example`
+- **THEN** the selection is replaced by `https://b.example`
+
+#### Scenario: A URL pasted inside a link
+
+- **WHEN** a line reads `- [old](https://a.example)`, and the person selects `old` and pastes `https://b.example`
+- **THEN** the line reads `- [https://b.example](https://a.example)`, as Neovim's paste writes it
+
+#### Scenario: Ordinary text
+
+- **WHEN** the person selects `the guide` and presses `p` with `book` in the register
+- **THEN** the line reads `- Read book today`, as before
+
+#### Scenario: One undo
+
+- **WHEN** the person pastes a URL over `the guide` and presses `u`
+- **THEN** the line reads `- Read the guide today`
+
+#### Scenario: The person's own p mapping
+
+- **WHEN** another plugin maps `p` in visual mode and the person presses `p` over text with `book` in the register
+- **THEN** that plugin's mapping runs
+
 ### Requirement: Search the text of a namespace's pages
 
-`:Lsg search [name]` SHALL run `lsg.namespaceFiles` with the name, or with the current buffer's document when no name is given, and SHALL open the snacks.nvim grep picker limited to the answer's files, titled with `Search` and the page's name. The command line SHALL complete the name with the server's `lsg.pageNames` answer, as `:Lsg page` does. When snacks.nvim is not installed, or on Windows when the files' paths would not fit on `rg`'s command line, which Windows limits to 32,767 characters, it SHALL ask for the text with `vim.ui.input`, search the files for it, and put each match in the quickfix list. When the answer is null, as on a journal, it SHALL say that the page has no namespace to search, and when the answer has no files, it SHALL say that no page in that namespace has a file. `:Lsg <Tab>` SHALL list `search`.
+`:Lsg search [name]` SHALL run `lsg.journalFiles` with `{ "range": name }` when the name is a range of journal dates as that command reads one, such as `2026-12`, and open the grep picker on the answer's files, titled with `Search` and the answer's name. Otherwise it SHALL run `lsg.namespaceFiles` with the name, or with the current buffer's document when no name is given, and SHALL open the snacks.nvim grep picker limited to the answer's files, titled with `Search` and the page's name. The command line SHALL complete the name with the server's `lsg.pageNames` answer, as `:Lsg page` does. When snacks.nvim is not installed, or on Windows when the files' paths would not fit on `rg`'s command line, which Windows limits to 32,767 characters, it SHALL ask for the text with `vim.ui.input`, search the files for it, and put each match in the quickfix list. When `lsg.namespaceFiles` answers null for the current buffer's document, it SHALL run `lsg.journalFiles` with that document and the same `up`, and search the answer's files, so `\/` on a journal searches the journal's month, `1\/` its year and `2\/` every journal. When both answer null it SHALL say that the page has no namespace to search, when the server answers null for a range, such as `2026-02-30`, it SHALL say that the text is not a range of journal dates, when a range has no journal files it SHALL say that no journal falls in the range, and when the answer has no files, it SHALL say that no page in that namespace has a file. `:Lsg <Tab>` SHALL list `search`.
 
-When the client attaches, the plugin SHALL map `<localleader>/` in normal mode to `:Lsg search`, with the which-key description `Search this namespace`, under the action name `search` of the option `keys`. With a count, `<localleader>/` SHALL search the namespace that many levels above the current page, so `1\/` on `Fruit/Apple/Fuji` searches `Fruit/Apple` and `2\/` searches `Fruit`; a count past the top level searches the top level. The key's mnemonic: `/` starts a search in Vim, and `/` joins the parts of a namespaced page name. `<localleader>/` SHALL be a key that neither LazyVim nor its extras map; `mise run nvim:lazyvim-check` checks this for every default key.
+When the client attaches, the plugin SHALL map `<localleader>/` in normal mode to `:Lsg search`, with the which-key description `Search this namespace or month`, under the action name `search` of the option `keys`. With a count, `<localleader>/` SHALL search the namespace that many levels above the current page, so `1\/` on `Fruit/Apple/Fuji` searches `Fruit/Apple` and `2\/` searches `Fruit`; a count past the top level searches the top level. The key's mnemonic: `/` starts a search in Vim, and `/` joins the parts of a namespaced page name. `<localleader>/` SHALL be a key that neither LazyVim nor its extras map; `mise run nvim:lazyvim-check` checks this for every default key.
 
 #### Scenario: Search from a page in the namespace
 
@@ -1149,9 +1463,19 @@ When the client attaches, the plugin SHALL map `<localleader>/` in normal mode t
 - **WHEN** the user types `:Lsg search fru<Tab>`, completes `Fruit`, presses Enter and types `crisp`
 - **THEN** the grep picker lists the matches in `pages/Fruit.md`, `pages/Fruit___Apple.md` and `pages/Fruit___Apple___Fuji.md`
 
-#### Scenario: A journal
+#### Scenario: A month of journals named on the command line
 
-- **WHEN** the user types `\/` in a journal
+- **WHEN** the garden holds `journals/2026_11_30.md`, `journals/2026_12_01.md` and `journals/2026_12_28.md`, each holding the word `crisp`, and the user runs `:Lsg search 2026-12` and types `crisp`
+- **THEN** the grep picker, titled `Search journals 2026-12`, lists the matches in `journals/2026_12_01.md` and `journals/2026_12_28.md` and none in `journals/2026_11_30.md`
+
+#### Scenario: A journal's month and year
+
+- **WHEN** the user types `\/` in `journals/2026_12_28.md`, then `1\/`, and each time types `crisp`
+- **THEN** the first picker lists the matches in the journals of December 2026, and the second the matches in every journal of 2026
+
+#### Scenario: A page that is neither a namespace page nor a journal
+
+- **WHEN** the user types `\/` in a buffer whose document has no title
 - **THEN** Neovim says the page has no namespace to search and opens no picker
 
 #### Scenario: Without snacks.nvim
@@ -1310,6 +1634,46 @@ In a window that shows a Logseq graph buffer with a title, the plugin SHALL set 
 - **WHEN** `\yp` is pressed in `pages/lsg___How-To___Run-a-Release.md` in a narrow window
 - **THEN** the unnamed register holds `lsg/How-To/Run-a-Release`
 
+### Requirement: Open the page's file in its app or folder
+
+`:Lsg open` and its key SHALL open the current page's file in the app the operating system uses for it, as Logseq 0.10.15's `mod+d mod+a` does ([`page.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/page.cljs#L862-L867)). `:Lsg open folder` and its key SHALL show the file in its folder in the system's file manager, selected where the system can select it, as `mod+d mod+i` does ([`page.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/page.cljs#L878-L883)). When the page has no file on disk, each SHALL warn `No file found`, as Logseq does, and open nothing. In the Journals view each SHALL act on the journal under the cursor, or on a linked reference on the page that holds it, as Logseq falls back to the page of the block being edited ([`util/page.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/util/page.cljs#L14-L21)).
+
+The action uses the file of the open buffer, so the page cases that decide which pages `lsg` knows reduce to whether that file exists: a page that only a link, a tag or a property names, an alias target and a namespace parent without a file each open as a buffer with no file, and warn. A journal follows the same rule.
+
+#### Scenario: Open a page in its app
+
+- **WHEN** `\o` is pressed in `pages/Neovim.md`
+- **THEN** Neovim asks the system to open `pages/Neovim.md` with `vim.ui.open`
+
+#### Scenario: Show a page in its folder on macOS
+
+- **WHEN** `\O` is pressed in `pages/Neovim.md` on macOS
+- **THEN** Finder shows the `pages` folder with `Neovim.md` selected
+
+#### Scenario: A page with no file yet
+
+- **WHEN** `\o` is pressed in a buffer that `:Lsg page New Idea` opened and that has not been saved
+- **THEN** Neovim warns `No file found` and opens nothing
+
+#### Scenario: A linked reference in the Journals view
+
+- **WHEN** `\o` is pressed on a linked reference from `pages/Recipes.md` under a journal in the Journals view
+- **THEN** Neovim opens `pages/Recipes.md` in its app
+
+#### Scenario: The journal under the cursor in the Journals view
+
+- **WHEN** `\o` is pressed on a line of the 2026-12-28 journal in the Journals view
+- **THEN** Neovim opens `journals/2026_12_28.md` in its app
+
+### Requirement: Copy the page's file path
+
+`:Lsg path` and its key SHALL copy the full path of the current page's file to the unnamed register, and to the `+` register when Neovim has a clipboard, as Logseq 0.10.15's copy-current-file command does ([`page.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/page.cljs#L869-L876)). When the page has no file on disk, it SHALL warn `No file found` and copy nothing. In the Journals view it SHALL copy the path of the journal under the cursor, or on a linked reference the path of the page that holds it.
+
+#### Scenario: Copy a page's path
+
+- **WHEN** `\yf` is pressed in `pages/lsg___How-To___Run-a-Release.md` of a graph at `~/garden`
+- **THEN** the unnamed register holds the full path `~/garden/pages/lsg___How-To___Run-a-Release.md`, with `~` expanded
+
 ### Requirement: Neovim switches a task between to do and started
 
 `\T`, the task key with Shift, and `:Lsg switch` SHALL run `lsg.switchTask` on the block under the cursor, or on the lines of a visual selection, so one key does what a click on Logseq's marker switch does. The page `lsg/How-To/Edit-a-Logseq-Graph-in-Neovim` SHALL give `:Lsg switch` and its key, and say which markers it swaps and when the server changes nothing. `mise run lsp:nvim-check` SHALL run `:Lsg switch` on `- LATER Ideas` in the fixture garden and fail unless the line reads `- NOW Ideas`, and a second run writes `- LATER Ideas` again.
@@ -1323,3 +1687,485 @@ In a window that shows a Logseq graph buffer with a title, the plugin SHALL set 
 
 - **WHEN** the user selects three `DOING` blocks with `V2j` and types `\T`
 - **THEN** each of the three blocks reads `TODO`
+
+### Requirement: Move a block to another page
+
+`:Lsg move {page}`, at the cursor or with a line range, SHALL run `lsg.moveBlocks` with the page, so the block under the cursor, or each block of the range, goes with its children to the end of that page, as `Move blocks to another page` of `language-server` says. Both pages SHALL change in Neovim without being saved, as a rename with `<Space>cr` changes them, so `:wall` saves them and `u` in each page undoes its half of the move. After the move Neovim SHALL show the answer's title. A refusal SHALL show the server's warning and change nothing.
+
+`<localleader>m`, m for move, SHALL type `:Lsg move ` on the command line in normal mode, and `:'<,'>Lsg move ` in visual mode, so the person types or completes the page name and presses Enter.
+
+#### Scenario: Move a block with the key
+
+- **WHEN** the cursor is on `- Peel four` in the fixture's `pages/Recipes.md`, the user types `\m`, then `Fruit` and Enter
+- **THEN** the buffer of `pages/Recipes.md` no longer holds `- Peel four`, the buffer of `pages/Fruit.md` ends with it, and `:wall` writes both files
+
+#### Scenario: Move a selection to a new page
+
+- **WHEN** the user selects `- Pear tart` and `- Ideas` with `V`, types `\m`, then `Kitchen/Later` and Enter
+- **THEN** a buffer for `pages/Kitchen___Later.md` holds both blocks with their children, and `pages/Recipes.md` keeps only `- Apple cake` and its children
+
+#### Scenario: Complete the page name
+
+- **WHEN** the user types `:Lsg move Fr` and presses Tab
+- **THEN** the completion offers `Fruit`
+
+### Requirement: Show page names in pickers and the quickfix list
+
+When `picker_names` is on, its default, each row of a snacks.nvim picker whose file is a page or journal of a garden that a running `logseq_gardener` client serves SHALL show the page's title from `lsg.pageTitles` in place of the file's path, and keep the icon, line, column and text that snacks.nvim draws around it. A title wider than the row's room SHALL lose namespace parts from the front, shown as `…/`, and keep the page's own name whole. The preview of such a row SHALL be titled with the file's path relative to the working folder. Every other row SHALL look as snacks.nvim and the user's config make it.
+
+The text that snacks.nvim matches what the user types against SHALL hold the title of such a row after the text the source gave the item, so typing the title the row shows, or part of it, keeps the row, and typing the file's path keeps it as before. With `picker_names` off, or for a row that shows a path, the matched text SHALL be the source's own.
+
+When the user's config leaves `'quickfixtextfunc'` empty, the plugin SHALL set it, so each quickfix or location list entry in such a garden shows `title|line col N| text`, and every other entry keeps Neovim's own format.
+
+`require("lsg").setup({ picker_names = false })`, and the `Snacks.toggle` with id `lsg_picker_names` on `<leader>uR` in a garden buffer, SHALL turn the names off, and the rows show paths. Without snacks.nvim, `<leader>uR` SHALL flip the setting and say so.
+
+The title is the one Logseq 0.10.15 shows for the page in its Linked References ([`reference.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/reference.cljs#L190-L245)). The row shows the title, so the title is what a reader types: a row matches by the title it shows, and in another letter case as snacks.nvim's smart case decides. For the page cases of `.claude/rules/logseq-parity.md`: a page with a file shows its title; an alias, a page that only links, tags or property values name, and a namespace parent with no file have no file, so no row points to them; a journal with a file shows its title in the graph's format, and one without a file has no row; a page written in another letter case shows its file's title; a page with `public:: false` is still a page in the app and shows its title; a file in a folder that `:hidden` in `logseq/config.edn` names is no page in Logseq, so its row keeps its path; the pages Logseq creates in every graph and for property keys have no file unless the graph writes one.
+
+#### Scenario: References list pages by name
+
+- **WHEN** LazyVim opens `pages/Recipes.md` of the fixture garden, with `pages/lemon-notes.md` titled `Fruit/Citrus/Lemon/Notes on Lemons and Limes From the Market` linking `[[Fruit/Apple]]`, and the user presses `gr` on `[[Fruit/Apple]]`
+- **THEN** the rows start with `Recipes:`, `Fruit:`, `Jan 2nd, 2026:` and `Fruit/Citrus/Lemon/Notes on Lemons and Limes From the Market:`, and no row shows `.md`
+
+#### Scenario: A narrow row keeps the page's own name
+
+- **WHEN** the row for `pages/lemon-notes.md` has less room than its title
+- **THEN** it starts with `…/Notes on Lemons and Limes From the Market`
+
+#### Scenario: The preview shows the path
+
+- **WHEN** the first row is selected
+- **THEN** the preview's title is the row's file path, such as `journals/2026_01_02.md`
+
+#### Scenario: Type a title that differs from the file name
+
+- **WHEN** `gr` on `[[Fruit/Apple]]` lists `pages/lemon-notes.md`, titled `Fruit/Citrus/Lemon/Notes on Lemons and Limes From the Market`, and the user types `'Fruit/Citrus`
+- **THEN** that row is the only one left
+
+#### Scenario: Type a journal's title
+
+- **WHEN** the same picker lists `journals/2026_01_02.md` and the user types `'Jan 2nd`
+- **THEN** the journal's row, `Jan 2nd, 2026`, is the only one left
+
+#### Scenario: Type the path
+
+- **WHEN** the user types `'lemon-notes`
+- **THEN** the row for `pages/lemon-notes.md` is the only one left
+
+#### Scenario: A file outside the garden keeps its path
+
+- **WHEN** a picker lists a Markdown file in the folder above the garden
+- **THEN** its row shows the file's path
+
+#### Scenario: The quickfix list shows page names
+
+- **WHEN** the quickfix list holds an entry at line 1, column 3 of `pages/Fruit___Apple.md`, one at line 4 of `journals/2026_01_02.md` and one in a file outside the garden
+- **THEN** the quickfix window shows `Fruit/Apple|1 col 3| An apple`, `Jan 2nd, 2026|4| TODO buy more` and the third entry's path
+
+#### Scenario: With the names off, a title matches no row
+
+- **WHEN** the user turns the names off with `<leader>uR`, presses `gr` on `[[Fruit/Apple]]` and types `'Jan 2nd`
+- **THEN** no row is left
+
+#### Scenario: Turn the names off
+
+- **WHEN** the user presses `<leader>uR` in a garden buffer and then `gr`
+- **THEN** the rows show file paths, and a second `<leader>uR` shows names again
+
+### Requirement: List the tasks scheduled or due in the coming days
+
+`:Lsg scheduled` SHALL run `lsg.scheduledDeadlines` and put its items in the quickfix list, titled `Scheduled and deadline`, each at its block's first line with the item's text, and open the quickfix window. With no item, it SHALL say `Nothing scheduled or due in the coming days` and leave the quickfix list as it was. The default key `<localleader>js`, with the which-key description `Scheduled and deadline`, SHALL run the subcommand in normal mode, and `keys.scheduled = false` SHALL leave it unset. A server without the command SHALL get the plugin's message that `lsg` is too old.
+
+#### Scenario: List the week's tasks
+
+- **WHEN** a person presses `\js` in a garden with a task scheduled tomorrow
+- **THEN** the quickfix window opens with the task, and `<CR>` on it opens the task's page at the task
+
+#### Scenario: Nothing to list
+
+- **WHEN** a person runs `:Lsg scheduled` in a garden with no open task dated in the coming days
+- **THEN** the plugin says `Nothing scheduled or due in the coming days`
+
+### Requirement: List the NOW and NEXT tasks
+
+`:Lsg now` SHALL run `lsg.nowAndNext` and put its items in the quickfix list, titled `Today's queries`, each at its place with the item's text, and an item without a place as a line of text only, then open the quickfix window. With no item, it SHALL say `Today's queries found nothing` and leave the quickfix list as it was. The default key `<localleader>jn`, with the which-key description `Today's queries (NOW, NEXT)`, SHALL run the subcommand in normal mode, and `keys.now_next = false` SHALL leave it unset. With a server that lacks the command, the plugin SHALL say that `lsg` is too old.
+
+#### Scenario: List the tasks
+
+- **WHEN** a person presses `\jn` in a garden whose config holds Logseq's template queries and whose journal of today holds `- NOW Draft`
+- **THEN** the quickfix window opens with `🔨 NOW: NOW Draft`, and `<CR>` on it opens today's journal at the task
+
+#### Scenario: Nothing to list
+
+- **WHEN** a person runs `:Lsg now` in a garden whose default queries match nothing
+- **THEN** the plugin says `Today's queries found nothing`
+
+### Requirement: List a block's references from its code lens
+
+The plugin SHALL answer the lens command `lsg.blockReferences` by running the command on the server and putting the locations in the quickfix list titled `References`, then opening the list, as a click on Logseq's count lists the references below the block. LazyVim's `<leader>cc` runs the lens on the cursor's line. `lsg_codelens` and the `codelens` option SHALL switch these counts as they switch the page counts on namespace pages. `mise run lsp:nvim-check` SHALL check that running the lens on a referenced block of the fixture garden fills the quickfix list.
+
+#### Scenario: Run the lens on a referenced block
+
+- **WHEN** the cursor is on the bullet line of a block of the fixture garden that one block references and `vim.lsp.codelens.run()` runs
+- **THEN** the quickfix list is titled `References` and holds the location of that reference
+
+### Requirement: Start LazyVim in a Logseq garden on a garden start screen
+
+When Neovim starts with no file and its working folder is at or below a folder that holds `logseq/config.edn`, the plugin SHALL add a section to snacks.nvim's dashboard, after the header and before the dashboard's own keys. The section's title SHALL name the garden's folder. It SHALL hold these items:
+
+- `t`, Today's journal, which opens today's journal as `:Lsg journal` does;
+- `a`, All pages, which starts `:Lsg page ` on the command line, where completion lists the garden's page names, named after Logseq's All pages;
+- `F`, Review flashcards, which runs `:Lsg cards`;
+- `b`, The LazyVim Logseq book, which runs `:Lsg tutorial`;
+- up to five of the garden's files under `pages/` and `journals/` from Neovim's recent files, newest first, each named by its page name or its journal's file name, with snacks.nvim's automatic number keys.
+
+The plugin's `lazy.lua` SHALL add the section through an optional spec for snacks.nvim, so a lazy.nvim install needs no extra lines. A dashboard key SHALL start `lsg lsp` for the garden when no client runs for it, without attaching it to the dashboard, and the first page of the garden that opens SHALL reuse that client. Outside a garden the dashboard SHALL be the one LazyVim draws.
+
+`start_screen` in `require("lsg").setup()` SHALL choose the start screen: `"dashboard"`, the default, adds the section; `"journal"` opens today's journal once the garden's server is ready, and until then the section shows only that the journal is opening, as Logseq 0.10.15 opens a graph on its Journals view with today's journal first; `false` leaves the dashboard as LazyVim draws it.
+
+This requirement opens pages and decides nothing about which pages `lsg` knows, so the Logseq parity cases do not apply.
+
+#### Scenario: The dashboard in a garden
+
+- **WHEN** LazyVim starts with no file in a garden's folder
+- **THEN** no key of the section is a key of LazyVim's dashboard or one of Vim's motions `h`, `j`, `k` and `l`, and the dashboard shows the garden's name and the items Today's journal on `t`, All pages on `a`, Review flashcards on `F` and The LazyVim Logseq book on `b`, above LazyVim's own keys
+
+#### Scenario: Today's journal from the dashboard
+
+- **WHEN** the reader presses `t` on the dashboard in a garden
+- **THEN** a `logseq_gardener` client starts with the garden as its root and today's journal opens with that client attached
+
+#### Scenario: All pages from the dashboard
+
+- **WHEN** the reader presses `a` on the dashboard in a garden with no `lsg lsp` running, types `Recipes` and presses Enter
+- **THEN** a `logseq_gardener` client starts with the garden as its root and `pages/Recipes.md` opens
+
+#### Scenario: Recent pages of the garden
+
+- **WHEN** Neovim's recent files hold a page and a journal of the garden, a file outside it and a file in the garden's `logseq/` folder, and LazyVim starts in the garden's folder
+- **THEN** the section lists the page and the journal, and `1` opens the newer of them
+
+#### Scenario: The dashboard outside a garden
+
+- **WHEN** LazyVim starts with no file in a folder outside any garden
+- **THEN** the dashboard shows LazyVim's header and keys, and no garden section
+
+#### Scenario: Open today's journal at start
+
+- **WHEN** `start_screen = "journal"` and LazyVim starts with no file in a garden's folder
+- **THEN** today's journal opens as soon as the garden's server is ready, and the dashboard's section shows only Opening today's journal… until then
+
+#### Scenario: Turn the section off
+
+- **WHEN** `start_screen = false` and LazyVim starts with no file in a garden's folder
+- **THEN** the dashboard shows no garden section
+
+### Requirement: Edit journals in the Journals view
+
+The Journals view that `<localleader>ja` and `:Lsg journals` open SHALL be a buffer the person edits, as Logseq 0.10.15 edits each journal's blocks in its Journals view ([`journal.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/journal.cljs#L26-L93)). Each journal's lines, between its `# ` title and its linked references, SHALL be that journal's text. `:w` SHALL save each journal whose lines changed to the journal's file, through the file's buffer, and SHALL create the file of a journal that had none. A journal whose lines did not change SHALL keep its file untouched, and a journal with no file whose only line is still `-` SHALL get no file.
+
+The titles, the linked references and the empty lines between journals SHALL stay as the view drew them. When an edit changed one of them, `:w` SHALL write no file and SHALL name the first changed line. When a journal's file or open buffer changed after the view drew it, `:w` SHALL write no file and SHALL name the journal. After a save, the view SHALL draw again from the files. While the view holds changes that are not saved, coming back to it SHALL keep them, and more journals SHALL load only after a save.
+
+`lsg lsp` SHALL attach to the view, so completion, `K`, `gd` and `gr` work in it as in a page, and the view's text SHALL add no page, link or reference to the graph. `<CR>` SHALL open the journal or the referencing page at the line under the cursor. The view SHALL leave `gd` to LazyVim, so `gd` follows the link under the cursor.
+
+This requirement keeps the journals the view shows, which the existing journal requirements decide, so the page cases of the Logseq parity rule do not apply.
+
+#### Scenario: Write a block under today's journal
+
+- **WHEN** the person adds a line under today's title in the view and runs `:w`
+- **THEN** today's journal file holds the new line, the other journals' files are unchanged, and the view is no longer modified
+
+#### Scenario: A journal with no file gets one
+
+- **WHEN** the view shows a journal with no file as `-`, and the person types `- Met Ana` in its place and runs `:w`
+- **THEN** the journal's file is created in the journals folder with `- Met Ana`
+
+#### Scenario: An edit to a linked reference is refused
+
+- **WHEN** the person changes a line under `## 1 Linked Reference` and runs `:w`
+- **THEN** no file is written, the message names that line, and the view stays modified
+
+#### Scenario: A journal changed elsewhere is refused
+
+- **WHEN** the person edits a journal in the view, then changes the same journal in its own buffer, comes back and runs `:w` in the view
+- **THEN** no file is written and the message names the journal
+
+#### Scenario: Completion in the view
+
+- **WHEN** the person types `[[` in a journal's lines in the view
+- **THEN** `lsg lsp` offers page names, and no page of the graph gains a reference from the view's text
+
+#### Scenario: Follow a link in the view
+
+- **WHEN** the person presses `K` and then `gd` on `[[Fruit/Pear]]` in a journal's lines in the view
+- **THEN** `K` shows the page's hover, as in a page, and `gd` opens `pages/Fruit___Pear.md`, and `<CR>` on the same line still opens the journal at that line
+
+### Requirement: List the pages linked to and from the page
+
+`:Lsg graph` and its key, `\g` by default, SHALL offer, with `vim.ui.select` and the page's title as the prompt, the pages that `lsg.pageGraph` answers for the current page, each marked `→` when the page links to it or tags it, `←` when it links to the page, `↔` both ways, followed by `(tag)` for one of the page's tags and `(no file)` for a page that has no file yet. `:Lsg graph journals` and its key, `\G` by default, SHALL do the same with the journals that link to the page, as Logseq's Show Journals switch adds them. Picking a page with a file SHALL open it, and picking a page without a file SHALL open it as `:Lsg page` does. A page with no linked pages SHALL say `No pages link to or from this page`.
+
+#### Scenario: Follow a page the page links to
+
+- **WHEN** `\g` is pressed in `pages/Apple.md`, which links to `Fruit`, and `→ Fruit` is picked
+- **THEN** `pages/Fruit.md` opens
+
+#### Scenario: Add the journals
+
+- **WHEN** `journals/2026_12_01.md` links to `Apple` and `\G` is pressed in `pages/Apple.md`
+- **THEN** the picker offers `← Dec 1st, 2026`, which `\g` leaves out
+
+#### Scenario: Nothing linked
+
+- **WHEN** `\g` is pressed in a page that links to nothing and that nothing links to
+- **THEN** the command says `No pages link to or from this page`
+
+### Requirement: List the favorites and add or remove this page
+
+`:Lsg favorites` and its key, `\F` by default, SHALL offer, with `vim.ui.select` and the prompt `Favorites`, a first row that reads `☆ Add <page> to favorites`, or `★ Remove <page> from favorites` when the page is a favorite, followed by the favorites that `lsg.favorites` answers, each by its name, with `(no file)` for a page that has no file yet. Picking the first row SHALL do what `:Lsg favorites toggle` does. Picking a page with a file SHALL open it, and picking a page without a file SHALL open it as `:Lsg page` does. With no favorites and no page, the command SHALL say so. `:Lsg favorites toggle`, and the `favorite_toggle` key, which has no key by default, SHALL run `lsg.toggleFavorite` for the page, save `logseq/config.edn` once the edit lands in its buffer, as Logseq saves the file, and say `Added <page> to favorites` or `Removed <page> from favorites`. While the buffer of `logseq/config.edn` has unsaved changes, the toggle SHALL refuse and ask for a save first, so the server's edit lands on the text it read.
+
+#### Scenario: Add the page from the picker
+
+- **WHEN** `logseq/config.edn` has no favorites and `\F` is pressed in `pages/Recipes.md` and the first row is picked
+- **THEN** the picker offered only `☆ Add Recipes to favorites`, and `logseq/config.edn` is saved with `:favorites ["Recipes"]`
+
+#### Scenario: Open a favorite
+
+- **WHEN** `Recipes` is a favorite and `\F` is pressed in `pages/Fruit___Apple.md` and `Recipes` is picked
+- **THEN** the picker offered `☆ Add Fruit/Apple to favorites` and `Recipes`, and `pages/Recipes.md` opens
+
+#### Scenario: Take the page out without the picker
+
+- **WHEN** `Recipes` is a favorite and `:Lsg favorites toggle` runs in `pages/Recipes.md`
+- **THEN** `logseq/config.edn` is saved with `:favorites []`
+
+### Requirement: Show a linked image in the page
+
+In a Logseq graph buffer, the plugin SHALL ask snacks.nvim's image module to draw each image that a Markdown image link `![label](path)` names, under the link, as Logseq 0.10.15 shows the image in place of a link that starts with `!` ([`block.cljs` show-link?](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/block.cljs#L989-L1011), [`image-link`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/block.cljs#L432-L458)). It SHALL do so with no setup beyond the plugin's own, while the `images` option is true, which is the default. It SHALL draw nothing when `images` is false, when snacks.nvim is not installed, or when the reader's snacks.nvim config sets `image.enabled = false`; the link then stays text, and `gx` still opens the image.
+
+A link to a file in the graph's `assets/` folder, written `../assets/name`, `./assets/name`, `/assets/name` or `assets/name`, SHALL find `name` in the `assets/` folder at the graph's root, as Logseq 0.10.15 joins such a link to the graph's folder ([`make-asset-url`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L1456-L1476), [`local-asset?`](https://github.com/logseq/logseq/blob/0.10.15/deps/graph-parser/src/logseq/graph_parser/config.cljs#L18-L21)). This holds in a page, in a journal and in the Journals view. Any other link, such as an `https://` URL, SHALL be left to snacks.nvim to find.
+
+The image depends on the file the link names, not on which page holds the link, so the page cases that decide which pages `lsg` knows reduce to which buffer holds the link: a page with a file, a journal with a file and a new page buffer with no file each sit in the graph, and their links find `assets/` at the graph's root. A page that only a link, tag or property names, an alias, a namespace parent with no file, a journal with no file, a hidden page and the pages Logseq creates in every graph have no text of their own until a buffer opens them, and that buffer follows the same rule. The letter case of a page name plays no part.
+
+#### Scenario: An image in a page
+
+- **WHEN** `pages/Recipes.md` holds `- ![cake](../assets/cake.png)` and `assets/cake.png` exists, in a terminal that draws images
+- **THEN** snacks.nvim draws `assets/cake.png` under the link in the page's window
+
+#### Scenario: An image in the Journals view
+
+- **WHEN** the 2026-12-28 journal holds `- ![cake](../assets/cake.png)` and `\ja` opens the Journals view
+- **THEN** snacks.nvim draws the graph's `assets/cake.png` under the link in the view
+
+#### Scenario: A link written without `../`
+
+- **WHEN** a page holds `- ![cake](assets/cake.png)`
+- **THEN** snacks.nvim draws the graph's `assets/cake.png`, as Logseq does
+
+#### Scenario: Images turned off
+
+- **WHEN** the reader calls `require("lsg").setup({ images = false })` and opens `pages/Recipes.md`
+- **THEN** the plugin asks snacks.nvim to draw nothing, and the link shows as text
+
+#### Scenario: Without snacks.nvim
+
+- **WHEN** snacks.nvim is not installed and `pages/Recipes.md` holds an image link
+- **THEN** the page opens with no error and the link shows as text
+
+### Requirement: Report whether the terminal draws images
+
+`:checkhealth lsg` SHALL say whether snacks.nvim is installed and whether the terminal draws images, as snacks.nvim detects it. When the terminal can't, it SHALL say that image links stay text and that `gx` opens the image, and point to `:checkhealth snacks` for the terminals snacks.nvim supports.
+
+#### Scenario: A terminal that can't draw images
+
+- **WHEN** `:checkhealth lsg` runs in a terminal that snacks.nvim finds no image support in
+- **THEN** the report warns that image links show as text and suggests `gx` and `:checkhealth snacks`
+
+### Requirement: Show a block reference as its block's text
+
+In a buffer the `logseq_gardener` client is attached to, the plugin SHALL hide each block reference `((uuid))` that has the server's inlay hint right after it, together with one space or tab before the reference, using `conceal` extmarks, so the line shows the block's first line where the reference is written. When no space or tab comes before the reference, the plugin SHALL hide the reference alone and draw the hint with no padding before it. The plugin SHALL hide nothing inside `{{embed …}}`, and nothing for a reference that has no hint, such as a reference to a block no file holds. While inlay hints are off for the buffer, the plugin SHALL hide no reference. The buffer's text SHALL be unchanged, and Neovim SHALL show the reference as written on the cursor's line.
+
+Logseq 0.10.15 draws a block reference as the referenced block's content ([`block.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/block.cljs#L877-L885)), shows the raw text of a block while you edit it, and shows the id of a reference to a block it can't find with a warning ([`block.cljs`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/block.cljs#L942-L945)). A block reference makes no page and the requirement decides no page that lsg knows, offers, shows or publishes, so the page cases of the Logseq parity rule do not apply.
+
+#### Scenario: A reference off the cursor's line
+
+- **WHEN** LazyVim at 60 columns shows the line `- Kept ((66f1a2b0-0000-4000-8000-000000000002)) and some more words to wrap here.` of the fixture garden, with the cursor on another line
+- **THEN** the screen shows `- Kept Store apart from` and no part of the uuid on that line
+
+#### Scenario: A reference on the cursor's line
+
+- **WHEN** the cursor moves onto that line
+- **THEN** the screen shows `((66f1a2b0-0000-4000-8000-000000000002)) Store apart from`
+
+#### Scenario: Inlay hints off
+
+- **WHEN** inlay hints are turned off for the buffer with `vim.lsp.inlay_hint.enable(false, { bufnr = 0 })` and the cursor is on another line
+- **THEN** the screen shows `((66f1a2b0-0000-4000-8000-000000000002))` on that line
+
+#### Scenario: A broken reference
+
+- **WHEN** a line holds `((66f1a2b0-0000-4000-8000-00000000dead))`, an id no block has, and the cursor is on another line
+- **THEN** the screen shows the id on that line
+
+#### Scenario: Where the hidden and the hint go
+
+- **WHEN** `require("lsg.hints").place` gets a hint at the end of `see ((66f1a2b0-0000-4000-8000-000000000002))` and a hint at the end of `x,((66f1a2b0-0000-4000-8000-000000000002))`
+- **THEN** it returns the first hint with padding before it and a range to hide that starts at the space after `see`, and the second hint with no padding before it and a range to hide that starts at `((`
+
+### Requirement: Search the text of every block in a picker
+
+`:Lsg blocks [words]` SHALL open a snacks.nvim picker titled `Search blocks` that runs `lsg.searchBlocks` with the typed text and the current buffer's document each time the text changes, starting with `words` typed when they are given. Each row SHALL show the block's text on one line, with each typed word highlighted, then its page and the first line of each block above it in parentheses, joined by ` › `, each parent cut to 32 characters. The picker SHALL preview the block's file, and Enter SHALL open the page at the block's first line with its folds open. When snacks.nvim is not installed, the command SHALL ask for the words with `vim.ui.input` when none are given and offer the blocks with `vim.ui.select`, and choosing one SHALL open it the same way. When the server lacks `lsg.searchBlocks`, the command SHALL say to update `lsg`. `:Lsg <Tab>` SHALL list `blocks`.
+
+When the client attaches, the plugin SHALL map `<localleader>k` in normal mode to `:Lsg blocks`, with the which-key description `Search all blocks`, under the action name `blocks` of the option `keys`. The key's mnemonic: Logseq opens its search box with `mod+k`. `<localleader>k` SHALL be a key that neither LazyVim nor its extras map.
+
+#### Scenario: Find a child block from another page
+
+- **WHEN** LazyVim opens `pages/Fruit.md` of the fixture garden, the user types `\k` and then `cellar four`
+- **THEN** the picker shows `Peel four [[Malus]] from the cellar.  (Recipes › Apple cake #[[multi word]] #swe…)` with `four` and `cellar` highlighted, and Enter opens `pages/Recipes.md` with the cursor on that block
+
+#### Scenario: Without snacks.nvim
+
+- **WHEN** Neovim without snacks.nvim runs `:Lsg blocks serves 8` on the fixture garden
+- **THEN** `vim.ui.select` offers `Apple cake #[[multi word]] #sweet type:: recipe serves:: 8  (Recipes)`
+
+### Requirement: Show a linked image at its saved size
+
+In a Logseq graph buffer, when snacks.nvim draws an image whose link is followed by a map with `:width`, such as `![photo](../assets/photo.png){:height 331, :width 397}`, the plugin SHALL ask snacks.nvim to draw the image that many pixels wide, as Logseq 0.10.15 sets the image's width from the saved `:width` ([`resizable-image`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/block.cljs#L265-L300)). It SHALL turn the width into terminal columns the way snacks.nvim turns an image's own width into columns, so an image saved at half its own width shows at half the width snacks.nvim gives the image without a saved size. The image SHALL keep its proportions, and SHALL fit in the window. The saved width SHALL take the place of snacks.nvim's `doc.max_width` for that image. An image without a saved width SHALL show as snacks.nvim draws it now, and an image whose saved size is taken away SHALL go back to that size.
+
+The saved size belongs to the link, not to a page, so the page cases that decide which pages `lsg` knows reduce to which buffer holds the link, as for [Show a linked image in the page](#requirement-show-a-linked-image-in-the-page). The Journals view follows the same rule.
+
+#### Scenario: An image with a saved width
+
+- **WHEN** `pages/Recipes.md` holds `- ![cake](../assets/cake.png){:height 200, :width 400}`, in a terminal that draws images
+- **THEN** snacks.nvim draws `assets/cake.png` 400 pixels wide, in columns as snacks.nvim counts them
+
+#### Scenario: A saved width wider than the window
+
+- **WHEN** the saved width needs more columns than the window has
+- **THEN** the image fits in the window's width
+
+#### Scenario: A link with no saved size
+
+- **WHEN** the link is `- ![cake](../assets/cake.png)`
+- **THEN** snacks.nvim draws the image as its own settings allow
+
+### Requirement: Resize the image under the cursor
+
+In a Logseq graph buffer, `\+` SHALL make the image under the cursor a quarter wider, `\-` SHALL divide its width by the same 1.25, so `\-` after `\+` gives back the size, and `\=` SHALL take its saved size away. A count SHALL repeat `\+` and `\-`. The keys stand for Vim's `CTRL-W +`, `CTRL-W -` and `CTRL-W =`, which resize windows. `:Lsg resize +`, `:Lsg resize -` and `:Lsg resize =` SHALL do the same, and `:Lsg resize 400` SHALL make the image 400 pixels wide. Each SHALL keep the image's proportions and write the size through `lsg.resizeImage`, so the line holds `{:height H, :width W}` as Logseq writes it after a drag. Logseq has no key for this; a drag on the image's edge is its only way.
+
+The image under the cursor SHALL be the image link the cursor is on, or else the first image link on the cursor's line. The size to grow or shrink from SHALL be the saved size when the link has one, and otherwise the size snacks.nvim draws the image at, in the same pixels. When the link has no saved size and snacks.nvim hasn't drawn the image, such as in a terminal that can't draw images, the plugin SHALL write nothing and say why. A line with no image link SHALL get a message that says so.
+
+`\+` SHALL not grow an image past the width snacks.nvim can draw it at, its own size, and SHALL say so when the image is already that wide. The keys work in a buffer of a page or journal file. The Journals view's buffer has no file of its own, so there the plugin SHALL say to open the journal to resize the image.
+
+#### Scenario: Grow an image with no saved size
+
+- **WHEN** snacks.nvim draws `![cake](../assets/cake.png)` 40 columns wide in a terminal whose columns are 10 pixels wide at a scale of 1, and the cursor is on the link
+- **AND** the reader presses `\+`
+- **THEN** the line becomes `![cake](../assets/cake.png){:height H, :width 500}`, with `H` the drawn height in the same pixels times 1.25
+
+#### Scenario: Shrink an image with a saved size
+
+- **WHEN** the line is `![cake](../assets/cake.png){:height 400, :width 500}` and the reader presses `\-`
+- **THEN** the line becomes `![cake](../assets/cake.png){:height 320, :width 400}`
+
+#### Scenario: Set a width
+
+- **WHEN** the line is `![cake](../assets/cake.png){:height 400, :width 500}` and the reader runs `:Lsg resize 250`
+- **THEN** the line becomes `![cake](../assets/cake.png){:height 200, :width 250}`
+
+#### Scenario: Back to the image's own size
+
+- **WHEN** the line is `![cake](../assets/cake.png){:height 400, :width 500}` and the reader presses `\=`
+- **THEN** the line becomes `![cake](../assets/cake.png)`
+
+#### Scenario: An image that isn't drawn
+
+- **WHEN** the terminal can't draw images, the line is `![cake](../assets/cake.png)` and the reader presses `\+`
+- **THEN** the line stays the same and a message says the image's size is unknown until snacks.nvim draws it
+
+### Requirement: Show the server's messages
+
+The plugin SHALL show each `window/showMessage` notification from `lsg lsp` with `vim.notify`, at the level of its type: an error as `ERROR`, a warning as `WARN`, information as `INFO` and a log message as `DEBUG`, titled `lsg`. It SHALL do so through the client's own handler, so a message reaches the person when another plugin replaces Neovim's global handler. noice.nvim, which LazyVim turns on, sets that handler to a function it never defines, and Neovim then drops every message, such as the values `gr` shows for a Datalog query that counts.
+
+#### Scenario: Values from gr
+
+- **WHEN** a person presses `gr` on a `#+BEGIN_QUERY` block whose query is `[:find (count ?b) :where [?b :block/marker "TODO"]]` in LazyVim, and the garden holds three TODO blocks
+- **THEN** a notification titled `lsg` shows `The query found:` and `3`
+
+#### Scenario: Another plugin replaced the global handler
+
+- **WHEN** `vim.lsp.handlers["window/showMessage"]` is `nil` and the server sends an information message
+- **THEN** `vim.notify` gets the message at the `INFO` level
+
+### Requirement: Run one lsg lsp for each garden
+
+A Neovim SHALL run at most one `logseq_gardener` client for each garden. The plugin SHALL give each client the garden's folder as its root with symbolic links resolved, both when `vim.lsp.enable` starts the client for a page and when the garden start screen starts it, so two paths to one garden name one root and Neovim reuses the running client. A client that `:lsp restart` replaces SHALL leave no `lsg lsp` process running. `:checkhealth lsg` SHALL warn when two `logseq_gardener` clients serve one garden, naming the garden and the clients' ids, and its advice SHALL give a command that stops the newer client by its id.
+
+A worktree and the checkout it came from are two gardens, each with its own files, so each SHALL have its own client.
+
+#### Scenario: Two paths to one garden
+
+- **WHEN** Neovim opens `pages/Recipes.md` in a garden, then opens `pages/Fruit.md` through a symbolic link to the same garden folder
+- **THEN** one `logseq_gardener` client runs, and both buffers are attached to it
+
+#### Scenario: The garden start screen names the garden through a link
+
+- **WHEN** a page of a garden is open and the garden start screen asks for the client of that garden through a symbolic link to its folder
+- **THEN** the start screen gets the running client, and no second client starts
+
+#### Scenario: Restart the client
+
+- **WHEN** a page of a garden is open and `:lsp restart` runs
+- **THEN** one `logseq_gardener` client runs for the garden, and one `lsg lsp` process runs under Neovim
+
+#### Scenario: Change the garden's settings
+
+- **WHEN** a page of a garden is open and `logseq/config.edn` changes on disk
+- **THEN** the running client reads the new settings, and no second client starts
+
+#### Scenario: A worktree and its checkout
+
+- **WHEN** Neovim opens a page of a garden and a page of a copy of that garden in another folder, as a Git worktree is
+- **THEN** two `logseq_gardener` clients run, one for each folder
+
+#### Scenario: Two clients serve one garden
+
+- **WHEN** two `logseq_gardener` clients run with roots that resolve to one folder, and `:checkhealth lsg` runs
+- **THEN** the report warns that the garden has two `lsg lsp` clients, naming the folder and both clients' ids
+- **AND** its advice gives a command that stops the newer client by its id, leaving the older one running
+
+### Requirement: Every keymap description starts with Logseq
+
+Every keymap the plugin sets SHALL have a description that starts with `Logseq` and a space, as LazyVim starts the descriptions of a plugin's keymaps with the plugin's name. This SHALL hold for the keys in a Logseq graph buffer, the fold keys, the outline keys, the display switches, and the keys of the Journals view, the query results buffer and the flashcard review window. Where this spec gives a key's description, such as `Today's journal` for `<localleader>jj`, the key's description SHALL be that text after `Logseq `, so `<localleader>jj` is described as `Logseq Today's journal`. A description SHALL name Logseq only once, so `]r` is `Logseq Next link` and `<leader>uH` is `Logseq Toggle Highlights`. Typing `logseq` in LazyVim's keymap picker, `<leader>sk`, SHALL then list every keymap the plugin sets. In a LazyVim whose plugins sit under Neovim's data folder, as lazy.nvim installs them, it SHALL list no keymap from LazyVim or its plugins.
+
+#### Scenario: A key in a Logseq graph buffer
+
+- **WHEN** the `logseq_gardener` client attaches to a buffer with the default options
+- **THEN** `<localleader>jj` is described as `Logseq Today's journal`, `]r` as `Logseq Next link`, and `zc` as `Logseq Close fold (writes collapsed::)`
+
+#### Scenario: Every buffer-local keymap the plugin sets
+
+- **WHEN** the `logseq_gardener` client attaches to a buffer with the default options
+- **THEN** every buffer-local keymap in that buffer, in Normal, Insert, Visual, Select and Operator-pending mode, has a description that starts with `Logseq `, except the keymaps Neovim's own runtime sets, such as the Markdown ftplugin's `[[` and the `K` Neovim maps for hover
+
+#### Scenario: A display switch
+
+- **WHEN** snacks.nvim is installed and the client attaches to a buffer
+- **THEN** `<leader>uW` is described as `Logseq Toggle Space Between Blocks`, and without snacks.nvim it has the same description
+
+#### Scenario: Finding the keymaps in LazyVim
+
+- **WHEN** a person in a LazyVim whose plugins sit under Neovim's data folder opens a Logseq graph page, presses `<leader>sk` and types `logseq`
+- **THEN** the picker lists each keymap the plugin set in that buffer, and none of LazyVim's
+
+### Requirement: Start the client again after the shared server ends
+
+When a `logseq_gardener` client exits with a non-zero status that no `:lsp stop`, `:lsp restart` or Neovim exit asked for, the plugin SHALL start the client again for the garden's open buffers. It SHALL do so at most once a minute for a garden; after a second exit within that minute it SHALL leave the buffers without a client.
+
+#### Scenario: The shared server ends
+
+- **WHEN** a page of the fixture garden is open and the shared server's process is ended
+- **THEN** a new `logseq_gardener` client attaches to the page's buffer, and `lsg/status` answers from a new server
+
+#### Scenario: The server ends twice in a minute
+
+- **WHEN** the shared server is ended, the client starts again, and the new server is ended within a minute
+- **THEN** the page's buffer has no `logseq_gardener` client

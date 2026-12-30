@@ -5,3 +5,9 @@ set -euo pipefail
 
 config=$(mise run release:config)
 release-plz release --config "$config" --output json
+# Tag the release's version when the run of its merge was cancelled, as `release-plz release`
+# tags only when the newest commit belongs to a release pull request. A failure here warns and
+# lets the workflow go on to prepare the next release pull request.
+if ! mise run release:tag-missing; then
+  echo "::warning::release:tag-missing could not tag the version in Cargo.toml; see its message above"
+fi

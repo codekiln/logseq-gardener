@@ -12,7 +12,7 @@ use std::thread::JoinHandle;
 use flate2::{Compression, write::GzEncoder};
 
 use super::references::{Context, REFS, References};
-use super::render::{QueryBox, QueryBoxes, escape};
+use super::render::{OuterQuery, QueryBox, QueryBoxes, escape};
 use crate::git_dates::GitDates;
 use crate::journals::{JournalDate, JournalFormats};
 use crate::query::{
@@ -89,10 +89,21 @@ pub(super) struct Queries<'r, 'a> {
     formats: &'r JournalFormats,
     today: JournalDate,
     context: Context<'r, 'a>,
+    /// Renders the decks in result blocks. It is set after the flashcards, which are
+    /// chosen with this query evaluator, exist.
+    result_boxes: OnceCell<&'r dyn QueryBoxes>,
     dates: &'r LazyDates,
     files: RefCell<Vec<(String, String)>>,
     numbers: RefCell<BTreeMap<String, usize>>,
+    /// Each box's HTML by its kind, page, block and text. An embed shows the same box on
+    /// every page that embeds it, so the query runs once, its fragment files are written
+    /// once, its diagnostics are reported once, and its number on its own page doesn't
+    /// depend on which pages embed it.
+    boxes: RefCell<BTreeMap<BoxKey, String>>,
 }
+
+/// A query box: whether it is advanced, its page, its block and its text.
+type BoxKey = (bool, String, Option<usize>, String);
 
 /// How one box shows its results.
 struct View {
@@ -110,6 +121,8 @@ struct View {
     count: Option<usize>,
     /// A custom view's HTML, which takes the place of the table and the list.
     custom: Option<String>,
+    /// The kind of query, which decides how a query in a result block shows.
+    kind: OuterQuery,
 }
 
 impl<'r, 'a> Queries<'r, 'a> {
@@ -129,10 +142,19 @@ impl<'r, 'a> Queries<'r, 'a> {
             formats,
             today,
             context,
+            result_boxes: OnceCell::new(),
             dates,
             files: RefCell::new(Vec::new()),
             numbers: RefCell::new(BTreeMap::new()),
+            boxes: RefCell::new(BTreeMap::new()),
         }
+    }
+
+    /// Render the `{{cards}}` decks in result blocks with `boxes`, as Logseq 0.10.15 shows
+    /// a deck wherever its block renders. A query in a result block shows as a code line
+    /// whatever `boxes` does.
+    pub fn render_decks_in_results(&self, boxes: &'r dyn QueryBoxes) {
+        let _ = self.result_boxes.set(boxes);
     }
 
     /// Fragment files written since the last call.
@@ -216,6 +238,7 @@ impl<'r, 'a> Queries<'r, 'a> {
             descending: self.flag(id, "query-sort-desc") != Some(false),
             count: None,
             custom: None,
+            kind: OuterQuery::Advanced,
         }
     }
 
@@ -359,17 +382,18 @@ impl<'r, 'a> Queries<'r, 'a> {
             return self.table(results, view);
         };
         let graph = self.graph();
+        let context = Context {
+            boxes: self.result_boxes.get().copied(),
+            results: Some(view.kind),
+            ..self.context
+        };
         let mut items = Vec::new();
         if view.grouped {
             for (page, ids) in graph.group_by_page(blocks) {
-                items.push(self.refs.query_group(
-                    &page,
-                    &ids,
-                    true,
-                    &self.context,
-                    asset,
-                    diagnostics,
-                ));
+                items.push(
+                    self.refs
+                        .query_group(&page, &ids, true, &context, asset, diagnostics),
+                );
             }
         } else {
             for &id in blocks {
@@ -378,7 +402,7 @@ impl<'r, 'a> Queries<'r, 'a> {
                     &page,
                     &[id],
                     false,
-                    &self.context,
+                    &context,
                     asset,
                     diagnostics,
                 ));
@@ -739,6 +763,7 @@ impl<'r, 'a> Queries<'r, 'a> {
             descending: true,
             count: None,
             custom: None,
+            kind: OuterQuery::Advanced,
         };
         let html = self.render_box(
             page,
@@ -888,7 +913,7 @@ impl<'r, 'a> Queries<'r, 'a> {
             AdvancedBody::Simple(simple) => Some(simple),
             AdvancedBody::Missing => None,
         };
-        let failure = if query.inputs || query.rules {
+        let failure = if query.inputs.is_some() || query.rules {
             Some((
                 "Query failed:",
                 "This published site does not support :inputs or :rules.",
@@ -943,8 +968,29 @@ impl<'r, 'a> Queries<'r, 'a> {
     }
 }
 
-impl QueryBoxes for Queries<'_, '_> {
-    fn simple(
+impl Queries<'_, '_> {
+    /// The box `render` makes, or the one it made before for the same query.
+    fn cached(
+        &self,
+        advanced: bool,
+        page: &str,
+        block: Option<usize>,
+        text: &str,
+        render: impl FnOnce() -> QueryBox,
+    ) -> QueryBox {
+        let key = (advanced, page.to_owned(), block, text.to_owned());
+        if let Some(html) = self.boxes.borrow().get(&key) {
+            return QueryBox {
+                html: html.clone(),
+                diagnostics: Vec::new(),
+            };
+        }
+        let rendered = render();
+        self.boxes.borrow_mut().insert(key, rendered.html.clone());
+        rendered
+    }
+
+    fn simple_box(
         &self,
         page: &str,
         block: Option<usize>,
@@ -984,6 +1030,7 @@ impl QueryBoxes for Queries<'_, '_> {
         let id = self.block_id(page, block);
         let pages = query.returns_pages();
         let mut view = self.view(id, pages);
+        view.kind = OuterQuery::Simple;
         view.table |= query.table;
         view.grouped = query.group_by_page != Some(false);
         let builder = Some(query.clause_text());
@@ -1004,7 +1051,7 @@ impl QueryBoxes for Queries<'_, '_> {
         QueryBox { html, diagnostics }
     }
 
-    fn advanced(
+    fn advanced_text_box(
         &self,
         page: &str,
         block: Option<usize>,
@@ -1025,6 +1072,32 @@ impl QueryBoxes for Queries<'_, '_> {
                 }
             }
         }
+    }
+}
+
+impl QueryBoxes for Queries<'_, '_> {
+    fn simple(
+        &self,
+        page: &str,
+        block: Option<usize>,
+        text: &str,
+        asset: &mut dyn FnMut(&Path, &str) -> Result<String, String>,
+    ) -> QueryBox {
+        self.cached(false, page, block, text, || {
+            self.simple_box(page, block, text, asset)
+        })
+    }
+
+    fn advanced(
+        &self,
+        page: &str,
+        block: Option<usize>,
+        text: &str,
+        asset: &mut dyn FnMut(&Path, &str) -> Result<String, String>,
+    ) -> QueryBox {
+        self.cached(true, page, block, text, || {
+            self.advanced_text_box(page, block, text, asset)
+        })
     }
 }
 

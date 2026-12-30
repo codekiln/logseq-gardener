@@ -124,6 +124,102 @@ fn days_in_month(year: i32, month: u8) -> u8 {
     }
 }
 
+/// A span of days, from `start` through `end`, that a search of journals covers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct JournalRange {
+    /// The first day of the range.
+    pub start: JournalDate,
+    /// The last day of the range.
+    pub end: JournalDate,
+}
+
+impl JournalRange {
+    /// Read a range written as a year `yyyy`, a month `yyyy-MM`, a day `yyyy-MM-dd`, or two
+    /// of these joined by `..`, which runs from the first day of the first through the last
+    /// day of the second. Spaces around the range and around `..` are ignored. `None` for
+    /// other text, a day that is not a real date, or an end before the start.
+    ///
+    /// ```
+    /// use logseq_gardener_sdk::journals::{JournalDate, JournalRange};
+    ///
+    /// let range = JournalRange::parse("2026-11..2026-12").unwrap();
+    /// assert_eq!(range.start, JournalDate::new(2026, 11, 1).unwrap());
+    /// assert_eq!(range.end, JournalDate::new(2026, 12, 31).unwrap());
+    /// ```
+    pub fn parse(text: &str) -> Option<Self> {
+        let text = text.trim();
+        let (first, last) = match text.split_once("..") {
+            Some((first, last)) => (first.trim(), last.trim()),
+            None => (text, text),
+        };
+        let start = Self::period(first)?.start;
+        let end = Self::period(last)?.end;
+        (start <= end).then_some(Self { start, end })
+    }
+
+    /// Every date, for a search of every journal.
+    pub fn all() -> Self {
+        Self {
+            start: JournalDate::from_unix_days(i64::from(i32::MIN)),
+            end: JournalDate::from_unix_days(i64::from(i32::MAX)),
+        }
+    }
+
+    /// The month of `date`.
+    pub fn month_of(date: JournalDate) -> Self {
+        let start = JournalDate::new(date.year, date.month, 1).expect("first of a month");
+        let end = JournalDate::new(date.year, date.month, days_in_month(date.year, date.month))
+            .expect("last of a month");
+        Self { start, end }
+    }
+
+    /// The year of `date`.
+    pub fn year_of(date: JournalDate) -> Self {
+        Self {
+            start: JournalDate::new(date.year, 1, 1).expect("January 1st"),
+            end: JournalDate::new(date.year, 12, 31).expect("December 31st"),
+        }
+    }
+
+    /// Whether `date` falls in the range.
+    pub fn contains(self, date: JournalDate) -> bool {
+        self.start <= date && date <= self.end
+    }
+
+    /// One year, month or day.
+    fn period(text: &str) -> Option<Self> {
+        let parts: Vec<&str> = text.split('-').collect();
+        let digits = |part: &str, width: usize| {
+            (part.len() == width && part.bytes().all(|byte| byte.is_ascii_digit()))
+                .then(|| part.parse::<i32>().ok())
+                .flatten()
+        };
+        match parts.as_slice() {
+            [year] => {
+                let year = digits(year, 4)?;
+                Some(Self::year_of(JournalDate::new(year, 1, 1)?))
+            }
+            [year, month] => {
+                let date =
+                    JournalDate::new(digits(year, 4)?, u8::try_from(digits(month, 2)?).ok()?, 1)?;
+                Some(Self::month_of(date))
+            }
+            [year, month, day] => {
+                let date = JournalDate::new(
+                    digits(year, 4)?,
+                    u8::try_from(digits(month, 2)?).ok()?,
+                    u8::try_from(digits(day, 2)?).ok()?,
+                )?;
+                Some(Self {
+                    start: date,
+                    end: date,
+                })
+            }
+            _ => None,
+        }
+    }
+}
+
 fn ordinal(day: u8) -> &'static str {
     match (day % 10, day % 100) {
         (_, 11..=13) => "th",
@@ -491,6 +587,36 @@ mod tests {
 
     fn format(pattern: &str) -> DateFormat {
         DateFormat::parse(pattern).unwrap()
+    }
+
+    #[test]
+    fn reads_a_range_of_journal_dates() {
+        let range = |text| JournalRange::parse(text).map(|range| (range.start, range.end));
+        assert_eq!(range("2026"), Some((date(2026, 1, 1), date(2026, 12, 31))));
+        assert_eq!(
+            range(" 2024-02 "),
+            Some((date(2024, 2, 1), date(2024, 2, 29)))
+        );
+        assert_eq!(
+            range("2026-12-28"),
+            Some((date(2026, 12, 28), date(2026, 12, 28)))
+        );
+        assert_eq!(
+            range("2026-11-30 .. 2026-12"),
+            Some((date(2026, 11, 30), date(2026, 12, 31)))
+        );
+        for text in [
+            "",
+            "Fruit",
+            "26",
+            "2026-2",
+            "2026-02-30",
+            "2026-12..2026-11",
+            "2026-12-28..",
+            "2026_12",
+        ] {
+            assert_eq!(range(text), None, "{text}");
+        }
     }
 
     #[test]

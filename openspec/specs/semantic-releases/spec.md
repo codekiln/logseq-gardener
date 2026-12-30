@@ -79,6 +79,25 @@ The required `title` check SHALL check the `## Changelog` section of a pull requ
 - **WHEN** another pull request merges while the release pull request is open, and release-plz rewrites the release branch
 - **THEN** the Prepare release workflow runs `mise run release:write-changelog` again, and release-plz keeps updating the same release pull request
 
+### Requirement: A release pull request waits for the newest Prepare release run
+
+The Prepare release workflow SHALL turn off auto-merge on every open release pull request, the ones whose branch starts with `release-plz-`, before it prepares anything. At its end it SHALL turn auto-merge on only when main's newest commit is the commit the run started from; otherwise it SHALL leave auto-merge off for the run of the newer commit to turn on.
+
+#### Scenario: A pull request merges while the release pull request waits on its checks
+
+- **WHEN** a release pull request has auto-merge on and a feature pull request merges into main
+- **THEN** the Prepare release run for the merge turns auto-merge off before the release pull request can merge, adds the feature pull request's bullets, and turns auto-merge back on
+
+#### Scenario: Two pull requests merge during one run
+
+- **WHEN** a pull request merges into main while the Prepare release run for an earlier commit is running
+- **THEN** the earlier run leaves auto-merge off, and the run for the newer commit adds both pull requests' bullets and turns auto-merge on
+
+#### Scenario: Nothing merges during the run
+
+- **WHEN** main's newest commit at the end of the run is the commit the run started from
+- **THEN** the run turns on squash auto-merge for the release pull request, as before
+
 ### Requirement: Release commits stay out of crate changelogs
 
 release-plz SHALL leave `🔖 release:` commits out of every changelog.
@@ -120,3 +139,24 @@ When a `Release` run started by a version tag fails, a `Release retry` workflow 
 
 - **WHEN** dist plans a release
 - **THEN** the `aarch64-apple-darwin` build in the artifacts matrix runs on `macos-15-intel` with host `x86_64-apple-darwin`
+
+### Requirement: Tag a merged release even when its run is cancelled
+
+The Prepare release workflow's `release-preparation` concurrency group keeps one waiting run, and GitHub cancels it when a newer push queues another. With `release_always = false`, `release-plz release` tags only when the newest commit belongs to a release pull request, so a cancelled run leaves that release's version untagged.
+
+After `release-plz release`, `mise run release:publish` SHALL run `mise run release:tag-missing`. When the version in `Cargo.toml` has no `v<version>` tag on the remote, `release:tag-missing` SHALL create an annotated tag on the newest commit whose `Cargo.toml` has that version while its parent's has another, and push it, with the release app's token in CI so the tag starts the Release workflow. When the tag exists, it SHALL do nothing. When it cannot read the remote's tags, it SHALL fail without creating a tag, and `release:publish` SHALL warn and go on. `mise run ci` SHALL run `mise run release:tag-missing-test`.
+
+#### Scenario: The run of a release merge was cancelled
+
+- **WHEN** `Cargo.toml` says `0.0.2`, the commit that set it has no tag, and later commits are on top, one of which rewrites `Cargo.toml` without changing the version
+- **THEN** `release:tag-missing` pushes `v0.0.2` on the commit that set the version
+
+#### Scenario: The version already has its tag
+
+- **WHEN** the remote already has `v0.0.2` and `Cargo.toml` says `0.0.2`
+- **THEN** `release:tag-missing` creates and pushes no tag
+
+#### Scenario: The remote cannot be read
+
+- **WHEN** `release:tag-missing` cannot reach the remote
+- **THEN** it fails and creates no tag

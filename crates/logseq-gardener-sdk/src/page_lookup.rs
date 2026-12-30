@@ -101,7 +101,7 @@ impl PageCatalog {
         let mut garden = load_garden(root)?;
         let (settings, settings_diagnostics) = GardenSettings::read(root);
         let journal_formats = JournalFormats::from_settings(&settings);
-        let shadowed = garden.remove_shadowed_documents(|document| {
+        let shadowed = garden.remove_shadowed_documents(&settings.note_folders, |document| {
             document_title(document, format, &journal_formats).map(|title| lookup_key(&title))
         });
         let (catalog, mut diagnostics) = Self::build(&garden, format, &journal_formats);

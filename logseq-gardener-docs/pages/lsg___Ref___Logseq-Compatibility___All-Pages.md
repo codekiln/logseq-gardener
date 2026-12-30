@@ -54,7 +54,7 @@ see-also:: [[lsg/Ref/Logseq-Compatibility]], [[lsg/Ref/Logseq-Published-Site/All
 		- Below 640px wide, the table shows only the icon and `Page name` columns, and the page does not scroll sideways.
 		- Generated namespace pages appear in the list with their dotted link style and accessible Namespace name, and without a visible Namespace badge.
 		- The SDK answers the list: `ReferenceIndex::backlink_count` counts backlinks, `GitDates::read` reads each file's commit times in one `git log` pass, and `page_list` gives each entry its title, route, kind, icon, backlink count, sort key and dates. The publisher renders the table, the static paging pages, the list data file, `lsg-all-pages.js` and the styles. `lsg-shell.js` loads `lsg-all-pages.js` after the first paint, so the table shows before its script arrives.
-		- On the whole encode garden, measured with the change at `48fcc54` on garden commit `083106d`, the title showed in 23.1 ms on desktop and 235 ms on the phone profile, with 13.2 KB of data before it. Sorting by Backlinks, which loads the 172.9 KB gzip page list, took 57 ms on desktop and 1,069 ms on the phone profile. [[lsg/Ref/Logseq-Compatibility/Performance]] holds every row, and the `[all_pages]` table of [`scripts/parity/budgets.toml`](https://github.com/codekiln/logseq-gardener/blob/main/scripts/parity/budgets.toml) holds the budgets.
+		- On the whole encode garden, measured with the change at `48fcc54` on garden commit `083106d`, the title showed in 23.1 ms on desktop and 235 ms on the phone profile, with 13.2 KB of data before it. Sorting by Backlinks, which loads the 172.9 KB gzip page list, took 57 ms on desktop and 1,069 ms on the phone profile. [[lsg/Ref/Logseq-Compatibility/Performance]] holds every row, and the `[all_pages]` table of [`docs/parity/budgets.toml`](https://github.com/codekiln/logseq-gardener/blob/main/docs/parity/budgets.toml) holds the budgets.
 	- ## Differences from Logseq
 		- Dates are git commit times. Logseq's published values are the moments one build parsed each file and change on every build; git dates keep the same columns and the newest-first default, and stay the same for one commit.
 		- Row checkboxes, `Delete`, `Remove orphaned pages`, the whiteboard toggle and the `⋯` menu are left out. In Logseq's published site they change only the reader's in-memory copy.
@@ -72,7 +72,7 @@ see-also:: [[lsg/Ref/Logseq-Compatibility]], [[lsg/Ref/Logseq-Published-Site/All
 	- ## Fixture pages
 		- | Page | Why | Logseq | `lsg` on 2026-10-26, before the change |
 		  | --- | --- | --- | --- |
-		  | `All pages` | The screen itself; in `scripts/parity/fixtures.txt` | `Total 19206 pages`, `1/481` | `Garden`, 10,776 links, 1.27 MB |
+		  | `All pages` | The screen itself; in `.mise/tasks/parity/fixtures.txt` | `Total 19206 pages`, `1/481` | `Garden`, 10,776 links, 1.27 MB |
 		  | `mise` | Search results; backlinks including its own blocks | 598 backlinks; first of 20 results for `mise` | listed, no count |
 		  | `Microfreak` | Most backlinks, through namespace children | 7,662 | listed, no count |
 		  | `card`, `Favorites`, `contents` | Pages with no timestamp that lead Logseq's default order | first three rows | listed, no count |

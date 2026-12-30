@@ -29,6 +29,10 @@
 use std::rc::Rc;
 
 use crate::query::{AdvancedBody, AdvancedQuery, QueryError, QueryErrorKind};
+use crate::query_datalog::{
+    Answer, DatalogQuery, DatalogSource, Found, InputContext, PageLinks, block_of, block_value,
+    resolve_inputs,
+};
 use crate::query_hiccup::{Hiccup, query_hiccup};
 use crate::query_page::{PageRecord, Row};
 use crate::query_script::{Meter, Script, Thrown, Value, items};
@@ -78,6 +82,19 @@ fn failure(stage: Stage, message: impl Into<String>, offset: Option<usize>) -> Q
     }
 }
 
+/// The failure an editor shows for a form it can't read: an editor is no published site,
+/// so a form outside the subset is one `lsg` doesn't run yet.
+fn editor_failure(stage: Stage, error: &QueryError) -> QueryFailure {
+    match &error.kind {
+        QueryErrorKind::Unsupported(form) => failure(
+            stage,
+            format!("lsg doesn't run the query form {form} yet"),
+            Some(error.offset),
+        ),
+        _ => read_failure(stage, error),
+    }
+}
+
 fn read_failure(stage: Stage, error: &QueryError) -> QueryFailure {
     let message = match &error.kind {
         QueryErrorKind::Unsupported(_) => error.to_string(),
@@ -90,25 +107,69 @@ fn thrown(stage: Stage, error: &Thrown) -> QueryFailure {
     failure(stage, error.to_string(), None)
 }
 
+/// The published pages as the Datalog engine reads them: rows in lower-case page-name
+/// order, and no blocks.
+struct PageRows {
+    rows: Vec<Rc<Row>>,
+    links: PageLinks,
+}
+
+impl DatalogSource for PageRows {
+    fn page_count(&self) -> usize {
+        self.rows.len()
+    }
+
+    fn page_row(&self, page: usize) -> Rc<Row> {
+        self.rows[page].clone()
+    }
+
+    fn journal_day(&self, _page: usize) -> Option<crate::journals::JournalDate> {
+        None
+    }
+
+    fn page_tags(&self, page: usize) -> Vec<usize> {
+        self.links.tags(page)
+    }
+
+    fn page_namespace(&self, page: usize) -> Option<usize> {
+        self.links.namespace(page)
+    }
+}
+
+/// The Datalog query of an advanced map, or the failure that stops it.
+fn datalog_of(
+    query: &AdvancedQuery,
+    read_failure: fn(Stage, &QueryError) -> QueryFailure,
+) -> Result<&DatalogQuery, QueryFailure> {
+    match &query.query {
+        AdvancedBody::Datalog(datalog) => match datalog.as_ref() {
+            Ok(datalog) => Ok(datalog),
+            Err(error) => Err(read_failure(Stage::Query, error)),
+        },
+        _ => Err(failure(Stage::Query, "the query is not Datalog", None)),
+    }
+}
+
 /// Run `query` over `pages`. The pages are the published ones, in any order; rows reach
-/// the transform in lower-case page-name order. A form outside the subset, a limit and
-/// a thrown error in the query or the view are failures; a thrown transform leaves the
-/// rows as they were, with a warning.
+/// the transform in lower-case page-name order. A form outside the subset, a query over
+/// blocks, a limit and a thrown error in the query or the view are failures; a thrown
+/// transform leaves the rows as they were, with a warning.
 pub fn run_advanced(
     query: &AdvancedQuery,
     pages: &[PageRecord],
 ) -> Result<AdvancedResult, QueryFailure> {
-    let datalog = match &query.query {
-        AdvancedBody::Datalog(datalog) => match datalog.as_ref() {
-            Ok(datalog) => datalog,
-            Err(error) => return Err(read_failure(Stage::Query, error)),
-        },
-        _ => return Err(failure(Stage::Query, "the query is not Datalog", None)),
-    };
-    if query.inputs || query.rules {
+    let datalog = datalog_of(query, read_failure)?;
+    if query.inputs.is_some() || query.rules {
         return Err(failure(
             Stage::Query,
             "This published site does not support :inputs or :rules.",
+            None,
+        ));
+    }
+    if let Some(attribute) = datalog.block_attribute() {
+        return Err(failure(
+            Stage::Query,
+            format!("the published site does not support the query form ({attribute})"),
             None,
         ));
     }
@@ -131,19 +192,26 @@ pub fn run_advanced(
         .iter()
         .map(|&index| Rc::new(Row::new(index, &pages[index])))
         .collect();
-    let matched = datalog
-        .run(&rows, &mut meter)
+    let source = PageRows {
+        links: PageLinks::new(&rows),
+        rows,
+    };
+    let answer = datalog
+        .run(&source, &[], &mut meter)
         .map_err(|error| thrown(Stage::Query, &error))?;
     let mut warnings = Vec::new();
-    let mut result = Value::vector(matched.into_iter().map(Value::Row).collect());
+    let mut result = Value::vector(match answer {
+        Answer::Found(matched) => matched
+            .into_iter()
+            .filter_map(|found| match found {
+                Found::Page(page) => Some(Value::Row(source.page_row(page))),
+                Found::Block(_) => None,
+            })
+            .collect(),
+        Answer::Values(values) => values,
+    });
     if let Some(transform) = transform {
-        match transform.call(vec![result.clone()], &mut meter) {
-            Ok(value) => result = value,
-            Err(Thrown::Error(message)) => warnings.push(format!(
-                ":result-transform threw ({message}); results shown untransformed"
-            )),
-            Err(limit) => return Err(thrown(Stage::Query, &limit)),
-        }
+        result = transformed(transform, result, &mut meter, &mut warnings)?;
     }
     let sequence = items(&result).map_err(|error| thrown(Stage::Query, &error))?;
     let count = sequence.len();
@@ -156,7 +224,7 @@ pub fn run_advanced(
                     return Err(failure(
                         Stage::Query,
                         format!(
-                            "The :result-transform returned {}, which a table cannot show; add a :view",
+                            "The query found {}, which a table cannot show; add a :view",
                             other.pr_str()
                         ),
                         None,
@@ -175,6 +243,142 @@ pub fn run_advanced(
         view: tree,
         warnings,
         steps: meter.steps(),
+    })
+}
+
+/// Call the transform, keeping `result` with a warning when the transform throws.
+fn transformed(
+    transform: &Script,
+    result: Value,
+    meter: &mut Meter,
+    warnings: &mut Vec<String>,
+) -> Result<Value, QueryFailure> {
+    match transform.call(vec![result.clone()], meter) {
+        Ok(value) => Ok(value),
+        Err(Thrown::Error(message)) => {
+            warnings.push(format!(
+                ":result-transform threw ({message}); results shown untransformed"
+            ));
+            Ok(result)
+        }
+        Err(limit) => Err(thrown(Stage::Query, &limit)),
+    }
+}
+
+/// A page or block an editor shows for a query.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Shown {
+    /// A page, by its row's index.
+    Page(usize),
+    /// A block, by its position in the source.
+    Block(usize),
+}
+
+/// What an editor's query found, in the order to show.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DatalogResult {
+    pub output: DatalogOutput,
+    pub warnings: Vec<String>,
+}
+
+/// The pages and blocks an editor shows, or the text of each value when the first result is
+/// neither, as Logseq 0.10.15's `custom-query-inner` lists it
+/// (<https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/query.cljs#L102-L111>).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum DatalogOutput {
+    Shown(Vec<Shown>),
+    Values(Vec<String>),
+}
+
+/// A value as Logseq's query list writes it with `str`: a string as written, a number as
+/// JavaScript writes it, and anything else as `pr-str` writes it. Logseq leaves out `nil`.
+fn value_text(value: &Value) -> Option<String> {
+    match value {
+        Value::Nil => None,
+        other => Some(other.to_text()),
+    }
+}
+
+/// Run an advanced map's Datalog query over pages and blocks, as Logseq 0.10.15 runs it
+/// under a query block
+/// (<https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/components/query/result.cljs#L57-L80>):
+/// resolve the `:inputs`, run the query, leave out `own_block`, give the blocks to the
+/// `:result-transform` as maps, and, unless the map sets `:remove-block-children? false`,
+/// leave out a block whose parent is shown. The `:view` is not run. The first result
+/// decides what the query shows, as Logseq decides: a block's map gives blocks, a page row
+/// gives pages, and anything else gives values. A later result of another kind is left out.
+pub fn run_datalog(
+    query: &AdvancedQuery,
+    source: &dyn DatalogSource,
+    context: &InputContext,
+    own_block: Option<usize>,
+) -> Result<DatalogResult, QueryFailure> {
+    let datalog = datalog_of(query, editor_failure)?;
+    let inputs = match &query.inputs {
+        Some(form) => resolve_inputs(form, context, datalog.rules_input())
+            .map_err(|error| editor_failure(Stage::Query, &error))?,
+        None => Vec::new(),
+    };
+    let transform = match &query.result_transform {
+        Some(Err(error)) => return Err(editor_failure(Stage::Query, error)),
+        Some(Ok(script)) => Some(script),
+        None => None,
+    };
+    let mut meter = Meter::default();
+    let answer = datalog
+        .run(source, &inputs, &mut meter)
+        .map_err(|error| thrown(Stage::Query, &error))?;
+    let mut result = Value::vector(match answer {
+        Answer::Found(matched) => matched
+            .into_iter()
+            .filter(|found| Some(*found) != own_block.map(Found::Block))
+            .map(|found| match found {
+                Found::Page(page) => Value::Row(source.page_row(page)),
+                Found::Block(block) => block_value(source, block),
+            })
+            .collect(),
+        Answer::Values(values) => values,
+    });
+    let mut warnings = Vec::new();
+    if let Some(transform) = transform {
+        result = transformed(transform, result, &mut meter, &mut warnings)?;
+    }
+    let sequence = items(&result).map_err(|error| thrown(Stage::Query, &error))?;
+    let entities = match sequence.first() {
+        None | Some(Value::Row(_)) => true,
+        Some(first) => block_of(source, first).is_some(),
+    };
+    if !entities {
+        return Ok(DatalogResult {
+            output: DatalogOutput::Values(sequence.iter().filter_map(value_text).collect()),
+            warnings,
+        });
+    }
+    let mut shown: Vec<Shown> = sequence
+        .iter()
+        .filter_map(|value| match value {
+            Value::Row(row) => Some(Shown::Page(row.index)),
+            other => block_of(source, other).map(Shown::Block),
+        })
+        .collect();
+    if query.remove_block_children {
+        let blocks: std::collections::BTreeSet<usize> = shown
+            .iter()
+            .filter_map(|item| match item {
+                Shown::Block(block) => Some(*block),
+                Shown::Page(_) => None,
+            })
+            .collect();
+        shown.retain(|item| match item {
+            Shown::Block(block) => !source
+                .block_parent(*block)
+                .is_some_and(|parent| blocks.contains(&parent)),
+            Shown::Page(_) => true,
+        });
+    }
+    Ok(DatalogResult {
+        output: DatalogOutput::Shown(shown),
+        warnings,
     })
 }
 
@@ -477,5 +681,33 @@ mod tests {
         );
         assert_eq!(result.count, 16_693);
         assert!(result.steps < 20_000_000 / 2, "{}", result.steps);
+    }
+
+    #[test]
+    fn a_view_gets_the_values_a_query_finds() {
+        // Logseq's guide to advanced queries, example 5, with its view.
+        let source = r##"{:query [:find ?tag-name :where [?tag :block/name ?tag-name]]
+            :view (fn [tags] [:div (for [tag (flatten tags)] [:a.tag.mr-1 {:href (str "#/page/" tag)} (str "#" tag)])])}"##;
+        let pages = [page("Beta", &[]), page("Alpha", &[])];
+        let parsed = parse(source);
+        // The guide's view uses `for` and a tag shorthand, which the view language leaves out.
+        assert!(run_advanced(&parsed, &pages).is_err());
+        let source = r##"{:query [:find ?tag-name :where [?tag :block/name ?tag-name]]
+            :view (fn [tags] (into [:div] (map (fn [tag] [:a {:href (str "#/page/" tag)} (str "#" tag)]) tags)))}"##;
+        let result = run_advanced(&parse(source), &pages).unwrap();
+        assert_eq!(result.count, 2);
+        let mut found = Vec::new();
+        links(result.view.as_deref().unwrap(), &mut found);
+        assert_eq!(
+            found,
+            [
+                ("#/page/alpha".to_owned(), "#alpha".to_owned()),
+                ("#/page/beta".to_owned(), "#beta".to_owned())
+            ]
+        );
+        // Without a view, the values have no table to show in.
+        let source = "{:query [:find (count ?p) :where [?p :block/name]]}";
+        let failure = run_advanced(&parse(source), &pages).unwrap_err();
+        assert!(failure.message.contains("found 2"), "{}", failure.message);
     }
 }

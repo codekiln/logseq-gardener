@@ -206,6 +206,13 @@ pub fn deck_arguments<'d>(documents: impl IntoIterator<Item = &'d GardenDocument
     found
 }
 
+/// The argument of every `{{cards}}` macro in `source`, a page or a piece of one, in order.
+pub fn deck_arguments_in(source: &str) -> Vec<String> {
+    let mut found = Vec::new();
+    walk_blocks(&crate::garden::parse_document(source).blocks, &mut found, 0);
+    found
+}
+
 fn walk_blocks(blocks: &[Block], found: &mut Vec<String>, depth: usize) {
     if depth > MAX_DEPTH {
         return;

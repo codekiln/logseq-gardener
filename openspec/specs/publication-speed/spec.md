@@ -1,6 +1,6 @@
 ## Purpose
 
-Gardens such as Gitpa publish with `lsg` partly because it is fast. The SDK records how long each phase of a publication takes, a benchmark publishes a generated Gitpa-sized garden and the encode garden and records the results, and a CI check fails when a build becomes slower than the recorded results allow.
+Gardens such as Gitpa publish with `lsg` partly because it is fast. The SDK records how long each phase of a publication takes, a benchmark publishes a generated Gitpa-sized garden and the encode garden and records the results, and a CI check fails when a build becomes slower than a pinned release built on the same runner allows.
 
 ## Requirements
 
@@ -18,7 +18,7 @@ The SDK SHALL record the wall-clock time of each publication phase in `SiteRepor
 
 ### Requirement: Reproducible publication benchmark
 
-`mise run parity:publish-bench` SHALL build a release `lsg` and publish each requested corpus with `--journals`, `--search`, `--timings` and every top-level namespace included: once cold and then `--runs` times warm. The `gitpa-sized` corpus SHALL be a garden generated from a fixed seed with Gitpa's page count, word count, namespace depth and link, block and property density, identified by a digest of its files. The `encode-garden` corpus SHALL be a checkout of the encode garden, identified by its commit. Each result row SHALL record the date, the lsg commit, the corpus and its identity, the runner, operating system, processor model and processor count, the cold time, the fastest and median warm times, the fastest warm build's phase times, peak memory, the published counts, the output's file count and size, and the file count and size of each part of the output: page HTML at the site root, `_refs/`, `assets/`, search files, `_graph/` and everything else. `--record` SHALL append the rows to `docs/parity/publication-speed.json`.
+`mise run parity:publish-bench` SHALL build a release `lsg` and publish each requested corpus with `--journals`, `--search`, `--timings` and every top-level namespace included: once cold and then `--runs` times warm. The `gitpa-sized` corpus SHALL be a garden generated from a fixed seed with Gitpa's page count, word count, namespace depth and link, block and property density, identified by a digest of its files. The `encode-garden` corpus SHALL be a checkout of the encode garden, identified by its commit. Each result row SHALL record the date, the lsg commit, the corpus and its identity, the runner, operating system, processor model and processor count, the cold time, the fastest and median warm times, the fastest warm build's phase times, peak memory, the reference's fastest warm time and the median ratio when the run checked speed, the published counts, the output's file count and size, and the file count and size of each part of the output: page HTML at the site root, `_refs/`, `assets/`, search files, `_graph/` and everything else. `--record` SHALL append the rows to `docs/parity/publication-speed.json`.
 
 #### Scenario: Same generated garden everywhere
 - **WHEN** the benchmark generates the `gitpa-sized` corpus on two machines
@@ -34,16 +34,16 @@ The SDK SHALL record the wall-clock time of each publication phase in `SiteRepor
 
 ### Requirement: Publication speed regression check
 
-With `--check`, the benchmark SHALL compare each corpus's fastest warm build with the recorded rows for the same corpus identity and runner. When rows exist for the same processor model, the limit SHALL be the slowest of them plus `[publication] slowdown_pct` from `scripts/parity/budgets.toml`. Otherwise, when rows exist for the corpus and runner, the limit SHALL be the slowest of them plus `unknown_cpu_slowdown_pct`. A build over its limit SHALL fail the check; a corpus without a comparable row SHALL be reported as not checked. CI SHALL run the check on the `gitpa-sized` corpus and on a pinned encode garden commit, and keep the rows it measured as a downloadable result.
+With `--check`, the benchmark SHALL also publish each corpus with the released `lsg` named by `[publication] reference_lsg` in `docs/parity/budgets.toml`: once to warm it, and then once after each warm build of this `lsg`, so that the two alternate on the same machine. A corpus SHALL fail the check when the median over the rounds of this `lsg`'s warm time divided by the reference's is over `1 + slowdown_pct / 100`, in both of the measurements that the speed-checks capability requires. The benchmark SHALL download the release archive for the machine's system and processor from the project's GitHub releases once, SHALL refuse it when it does not match its published SHA-256, and SHALL reuse it from `reference-lsg/` in the Cargo target folder. On a machine with no release, the benchmark SHALL report the speed as not checked and still check the size and memory budgets. The recorded rows SHALL NOT set the limit. CI SHALL run the check on the `gitpa-sized` corpus and on a pinned encode garden commit, and keep the rows it measured as a downloadable result.
 
-#### Scenario: Slower build on a known processor
-- **WHEN** rows for the same corpus, runner and processor model have a slowest warm time of 11 seconds and `slowdown_pct` is 20
-- **THEN** a fastest warm build over 13.2 seconds fails the check
+#### Scenario: Slower build than the reference
+- **WHEN** `slowdown_pct` is 20 and this `lsg`'s warm builds take 1.25 times as long as the reference's in the same rounds, in both measurements
+- **THEN** the check fails and names the ratio, the reference release and the limit
 
-#### Scenario: Unrecorded processor
-- **WHEN** no row matches the processor model, the slowest row for the corpus and runner is 30 seconds and `unknown_cpu_slowdown_pct` is 100
-- **THEN** the limit is 60 seconds
+#### Scenario: A slow runner
+- **WHEN** a runner makes every build 30% slower, and this `lsg` takes as long as the reference in each round
+- **THEN** the check passes
 
-#### Scenario: Another corpus or runner
-- **WHEN** the only rows are for another corpus identity or another runner
-- **THEN** the check reports the corpus as not checked and does not fail
+#### Scenario: No release for the machine
+- **WHEN** the benchmark runs with `--check` on a system and processor that `lsg` has no release for
+- **THEN** it reports the speed as not checked and checks the encode garden's size and peak memory

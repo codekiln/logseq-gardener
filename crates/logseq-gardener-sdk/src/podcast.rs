@@ -310,6 +310,174 @@ pub(crate) fn plain_text(nodes: &[Inline], out: &mut String, depth: usize) {
     }
 }
 
+/// Where a cursor's bullet starts in the recording, as [`moment_at`] finds it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Moment {
+    /// Seconds from the recording's start.
+    pub seconds: u64,
+    /// The chapter's title, or a dialogue line's text after its timestamp and dash. `None`
+    /// when the time falls back to the recording's start.
+    pub title: Option<String>,
+}
+
+/// The time to play from for the bullet that holds byte `offset` of the page source: the
+/// bullet's own time when it is a chapter ([`chapters`]) or a dialogue line as the site
+/// recognizes one, otherwise the time of the nearest chapter among its parents, otherwise the
+/// recording's start.
+///
+/// ```
+/// use logseq_gardener_sdk::podcast::moment_at;
+///
+/// let source = "- # Episode\n\t- #### 05:12 Infini Pad as bass\n\t\t- a note\n";
+/// let parsed = lsdoc::parse_to_projection(source);
+/// let moment = moment_at(&parsed.blocks, source.find("a note").unwrap());
+/// assert_eq!(moment.seconds, 312);
+/// assert_eq!(moment.title.as_deref(), Some("Infini Pad as bass"));
+/// ```
+#[must_use]
+pub fn moment_at(blocks: &[Block], offset: usize) -> Moment {
+    let start = Moment {
+        seconds: 0,
+        title: None,
+    };
+    let outline = Outline::from_blocks(blocks);
+    let Some(at) = outline
+        .blocks
+        .iter()
+        .rposition(|block| block.start.is_some_and(|start| start <= offset))
+    else {
+        return start;
+    };
+    let found = chapters(blocks);
+    let chapter = |index: usize| {
+        let begins = outline.blocks[index].start?;
+        found
+            .iter()
+            .find(|chapter| chapter.start == begins)
+            .map(|chapter| Moment {
+                seconds: u64::from(chapter.seconds),
+                title: Some(chapter.title.clone()),
+            })
+    };
+    chapter(at)
+        .or_else(|| dialogue_moment(blocks, &outline.blocks[at]))
+        .or_else(|| {
+            std::iter::successors(outline.blocks[at].parent, |&index| {
+                outline.blocks[index].parent
+            })
+            .find_map(chapter)
+        })
+        .unwrap_or(start)
+}
+
+/// The time and text of a dialogue line, such as `codekiln · 01:28 — the second voice
+/// joins`, under the conditions the site links its timestamp: a bullet that is not a heading
+/// and has no task marker or priority.
+fn dialogue_moment(blocks: &[Block], block: &crate::outline::OutlineBlock) -> Option<Moment> {
+    if block.heading.is_some() {
+        return None;
+    }
+    let Block::Bullet {
+        inline,
+        marker: None,
+        priority: None,
+        ..
+    } = &blocks[block.index]
+    else {
+        return None;
+    };
+    let candidate = crate::site::dialogue::recognize(inline)?;
+    let Inline::Plain { text, .. } = &inline[candidate.node] else {
+        return None;
+    };
+    let rest = &inline[candidate.node + 1..];
+    let first_line = rest
+        .iter()
+        .position(|node| matches!(node, Inline::Break { .. } | Inline::HardBreak { .. }))
+        .map_or(rest, |end| &rest[..end]);
+    let mut title = text[candidate.end..].to_owned();
+    plain_text(first_line, &mut title, 0);
+    let title = title
+        .trim_start_matches(|c: char| c.is_whitespace() || matches!(c, '-' | '–' | '—'))
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
+    Some(Moment {
+        seconds: candidate.seconds,
+        title: Some(title),
+    })
+}
+
+/// Whether a parsed page's own properties name [`EPISODE_TYPE`] in `logseq-entity::`, each
+/// name mapped through `resolve` as [`crate::entity_types::has_entity_type`] says.
+pub fn is_episode(blocks: &[Block], resolve: impl Fn(&str) -> String) -> bool {
+    let Some(Block::Properties { props, .. }) = blocks.first() else {
+        return false;
+    };
+    let properties: Vec<(String, String)> = props
+        .iter()
+        .map(|prop| (prop.0.trim().to_owned(), prop.1.trim().to_owned()))
+        .collect();
+    crate::entity_types::has_entity_type(&properties, EPISODE_TYPE, resolve)
+}
+
+/// A recording a player can open: a file on disk or a URL.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Playable {
+    /// An absolute path to a file that exists.
+    File(std::path::PathBuf),
+    /// An `http` or `https` URL.
+    Url(String),
+}
+
+/// Turn a recording's destination, as the page at `page` (relative to `root`) writes it, into
+/// something a player can open: an `http` or `https` URL as written; a path, resolved against
+/// the page's folder, when the file exists; otherwise the `public` URL of the mount in the
+/// garden's `asset-mounts.toml` that holds the path ([`crate::asset_mounts`]). The error says
+/// why the recording can't be played, in words an editor can show as they are.
+///
+/// # Errors
+///
+/// A destination with another scheme, a path that is neither on disk nor in a mount with a
+/// public URL, and an `asset-mounts.toml` that can't be read.
+pub fn playable(
+    root: &std::path::Path,
+    page: &std::path::Path,
+    destination: &str,
+) -> Result<Playable, String> {
+    let lower = destination.to_ascii_lowercase();
+    if lower.starts_with("https://") || lower.starts_with("http://") {
+        return Ok(Playable::Url(destination.to_owned()));
+    }
+    if let Some((scheme, _)) = destination.split_once("://") {
+        return Err(format!(
+            "The recording {destination} uses {scheme}://, which lsg can't play. Link an https URL or a file in the garden."
+        ));
+    }
+    let path = destination.split(['?', '#']).next().unwrap_or(destination);
+    let joined = page.parent().unwrap_or(std::path::Path::new("")).join(path);
+    let relative = crate::asset_mounts::normalize(&joined);
+    let absolute = root.join(&relative);
+    if absolute.is_file() {
+        return Ok(Playable::File(absolute));
+    }
+    let mounts = crate::asset_mounts::read(root)?;
+    if let Some(url) = crate::asset_mounts::public_url(&mounts, &relative) {
+        return Ok(Playable::Url(url));
+    }
+    let shown = relative.display();
+    let mut message = format!(
+        "The recording {shown} is not on disk, and no mount with a public URL in {} holds it.",
+        crate::asset_mounts::MOUNTS_FILE
+    );
+    let mut tracked = absolute.into_os_string();
+    tracked.push(".dvc");
+    if std::path::Path::new(&tracked).is_file() {
+        message.push_str(&format!(" DVC tracks it: `dvc pull {shown}` fetches it."));
+    }
+    Err(message)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -486,5 +654,146 @@ mod tests {
                 (180, "First line".to_owned(), None),
             ]
         );
+    }
+
+    const EPISODE_PAGE: &str = "logseq-entity:: [[Logseq/Entity/Podcast/Episode]]\n\n- # Infini Pad bass and 8bitfi\n\t- ![Episode recording](../assets/full.mp3)\n\t- ## Chapters\n\t\t- ### 00:00 Enter Infini Pad\n\t\t\t- #### 05:12 Infini Pad as bass\n\t\t\t\t- My Notes\n\t\t\t\t\t- 05:15 - the bass comes in - noise comes through\n\t\t\t\t\t- a note with no time\n\t\t- ### 18:17 Enter Microfreak/Preset/260 8bitfi\n- Spoken\n\t- codekiln · 01:28 — the second voice joins\n\t- the second voice joins at 01:28\n\t- TODO codekiln · 02:00 — a task\n";
+
+    fn moment(line: &str) -> Moment {
+        let parsed = lsdoc::parse_to_projection(EPISODE_PAGE);
+        let offset = EPISODE_PAGE.find(line).unwrap() + 2;
+        moment_at(&parsed.blocks, offset)
+    }
+
+    #[test]
+    fn moment_of_a_chapter_heading() {
+        assert_eq!(
+            moment("### 18:17 Enter"),
+            Moment {
+                seconds: 1097,
+                title: Some("Enter Microfreak/Preset/260 8bitfi".to_owned())
+            }
+        );
+    }
+
+    #[test]
+    fn moment_of_a_timestamp_led_bullet_under_chapters() {
+        let found = moment("05:15 - the bass");
+        assert_eq!(found.seconds, 315);
+        assert_eq!(
+            found.title.as_deref(),
+            Some("the bass comes in - noise comes through")
+        );
+    }
+
+    #[test]
+    fn moment_of_a_dialogue_line() {
+        assert_eq!(
+            moment("codekiln · 01:28"),
+            Moment {
+                seconds: 88,
+                title: Some("the second voice joins".to_owned())
+            }
+        );
+    }
+
+    #[test]
+    fn moment_of_a_note_under_a_chapter() {
+        assert_eq!(
+            moment("a note with no time"),
+            Moment {
+                seconds: 312,
+                title: Some("Infini Pad as bass".to_owned())
+            }
+        );
+        assert_eq!(moment("My Notes").seconds, 312);
+    }
+
+    #[test]
+    fn timestamp_in_the_middle_of_text_and_a_task_play_from_the_start() {
+        let start = Moment {
+            seconds: 0,
+            title: None,
+        };
+        assert_eq!(moment("the second voice joins at"), start);
+        assert_eq!(moment("TODO codekiln"), start);
+        assert_eq!(moment("# Infini Pad"), start);
+    }
+
+    #[test]
+    fn episode_type_through_the_resolver() {
+        let key = |name: &str| crate::page_names::lookup_key(name);
+        let blocks = |source: &str| lsdoc::parse_to_projection(source).blocks;
+        assert!(is_episode(&blocks(EPISODE_PAGE), key));
+        assert!(is_episode(
+            &blocks("logseq-entity:: [[logseq/entity/podcast/episode]]\n\n- # A\n"),
+            key
+        ));
+        assert!(!is_episode(
+            &blocks("- # A\n\t- logseq-entity:: [[Logseq/Entity/Podcast/Episode]]\n"),
+            key
+        ));
+        let alias = |name: &str| {
+            let key = crate::page_names::lookup_key(name);
+            if key == crate::page_names::lookup_key("Episode type") {
+                crate::page_names::lookup_key(EPISODE_TYPE)
+            } else {
+                key
+            }
+        };
+        assert!(is_episode(
+            &blocks("logseq-entity:: [[Episode type]]\n\n- # A\n"),
+            alias
+        ));
+    }
+
+    fn garden(name: &str) -> std::path::PathBuf {
+        let root = std::env::temp_dir().join(format!("lsg-playable-{}-{name}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("pages")).unwrap();
+        std::fs::create_dir_all(root.join("assets/.remote/garden")).unwrap();
+        std::fs::write(
+            root.join("asset-mounts.toml"),
+            "[mounts.garden]\npath = \"assets/.remote/garden\"\npublic = \"https://example.com/garden\"\n",
+        )
+        .unwrap();
+        root
+    }
+
+    #[test]
+    fn playable_url_file_mount_and_dvc() {
+        let root = garden("all");
+        let page = std::path::Path::new("pages/Episode.md");
+        assert_eq!(
+            playable(&root, page, "https://example.com/full.mp3"),
+            Ok(Playable::Url("https://example.com/full.mp3".to_owned()))
+        );
+        assert!(
+            playable(&root, page, "ftp://example.com/full.mp3")
+                .unwrap_err()
+                .contains("ftp://")
+        );
+        std::fs::write(root.join("assets/full.mp3"), b"").unwrap();
+        assert_eq!(
+            playable(&root, page, "../assets/full.mp3"),
+            Ok(Playable::File(root.join("assets/full.mp3")))
+        );
+        assert_eq!(
+            playable(&root, page, "../assets/.remote/garden/Full.mp3"),
+            Ok(Playable::Url(
+                "https://example.com/garden/Full.mp3".to_owned()
+            ))
+        );
+        std::fs::write(root.join("assets/.remote/garden/Full.mp3"), b"").unwrap();
+        assert_eq!(
+            playable(&root, page, "../assets/.remote/garden/Full.mp3"),
+            Ok(Playable::File(root.join("assets/.remote/garden/Full.mp3")))
+        );
+        std::fs::write(root.join("assets/gone.mp3.dvc"), b"").unwrap();
+        let error = playable(&root, page, "../assets/gone.mp3").unwrap_err();
+        assert!(error.contains("assets/gone.mp3"), "{error}");
+        assert!(error.contains("dvc pull assets/gone.mp3"), "{error}");
+        let error = playable(&root, page, "../assets/other.mp3").unwrap_err();
+        assert!(!error.contains("dvc"), "{error}");
+        std::fs::remove_dir_all(&root).unwrap();
     }
 }

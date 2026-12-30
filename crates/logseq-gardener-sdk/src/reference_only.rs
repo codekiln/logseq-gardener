@@ -144,7 +144,7 @@ pub fn find(
     let mut respelled: HashMap<String, String> = HashMap::new();
     for (index, keys) in respell {
         let wanted: HashSet<&str> = keys.iter().map(String::as_str).collect();
-        respelled.extend(last_spellings(published[index], &wanted, false));
+        respelled.extend(last_spellings(published[index], &wanted, property_key));
     }
     let mut names: Vec<ReferenceOnlyName> = found
         .into_iter()
@@ -166,6 +166,72 @@ pub fn find(
         .collect();
     names.sort_by(|left, right| left.key.cmp(&right.key));
     names
+}
+
+/// The spelling Logseq keeps for each namespace parent in `wanted`, by [`lookup_key`], among
+/// the `published` documents, each with its page title, or `None` for a journal.
+///
+/// Logseq's file parser makes a page for each namespace parent of a file's title and of each
+/// name its blocks write, and keeps the spelling of a page that already exists
+/// ([`page-name->map`](https://github.com/logseq/logseq/blob/0.10.15/deps/graph-parser/src/logseq/graph_parser/block.cljs#L297-L306)).
+/// So the first file in Logseq's read order that refers to the parent spells it. That file
+/// refers to the parent when its title sits under it
+/// ([`extract-pages-and-blocks`](https://github.com/logseq/logseq/blob/0.10.15/deps/graph-parser/src/logseq/graph_parser/extract.cljc#L194-L200))
+/// or when it writes the parent or a name under it. Logseq saves the file's blocks after its
+/// pages, so a name a block writes gives the spelling ahead of the title, and among blocks the
+/// spelling Logseq's parser keeps ([`crate::title_spellings`]). A parent no document refers to
+/// is left out.
+pub fn parent_spellings(
+    published: &[(Option<&str>, &GardenDocument)],
+    wanted: &HashSet<String>,
+    property_key: &dyn Fn(&str) -> Option<String>,
+) -> HashMap<String, String> {
+    let mut found: HashMap<String, String> = HashMap::new();
+    let documents = published.iter().map(|(_, document)| *document);
+    for index in parse_order_of(documents) {
+        if found.len() == wanted.len() {
+            break;
+        }
+        let (title, document) = published[index];
+        // The spellings the file's blocks give each wanted parent it has not yet been given.
+        let mut written: HashMap<String, Vec<String>> = HashMap::new();
+        let mut visit = |name: &str| {
+            let key = lookup_key(name);
+            if wanted.contains(&key) && !found.contains_key(&key) {
+                let spellings = written.entry(key).or_default();
+                if !spellings.iter().any(|spelling| spelling == name) {
+                    spellings.push(name.to_owned());
+                }
+            }
+        };
+        for_each_written_name(document, false, &mut visit);
+        for_each_property_key(document, &mut |key| {
+            if let Some(name) = property_key(key) {
+                visit(&name);
+            }
+        });
+        let contested: HashSet<&str> = written
+            .iter()
+            .filter(|(_, spellings)| spellings.len() > 1)
+            .map(|(key, _)| key.as_str())
+            .collect();
+        let mut kept = if contested.is_empty() {
+            HashMap::new()
+        } else {
+            last_spellings(document, &contested, property_key)
+        };
+        for (key, spellings) in &written {
+            let spelling = kept.remove(key).unwrap_or_else(|| spellings[0].clone());
+            found.insert(key.clone(), spelling);
+        }
+        for parent in title.into_iter().flat_map(crate::page_names::title_parents) {
+            let key = lookup_key(parent);
+            if wanted.contains(&key) {
+                found.entry(key).or_insert_with(|| parent.to_owned());
+            }
+        }
+    }
+    found
 }
 
 /// The [`reference_key`]s of the names a file writes in the values of `hidden` properties and
@@ -311,6 +377,32 @@ mod tests {
         // Within a file the last block wins; within the leading properties the last name.
         let documents = [document("pages/a.md", "- [[langgraph]]\n- [[LangGraph]]\n")];
         assert_eq!(titles(&documents, &["a"]), ["LangGraph"]);
+    }
+
+    #[test]
+    fn a_property_key_names_its_page_in_lower_case() {
+        // Logseq lower-cases a property key and makes a page of it. In one file the last
+        // block that names the page wins, and within a block the property key wins.
+        let key = |name: &str| Some(crate::property_names::logseq_property_key(name));
+        let published = |documents: &[GardenDocument]| -> Vec<String> {
+            let published: Vec<&GardenDocument> = documents.iter().collect();
+            find(
+                &published,
+                &|_| false,
+                &JournalFormats::default(),
+                &[],
+                &key,
+            )
+            .into_iter()
+            .map(|name| name.title)
+            .collect()
+        };
+        let later_block = [document("pages/a.md", "- #Author\n- note\n  Author:: x\n")];
+        assert_eq!(published(&later_block), ["author"]);
+        let same_block = [document("pages/a.md", "- Uses [[Gadget]]\n  gadget:: 1\n")];
+        assert_eq!(published(&same_block), ["gadget"]);
+        let earlier_block = [document("pages/a.md", "- note\n  author:: x\n- #Author\n")];
+        assert_eq!(published(&earlier_block), ["Author"]);
     }
 
     #[test]

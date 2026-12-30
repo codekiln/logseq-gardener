@@ -22,13 +22,22 @@ local expected = {
   ["\\jj"] = "Today's journal",
   ["\\jt"] = "Tomorrow's journal",
   ["\\jy"] = "Yesterday's journal",
+  ["\\js"] = "Scheduled and deadline",
+  ["\\ja"] = "All journals, newest first",
+  ["\\~"] = "Home page (default-home)",
   ["]j"] = "Next journal",
   ["[j"] = "Previous journal",
   ["\\p"] = "Open or create a page",
   ["\\P"] = "Page beside this one",
   ["\\h"] = "Pages above and under this page",
+  ["\\g"] = "Pages linked to and from this page",
+  ["\\G"] = "Linked pages with journals",
+  ["\\F"] = "Favorites, and add or remove this page",
   ["\\yp"] = "Copy page name",
-  ["\\/"] = "Search this namespace",
+  ["\\yf"] = "Copy file path",
+  ["\\o"] = "Open file in its app",
+  ["\\O"] = "Show file in its folder",
+  ["\\/"] = "Search this namespace or month",
   ["\\u"] = "Unlinked references",
   ["\\yr"] = "Copy block reference",
   ["\\ye"] = "Copy block embed",
@@ -39,30 +48,78 @@ local expected = {
   ["\\b"] = "Priority B",
   ["\\c"] = "Priority C",
   ["\\H"] = "Set heading (a count of 1-6 sets that level)",
+  ["\\n"] = "Number list on or off",
+  ["\\qt"] = "Query: table or list",
+  ["\\qs"] = "Query: sort table by a column",
+  ["\\qp"] = "Query: show or hide a column",
   ["\\yl"] = "Copy link reference",
   ["\\l"] = "Link actions",
   ["\\s"] = "Open link in a split beside",
-  ["<S-LeftMouse>"] = "Open the Shift-clicked Logseq link in a split",
+  ["<S-LeftMouse>"] = "Open the Shift-clicked link in a split",
   ["\\i"] = "Paste clipboard image",
-  ["]r"] = "Next Logseq link",
-  ["[r"] = "Previous Logseq link",
+  ["\\+"] = "Grow image",
+  ["\\-"] = "Shrink image",
+  ["\\="] = "Image at its own size",
+  ["]r"] = "Next link",
+  ["[r"] = "Previous link",
   ["\\v"] = "View page in browser",
+  ["\\V"] = "Live view in browser",
+  ["\\m"] = "Move block to page",
+  ["\\R"] = "Recent pages",
 }
 for lhs, desc in pairs(expected) do
   local map = vim.fn.maparg(lhs, "n", false, true)
-  if map.buffer ~= 1 or map.desc ~= desc then
+  if map.buffer ~= 1 or map.desc ~= "Logseq " .. desc then
     fail(("%s in a Logseq graph buffer is %s, expected a buffer key %q"):format(lhs, vim.inspect(map), desc))
   end
 end
-for _, lhs in ipairs({ "\\t", "\\a", "\\H", "\\yr", "\\ye", "]r", "[r" }) do
+for _, lhs in ipairs({ "\\t", "\\a", "\\H", "\\n", "\\yr", "\\ye", "\\m", "]r", "[r" }) do
   if vim.fn.maparg(lhs, "x") == "" then
     fail(lhs .. " has no visual-mode key")
   end
 end
-say("a Logseq graph buffer maps \\jj, \\jt, \\jy, ]j, [j, \\p, \\P, \\h, \\yp, \\/, \\u, \\yr, \\ye, \\rt, \\re, \\yl, \\l, \\s, Shift-click, \\t, \\a, \\b, \\c, \\H, \\i, \\v, ]r and [r, with their descriptions")
+-- Typing `logseq` in LazyVim's keymap picker lists every keymap lsg adds, because each one's
+-- description starts with the word. In this buffer, every buffer-local keymap is lsg's, except
+-- those Neovim sets itself: the Markdown ftplugin's, and the `K` it maps for hover when an LSP
+-- client attaches.
+local word = require("lsg.keymap").word .. " "
+local function from_neovim(map)
+  if map.sid and map.sid > 0 then
+    local script = vim.fn.getscriptinfo({ sid = map.sid })[1]
+    return script ~= nil and vim.startswith(vim.fs.normalize(script.name), vim.fs.normalize(vim.env.VIMRUNTIME))
+  end
+  return map.lhs == "K" and (map.desc or ""):find("vim.lsp", 1, true) ~= nil
+end
+for _, mode in ipairs({ "n", "i", "x", "s", "o" }) do
+  for _, map in ipairs(vim.api.nvim_buf_get_keymap(garden_buf, mode)) do
+    if not from_neovim(map) and not vim.startswith(map.desc or "", word) then
+      fail(("%s in mode %s is described as %s, which does not start with %q"):format(map.lhs, mode, vim.inspect(map.desc), word))
+    end
+  end
+end
+-- A keymap set anywhere but lua/lsg/keymap.lua would skip the word, so only that file sets one.
+local plugin_root = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":h:h:h")
+for _, file in ipairs(vim.fn.globpath(plugin_root, "{lua,plugin}/**/*.lua", false, true)) do
+  if not vim.endswith(file, "/lua/lsg/keymap.lua") then
+    local source = table.concat(vim.fn.readfile(file), "\n")
+    for _, call in ipairs({ "vim.keymap.set", "nvim_set_keymap", "nvim_buf_set_keymap", "Snacks.keymap" }) do
+      if source:find(call, 1, true) then
+        fail(file .. " calls " .. call .. "; set the keymap with require(\"lsg.keymap\").set, so its description starts with " .. vim.inspect(word))
+      end
+    end
+    -- A `Snacks.toggle` sets its own keymap, so each `:map(` passes a description from lsg.keymap.
+    for line in source:gmatch("[^\n]+") do
+      if line:find(":map(", 1, true) and not line:find('require("lsg.keymap").desc(', 1, true) then
+        fail(file .. " maps a key with " .. vim.trim(line) .. "; pass desc = require(\"lsg.keymap\").desc(...)")
+      end
+    end
+  end
+end
+say("every keymap lsg sets in a Logseq graph buffer has a description that starts with " .. vim.inspect(word))
+say("a Logseq graph buffer maps \\jj, \\jt, \\jy, \\js, \\ja, \\~, ]j, [j, \\p, \\P, \\h, \\g, \\G, \\F, \\yp, \\yf, \\o, \\O, \\/, \\u, \\yr, \\ye, \\rt, \\re, \\yl, \\l, \\s, Shift-click, \\t, \\a, \\b, \\c, \\H, \\n, \\qt, \\qs, \\qp, \\i, \\v, \\V, \\m, \\R, ]r and [r, with their descriptions")
 
 local names = vim.fn.getcompletion("Lsg ", "cmdline")
-local want = { "journal", "page", "hierarchy", "search", "unlinked", "status", "ref", "embed", "replace", "task", "done", "switch", "priority", "heading", "split", "link", "image", "cards", "preview", "zoom", "name", "tutorial" }
+local want = { "journal", "journals", "home", "page", "recent", "hierarchy", "graph", "favorites", "search", "blocks", "unlinked", "scheduled", "now", "status", "ref", "embed", "replace", "task", "done", "switch", "priority", "heading", "number", "query", "split", "link", "image", "resize", "asset", "cards", "preview", "live", "zoom", "name", "path", "open", "move", "episode", "tutorial" }
 if not vim.deep_equal(names, want) then
   fail(":Lsg completes to " .. vim.inspect(names))
 end
@@ -116,6 +173,10 @@ say("without snacks.nvim, <leader>uX takes the line off finished tasks and puts 
 
 -- The health check, run from the Logseq graph buffer.
 vim.cmd("checkhealth lsg")
+-- Neovim 0.13 writes the report while the checks run, and sets the buffer's filetype once they end.
+vim.wait(10000, function()
+  return vim.bo.filetype == "checkhealth"
+end, 50)
 local report = table.concat(vim.api.nvim_buf_get_lines(0, 0, -1, false), "\n")
 for _, text in ipairs({ "OK Neovim", "OK lsg ", "OK This buffer is in the Logseq graph", "OK lsg lsp is attached" }) do
   if not report:find(text, 1, true) then
@@ -194,6 +255,73 @@ local page = vim.system({ "curl", "-sS", "-L", "-w", "\n%{url_effective}", url }
 if page.code ~= 0 or not page.stdout:find("<h1>Recipes</h1>", 1, true) or not page.stdout:find("/Recipes/\n?$") then
   fail("the preview address answered " .. vim.inspect(page))
 end
+-- Writing a page of the graph sends its full path to the server's standard input.
+local garden_file = vim.fs.normalize(vim.api.nvim_buf_get_name(garden_buf))
+local sent = {}
+for _, server in pairs(require("lsg.preview").servers) do
+  local process = server.process
+  server.process = setmetatable({
+    write = function(_, data)
+      table.insert(sent, data)
+    end,
+  }, { __index = process })
+  vim.api.nvim_exec_autocmds("BufWritePost", { buffer = garden_buf })
+  -- A file outside the graph is not sent.
+  require("lsg.preview").saved("/nowhere/else/page.md")
+  server.process = process
+end
+if not vim.deep_equal(sent, { garden_file .. "\n" }) then
+  fail("writing the page sent " .. vim.inspect(sent) .. " to lsg preview")
+end
 require("lsg.preview").stop()
-say(":Lsg preview opened " .. url .. ", which leads to the page Recipes/ rendered as lsg publish renders it")
+say(":Lsg preview opened " .. url .. ", which leads to the page Recipes/ rendered as lsg publish renders it, and writing the page sends its path to the server")
+
+-- :Lsg live asks the buffer's lsg lsp to start the live view and opens the page's address, which
+-- leads to the page drawn from the unsaved buffer.
+opened = {}
+vim.ui.open = function(address)
+  table.insert(opened, address)
+  return nil, nil
+end
+vim.cmd.buffer(garden_buf)
+vim.api.nvim_buf_set_lines(garden_buf, -1, -1, false, { "- Unsaved plum tart" })
+vim.cmd("Lsg live")
+if not vim.wait(20000, function()
+  return #opened > 0
+end, 50) then
+  fail(":Lsg live opened no address")
+end
+vim.ui.open = ui_open
+local live_url = opened[1]
+if not live_url:find("^http://127%.0%.0%.1:%d+/_lsg/open%?file=") or not live_url:find("Recipes.md", 1, true) then
+  fail(":Lsg live opened " .. live_url)
+end
+local live_page = {}
+if not vim.wait(20000, function()
+  live_page = vim.system({ "curl", "-sS", "-L", live_url }, { text = true }):wait()
+  return live_page.code == 0 and live_page.stdout:find("Unsaved plum tart", 1, true) ~= nil
+end, 200) then
+  fail("the live view answered " .. vim.inspect(live_page))
+end
+say(":Lsg live opened " .. live_url .. ", which leads to the page drawn from the unsaved buffer")
+
+-- Without lsg lsp, :Lsg live says so and opens nothing.
+local scratch = vim.api.nvim_create_buf(true, false)
+vim.api.nvim_set_current_buf(scratch)
+warnings = {}
+opened = {}
+vim.notify = function(message, level)
+  table.insert(warnings, { message = message, level = level })
+end
+vim.ui.open = function(address)
+  table.insert(opened, address)
+  return nil, nil
+end
+vim.cmd("Lsg live")
+vim.notify = notify
+vim.ui.open = ui_open
+if #opened ~= 0 or #warnings ~= 1 or not warnings[1].message:find("needs lsg lsp", 1, true) then
+  fail(":Lsg live without lsg lsp notified " .. vim.inspect(warnings) .. " and opened " .. vim.inspect(opened))
+end
+say("without lsg lsp, :Lsg live warns: " .. warnings[1].message)
 vim.cmd("qall!")

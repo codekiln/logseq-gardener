@@ -12,11 +12,12 @@
 **Non-Goals:**
 
 - Changing what happens when two pages in `pages/` or `journals/` share a title. Publishing still fails there, because the author maintains those pages and should rename one.
-- Loading files outside the note folders into the language server.
 
 ## Decisions
 
 **Keep the file Logseq reads first, in `remove_shadowed_documents`.** The function already decides which file keeps a title for every caller: publish, preview and lookup. It now walks documents in Logseq's read order, the order block ids already use (`block_ids::parse_order`), and keeps the first file for each name, or a note-folder file when one has the name. Fixing it in one place fixes every caller. The alternative, resolving collisions inside publication selection, would leave lookup and preview disagreeing with publish.
+
+**The language server's index applies the same rule.** `GardenIndex` builds page names on its own, from documents it keeps up to date one file at a time, so it can't call `remove_shadowed_documents`. When it rebuilds names, it walks the files outside the note folders in Logseq's read order (`block_ids::read_order`) and skips each file whose title a note-folder file or an earlier outside file already holds. A change to any outside file already rebuilds the names, so the result matches a fresh load.
 
 **A note-folder page still wins over a file outside, even when Logseq would read the outside file first.** The existing requirement chose this so the page the author maintains wins; this change keeps it.
 

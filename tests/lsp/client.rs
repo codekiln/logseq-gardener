@@ -6,6 +6,12 @@
 //! server sends, and applies a `WorkspaceEdit` to the copy to compare the result with an
 //! expected folder.
 //!
+//! The client sets the modified time of every file it writes, so a result that sorts by a
+//! file's `updated-at` comes out the same however fast the test runs. Each copied fixture
+//! file gets [`FILE_TIME`], and each later write gets a time a whole second after the
+//! write before it. Files therefore get newer in the order the test writes them, and
+//! macOS's poll watcher, which compares times in whole seconds, sees every change.
+//!
 //! A test file includes this module with `#[path = "lsp/client.rs"] mod client;`.
 
 #![allow(dead_code)]
@@ -15,14 +21,20 @@ use std::fs;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, ExitStatus, Stdio};
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::mpsc::{Receiver, channel};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, UNIX_EPOCH};
 
 use serde_json::{Value, json};
 
 /// How long a test waits for the server before it fails.
 pub const TIMEOUT: Duration = Duration::from_secs(20);
+
+/// The modified time of every copied fixture file: 2026-01-01 00:00 UTC.
+pub const FILE_TIME: Duration = Duration::from_secs(1_767_225_600);
+
+/// The number of seconds past [`FILE_TIME`] that the last written file got.
+static WRITES: AtomicU64 = AtomicU64::new(0);
 
 static NEXT: AtomicUsize = AtomicUsize::new(0);
 
@@ -74,7 +86,12 @@ impl Garden {
     pub fn write(&self, relative: &str, text: &str) {
         let path = self.path(relative);
         fs::create_dir_all(path.parent().unwrap()).unwrap();
-        fs::write(path, text).unwrap();
+        write_file(&path, text);
+    }
+
+    /// Make a file newer than every file written before it, as if it were saved now.
+    pub fn touch(&self, relative: &str) {
+        set_time(&self.path(relative), next_time());
     }
 
     pub fn remove(&self, relative: &str) {
@@ -128,9 +145,32 @@ fn copy_folder(from: &Path, to: &Path) {
         if entry.file_type().unwrap().is_dir() {
             copy_folder(&entry.path(), &target);
         } else {
-            fs::copy(entry.path(), target).unwrap();
+            fs::copy(entry.path(), &target).unwrap();
+            set_time(&target, Duration::ZERO);
         }
     }
+}
+
+/// Write `text` to `path`, newer than every file written before it.
+fn write_file(path: &Path, text: &str) {
+    fs::write(path, text).unwrap();
+    set_time(path, next_time());
+}
+
+/// A whole second after the time the last written file got.
+fn next_time() -> Duration {
+    Duration::from_secs(WRITES.fetch_add(1, Ordering::Relaxed) + 1)
+}
+
+/// Give `path` the modified time `after` past [`FILE_TIME`], so the order of files that sort
+/// by it never depends on when the test wrote them.
+fn set_time(path: &Path, after: Duration) {
+    fs::File::options()
+        .write(true)
+        .open(path)
+        .unwrap()
+        .set_modified(UNIX_EPOCH + FILE_TIME + after)
+        .unwrap();
 }
 
 fn list_files(root: &Path, folder: &Path, files: &mut Vec<(String, String)>) {
@@ -212,6 +252,8 @@ pub struct Options {
     pub snippets: bool,
     /// Show code actions that cannot run, with `codeAction.disabledSupport`.
     pub disabled_actions: bool,
+    /// Draw embeds from `lsg/embeds`, with `experimental.lsgEmbeds`.
+    pub draws_embeds: bool,
 }
 
 impl Default for Options {
@@ -227,6 +269,7 @@ impl Default for Options {
             refreshes_tokens: true,
             snippets: false,
             disabled_actions: false,
+            draws_embeds: false,
         }
     }
 }
@@ -278,11 +321,104 @@ pub fn offset_of(text: &str, position: &Value, utf8: bool) -> usize {
     start + rest.len()
 }
 
+/// A runtime folder of a test's own, where the shared servers it starts put their sockets,
+/// so no other editor can find them. Each server exits a second after its last editor
+/// leaves. The folder is removed when the value drops.
+pub struct Runtime {
+    pub folder: PathBuf,
+    /// How many seconds a server waits after its last editor leaves.
+    idle: u64,
+    /// Whether dropping the value removes the folder.
+    owned: bool,
+}
+
+impl Runtime {
+    pub fn new() -> Self {
+        Self::with_idle(1)
+    }
+
+    /// A runtime folder whose servers wait `idle` seconds after their last editor leaves.
+    pub fn with_idle(idle: u64) -> Self {
+        // A socket's path must fit in about a hundred characters, so the folder goes in the
+        // system's runtime folder, whose path is short, rather than in a temporary folder,
+        // whose path can be long. No editor looks for a server in a folder of the tests.
+        let base = std::env::var_os("XDG_RUNTIME_DIR")
+            .map(PathBuf::from)
+            .filter(|folder| folder.is_dir())
+            .unwrap_or_else(std::env::temp_dir);
+        let folder = base.join(format!(
+            "lsg-t{}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
+        fs::create_dir_all(&folder).unwrap();
+        Self {
+            folder,
+            idle,
+            owned: true,
+        }
+    }
+
+    /// Another handle on a folder that a [`Runtime`] owns, which leaves it in place.
+    pub fn at(folder: PathBuf) -> Self {
+        Self {
+            folder,
+            idle: 1,
+            owned: false,
+        }
+    }
+
+    /// Point `command` at this folder and set how long its servers wait after their last
+    /// editor leaves.
+    pub fn apply(&self, command: &mut Command) {
+        command
+            .env("XDG_RUNTIME_DIR", &self.folder)
+            .env("LSG_LSP_IDLE_EXIT_SECONDS", self.idle.to_string());
+    }
+
+    /// The sockets of the servers listening in this folder.
+    pub fn sockets(&self) -> Vec<PathBuf> {
+        let mut sockets: Vec<PathBuf> = fs::read_dir(self.folder.join("lsg"))
+            .map(|entries| {
+                entries
+                    .flatten()
+                    .map(|entry| entry.path())
+                    .filter(|path| {
+                        path.extension()
+                            .is_some_and(|extension| extension == "sock")
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        sockets.sort();
+        sockets
+    }
+}
+
+impl Default for Runtime {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Drop for Runtime {
+    fn drop(&mut self) {
+        // A server whose socket is gone stops taking editors and exits once its last one
+        // leaves.
+        if self.owned {
+            let _ = fs::remove_dir_all(&self.folder);
+        }
+    }
+}
+
 /// A running `lsg lsp` and the client's side of the conversation.
 pub struct Client {
     child: Child,
     stdin: Option<ChildStdin>,
     incoming: Receiver<Value>,
+    /// Standard error, read by a thread of its own so a full pipe never stops the server
+    /// and the test never waits on it without a time limit.
+    stderr: Receiver<String>,
     next_id: i64,
     /// Offered `utf-8` positions, so positions the client builds use the same unit.
     pub utf8: bool,
@@ -307,10 +443,37 @@ impl Client {
         client
     }
 
+    /// Start `lsg lsp` for a garden through the garden's shared server, whose socket is in
+    /// `runtime`, and complete the handshake.
+    pub fn start_shared(garden: &Garden, options: Options, runtime: &Runtime) -> Self {
+        Self::start_shared_at(&garden.root, options, runtime)
+    }
+
+    /// [`Self::start_shared`] for a folder that may name the garden another way, such as a
+    /// symbolic link to it.
+    pub fn start_shared_at(folder: &Path, options: Options, runtime: &Runtime) -> Self {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_lsg"));
+        command.arg("lsp");
+        runtime.apply(&mut command);
+        let mut client = Self::spawn_command(command, options.utf8);
+        let result = client
+            .initialize(folder, options)
+            .unwrap_or_else(|error| panic!("initialize failed: {error}"));
+        client.initialize_result = result;
+        client.notify("initialized", json!({}));
+        client
+    }
+
     /// Start the process without sending anything.
     pub fn spawn(utf8: bool) -> Self {
-        let mut child = Command::new(env!("CARGO_BIN_EXE_lsg"))
-            .arg("lsp")
+        let mut command = Command::new(env!("CARGO_BIN_EXE_lsg"));
+        command.args(["lsp", "--alone"]);
+        Self::spawn_command(command, utf8)
+    }
+
+    /// Start `command` without sending anything.
+    pub fn spawn_command(mut command: Command, utf8: bool) -> Self {
+        let mut child = command
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -326,10 +489,18 @@ impl Client {
                 }
             }
         });
+        let mut stderr_pipe = child.stderr.take().unwrap();
+        let (stderr_sender, stderr) = channel();
+        std::thread::spawn(move || {
+            let mut text = String::new();
+            let _ = stderr_pipe.read_to_string(&mut text);
+            let _ = stderr_sender.send(text);
+        });
         Self {
             stdin: child.stdin.take(),
             child,
             incoming,
+            stderr,
             next_id: 0,
             utf8,
             initialize_result: Value::Null,
@@ -378,12 +549,14 @@ impl Client {
                             "relativePatternSupport": true,
                         },
                         "inlayHint": {"refreshSupport": options.refreshes_hints},
+                        "codeLens": {"refreshSupport": true},
                         "semanticTokens": {"refreshSupport": options.refreshes_tokens},
                         "workspaceEdit": {
                             "documentChanges": true,
                             "resourceOperations": operations,
                         },
                     },
+                    "experimental": {"lsgEmbeds": options.draws_embeds},
                 },
             }),
         )
@@ -573,7 +746,7 @@ impl Client {
                         && change["options"]["overwrite"] != true
                         && path.exists();
                     if !keep {
-                        fs::write(path, "").unwrap();
+                        write_file(&path, "");
                     }
                 }
                 Some("rename") => {
@@ -611,7 +784,7 @@ impl Client {
         for (start, end, new_text) in ranges {
             text.replace_range(start..end, new_text);
         }
-        fs::write(path, text).unwrap();
+        write_file(&path, &text);
     }
 
     /// Send `shutdown` and `exit` and return the process's exit status.
@@ -626,13 +799,12 @@ impl Client {
     pub fn disconnect(mut self) -> (ExitStatus, String) {
         self.stdin = None;
         let status = self.wait();
-        let mut stderr = String::new();
-        self.child
+        // A process that `lsg lsp` started could still hold the pipe open, so wait for the
+        // end of standard error no longer than for the exit.
+        let stderr = self
             .stderr
-            .take()
-            .unwrap()
-            .read_to_string(&mut stderr)
-            .unwrap();
+            .recv_timeout(TIMEOUT)
+            .expect("standard error did not close after lsg lsp exited");
         (status, stderr)
     }
 

@@ -1,0 +1,534 @@
+//! End-to-end tests of the live web view that `lsg.liveView` starts: the page drawn from the
+//! unsaved buffer, an update per change, edits from the browser settled by the next change,
+//! and the checks that keep other sites out.
+
+#[path = "lsp/client.rs"]
+mod client;
+
+use std::io::{BufRead, BufReader, Read, Write};
+use std::net::TcpStream;
+use std::sync::mpsc;
+use std::time::Duration;
+
+use client::{Client, Garden, Options, Runtime};
+use serde_json::{Value, json};
+
+const FRUIT: &str = "pages/Fruit.md";
+const TEXT: &str = "- first\n\t- child\n- second\n  continued\n- third\n";
+
+/// A garden that holds only `pages/Fruit.md`.
+fn garden() -> Garden {
+    let garden = Garden::empty();
+    garden.write("logseq/config.edn", "{:file/name-format :triple-lowbar}\n");
+    garden.write(FRUIT, TEXT);
+    garden
+}
+
+/// One HTTP exchange: the status line, the headers and the body.
+struct Reply {
+    status: u16,
+    headers: Vec<(String, String)>,
+    body: String,
+}
+
+impl Reply {
+    fn header(&self, name: &str) -> Option<&str> {
+        self.headers
+            .iter()
+            .find(|(key, _)| key.eq_ignore_ascii_case(name))
+            .map(|(_, value)| value.as_str())
+    }
+}
+
+fn exchange(host: &str, request: &str) -> Reply {
+    let mut stream = TcpStream::connect(host).unwrap();
+    // Every read below has a time limit, so a reply that never comes fails the test.
+    stream.set_read_timeout(Some(client::TIMEOUT)).unwrap();
+    stream.write_all(request.as_bytes()).unwrap();
+    let mut reader = BufReader::new(stream);
+    let mut line = String::new();
+    reader.read_line(&mut line).unwrap();
+    let status = line.split_whitespace().nth(1).unwrap().parse().unwrap();
+    let mut headers = Vec::new();
+    loop {
+        let mut header = String::new();
+        reader.read_line(&mut header).unwrap();
+        if header.trim().is_empty() {
+            break;
+        }
+        let (name, value) = header.split_once(':').unwrap();
+        headers.push((name.trim().to_owned(), value.trim().to_owned()));
+    }
+    let mut body = String::new();
+    reader.read_to_string(&mut body).unwrap();
+    Reply {
+        status,
+        headers,
+        body,
+    }
+}
+
+fn get(host: &str, path: &str) -> Reply {
+    exchange(
+        host,
+        &format!("GET {path} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n\r\n"),
+    )
+}
+
+fn post_edit(host: &str, token: Option<&str>, body: &Value) -> Reply {
+    let body = body.to_string();
+    let token = token.map_or_else(String::new, |token| {
+        format!("X-Lsg-Live-Token: {token}\r\n")
+    });
+    exchange(
+        host,
+        &format!(
+            "POST /_lsg/live/edit HTTP/1.1\r\nHost: {host}\r\n{token}Content-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+            body.len()
+        ),
+    )
+}
+
+/// The live view's settings that a page carries.
+fn settings(page: &str) -> Value {
+    let start = page
+        .find("<script data-lsg-live type=\"application/json\">")
+        .unwrap();
+    let rest = &page[start..];
+    let json = &rest[rest.find('>').unwrap() + 1..rest.find("</script>").unwrap()];
+    serde_json::from_str(&json.replace("<\\/", "</")).unwrap()
+}
+
+/// Start the view for the open page and fetch the page: the host, the page and its settings.
+fn open_view(client: &mut Client, uri: &str) -> (String, String, Value) {
+    let answer = client.request(
+        "workspace/executeCommand",
+        json!({"command": "lsg.liveView", "arguments": [uri]}),
+    );
+    let url = answer["url"].as_str().unwrap();
+    let rest = url.strip_prefix("http://").unwrap();
+    let (host, path) = rest.split_at(rest.find('/').unwrap());
+    assert!(host.starts_with("127.0.0.1:"), "{url}");
+    let opened = get(host, path);
+    assert_eq!(opened.status, 302, "{}", opened.body);
+    let page = get(host, opened.header("Location").unwrap());
+    assert_eq!(page.status, 200, "{}", page.body);
+    let settings = settings(&page.body);
+    (host.to_owned(), page.body, settings)
+}
+
+/// Read the updates of the page at `route` on a thread, one JSON value per update. Returns
+/// once the stream's headers arrive, which the view sends after it has the subscription, so a
+/// change the test makes next reaches the subscribed browser.
+fn updates(host: &str, route: &str, serial: u64) -> mpsc::Receiver<Value> {
+    let mut stream = TcpStream::connect(host).unwrap();
+    write!(
+        stream,
+        "GET /_lsg/live/events?route={route}&serial={serial} HTTP/1.1\r\nHost: {host}\r\n\r\n"
+    )
+    .unwrap();
+    stream.set_read_timeout(Some(client::TIMEOUT)).unwrap();
+    let mut reader = BufReader::new(stream);
+    loop {
+        let mut header = String::new();
+        reader.read_line(&mut header).unwrap();
+        if header.trim().is_empty() {
+            break;
+        }
+    }
+    // The thread below waits on the stream as long as it stays open; `next` gives each
+    // update its time limit.
+    reader.get_ref().set_read_timeout(None).unwrap();
+    let (sender, receiver) = mpsc::channel();
+    std::thread::spawn(move || {
+        for line in reader.lines() {
+            let Ok(line) = line else { return };
+            if let Some(data) = line.strip_prefix("data: ")
+                && sender.send(serde_json::from_str(data).unwrap()).is_err()
+            {
+                return;
+            }
+        }
+    });
+    receiver
+}
+
+#[track_caller]
+fn next(updates: &mpsc::Receiver<Value>) -> Value {
+    updates
+        .recv_timeout(Duration::from_secs(30))
+        .expect("the view sent no update")
+}
+
+#[test]
+fn draws_the_unsaved_buffer_and_sends_each_change() {
+    let garden = garden();
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    let text = TEXT.replace("- third", "- pear\n- third");
+    client.open(&uri, &text);
+    let (host, page, settings) = open_view(&mut client, &uri);
+    assert!(
+        page.contains(">pear</li>"),
+        "the unsaved block shows: {page}"
+    );
+    for (line, word) in [
+        (1, "first"),
+        (2, "child"),
+        (3, "second"),
+        (5, "pear"),
+        (6, "third"),
+    ] {
+        let at = page.find(&format!(">{word}")).unwrap();
+        let item = page[..at].rfind("<li").unwrap();
+        assert!(
+            page[item..at].contains(&format!("data-lsg-line=\"{line}\"")),
+            "{word} starts on line {line}: {}",
+            &page[item..at]
+        );
+    }
+    assert_eq!(settings["version"], 1);
+    assert_eq!(settings["source"], FRUIT);
+    let route = settings["route"].as_str().unwrap().to_owned();
+    let updates = updates(&host, &route, settings["serial"].as_u64().unwrap());
+    // A second call reuses the view.
+    let again = client.request(
+        "workspace/executeCommand",
+        json!({"command": "lsg.liveView", "arguments": [uri]}),
+    );
+    assert!(again["url"].as_str().unwrap().contains(&host));
+
+    client.replace(&uri, 2, &text, "second", "second!");
+    let update = next(&updates);
+    assert_eq!(update["version"], 2);
+    assert_eq!(update["replace"]["path"], json!([1]), "{update}");
+    let replaced = update["replace"]["html"].as_str().unwrap();
+    assert!(replaced.contains("second!"));
+    assert!(
+        !replaced.contains("first"),
+        "only the changed block travels"
+    );
+    client.shutdown();
+}
+
+#[test]
+fn an_edit_from_the_browser_lands_in_the_buffer() {
+    let garden = garden();
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, TEXT);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let token = settings["token"].as_str().unwrap().to_owned();
+
+    // The editor shows the block's own text.
+    let block = exchange(
+        &host,
+        &format!(
+            "GET /_lsg/live/block?source={FRUIT}&line=3&version=1 HTTP/1.1\r\nHost: {host}\r\nX-Lsg-Live-Token: {token}\r\nConnection: close\r\n\r\n"
+        ),
+    );
+    assert_eq!(block.status, 200, "{}", block.body);
+    let block: Value = serde_json::from_str(&block.body).unwrap();
+    assert_eq!(block["text"], "second\ncontinued");
+
+    let edit = json!({"source": FRUIT, "line": 3, "version": 1, "content": "second, edited"});
+    let sent = {
+        let (host, token, edit) = (host.clone(), token.clone(), edit.clone());
+        std::thread::spawn(move || post_edit(&host, Some(&token), &edit))
+    };
+    let request = client.wait_for_server_request("workspace/applyEdit");
+    let change = &request["edit"]["documentChanges"][0];
+    assert_eq!(
+        change["textDocument"]["version"], 1,
+        "the edit names the version"
+    );
+    let edit_range = &change["edits"][0]["range"];
+    let new_text = change["edits"][0]["newText"].as_str().unwrap();
+    assert_eq!(new_text, "- second, edited\n");
+    // Neovim applies the edit and sends the change.
+    let start = client::offset_of(TEXT, &edit_range["start"], client.utf8);
+    let end = client::offset_of(TEXT, &edit_range["end"], client.utf8);
+    let mut edited = TEXT.to_owned();
+    edited.replace_range(start..end, new_text);
+    client.notify(
+        "textDocument/didChange",
+        json!({
+            "textDocument": {"uri": uri, "version": 2},
+            "contentChanges": [{"range": edit_range, "text": new_text}],
+        }),
+    );
+    let reply = sent.join().unwrap();
+    let result: Value = serde_json::from_str(&reply.body).unwrap();
+    assert_eq!(result, json!({"result": "landed", "line": 3}));
+    assert_eq!(edited, "- first\n\t- child\n- second, edited\n- third\n");
+    assert_eq!(garden.read(FRUIT), TEXT, "the file stays unsaved");
+
+    // An edit from the drawing of version 1 no longer lands, and Neovim is not asked.
+    let asked = client
+        .server_requests
+        .iter()
+        .filter(|request| request["method"] == "workspace/applyEdit")
+        .count();
+    let stale = post_edit(&host, Some(&token), &edit);
+    let stale: Value = serde_json::from_str(&stale.body).unwrap();
+    assert_eq!(stale["result"], "stale");
+    client.request("workspace/symbol", json!({"query": ""}));
+    let asked_after = client
+        .server_requests
+        .iter()
+        .filter(|request| request["method"] == "workspace/applyEdit")
+        .count();
+    assert_eq!(asked, asked_after);
+    client.shutdown();
+}
+
+#[test]
+fn an_edit_that_neovim_drops_is_stale_and_one_without_a_change_times_out() {
+    let garden = garden();
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, TEXT);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let token = settings["token"].as_str().unwrap().to_owned();
+    let edit = json!({"source": FRUIT, "line": 5, "version": 1, "content": "end"});
+    let sent = {
+        let (host, token, edit) = (host.clone(), token.clone(), edit.clone());
+        std::thread::spawn(move || post_edit(&host, Some(&token), &edit))
+    };
+    client.wait_for_server_request("workspace/applyEdit");
+    // Neovim answers `applied: true` but its next change is the person's own typing.
+    client.replace(&uri, 2, TEXT, "first", "first!");
+    let result: Value = serde_json::from_str(&sent.join().unwrap().body).unwrap();
+    assert_eq!(result["result"], "stale");
+
+    let text = TEXT.replace("first", "first!");
+    let edit = json!({"source": FRUIT, "line": 5, "version": 2, "content": "end"});
+    let reply = post_edit(&host, Some(&token), &edit);
+    let result: Value = serde_json::from_str(&reply.body).unwrap();
+    assert_eq!(
+        result["result"], "timeout",
+        "no change arrived for {text:?}"
+    );
+    client.shutdown();
+}
+
+#[test]
+fn other_sites_cannot_edit() {
+    let garden = garden();
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, TEXT);
+    let (host, _, _) = open_view(&mut client, &uri);
+    let edit = json!({"source": FRUIT, "line": 3, "version": 1, "content": "x"});
+    assert_eq!(post_edit(&host, None, &edit).status, 403);
+    assert_eq!(post_edit(&host, Some("not-the-token"), &edit).status, 403);
+    let other = exchange(
+        &host,
+        "GET / HTTP/1.1\r\nHost: evil.example:80\r\nConnection: close\r\n\r\n",
+    );
+    assert_eq!(other.status, 403);
+    assert!(
+        !client
+            .server_requests
+            .iter()
+            .any(|request| request["method"] == "workspace/applyEdit")
+    );
+    client.shutdown();
+}
+
+#[test]
+fn a_change_that_needs_a_new_preparation_waits_for_the_save() {
+    let garden = garden();
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, TEXT);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let route = settings["route"].as_str().unwrap().to_owned();
+    let updates = updates(&host, &route, settings["serial"].as_u64().unwrap());
+
+    let text = client.replace(&uri, 2, TEXT, "third", "third [[Plum]]");
+    let update = next(&updates);
+    assert!(
+        update["wait"].as_str().unwrap().contains("after you save"),
+        "{update}"
+    );
+    assert!(update.get("splice").is_none() && update.get("main").is_none());
+
+    // Another keystroke that still waits keeps the drawing of the buffer, rather than
+    // drawing the saved file in its place.
+    let text = client.replace(&uri, 3, &text, "[[Plum]]", "[[Plum]]!");
+    if let Ok(update) = updates.recv_timeout(Duration::from_millis(500)) {
+        panic!("a second change that waits sent {update}");
+    }
+
+    // The person saves; the view prepares the garden again and draws the change.
+    garden.write(FRUIT, &text);
+    client.files_changed(&[(&uri, 2)]);
+    let update = loop {
+        let update = next(&updates);
+        if update.get("wait").is_some_and(Value::is_null) {
+            break update;
+        }
+    };
+    let drawn = update.to_string();
+    assert!(drawn.contains("Plum"), "{drawn}");
+    assert_eq!(update["version"], 3);
+    client.shutdown();
+}
+
+#[test]
+fn a_browser_that_subscribes_after_a_change_hears_of_it() {
+    let garden = garden();
+    let mut client = Client::start(&garden, Options::default());
+    let uri = garden.uri(FRUIT);
+    client.open(&uri, TEXT);
+    let (host, _, settings) = open_view(&mut client, &uri);
+    let route = settings["route"].as_str().unwrap().to_owned();
+    let serial = settings["serial"].as_u64().unwrap();
+
+    // The change reaches the view before the browser subscribes: the server sends the
+    // view each change before it answers a later request.
+    let text = client.replace(&uri, 2, TEXT, "third", "third [[Plum]]");
+    client.request(
+        "workspace/executeCommand",
+        json!({"command": "lsg.liveView", "arguments": [uri]}),
+    );
+    let waiting = updates(&host, &route, serial);
+    let update = next(&waiting);
+    assert!(
+        update["wait"].as_str().unwrap().contains("after you save"),
+        "{update}"
+    );
+
+    // A change that draws reaches a browser that subscribes late as its page whole.
+    client.replace(&uri, 3, &text, "third [[Plum]]", "third!");
+    client.request(
+        "workspace/executeCommand",
+        json!({"command": "lsg.liveView", "arguments": [uri]}),
+    );
+    drop(waiting);
+    let late = updates(&host, &route, serial);
+    let update = next(&late);
+    assert!(
+        update["main"].as_str().unwrap().contains("third!"),
+        "{update}"
+    );
+    client.shutdown();
+}
+
+/// Two editors on one shared server, each with `pages/Fruit.md` open with the saved text.
+#[cfg(unix)]
+fn two_editors(garden: &Garden, runtime: &Runtime) -> (Client, Client, String) {
+    let mut first = Client::start_shared(garden, Options::default(), runtime);
+    let mut second = Client::start_shared(garden, Options::default(), runtime);
+    let uri = garden.uri(FRUIT);
+    first.open(&uri, TEXT);
+    first.request("lsg/status", Value::Null);
+    second.open(&uri, TEXT);
+    second.request("lsg/status", Value::Null);
+    (first, second, uri)
+}
+
+#[cfg(unix)]
+fn applied_edits(client: &Client) -> usize {
+    client
+        .server_requests
+        .iter()
+        .filter(|request| request["method"] == "workspace/applyEdit")
+        .count()
+}
+
+#[cfg(unix)]
+#[test]
+fn each_change_from_either_editor_makes_the_next_page_version() {
+    let garden = garden();
+    let runtime = Runtime::new();
+    let (mut first, mut second, uri) = two_editors(&garden, &runtime);
+    let (host, _, settings) = open_view(&mut first, &uri);
+    let route = settings["route"].as_str().unwrap().to_owned();
+    let updates = updates(&host, &route, settings["serial"].as_u64().unwrap());
+    let shown = settings["version"].as_u64().unwrap();
+    first.replace(&uri, 2, TEXT, "second", "second!");
+    let one = next(&updates);
+    second.replace(&uri, 2, TEXT, "third", "third?");
+    let two = next(&updates);
+    assert!(one["version"].as_u64().unwrap() > shown, "{one}");
+    assert!(
+        two["version"].as_u64().unwrap() > one["version"].as_u64().unwrap(),
+        "{two}"
+    );
+    assert!(two.to_string().contains("third?"), "{two}");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_browser_edit_goes_to_the_editor_that_changed_the_page_last() {
+    let garden = garden();
+    let runtime = Runtime::new();
+    let (mut first, mut second, uri) = two_editors(&garden, &runtime);
+    let changed = second.replace(&uri, 2, TEXT, "- third", "- third, again");
+    second.request("lsg/status", Value::Null);
+    let (host, page, settings) = open_view(&mut first, &uri);
+    assert!(
+        page.contains("third, again"),
+        "the page shows the latest change"
+    );
+    let token = settings["token"].as_str().unwrap().to_owned();
+    let version = settings["version"].clone();
+    let edit = json!({"source": FRUIT, "line": 3, "version": version, "content": "second, edited"});
+    let sent = std::thread::spawn(move || post_edit(&host, Some(&token), &edit));
+    let request = second.wait_for_server_request("workspace/applyEdit");
+    let change = &request["edit"]["documentChanges"][0];
+    assert_eq!(
+        change["textDocument"]["version"], 2,
+        "the second editor's own version"
+    );
+    let range = &change["edits"][0]["range"];
+    let new_text = change["edits"][0]["newText"].as_str().unwrap().to_owned();
+    second.notify(
+        "textDocument/didChange",
+        json!({
+            "textDocument": {"uri": uri, "version": 3},
+            "contentChanges": [{"range": range, "text": new_text}],
+        }),
+    );
+    let reply: Value = serde_json::from_str(&sent.join().unwrap().body).unwrap();
+    assert_eq!(reply["result"], "landed", "{reply}");
+    first.request("lsg/status", Value::Null);
+    assert_eq!(
+        applied_edits(&first),
+        0,
+        "only the editor behind the version is asked"
+    );
+    assert!(changed.contains("third, again"));
+}
+
+#[cfg(unix)]
+#[test]
+fn an_edit_whose_editor_closed_the_page_is_stale() {
+    let garden = garden();
+    let runtime = Runtime::new();
+    let (mut first, mut second, uri) = two_editors(&garden, &runtime);
+    let kept = first.replace(&uri, 2, TEXT, "- first", "- first, kept");
+    first.request("lsg/status", Value::Null);
+    second.replace(&uri, 2, TEXT, "- third", "- third, closed");
+    second.request("lsg/status", Value::Null);
+    let (host, page, settings) = open_view(&mut first, &uri);
+    assert!(page.contains("third, closed"), "{page}");
+    let token = settings["token"].as_str().unwrap().to_owned();
+    let version = settings["version"].clone();
+    second.close(&uri);
+    second.request("lsg/status", Value::Null);
+    // The page now shows the text of the editor that still has it open.
+    let route = settings["route"].as_str().unwrap();
+    let redrawn = get(&host, route);
+    assert!(redrawn.body.contains("first, kept"), "{}", redrawn.body);
+    assert!(!redrawn.body.contains("third, closed"));
+    let edit = json!({"source": FRUIT, "line": 3, "version": version, "content": "second, edited"});
+    let reply: Value = serde_json::from_str(&post_edit(&host, Some(&token), &edit).body).unwrap();
+    assert_eq!(reply["result"], "stale", "{reply}");
+    first.request("lsg/status", Value::Null);
+    second.request("lsg/status", Value::Null);
+    assert_eq!(applied_edits(&first) + applied_edits(&second), 0);
+    assert!(kept.contains("first, kept"));
+}

@@ -1,0 +1,228 @@
+/** The live view: redraw the page as Neovim changes it, and edit a block's text. */
+(() => {
+  const settingsElement = document.querySelector('script[data-lsg-live]');
+  if (!settingsElement || window.logseqGardenerLive) return;
+  window.logseqGardenerLive = true;
+  const state = JSON.parse(settingsElement.textContent);
+  const main = () => document.querySelector('main');
+  const outline = () => main()?.querySelector(':scope > ul.outline');
+  const names = ['Properties', 'Outline', 'References', 'Theme', 'Queries', 'Sidebar'];
+  // lsg's page scripts set up new elements as they set up a new page.
+  const init = element => {
+    for (const name of names) {
+      try { window['logseqGardenerInit' + name]?.(element); } catch (error) { console.error(error); }
+    }
+  };
+  // The blocks directly under a block, or under the outline: the items whose nearest item
+  // above them is `parent`.
+  const childItems = parent => {
+    const top = parent.tagName === 'LI' ? parent : null;
+    return [...parent.querySelectorAll('li')].filter(item => item.parentElement.closest('li') === top);
+  };
+  // The block at a path of child positions from the outline.
+  const itemAt = path => {
+    let node = outline();
+    for (const index of path) {
+      node = node && childItems(node)[index];
+    }
+    return node ?? null;
+  };
+  const parse = html => {
+    const template = document.createElement('template');
+    template.innerHTML = html;
+    return template.content;
+  };
+
+  // A notice above the page: why the newest text waits, or a lost connection.
+  const notice = text => {
+    let box = document.getElementById('lsg-live-notice');
+    if (!text) { box?.remove(); return; }
+    if (!box) {
+      box = Object.assign(document.createElement('p'), { id: 'lsg-live-notice', className: 'lsg-live-notice' });
+      box.setAttribute('role', 'status');
+      main()?.prepend(box);
+    }
+    box.textContent = text;
+  };
+
+  // The anchor spans in the outline, in order, get their ids and their blocks' lines back.
+  const placeAnchors = anchors => {
+    const spans = outline()?.querySelectorAll('span[data-lsg-source], span[id^="source-block-"]') ?? [];
+    spans.forEach((span, index) => {
+      const anchor = anchors[index];
+      if (!anchor) return;
+      // Only what changed is written, so the browser lays out only what moved.
+      if (span.hasAttribute('data-lsg-source')) span.removeAttribute('data-lsg-source');
+      const id = 'source-block-' + anchor[0];
+      if (span.id !== id) span.id = id;
+      const item = span.parentElement;
+      if (item?.tagName !== 'LI') return;
+      const line = anchor[1] == null ? undefined : String(anchor[1]);
+      if (item.dataset.lsgLine === line) return;
+      if (line === undefined) item.removeAttribute('data-lsg-line');
+      else item.dataset.lsgLine = line;
+    });
+  };
+
+  const apply = update => {
+    if (update.main != null) {
+      const element = main();
+      if (element) {
+        element.innerHTML = update.main;
+        init(element);
+      }
+    }
+    if (update.replace) {
+      const item = itemAt(update.replace.path);
+      if (item) {
+        const fragment = parse(update.replace.html);
+        const added = fragment.firstElementChild;
+        item.replaceWith(fragment);
+        if (added) init(added);
+      }
+    }
+    if (update.splice) {
+      const { path, start, remove, insert } = update.splice;
+      const parent = path.length ? itemAt(path) : outline();
+      if (parent) {
+        const items = childItems(parent);
+        const fragment = document.createDocumentFragment();
+        const added = [];
+        for (const html of insert) {
+          const parsed = parse(html);
+          added.push(...parsed.children);
+          fragment.append(parsed);
+        }
+        const removed = items.slice(start, start + remove);
+        const after = items[start + remove];
+        if (removed.length) removed[0].before(fragment);
+        else if (after) after.before(fragment);
+        else items[start - 1]?.after(fragment);
+        removed.forEach(item => item.remove());
+        added.forEach(init);
+      }
+    }
+    if (update.anchors) placeAnchors(update.anchors);
+    if ('serial' in update) state.serial = update.serial;
+    if ('version' in update) state.version = update.version;
+    if ('source' in update) state.source = update.source;
+    if ('wait' in update) {
+      state.wait = update.wait;
+      notice(update.wait);
+    }
+  };
+
+  const listen = () => {
+    const query = new URLSearchParams({ route: state.route, serial: String(state.serial) });
+    const stream = new EventSource('/_lsg/live/events?' + query);
+    stream.onmessage = event => {
+      try { apply(JSON.parse(event.data)); } catch (error) { console.error(error); }
+    };
+    stream.onopen = () => notice(state.wait);
+    stream.onerror = () => {
+      // The browser retries a dropped stream on its own, so say so at once, and keep the
+      // notice until the stream opens again.
+      notice('Lost the connection to Neovim. When Neovim has stopped, open the page again from Neovim with \\V.');
+    };
+  };
+
+  const ask = (path, options = {}) => fetch(path, {
+    ...options,
+    cache: 'no-store',
+    headers: { 'X-Lsg-Live-Token': state.token, 'Content-Type': 'application/json' },
+  });
+
+  const reasons = {
+    stale: 'The page changed in Neovim before this edit arrived, so Neovim did not apply it.',
+    refused: 'Neovim refused the edit.',
+    timeout: 'Neovim did not confirm the edit in time.',
+    closed: 'The page is no longer open in Neovim.',
+  };
+
+  // Show the result of an edit that did not land beside its block, or above the page.
+  const report = (item, result) => {
+    const text = reasons[result] ?? 'The edit did not land: ' + result;
+    if (item?.isConnected) {
+      const line = Object.assign(document.createElement('p'), { className: 'lsg-live-result', textContent: text });
+      line.setAttribute('role', 'status');
+      const children = item.querySelector(':scope > ul');
+      if (children) children.before(line); else item.append(line);
+      setTimeout(() => line.remove(), 6000);
+    } else {
+      notice(text);
+      setTimeout(() => notice(state.wait), 6000);
+    }
+  };
+
+  // A block's own nodes: everything but its anchors and its children's list.
+  const kept = node => node.nodeType === 1 && (
+    node.tagName === 'UL'
+    || node.classList.contains('lsg-live-result')
+    || (node.tagName === 'SPAN' && (node.id.startsWith('source-block-') || node.id.startsWith('block-') || node.hasAttribute('data-lsg-source'))));
+  const ownNodes = item => [...item.childNodes].filter(node => !kept(node));
+
+  const edit = async item => {
+    if (item.querySelector(':scope > .lsg-live-editor')) return;
+    const line = Number(item.dataset.lsgLine);
+    const version = state.version;
+    const query = new URLSearchParams({ source: state.source, line: String(line), version: String(version) });
+    const response = await ask('/_lsg/live/block?' + query);
+    const answer = await response.json().catch(() => ({ result: 'refused' }));
+    if (!response.ok) { report(item, answer.result); return; }
+    const own = ownNodes(item);
+    const hidden = Object.assign(document.createElement('span'), { hidden: true });
+    own[0]?.before(hidden);
+    hidden.append(...own);
+    const editor = Object.assign(document.createElement('textarea'), {
+      className: 'lsg-live-editor',
+      value: answer.text,
+      rows: Math.max(1, answer.text.split('\n').length),
+    });
+    editor.setAttribute('aria-label', 'Block text');
+    hidden.after(editor);
+    editor.focus();
+    const close = () => {
+      editor.remove();
+      hidden.replaceWith(...hidden.childNodes);
+    };
+    let sent = false;
+    const send = async () => {
+      if (sent) return;
+      sent = true;
+      if (editor.value === answer.text) { close(); return; }
+      editor.readOnly = true;
+      const body = JSON.stringify({ source: state.source, line, version, content: editor.value });
+      const result = await ask('/_lsg/live/edit', { method: 'POST', body })
+        .then(response => response.json())
+        .catch(() => ({ result: 'refused' }));
+      // A landed edit redraws the block from Neovim's change.
+      if (result.result === 'landed') {
+        if (editor.isConnected) close();
+        return;
+      }
+      if (editor.isConnected) close();
+      report(item, result.result);
+    };
+    editor.addEventListener('keydown', event => {
+      if (event.key === 'Escape') { event.preventDefault(); sent = true; close(); }
+      else if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); send(); }
+    });
+    editor.addEventListener('input', () => { editor.rows = Math.max(1, editor.value.split('\n').length); });
+    editor.addEventListener('blur', () => { if (!sent) { sent = true; close(); } });
+  };
+
+  // A click on a block's text, away from its links and controls, edits the block.
+  document.addEventListener('click', event => {
+    const target = event.target;
+    if (!(target instanceof Element) || state.version == null || !state.source) return;
+    if (target.closest('a,button,input,textarea,select,summary,audio,video,iframe,label,.lsg-live-editor')) return;
+    if (String(window.getSelection?.() ?? '')) return;
+    const item = target.closest('li[data-lsg-line]');
+    if (!item || !outline()?.contains(item)) return;
+    event.preventDefault();
+    edit(item);
+  });
+
+  notice(state.wait);
+  listen();
+})();

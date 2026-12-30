@@ -66,12 +66,21 @@ pub(super) struct Sections {
 }
 
 /// Everything a page's sections need to render.
+#[derive(Clone, Copy)]
 pub(super) struct Context<'r, 'a> {
     pub config: &'r ReferenceConfig,
     pub names: &'r PageNameIndex<String>,
     pub targets: &'r ReferenceTargets<String>,
     pub documents: &'r BTreeMap<String, EmbedPage<'a>>,
+    /// Renders the query boxes and `{{cards}}` decks in copied blocks, as Logseq 0.10.15
+    /// shows them wherever their block appears. `None` keeps their literal text, which a
+    /// card's own copy needs so that a deck cannot render inside one of its cards.
+    pub boxes: Option<&'r dyn render::QueryBoxes>,
+    /// Set for the blocks of a query's results, where a query shows as a code line.
+    pub results: Option<render::OuterQuery>,
 }
+
+type CopyKey = (BlockId, i64, bool, Option<render::OuterQuery>);
 
 pub(super) struct References<'a> {
     index: ReferenceIndex<String>,
@@ -84,10 +93,11 @@ pub(super) struct References<'a> {
     /// The other selected pages of each page's alias group, whose linked references the
     /// page's Linked References also list.
     alias_pages: BTreeMap<String, Vec<String>>,
-    /// Each block's rendered copy, by block and open depth. A block appears in the
+    /// Each block's rendered copy, by block, open depth, whether it renders queries and
+    /// decks, and the kind of query whose results it is in. A block appears in the
     /// sections of every page it refers to and in query results; it renders the first
     /// time and every later listing fills in its own row numbers and bullet links.
-    contexts: RefCell<HashMap<(BlockId, i64), Rc<render::ReferenceContext>>>,
+    contexts: RefCell<HashMap<CopyKey, Rc<render::ReferenceContext>>>,
     /// Each block's breadcrumb, which is the same wherever the block is listed.
     crumbs: RefCell<HashMap<BlockId, Rc<str>>>,
     /// Pages whose Unlinked References list only the groups of one fragment file: the
@@ -102,6 +112,23 @@ pub(super) struct References<'a> {
 /// no file spelled the same.
 fn resolve(names: &PageNameIndex<String>, name: &str) -> Option<String> {
     names.link(name).target().cloned()
+}
+
+/// The blocks of `route` that refer to another page, and their ancestors: the anchors that
+/// linked references elsewhere open.
+fn source_anchors(index: &ReferenceIndex<String>, route: &str) -> BTreeSet<usize> {
+    let route = route.to_owned();
+    let mut anchors = BTreeSet::new();
+    for id in index.blocks_of(&route) {
+        if !index.block(id).refs.iter().any(|page| page != &route) {
+            continue;
+        }
+        anchors.extend(index.block(id).anchor);
+        for ancestor in index.ancestors(id) {
+            anchors.extend(index.block(ancestor).anchor);
+        }
+    }
+    anchors
 }
 
 impl<'a> References<'a> {
@@ -209,18 +236,32 @@ impl<'a> References<'a> {
 
     /// Source anchors a page keeps so that linked references can open its blocks.
     pub fn source_anchors(&self, route: &str) -> BTreeSet<usize> {
-        let route = route.to_owned();
-        let mut anchors = BTreeSet::new();
-        for id in self.index.blocks_of(&route) {
-            if !self.index.block(id).refs.iter().any(|page| page != &route) {
-                continue;
-            }
-            anchors.extend(self.index.block(id).anchor);
-            for ancestor in self.index.ancestors(id) {
-                anchors.extend(self.index.block(ancestor).anchor);
-            }
-        }
-        anchors
+        source_anchors(&self.index, route)
+    }
+
+    /// The source anchors [`Self::source_anchors`] would give `route` if its document were
+    /// `document`, which has the property targets `property_targets` when the garden shows
+    /// page properties. Only the document's own references decide them, so the rest of the
+    /// index is not read.
+    pub fn document_source_anchors(
+        names: &PageNameIndex<String>,
+        route: &str,
+        document: &GardenDocument,
+        property_targets: Option<&BTreeSet<String>>,
+        settings: &crate::garden_settings::GardenSettings,
+    ) -> BTreeSet<usize> {
+        let contribution = Contribution::from_document_with_property_keys(
+            route.to_owned(),
+            document,
+            &|name: &str| resolve(names, name),
+            property_targets,
+            &[],
+            &|key: &str| settings.property_key_page(key),
+        );
+        source_anchors(
+            &ReferenceIndex::build(std::iter::empty(), vec![contribution]),
+            route,
+        )
     }
 
     /// Each selected page's source, by route.
@@ -257,6 +298,16 @@ impl<'a> References<'a> {
     fn linked_blocks(&self, target: &String) -> Vec<BlockId> {
         let aliases = self.alias_pages.get(target).map_or(&[][..], Vec::as_slice);
         self.index.linked_with_aliases(target, aliases)
+    }
+
+    /// The pages whose blocks a page's Linked References and Unlinked References list.
+    pub fn listed_pages(&self, route: &str) -> BTreeSet<String> {
+        let target = route.to_owned();
+        self.linked_blocks(&target)
+            .iter()
+            .chain(self.index.unlinked(&target))
+            .map(|&id| self.index.page(id).clone())
+            .collect()
     }
 
     fn title<'t>(&'t self, route: &'t str) -> &'t str {
@@ -649,6 +700,8 @@ impl<'a> References<'a> {
                 context.documents,
                 64,
                 self.show_brackets,
+                context.boxes,
+                context.results,
                 asset,
             );
             diagnostics.extend(rendered.diagnostics.iter().cloned());
@@ -786,7 +839,12 @@ impl<'a> References<'a> {
         context: &Context<'_, '_>,
         asset: &mut dyn FnMut(&Path, &str) -> Result<String, String>,
     ) -> Rc<render::ReferenceContext> {
-        let key = (id, context.config.open_depth);
+        let key = (
+            id,
+            context.config.open_depth,
+            context.boxes.is_some(),
+            context.results,
+        );
         if let Some(rendered) = self.contexts.borrow().get(&key) {
             return Rc::clone(rendered);
         }
@@ -818,6 +876,8 @@ impl<'a> References<'a> {
             context.documents,
             context.config.open_depth,
             self.show_brackets,
+            context.boxes,
+            context.results,
             asset,
         ));
         self.contexts.borrow_mut().insert(key, Rc::clone(&rendered));

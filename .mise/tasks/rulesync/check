@@ -7,4 +7,4 @@ if [[ -f AGENTS.md ]]; then
 fi
 rulesync generate
 rulesync generate --check
-python3 scripts/skill_names.py
+python3 .mise/tasks/rulesync/skill_names.py

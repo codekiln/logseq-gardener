@@ -233,14 +233,15 @@ fn advanced_queries_titles_collapse_and_errors() {
     assert!(html.contains(
         "<h5>Query Error:</h5><pre><code>(and [[Notes/tmux]] &quot;x&quot;</code></pre>"
     ));
-    assert!(html.contains("Query failed:<p>the published site does not support the query form (between created-at)</p>"));
+    // Logseq 0.10.15 runs `(between created-at …)` and matches no block.
+    assert!(!html.contains("the query form (between created-at)"));
     let messages: Vec<_> = report
         .diagnostics
         .iter()
         .filter(|d| d.source.ends_with("Notes___Queries.md"))
         .map(|d| d.message.clone())
         .collect();
-    assert_eq!(messages.len(), 4, "{messages:?}");
+    assert_eq!(messages.len(), 3, "{messages:?}");
     assert!(messages.iter().all(|m| m.contains("(line ")));
     // A page named only inside an advanced query has no linked references from it.
     assert!(
@@ -314,4 +315,260 @@ fn datalog_default_journal_queries_are_skipped_with_a_diagnostic() {
     ));
     assert!(today.contains("<span class=\"results-count\">2 results</span>"));
     assert!(fixture.file("index.html").contains("lsg-default-queries"));
+}
+
+/// Logseq 0.10.15 draws a query box wherever its block renders, linked references included:
+/// `macro-cp` in `src/main/frontend/components/block.cljs` calls `macro-query-cp` with no
+/// check for `:ref?`. The copied query runs as its own block, so its block stays out of its
+/// results.
+#[test]
+fn a_query_in_a_linked_reference_renders_as_a_query_box() {
+    let fixture = Fixture::new();
+    fixture.write(
+        "logseq/config.edn",
+        "{:publishing/all-pages-public? true}\n",
+    );
+    fixture.write(
+        "pages/A.md",
+        "- see [[B]]\n\t- {{query (task TODO)}}\n\t- #+BEGIN_QUERY\n\t  {:title \"Open tasks\" :query (task TODO)}\n\t  #+END_QUERY\n- TODO write the report\n",
+    );
+    fixture.write("pages/B.md", "- b\n");
+    fixture.write("pages/C.md", "- c\n");
+    fixture.write("pages/D.md", "- mentions C\n\t- {{query (task TODO)}}\n");
+    let report = publish_site_with_options(
+        fixture.0.join("garden"),
+        fixture.0.join("site"),
+        FilenameFormat::TripleLowbar,
+        &NamespaceSelection::new(&[], &[]).unwrap().including_all(),
+        &SiteOptions {
+            build_date: JournalDate::new(2026, 10, 27),
+            ..SiteOptions::default()
+        },
+    )
+    .unwrap();
+    assert!(
+        !report
+            .diagnostics
+            .iter()
+            .any(|d| d.message.contains("Unsupported")),
+        "{:?}",
+        report.diagnostics
+    );
+    let section = |title: &str, kind: &str| {
+        let path = fixture.0.join(format!(
+            "site/_refs/{}-{kind}-1.html.gz",
+            Fixture::route(title)
+        ));
+        let mut html = String::new();
+        std::io::Read::read_to_string(
+            &mut flate2::read::GzDecoder::new(fs::File::open(path).unwrap()),
+            &mut html,
+        )
+        .unwrap();
+        html
+    };
+    let linked = section("B", "linked");
+    assert!(!linked.contains("{{query"), "{linked}");
+    assert!(!linked.contains("BEGIN_QUERY"), "{linked}");
+    assert_eq!(
+        linked
+            .matches("class=\"custom-query\" data-lsg-query")
+            .count(),
+        2,
+        "{linked}"
+    );
+    assert!(linked.contains("Open tasks"), "{linked}");
+    assert_eq!(linked.matches("write the report").count(), 2, "{linked}");
+    // The query boxes load with the references, so their file links the query script and
+    // styles, and the page's head stays the same whichever blocks its references list.
+    assert!(
+        linked.starts_with(
+            "<link rel=\"stylesheet\" href=\"lsg-queries.css\"><script defer src=\"lsg-queries.js\"></script>"
+        ),
+        "{linked}"
+    );
+    assert!(!fixture.html("B").contains("lsg-queries.js"));
+    assert!(fixture.0.join("site/lsg-queries.js").exists());
+    // An unlinked reference copies the block the same way.
+    let unlinked = section("C", "unlinked");
+    assert!(!unlinked.contains("{{query"), "{unlinked}");
+    assert!(
+        unlinked.contains("class=\"custom-query\" data-lsg-query"),
+        "{unlinked}"
+    );
+}
+
+/// Logseq 0.10.15 draws a query box inside an embed too: `macro-cp` in
+/// `src/main/frontend/components/block.cljs` calls `macro-query-cp` with no check for
+/// `:embed?`. The query runs as its own block on the embedded page, so that block's
+/// `query-table:: true` shows the results as a table wherever the query is embedded.
+#[test]
+fn a_query_in_an_embed_renders_as_a_query_box() {
+    let fixture = Fixture::new();
+    fixture.write(
+        "logseq/config.edn",
+        "{:publishing/all-pages-public? true}\n",
+    );
+    fixture.write(
+        "pages/A.md",
+        "- Tasks\n  id:: 6512a1b2-0000-4000-8000-0000000000a1\n\t- {{query (task TODO)}}\n\t  query-table:: true\n- #+BEGIN_QUERY\n  {:title \"Open tasks\" :query (task TODO)}\n  #+END_QUERY\n- TODO write the report\n",
+    );
+    fixture.write(
+        "pages/B.md",
+        "- {{embed [[A]]}}\n- {{embed ((6512a1b2-0000-4000-8000-0000000000a1))}}\n",
+    );
+    // A query after an embed in the same block runs as that block.
+    fixture.write(
+        "pages/C.md",
+        "- {{embed [[A]]}} {{query (task TODO)}}\n  query-table:: true\n",
+    );
+    let report = publish_site_with_options(
+        fixture.0.join("garden"),
+        fixture.0.join("site"),
+        FilenameFormat::TripleLowbar,
+        &NamespaceSelection::new(&[], &[]).unwrap().including_all(),
+        &SiteOptions {
+            build_date: JournalDate::new(2026, 10, 27),
+            ..SiteOptions::default()
+        },
+    )
+    .unwrap();
+    assert!(
+        !report
+            .diagnostics
+            .iter()
+            .any(|d| d.message.contains("Unsupported")),
+        "{:?}",
+        report.diagnostics
+    );
+    let b = fixture.html("B");
+    assert!(!b.contains("{{query"), "{b}");
+    assert!(!b.contains("BEGIN_QUERY"), "{b}");
+    // The page embed shows both of A's queries and the block embed shows the simple one.
+    assert_eq!(
+        b.matches("class=\"custom-query\" data-lsg-query").count(),
+        3,
+        "{b}"
+    );
+    assert!(b.contains("Open tasks"), "{b}");
+    assert_eq!(
+        b.matches("<table class=\"table-auto query-table\">")
+            .count(),
+        2,
+        "{b}"
+    );
+    assert!(b.contains("write the report"), "{b}");
+    assert!(b.contains("<script defer src=\"lsg-queries.js\"></script>"));
+    // An embed shows the box of the embedded page, numbered as on that page.
+    let a = fixture.html("A");
+    for id in ["q1", "q2"] {
+        let id = format!("data-lsg-query=\"{id}\"");
+        assert!(a.contains(&id) && b.contains(&id), "{id}");
+    }
+    let c = fixture.html("C");
+    assert_eq!(
+        c.matches("<table class=\"table-auto query-table\">")
+            .count(),
+        2,
+        "{c}"
+    );
+}
+
+/// Logseq 0.10.15 shows a deck in a query's results as a deck, and a query there as a code
+/// line: `{{query …}}` with the query's text, or `{{query hidden}}` for an advanced query
+/// in an advanced query's results.
+#[test]
+fn a_deck_or_a_query_in_query_results_renders_as_logseq_shows_it() {
+    let fixture = Fixture::new();
+    fixture.write(
+        "logseq/config.edn",
+        "{:publishing/all-pages-public? true}\n",
+    );
+    fixture.write("pages/A.md", "- {{cards [[A]]}} #deck\n- q? #card\n\t- a\n");
+    fixture.write("pages/B.md", "- {{query [[deck]]}}\n");
+    fixture.write("pages/T.md", "- {{query [[deck]]}}\n  query-table:: true\n");
+    fixture.write(
+        "pages/N.md",
+        "- holds [[nested]]\n\t- {{query (task TODO)}}\n\t- #+BEGIN_QUERY\n\t  {:title \"Open\"\n\t   :query [:find (pull ?b [*])\n\t           :where [?b :block/marker \"TODO\"]]}\n\t  #+END_QUERY\n\t- #+BEGIN_QUERY\n\t  {:title \"Broken\"\n\t  #+END_QUERY\n- TODO write the report\n",
+    );
+    fixture.write("pages/S.md", "- {{query [[nested]]}}\n");
+    fixture.write(
+        "pages/V.md",
+        "- #+BEGIN_QUERY\n  {:title \"Nested\" :query [[nested]]}\n  #+END_QUERY\n",
+    );
+    let report = publish_site_with_options(
+        fixture.0.join("garden"),
+        fixture.0.join("site"),
+        FilenameFormat::TripleLowbar,
+        &NamespaceSelection::new(&[], &[]).unwrap().including_all(),
+        &SiteOptions {
+            build_date: JournalDate::new(2026, 10, 27),
+            ..SiteOptions::default()
+        },
+    )
+    .unwrap();
+    assert!(
+        !report
+            .diagnostics
+            .iter()
+            .any(|d| d.message.contains("Unsupported")),
+        "{:?}",
+        report.diagnostics
+    );
+    let deck = fixture.html("B");
+    assert!(deck.contains("class=\"cards-review\""), "{deck}");
+    assert!(!deck.contains("{{cards"), "{deck}");
+    assert!(deck.contains("lsg-flashcards-widget.css"), "{deck}");
+    // A table's list view loads from a fragment file, which links the deck's styles
+    // where `lsg-queries.js` moves them into the page.
+    let list = fixture
+        .fragments("T")
+        .into_iter()
+        .find(|name| name.contains("-alt-"))
+        .map(|name| fixture.file(&format!("_refs/{name}")))
+        .unwrap();
+    assert!(
+        list.contains(
+            "<div class=\"query-fragment\"><link rel=\"stylesheet\" href=\"lsg-flashcards-widget.css\">"
+        ),
+        "{list}"
+    );
+    assert!(list.contains("class=\"cards-review\""), "{list}");
+    let simple = fixture.html("S");
+    assert_eq!(
+        simple
+            .matches("class=\"custom-query\" data-lsg-query")
+            .count(),
+        1,
+        "{simple}"
+    );
+    assert!(
+        simple.contains("<code>{{query (task TODO)}}</code>"),
+        "{simple}"
+    );
+    assert!(
+        simple.contains(
+            "<code>{{query [:find (pull ?b [*]) :where [?b :block/marker &quot;TODO&quot;]]}}</code>"
+        ),
+        "{simple}"
+    );
+    // Logseq reads the map first, so a map it cannot read shows as an invalid query.
+    assert!(simple.contains("<h5>Invalid query:</h5>"), "{simple}");
+    let advanced = fixture.html("V");
+    assert_eq!(
+        advanced
+            .matches("class=\"custom-query\" data-lsg-query")
+            .count(),
+        1,
+        "{advanced}"
+    );
+    assert!(
+        advanced.contains("<code>{{query (task TODO)}}</code>"),
+        "{advanced}"
+    );
+    assert!(
+        advanced.contains("<code>{{query hidden}}</code>"),
+        "{advanced}"
+    );
+    assert!(!advanced.contains("write the report"), "{advanced}");
 }
