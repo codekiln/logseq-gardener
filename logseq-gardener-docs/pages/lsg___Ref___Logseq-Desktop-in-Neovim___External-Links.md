@@ -14,5 +14,5 @@ see-also:: [[lsg/Ref/Logseq-Desktop-in-Neovim]], [[lsg/Ref/Neovim-Cheat-Sheet]],
 	- ## Gaps and plans
 		- | Gap | Plan |
 		  | --- | --- |
-		  | The `/` menu has no `Link`, which Logseq's `/Link` offers to ask for a URL and a label. | Not planned yet: [`\l`]([[lsg/Keymap/Backslash-l]]) on a selection and `:Lsg link` cover writing a link. |
-		  | [`gx`]([[lsg/Keymap/gx]]) counts a relative link to a file outside `assets/` from Neovim's working directory, where Logseq counts it from the page's folder. | Not planned. Logseq keeps pasted and uploaded files in `assets/`, and [`gx`]([[lsg/Keymap/gx]]) opens those from any folder since [Issue #1354 · Open a linked file with gx from any working directory, as Logseq opens it](https://github.com/codekiln/logseq-gardener/issues/1354) closed. |
+		  | The `/` menu has no `Link`, which Logseq's `/Link` offers to ask for a URL and a label. | [Issue #2082 · Write a link from the / menu, as Logseq's /Link does](https://github.com/codekiln/logseq-gardener/issues/2082) |
+		  | [`gx`]([[lsg/Keymap/gx]]) counts a relative link to a file outside `assets/` from Neovim's working directory, where Logseq drops the leading `./` and `../` and looks for the file from the graph's folder. | [Issue #2083 · Open a relative link to a file with gx from the graph's folder, as Logseq does](https://github.com/codekiln/logseq-gardener/issues/2083) |
