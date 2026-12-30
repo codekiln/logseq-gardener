@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.257](https://github.com/codekiln/logseq-gardener/compare/v0.0.256...v0.0.257) - 2026-12-30
+
+- Added `<localleader>e` and `:Lsg episode` to play a podcast episode in mpv from the timestamp under the cursor, in a garden that turns on `:podcast-episode` (#1964)
+
 ## [0.0.256](https://github.com/codekiln/logseq-gardener/compare/v0.0.255...v0.0.256) - 2026-12-30
 
 - Added `--include-tag TAG` to `lsg publish`, to publish the pages that carry a tag wherever they sit, in any letter case or through the tag page's aliases (#2021)
