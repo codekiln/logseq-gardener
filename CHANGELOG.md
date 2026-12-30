@@ -9,9 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.247](https://github.com/codekiln/logseq-gardener/compare/v0.0.246...v0.0.247) - 2026-12-30
 
-### Fixed
-
-- *(nvim)* open pages in another window from a winfixbuf window (#1983)
+- Changed `:Lsg tutorial` with a lesson number, run in a lesson kept with `'winfixbuf'`, to open the lesson in that window (#1983)
+- Changed a click on a link in a window with `'winfixbuf'` to open the page in another window, where it used to do nothing (#1983)
+- Fixed `\jj`, `:Lsg page` and the other commands that open a page failing with `E1513` in a window with `'winfixbuf'`, such as a book lesson kept beside your page; the page now opens in another window (#1983)
 
 ## [0.0.246](https://github.com/codekiln/logseq-gardener/compare/v0.0.245...v0.0.246) - 2026-12-30
 
