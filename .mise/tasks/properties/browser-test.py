@@ -107,13 +107,13 @@ def main():
                 assert page.locator('.page-properties').inner_text().find('secret') < 0
                 summary.click()
                 expect(details).not_to_have_attribute('open', '')
-                page.wait_for_function('(key) => JSON.parse(localStorage.getItem(key)).open === false', arg=key)
+                page.wait_for_function('(key) => JSON.parse(localStorage.getItem(key))?.open === false', arg=key)
                 page.goto(base + two)
                 assert page.evaluate('parsedOpen') is False
                 expect(details).not_to_have_attribute('open', '')
                 page.wait_for_function('!window.logseqGardenerInitProperties.k')
                 summary.press('Enter')
-                page.wait_for_function('(key) => JSON.parse(localStorage.getItem(key)).open === true', arg=key)
+                page.wait_for_function('(key) => JSON.parse(localStorage.getItem(key))?.open === true', arg=key)
                 page.goto(base + one)
                 assert page.evaluate('parsedOpen') is True
                 # Rapid activation stores the resulting last activation, not a later DOM sample.
@@ -214,7 +214,7 @@ def main():
                     assert details.evaluate('(node)=>node.open') is choice
                     held[0].continue_()
                     page.wait_for_function('!window.logseqGardenerInitProperties.k')
-                    page.wait_for_function('([key,open])=>JSON.parse(localStorage.getItem(key)).open===open', arg=[key, choice])
+                    page.wait_for_function('([key,open])=>JSON.parse(localStorage.getItem(key))?.open===open', arg=[key, choice])
                     assert details.evaluate('(node)=>node.open') is choice
                     page.unroute_all(behavior='ignoreErrors')
                 # Search and theme remain available alongside the preference controller.
