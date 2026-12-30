@@ -1061,6 +1061,66 @@ fn include_all_leaves_journals_to_the_journals_flag() {
     assert_eq!(report["skipped_journals"], 1);
 }
 
+#[test]
+fn include_tag_publishes_the_pages_that_carry_the_tag() {
+    let f = Fixture::new();
+    f.write(
+        "pages/lsg___Example.md",
+        "alias:: Sample\n\n- TAG_SENTINEL\n",
+    );
+    f.write(
+        "pages/Foods___Apple.md",
+        "tags:: [[lsg/Example]]\n\n- APPLE_SENTINEL\n",
+    );
+    f.write(
+        "pages/Recipes___Pie.md",
+        "tags:: sample\n\n- PIE_SENTINEL\n",
+    );
+    f.write("pages/Notes.md", "- NOTES_SENTINEL\n");
+    let site = f.0.join("site");
+    let result = f.publish(
+        &site,
+        &[
+            "--include-tag",
+            "LSG/example",
+            "--exclude",
+            "Recipes",
+            "--format",
+            "json",
+        ],
+    );
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let report: serde_json::Value = serde_json::from_slice(&result.stdout).unwrap();
+    assert_eq!(report["pages"], 1);
+    let published = files(&site);
+    let text = |needle: &str| {
+        published
+            .values()
+            .any(|bytes| String::from_utf8_lossy(bytes).contains(needle))
+    };
+    assert!(text("APPLE_SENTINEL"));
+    assert!(!text("PIE_SENTINEL") && !text("NOTES_SENTINEL") && !text("TAG_SENTINEL"));
+
+    let aliased = f.0.join("aliased");
+    let result = f.publish(&aliased, &["--include-tag", "Sample", "--format", "json"]);
+    let report: serde_json::Value = serde_json::from_slice(&result.stdout).unwrap();
+    assert_eq!(report["pages"], 2, "Foods/Apple and Recipes/Pie");
+
+    let invalid = f.0.join("invalid");
+    let result = f.publish(&invalid, &["--include-tag", "lsg//Example"]);
+    assert_eq!(result.status.code(), Some(2));
+    assert!(result.stdout.is_empty());
+    assert!(
+        String::from_utf8_lossy(&result.stderr)
+            .contains("invalid tag in include-tag selector at index 0")
+    );
+    assert!(!invalid.exists());
+}
+
 fn icon_png(side: u32) -> Vec<u8> {
     let mut bytes = vec![0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13];
     bytes.extend(b"IHDR");
