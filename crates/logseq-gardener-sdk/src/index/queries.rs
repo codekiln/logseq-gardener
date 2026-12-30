@@ -269,7 +269,7 @@ impl GardenIndex {
         let resolve = |name: &str| self.query_page(name);
         Contribution::from_document_with_keys(
             page_of(document.path()),
-            &document.document,
+            &document.with_whole_parse(),
             &resolve,
             None,
             &self.settings.comma_separated_properties,
@@ -288,7 +288,7 @@ impl GardenIndex {
         };
         Contribution::from_document_with_keys(
             page_of(document.path()),
-            &document.document,
+            &document.with_whole_parse(),
             &resolve,
             None,
             &self.settings.comma_separated_properties,
