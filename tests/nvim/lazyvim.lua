@@ -30,7 +30,7 @@ vim.wait(10000, function()
   map = vim.fn.maparg("\\jj", "n", false, true)
   return map.buffer == 1
 end, 50)
-if map.buffer ~= 1 or map.desc ~= "Today's journal" then
+if map.buffer ~= 1 or map.desc ~= "Logseq Today's journal" then
   fail("\\jj is " .. vim.inspect(map))
 end
 

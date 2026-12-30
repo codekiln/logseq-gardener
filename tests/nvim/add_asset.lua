@@ -121,7 +121,7 @@ end
 say(":Lsg asset with a backslash before each space and a [1] in the name copies that file")
 
 -- \U types the command, and the path completes.
-if vim.fn.maparg("\\U", "n", false, true).desc ~= "Upload an asset (any file to assets/)" then
+if vim.fn.maparg("\\U", "n", false, true).desc ~= "Logseq Upload an asset (any file to assets/)" then
   fail("\\U is " .. vim.inspect(vim.fn.maparg("\\U", "n", false, true)))
 end
 -- The key feeds `:Lsg asset ` to the command line; catch the keys instead of typing them.

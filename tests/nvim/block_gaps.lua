@@ -51,7 +51,7 @@ if #gap_rows() ~= 0 then
   fail("gaps are drawn with the defaults: " .. vim.inspect(gap_rows()))
 end
 local map = vim.fn.maparg(vim.keycode("<leader>uW"), "n", false, true)
-if map.buffer ~= 1 or map.desc ~= "Toggle Space Between Blocks" then
+if map.buffer ~= 1 or map.desc ~= "Logseq Toggle Space Between Blocks" then
   fail("<leader>uW is " .. vim.inspect(map))
 end
 

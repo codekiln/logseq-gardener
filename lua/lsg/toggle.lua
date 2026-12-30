@@ -3,7 +3,8 @@
 -- table, and its key shows the switch's state in which-key, as LazyVim's `<leader>u` keys do.
 local M = {}
 
--- By id: the which-key name, the key action in `keys`, and how to read and set the switch.
+-- By id: the which-key name, the name in the keymap's description when it differs (each lsg keymap's
+-- description starts with Logseq already), the key action in `keys`, and how to read and set the switch.
 M.toggles = {
   lsg_block_gaps = {
     name = "Space Between Blocks",
@@ -67,6 +68,8 @@ M.toggles = {
   },
   lsg_format = {
     name = "Format Logseq Page on Save",
+    -- The keymap's description already starts with Logseq.
+    keymap = "Format Page on Save",
     action = "toggle_format",
     get = function()
       return require("lsg").config.format
@@ -77,6 +80,7 @@ M.toggles = {
   },
   lsg_highlight = {
     name = "Logseq Highlights",
+    keymap = "Highlights",
     action = "toggle_highlight",
     get = function()
       return require("lsg").config.highlight
@@ -149,13 +153,14 @@ function M.attach(bufnr, keys)
     if lhs then
       local toggle = snacks_toggle(id)
       if toggle then
-        toggle:map(lhs, { buffer = bufnr })
+        -- The description starts with the plugin's word, as every lsg keymap does.
+        toggle:map(lhs, { buffer = bufnr, desc = require("lsg.keymap").desc("Toggle " .. (spec.keymap or spec.name)) })
       else
-        vim.keymap.set("n", lhs, function()
+        require("lsg.keymap").set("n", lhs, function()
           local on = not spec.get()
           spec.set(on)
           vim.notify((on and "Enabled " or "Disabled ") .. spec.name, vim.log.levels.INFO)
-        end, { buffer = bufnr, desc = "Toggle " .. spec.name, silent = true })
+        end, { buffer = bufnr, desc = "Toggle " .. (spec.keymap or spec.name), silent = true })
       end
     end
   end

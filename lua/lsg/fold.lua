@@ -11,9 +11,10 @@
 -- `collapsed:: true` in the page, even after a fold key runs on another block.
 local M = {}
 
--- The keys that open or close folds, each run as Neovim's own command with its count. Each
--- description starts with what the key does, so a person can tell the keys apart in which-key's
--- `z` popup and the keymaps picker, even when the popup or the picker cuts the description short.
+-- The keys that open or close folds, each run as Neovim's own command with its count. After the
+-- word every lsg keymap starts with, each description says what the key does, so a person can
+-- tell the keys apart in which-key's `z` popup and the keymaps picker, even when the popup or the
+-- picker cuts the description short.
 M.keys = {
   { "zc", "Close fold (writes collapsed::)" },
   { "zo", "Open fold (writes collapsed::)" },
@@ -451,7 +452,7 @@ function M.attach(client, buf)
   queue_close_collapsed(buf, vim.fn.win_findbuf(buf))
   for _, spec in ipairs(M.keys) do
     local key, desc = spec[1], spec[2]
-    vim.keymap.set("n", key, function()
+    require("lsg.keymap").set("n", key, function()
       local count = vim.v.count > 0 and tostring(vim.v.count) or ""
       wait_for_folds(buf)
       local before, cursor = M.snapshot(buf), vim.api.nvim_win_get_cursor(0)[1]

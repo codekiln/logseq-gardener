@@ -885,7 +885,9 @@ def render_help():
 
     out += help_heading('3. KEYS', 'lsg-keys')
     out += help_paragraph('The plugin sets these keys in each buffer of a Logseq graph. Change a key, or turn it '
-                          'off with `false`, by its name in |lsg-option-keys|, such as `journal_today`. Each key '
+                          'off with `false`, by its name in |lsg-option-keys|, such as `journal_today`. Each key\'s '
+                          'description starts with Logseq, so typing `logseq` in LazyVim\'s keymap picker, '
+                          '`<leader>sk`, lists every key the plugin sets. Each key '
                           f'has a page under lsg/Keymap on the documentation site: {SITE}lsg/Keymap/', '') + ['']
     by_key = {}
     for name, lhs in plugin['keys'].items():
