@@ -368,7 +368,7 @@ end
 
 local function set_keys(bufnr)
   local function map(lhs, rhs, desc)
-    vim.keymap.set("n", lhs, rhs, { buffer = bufnr, desc = desc, silent = true })
+    require("lsg.keymap").set("n", lhs, rhs, { buffer = bufnr, desc = desc, silent = true })
   end
   map("<CR>", M.follow, "Open this line's journal or page")
   map("]j", function()

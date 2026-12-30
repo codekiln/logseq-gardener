@@ -880,11 +880,11 @@ function M.attach(buf)
   -- blink.cmp's, and Enter and Tab would stop picking from the completion menu.
   local mapped = false
   for _, m in ipairs(vim.api.nvim_buf_get_keymap(buf, "n")) do
-    mapped = mapped or (m.lhs == "o" and m.desc == "Open block below")
+    mapped = mapped or (m.lhs == "o" and m.desc == require("lsg.keymap").desc("Open block below"))
   end
   local function map(mode, lhs, rhs, opts)
     if not mapped then
-      vim.keymap.set(mode, lhs, rhs, opts)
+      require("lsg.keymap").set(mode, lhs, rhs, opts)
     end
   end
   -- A page with no file opens holding one empty bullet. A journal gets its bullet from `:Lsg journal`,

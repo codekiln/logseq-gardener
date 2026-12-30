@@ -12,7 +12,7 @@ if not vim.wait(20000, function()
 end, 50) then
   fail("no logseq_gardener client attached")
 end
-if vim.fn.maparg("\\J", "n", false, true).desc ~= "Today's journal" then
+if vim.fn.maparg("\\J", "n", false, true).desc ~= "Logseq Today's journal" then
   fail("\\J is not today's journal")
 end
 if vim.fn.maparg("\\jj", "n") ~= "" or vim.fn.maparg("\\t", "n") ~= "" then

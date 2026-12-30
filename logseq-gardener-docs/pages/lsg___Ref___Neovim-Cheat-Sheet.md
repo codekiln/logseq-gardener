@@ -4,7 +4,7 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Tutorial/Neovim/L
 - # Neovim Cheat Sheet
 	- ## Overview
 		- Keep this page open beside Neovim while you learn to tend a Logseq garden with `lsg lsp`. Each table lists a task, the key or command in LazyVim, and the Logseq action it stands in for.
-		- The keys assume LazyVim with `lsg`'s Neovim plugin installed as [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]] shows, `<Space>` as the leader key and `\` as the local leader. The keys under `\` belong to the plugin and work only in a Logseq graph buffer.
+		- The keys assume LazyVim with `lsg`'s Neovim plugin installed as [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]] shows, `<Space>` as the leader key and `\` as the local leader. The keys under `\` belong to the plugin and work only in a Logseq graph buffer. To list every keymap the plugin adds, press [`<Space>sk`]([[lsg/Keymap/Space-sk]]) in a Logseq graph buffer and type `logseq`: each one's description starts with Logseq.
 		- The cursor's position decides what a key acts on. On a `[[link]]`, `#tag`, `((block reference))`, `{{embed}}`, journal date or page name in a property such as `tags::`, a key acts on the page or block it names. In plain text, it acts on the page you are in.
 	- ## Check the server
 		- | Task | LazyVim | Notes |
