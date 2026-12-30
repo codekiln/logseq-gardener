@@ -16,7 +16,7 @@ see-also:: [[lsg/Ref/Neovim-Cheat-Sheet]], [[lsg/How-To/Edit-a-Logseq-Graph-in-N
 		  | External links: open, write and paste links to web pages and files | Partly | [[lsg/Ref/Logseq-Desktop-in-Neovim/External-Links]] |
 		  | Block references and embeds: copy, search, follow, preview, count, replace, and embed blocks and pages | Works | [[lsg/Ref/Logseq-Desktop-in-Neovim/Block-References-and-Embeds]] |
 		  | Tags: write, complete, follow and rename tags, and list the blocks and pages that have a tag | Works | [[lsg/Ref/Logseq-Desktop-in-Neovim/Tags]] |
-		  | Journals: open today's journal, read recent journals one after another, step between days, link dates, journal formats and templates | Partly | [[lsg/Ref/Logseq-Desktop-in-Neovim/Journals]] |
+		  | Journals: open today's journal, read recent journals one after another, step between days, link dates, journal formats and templates | Works | [[lsg/Ref/Logseq-Desktop-in-Neovim/Journals]] |
 		  | Search: find pages by name, search text across the garden, in one page, in one namespace or in a range of journals | Works | [[lsg/Ref/Logseq-Desktop-in-Neovim/Search]] |
 		  | The right sidebar: open a page, block or search result beside the page, and the Contents, Help and Page graph panels | Works | [[lsg/Ref/Logseq-Desktop-in-Neovim/Right-Sidebar]] |
 		  | Keyboard shortcuts: find and change keys, go to a page such as All pages, switch what the window shows, and act on the page's file or the graph | Partly | [[lsg/Ref/Logseq-Desktop-in-Neovim/Keyboard-Shortcuts]] |

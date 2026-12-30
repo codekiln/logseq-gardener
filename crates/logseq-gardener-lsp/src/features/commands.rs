@@ -980,7 +980,10 @@ fn count_argument(command: &str, arguments: &[Value], key: &str, default: usize)
 /// line, the `breadcrumb` of its nearest ancestors as `line` and `text`, whether
 /// `more_ancestors` come before them, and its `lines` and those of its shown children, each a
 /// `line` of the file, a `depth`, whether it starts a block (`bullet`), its `text`, and whether
-/// it stands for `more` lines left out. `more` says whether older journals follow.
+/// it stands for `more` lines left out. Each journal also holds its `template`: for today's
+/// journal with no file or only white space, the `name` and `text` of the default journal
+/// template that `lsg.openJournal` writes, and `null` otherwise. `more` says whether older
+/// journals follow.
 fn recent_journals(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Value>> {
     let today = day_argument(RECENT_JOURNALS, &arguments)?;
     let skip = count_argument(RECENT_JOURNALS, &arguments, "skip", 0)?;
@@ -994,10 +997,17 @@ fn recent_journals(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<
     let day_format = logseq_gardener_sdk::journals::DateFormat::parse("yyyy-MM-dd")
         .expect("a supported pattern");
     let found = server.shared.index.recent_journals(today, skip, take);
+    let now = clock::now();
     let journals: Vec<Value> = found
         .journals
         .iter()
         .map(|journal| {
+            let text = journal.document.map(|document| document.source());
+            let template = server
+                .shared
+                .index
+                .new_journal_template(journal.date, today, text, Some(now))
+                .map(|template| json!({"name": template.name, "text": template.text}));
             let references: Vec<Value> = journal
                 .blocks
                 .iter()
@@ -1038,8 +1048,9 @@ fn recent_journals(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<
                 "title": journal.title,
                 "uri": server.session.paths.uri(&journal.path),
                 "exists": journal.document.is_some(),
-                "text": journal.document.map_or("", |document| document.source()),
+                "text": text.unwrap_or(""),
                 "references": references,
+                "template": template,
             })
         })
         .collect();
@@ -1119,11 +1130,7 @@ fn open_journal(server: &mut Server, arguments: Vec<Value>) -> Answer<Option<Val
     };
     let journal = server.shared.index.journal_destination(date);
     let uri = server.session.paths.uri(&journal.path);
-    let template = if date >= today {
-        write_journal_template(server, &journal.path, date)?
-    } else {
-        None
-    };
+    let template = write_journal_template(server, &journal.path, date)?;
     show_document(server, &journal.path)?;
     Ok(Some(json!({
         "uri": uri,
@@ -1142,21 +1149,19 @@ fn write_journal_template(
     path: &Path,
     date: JournalDate,
 ) -> Answer<Option<String>> {
-    let Some(template) = server
-        .shared
-        .index
-        .journal_template(date, Some(clock::now()))
-    else {
-        return Ok(None);
-    };
     let open = open_buffer(server, path);
     let text = match &open {
         Some((open_uri, _)) => server.session.buffers.get(open_uri).cloned(),
         None => fs::read_to_string(server.session.paths.root().join(path)).ok(),
     };
-    if text.as_deref().is_some_and(|text| !text.trim().is_empty()) {
+    let Some(template) = server.shared.index.new_journal_template(
+        date,
+        clock::today(),
+        text.as_deref(),
+        Some(clock::now()),
+    ) else {
         return Ok(None);
-    }
+    };
     let uri = match &open {
         Some((open_uri, _)) => open_uri.clone(),
         None => server.session.paths.uri(path),

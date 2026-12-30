@@ -90,8 +90,16 @@ local function render(journal, last)
     tail_places = {},
   }
   local text = journal.text:gsub("\r", ""):gsub("\n$", "")
-  -- Logseq shows an empty journal as one empty block.
-  block.body = text == "" and { "-" } or text_lines(text)
+  local template = type(journal.template) == "table" and journal.template.text or nil
+  if template and text:match("^%s*$") then
+    -- Logseq writes the default journal template into today's journal when it has no file or an
+    -- empty one, so the view shows the template, and `:w` saves it.
+    block.body = text_lines(template)
+    block.template = true
+  else
+    -- Logseq shows an empty journal as one empty block.
+    block.body = text == "" and { "-" } or text_lines(text)
+  end
   local function add(line, place)
     table.insert(block.tail, line)
     table.insert(block.tail_places, place or false)
@@ -228,15 +236,21 @@ function M.write(bufnr)
     local body = bodies[index]
     -- An empty journal shows as `-`. Text typed after it, as with `o`, replaces it, and a journal
     -- with no file whose lines are all gone gets no file.
-    if block.journal.text:match("^%s*$") then
+    -- Today's template stands for the file Logseq would write, so it is saved even unchanged,
+    -- unless every line of it is gone.
+    local changed = not vim.deep_equal(body, block.body)
+    if block.template then
+      changed = #body > 0
+    elseif block.journal.text:match("^%s*$") then
       if #body > 1 and body[1] == "-" then
         body = vim.list_slice(body, 2)
       end
       if #body == 0 and not block.journal.exists then
         body = block.body
       end
+      changed = not vim.deep_equal(body, block.body)
     end
-    if not vim.deep_equal(body, block.body) then
+    if changed then
       local journal = block.journal
       table.insert(writes, {
         path = vim.uri_to_fname(journal.uri),
@@ -255,6 +269,8 @@ function M.write(bufnr)
       -- Keep the text as saved, after any format-on-save, so the next `:w` compares with it.
       write.block.journal.text = table.concat(write.lines, "\n") .. "\n"
       write.block.journal.exists = true
+      write.block.journal.template = nil
+      write.block.template = nil
       write.block.body = write.edits[1].body
     end
   end

@@ -118,6 +118,25 @@ impl GardenIndex {
         })
     }
 
+    /// The template Logseq writes into the journal of `date` when it creates the journal:
+    /// [`Self::journal_template`] when `date` is `today` or later and the journal's `text` is
+    /// missing or only white space, and `None` otherwise. Logseq 0.10.15's
+    /// [`create-today-journal!`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/page.cljs#L823-L850)
+    /// writes it into today's journal when the file is missing or blank, and `lsg` also
+    /// writes it into a later day's, which Logseq creates empty and fills the same way.
+    pub fn new_journal_template(
+        &self,
+        date: JournalDate,
+        today: JournalDate,
+        text: Option<&str>,
+        now: Option<ClockTime>,
+    ) -> Option<JournalTemplate> {
+        if date < today || text.is_some_and(|text| !text.trim().is_empty()) {
+            return None;
+        }
+        self.journal_template(date, now)
+    }
+
     /// The lines `template` writes, from its root block at no indent: each block's line
     /// starts with `- `. `None` when the template writes no block, such as a template that
     /// leaves out its parent and has no children.
@@ -289,5 +308,36 @@ mod tests {
         assert_eq!(index(None).journal_template(date, None), None);
         assert_eq!(index(Some("daily")).journal_template(date, None), None);
         assert_eq!(index(Some("Weekly")).journal_template(date, None), None);
+    }
+
+    #[test]
+    fn a_new_journal_of_today_or_later_gets_the_template() {
+        let today = JournalDate::from_unix_days(20_793);
+        let yesterday = JournalDate::from_unix_days(20_792);
+        let tomorrow = JournalDate::from_unix_days(20_794);
+        let index = index(Some("Daily"));
+        assert!(
+            index
+                .new_journal_template(today, today, None, None)
+                .is_some()
+        );
+        assert!(
+            index
+                .new_journal_template(today, today, Some(" \n"), None)
+                .is_some()
+        );
+        assert!(
+            index
+                .new_journal_template(tomorrow, today, None, None)
+                .is_some()
+        );
+        assert_eq!(
+            index.new_journal_template(yesterday, today, None, None),
+            None
+        );
+        assert_eq!(
+            index.new_journal_template(today, today, Some("- Met Ana\n"), None),
+            None
+        );
     }
 }
