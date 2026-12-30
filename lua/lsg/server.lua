@@ -56,6 +56,44 @@ function M.garden_root(source)
   end
 end
 
+-- The root a client gets: `M.garden_root` with symbolic links resolved, so two paths to one garden
+-- name one root and `vim.lsp.start` reuses the running client (issue #1937). `M.garden_root` stays
+-- unresolved because blink.cmp calls it on each keystroke, and a client starts far less often.
+---@param source integer|string a buffer number, or a file's path
+---@return string?
+function M.lsp_root(source)
+  local root = M.garden_root(source)
+  return root and (vim.uv.fs_realpath(root) or root)
+end
+
+-- The running `lsg lsp` clients grouped by the real path of their root, keeping each garden that
+-- has more than one, oldest client first. A Neovim should have at most one client per garden.
+---@return { root: string, clients: vim.lsp.Client[] }[]
+function M.duplicates()
+  local by_root, order = {}, {}
+  for _, client in ipairs(vim.lsp.get_clients({ name = M.name })) do
+    local root = client.root_dir and (vim.uv.fs_realpath(client.root_dir) or client.root_dir)
+    if root then
+      if not by_root[root] then
+        by_root[root] = {}
+        order[#order + 1] = root
+      end
+      table.insert(by_root[root], client)
+    end
+  end
+  local found = {}
+  for _, root in ipairs(order) do
+    local clients = by_root[root]
+    if #clients > 1 then
+      table.sort(clients, function(a, b)
+        return a.id < b.id
+      end)
+      found[#found + 1] = { root = root, clients = clients }
+    end
+  end
+  return found
+end
+
 ---@param config lsg.Config
 function M.setup(config)
   vim.lsp.config(M.name, {
@@ -64,7 +102,7 @@ function M.setup(config)
     -- A server starts only when `on_dir` is called, so a Markdown file outside a Logseq graph gets no
     -- `lsg lsp`.
     root_dir = function(bufnr, on_dir)
-      local root = M.garden_root(bufnr)
+      local root = M.lsp_root(bufnr)
       if root then
         on_dir(root)
       end
