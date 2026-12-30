@@ -27,6 +27,7 @@ import budgets as parity_budgets  # noqa: E402
 import build  # noqa: E402
 import common  # noqa: E402
 import metrics  # noqa: E402
+import speed  # noqa: E402
 
 FIXTURES = common.REPO / 'tests' / 'fixtures' / 'plugins'
 FIRST_PARTY = common.REPO / 'crates' / 'logseq-gardener-sdk' / 'plugins'
@@ -196,23 +197,56 @@ def main():
     if only:
         variants = {name: variants[name] for name in ('lsg without plugins', 'copy without key', *only)}
         baseline_of, budget_of = {}, {}
-    results = {name: {'seconds': [], 'peak_bytes': []} for name in variants}
+
+    def measure(names):
+        """Build each variant in `names`, or every variant, once per round for `args.runs` rounds."""
+        chosen = {name: variants[name] for name in variants if names is None or name in names}
+        record_digests = names is None
+
+        def build_once(item):
+            name, command = item
+            output = temp / f'{abs(hash(name))}'
+            seconds, peak = run(command(output))
+            if record_digests and name not in digests:
+                digests[name] = (tree_digest(output), published_pages(output))
+            shutil.rmtree(output)
+            return seconds, peak
+        timed = speed.interleaved({name: (name, command) for name, command in chosen.items()}, args.runs, build_once)
+        return {name: {'seconds': [s for s, _ in rounds], 'peak_bytes': [p for _, p in rounds]}
+                for name, rounds in timed.items()}
+
+    def judge(measured):
+        """Failure messages by variant for each added time over its budget."""
+        failures = {}
+        for name, base in baseline_of.items():
+            if name in measured and base in measured:
+                added = speed.median_difference(measured[base]['seconds'], measured[name]['seconds']) * 1000 / pages
+                if added > budget_of[name]:
+                    failures[name] = f'{name}: adds {added:.4f} ms per page, over {budget_of[name]}'
+        for name in ('install', 'offline'):
+            if name in measured and 'copy without key' in measured:
+                message = key_failure(measured, name, budgets[name]['build_ms'])
+                if message:
+                    failures[name] = message
+        return failures
+
+    def remeasure(names):
+        """`measure` for the confirmation: the variants that missed and the builds they compare with."""
+        if names is None:
+            return first_measurement
+        return measure(set(names) | {baseline_of.get(name, 'copy without key') for name in names})
+
+    digests = {}
     with temp_root:
         # Interleave the variants so that a slow moment of the machine affects all of them.
-        for attempt in range(args.runs):
-            for name, command in variants.items():
-                output = temp / f'{len(results[name]["seconds"])}-{abs(hash(name))}'
-                seconds, peak = run(command(output))
-                results[name]['seconds'].append(seconds)
-                results[name]['peak_bytes'].append(peak)
-                if attempt == 0:
-                    results[name]['digest'] = tree_digest(output)
-                    results[name]['pages'] = published_pages(output)
-                shutil.rmtree(output)
-    failures = []
-    pages = results['lsg without plugins']['pages']
+        first_measurement = measure(None)
+        pages = digests['lsg without plugins'][1]
+        last, timing_failures = speed.confirm(remeasure, judge)
+    results = first_measurement
+    failures = list(timing_failures.values())
     print(f'{garden} at {common.git_commit(garden)}: {pages:,} published pages, fastest of {args.runs} builds')
     for name, result in results.items():
+        result['digest'], result['pages'] = digests[name]
         result['best_seconds'] = min(result['seconds'])
         result['peak_mb'] = max(result['peak_bytes']) / 1_000_000
         line = f'{name}: {result["best_seconds"]:.2f} s, peak {result["peak_mb"]:.0f} MB'
@@ -221,15 +255,15 @@ def main():
             added = added_ms(results, name, baseline_of[name]) / pages
             result['added_ms_per_page'] = added
             line += f', {added:+.4f} ms per page (budget {budget_of[name]}, median of {args.runs} paired rounds)'
-            if added > budget_of[name]:
-                failures.append(f'{name}: adds {added:.4f} ms per page, over {budget_of[name]}')
             if not name.startswith('first-party') and result['digest'] != base['digest']:
                 failures.append(f'{name}: output differs from {baseline_of[name]}')
         if name in ('install', 'offline'):
-            message = key_failure(results, name, budgets[name]['build_ms'])
+            added_ms(results, name)
             line += f', {results[name]["added_ms"]:+.0f} ms for the whole build (budget {budgets[name]["build_ms"]}, median of {args.runs} paired rounds)'
-            if message:
-                failures.append(message)
+        if last is not first_measurement and name in last and name not in ('lsg without plugins', 'copy without key', 'SDK example without plugins'):
+            again = added_ms(last, name, baseline_of.get(name, 'copy without key'))
+            line += (f'; measured again: {again / pages:+.4f} ms per page' if name in baseline_of
+                     else f'; measured again: {again:+.0f} ms')
         print(line)
     if 'process no-op with blocks' in results:
         growth = (results['process no-op with blocks']['peak_mb'] / results['lsg without plugins']['peak_mb'] - 1) * 100
@@ -237,6 +271,8 @@ def main():
         if growth > limits['peak_memory_growth_pct']:
             failures.append(f'peak memory grows {growth:.1f}% with the process no-op and blocks, over {limits["peak_memory_growth_pct"]}%')
         results['peak_memory_growth_pct'] = growth
+    if last is not first_measurement:
+        results['confirmation'] = last
     if args.output:
         Path(args.output).write_text(json.dumps(results, indent=2) + '\n', encoding='utf-8')
     if failures:
