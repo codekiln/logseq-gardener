@@ -43,7 +43,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use crate::page_names::{built_in_page_title, lookup_key, namespace_parent, reference_key};
-use crate::references::ReferenceIndex;
+use crate::references::{BlockId, ReferenceIndex};
 
 /// Which pages the global graph draws: Logseq's `:graph/settings`. Every switch is off by
 /// default, as Logseq reads a missing setting.
@@ -478,7 +478,8 @@ impl<K: Ord + Clone> GraphIndex<K> {
                 let mut spelled: Vec<(u32, &str)> = Vec::new();
                 direct.extend(graph.direct.iter().filter_map(|page| ids.get(page)));
                 expanded.extend(
-                    index.expanded_refs(document)[block]
+                    index
+                        .expanded_refs(BlockId { document, block })
                         .iter()
                         .filter_map(|page| ids.get(page)),
                 );

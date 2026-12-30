@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Measure `lsg lsp` on a garden: loading, memory, response times, reindexing and renames.
+"""Measure `lsg lsp` on a garden: loading, memory, response times, reindexing, renames and queries.
 
 The script starts the server on the garden and speaks JSON-RPC over its standard input and
 output. It reads the garden's files to choose samples and writes none of them: typed text
 goes to the server as an unsaved buffer, and the answer to a rename is counted and dropped.
 
-Usage: perf.py --lsg <binary> [--repeats N] [--samples N] [--loads N] [--record <page>] <garden>
+Usage: perf.py --lsg <binary> [--repeats N] [--samples N] [--loads N] [--query-page <path>]
+               [--record <page>] <garden>
 """
 
 import argparse
@@ -310,6 +311,42 @@ def measure_completion(server, uri, repeats):
     return results, summary(every), version
 
 
+QUERY_PATTERN = re.compile(r"\{\{query\b|#\+BEGIN_QUERY", re.IGNORECASE)
+
+
+def query_page(garden, files):
+    """The page that writes the most queries, the first by path among equals, or `None`."""
+    best, most = None, 0
+    for relative in files:
+        if not relative.startswith("pages" + os.sep):
+            continue
+        with open(os.path.join(garden, relative), encoding="utf-8", errors="replace") as handle:
+            count = len(QUERY_PATTERN.findall(handle.read()))
+        if count > most:
+            best, most = relative, count
+    return best
+
+
+def measure_queries(server, garden, relative, repeats):
+    """Open a page with queries and time `lsg/queries` on it. The first request builds the
+    references that queries search; the later ones reuse them."""
+    with open(os.path.join(garden, relative), encoding="utf-8", errors="replace") as handle:
+        text = handle.read()
+    uri = file_uri(garden, relative)
+    server.notify(
+        "textDocument/didOpen",
+        {"textDocument": {"uri": uri, "languageId": "markdown", "version": 1, "text": text}},
+    )
+    first, answer = server.timed("lsg/queries", {"textDocument": {"uri": uri}})
+    if "error" in answer:
+        sys.exit(f"error: lsg/queries failed on {relative}: {answer['error']['message']}")
+    later = [
+        server.timed("lsg/queries", {"textDocument": {"uri": uri}})[0] for _ in range(repeats)
+    ]
+    server.notify("textDocument/didClose", {"textDocument": {"uri": uri}})
+    return {"page": relative, "queries": len(answer["result"]), "first": first, "later": summary(later)}
+
+
 def measure_reindex(server, garden, uri, version, sizes, repeats):
     """The time from a `didChange` to the answer to the request sent right after it."""
     results = {}
@@ -469,6 +506,19 @@ def report(data):
         "\t\t  | --- | ---: | ---: | ---: |",
         f"\t\t  | After loading | {len(memory['after_load'])} | {megabytes(statistics.median(memory['after_load']))} | {megabytes(max(memory['after_load']))} |",
         f"\t\t  | After the requests | 1 | {megabytes(memory['after_requests'])} | {megabytes(memory['after_requests'])} |",
+    ]
+    queries = data["queries"]
+    if queries:
+        lines += [
+            f"\t\t  | After the queries | 1 | {megabytes(memory['after_queries'])} | {megabytes(memory['after_queries'])} |",
+            "\t- ## Queries",
+            f"\t\t- `lsg/queries` on `{queries['page']}`, which writes {queries['queries']} queries, after the requests above. The first request builds the references that queries search, and *After the queries* above is read after the last request.",
+            "\t\t- | Request | Requests | Median (ms) | 95th percentile (ms) | Slowest (ms) |",
+            "\t\t  | --- | ---: | ---: | ---: | ---: |",
+            f"\t\t  | The first | 1 | {ms(queries['first'])} | {ms(queries['first'])} | {ms(queries['first'])} |",
+            f"\t\t  | Each later one | {queries['later']['count']} | {ms(queries['later']['median'])} | {ms(queries['later']['p95'])} | {ms(queries['later']['max'])} |",
+        ]
+    lines += [
         "\t- ## Completion",
         "\t\t- | Typed | Requests | Median (ms) | 95th percentile (ms) | Slowest (ms) | Items per answer |",
         "\t\t  | --- | ---: | ---: | ---: | ---: | --- |",
@@ -551,6 +601,10 @@ def main():
     parser.add_argument("--loads", type=int, default=5, help="times to start the server")
     parser.add_argument("--rename-repeats", type=int, default=5, help="requests per rename")
     parser.add_argument("--seed", type=int, default=644, help="seed for choosing the places")
+    parser.add_argument(
+        "--query-page",
+        help="page whose queries to time, relative to the garden (default: the page with the most queries)",
+    )
     parser.add_argument("--record", help="write the results to this docs page")
     parser.add_argument("--json", help="write the results to this JSON file")
     args = parser.parse_args()
@@ -576,6 +630,11 @@ def main():
         server, garden, files, links, link_place, keys, key_place, args.rename_repeats
     )
     resident_after = server.resident_mb()
+    queries, resident_queries = None, None
+    shown = args.query_page or query_page(garden, files)
+    if shown:
+        queries = measure_queries(server, garden, shown, args.repeats)
+        resident_queries = server.resident_mb()
     server.stop()
 
     definition_times = [
@@ -607,7 +666,12 @@ def main():
         },
         "status": status,
         "load": {"reported": reported, "to_answer": to_answer},
-        "memory": {"after_load": resident, "after_requests": resident_after},
+        "memory": {
+            "after_load": resident,
+            "after_requests": resident_after,
+            "after_queries": resident_queries,
+        },
+        "queries": queries,
         "completion": completion,
         "completion_all": completion_all,
         "navigation": navigation,

@@ -261,7 +261,7 @@ impl GardenIndex {
         // alias to its page (`model/get-page`), and an alias's own page has no blocks. So an
         // embed through an alias shows the alias as its title and nothing more.
         let document = match &page {
-            PageId::Document(path) => self.documents.get(path).filter(|document| {
+            PageId::Document(path) => self.documents.get(&**path).filter(|document| {
                 page_alias_spellings(&document.document, document.title.as_deref().unwrap_or(""))
                     .iter()
                     .all(|alias| reference_key(alias) != reference_key(name))

@@ -152,19 +152,19 @@ impl GardenIndex {
         let text = texts.join("\n");
 
         let (title, journal, page_path, append) = match self.page_id(name) {
-            PageId::Document(page) if page == path => {
+            PageId::Document(page) if *page == *path => {
                 let title = document.title.clone().unwrap_or_else(|| name.to_owned());
                 return Err(MoveRefusal::SamePage(title));
             }
             PageId::Document(page) => {
-                let page_document = self.documents.get(&page).ok_or(MoveRefusal::NoDocument)?;
+                let page_document = self.documents.get(&*page).ok_or(MoveRefusal::NoDocument)?;
                 (
                     page_document
                         .title
                         .clone()
                         .unwrap_or_else(|| name.to_owned()),
                     page_document.journal.is_some(),
-                    page,
+                    page.to_path_buf(),
                     Some(at_end(page_document, &text)),
                 )
             }
