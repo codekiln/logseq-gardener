@@ -1187,6 +1187,7 @@ fn build_site(
             names: &names,
             targets: &targets,
             documents: &selected_documents,
+            decks: None,
         },
         &git_dates,
     );
@@ -1208,6 +1209,7 @@ fn build_site(
                 names: &names,
                 targets: &targets,
                 documents: &selected_documents,
+                decks: None,
             },
         )
     });
@@ -1365,6 +1367,7 @@ fn build_site(
                     names: &names,
                     targets: page_targets,
                     documents,
+                    decks: Some(&boxes),
                 },
                 asset,
             );
@@ -1404,6 +1407,7 @@ fn build_site(
                     names: &names,
                     targets: &targets,
                     documents: &selected_documents,
+                    decks: Some(&boxes),
                 },
                 asset,
             );
@@ -1436,6 +1440,7 @@ fn build_site(
                     names: &names,
                     targets: &targets,
                     documents: &selected_documents,
+                    decks: Some(&boxes),
                 },
                 asset,
             );
@@ -2327,12 +2332,20 @@ fn build_site(
             "<link rel=\"stylesheet\" href=\"{}\">",
             flashcards::WIDGET_STYLES_ROUTE
         );
+        // A deck in a reference section loads with the section's `_refs/<stem>-<kind>-<n>`
+        // file, so the page that lists the section links the styles too.
+        let referenced: BTreeSet<String> = documents
+            .iter()
+            .filter(|(_, html)| html.contains(flashcards::MARKER))
+            .filter_map(|(route, _)| reference_file_stem(route))
+            .collect();
         let mut has_widget = false;
         for (route, html) in &mut documents {
             if is_html(route)
                 && !route.starts_with("_refs/")
                 && !route.starts_with("flashcards/")
-                && html.contains(flashcards::MARKER)
+                && (html.contains(flashcards::MARKER)
+                    || referenced.contains(&crate::page_urls::stem(route)))
             {
                 *html = html.replacen("</head>", &(widget_head.clone() + "</head>"), 1);
                 has_widget = true;
@@ -2766,6 +2779,17 @@ fn collect_contributions(
         });
     }
     crate::contributions::resolve(view, &mut outputs).map_err(SiteError::BuildPlugin)
+}
+
+/// The page stem of a reference section's file, `_refs/<stem>-<kind>-<n>.html.gz`.
+fn reference_file_stem(route: &str) -> Option<String> {
+    let name = route
+        .strip_prefix(&format!("{}/", references::REFS))?
+        .strip_suffix(".html.gz")?;
+    let (rest, number) = name.rsplit_once('-')?;
+    number.parse::<usize>().ok()?;
+    let (stem, _kind) = rest.rsplit_once('-')?;
+    Some(stem.to_owned())
 }
 
 /// Whether the document at `route` is an HTML page: a file ending in `.html` or a readable

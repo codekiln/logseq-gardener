@@ -181,8 +181,9 @@ pub(super) fn render_document_with_embeds(
     )
 }
 
-/// Renders query boxes in a page's own outline. Elsewhere, such as in references, embeds
-/// and query results, a query keeps its literal text.
+/// Renders query boxes in a page's own outline, and `{{cards}}` decks there and in the
+/// blocks that reference sections copy. Elsewhere, such as in query results, a query or a
+/// deck keeps its literal text.
 pub(super) trait QueryBoxes {
     /// A `{{query …}}` macro whose arguments, joined by `, `, are `text`, in the bullet
     /// that starts at byte `block` of the page's source.
@@ -339,6 +340,7 @@ pub(super) fn render_reference_context(
     documents: &BTreeMap<String, EmbedPage>,
     open_depth: i64,
     show_brackets: bool,
+    decks: Option<&dyn QueryBoxes>,
     asset: &mut dyn FnMut(&Path, &str) -> Result<String, String>,
 ) -> ReferenceContext {
     let (rendered, slots) = render_with_slots(
@@ -350,6 +352,7 @@ pub(super) fn render_reference_context(
         RenderMode {
             reference_depth: Some(open_depth),
             hide_brackets: !show_brackets,
+            queries: decks,
             ..RenderMode::default()
         },
         origin,
@@ -1580,7 +1583,8 @@ impl Renderer<'_> {
                     self.diagnostic(message);
                 }
             }
-            "cards" if self.queries.is_some() && !self.embedded && !self.in_reference => {
+            // Logseq 0.10.15 draws a deck wherever its block renders, references included.
+            "cards" if self.queries.is_some() && !self.in_reference => {
                 let queries = self.queries.expect("checked above");
                 match queries.cards(&args.join(", "), self.asset) {
                     Some(rendered) => {
