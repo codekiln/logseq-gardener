@@ -1,0 +1,19 @@
+name: Set up for mise run ci
+description: >-
+  Install what `mise run ci` needs on an Ubuntu runner. The CI workflow and the Release checks
+  both run `mise run ci`, so both use this action and get the same tools. Before this action, the
+  Release checks lacked mpv and failed every release from v0.0.257 (issue #2041).
+runs:
+  using: composite
+  steps:
+    - uses: jdx/mise-action@e6a8b3978addb5a52f2b4cd9d91eafa7f0ab959d # v4
+      with:
+        version: 2026.12.4
+    # The plugins LazyVim installs for `mise run nvim:lazyvim-check`.
+    - uses: actions/cache@v4
+      with:
+        path: .try/lazyvim-check
+        key: lazyvim-check-${{ hashFiles('.mise/tasks/nvim/lazyvim-check') }}
+    # mpv plays a podcast episode in the Neovim checks of `mise run lsp:nvim-check`.
+    - shell: bash
+      run: sudo apt-get update && sudo apt-get install -y --no-install-recommends mpv
