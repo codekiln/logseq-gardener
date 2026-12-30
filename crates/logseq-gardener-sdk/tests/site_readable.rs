@@ -546,6 +546,8 @@ fn folders_spelled_two_ways_publish_under_one_spelling() {
         "pages/Claude___Artifact.md",
         "- ARTIFACT_SENTINEL, up to [[CLAUDE]]\n",
     );
+    // Logseq reads `tmux___Session___Picker.md` first, and its block names the parent
+    // `tmux/session`, which wins over the file's title.
     f.write(
         "pages/tmux___Session___Picker.md",
         "- PICKER_SENTINEL, see [[tmux/session/Window]]\n",
@@ -565,9 +567,9 @@ fn folders_spelled_two_ways_publish_under_one_spelling() {
     for file in [
         "CLAUDE/index.html",
         "CLAUDE/Artifact/index.html",
-        "tmux/Session/index.html",
-        "tmux/Session/Picker/index.html",
-        "tmux/Session/Window/index.html",
+        "tmux/session/index.html",
+        "tmux/session/Picker/index.html",
+        "tmux/session/Window/index.html",
     ] {
         assert!(
             all.contains(&file.to_owned()),
@@ -575,7 +577,7 @@ fn folders_spelled_two_ways_publish_under_one_spelling() {
         );
     }
     assert!(read(&output, "CLAUDE/Artifact/").contains("ARTIFACT_SENTINEL"));
-    assert!(read(&output, "tmux/Session/Window/").contains("WINDOW_SENTINEL"));
+    assert!(read(&output, "tmux/session/Window/").contains("WINDOW_SENTINEL"));
     let site: Value =
         serde_json::from_slice(&fs::read(output.join("lsg-site.json")).unwrap()).unwrap();
     let url = |title: &str| {
@@ -590,7 +592,7 @@ fn folders_spelled_two_ways_publish_under_one_spelling() {
             .to_owned()
     };
     assert_eq!(url("Claude/Artifact"), "CLAUDE/Artifact/");
-    assert_eq!(url("tmux/session/Window"), "tmux/Session/Window/");
+    assert_eq!(url("tmux/session/Window"), "tmux/session/Window/");
     let graph = fs::read_to_string(output.join("lsg-graph.js")).unwrap();
     assert!(graph.contains(r#"["claude","CLAUDE"]"#), "{graph}");
     for file in all
