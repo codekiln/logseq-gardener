@@ -215,7 +215,12 @@ impl GardenIndex {
         // document above.
         for page in index.linked_pages() {
             let (name, journal) = match page {
-                PageId::Name(key) => (key.clone(), None),
+                // The spelling Logseq keeps, not the lookup key.
+                PageId::Name(key) => (
+                    self.link_spelling(key, &Default::default())
+                        .map_or_else(|| key.clone(), Into::into),
+                    None,
+                ),
                 PageId::Journal(date) => (formats.title.format(*date).into(), Some(*date)),
                 _ => continue,
             };
@@ -242,9 +247,17 @@ impl GardenIndex {
         for name in linked_page_names(&named) {
             // An alias is a page of its own in Logseq's database, so a name that resolves
             // to another page's file still gets a page here.
-            let (id, journal) = match self.query_page(&name) {
+            let found = self.query_page(&name);
+            let (id, journal) = match found {
                 Some(PageId::Journal(date)) => (PageId::Journal(date), Some(date)),
                 _ => (PageId::Name(reference_key(&name).into()), None),
+            };
+            // A page no file holds takes the spelling Logseq keeps for it.
+            let name = match found {
+                Some(PageId::Name(_)) | None => self
+                    .link_spelling(&reference_key(&name), &Default::default())
+                    .unwrap_or(name),
+                _ => name,
             };
             let new_day = journal.is_none_or(|date| known_days.insert(date));
             if !new_day || !known.insert(id.clone()) {

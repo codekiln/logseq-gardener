@@ -1,10 +1,11 @@
 ## 1. Language server
 
-- [x] 1.1 Record the documents whose titles sit under each namespace parent, and count them in `link_spelling`
+- [x] 1.1 Record the documents whose titles sit under each namespace parent, and take them as references in `link_spelling`
 - [x] 1.2 Add each title parent to the document's kept spellings, after the names its blocks write
 - [x] 1.3 Spell completion's namespace parents, the `{{namespace}}` hover rows and the namespace picker with that spelling
 - [x] 1.4 Let an open buffer respell a cached namespace parent
-- [x] 1.5 Test each case of the `garden-index` and `language-server` scenarios
+- [x] 1.5 Give advanced queries the kept spelling as the original name of a page without a file
+- [x] 1.6 Test each case of the `garden-index` and `language-server` and `garden-advanced-queries` scenarios
 
 ## 2. Publisher
 

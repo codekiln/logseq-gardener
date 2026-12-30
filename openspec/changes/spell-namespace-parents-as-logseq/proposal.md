@@ -6,7 +6,8 @@ Logseq 0.10.15 makes a page for each namespace parent of a page title, and when 
 
 - Completion spells a namespace parent of a title that has no file as Logseq does: the first file in Logseq's read order that refers to the parent spells it. A file refers to the parent when its own title sits under the parent, or when it writes the parent or a longer name under it in a link, a tag or a page-valued property value. In that file a name a block writes wins over the title.
 - The `{{namespace}}` hover and the namespace picker list such a parent in the same spelling.
-- The publisher titles a generated namespace page by the same rule, and its folder with readable URLs follows the title. The Hierarchy section shows the same spelling.
+- The publisher titles a generated namespace page by the same rule, reading the files it publishes, and its folder with readable URLs follows the title. The Hierarchy section shows the same spelling.
+- An advanced query reads `:block/original-name` of a page no file holds in the spelling Logseq keeps. It used to read the lower-cased name.
 
 ## Capabilities
 
@@ -19,11 +20,13 @@ None.
 - `garden-index`: completion offers a title's namespace parent without a file in Logseq's spelling.
 - `language-server`: the `{{namespace}}` hover lists such a parent in Logseq's spelling.
 - `published-namespace-hierarchy`: a generated namespace page takes Logseq's spelling, not the one that sorts first.
+- `garden-advanced-queries`: a page without a file has its kept spelling as its original name.
 
 ## Impact
 
 - `crates/logseq-gardener-sdk/src/index/`: the index records which documents have titles under each parent, counts them when it spells a name, and respells a cached parent when an open buffer changes its spelling.
 - `crates/logseq-gardener-sdk/src/reference_only.rs` and `publication.rs`: `parent_spellings` gives the publisher's generated namespace pages their titles.
+- `crates/logseq-gardener-sdk/src/index/datalog.rs`: advanced queries name a page without a file by its kept spelling.
 - `crates/logseq-gardener-sdk/src/namespaces.rs` and `site/hierarchy.rs`: the Hierarchy section's rows take the generated pages' titles.
 
 ## Citations

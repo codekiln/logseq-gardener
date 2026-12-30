@@ -218,8 +218,9 @@ pub struct IndexedDocument {
     /// each property key it writes, which Logseq names in lower case. Where the document
     /// spells a page in more than one way, the last block that names the page gives the
     /// spelling, and within a block a property key wins. A name with a space at either end is
-    /// left out, and so are its namespace parents. Each namespace parent of a page's title is
-    /// in too, spelled as the title spells it unless a block names the parent.
+    /// left out, and so are its namespace parents. Each namespace parent of a page's title,
+    /// other than one with a space at either end, is in too, spelled as the title spells it
+    /// unless a block names the parent.
     pub kept_spellings: BTreeMap<String, String>,
     /// Each property key the document writes, in the form Logseq stores it, such as `due-date`
     /// for `Due_Date::`.
@@ -1010,7 +1011,7 @@ impl GardenIndex {
         // Logseq makes a page for each namespace parent of the title before it reads the
         // blocks, so a block that names the parent gives the spelling instead.
         if let (Some(title), None) = (&title, journal) {
-            for parent in title_parents(title) {
+            for parent in title_parents(title).filter(|parent| !has_outer_space(parent)) {
                 kept_spellings
                     .entry(reference_key(parent))
                     .or_insert_with(|| parent.to_owned());

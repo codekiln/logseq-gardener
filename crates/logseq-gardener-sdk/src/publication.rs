@@ -633,7 +633,11 @@ fn namespace_destinations(
     }
     let mut spellings = spell(&prefixes.keys().cloned().collect());
     for (key, title) in &mut prefixes {
-        if let Some(spelling) = spellings.remove(key) {
+        // A prefix keeps the spaces at the ends of its segments, as `MacOS ` does, so only a
+        // spelling of the same name replaces it.
+        if let Some(spelling) = spellings.remove(key)
+            && reference_key(&spelling) == reference_key(title)
+        {
             *title = spelling;
         }
     }

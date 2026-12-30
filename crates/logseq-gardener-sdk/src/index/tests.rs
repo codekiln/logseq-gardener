@@ -501,6 +501,26 @@ fn a_namespace_parent_without_a_file_takes_the_spelling_logseq_keeps() {
     assert_eq!(namespace_names(&index)["rulesync/skill"], "rulesync/Skill");
 }
 
+/// An advanced query reads a namespace parent without a file in the spelling Logseq keeps.
+#[test]
+fn an_advanced_query_spells_a_title_parent_as_logseq_keeps_it() {
+    let garden = Garden::new(&[
+        (
+            CONFIG_PATH,
+            r#"{:default-queries {:journals [
+  {:title "Parent" :query [:find ?n :where [?p :block/name "rulesync"] [?p :block/original-name ?n]]}
+]}}"#,
+        ),
+        ("journals/2026_01_02.md", "- see [[Rulesync/Skill/B]]\n"),
+        ("pages/rulesync___Skill___A.md", "- body\n"),
+    ]);
+    let found = journal_queries(&garden.load(), "2026-12-28");
+    assert_eq!(
+        found,
+        [("Parent".to_owned(), Ok(vec!["Rulesync".to_owned()]))]
+    );
+}
+
 /// The `{{namespace}}` hover labels a namespace parent without a file by the spelling
 /// Logseq keeps, here from a journal link that Logseq reads before the title.
 #[test]

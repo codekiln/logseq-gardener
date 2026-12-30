@@ -216,7 +216,7 @@ impl GardenIndex {
     }
 
     /// The spelling Logseq gives `parent`, a namespace parent of a page title that no file
-    /// holds: [`Self::link_spelling`], which counts the titles under it, or else the parent as
+    /// holds: [`Self::link_spelling`], which takes the titles under it as references, or else the parent as
     /// written, leaving out what the documents `without` write.
     pub(super) fn parent_spelling(&self, parent: &str, without: &BTreeSet<PathBuf>) -> String {
         self.link_spelling(&reference_key(parent), without)

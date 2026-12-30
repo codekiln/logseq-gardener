@@ -15,8 +15,8 @@ A probe garden with one file pair per case, exported by Logseq 0.10.15 through `
 
 **Goals:**
 
-- Completion, the `{{namespace}}` hover, the namespace picker and the publisher spell a title's namespace parent without a file as Logseq's export does.
-- One rule in the index and the publisher, so they agree.
+- Completion, the `{{namespace}}` hover, the namespace picker, advanced queries and the publisher spell a title's namespace parent without a file as Logseq's export does.
+- One rule in the index and the publisher, so they agree whenever every file is published.
 
 **Non-Goals:**
 
@@ -26,7 +26,9 @@ A probe garden with one file pair per case, exported by Logseq 0.10.15 through `
 
 **A title's parents count as references from its file.** The index records, for each parent key, the documents whose titles sit under it, and `link_spelling` takes them with the documents that write the name. The first document in read order then gives the spelling it recorded when it read the file: a block's spelling when a block names the parent, otherwise the title's. The alternative, a second rule just for title parents, would have to repeat the read order and the block-over-title rule, and could drift from the one for links.
 
-**The publisher gets the same rule as a function.** `reference_only::parent_spellings` walks the published documents in read order and returns the spelling of each wanted prefix. `namespace_destinations` uses it before it gives routes, so a readable URL's folder follows the title. The Hierarchy section's `NamespaceIndex` takes these titles for its prefix rows.
+**The publisher gets the same rule as a function, over the files it publishes.** `reference_only::parent_spellings` walks the published documents in read order and returns the spelling of each wanted prefix. Logseq's export takes spellings from every file in the graph, so a withheld or unselected file that refers to a parent first can make the site spell it differently from Logseq and from completion. The publisher's reference-only pages already read only published files, so that nothing on the site depends on a file readers can't see; generated namespace pages follow the same choice. A prefix keeps the spaces at the ends of its segments, so a spelling replaces it only when it names the same page. `namespace_destinations` uses it before it gives routes, so a readable URL's folder follows the title. The Hierarchy section's `NamespaceIndex` takes these titles for its prefix rows.
+
+**Advanced queries use the kept spelling.** A page no file holds took its lower-cased lookup key as `:block/original-name`, and a title's parent took the first title's text. Both now take the index's kept spelling, which `.claude/rules/logseq-parity.md` asks for when a missing case touches another capability.
 
 **An open buffer can respell a cached parent.** Completion keeps its page names without the open buffers and adds what the buffers write per request. A buffer that links a name under a parent can change the parent's spelling, so a buffer's name replaces a cached namespace parent spelled differently.
 
@@ -35,4 +37,5 @@ A probe garden with one file pair per case, exported by Logseq 0.10.15 through `
 ## Risks / Trade-offs
 
 - [The spelling now depends on file paths and journal dates, so adding an earlier journal can change a published route's folder.] → This matches Logseq's own pages, and the old-URL redirect option still covers routes that move.
-- [Two publisher tests asserted the old smallest-spelling rule.] → They now assert Logseq's read order, with the reason in a comment.
+- [The publisher tests that asserted the old smallest-spelling rule had to change.] → They now assert Logseq's read order, with the reason in a comment.
+- [A withheld file can make the site spell a parent differently from Logseq.] → Only the letter case differs, and the alternative would let a private file shape the published site.
