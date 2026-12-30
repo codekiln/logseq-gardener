@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.247](https://github.com/codekiln/logseq-gardener/compare/v0.0.246...v0.0.247) - 2026-12-30
+
+### Fixed
+
+- *(nvim)* open pages in another window from a winfixbuf window (#1983)
+
 ## [0.0.246](https://github.com/codekiln/logseq-gardener/compare/v0.0.245...v0.0.246) - 2026-12-30
 
 - Fixed the `((` menu in LazyVim leaving a reference to an id no block holds when you moved through it with `<C-n>` and the menu closed before you picked a block (#1970)
