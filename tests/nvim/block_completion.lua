@@ -190,7 +190,7 @@ local function run(target)
   local typed_line = current_line()
   local ok = check(shown_after ~= nil and shown_after <= (target.after or 3), ("%s: the menu shows the block after %s of %d words"):format(
     name, tostring(shown_after), #words))
-  say(("  typed %s; the block is preselected after %s words"):format(vim.inspect(typed_line:sub(1, 90)), tostring(first_after)))
+  say(("  typed %s; the block is preselected after %s words"):format(vim.inspect(vim.fn.strcharpart(typed_line, 0, 90)), tostring(first_after)))
   if ok then
     -- The menu as drawn: the first lines, and whether the block's label tells it from the others.
     local lines = menu_lines()
@@ -269,7 +269,7 @@ local function run(target)
       -- The journal can hold a look-alike of the block, so the file must be the block's own.
       local target_file = vim.api.nvim_buf_get_name(0)
       check(arrived and target_file:sub(-#target.path) == target.path
-        and plain(target_line):find(plain(target.text):sub(1, 40), 1, true) ~= nil,
+        and plain(target_line):find(vim.fn.strcharpart(plain(target.text), 0, 40), 1, true) ~= nil,
         name .. ": gd goes to the block: " .. vim.fn.fnamemodify(target_file, ":t") .. " "
           .. vim.inspect(vim.fn.strcharpart(target_line, 0, 60)))
       press("<C-o>")
@@ -332,7 +332,7 @@ local function check_selected_block_shown_in_full()
       end
     end
     check(shown:find(ending, 1, true) ~= nil,
-      ("the documentation window shows the whole selected block, which ends %q: %s"):format(ending, vim.inspect(shown:sub(1, 160))))
+      ("the documentation window shows the whole selected block, which ends %q: %s"):format(ending, vim.inspect(vim.fn.strcharpart(shown, 0, 160))))
   end
   press("<Esc>")
   vim.api.nvim_buf_set_lines(journal, line - 1, line, false, {})

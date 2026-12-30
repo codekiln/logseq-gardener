@@ -19,7 +19,7 @@
 //! ```
 
 use std::cmp::Ordering;
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
@@ -591,19 +591,70 @@ pub(super) struct Name {
     page: Option<String>,
 }
 
-/// Every page name of the garden but those only open buffers write, and the Logseq search
+/// Every page name of the garden as if its open buffers were not in it, and the Logseq search
 /// over them, built once and kept until a title, an alias, a property key, the set of open
 /// buffers or a name written outside them changes. Typing in a buffer changes the names it
-/// writes on each keystroke, so a request adds the names only buffers write to this list
-/// instead of building it again.
+/// writes on each keystroke, and its first keystroke gives a new page its title, so a request
+/// adds the titles, aliases and names of the open buffers to this list
+/// ([`GardenIndex::buffer_names`]) instead of building it again.
 #[derive(Debug, Default)]
 pub(super) struct PageNames {
     pub(super) names: Vec<Name>,
     search: PageSearch,
     /// Each name's place in `names`, by the name in lower case.
     places: HashMap<String, usize>,
+    /// How many names at the start of `names` are page and journal titles.
+    titled: usize,
     /// The open buffers whose names are left out.
     without: BTreeSet<PathBuf>,
+}
+
+/// The names the open buffers add to [`PageNames`] for one request.
+#[derive(Debug, Default)]
+pub(super) struct BufferNames {
+    /// Each name, numbered after the names of [`PageNames`].
+    pub(super) names: Vec<Name>,
+    /// The places in [`PageNames::names`] of the names a buffer's name takes the place of,
+    /// such as a link-only name that a buffer's title now answers to.
+    pub(super) hidden: HashSet<usize>,
+}
+
+impl BufferNames {
+    /// Each name of `cached` that is not hidden, then each added name.
+    pub(super) fn with<'a>(&'a self, cached: &'a PageNames) -> impl Iterator<Item = &'a Name> {
+        cached
+            .names
+            .iter()
+            .enumerate()
+            .filter(|(at, _)| !self.hidden.contains(at))
+            .map(|(_, name)| name)
+            .chain(&self.names)
+    }
+
+    /// The place of the name `lower`, numbered as [`Self::names`] is.
+    fn place(&self, cached: &PageNames, lower: &str) -> Option<usize> {
+        match self.names.iter().position(|name| name.lower == lower) {
+            Some(at) => Some(cached.names.len() + at),
+            None => cached
+                .places
+                .get(lower)
+                .copied()
+                .filter(|at| !self.hidden.contains(at)),
+        }
+    }
+}
+
+/// Which of two names with the same letters [`GardenIndex::find_page_names`] keeps: the
+/// lower rank.
+fn rank(kind: CandidateKind) -> u8 {
+    match kind {
+        CandidateKind::Page | CandidateKind::Journal => 0,
+        CandidateKind::Alias => 1,
+        CandidateKind::Namespace => 2,
+        CandidateKind::BuiltIn => 3,
+        CandidateKind::Linked => 4,
+        _ => 5,
+    }
 }
 
 /// The last [`PageNames`], which the index clears when the names it holds may change.
@@ -766,7 +817,12 @@ impl GardenIndex {
             .enumerate()
             .map(|(at, name)| (name.lower.clone(), at))
             .collect();
+        let titled = names
+            .iter()
+            .take_while(|name| matches!(name.kind, CandidateKind::Page | CandidateKind::Journal))
+            .count();
         let found = Arc::new(PageNames {
+            titled,
             names,
             search,
             places,
@@ -777,11 +833,18 @@ impl GardenIndex {
     }
 
     /// Every title, alias and namespace parent, then every page that only links, tags and
-    /// page-valued property values outside the documents `without` name, one per name.
+    /// page-valued property values name, one per name, as if the documents `without` were not
+    /// in the garden.
     fn find_page_names(&self, without: &BTreeSet<PathBuf>) -> Vec<Name> {
         let mut names = Vec::new();
         let mut seen = BTreeSet::new();
-        for document in self.documents() {
+        let documents = || {
+            self.documents
+                .iter()
+                .filter(|(path, _)| !without.contains(*path))
+                .map(|(_, document)| document)
+        };
+        for document in documents() {
             let Some(title) = &document.title else {
                 continue;
             };
@@ -800,7 +863,7 @@ impl GardenIndex {
         }
         // A title takes a name before an alias or a namespace parent does.
         let titled = names.len();
-        for document in self.documents() {
+        for document in documents() {
             let Some(title) = &document.title else {
                 continue;
             };
@@ -864,7 +927,7 @@ impl GardenIndex {
                 page: None,
             });
         }
-        for name in self.property_key_pages() {
+        for name in self.property_key_pages_without(without) {
             let lower = name.to_lowercase();
             if seen.insert(lower.clone()) {
                 names.push(Name {
@@ -878,43 +941,106 @@ impl GardenIndex {
         names
     }
 
-    /// The link-only names that only open buffers write, which [`PageNames`] leaves out, but
-    /// not those in `left_out`.
-    fn buffer_names(&self, cached: &PageNames, left_out: &BTreeSet<String>) -> Vec<Name> {
-        let keys: BTreeSet<&String> = self
+    /// The names the open buffers add to `cached`, which leaves them out: their titles,
+    /// aliases and namespace parents, then the link-only names only they write, but not those
+    /// in `left_out`. A buffer's name takes the place of a name of `cached` with the same
+    /// letters when [`Self::find_page_names`] would have kept the buffer's.
+    pub(super) fn buffer_names(
+        &self,
+        cached: &PageNames,
+        left_out: &BTreeSet<String>,
+    ) -> BufferNames {
+        let mut added = BufferNames::default();
+        let mut seen = BTreeSet::new();
+        let mut offer = |added: &mut BufferNames, kind, name: String, page: Option<String>| {
+            let lower = name.to_lowercase();
+            if !seen.insert(lower.clone()) {
+                return;
+            }
+            if let Some(&at) = cached.places.get(&lower) {
+                // A journal after the titles is one that only links name.
+                let cached_rank = match cached.names[at].kind {
+                    CandidateKind::Journal if at >= cached.titled => rank(CandidateKind::Linked),
+                    other => rank(other),
+                };
+                if cached_rank <= rank(kind) {
+                    return;
+                }
+                added.hidden.insert(at);
+            }
+            added.names.push(Name {
+                kind,
+                name,
+                lower,
+                page,
+            });
+        };
+        let documents: Vec<&super::IndexedDocument> = self
             .buffers
             .iter()
             .filter_map(|path| self.documents.get(path))
+            .collect();
+        let titled = || {
+            documents
+                .iter()
+                .filter_map(|document| Some((*document, document.title.as_ref()?)))
+        };
+        for (document, title) in titled() {
+            let kind = match document.journal {
+                Some(_) => CandidateKind::Journal,
+                None => CandidateKind::Page,
+            };
+            offer(&mut added, kind, title.clone(), None);
+        }
+        for (document, title) in titled().filter(|(document, _)| !document.aliases.is_empty()) {
+            for alias in page_alias_spellings(&document.document, title) {
+                offer(
+                    &mut added,
+                    CandidateKind::Alias,
+                    alias,
+                    Some(title.to_string()),
+                );
+            }
+        }
+        for (_, title) in titled() {
+            let mut parent = title.as_str();
+            while let Some((before, _)) = parent.rsplit_once('/') {
+                parent = before;
+                if !parent.trim().is_empty() {
+                    offer(
+                        &mut added,
+                        CandidateKind::Namespace,
+                        parent.to_owned(),
+                        None,
+                    );
+                }
+            }
+        }
+        let keys: BTreeSet<&String> = documents
+            .iter()
             .flat_map(|document| document.page_spellings.keys())
             .collect();
         let links = keys
             .into_iter()
             .filter_map(|key| self.page_links.get_key_value(key))
             .map(|(key, _)| key);
-        let mut names: Vec<Name> = Vec::new();
-        let mut seen = BTreeSet::new();
         for (_, name) in self.written_names_in(links, &BTreeSet::new()) {
-            let (name, journal) = match self.page_id(&name) {
-                PageId::Journal(date) => (self.journal_title(date), true),
-                PageId::Name(_) if !left_out.contains(&lookup_key(&name)) => (name, false),
-                _ => continue,
-            };
-            let lower = name.to_lowercase();
-            if cached.places.contains_key(&lower) || !seen.insert(lower.clone()) {
-                continue;
+            match self.page_id(&name) {
+                PageId::Journal(date) => {
+                    offer(
+                        &mut added,
+                        CandidateKind::Journal,
+                        self.journal_title(date),
+                        None,
+                    );
+                }
+                PageId::Name(_) if !left_out.contains(&lookup_key(&name)) => {
+                    offer(&mut added, CandidateKind::Linked, name, None);
+                }
+                _ => {}
             }
-            names.push(Name {
-                kind: if journal {
-                    CandidateKind::Journal
-                } else {
-                    CandidateKind::Linked
-                },
-                name,
-                lower,
-                page: None,
-            });
         }
-        names
+        added
     }
 
     /// Page names for a link, a tag or a `tags::` value: the pages Logseq 0.10.15's `[[`
@@ -940,7 +1066,7 @@ impl GardenIndex {
             page_names
                 .names
                 .get(at)
-                .unwrap_or_else(|| &added[at - page_names.names.len()])
+                .unwrap_or_else(|| &added.names[at - page_names.names.len()])
         };
 
         // The journal whose date the typed text spells or whose day it names, in the
@@ -956,11 +1082,7 @@ impl GardenIndex {
         let day = day.map(|(day, _)| day);
         let dated = dated.map(|title| {
             let lower = title.to_lowercase();
-            let known = page_names
-                .places
-                .get(&lower)
-                .map(|at| &page_names.names[*at])
-                .or_else(|| added.iter().find(|name| name.lower == lower));
+            let known = added.place(&page_names, &lower).map(name_at);
             match known {
                 Some(name) => name.clone(),
                 None => Name {
@@ -977,10 +1099,12 @@ impl GardenIndex {
         let editing = typed_at
             .and_then(|(path, _)| self.document(path)?.title.as_deref())
             .map(page_search::page_name_key);
-        let more = PageSearch::new(added.iter().map(|name| name.name.as_str()));
+        let more = PageSearch::new(added.names.iter().map(|name| name.name.as_str()));
         let found: Vec<usize> = page_names
             .search
-            .search_with(&more, typed, page_search::LIMIT)
+            .search_with(&more, typed, page_search::LIMIT, |at| {
+                added.hidden.contains(&at)
+            })
             .into_iter()
             .filter(|at| {
                 let name = name_at(*at);
@@ -997,14 +1121,9 @@ impl GardenIndex {
             let lower = typed.trim().to_lowercase();
             // Logseq names a page in NFC without one `/` at each end, as `page_name_key` does.
             let key = page_search::page_name_key(typed.trim());
-            let typed_page = [&lower, &key].into_iter().find_map(|wanted| {
-                page_names.places.get(wanted).copied().or_else(|| {
-                    added
-                        .iter()
-                        .position(|name| name.lower == *wanted)
-                        .map(|at| page_names.names.len() + at)
-                })
-            });
+            let typed_page = [&lower, &key]
+                .into_iter()
+                .find_map(|wanted| added.place(&page_names, wanted));
             if let Some(at) = typed_page
                 && dated
                     .as_ref()
@@ -2306,6 +2425,67 @@ mod tests {
         let found = complete(&index, "tags:: sweet, fru|");
         assert_eq!(labels(&found), ["[[Fruit]]"]);
         assert_eq!(candidate(&found, "[[Fruit]]").insert, "[[Fruit]]");
+    }
+
+    #[test]
+    fn a_new_page_in_a_buffer_is_offered_as_if_its_file_were_saved() {
+        let new_pages = [
+            // `Category` only links name until its page gets text.
+            ("pages/Category.md", "-"),
+            ("pages/Garden___Shed.md", "- Tools"),
+            ("pages/Plum.md", "alias:: Prunus\n\n- A plum"),
+        ];
+        let (_garden, mut index) = garden(&[]);
+        let typed = [
+            "- [[categ|",
+            "- [[garden|",
+            "- [[shed|",
+            "- [[prun|",
+            "- [[plum|",
+        ];
+        let offered = |index: &GardenIndex| -> Vec<Vec<(String, CandidateKind)>> {
+            typed
+                .iter()
+                .map(|text| {
+                    complete(index, text)
+                        .candidates
+                        .into_iter()
+                        .map(|candidate| (candidate.label, candidate.kind))
+                        .collect()
+                })
+                .collect()
+        };
+        for (path, _) in new_pages {
+            index.set_buffer(path.as_ref(), String::new());
+        }
+        let names = index.page_names();
+        assert_eq!(
+            candidate(&complete(&index, "- [[categ|"), "Category").kind,
+            CandidateKind::Linked
+        );
+        // A person types the first character of each page: completion keeps its list of
+        // names and adds the new titles, aliases and namespace parents to it.
+        for (path, text) in new_pages {
+            index.set_buffer(path.as_ref(), text.to_owned());
+        }
+        assert!(Arc::ptr_eq(&names, &index.page_names()));
+        let (_saved, saved) = garden(&new_pages);
+        assert_eq!(offered(&index), offered(&saved));
+        assert_eq!(
+            candidate(&complete(&index, "- [[categ|"), "Category").kind,
+            CandidateKind::Page
+        );
+        assert_eq!(
+            candidate(&complete(&index, "- [[garden|"), "Garden").kind,
+            CandidateKind::Namespace
+        );
+        assert_eq!(labels(&complete(&index, "- [[categ|")), ["Category"]);
+        // Closing the buffers without saving takes the pages away again.
+        for (path, _) in new_pages {
+            index.close_buffer(path.as_ref()).unwrap();
+        }
+        let (_unsaved, unsaved) = garden(&[]);
+        assert_eq!(offered(&index), offered(&unsaved));
     }
 
     #[test]

@@ -831,7 +831,13 @@ impl GardenIndex {
             .map(|document| (identity(document), written(document)));
         let (after, written_after) = inserted.unzip();
         if before != after {
-            self.rebuild_names();
+            self.update_names(path, old.as_ref());
+            self.link_only.clear();
+            // Completion adds the titles and aliases of open buffers to its list on each
+            // request, so a person's first keystroke in a new page leaves the list in place.
+            if !self.buffers.contains(path) {
+                self.page_names.clear();
+            }
         } else if written_before != written_after {
             self.link_only.clear();
             // Completion adds the names an open buffer writes to its list on each request.
@@ -1116,6 +1122,53 @@ impl GardenIndex {
         }
     }
 
+    /// Bring the name index and the namespaces up to date after the document at `path`,
+    /// which was `old`, changed its title, aliases, journal date or emptiness. Only that
+    /// document's entries change, unless the document is a file outside the note folders or
+    /// such a file shares its title, which decides whether that file gives a page: then every
+    /// entry is built again.
+    fn update_names(&mut self, path: &Path, old: Option<&IndexedDocument>) {
+        let title_key = |document: Option<&IndexedDocument>| {
+            document.and_then(|document| document.title.as_deref().map(lookup_key))
+        };
+        let keys: Vec<String> = [title_key(old), title_key(self.documents.get(path))]
+            .into_iter()
+            .flatten()
+            .collect();
+        let shared = self.outside.iter().any(|outside| {
+            outside == path
+                || title_key(self.documents.get(outside)).is_some_and(|key| keys.contains(&key))
+        });
+        if shared {
+            self.rebuild_names();
+            return;
+        }
+        if let Some(old) = old
+            && let Some(title) = &old.title
+        {
+            self.names
+                .remove(&path.to_path_buf(), title, &old.document, old.journal);
+        }
+        let key = slashes(path);
+        self.namespaces.remove(&key);
+        let Some(document) = self.documents.get(path) else {
+            return;
+        };
+        let Some(title) = &document.title else {
+            return;
+        };
+        self.names
+            .insert(path.to_path_buf(), title, &document.document);
+        if let Some(date) = document.journal {
+            self.names.insert_journal(path.to_path_buf(), date);
+        }
+        self.namespaces.replace(NamespaceEntry::new(
+            key,
+            title.clone(),
+            document.aliases.clone(),
+        ));
+    }
+
     /// Build name resolution and namespaces from the titles and aliases the documents hold.
     /// Nothing is parsed again.
     fn rebuild_names(&mut self) {
@@ -1216,7 +1269,22 @@ impl GardenIndex {
     /// What a page name leads to, as Logseq resolves a page reference: a title, then an
     /// alias, then the journal with the date the name spells, ignoring letter case.
     pub fn page_id(&self, name: &str) -> PageId {
-        match self.names.link(name) {
+        self.page_id_from(name, self.names.link(name))
+    }
+
+    /// [`Self::page_id`] as if the documents `without` were not in the garden.
+    pub(super) fn page_id_without(&self, name: &str, without: &BTreeSet<PathBuf>) -> PageId {
+        if without.is_empty() {
+            return self.page_id(name);
+        }
+        self.page_id_from(
+            name,
+            self.names.link_where(name, |path| !without.contains(path)),
+        )
+    }
+
+    fn page_id_from(&self, name: &str, link: Link<'_, PathBuf>) -> PageId {
+        match link {
             Link::Page(path) | Link::Generated(path, _, _) => PageId::Document(path.clone()),
             Link::Ambiguous => PageId::Ambiguous(reference_key(name)),
             Link::Missing => {

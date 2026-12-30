@@ -75,10 +75,12 @@ for _, sample in ipairs(samples) do
     end
     record(sample, "the menu shows the page after its first characters", item ~= nil,
       "typed " .. typed .. "; first items: " .. table.concat(first, ", "))
-    local count = #sample.typed
-    while not item and count < #sample.name do
-      count = math.min(count + 4, #sample.name)
-      typed = "- [[" .. sample.name:sub(1, count)
+    -- Count and cut in characters, so a cut never falls inside a character of a name outside ASCII.
+    local length = vim.fn.strchars(sample.name)
+    local count = vim.fn.strchars(sample.typed)
+    while not item and count < length do
+      count = math.min(count + 4, length)
+      typed = "- [[" .. vim.fn.strcharpart(sample.name, 0, count)
       item, items = ask(typed)
     end
     if record(sample, "the menu shows the page before the name is typed in full", item ~= nil, "typed " .. typed) then

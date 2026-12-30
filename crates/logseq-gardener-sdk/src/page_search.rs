@@ -288,12 +288,18 @@ impl PageSearch {
     }
 
     /// [`Self::search`] over these names followed by `more`, numbered after them.
-    pub fn search_with(&self, more: &PageSearch, query: &str, limit: usize) -> Vec<usize> {
+    pub fn search_with(
+        &self,
+        more: &PageSearch,
+        query: &str,
+        limit: usize,
+        skip: impl Fn(usize) -> bool + Sync,
+    ) -> Vec<usize> {
         let pattern = clean_query(query);
         if pattern.iter().all(|unit| is_js_space(*unit)) {
             return Vec::new();
         }
-        self.search_parts(Some(more), &pattern, limit, &|_| false)
+        self.search_parts(Some(more), &pattern, limit, &skip)
     }
 
     fn search_parts(
