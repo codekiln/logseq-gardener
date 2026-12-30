@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.259](https://github.com/codekiln/logseq-gardener/compare/v0.0.258...v0.0.259) - 2026-12-30
+
+- Added `lsg lsp --alone` to serve one editor in its own process, as `lsg lsp` did before (#1981)
+- Made every Neovim on a garden share one `lsg lsp`, so a second Neovim answers in under half a second instead of reading the garden again, and the garden is held in memory once (#1981)
+- Made the Neovim plugin start `lsg lsp` again for your open pages when the shared server ends unexpectedly (#1981)
+- Fixed v0.0.257 and v0.0.258 being published with no archives to install; this release has them again (#2043)
+- Fixed `:Lsg episode pause` sometimes being undone when it came right after `<localleader>e` moved the player (#2043)
+- Fixed `[[` completion and the `{{namespace}}` hover spelling a namespace parent that no file holds differently from Logseq, such as `Rulesync/Skill` for Logseq's `rulesync/Skill` (#2039)
+- Fixed advanced queries returning a lower-cased `:block/original-name` for a page that no file holds (#2039)
+- Fixed `lsg publish` titling a generated namespace page differently from Logseq when files write the parent in several letter cases (#2039)
+
 ## [0.0.258](https://github.com/codekiln/logseq-gardener/compare/v0.0.257...v0.0.258) - 2026-12-30
 
 - Fixed `lsg publish` showing `{{cards}}` and `{{query}}` as literal text, with a warning, when the block appears in a query's results. A deck now shows as a deck, and a query shows as `{{query …}}` code, as Logseq shows it (#2032)
