@@ -234,6 +234,7 @@ pub(super) fn filter_candidates(typed: &str, close: bool) -> Vec<Candidate> {
                 cursor,
                 block_edits: Vec::new(),
                 block_text: Some(format!("`{example}`\n\n{meaning}")),
+                second_stop: None,
             }
         })
         .collect()
@@ -253,6 +254,7 @@ fn value(kind: CandidateKind, label: &str, insert: String, uses: Option<usize>) 
         cursor: None,
         block_edits: Vec::new(),
         block_text: None,
+        second_stop: None,
     }
 }
 

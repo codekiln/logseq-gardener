@@ -16,6 +16,11 @@
 //! `Number children` sets that property on each child block, or removes it from each child
 //! when any child has the value `number`
 //! ([`toggle-blocks-as-own-order-list!`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L96-L104)).
+//! `Link` and `Image link` ask for a URL and then a label in Logseq, and write
+//! `[label](url)` or `![label](url)`
+//! ([`link-steps`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/commands.cljs#L55-L73),
+//! [`handle-command-input`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/handler/editor.cljs#L1798-L1822));
+//! here they write `[]()` or `![]()` with the cursor at the URL, then at the label.
 //! `Code block` and `Calculator` write a code block on lines of their own, with a line
 //! break first when the `/` does not start a line
 //! ([`handle-step :editor/input`](https://github.com/logseq/logseq/blob/0.10.15/src/main/frontend/commands.cljs#L502-L513)).
@@ -42,6 +47,9 @@ use crate::journals::JournalDate;
 enum Writes {
     /// Text, with the cursor at a byte offset in it, as Logseq's `:backward-pos` puts it.
     Text(&'static str, usize),
+    /// A link written after this text, `[]()` or, after `!`, an image link, with the cursor
+    /// at the URL and then at the label.
+    Link(&'static str),
     /// A link to the journal of a day.
     Day(RelativeDay),
     /// The time of day, `HH:MM`.
@@ -76,11 +84,13 @@ enum Change {
 const ORDER_LIST_TYPE: &str = "logseq.order-list-type";
 
 /// The commands before the headings, in Logseq's order.
-const BASIC: [(&str, Writes); 5] = [
+const BASIC: [(&str, Writes); 7] = [
     ("Page reference", Writes::Text("[[]]", 2)),
     ("Page embed", Writes::Text("{{embed [[]]}}", 10)),
     ("Block reference", Writes::Text("(())", 2)),
     ("Block embed", Writes::Text("{{embed (())}}", 10)),
+    ("Link", Writes::Link("")),
+    ("Image link", Writes::Link("!")),
     ("Underline", Writes::Text("<ins></ins>", 5)),
 ];
 
@@ -864,7 +874,7 @@ impl GardenIndex {
             slash_commands(self.settings.task_workflow)
                 .into_iter()
                 .filter_map(|(name, writes)| match writes {
-                    Writes::Text(..) => Some((name, writes, None)),
+                    Writes::Text(..) | Writes::Link(_) => Some((name, writes, None)),
                     Writes::Lines(..) => typed_text.map(|_| (name, writes, None)),
                     Writes::Day(_) | Writes::Time => now.map(|_| (name, writes, None)),
                     Writes::Change(change) => {
@@ -902,8 +912,15 @@ impl GardenIndex {
             .into_iter()
             .filter_map(|at| commands[at].take())
             .map(|(name, writes, change)| {
+                let second_stop = match writes {
+                    Writes::Link(before) => Some(before.len() + 1),
+                    _ => None,
+                };
                 let (insert, cursor, block_edits) = match (writes, now, change) {
                     (Writes::Text(text, cursor), ..) => (text.to_owned(), Some(cursor), Vec::new()),
+                    (Writes::Link(before), ..) => {
+                        (format!("{before}[]()"), Some(before.len() + 3), Vec::new())
+                    }
                     (Writes::Lines(lines, cursor), ..) => {
                         let (text, replace) =
                             typed_text.expect("the commands that write lines need the text");
@@ -936,6 +953,7 @@ impl GardenIndex {
                     uses: None,
                     write_id: None,
                     cursor,
+                    second_stop,
                     block_edits,
                     block_text: None,
                 }
@@ -1129,18 +1147,20 @@ mod tests {
         let all = index.slash_command_candidates("", now(), block, None);
         assert_eq!(all.len(), slash_commands(TaskWorkflow::Now).len());
         assert_eq!(labels(&all)[..2], ["Page reference", "Page embed"]);
-        assert_eq!(labels(&all)[5..7], ["h1", "h2"]);
+        assert_eq!(labels(&all)[4..7], ["Link", "Image link", "Underline"]);
+        assert_eq!(labels(&all)[7..9], ["h1", "h2"]);
         assert_eq!(
-            labels(&all)[14..17],
+            labels(&all)[16..19],
             ["Current time", "Number list", "Number children"]
         );
-        assert_eq!(labels(&all)[17..21], ["LATER", "NOW", "TODO", "DOING"]);
-        assert_eq!(labels(&all)[24..26], ["Deadline", "Scheduled"]);
-        assert_eq!(labels(&all)[26..29], ["A", "B", "C"]);
+        assert_eq!(labels(&all)[19..23], ["LATER", "NOW", "TODO", "DOING"]);
+        assert_eq!(labels(&all)[26..28], ["Deadline", "Scheduled"]);
+        assert_eq!(labels(&all)[28..31], ["A", "B", "C"]);
         // Without the time, the days and the time are left out, and without the text the
         // commands that change the block or write lines.
         let text = index.slash_command_candidates("", None, None, None);
-        let writes_text = |command: &&(&str, Writes)| matches!(command.1, Writes::Text(..));
+        let writes_text =
+            |command: &&(&str, Writes)| matches!(command.1, Writes::Text(..) | Writes::Link(_));
         assert_eq!(
             text.len(),
             BASIC
@@ -1211,6 +1231,25 @@ mod tests {
         assert_eq!(written("current"), "09:05|");
         assert_eq!(written("today"), "[[Dec 4th, 2026]]|");
         assert_eq!(written("tomorrow"), "[[Dec 5th, 2026]]|");
+    }
+
+    #[test]
+    fn a_link_puts_the_cursor_at_the_url_and_then_at_the_label() {
+        let index = index();
+        let stops = |name: &str| {
+            let candidate = index
+                .slash_command_candidates("", None, None, None)
+                .into_iter()
+                .find(|candidate| candidate.label == name)
+                .unwrap();
+            let mut text = candidate.insert;
+            text.insert(candidate.cursor.unwrap(), '1');
+            text.insert(candidate.second_stop.unwrap(), '2');
+            text
+        };
+        assert_eq!(stops("Link"), "[2](1)");
+        assert_eq!(stops("Image link"), "![2](1)");
+        assert_eq!(chosen("- see /link|", "Link").unwrap(), "- see []()");
     }
 
     #[test]

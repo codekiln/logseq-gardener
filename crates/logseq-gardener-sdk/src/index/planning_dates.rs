@@ -50,6 +50,7 @@ pub(super) fn date_candidates(
             cursor: None,
             block_edits: Vec::new(),
             block_text: None,
+            second_stop: None,
         }
     };
     let mut candidates = Vec::new();

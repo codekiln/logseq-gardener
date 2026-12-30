@@ -716,6 +716,7 @@ fn a_slash_after_white_space_offers_logseqs_slash_commands() {
         buffer.accept("- see /under| more", "Underline"),
         "- see <ins></ins> more"
     );
+    assert_eq!(buffer.accept("- see /link|", "Link"), "- see []()");
     // Today's journal and the time, from the local clock.
     let (answer, _) = buffer.complete("- /toda|");
     let today = item(&answer, "Today")["textEdit"]["newText"]
@@ -739,6 +740,17 @@ fn a_slash_after_white_space_offers_logseqs_slash_commands() {
     let query = item(&answer, "Query");
     assert_eq!(query["insertTextFormat"], 2);
     assert_eq!(query["textEdit"]["newText"], "{{query $0\\}\\}");
+    // A link asks for the URL first and then the label, as Logseq's `/Link` does, and
+    // `Tab` moves from one to the other.
+    let (answer, _) = buffer.complete("- see /link|");
+    let link = item(&answer, "Link");
+    assert_eq!(link["detail"], "[]()");
+    assert_eq!(link["textEdit"]["newText"], "[$2]($1)$0");
+    let (answer, _) = buffer.complete("- /image|");
+    assert_eq!(
+        item(&answer, "Image link")["textEdit"]["newText"],
+        "![$2]($1)$0"
+    );
     // A `/` inside a word or a link is text.
     let (answer, _) = buffer.complete("- and/or|");
     assert!(labels(&answer).is_empty());

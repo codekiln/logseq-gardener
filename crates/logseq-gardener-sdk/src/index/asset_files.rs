@@ -110,6 +110,7 @@ impl GardenIndex {
                     cursor: None,
                     block_edits: Vec::new(),
                     block_text: None,
+                    second_stop: None,
                 }
             })
             .collect()
