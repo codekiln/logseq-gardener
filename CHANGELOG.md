@@ -9,9 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.251](https://github.com/codekiln/logseq-gardener/compare/v0.0.250...v0.0.251) - 2026-12-30
 
-### Fixed
-
-- *(publish)* render a {{cards}} deck in a linked reference (#1994)
+- Fixed `lsg publish` showing `{{cards}}` as literal text, with a warning, when the deck's block appears in a page's linked references (#1994)
 
 ## [0.0.250](https://github.com/codekiln/logseq-gardener/compare/v0.0.249...v0.0.250) - 2026-12-30
 
