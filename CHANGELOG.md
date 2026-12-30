@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.266](https://github.com/codekiln/logseq-gardener/compare/v0.0.265...v0.0.266) - 2026-12-30
+
+### Added
+
+- *(nvim)* edit a page's linked references in a split with \L (#2090)
+
 ## [0.0.265](https://github.com/codekiln/logseq-gardener/compare/v0.0.264...v0.0.265) - 2026-12-30
 
 - Fixed `lsg publish` titling a page with a file differently from the Logseq app, when a later file in the same batch of the app's first load writes its name in another letter case (#2079)
