@@ -101,10 +101,10 @@ local restarted = {}
 M.restart_interval = 60
 
 -- Start the client again for the buffers of a garden whose `lsg lsp` ended without being asked,
--- as when the server that every Neovim on the garden shares ends. Neovim's own condition for a
--- crash decides: a client being stopped, by `:lsp stop`, `:lsp restart` or Neovim's exit, is
--- left alone. A second end within `M.restart_interval` seconds leaves the buffers without a
--- client, and Neovim's message says the client quit.
+-- as when the server that every Neovim on the garden shares ends. Restart only when Neovim would
+-- report a crash: a client being stopped, by `:lsp stop`, `:lsp restart` or Neovim's exit, is
+-- left alone. If the server ends again within `M.restart_interval` seconds, the buffers stay
+-- without a client, and Neovim's message says the client quit.
 ---@param code integer
 ---@param signal integer
 ---@param client_id integer
@@ -121,7 +121,7 @@ function M.on_exit(code, signal, client_id)
     return
   end
   restarted[root] = now
-  -- Neovim forgets the client two scheduled steps after it exits; start the new one after that.
+  -- Neovim removes the client two `vim.schedule` callbacks after it exits; start the new one after that.
   vim.defer_fn(function()
     if vim.v.exiting ~= vim.NIL then
       return
@@ -150,7 +150,8 @@ function M.setup(config)
     -- The plugin draws each embed itself, or with `embeds` off a block embed's first line, so the
     -- server leaves out the inlay hint it would show after a block embed.
     capabilities = { experimental = { lsgEmbeds = true } },
-    -- Every Neovim on a garden shares one server, so the client starts again when it ends.
+    -- Every Neovim on a garden shares one server, so when that server ends, the plugin starts the
+    -- client again.
     on_exit = function(code, signal, client_id)
       M.on_exit(code, signal, client_id)
     end,

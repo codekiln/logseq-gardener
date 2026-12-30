@@ -50,7 +50,7 @@ In the live web view, while any active plugin has no `onPageChanged` listener, t
 
 ### Requirement: Block names in the live view
 
-In the live web view, `host.block(element)` SHALL return `{ uuid, line, version }` for the block that holds `element`, and `null` for an element outside every block. `uuid` SHALL be the block's `id::` value, or `null` when the block has none; `line` SHALL be the number of the block's first line in the page's source, counted from 1; `version` SHALL be the page version that `line` belongs to, which the live view numbers itself: each change any editor sharing the server makes to the page makes the next version. The block names in a change event SHALL have the same form.
+In the live web view, `host.block(element)` SHALL return `{ uuid, line, version }` for the block that holds `element`, and `null` for an element outside every block. `uuid` SHALL be the block's `id::` value, or `null` when the block has none; `line` SHALL be the number of the block's first line in the page's source, counted from 1; `version` SHALL be the page version that `line` belongs to. The live view counts page versions itself, adding one for each change that any editor sharing the server makes to the page. The block names in a change event SHALL have the same form.
 
 #### Scenario: A block with an id
 

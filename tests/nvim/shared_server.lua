@@ -1,7 +1,7 @@
 -- Every Neovim on a garden shares one `lsg lsp` server (issue #1974). On pages/Recipes.md of a
 -- copy of the LSP fixture garden: `:checkhealth lsg` says the garden's server is shared and by how
--- many editors, a server that ends without being asked gets a new client for the page, and a
--- second end within a minute leaves the page without a client. Run by `mise run lsp:nvim-check`,
+-- many editors, a server that ends without being asked gets a new client for the page, and if the
+-- server ends again within a minute, the page stays without a client. Run by `mise run lsp:nvim-check`,
 -- which points XDG_RUNTIME_DIR at a folder of the check's own.
 local function fail(message)
   io.stderr:write("error: " .. message .. "\n")
@@ -71,7 +71,7 @@ vim.wait(2000, function()
   return false
 end, 100)
 if client() ~= nil then
-  fail("a client started again after a second end within a minute")
+  fail("a client started again after the server ended again within a minute")
 end
-io.stdout:write("a second end within a minute left the page without a client\n")
+io.stdout:write("the server ended again within a minute, and the page stayed without a client\n")
 vim.cmd("qall!")

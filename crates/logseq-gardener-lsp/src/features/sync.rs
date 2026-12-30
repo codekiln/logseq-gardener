@@ -59,7 +59,8 @@ pub(crate) fn did_change(server: &mut Server, params: DidChangeTextDocumentParam
         .versions
         .insert(uri.clone(), params.text_document.version);
     index_buffer(server, &uri);
-    // The view renders on its own thread while the other editors catch up here.
+    // The live view renders the new page version on its own thread, so this editor never waits
+    // for it.
     live::snapshot(server, &uri);
     live::settle_changes(server, &uri);
 }

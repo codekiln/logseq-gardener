@@ -15,6 +15,7 @@
 
 use std::io::{self, BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
@@ -186,27 +187,28 @@ fn read_line(stream: &mut impl io::Read) -> io::Result<String> {
     Ok(String::from_utf8_lossy(&line).into_owned())
 }
 
-/// Copy messages from `from` to `to` until `from` ends. Answers whether the editor sent
-/// `shutdown` and then `exit`, when `from` is the editor.
-fn pump(from: &mut impl BufRead, to: &mut impl Write) -> (bool, bool) {
+/// Copy messages from `from` to `to` until `from` ends or sends `exit`. Sets `clean` when
+/// `from` sent `shutdown` and then `exit`.
+fn pump(from: &mut impl BufRead, to: &mut impl Write, clean: &AtomicBool) {
     let mut shut_down = false;
-    let mut exited = false;
     while let Ok(Some(message)) = Message::read(from) {
-        match &message {
-            Message::Request(request) if request.method == "shutdown" => shut_down = true,
-            Message::Notification(notification) if notification.method == "exit" => {
-                exited = true;
+        let exited = match &message {
+            Message::Request(request) if request.method == "shutdown" => {
+                shut_down = true;
+                false
             }
-            _ => {}
+            Message::Notification(notification) => notification.method == "exit",
+            _ => false,
+        };
+        // Recorded before `exit` goes on, because the other side may close the connection as
+        // soon as `exit` arrives, before this function returns.
+        if exited && shut_down {
+            clean.store(true, Ordering::SeqCst);
         }
-        if message.write(to).is_err() {
-            break;
-        }
-        if exited {
+        if message.write(to).is_err() || exited {
             break;
         }
     }
-    (shut_down, exited)
 }
 
 /// A connection to one relay, over a socket the shared server accepted.
@@ -269,6 +271,8 @@ mod unix {
     use std::os::unix::process::CommandExt;
     use std::path::{Path, PathBuf};
     use std::process::{Command, Stdio};
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering};
     use std::time::{Duration, Instant};
 
     use lsp_server::Message;
@@ -435,7 +439,7 @@ mod unix {
             Err(error) => return Exit::Failed(format!("cannot read the client: {error}")),
         };
         drop(input);
-        // A folder in no garden gets today's answer from a server serving alone.
+        // A folder outside every garden gets the error that a server serving alone gives.
         let Some(root) = requested_root(&first) else {
             return alone(first, None);
         };
@@ -488,22 +492,21 @@ mod unix {
         if first.write(&mut up).is_err() {
             return Exit::Failed("the shared server closed the connection".to_owned());
         }
-        let editor = std::thread::spawn(move || {
+        let clean = Arc::new(AtomicBool::new(false));
+        let editor_clean = Arc::clone(&clean);
+        std::thread::spawn(move || {
             let mut input = io::stdin().lock();
-            let ended = pump(&mut input, &mut up);
+            pump(&mut input, &mut up, &editor_clean);
             // The server reads the end of the session; it closes the socket after `exit`.
             let _ = up.shutdown(std::net::Shutdown::Write);
-            ended
         });
         let mut from_server = BufReader::new(down);
         let mut output = io::stdout().lock();
-        pump(&mut from_server, &mut output);
+        pump(&mut from_server, &mut output, &AtomicBool::new(false));
         let _ = output.flush();
         drop(output);
         // The server closed the socket: after the editor's `exit`, or because it ended.
-        if editor.is_finished()
-            && let Ok((true, true)) = editor.join()
-        {
+        if clean.load(Ordering::SeqCst) {
             return Exit::Clean;
         }
         Exit::Failed("the shared lsg lsp server ended the session".to_owned())

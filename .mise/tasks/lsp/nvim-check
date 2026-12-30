@@ -17,7 +17,7 @@ work=$(mktemp -d "${tmp%/}/lsg-nvim-check.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 cp -R "$fixture" "$work/garden"
 mkdir "$work/garden/assets"
-# Each run of Neovim below shares an `lsg lsp` server only with itself: its socket goes in a
+# Each Neovim run below gets its own `lsg lsp` server: its socket goes in a
 # runtime folder of the check's own, where no other Neovim looks, and the server exits a second
 # after its Neovim leaves.
 # A socket's path must fit in about a hundred characters, so the runtime folders go in the

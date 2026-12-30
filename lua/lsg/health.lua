@@ -85,7 +85,7 @@ function M.check_sharing(bufnr)
       )
     )
   else
-    vim.health.info(("This Neovim's lsg lsp, process %s, serves it alone"):format(tostring(status.pid)))
+    vim.health.info(("lsg lsp, process %s, serves only this Neovim"):format(tostring(status.pid)))
   end
 end
 

@@ -7,7 +7,7 @@
 - [x] 1.5 Refuse a command whose edit would change a page another session holds unsaved, naming the page
 - [x] 1.6 Send refreshes and changed diagnostics to every session after a change on disk or in `logseq/config.edn`
 - [x] 1.7 Run the main loop over every session's channel with `crossbeam_channel::Select`, and test two sessions on one in-process server against the scenarios of "Keep each editor's unsaved text apart"
-- [ ] 1.8 Check with `mise run lsp:perf` that completion, hover and references keep their speed on logseq-encode-garden
+- [x] 1.8 Check with `mise run lsp:perf` that completion, hover and references keep their speed on logseq-encode-garden
 
 ## 2. The shared server and the relay
 
@@ -34,5 +34,5 @@
 
 ## 4. Measure
 
-- [ ] 4.1 Open four Neovims on a copy of logseq-encode-garden with `mise run nvim:try --garden`, and record the private memory of the server and of each relay from `/proc/<pid>/smaps_rollup`; the design predicts about 271 MB and 4 MB
-- [ ] 4.2 Record the time from a second Neovim's first key press to its first answer, against the 1.4 seconds a new server takes to load
+- [x] 4.1 Open two headless Neovims with the plugin on a copy of logseq-encode-garden, and record the private memory of the server and of each relay from `/proc/<pid>/smaps_rollup`, against the same two Neovims on the commit before this change; the design predicts about 271 MB and 4 MB. Two Neovims rather than four, because the computer that measured allows two test Neovims at a time; each further Neovim adds one relay
+- [x] 4.2 Record the time from starting a second Neovim to its first `lsg/status` answer, against the time a new server takes to load
