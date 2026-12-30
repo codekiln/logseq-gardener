@@ -1,15 +1,24 @@
 name: Release checks
 
+# Called by the dist-generated release.yml through `local-artifacts-jobs` in dist-workspace.toml,
+# alongside the archive builds. The host job needs this job, so a failed check leaves the tag
+# with no GitHub Release (issue #2044).
+
 on:
   workflow_call:
+    inputs:
+      plan:
+        description: dist plan manifest passed by release.yml
+        required: true
+        type: string
 
 permissions:
   contents: read
 
 jobs:
   checks:
-    # The Release workflow runs only on a version tag, and these checks run before dist builds any
-    # archive. On a pull request, the required CI `ci` job runs `mise run ci` instead.
+    # The Release workflow runs only on a version tag. On a pull request, the required CI `ci` job
+    # runs `mise run ci` instead.
     runs-on: ubuntu-latest
     steps:
       # Full history: lsg reads page dates from git and reports a shallow clone as a diagnostic.

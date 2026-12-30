@@ -20,7 +20,7 @@ see-also:: [[lsg/Releases]], [[lsg/Ref/Release-Archives]]
 			- The workflow runs only on `main`.
 			- Read the new version and the `CHANGELOG.md` entry in the release pull request. The pull request merges by itself after it passes the same required checks.
 		- ### 3. Check the published release
-			- After the release pull request merges, `Prepare release` runs again and creates the `v<version>` tag. The tag starts the `Release` workflow, which runs the repository checks, builds every target, archives the dependency sources and creates the checksums.
+			- After the release pull request merges, `Prepare release` runs again and creates the `v<version>` tag. The tag starts the `Release` workflow, which runs the repository checks while it builds every target, archives the dependency sources and creates the checksums.
 			- When every job succeeds, the workflow completes the GitHub Release with the files that [[lsg/Ref/Release-Archives]] lists. List the releases with:
 			- ```sh
 			  gh release list --repo codekiln/logseq-gardener
@@ -28,5 +28,5 @@ see-also:: [[lsg/Releases]], [[lsg/Ref/Release-Archives]]
 	- ## Troubleshooting
 		- If `Prepare release` fails, correct its configuration or credentials, then rerun the failed `Prepare release` run. release-plz updates the existing release pull request instead of opening another one.
 		- If a required check fails on the release pull request, the pull request stays open and no tag is created.
-		- If a dist build or pre-publish check fails, its tag stays in Git history and the workflow completes no GitHub Release. Fix the failure and rerun the failed `Release` run, with `gh run rerun <run-id> --failed`. Leave the existing version tag where it is.
+		- If a dist build or the `custom-release-checks` job fails, the `Release` run creates no GitHub Release, and the tag stays in Git history with no release. When the failure was a flaky runner or test, rerun the failed jobs with `gh run rerun <run-id> --failed`; the GitHub Release is created once they pass. When the failure is a real problem in the tagged commit, fix it on `main` and let the next release carry the fix. Leave the existing version tag where it is.
 		- If the App can no longer create a token, replace its key as [[lsg/How-To/Rotate-the-Release-App-Key]] describes.
