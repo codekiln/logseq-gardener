@@ -10,6 +10,7 @@
 //! [`Part::Server`] in the SDK, and add its arm to each function in this file.
 
 mod page_maturity;
+mod podcast_episode;
 
 use logseq_gardener_sdk::first_party::{FirstParty, Part};
 use logseq_gardener_sdk::garden_settings::check_first_party;
@@ -179,8 +180,7 @@ pub(crate) fn command(
     }
     Some(match plugin {
         FirstParty::PageMaturity => page_maturity::command(server, name, arguments),
-        FirstParty::AbletonSet | FirstParty::PodcastEpisode | FirstParty::SequenceHeader => {
-            Ok(None)
-        }
+        FirstParty::PodcastEpisode => podcast_episode::command(server, name, arguments),
+        FirstParty::AbletonSet | FirstParty::SequenceHeader => Ok(None),
     })
 }

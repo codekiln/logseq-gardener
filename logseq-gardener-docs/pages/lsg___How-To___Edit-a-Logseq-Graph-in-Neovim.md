@@ -104,6 +104,7 @@ see-also:: [[lsg/Ref/Command-Line]], [[lsg/Ref/Language-Server/Performance]], [[
 				  | `:Lsg path` | Copy the full path of this page's file |
 				  | `:Lsg open [folder]` | Open this page's file in the app your system uses for it, or with `folder` show the file in its folder |
 				  | `:Lsg move [page]` | Move the block, or each block of a range, with its children, to the end of another page or a new one |
+				  | `:Lsg episode [pause\|stop]` | In a garden that turns on the `podcast-episode` plugin, play the episode's recording in mpv from the timestamp under the cursor, or pause, resume or close the player; see [[lsg/Ref/First-Party-Plugins]] |
 				  | `:Lsg status` | Show the graph the server read and the server's version, in a window that `q` closes |
 				  | `:Lsg tutorial [lesson]` | Open the LazyVim Logseq book, or a lesson by its number, such as `:Lsg tutorial 05`; works in any buffer |
 			- LazyVim's own LSP keys, such as [`gd`]([[lsg/Keymap/gd]]), [`gr`]([[lsg/Keymap/gr]]), [`K`]([[lsg/Keymap/Shift-k]]) and [`<leader>cr`]([[lsg/Keymap/Space-cr]]), work in a graph as in any other language. The steps below say what each one does on a Logseq page.

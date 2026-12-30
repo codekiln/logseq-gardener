@@ -119,7 +119,7 @@ say("every keymap lsg sets in a Logseq graph buffer has a description that start
 say("a Logseq graph buffer maps \\jj, \\jt, \\jy, \\js, \\ja, \\~, ]j, [j, \\p, \\P, \\h, \\g, \\G, \\F, \\yp, \\yf, \\o, \\O, \\/, \\u, \\yr, \\ye, \\rt, \\re, \\yl, \\l, \\s, Shift-click, \\t, \\a, \\b, \\c, \\H, \\n, \\qt, \\qs, \\qp, \\i, \\v, \\V, \\m, \\R, ]r and [r, with their descriptions")
 
 local names = vim.fn.getcompletion("Lsg ", "cmdline")
-local want = { "journal", "journals", "home", "page", "recent", "hierarchy", "graph", "favorites", "search", "blocks", "unlinked", "scheduled", "now", "status", "ref", "embed", "replace", "task", "done", "switch", "priority", "heading", "number", "query", "split", "link", "image", "resize", "asset", "cards", "preview", "live", "zoom", "name", "path", "open", "move", "tutorial" }
+local want = { "journal", "journals", "home", "page", "recent", "hierarchy", "graph", "favorites", "search", "blocks", "unlinked", "scheduled", "now", "status", "ref", "embed", "replace", "task", "done", "switch", "priority", "heading", "number", "query", "split", "link", "image", "resize", "asset", "cards", "preview", "live", "zoom", "name", "path", "open", "move", "episode", "tutorial" }
 if not vim.deep_equal(names, want) then
   fail(":Lsg completes to " .. vim.inspect(names))
 end

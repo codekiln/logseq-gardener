@@ -146,6 +146,9 @@ pub mod entity_types;
 /// A podcast episode page's recording and title.
 pub mod podcast;
 
+/// The garden's `asset-mounts.toml`: remote folders under `assets/` and their public URLs.
+pub mod asset_mounts;
+
 /// An Ableton Live Set written as pages: the Set, its groups and its tracks.
 pub mod ableton_set;
 

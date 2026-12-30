@@ -208,6 +208,13 @@ is the local leader.
 	Move the block, or each block of a range, with its children, to the
 	end of another page or a new one.
 
+                                                                *:Lsg-episode*
+:Lsg episode [pause\|stop]
+	In a garden that turns on the `podcast-episode` plugin, play the
+	episode's recording in mpv from the timestamp under the cursor, or
+	pause, resume or close the player; see
+	https://codekiln.github.io/logseq-gardener/lsg/Ref/First-Party-Plugins/.
+
                                                                  *:Lsg-status*
 :Lsg status
 	Show the graph the server read and the server's version, in a window

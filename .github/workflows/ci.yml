@@ -35,6 +35,8 @@ jobs:
         with:
           path: .try/lazyvim-check
           key: lazyvim-check-${{ hashFiles('.mise/tasks/nvim/lazyvim-check') }}
+      # mpv plays a podcast episode in the Neovim checks of `mise run lsp:nvim-check`.
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends mpv
       - run: mise run ci
 
   # Runs the check-page-names action as a garden's CI calls it: on this pull request, from a
@@ -80,7 +82,8 @@ jobs:
 
   # The benchmark jobs below run only when .mise/tasks/pr/needs-benchmarks prints true for the pull
   # request's changed paths. They skip pushes to main, which would repeat the pull request's
-  # measurements, and release-plz pull requests, which change only versions and the changelog.
+  # measurements, release-plz pull requests, which change only versions and the changelog, and
+  # pull requests that change only files no benchmark reads, such as the Neovim plugin.
   changes:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
