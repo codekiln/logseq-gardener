@@ -44,7 +44,7 @@
   "The files the app reads, in the order it reads them, each with its path relative to the
   garden in Unicode normalization form C, as the app keeps it. The parser checks that path:
   `get-page-name` in `logseq.graph-parser.extract` titles a file whose path starts with
-  `pages/contents.` as `Contents`, and an absolute path never starts so. The export finds
+  `pages/contents.` as `Contents`, which an absolute path never matches. The export finds
   assets from the garden folder, not from these paths."
   [dir config]
   (->> (common-graph/get-files dir)
