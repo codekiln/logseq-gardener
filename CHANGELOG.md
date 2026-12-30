@@ -9,9 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.266](https://github.com/codekiln/logseq-gardener/compare/v0.0.265...v0.0.266) - 2026-12-30
 
-### Added
-
-- *(nvim)* edit a page's linked references in a split with \L (#2090)
+- Added `\L` and `:Lsg linked` to open a page's linked references in a split below it, each block with its children, and save your edits to each page with `:w` (#2090)
 
 ## [0.0.265](https://github.com/codekiln/logseq-gardener/compare/v0.0.264...v0.0.265) - 2026-12-30
 
