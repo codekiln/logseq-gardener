@@ -1308,7 +1308,7 @@ vim.cmd("qall!")
 LUA
 
 # The plugin's own keys, completion, warnings, health check and options, each on a fresh copy.
-for test in defaults one_client home release options query_edit blocks outline block_object fold fold_click block_gaps document_mode brackets zoom page namespace page_graph page_file favorites recent winbar plugins quickfix_names url_safe exclude root_dir garden_root stall link link_step link_click link_split link_selection paste_link paste_embed replace_reference move paste_image add_asset pdf images cards format tutorial winfixbuf; do
+for test in defaults status one_client home release options query_edit blocks outline block_object fold fold_click block_gaps document_mode brackets zoom page namespace page_graph page_file favorites recent winbar plugins quickfix_names url_safe exclude root_dir garden_root stall link link_step link_click link_split link_selection paste_link paste_embed replace_reference move paste_image add_asset pdf images cards format tutorial winfixbuf; do
   rm -rf "$work/plugin"
   dir="$work/plugin"
   if [ "$test" = page ]; then

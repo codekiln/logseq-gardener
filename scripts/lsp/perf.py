@@ -31,6 +31,11 @@ TARGET_LOAD = 5000.0
 # How long the server runs after it answers its first request before its memory is read.
 SETTLE_SECONDS = 2.0
 
+# How long the server sits idle after each kind of request before its memory is read. Keep it
+# longer than `IDLE` in crates/logseq-gardener-lsp/src/memory.rs, the wait after which
+# `lsg lsp` gives the memory its answers freed back to the operating system.
+IDLE_SECONDS = 3.0
+
 # Logseq's own keys, which the server refuses to rename.
 BUILT_IN_KEYS = {
     "title", "icon", "template", "template-including-parent", "public", "filters",
@@ -141,6 +146,11 @@ class Server:
         started = time.perf_counter()
         answer = self.request(method, params)
         return (time.perf_counter() - started) * 1000, answer
+
+    def idle_resident_mb(self):
+        """The resident memory once the server has sat idle for `IDLE_SECONDS`."""
+        time.sleep(IDLE_SECONDS)
+        return self.resident_mb()
 
     def resident_mb(self):
         """The process's resident memory in megabytes, as `ps` reports it."""
@@ -501,11 +511,13 @@ def report(data):
         f"\t\t  | Reading and indexing, as `lsg/status` reports `loadMilliseconds` | {len(load['reported'])} | {ms(statistics.median(load['reported']))} | {ms(max(load['reported']))} |",
         f"\t\t  | From starting the process to the answer to the first request after `initialize` | {len(load['to_answer'])} | {ms(statistics.median(load['to_answer']))} | {ms(max(load['to_answer']))} |",
         "\t- ## Memory",
-        f"\t\t- The server's resident memory, as `ps` reports it. *After loading* is read {SETTLE_SECONDS:.0f} s after the server answers its first request. *After the requests* is read from the last server once it has answered the requests below.",
+        f"\t\t- The server's resident memory, as `ps` reports it. *After loading* is read {SETTLE_SECONDS:.0f} s after the server answers its first request. The later rows are read from the last server, {IDLE_SECONDS:.0f} s after it answers each kind of request below, in the order it answers them.",
         "\t\t- | Measurement | Starts | Median (MB) | Largest (MB) |",
         "\t\t  | --- | ---: | ---: | ---: |",
         f"\t\t  | After loading | {len(memory['after_load'])} | {megabytes(statistics.median(memory['after_load']))} | {megabytes(max(memory['after_load']))} |",
-        f"\t\t  | After the requests | 1 | {megabytes(memory['after_requests'])} | {megabytes(memory['after_requests'])} |",
+    ] + [
+        f"\t\t  | {label} | 1 | {megabytes(value)} | {megabytes(value)} |"
+        for label, value in memory["after_each"]
     ]
     queries = data["queries"]
     if queries:
@@ -622,19 +634,24 @@ def main():
     server, status, reported, to_answer, resident = measure_loads(lsg, root_uri, args.loads)
     # A buffer only; the file is never written.
     unsaved = file_uri(garden, "pages/lsg-perf-unsaved.md")
+    resident_each = []
     completion, completion_all, version = measure_completion(server, unsaved, args.repeats)
+    resident_each.append(("After completion", server.idle_resident_mb()))
     navigation = measure_navigation(server, garden, places, args.samples, args.seed)
+    resident_each.append(("After definition, hover and references", server.idle_resident_mb()))
     reindex = measure_reindex(server, garden, unsaved, version, sizes, args.repeats)
     server.notify("textDocument/didClose", {"textDocument": {"uri": unsaved}})
+    resident_each.append(("After reindexing", server.idle_resident_mb()))
     renames = measure_renames(
         server, garden, files, links, link_place, keys, key_place, args.rename_repeats
     )
-    resident_after = server.resident_mb()
+    resident_after = server.idle_resident_mb()
+    resident_each.append(("After the renames", resident_after))
     queries, resident_queries = None, None
     shown = args.query_page or query_page(garden, files)
     if shown:
         queries = measure_queries(server, garden, shown, args.repeats)
-        resident_queries = server.resident_mb()
+        resident_queries = server.idle_resident_mb()
     server.stop()
 
     definition_times = [
@@ -668,7 +685,7 @@ def main():
         "load": {"reported": reported, "to_answer": to_answer},
         "memory": {
             "after_load": resident,
-            "after_requests": resident_after,
+            "after_each": resident_each,
             "after_queries": resident_queries,
         },
         "queries": queries,
