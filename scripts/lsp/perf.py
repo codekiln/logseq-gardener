@@ -144,7 +144,9 @@ class Server:
     def resident_mb(self):
         """The process's resident memory in megabytes, as `ps` reports it."""
         kilobytes = command_output(["ps", "-o", "rss=", "-p", str(self.process.pid)])
-        return int(kilobytes) / 1024 if kilobytes else None
+        if not kilobytes.isdigit():
+            sys.exit(f"error: ps reported no memory for lsg lsp: {kilobytes!r}")
+        return int(kilobytes) / 1024
 
     def stop(self):
         self.request("shutdown", None)
@@ -432,6 +434,10 @@ def ms(value):
     return f"{value:,.2f}" if value < 10 else f"{value:,.1f}" if value < 100 else f"{value:,.0f}"
 
 
+def megabytes(value):
+    return f"{value:,.0f}"
+
+
 def met(value, target):
     return "met" if value <= target else "missed"
 
@@ -458,11 +464,11 @@ def report(data):
         f"\t\t  | Reading and indexing, as `lsg/status` reports `loadMilliseconds` | {len(load['reported'])} | {ms(statistics.median(load['reported']))} | {ms(max(load['reported']))} |",
         f"\t\t  | From starting the process to the answer to the first request after `initialize` | {len(load['to_answer'])} | {ms(statistics.median(load['to_answer']))} | {ms(max(load['to_answer']))} |",
         "\t- ## Memory",
-        f"\t\t- The server's resident memory, as `ps` reports it. After loading is {SETTLE_SECONDS:.0f} s after the answer to the first request. After the requests is the last server, once it has answered the requests below.",
+        f"\t\t- The server's resident memory, as `ps` reports it. *After loading* is read {SETTLE_SECONDS:.0f} s after the server answers its first request. *After the requests* is read from the last server once it has answered the requests below.",
         "\t\t- | Measurement | Starts | Median (MB) | Largest (MB) |",
         "\t\t  | --- | ---: | ---: | ---: |",
-        f"\t\t  | After loading | {len(memory['after_load'])} | {ms(statistics.median(memory['after_load']))} | {ms(max(memory['after_load']))} |",
-        f"\t\t  | After the requests | 1 | {ms(memory['after_requests'])} | {ms(memory['after_requests'])} |",
+        f"\t\t  | After loading | {len(memory['after_load'])} | {megabytes(statistics.median(memory['after_load']))} | {megabytes(max(memory['after_load']))} |",
+        f"\t\t  | After the requests | 1 | {megabytes(memory['after_requests'])} | {megabytes(memory['after_requests'])} |",
         "\t- ## Completion",
         "\t\t- | Typed | Requests | Median (ms) | 95th percentile (ms) | Slowest (ms) | Items per answer |",
         "\t\t  | --- | ---: | ---: | ---: | ---: | --- |",
@@ -519,7 +525,7 @@ def page(data):
         "see-also:: [[lsg/Ref/Command-Line]], [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/Ref/Logseq-Compatibility/Performance]]",
         "",
         "- # Language Server Performance",
-        "\t- How long `lsg lsp` takes to load the encode garden, to answer completion, definition, hover and references, to reindex after an edit and to rename a page or a property key, on a release build. `mise run lsp:perf --record <garden>` writes this page.",
+        "\t- How much memory `lsg lsp` holds on the encode garden and how long it takes to load it, to answer completion, definition, hover and references, to reindex after an edit and to rename a page or a property key, on a release build. `mise run lsp:perf --record <garden>` writes this page.",
         f"\t- measured: {facts['date']}",
         f"\t- garden: {facts['garden']}",
         f"\t- garden commit: {facts['garden_commit']}",

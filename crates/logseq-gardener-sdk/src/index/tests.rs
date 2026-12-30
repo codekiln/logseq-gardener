@@ -157,11 +157,22 @@ fn keeps_the_outline_of_a_parse_without_its_inline_content() {
         .blocks
         .iter()
         .filter_map(|block| match block {
-            Block::Bullet { marker, inline, .. } => Some((marker.clone(), inline.len())),
+            Block::Bullet { marker, inline, .. } => Some((marker.clone(), inline.clone())),
             _ => None,
         })
         .collect();
-    assert_eq!(bullets, [(Some("TODO".to_owned()), 0), (None, 0)]);
+    // Each bullet's text is one empty code span, which says only that the bullet has text.
+    let some_text = vec![crate::ast::Inline::Code {
+        text: String::new(),
+        span: None,
+    }];
+    assert_eq!(
+        bullets,
+        [
+            (Some("TODO".to_owned()), some_text.clone()),
+            (None, some_text)
+        ]
+    );
     let whole = document.parse();
     assert_eq!(whole.blocks.len(), kept.blocks.len());
     assert!(
@@ -171,6 +182,28 @@ fn keeps_the_outline_of_a_parse_without_its_inline_content() {
             .any(|block| matches!(block, Block::Bullet { inline, .. } if !inline.is_empty()))
     );
     assert_eq!(document.deck_arguments, ["[[Fruit]]"]);
+}
+
+#[test]
+fn the_kept_parse_gives_the_outline_of_the_whole_parse() {
+    use crate::outline::Outline;
+    let page = format!(
+        "title:: Notes\n\n\
+         - text\n  > quoted\n\n  collapsed:: true\n  - child\n\
+         - text\n  #+BEGIN_QUOTE\n  q\n  #+END_QUOTE\n  id:: {FIRST}\n\
+         - > a quote that is the bullet\n  heading:: true\n\
+         - TODO\n\
+         - TODO [[a task]]\n  - \n\
+         -\n  collapsed:: true\n\
+         - **bold** and `code`\n\n  more text\n\n  ---\n"
+    );
+    let garden = Garden::new(&[("pages/Notes.md", page.as_str())]);
+    let index = garden.load();
+    let document = index.document(path("pages/Notes.md")).unwrap();
+    assert_eq!(
+        Outline::from_blocks(&document.document.parsed.blocks),
+        Outline::from_blocks(&document.parse().blocks)
+    );
 }
 
 #[test]

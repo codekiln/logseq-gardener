@@ -192,7 +192,9 @@ pub struct IndexedDocument {
     /// The parse keeps each block with its kind, span, level, task marker, priority and
     /// properties, and leaves out inline content: the text, links and formatting inside a
     /// block, list item or table cell. Inline content takes most of a parse's memory, and
-    /// the occurrences and the other fields here hold what the index reads from it. Call
+    /// the index reads links, tags and other references from [`Self::occurrences`] and text
+    /// from the source instead. A bullet or paragraph with text keeps one empty code span,
+    /// so [`crate::outline::Outline`] still tells it from one with none. Call
     /// [`IndexedDocument::parse`] for the whole parse.
     pub document: GardenDocument,
     /// Line starts of the source.
@@ -433,8 +435,14 @@ pub struct GardenIndex {
 
 /// Take the inline content out of parsed blocks, keeping each block and its properties.
 /// See [`IndexedDocument::document`].
+///
+/// The outline asks whether a bullet or a paragraph has text: [`crate::outline`] gives a
+/// bullet with no text the properties after its quote, and reads a lone task marker or a
+/// paragraph of blank lines as no text. So a bullet keeps an empty inline list or a lone
+/// task marker word, a paragraph of blank lines keeps its line breaks, and any other bullet
+/// or paragraph keeps one empty code span in place of its text, which reads as text.
 fn drop_inline_content(blocks: &mut Vec<crate::ast::Block>) {
-    use crate::ast::Block;
+    use crate::ast::{Block, Inline};
     fn drop_from_items(items: &mut [crate::ast::ListItem]) {
         for item in items {
             item.name = Vec::new();
@@ -442,12 +450,29 @@ fn drop_inline_content(blocks: &mut Vec<crate::ast::Block>) {
             drop_from_items(&mut item.items);
         }
     }
+    fn some_text() -> Vec<Inline> {
+        vec![Inline::Code {
+            text: String::new(),
+            span: None,
+        }]
+    }
     for block in blocks.iter_mut() {
         match block {
-            Block::Paragraph { inline, .. }
-            | Block::Heading { inline, .. }
-            | Block::Bullet { inline, .. }
-            | Block::FootnoteDef { inline, .. } => *inline = Vec::new(),
+            Block::Bullet { inline, .. } => {
+                let lone_marker = matches!(inline.as_slice(),
+                    [Inline::Plain { text, .. }] if crate::outline::TaskMarker::parse(text).is_some());
+                if !inline.is_empty() && !lone_marker {
+                    *inline = some_text();
+                }
+            }
+            Block::Paragraph { inline, .. } => {
+                if !crate::outline::blank_inline(inline) {
+                    *inline = some_text();
+                }
+            }
+            Block::Heading { inline, .. } | Block::FootnoteDef { inline, .. } => {
+                *inline = Vec::new()
+            }
             Block::Table { header, rows, .. } => {
                 *header = None;
                 *rows = Vec::new();
