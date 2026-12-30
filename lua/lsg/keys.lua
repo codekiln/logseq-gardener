@@ -19,6 +19,7 @@ M.actions = {
   page = {
     "n",
     function()
+      require("lsg.window").leave_lesson()
       vim.api.nvim_feedkeys(":Lsg page ", "n", false)
     end,
     "Open or create a page",

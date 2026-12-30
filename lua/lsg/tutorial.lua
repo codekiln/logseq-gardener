@@ -216,11 +216,16 @@ function M.open(lesson, mods, smods)
   -- such as `:silent`, applies to `:edit`.
   smods = smods or {}
   local split = smods.vertical or smods.horizontal or (smods.tab or -1) ~= -1 or (smods.split or "") ~= ""
+  local done = function() end
   if not split then
-    require("lsg.window").for_buffer(vim.fn.bufnr(path))
+    done = select(2, require("lsg.window").for_buffer(vim.fn.bufadd(path)))
   end
   local command = (split and "split " or "edit ") .. vim.fn.fnameescape(path)
-  vim.cmd(((mods and mods ~= "") and (mods .. " ") or "") .. command)
+  local ok, problem = pcall(vim.cmd, ((mods and mods ~= "") and (mods .. " ") or "") .. command)
+  done()
+  if not ok then
+    error(problem, 0)
+  end
 end
 
 return M

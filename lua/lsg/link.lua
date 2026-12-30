@@ -301,8 +301,12 @@ function M.open()
   if not result then
     return
   end
-  require("lsg.window").for_buffer(vim.uri_to_bufnr(result.uri or result.targetUri))
-  vim.lsp.util.show_document(result, client.offset_encoding, { focus = true })
+  local _, done = require("lsg.window").for_buffer(vim.uri_to_bufnr(result.uri or result.targetUri))
+  local ok, problem = pcall(vim.lsp.util.show_document, result, client.offset_encoding, { focus = true })
+  done()
+  if not ok then
+    error(problem, 0)
+  end
 end
 
 -- Open the page or block of the link under the cursor in a new window to the right, where Logseq's

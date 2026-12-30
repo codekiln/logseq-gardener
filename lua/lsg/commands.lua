@@ -35,10 +35,26 @@ local function block_argument(client, range, line1, line2)
   return argument
 end
 
+-- Any running `lsg lsp` client, preferring one for the reader's graph over one for the book's
+-- copy, which `:Lsg tutorial` opens.
+---@return vim.lsp.Client?
+local function any_client()
+  local clients = vim.lsp.get_clients({ name = server.name })
+  local book = vim.fs.normalize(require("lsg.tutorial").copy())
+  for _, client in ipairs(clients) do
+    if client.root_dir and vim.fs.normalize(client.root_dir) ~= book then
+      return client
+    end
+  end
+  return clients[1]
+end
+
 ---@param day? string today, tomorrow, yesterday, next, previous or a date
 function M.journal(day)
+  require("lsg.window").leave_lesson()
   local bufnr = vim.api.nvim_get_current_buf()
-  local client = server.client(bufnr) or vim.lsp.get_clients({ name = server.name })[1]
+  -- A journal of the book's copy is never the one a reader wants.
+  local client = not require("lsg.window").in_book(bufnr) and server.client(bufnr) or any_client()
   if not client then
     vim.notify("lsg lsp is not running. Open a page of a Logseq graph first.", vim.log.levels.WARN)
     return
@@ -114,6 +130,7 @@ end
 
 ---@param name? string
 function M.page(name)
+  require("lsg.window").leave_lesson()
   local client = client_for(vim.api.nvim_get_current_buf(), "lsg.openPage")
   if not client then
     return
@@ -133,7 +150,7 @@ end
 ---@param bufnr? integer
 ---@return { names: string[]?, namespace: string? }
 function M.page_names(typed, bufnr)
-  local client = server.client(bufnr) or vim.lsp.get_clients({ name = server.name })[1]
+  local client = server.client(bufnr) or any_client()
   if not client or not server.offers(client, "lsg.pageNames") then
     return {}
   end
@@ -166,6 +183,7 @@ end
 
 -- Starts `:Lsg page ` on the command line with the current page's namespace typed.
 function M.page_beside()
+  require("lsg.window").leave_lesson()
   local namespace = M.page_names("", vim.api.nvim_get_current_buf()).namespace or ""
   vim.api.nvim_feedkeys(":Lsg page " .. namespace, "n", false)
 end
@@ -223,9 +241,12 @@ local function walk(client, bufnr, answer)
     end
     local page = entry.page
     if page.exists then
-      local path = vim.uri_to_fname(page.uri)
-      require("lsg.window").for_buffer(vim.fn.bufnr(path))
-      vim.cmd.edit(vim.fn.fnameescape(path))
+      local _, done = require("lsg.window").for_buffer(vim.uri_to_bufnr(page.uri))
+      local ok, problem = pcall(vim.cmd.edit, vim.fn.fnameescape(vim.uri_to_fname(page.uri)))
+      done()
+      if not ok then
+        error(problem, 0)
+      end
       return
     end
     namespace(client, bufnr, { name = page.name }, function(next_answer)

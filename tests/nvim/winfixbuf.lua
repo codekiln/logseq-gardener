@@ -143,8 +143,79 @@ end
 require("lsg.link").open()
 expect("Opening [[Fruit/Apple]]", "/pages/Fruit___Apple.md", 2)
 
+-- "Open the page" picked from the `\l` menu, on [[Fruit/Pear]].
+layout()
+for lnum, line in ipairs(vim.api.nvim_buf_get_lines(buf, 0, -1, false)) do
+  local col = line:find("[[Fruit/Pear]]", 1, true)
+  if col then
+    vim.api.nvim_win_set_cursor(fixed, { lnum, col + 3 })
+    break
+  end
+end
+vim.ui.select = function(items, _, on_choice)
+  on_choice(items[1])
+end
+require("lsg.link").menu()
+vim.ui.select = select
+expect("Open in the link menu on [[Fruit/Pear]]", "/pages/Fruit___Pear.md", 2)
+
+-- A page already shown in a window opens there.
+layout()
+vim.cmd("rightbelow vsplit pages/Fruit.md")
+vim.api.nvim_set_current_win(fixed)
+local shown = vim.fn.win_findbuf(vim.fn.bufnr("pages/Fruit.md"))[1]
+vim.cmd("Lsg page Fruit")
+expect(":Lsg page Fruit with Fruit already open", "/pages/Fruit.md", 3)
+if vim.api.nvim_get_current_win() ~= shown then
+  fail(":Lsg page Fruit did not use the window that already showed it")
+end
+
 layout()
 vim.cmd("Lsg tutorial")
 expect(":Lsg tutorial", "lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers.md", 2)
+
+-- The book's layout: a lesson kept on the right, the reader's page on the left. `\jj` in the
+-- lesson asks the reader's graph, and `:Lsg tutorial` from the lesson moves the lesson window on.
+layout(true)
+vim.wo[left].winfixbuf = false
+vim.cmd("vertical rightbelow Lsg tutorial 02")
+fixed = vim.api.nvim_get_current_win()
+vim.wo[fixed].winfixbuf = true
+local lesson = vim.api.nvim_get_current_buf()
+local function in_garden(name)
+  return vim.uv.fs_realpath(vim.fs.dirname(vim.fs.dirname(name))) == vim.uv.fs_realpath(vim.fn.getcwd())
+end
+vim.cmd("Lsg tutorial 03")
+if vim.api.nvim_get_current_win() ~= fixed or vim.api.nvim_buf_get_name(0):find("03%-") == nil then
+  fail(":Lsg tutorial 03 from lesson 02 left the cursor on " .. vim.api.nvim_buf_get_name(0))
+end
+if not vim.wo[fixed].winfixbuf or vim.api.nvim_win_get_buf(left) ~= buf then
+  fail(":Lsg tutorial 03 from lesson 02 changed the reader's window or dropped winfixbuf")
+end
+say(":Lsg tutorial 03 from lesson 02 opened lesson 03 in the lesson's window, which kept winfixbuf")
+lesson = vim.api.nvim_get_current_buf()
+if
+  not vim.wait(20000, function()
+    return vim.fn.maparg(vim.g.maplocalleader .. "jj", "n") ~= ""
+  end, 50)
+then
+  fail("lesson 03 got no " .. vim.g.maplocalleader .. "jj key")
+end
+vim.api.nvim_feedkeys(vim.g.maplocalleader .. "jj", "mx", false)
+local today = "/journals/" .. os.date("%Y_%m_%d") .. ".md"
+if
+  not vim.wait(5000, function()
+    return vim.api.nvim_buf_get_name(0):sub(-#today) == today
+  end, 50)
+then
+  fail(vim.g.maplocalleader .. "jj in a lesson left the cursor on " .. vim.api.nvim_buf_get_name(0))
+end
+if not in_garden(vim.api.nvim_buf_get_name(0)) then
+  fail(vim.g.maplocalleader .. "jj in a lesson opened the book's journal " .. vim.api.nvim_buf_get_name(0))
+end
+if vim.api.nvim_get_current_win() ~= left or vim.api.nvim_win_get_buf(fixed) ~= lesson then
+  fail(vim.g.maplocalleader .. "jj in a lesson did not open the journal in the reader's window")
+end
+say(vim.g.maplocalleader .. "jj in a lesson opened the reader's journal in the reader's window")
 
 vim.cmd("qall!")

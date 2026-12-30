@@ -33,10 +33,18 @@ function M.setup(config)
       -- show it. From a window with 'winfixbuf', Neovim's own handler stops with E1513, so the
       -- page opens in another window.
       ["window/showDocument"] = function(err, params, ctx)
+        local done
         if params and not params.external and params.takeFocus ~= false then
-          require("lsg.window").for_buffer(vim.uri_to_bufnr(params.uri))
+          done = select(2, require("lsg.window").for_buffer(vim.uri_to_bufnr(params.uri)))
         end
-        return vim.lsp.handlers["window/showDocument"](err, params, ctx)
+        local ok, answer = pcall(vim.lsp.handlers["window/showDocument"], err, params, ctx)
+        if done then
+          done()
+        end
+        if not ok then
+          error(answer, 0)
+        end
+        return answer
       end,
     },
     commands = {
