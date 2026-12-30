@@ -24,7 +24,7 @@ pub const SCRIPT_ROUTE: &str = "lsg-offline.js";
 /// The most responses the worker keeps for one garden.
 pub const MAX_COPIES: usize = 250;
 /// The most bytes the worker keeps for one garden: 32 MB. MB is 1,000,000, as in
-/// `scripts/parity/budgets.toml`.
+/// `docs/parity/budgets.toml`.
 pub const MAX_BYTES: u64 = 32_000_000;
 /// The largest response the worker keeps: 256 KB.
 pub const MAX_RESPONSE_BYTES: u64 = 256_000;

@@ -1,4 +1,4 @@
-// The sequence-header first-party plugin's entry reading. scripts/plugins/browser.py checks the
+// The sequence-header first-party plugin's entry reading. .mise/tasks/plugins/browser-test.py checks the
 // header links in Chromium.
 const test = require('node:test');
 const assert = require('node:assert/strict');

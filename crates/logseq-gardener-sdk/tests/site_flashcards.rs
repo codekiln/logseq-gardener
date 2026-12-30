@@ -217,3 +217,69 @@ fn flashcards_turned_off_leave_no_item_or_files() {
     assert!(!fixture.0.join("site/flashcards").exists());
     assert!(!fixture.0.join("site/lsg-flashcards.js").exists());
 }
+
+/// Logseq 0.10.15 draws a `{{cards}}` deck wherever its block renders: `macro-cp` in
+/// `src/main/frontend/components/block.cljs` hands every `cards` macro to the component
+/// `srs.cljs` registers, with no check for a linked reference.
+#[test]
+fn a_deck_in_a_linked_reference_renders_as_a_deck() {
+    let fixture = Fixture::new();
+    fixture.write(
+        "logseq/config.edn",
+        "{:publishing/all-pages-public? true}\n",
+    );
+    fixture.write(
+        "pages/A.md",
+        "- see [[B]]\n\t- {{cards [[A]]}}\n- q? #card\n\t- a\n",
+    );
+    fixture.write("pages/B.md", "- {{cards [[A]]}}\n");
+    fixture.write("pages/C.md", "- c\n");
+    fixture.write("pages/D.md", "- see [[C]]\n\t- {{cards [[A]]}}\n");
+    let report = publish_site_with_options(
+        fixture.0.join("garden"),
+        fixture.0.join("site"),
+        FilenameFormat::TripleLowbar,
+        &NamespaceSelection::new(&[], &[]).unwrap().including_all(),
+        &SiteOptions {
+            build_date: JournalDate::new(2026, 10, 27),
+            ..SiteOptions::default()
+        },
+    )
+    .unwrap();
+    assert!(
+        !report
+            .diagnostics
+            .iter()
+            .any(|d| d.message.contains("Unsupported macro")),
+        "{:?}",
+        report.diagnostics
+    );
+    let references = |title: &str| {
+        let path = fixture.0.join(format!(
+            "site/_refs/{}-linked-1.html.gz",
+            Fixture::route(title)
+        ));
+        let mut html = String::new();
+        std::io::Read::read_to_string(
+            &mut flate2::read::GzDecoder::new(fs::File::open(path).unwrap()),
+            &mut html,
+        )
+        .unwrap();
+        html
+    };
+    for title in ["B", "C"] {
+        let linked = references(title);
+        assert!(!linked.contains("{{cards"), "{linked}");
+        assert!(
+            linked.contains("<span class=\"cards-query\">[[A]]</span>"),
+            "{linked}"
+        );
+        // The deck loads with the references, so the page links its styles.
+        assert!(
+            fixture
+                .html(title)
+                .contains("<link rel=\"stylesheet\" href=\"lsg-flashcards-widget.css\">"),
+            "{title}"
+        );
+    }
+}

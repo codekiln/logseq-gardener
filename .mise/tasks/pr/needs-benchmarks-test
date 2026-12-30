@@ -21,7 +21,7 @@ expect false "logseq-gardener-docs/pages/lsg___Releases.md" README.md CHANGELOG.
 expect false .rulesync/rules/overview.md lefthook.yml LICENSE
 expect true openspec/changes/a/tasks.md src/main.rs
 expect true crates/logseq-gardener-sdk/src/lib.rs
-expect true scripts/parity/budgets.toml
+expect true docs/parity/budgets.toml
 expect true docs/parity/publication-speed.json
 expect true .github/workflows/ci.yml
 expect true tests/fixtures/garden/pages/Home.md
