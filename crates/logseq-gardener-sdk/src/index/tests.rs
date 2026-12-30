@@ -440,7 +440,7 @@ fn a_namespace_parent_without_a_file_takes_the_spelling_logseq_keeps() {
     // The names completion offers, the open buffers' among them.
     let namespace_names = |index: &GardenIndex| -> BTreeMap<String, String> {
         let cached = index.page_names();
-        let added = index.buffer_names(&cached, &BTreeSet::new());
+        let added = index.buffer_names(&index.buffers, &cached, &BTreeSet::new());
         added
             .with(&cached)
             .map(|name| (name.lower.clone(), name.name.clone()))
