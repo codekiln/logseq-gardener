@@ -284,6 +284,26 @@ end, 50) then
 end
 say("\\jj opened journals/" .. today .. ".md")
 
+-- From a window with 'winfixbuf' on the page, as a reader keeps a lesson beside the page they
+-- edit, `\jj` opens the journal in a new split, and the fixed window keeps the page.
+vim.cmd.edit(vim.fn.fnameescape(page))
+local fixed = vim.api.nvim_get_current_win()
+local fixed_buf = vim.api.nvim_get_current_buf()
+vim.wo[fixed].winfixbuf = true
+vim.cmd("normal \\jj")
+if not vim.wait(20000, function()
+  return vim.api.nvim_buf_get_name(0):find("/journals/" .. today, 1, true) ~= nil
+end, 50) then
+  fail("\\jj from a window with winfixbuf left the cursor on " .. vim.api.nvim_buf_get_name(0))
+end
+if vim.api.nvim_get_current_win() == fixed or vim.api.nvim_win_get_buf(fixed) ~= fixed_buf then
+  fail("\\jj from a window with winfixbuf changed that window")
+end
+vim.api.nvim_set_current_win(fixed)
+vim.wo[fixed].winfixbuf = false
+vim.cmd("only")
+say("\\jj from a window with winfixbuf opened the journal in a new split")
+
 -- The plugin folds the block that has a `collapsed:: true` line when the page opens, as Logseq
 -- shows it, and folds it again after another program saves the page and Neovim reads it again,
 -- which also runs LazyVim's FileType autocommand that sets Tree-sitter's `foldexpr`.
