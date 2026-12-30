@@ -407,8 +407,8 @@ fn a_change_on_disk_shows_after_the_garden_is_prepared_again() {
 #[test]
 fn leaves_out_a_title_two_files_share_and_serves_the_rest() {
     let mut fixture = Fixture::new();
-    fixture.write("notes/a/README.md", "- One readme\n");
-    fixture.write("notes/b/README.md", "- Another readme\n");
+    fixture.write("pages/One.md", "title:: Shared\n- One page\n");
+    fixture.write("pages/Two.md", "title:: Shared\n- Another page\n");
     let mut server = Command::new(env!("CARGO_BIN_EXE_lsg"))
         .args(["preview", "--graph"])
         .arg(fixture.garden())
@@ -433,7 +433,7 @@ fn leaves_out_a_title_two_files_share_and_serves_the_rest() {
     assert!(page.contains("A pear"));
     let mut said = String::new();
     errors.read_line(&mut said).unwrap();
-    assert!(said.contains("left out README"), "{said}");
+    assert!(said.contains("left out Shared"), "{said}");
 }
 
 #[test]

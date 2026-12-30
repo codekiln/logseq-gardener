@@ -57,6 +57,7 @@ pub(super) fn plan<'a>(
         if generated(&old) || files.insert(old.clone(), page(title, route)).is_some() {
             return Err(SiteError::Collision {
                 title: format!("{title} (redirect file {old})"),
+                files: Vec::new(),
             });
         }
     }
@@ -76,6 +77,7 @@ pub(super) fn plan<'a>(
         {
             return Err(SiteError::Collision {
                 title: format!("{} (redirect from {REDIRECTS_KEY})", entry.old),
+                files: Vec::new(),
             });
         }
     }
