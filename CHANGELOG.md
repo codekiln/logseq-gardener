@@ -9,9 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.239](https://github.com/codekiln/logseq-gardener/compare/v0.0.238...v0.0.239) - 2026-12-30
 
-### Fixed
-
-- *(nvim)* log stalls while typing in a Logseq page (#1638) (#1928)
+- Added a log of each time Neovim stops for a second or more while you type in a Logseq page, listed by `:checkhealth lsg`, so a freeze leaves evidence (#1928)
 
 ## [0.0.238](https://github.com/codekiln/logseq-gardener/compare/v0.0.237...v0.0.238) - 2026-12-29
 
