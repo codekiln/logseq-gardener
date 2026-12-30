@@ -1,6 +1,7 @@
 -- `:Lsg preview`: open the current page in a browser, rendered as `lsg publish` renders it, from
--- the files on disk. One `lsg preview` server runs per Logseq graph in this Neovim, started the
--- first time a page of that graph is previewed and stopped when Neovim exits.
+-- the files on disk. One `lsg preview` runs per Logseq graph in this Neovim, started the first
+-- time a page of that graph is previewed and stopped when Neovim exits. On Linux and macOS each
+-- `lsg preview` of a graph connects to one shared server, which outlives this Neovim by a minute.
 local M = {}
 
 -- Each running server by its Logseq graph root: its address once it listens, the pages waiting
@@ -92,7 +93,9 @@ local function start(root, server)
         M.servers[root] = nil
       end
       if result.signal == 0 and result.code ~= 0 then
-        local last = vim.trim(server.log):match("([^\n]*)$") or ""
+        -- `lsg` ends a failure with a line pointing at its help; name the error before it.
+        local log = vim.trim(server.log)
+        local last = log:match(".*\nerror: ([^\n]*)") or log:match("^error: ([^\n]*)") or log:match("([^\n]*)$") or ""
         vim.notify(("Lsg preview stopped: %s"):format(last), vim.log.levels.WARN)
       end
     end)

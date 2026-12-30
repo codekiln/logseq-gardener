@@ -29,6 +29,10 @@ serde_json = "1"
 # Watch the garden while `lsg preview` serves it, with the backends `lsg lsp` uses.
 notify = { version = "8", default-features = false, features = ["macos_kqueue"] }
 
+[target.'cfg(unix)'.dependencies]
+# Lock, start and find the shared preview server, as `lsg lsp` finds its shared server.
+libc = "0.2"
+
 [profile.dist]
 inherits = "release"
 lto = "thin"

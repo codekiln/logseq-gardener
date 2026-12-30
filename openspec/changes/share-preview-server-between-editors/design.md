@@ -4,7 +4,7 @@
 
 `lsg preview --graph ROOT` binds a port on `127.0.0.1`, prints its address on the first line of stdout, and prepares the garden on a thread of its own. Each line of standard input names a file an editor saved, so the server renders that page at once instead of waiting for its file watcher. The server runs until it is killed.
 
-`lua/lsg/preview.lua` starts one `lsg preview --graph ROOT` for each garden the first time `:Lsg preview` (`\v`) runs in a Neovim, writes the path of each buffer it writes to the server's standard input, and kills the server when Neovim exits. Two Neovims on one garden each start a server, and each server holds a prepared copy of the garden. [Issue #1331](https://github.com/codekiln/logseq-gardener/issues/1331) puts each copy at about 1 GB on logseq-encode-garden.
+`lua/lsg/preview.lua` starts one `lsg preview --graph ROOT` for each garden the first time `:Lsg preview` (`\v`) runs in a Neovim, writes the path of each buffer it writes to the server's standard input, and kills the server when Neovim exits. Two Neovims on one garden each start a server, and each server holds a prepared copy of the garden. On 2026-12-30, with two LazyVims previewing different pages of a copy of logseq-encode-garden, the shared server's memory footprint was 1,384 MB, as `footprint` on macOS reports it, and each `lsg preview` client's was under 2 MB. Before this change each LazyVim's server held its own copy of that size.
 
 ### The shared `lsg lsp` plan
 
@@ -52,7 +52,7 @@ The preview socket is `lsg-<version>-<key>.preview`, in the same folder as the s
 
 The `.preview` ending keeps the path as short as the language server's. macOS limits a socket's path to 104 bytes, and a test's socket folder inside the system's temporary folder comes close to it.
 
-This change copies the shared `lsg lsp`'s folder, key and lock code into the `lsg` binary, because PR #1981 is still open. Once both merge, a follow-up moves that code into one module both servers use; tasks.md opens the issue for it.
+This change copies the shared `lsg lsp`'s folder, key and lock code into the `lsg` binary, because PR #1981 is still open. Once both merge, [Issue #1984](https://github.com/codekiln/logseq-gardener/issues/1984) moves that code into one module both servers use.
 
 ### The server exits 60 seconds after its last editor leaves
 

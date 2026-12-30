@@ -14,6 +14,9 @@ static NEXT: AtomicUsize = AtomicUsize::new(0);
 
 struct Fixture {
     root: PathBuf,
+    /// The folder that holds the shared servers' sockets, kept short because macOS limits a
+    /// socket's path to 104 bytes.
+    runtime: PathBuf,
     server: Option<Child>,
     address: String,
     /// The server's standard input, for the paths an editor sends.
@@ -30,8 +33,15 @@ impl Fixture {
             NEXT.fetch_add(1, Ordering::Relaxed)
         ));
         fs::create_dir(&root).unwrap();
+        let runtime = std::env::temp_dir().join(format!(
+            "lp-{}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
+        fs::create_dir(&runtime).unwrap();
         let fixture = Self {
             root,
+            runtime,
             server: None,
             address: String::new(),
             stdin: None,
@@ -61,12 +71,38 @@ impl Fixture {
         self.root.join("cache")
     }
 
-    /// Stop the server.
+    /// Stop the editor's `lsg preview`, and wait until the shared server it used exits.
     fn stop(&mut self) {
         if let Some(mut server) = self.server.take() {
             let _ = server.kill();
             let _ = server.wait();
         }
+        let started = Instant::now();
+        while !self.sockets().is_empty() {
+            assert!(
+                started.elapsed() < Duration::from_secs(10),
+                "the shared server is still running: {:?}",
+                self.sockets()
+            );
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+
+    /// The preview sockets in the runtime folder.
+    fn sockets(&self) -> Vec<PathBuf> {
+        sockets(&self.runtime)
+    }
+
+    /// A command for `lsg preview` with this fixture's cache and runtime folders, whose shared
+    /// servers exit a fraction of a second after their last editor leaves.
+    fn command(&self) -> Command {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_lsg"));
+        command
+            .arg("preview")
+            .env("XDG_CACHE_HOME", self.cache())
+            .env("XDG_RUNTIME_DIR", &self.runtime)
+            .env("LSG_PREVIEW_IDLE_EXIT_SECONDS", "0.3");
+        command
     }
 
     /// Save `text` to `name` dated as a later save, and wait until the garden is prepared
@@ -106,10 +142,10 @@ impl Fixture {
     }
 
     fn start(&mut self) {
-        let mut server = Command::new(env!("CARGO_BIN_EXE_lsg"))
-            .args(["preview", "--graph"])
+        let mut server = self
+            .command()
+            .arg("--graph")
             .arg(self.garden())
-            .env("XDG_CACHE_HOME", self.cache())
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -218,7 +254,24 @@ impl Drop for Fixture {
     fn drop(&mut self) {
         self.stop();
         let _ = fs::remove_dir_all(&self.root);
+        let _ = fs::remove_dir_all(&self.runtime);
     }
+}
+
+/// The preview sockets in a runtime folder.
+fn sockets(runtime: &Path) -> Vec<PathBuf> {
+    fs::read_dir(runtime.join("lsg"))
+        .map(|entries| {
+            entries
+                .flatten()
+                .map(|entry| entry.path())
+                .filter(|path| {
+                    path.extension()
+                        .is_some_and(|extension| extension == "preview")
+                })
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 /// The page without the script that reloads it after a change.
@@ -724,4 +777,129 @@ fn a_path_on_standard_input_renders_the_page() {
         !lines.iter().any(|line| line.contains("run.sh")),
         "{lines:?}"
     );
+}
+
+/// Another `lsg preview` for the fixture, as a second editor starts it: the process and the
+/// address it printed.
+fn second_preview(fixture: &Fixture, graph: &Path, extra: &[&str], idle: &str) -> (Child, String) {
+    let mut child = fixture
+        .command()
+        .env("LSG_PREVIEW_IDLE_EXIT_SECONDS", idle)
+        .args(extra)
+        .arg("--graph")
+        .arg(graph)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    let mut line = String::new();
+    BufReader::new(child.stdout.take().unwrap())
+        .read_line(&mut line)
+        .unwrap();
+    (child, line.trim().to_owned())
+}
+
+fn stop(mut child: Child) {
+    let _ = child.kill();
+    let _ = child.wait();
+}
+
+#[cfg(unix)]
+#[test]
+fn two_editors_on_one_garden_share_one_server() {
+    let mut fixture = Fixture::new();
+    fixture.start();
+    let (mut second, address) = second_preview(&fixture, &fixture.garden(), &[], "0.3");
+    assert_eq!(address, format!("http://{}/", fixture.address));
+    assert_eq!(fixture.sockets().len(), 1);
+    let (_, apple) = fixture.open(&fixture.garden().join("pages/Fruit___Apple.md"));
+    assert!(apple.contains("<h1>Fruit/Apple</h1>"), "{apple}");
+    let (_, pear) = fixture.open(&fixture.garden().join("pages/Pear.md"));
+    assert!(pear.contains("<h1>Pear</h1>"), "{pear}");
+
+    // A save the second editor names reloads the page the first one opened.
+    fixture.wait_for_line("revision 1");
+    let before = fixture.tag("/Pear/");
+    fixture.save("pages/Pear.md", "- A pear, saved by the second editor.\n");
+    let path = fixture.garden().join("pages/Pear.md");
+    writeln!(second.stdin.as_mut().unwrap(), "{}", path.display()).unwrap();
+    let started = Instant::now();
+    while fixture.tag("/Pear/") == before {
+        assert!(
+            started.elapsed() < Duration::from_secs(20),
+            "the page never changed"
+        );
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    let (_, _, body) = fixture.get("/Pear/");
+    assert!(
+        String::from_utf8(body)
+            .unwrap()
+            .contains("saved by the second editor")
+    );
+    stop(second);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_worktree_has_its_own_server() {
+    let mut fixture = Fixture::new();
+    fixture.start();
+    let worktree = fixture.root.join("worktree");
+    for name in ["logseq/config.edn", "pages/Pear.md"] {
+        fs::create_dir_all(worktree.join(name).parent().unwrap()).unwrap();
+        fs::copy(fixture.garden().join(name), worktree.join(name)).unwrap();
+    }
+    let (other, address) = second_preview(&fixture, &worktree, &[], "0.3");
+    assert_ne!(address, format!("http://{}/", fixture.address));
+    assert_eq!(fixture.sockets().len(), 2);
+    stop(other);
+}
+
+#[cfg(unix)]
+#[test]
+fn the_server_exits_after_its_last_editor_leaves_and_waits_for_one_that_returns() {
+    let mut fixture = Fixture::new();
+    let (first, address) = second_preview(&fixture, &fixture.garden(), &[], "3");
+    stop(first);
+    // An editor that comes back within the wait finds the same server.
+    let (again, returned) = second_preview(&fixture, &fixture.garden(), &[], "3");
+    assert_eq!(returned, address);
+    stop(again);
+    let started = Instant::now();
+    while !fixture.sockets().is_empty() {
+        assert!(
+            started.elapsed() < Duration::from_secs(10),
+            "the server never exited"
+        );
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    let host = address.trim_start_matches("http://").trim_end_matches('/');
+    assert!(TcpStream::connect(host).is_err(), "{address} still answers");
+    fixture.stop();
+}
+
+#[cfg(unix)]
+#[test]
+fn replaces_a_socket_that_no_server_answers() {
+    let mut fixture = Fixture::new();
+    fixture.start();
+    let socket = fixture.sockets().pop().unwrap();
+    fixture.stop();
+    // A server that crashed leaves its socket file behind.
+    drop(std::os::unix::net::UnixListener::bind(&socket).unwrap());
+    assert!(socket.exists());
+    fixture.start();
+    let (_, pear) = fixture.open(&fixture.garden().join("pages/Pear.md"));
+    assert!(pear.contains("<h1>Pear</h1>"));
+}
+
+#[test]
+fn alone_serves_without_a_shared_server() {
+    let fixture = Fixture::new();
+    let (alone, address) = second_preview(&fixture, &fixture.garden(), &["--alone"], "0.3");
+    assert!(address.starts_with("http://127.0.0.1:"), "{address}");
+    assert!(fixture.sockets().is_empty());
+    stop(alone);
 }
