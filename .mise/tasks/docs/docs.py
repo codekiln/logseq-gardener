@@ -582,7 +582,7 @@ def key_link_lines():
 def check_key_links():
     """A key named in prose links to its page under lsg/Keymap."""
     return [f'{page}:{number}: link `{key}` to its page, as [`{key}`]([[{target}]]); '
-            f'`python3 scripts/docs.py --link-keys` links every key'
+            f'`python3 .mise/tasks/docs/docs.py --link-keys` links every key'
             for page, number, _, keys in key_link_lines() for _, _, key, target in keys]
 
 
@@ -710,7 +710,7 @@ def check_audit_rows():
     # docs:check prints a reminder for a key on KEYS_AWAITING_AUDIT_PAGE that now has a row, and still passes, so the
     # pull request that adds the row needs no change to this script.
     for key in sorted(KEYS_AWAITING_AUDIT_PAGE & named):
-        print(f'scripts/docs.py: `{key}` now has an audit row; remove it from KEYS_AWAITING_AUDIT_PAGE')
+        print(f'docs.py: `{key}` now has an audit row; remove it from KEYS_AWAITING_AUDIT_PAGE')
     return errors
 
 
@@ -771,9 +771,9 @@ def run_nvim(script):
     try:
         out = subprocess.run(['nvim', '--clean', '-l', '-'], input=script, capture_output=True, text=True)
     except FileNotFoundError:
-        raise SystemExit('scripts/docs.py needs Neovim on PATH; run it with `mise run docs:check`')
+        raise SystemExit('docs.py needs Neovim on PATH; run it with `mise run docs:check`')
     if out.returncode:
-        raise SystemExit(f'scripts/docs.py: headless Neovim failed:\n{out.stderr}')
+        raise SystemExit(f'docs.py: headless Neovim failed:\n{out.stderr}')
     return out.stdout
 
 

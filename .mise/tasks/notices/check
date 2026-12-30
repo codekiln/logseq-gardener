@@ -2,4 +2,4 @@
 #MISE description="Verify locked dependency notices match reviewed files"
 #USAGE flag "-h --help" help="Show task help"
 set -euo pipefail
-python3 scripts/notices.py --check
+python3 .mise/tasks/notices/notices.py --check
