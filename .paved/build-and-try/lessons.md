@@ -2,6 +2,13 @@
 
 Each entry records what an agent ran into while building or trying `lsg`, newest first. Add yours at the top, in the pull request you are on, with the headings below. `mise run try:doctor` prints the latest entries.
 
+## 2026-12-30 mise run in a worktree ran the main checkout's copy of a task
+
+- **Symptom:** In a worktree, `mise run search:browser-test` ran `~/ghq/github.com/codekiln/logseq-gardener/.mise/tasks/search/browser-test`, the main checkout's older copy, and failed with the bug the worktree had fixed. `mise tasks ls` listed both `search:browser-test` and `search:browser-test.py`.
+- **Cause:** Worktrees live in `.worktrees/` inside the main checkout, and mise reads every `mise.toml` above the folder it runs in. It loaded the main checkout's `.mise/tasks/` beside the worktree's, and when a file's name differed between the two, such as `browser-test` and `browser-test.py`, the main checkout's copy kept the short name. The main checkout's `target/release` also went on PATH, after the worktree's. `ceiling_paths` in a `mise.toml` doesn't stop this, because mise reads it after it has found the files; only the `MISE_CEILING_PATHS` environment variable does.
+- **Paved way:** `mise.toml` now turns off its own tasks and its `target/release` entry when mise runs from a worktree under it, so a worktree runs its own tasks with no setup once the main checkout has pulled that `mise.toml`. `mise run try:doctor` warns when a task or a PATH entry still comes from outside the worktree. Until the warning is gone, run the task file under `.mise/tasks/` directly, or set `MISE_CEILING_PATHS` to the `.worktrees` folder.
+- **Link:** [Issue #2014 · A mise task run in a worktree can run the main checkout's copy of the task](https://github.com/codekiln/logseq-gardener/issues/2014)
+
 ## 2026-12-30 A test in lsp:nvim-check that failed some of the time passed every time alone
 
 - **Symptom:** `mise run lsp:nvim-check` failed in a different test on each run on macOS, such as `block_gaps` with `E490: No fold found`, while CI passed. Run on its own, `block_gaps` passed dozens of times in a row.
@@ -43,6 +50,7 @@ Each entry records what an agent ran into while building or trying `lsg`, newest
 - **Cause:** Neovim's own main loop was busy. The plugin's `garden_root` listed every file in `pages/` each time blink.cmp asked whether a source was on, several times per keystroke.
 - **Paved way:** When typing lags in `mise run nvim:try`, profile Neovim before you change the server: run `:lua require('jit.p').start('Fl12', '<file>')`, type, then `:lua require('jit.p').stop()`. The report names the Lua functions that held the main loop and who called them.
 - **Link:** [Issue #1294 · Letters typed after `[[AI/` don't appear while the `[[` menu is open on a large garden](https://github.com/codekiln/logseq-gardener/issues/1294)
+||||||| parent of f4ab9553 (fix(mise): run a worktree's own tasks and build, not the main checkout's)
 
 ## 2026-12-27 nvim:first-session stopped at a different step on each run while the computer was busy
 

@@ -27,6 +27,24 @@ else
   ok "Working in the worktree on branch $(git branch --show-current)."
 fi
 
+# mise reads every mise.toml above the folder it runs in, so from a worktree inside the main
+# checkout it can load the main checkout's tasks and PATH entries (Issue #2014).
+if command -v jq >/dev/null 2>&1; then
+  outside=$(cd "$root" && mise tasks ls --local --json 2>/dev/null |
+    jq -r --arg root "$root/" '.[] | select((.source | startswith($root)) | not) | .name' || true)
+  if [ -n "$outside" ]; then
+    warn "mise run would run $(echo "$outside" | wc -l | tr -d ' ') tasks from outside this checkout, such as $(echo "$outside" | head -3 | paste -sd ' ' -). See them with: mise tasks ls --local --json | jq -r '.[].source'. Run the task file under .mise/tasks/ directly, or set MISE_CEILING_PATHS to the .worktrees folder above this checkout."
+  fi
+fi
+main_checkout=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")
+if [ "$main_checkout" != "$root" ]; then
+  foreign_path=$(cd "$root" && mise env --json 2>/dev/null |
+    jq -r '.PATH // ""' | tr ':' '\n' | grep -F "$main_checkout/" | grep -vF "$root/" || true)
+  if [ -n "$foreign_path" ]; then
+    warn "mise puts the main checkout's $(echo "$foreign_path" | sed "s|^$main_checkout/||" | paste -sd ' ' -) on PATH after this checkout's. A bare lsg runs the main checkout's build whenever this checkout has none. Use ./target/release/lsg."
+  fi
+fi
+
 if [ -x "$bin" ]; then
   ok "The build is at target/release/lsg ($("$bin" version 2>/dev/null || echo 'version unknown'))."
   newer=$(find "$root/crates" "$root/src" -type f -newer "$bin" 2>/dev/null | head -1 || true)
