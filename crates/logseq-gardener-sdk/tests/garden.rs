@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -546,7 +547,8 @@ fn a_page_that_names_itself_in_another_spelling_takes_that_spelling() {
     // A later block's spelling wins; within one block, the first one written.
     fixture.write("pages/Multi.md", "- [[MULTI]]\n- [[multi]]\n");
     fixture.write("pages/Multi2.md", "- [[MULTI2]] [[multi2]]\n");
-    // A file Logseq reads earlier spells the page first, so its spelling stays.
+    // A file read earlier in the page's batch is saved before the page's own file, so the
+    // page's own reference wins (issue #2062).
     fixture.write(
         "journals/2024_01_01.md",
         "- [[bar]], [[baz]], [[same]] and [[word]]\n",
@@ -564,7 +566,7 @@ fn a_page_that_names_itself_in_another_spelling_takes_that_spelling() {
     assert_eq!(
         titles(&garden),
         [
-            ("pages/Bar.md", "bar".to_owned()),
+            ("pages/Bar.md", "BAR".to_owned()),
             ("pages/Baz.md", "Baz".to_owned()),
             ("pages/Foo.md", "foo".to_owned()),
             ("pages/Hashtag.md", "hashtag".to_owned()),
@@ -573,13 +575,71 @@ fn a_page_that_names_itself_in_another_spelling_takes_that_spelling() {
             ("pages/Other.md", "CHOSEN".to_owned()),
             ("pages/Plain.md", "Plain".to_owned()),
             ("pages/Qux.md", "qux".to_owned()),
-            ("pages/Same.md", "same".to_owned()),
+            ("pages/Same.md", "Same".to_owned()),
             ("pages/Solvespace.md", "SolveSpace".to_owned()),
             ("pages/Tagged.md", "tagged".to_owned()),
             ("pages/Todo.md", "TODO".to_owned()),
             ("pages/Word.md", "Word".to_owned()),
         ]
     );
+}
+
+#[test]
+fn a_page_with_a_file_is_spelled_by_its_first_load_batch() {
+    // The probe garden of issue #2062, which the Logseq 0.10.15 app's `[[` menu showed with
+    // these spellings. `logseq/config.edn` is read first, so `p098.md` ends the first batch.
+    let fixture = Fixture::new();
+    fixture.write("logseq/config.edn", "{}");
+    for n in 0..150 {
+        fixture.write(&format!("pages/p{n:03}.md"), "- filler\n");
+    }
+    for (n, source) in [
+        // The page's own reference, read after the earlier reference in its batch.
+        (1, "- [[bar]]\n"),
+        (2, "title:: Bar\n\n- [[BAR]]\n"),
+        // A later file in the page's batch spells it over its title.
+        (3, "title:: File Probe\n\n- x\n"),
+        (4, "- [[file probe]]\n"),
+        // An earlier batch saved the page, and a later file in the page's batch writes the
+        // saved spelling; without that file, the title stays.
+        (5, "- [[dee probe]]\n- [[ctl probe]]\n"),
+        (120, "title:: Dee Probe\n\n- x\n"),
+        (121, "- [[DEE PROBE]]\n"),
+        (122, "title:: Ctl Probe\n\n- x\n"),
+        // The page refers to itself and an earlier batch saved it.
+        (6, "- [[self probe]]\n"),
+        (123, "title:: SELF Probe\n\n- [[Self Probe]]\n"),
+        // A file in a later batch keeps the title.
+        (10, "title:: Late Probe\n\n- x\n"),
+        (130, "- [[late probe]]\n"),
+        // An alias with no file of its own: the last file in the batch spells it.
+        (11, "alias:: [[ali probe]]\n\n- x\n"),
+        (12, "- [[Ali Probe]]\n"),
+        // A file read earlier in the page's batch is saved before the title.
+        (13, "- [[baz probe]]\n"),
+        (14, "title:: Baz Probe\n\n- x\n"),
+    ] {
+        fixture.write(&format!("pages/p{n:03}.md"), source);
+    }
+    let garden = load_garden(&fixture.0).unwrap();
+    let titles: BTreeMap<&str, String> = titles(&garden).into_iter().collect();
+    for (path, title) in [
+        ("pages/p002.md", "BAR"),
+        ("pages/p003.md", "file probe"),
+        ("pages/p120.md", "dee probe"),
+        ("pages/p122.md", "Ctl Probe"),
+        ("pages/p123.md", "self probe"),
+        ("pages/p010.md", "Late Probe"),
+        ("pages/p014.md", "Baz Probe"),
+    ] {
+        assert_eq!(titles[path], title, "{path}");
+    }
+    let alias = garden
+        .documents
+        .iter()
+        .find(|document| document.relative_path.ends_with("p011.md"))
+        .unwrap();
+    assert_eq!(alias.title_spellings["ali probe"], "Ali Probe");
 }
 
 #[test]

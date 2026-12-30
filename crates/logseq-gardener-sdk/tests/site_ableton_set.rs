@@ -32,7 +32,7 @@ impl Fixture {
             ("Live___Set.md", SET),
             (
                 "Live___Set___Track___Synths.md",
-                "logseq-entity:: [[Logseq/Entity/Ableton/Track/Group]]\n\n- # Synths\n  type:: group\n  audio-to:: [[live/set/track/commentary]]\n\t- {{embed [[Live/Set/Track/Synths/MicroFreak MIDI]]}}\n\t- {{embed [[Live/Set/Track/Synths]]}}\n\t- {{embed [[Live/Set]]}}\n",
+                "logseq-entity:: [[Logseq/Entity/Ableton/Track/Group]]\n\n- # Synths\n  type:: group\n  audio-to:: [[Live/Set/Track/Commentary]]\n\t- {{embed [[Live/Set/Track/Synths/MicroFreak MIDI]]}}\n\t- {{embed [[Live/Set/Track/Synths]]}}\n\t- {{embed [[Live/Set]]}}\n",
             ),
             (
                 "Live___Set___Track___Synths___MicroFreak MIDI.md",

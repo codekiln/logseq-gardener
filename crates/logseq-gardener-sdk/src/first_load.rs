@@ -125,6 +125,14 @@ impl FirstLoad {
         }
     }
 
+    /// The batch of the file at `path` and its place in the order the app reads files, a
+    /// path the app did not read taking the place it would have. Both are paths from the
+    /// garden root with `/` separators. Compare two places only to order two files.
+    pub(crate) fn position(&self, path: &str) -> (usize, usize) {
+        let slot = self.slot(path);
+        (slot.batch, slot.place)
+    }
+
     /// Whether the app reads a file at `path`, a path from the garden root with `/`
     /// separators.
     pub fn reads(&self, path: &str) -> bool {
@@ -153,12 +161,17 @@ impl FirstLoad {
         documents: impl Iterator<Item = &'d GardenDocument>,
     ) -> Vec<usize> {
         let paths: Vec<String> = documents
-            .map(|document| document.relative_path.to_string_lossy().replace('\\', "/"))
+            .map(|document| slash_path(&document.relative_path))
             .collect();
         let mut order: Vec<usize> = (0..paths.len()).collect();
         order.sort_by(|a, b| self.spelling_order(&paths[*a], &paths[*b]));
         order
     }
+}
+
+/// `path`, relative to the garden root, with `/` separators, as [`FirstLoad`] compares paths.
+pub(crate) fn slash_path(path: &Path) -> String {
+    path.to_string_lossy().replace('\\', "/")
 }
 
 /// Logseq's `whiteboard?`: a `.edn` file beneath a `whiteboards/` folder.
