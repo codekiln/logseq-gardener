@@ -223,7 +223,9 @@ local function walk(client, bufnr, answer)
     end
     local page = entry.page
     if page.exists then
-      vim.cmd.edit(vim.fn.fnameescape(vim.uri_to_fname(page.uri)))
+      local path = vim.uri_to_fname(page.uri)
+      require("lsg.window").for_buffer(vim.fn.bufnr(path))
+      vim.cmd.edit(vim.fn.fnameescape(path))
       return
     end
     namespace(client, bufnr, { name = page.name }, function(next_answer)

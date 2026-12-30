@@ -28,6 +28,17 @@ function M.setup(config)
         on_dir(root)
       end
     end,
+    handlers = {
+      -- `\jj`, `:Lsg page` and the other commands that open a page or journal ask Neovim to
+      -- show it. From a window with 'winfixbuf', Neovim's own handler stops with E1513, so the
+      -- page opens in another window.
+      ["window/showDocument"] = function(err, params, ctx)
+        if params and not params.external and params.takeFocus ~= false then
+          require("lsg.window").for_buffer(vim.uri_to_bufnr(params.uri))
+        end
+        return vim.lsp.handlers["window/showDocument"](err, params, ctx)
+      end,
+    },
     commands = {
       -- The code lens on a namespace page runs this command.
       ["lsg.namespacePages"] = function(_, ctx)

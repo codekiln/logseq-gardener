@@ -200,7 +200,7 @@ function M.menu()
   local block = is_block(link)
   local keys = lsp_keys()
   local entries = {
-    { "Open the " .. (block and "block" or "page"), keys.definition, vim.lsp.buf.definition },
+    { "Open the " .. (block and "block" or "page"), keys.definition, M.open },
     { "Open it in a split beside this page", typed_key("link_split"), M.split },
     { "List its references", keys.references, vim.lsp.buf.references },
     { "Show its hover" .. (block and "" or " and hierarchy"), keys.hover, vim.lsp.buf.hover },
@@ -246,12 +246,12 @@ end
 -- Open the page or block of the link that was clicked, as go to definition does, so `Ctrl-o`
 -- comes back. Set on the release of the left mouse button in normal mode: by then the press has
 -- put the cursor where the click landed, and a drag has started visual mode, so dragging across a
--- link still selects text. A click on plain text, past the end of a line, on a block's own `id::`
--- value, or in a window with 'winfixbuf' only places the cursor.
+-- link still selects text. A click on plain text, past the end of a line, or on a block's own
+-- `id::` value only places the cursor. From a window with 'winfixbuf' the page opens in another window.
 function M.click()
   local mouse = vim.fn.getmousepos()
   local win = vim.api.nvim_get_current_win()
-  if mouse.winid ~= win or mouse.line == 0 or vim.wo[win].winfixbuf then
+  if mouse.winid ~= win or mouse.line == 0 then
     return
   end
   local row = vim.api.nvim_win_get_cursor(win)[1]
@@ -261,15 +261,14 @@ function M.click()
   end
   local link = server.client(0) and M.at_cursor()
   if link and not link.block_id then
-    vim.lsp.buf.definition()
+    M.open()
   end
 end
 
--- Open the page or block of the link under the cursor in a new window to the right, where Logseq's
--- right sidebar sits, and leave the cursor there. A page with no file opens as a new buffer, as go
--- to definition opens it, where `Ctrl-w ]` stops with E429. With no link under the cursor, or when
--- the server finds no target, no window opens.
-function M.split()
+-- The client and the target of the Logseq link under the cursor, as go to definition finds it.
+-- Nothing, after a message, with no link under the cursor or when the server finds no target.
+---@return vim.lsp.Client?, table?
+local function definition()
   local bufnr = vim.api.nvim_get_current_buf()
   local client = server.client(bufnr)
   local link = client and M.at_cursor()
@@ -285,6 +284,34 @@ function M.split()
   end
   if type(result) ~= "table" then
     vim.notify("lsg lsp found nothing for " .. link.text, vim.log.levels.INFO)
+    return
+  end
+  return client, result
+end
+
+-- Open the page or block of the link under the cursor, as go to definition does. From a window
+-- with 'winfixbuf', where go to definition stops with E1513, it opens in another window, as
+-- `lsg.window` chooses.
+function M.open()
+  if not vim.wo.winfixbuf then
+    vim.lsp.buf.definition()
+    return
+  end
+  local client, result = definition()
+  if not result then
+    return
+  end
+  require("lsg.window").for_buffer(vim.uri_to_bufnr(result.uri or result.targetUri))
+  vim.lsp.util.show_document(result, client.offset_encoding, { focus = true })
+end
+
+-- Open the page or block of the link under the cursor in a new window to the right, where Logseq's
+-- right sidebar sits, and leave the cursor there. A page with no file opens as a new buffer, as go
+-- to definition opens it, where `Ctrl-w ]` stops with E429. With no link under the cursor, or when
+-- the server finds no target, no window opens.
+function M.split()
+  local client, result = definition()
+  if not result then
     return
   end
   -- The jump list of the new window starts with this place, so `Ctrl-o` there comes back to it.

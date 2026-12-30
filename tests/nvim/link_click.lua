@@ -1,6 +1,6 @@
 -- A click on a Logseq link opens its page or block, as go to definition does, on
--- pages/Recipes.md of a copy of the LSP fixture garden. A click elsewhere, a drag and a click in
--- a window with 'winfixbuf' only place the cursor or select. Run by `mise run lsp:nvim-check`.
+-- pages/Recipes.md of a copy of the LSP fixture garden, in another window when the clicked window
+-- has 'winfixbuf'. A click elsewhere and a drag only place the cursor or select. Run by `mise run lsp:nvim-check`.
 local function fail(message)
   io.stderr:write("error: " .. message .. "\n")
   vim.cmd("cquit 1")
@@ -164,16 +164,23 @@ local function check()
   end
   say("a drag from a link selected text and opened nothing")
 
-  -- In a window with 'winfixbuf' a click only places the cursor, where `gd` would stop with E1513.
+  -- In a window with 'winfixbuf', where `gd` would stop with E1513, a click opens the page in
+  -- another window, and the fixed window keeps its buffer.
   back()
-  vim.wo.winfixbuf = true
+  local fixed = vim.api.nvim_get_current_win()
+  vim.wo[fixed].winfixbuf = true
   row, col = where("[[Malus]]", 4)
   click(row, col)
-  vim.wo.winfixbuf = false
-  if vim.api.nvim_buf_get_name(0) ~= recipes then
-    fail("a click in a window with winfixbuf opened " .. vim.api.nvim_buf_get_name(0))
+  if not shows("/pages/Fruit___Apple.md") or vim.api.nvim_get_current_win() == fixed then
+    fail("a click in a window with winfixbuf left the cursor on " .. vim.api.nvim_buf_get_name(0))
   end
-  say("a click in a window with winfixbuf placed the cursor and opened nothing")
+  if vim.api.nvim_win_get_buf(fixed) ~= buf then
+    fail("a click in a window with winfixbuf changed that window's buffer")
+  end
+  vim.api.nvim_set_current_win(fixed)
+  vim.wo[fixed].winfixbuf = false
+  vim.cmd("only")
+  say("a click in a window with winfixbuf opened pages/Fruit___Apple.md in a new split")
 
   vim.cmd("qall!")
 end
