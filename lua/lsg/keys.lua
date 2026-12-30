@@ -225,6 +225,7 @@ M.actions = {
   cards = { "n", cmd("Lsg cards"), "Review flashcards", "lsg.cardDecks" },
   -- `lsg preview` serves the page, so the key needs no server command.
   preview = { "n", cmd("Lsg preview"), "View page in browser" },
+  live = { "n", cmd("Lsg live"), "Live view in browser", "lsg.liveView" },
   -- m: move. Types `:Lsg move ` so the page name completes, as the `page` key does.
   move = {
     { "n", "x" },

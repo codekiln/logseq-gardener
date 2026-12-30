@@ -24,6 +24,7 @@ mod references;
 mod render;
 mod search;
 mod sequence;
+pub mod serving;
 pub use crate::page_urls::PageUrls;
 pub use crate::search::SearchOptions;
 mod shell;
@@ -102,6 +103,11 @@ pub struct SiteOptions {
     /// Publish every selected page, as if each were marked `public:: true`: a page that
     /// `public:: false` or the garden's all-pages-public rule would withhold is published.
     pub every_page: bool,
+    /// Mark every block of each page's own outline with `<span id="source-block-N">`, where
+    /// `N` is the byte offset of the block's bullet in the text the page was rendered from.
+    /// Without it, only the blocks that search or linked references open carry the anchor.
+    /// The live web view turns it on to name each block by its line.
+    pub source_anchors: bool,
 }
 
 /// A selected-source construct that could not be published faithfully.
@@ -1300,6 +1306,16 @@ fn build_site(
                 |parts| parts.source_anchors.clone(),
             );
             source_anchors.extend(search_anchors.into_iter().flatten().copied());
+            if options.source_anchors {
+                source_anchors.extend(document.parsed.blocks.iter().filter_map(
+                    |block| match block {
+                        crate::ast::Block::Bullet {
+                            span: Some(span), ..
+                        } => Some(span.0),
+                        _ => None,
+                    },
+                ));
+            }
             let page_rows = contributions
                 .rows
                 .get(route)

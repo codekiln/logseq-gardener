@@ -1,0 +1,4 @@
+.lsg-live-notice{margin:0 0 1rem;padding:.5rem .75rem;border:1px solid var(--lsg-border);border-radius:.25rem;background:var(--lsg-warning-bg);color:var(--lsg-text)}
+.lsg-live-result{margin:.25rem 0;font-size:.875em;color:var(--lsg-error)}
+.lsg-live-editor{display:block;box-sizing:border-box;width:100%;font:inherit;color:var(--lsg-text);background:var(--lsg-surface);border:1px solid var(--lsg-focus);border-radius:.2em;padding:.2em .4em;resize:vertical}
+main ul.outline li[data-lsg-line]{cursor:text}

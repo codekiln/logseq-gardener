@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-use crossbeam_channel::{Receiver, never, select};
+use crossbeam_channel::{Receiver, at, never, select};
 use logseq_gardener_sdk::index::{
     BlockHint, BlockLens, CONFIG_PATH, EmbedView, GardenIndex, IndexedDocument, QueryIndex,
 };
@@ -18,6 +18,7 @@ use lsp_types::{
 
 use crate::capabilities::server_capabilities;
 use crate::dispatch;
+use crate::features::live;
 use crate::features::rename::Merge;
 use crate::features::watch::{self, Watching};
 use crate::positions::{Encoding, Paths, uri_to_path};
@@ -61,6 +62,8 @@ pub(crate) struct Server {
     /// page's file.
     pub(crate) merge: Option<Merge>,
     pub(crate) watching: Watching,
+    /// The live web view, once `lsg.liveView` has started it.
+    pub(crate) live: Option<live::Live>,
     pub(crate) load_milliseconds: f64,
     next_request: i32,
 }
@@ -122,11 +125,16 @@ impl Server {
         let _ = self.connection.sender.send(notification.into());
     }
 
-    /// Send a request to the client. The main loop ignores the client's answer.
-    pub(crate) fn request<R: lsp_types::request::Request>(&mut self, params: R::Params) {
+    /// Send a request to the client and answer with its id. The main loop ignores the
+    /// client's answer, except to an edit the live view waits on.
+    pub(crate) fn request<R: lsp_types::request::Request>(
+        &mut self,
+        params: R::Params,
+    ) -> RequestId {
         let id = self.request_id();
-        let request = Request::new(id, R::METHOD.to_owned(), params);
+        let request = Request::new(id.clone(), R::METHOD.to_owned(), params);
         let _ = self.connection.sender.send(request.into());
+        id
     }
 
     /// Show a message to the person.
@@ -335,6 +343,7 @@ pub fn serve(connection: Connection) -> Exit {
         lenses: BTreeMap::new(),
         merge: None,
         watching: Watching::Nobody,
+        live: None,
         load_milliseconds: milliseconds(started),
         next_request: 0,
     };
@@ -398,6 +407,14 @@ fn main_loop(server: &mut Server) -> Exit {
             Watching::Server { events, .. } => events.clone(),
             _ => never(),
         };
+        let live_requests: Receiver<live::ToMain> = match &server.live {
+            Some(view) => view.requests.clone(),
+            None => never(),
+        };
+        let deadline: Receiver<Instant> = match live::deadline(server) {
+            Some(when) => at(when),
+            None => never(),
+        };
         let message = select! {
             recv(server.connection.receiver) -> message => match message {
                 Ok(message) => message,
@@ -407,6 +424,16 @@ fn main_loop(server: &mut Server) -> Exit {
                 if let Ok(event) = event {
                     watch::server_event(server, event);
                 }
+                continue;
+            }
+            recv(live_requests) -> request => {
+                if let Ok(request) = request {
+                    live::request(server, request);
+                }
+                continue;
+            }
+            recv(deadline) -> _ => {
+                live::expire(server);
                 continue;
             }
         };
@@ -435,8 +462,8 @@ fn main_loop(server: &mut Server) -> Exit {
                 }
                 dispatch::notification(server, &notification.method, notification.params);
             }
-            // Answers to the server's own requests, which need no follow-up.
-            Message::Response(_) => {}
+            // Answers to the server's own requests; only the live view's edits wait on one.
+            Message::Response(response) => live::response(server, &response),
         }
     }
 }

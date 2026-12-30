@@ -13,7 +13,7 @@ see-also:: [[lsg/How-To/Edit-a-Logseq-Graph-in-Neovim]], [[lsg/How-To/Publish-Se
 		- ### 1. Open the page in a browser
 			- Open a page of your garden in LazyVim and press [`\v`]([[lsg/Keymap/Backslash-v]]), or run `:Lsg preview`.
 			- The first time, the plugin starts `lsg preview` for the garden and opens the page when the server is ready. Later pages in the same garden use the same server, until Neovim exits.
-			- The preview shows the file as it is on disk. Write the buffer with `:w` to see your changes.
+			- The preview shows the file as it is on disk. Write the buffer with `:w` to see your changes, or press [`\V`]([[lsg/Keymap/Backslash-Shift-v]]) for the live view, which shows them as you type; see [[lsg/How-To/See-a-Page-Live-in-a-Browser]].
 		- ### 2. Keep the page open while you edit
 			- Write the page, or change any file of the garden. The page in the browser reloads once the preview has read the garden again.
 		- ### 3. Run the preview without Neovim
