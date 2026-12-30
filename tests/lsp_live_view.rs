@@ -10,7 +10,7 @@ use std::net::TcpStream;
 use std::sync::mpsc;
 use std::time::Duration;
 
-use client::{Client, Garden, Options};
+use client::{Client, Garden, Options, Runtime};
 use serde_json::{Value, json};
 
 const FRUIT: &str = "pages/Fruit.md";
@@ -42,6 +42,8 @@ impl Reply {
 
 fn exchange(host: &str, request: &str) -> Reply {
     let mut stream = TcpStream::connect(host).unwrap();
+    // Every read below has a time limit, so a reply that never comes fails the test.
+    stream.set_read_timeout(Some(client::TIMEOUT)).unwrap();
     stream.write_all(request.as_bytes()).unwrap();
     let mut reader = BufReader::new(stream);
     let mut line = String::new();
@@ -125,6 +127,7 @@ fn updates(host: &str, route: &str, serial: u64) -> mpsc::Receiver<Value> {
         "GET /_lsg/live/events?route={route}&serial={serial} HTTP/1.1\r\nHost: {host}\r\n\r\n"
     )
     .unwrap();
+    stream.set_read_timeout(Some(client::TIMEOUT)).unwrap();
     let mut reader = BufReader::new(stream);
     loop {
         let mut header = String::new();
@@ -133,6 +136,9 @@ fn updates(host: &str, route: &str, serial: u64) -> mpsc::Receiver<Value> {
             break;
         }
     }
+    // The thread below waits on the stream as long as it stays open; `next` gives each
+    // update its time limit.
+    reader.get_ref().set_read_timeout(None).unwrap();
     let (sender, receiver) = mpsc::channel();
     std::thread::spawn(move || {
         for line in reader.lines() {
@@ -408,4 +414,121 @@ fn a_browser_that_subscribes_after_a_change_hears_of_it() {
         "{update}"
     );
     client.shutdown();
+}
+
+/// Two editors on one shared server, each with `pages/Fruit.md` open with the saved text.
+#[cfg(unix)]
+fn two_editors(garden: &Garden, runtime: &Runtime) -> (Client, Client, String) {
+    let mut first = Client::start_shared(garden, Options::default(), runtime);
+    let mut second = Client::start_shared(garden, Options::default(), runtime);
+    let uri = garden.uri(FRUIT);
+    first.open(&uri, TEXT);
+    first.request("lsg/status", Value::Null);
+    second.open(&uri, TEXT);
+    second.request("lsg/status", Value::Null);
+    (first, second, uri)
+}
+
+#[cfg(unix)]
+fn applied_edits(client: &Client) -> usize {
+    client
+        .server_requests
+        .iter()
+        .filter(|request| request["method"] == "workspace/applyEdit")
+        .count()
+}
+
+#[cfg(unix)]
+#[test]
+fn each_change_from_either_editor_makes_the_next_page_version() {
+    let garden = garden();
+    let runtime = Runtime::new();
+    let (mut first, mut second, uri) = two_editors(&garden, &runtime);
+    let (host, _, settings) = open_view(&mut first, &uri);
+    let route = settings["route"].as_str().unwrap().to_owned();
+    let updates = updates(&host, &route, settings["serial"].as_u64().unwrap());
+    let shown = settings["version"].as_u64().unwrap();
+    first.replace(&uri, 2, TEXT, "second", "second!");
+    let one = next(&updates);
+    second.replace(&uri, 2, TEXT, "third", "third?");
+    let two = next(&updates);
+    assert!(one["version"].as_u64().unwrap() > shown, "{one}");
+    assert!(
+        two["version"].as_u64().unwrap() > one["version"].as_u64().unwrap(),
+        "{two}"
+    );
+    assert!(two.to_string().contains("third?"), "{two}");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_browser_edit_goes_to_the_editor_that_changed_the_page_last() {
+    let garden = garden();
+    let runtime = Runtime::new();
+    let (mut first, mut second, uri) = two_editors(&garden, &runtime);
+    let changed = second.replace(&uri, 2, TEXT, "- third", "- third, again");
+    second.request("lsg/status", Value::Null);
+    let (host, page, settings) = open_view(&mut first, &uri);
+    assert!(
+        page.contains("third, again"),
+        "the page shows the latest change"
+    );
+    let token = settings["token"].as_str().unwrap().to_owned();
+    let version = settings["version"].clone();
+    let edit = json!({"source": FRUIT, "line": 3, "version": version, "content": "second, edited"});
+    let sent = std::thread::spawn(move || post_edit(&host, Some(&token), &edit));
+    let request = second.wait_for_server_request("workspace/applyEdit");
+    let change = &request["edit"]["documentChanges"][0];
+    assert_eq!(
+        change["textDocument"]["version"], 2,
+        "the second editor's own version"
+    );
+    let range = &change["edits"][0]["range"];
+    let new_text = change["edits"][0]["newText"].as_str().unwrap().to_owned();
+    second.notify(
+        "textDocument/didChange",
+        json!({
+            "textDocument": {"uri": uri, "version": 3},
+            "contentChanges": [{"range": range, "text": new_text}],
+        }),
+    );
+    let reply: Value = serde_json::from_str(&sent.join().unwrap().body).unwrap();
+    assert_eq!(reply["result"], "landed", "{reply}");
+    first.request("lsg/status", Value::Null);
+    assert_eq!(
+        applied_edits(&first),
+        0,
+        "only the editor behind the version is asked"
+    );
+    assert!(changed.contains("third, again"));
+}
+
+#[cfg(unix)]
+#[test]
+fn an_edit_whose_editor_closed_the_page_is_stale() {
+    let garden = garden();
+    let runtime = Runtime::new();
+    let (mut first, mut second, uri) = two_editors(&garden, &runtime);
+    let kept = first.replace(&uri, 2, TEXT, "- first", "- first, kept");
+    first.request("lsg/status", Value::Null);
+    second.replace(&uri, 2, TEXT, "- third", "- third, closed");
+    second.request("lsg/status", Value::Null);
+    let (host, page, settings) = open_view(&mut first, &uri);
+    assert!(page.contains("third, closed"), "{page}");
+    let token = settings["token"].as_str().unwrap().to_owned();
+    let version = settings["version"].clone();
+    second.close(&uri);
+    second.request("lsg/status", Value::Null);
+    // The page now shows the text of the editor that still has it open.
+    let route = settings["route"].as_str().unwrap();
+    let redrawn = get(&host, route);
+    assert!(redrawn.body.contains("first, kept"), "{}", redrawn.body);
+    assert!(!redrawn.body.contains("third, closed"));
+    let edit = json!({"source": FRUIT, "line": 3, "version": version, "content": "second, edited"});
+    let reply: Value = serde_json::from_str(&post_edit(&host, Some(&token), &edit).body).unwrap();
+    assert_eq!(reply["result"], "stale", "{reply}");
+    first.request("lsg/status", Value::Null);
+    second.request("lsg/status", Value::Null);
+    assert_eq!(applied_edits(&first) + applied_edits(&second), 0);
+    assert!(kept.contains("first, kept"));
 }

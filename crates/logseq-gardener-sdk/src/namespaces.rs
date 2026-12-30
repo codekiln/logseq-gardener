@@ -104,6 +104,9 @@ pub struct NamespaceIndex {
     entries: BTreeMap<String, NamespaceEntry>,
     names: BTreeMap<String, Name>,
     withheld: BTreeSet<String>,
+    /// The spelling to give a prefix with no page of its own, by lookup key, in place of its
+    /// first use.
+    prefix_spellings: BTreeMap<String, String>,
 }
 
 fn ancestors(title: &str) -> impl Iterator<Item = &str> {
@@ -124,6 +127,17 @@ impl NamespaceIndex {
             index.replace(entry);
         }
         index
+    }
+
+    /// Spell each prefix that has no page of its own as `spellings` gives it, by lookup key,
+    /// such as the spelling Logseq keeps for a namespace parent that no file holds.
+    #[must_use]
+    pub fn with_prefix_spellings(
+        mut self,
+        spellings: impl IntoIterator<Item = (String, String)>,
+    ) -> Self {
+        self.prefix_spellings = spellings.into_iter().collect();
+        self
     }
 
     /// Add or swap one page's entry, touching only the names its titles imply.
@@ -198,7 +212,11 @@ impl NamespaceIndex {
         let name = self.names.get(key)?;
         match name.pages.first() {
             Some(page) => Some((self.entries[page].title.clone(), true)),
-            None => name.prefixes.keys().next().map(|p| (p.clone(), false)),
+            None => self
+                .prefix_spellings
+                .get(key)
+                .or_else(|| name.prefixes.keys().next())
+                .map(|p| (p.clone(), false)),
         }
     }
 

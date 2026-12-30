@@ -34,7 +34,7 @@ type GardenWatcher = notify::RecommendedWatcher;
 
 use crate::features::{code_lens, diagnostics, inlay_hints, plugins, rename, tokens};
 use crate::positions::{Paths, path_to_uri, uri_to_path};
-use crate::server::Server;
+use crate::server::{Hub, Server};
 
 /// Who watches the garden's files.
 pub(crate) enum Watching {
@@ -196,7 +196,7 @@ pub(crate) fn did_change_watched_files(server: &mut Server, params: DidChangeWat
 
 /// Handle one event from the server's own watcher, together with every event already
 /// waiting, so a burst of events reads each path once.
-pub(crate) fn server_event(server: &mut Server, first: notify::Result<notify::Event>) {
+pub(crate) fn server_event(hub: &mut Hub, first: notify::Result<notify::Event>) {
     let mut paths = BTreeSet::new();
     let mut add = |event: notify::Result<notify::Event>| match event {
         // Reading a file is an event on some systems; it changes nothing.
@@ -204,10 +204,10 @@ pub(crate) fn server_event(server: &mut Server, first: notify::Result<notify::Ev
         _ => {}
     };
     add(first);
-    if let Watching::Server { events, .. } = &server.watching {
+    if let Watching::Server { events, .. } = &hub.shared.watching {
         events.try_iter().for_each(add);
     }
-    changed(server, paths);
+    hub.view(hub.first(), |server| changed(server, paths));
 }
 
 /// Bring the index, the published diagnostics and the client's inlay hints up to date with
@@ -218,7 +218,7 @@ fn changed(server: &mut Server, paths: BTreeSet<PathBuf>) {
     // `.git`.
     let paths: BTreeSet<PathBuf> = paths
         .iter()
-        .filter_map(|path| server.paths.relative(path))
+        .filter_map(|path| server.shared.paths.relative(path))
         .filter(|path| {
             !path
                 .components()
@@ -231,27 +231,29 @@ fn changed(server: &mut Server, paths: BTreeSet<PathBuf>) {
     if paths.contains(Path::new(CONFIG_PATH)) {
         // New settings can change every title, so everything is read again.
         let before = tokens::token_settings(server);
-        let folders = server.index.note_folders().clone();
+        let folders = server.shared.index.note_folders().clone();
         server.load("Reading the garden again");
-        if *server.index.note_folders() != folders {
+        if *server.shared.index.note_folders() != folders {
             // The settings moved the note folders, so the watchers follow them.
             server.start_watching(true);
         }
         plugins::read(server, false);
-        diagnostics::refresh(server, &[]);
-        inlay_hints::refresh(server, None);
-        code_lens::refresh(server, None);
-        tokens::refresh(server, &before);
+        server.each(|server| {
+            diagnostics::refresh(server, &[]);
+            inlay_hints::refresh(server, None);
+            code_lens::refresh(server, None);
+            tokens::refresh(server, &before);
+        });
         return;
     }
     // A Markdown file outside the note folders that the index does not hold yet may be new;
     // listing them again tells whether git ignores it.
-    let folders = server.index.note_folders().clone();
+    let folders = server.shared.index.note_folders().clone();
     let markdown = |path: &Path| path.extension().is_some_and(|extension| extension == "md");
     if paths
         .iter()
-        .any(|path| markdown(path) && !folders.holds(path) && !server.index.holds(path))
-        && let Err(error) = server.index.refresh_outside()
+        .any(|path| markdown(path) && !folders.holds(path) && !server.shared.index.holds(path))
+        && let Err(error) = server.shared.index.refresh_outside()
     {
         server.log(&format!("cannot read {error}"));
     }
@@ -263,16 +265,16 @@ fn changed(server: &mut Server, paths: BTreeSet<PathBuf>) {
             // which linked files exist.
             continue;
         }
-        let result = if server.index.holds(path) {
+        let result = if server.shared.index.holds(path) {
             documents.push(path.clone());
-            server.index.refresh_file(path)
+            server.shared.index.refresh_file(path)
         } else if !markdown(path) && (path.components().count() > 1 || !folders.holds(path)) {
             // A folder that was created, renamed or deleted, or a file that is no page. An
             // event for a note folder itself says only that an entry was added or removed,
             // and that entry has its own event.
-            let result = server.index.refresh_folder(path);
-            server.queries.changed_all();
-            let beneath = server.index.documents().map(IndexedDocument::path);
+            let result = server.shared.index.refresh_folder(path);
+            server.shared.queries.changed_all();
+            let beneath = server.shared.index.documents().map(IndexedDocument::path);
             documents.extend(
                 beneath
                     .filter(|document| document.starts_with(path))
@@ -287,12 +289,14 @@ fn changed(server: &mut Server, paths: BTreeSet<PathBuf>) {
         }
     }
     for path in &documents {
-        server.queries.changed(path);
+        server.shared.queries.changed(path);
     }
-    diagnostics::refresh(server, &documents);
-    inlay_hints::refresh(server, None);
-    code_lens::refresh(server, None);
-    for path in &paths {
-        rename::show_merged(server, path);
-    }
+    server.each(|server| {
+        diagnostics::refresh(server, &documents);
+        inlay_hints::refresh(server, None);
+        code_lens::refresh(server, None);
+        for path in &paths {
+            rename::show_merged(server, path);
+        }
+    });
 }

@@ -106,7 +106,7 @@ use crate::journals::{JournalDate, JournalFormats, journal_identity, parse_journ
 use crate::namespaces::{NamespaceEntry, NamespaceIndex};
 use crate::page_names::{
     Link, PageNameIndex, has_outer_space, is_empty_page, lookup_key, page_aliases, reference_key,
-    remove_boundary_slashes,
+    remove_boundary_slashes, title_parents,
 };
 use crate::page_titles::page_title;
 
@@ -218,7 +218,9 @@ pub struct IndexedDocument {
     /// each property key it writes, which Logseq names in lower case. Where the document
     /// spells a page in more than one way, the last block that names the page gives the
     /// spelling, and within a block a property key wins. A name with a space at either end is
-    /// left out, and so are its namespace parents.
+    /// left out, and so are its namespace parents. Each namespace parent of a page's title,
+    /// other than one with a space at either end, is in too, spelled as the title spells it
+    /// unless a block names the parent.
     pub kept_spellings: BTreeMap<String, String>,
     /// Each property key the document writes, in the form Logseq stores it, such as `due-date`
     /// for `Due_Date::`.
@@ -436,6 +438,9 @@ pub struct GardenIndex {
     namespaces: NamespaceIndex,
     /// The documents that write each page name, by [`reference_key`].
     page_links: BTreeMap<String, BTreeSet<PathBuf>>,
+    /// The pages whose titles sit under each namespace parent, by the parent's
+    /// [`reference_key`]: Logseq's file parser makes the parent's page when it reads the file.
+    title_parents: BTreeMap<String, BTreeSet<PathBuf>>,
     /// [`GardenIndex::link_only_pages`], kept until a document's titles or written names
     /// change.
     link_only: written_names::LinkOnlyCache,
@@ -538,6 +543,7 @@ impl GardenIndex {
             names: PageNameIndex::default(),
             namespaces: NamespaceIndex::default(),
             page_links: BTreeMap::new(),
+            title_parents: BTreeMap::new(),
             link_only: Default::default(),
             page_names: Default::default(),
             block_links: BTreeMap::new(),
@@ -992,7 +998,7 @@ impl GardenIndex {
                 self.property_key_page(name)
             })
         };
-        let kept_spellings = written
+        let mut kept_spellings: BTreeMap<String, String> = written
             .iter()
             .filter_map(|(key, spellings)| {
                 let spelling = match kept.remove(key) {
@@ -1002,6 +1008,15 @@ impl GardenIndex {
                 Some((key.clone(), spelling))
             })
             .collect();
+        // Logseq makes a page for each namespace parent of the title before it reads the
+        // blocks, so a block that names the parent gives the spelling instead.
+        if let (Some(title), None) = (&title, journal) {
+            for parent in title_parents(title).filter(|parent| !has_outer_space(parent)) {
+                kept_spellings
+                    .entry(reference_key(parent))
+                    .or_insert_with(|| parent.to_owned());
+            }
+        }
         let deck_arguments = crate::cards::deck_arguments([&document]);
         let mut document = document;
         drop_inline_content(&mut document.parsed.blocks);
@@ -1085,6 +1100,11 @@ impl GardenIndex {
         }
         for name in &document.property_names {
             mark(&mut self.property_writers, name.clone(), path, add);
+        }
+        if let (Some(title), None) = (&document.title, document.journal) {
+            for parent in title_parents(title) {
+                mark(&mut self.title_parents, reference_key(parent), path, add);
+            }
         }
         for line in &document.properties {
             if add {

@@ -148,9 +148,17 @@ impl GardenIndex {
     /// URL-safe gets a [`ProblemKind::UrlUnsafePageName`] on its `title::` value, or on its
     /// first line when it has none.
     pub fn problems(&self, path: &Path) -> Vec<Problem> {
-        let Some(document) = self.document(path) else {
-            return Vec::new();
-        };
+        match self.document(path) {
+            Some(document) => self.problems_in(document),
+            None => Vec::new(),
+        }
+    }
+
+    /// The problems [`Self::problems`] finds, in `document`, which may be a parse of text
+    /// the index does not hold, such as [`Self::detached`] gives for an editor's unsaved
+    /// text.
+    pub fn problems_in(&self, document: &IndexedDocument) -> Vec<Problem> {
+        let path = document.path();
         let mut problems = Vec::new();
         for occurrence in &document.occurrences {
             let kind = match (occurrence.kind, &occurrence.target) {
