@@ -21,9 +21,9 @@
 
 ## 4. Document and try it
 
-- [ ] 4.1 Update `lsg/Ref/First-Party-Plugins`: the parts table, an "In Neovim" section for `podcast-episode` that credits mpv and links its manual, and the `lsg.podcastEpisode` answer.
-- [ ] 4.2 Add a row to `lsg___Ref___Logseq-Desktop-in-Neovim___Assets.md` for playing an audio embed from a timestamp, with `<localleader>e`, status Works and a Learn it link, so `mise run docs:check` passes.
-- [ ] 4.3 Add `<localleader>e` and `:Lsg episode` to the Neovim Cheat Sheet and a `lsg/Keymap` page for the key.
-- [ ] 4.4 Try it with `mise run nvim:try --garden <logseq-encode-garden>` on `GitP/A/Session/26/11/01-Sun`: a chapter heading, a note under a chapter, a second press and `:Lsg episode stop`. Record what happened in the pull request.
-- [ ] 4.5 Run `mise run lsp:perf` with `:podcast-episode` on, and record that completion and hover still meet their targets.
+- [x] 4.1 Update `lsg/Ref/First-Party-Plugins`: the parts table, an "In Neovim" section for `podcast-episode` that credits mpv and links its manual, and the `lsg.podcastEpisode` answer.
+- [x] 4.2 Add a row to `lsg___Ref___Logseq-Desktop-in-Neovim___Assets.md` for playing an audio embed from a timestamp, with `<localleader>e`, status Works and a Learn it link, so `mise run docs:check` passes.
+- [x] 4.3 Add `<localleader>e` and `:Lsg episode` to the Neovim Cheat Sheet and a `lsg/Keymap` page for the key.
+- [x] 4.4 Try it with `mise run nvim:try --garden <logseq-encode-garden>` on `GitP/A/Session/26/11/01-Sun`: a chapter heading, a note under a chapter, a second press and `:Lsg episode stop`. Record what happened in the pull request.
+- [x] 4.5 Run `mise run lsp:perf` with `:podcast-episode` on, and record that completion and hover still meet their targets.
 - [ ] 4.6 Sync and archive this change only after Issue #1899 brings `first-party-plugin-parts-per-layer`'s specs into `openspec/specs/`, because this change modifies one of its requirements.

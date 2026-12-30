@@ -2,6 +2,13 @@
 
 Each entry records what an agent ran into while building or trying `lsg`, newest first. Add yours at the top, in the pull request you are on, with the headings below. `mise run try:doctor` prints the latest entries.
 
+## 2026-12-29 mpv with no audio output refused a test recording, and a long socket path refused every connection
+
+- **Symptom:** A headless test of `podcast-episode` started mpv with `--ao=null` on a small silent WAV, and mpv exited with `Errors when loading file`. Earlier, with the socket in the session's scratch folder, every connection to mpv's IPC socket was refused.
+- **Cause:** mpv's null audio output failed to start at the WAV's rate of 1000 samples a second (`[ao/null] Device buffer size not set`). The scratch folder's path made the socket's path longer than a Unix socket allows, so mpv could not create it.
+- **Paved way:** For a silent mpv in a test, pass `--no-config --ao=null --audio-samplerate=44100`, as `tests/nvim/podcast_episode.lua` does. Keep a socket under a short folder, such as `stdpath("run")`, and check a path's length before you blame the program.
+- **Link:** [Issue #1959 · Play a podcast episode from the timestamp under the cursor in Neovim](https://github.com/codekiln/logseq-gardener/issues/1959)
+
 ## 2026-12-29 A bare Neovim in a test wrote its swap file to the real state folder
 
 - **Symptom:** A second run of a small Neovim test in a private tmux server typed into the wrong place. The keys `o### [[AI/` opened the page read-only and appended `I/` to its first line, and the status line showed `[RO]`.

@@ -97,6 +97,18 @@ function M.send(command, done)
   attempt()
 end
 
+-- A title cut at a space to at most 48 characters, ending in `…`, as the site's player trail
+-- shows a chapter.
+---@param text string
+---@return string
+function M.short(text)
+  if vim.fn.strchars(text) <= 48 then
+    return text
+  end
+  local cut = vim.fn.strcharpart(text, 0, 47)
+  return (cut:match("^(.*%S)%s") or cut) .. "…"
+end
+
 -- What the notification says: `Infini Pad bass and 8bitfi · Enter 8bitfi · 18:17`.
 ---@param answer { episode: string?, title: string?, seconds: number }
 ---@return string
@@ -104,7 +116,7 @@ local function label(answer)
   local parts = {}
   for _, part in ipairs({ answer.episode, answer.title }) do
     if type(part) == "string" and part ~= "" then
-      parts[#parts + 1] = part
+      parts[#parts + 1] = M.short(part)
     end
   end
   parts[#parts + 1] = M.clock(answer.seconds)
@@ -185,6 +197,10 @@ function M.open(answer)
   if player and player.recording == answer.recording then
     local text = label(answer)
     M.send({ "seek", answer.seconds, "absolute" }, function(_, err)
+      -- The player may have closed while mpv answered, such as after `:Lsg episode stop`.
+      if M.player ~= player then
+        return
+      end
       if err then
         start(answer)
         return

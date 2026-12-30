@@ -29,7 +29,7 @@ see-also:: [[lsg/Ref/Plugin-Host-API]], [[lsg/Ref/Build-Plugin-Protocol]], [[lsg
 		  | --- | --- | --- | --- |
 		  | `ableton-set` | Track view | none | none |
 		  | `page-maturity` | Stage label | Stage completion, hover and hint, and the `lsg.pageMaturity` command | Stage on the top line |
-		  | `podcast-episode` | Player | none | none |
+		  | `podcast-episode` | Player | The `lsg.podcastEpisode` command | [`<localleader>e`]([[lsg/Keymap/Backslash-e]]) and `:Lsg episode` play the recording in mpv |
 		  | `sequence-header` | Header links | none | none |
 		- A server part only adds to what `lsg lsp` answers. Its completion items, hover text and diagnostics come after the server's own, and the menu lists each value once.
 		- `lsg lsp` tells Neovim which plugins are on with the `lsg/plugins` notification, `{ "plugins": [{ "id": "page-maturity", "parts": ["site", "server", "neovim"] }] }`, when it starts and whenever the list changes. The Neovim plugin turns each listed plugin's Neovim part on or off in that garden's buffers. Two gardens open in one Neovim each follow their own list.
@@ -133,7 +133,7 @@ see-also:: [[lsg/Ref/Plugin-Host-API]], [[lsg/Ref/Build-Plugin-Protocol]], [[lsg
 		- ### Budget
 			- The `[plugins.page-maturity]` table of [`scripts/parity/budgets.toml`](https://github.com/codekiln/logseq-gardener/blob/main/scripts/parity/budgets.toml): at most 1.5 KB gzip of module and stylesheet, 0.5 KB gzip of added page size, 0.1 MB of added phone heap, and 0.05 ms of added build time per published page.
 	- ## podcast-episode
-		- A player that keeps an episode's recording playing while the reader moves between pages, and chapter timestamps and dialogue timestamps that seek it.
+		- A player that keeps an episode's recording playing while the reader moves between pages, and chapter timestamps and dialogue timestamps that seek it. In Neovim, a key plays the recording from the line under the cursor.
 		- ### Pages it applies to
 			- A published page whose `logseq-entity::` value names `[[Logseq/Entity/Podcast/Episode]]`. The name matches without case and through aliases, as Logseq matches page names. A subtype such as `[[Logseq/Entity/Podcast/Episode/GitP/A]]` alone does not match, so a page lists the base type beside it:
 			- ~~~markdown
@@ -167,6 +167,22 @@ see-also:: [[lsg/Ref/Plugin-Host-API]], [[lsg/Ref/Build-Plugin-Protocol]], [[lsg
 			- For screen readers, the current chapter's link in the trail carries `aria-current="true"`, and the player's `<audio>` element is named `Full episode recording`. The status is a polite live region, so a screen reader reads each change after its current speech.
 			- A dialogue timestamp on the episode page that the reader is on plays its recording in the player from that time. The module cancels the `lsg:media-seek` event, so the page's own `<audio>` stays paused.
 			- When the module is absent or fails, the page shows its own `<audio>` element, chapter timestamps stay text and dialogue timestamps seek the page's recording, as without the plugin.
+		- ### In Neovim
+			- In an episode page, [`<localleader>e`]([[lsg/Keymap/Backslash-e]]) plays the recording from the line under the cursor, and `:Lsg episode` does the same. **e** is for **e**pisode. Neovim names the episode, the chapter and the time, such as `Playing Infini Pad bass and 8bitfi · Enter Microfreak/Preset/260 8bitfi · 18:17`.
+			- The time is the line's own timestamp when the line is a chapter or a dialogue line, as the site reads them. On any other line it is the time of the nearest chapter above it in the outline, so a note under `#### 05:12 Infini Pad as bass` plays from 5:12. A line with neither plays from the start.
+			- The recording plays in [mpv](https://mpv.io/), a free command-line player, with no window. Neovim controls it through [mpv's JSON IPC socket](https://mpv.io/manual/stable/#json-ipc), the approach other editors' mpv integrations take, because LazyVim ships no audio player and Neovim's `vim.ui.open` can't start a recording at a time.
+				- Each Neovim keeps one player. A press while it plays the same recording, playing or paused, plays it from the new time; a press in another episode closes it and plays the other recording.
+				- `:Lsg episode pause` pauses or resumes the player, and `:Lsg episode stop` closes it. mpv closes when Neovim exits.
+			- Without mpv, a recording URL opens in the browser at the time, such as `https://…/Full.mp3#t=1097`. A recording on disk needs mpv to start at a time, so Neovim says so and plays nothing. `:checkhealth lsg` warns when a garden turns on `podcast-episode` and mpv is not on `PATH`.
+			- A recording that is not on disk plays from its mount's public URL. When the garden's `asset-mounts.toml` declares the recording's folder as a mount with a `public` URL, the recording is that URL followed by the rest of the path. `lsg` reads only each mount's `path` and `public`. The schema is described on [Asset/Mount](https://github.com/codekiln/logseq-encode-garden/blob/main/pages/Asset___Mount.md).
+				- ~~~toml
+				  [mounts.logseq-encode-garden]
+				  path   = "assets/.remote/logseq-encode-garden"
+				  public = "https://s3.us-east-005.backblazeb2.com/logseq-encode-garden"
+				  ~~~
+				- A file on disk plays before the URL, so a recording plays before you push it. A file in no mount gets an error that names it, and says that `dvc pull` fetches it when DVC tracks it.
+			- Namespace selection and `public:: false` change only what gets published, so a private episode plays in Neovim too.
+			- The `lsg.podcastEpisode` command takes a page's URI and a position, and answers `{ "recording": "https://…/Full.mp3", "seconds": 1097, "title": "Enter Microfreak/Preset/260 8bitfi", "episode": "Infini Pad bass and 8bitfi" }`. `recording` is an absolute path or a URL, and `title` is `null` when the time is the recording's start. A page that can't be played gets an error that says why.
 		- ### Budget
 			- The `[plugins.podcast-episode]` table of [`scripts/parity/budgets.toml`](https://github.com/codekiln/logseq-gardener/blob/main/scripts/parity/budgets.toml): at most 8 KB gzip of module and stylesheet, 4 KB gzip of added page size on the largest fixture episode, 1 MB of added phone heap after playing across 20 navigations, and 0.05 ms of added build time per published page. `mise run parity:budgets` and `mise run parity:build-bench` check the size and build rows in CI.
 	- ## sequence-header
