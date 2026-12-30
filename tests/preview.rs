@@ -150,10 +150,7 @@ impl Fixture {
                 lines.lock().unwrap().push(line);
             }
         });
-        let mut line = String::new();
-        BufReader::new(server.stdout.take().unwrap())
-            .read_line(&mut line)
-            .unwrap();
+        let line = first_line(&mut server);
         self.address = line
             .trim()
             .strip_prefix("http://")
@@ -197,7 +194,7 @@ impl Fixture {
 
     /// The status, the headers and the body of a GET for `target`.
     fn get(&self, target: &str) -> (u16, String, Vec<u8>) {
-        let mut stream = TcpStream::connect(&self.address).unwrap();
+        let mut stream = connect(&self.address);
         write!(
             stream,
             "GET {target} HTTP/1.1\r\nHost: {}\r\nConnection: close\r\n\r\n",
@@ -517,32 +514,11 @@ fn leaves_out_a_title_two_files_share_and_serves_the_rest() {
     let mut fixture = Fixture::new();
     fixture.write("notes/a/README.md", "- One readme\n");
     fixture.write("notes/b/README.md", "- Another readme\n");
-    let mut server = fixture
-        .command()
-        .arg("--graph")
-        .arg(fixture.garden())
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .unwrap();
-    let mut line = String::new();
-    BufReader::new(server.stdout.take().unwrap())
-        .read_line(&mut line)
-        .unwrap();
-    let mut errors = BufReader::new(server.stderr.take().unwrap());
-    fixture.address = line
-        .trim()
-        .trim_start_matches("http://")
-        .trim_end_matches('/')
-        .to_owned();
-    fixture.server = Some(server);
+    fixture.start();
     let (location, page) = fixture.open(&fixture.garden().join("pages/Pear.md"));
     assert_eq!(location, "/Pear/");
     assert!(page.contains("A pear"));
-    let mut said = String::new();
-    errors.read_line(&mut said).unwrap();
-    assert!(said.contains("left out README"), "{said}");
+    fixture.wait_for_line("left out README");
 }
 
 #[test]
@@ -571,7 +547,7 @@ fn answers_a_page_while_the_graph_is_still_being_laid_out() {
         let address = fixture.address.clone();
         let graph_done = std::sync::Arc::clone(&graph_done);
         std::thread::spawn(move || {
-            let mut stream = TcpStream::connect(&address).unwrap();
+            let mut stream = connect(&address);
             write!(
                 stream,
                 "GET /_graph/default.bin HTTP/1.1\r\nHost: {address}\r\nConnection: close\r\n\r\n"
@@ -688,7 +664,7 @@ fn a_reload_request_answers_when_its_page_changes_and_not_for_another_page() {
     let address = fixture.address.clone();
     let seen = before.clone();
     let waiting = std::thread::spawn(move || {
-        let mut stream = TcpStream::connect(&address).unwrap();
+        let mut stream = connect(&address);
         write!(
             stream,
             "GET /_lsg/revision?route=Pear%2F&seen={seen} HTTP/1.1\r\nHost: {address}\r\nConnection: close\r\n\r\n"
@@ -773,11 +749,37 @@ fn second_preview(fixture: &Fixture, graph: &Path, extra: &[&str], idle: &str) -
         .stderr(Stdio::null())
         .spawn()
         .unwrap();
-    let mut line = String::new();
-    BufReader::new(child.stdout.take().unwrap())
-        .read_line(&mut line)
-        .unwrap();
+    let line = first_line(&mut child);
     (child, line.trim().to_owned())
+}
+
+/// A connection to the preview whose reads fail instead of waiting forever. A read waits
+/// longer than the preview holds a reload request.
+fn connect(address: &str) -> TcpStream {
+    let stream = TcpStream::connect(address).unwrap();
+    stream
+        .set_read_timeout(Some(Duration::from_secs(60)))
+        .unwrap();
+    stream
+}
+
+/// The first line `child` prints, the preview's address, or a failure after 30 seconds.
+fn first_line(child: &mut Child) -> String {
+    let stdout = child.stdout.take().unwrap();
+    let (sender, receiver) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let mut line = String::new();
+        let _ = BufReader::new(stdout).read_line(&mut line);
+        let _ = sender.send(line);
+    });
+    let line = receiver
+        .recv_timeout(Duration::from_secs(30))
+        .expect("the preview printed no address");
+    assert!(
+        !line.is_empty(),
+        "the preview exited before it printed its address"
+    );
+    line
 }
 
 fn stop(mut child: Child) {
@@ -910,4 +912,45 @@ fn an_editor_that_closes_standard_input_ends_its_session() {
         );
         std::thread::sleep(Duration::from_millis(50));
     }
+}
+
+#[cfg(unix)]
+#[test]
+fn an_editor_that_joins_after_the_garden_is_prepared_sees_what_preparing_it_said() {
+    let mut fixture = Fixture::new();
+    fixture.write("notes/a/README.md", "- One readme\n");
+    fixture.write("notes/b/README.md", "- Another readme\n");
+    fixture.start();
+    fixture.wait_for_line("left out README");
+    let mut late = fixture
+        .command()
+        .arg("--graph")
+        .arg(fixture.garden())
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    first_line(&mut late);
+    let stderr = late.stderr.take().unwrap();
+    let (sender, receiver) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        for line in BufReader::new(stderr).lines().map_while(Result::ok) {
+            if sender.send(line).is_err() {
+                break;
+            }
+        }
+    });
+    let started = Instant::now();
+    loop {
+        let left = Duration::from_secs(20).saturating_sub(started.elapsed());
+        let line = receiver
+            .recv_timeout(left)
+            .expect("the later editor never heard which README was left out");
+        if line.contains("left out README") {
+            break;
+        }
+    }
+    stop(late);
+    fixture.stop();
 }

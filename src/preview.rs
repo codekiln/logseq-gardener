@@ -190,10 +190,21 @@ fn listen(port: u16) -> Result<TcpListener, Failure> {
         .map_err(|error| failure(format!("cannot listen on 127.0.0.1:{port}: {error}"), 1))
 }
 
+/// How many of its latest messages a shared server sends an editor that joins.
+const LOG_REPLAY: usize = 200;
+
 /// Where the preview's messages go: stderr, and each editor of a shared server.
 #[derive(Clone, Default)]
 struct Log {
-    sessions: Arc<Mutex<HashMap<usize, Box<dyn Write + Send>>>>,
+    state: Arc<Mutex<LogState>>,
+}
+
+#[derive(Default)]
+struct LogState {
+    sessions: HashMap<usize, Box<dyn Write + Send>>,
+    /// The latest messages, so an editor that joins after the garden was prepared still
+    /// sees what preparing it said.
+    recent: std::collections::VecDeque<String>,
 }
 
 impl Log {
@@ -201,9 +212,13 @@ impl Log {
     /// cannot take it.
     fn line(&self, message: &str) {
         eprintln!("{message}");
-        self.sessions
-            .lock()
-            .expect("log lock")
+        let mut state = self.state.lock().expect("log lock");
+        if state.recent.len() == LOG_REPLAY {
+            state.recent.pop_front();
+        }
+        state.recent.push_back(message.to_owned());
+        state
+            .sessions
             .retain(|_, writer| writer.write_all(format!("{message}\n").as_bytes()).is_ok());
     }
 }

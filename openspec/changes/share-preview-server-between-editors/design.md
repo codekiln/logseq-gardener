@@ -64,6 +64,10 @@ When the server finds that its socket file is gone or belongs to another server,
 
 The server reads each session's lines as it read its own standard input: each names a saved file. A save from any editor renders the page from its new text and wakes every tab waiting on that page, so two editors on one page both see the change.
 
+### An editor that joins sees the server's latest messages
+
+The server sends each session its messages, such as a file it left out or a failed preparation, and it keeps the latest few hundred. A session that joins first receives those kept messages, then each new one. Without them, an editor that joins after the garden was prepared would never learn why a page is missing. On a fast machine the first editor can join after preparing has already finished, so the editor that started the server would miss them too.
+
 ### `lsg preview --alone` and `--port N` serve in one process
 
 `--alone` skips the socket and serves the garden in the process, as `lsg preview` does today. `--port N` with a port other than 0 also serves alone, because a person who names a port wants that port, and the shared server's port is chosen once by whoever started it. Windows always serves alone, as Rust's standard library has Unix sockets only on Unix.

@@ -537,13 +537,20 @@ mod unix {
     }
 
     impl Log {
-        /// Send each later message to `writer` too, as session `id`.
-        fn add(&self, id: usize, writer: Box<dyn Write + Send>) {
-            self.sessions.lock().expect("log lock").insert(id, writer);
+        /// Send `writer` the latest messages, then each later one, as session `id`.
+        fn add(&self, id: usize, mut writer: Box<dyn Write + Send>) {
+            let mut state = self.state.lock().expect("log lock");
+            let replayed = state
+                .recent
+                .iter()
+                .all(|message| writer.write_all(format!("{message}\n").as_bytes()).is_ok());
+            if replayed {
+                state.sessions.insert(id, writer);
+            }
         }
 
         fn remove(&self, id: usize) {
-            self.sessions.lock().expect("log lock").remove(&id);
+            self.state.lock().expect("log lock").sessions.remove(&id);
         }
     }
 }
