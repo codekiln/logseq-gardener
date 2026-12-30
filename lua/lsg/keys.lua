@@ -19,6 +19,7 @@ M.actions = {
   page = {
     "n",
     function()
+      require("lsg.window").leave_lesson()
       vim.api.nvim_feedkeys(":Lsg page ", "n", false)
     end,
     "Open or create a page",
@@ -89,14 +90,14 @@ M.actions = {
     function()
       require("lsg.link").select(false)
     end,
-    "Logseq link name",
+    "Link name",
   },
   link_around = {
     { "o", "x" },
     function()
       require("lsg.link").select(true)
     end,
-    "Logseq link",
+    "Link",
   },
   -- The Logseq block under the cursor, linewise. The outline needs no server command.
   block_inside = {
@@ -104,14 +105,14 @@ M.actions = {
     function()
       require("lsg.outline").select_block(false)
     end,
-    "Logseq block",
+    "Block",
   },
   block_around = {
     { "o", "x" },
     function()
       require("lsg.outline").select_block(true)
     end,
-    "Logseq block with children",
+    "Block with children",
   },
   -- `]r` and `[r`: the next and previous reference, as `]d` steps to the next diagnostic.
   link_next = {
@@ -119,7 +120,7 @@ M.actions = {
     function()
       require("lsg.link").step(true)
     end,
-    "Next Logseq link",
+    "Next link",
     "lsg.links",
   },
   link_previous = {
@@ -127,7 +128,7 @@ M.actions = {
     function()
       require("lsg.link").step(false)
     end,
-    "Previous Logseq link",
+    "Previous link",
     "lsg.links",
   },
   copy_link = {
@@ -150,7 +151,7 @@ M.actions = {
     function()
       require("lsg.link").click()
     end,
-    "Open the clicked Logseq link",
+    "Open the clicked link",
   },
   -- Writes a Markdown link from the selection, as Logseq's `mod+l` does. `:` adds the `'<,'>`.
   link_selection = { "x", ":Lsg link<cr>", "Link the selection" },
@@ -176,7 +177,7 @@ M.actions = {
   link_shift_click = {
     "n",
     "<LeftMouse><cmd>lua require('lsg.link').shift_click()<cr>",
-    "Open the Shift-clicked Logseq link in a split",
+    "Open the Shift-clicked link in a split",
   },
   -- Neovim's own `gx`, with a PDF highlight's link opening the PDF at its page.
   open_link = {
@@ -262,11 +263,11 @@ function M.attach(client, bufnr, keys)
     if action == "query_results" then
       local key = vim.keycode(lhs)
       for _, map in ipairs(vim.api.nvim_buf_get_keymap(bufnr, "n")) do
-        taken = taken or (vim.keycode(map.lhs) == key and map.desc ~= spec[3])
+        taken = taken or (vim.keycode(map.lhs) == key and map.desc ~= require("lsg.keymap").desc(spec[3]))
       end
     end
     if spec and lhs and not taken and (not spec[4] or server.offers(client, spec[4])) then
-      vim.keymap.set(spec[1], lhs, spec[2], { buffer = bufnr, desc = spec[3], silent = true })
+      require("lsg.keymap").set(spec[1], lhs, spec[2], { buffer = bufnr, desc = spec[3], silent = true })
     end
   end
   local ok, wk = pcall(require, "which-key")

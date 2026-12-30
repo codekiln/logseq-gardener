@@ -6,7 +6,7 @@ see-also:: [[lsg/How-To/Publish-Selected-Namespaces]], [[lsg/Ref/Command-Line]],
 		- `lsg publish` reads a Logseq garden and writes its selected namespaces as a static website into a new directory, using the Rust SDK. This page lists the command's options, its output directory rules, the report it prints, its exit codes and the folder layout that `--readable-urls` writes. [[lsg/Ref/Command-Line]] describes the rules that every `lsg` command shares.
 		- ```sh
 		  lsg publish --graph PATH --output PATH --filename-format legacy|triple-lowbar \
-		    [--include NAMESPACE]... [--include-all] [--exclude NAMESPACE]... [OPTIONS]
+		    [--include NAMESPACE]... [--include-tag TAG]... [--include-all] [--exclude NAMESPACE]... [OPTIONS]
 		  ```
 		- Run `lsg publish help` to read the command's documentation offline.
 		- A garden's own `logseq/config.edn` also holds keys that `lsg publish` reads, with no command-line option: `:lsg/plugins` turns on first-party plugins, [[lsg/Ref/First-Party-Plugins]] describes it, `:lsg/install` makes the site installable as an app, which [[lsg/Ref/Install-Options]] describes, `:lsg/offline` lets readers keep pages for offline reading, which [[lsg/Ref/Offline-Options]] describes, `:lsg/redirects` lists the old names of renamed pages, as the section "Redirects from renamed pages" below describes, and `:lsg/hierarchy-rows` chooses which rows the Hierarchy section lists: `:logseq`, the default, lists every namespace page as Logseq does, and `:with-files` lists only pages with a file, as [[lsg/Ref/Logseq-Compatibility/Hierarchy]] describes.
@@ -16,8 +16,9 @@ see-also:: [[lsg/How-To/Publish-Selected-Namespaces]], [[lsg/Ref/Command-Line]],
 		  | `--graph PATH` | Required. The root folder of the garden. |
 		  | `--output PATH` | Required. A new directory to publish into, as Output directory below describes. |
 		  | `--filename-format FORMAT` | Required. `triple-lowbar` when the garden's `logseq/config.edn` sets `:file/name-format :triple-lowbar`, and `legacy` for Logseq's default file name format. [[lsg/Ref/Page-Titles]] describes how each format gives a page its title. |
-		  | `--include NAMESPACE` | Selects a namespace and its descendants. Repeat it to select more namespaces. With no `--include` and no `--include-all`, no page is selected, and the index lists only the journals that `--journals` publishes. |
+		  | `--include NAMESPACE` | Selects a namespace and its descendants. Repeat it to select more namespaces. With no `--include`, `--include-tag` or `--include-all`, no page is selected, and the index lists only the journals that `--journals` publishes. |
 		  | `--include-all` | Selects every page. `--exclude` still applies, and `--include` adds nothing. Add `--journals` to publish the journals too. |
+		  | `--include-tag TAG` | Also selects each page whose first block's `tags::` names `TAG`, in any letter case or through an alias of `TAG`'s page. Repeat it to select more tags. It selects only the tagged pages, not the pages under them, and `--exclude` still applies. |
 		  | `--exclude NAMESPACE` | Removes a namespace and its descendants from the selection. Repeat it to remove more namespaces. An exclusion always wins over an inclusion. |
 		  | `--homepage TITLE` | Renders the selected page or alias `TITLE` at `index.html`. |
 		  | `--journals` | Publishes every file under `journals/` as a page, with Logseq's journals feed. |
@@ -28,7 +29,7 @@ see-also:: [[lsg/How-To/Publish-Selected-Namespaces]], [[lsg/Ref/Command-Line]],
 		  | `--redirect-old-urls` | Keeps links to old page addresses working, as Old URL redirects below describes. |
 		  | `--timings` | Also reports how long each publication phase took. |
 		  | `--format json` | Prints the report as one JSON document. |
-		- [[lsg/Ref/Selection-and-Visibility]] describes how `--include` and `--exclude` match page titles and which selected pages are published.
+		- [[lsg/Ref/Selection-and-Visibility]] describes how `--include`, `--include-tag` and `--exclude` match pages and which selected pages are published.
 		- [[lsg/How-To/Customize-a-Published-Site]] describes `--homepage`, `--journals`, `--search` and `--stylesheet`, and [[lsg/Ref/Site-Navigation]] describes the journals feed.
 		- [[lsg/How-To/Add-a-Site-Plugin]] describes `--plugin`, and [[lsg/Ref/Plugin-Host-API]] lists the manifest fields.
 		- [[lsg/Ref/Static-Search-Data]] describes the files that `--search` writes, and [[lsg/Ref/Search-Dialog]] describes the dialog.
@@ -126,7 +127,13 @@ see-also:: [[lsg/How-To/Publish-Selected-Namespaces]], [[lsg/Ref/Command-Line]],
 		- A digest redirect whose name another generated file already has, such as a page titled `p-<digest>.html`, stops the build before it creates the output directory and names the page.
 		- Rust callers set `SiteOptions::old_url_redirects` to `true`.
 	- ### Redirects from renamed pages
-		- When you rename a page, list its old name in the garden's `logseq/config.edn` under `:lsg/redirects`, so links to the old address keep working. The key maps each old page name to the current title, both strings:
+		- When you rename a page, keep its old name as an alias, and links to the old address keep working:
+		- ```markdown
+		  alias:: [[lsg/How To/Edit a Garden in Neovim]]
+		  ```
+		- With `--readable-urls` and `--redirect-old-urls`, `lsg publish` writes a redirect at the address of each alias that names one page, such as `lsg/How%20To/Edit%20a%20Garden%20in%20Neovim/`. The redirect opens the page and keeps the `#fragment`, as a link to the alias does in Logseq.
+		- An alias gets no redirect, and no error, when it names two pages, when a page the build publishes already has its address, ignoring letter case, or when `:lsg/redirects` below lists the same address. An alias of a page that `public:: false` withholds gets none either.
+		- When you would rather not keep the old name as an alias, list it in the garden's `logseq/config.edn` under `:lsg/redirects` instead. The key maps each old page name to the current title, both strings:
 		- ```clojure
 		  :lsg/redirects {"lsg/How To/Install with mise" "lsg/How-To/Install-with-mise"}
 		  ```

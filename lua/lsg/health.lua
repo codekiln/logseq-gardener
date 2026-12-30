@@ -60,10 +60,30 @@ function M.check()
   else
     health.info("This buffer is not in a Logseq graph (no logseq/config.edn at or above it)")
   end
+  M.check_duplicates()
   M.check_local_leader(config)
   require("lsg.image").check()
   require("lsg.stall").check_health()
   M.check_plugins(bufnr)
+end
+
+-- Warn for each garden that has more than one `lsg lsp` client in this Neovim. Each one reads and
+-- indexes the whole garden, so a second one doubles the memory for nothing (issue #1937).
+function M.check_duplicates()
+  for _, found in ipairs(server.duplicates()) do
+    local ids = vim.tbl_map(function(client)
+      return tostring(client.id)
+    end, found.clients)
+    local newest = found.clients[#found.clients]
+    vim.health.warn(
+      ("The Logseq graph %s has %d lsg lsp clients, ids %s; each one indexes the whole graph"):format(
+        found.root,
+        #found.clients,
+        table.concat(ids, ", ")
+      ),
+      { ("Stop the newer one with :lua vim.lsp.get_client_by_id(%d):stop()"):format(newest.id) }
+    )
+  end
 end
 
 -- For each garden `lsg lsp` serves, the plugins its `:lsg/plugins` turns on, as the latest

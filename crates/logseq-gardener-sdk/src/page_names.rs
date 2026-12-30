@@ -104,13 +104,26 @@ pub fn page_alias_spellings(document: &GardenDocument, title: &str) -> Vec<Strin
 
 /// The names of the leading `alias` value as written, in written order.
 pub(crate) fn alias_names(document: &GardenDocument) -> Vec<String> {
+    leading_names(document, "alias")
+}
+
+/// The names of the leading `tags` value as written, in written order: the page's tags, as
+/// Logseq reads them. A `tags::` on a later block tags that block, not the page.
+pub(crate) fn tag_names(document: &GardenDocument) -> Vec<String> {
+    leading_names(document, "tags")
+}
+
+/// The names of the last `key` property of the page's first block, read as Logseq reads an
+/// `alias::` or `tags::` value. A value with no names, such as a quoted one, is one literal
+/// name.
+fn leading_names(document: &GardenDocument, key: &str) -> Vec<String> {
     let Some(Block::Properties { props, .. }) = document.parsed.blocks.first() else {
         return Vec::new();
     };
     let Some(property) = props
         .iter()
         .rev()
-        .find(|property| property.0.eq_ignore_ascii_case("alias"))
+        .find(|property| property.0.eq_ignore_ascii_case(key))
     else {
         return Vec::new();
     };
@@ -340,6 +353,35 @@ impl<T: Ord + Clone> PageNameIndex<T> {
         }
     }
 
+    /// Take out what [`Self::insert`] and [`Self::insert_journal`] added for one page, given
+    /// the title, document and journal date they were called with.
+    pub fn remove(
+        &mut self,
+        id: &T,
+        title: &str,
+        document: &GardenDocument,
+        journal: Option<JournalDate>,
+    ) {
+        fn take<K: Ord, T: Ord>(map: &mut BTreeMap<K, Vec<T>>, key: K, id: &T) {
+            if let Some(ids) = map.get_mut(&key) {
+                if let Ok(position) = ids.binary_search(id) {
+                    ids.remove(position);
+                }
+                if ids.is_empty() {
+                    map.remove(&key);
+                }
+            }
+        }
+        take(&mut self.titles, lookup_key(title), id);
+        self.empty.remove(id);
+        for name in page_aliases(document, title) {
+            take(&mut self.aliases, name, id);
+        }
+        if let Some(date) = journal {
+            take(&mut self.journals, date, id);
+        }
+    }
+
     /// Let references written as `date` in any accepted journal format find `id`.
     ///
     /// Insert the journal's title and aliases with [`Self::insert`] as well.
@@ -368,6 +410,56 @@ impl<T: Ord + Clone> PageNameIndex<T> {
         parse_journal_reference(query, &self.journal_formats)
             .and_then(|date| self.journals.get(&date))
             .map_or(&[], Vec::as_slice)
+    }
+
+    /// [`Self::candidates`] among the pages `keep` accepts, as if the index held no other.
+    pub fn candidates_where(&self, query: &str, keep: impl Fn(&T) -> bool) -> Vec<&T> {
+        fn kept<'a, T>(ids: Option<&'a Vec<T>>, keep: &impl Fn(&T) -> bool) -> Vec<&'a T> {
+            ids.map_or_else(Vec::new, |ids| ids.iter().filter(|id| keep(id)).collect())
+        }
+        let kept = |ids| kept(ids, &keep);
+        let key = lookup_key(query);
+        let aliases = kept(self.aliases.get(&key));
+        let titled = kept(self.titles.get(&key));
+        if !titled.is_empty() {
+            return match (titled.as_slice(), aliases.as_slice()) {
+                ([page], [_]) if self.empty.contains(*page) => aliases,
+                _ => titled,
+            };
+        }
+        if !aliases.is_empty() {
+            return aliases;
+        }
+        kept(
+            parse_journal_reference(query, &self.journal_formats)
+                .and_then(|date| self.journals.get(&date)),
+        )
+    }
+
+    /// [`Self::link`] among the pages with a file that `keep` accepts, as if the index held
+    /// no other.
+    pub fn link_where(&self, query: &str, keep: impl Fn(&T) -> bool) -> Link<'_, T> {
+        let candidates = if has_outer_space(query) {
+            Vec::new()
+        } else {
+            self.candidates_where(query, keep)
+        };
+        match candidates.as_slice() {
+            [page] => Link::Page(page),
+            [] => self.generated_link(query),
+            _ => Link::Ambiguous,
+        }
+    }
+
+    fn generated_link(&self, query: &str) -> Link<'_, T> {
+        let found = self.generated.get(&reference_key(query)).or_else(|| {
+            let date = parse_journal_reference(query, &self.journal_formats)?;
+            self.generated.get(self.generated_journals.get(&date)?)
+        });
+        match found {
+            Some((id, kind, title)) => Link::Generated(id, *kind, title),
+            None => Link::Missing,
+        }
     }
 
     /// Let page references find a page with no file by `title`, and a reference-only journal
@@ -420,16 +512,7 @@ impl<T: Ord + Clone> PageNameIndex<T> {
         };
         match candidates {
             [page] => Link::Page(page),
-            [] => {
-                let found = self.generated.get(&reference_key(query)).or_else(|| {
-                    let date = parse_journal_reference(query, &self.journal_formats)?;
-                    self.generated.get(self.generated_journals.get(&date)?)
-                });
-                match found {
-                    Some((id, kind, title)) => Link::Generated(id, *kind, title),
-                    None => Link::Missing,
-                }
-            }
+            [] => self.generated_link(query),
             _ => Link::Ambiguous,
         }
     }

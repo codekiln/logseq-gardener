@@ -50,7 +50,7 @@ local descs = {
 }
 for key, want in pairs(descs) do
   local desc = vim.fn.maparg(key, "n", false, true).desc
-  if desc ~= want then
+  if desc ~= "Logseq " .. want then
     fail(("%s is described as %s, expected %s"):format(key, vim.inspect(desc), want))
   end
 end

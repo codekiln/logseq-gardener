@@ -64,7 +64,7 @@ for _, sample in ipairs(samples) do
     local markdown = type(contents) == "table" and (contents.value or "") or (contents or "")
     local hierarchy = markdown:match("\nHierarchy\n(.*)$")
     record(sample, "hover on the link shows the Hierarchy", hierarchy ~= nil,
-      hierarchy and "" or markdown:sub(1, 200))
+      hierarchy and "" or vim.fn.strcharpart(markdown, 0, 200))
     record(sample, "the Hierarchy lists the first page under it", hierarchy ~= nil and lists(hierarchy, sample.first),
       sample.first)
     if sample.link_only then

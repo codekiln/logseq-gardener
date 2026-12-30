@@ -114,12 +114,43 @@ The preview SHALL read and index the garden once per preparation, render a page 
 
 ### Requirement: Follow changes on disk
 
-The preview SHALL watch `pages/`, `journals/` and `assets/` and their subfolders and `logseq/config.edn`, and the garden root and each other folder that holds a Markdown file `garden::outside_note_files` lists, without their subfolders, ignoring hidden files and folders and Logseq's `bak` folder. After a change, once no further change has come for 150 ms, it SHALL prepare the garden again, empty its cache and count a new revision, which `GET /_lsg/revision` answers. Until the new preparation finishes it SHALL answer a request it has already answered from memory. A served page's reload script SHALL reload the page when the revision changes.
+The preview SHALL watch `pages/`, `journals/` and `assets/` and their subfolders and `logseq/config.edn`, and the garden root and each other folder that holds a Markdown file `garden::outside_note_files` lists, without their subfolders, ignoring hidden files and folders and Logseq's `bak` folder. It SHALL also read its standard input, one path per line, absolute or relative to the garden root, and treat each line as a change to that file.
+
+After a change, once no further change has come for 150 ms, the preview SHALL render each changed Markdown file that is a page of the newest finished preparation from the file's new text with `PreviewSite::render_text`, and when every changed file renders, it SHALL serve those pages in place of the prepared ones until a preparation that read the new text finishes. A save that an editor names on standard input SHALL be rendered at once, without the 150 ms wait, when the path is in a folder the preview watches; any other path SHALL be ignored. A file with the same text it had at its last reported change SHALL count as no change, so a save the editor and the watcher both report renders and prepares once. Whether or not that render succeeds, it SHALL then prepare the garden again on another thread, and SHALL answer every request from the newest finished preparation until the new one finishes; it SHALL then empty its cache, count a new revision and answer from the new preparation. A change that comes while a preparation runs SHALL be rendered against the newest finished preparation in the same way, and SHALL start one more preparation once the running one finishes. `GET /_lsg/revision` SHALL answer the number of preparations.
+
+Each HTML page the preview serves SHALL carry a tag that names its bytes. `GET /_lsg/revision?route=ROUTE&seen=TAG` SHALL answer the tag of the bytes the preview now serves at ROUTE, or `-` when it serves none, as soon as that differs from TAG, and otherwise once 25 seconds have passed. A served page's reload script SHALL wait on that request and reload the page when the answer differs from the page's own tag, so a page reloads when its own bytes change and not when another page's do.
+
+This requirement decides when a page is served again, not which pages the preview serves, so the page cases in Logseq parity do not apply.
 
 #### Scenario: A change to the open page
 
 - **WHEN** a client has opened `/Pear/`, and another program writes `- A ripe pear.` to `pages/Pear.md`
 - **THEN** `/_lsg/revision` changes, and `/Pear/` then shows `A ripe pear.`
+
+#### Scenario: A change the prepared site renders alone
+
+- **WHEN** a client has opened `/Pear/`, and another program adds a block of plain text to `pages/Pear.md`
+- **THEN** stderr says the preview rendered `pages/Pear.md` from its new text, and `/Pear/` shows the block before the next preparation finishes
+
+#### Scenario: The page after the background preparation
+
+- **WHEN** a change to `pages/Pear.md` was rendered from its new text, and the background preparation then finishes
+- **THEN** `/Pear/` answers the bytes `lsg publish` writes for the changed file, and its tag is the tag it had after the fast render
+
+#### Scenario: The reload request answers a changed page
+
+- **WHEN** a client waits on `/_lsg/revision?route=Pear/&seen=TAG` with the tag of the `/Pear/` it was served, and another program then changes `pages/Pear.md`
+- **THEN** the request answers a tag other than TAG
+
+#### Scenario: A change to another page leaves the page's tag alone
+
+- **WHEN** a client has opened `/Pear/`, and another program changes `pages/Plum.md`, which neither links to nor is linked from `Pear`
+- **THEN** the tag `/_lsg/revision?route=Pear/` answers after the next preparation is the tag `/Pear/` had before
+
+#### Scenario: A path on standard input
+
+- **WHEN** a client has opened `/Pear/`, `pages/Pear.md` changes, and its path is written to the preview's standard input
+- **THEN** `/Pear/` shows the change without waiting for the watcher
 
 #### Scenario: A change to a README at the root
 
@@ -137,12 +168,17 @@ When two files have the same page title, such as two files outside `pages/` titl
 
 ### Requirement: Open the current page from Neovim
 
-`:Lsg preview` SHALL start `lsg preview --graph ROOT` for the current buffer's Logseq graph root, with the plugin's `cmd` option's program, the first time it runs for that graph in this Neovim, and SHALL open `ADDRESS_lsg/open?file=FILE` for the buffer's file with `vim.ui.open` once the server prints its address. Later runs for the same graph SHALL use the same server. Neovim SHALL stop every server it started when it exits. In a buffer outside a Logseq graph it SHALL warn and start nothing. When the buffer has unsaved changes it SHALL say that the preview shows the file on disk.
+`:Lsg preview` SHALL start `lsg preview --graph ROOT` for the current buffer's Logseq graph root, with the plugin's `cmd` option's program, the first time it runs for that graph in this Neovim, and SHALL open `ADDRESS_lsg/open?file=FILE` for the buffer's file with `vim.ui.open` once the server prints its address. Later runs for the same graph SHALL use the same server. While a server runs, Neovim SHALL write the full path of each buffer it writes inside that server's graph root, followed by a newline, to the server's standard input. Neovim SHALL stop every server it started when it exits. In a buffer outside a Logseq graph it SHALL warn and start nothing. When the buffer has unsaved changes it SHALL say that the preview shows the file on disk.
 
 #### Scenario: Preview a page
 
 - **WHEN** `:Lsg preview` runs in `pages/Recipes.md` of the fixture Logseq graph
 - **THEN** `vim.ui.open` receives an address on `127.0.0.1` that ends in the file's path, and that address leads to `/Recipes/`, which holds `<h1>Recipes</h1>`
+
+#### Scenario: Write a previewed page
+
+- **WHEN** a preview server runs for the fixture Logseq graph, and `:write` runs in `pages/Recipes.md`
+- **THEN** the server's standard input receives the full path of `pages/Recipes.md` and a newline
 
 ### Requirement: Search the garden from a previewed page
 
@@ -198,3 +234,61 @@ The preview SHALL keep each graph layout it computes in the folder `lsg/graph-la
 
 - **WHEN** neither `XDG_CACHE_HOME`, `HOME` nor `LOCALAPPDATA` names a folder the preview can write, and a client opens `/_graph/default.bin`
 - **THEN** the answer is `200` with the layout computed for this request
+
+### Requirement: Share one preview server for each garden
+
+On Linux and macOS, `lsg preview` without `--alone` and with `--port 0` SHALL use one shared server for each garden root and each `lsg` executable. It SHALL connect to the Unix socket `lsg-<version>-<key>.preview` in `$XDG_RUNTIME_DIR/lsg/`, or, when `XDG_RUNTIME_DIR` is unset or empty, in `lsg-<uid>/` in the system's temporary folder, created with mode `0700`. `<key>` SHALL be the 16-hexadecimal-digit FNV-1a hash that the shared `lsg lsp` uses for the same garden root and executable, both with symbolic links resolved. It SHALL send one line naming the root and the executable, and the server SHALL answer `ok ADDRESS` when it serves that root for that executable, and `other` otherwise.
+
+When no server answers, `lsg preview` SHALL take an exclusive lock on `lsg-<version>-<key>.preview.lock`, look again, remove a socket file no server answers on, and start the server in a new session with its own executable, waiting up to 10 seconds for it to listen. When the server cannot start, or answers `other`, `lsg preview` SHALL say why on stderr and serve the garden alone in its own process.
+
+Once connected, `lsg preview` SHALL print the server's address as its first line on stdout, send each line it reads on standard input to the server, and print each line the server sends on stderr. The server SHALL treat a line from any session as a file an editor saved, and SHALL send every message it prints to every session. When the server closes the session, `lsg preview` SHALL exit with status 1. When its standard input ends and is not a terminal, `lsg preview` SHALL end its session and exit with status 0.
+
+This requirement decides how a preview is shared, not which pages it serves, so the page cases of Logseq parity behave as the requirement `Serve a garden's pages as publishing renders them` says.
+
+#### Scenario: Two editors preview one garden
+
+- **WHEN** two `lsg preview --graph ROOT` processes run for one fixture garden with one runtime folder
+- **THEN** both print the same address, the runtime folder holds one `.preview` socket, and that address serves a page that each one opens
+
+#### Scenario: A save from one editor reloads the other's page
+
+- **WHEN** two `lsg preview` processes share a server, and the second one's standard input names a page file that changed on disk
+- **THEN** the page the first one opened serves the new text
+
+#### Scenario: An editor that crashed
+
+- **WHEN** the process that started `lsg preview` closes its standard input without stopping it
+- **THEN** `lsg preview` exits with status 0, and the shared server exits once its wait ends
+
+#### Scenario: A worktree has its own preview
+
+- **WHEN** `lsg preview` runs for a garden and for another folder holding the same files
+- **THEN** each prints its own address, and the runtime folder holds two `.preview` sockets
+
+#### Scenario: A socket left by a crashed server
+
+- **WHEN** the runtime folder holds the garden's `.preview` socket file and no server listens on it
+- **THEN** `lsg preview` removes it, starts a server and prints its address
+
+### Requirement: Stop the shared preview after its last editor leaves
+
+The shared preview server SHALL exit 60 seconds after its last session ends, or after the number of seconds `LSG_PREVIEW_IDLE_EXIT_SECONDS` names, unless a session connects meanwhile, and SHALL remove its socket when it exits. A browser's requests SHALL NOT keep the server running. When the server's socket file is removed or replaced by another server's, the server SHALL accept no more sessions and SHALL exit once its sessions end.
+
+#### Scenario: The last editor leaves
+
+- **WHEN** `LSG_PREVIEW_IDLE_EXIT_SECONDS` is `1` and the only `lsg preview` of a shared server is stopped
+- **THEN** within a few seconds the server's address no longer answers and its socket is gone
+
+#### Scenario: An editor returns within the wait
+
+- **WHEN** the only `lsg preview` of a shared server stops, and another starts for the same garden before the wait ends
+- **THEN** the new one prints the same address
+
+### Requirement: Serve one editor alone
+
+`lsg preview --alone`, `lsg preview --port N` with `N` other than 0, and `lsg preview` on Windows SHALL serve the garden in their own process, use no socket, and stop when they are stopped, as the requirement `Serve a garden's pages as publishing renders them` describes.
+
+#### Scenario: Preview alone
+
+- **WHEN** `lsg preview --alone --graph ROOT` runs
+- **THEN** it prints an address that serves the garden's pages, and the runtime folder holds no `.preview` socket

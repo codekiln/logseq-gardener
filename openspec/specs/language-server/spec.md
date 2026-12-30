@@ -415,6 +415,11 @@ The server SHALL return at most 100 items for one request and SHALL set `isIncom
 - **WHEN** `mise run lsp:typing` types after `[[`, `#[[`, `#`, `tags::` and `((` in an unsaved page of the encode garden at the commit CI pins, one character at a time, and times the completion request after each keystroke
 - **THEN** the task fails when the 95th percentile of page name requests is over 20 ms or one is over 50 ms, or when the 95th percentile of block requests is over 50 ms or one is over 100 ms
 
+#### Scenario: A time budget for the first keystrokes in a new page
+
+- **WHEN** `mise run lsp:typing` opens a new, empty page with no file in the encode garden at the commit CI pins and types `- [[mise file task` into it from its first character, with the brackets an editor adds, and times each keystroke's change and the completion request after it
+- **THEN** the task fails when one of those keystrokes takes over 50 ms, and the completion requests count toward the page name budgets of the scenario above
+
 #### Scenario: A block item's documentation
 
 - **WHEN** a client asks for completion after `((blue roof` and the block `- Meeting notes` has the line `We chose the blue roof.` under it
@@ -609,26 +614,36 @@ For `workspace/symbol` the server SHALL answer with at most 100 of the index's p
 
 ### Requirement: Write a new block id from completion
 
-When the server offers a block that writes no id, the item SHALL insert the new id and `))`. When the block is in the buffer being completed, the item SHALL write the id line with `additionalTextEdits`. When it is in another file, the item SHALL carry the command `lsg.writeBlockId` with the file, the block's offset, its first line and the new id.
+When the server offers a block that writes no id, the item's text edit SHALL cover the text typed after `((` up to the cursor and write it back unchanged, so a client that previews the selected item in the line, as blink.cmp does, writes no id there. The item SHALL carry no `additionalTextEdits` and SHALL carry the command `lsg.writeBlockId` with the block's file, the block's offset, its first line, the new id, and a `reference` that names the document being completed, the offset after `((` and the typed text. This matches Logseq 0.10.15, which writes a block's `id::` only when a person chooses the block (`block-on-chosen-handler` in `src/main/frontend/handler/editor.cljs`).
+
+#### Scenario: The item leaves the typed text
+
+- **WHEN** a client completes `((cool` in `- See ((cool))` in `pages/Recipes.md`
+- **THEN** the item for `Keeps for months in a cool cellar.` has a text edit that writes `cool` over `cool`, no `additionalTextEdits`, and the command `lsg.writeBlockId`
 
 #### Scenario: A block in the same buffer
 
 - **WHEN** a client completes `((cool` in `pages/Fruit___Apple.md` and picks `Keeps for months in a cool cellar.`
-- **THEN** the item's `additionalTextEdits` insert `  id:: <id>` after that block's first line, and its text edit inserts `<id>))`
-
-#### Scenario: A block in another file
-
-- **WHEN** a client completes `((cool` in `pages/Recipes.md` and picks the same block
-- **THEN** the item carries the command `lsg.writeBlockId` and no `additionalTextEdits`
+- **THEN** the item carries the command `lsg.writeBlockId` with a new id and no `additionalTextEdits`
 
 ### Requirement: Run the block id command
 
-The `initialize` response SHALL list `lsg.writeBlockId` in `executeCommandProvider.commands`. For `workspace/executeCommand` with that command, the server SHALL send `workspace/applyEdit` with the id line, carrying the buffer's version when the file is open and `null` otherwise. When the index refuses the write, the server SHALL answer with an error and show the reason with `window/showMessage`.
+The `initialize` response SHALL list `lsg.writeBlockId` in `executeCommandProvider.commands`. For `workspace/executeCommand` with that command, the server SHALL send `workspace/applyEdit` with the id line, carrying the buffer's version when the file is open and `null` otherwise. When the argument holds a `reference`, the server SHALL also replace the typed text after `((` and the text after the cursor that completion replaced, such as the rest of the name and `))`, with the new id and `))`, and SHALL send the id line and the reference in one `workspace/applyEdit` labelled `Reference the block`. When the index refuses the id line, or the document no longer holds `((` and the typed text at the reference's offset, the server SHALL answer with an error, show the reason with `window/showMessage`, and send no edit.
 
 #### Scenario: A closed file
 
-- **WHEN** a client runs `lsg.writeBlockId` for a block in a file that is not open
-- **THEN** the server sends one `workspace/applyEdit` whose edit inserts the id line in that file, with version `null`
+- **WHEN** a client runs the command of the item for `Keeps for months in a cool cellar.` after completing `((cool` in `- See ((cool))` in `pages/Recipes.md`, and `pages/Fruit___Apple.md` is not open
+- **THEN** the server sends one workspace edit that inserts the id line in `pages/Fruit___Apple.md` with version `null` and turns the line in `pages/Recipes.md` into `- See ((<id>))`
+
+#### Scenario: The cursor inside the name
+
+- **WHEN** the person accepts the item with the cursor in `- See ((coo|l))`
+- **THEN** the line becomes `- See ((<id>))`, with no text of the name after the reference
+
+#### Scenario: The same buffer
+
+- **WHEN** a client runs the command of the item for that block after completing `((cool` at the end of `pages/Fruit___Apple.md`
+- **THEN** one edit of `pages/Fruit___Apple.md` inserts `  id:: <id>` under the block and turns the last line into `- See ((<id>))`
 
 #### Scenario: An open, unsaved buffer
 
@@ -640,9 +655,14 @@ The `initialize` response SHALL list `lsg.writeBlockId` in `executeCommandProvid
 - **WHEN** the block's first line no longer matches the command's
 - **THEN** the server answers with an error, shows the reason, and sends no edit
 
+#### Scenario: The typed text changed
+
+- **WHEN** the person replaced `((cool))` before the command ran
+- **THEN** the server answers with an error, shows the reason, and sends no edit
+
 ### Requirement: Neovim writes a block id
 
-`mise run lsp:nvim-check` SHALL complete `((` in a fixture page with the documented configuration, pick a block without an id in another file, and fail unless that file gains the `id::` line and the buffer holds the reference.
+`mise run lsp:nvim-check` SHALL complete `((` in a fixture page with the documented configuration, pick a block without an id in another file, apply the item's text edit, run its command, and fail unless that file gains the `id::` line and the buffer holds the reference.
 
 #### Scenario: The check writes an id
 
@@ -2475,17 +2495,17 @@ After `((`, the server SHALL split the typed text into words of letters, digits 
 
 ### Requirement: Run the block reference journey
 
-`mise run lsp:journeys <garden>` SHALL also sample up to `--per-kind` blocks with an id that the garden references and that no other block writes, and up to `--per-kind` blocks of the latest journals without an id, each with at least three words of plain text. For each block it SHALL, in today's journal, type `- See ((` and the block's first three words, then one more word at a time, until completion lists the block among its first ten items; check that accepting the item writes `((id))`, with the block's own id when it has one; for a block without an id, apply the item's `additionalTextEdits` when the block is in today's journal and run the item's command otherwise, and check that the block's file holds the new id under the block; and check that hover on the reference shows the block's text and that go to definition opens the block's file at the block. Finding the block after its first three words SHALL be reported, not checked. The journey SHALL write every step's detail as valid UTF-8.
+`mise run lsp:journeys <garden>` SHALL also sample up to `--per-kind` blocks with an id that the garden references and that no other block writes, and up to `--per-kind` blocks of the latest journals without an id, each with at least three words of plain text. For each block it SHALL, in today's journal, type `- See ((` and the block's first three words, then one more word at a time, until completion lists the block among its first ten items; accept the item by applying its text edit and `additionalTextEdits` and running its command; check that the line then holds `((id))`, with the block's own id when it has one; for a block without an id, check that the block's file holds the new id under the block; and check that hover on the reference shows the block's text and that go to definition opens the block's file at the block. Finding the block after its first three words SHALL be reported, not checked. The journey SHALL write every step's detail as valid UTF-8.
 
 #### Scenario: A block without an id in another file
 
 - **WHEN** the journey samples a journal block without an id, in a file other than today's journal, and accepts its completion item
-- **THEN** the item's `lsg.writeBlockId` command writes `id::` and the new id under the block, and hover and go to definition then find the block
+- **THEN** the item's `lsg.writeBlockId` command writes the reference and `id::` with the new id under the block, and hover and go to definition then find the block
 
 #### Scenario: A block without an id in today's journal
 
 - **WHEN** the journey samples a block without an id from the journal that is today's journal, and accepts its completion item
-- **THEN** the item's `additionalTextEdits` write `id::` and the new id under the block in the buffer, the reference holds that id, and hover and go to definition then find the block
+- **THEN** the item's command writes `id::` and the new id under the block in the buffer and the reference with that id, and hover and go to definition then find the block
 
 ### Requirement: Open a page by its name
 

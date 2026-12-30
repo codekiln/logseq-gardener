@@ -56,6 +56,44 @@ function M.garden_root(source)
   end
 end
 
+-- The root a client gets: `M.garden_root` with symbolic links resolved, so two paths to one garden
+-- name one root and `vim.lsp.start` reuses the running client (issue #1937). `M.garden_root` stays
+-- unresolved because blink.cmp calls it on each keystroke, and a client starts far less often.
+---@param source integer|string a buffer number, or a file's path
+---@return string?
+function M.lsp_root(source)
+  local root = M.garden_root(source)
+  return root and (vim.uv.fs_realpath(root) or root)
+end
+
+-- The running `lsg lsp` clients grouped by the real path of their root, keeping each garden that
+-- has more than one, oldest client first. A Neovim should have at most one client per garden.
+---@return { root: string, clients: vim.lsp.Client[] }[]
+function M.duplicates()
+  local by_root, order = {}, {}
+  for _, client in ipairs(vim.lsp.get_clients({ name = M.name })) do
+    local root = client.root_dir and (vim.uv.fs_realpath(client.root_dir) or client.root_dir)
+    if root then
+      if not by_root[root] then
+        by_root[root] = {}
+        order[#order + 1] = root
+      end
+      table.insert(by_root[root], client)
+    end
+  end
+  local found = {}
+  for _, root in ipairs(order) do
+    local clients = by_root[root]
+    if #clients > 1 then
+      table.sort(clients, function(a, b)
+        return a.id < b.id
+      end)
+      found[#found + 1] = { root = root, clients = clients }
+    end
+  end
+  return found
+end
+
 ---@param config lsg.Config
 function M.setup(config)
   vim.lsp.config(M.name, {
@@ -64,7 +102,7 @@ function M.setup(config)
     -- A server starts only when `on_dir` is called, so a Markdown file outside a Logseq graph gets no
     -- `lsg lsp`.
     root_dir = function(bufnr, on_dir)
-      local root = M.garden_root(bufnr)
+      local root = M.lsp_root(bufnr)
       if root then
         on_dir(root)
       end
@@ -73,6 +111,23 @@ function M.setup(config)
     -- server leaves out the inlay hint it would show after a block embed.
     capabilities = { experimental = { lsgEmbeds = true } },
     handlers = {
+      -- `\jj`, `:Lsg page` and the other commands that open a page or journal ask Neovim to
+      -- show it. From a window with 'winfixbuf', Neovim's own handler stops with E1513, so the
+      -- page opens in another window.
+      ["window/showDocument"] = function(err, params, ctx)
+        local done
+        if params and not params.external and params.takeFocus ~= false then
+          done = select(2, require("lsg.window").for_buffer(vim.uri_to_bufnr(params.uri)))
+        end
+        local ok, answer = pcall(vim.lsp.handlers["window/showDocument"], err, params, ctx)
+        if done then
+          done()
+        end
+        if not ok then
+          error(answer, 0)
+        end
+        return answer
+      end,
       -- The server's messages, such as the values a query finds when `gr` runs on it, go to
       -- `vim.notify`. LazyVim's noice.nvim replaces Neovim's own handler with one that drops them.
       ["window/showMessage"] = function(_, params)
@@ -91,6 +146,11 @@ function M.setup(config)
       -- The plugins the garden's `:lsg/plugins` turns on, which turn on their Neovim parts.
       ["lsg/plugins"] = function(err, result, ctx)
         require("lsg.plugins").handler(err, result, ctx)
+      end,
+      -- Accepting a `((` item for a block with no id yet writes the reference once the server has
+      -- the id, which leaves the cursor where typing stopped; the cursor goes after the reference.
+      ["workspace/applyEdit"] = function(err, params, ctx)
+        return require("lsg.completion").apply_edit(err, params, ctx)
       end,
       ["workspace/inlayHint/refresh"] = function(err, result, ctx)
         local answer = vim.lsp.handlers["workspace/inlayHint/refresh"](err, result, ctx)

@@ -21,7 +21,7 @@ graph="$work/graph"
 # Run the session in a time zone where it is between noon and one o'clock, so it never crosses
 # midnight. Lesson 09 marks a card Forgotten, which comes due at the next midnight, and a session
 # that crossed it would find the card due in lesson 10. Today's journal would change too.
-export TZ="$("$root/scripts/noon-time-zone/noon-time-zone")"
+export TZ="$("$root/.mise/tasks/nvim/noon-time-zone")"
 cp -R "$root/logseq-gardener-docs" "$graph"
 # The docs graph keeps a project log in journals/, which may already hold today.
 rm -f "$graph/journals/$(date +%Y_%m_%d).md"
@@ -40,10 +40,10 @@ mise_dirs="MISE_DATA_DIR='${MISE_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/
 # Stand-ins for wl-copy, wl-paste, pbcopy, pbpaste and pngpaste keep the copied text and the
 # picture in files under $work, and each one answers from those files as the real tool would.
 # The session never touches the clipboard of the person who runs it, on Linux or macOS.
-# scripts/clipboard-stand-in/clipboard lists the calls each stand-in handles.
+# tests/clipboard-stand-in/clipboard lists the calls each stand-in handles.
 mkdir -p "$work/bin"
 for tool in wl-copy wl-paste pbcopy pbpaste pngpaste; do
-  ln -s "$root/scripts/clipboard-stand-in/clipboard" "$work/bin/$tool"
+  ln -s "$root/tests/clipboard-stand-in/clipboard" "$work/bin/$tool"
 done
 clipboard="$work/clipboard"
 # Lesson 10 runs a command in Neovim's terminal, which starts $SHELL. A shell that reads no
@@ -205,6 +205,12 @@ for _ in $(seq 1 150); do
   sleep 0.4
 done
 await "pages and"
+# The status window stays open until the reader presses q, as lesson 01 says. An earlier try of
+# the loop can still be answered, and its answer replaces the window, so let it arrive first.
+sleep 2
+send q
+for _ in $(seq 1 50); do grep -q "pages and .* journals" <<<"$(screen)" || break; sleep 0.2; done
+grep -q "pages and .* journals" <<<"$(screen)" && fail "q left the :Lsg status window open"
 
 # Lesson 02: open the lesson in Neovim, peek with K, follow links with gd and come back with Ctrl-o.
 lesson=lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___02-Follow-a-Link-and-Come-Back.md
@@ -346,8 +352,8 @@ sleep 3
 send Space; sleep 0.3; send s k
 await "Keymaps"
 sleep 1
-type_text 'unlinked'
-await "Unlinked references"
+type_text 'logseq unlinked'
+await "Logseq Unlinked references"
 send Escape; sleep 0.5; send Escape; sleep 0.5
 type_text '\p'
 await "Lsg page"
@@ -532,6 +538,12 @@ for _ in $(seq 1 150); do
   sleep 0.4
 done
 await "pages and"
+# The status window stays open until the reader presses q, as lesson 01 says. An earlier try of
+# the loop can still be answered, and its answer replaces the window, so let it arrive first.
+sleep 2
+send q
+for _ in $(seq 1 50); do grep -q "pages and .* journals" <<<"$(screen)" || break; sleep 0.2; done
+grep -q "pages and .* journals" <<<"$(screen)" && fail "q left the :Lsg status window open"
 lesson05=lsg___Tutorial___Neovim___LazyVim-Logseq-for-Ambitious-Developers___05-Capture-and-Nest-a-Thought.md
 # The reader opens lesson 05 from the plugin's copy under LazyVim's lazy folder, which this run has no path to.
 type_text ":vsplit pages/$lesson05"; send Enter
@@ -936,7 +948,7 @@ sleep 0.3
 # screenshot would, and presses \i again.
 type_text '\i'
 await_notice "The clipboard holds no image."
-LSG_CLIPBOARD_DIR="$clipboard" "$root/scripts/clipboard-stand-in/screenshot" "$work/sketch.png"
+LSG_CLIPBOARD_DIR="$clipboard" "$root/tests/clipboard-stand-in/screenshot" "$work/sketch.png"
 type_text '\i'
 on_line "- Sketch of the plan: ![image.png](../assets/image_"
 sleep 0.5

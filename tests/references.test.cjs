@@ -14,7 +14,7 @@ for (const line of raw.split('\n').map((l) => l.trim())) {
 }
 
 // A small DOM with an HTML reader, enough for the script's selectors and fragment files.
-const VOID = new Set(['input', 'br', 'img', 'meta', 'base']);
+const VOID = new Set(['input', 'br', 'img', 'meta', 'base', 'link']);
 class Node {
   constructor(tag, attributes = {}) {
     this.tagName = tag.toUpperCase();
@@ -30,6 +30,12 @@ class Node {
     });
   }
   get className() { return this.attributes.class || ''; }
+  get src() { return this.attributes.src; }
+  set src(value) { this.attributes.src = value; }
+  get href() { return this.attributes.href; }
+  set href(value) { this.attributes.href = value; }
+  get rel() { return this.attributes.rel; }
+  set rel(value) { this.attributes.rel = value; }
   set className(value) { this.attributes.class = value; }
   get firstChild() { return this.childNodes[0] ?? null; }
   get lastChild() { return this.childNodes.at(-1) ?? null; }
@@ -52,6 +58,9 @@ class Node {
   replaceChildren(...nodes) { for (const c of this.childNodes) c.parentElement = null; this.childNodes = []; this.append(...nodes.filter(Boolean)); }
   insertAdjacentHTML(_, html) { this.append(...parse(html).childNodes); }
   matches(selector) {
+    if (selector.includes(',')) return selector.split(',').some((s) => this.matches(s.trim()));
+    const compound = selector.match(/^(\w+)(\[.+\])$/);
+    if (compound) return this.matches(compound[1]) && this.matches(compound[2]);
     let rest = selector;
     if (rest.endsWith(':not([hidden])')) { if (this.hidden) return false; rest = rest.slice(0, -14); }
     const attr = rest.match(/^\[([\w-]+)(?:="?([^"\]]*)"?)?\]$/);
@@ -113,17 +122,21 @@ const FILES = {
   '_refs/t-hierarchy-1.html': () => `<!doctype html><html><head><base href="../"></head><body><main><div class="references-fragment"><ul class="namespaces"><li>R/2</li><li>R/3</li></ul></div><p><a href="_refs/t-hierarchy-2.html" rel="next">More of the hierarchy</a></p></main></body></html>`,
   '_refs/t-hierarchy-2.html': () => `<!doctype html><html><head><base href="../"></head><body><main><div class="references-fragment"><ul class="namespaces"><li>R/4</li></ul></div></main></body></html>`,
   '_refs/t-unlinked-1.html.gz': () => fragment(group('Three', '<div class="references-block">U</div>'), { count: 1, files: ['t-unlinked-1.html.gz'] }),
+  // A file whose blocks hold a query links the query styles and script.
+  '_refs/t-query-unlinked-1.html.gz': () => '<link rel="stylesheet" href="lsg-queries.css"><script defer src="lsg-queries.js"></script>' + fragment(group('Four', '<div class="references-block"><div class="custom-query">Q</div></div>'), { count: 1, files: ['t-query-unlinked-1.html.gz'] }),
 };
 
 // `decoded` serves .gz files already decompressed, as a host that decodes them would; `missing`
 // lists files that answer 404.
-function setup({ data = DATA, open = false, storage = new Map(), throwing = false, unlinkedSrc = true, hierarchy = '', decoded = false, missing = [] } = {}) {
-  const page = parse(`<section class="references" data-refs="linked" data-src="_refs/t-linked-1.html.gz"><details class="references-section"><summary><h2>3 Linked References</h2><button type="button" class="filter" data-state="none" hidden></button></summary><div class="references-body"><p role="status"></p></div></details></section><section class="references" data-refs="unlinked"${unlinkedSrc ? ' data-src="_refs/t-unlinked-1.html.gz"' : ''}><details class="references-section"><summary><h2>Unlinked References</h2></summary><div class="references-body"></div></details></section>${hierarchy}`);
+function setup({ data = DATA, open = false, storage = new Map(), throwing = false, unlinkedSrc = true, unlinkedFile = '_refs/t-unlinked-1.html.gz', head = '', hierarchy = '', decoded = false, missing = [] } = {}) {
+  const page = parse(`<section class="references" data-refs="linked" data-src="_refs/t-linked-1.html.gz"><details class="references-section"><summary><h2>3 Linked References</h2><button type="button" class="filter" data-state="none" hidden></button></summary><div class="references-body"><p role="status"></p></div></details></section><section class="references" data-refs="unlinked"${unlinkedSrc ? ` data-src="${unlinkedFile}"` : ''}><details class="references-section"><summary><h2>Unlinked References</h2></summary><div class="references-body"></div></details></section>${hierarchy}`);
   const [linked, unlinked, rows] = page.querySelectorAll('section');
   linked.querySelector('details').open = open;
   const fetched = [];
   const observers = [];
-  const document = Object.assign(page, { baseURI: 'https://site.test/', createElement: (tag) => new Node(tag) });
+  const headNode = parse(`<head>${head}</head>`).childNodes[0];
+  page.prepend(headNode);
+  const document = Object.assign(page, { baseURI: 'https://site.test/', head: headNode, createElement: (tag) => new Node(tag) });
   const store = {
     getItem: (key) => { if (throwing) throw new Error('blocked'); return storage.get(key) ?? null; },
     setItem: (key, value) => { if (throwing) throw new Error('blocked'); storage.set(key, value); },
@@ -160,7 +173,7 @@ function setup({ data = DATA, open = false, storage = new Map(), throwing = fals
     details.ontoggle?.();
     await settle();
   };
-  return { window, linked, unlinked, rows, fetched, observers, storage, settle, toggle, h2: (s) => s.querySelector('h2').textContent };
+  return { window, document, linked, unlinked, rows, fetched, observers, storage, settle, toggle, h2: (s) => s.querySelector('h2').textContent };
 }
 const shown = (section) => section.querySelectorAll('[data-ref-block]').filter((b) => !b.hidden).map((b) => b.dataset.refBlock);
 const chips = (section) => section.querySelector('dialog').querySelectorAll('div')[2].childNodes.map((c) => c.textContent);
@@ -279,6 +292,23 @@ test('unlinked references show their count once opened, and zero without a file'
   assert.deepEqual(none.fetched, []);
 });
 
+test('a section file adds the styles and script it links to the page once', async () => {
+  const t = setup({ unlinkedFile: '_refs/t-query-unlinked-1.html.gz' });
+  const initialized = [];
+  t.window.logseqGardenerInitQueries = (root) => initialized.push(root);
+  await t.toggle(t.unlinked);
+  const added = t.document.head.childNodes.map((n) => [n.tagName, n.getAttribute('href') ?? n.getAttribute('src')]);
+  assert.deepEqual(added, [['LINK', 'lsg-queries.css'], ['SCRIPT', 'lsg-queries.js']]);
+  assert.equal(t.document.head.childNodes[0].getAttribute('rel'), 'stylesheet');
+  // Query results that load as the reader scrolls start watching in the new rows.
+  assert.equal(initialized.length, 1);
+  assert.match(initialized[0].textContent, /Q/);
+  // A page that already links them gets no second copy.
+  const linked = setup({ unlinkedFile: '_refs/t-query-unlinked-1.html.gz', head: '<link rel="stylesheet" href="lsg-queries.css"><script defer src="lsg-queries.js"></script>' });
+  await linked.toggle(linked.unlinked);
+  assert.equal(linked.document.head.childNodes.length, 2);
+});
+
 test('compressed files and files a host already decoded show the same groups', async () => {
   const compressed = setup({ open: true });
   const decoded = setup({ open: true, decoded: true });
@@ -347,7 +377,8 @@ test('a long hierarchy appends each next file of rows as the reader nears the en
   assert.equal(t.observers.length, before);
 });
 
-// 6 KB before the Hierarchy loader, which may add 1 KB (the `[hierarchy]` budget).
-test('the shipped script stays within its 7 KB budget', () => {
-  assert.ok(Buffer.byteLength(source) <= 7000, `${Buffer.byteLength(source)} bytes`);
+// 6 KB before the Hierarchy loader, which may add 1 KB (the `[hierarchy]` budget), and 0.3 KB for
+// adding the styles and script a section's file links (the `[references]` budget).
+test('the shipped script stays within its 7.3 KB budget', () => {
+  assert.ok(Buffer.byteLength(source) <= 7300, `${Buffer.byteLength(source)} bytes`);
 });

@@ -7,6 +7,64 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.255](https://github.com/codekiln/logseq-gardener/compare/v0.0.254...v0.0.255) - 2026-12-30
+
+- Added `lsg preview --alone` to serve the garden in its own process (#1982)
+- Made every Neovim previewing one garden share one `lsg preview` server, so a second Neovim's `\v` opens its page without preparing the garden again (#1982)
+
+## [0.0.254](https://github.com/codekiln/logseq-gardener/compare/v0.0.253...v0.0.254) - 2026-12-30
+
+- Fixed `lsg publish` showing `{{query}}` and `#+BEGIN_QUERY` as literal text, with a warning, when the query's block appears in a page's linked or unlinked references (#2017)
+
+## [0.0.253](https://github.com/codekiln/logseq-gardener/compare/v0.0.252...v0.0.253) - 2026-12-30
+
+- No changes for people who use `lsg`; the developers changed only how `lsg` is built and tested
+
+## [0.0.252](https://github.com/codekiln/logseq-gardener/compare/v0.0.251...v0.0.252) - 2026-12-30
+
+- Added redirects from each page alias's address with `lsg publish --readable-urls --redirect-old-urls`, so a renamed page that keeps its old name as an alias keeps its old URL (#2007)
+
+## [0.0.251](https://github.com/codekiln/logseq-gardener/compare/v0.0.250...v0.0.251) - 2026-12-30
+
+- Fixed `lsg publish` showing `{{cards}}` as literal text, with a warning, when the deck's block appears in a page's linked references (#1994)
+
+## [0.0.250](https://github.com/codekiln/logseq-gardener/compare/v0.0.249...v0.0.250) - 2026-12-30
+
+- Fixed `:Lsg tutorial` from a lesson opening the next lesson in your page's window when Neovim's data folder is reached through a symbolic link, as on macOS (#1997)
+
+## [0.0.249](https://github.com/codekiln/logseq-gardener/compare/v0.0.248...v0.0.249) - 2026-12-30
+
+- Changed every keymap description the Neovim plugin sets to start with `Logseq`, so typing `logseq` in `<Space>sk` lists all of logseq-gardener's keymaps and nothing else (#1991)
+- Reduced the memory `lsg lsp` keeps after a large rename, such as from 415 MB to 290 MB on Linux on a garden of 11,500 pages (#1989)
+- Reduced the memory `lsg lsp` keeps for `[[` completion (#1989)
+
+## [0.0.248](https://github.com/codekiln/logseq-gardener/compare/v0.0.247...v0.0.248) - 2026-12-30
+
+- Changed `:Lsg status` to open a window that shows the whole graph folder and stays until you press `q`, instead of a notification that cut a long path off (#1988)
+
+## [0.0.247](https://github.com/codekiln/logseq-gardener/compare/v0.0.246...v0.0.247) - 2026-12-30
+
+- Changed `:Lsg tutorial` with a lesson number, run in a lesson kept with `'winfixbuf'`, to open the lesson in that window (#1983)
+- Changed a click on a link in a window with `'winfixbuf'` to open the page in another window, where it used to do nothing (#1983)
+- Fixed `\jj`, `:Lsg page` and the other commands that open a page failing with `E1513` in a window with `'winfixbuf'`, such as a book lesson kept beside your page; the page now opens in another window (#1983)
+
+## [0.0.246](https://github.com/codekiln/logseq-gardener/compare/v0.0.245...v0.0.246) - 2026-12-30
+
+- Fixed the `((` menu in LazyVim leaving a reference to an id no block holds when you moved through it with `<C-n>` and the menu closed before you picked a block (#1970)
+- Fixed `lsg preview` and `lsg lsp` on macOS missing a second save made within one second of the first (#1976)
+
+## [0.0.245](https://github.com/codekiln/logseq-gardener/compare/v0.0.244...v0.0.245) - 2026-12-30
+
+- Improved `lsg preview` so a page you save in Neovim reloads in the browser in milliseconds instead of seconds (#1950)
+- Improved `lsg preview` so an open page reloads only when what it shows changes (#1950)
+- Reduced the memory `lsg lsp` keeps after it shows a page with a query or a page graph, such as from 590 MB to 410 MB with a query page open on a garden of 11,500 pages (#1973)
+- Fixed a character typed after a lone `-` inside a code fence getting a space before it, which turned a YAML list item `-x` into `- x` (#1966)
+
+## [0.0.244](https://github.com/codekiln/logseq-gardener/compare/v0.0.243...v0.0.244) - 2026-12-30
+
+- Added a `:checkhealth lsg` warning when one Neovim runs two `lsg lsp` servers for the same garden, with the command that stops the extra one (#1962)
+- Fixed the first character typed into a new page, and the first `[[` menu after it, lagging on a large garden (#1949)
+
 ## [0.0.243](https://github.com/codekiln/logseq-gardener/compare/v0.0.242...v0.0.243) - 2026-12-30
 
 - Fixed the live web view missing an edit you made just as the browser opened the page (#1952)

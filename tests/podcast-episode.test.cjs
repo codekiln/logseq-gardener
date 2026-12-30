@@ -1,4 +1,4 @@
-// The podcast-episode first-party plugin's pure functions. scripts/plugins/browser.py checks the
+// The podcast-episode first-party plugin's pure functions. .mise/tasks/plugins/browser-test.py checks the
 // player in Chromium.
 const test = require('node:test');
 const assert = require('node:assert/strict');

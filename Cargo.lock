@@ -253,9 +253,10 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
 name = "logseq-gardener"
-version = "0.0.243"
+version = "0.0.255"
 dependencies = [
  "clap",
+ "libc",
  "logseq-gardener-lsp",
  "logseq-gardener-sdk",
  "notify",
@@ -265,7 +266,7 @@ dependencies = [
 
 [[package]]
 name = "logseq-gardener-lsp"
-version = "0.0.243"
+version = "0.0.255"
 dependencies = [
  "crossbeam-channel",
  "libc",
@@ -279,7 +280,7 @@ dependencies = [
 
 [[package]]
 name = "logseq-gardener-sdk"
-version = "0.0.243"
+version = "0.0.255"
 dependencies = [
  "aho-corasick",
  "flate2",

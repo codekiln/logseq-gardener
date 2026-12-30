@@ -190,7 +190,7 @@ local function run(target)
   local typed_line = current_line()
   local ok = check(shown_after ~= nil and shown_after <= (target.after or 3), ("%s: the menu shows the block after %s of %d words"):format(
     name, tostring(shown_after), #words))
-  say(("  typed %s; the block is preselected after %s words"):format(vim.inspect(typed_line:sub(1, 90)), tostring(first_after)))
+  say(("  typed %s; the block is preselected after %s words"):format(vim.inspect(vim.fn.strcharpart(typed_line, 0, 90)), tostring(first_after)))
   if ok then
     -- The menu as drawn: the first lines, and whether the block's label tells it from the others.
     local lines = menu_lines()
@@ -229,6 +229,9 @@ local function run(target)
     local id = written:match("^%- See %(%(([%x%-]+)%)%)$")
     local uuid = id and id:match("^%x%x%x%x%x%x%x%x%-%x%x%x%x%-%x%x%x%x%-%x%x%x%x%-%x%x%x%x%x%x%x%x%x%x%x%x$")
     check(uuid ~= nil and (not target.id or id:lower() == target.id), name .. ": <CR> writes the reference " .. vim.inspect(written))
+    -- The person goes on typing after the reference.
+    local cursor = vim.api.nvim_win_get_cursor(0)
+    check(cursor[1] == line and cursor[2] == #written, ("%s: the cursor is after the reference, at %d:%d"):format(name, cursor[1], cursor[2]))
     if uuid then
       -- The block's id:: line, in the open buffer or in the block's file.
       local function block_lines()
@@ -269,7 +272,7 @@ local function run(target)
       -- The journal can hold a look-alike of the block, so the file must be the block's own.
       local target_file = vim.api.nvim_buf_get_name(0)
       check(arrived and target_file:sub(-#target.path) == target.path
-        and plain(target_line):find(plain(target.text):sub(1, 40), 1, true) ~= nil,
+        and plain(target_line):find(vim.fn.strcharpart(plain(target.text), 0, 40), 1, true) ~= nil,
         name .. ": gd goes to the block: " .. vim.fn.fnamemodify(target_file, ":t") .. " "
           .. vim.inspect(vim.fn.strcharpart(target_line, 0, 60)))
       press("<C-o>")
@@ -332,16 +335,40 @@ local function check_selected_block_shown_in_full()
       end
     end
     check(shown:find(ending, 1, true) ~= nil,
-      ("the documentation window shows the whole selected block, which ends %q: %s"):format(ending, vim.inspect(shown:sub(1, 160))))
+      ("the documentation window shows the whole selected block, which ends %q: %s"):format(ending, vim.inspect(vim.fn.strcharpart(shown, 0, 160))))
   end
   press("<Esc>")
   vim.api.nvim_buf_set_lines(journal, line - 1, line, false, {})
 end
 
--- Reported, not checked: a person who moves down the menu with <C-n> past its second item.
--- blink.cmp previews each item's text in the line, and here the menu can close after the second
--- preview, which leaves a reference in the line whose id no block holds.
-local function report_menu_after_ctrl_n_presses()
+-- Whether a block in the garden, in an open buffer or in its file, writes `id:: <id>`.
+local function some_block_holds(id)
+  local pattern = "^%s*id::%s*" .. vim.pesc(id) .. "%s*$"
+  local read = {}
+  for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+    local name = vim.api.nvim_buf_get_name(buf)
+    if vim.api.nvim_buf_is_loaded(buf) and name:sub(-3) == ".md" then
+      read[name] = true
+      for _, text in ipairs(vim.api.nvim_buf_get_lines(buf, 0, -1, false)) do
+        if text:match(pattern) then return true end
+      end
+    end
+  end
+  for _, path in ipairs(vim.fn.globpath(garden, "**/*.md", false, true)) do
+    if not read[path] then
+      for _, text in ipairs(vim.fn.readfile(path)) do
+        if text:match(pattern) then return true end
+      end
+    end
+  end
+  return false
+end
+
+-- A person who moves down the menu with <C-n> past its second item, then leaves insert mode
+-- without accepting. blink.cmp writes each selected item's text into the line as a preview,
+-- and its menu can close while an item's text is in the line, which keeps that text. The
+-- line must hold no reference whose id no block holds.
+local function check_menu_after_ctrl_n_presses()
   vim.api.nvim_set_current_buf(journal)
   press("<Esc>")
   pause(50)
@@ -351,16 +378,30 @@ local function report_menu_after_ctrl_n_presses()
   press("A")
   type_text("See ((Today the Neovim")
   pause(800)
+  -- The line after each key, and the references in it whose id no block holds.
+  local broken = {}
+  local function look(after)
+    local written = vim.api.nvim_buf_get_lines(journal, line - 1, line, false)[1] or ""
+    for id in written:gmatch("%(%(([%x%-]+)%)%)") do
+      if not some_block_holds(id) then
+        table.insert(broken, after .. ": " .. vim.inspect(written))
+      end
+    end
+    return written
+  end
   local seen = {}
   for presses = 1, 3 do
     press("<C-n>")
     pause(600)
     table.insert(seen, require("blink.cmp").is_menu_visible() and "menu open" or "menu closed")
+    look(("<C-n> %d"):format(presses))
   end
-  local written = vim.api.nvim_buf_get_lines(journal, line - 1, line, false)[1] or ""
-  say(("note: after three <C-n> presses 600 ms apart the menu is %s, then %s, then %s; the line is %s"):format(
-    seen[1], seen[2], seen[3], vim.inspect(written)))
   press("<Esc>")
+  pause(300)
+  local written = look("<Esc>")
+  say(("  after three <C-n> presses 600 ms apart the menu is %s, then %s, then %s"):format(seen[1], seen[2], seen[3]))
+  check(#broken == 0, "<C-n> presses and <Esc> without an accept never put a reference to an id no block holds in the line: "
+    .. (#broken == 0 and vim.inspect(written) or table.concat(broken, "; ")))
   vim.api.nvim_buf_set_lines(journal, line - 1, line, false, {})
 end
 
@@ -394,7 +435,8 @@ local co = coroutine.create(function()
   if not ok then
     check(false, "the documentation window shows the whole selected block: " .. tostring(err))
   end
-  pcall(report_menu_after_ctrl_n_presses)
+  local ok, err = pcall(check_menu_after_ctrl_n_presses)
+  if not ok then check(false, "<C-n> presses: " .. tostring(err)) end
   for _, row in ipairs(results) do
     say(("latency: %s: %.0f ms from the last key to the menu"):format(row.name, row.latency))
   end

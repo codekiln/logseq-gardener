@@ -1,7 +1,7 @@
 //! Which logical garden pages a publication may contain.
 //!
-//! [`NamespaceSelection`] chooses pages by exact, case-sensitive logical names.
-//! Resolve filenames, aliases, and graph naming rules before applying it.
+//! [`NamespaceSelection`] chooses pages by exact, case-sensitive logical names, and by the
+//! tags a page carries. Resolve filenames, aliases, and graph naming rules before applying it.
 //! [`PublicPages`] applies Logseq's `public::` page property and its graph-wide
 //! all-pages-public setting. A page must pass both, and every referenced page or
 //! asset needs its own visibility check before its content enters the site.
@@ -13,15 +13,18 @@ use crate::ast::Block;
 use crate::garden::GardenDocument;
 use crate::page_names::{lookup_key, page_aliases};
 
-/// Namespace roots to include and exclude from a publication.
+/// Namespace roots and tags to include, and namespace roots to exclude, from a publication.
 ///
 /// Empty inclusion selects nothing, unless [`including_all`](Self::including_all)
 /// selects every page. Exclusion always wins. A root matches itself and
-/// slash-separated descendants, but not names with a similar prefix.
+/// slash-separated descendants, but not names with a similar prefix. A tag from
+/// [`including_tags`](Self::including_tags) adds the pages that carry it; the caller
+/// decides which pages those are, with [`includes_page`](Self::includes_page).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NamespaceSelection {
     all: bool,
     included: Vec<String>,
+    tags: Vec<String>,
     excluded: Vec<String>,
 }
 
@@ -32,6 +35,8 @@ pub enum SelectorList {
     Include,
     /// Roots requested for exclusion.
     Exclude,
+    /// Tags requested for inclusion.
+    IncludeTag,
 }
 
 /// An invalid selector, identified without disclosing its text.
@@ -45,13 +50,14 @@ pub struct InvalidNamespace {
 
 impl fmt::Display for InvalidNamespace {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let list = match self.list {
-            SelectorList::Include => "include",
-            SelectorList::Exclude => "exclude",
+        let (kind, list) = match self.list {
+            SelectorList::Include => ("namespace", "include"),
+            SelectorList::Exclude => ("namespace", "exclude"),
+            SelectorList::IncludeTag => ("tag", "include-tag"),
         };
         write!(
             f,
-            "invalid namespace in {list} selector at index {}",
+            "invalid {kind} in {list} selector at index {}",
             self.index
         )
     }
@@ -82,6 +88,7 @@ impl NamespaceSelection {
         Ok(Self {
             all: false,
             included: included.iter().map(|root| (*root).to_owned()).collect(),
+            tags: Vec::new(),
             excluded: excluded.iter().map(|root| (*root).to_owned()).collect(),
         })
     }
@@ -92,6 +99,28 @@ impl NamespaceSelection {
     pub fn including_all(mut self) -> Self {
         self.all = true;
         self
+    }
+
+    /// The same policy, also selecting the pages that carry one of `tags`.
+    ///
+    /// # Errors
+    ///
+    /// Returns the position of the first malformed tag, checked as a namespace root is.
+    pub fn including_tags(mut self, tags: &[&str]) -> Result<Self, InvalidNamespace> {
+        if let Some(index) = tags.iter().position(|tag| !valid_name(tag)) {
+            return Err(InvalidNamespace {
+                list: SelectorList::IncludeTag,
+                index,
+            });
+        }
+        self.tags = tags.iter().map(|tag| (*tag).to_owned()).collect();
+        Ok(self)
+    }
+
+    /// The tags whose pages this policy selects, as given.
+    #[must_use]
+    pub fn tags(&self) -> &[String] {
+        &self.tags
     }
 
     /// Whether this policy selects every page that no excluded root matches.
@@ -108,8 +137,16 @@ impl NamespaceSelection {
     /// garden files, evaluate page properties, or expand references.
     #[must_use]
     pub fn includes(&self, page_name: &str) -> bool {
+        self.includes_page(page_name, false)
+    }
+
+    /// [`includes`](Self::includes) for a page that, when `tagged` is true, carries one of
+    /// [`tags`](Self::tags). An excluded root still wins.
+    #[must_use]
+    pub fn includes_page(&self, page_name: &str, tagged: bool) -> bool {
         valid_page_name(page_name)
             && (self.all
+                || (tagged && !self.tags.is_empty())
                 || self
                     .included
                     .iter()
@@ -297,6 +334,7 @@ mod tests {
                 let result = match list {
                     SelectorList::Include => NamespaceSelection::new(&roots, &[]),
                     SelectorList::Exclude => NamespaceSelection::new(&["My"], &roots),
+                    SelectorList::IncludeTag => unreachable!("tags are checked separately"),
                 };
                 let error = result.unwrap_err();
                 assert_eq!(error, InvalidNamespace { list, index: 1 });
@@ -313,6 +351,22 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn tagged_pages_join_the_selection_and_exclusion_wins() {
+        let policy = NamespaceSelection::new(&["Notes"], &["Recipes"])
+            .unwrap()
+            .including_tags(&["lsg/Example"])
+            .unwrap();
+        assert!(policy.includes_page("Foods/Apple", true));
+        assert!(!policy.includes_page("Foods/Apple", false));
+        assert!(policy.includes_page("Notes/Child", false));
+        assert!(!policy.includes_page("Recipes/Pie", true));
+        assert_eq!(policy.tags(), ["lsg/Example"]);
+        // Without a requested tag, a caller's `tagged` changes nothing.
+        let untagged = NamespaceSelection::new(&["Notes"], &[]).unwrap();
+        assert!(!untagged.includes_page("Foods/Apple", true));
     }
 
     #[test]

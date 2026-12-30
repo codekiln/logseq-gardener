@@ -126,7 +126,8 @@ jobs:
       - run: mise run parity:build-bench --garden target/encode-garden --runs 5
 
   # Offline reading (offline-reading): the worker, the menu items and the stored copies in
-  # Chromium, and the browser rows of the [offline] budgets.
+  # Chromium, and the browser rows of the [offline] budgets. The job also runs the other
+  # Chromium checks of published pages, so a break in one shows up on the pull request.
   offline-browser:
     needs: changes
     if: needs.changes.outputs.benchmarks == 'true'
@@ -144,6 +145,23 @@ jobs:
           MISE_AUTO_INSTALL: "false"
       # Check in Chromium that Logseq's rule for .done in --stylesheet removes the line through a finished task.
       - run: mise run task-classes:browser-test
+        env:
+          MISE_AUTO_INSTALL: "false"
+      # Check in Chromium the search dialog: keyboard, lazy loading, themes and host navigation.
+      - run: mise run search:browser-test
+        env:
+          MISE_AUTO_INSTALL: "false"
+      # Check the Properties box: the reader's choice, withheld values and Back/Forward cache
+      # restores. The cache case needs Google Chrome, which GitHub's Ubuntu runners include.
+      - run: mise run properties:browser-test
+        env:
+          MISE_AUTO_INSTALL: "false"
+      # Check in Chromium the plugin host, the first-party plugins and installing a site.
+      - run: mise run plugins:browser-test
+        env:
+          MISE_AUTO_INSTALL: "false"
+      # Check in Chromium a site published with --readable-urls.
+      - run: mise run readable:browser-test
         env:
           MISE_AUTO_INSTALL: "false"
 
