@@ -49,7 +49,7 @@ impl GardenIndex {
         match self.page_id(name) {
             PageId::Journal(_) => return None,
             PageId::Document(path) => {
-                if self.documents.get(&path)?.journal.is_some() {
+                if self.documents.get(&*path)?.journal.is_some() {
                     return None;
                 }
             }
@@ -110,12 +110,12 @@ impl GardenIndex {
         if let PageId::Document(path) = self.page_id(name) {
             let title = self
                 .documents
-                .get(&path)
+                .get(&*path)
                 .and_then(|document| document.title.clone())
                 .unwrap_or_else(|| name.to_owned());
             return PlacedPage {
                 name: title,
-                path,
+                path: path.to_path_buf(),
                 exists: true,
             };
         }

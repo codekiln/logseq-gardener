@@ -107,6 +107,8 @@ struct PublishArgs {
     #[arg(long)]
     include_all: bool,
     #[arg(long)]
+    include_tag: Vec<String>,
+    #[arg(long)]
     exclude: Vec<String>,
     #[arg(long)]
     plugin: Vec<PathBuf>,
@@ -201,6 +203,11 @@ struct PreviewArgs {
     graph: Option<PathBuf>,
     #[arg(long, default_value_t = 0)]
     port: u16,
+    #[arg(long)]
+    alone: bool,
+    /// Runs the garden's shared server; `lsg preview` starts it.
+    #[arg(long, hide = true, conflicts_with_all = ["graph", "alone"])]
+    serve_garden: Option<PathBuf>,
     #[command(subcommand)]
     command: Option<PreviewCommand>,
 }
@@ -298,6 +305,8 @@ pub fn run() -> Result<Response, Failure> {
             return preview::run(preview::Request {
                 graph: args.graph,
                 port: args.port,
+                alone: args.alone,
+                serve_garden: args.serve_garden,
             });
         }
         Some(Command::Rename(RenameArgs {
@@ -441,7 +450,9 @@ fn publish(args: PublishArgs, format: Format) -> Result<Response, Failure> {
     );
     let included: Vec<&str> = args.include.iter().map(String::as_str).collect();
     let excluded: Vec<&str> = args.exclude.iter().map(String::as_str).collect();
+    let tags: Vec<&str> = args.include_tag.iter().map(String::as_str).collect();
     let selection = NamespaceSelection::new(&included, &excluded)
+        .and_then(|selection| selection.including_tags(&tags))
         .map_err(|error| Failure::from(format!("{error}; each slash-separated segment must be nonempty, have no surrounding whitespace or control characters; use 'lsg publish help'")))?;
     let selection = if args.include_all {
         selection.including_all()

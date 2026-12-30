@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.249](https://github.com/codekiln/logseq-gardener/compare/v0.0.248...v0.0.249) - 2026-12-30
+
+### Performance
+
+- *(lsp)* keep less after completion and give back what a rename used (#1978) (#1989)
+
+## [0.0.246](https://github.com/codekiln/logseq-gardener/compare/v0.0.245...v0.0.246) - 2026-12-30
+
+### Fixed
+
+- *(lsp)* write a new block's id only when its (( item is picked (#1277) (#1970)
+- *(watch)* notice a second save within one second on macOS (#1445) (#1976)
+
+## [0.0.245](https://github.com/codekiln/logseq-gardener/compare/v0.0.244...v0.0.245) - 2026-12-30
+
+### Performance
+
+- *(lsp)* keep less in the query and page-graph references (#1935) (#1973)
+
 ## [0.0.243](https://github.com/codekiln/logseq-gardener/compare/v0.0.242...v0.0.243) - 2026-12-30
 
 ### Fixed

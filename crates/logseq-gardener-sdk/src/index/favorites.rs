@@ -65,7 +65,7 @@ impl GardenIndex {
             }
             match self.page_id(name) {
                 PageId::Document(path) => {
-                    let Some(document) = self.documents.get(&path) else {
+                    let Some(document) = self.documents.get(&*path) else {
                         continue;
                     };
                     let title = document.title.clone().unwrap_or_else(|| name.to_owned());
@@ -81,7 +81,7 @@ impl GardenIndex {
                     };
                     found.push(PlacedPage {
                         name: spelling,
-                        path,
+                        path: path.to_path_buf(),
                         exists: true,
                     });
                 }

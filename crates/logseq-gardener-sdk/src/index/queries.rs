@@ -6,6 +6,7 @@
 //! pages, so a [`QueryIndex`] keeps them between queries. The caller marks each document
 //! that changed, and the next query reads only those again.
 
+use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::path::{Path, PathBuf};
@@ -223,6 +224,30 @@ pub struct QueryIndex {
     changed: BTreeSet<PathBuf>,
     /// The clock for a Datalog query's inputs in milliseconds; [`UtcClock`] when unset.
     clock: Option<Arc<dyn LocalClock>>,
+    /// One copy of each page the two indexes name, shared by every reference to it.
+    pub(super) pages: PageIds,
+}
+
+/// Hands out one shared copy of each [`PageId`], so the many references to a page in the
+/// query and page-graph references hold its path or name once.
+#[derive(Default)]
+pub(super) struct PageIds(RefCell<BTreeSet<PageId>>);
+
+impl PageIds {
+    /// The shared copy of `page`.
+    pub(super) fn get(&self, page: PageId) -> PageId {
+        let mut pages = self.0.borrow_mut();
+        if let Some(shared) = pages.get(&page) {
+            return shared.clone();
+        }
+        pages.insert(page.clone());
+        page
+    }
+
+    /// The shared copy of the page of the document at `path`.
+    pub(super) fn of(&self, path: &Path) -> PageId {
+        self.get(page_of(path))
+    }
 }
 
 impl QueryIndex {
@@ -249,11 +274,12 @@ impl QueryIndex {
     pub fn changed_all(&mut self) {
         self.index = None;
         self.page_graph = Default::default();
+        self.pages = Default::default();
     }
 }
 
 pub(super) fn page_of(path: &Path) -> PageId {
-    PageId::Document(path.to_path_buf())
+    PageId::Document(path.into())
 }
 
 impl GardenIndex {
@@ -265,13 +291,16 @@ impl GardenIndex {
         }
     }
 
-    fn contribution(&self, document: &super::IndexedDocument) -> Contribution<PageId> {
-        let resolve = |name: &str| self.query_page(name);
-        Contribution::from_document_with_keys(
-            page_of(document.path()),
+    fn contribution(
+        &self,
+        document: &super::IndexedDocument,
+        pages: &PageIds,
+    ) -> Contribution<PageId> {
+        let resolve = |name: &str| self.query_page(name).map(|page| pages.get(page));
+        Contribution::without_mentions(
+            pages.of(document.path()),
             &document.with_whole_parse(),
             &resolve,
-            None,
             &self.settings.comma_separated_properties,
         )
     }
@@ -281,16 +310,16 @@ impl GardenIndex {
     pub(super) fn graph_contribution(
         &self,
         document: &super::IndexedDocument,
+        pages: &PageIds,
     ) -> Contribution<PageId> {
         let resolve = |name: &str| match self.page_id(name) {
-            PageId::Document(path) => Some(PageId::Document(path)),
+            page @ PageId::Document(_) => Some(pages.get(page)),
             _ => None,
         };
-        Contribution::from_document_with_keys(
-            page_of(document.path()),
+        Contribution::without_mentions(
+            pages.of(document.path()),
             &document.with_whole_parse(),
             &resolve,
-            None,
             &self.settings.comma_separated_properties,
         )
     }
@@ -330,14 +359,15 @@ impl GardenIndex {
         if let (Some(index), false) = (&mut queries.index, renamed) {
             for path in &changed {
                 if let Some(document) = self.documents.get(path) {
-                    index.replace(self.contribution(document));
+                    index.replace(self.contribution(document, &queries.pages));
                 }
             }
             return;
         }
+        let pages = &queries.pages;
         let entries = self.documents.values().filter_map(|document| {
             Some(PageEntry {
-                id: page_of(document.path()),
+                id: pages.of(document.path()),
                 title: document.title.clone()?,
                 aliases: document.aliases.clone(),
             })
@@ -345,9 +375,12 @@ impl GardenIndex {
         let contributions = self
             .documents
             .values()
-            .map(|document| self.contribution(document))
+            .map(|document| self.contribution(document, pages))
             .collect();
-        queries.index = Some(ReferenceIndex::build(entries, contributions));
+        queries.index = Some(ReferenceIndex::build_without_mentions(
+            entries,
+            contributions,
+        ));
         queries.names = self.query_names();
     }
 
@@ -555,13 +588,13 @@ impl GardenIndex {
                         let PageId::Document(page) = index.page(id) else {
                             return None;
                         };
-                        let source = self.documents.get(page)?.source();
+                        let source = self.documents.get(&**page)?.source();
                         let start = index.block(id).anchor.unwrap_or(0);
                         let end = source[start..]
                             .find('\n')
                             .map_or(source.len(), |at| start + at);
                         Some(Reference {
-                            path: page.clone(),
+                            path: page.to_path_buf(),
                             range: SourceRange::new(start, end),
                         })
                     })
@@ -572,7 +605,7 @@ impl GardenIndex {
                     .into_iter()
                     .filter_map(|page| match page {
                         PageId::Document(path) => Some(Reference {
-                            path,
+                            path: path.to_path_buf(),
                             range: SourceRange::new(0, 0),
                         }),
                         _ => None,

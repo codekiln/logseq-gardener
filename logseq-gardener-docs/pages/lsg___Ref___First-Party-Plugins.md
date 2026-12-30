@@ -97,7 +97,7 @@ see-also:: [[lsg/Ref/Plugin-Host-API]], [[lsg/Ref/Build-Plugin-Protocol]], [[lsg
 			- After each navigation the module draws the view of the new page, or none when the page has no entry.
 			- When the module is absent or fails, the page shows its outline, with the embedded group and track pages, as it does without the plugin.
 		- ### Budget
-			- The `[plugins.ableton-set]` table of [`scripts/parity/budgets.toml`](https://github.com/codekiln/logseq-gardener/blob/main/scripts/parity/budgets.toml): at most 4 KB gzip of module and stylesheet, 2 KB gzip of added page size, 0.5 MB of added phone heap, and 0.05 ms of added build time per published page.
+			- The `[plugins.ableton-set]` table of [`docs/parity/budgets.toml`](https://github.com/codekiln/logseq-gardener/blob/main/docs/parity/budgets.toml): at most 4 KB gzip of module and stylesheet, 2 KB gzip of added page size, 0.5 MB of added phone heap, and 0.05 ms of added build time per published page.
 	- ## page-maturity
 		- A label under the page title that says how much tending the page has had: Seedling, Budding or Evergreen. The stages come from Maggie Appleton's [A Brief History & Ethos of the Digital Garden](https://maggieappleton.com/garden-history). A stage describes the note's state, not its age or its authority.
 		- ### Pages it applies to
@@ -131,7 +131,7 @@ see-also:: [[lsg/Ref/Plugin-Host-API]], [[lsg/Ref/Build-Plugin-Protocol]], [[lsg
 			- Namespace selection and `public:: false` change only what gets published, so a private page shows its stage in Neovim too.
 			- The `lsg.pageMaturity` command takes a page's URI and answers `{ "stage": "budding", "name": "Budding", "description": "A note that has been revised and clarified." }`, or `null` when the page has no stage the site would label.
 		- ### Budget
-			- The `[plugins.page-maturity]` table of [`scripts/parity/budgets.toml`](https://github.com/codekiln/logseq-gardener/blob/main/scripts/parity/budgets.toml): at most 1.5 KB gzip of module and stylesheet, 0.5 KB gzip of added page size, 0.1 MB of added phone heap, and 0.05 ms of added build time per published page.
+			- The `[plugins.page-maturity]` table of [`docs/parity/budgets.toml`](https://github.com/codekiln/logseq-gardener/blob/main/docs/parity/budgets.toml): at most 1.5 KB gzip of module and stylesheet, 0.5 KB gzip of added page size, 0.1 MB of added phone heap, and 0.05 ms of added build time per published page.
 	- ## podcast-episode
 		- A player that keeps an episode's recording playing while the reader moves between pages, and chapter timestamps and dialogue timestamps that seek it. In Neovim, a key plays the recording from the line under the cursor.
 		- ### Pages it applies to
@@ -184,7 +184,7 @@ see-also:: [[lsg/Ref/Plugin-Host-API]], [[lsg/Ref/Build-Plugin-Protocol]], [[lsg
 			- Namespace selection and `public:: false` change only what gets published, so a private episode plays in Neovim too.
 			- The `lsg.podcastEpisode` command takes a page's URI and a position, and answers `{ "recording": "https://…/Full.mp3", "seconds": 1097, "title": "Enter Microfreak/Preset/260 8bitfi", "episode": "Infini Pad bass and 8bitfi" }`. `recording` is an absolute path or a URL, and `title` is `null` when the time is the recording's start. For a page that can't be played, the error says why.
 		- ### Budget
-			- The `[plugins.podcast-episode]` table of [`scripts/parity/budgets.toml`](https://github.com/codekiln/logseq-gardener/blob/main/scripts/parity/budgets.toml): at most 8 KB gzip of module and stylesheet, 4 KB gzip of added page size on the largest fixture episode, 1 MB of added phone heap after playing across 20 navigations, and 0.05 ms of added build time per published page. `mise run parity:budgets` and `mise run parity:build-bench` check the size and build rows in CI.
+			- The `[plugins.podcast-episode]` table of [`docs/parity/budgets.toml`](https://github.com/codekiln/logseq-gardener/blob/main/docs/parity/budgets.toml): at most 8 KB gzip of module and stylesheet, 4 KB gzip of added page size on the largest fixture episode, 1 MB of added phone heap after playing across 20 navigations, and 0.05 ms of added build time per published page. `mise run parity:budgets` and `mise run parity:build-bench` check the size and build rows in CI.
 	- ## sequence-header
 		- Links to the previous and next pages in the header, beside the spacer, for a page whose `prev::` or `next::` names a published page.
 		- ### Pages it applies to
@@ -206,6 +206,6 @@ see-also:: [[lsg/Ref/Plugin-Host-API]], [[lsg/Ref/Build-Plugin-Protocol]], [[lsg
 			- After each navigation the module replaces the links with those of the new page, or removes them when the page has no entry. Back shows the earlier page's links again.
 			- When the module is absent or fails, the header has no sequence links and the Page sequence region at the bottom of the page still links both neighbours.
 		- ### Budget
-			- The `[plugins.sequence-header]` table of [`scripts/parity/budgets.toml`](https://github.com/codekiln/logseq-gardener/blob/main/scripts/parity/budgets.toml): at most 1.5 KB gzip of module and stylesheet, 0.5 KB gzip of added page size, 0.2 MB of added phone heap, and 0.05 ms of added build time per published page.
+			- The `[plugins.sequence-header]` table of [`docs/parity/budgets.toml`](https://github.com/codekiln/logseq-gardener/blob/main/docs/parity/budgets.toml): at most 1.5 KB gzip of module and stylesheet, 0.5 KB gzip of added page size, 0.2 MB of added phone heap, and 0.05 ms of added build time per published page.
 	- ## Budget rows for every first-party plugin
-		- Each first-party plugin has a `[plugins.<id>]` table in `scripts/parity/budgets.toml` with `script_styles_gzip_kb`, `page_growth_gzip_kb`, `phone_heap_growth_mb` and `build_ms_per_page`; `mise run test` fails when a shipped plugin lacks one. With any first-party plugin on, a page without a plugin entry grows by at most `page_overhead_gzip_kb` of the `[plugins]` table, and the size plugins add to a page stays the same when the garden gains 2,000 pages (`garden_growth_kb`).
+		- Each first-party plugin has a `[plugins.<id>]` table in `docs/parity/budgets.toml` with `script_styles_gzip_kb`, `page_growth_gzip_kb`, `phone_heap_growth_mb` and `build_ms_per_page`; `mise run test` fails when a shipped plugin lacks one. With any first-party plugin on, a page without a plugin entry grows by at most `page_overhead_gzip_kb` of the `[plugins]` table, and the size plugins add to a page stays the same when the garden gains 2,000 pages (`garden_growth_kb`).

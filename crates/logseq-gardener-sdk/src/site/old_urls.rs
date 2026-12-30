@@ -1,9 +1,10 @@
 //! What `--redirect-old-urls` adds to a site: a file at each page's old `p-<digest>.html` name
 //! that opens its readable URL, and a script in `index.html` that opens the page a Logseq
 //! `#/page/<name>` link names. With readable URLs it also writes a file at the readable URL of
-//! each old page name that the garden's `:lsg/redirects` key lists.
+//! each old page name that the garden's `:lsg/redirects` key lists, and at the readable URL of
+//! each alias that names one published page.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::garden_settings::{REDIRECTS_KEY, RedirectsError};
 use crate::page_names::lookup_key;
@@ -25,9 +26,10 @@ pub(super) struct Redirects {
 /// Plan the redirects for `pages`, the `(title, route)` of every published page, journal and
 /// namespace page, `earlier`, the `(title, route)` of each page whose file name or `title::`
 /// gives a title spelled otherwise, `aliases`, alias names with the routes they name, and
-/// `listed`, the checked `:lsg/redirects` entries, which the caller passes only with readable
-/// URLs. Digest files are written only for pages that do not already live at theirs, and only
-/// with readable URLs.
+/// `listed`, the checked `:lsg/redirects` entries, and `alias_files`, the alias redirects
+/// [`alias_redirects`] gives; the caller passes both only with readable URLs. Digest files are
+/// written only for pages that do not already live at theirs, and only with readable URLs. An
+/// alias redirect whose route a generated file or another redirect already holds is left out.
 ///
 /// # Errors
 ///
@@ -39,6 +41,7 @@ pub(super) fn plan<'a>(
     earlier: impl IntoIterator<Item = (&'a str, &'a str)>,
     aliases: impl IntoIterator<Item = (String, &'a [String])>,
     listed: &[Listed],
+    alias_files: &[Listed],
     readable: bool,
     all_pages: &str,
     graph: &str,
@@ -77,6 +80,11 @@ pub(super) fn plan<'a>(
             return Err(SiteError::Collision {
                 title: format!("{} (redirect from {REDIRECTS_KEY})", entry.old),
             });
+        }
+    }
+    for entry in alias_files {
+        if !generated(&entry.old_route) && !files.contains_key(&entry.old_route) {
+            files.insert(entry.old_route.clone(), page(&entry.old, &entry.route));
         }
     }
     let json = |value: &str| serde_json::to_string(value).expect("a string serializes");
@@ -172,6 +180,64 @@ pub(super) fn check_listed<'a>(
     Ok(listed)
 }
 
+/// Where each alias redirects with readable URLs. `aliases` gives each alias of a published
+/// page in its first authored spelling, with the routes of the pages it names, and
+/// `published` gives the route of every page the build publishes.
+///
+/// An alias gets a redirect when it names one page, as the `#/page/<name>` script resolves
+/// it. Logseq 0.10.15 opens the source page of an alias that has no page of its own, and
+/// picks one of several when an alias names more than one page; the build cannot tell which,
+/// so such an alias gets none. An alias also gets none when its URL is a published page's,
+/// a file or folder the build writes at the output root, an `index.html`, or the URL of an
+/// earlier alias, compared as a case-insensitive file system compares them. A folder that a
+/// published route already has keeps that route's spelling, so an alias spelled `notes/Old`
+/// redirects from `Notes/Old/` when `Notes/` holds pages.
+pub(super) fn alias_redirects<'a>(
+    aliases: impl IntoIterator<Item = (&'a str, &'a [String])>,
+    published: impl IntoIterator<Item = &'a str>,
+) -> Vec<Listed> {
+    let mut taken = BTreeSet::new();
+    let mut folders = BTreeMap::new();
+    for route in published {
+        taken.insert(folded(route));
+        for (end, _) in route.match_indices('/') {
+            let folder = &route[..=end];
+            folders
+                .entry(folded(folder))
+                .or_insert_with(|| folder.to_owned());
+        }
+    }
+    let mut redirects = Vec::new();
+    for (alias, routes) in aliases {
+        let [route] = routes else { continue };
+        let Ok(mut old_route) = readable_url(alias) else {
+            continue;
+        };
+        let first = alias.split('/').next().unwrap_or(alias);
+        let last = alias.rsplit('/').next().unwrap_or(alias);
+        if reserved_root(first).is_some() || folded(last) == "index.html" {
+            continue;
+        }
+        let trimmed = old_route.strip_suffix('/').unwrap_or(&old_route);
+        if let Some((end, folder)) = trimmed.rmatch_indices('/').find_map(|(end, _)| {
+            folders
+                .get(&folded(&old_route[..=end]))
+                .map(|folder| (end, folder))
+        }) {
+            old_route = format!("{folder}{}", &old_route[end + 1..]);
+        }
+        if !taken.insert(folded(&old_route)) {
+            continue;
+        }
+        redirects.push(Listed {
+            old: alias.to_owned(),
+            old_route,
+            route: route.clone(),
+        });
+    }
+    redirects
+}
+
 /// A file that opens `route` and keeps the fragment, and without JavaScript opens `route`.
 fn page(title: &str, route: &str) -> String {
     let href = escape(route);
@@ -199,6 +265,7 @@ mod tests {
             [],
             [],
             &[],
+            &[],
             true,
             "pages.html",
             "graph.html",
@@ -221,9 +288,20 @@ mod tests {
     fn no_digest_files_without_readable_urls_or_at_the_digest_file() {
         let title = "Notes/Rename with /rename";
         let route = format!("p-{}.html", digest(title));
-        let readable = plan([(title, route.as_str())], [], [], &[], true, "a", "b", none).unwrap();
+        let readable = plan(
+            [(title, route.as_str())],
+            [],
+            [],
+            &[],
+            &[],
+            true,
+            "a",
+            "b",
+            none,
+        )
+        .unwrap();
         assert_eq!(readable.files.len(), 1);
-        let default = plan([("A", "p-1.html")], [], [], &[], false, "a", "b", none).unwrap();
+        let default = plan([("A", "p-1.html")], [], [], &[], &[], false, "a", "b", none).unwrap();
         assert_eq!(default.files.len(), 1);
     }
 
@@ -233,6 +311,7 @@ mod tests {
             [("SolveSpace", "SolveSpace/")],
             [("Solvespace", "SolveSpace/")],
             [],
+            &[],
             &[],
             true,
             "a",
@@ -263,6 +342,7 @@ mod tests {
                 ("b".to_owned(), one.as_slice()),
             ],
             &[],
+            &[],
             true,
             "a",
             "b",
@@ -278,7 +358,7 @@ mod tests {
     #[test]
     fn collision_with_a_generated_file() {
         let old = format!("p-{}.html", digest("A"));
-        let error = plan([("A", "A/")], [], [], &[], true, "a", "b", |route| {
+        let error = plan([("A", "A/")], [], [], &[], &[], true, "a", "b", |route| {
             route == old
         })
         .err()
@@ -288,7 +368,7 @@ mod tests {
 
     #[test]
     fn script_names_lists_and_map() {
-        let redirects = plan([], [], [], &[], true, "pages.html", "graph.html", none).unwrap();
+        let redirects = plan([], [], [], &[], &[], true, "pages.html", "graph.html", none).unwrap();
         assert!(
             redirects
                 .script
@@ -336,7 +416,7 @@ mod tests {
                 route: "lsg/How-To/Install-with-mise/".into(),
             }]
         );
-        let redirects = plan(PUBLISHED, [], [], &listed, true, "a", "b", none).unwrap();
+        let redirects = plan(PUBLISHED, [], [], &listed, &[], true, "a", "b", none).unwrap();
         let file = &redirects.files["lsg/How%20To/Install%20with%20mise/"];
         assert!(
             file.contains("location.replace(\"lsg/How-To/Install-with-mise/\" + location.hash)")
@@ -400,5 +480,99 @@ mod tests {
                 .starts_with(r#"entry "Pear tart" "Pear-Tarte":"#),
             "{error}"
         );
+    }
+
+    fn routes(routes: &[&str]) -> Vec<String> {
+        routes.iter().map(|route| (*route).to_owned()).collect()
+    }
+
+    #[test]
+    fn alias_naming_one_page_redirects_from_its_readable_url() {
+        let renamed = routes(&["lsg/How-To/Edit-a-Logseq-Graph/"]);
+        let redirects = alias_redirects(
+            [("lsg/How To/Edit a Garden", renamed.as_slice())],
+            ["lsg/How-To/Edit-a-Logseq-Graph/"],
+        );
+        assert_eq!(
+            redirects,
+            [Listed {
+                old: "lsg/How To/Edit a Garden".into(),
+                old_route: "lsg/How%20To/Edit%20a%20Garden/".into(),
+                route: "lsg/How-To/Edit-a-Logseq-Graph/".into(),
+            }]
+        );
+        let files = plan([], [], [], &[], &redirects, true, "a", "b", none)
+            .unwrap()
+            .files;
+        assert!(
+            files["lsg/How%20To/Edit%20a%20Garden/"]
+                .contains("location.replace(\"lsg/How-To/Edit-a-Logseq-Graph/\" + location.hash)")
+        );
+    }
+
+    #[test]
+    fn aliases_that_get_no_redirect() {
+        let one = routes(&["A/"]);
+        let two = routes(&["A/", "B/"]);
+        let redirects = alias_redirects(
+            [
+                ("Both", two.as_slice()),
+                ("b", one.as_slice()),
+                ("assets/pear", one.as_slice()),
+                ("Pear/index.html", one.as_slice()),
+                ("a//b", one.as_slice()),
+                ("Kept", one.as_slice()),
+                ("KEPT", one.as_slice()),
+            ],
+            ["A/", "B/"],
+        );
+        let olds: Vec<&str> = redirects.iter().map(|entry| entry.old.as_str()).collect();
+        assert_eq!(olds, ["Kept"]);
+    }
+
+    #[test]
+    fn alias_folder_keeps_the_published_spelling() {
+        let one = routes(&["Notes/Renamed/"]);
+        let redirects = alias_redirects(
+            [
+                ("notes/Old Name", one.as_slice()),
+                ("NOTES", one.as_slice()),
+            ],
+            ["Notes/Renamed/"],
+        );
+        let olds: Vec<&str> = redirects
+            .iter()
+            .map(|entry| entry.old_route.as_str())
+            .collect();
+        assert_eq!(olds, ["Notes/Old%20Name/", "NOTES/"]);
+    }
+
+    #[test]
+    fn alias_redirect_leaves_a_generated_file_or_listed_redirect_in_place() {
+        let listed = [Listed {
+            old: "Old".into(),
+            old_route: "Old/".into(),
+            route: "A/".into(),
+        }];
+        let alias = |old_route: &str| Listed {
+            old: "x".into(),
+            old_route: old_route.into(),
+            route: "B/".into(),
+        };
+        let files = plan(
+            [("A", "A/"), ("B", "B/")],
+            [],
+            [],
+            &listed,
+            &[alias("Old/"), alias("graph.html")],
+            true,
+            "a",
+            "b",
+            |route| route == "graph.html",
+        )
+        .unwrap()
+        .files;
+        assert!(files["Old/"].contains("location.replace(\"A/\""));
+        assert!(!files.contains_key("graph.html"));
     }
 }

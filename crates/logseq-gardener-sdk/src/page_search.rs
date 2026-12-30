@@ -115,10 +115,23 @@ pub fn clean_query(text: &str) -> Vec<u16> {
 struct Entry {
     /// The name's place in Logseq's index, [`index_place`].
     place: u32,
-    normalized: Vec<u16>,
-    lower: Vec<u16>,
-    trimmed: Vec<u16>,
+    normalized: Box<[u16]>,
+    /// The normalized text in lower case, or `None` when lower-casing changes nothing, as for
+    /// almost every name, since [`search_normalize`] lower-cases first.
+    lower: Option<Box<[u16]>>,
+    /// Where the normalized text starts and ends without the white space at either end.
+    trimmed: (u32, u32),
     norm: f64,
+}
+
+impl Entry {
+    fn lower(&self) -> &[u16] {
+        self.lower.as_deref().unwrap_or(&self.normalized)
+    }
+
+    fn trimmed(&self) -> &[u16] {
+        &self.normalized[self.trimmed.0 as usize..self.trimmed.1 as usize]
+    }
 }
 
 /// A name's place in Logseq's page index, as a number that sorts the same way.
@@ -208,7 +221,8 @@ fn is_js_space(unit: u16) -> bool {
     )
 }
 
-fn js_trim(text: &[u16]) -> &[u16] {
+/// Where `text` starts and ends without JavaScript's `trim` white space at either end.
+fn js_trim_range(text: &[u16]) -> (usize, usize) {
     let start = text
         .iter()
         .position(|u| !is_js_space(*u))
@@ -217,7 +231,7 @@ fn js_trim(text: &[u16]) -> &[u16] {
         .iter()
         .rposition(|u| !is_js_space(*u))
         .map_or(start, |e| e + 1);
-    &text[start..end]
+    (start, end)
 }
 
 /// The page names of a garden, ready to search as Logseq does. Build it once per set of
@@ -239,17 +253,18 @@ impl PageSearch {
                     return None;
                 }
                 let normalized = search_normalize(name);
-                let lower = String::from_utf16_lossy(&normalized)
+                let lower: Vec<u16> = String::from_utf16_lossy(&normalized)
                     .to_lowercase()
                     .encode_utf16()
                     .collect();
-                let trimmed = js_trim(&normalized).to_vec();
+                let lower = (lower != normalized).then(|| lower.into_boxed_slice());
+                let (start, end) = js_trim_range(&normalized);
                 let norm = field_norm(&normalized);
                 Some(Entry {
                     place: index_place(name),
-                    normalized,
+                    normalized: normalized.into_boxed_slice(),
                     lower,
-                    trimmed,
+                    trimmed: (start as u32, end as u32),
                     norm,
                 })
             })
@@ -288,12 +303,18 @@ impl PageSearch {
     }
 
     /// [`Self::search`] over these names followed by `more`, numbered after them.
-    pub fn search_with(&self, more: &PageSearch, query: &str, limit: usize) -> Vec<usize> {
+    pub fn search_with(
+        &self,
+        more: &PageSearch,
+        query: &str,
+        limit: usize,
+        skip: impl Fn(usize) -> bool + Sync,
+    ) -> Vec<usize> {
         let pattern = clean_query(query);
         if pattern.iter().all(|unit| is_js_space(*unit)) {
             return Vec::new();
         }
-        self.search_parts(Some(more), &pattern, limit, &|_| false)
+        self.search_parts(Some(more), &pattern, limit, &skip)
     }
 
     fn search_parts(
@@ -375,7 +396,7 @@ impl<'a> Parts<'a> {
             .into_iter()
             .filter_map(|(_, at)| {
                 let entry = self.entry(at)?;
-                seen_names.insert(&entry.trimmed).then_some(at)
+                seen_names.insert(entry.trimmed()).then_some(at)
             })
             .filter(|at| {
                 let entry = self.entry(*at).expect("scored entry");
@@ -396,7 +417,7 @@ impl<'a> Parts<'a> {
         // The best so far, the worst on top.
         let mut best: BinaryHeap<Scored> = BinaryHeap::with_capacity(limit + 1);
         let mut score = |at: usize, entry: &Entry, best: &mut BinaryHeap<Scored>| {
-            let Some(score) = searcher.search_in(&entry.lower, &mut scratch) else {
+            let Some(score) = searcher.search_in(entry.lower(), &mut scratch) else {
                 return;
             };
             // One key of weight 1: the score raised to the field-length norm, with an exact
@@ -431,7 +452,7 @@ impl<'a> Parts<'a> {
             let Some(entry) = self.entry(at).filter(|_| !skip(at)) else {
                 continue;
             };
-            let edits = bound.least_edits(&entry.lower);
+            let edits = bound.least_edits(entry.lower());
             if f64::from(edits) / bound.len > THRESHOLD {
                 continue;
             }

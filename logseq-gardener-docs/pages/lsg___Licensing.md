@@ -7,7 +7,7 @@ see-also:: [[lsg/How-To/Update-Dependencies]], [[lsg/Ref/Dependencies]], [[lsg/R
 		- [THIRD_PARTY_NOTICES.md](https://github.com/codekiln/logseq-gardener/blob/main/THIRD_PARTY_NOTICES.md) records adapted source: its revision, attribution, modifications and distribution terms.
 		- [THIRD_PARTY_LICENSES.txt](https://github.com/codekiln/logseq-gardener/blob/main/THIRD_PARTY_LICENSES.txt) collects the upstream license texts of the locked Cargo packages in one file.
 		- The dependency source inventory, [docs/dependency-sources.json](https://github.com/codekiln/logseq-gardener/blob/main/docs/dependency-sources.json), records each locked Cargo package with its source, checksum and declared license.
-		- [scripts/notices.py](https://github.com/codekiln/logseq-gardener/blob/main/scripts/notices.py) writes the inventory and the combined license file. `mise run notices:update` runs it, and `mise run notices:check` rejects stale generated files.
+		- [.mise/tasks/notices/notices.py](https://github.com/codekiln/logseq-gardener/blob/main/.mise/tasks/notices/notices.py) writes the inventory and the combined license file. `mise run notices:update` runs it, and `mise run notices:check` rejects stale generated files.
 		- [[lsg/Ref/Dependencies]] explains why the CLI and the SDK use their direct dependencies, and [[lsg/Parser-Adoption]] holds the parser's pinned source and license evidence.
 		- [[lsg/How-To/Update-Dependencies]] keeps these records current when a dependency changes.
 	- ## What the AGPL asks of a distribution

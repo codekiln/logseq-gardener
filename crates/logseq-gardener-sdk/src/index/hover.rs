@@ -285,7 +285,7 @@ impl GardenIndex {
         let page = self.page_id(name);
         let references = self.references(&Subject::Page(page.clone()), false).len();
         let document = match &page {
-            PageId::Document(path) => self.documents.get(path),
+            PageId::Document(path) => self.documents.get(&**path),
             PageId::Ambiguous(_) => {
                 return Summary::Ambiguous(
                     self.page_documents(name)

@@ -819,7 +819,7 @@ mod tests {
         assert_eq!(FirstParty::from_id("podcast-epsiode"), None);
     }
 
-    /// `scripts/parity/budgets.toml` holds a `[plugins.<id>]` table with the four rows for every
+    /// `docs/parity/budgets.toml` holds a `[plugins.<id>]` table with the four rows for every
     /// shipped plugin, so each new plugin is measured the same way.
     #[test]
     fn every_shipped_plugin_has_its_budget_rows() {
@@ -829,14 +829,17 @@ mod tests {
             "phone_heap_growth_mb",
             "build_ms_per_page",
         ];
-        let budgets = include_str!("../../../scripts/parity/budgets.toml");
+        let budgets = include_str!("../../../docs/parity/budgets.toml");
         for plugin in FirstParty::ALL {
             let header = format!("[plugins.{}]", plugin.id());
             let table = budgets
                 .split_once(&format!("\n{header}\n"))
                 .map(|(_, rest)| rest.split("\n[").next().unwrap_or_default())
                 .unwrap_or_else(|| {
-                    panic!("scripts/parity/budgets.toml has no {header} table for first-party plugin {}", plugin.id())
+                    panic!(
+                        "docs/parity/budgets.toml has no {header} table for first-party plugin {}",
+                        plugin.id()
+                    )
                 });
             for row in ROWS {
                 let present = table.lines().any(|line| {
@@ -853,7 +856,7 @@ mod tests {
                 });
                 assert!(
                     present,
-                    "scripts/parity/budgets.toml {header} lacks a numeric {row} for first-party plugin {}",
+                    "docs/parity/budgets.toml {header} lacks a numeric {row} for first-party plugin {}",
                     plugin.id()
                 );
             }

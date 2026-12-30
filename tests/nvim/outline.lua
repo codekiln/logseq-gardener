@@ -253,6 +253,17 @@ type_keys("ggOwrite tags:: here<Esc>")
 expect({ "- write tags:: here", "- Ada" }, "gg O with :: later in the text")
 io.stdout:write("tags:: typed on the first block drops its - and becomes a page property\n")
 
+-- A character typed after a lone `-` starts the block's text after a space, but inside a code
+-- fence it follows the `-` as typed, as a YAML list item or a diff line needs.
+reset({ "-" })
+type_keys("ggAApple<Esc>")
+expect({ "- Apple" }, "Apple typed on a lone -")
+reset({ "- ```yaml", "  -", "  ```" })
+vim.api.nvim_win_set_cursor(0, { 2, 0 })
+type_keys("Ax<Esc>")
+expect({ "- ```yaml", "  -x", "  ```" }, "x typed after - inside a code fence")
+io.stdout:write("a character typed after a lone - gets a space outside a code fence and none inside\n")
+
 -- `=` leaves an empty block with children as it is.
 reset({ "- Apple", "-", "\t- Pear" })
 vim.api.nvim_win_set_cursor(0, { 1, 0 })

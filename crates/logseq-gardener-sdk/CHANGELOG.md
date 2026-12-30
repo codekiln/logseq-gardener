@@ -7,6 +7,48 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.256](https://github.com/codekiln/logseq-gardener/compare/v0.0.255...v0.0.256) - 2026-12-30
+
+### Added
+
+- *(publish)* select pages to publish by tag with --include-tag (#2021)
+
+## [0.0.254](https://github.com/codekiln/logseq-gardener/compare/v0.0.253...v0.0.254) - 2026-12-30
+
+### Fixed
+
+- *(publish)* render a query in a linked reference (#2017)
+
+## [0.0.252](https://github.com/codekiln/logseq-gardener/compare/v0.0.251...v0.0.252) - 2026-12-30
+
+### Added
+
+- *(publish)* redirect each alias URL to its page with readable URLs (#2007)
+
+## [0.0.251](https://github.com/codekiln/logseq-gardener/compare/v0.0.250...v0.0.251) - 2026-12-30
+
+### Fixed
+
+- *(publish)* render a {{cards}} deck in a linked reference (#1994)
+
+## [0.0.249](https://github.com/codekiln/logseq-gardener/compare/v0.0.248...v0.0.249) - 2026-12-30
+
+### Performance
+
+- *(lsp)* keep less after completion and give back what a rename used (#1978) (#1989)
+
+## [0.0.245](https://github.com/codekiln/logseq-gardener/compare/v0.0.244...v0.0.245) - 2026-12-30
+
+### Performance
+
+- *(lsp)* keep less in the query and page-graph references (#1935) (#1973)
+
+## [0.0.244](https://github.com/codekiln/logseq-gardener/compare/v0.0.243...v0.0.244) - 2026-12-30
+
+### Performance
+
+- *(lsp)* the first keystroke in a new page is fast (#1213) (#1949)
+
 ## [0.0.242](https://github.com/codekiln/logseq-gardener/compare/v0.0.241...v0.0.242) - 2026-12-30
 
 ### Added

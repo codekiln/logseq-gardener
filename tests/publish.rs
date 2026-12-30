@@ -662,6 +662,62 @@ fn cli_redirect_old_urls_write_digest_redirects_and_a_name_map() {
 }
 
 #[test]
+fn cli_redirect_old_urls_redirect_an_alias_that_names_one_page() {
+    let f = Fixture::new();
+    f.write(
+        "pages/Notes___Renamed page.md",
+        "alias:: [[notes/Old Name]], [[Shared]], [[Notes/Kept]]\n\n- RENAMED\n",
+    );
+    f.write("pages/Notes___Kept.md", "- KEPT\n");
+    f.write("pages/Notes___Second.md", "alias:: Shared\n\n- SECOND\n");
+    f.write(
+        "pages/Notes___Hidden.md",
+        "public:: false\nalias:: [[Notes/Secret]]\n\n- HIDDEN\n",
+    );
+    f.write("journals/2026_12_05.md", "alias:: [[Retro]]\n\n- RETRO\n");
+    let output = f.0.join("site");
+    let result = f.publish(
+        &output,
+        &[
+            "--include",
+            "Notes",
+            "--readable-urls",
+            "--redirect-old-urls",
+            "--journals",
+        ],
+    );
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let emitted = files(&output);
+    let page = |path: &str| {
+        String::from_utf8_lossy(emitted.get(Path::new(path)).unwrap_or_else(|| {
+            panic!(
+                "{path} missing from {:?}",
+                emitted.keys().collect::<Vec<_>>()
+            )
+        }))
+        .into_owned()
+    };
+    assert!(
+        page("Notes/Old Name/index.html")
+            .contains("location.replace(\"Notes/Renamed%20page/\" + location.hash)")
+    );
+    assert!(page("Notes/Kept/index.html").contains("KEPT"));
+    assert!(page("Notes/Renamed page/index.html").contains("RENAMED"));
+    let retro = page("Retro/index.html");
+    assert!(
+        !retro.contains("RETRO") && retro.contains("location.replace(") && retro.contains("2026"),
+        "{retro}"
+    );
+    for missing in ["Shared/index.html", "Notes/Secret/index.html"] {
+        assert!(!emitted.contains_key(Path::new(missing)), "{missing}");
+    }
+}
+
+#[test]
 fn search_flag_emits_only_opt_in_external_artifacts() {
     let f = Fixture::new();
     f.write("pages/Notes.md", "- Searchable original text\n");
@@ -1003,6 +1059,66 @@ fn include_all_leaves_journals_to_the_journals_flag() {
     assert_eq!(report["pages"], 1);
     assert_eq!(report["journals"], 0);
     assert_eq!(report["skipped_journals"], 1);
+}
+
+#[test]
+fn include_tag_publishes_the_pages_that_carry_the_tag() {
+    let f = Fixture::new();
+    f.write(
+        "pages/lsg___Example.md",
+        "alias:: Sample\n\n- TAG_SENTINEL\n",
+    );
+    f.write(
+        "pages/Foods___Apple.md",
+        "tags:: [[lsg/Example]]\n\n- APPLE_SENTINEL\n",
+    );
+    f.write(
+        "pages/Recipes___Pie.md",
+        "tags:: sample\n\n- PIE_SENTINEL\n",
+    );
+    f.write("pages/Notes.md", "- NOTES_SENTINEL\n");
+    let site = f.0.join("site");
+    let result = f.publish(
+        &site,
+        &[
+            "--include-tag",
+            "LSG/example",
+            "--exclude",
+            "Recipes",
+            "--format",
+            "json",
+        ],
+    );
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let report: serde_json::Value = serde_json::from_slice(&result.stdout).unwrap();
+    assert_eq!(report["pages"], 1);
+    let published = files(&site);
+    let text = |needle: &str| {
+        published
+            .values()
+            .any(|bytes| String::from_utf8_lossy(bytes).contains(needle))
+    };
+    assert!(text("APPLE_SENTINEL"));
+    assert!(!text("PIE_SENTINEL") && !text("NOTES_SENTINEL") && !text("TAG_SENTINEL"));
+
+    let aliased = f.0.join("aliased");
+    let result = f.publish(&aliased, &["--include-tag", "Sample", "--format", "json"]);
+    let report: serde_json::Value = serde_json::from_slice(&result.stdout).unwrap();
+    assert_eq!(report["pages"], 2, "Foods/Apple and Recipes/Pie");
+
+    let invalid = f.0.join("invalid");
+    let result = f.publish(&invalid, &["--include-tag", "lsg//Example"]);
+    assert_eq!(result.status.code(), Some(2));
+    assert!(result.stdout.is_empty());
+    assert!(
+        String::from_utf8_lossy(&result.stderr)
+            .contains("invalid tag in include-tag selector at index 0")
+    );
+    assert!(!invalid.exists());
 }
 
 fn icon_png(side: u32) -> Vec<u8> {

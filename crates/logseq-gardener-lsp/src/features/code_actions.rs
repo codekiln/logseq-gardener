@@ -273,7 +273,7 @@ fn rename_to_safe_name(
         return None;
     };
     let suggestion = url_safe_name(name)?;
-    let page = PageId::Document(path.to_path_buf());
+    let page = PageId::Document(path.into());
     let planned = rename::plan_page(server, &page, &suggestion)
         .map_err(rename::refused)
         .and_then(|plan| {

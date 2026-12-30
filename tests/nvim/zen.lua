@@ -36,9 +36,9 @@ end
 say("Snacks.toggle.get finds lsg_block_gaps, lsg_codelens, lsg_highlight and lsg_strikethrough")
 
 -- The keys sit beside LazyVim's `<leader>u` switches, in the Logseq graph buffer only.
-for lhs, name in pairs({ ["<leader>uX"] = "Line Through Finished Tasks", ["<leader>uH"] = "Logseq Highlights" }) do
+for lhs, name in pairs({ ["<leader>uX"] = "Line Through Finished Tasks", ["<leader>uH"] = "Highlights" }) do
   local map = vim.fn.maparg(vim.keycode(lhs), "n", false, true)
-  if map.buffer ~= 1 or map.desc ~= "Toggle " .. name then
+  if map.buffer ~= 1 or map.desc ~= "Logseq Toggle " .. name then
     fail(lhs .. " is " .. vim.inspect(map))
   end
 end

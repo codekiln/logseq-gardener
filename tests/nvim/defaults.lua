@@ -55,13 +55,13 @@ local expected = {
   ["\\yl"] = "Copy link reference",
   ["\\l"] = "Link actions",
   ["\\s"] = "Open link in a split beside",
-  ["<S-LeftMouse>"] = "Open the Shift-clicked Logseq link in a split",
+  ["<S-LeftMouse>"] = "Open the Shift-clicked link in a split",
   ["\\i"] = "Paste clipboard image",
   ["\\+"] = "Grow image",
   ["\\-"] = "Shrink image",
   ["\\="] = "Image at its own size",
-  ["]r"] = "Next Logseq link",
-  ["[r"] = "Previous Logseq link",
+  ["]r"] = "Next link",
+  ["[r"] = "Previous link",
   ["\\v"] = "View page in browser",
   ["\\V"] = "Live view in browser",
   ["\\m"] = "Move block to page",
@@ -69,7 +69,7 @@ local expected = {
 }
 for lhs, desc in pairs(expected) do
   local map = vim.fn.maparg(lhs, "n", false, true)
-  if map.buffer ~= 1 or map.desc ~= desc then
+  if map.buffer ~= 1 or map.desc ~= "Logseq " .. desc then
     fail(("%s in a Logseq graph buffer is %s, expected a buffer key %q"):format(lhs, vim.inspect(map), desc))
   end
 end
@@ -78,6 +78,44 @@ for _, lhs in ipairs({ "\\t", "\\a", "\\H", "\\n", "\\yr", "\\ye", "\\m", "]r", 
     fail(lhs .. " has no visual-mode key")
   end
 end
+-- Typing `logseq` in LazyVim's keymap picker lists every keymap lsg adds, because each one's
+-- description starts with the word. In this buffer, every buffer-local keymap is lsg's, except
+-- those Neovim sets itself: the Markdown ftplugin's, and the `K` it maps for hover when an LSP
+-- client attaches.
+local word = require("lsg.keymap").word .. " "
+local function from_neovim(map)
+  if map.sid and map.sid > 0 then
+    local script = vim.fn.getscriptinfo({ sid = map.sid })[1]
+    return script ~= nil and vim.startswith(vim.fs.normalize(script.name), vim.fs.normalize(vim.env.VIMRUNTIME))
+  end
+  return map.lhs == "K" and (map.desc or ""):find("vim.lsp", 1, true) ~= nil
+end
+for _, mode in ipairs({ "n", "i", "x", "s", "o" }) do
+  for _, map in ipairs(vim.api.nvim_buf_get_keymap(garden_buf, mode)) do
+    if not from_neovim(map) and not vim.startswith(map.desc or "", word) then
+      fail(("%s in mode %s is described as %s, which does not start with %q"):format(map.lhs, mode, vim.inspect(map.desc), word))
+    end
+  end
+end
+-- A keymap set anywhere but lua/lsg/keymap.lua would skip the word, so only that file sets one.
+local plugin_root = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":h:h:h")
+for _, file in ipairs(vim.fn.globpath(plugin_root, "{lua,plugin}/**/*.lua", false, true)) do
+  if not vim.endswith(file, "/lua/lsg/keymap.lua") then
+    local source = table.concat(vim.fn.readfile(file), "\n")
+    for _, call in ipairs({ "vim.keymap.set", "nvim_set_keymap", "nvim_buf_set_keymap", "Snacks.keymap" }) do
+      if source:find(call, 1, true) then
+        fail(file .. " calls " .. call .. "; set the keymap with require(\"lsg.keymap\").set, so its description starts with " .. vim.inspect(word))
+      end
+    end
+    -- A `Snacks.toggle` sets its own keymap, so each `:map(` passes a description from lsg.keymap.
+    for line in source:gmatch("[^\n]+") do
+      if line:find(":map(", 1, true) and not line:find('require("lsg.keymap").desc(', 1, true) then
+        fail(file .. " maps a key with " .. vim.trim(line) .. "; pass desc = require(\"lsg.keymap\").desc(...)")
+      end
+    end
+  end
+end
+say("every keymap lsg sets in a Logseq graph buffer has a description that starts with " .. vim.inspect(word))
 say("a Logseq graph buffer maps \\jj, \\jt, \\jy, \\js, \\ja, \\~, ]j, [j, \\p, \\P, \\h, \\g, \\G, \\F, \\yp, \\yf, \\o, \\O, \\/, \\u, \\yr, \\ye, \\rt, \\re, \\yl, \\l, \\s, Shift-click, \\t, \\a, \\b, \\c, \\H, \\n, \\qt, \\qs, \\qp, \\i, \\v, \\V, \\m, \\R, ]r and [r, with their descriptions")
 
 local names = vim.fn.getcompletion("Lsg ", "cmdline")
@@ -217,8 +255,26 @@ local page = vim.system({ "curl", "-sS", "-L", "-w", "\n%{url_effective}", url }
 if page.code ~= 0 or not page.stdout:find("<h1>Recipes</h1>", 1, true) or not page.stdout:find("/Recipes/\n?$") then
   fail("the preview address answered " .. vim.inspect(page))
 end
+-- Writing a page of the graph sends its full path to the server's standard input.
+local garden_file = vim.fs.normalize(vim.api.nvim_buf_get_name(garden_buf))
+local sent = {}
+for _, server in pairs(require("lsg.preview").servers) do
+  local process = server.process
+  server.process = setmetatable({
+    write = function(_, data)
+      table.insert(sent, data)
+    end,
+  }, { __index = process })
+  vim.api.nvim_exec_autocmds("BufWritePost", { buffer = garden_buf })
+  -- A file outside the graph is not sent.
+  require("lsg.preview").saved("/nowhere/else/page.md")
+  server.process = process
+end
+if not vim.deep_equal(sent, { garden_file .. "\n" }) then
+  fail("writing the page sent " .. vim.inspect(sent) .. " to lsg preview")
+end
 require("lsg.preview").stop()
-say(":Lsg preview opened " .. url .. ", which leads to the page Recipes/ rendered as lsg publish renders it")
+say(":Lsg preview opened " .. url .. ", which leads to the page Recipes/ rendered as lsg publish renders it, and writing the page sends its path to the server")
 
 -- :Lsg live asks the buffer's lsg lsp to start the live view and opens the page's address, which
 -- leads to the page drawn from the unsaved buffer.

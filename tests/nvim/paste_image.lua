@@ -24,10 +24,10 @@ end
 
 -- Stand-ins for the clipboard tools that `lsg.clipboard` picks on Linux and macOS, ahead of
 -- the real ones on PATH, so the test never reads the clipboard of the person who runs it. Each
--- answers from files in $LSG_CLIPBOARD_DIR, as scripts/clipboard-stand-in/clipboard describes.
+-- answers from files in $LSG_CLIPBOARD_DIR, as tests/clipboard-stand-in/clipboard describes.
 local clipboard_module = vim.api.nvim_get_runtime_file("lua/lsg/clipboard.lua", false)[1]
 local root = vim.fs.dirname(vim.fs.dirname(vim.fs.dirname(clipboard_module)))
-local stand_in = root .. "/scripts/clipboard-stand-in/clipboard"
+local stand_in = root .. "/tests/clipboard-stand-in/clipboard"
 local bin = vim.fn.tempname()
 vim.fn.mkdir(bin, "p")
 for _, tool in ipairs({ "wl-paste", "pngpaste" }) do
@@ -85,7 +85,7 @@ vim.api.nvim_win_set_cursor(0, { last + 1, 4 })
 -- Close the undo step of the setup, as typing in insert mode and leaving it would.
 vim.o.undolevels = vim.o.undolevels
 copy("image/png", png)
-if vim.fn.maparg("\\i", "n", false, true).desc ~= "Paste clipboard image" then
+if vim.fn.maparg("\\i", "n", false, true).desc ~= "Logseq Paste clipboard image" then
   fail("\\i is " .. vim.inspect(vim.fn.maparg("\\i", "n", false, true)))
 end
 vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes("\\i", true, false, true), "x", false)

@@ -880,11 +880,11 @@ function M.attach(buf)
   -- blink.cmp's, and Enter and Tab would stop picking from the completion menu.
   local mapped = false
   for _, m in ipairs(vim.api.nvim_buf_get_keymap(buf, "n")) do
-    mapped = mapped or (m.lhs == "o" and m.desc == "Open block below")
+    mapped = mapped or (m.lhs == "o" and m.desc == require("lsg.keymap").desc("Open block below"))
   end
   local function map(mode, lhs, rhs, opts)
     if not mapped then
-      vim.keymap.set(mode, lhs, rhs, opts)
+      require("lsg.keymap").set(mode, lhs, rhs, opts)
     end
   end
   -- A page with no file opens holding one empty bullet. A journal gets its bullet from `:Lsg journal`,
@@ -898,14 +898,19 @@ function M.attach(buf)
     end)
   end
   -- The first character typed after a line's lone `-` starts the block's text after a space. A second
-  -- `-` stays, so `--` and `---` type as written.
+  -- `-` stays, so `--` and `---` type as written. Inside a code fence the `-` is code, such as a YAML
+  -- list item or a diff line, so the character follows it as typed.
   vim.api.nvim_create_autocmd("InsertCharPre", {
     group = vim.api.nvim_create_augroup("lsg-empty-bullet-" .. buf, { clear = true }),
     buffer = buf,
     callback = function()
       local line = vim.api.nvim_get_current_line()
       if vim.v.char ~= " " and vim.v.char ~= "-" and line:match("^%s*%-$") and vim.fn.col(".") == #line + 1 then
-        vim.v.char = " " .. vim.v.char
+        local lnum = vim.fn.line(".")
+        local _, in_code = outline(vim.api.nvim_buf_get_lines(buf, 0, lnum, false))
+        if not in_code[lnum] then
+          vim.v.char = " " .. vim.v.char
+        end
       end
     end,
   })
