@@ -19,8 +19,8 @@ use lsp_types::{
 
 use crate::capabilities::server_capabilities;
 use crate::dispatch;
-use crate::features::plugins;
 use crate::features::live;
+use crate::features::plugins;
 use crate::features::rename::Merge;
 use crate::features::watch::{self, Watching};
 use crate::positions::{Encoding, Paths, uri_to_path};
