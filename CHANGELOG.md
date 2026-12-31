@@ -9,9 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.268](https://github.com/codekiln/logseq-gardener/compare/v0.0.267...v0.0.268) - 2026-12-31
 
-### Fixed
-
-- *(parity)* keep the parity export within an agent's memory budget (#2088)
+- No changes for people who use `lsg`; the developers changed only how `lsg` is built and tested
 
 ## [0.0.267](https://github.com/codekiln/logseq-gardener/compare/v0.0.266...v0.0.267) - 2026-12-31
 
