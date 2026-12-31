@@ -9,9 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.274](https://github.com/codekiln/logseq-gardener/compare/v0.0.273...v0.0.274) - 2026-12-31
 
-### Added
-
-- *(live)* keep the block under Neovim's cursor in view (#2166) (#2175)
+- Added the live view marking the block under Neovim's cursor and scrolling to it, so on a long page the block you are writing stays in view; `<leader>uV` turns it off with page following (#2175)
 
 ## [0.0.273](https://github.com/codekiln/logseq-gardener/compare/v0.0.272...v0.0.273) - 2026-12-31
 
