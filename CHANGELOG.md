@@ -9,9 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.286](https://github.com/codekiln/logseq-gardener/compare/v0.0.285...v0.0.286) - 2026-12-31
 
-### Added
-
-- *(live)* Up and Down move between blocks in the live view (#2238) (#2244)
+- Added `Up` and `Down` in the live view's block editor to move to the block above or below, as in Logseq (#2244)
+- Fixed the live view mixing up a folded block and its first child after you leave the folded block's box (#2244)
 
 ## [0.0.285](https://github.com/codekiln/logseq-gardener/compare/v0.0.284...v0.0.285) - 2026-12-31
 
