@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.291](https://github.com/codekiln/logseq-gardener/compare/v0.0.290...v0.0.291) - 2026-12-31
+
+- Added `host.registerSlashCommand` so a live view plugin can add its own command to the block editor's `/` menu (#2286)
+
 ## [0.0.290](https://github.com/codekiln/logseq-gardener/compare/v0.0.289...v0.0.290) - 2026-12-31
 
 - Added `Cmd+B`, `Cmd+I`, `Cmd+Shift+H`, `Cmd+Shift+S` and `Cmd+L` (`Ctrl` off macOS) to bold, italicize, highlight, strike through and link text in the live view's block editor, as in Logseq (#2291)
