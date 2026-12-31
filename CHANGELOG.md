@@ -9,13 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.284](https://github.com/codekiln/logseq-gardener/compare/v0.0.283...v0.0.284) - 2026-12-31
 
-### Added
-
-- *(live)* complete page names in the block editor (#2239) (#2245)
-
-### Fixed
-
-- *(live)* clear the cursor mark when following is turned off (#2249)
+- Added a completion menu to the live view's block editor: type `[[`, `#` or `::` to pick a page name, tag or property value, as in Logseq (#2245)
+- Fixed the live view in the browser keeping the mark on a block after `<Space>uV` turned following off (#2249)
 
 ## [0.0.283](https://github.com/codekiln/logseq-gardener/compare/v0.0.282...v0.0.283) - 2026-12-31
 
