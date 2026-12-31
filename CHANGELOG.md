@@ -9,9 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.287](https://github.com/codekiln/logseq-gardener/compare/v0.0.286...v0.0.287) - 2026-12-31
 
-### Added
-
-- *(live)* run / and < commands from the block editor (#2240) (#2259)
+- Added Logseq's `/` and `<` commands to the live view's block editor, such as `/TODO`, `/h2`, `/Link`, `<quote` and templates (#2259)
 
 ## [0.0.286](https://github.com/codekiln/logseq-gardener/compare/v0.0.285...v0.0.286) - 2026-12-31
 
