@@ -9,10 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.270](https://github.com/codekiln/logseq-gardener/compare/v0.0.269...v0.0.270) - 2026-12-31
 
-### Added
-
-- *(live)* load a garden's own site plugins in the live view (#2140) (#2148)
-- *(plugins)* let a live view plugin read a block's own text (#2139) (#2147)
+- Added `:lsg/live-plugins` in `logseq/config.edn`, which loads a garden's own site plugins in the live web view, so a plugin can change a block in the Neovim buffer with `host.edit` (#2148)
+- Added `host.text` to the live web view's plugin host, so a plugin can read a block's text from the Neovim buffer and change part of it with `host.edit` without losing the block's links or properties (#2147)
 
 ## [0.0.269](https://github.com/codekiln/logseq-gardener/compare/v0.0.268...v0.0.269) - 2026-12-31
 
