@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.279](https://github.com/codekiln/logseq-gardener/compare/v0.0.278...v0.0.279) - 2026-12-31
+
+### Added
+
+- *(live)* check and uncheck a task with its checkbox in the live view (#2186) (#2192)
+
 ## [0.0.278](https://github.com/codekiln/logseq-gardener/compare/v0.0.277...v0.0.278) - 2026-12-31
 
 - Added today's journal template to the Journals view (`\ja`, `:Lsg journals`): when today's journal has no file or an empty one, the view shows the template that `:default-templates {:journals …}` names, and `:w` saves it (#2109)
