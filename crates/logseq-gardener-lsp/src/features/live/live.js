@@ -381,9 +381,9 @@
     };
     let sent = false;
     // Send the text, and with `action` the key that changes the outline: `split` with the
-    // text after the cursor as `rest`, `indent`, `outdent`, `move-up`, `move-down`, `backspace` or
-    // `delete`. After an outline change, the editor opens on the block the answer names, once the page shows it,
-    // at the answer's `caret` after a join.
+    // text after the cursor as `rest`, `indent`, `outdent`, `move-up`, `move-down`,
+    // `backspace` or `delete`. After an outline change, the editor opens on the block the
+    // answer names, once the page shows it, at the answer's `caret` after a join.
     const send = (action = 'text', content = editor.value, rest = undefined) => {
       if (sent) return;
       sent = true;
